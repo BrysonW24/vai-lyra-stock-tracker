@@ -439,20 +439,6 @@
     "smallCapRelevance": 25
   },
   {
-    "id": "ce-2024-10-lac-doe-loan",
-    "date": "2024-10-28",
-    "type": "investment",
-    "actor": "US Department of Energy",
-    "theme": "critical-minerals",
-    "node": "min-lithium-producers",
-    "amountUsdM": 2260,
-    "geography": "Nevada, United States",
-    "summary": "The Department of Energy closed a 2.26 billion dollar loan to Lithium Americas to fund construction of Phase 1 of the Thacker Pass lithium project in Nevada. It ranks among the largest US government financings of a mining project on record and set the template for federal balance-sheet support of domestic lithium supply.",
-    "sourceName": "DoE announcement",
-    "relevance": 84,
-    "smallCapRelevance": 88
-  },
-  {
     "id": "ce-2025-07-apple-mp-magnets",
     "date": "2025-07-15",
     "type": "offtake",
@@ -465,20 +451,6 @@
     "sourceName": "Press release",
     "relevance": 85,
     "smallCapRelevance": 70
-  },
-  {
-    "id": "ce-2024-12-novonix-doe-loan",
-    "date": "2024-12-01",
-    "type": "investment",
-    "actor": "US Department of Energy",
-    "theme": "critical-minerals",
-    "node": "min-battery-materials",
-    "amountUsdM": 755,
-    "geography": "Tennessee, United States",
-    "summary": "The Department of Energy's Loan Programs Office announced a conditional commitment of roughly 755 million dollars in loans to Novonix to build synthetic graphite anode capacity in Chattanooga, Tennessee. Graphite became a policy priority after Chinese export licensing, making the commitment a direct midstream de-risking move.",
-    "sourceName": "DoE announcement",
-    "relevance": 72,
-    "smallCapRelevance": 92
   },
   {
     "id": "ce-2024-08-avav-switchblade-army",
@@ -552,7 +524,7 @@
   {
     "id": "ce-2025-09-figure-series-c",
     "date": "2025-09-16",
-    "type": "investment",
+    "type": "raise",
     "actor": "Figure AI",
     "theme": "robotics-automation",
     "node": "rob-humanoids-platforms",
@@ -622,7 +594,7 @@
   {
     "id": "ce-2024-04-rubrik-ipo",
     "date": "2024-04-25",
-    "type": "investment",
+    "type": "raise",
     "actor": "Rubrik",
     "theme": "cybersecurity",
     "node": "cyber-data-pqc",
@@ -636,7 +608,7 @@
   {
     "id": "ce-2025-09-psiquantum-series-e",
     "date": "2025-09-10",
-    "type": "investment",
+    "type": "raise",
     "actor": "PsiQuantum",
     "theme": "quantum-computing",
     "node": "q-hardware",
@@ -650,7 +622,7 @@
   {
     "id": "ce-2025-09-quantinuum-raise",
     "date": "2025-09-01",
-    "type": "investment",
+    "type": "raise",
     "actor": "Quantinuum",
     "theme": "quantum-computing",
     "node": "q-hardware",

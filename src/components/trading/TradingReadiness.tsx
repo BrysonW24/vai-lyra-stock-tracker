@@ -16,7 +16,7 @@ import { Action, HeadlineFigure, ICON, IconTile, ListCard, Notice, Tag } from '@
 import { PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { LocalTime } from '@/components/LocalTime';
 import { DataMark } from '@/components/phone/DataLabel';
-import type { PreTradeCheck, PreTradeReport } from '@/lib/trading/types';
+import type { PreTradeCheck, PreTradeReport, TradingMode } from '@/lib/trading/types';
 
 export interface KillSwitchInfo {
   id: string;
@@ -40,6 +40,8 @@ export interface TradingReadinessProps {
   demoIntent: DemoIntentSummary;
   /** The checks whose limit is not set at all (0), so they read "No ... limit set" rather than "over". */
   unsetLimits?: string[];
+  /** The example account's trading mode: the mode check's pass line names it. */
+  tradingMode: TradingMode;
 }
 
 /** Every gate that must pass before live execution is even considered. All honestly unchecked. */
@@ -122,15 +124,16 @@ const SWITCH_ORDER = Object.keys(SWITCH_WORDS);
  * loss limit set"): what failed, or what held. No code names, no raw figures. A check the engine adds later
  * shows its own label or reason until it has words here.
  */
-const CHECK_WORDS: Record<string, { pass: string; fail: string; unset?: string }> = {
-  trading_mode: { pass: 'Trading is enabled', fail: 'Trading is disabled' },
+const CHECK_WORDS: Record<string, { pass?: string; fail: string; unset?: string }> = {
+  // Its pass line names the mode (MODE_WORDS): "enabled" alone read as if real trading were on.
+  trading_mode: { fail: 'Trading is disabled' },
   no_live_execution: { pass: 'No live trading', fail: 'Live trading is not built' },
   kill_switches: { pass: 'No safety switch on', fail: 'A safety switch is on' },
   strategy_allowed: { pass: 'Strategy allowed', fail: 'Strategy not on the allowed list' },
   symbol_not_blocked: { pass: 'Ticker not blocked', fail: 'Ticker is blocked' },
   theme_not_blocked: { pass: 'Theme not blocked', fail: 'Theme is blocked' },
   market_open: { pass: 'Market open', fail: 'Market closed' },
-  symbol_tradable: { pass: 'Ticker can trade', fail: 'Ticker halted' },
+  symbol_tradable: { pass: 'Ticker not halted', fail: 'Ticker halted' },
   broker_connected: { pass: 'Broker connected', fail: 'No broker connected' },
   quote_fresh: { pass: 'Price is current', fail: 'Price is out of date' },
   max_order_notional: { pass: 'Order within the size limit', fail: 'Order over the size limit', unset: 'No order size limit set' },
@@ -144,11 +147,23 @@ const CHECK_WORDS: Record<string, { pass: string; fail: string; unset?: string }
   duplicate: { pass: 'Not a repeat order', fail: 'A repeat of an open order' },
   intent_sane: { pass: 'Order figures make sense', fail: 'Order figures do not make sense' },
 };
+/**
+ * The mode check's pass line, by the mode it passed on. Only the two paper modes get past the next check;
+ * a live one is said as a setting ("Set to ..."), and the next line says live trading is not built.
+ */
+const MODE_WORDS: Record<TradingMode, string> = {
+  disabled: 'Trading is disabled',
+  paper_only: 'Paper trading only',
+  approval_required: 'Paper trading, you approve each order',
+  live_limited: 'Set to limited live trading',
+  live_full: 'Set to live trading',
+};
 /** The blocks the render shows first: trading switched off, then the limits not set. */
 const FIRST_BLOCKS = ['trading_mode', 'no_live_execution', 'max_daily_loss', 'max_order_notional'];
 
-function checkLine(check: PreTradeCheck, unset: string[]): string {
+function checkLine(check: PreTradeCheck, unset: string[], mode: TradingMode): string {
   const words = CHECK_WORDS[check.id];
+  if (check.passed && check.id === 'trading_mode') return MODE_WORDS[mode];
   if (check.passed) return words?.pass ?? check.label;
   if (words?.unset && unset.includes(check.id)) return words.unset;
   return words?.fail ?? check.detail;
@@ -174,7 +189,7 @@ function ShowAllRow({ label, onPress }: { label: string; onPress: () => void }) 
   );
 }
 
-export function TradingReadiness({ report, killSwitches, demoIntent, unsetLimits = [] }: TradingReadinessProps) {
+export function TradingReadiness({ report, killSwitches, demoIntent, unsetLimits = [], tradingMode }: TradingReadinessProps) {
   const [panel, setPanel] = useState<keyof typeof panels | null>(null);
   const [all, setAll] = useState(false);
   const blocked = report.blocking.length;
@@ -255,7 +270,7 @@ export function TradingReadiness({ report, killSwitches, demoIntent, unsetLimits
             </li>
             {checks.slice(0, all ? undefined : 2).map(c => (
               <li key={c.id} className={`${ROW} border-b border-line last:border-b-0`}>
-                <span className={`min-w-0 flex-1 ${NAME}`}>{checkLine(c, unsetLimits)}</span>
+                <span className={`min-w-0 flex-1 ${NAME}`}>{checkLine(c, unsetLimits, tradingMode)}</span>
                 <Tag kind={c.passed ? 'good' : 'caution'}>{c.passed ? 'Pass' : c.severity === 'blocking' ? 'Block' : 'Warning'}</Tag>
               </li>
             ))}

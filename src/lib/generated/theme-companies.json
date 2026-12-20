@@ -967,6 +967,7 @@
     "sizeBucket": "micro",
     "exposure": "direct",
     "whyItMatters": "Sidewalk delivery robot operator spun out of Uber, with a contract to deploy up to 2,000 robots on Uber Eats. Real deployments, but unit economics remain unproven and funding is equity-led.",
+    "whatItDoes": "Sidewalk delivery robots for Uber Eats",
     "evidence": 45,
     "evidenceSummary": "Disclosed Uber Eats deployment agreement for up to 2,000 robots and published active robot fleet counts.",
     "financialQuality": 15,
@@ -1147,10 +1148,13 @@
     "symbol": "VOYG",
     "name": "Voyager Technologies",
     "theme": "space-economy",
-    "nodes": [],
+    "nodes": [
+      "space-defence-payloads"
+    ],
     "sizeBucket": "small",
     "exposure": "direct",
     "whyItMatters": "Leads the Starlab commercial space station program under a funded NASA agreement, positioning for the ISS retirement transition, alongside a defence and national-security technology segment. A 2025 IPO that turned private space-station ambitions into a listed vehicle.",
+    "whatItDoes": "Commercial space station (Starlab) and defence technology",
     "evidence": 55,
     "evidenceSummary": "NASA's Starlab Space Act Agreement worth 217.5 million dollars and 2025 IPO proceeds are on public record; commercial station revenue remains prospective.",
     "financialQuality": 35,

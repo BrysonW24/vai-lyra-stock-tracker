@@ -104,7 +104,11 @@ export interface CapitalContext {
   cashAvailable?: number;
   monthlyContribution?: number;
   maxPositionSizePct?: number;
-  primaryOutcome?: string;
+  /**
+   * null: cleared in this run, so the saved outcome is cleared too. Left out, the saved outcome stays
+   * (board row 494): JSON drops an undefined, so only null can carry a clear to the account.
+   */
+  primaryOutcome?: string | null;
   simulationEnabled?: boolean;
   defaultTradeAmount?: number;
 }

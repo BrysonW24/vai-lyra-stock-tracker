@@ -54,6 +54,16 @@ describe('shared intelligence transition', () => {
     expect(from.mock.calls.map(([name]) => name)).toEqual(['news_tag_snapshot', 'hype_scores']);
   });
 
+  it('lists a story the read holds twice once, and keeps two stories that open alike apart', async () => {
+    const opening = 'Chip maker beats on data centre demand as hyperscalers lift spending again, and the shares';
+    const rise = { headline: `${opening} rise`, source: 'Yahoo', published_at: '2026-12-12T11:00:00Z', tickers: ['NVDA'] };
+    const fall = { headline: `${opening} fall`, source: 'Yahoo', published_at: '2026-12-12T10:00:00Z', tickers: ['AMD'] };
+    setup({ data: { articles: [rise, fall, { ...rise, published_at: '2026-12-12T09:00:00Z' }] }, error: null });
+    const feed = (await getIntelligenceLive()).feed;
+    expect(feed.map((item) => item.headline)).toEqual([rise.headline, fall.headline]);
+    expect(new Set(feed.map((item) => item.id)).size).toBe(2);
+  });
+
   it('reports a failed second legacy page as unavailable', async () => {
     setup({ data: null, error: null }, true);
     expect(await getIntelligenceLive()).toMatchObject({ source: 'unavailable', feed: [] });

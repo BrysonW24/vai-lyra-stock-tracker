@@ -4,23 +4,14 @@ import type { CalendarDataset } from '@/lib/calendar-live';
 import type { NewsNote, StoryCatalyst, StoryHeadline, StoryInputs, StorySignal, StorySnapshot } from './build-facts';
 import type { CrossoverRead } from './crossovers';
 import { ingestWorldEvents } from './world-events';
+import { US_MARKET_HOLIDAYS } from '@/lib/market-calendar';
 
 /** What the server sends: StoryInputs with plain-JSON values. The reader's browser adds the zone and composes. */
 export type StoryPayload = Omit<StoryInputs, 'now' | 'timeZone'> & { now: string; mode: DashboardData['mode'] };
 
 const upper = (s: string): string => s.toUpperCase();
 
-/**
- * US cash-market holidays (NYSE full closes) and early closes (13:00 New York), 2026 to 2028.
- * Read from https://www.nyse.com/markets/hours-calendars on 2026-12-11 (the page lists 2026, 2027 and
- * 2028; New Year's Day 2028 falls on a Saturday and is not observed, so Friday 31 December 2027 trades).
- * Outside the list only weekends are skipped.
- */
-const US_MARKET_HOLIDAYS = new Set([
-  '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
-  '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
-  '2028-01-17', '2028-02-21', '2028-04-14', '2028-05-29', '2028-06-19', '2028-07-04', '2028-09-04', '2028-11-23', '2028-12-25',
-]);
+// The NYSE full closes live in market-calendar.ts, which also holds the ASX's, so every rule reads one calendar.
 const NY = 'America/New_York';
 
 function nyParts(d: Date): { date: string; minutes: number; weekday: string } {
