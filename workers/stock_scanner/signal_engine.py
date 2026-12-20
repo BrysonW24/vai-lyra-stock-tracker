@@ -4,6 +4,7 @@ from typing import Any
 
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.models import IndicatorSnapshot, SignalResult, SignalScoreResult, Ticker
+from workers.stock_scanner.plain_read import plain_read
 
 
 def _value(value: float | None, fallback: float = 0.0) -> float:
@@ -239,6 +240,12 @@ def calculate_signal(
     action_state = action_state_for(signal_status)
     lifecycle_state = lifecycle_state_for(signal_status, previous_status, score_delta, settings)
 
+    explanation = structured_explanation(latest, score, action_state)
+    # The engine's plain read (no AI): the live daily engine writes the same sentences from the same facts.
+    explanation["plain_read"] = plain_read(
+        signal_status, latest.macd_state, latest.distance_from_60_period_low, latest.timeframe
+    )
+
     raw_payload = latest.raw_payload(previous, two_periods_ago)
     raw_payload.update(
         {
@@ -275,7 +282,7 @@ def calculate_signal(
         signal_score_delta=score_delta,
         action_state=action_state,
         lifecycle_state=lifecycle_state,
-        explanation=structured_explanation(latest, score, action_state),
+        explanation=explanation,
         raw_payload=raw_payload,
     )
     return score, signal
