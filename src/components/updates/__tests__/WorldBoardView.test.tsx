@@ -182,6 +182,22 @@ describe('WorldBoardLoader', () => {
     expect(screen.getByText('The world right now')).toBeTruthy();
   });
 
+  it('puts Crypto Fear and Greed with the gauges, so nothing the Home Markets tape carried is gone (Lyra-comms, 21 Dec)', async () => {
+    const snapshot = buildWorldSnapshot(new Map([['AUDUSD=X', bars([...Array.from({ length: 69 }, () => 0.65), 0.6526], 'Europe/London')]]), NOW);
+    render(await WorldBoardLoader({ load: async () => snapshot, loadMood: async () => ({ index: 23, label: 'Extreme Fear' }) }));
+    const gauges = card('Rates, currencies, commodities');
+    expect(gauges.textContent).toContain('Crypto Fear & Greed');
+    expect(gauges.textContent).toContain('23 Extreme Fear');
+    expect(gauges.textContent).toContain('alternative.me');
+  });
+
+  it('keeps the board when the mood figure cannot be read', async () => {
+    const snapshot = buildWorldSnapshot(new Map([['AUDUSD=X', bars([...Array.from({ length: 69 }, () => 0.65), 0.6526], 'Europe/London')]]), NOW);
+    render(await WorldBoardLoader({ load: async () => snapshot, loadMood: async () => { throw new Error('snapshot down'); } }));
+    expect(card('Rates, currencies, commodities')).toBeTruthy();
+    expect(screen.queryByText('Crypto Fear & Greed')).toBeNull();
+  });
+
   it('renders nothing when the board cannot be read', async () => {
     const { container } = render(
       await WorldBoardLoader({
