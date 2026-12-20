@@ -323,6 +323,7 @@ function formatFieldLabel(field: keyof SignalRow): string {
     priceVsSma20: 'Price vs SMA20',
     priceVsSma50: 'Price vs SMA50',
     priceVsSma200: 'Price vs SMA200',
+    trendState: 'Trend state',
     lastAlert: 'Last Alert',
     lastUpdated: 'Updated',
     sample: 'Sample row',

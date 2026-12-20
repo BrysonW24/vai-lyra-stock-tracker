@@ -121,6 +121,7 @@
       "section": "Signal + scoring libs",
       "paths": [
         "src/lib/live-signals.ts",
+        "src/lib/engine-read.ts",
         "src/lib/outcomes.ts",
         "src/lib/prime-setups.ts",
         "src/lib/strong-setups.ts",
