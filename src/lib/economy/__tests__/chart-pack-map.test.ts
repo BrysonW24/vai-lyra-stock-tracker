@@ -23,4 +23,10 @@ describe('the Chart Pack map', () => {
   it('claims no more than the series it draws: eighteen charts today', () => {
     expect(charts.filter((c) => c.drawn.length > 0)).toHaveLength(18);
   });
+
+  it('says in a note where the series Lyra draws is not what the RBA title names', () => {
+    const noted = CHART_PACK.flatMap((section) => section.charts).filter((chart) => chart.note);
+    expect(noted.map((chart) => chart.title)).toEqual(expect.arrayContaining(['Australian Cash Rate Target', 'Unit Labour Costs Growth']));
+    for (const chart of noted) expect(chart.drawn.length, chart.title).toBeGreaterThan(0);
+  });
 });

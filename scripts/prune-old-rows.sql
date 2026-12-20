@@ -2,7 +2,8 @@
 -- Run by nightly-maintenance.yml AFTER a successful outcome job, never before it.
 --
 --   psql "$URL" -f scripts/prune-old-rows.sql               # dry run: counts only (the default)
---   psql "$URL" -v apply=1 -f scripts/prune-old-rows.sql    # delete
+--   psql "$URL" -v apply=1 -f scripts/prune-old-rows.sql    # delete (the six held rules)
+--   psql "$URL" -v apply_trim=1 -f scripts/prune-old-rows.sql   # delete (the two audited 18 Dec, own switch)
 --
 -- It REFUSES to delete anything while a setup older than the signal cut-off has no measured outcome and
 -- still could be measured (a setup that never can be does not count - see unmeasured_setups).
@@ -12,6 +13,14 @@
 \if :{?apply}
 \else
   \set apply 0
+\endif
+-- The two rules audited on 18 Dec 2026 (stock_signal_scores, ticker_news_map) have their own switch,
+-- PRUNE_SCORES_NEWS, so they can run while the six above stay held. The unmeasured-setup block guards
+-- candles and signals; these two tables measure nothing, so with PRUNE_OLD_ROWS off it does not hold
+-- them back. With both switches on, a block still stops the whole run (one transaction), these included.
+\if :{?apply_trim}
+\else
+  \set apply_trim 0
 \endif
 
 begin;
@@ -83,12 +92,25 @@ select to_regclass('public.market_events') is not null as has_events \gset
   create temp view prune_market_events as select null::text as id where false;
 \endif
 
+-- 30 days: no reader on main (audit 18 Dec 2026: only the writer, supabase_repo.py:306; no view, function
+-- or foreign key depends on it). The month is room for a re-audit or a signal-quality retune.
+create temp view prune_stock_signal_scores as
+  select id from public.stock_signal_scores where created_at < now() - interval '30 days';
+
+-- 10 days on published_at: the one display reader (intelligence-live.ts:151) only looks up the newest 120
+-- news_items, under a day. The nightly fetches 7 days of news (intelligence_worker/main.py:60) and
+-- inserts with ignore-duplicates, so a link deleted inside 7 days would come straight back: 10 is past it.
+create temp view prune_ticker_news_map as
+  select id from public.ticker_news_map where published_at < now() - interval '10 days';
+
 select 'stock_candles' as table_name, count(*) as rows_past_retention from prune_stock_candles
 union all select 'stock_alerts', count(*) from prune_stock_alerts
 union all select 'stock_signals', count(*) from prune_stock_signals
 union all select 'stock_indicators', count(*) from prune_stock_indicators
 union all select 'market_context_snapshots', count(*) from prune_market_context_snapshots
-union all select 'market_events', count(*) from prune_market_events;
+union all select 'market_events', count(*) from prune_market_events
+union all select 'stock_signal_scores', count(*) from prune_stock_signal_scores
+union all select 'ticker_news_map', count(*) from prune_ticker_news_map;
 
 select count(*) as unmeasured, count(*) > 0 as blocked from unmeasured_setups \gset
 \echo 'setups past the cut-off with no measured outcome:' :unmeasured
@@ -110,6 +132,14 @@ select count(*) as unmeasurable from unmeasurable_setups \gset
   \echo 'deleted'
 \else
   \echo 'count only - nothing deleted'
+\endif
+
+\if :apply_trim
+  delete from public.stock_signal_scores where id in (select id from prune_stock_signal_scores);
+  delete from public.ticker_news_map where id in (select id from prune_ticker_news_map);
+  \echo 'trimmed scores and news links'
+\else
+  \echo 'scores and news links: count only - nothing deleted'
 \endif
 
 commit;

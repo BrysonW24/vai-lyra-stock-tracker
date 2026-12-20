@@ -8,10 +8,27 @@ SQL = (ROOT / "scripts" / "prune-old-rows.sql").read_text()
 WORKFLOW = (ROOT / ".github" / "workflows" / "nightly-maintenance.yml").read_text()
 
 
-def test_it_deletes_only_from_the_six_audited_tables() -> None:
+def test_it_deletes_only_from_the_eight_audited_tables() -> None:
+    # Six audited before; stock_signal_scores and ticker_news_map added on purpose after the 18 Dec 2026
+    # storage audit (no reader of the scores on main; the news map is read for under a day of headlines).
     assert sorted(re.findall(r"delete from public\.(\w+)", SQL)) == [
-        "market_context_snapshots", "market_events", "stock_alerts", "stock_candles", "stock_indicators", "stock_signals",
+        "market_context_snapshots", "market_events", "stock_alerts", "stock_candles", "stock_indicators", "stock_signal_scores",
+        "stock_signals", "ticker_news_map",
     ]
+
+
+def test_the_two_audited_trims_have_their_own_switch_and_horizons() -> None:
+    assert "\\set apply_trim 0" in SQL.partition("\\if :apply\n")[0]
+    trim = SQL.split("\\if :apply_trim\n", 1)[1].split("\\endif", 1)[0]
+    assert "delete from public.stock_signal_scores" in trim and "delete from public.ticker_news_map" in trim
+    before_trim = SQL.split("\\if :apply_trim\n", 1)[0]
+    assert "delete from public.stock_signal_scores" not in before_trim and "delete from public.ticker_news_map" not in before_trim
+    assert "stock_signal_scores where created_at < now() - interval '30 days'" in SQL
+    # past the 7-day news fetch, so a deleted link cannot come straight back
+    assert "ticker_news_map where published_at < now() - interval '10 days'" in SQL
+    step = WORKFLOW.split("name: Prune rows past retention", 1)[1].split("\n      #", 1)[0]
+    assert "vars.PRUNE_SCORES_NEWS == 'on' && '1' || '0'" in step
+    assert '-v apply_trim="$APPLY_TRIM"' in step
 
 
 def test_every_delete_sits_behind_the_apply_switch() -> None:
@@ -29,7 +46,8 @@ def test_it_is_off_unless_switched_on_and_runs_only_after_a_successful_outcome_j
     assert WORKFLOW.index("id: outcomes") < WORKFLOW.index("name: Prune rows past retention")
     step = WORKFLOW.split("name: Prune rows past retention", 1)[1].split("\n      #", 1)[0]
     assert "steps.outcomes.outcome == 'success'" in step
-    assert "(vars.PRUNE_OLD_ROWS == 'dry-run' || vars.PRUNE_OLD_ROWS == 'on')" in step
+    assert ("(vars.PRUNE_OLD_ROWS == 'dry-run' || vars.PRUNE_OLD_ROWS == 'on'"
+            " || vars.PRUNE_SCORES_NEWS == 'dry-run' || vars.PRUNE_SCORES_NEWS == 'on')") in step
     assert "vars.PRUNE_OLD_ROWS == 'on' && '1' || '0'" in step
 
 

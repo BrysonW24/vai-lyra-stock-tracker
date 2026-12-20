@@ -1,8 +1,0 @@
-{
-  "title": "Groundwork for market indicator facts",
-  "highlights": [
-    "Lyra can now work out plain facts for 100 market charts (shares, commodities, currencies, bonds, volatility and Australia) and 60 funds: the trend by day, week and month, where each sits against its 50 and 200 day average, how far it is below its high, and what changed today.",
-    "How often a change has been followed by a move the same way is quoted only with 30 or more past cases and a gap from the usual rate bigger than chance allows; otherwise the fact is \"no better than usual\". Nothing changes on screen yet."
-  ],
-  "bump": "patch"
-}

@@ -545,9 +545,13 @@ export async function POST(request: NextRequest) {
     }
 
     const watching = new Set([...data.watchlist.map((row) => row.symbol), ...(soloContext?.watchlist ?? []).map((row) => row.symbol)]);
+    // The confirm card carries its own name row (company and score): the same name is not shown
+    // again as an answer row above it.
+    const rows = action ? named.rows?.filter((row) => row.symbol !== action.symbol) : named.rows;
     return NextResponse.json({
       ok: true,
-      ...named,
+      text: named.text,
+      ...(rows?.length ? { rows } : {}),
       ...next,
       // No Do step beside a card already on screen: one change offered at a time.
       ...codeSteps(named.rows, watching, Boolean(agentActions) && !action),

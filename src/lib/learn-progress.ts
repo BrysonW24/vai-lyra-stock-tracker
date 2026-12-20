@@ -3,8 +3,9 @@ import { TRACKS, type Track } from '@/lib/lessons';
 /**
  * Lesson progress (learn-progress.html), kept on this device only, for everyone: one versioned key
  * holding each finished lesson and the device-local day it was last finished. It is written only
- * when a lesson reaches its win card; opening a page writes nothing. "Clear this device" removes it
- * (it starts with lyra.), and the local copy carries it (account.ts LOCAL_COPY_KEYS).
+ * when a lesson reaches its win card; opening a page writes nothing. Your progress clears it on its
+ * own ("Clear my progress"); "Clear this device" in Account removes it with everything else (it starts
+ * with lyra.), and the local copy carries it (account.ts LOCAL_COPY_KEYS).
  */
 export const LEARN_PROGRESS_KEY = 'lyra.learn.progress';
 
@@ -59,6 +60,19 @@ export function markLessonDone(trackId: string, n: number, now: Date = new Date(
     /* a full or blocked store keeps the lesson unmarked; nothing else depends on it */
   }
   return next;
+}
+
+/** Said in this tab when progress is cleared, so a page reading it updates (other tabs hear `storage`). */
+export const LEARN_PROGRESS_CHANGED = 'lyra:learn-progress-changed';
+
+/** Forget every finished lesson on this device. Only this key: everything else on the device stays. */
+export function clearLearnProgress(store: Storage | null = storage()): void {
+  try {
+    store?.removeItem(LEARN_PROGRESS_KEY);
+  } catch {
+    /* a blocked store has nothing to clear */
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(LEARN_PROGRESS_CHANGED));
 }
 
 /** How many of a track's written lessons are finished. */
