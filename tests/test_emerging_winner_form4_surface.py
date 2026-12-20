@@ -42,6 +42,20 @@ def test_open_market_trade_reaches_latest_prediction_payload(tmp_path):
     assert result.to_dict()["insider_filings"] == [filing]
 
 
+def test_each_kept_filing_names_the_company_whose_shares_were_traded(tmp_path):
+    parsed = parse_form4_xml(FORM4)
+    parsed["read_at"] = "2026-12-11T00:00:00+00:00"
+    cache = tmp_path / "form4"
+    cache.mkdir()
+    (cache / "000126000001.json").write_text(json.dumps(parsed))
+    bundle = {"form4_index": [{"filed": "2026-12-10", "accession": "0001-26-000001", "doc": "form4.xml"}]}
+
+    named = sponsorship_features(73124, bundle, str(tmp_path), as_of="2026-12-11", company="NORTHERN TRUST CORP")
+    assert [filing["company"] for filing in named["recent_filings"]] == ["NORTHERN TRUST CORP"]
+    unnamed = sponsorship_features(73124, bundle, str(tmp_path), as_of="2026-12-11")
+    assert "company" not in unnamed["recent_filings"][0]
+
+
 def test_missing_form4_source_stays_unavailable():
     result = run_engine("TEST", {}, generated_at="2026-12-11T01:00:00+00:00")
     assert result.to_dict()["insider_filings"] is None

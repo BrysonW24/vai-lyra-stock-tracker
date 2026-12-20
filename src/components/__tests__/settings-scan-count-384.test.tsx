@@ -23,3 +23,28 @@ describe('the scanned-name count', () => {
     expect(cells.filter((text) => text === 'Scanned')).toHaveLength(tickers.length - 4);
   });
 });
+
+describe('the scored line under the count, for an account', () => {
+  const account = (coverage?: { listed: number; scored: number; priceOnly: number }) => ({
+    ...demoDashboardData,
+    mode: 'supabase' as const,
+    latestRun: { ...demoDashboardData.latestRun, coverage },
+  });
+  const line = (container: HTMLElement) => container.querySelector('[data-scan-scored]')?.textContent;
+
+  it('says all scored when none was missed', () => {
+    const { container } = render(<SettingsPanel data={account({ listed: 99, scored: 99, priceOnly: 0 })} />);
+    expect(line(container)).toBe('All 99 scored on the last scan');
+  });
+
+  it('says how many of the listed names were scored when some were missed', () => {
+    const { container } = render(<SettingsPanel data={account({ listed: 99, scored: 97, priceOnly: 2 })} />);
+    expect(line(container)).toBe('97 of 99 scored on the last scan');
+  });
+
+  it('says nothing when the counts are unavailable', () => {
+    const { container } = render(<SettingsPanel data={account(undefined)} />);
+    expect(line(container)).toBeUndefined();
+  });
+});
+

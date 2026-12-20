@@ -54,15 +54,15 @@ test('Solo tablet setup fits answers and explains coverage once', async ({ page 
 
   await page.goto('/onboarding?beat=strategy&only=1');
   const choices = main.locator('button[aria-pressed]:visible');
-  for (const answer of ['Weekly', 'Balanced', 'Ride momentum', 'Some']) {
+  for (const answer of ['Weekly', 'Ride momentum', 'Some']) {
     await checkTargets(choices, 3);
     await expect(caveat).toHaveCount(0);
     await main.getByRole('button', { name: answer, exact: true }).click();
   }
   await main.getByRole('button', { name: 'See all seven' }).click();
   await checkTargets(choices, 7);
+  // A tap in All seven uses that set and goes home.
   await main.getByRole('button', { name: /^Oversold Bounce/ }).click();
-  await main.getByRole('button', { name: 'Use this' }).click();
   await expect(page).toHaveURL(/localhost:\d+\/$/);
 
   await page.goto('/onboarding?beat=capital&only=1');

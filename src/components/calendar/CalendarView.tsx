@@ -13,6 +13,7 @@ import {
   importanceClass,
   eventRiskClass,
   groupEventsByDate,
+  namesItsCompany,
   stillOnItsMarketDay,
   type CalendarEvent,
   type MarketDays,
@@ -135,17 +136,21 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
     const days = daysUntil(event.date, today);
     return (days >= 0 || Boolean(marketToday && stillOnItsMarketDay(event, marketToday))) && days < 30;
   };
-  const filtered = events.filter((event) => {
+  // A row Lyra cannot name ("AIMUF Earnings", no company, no time) is left out everywhere: list, day strip and month.
+  // A ticker the scan carries, or one of the reader's own, is always named.
+  const known = new Set([...signals.map((signal) => signal.symbol.toUpperCase()), ...mine]);
+  const listed = events.filter((event) => namesItsCompany(event, known));
+  const filtered = listed.filter((event) => {
     if (filterType && event.type !== filterType) return false;
     if (showPortfolioOnly && event.ticker && !mine.has(event.ticker.toUpperCase())) return false;
     return inWindow(event);
   });
   const shown = selectedDay ? filtered.filter((event) => event.date === selectedDay) : filtered;
   // "Nothing in the next 30 days" is only true of the whole window. A type, a day or My names with nothing says so about itself.
-  const windowHasEvents = events.some(inWindow);
+  const windowHasEvents = listed.some(inWindow);
   const typeWord = filterType ? (TYPES[filterType as EventType] ?? 'events').toLowerCase() : 'events';
   // My names with nothing, while other names have dates of the same kind: empty for the reader's names, not for the market.
-  const othersHave = showPortfolioOnly && events.some((event) => (!filterType || event.type === filterType) && inWindow(event));
+  const othersHave = showPortfolioOnly && listed.some((event) => (!filterType || event.type === filterType) && inWindow(event));
   const emptyLine = selectedDay
     ? 'Nothing on this date'
     : othersHave

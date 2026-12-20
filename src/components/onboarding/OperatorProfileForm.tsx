@@ -156,6 +156,9 @@ const BEGINNER_QUESTIONS: Question[] = [
   },
 ];
 
+/** "an 8%", "an 18%", "a 6%": the article follows how the number is said. */
+export const articleFor = (n: number) => (/^(8|11|18)/.test(String(n)) ? 'an' : 'a');
+
 /**
  * What the risk answer changes, read from the same thresholds the portfolio cards use so the two
  * cannot drift (audit V4-019). "Experimental" has no levels of its own: it reads as Balanced.
@@ -165,8 +168,7 @@ export function riskLine(risk: string | undefined): string {
   const { cutLossPct, takeProfitPct } = thresholdsForRisk(risk);
   const name = risk.charAt(0).toUpperCase() + risk.slice(1);
   const same = risk === 'experimental' ? ' (the same levels as Balanced)' : '';
-  // "an 8%", "an 18%", "a 6%": the article follows how the number is said.
-  const a = (n: number) => (/^(8|11|18)/.test(String(n)) ? 'an' : 'a');
+  const a = articleFor;
   const fall = Math.abs(cutLossPct);
   return `${name}: Lyra flags a holding for review at ${a(fall)} ${fall}% fall or ${a(takeProfitPct)} ${takeProfitPct}% gain${same}.`;
 }

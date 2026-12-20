@@ -17,8 +17,8 @@ export const externalClass = 'inline-flex min-h-11 items-center gap-1 text-sub f
 export const GROUPS = [
   { title: 'Rates and prices', ids: ['cashRate', 'cpi', 'bondYield10', 'homeLoanRate'] },
   { title: 'Growth', ids: ['gdp', 'gdpPerCapita', 'productivity', 'creditGrowth'] },
-  { title: 'Jobs and pay', ids: ['unemployment', 'hoursWorked', 'wages', 'realWages'] },
-  { title: 'Households', ids: ['savingRatio', 'incomePerCapita'] },
+  { title: 'Jobs and pay', ids: ['unemployment', 'jobsGrowth', 'wages', 'realWages'] },
+  { title: 'Households', ids: ['savingRatio', 'housePrices'] },
   { title: 'Trade and the dollar', ids: ['dollar', 'commodityPrices', 'termsOfTrade', 'currentAccount'] },
 ];
 
@@ -77,6 +77,13 @@ const NAMED: Record<string, string> = {
   currentAccount: 'Share of GDP',
 };
 
+/** Tiles whose second line is another series: trimmed mean under inflation, population under GDP per person, hours worked under jobs growth. */
+const COMPANION: Record<string, { id: string; label: string }> = {
+  cpi: { id: 'cpiTrimmed', label: 'Trimmed mean' },
+  gdpPerCapita: { id: 'population', label: 'Population' },
+  jobsGrowth: { id: 'hoursWorked', label: 'Hours worked' },
+};
+
 /** Rates and shares quoted as a level, so a move is in percentage points ("Up 0.1 pts"). */
 const LEVELS: ReadonlySet<string> = new Set(['cashRate', 'unemployment', 'underemployment', 'participation', 'savingRatio', 'bondYield10', 'homeLoanRate', 'currentAccount']);
 
@@ -126,11 +133,12 @@ function moveLine(i: EconomyIndicator): SecondLine {
  * under GDP per person), what the figure is, the quarter's own move, or the change since the reading before.
  */
 export function secondLine(i: EconomyIndicator, indicators: EconomyIndicator[]): SecondLine {
-  if (i.id === 'cpi' || i.id === 'gdpPerCapita') {
-    const other = indicators.find(({ id }) => id === (i.id === 'cpi' ? 'cpiTrimmed' : 'population'));
+  const named = COMPANION[i.id];
+  if (named) {
+    const other = indicators.find(({ id }) => id === named.id);
     if (available(other)) {
       const period = i.period === other.period ? '' : ` (${when(other).replace('Year to ', '')})`;
-      return { text: `${i.id === 'cpi' ? 'Trimmed mean' : 'Population'} ${amount(other)}${period}`, move: 0 };
+      return { text: `${named.label} ${amount(other)}${period}`, move: 0 };
     }
   }
   if (NAMED[i.id]) return { text: NAMED[i.id], move: 0 };
