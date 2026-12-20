@@ -92,7 +92,7 @@ async function UpdatesTelegram({ closed }: { closed: boolean }) {
   return (
     <TelegramOffer
       connected={await getTelegramConnected()}
-      primary={!closed}
+      // Connect is the page's one gradient button on a weekend too (revision 3). Only the example waits for a session day.
       preview={!closed && (
         <div className="rounded-control bg-well p-[12px]">
           <p className="mb-1 text-xs text-ink-3">Example</p>
