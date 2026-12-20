@@ -50,18 +50,18 @@ To try it, choose **Look around first** in Solo or **Try the read-only demo** in
 
 <a href="docs/screens/telegram-three-reads.png"><img src="docs/screens/telegram-three-reads.png" width="100%" alt="Three sample Telegram reads side by side: the morning read (two messages), the new midday read and the evening read, each with its time and length, covering markets, tech, Asia, Australia, macro, a cross-market check, your names, setups and the news"></a>
 
-The figures and company names are made up. This is the design for the three daily reads: the morning and evening reads send today in a shorter shape, and the midday read and the morning read's cross-market check are being built.
+The figures and company names are made up. This is the shape of the three daily reads: the morning, midday and evening reads each open with what is worth a look today, and a long morning read arrives as two messages. The morning read's cross-market check joins once the market indicator data is stored.
 
 <p align="center">
   <a href="docs/screens/telegram-morning.png"><img src="docs/screens/telegram-morning.png" width="318" alt="Sample Telegram morning read with the US close and the outlook for Australia"></a>
-  <a href="docs/screens/telegram-alerts.png"><img src="docs/screens/telegram-alerts.png" width="318" alt="Sample personal alerts showing Adobe’s score rising from 64 to 78 and Texas Instruments crossing below a $170 watch level"></a>
+  <a href="docs/screens/telegram-alerts.png"><img src="docs/screens/telegram-alerts.png" width="318" alt="Sample personal alerts for two made-up companies: Tallow’s score rising from 64 to 78 and Kestrel Micro closing below a $170 watch level"></a>
 </p>
 
 These previews use Lyra’s Telegram templates with sample figures.
 
 **Market summaries** go to invited Circle members. The morning read covers the overnight markets. The evening read follows the Australian close and looks ahead to the US session.
 
-**Personal alerts** follow the rules you set in your account. In this example, Adobe’s recovery score rose to **78**, while Texas Instruments fell below a **$170** watch level. You can follow a change in the score, a move in the price or both.
+**Personal alerts** follow the rules you set in your account. In this example, with made-up companies, Tallow’s recovery score rose to **78**, while Kestrel Micro fell below a **$170** watch level. You can follow a change in the score, a move in the price or both.
 
 [Compare morning and evening reads](docs/screens/README.md#telegram-updates) · [Set up personal alerts](docs/integrations/telegram.md)
 
@@ -100,7 +100,7 @@ Check the source and time beside a market move. Then open Calendar to see which 
 
 ## Models and evidence
 
-What made Adobe score 78 in the sample alert? And how well does a model pick out companies that later double in price? Lyra uses a different method for each question.
+What made Tallow score 78 in the sample alert? And how well does a model pick out companies that later double in price? Lyra uses a different method for each question.
 
 <p align="center">
   <a href="docs/screens/recovery-score.png"><img src="docs/screens/recovery-score.png" width="318" alt="Worked example of a 78-point recovery score. RSI contributes 25, MACD 8, price 15, trend 15 and volume 15."></a>
@@ -294,6 +294,14 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.551.0  2026-12-20  Fuller morning, midday and evening reads on Telegram
+0.550.0  2026-12-20  README: the sample Telegram alerts use made-up companies
+0.549.1  2026-12-20  Daily market indicator facts, compiled each weekday
+0.549.0  2026-12-20  The Telegram offer, as drawn
+0.548.0  2026-12-20  Learn: How markets fit together
+0.547.1  2026-12-20  Retention rules for signal history and raw news
+0.547.0  2026-12-20  A Home card you switched on says so when it cannot load
+0.546.0  2026-12-20  README: the three daily Telegram reads, side by side
 0.545.0  2026-12-18  Each theme page lists where to research it
 0.544.4  2026-12-18  Ask Lyra never shows its follow-up list as an answer
 0.544.3  2026-12-18  Audited retention for score history and news tags, on their own switch
@@ -1067,7 +1075,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(772 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(780 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
