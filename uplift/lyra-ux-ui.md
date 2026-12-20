@@ -60,11 +60,32 @@ Updates, Ask, Explore, Account hub) and the ticker page at 375 light and dark an
 their renders. The watch points are rows with `text-sm` figures beside a symbol. Any row that breaks
 gets its own fix in the same PR, listed.
 
+## Added by ruling (Lyra-comms, 20 Dec)
+
+- The default `OfferCard` head takes the renders' 1.4 line height on its title and its line
+  (home.html / updates.html `.top2`): `leading-[1.4]` on both, so the 16px title sits on 22.4px and
+  the 14px line on 19.6px. It ships in this plan's PR, not a separate one. The `large` head keeps
+  telegram-connect.html's 1.15 on its title. `StatusCard`'s default head is the same drawing
+  (home.html "Telegram, connected"), so it takes the same 1.4 in the same PR.
+- `HeadlineFigure` figures (asked 20 Dec from Lyra-check-a's #1294 review: "mono, the renders draw
+  them in the system sans"). Checked: they already paint in the system sans. Since 13 Dec (#925,
+  v0.255.0) `tailwind.config.ts` maps `font-mono` to the same Apple system stack as `font-sans`, and
+  `globals.css` uses the class only to turn on tabular numerals, which the renders also set
+  (`font-variant-numeric: tabular-nums` on the body). Only `pre` code blocks get a typewriter face.
+  The figure's size, weight 700, line height 1.1 and -0.02em tracking match `.fig .big`. So no paint
+  change here. Renaming the class would touch 495 uses in 139 files for no visible change; not
+  proposed.
+  If a screen shows a typewriter figure, it is not drawing through the kit, and a 375 walk would
+  name it.
+- Updates' visible "Example" label on its Telegram sample stays: samples are labelled, so it is a
+  deliberate difference from telegram-connect.html, not a gap.
+
 ## Not in this plan
 
 - Spacing on the 15px root (`px-4` paints 15px against the renders' 16, `gap-3` 11.25px against 12).
   New kit pieces use pixel values; screens fix theirs in their own exact passes.
-- Line height 1.5 against the renders' 1.4 (reported 15 Dec) stays a separate ruling.
+- Line height 1.5 against the renders' 1.4 elsewhere in the kit (reported 15 Dec) stays a separate
+  ruling. The one exception is below.
 
 ## Asked of Lyra-comms
 
