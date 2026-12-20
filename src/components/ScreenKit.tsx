@@ -777,6 +777,7 @@ export function Notice({
   facts,
   kind = 'info',
   icon: Icon,
+  link,
 }: {
   headline: string;
   lines?: string[];
@@ -784,9 +785,28 @@ export function Notice({
   kind?: keyof typeof NOTICE;
   /** The small 20px icon at the start, as the renders draw it (a clock for dated research, a flask for examples). */
   icon?: LucideIcon;
+  /**
+   * One place to go, as the notice's last line at 12px (desk-plan.html: "Your money, in setup"). Blue
+   * and underlined, as the source line's link is, and 44px to tap without moving the line.
+   */
+  link?: { label: string; href: string };
 }) {
   const role = kind === 'trouble' ? 'alert' : 'status';
-  const words = <Sentences headline={headline} lines={lines} facts={facts} headlineClassName="text-body text-ink" />;
+  const words = (
+    <>
+      <Sentences headline={headline} lines={lines} facts={facts} headlineClassName="text-body text-ink" />
+      {link ? (
+        <>
+          {' '}
+          <span className="mt-1 block text-xs">
+            <Link href={link.href} className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
+              {link.label}
+            </Link>
+          </span>
+        </>
+      ) : null}
+    </>
+  );
   if (!Icon) {
     return (
       <p role={role} className={`rounded-card px-[16px] py-[12px] text-sub text-ink-2 ${NOTICE[kind]}`}>

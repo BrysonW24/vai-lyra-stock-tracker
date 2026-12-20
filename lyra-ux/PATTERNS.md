@@ -127,6 +127,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   the back arrow and the mark; `onBack` is a back button for a step inside one page. `TextField` is a
   48px box: a 1.5px blue border in a 4px blue-tint ring on focus, a 1.5px red border with an error.
   `Notice` sets its first line at 16px, the rest at 14px in ink-2 and dates at 12px, on card corners.
+  `Notice link` ends it with one place to go on its own 12px line (desk-plan.html's "Your money, in
+  setup"), blue and underlined like the source line's link, 44px to tap without moving the line.
   These use the kit's pixel sizes (`text-body`, `rounded-control`...), because the 15px root puts
   rem sizes a pixel or two under the renders.
 - Where the code differs from those renders on purpose: the error line under a box stays
@@ -149,7 +151,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   line by spaces as the Watchlist render does, and `factsTag` ends it with a tag; Saved keeps the
   middle dot, the default. A figure that moved is semibold, as the renders draw .up and .down.
   `OpeningRow icon` puts a tile before the name and `chevron="right"` draws Portfolio's right mark,
-  turned down while open; Updates keeps the down mark. `TextField compact` is the 44px add-row box
+  turned down while open; Updates keeps the down mark. Rows given the same `openGroup` open one at a
+  time (the details element's own `name`, so no script runs), as a list of questions does. `TextField compact` is the 44px add-row box
   with what is typed in semibold, `hideLabel` keeps the label for screen readers only, `below`
   anchors a suggestion list under the box, and `input` passes the list's keys and ARIA through.
 - The token pass (15 Dec, against all 100 renders): `rounded-panel` and `rounded-cell` are the
