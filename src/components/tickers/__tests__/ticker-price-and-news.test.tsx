@@ -101,6 +101,19 @@ describe('the News card', () => {
     expect(within(rows[1]!).queryByRole('link')).toBeNull();
   });
 
+  it('links a story only by a real web address: any other stored value leaves a plain row', () => {
+    const news = [
+      story('a', '2026-12-14T08:41:00Z', { sourceUrl: 'javascript:alert(1)' }),
+      story('b', '2026-12-13T10:00:00Z', { sourceUrl: 'ftp://files.example.com/story' }),
+      story('c', '2026-12-12T10:00:00Z', { sourceUrl: 'not an address' }),
+    ];
+    render(<TickerNews signal={signal} news={news} newsSource="live" pageMode="supabase" />);
+    const rows = within(screen.getByRole('region', { name: 'News' })).getAllByRole('listitem');
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(within(row).queryByRole('link')).toBeNull();
+    expect(document.querySelector('a[href^="javascript:"]')).toBeNull();
+  });
+
   it('is not drawn when nothing is tagged for the name, or a live page has only sample stories', () => {
     const { container } = render(<TickerNews signal={signal} news={[story('other', '2026-12-14T09:00:00Z', { tickers: ['AMD'] })]} newsSource="live" pageMode="supabase" />);
     expect(container.innerHTML).toBe('');

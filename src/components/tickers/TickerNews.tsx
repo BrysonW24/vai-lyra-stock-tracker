@@ -1,6 +1,7 @@
 import { DataMark } from '@/components/phone/DataLabel';
 import { CardLoadFailure } from '@/components/CardErrorBoundary';
 import { HeadlineRow, ListCard } from '@/components/ScreenKit';
+import { safeSourceUrl } from '@/components/SourceLink';
 import type { TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
 import { relativeTime } from '@/lib/format';
 
@@ -35,25 +36,29 @@ export function TickerNews({ signal, news, newsSource, pageMode }: TickerIntelPr
   return (
     <div data-testid="ticker-news">
       <ListCard title="News">
-        {stories.map((story) => (
-          <HeadlineRow
-            key={story.id}
-            title={story.headline}
-            meta={
-              <>
-                {story.sourceName} · {relativeTime(story.publishedAt)}
-                {sample ? (
-                  <>
-                    {' '}
-                    <DataMark kind="sample" />
-                  </>
-                ) : null}
-              </>
-            }
-            href={story.sourceUrl}
-            external={Boolean(story.sourceUrl)}
-          />
-        ))}
+        {stories.map((story) => {
+          // Only a real web address is linked: a stored value that is not http(s) leaves a plain row.
+          const link = safeSourceUrl(story.sourceUrl);
+          return (
+            <HeadlineRow
+              key={story.id}
+              title={story.headline}
+              meta={
+                <>
+                  {story.sourceName} · {relativeTime(story.publishedAt)}
+                  {sample ? (
+                    <>
+                      {' '}
+                      <DataMark kind="sample" />
+                    </>
+                  ) : null}
+                </>
+              }
+              href={link ?? undefined}
+              external={Boolean(link)}
+            />
+          );
+        })}
       </ListCard>
     </div>
   );
