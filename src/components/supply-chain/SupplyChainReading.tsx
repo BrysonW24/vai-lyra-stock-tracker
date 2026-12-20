@@ -14,13 +14,14 @@ const READING: { lead: string; lines: string[] }[] = [
     lead: 'Each chain runs from demand down to the bottleneck.',
     lines: [
       'Demand is the end market that pulls the whole chain.',
+      'Tier 1 is the end of the chain nearest demand.',
       'Each tier below it feeds the one above.',
       'The deepest tiers are the inputs that are hardest to replace.',
     ],
   },
   {
     lead: 'Tightness is how hard a link is to replace or to grow, out of 100.',
-    lines: [`Each was set by hand in ${RESEARCH_AS_OF}, from written research.`, 'The tightest link in a chain has its bar in amber.'],
+    lines: [`Each was set by hand in ${RESEARCH_AS_OF}, from written research.`, 'The tightest link in a chain has its bar in amber, and so does any link tied with it.'],
   },
   {
     lead: 'Each company is marked by how it is exposed.',

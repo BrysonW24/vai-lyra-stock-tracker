@@ -6,21 +6,29 @@ import { getNode, getNodesForTheme, getTheme, getThemeCompanies, type SupplyChai
  * unknown link) and the screen both read it. The tightness is the written research's own number.
  */
 
-/** One link of a chain, with the words its row and its page show. */
-export type ChainLink = { node: SupplyChainNode; tier: string; tightest: boolean };
+/** One link of a chain, with the words its row and its page show. `tied`: another link shares its top score. */
+export type ChainLink = { node: SupplyChainNode; tier: string; tightest: boolean; tied: boolean };
 
-/** The first layer is the demand that pulls the chain; each layer under it is "Tier N", counted from the top. */
+/**
+ * Every link is "Tier N", counted from the end nearest demand: Tier 1 is that end, as How it works says. No
+ * tier is called Demand: most chains' first layer is not the demand itself (Foundries, Rare earth producers,
+ * Launch providers).
+ */
 export function tierWord(index: number): string {
-  return index === 0 ? 'Demand' : `Tier ${index + 1}`;
+  return `Tier ${index + 1}`;
 }
 
-/** Every link of a theme's chain, demand first. A tier can hold several links, and each is listed. */
+/** Every link of a theme's chain, Tier 1 first. A tier can hold several links, and each is listed. */
 export function chainOf(slug: string): ChainLink[] {
   const nodes = getNodesForTheme(slug);
   const layers = [...new Set(nodes.map((node) => node.layer))].sort((a, b) => a - b);
-  // The first of the highest is the tightest, so a tie always marks the same link.
-  const tightest = nodes.reduce<SupplyChainNode | undefined>((best, node) => (!best || node.bottleneck > best.bottleneck ? node : best), undefined);
-  return nodes.map((node) => ({ node, tier: tierWord(layers.indexOf(node.layer)), tightest: node.id === tightest?.id }));
+  // Every link at the top score is the tightest: a tie marks each of them (Defence has two at 85).
+  const top = Math.max(...nodes.map((node) => node.bottleneck));
+  const tied = nodes.filter((node) => node.bottleneck === top).length > 1;
+  return nodes.map((node) => {
+    const tightest = node.bottleneck === top;
+    return { node, tier: tierWord(layers.indexOf(node.layer)), tightest, tied: tightest && tied };
+  });
 }
 
 /** An opened link: the link, its theme and the companies at it. Undefined for an id no chain has. */

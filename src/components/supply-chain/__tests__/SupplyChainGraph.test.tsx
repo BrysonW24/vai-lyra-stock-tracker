@@ -30,9 +30,9 @@ const sub = () => screen.getByRole('heading', { level: 1 }).nextElementSibling?.
 describe('a theme\'s chain, as explore-supply-chain.html draws it', () => {
   it('heads the screen with the theme, says the research is written, and puts the tightest link in its card', () => {
     render(<SupplyChainGraph />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Supply Chain');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Who supplies whom');
     expect(sub()).toBe(plainThemeName(first.name));
-    expect(screen.getByText('Sample research.')).toBeTruthy();
+    expect(screen.getByText('Written research.')).toBeTruthy();
     expect(screen.getByText('Written June 2026.')).toBeTruthy();
     const tightest = chainOf(first.slug).find((link) => link.tightest)!;
     expect(screen.getByText('Tightest link')).toBeTruthy();
@@ -45,7 +45,7 @@ describe('a theme\'s chain, as explore-supply-chain.html draws it', () => {
     const rows = within(screen.getByRole('region', { name: 'Links in this chain' })).getAllByRole('link');
     expect(rows).toHaveLength(nodes.length);
     expect(rows.map((row) => row.getAttribute('href'))).toEqual(nodes.map((node) => `/supply-chain/${node.id}`));
-    expect(rows[0].textContent).toContain('Demand');
+    expect(rows[0].textContent).toContain('Tier 1');
     expect(container.querySelectorAll('.bg-accent')).toHaveLength(1);
     const hot = chainOf(first.slug).find((link) => link.tightest)!;
     expect(container.querySelector('.bg-accent')!.closest('a')!.getAttribute('href')).toBe(`/supply-chain/${hot.node.id}`);
@@ -75,8 +75,27 @@ describe('a theme\'s chain, as explore-supply-chain.html draws it', () => {
     expect(new Set(words).size).toBeLessThan(words.length);
   });
 
-  it('calls the first tier Demand and counts the rest from the top', () => {
-    expect([0, 1, 5].map(tierWord)).toEqual(['Demand', 'Tier 2', 'Tier 6']);
+  it('counts every tier from the end nearest demand, Tier 1 first, and calls none of them Demand', () => {
+    // Most chains' first layer is not demand itself: Foundries, Rare earth producers, Launch providers.
+    expect([0, 1, 5].map(tierWord)).toEqual(['Tier 1', 'Tier 2', 'Tier 6']);
+  });
+
+  it('marks every link tied at the top: each bar amber, both named on the card, and each opened link says it is tied', () => {
+    const tied = chainOf('defence-drones').filter((link) => link.tightest);
+    expect(tied.map((link) => link.node.name).sort()).toEqual(['Defence critical materials', 'Munitions and solid rocket motors']);
+    expect(tied.every((link) => link.tied && link.node.bottleneck === 85)).toBe(true);
+    const chain = render(<SupplyChainGraph initialSlug="defence-drones" />);
+    expect(chain.container.querySelectorAll('.bg-accent')).toHaveLength(2);
+    expect(screen.getByText('Tightest links')).toBeTruthy();
+    expect(screen.getByText(`Tied: ${tied[0].node.name}, ${tied[1].node.name} · out of 100`)).toBeTruthy();
+    chain.unmount();
+    for (const link of tied) {
+      const opened = render(<SupplyChainLink id={link.node.id} />);
+      expect(screen.getByText('Out of 100 · tied tightest in this chain')).toBeTruthy();
+      opened.unmount();
+    }
+    // A chain with one tightest link still names it alone.
+    expect(chainOf('agi-infrastructure').filter((link) => link.tightest).map((link) => link.tied)).toEqual([false]);
   });
 });
 

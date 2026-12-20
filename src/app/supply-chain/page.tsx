@@ -2,7 +2,7 @@ import { AppShell } from '@/components/AppShell';
 import { SupplyChainGraph } from '@/components/supply-chain/SupplyChainGraph';
 import { getDashboardData } from '@/lib/data';
 
-export const metadata = { title: 'Supply Chain' };
+export const metadata = { title: 'Who supplies whom' };
 
 /**
  * explore-supply-chain.html: a theme's chain from demand down to the bottleneck. A link can name the

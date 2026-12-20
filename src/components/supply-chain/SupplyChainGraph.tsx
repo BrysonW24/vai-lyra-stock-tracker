@@ -7,15 +7,22 @@ import { Sentences } from '@/components/Sentences';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { plainThemeName, themeChipLabel } from '@/lib/small-caps-view';
 import { getThemes, type ExposureType } from '@/lib/world-radar';
-import { asSentence, chainHref, chainOf, linkHref, linkPage, readingHref } from './chain';
+import { asSentence, chainHref, chainOf, linkHref, linkPage, readingHref, type ChainLink } from './chain';
 
 const EXPOSURE_WORD: Record<ExposureType, string> = { direct: 'Direct', supplier: 'Supplier', 'second-order': 'Second-order' };
 const CARD = 'terminal-panel rounded-panel p-[16px]';
 const SOURCE = 'Written research, not a live feed';
 
+/** The card's line under the score: the tightest link's name; links tied at the top are each named, or counted past two. */
+function tightestLine(links: ChainLink[]): string {
+  if (links.length === 1) return `${links[0].node.name} · out of 100`;
+  const tied = links.length === 2 ? links.map((link) => link.node.name).join(', ') : `${links.length} links`;
+  return `Tied: ${tied} · out of 100`;
+}
+
 /** The notice under every head of the chain: the research is written, and when. */
 function WrittenNotice() {
-  return <Notice kind="caution" headline="Sample research." lines={[`Written ${RESEARCH_AS_OF}.`]} />;
+  return <Notice kind="caution" headline="Written research." lines={[`Written ${RESEARCH_AS_OF}.`]} />;
 }
 
 /**
@@ -30,7 +37,7 @@ export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {})
   if (!theme) return null;
 
   const chain = chainOf(theme.slug);
-  const tightest = chain.find((link) => link.tightest);
+  const tightest = chain.filter((link) => link.tightest);
   const pick = (next: string) => {
     setSlug(next);
     // The address follows the chip, so Back from an opened link returns to this theme.
@@ -39,15 +46,15 @@ export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {})
 
   return (
     <div className="space-y-[12px]">
-      <PageHeader title="Supply Chain" sub={plainThemeName(theme.name)} backFallback="/" />
+      <PageHeader title="Who supplies whom" sub={plainThemeName(theme.name)} backFallback="/" />
       <WrittenNotice />
       {/* All eleven themes in one row that scrolls sideways, as /themes keeps its chips. */}
       <div className="no-scrollbar min-w-0 overflow-x-auto pb-1 [&>div]:flex-nowrap [&_button]:shrink-0 [&_button]:whitespace-nowrap">
         <Chips label="Choose a theme" options={themes.map((t) => ({ value: t.slug, label: themeChipLabel(t.slug, t.name) }))} value={theme.slug} onChange={pick} />
       </div>
-      {tightest ? (
+      {tightest.length > 0 ? (
         <div className={CARD}>
-          <HeadlineFigure label="Tightest link" value={String(tightest.node.bottleneck)} note={`${tightest.node.name} · out of 100`} />
+          <HeadlineFigure label={tightest.length > 1 ? 'Tightest links' : 'Tightest link'} value={String(tightest[0].node.bottleneck)} note={tightestLine(tightest)} />
         </div>
       ) : null}
       <GroupLabel>From demand down to the bottleneck</GroupLabel>
@@ -84,7 +91,7 @@ export function SupplyChainLink({ id }: { id: string }) {
       <PageHeader title={link.node.name} sub={`${plainThemeName(theme.name)} · ${link.tier}`} backFallback={chainHref(theme.slug)} />
       <WrittenNotice />
       <div className={CARD}>
-        <HeadlineFigure label="Tightness" value={String(link.node.bottleneck)} note={link.tightest ? 'Out of 100 · the tightest link in this chain' : 'Out of 100'} />
+        <HeadlineFigure label="Tightness" value={String(link.node.bottleneck)} note={link.tightest ? `Out of 100 · ${link.tied ? 'tied tightest in this chain' : 'the tightest link in this chain'}` : 'Out of 100'} />
       </div>
       {companies.length > 0 ? (
         <>

@@ -220,7 +220,7 @@ describe('/small-caps/<symbol>', () => {
 
 describe('/supply-chain?theme=', () => {
   it('opens on the theme a link names, and on the first theme otherwise', () => {
-    // The head names the theme under "Supply Chain"; its thesis is behind How it works.
+    // The head names the theme under "Who supplies whom"; its thesis is behind How it works.
     const sub = () => screen.getByRole('heading', { level: 1 }).nextElementSibling?.textContent;
     render(<SupplyChainGraph initialSlug="power-grid" />);
     expect(sub()).toBe(plainThemeName(getTheme('power-grid')!.name));
