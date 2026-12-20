@@ -43,7 +43,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   '/track-record': 'How past signals did',
   '/calculators': 'Calculators',
   '/education': 'Guides',
-  '/settings': 'Settings',
+  '/settings': 'Scan list',
   '/saved': 'Saved',
   '/whats-new': "What's New",
   '/tickers': 'Ticker detail',
