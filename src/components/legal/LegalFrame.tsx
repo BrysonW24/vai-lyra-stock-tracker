@@ -19,9 +19,9 @@ export function legalSectionId(title: string): string {
     .replace(/^-|-$/g, '');
 }
 
-// Rows are 44px everywhere. The coarse-pointer class says the same thing in the form the tap-target
-// tests read for links inside a list.
-const ROW = 'flex min-h-11 [@media(pointer:coarse)]:min-h-11 items-center justify-between gap-3 py-1.5 text-sm font-semibold text-ink transition hover:bg-panel';
+// As legal-page.html's .rows: 52px rows at every width, the name 16px semibold (by pixels: on the 15px
+// root, `text-base` paints 15px). A long heading wraps rather than losing words to an ellipsis.
+const ROW = 'flex min-h-[52px] items-center justify-between gap-3 py-1.5 text-[16px] font-semibold leading-6 text-ink transition hover:bg-panel';
 
 type SectionProps = { title: string; children: ReactNode };
 
@@ -84,7 +84,8 @@ export function LegalFrame({
 
   const contents = (
     <nav aria-label="On this page" className="terminal-panel rounded-panel px-4">
-      <h2 className={`-mx-4 px-[16px] pb-[4px] pt-[12px] ${kitLabelClass}`}>On this page</h2>
+      {/* The card's own title, as the render draws it (.card>h2: 16px, 650): ListCard's title look. */}
+      <h2 className="-mx-4 px-[16px] pb-[4px] pt-[12px] text-body font-[650] text-ink">On this page</h2>
       <ul>
         {headings.map((heading) => (
           <li key={heading} className="border-b border-line last:border-b-0">
