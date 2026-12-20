@@ -4,7 +4,7 @@ import { getDashboardData } from '@/lib/data';
 import { loadEmergingWinnerQueue, queueForLab } from '@/lib/emerging-winner/load';
 
 export const metadata = {
-  title: 'AI models',
+  title: 'Model Lab',
   description:
     "Lyra's model catalogue - every model with its honest stage and provenance. The deterministic engine decides; models inform. Research, not advice.",
 };
