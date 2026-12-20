@@ -11,8 +11,9 @@ import type { SetupStatus } from '@/lib/setup-status';
 
 let configured = true;
 const replace = vi.fn();
+const push = vi.fn();
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace }) }));
 vi.mock('@/lib/supabase/client', () => ({
   isSupabaseConfigured: () => configured,
   createSupabaseBrowserClient: () => ({ auth: { updateUser: async () => ({ error: null }) } }),
@@ -45,6 +46,7 @@ beforeEach(() => {
   configured = true;
   calls = [];
   replace.mockClear();
+  push.mockClear();
   window.history.replaceState(null, '', '/onboarding');
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
@@ -93,6 +95,15 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     render(<OnboardingPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Skip setup' }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+  });
+
+  it('on Solo, "Skip setup" is one tap deeper: Back leads to the welcome page and its "Look around first"', async () => {
+    configured = false;
+    render(<OnboardingPage />);
+    await screen.findByRole('radio', { name: /New to this/ });
+    expect(screen.queryByRole('button', { name: 'Skip setup' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(push).toHaveBeenCalledWith('/welcome');
   });
 
   it('is nine short questions, each with Skip, and skipping the last lands home', async () => {
