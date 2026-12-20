@@ -99,5 +99,17 @@ export function sharedCloseDay(prices: readonly PriceStamp[], now: Date = new Da
   return days.size === 1 && day ? day : null;
 }
 
+/**
+ * As priceAsOf, but a finished session's price is dated by its bar's own exchange day where the read
+ * knows it. The stamp can be when Lyra read the prices, which can fall on a weekend or before the
+ * open; the bar's day cannot, so a price is never called a Sunday's close. A session still open keeps
+ * the stamp's time.
+ */
+export function barPriceAsOf(price: PriceStamp, now: Date = new Date()): PriceAsOf | null {
+  if (!price.priceDay || price.priceFinal === false) return priceAsOf(price.stamp, price.symbol, now);
+  const stale = priceAsOf(`${price.priceDay}T12:00:00Z`, price.symbol, now)?.stale ?? false;
+  return { label: `close, ${dayInWords(price.priceDay)}`, stale };
+}
+
 /** The source line's words for prices that share one close. */
 export const lastCloseWords = (day: string) => `Prices at the last close, ${day}`;

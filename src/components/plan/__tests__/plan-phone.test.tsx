@@ -109,6 +109,42 @@ describe('the plan, in plain words', () => {
   });
 });
 
+describe('figures that agree with the page (20 Dec walk)', () => {
+  it('names only the half of reward to risk that is missing', () => {
+    card();
+    pick();
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '400' } });
+    expect(valueOf('Reward to risk')).toBe('Add a target');
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/^Hope to sell at/), { target: { value: '460' } });
+    expect(valueOf('Reward to risk')).toBe('Add a stop');
+  });
+
+  it('dates a price read on Sunday by the close it is from, Friday', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-20T11:24:00Z'));
+    try {
+      const read: PlanSymbolContext = { symbol: 'NVDA', name: 'Nvidia', close: 200, status: 'strong_setup', outcome, provenance: 'illustrative', lastUpdated: '2026-12-20T11:24:00Z', priceDay: '2026-12-18', priceFinal: true };
+      card({ symbols: [read, ...names('illustrative').filter((name) => name.symbol !== 'NVDA')] });
+      pick('NVDA');
+      const line = screen.getByRole('button', { name: /Change ticker/ }).textContent ?? '';
+      expect(line).toContain('close, Fri 18 Dec');
+      expect(line).not.toMatch(/Sun|stale/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says the over-invested warning counts what is already held, not this plan alone', () => {
+    card({ openPositionsValue: 9000 });
+    pick();
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '380' } });
+    // 2 shares at $420 is 8.4% of $10,000; with $9,000 already held the book passes 80%.
+    expect(screen.getByText('Over 80% invested, counting what you hold')).toBeTruthy();
+    expect(screen.queryByText(/Most of your account/)).toBeNull();
+  });
+});
+
 describe('expected return', () => {
   it('prints no figure from a placeholder basis, and points to the measured record', () => {
     card();
