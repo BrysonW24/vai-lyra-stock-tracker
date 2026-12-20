@@ -4,6 +4,9 @@
  * arrow on the title's row, not a separate "Account" pill above it. Each page has one link to /account.
  */
 import type { ReactElement } from 'react';
+import { readdirSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { AccountHub } from '@/components/account/AccountHub';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { AccountSettings } from '@/components/AccountSettings';
@@ -52,5 +55,23 @@ describe('the way back', () => {
     expect(back[0].getAttribute('aria-label')).toBe('Back');
     expect(back[0].parentElement?.querySelector('h1')).toBeTruthy();
     expect(screen.queryByText('Account', { selector: 'a' })).toBeNull();
+  });
+});
+
+describe('every page under /account', () => {
+  const root = join(process.cwd(), 'src/app/account');
+  const folders = readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'page.tsx')))
+    .map((entry) => `/account/${entry.name}`)
+    .sort();
+
+  it('is checked above, so a new page cannot ship without a way back', () => {
+    expect(screens.map(([path]) => path).sort()).toEqual(folders);
+  });
+
+  it('leaves the Account list itself without a back arrow', () => {
+    render(<AccountHub />);
+    expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
+    expect(screen.getAllByRole('link').some((link) => link.getAttribute('href') === '/account')).toBe(false);
   });
 });
