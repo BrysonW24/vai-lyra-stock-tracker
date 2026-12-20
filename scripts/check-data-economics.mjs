@@ -96,7 +96,7 @@ const MONITORED = [
   { table: 'stock_signals', ageColumn: 'created_at', horizonDays: 120, budgetMb: 40, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'signal lifecycle + 90d outcome labeling window' },
   // KEEP: the component_efficacy rebuild that read the full history is retired (row 285). What else
   // needs all of it has not been audited, so check every reader before setting a horizon here.
-  { table: 'stock_signal_scores', ageColumn: 'created_at', horizonDays: null, budgetMb: 60, prunedBy: 'keep', feeds: 'score evidence base - full history kept until its readers are audited' },
+  { table: 'stock_signal_scores', ageColumn: 'created_at', horizonDays: 30, budgetMb: 60, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_SCORES_NEWS is set)', feeds: 'nothing on main (audited 2026-12-18: writer only, no view, function or foreign key) - a month kept for a re-audit or signal-quality retune' },
   // Audited: ZERO readers anywhere - write-only archive. 30d kept for incident debugging only.
   { table: 'stock_indicators', ageColumn: 'created_at', horizonDays: 30, budgetMb: 10, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'nothing reads this table (audited 2026-07-18) - debugging archive only' },
   // KEEP: public track record is an ALL-TIME aggregate computed from raw rows - no persisted
@@ -112,6 +112,7 @@ const MONITORED = [
   // Audited: no code reader today (worker computes hype from fresh provider fetches). Budget
   // guard only; ~25 tiny rows/night once migration 049 is applied.
   { table: 'news_items', ageColumn: 'created_at', horizonDays: null, budgetMb: 20, prunedBy: 'none', feeds: 'the Sydney briefings (send-edition.ts reads recent headlines) + future ticker news surfaces' },
+  { table: 'ticker_news_map', ageColumn: 'published_at', horizonDays: 10, budgetMb: 25, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_SCORES_NEWS is set)', feeds: 'ticker tags for the newest 120 headlines (intelligence-live.ts) - 10 days stays past the 7-day news fetch, so a deleted link cannot come straight back' },
   // Capped by migration 112's trigger. The newest 8 are kept whatever their age (a returning user must
   // not be a cold start), so no age horizon is counted here. Gap-miner needs only 30d.
   { table: 'chat_turns', ageColumn: 'created_at', horizonDays: null, budgetMb: 10, prunedBy: 'trigger (migration 112)', feeds: 'copilot cross-session memory + gap-miner 30d; 200 turns and 90 days per reader, newest 8 kept (consent-gated)' },

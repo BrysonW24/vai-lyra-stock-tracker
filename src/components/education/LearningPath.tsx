@@ -23,12 +23,15 @@ interface Topic {
   example: string;
 }
 
+/** The beginner path's six steps are the six lessons of Lyra itself: their titles come from the lessons, one source. */
+const BEGINNER_LESSONS = getTrack('lyra-itself')!.lessons;
+
 const PATH: Record<Level, { blurb: string; topics: Topic[] }> = {
   beginner: {
     blurb: 'The few ideas that make everything else click. No jargon.',
     topics: [
       {
-        t: 'What a share actually is',
+        t: BEGINNER_LESSONS[0]!.title,
         summary: 'Owning a tiny slice of a real business.',
         def: 'A share is a unit of ownership in a company - own one and you own a fraction of its assets and future profits.',
         why: 'Over time a share tends to follow how the business does, so you are backing a real company, not just a number on a screen.',
@@ -36,7 +39,7 @@ const PATH: Record<Level, { blurb: string; topics: Topic[] }> = {
         example: 'Buying NVDA means owning a sliver of Nvidia - your slice rises and falls with the business and its momentum.',
       },
       {
-        t: 'Price vs momentum',
+        t: BEGINNER_LESSONS[1]!.title,
         summary: 'Price is now; momentum is the change.',
         def: 'Price is what a share costs right now. Momentum is the rate and direction of change - speeding up or slowing down.',
         why: 'A cheap-looking price can keep falling and a high one can keep rising. Momentum tells you which way the energy is flowing.',
@@ -44,7 +47,7 @@ const PATH: Record<Level, { blurb: string; topics: Topic[] }> = {
         example: 'A stock down 20% but turning up is very different from one still falling - the score captures that difference.',
       },
       {
-        t: 'RSI in plain words',
+        t: BEGINNER_LESSONS[2]!.title,
         summary: 'A 0-100 gauge of buying vs selling pressure.',
         def: 'Relative Strength Index compares recent gains to recent losses over 14 periods, scaled 0-100.',
         why: 'It shows whether a stock has been bought hard (high, can run hot) or sold hard (low, can be due a bounce) - and which way it is turning.',
@@ -52,7 +55,7 @@ const PATH: Record<Level, { blurb: string; topics: Topic[] }> = {
         example: 'RSI 43 with an up arrow = sold off but recovering. RSI 78 = run hot, risky to chase.',
       },
       {
-        t: 'MACD in plain words',
+        t: BEGINNER_LESSONS[3]!.title,
         summary: 'Is selling pressure starting to ease?',
         def: 'MACD compares a faster and a slower average of price; the histogram shows the gap between them.',
         why: 'When the histogram shrinks toward zero and turns up, downward pressure is fading - often an early sign of a turn.',
@@ -60,7 +63,7 @@ const PATH: Record<Level, { blurb: string; topics: Topic[] }> = {
         example: 'A histogram at -1.9 but rising is improving; flat or falling is not yet confirming.',
       },
       {
-        t: 'Risk comes first',
+        t: BEGINNER_LESSONS[4]!.title,
         summary: 'Decide your exit before you ever enter.',
         def: 'Risk management means sizing positions and setting an exit so a single trade can never hurt you badly.',
         why: 'You will be wrong often; survival comes from small planned losses and letting winners run - not from being right every time.',
@@ -68,7 +71,7 @@ const PATH: Record<Level, { blurb: string; topics: Topic[] }> = {
         example: 'Risking a fixed small amount per trade means ten wrong calls in a row still leaves you in the game.',
       },
       {
-        t: 'How Lyra helps',
+        t: BEGINNER_LESSONS[5]!.title,
         summary: 'It flags names to review - it never tells you to buy or sell.',
         def: 'Lyra scans the market for momentum patterns (RSI recovering, MACD easing, volume confirming) and scores each setup, surfacing the names worth a closer look.',
         why: 'It does the watching so you do not have to stare at charts all day - but the decision, and the risk, always stay yours.',
