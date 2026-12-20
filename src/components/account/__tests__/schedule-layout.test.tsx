@@ -44,7 +44,8 @@ describe('Message times layout', () => {
     expect(Boolean(screen.queryByLabelText('Until'))).toBe(!on);
   });
 
-  // Lyra-comms, 17 Dec: name the saved Until time, not "morning", and say the scheduled reads still come.
+  // Lyra-comms, 17 Dec: name the saved Until time, not "morning". The line that scheduled summaries still
+  // arrive is for an account only (see SchedulePicker.test.tsx); Solo sends nothing.
   it('says alerts wait until the saved Until time, and in Solo does not claim summaries arrive', async () => {
     render(<SchedulePicker />);
     const quiet = await screen.findByRole('switch', { name: 'Quiet hours' });
