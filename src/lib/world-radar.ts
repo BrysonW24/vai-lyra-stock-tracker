@@ -92,6 +92,8 @@ export interface ThemeCompany {
   sizeBucket: SizeBucket;
   exposure: ExposureType;
   whyItMatters: string;
+  /** A few words on what the company does, taken from its own research text (the row's second line). Absent: the row falls back to the supply-chain link it sits on first. */
+  whatItDoes?: string;
   /** 0-100: real contracts / revenue / capacity / government support on record. */
   evidence: number;
   evidenceSummary: string;

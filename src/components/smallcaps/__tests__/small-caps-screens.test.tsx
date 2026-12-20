@@ -23,7 +23,7 @@ import { getDashboardData } from '@/lib/data';
 import { demoDashboardData } from '@/lib/demo-data';
 import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
 import { buildSmallCapDetail, buildSmallCapsView, plainThemeName, type SmallCapRow } from '@/lib/small-caps-view';
-import { getTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
+import { THEME_COMPANIES, getTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
 import type { SignalRow } from '@/types/scanner';
 
 afterEach(() => {
@@ -104,9 +104,9 @@ describe('the small company research, picked out for the screens', () => {
     expect(sub('LAC')).toBe('Exploration and pre-production development');
     expect(sub('NB')).toBe('Exploration and pre-production development');
     expect(sub('RDW')).toBe('Satellite manufacturers');
-    // No value-chain step describes a sidewalk delivery robot or a space station: the theme's own plain name.
-    expect(sub('SERV')).toBe('Robotics and automation');
-    expect(sub('VOYG')).toBe('Space economy');
+    // No value-chain step describes a sidewalk delivery robot or a space station: the research's own words say it.
+    expect(sub('SERV')).toBe('Sidewalk delivery robots for Uber Eats');
+    expect(sub('VOYG')).toBe('Commercial space station (Starlab) and defence technology');
   });
 
   it('writes theme names in plain words', () => {
@@ -225,5 +225,21 @@ describe('/supply-chain?theme=', () => {
     cleanup();
     render(<SupplyChainGraph initialSlug="no-such-theme" />);
     expect(screen.getByText(getThemes()[0].thesis)).toBeTruthy();
+  });
+});
+
+describe('what a company does comes from its own research words', () => {
+  it('keeps VOYG on the defence payloads step, and says what it does in its own words rather than its first node', () => {
+    const voyg = THEME_COMPANIES.find((company) => company.symbol === 'VOYG')!;
+    expect(voyg.nodes).toEqual(['space-defence-payloads']);
+    expect(voyg.whatItDoes).toBe('Commercial space station (Starlab) and defence technology');
+    expect(voyg.whyItMatters).toContain('Starlab');
+    const row = buildSmallCapsView([]).rows.find((entry) => entry.symbol === 'VOYG');
+    expect(row?.sub).toBe(voyg.whatItDoes);
+  });
+
+  it('falls back to the value-chain step where a company has no words of its own', () => {
+    const rklb = THEME_COMPANIES.find((company) => company.symbol === 'RKLB')!;
+    expect(rklb.whatItDoes).toBeUndefined();
   });
 });
