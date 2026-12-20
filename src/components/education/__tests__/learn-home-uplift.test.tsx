@@ -44,14 +44,15 @@ async function open(search: Record<string, string> = {}) {
 describe('/education', () => {
   it('opens on the lesson, with the Glossary and All topics as rows to their own pages', async () => {
     await open();
-    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Guides']);
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Learn']);
     const lookUp = screen.getByRole('region', { name: 'Look something up' });
     const glossary = within(lookUp).getByRole('link', { name: /Glossary/ });
     expect(glossary.getAttribute('href')).toBe('/education/glossary');
     expect(glossary.textContent).toContain(`${GLOSSARY_TERM_COUNT} terms`);
     const topics = within(lookUp).getByRole('link', { name: /All topics/ });
     expect(topics.getAttribute('href')).toBe('/education/topics');
-    expect(topics.textContent).toContain(`${EDUCATION_MODULES.length} topics`);
+    // The count at the end of the row, as drawn: "All topics  21".
+    expect(topics.textContent).toBe(`All topics${EDUCATION_MODULES.length}`);
   });
 
   it('sends an older link that names a topic to that topic\'s page', async () => {
@@ -62,7 +63,7 @@ describe('/education', () => {
   it('stays on Learn for a name that is not a topic', async () => {
     await open({ module: 'not-a-topic' });
     expect(redirect).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Guides']);
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Learn']);
   });
 
   it('sends an older link to #glossary to the glossary page when followed later, through the router', async () => {

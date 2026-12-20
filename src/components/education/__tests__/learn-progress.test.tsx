@@ -22,7 +22,7 @@ vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined })
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 
 import { LessonPlayer } from '@/components/education/LessonPlayer';
-import { ProgressScreen, TrackLessons, TracksCard } from '@/components/education/LearnProgressViews';
+import { ProgressScreen, TodayCard, TrackLessons, TracksCard } from '@/components/education/LearnProgressViews';
 import { LearningPath } from '@/components/education/LearningPath';
 import { CLEAR_LOCAL_REMOVES, buildLocalCopy, clearAllLocalData } from '@/lib/account';
 import { LEARN_PROGRESS_KEY, loadLearnProgress, localDay, markLessonDone, nextLesson, thisWeek } from '@/lib/learn-progress';
@@ -88,6 +88,7 @@ describe('the one write', () => {
   it('does not happen when a page that reads progress opens', async () => {
     render(
       <>
+        <TodayCard />
         <TracksCard />
         <TrackLessons track={track} />
         <ProgressScreen />
@@ -116,10 +117,12 @@ describe('what reads it', () => {
 
   it('Learn\'s today\'s lesson is the next one not done', async () => {
     seed({ 'lyra-itself/1': '2026-12-16' });
-    render(<LearningPath />);
-    expect((await screen.findByRole('link', { name: 'Start lesson 2' })).getAttribute('href')).toBe('/education/lesson/lyra-itself/2');
-    // Today's lesson and its step on the path, under the one name.
-    expect(screen.getAllByText('Price and momentum')).toHaveLength(2);
+    render(<TodayCard />);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Price and momentum'));
+    expect(screen.getByRole('link', { name: "Start today's lesson" }).getAttribute('href')).toBe('/education/lesson/lyra-itself/2');
+    // Where it sits in its track, under the one name: the journey says it in words.
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Lyra itself: one lesson done, lesson two is next, four to come');
+    expect(screen.getByText('Lyra itself · lesson 2 of 6')).toBeTruthy();
   });
 
   it('Your progress starts gently, says where it is kept, and has no switches', async () => {
@@ -173,7 +176,6 @@ describe('clearing progress', () => {
 describe('one name for each lesson', () => {
   it('the beginner path calls its six steps by their lessons\' titles', async () => {
     render(<LearningPath />);
-    await screen.findByRole('link', { name: 'Start the first lesson' });
     for (const lesson of track.lessons) expect(screen.getAllByText(lesson.title).length, lesson.title).toBeGreaterThan(0);
     expect(screen.queryByText('What a share actually is')).toBeNull();
     expect(screen.queryByText('Price vs momentum')).toBeNull();
