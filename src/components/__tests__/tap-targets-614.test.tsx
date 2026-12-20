@@ -30,11 +30,17 @@ afterEach(cleanup);
 function reaches44OnTouch(el: Element | null): boolean {
   expect(el).not.toBeNull();
   const classes = Array.from(el!.classList);
-  // A 52px row at every width (the legal pages' lists, as legal-page.html draws them) clears 44 on touch too.
+  // A 52px row at every width (the legal pages' lists, as legal-page.html draws them) clears 44 on touch
+  // too, but only as a row: a box (min-height does nothing on an inline link) with no other min-h class
+  // that could lower it.
+  const row52 =
+    classes.includes('min-h-[52px]') &&
+    classes.some((c) => ['flex', 'inline-flex', 'block', 'inline-block', 'grid'].includes(c)) &&
+    classes.every((c) => c === 'min-h-[52px]' || !/(^|:)min-h-/.test(c));
   return (
     classes.includes('[@media(pointer:coarse)]:min-h-11') ||
     classes.includes('[@media(pointer:coarse)]:py-[calc((44px-1lh)/2)]') ||
-    classes.includes('min-h-[52px]')
+    row52
   );
 }
 
