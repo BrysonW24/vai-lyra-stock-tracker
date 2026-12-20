@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
 import { useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Action, ICON, IconTile, Notice, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, Notice, Tag, TextAction, kitChipClass, kitChipOnClass, type TileGroup } from '@/components/ScreenKit';
 import { useModalDialog } from '@/components/useModalDialog';
 import { Toggle } from '@/components/Toggle';
 
@@ -348,7 +348,7 @@ export function Chips<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(option.value)}
-            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${even ? 'w-24 justify-center' : ''} ${on ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong bg-panel text-ink-2'}`}
+            className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm ${even ? 'w-24 justify-center' : ''} ${on ? kitChipOnClass : kitChipClass}`}
           >
             {option.label}
           </button>
@@ -607,6 +607,25 @@ export function ChoiceList<T extends string>(props: ChoiceListProps<T>) {
         })}
       </ul>
     </fieldset>
+  );
+}
+
+/**
+ * Chips that each open a page, as ticker-more.html draws "Names Lyra scores now": the unpressed chip
+ * (a pill on the panel with the strong line, 14px ink-2, 44px), each one a link. None is pressed: they
+ * are places, not a choice. The list is named by `label`.
+ */
+export function LinkChips({ items, label }: { items: { label: string; href: string }[]; label: string }) {
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-[8px]">
+      {items.map((item) => (
+        <li key={item.href}>
+          <Link href={item.href} className={`inline-flex min-h-11 items-center rounded-full px-[16px] text-sub transition hover:bg-well ${kitChipClass}`}>
+            {item.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
