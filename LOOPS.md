@@ -812,7 +812,7 @@ each AUDITED benefit horizon; 7d write rates
   +--> red: nightly fails, Telegram/Slack page fires
   |
   v
-scripts/prune-old-rows.sql (nightly, after the     off until the founder sets PRUNE_OLD_ROWS
+scripts/prune-old-rows.sql (nightly, after the     under PRUNE_OLD_ROWS, on since 10 Dec 2026
 outcome job) deletes past the section 6            ('dry-run' or 'on'); a check never deletes
 horizons -> tables plateau -> free tier holds (~130 MB bounded
 plateau + ~60 MB/yr learning tables)
@@ -937,7 +937,11 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                          new extremes, momentum turning, 20 session change, divergence from its pair,
                          changes on its newest bar with their record (strict rule: 30+ cases and a
                          two standard error gap, else "no better than usual")
-                         -> current or not (behind, not updating, not read, too short)
+                         -> current or not (behind, not updating, not read, too short); an exchange
+                            none of whose charts traded the session (a two-day close) is held to the
+                            last session it did trade, up to 3 weekdays back, and named in the summary;
+                            past that its charts read "exchange_closed_or_feed_stopped"
+                         -> settle check: yesterday's stored closes against today's fetch, counted
                          -> one summary: counts per class, highs and lows, this week's turns, biggest
                             moves, diverging pairs, quotable changes, what is not current
                        store: new bars only -> indicator_days; the summary -> indicator_summaries
@@ -953,8 +957,10 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                        under 90 current, or no model passes: "No read today", in code's words
 ```
 
-- **Who reads it back:** the next run reads each chart's last stored session, so a bar is written once
-  and its changes are reported once (a US holiday or a late Treasury file does not repeat them).
+- **Who reads it back:** the next run reads each chart's last stored session and its close, so a bar is
+  written once and its changes are reported once (a US holiday or a late Treasury file does not repeat
+  them). The count of stored closes that differ from today's fetch goes in the run's output and the
+  ledger payload, not in the summary the read is handed.
 - **Who reads the summary:** the read step, once a day, and only that day's summary (one left unread by a
   failed run is not read a day late). It writes only the `read_*` columns.
 - **Known open half-loop:** no screen or message reads `read_text` or `indicator_days` yet. The screen

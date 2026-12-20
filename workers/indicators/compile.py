@@ -2,8 +2,11 @@
 series, the last stored session per chart and the clock come in; rows and the summary go out.
 
 A chart is current when its newest bar is no more than its source's usual lag behind the session that
-should have closed by now (one weekday for a market, which also covers a single holiday; two for the RBA's
-tables), and a market price is not repeating itself. A chart's changes are reported once, by the first
+should have closed by now (one weekday for a market; two for the RBA's tables), and a market price is not
+repeating itself. A market that did not trade is not a stale feed: when no chart on an exchange has a bar for the
+session that should have closed, that exchange's session steps back a weekday at a time, up to three, so a
+two-day close (Boxing Day then Christmas, Easter) leaves its charts current. An exchange still empty after three
+steps is named "exchange_closed_or_feed_stopped", so a feed that has really stopped is reported within three weekdays. A chart's changes are reported once, by the first
 run that sees its new bar, and only while it is current. Under 90 current charts there is no read.
 """
 
@@ -20,6 +23,9 @@ Series = list[tuple[str, float]]
 
 MIN_SESSIONS = 60
 ALLOWED_LAG = {"rba": 2}  # weekdays; every other source 1
+MAX_STEPS_BACK = 3  # weekdays an exchange's expected session may step back when none of its charts traded
+CLOSED_OR_STOPPED = "exchange_closed_or_feed_stopped"
+SETTLE_NAMES = 10  # charts named in the settle check's output
 CURRENT_FOR_A_READ = 90
 QUOTED = ("better_than_usual", "worse_than_usual")
 QUOTABLE_LIMIT = 5
@@ -45,6 +51,66 @@ def expected_session(exchange: str | None, contract: dict[str, Any], now: dateti
     while day.weekday() >= 5 or now < closed_at(day, market, zone, settle_minutes):
         day -= timedelta(days=1)
     return day
+
+
+def previous_weekday(day: date) -> date:
+    day -= timedelta(days=1)
+    while day.weekday() >= 5:
+        day -= timedelta(days=1)
+    return day
+
+
+def exchange_sessions(entries: list[dict[str, Any]], built: dict[str, Series | None], contract: dict[str, Any],
+                      now: datetime, settle_minutes: int) -> tuple[dict[str | None, date], dict[str | None, dict[str, str]]]:
+    """The session each exchange's charts are held to, and the exchanges that did not trade it.
+
+    Normally the newest weekday session that should have closed. When no chart on the exchange has a bar for it
+    the exchange was closed (or its feed stopped), so the session steps back a weekday at a time, up to
+    MAX_STEPS_BACK, to the newest one any chart has. A chart that lacks a session its exchange did trade
+    stays behind. Past the cap the session stays where it was and the exchange is named "capped"."""
+    newest: dict[str | None, str] = {}
+    for entry in entries:
+        series = built.get(entry["id"])
+        if series:
+            exchange = entry.get("exchange")
+            newest[exchange] = max(newest.get(exchange, ""), series[-1][0])
+    sessions: dict[str | None, date] = {}
+    closed: dict[str | None, dict[str, str]] = {}
+    for exchange in {entry.get("exchange") for entry in entries}:
+        base = day = expected_session(exchange, contract, now, settle_minutes)
+        sessions[exchange] = base
+        last = newest.get(exchange)
+        if last is None or last >= base.isoformat():
+            continue  # nothing read on this exchange, or its newest bar is the expected session
+        for _ in range(MAX_STEPS_BACK):
+            day = previous_weekday(day)
+            if last >= day.isoformat():
+                sessions[exchange] = day
+                closed[exchange] = {"status": "closed", "last_session": last, "expected": base.isoformat()}
+                break
+        else:
+            closed[exchange] = {"status": "capped", "last_session": last, "expected": base.isoformat()}
+    return sessions, closed
+
+
+def settle_check(entries: list[dict[str, Any]], built: dict[str, Series | None], names: dict[str, str],
+                 stored_closes: dict[str, tuple[str, float]]) -> dict[str, Any]:
+    """Re-read each chart's newest stored session in today's fetch and count the charts whose close now
+    differs from the stored row. A row is written once, so this is how a close that moved after it was
+    stored (a late revision, a provider correction) is seen at all. A chart with no stored row or no
+    comparable bar is not checked."""
+    checked, differs = 0, []
+    for entry in entries:
+        if entry.get("same_as") or entry["id"] not in stored_closes or not built.get(entry["id"]):
+            continue
+        as_of, stored = stored_closes[entry["id"]]
+        fresh = dict(built[entry["id"]]).get(as_of)
+        if fresh is None or stored is None:
+            continue
+        checked += 1
+        if round(fresh, 4) != round(float(stored), 4):
+            differs.append(names[entry["id"]])
+    return {"checked": checked, "differs": len(differs), "charts": sorted(differs)[:SETTLE_NAMES]}
 
 
 def build_series(registry: dict[str, Any], raw: dict[str, Series], members: list[str]) -> dict[str, Series | None]:
@@ -188,26 +254,38 @@ def confirmation(chart_id: str, direction: str, links: dict[str, list[str]], sta
 
 def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[str],
                 contract: dict[str, Any], now: datetime, settle_minutes: int,
-                last_stored: dict[str, str]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+                last_stored: dict[str, str],
+                stored_closes: dict[str, tuple[str, float]] | None = None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """The rows to store (new bars only: a chart whose bar the store already holds keeps its row) and the
-    day's summary, which is what the read is handed."""
+    day's summary, which is what the read is handed. The summary's "settle" key is the run's own check
+    (settle_check) and is not for the read: the job takes it out before storing."""
     built = build_series(registry, raw, members)
     charts = registry["charts"]
     units = {c["id"]: c["unit"] for c in charts}
     names = {c["id"]: c["name"] for c in charts}
     names.update({e["id"]: e["name"] for e in registry.get("etfs", [])})
+    funds = registry.get("etfs", [])
+    own = charts + [e for e in funds if not e.get("same_as")]
+    sessions, closed = exchange_sessions(own, built, contract, now, settle_minutes)
+
+    def hold(state: dict[str, Any], exchange: str | None) -> dict[str, Any]:
+        """A chart behind on an exchange that is empty even three weekdays back is named for that."""
+        if state["why"] == "behind" and closed.get(exchange, {}).get("status") == "capped":
+            state["why"] = CLOSED_OR_STOPPED
+            if state["row"]:
+                state["row"]["stale"] = CLOSED_OR_STOPPED
+        return state
+
     states: dict[str, dict[str, Any]] = {}
     for chart in charts:
         pair = (built.get(chart["pair"]), units[chart["pair"]]) if chart.get("pair") else None
-        expected = expected_session(chart.get("exchange"), contract, now, settle_minutes)
-        states[chart["id"]] = chart_state(chart, built[chart["id"]], pair, expected, last_stored.get(chart["id"]))
-    funds = registry.get("etfs", [])
+        exchange = chart.get("exchange")
+        states[chart["id"]] = hold(chart_state(chart, built[chart["id"]], pair, sessions[exchange], last_stored.get(chart["id"])), exchange)
     for etf in funds:
         if etf.get("same_as"):
             states[etf["id"]] = {**states[etf["same_as"]], "new": False}  # the chart's row stands for it
             continue
-        expected = expected_session(etf["exchange"], contract, now, settle_minutes)
-        states[etf["id"]] = chart_state(etf, built[etf["id"]], None, expected, last_stored.get(etf["id"]))
+        states[etf["id"]] = hold(chart_state(etf, built[etf["id"]], None, sessions[etf["exchange"]], last_stored.get(etf["id"])), etf["exchange"])
 
     links = partners(charts)
     for chart in charts:
@@ -232,6 +310,11 @@ def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[
         "enough_for_a_read": current >= CURRENT_FOR_A_READ,
         "not_current": [{"chart": names[c["id"]], "why": states[c["id"]]["why"]} for c in charts
                         if states[c["id"]]["why"] is not None],
+        # An exchange that did not trade the session it was due: "closed" says it last traded `last_session`
+        # (the read can say "ASX closed since Thu 24 Dec" and its charts are current); "capped" is an
+        # exchange still empty three weekdays back, whose charts are named not current.
+        "exchanges_closed": [{"exchange": exchange or "24h", **info} for exchange, info in
+                             sorted(closed.items(), key=lambda item: item[0] or "")],
         "classes": {cls: _group([c for c in charts if c["class"] == cls], states, names, cls in NAMED_CLASSES)
                     for cls in registry["classes"]},
         # The breadth charts' own levels: percent of the US list above its 200 day, new highs minus new
@@ -244,5 +327,6 @@ def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[
         "changes_today": len(changes),
         "charts_changed_today": len({chart_name for chart_name, _ in changes}),
         "held_as_roll": [names[c["id"]] for c in charts if states[c["id"]]["row"] and states[c["id"]]["row"]["held_as_roll"]],
+        "settle": settle_check(own, built, names, stored_closes or {}),
     }
     return rows, summary

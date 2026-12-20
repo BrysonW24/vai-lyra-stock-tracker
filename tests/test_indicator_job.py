@@ -330,10 +330,14 @@ def test_a_second_run_on_the_same_bars_writes_only_the_summary():
     first = FakeClient()
     job.run(first, FRIDAY_RUN, fetch=everything_fresh)
     written = [row for name, op, payload, _, _ in first.calls if name == job.DAYS_TABLE and op == "upsert" for row in payload]
-    stored = sorted(({"chart_id": r["chart_id"], "as_of": r["as_of"]} for r in written), key=lambda r: r["as_of"])
+    stored = sorted(({"chart_id": r["chart_id"], "as_of": r["as_of"], "close": r["close"]} for r in written), key=lambda r: r["as_of"])
     second = FakeClient(stored=stored)
     result = job.run(second, FRIDAY_RUN, fetch=everything_fresh)
     assert result["rows_written"] == 0
+    assert result["settle"] == {"checked": 144, "differs": 0, "charts": []}  # every stored close is what it was
+    assert result["exchanges_closed"] == []
+    summary_row = next(payload for name, op, payload, *_ in second.calls if name == job.SUMMARIES_TABLE and op == "upsert")
+    assert "settle" not in summary_row["summary"]  # the run's own check is not handed to the read
     assert [name for name, op, *_ in second.calls if op == "upsert"] == [job.SUMMARIES_TABLE]
 
 
@@ -346,3 +350,93 @@ def test_a_missing_table_means_the_migration_is_not_applied_yet():
             raise Missing()
 
     assert job.table_missing(Client(), job.DAYS_TABLE) is True
+
+
+# --- a market that did not trade, the settle check, and who the job says it is --------------------------
+
+MONDAY_RUN = datetime(2026, 12, 28, 21, 10, tzinfo=timezone.utc)  # Boxing Day's holiday in Australia, 8:10am Tuesday in Sydney
+
+
+def two_market_registry() -> dict:
+    registry = small_registry()
+    registry["charts"] += [
+        {"id": "A1", "class": "shares", "name": "Aussie one", "source": "yahoo", "series": "DDD", "pair": None, "unit": "percent", "kind": "index", "exchange": "AU"},
+        {"id": "A2", "class": "shares", "name": "Aussie two", "source": "yahoo", "series": "EEE", "pair": None, "unit": "percent", "kind": "index", "exchange": "AU"},
+    ]
+    return registry
+
+
+def two_market_raw(us_last: date, au_last: date, a2_last: date | None = None) -> dict:
+    raw = small_raw(us_last)
+    raw["DDD"] = walk(20, au_last)
+    raw["EEE"] = walk(21, a2_last or au_last)
+    return raw
+
+
+def test_a_two_day_close_is_a_closed_market_not_a_stale_feed():
+    # Every ASX chart's newest bar is Thursday 24 December: the 25th and the 28th were holidays.
+    raw = two_market_raw(date(2026, 12, 28), date(2026, 12, 24))
+    _, summary = compile_day(two_market_registry(), raw, ["M1", "M2", "M3"], CONTRACT, MONDAY_RUN, 5, {})
+    assert summary["not_current"] == [] and summary["current"] == 9
+    assert summary["exchanges_closed"] == [{"exchange": "AU", "status": "closed", "last_session": "2026-12-24", "expected": "2026-12-28"}]
+
+
+def test_a_chart_on_an_exchange_that_did_trade_is_still_behind():
+    raw = two_market_raw(date(2026, 12, 28), date(2026, 12, 24), a2_last=date(2026, 12, 22))
+    _, summary = compile_day(two_market_registry(), raw, ["M1", "M2", "M3"], CONTRACT, MONDAY_RUN, 5, {})
+    assert summary["not_current"] == [{"chart": "Aussie two", "why": "behind"}]  # its market traded the 24th; it did not
+    assert summary["exchanges_closed"][0]["status"] == "closed"
+
+
+def test_an_exchange_still_empty_three_weekdays_back_is_named_closed_or_stopped():
+    raw = two_market_raw(date(2026, 12, 28), date(2026, 12, 18))  # a feed that stopped a week and a half ago
+    _, summary = compile_day(two_market_registry(), raw, ["M1", "M2", "M3"], CONTRACT, MONDAY_RUN, 5, {})
+    assert {item["why"] for item in summary["not_current"]} == {"exchange_closed_or_feed_stopped"}
+    assert {item["chart"] for item in summary["not_current"]} == {"Aussie one", "Aussie two"}
+    assert summary["exchanges_closed"] == [{"exchange": "AU", "status": "capped", "last_session": "2026-12-18", "expected": "2026-12-28"}]
+
+
+def test_a_normal_day_closes_no_exchange():
+    _, summary = compile_day(two_market_registry(), two_market_raw(date(2026, 12, 11), date(2026, 12, 11)),
+                             ["M1", "M2", "M3"], CONTRACT, FRIDAY_RUN, 5, {})
+    assert summary["exchanges_closed"] == []
+
+
+def test_the_settle_check_counts_stored_closes_that_moved():
+    registry, members = small_registry(), ["M1", "M2", "M3"]
+    raw = small_raw()
+    rows, _ = compile_day(registry, raw, members, CONTRACT, FRIDAY_RUN, 5, {})
+    stored = {row["chart_id"]: (row["as_of"], row["close"]) for row in rows}
+    _, same = compile_day(registry, raw, members, CONTRACT, FRIDAY_RUN, 5, {k: v[0] for k, v in stored.items()}, stored)
+    assert same["settle"] == {"checked": 8, "differs": 0, "charts": []}  # 7 charts and the one fund no chart covers
+
+    raw["AAA"] = raw["AAA"][:-1] + [(raw["AAA"][-1][0], raw["AAA"][-1][1] * 1.01)]  # a provider corrects Share one's close
+    _, moved = compile_day(registry, raw, members, CONTRACT, FRIDAY_RUN, 5, {k: v[0] for k, v in stored.items()}, stored)
+    assert moved["settle"]["differs"] >= 1 and "Share one" in moved["settle"]["charts"]
+    assert moved["settle"]["checked"] == 8
+
+
+def test_the_settle_check_skips_a_chart_the_store_has_never_seen():
+    _, summary = compile_day(small_registry(), small_raw(), ["M1", "M2", "M3"], CONTRACT, FRIDAY_RUN, 5, {}, {})
+    assert summary["settle"] == {"checked": 0, "differs": 0, "charts": []}
+
+
+def test_yahoo_is_asked_as_a_browser_and_the_treasury_and_rba_as_what_we_are(monkeypatch):
+    seen: list[tuple[str, str]] = []
+
+    class Answer:
+        content = b"Date\n"
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"chart": {"result": [{}]}}
+
+    monkeypatch.setattr(sources.requests, "get", lambda url, headers, timeout: (seen.append((url, headers["User-Agent"])), Answer())[1])
+    sources.yahoo_chart("AAPL")
+    sources.fetch_all({"charts": [{"id": "B1", "source": "treasury", "series": "10 Yr", "exchange": "US"}], "etfs": []},
+                      [], CONTRACT, FRIDAY_RUN, 5, chart=lambda s: {}, pause=lambda _: None)
+    agents = {"yahoo" if "yahoo" in url else "treasury": agent for url, agent in seen}
+    assert agents["yahoo"] == "Mozilla/5.0"
+    assert agents["treasury"].startswith("Lyra-indicators/") and "Mozilla" not in agents["treasury"]

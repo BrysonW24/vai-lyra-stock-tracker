@@ -2,7 +2,8 @@
 -- Run by nightly-maintenance.yml AFTER a successful outcome job, never before it.
 --
 --   psql "$URL" -f scripts/prune-old-rows.sql               # dry run: counts only (the default)
---   psql "$URL" -v apply=1 -f scripts/prune-old-rows.sql    # delete
+--   psql "$URL" -v apply=1 -f scripts/prune-old-rows.sql    # delete (the six held rules)
+--   psql "$URL" -v apply_trim=1 -f scripts/prune-old-rows.sql   # delete (the two audited 18 Dec, own switch)
 --
 -- It REFUSES to delete anything while a setup older than the signal cut-off has no measured outcome and
 -- still could be measured (a setup that never can be does not count - see unmeasured_setups).
@@ -12,6 +13,14 @@
 \if :{?apply}
 \else
   \set apply 0
+\endif
+-- The two rules audited on 18 Dec 2026 (stock_signal_scores, ticker_news_map) have their own switch,
+-- PRUNE_SCORES_NEWS, so they can run on their own. The unmeasured-setup block guards
+-- candles and signals; these two tables measure nothing, so with PRUNE_OLD_ROWS off (it is on since 10 Dec 2026) it does not hold
+-- them back. With both switches on, a block still stops the whole run (one transaction), these included.
+\if :{?apply_trim}
+\else
+  \set apply_trim 0
 \endif
 
 begin;
@@ -28,13 +37,24 @@ create temp view prune_stock_candles as
 create temp view prune_stock_alerts as
   select id from public.stock_alerts where created_at < now() - interval '31 days';
 
--- 120 days: the outcome window plus margin. Each symbol's newest signal stays whatever its age
--- (the next scan compares with it).
+-- stock_signals, split by status (audit 18 Dec 2026, DATA-ECONOMICS.md section 6):
+--   * setups (strong_setup, watchlist_setup): 125 days - outcome labelling reads setups 125 days back
+--     (outcome_job.py LOOKBACK_DAYS) and crossover 81 (crossover/main.py BASELINE_DAYS + 1);
+--   * every other status: 8 days - read only as each symbol's latest rows or the digest's 7-day snapshot;
+--   * each symbol's newest 8 rows per timeframe are kept whatever their age or status - the daily read
+--     takes the newest 8 (daily_read.py SIGNALS_PER_TICKER: a session plus the previous close) and the
+--     next scan compares with the newest.
+-- The unmeasured-setup block below is unchanged: it still refuses every delete while a setup older than
+-- 120 days could be measured and is not, so no setup is deleted before it has its outcome.
 create temp view prune_stock_signals as
-  select s.id from public.stock_signals s
-   where s.created_at < now() - interval '120 days'
-     and exists (select 1 from public.stock_signals n
-                  where n.symbol = s.symbol and n.timeframe = s.timeframe and n.candle_time > s.candle_time);
+  select r.id from (
+    select s.id, s.signal_status, s.created_at,
+           row_number() over (partition by s.symbol, s.timeframe order by s.candle_time desc) as newest
+      from public.stock_signals s
+  ) r
+   where r.newest > 8
+     and (   (r.signal_status in ('strong_setup', 'watchlist_setup') and r.created_at < now() - interval '125 days')
+          or (coalesce(r.signal_status, '') not in ('strong_setup', 'watchlist_setup') and r.created_at < now() - interval '8 days'));
 
 -- Setups past that cut-off that were never measured AND still can be. Any at all blocks every delete:
 -- their candles and signals are the only way to measure them. Only these two statuses are ever
@@ -65,6 +85,13 @@ create temp view unmeasurable_setups as
                       where o.symbol = s.symbol and o.signal_candle_time = s.candle_time)
      and s.id not in (select id from unmeasured_setups);
 
+-- 10 days on published_at: news_items is read 30 hours back (circle/send-edition.ts), from the previous
+-- US close (market-story/server-load.ts) and as the newest 120 (intelligence-live.ts). The nightly fetch
+-- reads 7 days and inserts with ignore-duplicates on (headline, source), so 10 is past a straight refetch.
+-- ticker_news_map.news_id cascades: a deleted story takes its tags, which its own 10-day rule would take.
+create temp view prune_news_items as
+  select id from public.news_items where published_at < now() - interval '10 days';
+
 -- 30 days: nothing reads this table; a month for debugging.
 create temp view prune_stock_indicators as
   select id from public.stock_indicators where created_at < now() - interval '30 days';
@@ -83,12 +110,26 @@ select to_regclass('public.market_events') is not null as has_events \gset
   create temp view prune_market_events as select null::text as id where false;
 \endif
 
+-- 30 days: no reader on main (audit 18 Dec 2026: only the writer, supabase_repo.py:306; no view, function
+-- or foreign key depends on it). The month is room for a re-audit or a signal-quality retune.
+create temp view prune_stock_signal_scores as
+  select id from public.stock_signal_scores where created_at < now() - interval '30 days';
+
+-- 10 days on published_at: the one display reader (intelligence-live.ts:151) only looks up the newest 120
+-- news_items, under a day. The nightly fetches 7 days of news (intelligence_worker/main.py:60) and
+-- inserts with ignore-duplicates, so a link deleted inside 7 days would come straight back: 10 is past it.
+create temp view prune_ticker_news_map as
+  select id from public.ticker_news_map where published_at < now() - interval '10 days';
+
 select 'stock_candles' as table_name, count(*) as rows_past_retention from prune_stock_candles
 union all select 'stock_alerts', count(*) from prune_stock_alerts
 union all select 'stock_signals', count(*) from prune_stock_signals
 union all select 'stock_indicators', count(*) from prune_stock_indicators
+union all select 'news_items', count(*) from prune_news_items
 union all select 'market_context_snapshots', count(*) from prune_market_context_snapshots
-union all select 'market_events', count(*) from prune_market_events;
+union all select 'market_events', count(*) from prune_market_events
+union all select 'stock_signal_scores', count(*) from prune_stock_signal_scores
+union all select 'ticker_news_map', count(*) from prune_ticker_news_map;
 
 select count(*) as unmeasured, count(*) > 0 as blocked from unmeasured_setups \gset
 \echo 'setups past the cut-off with no measured outcome:' :unmeasured
@@ -103,6 +144,7 @@ select count(*) as unmeasurable from unmeasurable_setups \gset
   delete from public.stock_candles where id in (select id from prune_stock_candles);
   delete from public.stock_signals where id in (select id from prune_stock_signals);
   delete from public.stock_indicators where id in (select id from prune_stock_indicators);
+  delete from public.news_items where id in (select id from prune_news_items);
   delete from public.market_context_snapshots where id in (select id from prune_market_context_snapshots);
   \if :has_events
     delete from public.market_events where id in (select id from prune_market_events);
@@ -110,6 +152,14 @@ select count(*) as unmeasurable from unmeasurable_setups \gset
   \echo 'deleted'
 \else
   \echo 'count only - nothing deleted'
+\endif
+
+\if :apply_trim
+  delete from public.stock_signal_scores where id in (select id from prune_stock_signal_scores);
+  delete from public.ticker_news_map where id in (select id from prune_ticker_news_map);
+  \echo 'trimmed scores and news links'
+\else
+  \echo 'scores and news links: count only - nothing deleted'
 \endif
 
 commit;

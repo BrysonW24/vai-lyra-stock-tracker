@@ -41,6 +41,7 @@ function DrawnChart({ chart, indicators }: { chart: PackChart; indicators: Econo
     <li className="terminal-panel space-y-3 rounded-card p-[14px]">
       <h3 className="text-body font-semibold text-ink">{chart.title}</h3>
       <p className="text-sub text-ink-2">{chart.shows}</p>
+      {chart.note && <p className="text-xs text-ink-2">{chart.note}</p>}
       {chart.part && <p className="text-xs text-ink-3">The RBA&rsquo;s chart has more lines than Lyra holds.<br />Lyra draws the ones below.</p>}
       {chart.drawn.map((id) => {
         const indicator = indicators.find((i) => i.id === id);

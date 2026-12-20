@@ -167,7 +167,11 @@ export function parseChatReply(text: string, actionsEnabled: boolean, allowedSym
     if (allowedSymbols) suggestions = suggestions.filter((q) => namesOnlyAllowedTickers(q, allowedSymbols));
     suggestions = suggestions.slice(0, 3);
   }
-  return { answer: answer || cleaned, suggestions, action };
+  // A reply that was nothing but the marker line (or an ACTION line and the marker line) has no
+  // answer at all. It stays empty: falling back to `cleaned` put the raw "FOLLOW_UPS: ..." line in
+  // front of the reader above an add-to-watchlist card (walk of 0.542.1, 18 Dec). An empty answer
+  // is refused by the guard, and the route then offers the action in the app's own words.
+  return { answer: m ? answer : answer || cleaned, suggestions, action };
 }
 
 export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {

@@ -86,55 +86,64 @@ export function MoverPair({ up, down, upLabel = 'Up', downLabel = 'Down' }: { up
 type OfferAction = { label: string } & ({ href: string; onClick?: never } | { href?: never; onClick: () => void });
 
 /**
- * A card that offers one thing: the brand's icon, a bold title, one line, a close X, one wide button
- * and a small line under it. The button is the gradient primary, so a screen shows one offer card at
- * a time and nothing else gradient beside it; pass `quiet` where the screen already has its primary.
+ * A card that offers one thing, as home.html and updates.html draw "Get Lyra on Telegram": the brand's
+ * icon, a 16px title at weight 650 and a 14px line beside it, a close X, one wide button and a small
+ * line under it, 16px inside and 12px between. Sizes are pixels: on the app's 15px root the rem sizes
+ * miss the renders. The button is the gradient primary, so a screen shows one offer card at a time and
+ * nothing else gradient beside it; pass `quiet` where the screen already has its primary.
+ *
+ * - `large` is telegram-connect.html's head: a 20px bold title, the icon centred on the words.
+ * - `preview` goes between the words and the button. For the drawn sample (telegram-connect.html
+ *   `.peek`), pass a `MessagePreview` holding a real kind of message.
+ * - Leave out `action` for a card that only says something ("Telegram is unavailable here").
  */
 export function OfferCard({
   icon,
   title,
   line,
-  preview,
   action,
   under,
   onDismiss,
   quiet = false,
+  large = false,
+  preview,
 }: {
-  /** The brand's own mark, about 36px, such as <TelegramLogo size={36} />. */
+  /** The brand's own mark, 36px, such as <TelegramLogo size={36} />, or an `IconTile row`. */
   icon: ReactNode;
   title: string;
   line: string;
-  preview?: ReactNode;
-  action: OfferAction;
+  action?: OfferAction;
   under?: ReactNode;
   /** Leave out for an offer that cannot be put away. */
   onDismiss?: () => void;
   quiet?: boolean;
+  large?: boolean;
+  preview?: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="terminal-panel rounded-panel p-4">
-      <div className="flex items-start gap-3">
+    <section aria-label={title} className="terminal-panel grid gap-[12px] rounded-card p-[16px]">
+      <div className={`flex gap-[12px] ${large ? 'items-center' : 'items-start'}`}>
         <span aria-hidden className="inline-flex shrink-0">
           {icon}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-base font-semibold text-ink">{title}</p>
-          <p className="mt-0.5 text-sm text-ink-2">{line}</p>
+          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] text-ink'}>{title}</p>
+          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : ''}`}>{line}</p>
         </div>
         {onDismiss ? (
           <button
             type="button"
             onClick={onDismiss}
             aria-label={`Close: ${title}`}
-            className="-mr-3 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink-2 transition hover:text-ink"
+            className={`-mr-[12px] -mt-[10px] grid h-11 w-11 shrink-0 place-items-center self-start rounded-control transition hover:text-ink ${large ? 'text-ink-3' : 'text-ink-2'}`}
           >
             <X aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
           </button>
         ) : null}
       </div>
-      {preview ? <div className="mt-3">{preview}</div> : null}
-      <div className="mt-3">
-        {action.href ? (
+      {preview ? <div>{preview}</div> : null}
+      {action ? (
+        action.href ? (
           <Action href={action.href} wide quiet={quiet}>
             {action.label}
           </Action>
@@ -142,9 +151,89 @@ export function OfferCard({
           <Action onClick={action.onClick} wide quiet={quiet}>
             {action.label}
           </Action>
-        )}
+        )
+      ) : null}
+      {under ? <p className="text-center text-xs text-ink-3">{under}</p> : null}
+    </section>
+  );
+}
+
+/**
+ * A sample message for an offer's preview, as telegram-connect.html draws it (`.peek` holding a
+ * `.msg`): the well, 12px inside, and on it a white bubble with its tail corner at the bottom left,
+ * 14px words that keep the line breaks given (pass a new line as {'\n'}; bold what the render bolds
+ * with <b>). A screen reader hears it as an example, never as a real message.
+ */
+export function MessagePreview({ children, label = 'Example message' }: { children: ReactNode; label?: string }) {
+  return (
+    <div role="group" aria-label={label} className="rounded-control bg-well p-[12px]">
+      <div className="w-fit max-w-full whitespace-pre-line rounded-[14px] rounded-bl-[4px] bg-panel px-[11px] py-[8px] text-sub leading-[1.35] text-ink shadow-[0_8px_22px_-18px_rgba(15,29,36,0.35)]">
+        {children}
       </div>
-      {under ? <p className="mt-[12px] text-center text-xs text-ink-3">{under}</p> : null}
+    </div>
+  );
+}
+
+type StatusLink = { label: string } & ({ href: string; onClick?: never } | { href?: never; onClick: () => void });
+
+const STATUS_LINK = 'inline-flex min-h-11 items-center text-body font-semibold text-blue-info hover:underline';
+
+/**
+ * What is on, as telegram-connect.html draws "Telegram is on" and "This phone is on": the brand's icon
+ * with a 20px bold title and one line, then rows with their value ("On"), lines between them only, then
+ * one link at the foot ("Manage").
+ */
+export function StatusCard({
+  icon,
+  title,
+  line,
+  rows = [],
+  link,
+}: {
+  /** The brand's own mark, 36px, or an `IconTile row`. */
+  icon: ReactNode;
+  title: string;
+  line: string;
+  rows?: { name: string; second?: string; value: string }[];
+  link?: StatusLink;
+}) {
+  return (
+    <section aria-label={title} className="terminal-panel rounded-card">
+      <div className="flex items-center gap-[12px] p-[16px]">
+        <span aria-hidden className="inline-flex shrink-0">
+          {icon}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-title font-bold leading-[1.15] text-ink">{title}</p>
+          <p className="mt-[2px] text-sub text-ink-2">{line}</p>
+        </div>
+      </div>
+      {rows.length ? (
+        <ul>
+          {rows.map((row) => (
+            <li key={row.name} className="flex min-h-[52px] items-center gap-[12px] border-t border-line px-[16px] first:border-t-0">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-body font-semibold text-ink">{row.name}</span>
+                {row.second ? <span className="block truncate text-xs text-ink-3">{row.second}</span> : null}
+              </span>
+              <span className="shrink-0 text-right text-body font-semibold text-ink">{row.value}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {link ? (
+        <div className="p-[16px]">
+          {link.href ? (
+            <Link href={link.href} className={STATUS_LINK}>
+              {link.label}
+            </Link>
+          ) : (
+            <button type="button" onClick={link.onClick} className={STATUS_LINK}>
+              {link.label}
+            </button>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }

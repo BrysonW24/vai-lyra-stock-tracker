@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { Action, HeadlineFigure, ListCard, PlainRow } from '@/components/ScreenKit';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { WeekDots } from '@/components/ScreenKitCards';
-import { doneInTrack, lessonKey, lessonsLearned, loadLearnProgress, localDay, nextLesson, thisWeek, type LearnProgress } from '@/lib/learn-progress';
+import { ConfirmSheet } from '@/components/ScreenKitForms';
+import { LEARN_PROGRESS_CHANGED, clearLearnProgress, doneInTrack, lessonKey, lessonsLearned, loadLearnProgress, localDay, nextLesson, thisWeek, type LearnProgress } from '@/lib/learn-progress';
 import { TRACKS, lessonHref, trackHref, type Track } from '@/lib/lessons';
 
 /**
@@ -17,7 +18,11 @@ export function useLearnProgress(): LearnProgress | null {
     const read = () => setProgress(loadLearnProgress());
     read();
     window.addEventListener('storage', read);
-    return () => window.removeEventListener('storage', read);
+    window.addEventListener(LEARN_PROGRESS_CHANGED, read);
+    return () => {
+      window.removeEventListener('storage', read);
+      window.removeEventListener(LEARN_PROGRESS_CHANGED, read);
+    };
   }, []);
   return progress;
 }
@@ -94,6 +99,7 @@ const LEVEL_WORDS: Record<string, string> = { beginner: 'Beginner', intermediate
 export function ProgressScreen() {
   const progress = useLearnProgress();
   const [level, setLevel] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
   useEffect(() => setLevel(LEVEL_WORDS[loadOnboardingSummary()?.experienceLevel ?? ''] ?? 'Beginner'), []);
   if (!progress) return <p className="text-sub text-ink-3">Reading your progress on this device...</p>;
   const learned = lessonsLearned(progress);
@@ -131,6 +137,25 @@ export function ProgressScreen() {
         <PlainRow name="Level" value={level ?? ''} second="From your setup answers" />
       </ListCard>
       <p className="text-xs text-ink-3">Your progress is kept on this device only.</p>
+      {learned > 0 ? (
+        <>
+          <Action quiet wide onClick={() => setClearing(true)}>
+            Clear my progress
+          </Action>
+          <ConfirmSheet
+            open={clearing}
+            title="Clear your lesson progress?"
+            loss="The lessons marked done on this device will be forgotten."
+            lines={['The lessons themselves stay, to take again.', 'Nothing else on this device is touched.']}
+            confirmLabel="Clear my progress"
+            onConfirm={() => {
+              clearLearnProgress();
+              setClearing(false);
+            }}
+            onClose={() => setClearing(false)}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

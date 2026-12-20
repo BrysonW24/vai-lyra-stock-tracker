@@ -72,4 +72,13 @@ describe('follow-ups in a chat answer', () => {
     const out = parseChatReply('Just an answer.', false);
     expect(out).toEqual({ answer: 'Just an answer.', suggestions: [], action: null });
   });
+  it('gives an empty answer, never the raw marker line, when the reply was only follow-ups (walk of 0.542.1)', () => {
+    const chips = "FOLLOW_UPS: What does AMD's current score show? || Are there catalysts for AMD?";
+    for (const text of [chips, `ACTION: add_watchlist || AMD\n${chips}`, `**FOLLOW_UPS:** What is AMD's score?`]) {
+      const out = parseChatReply(text, true);
+      expect(out.answer).toBe('');
+      expect(out.suggestions.length).toBeGreaterThan(0);
+    }
+    expect(parseChatReply(`ACTION: add_watchlist || AMD\n${chips}`, true).action).toEqual({ type: 'add_watchlist', symbol: 'AMD' });
+  });
 });

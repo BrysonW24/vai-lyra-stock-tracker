@@ -48,6 +48,10 @@ To try it, choose **Look around first** in Solo or **Try the read-only demo** in
 
 ## Telegram updates
 
+<a href="docs/screens/telegram-three-reads.png"><img src="docs/screens/telegram-three-reads.png" width="100%" alt="Three sample Telegram reads side by side: the morning read (two messages), the new midday read and the evening read, each with its time and length, covering markets, tech, Asia, Australia, macro, a cross-market check, your names, setups and the news"></a>
+
+The figures and company names are made up. This is the design for the three daily reads: the morning and evening reads send today in a shorter shape, and the midday read and the morning read's cross-market check are being built.
+
 <p align="center">
   <a href="docs/screens/telegram-morning.png"><img src="docs/screens/telegram-morning.png" width="318" alt="Sample Telegram morning read with the US close and the outlook for Australia"></a>
   <a href="docs/screens/telegram-alerts.png"><img src="docs/screens/telegram-alerts.png" width="318" alt="Sample personal alerts showing Adobe’s score rising from 64 to 78 and Texas Instruments crossing below a $170 watch level"></a>
@@ -290,6 +294,15 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.545.0  2026-12-18  Each theme page lists where to research it
+0.544.4  2026-12-18  Ask Lyra never shows its follow-up list as an answer
+0.544.3  2026-12-18  Audited retention for score history and news tags, on their own switch
+0.544.2  2026-12-18  Chart Pack: say where Lyra's line is not the one the RBA's chart title names
+0.544.1  2026-12-18  Learn: one name per lesson, and a way to clear progress
+0.544.0  2026-12-18  Needs you no longer repeats the split sentence
+0.543.2  2026-12-18  An opened filing says plainly when it has no summary
+0.543.1  2026-12-18  Groundwork for market indicator facts
+0.543.0  2026-12-18  RBA and Fed dates name their source
 0.542.1  2026-12-18  Your week, as dots
 0.542.0  2026-12-18  Practice in Learn
 0.541.1  2026-12-18  A truer line on exits
@@ -1054,7 +1067,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(763 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(772 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
