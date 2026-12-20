@@ -27,8 +27,9 @@ describe('/transparency', () => {
     expect(within(checks).getByText('Safety')).toBeTruthy();
     expect(within(checks).getByText('Quality')).toBeTruthy();
     expect(within(checks).getByText('All six measures')).toBeTruthy();
-    // The technical names stay visible as a second line.
-    expect(within(checks).getByText('Retrieval recall@3')).toBeTruthy();
+    // The technical names are one tap deeper, in the full text (transparency.html, 20 Dec).
+    const full = container.querySelector('pre')?.textContent ?? '';
+    for (const name of ['recall@3', 'MRR', 'precision-guard', 'OOS AUC']) expect(full).toContain(name);
     const may = screen.getByRole('region', { name: 'The AI may' });
     const never = screen.getByRole('region', { name: 'The AI never' });
     expect(may.querySelectorAll('li').length).toBeGreaterThan(0);
@@ -52,12 +53,13 @@ describe('/transparency', () => {
     const { default: TransparencyPage } = await import('@/app/transparency/page');
     render(<TransparencyPage />);
     // The notice may join its last two words with a non-breaking space.
-    expect(screen.getByRole('alert').textContent).toMatch(/The\s+safety\s+check\s+is\s+failing\./);
+    expect(screen.getByRole('alert').textContent).toMatch(/A\s+safety\s+check\s+is\s+failing\./);
     const checks = screen.getByRole('region', { name: 'Checks, run as this page opened' });
     const safetyRow = within(checks).getByText('Safety').closest('li') as HTMLElement;
     expect(within(safetyRow).getByText('Failing')).toBeTruthy();
     expect(within(safetyRow).queryByText('Passing')).toBeNull();
-    expect(within(safetyRow).getByText('9 of 10')).toBeTruthy();
+    // The count is in the full text, never a pass.
+    expect(document.querySelector('pre')?.textContent).toContain('Safety gate: 9/10 FAIL');
   });
 });
 
