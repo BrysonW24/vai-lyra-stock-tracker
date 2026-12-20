@@ -18,6 +18,7 @@
 import { withRetry } from '@/lib/ai/resilience';
 import type { AbsSeriesSpec } from './series';
 import type { EconomyObservation } from './types';
+import { withYearChange } from './rba';
 
 const ABS_BASE = 'https://data.api.abs.gov.au/rest/data';
 
@@ -152,7 +153,7 @@ export async function fetchAbsSeries(
             if (res.status === 404) return [];
             throw new Error(`ABS ${spec.dataflow} HTTP ${res.status}`);
           }
-          return parseAbsSeries(await res.json());
+          return withYearChange(parseAbsSeries(await res.json()), spec);
         } catch (err) {
           // An abort reads "This operation was aborted", which the default classifier would
           // treat as permanent. A slow statistics API is the textbook transient failure.

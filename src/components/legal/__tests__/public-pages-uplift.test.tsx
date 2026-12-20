@@ -9,6 +9,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...props }: { href: string; children: ReactNode }) => <a href={href} {...props}>{children}</a> }));
+// Support's Back goes to the last page, else /welcome (PageHeader backFallback), so it reads the router.
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ back: vi.fn(), forward: vi.fn(), push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+}));
 
 afterEach(() => {
   cleanup();
@@ -88,6 +93,33 @@ describe('the legal frame', () => {
       ['Support', '/support'],
     ]);
   });
+
+  it('as legal-page.html draws it: "On this page" is the card\'s own title, and both cards have 52px rows with 16px names', async () => {
+    const { default: PrivacyPage } = await import('@/app/privacy/page');
+    const { container } = render(<PrivacyPage />);
+    // The render's real headings, in its order.
+    expect(headingsOf(container)).toEqual([
+      'What we collect',
+      'What we do not collect',
+      'How your data is stored and protected',
+      'How we use it',
+      'Lyra on Telegram (the invite-only circle)',
+      'Your rights',
+      'Changes & contact',
+    ]);
+    const contents = screen.getByRole('navigation', { name: 'On this page' });
+    const title = within(contents).getByRole('heading', { level: 2 });
+    expect(title.textContent).toBe('On this page');
+    expect(title.className).toContain('text-body');
+    expect(title.className).not.toContain('uppercase');
+    const others = screen.getByRole('navigation', { name: 'Other pages' });
+    const rows = [...within(contents).getAllByRole('link'), ...within(others).getAllByRole('link')];
+    expect(rows).toHaveLength(10);
+    for (const row of rows) {
+      expect(row.className, row.textContent ?? '').toContain('min-h-[52px]');
+      expect(row.className, row.textContent ?? '').toContain('text-[16px]');
+    }
+  });
 });
 
 describe('/support', () => {
@@ -95,21 +127,32 @@ describe('/support', () => {
     const { default: SupportPage } = await import('@/app/support/page');
     const { container } = render(<SupportPage />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Support');
-    expect(screen.getByText('We aim to reply within two business days.')).toBeTruthy();
-    const report = screen.getByRole('region', { name: 'Reporting a problem' });
+    expect(screen.getByText('We aim to reply within two business days')).toBeTruthy();
+    // support.html's "Tell us": the report list in its short words.
+    const report = screen.getByRole('region', { name: 'Tell us' });
     expect(within(report).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'What you were doing when it happened',
-      'The ticker or screen involved, if relevant',
-      'Your device and OS version',
+      'What you were doing',
+      'The ticker or screen',
+      'Your device',
       'A screenshot, if you have one',
     ]);
-    const questions = Array.from(container.querySelectorAll('details'));
-    expect(questions).toHaveLength(5);
-    // One shared name makes them an exclusive group: opening one closes the others.
-    expect(new Set(questions.map((d) => d.getAttribute('name')))).toEqual(new Set(['support-question']));
+    // One shared name makes the questions an exclusive group: opening one closes the others.
+    const questions = Array.from(container.querySelectorAll('details[name="support-question"]'));
+    expect(questions.map((d) => d.querySelector('summary')?.textContent)).toEqual([
+      'Do I need an account?',
+      'Where do the scores come from?',
+      'Is market data live?',
+      'Is this financial advice?',
+      'I forgot my PIN.',
+    ]);
+    // The deletion words are kept, one tap deeper, under "Delete your data".
     expect(container.textContent).toContain('from your registered address and we will delete it and confirm when it is done.');
-    const others = screen.getByRole('navigation', { name: 'Other pages' });
-    expect(within(others).getAllByRole('link').map((a) => a.textContent)).toEqual(['Privacy Policy', 'Terms of Service', 'Disclaimer']);
+    const last = screen.getByRole('region', { name: 'Your data and the legal pages' });
+    expect(Array.from(last.querySelectorAll(':scope > ul > li > a')).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Privacy policy', '/privacy'],
+      ['Terms of service', '/terms'],
+      ['Disclaimer', '/disclaimer'],
+    ]);
   });
 
   it('answers "Do I need an account?" with everything an account adds, not syncing alone', async () => {

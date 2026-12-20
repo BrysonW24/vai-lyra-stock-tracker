@@ -40,9 +40,10 @@ const BACK = '-ml-[12px] grid h-11 w-11 shrink-0 place-items-center text-ink-2';
  */
 export function cameFromLyra(): boolean {
   if (typeof window === 'undefined' || window.history.length < 2) return false;
-  const bare = (url: string) => url.split('#')[0];
+  // Pathnames, not whole addresses: a replace that only changes the query (onboarding's ?beat=) or the
+  // hash adds no page to go back to, so it is not a move inside the app.
   const first = window.performance?.getEntriesByType?.('navigation')[0]?.name;
-  if (first && bare(first) !== bare(window.location.href)) return true;
+  if (first && new URL(first, window.location.href).pathname !== window.location.pathname) return true;
   return document.referrer !== '' && new URL(document.referrer, window.location.href).origin === window.location.origin;
 }
 
@@ -372,10 +373,16 @@ export function OpeningRow({
   icon,
   group = 'desk',
   chevron = 'down',
+  openGroup,
 }: {
   name: string;
   children: ReactNode;
   open?: boolean;
+  /**
+   * Rows given the same word open one at a time: opening one closes the others (the details
+   * element's own name, so no script runs). Leave out for rows that open on their own.
+   */
+  openGroup?: string;
   /** A preview below the header, replaced by the full content when open. */
   preview?: ReactNode;
   /** A line under the name while closed. */
@@ -397,7 +404,7 @@ export function OpeningRow({
   return (
     <li className="border-b border-line last:border-b-0">
       {/* A named group: a row inside an open row turns only by its own state, not its parent's. */}
-      <details open={open} className="group/open peer">
+      <details open={open} name={openGroup} className="group/open peer">
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
           {icon ? (
             <span className="flex min-w-0 items-center gap-[12px]">

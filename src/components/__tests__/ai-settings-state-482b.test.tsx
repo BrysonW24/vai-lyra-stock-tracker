@@ -44,7 +44,8 @@ describe('the AI settings never contradict themselves', () => {
     const line = (await screen.findByTestId('ai-plain-line')).textContent ?? '';
     expect(line).toMatch(/A key of your own is optional/);
     expect(line).not.toMatch(/Add your own key below to turn it on/);
-    expect(text()).toMatch(/free open-source model - nothing to set up/);
+    // The page subtitle is gone; the plain line and the card say the free model answers.
+    expect(text()).toMatch(/Free by default: an open-source model/);
     expect(text()).not.toMatch(/No hosted model on this deployment/);
     expect(text()).not.toMatch(/Add your own key below to use a model/);
   });
@@ -72,7 +73,7 @@ describe('AI settings with hosted sign-in (V4-071)', () => {
     expect(signIn.className).toContain('min-h-11');
     expect(screen.queryByLabelText('Model')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save AI settings' })).toBeNull();
-    expect(screen.queryByText('AI actions (confirm-to-act)')).toBeNull();
+    expect(screen.queryByText('Let Lyra suggest actions')).toBeNull();
   });
 
   it('keeps the same controls after a session is confirmed', async () => {
@@ -82,6 +83,6 @@ describe('AI settings with hosted sign-in (V4-071)', () => {
     render(<AccountSettings section="ai" />);
     expect(await screen.findByLabelText('Model')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save AI settings' })).toBeTruthy();
-    expect(screen.getByText('AI actions (confirm-to-act)')).toBeTruthy();
+    expect(screen.getByText('Let Lyra suggest actions')).toBeTruthy();
   });
 });

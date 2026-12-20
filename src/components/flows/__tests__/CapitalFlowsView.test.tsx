@@ -55,6 +55,17 @@ it('filters the actual transactions and separates the trade date from the SEC fi
   expect(screen.queryByText(listCapex()[0].summary)).toBeNull();
 });
 
+it('names the company from the filing when Lyra has no name for it, and keeps its trades if that name is bad', () => {
+  const feed = buildInsiderFeed(scanned, 1, [{ symbol: 'NTRS', filings: [{ ...doc, company: 'NORTHERN TRUST CORP', transactions: [buy] }] }]);
+  render(<CapitalFlowsView feed={feed} />);
+  expect(screen.getByText('NTRS · NORTHERN TRUST CORP')).toBeTruthy();
+  cleanup();
+  render(<CapitalFlowsView feed={feed} companies={{ NTRS: 'Northern Trust' }} />);
+  expect(screen.getByText('NTRS · Northern Trust')).toBeTruthy();
+  const bad = buildInsiderFeed(scanned, 1, [{ symbol: 'NTRS', filings: [{ ...doc, company: 42, transactions: [buy] }] }]);
+  expect(bad.status === 'ready' ? bad.trades.map((tx) => [tx.symbol, tx.company, tx.value_usd]) : bad.status).toEqual([['NTRS', undefined, 250]]);
+});
+
 it('counts by filing day, deduplicates documents and drops bad lines without losing valid siblings', () => {
   const other = (filed: string) => ({ ...doc, filed, url: doc.url.replace('ownership', filed), transactions: [buy] });
   const feed = buildInsiderFeed(scanned, 1, [{ symbol: 'EXA', filings: [

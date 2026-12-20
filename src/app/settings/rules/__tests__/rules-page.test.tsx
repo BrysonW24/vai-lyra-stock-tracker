@@ -14,7 +14,7 @@ describe('/settings/rules', () => {
     const page = await import('@/app/settings/rules/page');
     render(<>{await page.default()}</>);
     expect(screen.getByRole('heading', { level: 1, name: 'Strategy rules' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/settings');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/account/advanced');
     const levels = screen.getByRole('region', { name: 'Score levels' });
     expect(within(levels).getByText('Strong setup').closest('li')?.textContent).toContain(String(demoDashboardData.thresholds.alert));
     expect(within(levels).getByText('Worth watching').closest('li')?.textContent).toContain(String(demoDashboardData.thresholds.watchlist));
@@ -24,6 +24,6 @@ describe('/settings/rules', () => {
       expect(within(reads).getByText(name).closest('li')?.textContent).toContain(value);
     }
     expect(within(reads).getByText('Timeframe')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toContain('/account/how-it-works#');
+    expect(screen.getByRole('link', { name: 'How the score works' }).getAttribute('href')).toContain('/account/how-it-works#');
   });
 });
