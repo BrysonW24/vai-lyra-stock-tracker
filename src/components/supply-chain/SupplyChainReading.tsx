@@ -29,6 +29,7 @@ const READING: { lead: string; lines: string[] }[] = [
       'Direct: the theme is its core business.',
       'Supplier: it supplies the direct players, one step removed.',
       'Second-order: it gains indirectly, the loosest tie to the theme.',
+      "A company from another theme's research is marked for that theme, and the theme is named.",
     ],
   },
 ];

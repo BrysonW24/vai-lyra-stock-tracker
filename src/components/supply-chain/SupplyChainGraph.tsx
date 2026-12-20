@@ -6,10 +6,17 @@ import { Chips, PageHeader } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { plainThemeName, themeChipLabel } from '@/lib/small-caps-view';
-import { getThemes, type ExposureType } from '@/lib/world-radar';
+import { getTheme, getThemes, type ExposureType, type ThemeCompany } from '@/lib/world-radar';
 import { asSentence, chainHref, chainOf, linkHref, linkPage, readingHref, type ChainLink } from './chain';
 
 const EXPOSURE_WORD: Record<ExposureType, string> = { direct: 'Direct', supplier: 'Supplier', 'second-order': 'Second-order' };
+
+/** How a company at a link is exposed. One filed under another theme is marked for that theme, which is named. */
+function exposureLine(company: ThemeCompany, themeSlug: string): string {
+  const word = EXPOSURE_WORD[company.exposure];
+  const other = company.theme === themeSlug ? undefined : getTheme(company.theme);
+  return other ? `${company.name} · ${word} in ${plainThemeName(other.name)}` : `${company.name} · ${word}`;
+}
 const CARD = 'terminal-panel rounded-panel p-[16px]';
 const SOURCE = 'Written research, not a live feed';
 
@@ -99,7 +106,7 @@ export function SupplyChainLink({ id }: { id: string }) {
           <ListCard label="Companies at this link">
             {/* TickerRow draws its own <li>: a second one around it is invalid nesting and breaks hydration. */}
             {companies.map((c) => (
-              <TickerRow key={c.symbol} symbol={c.symbol} company={`${c.name} · ${EXPOSURE_WORD[c.exposure]}`} href={`/tickers/${c.symbol}`} prefetch={false} />
+              <TickerRow key={c.symbol} symbol={c.symbol} company={exposureLine(c, theme.slug)} href={`/tickers/${c.symbol}`} prefetch={false} />
             ))}
           </ListCard>
         </>

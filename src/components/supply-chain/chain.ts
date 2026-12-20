@@ -31,13 +31,30 @@ export function chainOf(slug: string): ChainLink[] {
   });
 }
 
+/**
+ * The companies at a link, from every theme's research, as the ticker page's value chain matches them: a
+ * company filed under another theme can sit at this link (TSMC at Foundries, NVIDIA at Chip designers). One
+ * row per company, its record under the link's own theme preferred; this theme's companies come first, then
+ * the rest, each in the research's order.
+ */
+export function companiesAt(id: string, themeSlug: string, every: ThemeCompany[] = getThemeCompanies()): ThemeCompany[] {
+  const at = every.filter((company) => company.nodes.includes(id));
+  const ordered = [...at.filter((company) => company.theme === themeSlug), ...at.filter((company) => company.theme !== themeSlug)];
+  const seen = new Set<string>();
+  return ordered.filter((company) => {
+    if (seen.has(company.symbol)) return false;
+    seen.add(company.symbol);
+    return true;
+  });
+}
+
 /** An opened link: the link, its theme and the companies at it. Undefined for an id no chain has. */
 export function linkPage(id: string): { link: ChainLink; theme: Theme; companies: ThemeCompany[] } | undefined {
   const node = getNode(id);
   const theme = node ? getTheme(node.theme) : undefined;
   const link = theme ? chainOf(theme.slug).find((each) => each.node.id === id) : undefined;
   if (!theme || !link) return undefined;
-  return { link, theme, companies: getThemeCompanies(theme.slug).filter((company) => company.nodes.includes(id)) };
+  return { link, theme, companies: companiesAt(id, theme.slug) };
 }
 
 /** A theme's chain. A link opened from outside Lyra goes back here. */
