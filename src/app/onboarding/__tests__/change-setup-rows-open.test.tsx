@@ -162,7 +162,7 @@ describe('"Change my setup" rows (V5B-122)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'How much to invest?' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Change my setup' })).toBeNull();
     const cash = (await screen.findByLabelText(/^Cash available/)) as HTMLInputElement;
-    expect(cash.value).toBe('25,000');
+    expect(cash.value).toBe('A$25,000');
     fireEvent.change(cash, { target: { value: '30000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(loadOnboardingSummary()?.capital?.cashAvailable).toBe(25000);

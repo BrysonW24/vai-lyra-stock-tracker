@@ -93,7 +93,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
   it('on a device: opens on the saved figure, and an untouched Continue keeps it', async () => {
     saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { baseCurrency: 'NZD', cashAvailable: 25000 } });
     open('capital');
-    expect((await cashBox()).value).toBe('25,000');
+    expect((await cashBox()).value).toBe('NZ$25,000');
     expect(currency()).toBe('NZD');
 
     await finishMoney();
@@ -113,7 +113,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     configured = true;
     account = { ok: true, profile: null, capital: { baseCurrency: 'USD', cashAvailable: 80000, maxPositionSizePct: 10, simulationEnabled: false }, alerts: null };
     open('capital');
-    expect((await cashBox()).value).toBe('80,000');
+    expect((await cashBox()).value).toBe('$80,000');
     expect(currency()).toBe('USD');
 
     await finishMoney();
@@ -149,7 +149,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     account = { ok: true, profile: null, capital: { baseCurrency: 'USD', cashAvailable: 80000, simulationEnabled: false }, alerts: null, baseCurrency: 'USD' };
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect((await cashBox()).value).toBe('80,000');
+    expect((await cashBox()).value).toBe('$80,000');
     expect(currency()).toBe('USD');
 
     await finishMoney();
@@ -230,7 +230,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     fireEvent.change(screen.getByLabelText('Default trade amount'), { target: { value: '-200' } });
     expect(screen.getByRole('button', { name: 'Done' }).hasAttribute('disabled')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect((await cashBox()).value).toBe('5,000.75');
+    expect((await cashBox()).value).toBe('A$5,000.75');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.change(screen.getByLabelText('Default trade amount'), { target: { value: '200' } });
     expect(setupWrites()).toEqual([]);
