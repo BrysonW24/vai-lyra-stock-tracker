@@ -131,12 +131,17 @@ const CACHE_STALE_MS = 15 * 60_000;
  * Next serves an expired cache entry once, while it fetches a fresh one behind it, so after a quiet stretch
  * (a weekend) the first reader got Thursday's bars on a Sunday and every later one got Friday's. Solo's
  * Updates, the first to ask, then worked out and kept a read of the session before the one the ticker page
- * and the radar showed (walk fault 8, 20 Dec). An answer that has outlived its cache is asked for again,
- * past the cache; if that fails, the old answer stands, dated by its own `readAt`.
+ * and the radar showed (walk fault 8, 20 Dec).
+ *
+ * Only `askAgain` callers pay for the second ask, and only `buildLiveSession` is one: Solo's Updates facts and
+ * the probe that names the session. Every other reader (the dashboard's per-name signals, the chat route) keeps
+ * the one cached read, so a quiet spell never makes ~63 names wait on fresh Yahoo reads, and a Yahoo hang cannot
+ * stall them. For an `askAgain` caller an answer that has outlived its cache is asked for again, past the
+ * cache; if that fails, the old answer stands, dated by its own `readAt`.
  */
-async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
+async function fetchOhlcv(symbol: string, { askAgain = false }: { askAgain?: boolean } = {}): Promise<Ohlcv | null> {
   const cached = await readOhlcv(symbol, { next: { revalidate: 600 } });
-  if (cached && Date.now() - Date.parse(cached.readAt) > CACHE_STALE_MS) {
+  if (askAgain && cached && Date.now() - Date.parse(cached.readAt) > CACHE_STALE_MS) {
     const fresh = await readOhlcv(symbol, { cache: 'no-store' });
     if (fresh) return fresh;
   }
@@ -603,7 +608,7 @@ export function newYorkDay(epochSeconds: number): string {
  * too short to score, or Yahoo sent no timestamps to date the bars with.
  */
 export async function buildLiveSession(symbol: string, nowMs: number = Date.now()): Promise<LiveSession | null> {
-  const ohlcv = await fetchOhlcv(symbol);
+  const ohlcv = await fetchOhlcv(symbol, { askAgain: true });
   if (!ohlcv) return null;
 
   const { close, time } = ohlcv;

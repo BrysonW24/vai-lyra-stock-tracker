@@ -4,7 +4,7 @@
  * reader after a quiet stretch got Thursday's bars. A price answer older than its own cache is asked for again.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildLiveSession, newYorkDay } from '@/lib/live-signals';
+import { buildLiveSession, buildLiveSignal, newYorkDay } from '@/lib/live-signals';
 
 vi.mock('@/lib/retired-symbols', () => ({ isRetired: async () => false }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => null }));
@@ -73,6 +73,14 @@ describe('a price answer older than its own cache is not read', () => {
     expect(calls).toHaveLength(2);
     expect(calls[0]?.next).toEqual({ revalidate: 600 });
     expect(calls[1]?.cache).toBe('no-store');
+  });
+
+  it('leaves every other reader on the one cached read: buildLiveSignal makes one call and no second ask', async () => {
+    const calls = stub(answer(chart(OPEN.thursday), 'Thu, 17 Dec 2026 22:30:00 GMT'), answer(chart(OPEN.friday), 'Sun, 20 Dec 2026 12:06:00 GMT'));
+    const signal = await buildLiveSignal('AAPL');
+    expect(signal).not.toBeNull();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.next).toEqual({ revalidate: 600 });
   });
 
   it('keeps the cache for an answer inside it: one call, no second', async () => {
