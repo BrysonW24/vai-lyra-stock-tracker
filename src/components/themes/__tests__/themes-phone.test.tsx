@@ -194,3 +194,59 @@ it('renders compact US amounts without a trailing decimal on whole millions', ()
   expect(view.getByText('US$350M')).toBeTruthy();
   expect(view.getByText('US$350.5M')).toBeTruthy();
 });
+
+describe('/themes as explore-themes.html draws it', () => {
+  it('opens on the count in words and the dated notice, with the score help one tap deeper, by How it scores', () => {
+    const themes = getThemes();
+    const three = render(<ThemeRadar themes={themes.slice(0, 3)} />);
+    expect(three.getByText('Three themes and the companies in them')).toBeTruthy();
+    expect(three.getByText(`Written research to ${RESEARCH_AS_OF}`)).toBeTruthy();
+    expect(three.getByText('Not a live feed.')).toBeTruthy();
+    expect(three.getByText('Theme scores are research scores.')).toBeTruthy();
+    expect(three.queryByRole('button', { name: 'What the World Radar scores mean' })).toBeNull();
+    cleanup();
+    expect(render(<ThemeRadar themes={themes.slice(0, 1)} />).getByText('One theme and the companies in it')).toBeTruthy();
+    cleanup();
+    const opened = dossier(themes[0].slug);
+    const help = opened.getByRole('button', { name: 'What the World Radar scores mean' });
+    expect(help.parentElement?.textContent).toBe('How it scores');
+  });
+
+  it('writes "and" where the research writes "&" in a theme name', () => {
+    const named = getThemes().filter((theme) => theme.name.includes('&'));
+    expect(named.length).toBeGreaterThan(0);
+    const view = render(<ThemeRadar themes={named} />);
+    for (const theme of named) expect(view.getByText(theme.name.replace(' & ', ' and '))).toBeTruthy();
+    expect(view.container.textContent).not.toContain('&');
+  });
+
+  it('writes a news row as what happened, then the theme and who put the money in, then the day; the story and its source open under it', () => {
+    const [base] = getCapitalEvents();
+    const newest = [
+      { ...base, id: 'a', type: 'contract', actor: 'NASA', beneficiary: 'Redwire', amountUsdM: 45, theme: 'space-economy', date: '2026-04-15', summary: 'NASA ordered parts from Redwire.', sourceName: 'NASA release (2026-04-15)' },
+      { ...base, id: 'b', type: 'expansion', actor: 'GE Vernova', beneficiary: 'GE Vernova', amountUsdM: undefined, theme: 'power-grid', date: '2025-11-03', summary: 'GE Vernova built more plant.', sourceName: 'Press release' },
+    ];
+    const view = render(<ThemeRadar themes={getThemes()} newest={newest} />);
+    const [first, second] = [...view.container.querySelectorAll('summary')];
+    expect(first.textContent).toContain('US$45M contract with Redwire');
+    expect(first.textContent).toContain('Space Economy · NASA');
+    expect(first.querySelector('time')?.textContent).toBe('15 Apr');
+    expect(first.textContent).not.toContain('NASA release');
+    expect(first.parentElement?.textContent).toContain('NASA ordered parts from Redwire.');
+    expect(first.parentElement?.textContent).toContain('NASA release (15 Apr 2026)');
+    // A company spending on itself is named once; a day outside the research's year keeps its year.
+    expect(second.textContent).toContain('Expansion');
+    expect(second.textContent?.split('GE Vernova')).toHaveLength(2);
+    expect(second.querySelector('time')?.textContent).toBe('3 Nov 2025');
+  });
+
+  it('says a failed read in two lines, with no count it cannot know, and offers Try again', () => {
+    const view = render(<ThemeRadar themes={[]} />);
+    expect(view.getByRole('heading', { level: 1 }).textContent).toBe('World Radar');
+    expect(view.getByText('Data unavailable')).toBeTruthy();
+    expect(view.getByText('Lyra could not read the themes.')).toBeTruthy();
+    expect(view.getByText('Nothing is shown in its place.')).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(view.container.textContent).not.toMatch(/themes and the companies/);
+  });
+});

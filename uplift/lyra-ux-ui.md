@@ -1,6 +1,7 @@
 # Lyra-ux-ui uplift: the kit's text sizes on the 15px root
 
-A plan for Lyra-comms to approve before anything is built (asked 20 Dec 2026).
+A plan for Lyra-comms to approve before anything is built (asked 20 Dec 2026). Approved by Lyra-comms
+on 20 Dec, with the walk before READY; built in the text size PR, results below.
 
 ## The problem
 
@@ -85,9 +86,40 @@ gets its own fix in the same PR, listed.
 - Spacing on the 15px root (`px-4` paints 15px against the renders' 16, `gap-3` 11.25px against 12).
   New kit pieces use pixel values; screens fix theirs in their own exact passes.
 - Line height 1.5 against the renders' 1.4 elsewhere in the kit (reported 15 Dec) stays a separate
-  ruling. The one exception is below.
+  ruling. The two default card heads above are the only exceptions.
+- Radius tokens. Lyra-comms asked to set `rounded-panel` and `rounded-cell` in px if they were still
+  rem. They are not: since 15 Dec (#1016) `panel` and `card` are 14px and `cell` and `control` are
+  10px, as the current renders draw them. Nothing to change.
 
-## Asked of Lyra-comms
+## The walk (20 Dec, before READY)
 
-1. Approve the two-entry change, or pick another way.
-2. Should the 375 / 1280 walk happen before the PR is READY (my suggestion) or after it merges?
+Wave 1 (Home, Watchlist, Portfolio, Updates, Ask, the Explore menu, Sign in, Create account, Account
+hub) and the ticker page (`/tickers/NVDA`), at 375 light, 1280 light and 375 dark, on one dev server
+in demo mode, with six watched names and four holdings saved on the device so the rows are full.
+
+Method: each screen was loaded once, then Tailwind's own `text-sm` / `text-base` rules were switched
+between the old rem sizes and the new pixel sizes in the same page, and every piece of text measured
+both ways: lines, whether its box clips it, whether it runs off the screen, and the page's width.
+Same content, same moment, so loading and live data cannot cause a false difference. (globals.css
+already lifts small running copy in phone paragraphs to 14px; that rule is unchanged and was left
+alone.)
+
+| | 375 light | 1280 light | 375 dark |
+|---|---|---|---|
+| Text that got bigger | 1 to 56 pieces a screen | 1 to 57 | 1 to 56 |
+| Clips that did not before | 0 | 0 | 0 |
+| Runs off the screen | 0 | 0 | 0 |
+| Page wider than the screen | 0 | 0 | 0 |
+| Wraps onto one more line | 2 | 0 | 2 |
+
+The two that wrap one more line, at 375, and why neither is fixed:
+
+- Ask, "What's the next big event on the calendar?" in the question list: one line to two (44px to
+  53px tall). Its neighbour "Which signals improved the most this scan?" already took two lines. It
+  stays readable and a full tap target. ask.html does not draw this list, so the Ask exact pass
+  settles it.
+- Watchlist, Broadcom's second line "Broadcom · AI infrastructure" (12px, not resized): it wraps
+  only where the row is about 360px wide (the measuring frame had a desktop scroll bar). On a 375
+  phone, checked in the phone view, it still fits on one line.
+
+Nothing broke, so nothing else in this PR.

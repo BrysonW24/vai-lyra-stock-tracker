@@ -223,7 +223,7 @@ describe('a slow or missing connection', () => {
     shell();
     expect(screen.queryByText(/you are offline/i)).toBeNull();
     setOnline(false);
-    expect(screen.getByRole('status').textContent).toMatch(/You are offline\. Prices and scores on screen will not update/);
+    expect(screen.getByRole('status').textContent).toMatch(/You are offline\. Prices and scores will not update until you are back\./);
     setOnline(true);
     expect(screen.queryByText(/you are offline/i)).toBeNull();
   });
