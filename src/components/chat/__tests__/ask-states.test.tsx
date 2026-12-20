@@ -228,6 +228,27 @@ describe('the empty screen', () => {
     expect(gradientControls()).toEqual([screen.getByLabelText('Send')]);
   });
 
+  it('keeps the question box in view with both folds open, and closes them when the box takes focus (walk 21 Dec)', async () => {
+    boot([], { authenticated: true });
+    render(<ChatWidget open onClose={() => {}} />);
+    const log = await screen.findByRole('log');
+    await screen.findByText("Answers come from today's scan and your book");
+    const how = screen.getByText('How it works').closest('details')!;
+    const more = screen.getByText('More questions').closest('details')!;
+    how.open = true;
+    more.open = true;
+    // The conversation keeps a floor that holds the box; the dock shrinks and scrolls instead.
+    expect(log.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-h-[96px]', 'flex-1', 'overflow-y-auto']));
+    const dock = more.parentElement!;
+    expect(dock.contains(how)).toBe(true);
+    expect(dock.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-h-0', 'overflow-y-auto']));
+    const box = screen.getByLabelText('Message to Lyra');
+    expect(log.contains(box)).toBe(true);
+    fireEvent.focus(box);
+    expect(how.open).toBe(false);
+    expect(more.open).toBe(false);
+  });
+
   it('makes Sign in 44px to tap without moving the line (walk 20 Dec: 14px)', async () => {
     boot([], { authenticated: false });
     render(<ChatWidget open onClose={() => {}} />);

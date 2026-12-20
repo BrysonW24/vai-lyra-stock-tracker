@@ -305,6 +305,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const runningActions = useRef(new Set<number>());
   /** Undos running now, by message index: a second tap must not replace the first one's message. */
   const runningUndos = useRef(new Set<number>());
+  // The dock under the conversation, whose folds (How it works, More questions) close when the box takes focus.
+  const dockRef = useRef<HTMLDivElement>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   // The Do and Go steps code built for the newest answer (never the model's): see codeSteps in the chat route.
   const [codeNext, setCodeNext] = useState<CodeNext>({});
@@ -727,6 +729,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       <textarea
         value={input}
         onChange={(e) => setInput(e.target.value)}
+        // Typing wants the room: an open fold in the dock gives it back (walk 21 Dec, a short screen).
+        onFocus={() => dockRef.current?.querySelectorAll('details[open]').forEach((fold) => fold.removeAttribute('open'))}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
@@ -1014,7 +1018,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           </div>
         ) : (
           <>
-            <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px]">
+            <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="min-h-[96px] flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px]">
               {empty && (
                 <div className="space-y-3">
                   {/* What ask.html draws, and nothing more: the box, three questions, the sign-in line. */}
@@ -1133,8 +1137,10 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
               )}
             </div>
 
-            {/* Dock: once a conversation starts the box sits beside the newest answer. */}
-            <div className={`space-y-2 px-[16px] py-[12px] ${empty ? '' : 'border-t border-line'}`}>
+            {/* Dock: once a conversation starts the box sits beside the newest answer. On a short screen
+                (a phone on its side, a browser shrunk for the keyboard) the conversation keeps a floor that
+                holds the question box (96px), and the dock shrinks and scrolls instead (walk 21 Dec). */}
+            <div ref={dockRef} className={`min-h-0 space-y-2 overflow-y-auto px-[16px] py-[12px] ${empty ? '' : 'border-t border-line'}`}>
               {figuresAvailable && <p className="text-xs text-ink-3">Lyra can answer with figures from the scan.</p>}
               {bookChoice && !empty && <ul>{bookSwitch}</ul>}
               {!empty && composer}
