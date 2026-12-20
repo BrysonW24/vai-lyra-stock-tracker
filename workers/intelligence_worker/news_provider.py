@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
@@ -28,6 +29,23 @@ class NewsItem:
     category: str  # e.g., 'Earnings', 'Analyst upgrade'
     published_at: datetime
     url: str | None = None
+
+
+SUMMARY_LIMIT = 200
+
+
+def clip_summary(text: object, limit: int = SUMMARY_LIMIT) -> str:
+    """The article's summary as the source wrote it when it fits. A longer one is cut after the last whole
+    word that fits and always ends in an ellipsis: a cut summary has more after it, even where the cut
+    falls on a full stop, which may be an abbreviation's ("Apple Inc.", "U.S."). It never stops mid-word,
+    or with nothing to show it was cut."""
+    text = str(text or "").strip()
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    if not text[limit - 1].isspace():
+        cut = re.sub(r"\s+\S*$", "", cut)  # drop the word the limit fell inside
+    return cut.rstrip(" \t\r\n,;:-\u2013\u2014") + "\u2026"
 
 
 class NewsProvider(Protocol):
@@ -77,7 +95,7 @@ class FinnhubNewsProvider:
                 item = NewsItem(
                     symbol=symbol,
                     headline=article.get("headline", ""),
-                    summary=article.get("summary", "")[:200],  # Truncate to 200 chars
+                    summary=clip_summary(article.get("summary", "")),
                     source=article.get("source", "Unknown"),
                     source_domain=article.get("url", "").split("/")[2] if article.get("url") else "",
                     category=_infer_category(article.get("headline", "")),

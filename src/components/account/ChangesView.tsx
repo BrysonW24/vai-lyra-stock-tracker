@@ -151,7 +151,7 @@ export function ChangesView({ names = {} }: { names?: Record<string, string> }) 
 
   return (
     <div className="mx-auto max-w-xl space-y-3">
-      <PageHeader title="Changes Lyra made" sub={count > 0 ? `${count} this month` : undefined} />
+      <PageHeader backHref="/account" title="Changes Lyra made" sub={count > 0 ? `${count} this month` : undefined} />
 
       {loaded === null && <SettingsLoading rows={3} label="Loading the changes Lyra made" />}
 

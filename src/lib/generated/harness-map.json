@@ -121,6 +121,7 @@
       "section": "Signal + scoring libs",
       "paths": [
         "src/lib/live-signals.ts",
+        "src/lib/engine-read.ts",
         "src/lib/outcomes.ts",
         "src/lib/prime-setups.ts",
         "src/lib/strong-setups.ts",
@@ -234,7 +235,7 @@
       ]
     },
     {
-      "section": "The circle (Lyra on Telegram for a few invited friends: private AI chat on the free pool, twice-daily world reads, feedback to the owner - Redis only, no paid key) and the world board (Asia, Europe, the US and Australia from Yahoo daily closes, the tech pulse, Finnhub headlines and IPOs)",
+      "section": "The circle (Lyra on Telegram for a few invited friends: private AI chat on the free pool, twice-daily world reads, feedback to the owner - Redis only, no paid key), the three Sydney reads for a briefings-only account (`daily-read.ts`: morning, weekday midday and evening, composed by code from stored data) and the world board (Asia, Europe, the US and Australia from Yahoo daily closes, the tech pulse, Finnhub headlines and IPOs)",
       "paths": [
         "src/lib/circle/",
         "src/app/telegram/",
@@ -586,14 +587,17 @@
       ]
     },
     {
-      "section": "Indicator layer (100 market charts and 60 funds as daily facts: the chart registry and the pure functions - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule; no prose, no weights, no market score)",
+      "section": "Indicator layer (100 market charts and 60 funds as daily facts: the chart registry, the pure functions, the weekday job that compiles, stores and prunes them, and the daily read written from the summary by open models and held to it by a code guard - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule; no prose, no weights, no market score)",
       "paths": [
         "workers/indicators/",
-        "lyra-harness/indicators.json"
+        "lyra-harness/indicators.json",
+        ".github/workflows/indicators.yml",
+        "supabase/migrations/120_indicator_layer.sql"
       ],
       "chains": [
         "data-integrity",
-        "signal-quality"
+        "signal-quality",
+        "ai-quality"
       ]
     },
     {
@@ -834,6 +838,7 @@
         "src/lib/home-words.ts",
         "src/lib/education.ts",
         "src/lib/lessons.ts",
+        "src/lib/glossary.ts",
         "src/lib/learn-progress.ts",
         "src/lib/practice.ts",
         "src/lib/trade-reflections.ts",

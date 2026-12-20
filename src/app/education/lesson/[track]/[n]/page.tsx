@@ -2,14 +2,15 @@ import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { LessonPlayer } from '@/components/education/LessonPlayer';
 import { getDashboardData } from '@/lib/data';
-import { getLesson, getTrack } from '@/lib/lessons';
+import { getLesson, getTrack, lessonNumber } from '@/lib/lessons';
 
 type Props = { params: Promise<{ track: string; n: string }> };
 
 /** The lesson the address names, with its track, or nothing when there is no such lesson. */
 async function named(params: Props['params']) {
   const { track: trackId, n: raw } = await params;
-  const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+  // A number is the lesson's place in its track; anything else is its stable id (lessonLink).
+  const n = /^\d+$/.test(raw) ? Number(raw) : (lessonNumber(trackId, raw) ?? NaN);
   const track = getTrack(trackId);
   const lesson = getLesson(trackId, n);
   return track && lesson ? { track, lesson, n } : null;

@@ -43,6 +43,10 @@ export class FakeQuery {
     this.filters.push((row) => String(row[column] ?? '') < value);
     return this;
   }
+  lte(column: string, value: string) {
+    this.filters.push((row) => String(row[column] ?? '') <= value);
+    return this;
+  }
   private orderBy: Array<{ column: string; ascending: boolean }> = [];
   private from = 0;
   private to: number | null = null;

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink, Newspaper } from 'lucide-react';
-import { BRIEFING_THEME_STYLE, briefingAgeLabel, briefingDayLabel, briefingHasStopped, briefingSections, type Briefing, type BriefingItem } from '@/lib/briefing';
+import { briefingAgeLabel, briefingDayLabel, briefingHasStopped, briefingSections, itemStyle, type Briefing, type BriefingItem } from '@/lib/briefing';
 import { onDemoTour } from '@/lib/account-save';
 import type { BriefingBook } from '@/lib/updates/book';
 import { itemSymbols, personalise } from '@/lib/updates/personalise';
@@ -74,7 +74,7 @@ function SymbolLinks({ symbols, className }: { symbols: string[]; className: str
 }
 
 function ItemCard({ item }: { item: BriefingItem }) {
-  const style = BRIEFING_THEME_STYLE[item.theme];
+  const style = itemStyle(item);
   return (
     <article className={`${panelClass} space-y-2 p-3`}>
       <header className="flex flex-wrap items-center gap-2">
@@ -260,7 +260,7 @@ function editionGroups(briefing: Briefing, symbols: string[], capTiers: CapTier[
 
 /** One item as a row; it opens to what happened, why it matters, the risks, what was not disclosed and where it came from. */
 function ItemRow({ item, open, onToggle }: { item: BriefingItem; open: boolean; onToggle: () => void }) {
-  const style = BRIEFING_THEME_STYLE[item.theme];
+  const style = itemStyle(item);
   const first = item.lyraSymbols[0];
   return (
     <li className="border-b border-line last:border-b-0">

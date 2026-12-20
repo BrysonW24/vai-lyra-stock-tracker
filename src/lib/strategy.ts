@@ -222,8 +222,8 @@ export const PRESET_STRATEGIES: Strategy[] = [
 
   {
     id: 'high-hype-low-confirmation',
-    name: 'High Hype / Low Confirmation',
-    description: 'High score but weak technical confirmation; wait for rhythm alignment.',
+    name: 'High Hype, Low Confirmation',
+    description: 'High score, but trend and volume do not back it yet.',
     rules: [
       { field: 'score', operator: 'gte', value: 75 },
       { field: 'histDelta', operator: 'lte', value: 0.01 },
@@ -323,6 +323,7 @@ function formatFieldLabel(field: keyof SignalRow): string {
     priceVsSma20: 'Price vs SMA20',
     priceVsSma50: 'Price vs SMA50',
     priceVsSma200: 'Price vs SMA200',
+    trendState: 'Trend state',
     lastAlert: 'Last Alert',
     lastUpdated: 'Updated',
     sample: 'Sample row',

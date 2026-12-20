@@ -1,16 +1,16 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { DEFAULT_DAY_ZONE, writtenDay } from '@/lib/local-day';
+import { DEFAULT_DAY_ZONE, localDayIso, writtenDay } from '@/lib/local-day';
 import { todayHere } from '@/lib/today-here';
 import { deviceTimezone } from '@/lib/timezone';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { IpoDrawer } from '@/components/ipos/IpoDrawer';
 import { RotatingFaces } from '@/components/RotatingFaces';
 import { DataMark } from '@/components/phone/DataLabel';
-import { Action, HeadlineFigure, Notice } from '@/components/ScreenKit';
-import { ChoiceList, Segmented, Sheet } from '@/components/ScreenKitForms';
-import { CalendarX } from 'lucide-react';
+import { Action, HeadlineFigure, ICON, Notice, SourceLine } from '@/components/ScreenKit';
+import { ChoiceList, OpeningRow, Segmented, Sheet } from '@/components/ScreenKitForms';
+import { ArrowUpDown, CalendarX } from 'lucide-react';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import {
   compareIpoDates,
@@ -161,6 +161,12 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   }, [sortedAll, tab, windowStart]);
   const phoneHead = tab === 'recent' ? phoneRows.filter((i) => i.ipoDate >= windowStart) : phoneRows;
   const phoneShown = phoneAll ? phoneRows : phoneHead.slice(0, PHONE_TOP);
+  const more = !phoneAll && phoneRows.length > phoneShown.length;
+  // "read 13 Dec", as the render writes it; the year only when it is not this year.
+  const readDay = updatedAt ? localDayIso(new Date(updatedAt), zone) : null;
+  const readWords = readDay
+    ? `Finnhub IPO calendar, read ${readDay.slice(0, 4) === localDayIso(new Date(), zone).slice(0, 4) ? writtenDay(readDay).replace(/ \d{4}$/, '') : writtenDay(readDay)}`
+    : 'Finnhub IPO calendar';
 
   // Only sectors that have a deal in this set (row 637): a filter that returns nothing is not a choice.
   const SECTOR_ORDER: IpoCategory[] = ['mega_cap_platform', 'ai_infrastructure', 'semiconductor', 'software', 'cloud_data', 'cybersecurity', 'consumer_internet', 'fintech_tech', 'uncategorised'];
@@ -272,10 +278,14 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-title font-bold leading-tight tracking-[-0.01em] text-ink">New listings</h1>
-        {source === 'sample' && all.length > 0 ? <ExampleChip /> : null}
-        {source === 'stale' ? <DataMark kind="stale" /> : null}
+      <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-title font-bold leading-tight tracking-[-0.01em] text-ink">New listings</h1>
+          {source === 'sample' && all.length > 0 ? <ExampleChip /> : null}
+          {source === 'stale' ? <DataMark kind="stale" /> : null}
+        </div>
+        {/* The render's sub, as the kit's PageHeader sets it; the marks stay beside the title. */}
+        <p className="text-sm text-ink-3">Recent and coming listings</p>
       </div>
       {source === 'sample' && (
         <div role="note" className="rounded-panel border border-accent-border/60 bg-accent-tint px-3 py-2.5 text-sm leading-snug text-ink-title">
@@ -285,22 +295,6 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           </p>
         </div>
       )}
-      <details className="terminal-panel rounded-panel px-3 open:pb-3">
-        <summary className="min-h-12 cursor-pointer py-3 text-body font-semibold text-ink">
-          {source === 'sample' ? 'Example figures' : 'Listing summary'} · {all.length} {all.length === 1 ? 'company' : 'companies'}
-        </summary>
-        {/* Rotating stat tiles - same 3-sided roll as the Command metric strip. */}
-        {/* Two across on a phone, so a figure and its label are never cut; the tile is as tall as its tallest face. */}
-        <section className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
-          {statTiles.map((tile, i) => (
-            <div className="terminal-panel rounded-panel p-2" key={tile.key}>
-              {source === 'sample' && <ExampleChip />}
-              <RotatingFaces faces={tile.faces.map((face, fi) => <IpoFaceBlock key={fi} face={face} />)} intervalMs={5000} offsetMs={i * 120} fitTallest />
-            </div>
-          ))}
-        </section>
-      </details>
-
       {/* Phone: Recent and Upcoming, the figure for the tab, and Sort in a sheet (explore-ipos.html). The table below keeps its own filters. */}
       <div className="hidden space-y-3 max-md:block">
         <Segmented
@@ -333,37 +327,11 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             lines={[tab === 'upcoming' ? 'Nothing is scheduled.' : phoneRows.length > 0 ? 'Older listings are under Show all.' : 'Nothing has listed lately.']}
           />
         )}
-        <Action quiet wide onClick={() => setSortOpen(true)}>
-          {categoryFilter === 'all' ? 'Sort' : `Sort, ${ipoCategoryLabel(categoryFilter)} only`}
-        </Action>
-        <Sheet open={sortOpen} title="Sort and sector" onClose={() => setSortOpen(false)}>
-          <ChoiceList
-            label="Sort by"
-            mark="check"
-            value={sortKey}
-            onChange={(next) => { setSortKey(next as SortKey); clearHeadingSort(); setSortOpen(false); }}
-            choices={[
-              { value: 'ipoDate', label: 'Date' },
-              { value: 'valuationUsdM', label: 'Valuation' },
-              { value: 'proceedsUsdM', label: 'Raised' },
-              ...(withReturns.length > 0 ? [{ value: 'returnSinceIpoPct', label: 'Return' }] : []),
-              { value: 'revenueGrowthPct', label: 'Revenue growth' },
-            ]}
-          />
-          {/* The sector filter lives here on a phone, in the same sheet, instead of a second native menu in the list header. */}
-          <p className="pb-1 pt-3 text-xs uppercase tracking-[0.1em] text-ink-3">Sector</p>
-          <ChoiceList
-            label="Sector"
-            mark="check"
-            value={categoryFilter}
-            onChange={(next) => { setCategoryFilter(next as IpoCategory | 'all'); setSortOpen(false); }}
-            choices={categories.map((c) => ({ value: c, label: c === 'all' ? 'All sectors' : ipoCategoryLabel(c) }))}
-          />
-        </Sheet>
       </div>
 
       <section className="terminal-panel overflow-hidden rounded-panel">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-3">
+        {/* The table's head. A phone has no method line over its list, as the render draws it: its order words sit in the Sort sheet. */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-3 max-md:hidden">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               {/* The page's own heading and the phone tabs already say what this is: the card heading is for the table. */}
@@ -373,7 +341,6 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
               {source === 'stale' ? <DataMark kind="stale" /> : null}
             </div>
             <p className="mt-1 font-mono text-xs text-ink-3">
-              <span className="md:hidden">{phoneOrderWords}</span>
               <span className="max-md:hidden">{tableOrderWords}</span>
               <span className="max-md:hidden"> Tap a row for the dense detail drawer.</span> Research only - not advice.{' '}
               <span className={source === 'stale' || source === 'unavailable' ? 'text-accent' : 'text-ink-3'}>
@@ -423,23 +390,23 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           <table className="w-full text-left text-xs" data-ipo-table>
             <thead className="bg-chrome font-mono uppercase text-ink-3">
               <tr>
-                <TableHeading label="Company" help="Company name; SPAC units stay after operating companies." className="px-2 py-2 xl:px-3" />
-                <TableHeading label="IPO Date" help="Scheduled or actual IPO date; missing dates sort last." className="px-2 py-2 xl:px-3" sortKey="ipoDate" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
-                <TableHeading label="Status" help="Upcoming, priced or recently traded status." className="px-2 py-2 xl:px-3" />
-                <TableHeading label="Offer" help="Offer price when known; not a current market price." className="px-2 py-2 xl:px-3" />
-                <TableHeading label="Raised" help="Known proceeds in US dollars; missing figures sort last." className="px-2 py-2 xl:px-3" sortKey="proceedsUsdM" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
-                <TableHeading label="Valuation" help="Known valuation in US dollars; missing figures sort last." className="px-2 py-2 xl:px-3" sortKey="valuationUsdM" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
-                <TableHeading label="Return" help="Since-IPO return when tracked; missing figures sort last." className="px-2 py-2 xl:px-3" sortKey={withReturns.length ? 'returnSinceIpoPct' : undefined} sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
-                <TableHeading label="Revenue" help="Reported revenue, when available." className="hidden px-2 py-2 xl:px-3 xl:table-cell" />
-                <TableHeading label="Growth" help="Reported revenue growth, when available; missing values sort last." className="hidden px-2 py-2 xl:px-3 xl:table-cell" sortKey="revenueGrowthPct" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
-                <TableHeading label="Profit" help="Reported profitability, when known." className="hidden px-2 py-2 xl:px-3 xl:table-cell" />
-                <TableHeading label="Sector" help="Reported company sector." className="hidden px-2 py-2 xl:px-3 xl:table-cell" />
+                <TableHeading label="Company" help="Company name; SPAC units stay after operating companies." className="px-2 py-2 xl:px-2" />
+                <TableHeading label="IPO Date" help="Scheduled or actual IPO date; missing dates sort last." className="px-2 py-2 xl:px-2" sortKey="ipoDate" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Status" help="Upcoming, priced or recently traded status." className="px-2 py-2 xl:px-2" />
+                <TableHeading label="Offer" help="Offer price when known; not a current market price." className="px-2 py-2 xl:px-2" />
+                <TableHeading label="Raised" help="Known proceeds in US dollars; missing figures sort last." className="px-2 py-2 xl:px-2" sortKey="proceedsUsdM" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Valuation" help="Known valuation in US dollars; missing figures sort last." className="px-2 py-2 xl:px-2" sortKey="valuationUsdM" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Return" help="Since-IPO return when tracked; missing figures sort last." className="px-2 py-2 xl:px-2" sortKey={withReturns.length ? 'returnSinceIpoPct' : undefined} sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Revenue" help="Reported revenue, when available." className="hidden px-2 py-2 xl:px-2 xl:table-cell" />
+                <TableHeading label="Growth" help="Reported revenue growth, when available; missing values sort last." className="hidden px-2 py-2 xl:px-2 xl:table-cell" sortKey="revenueGrowthPct" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Profit" help="Reported profitability, when known." className="hidden px-2 py-2 xl:px-2 xl:table-cell" />
+                <TableHeading label="Sector" help="Reported company sector." className="hidden px-2 py-2 xl:px-2 xl:table-cell" />
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {displayRows.map((ipo) => (
                 <tr key={ipo.symbol} className="cursor-pointer font-mono text-ink-title hover:bg-line/30" onClick={() => setSelected(ipo)}>
-                  <td className="px-2 py-2 xl:px-3">
+                  <td className="px-2 py-2 xl:px-2">
                     <div className="flex items-center gap-2">
                       <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
                       <div className="min-w-0">
@@ -450,16 +417,16 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                       </div>
                     </div>
                   </td>
-                  <td className="px-2 py-2 xl:px-3">{ipo.status === 'unconfirmed' ? `Expected ${writtenDay(ipo.ipoDate)}, not confirmed` : writtenDay(ipo.ipoDate)}</td>
-                  <td className="px-2 py-2 xl:px-3"><span className={`rounded-full border px-2 py-0.5 text-xs uppercase tracking-[0.1em] ${ipoStatusClass(ipo.status)}`}>{ipoStatusLabel(ipo.status)}</span></td>
-                  <td className="px-2 py-2 xl:px-3">{offerPriceLabel(ipo, formatCurrency)}</td>
-                  <td className="px-2 py-2 xl:px-3">{billions(ipo.proceedsUsdM)}</td>
-                  <td className="px-3 py-2 font-semibold text-ink">{billions(ipo.valuationUsdM)}</td>
-                  <td className={`px-2 py-2 xl:px-3 ${toneClass(ipo.returnSinceIpoPct ?? 0)}`}>{ipo.returnSinceIpoPct !== undefined ? formatSignedPercent(ipo.returnSinceIpoPct) : '-'}</td>
-                  <td className="hidden px-2 py-2 xl:px-3 xl:table-cell">{ipo.revenueTtmUsdM ? billions(ipo.revenueTtmUsdM) : '-'}</td>
-                  <td className={`hidden px-2 py-2 xl:px-3 xl:table-cell ${toneClass(ipo.revenueGrowthPct ?? 0)}`}>{ipo.revenueGrowthPct !== undefined ? formatPercent(ipo.revenueGrowthPct) : '-'}</td>
-                  <td className={`hidden px-2 py-2 xl:px-3 xl:table-cell ${ipo.profitable ? 'text-positive' : 'text-ink-3'}`}>{ipo.profitable ? '●' : Number.isFinite(ipo.netIncomeUsdM ?? Number.NaN) ? '○' : '-'}</td>
-                  <td className="hidden px-2 py-2 xl:px-3 text-ink-2 xl:table-cell">{ipoCategoryLabel(ipo.category)}</td>
+                  <td className="px-2 py-2 xl:px-2">{ipo.status === 'unconfirmed' ? `Expected ${writtenDay(ipo.ipoDate)}, not confirmed` : writtenDay(ipo.ipoDate)}</td>
+                  <td className="px-2 py-2 xl:px-2"><span className={`rounded-full border px-2 py-0.5 text-xs uppercase tracking-[0.1em] ${ipoStatusClass(ipo.status)}`}>{ipoStatusLabel(ipo.status)}</span></td>
+                  <td className="px-2 py-2 xl:px-2">{offerPriceLabel(ipo, formatCurrency)}</td>
+                  <td className="px-2 py-2 xl:px-2">{billions(ipo.proceedsUsdM)}</td>
+                  <td className="px-2 py-2 font-semibold text-ink">{billions(ipo.valuationUsdM)}</td>
+                  <td className={`px-2 py-2 xl:px-2 ${toneClass(ipo.returnSinceIpoPct ?? 0)}`}>{ipo.returnSinceIpoPct !== undefined ? formatSignedPercent(ipo.returnSinceIpoPct) : '-'}</td>
+                  <td className="hidden px-2 py-2 xl:px-2 xl:table-cell">{ipo.revenueTtmUsdM ? billions(ipo.revenueTtmUsdM) : '-'}</td>
+                  <td className={`hidden px-2 py-2 xl:px-2 xl:table-cell ${toneClass(ipo.revenueGrowthPct ?? 0)}`}>{ipo.revenueGrowthPct !== undefined ? formatPercent(ipo.revenueGrowthPct) : '-'}</td>
+                  <td className={`hidden px-2 py-2 xl:px-2 xl:table-cell ${ipo.profitable ? 'text-positive' : 'text-ink-3'}`}>{ipo.profitable ? '●' : Number.isFinite(ipo.netIncomeUsdM ?? Number.NaN) ? '○' : '-'}</td>
+                  <td className="hidden px-2 py-2 xl:px-2 text-ink-2 xl:table-cell">{ipoCategoryLabel(ipo.category)}</td>
                 </tr>
               ))}
             </tbody>
@@ -504,36 +471,91 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             </Fragment>
           ))}
         </div>
+        {/* Past listing days the calendar never confirmed: not in the render's list, so they wait behind one row that opens. */}
         {tab === 'recent' && notConfirmed.length > 0 && (
-          <div className="hidden border-t border-line max-md:block" aria-label="Not confirmed listings">
-            <p className="px-3 pt-3 text-xs uppercase tracking-[0.1em] text-ink-3">Not confirmed</p>
-            <div className="divide-y divide-line">
-              {notConfirmed.map((ipo) => (
-                <button key={ipo.symbol} onClick={() => setSelected(ipo)} className="block min-h-11 w-full px-3 py-3 text-left" type="button">
-                  <p className="font-mono font-semibold text-ink">{ipo.companyName}</p>
-                  <p className="font-mono text-xs text-ink-3">{ipo.symbol} · Expected {writtenDay(ipo.ipoDate)}, not confirmed</p>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {!phoneAll && phoneRows.length > phoneShown.length && (
-          <div className="hidden border-t border-line p-3 max-md:block">
-            <Action quiet wide onClick={() => setPhoneAll(true)}>
-              Show all {phoneRows.length}
-            </Action>
-          </div>
+          <ul className="hidden border-t border-line px-3 max-md:block" aria-label="Not confirmed listings">
+            <OpeningRow name="Not confirmed" second={`${notConfirmed.length} past ${notConfirmed.length === 1 ? 'listing' : 'listings'} the calendar has not confirmed`}>
+              <div className="divide-y divide-line">
+                {notConfirmed.map((ipo) => (
+                  <button key={ipo.symbol} onClick={() => setSelected(ipo)} className="block min-h-11 w-full py-3 text-left" type="button">
+                    <p className="font-mono font-semibold text-ink">{ipo.companyName}</p>
+                    <p className="font-mono text-xs text-ink-3">{ipo.symbol} · Expected {writtenDay(ipo.ipoDate)}, not confirmed</p>
+                  </button>
+                ))}
+              </div>
+            </OpeningRow>
+          </ul>
         )}
 
         {/* Honest empty-column note: on live deploys the sync doesn't compute
             return columns yet, so every Return cell is a dash. Say why, once, instead of
             leaving a wall of unexplained dashes (2026-08-11 audit). */}
         {withReturns.length === 0 && rows.length > 0 && (
-          <p className="border-t border-line px-3 py-2 text-xs text-ink-3">
+          <p className="border-t border-line px-3 py-2 text-xs text-ink-3 max-md:hidden">
             Returns not tracked live yet - the listings sync does not compute first-day or since-IPO returns, so the Return column stays empty rather than showing an invented number.
           </p>
         )}
       </section>
+
+      {/* Phone foot, as the render draws it: Sort and Show all side by side under the list. */}
+      <div className={more ? 'hidden grid-cols-2 gap-2 max-md:grid' : 'hidden max-md:block'}>
+        <Action quiet wide onClick={() => setSortOpen(true)}>
+          <ArrowUpDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />
+          {categoryFilter === 'all' ? 'Sort' : `Sort, ${ipoCategoryLabel(categoryFilter)} only`}
+        </Action>
+        {more ? (
+          <Action quiet wide onClick={() => setPhoneAll(true)}>
+            Show all {phoneRows.length}
+          </Action>
+        ) : null}
+      </div>
+      <Sheet open={sortOpen} title="Sort and sector" onClose={() => setSortOpen(false)}>
+        <ChoiceList
+          label="Sort by"
+          mark="check"
+          value={sortKey}
+          onChange={(next) => { setSortKey(next as SortKey); clearHeadingSort(); setSortOpen(false); }}
+          choices={[
+            { value: 'ipoDate', label: 'Date' },
+            { value: 'valuationUsdM', label: 'Valuation' },
+            { value: 'proceedsUsdM', label: 'Raised' },
+            ...(withReturns.length > 0 ? [{ value: 'returnSinceIpoPct', label: 'Return' }] : []),
+            { value: 'revenueGrowthPct', label: 'Revenue growth' },
+          ]}
+        />
+        {/* The order the list runs in, naming the open tab: the line that sat over the phone's list, one tap deeper. */}
+        <p data-order-words className="pt-2 text-xs text-ink-3">{phoneOrderWords}</p>
+        {withReturns.length === 0 && all.length > 0 ? <p className="pt-1 text-xs text-ink-3">Returns since listing are not tracked yet, so there is no return to sort by.</p> : null}
+        {/* The sector filter lives here on a phone, in the same sheet, instead of a second native menu in the list header. */}
+        <p className="pb-1 pt-3 text-xs uppercase tracking-[0.1em] text-ink-3">Sector</p>
+        <ChoiceList
+          label="Sector"
+          mark="check"
+          value={categoryFilter}
+          onChange={(next) => { setCategoryFilter(next as IpoCategory | 'all'); setSortOpen(false); }}
+          choices={categories.map((c) => ({ value: c, label: c === 'all' ? 'All sectors' : ipoCategoryLabel(c) }))}
+        />
+      </Sheet>
+
+      {/* The render keeps one figure card on top and puts the rest behind a Summary row; it sits under the list. */}
+      <details className="terminal-panel rounded-panel px-3 open:pb-3">
+        <summary className="min-h-12 cursor-pointer py-3 text-body font-semibold text-ink">
+          {source === 'sample' ? 'Example figures' : 'Listing summary'} · {all.length} {all.length === 1 ? 'company' : 'companies'}
+        </summary>
+        {/* Rotating stat tiles - same 3-sided roll as the Command metric strip. */}
+        {/* Two across on a phone, so a figure and its label are never cut; the tile is as tall as its tallest face. */}
+        <section className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
+          {statTiles.map((tile, i) => (
+            <div className="terminal-panel rounded-panel p-2" key={tile.key}>
+              {source === 'sample' && <ExampleChip />}
+              <RotatingFaces faces={tile.faces.map((face, fi) => <IpoFaceBlock key={fi} face={face} />)} intervalMs={5000} offsetMs={i * 120} fitTallest />
+            </div>
+          ))}
+        </section>
+      </details>
+
+      {/* The render's foot line: the calendar and the day Lyra read it, in the reader's zone. A sample set has none: its notice says what it is. */}
+      {source !== 'sample' ? <SourceLine words={readWords} /> : null}
 
       <IpoDrawer ipo={selected} source={source} onClose={() => setSelected(null)} />
     </div>

@@ -121,7 +121,6 @@ export function TelegramSetup({ bot, solo, signedIn = false, framed = false, pre
                 <>
                   <p className="font-semibold text-ink">No notification delivery in Solo.</p>
                   <p>Solo shows changes while Lyra is open.</p>
-                  <p>Telegram messages come from a Lyra account, so setup continues there.</p>
                   <a href={`${PROD_ORIGIN}/telegram`} className={`${primary} mt-3`}>Continue on Lyra <ArrowRight size={17} aria-hidden /></a>
                 </>
               ) : <div role="alert"><p>Telegram setup is temporarily unavailable.</p><p>Reopen this link later.</p></div>}

@@ -7,6 +7,7 @@ import { EducationHub, TopicView } from '@/components/education/EducationHub';
 import { EducationCarousel } from '@/components/education/EducationCarousel';
 import { LearningPath } from '@/components/education/LearningPath';
 import { LyraGlossary } from '@/components/education/LyraGlossary';
+import { GLOSSARY_TERM_COUNT } from '@/lib/glossary';
 import { demoDashboardData } from '@/lib/demo-data';
 import { EDUCATION_MODULES, getModule, liveExampleFor } from '@/lib/education';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
@@ -46,8 +47,21 @@ describe('LearningPath', () => {
     expect(screen.getByRole('link', { name: 'Open the glossary' }).getAttribute('href')).toBe('/education/glossary');
     const glossary = screen.getByRole('region', { name: 'Lyra glossary' });
     const rows = within(glossary).getAllByRole('listitem');
-    expect(rows.map((row) => row.querySelector('span span')?.textContent)).toEqual(['Score', 'Band', 'Level', 'Reading']);
+    expect(rows.map((row) => row.querySelector('span span')?.textContent).slice(0, 4)).toEqual(['Score', 'Band', 'Level', 'Reading']);
+    expect(rows).toHaveLength(GLOSSARY_TERM_COUNT);
     expect(glossary.textContent).toContain('A named range of scores: 60 or more is worth watching, 75 or more is a strong setup.');
+  });
+
+  it('holds the new market terms, and searches them once the list is long', () => {
+    render(<LyraGlossary />);
+    for (const term of ['Global macro', 'Intermarket analysis', 'Money market', 'Liquidity', 'Central bank', 'Credit spread', 'Volatility', 'Positioning', 'Rate of change', 'Cyclical groups', 'Defensive groups', 'No better than usual']) {
+      expect(screen.getByText(term)).toBeTruthy();
+    }
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search the glossary' }), { target: { value: 'liquid' } });
+    const rows = within(screen.getByRole('region', { name: 'Lyra glossary' })).getAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('span span')?.textContent)).toEqual(['Liquidity']);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search the glossary' }), { target: { value: 'zzzz' } });
+    expect(screen.getByText(/No term matches/)).toBeTruthy();
   });
 
   it('puts each meaning on one line under its term: one sentence each', () => {

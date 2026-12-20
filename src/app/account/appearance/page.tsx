@@ -12,7 +12,7 @@ export const metadata = { title: "Appearance" };
 /**
  * Account > Appearance, as account-appearance.html draws it: Theme, View and Short menu. The view and
  * menu choices are cookies the server reads, so the page reads them here; the theme lives in this
- * browser and the control reads it once mounted. The account layout draws the way back to Account.
+ * browser and the control reads it once mounted. Its own head draws the way back to Account.
  */
 export default async function AppearancePage() {
   const jar = await cookies();

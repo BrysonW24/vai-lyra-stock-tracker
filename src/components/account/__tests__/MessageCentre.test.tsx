@@ -31,13 +31,13 @@ describe('the message centre', () => {
     vi.stubGlobal('fetch', async () => new Response('{"ok":false}', { status: 500 }));
     render(<MessageCentre />);
     expect(await screen.findByText('Messages: data unavailable')).toBeTruthy();
-    expect(screen.queryByText('No messages recorded yet')).toBeNull();
+    expect(screen.queryByText('No messages yet')).toBeNull();
   });
 
   it('is honest in Solo', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
     render(<MessageCentre />);
-    expect(await screen.findByText('No messages recorded yet')).toBeTruthy();
+    expect(await screen.findByText('No messages yet')).toBeTruthy();
   });
 });

@@ -142,7 +142,7 @@ const navItems: NavItem[] = [
   // Live trading is the real-money desk, switched off, so it does not sit under "no real money" (audit V4-034, V4-046).
   { href: '/trading', label: 'Live trading (switched off)', short: 'Live (off)', icon: ShieldCheck, bucket: 'learn', menu: false },
   { href: '/education', label: 'Guides', was: 'Education', short: 'Learn', icon: GraduationCap, bucket: 'learn' },
-  { href: '/settings', label: 'Settings', short: 'Settings', icon: SlidersHorizontal, bucket: 'learn', gloss: 'The names Lyra scans and the strategy rules', menu: false },
+  { href: '/settings', label: 'Settings', short: 'Settings', icon: SlidersHorizontal, bucket: 'learn', gloss: 'The names Lyra scans', menu: false },
   { href: '/account/appearance', label: 'Appearance', short: 'Appearance', icon: Palette, bucket: 'learn', gloss: 'Theme, Simple or Full view, and the short menu', menu: false },
   { href: '/saved', label: 'Saved', short: 'Saved', icon: Bookmark, bucket: 'learn' },
   { href: '/whats-new', label: "What's New", short: 'New', icon: Sparkles, bucket: 'learn', menu: false },
@@ -446,7 +446,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         </aside>
       )}
 
-      <div className={daily ? undefined : 'xl:pl-[72px]'}>
+      {/* Room under the page for the fixed tab bar, so the footer's Disclaimer and Support can be
+          reached at full scroll (walk 20 Dec: footer 718-812, bar from 740). The bar is its line (1)
+          + 6 above + the 51px tab + max(safe area, 14) below; from xl the rail replaces it. */}
+      <div className={`${daily ? '' : 'xl:pl-[72px] '}pb-[calc(58px+max(env(safe-area-inset-bottom),14px))] xl:pb-0`}>
         <header
           className="glass-chrome sticky top-0 z-20 border-b border-line"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}

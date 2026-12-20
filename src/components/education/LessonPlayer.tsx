@@ -1,19 +1,35 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Action } from '@/components/ScreenKit';
+import { Action, PlainRow } from '@/components/ScreenKit';
 import { LessonCard, LessonDots, LineChart, WinCard } from '@/components/ScreenKitCards';
 import { LessonAnswers, PageHeader } from '@/components/ScreenKitForms';
 import { getModule, getModuleHref, topicNames } from '@/lib/education';
-import { getTrack, lessonHref, trackHref, type Lesson } from '@/lib/lessons';
+import { getTrack, lessonHref, trackHref, type Lesson, type LessonPicture } from '@/lib/lessons';
 import { doneInTrack, markLessonDone } from '@/lib/learn-progress';
 
 /** A made-up picture on a card, labelled so nobody takes it for a real share. */
-function Picture({ values, label, level }: { values: number[]; label: string; level?: number }) {
+function Picture({ picture }: { picture: LessonPicture }) {
+  if ('series' in picture) {
+    // A few named lines side by side, to compare which way each went at one chart's height.
+    return (
+      <figure role="group" aria-label={picture.label}>
+        <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${picture.series.length}, minmax(0, 1fr))` }}>
+          {picture.series.map((line) => (
+            <div key={line.name} className="min-w-0">
+              <span className="block text-xs text-ink-2">{line.name}</span>
+              <LineChart values={line.values} label={`${line.name}, made up`} tone="range" />
+            </div>
+          ))}
+        </div>
+        <figcaption className="mt-[4px] text-xs text-ink-3">Made-up lines, not real markets</figcaption>
+      </figure>
+    );
+  }
   return (
     <figure>
-      <LineChart values={values} label={label} level={level ?? null} />
-      <figcaption className="mt-[4px] text-xs text-ink-3">Made-up shape, not a real share</figcaption>
+      <LineChart values={picture.values} label={picture.label} level={picture.level ?? null} />
+      <figcaption className="mt-[4px] text-xs text-ink-3">Made-up shape, not a real {picture.of ?? 'share'}</figcaption>
     </figure>
   );
 }
@@ -69,8 +85,16 @@ export function LessonPlayer({
             label={at === 0 ? `${trackTitle} · lesson ${n}` : card.label}
             line={card.line}
             lines={card.lines}
-            picture={card.picture ? <Picture {...card.picture} /> : undefined}
+            picture={card.picture ? <Picture picture={card.picture} /> : undefined}
           />
+        ) : card.kind === 'list' ? (
+          <LessonCard label={at === 0 ? `${trackTitle} · lesson ${n}` : card.label} line={card.line}>
+            <ul className="px-[16px] pb-[8px]">
+              {card.rows.map((row) => (
+                <PlainRow key={row.name} name={row.name} second={row.line} />
+              ))}
+            </ul>
+          </LessonCard>
         ) : (
           <LessonCard label="Check yourself" line={card.line}>
             <LessonAnswers label={card.line} answers={card.answers} right={card.right} picked={picked[at] ?? null} onPick={(value) => setPicked((now) => ({ ...now, [at]: value }))} />

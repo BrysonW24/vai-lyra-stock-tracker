@@ -34,7 +34,7 @@ afterEach(cleanup);
 const question = () => screen.queryByRole('region', { name: 'The question' });
 /** The kit Notice (role status) that leads with the engine's state; the catalogue has badges with the same words. */
 const notice = () =>
-  screen.getAllByRole('status').find((el) => /Built,\s+not\s+switched\s+on/.test(el.textContent ?? '') && /not\s+scanning\s+the\s+market/.test(el.textContent ?? ''));
+  screen.getAllByRole('status').find((el) => /Built,\s+not\s+switched\s+on/.test(el.textContent ?? '') && /has\s+not\s+scored\s+a\s+real\s+company/.test(el.textContent ?? ''));
 
 describe('Model Lab sub-pages are history entries', () => {
   it('opening Previous runs adds an entry, and the back gesture returns to the question', async () => {
@@ -78,7 +78,7 @@ describe('the notice, the chips and the centred question', () => {
 
   it('centres the heading and the question before a run', () => {
     render(<ModelLab data={DATA} ew={EW} />);
-    const heading = screen.getByRole('heading', { level: 1, name: 'AI models' });
+    const heading = screen.getByRole('heading', { level: 1, name: 'Model Lab' });
     expect(heading.closest('.mx-auto.max-w-xl')).not.toBeNull();
     expect(question()!.closest('.mx-auto.max-w-xl')).not.toBeNull();
   });
