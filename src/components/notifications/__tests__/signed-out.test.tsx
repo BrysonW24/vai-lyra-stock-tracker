@@ -35,6 +35,14 @@ describe('notification settings, signed out', () => {
     expect(screen.getAllByText(/Sign in to set up notifications/).length).toBe(1);
   });
 
+  it('offers Telegram as a card with the one Connect button, and sign in is the quiet one', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, error: 'Sign in to set up notifications.' }), { status: 401 }));
+    render(<PushNotificationSetup />);
+    const card = await screen.findByRole('region', { name: 'Get Lyra on Telegram' });
+    expect(within(card).getByRole('link', { name: 'Connect Telegram' }).getAttribute('href')).toBe('/telegram#alerts');
+    expect(screen.queryByText('Set up Lyra on Telegram')).toBeNull();
+  });
+
   it('switches every control off, so nothing looks like it will be saved', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, error: 'Sign in to set up notifications.' }), { status: 401 }));
     render(<PushNotificationSetup />);
