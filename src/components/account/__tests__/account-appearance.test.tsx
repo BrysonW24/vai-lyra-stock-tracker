@@ -131,20 +131,21 @@ describe("Account > Appearance", () => {
 });
 
 describe("the ways in", () => {
-  it("/settings keeps the scan list and rules, and its first row opens Appearance", async () => {
+  it("/settings is the Scan list, with a way back, and rows to Strategy rules and Appearance", async () => {
     const page = await import("@/app/settings/page");
     render(<>{await page.default()}</>);
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "Scan list and strategy rules",
+        name: "Scan list",
       }),
     ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/account/advanced");
     const more = screen.getByRole("region", { name: "More settings" });
     const rows = within(more).getAllByRole("link");
     expect(rows.map((row) => row.getAttribute("href"))).toEqual([
-      "/account/appearance",
       "/settings/rules",
+      "/account/appearance",
       "/data",
     ]);
     expect(screen.queryByRole("group", { name: "Theme" })).toBeNull();

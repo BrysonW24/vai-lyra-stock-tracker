@@ -50,8 +50,8 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
         unscanned={unscanned}
       />}
 
-      {/* Row 438: on a phone the way to Appearance comes first, so "Settings" does not open on a ticker list. */}
-      <aside className="space-y-3 max-lg:order-first">
+      {/* account-scan-list.html: the count and the names first, then the rows to the other settings. */}
+      <aside className="space-y-3">
         {navigation}
 
         <div className="terminal-panel rounded-panel p-4">
