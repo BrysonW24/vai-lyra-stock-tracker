@@ -1,7 +1,7 @@
 {
-  "title": "Profile, Messages, Strategy rules and Usage use the words of their renders",
+  "title": "Profile is shorter and clearer, and Messages, Strategy rules and Usage lose a few extra words",
   "highlights": [
-    "Profile: the fields are named Name, Currency and Save, the icon link reads Change icon, and one muted line says where it is saved.",
+    "Profile: the fields are named Name, Currency and Save, Change icon opens the emoji picker when you tap it, and one muted line says where your profile is saved.",
     "Messages says No messages yet when there is nothing to show.",
     "Strategy rules links to How the score works, and Usage no longer repeats the active days under Sessions."
   ]

@@ -27,4 +27,13 @@ describe('Profile layout', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
     expect(within(card).getByText('Saved')).toBeTruthy();
   });
+
+  it('labels the icon picker with the words Change icon, so tapping them opens it', async () => {
+    const { AccountSettings } = await import('@/components/AccountSettings');
+    render(<AccountSettings section="profile" />);
+    const words = screen.getByText('Change icon');
+    expect(words.tagName).toBe('LABEL');
+    expect((screen.getByLabelText('Change icon') as HTMLInputElement).id).toBe(words.getAttribute('for'));
+    expect(words.className).toContain('min-h-11');
+  });
 });

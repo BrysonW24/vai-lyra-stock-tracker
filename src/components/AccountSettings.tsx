@@ -385,6 +385,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 <label className="relative grid h-16 w-16 shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-panel text-3xl">
                   <span aria-hidden>{profile.avatarEmoji || '🦎'}</span>
                   <input
+                    id="acct-emoji"
                     ref={emojiInputRef}
                     value={profile.avatarEmoji}
                     onChange={(event) => pickEmoji(event.target.value)}
@@ -392,7 +393,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     className="absolute inset-0 h-full w-full cursor-pointer rounded-full bg-transparent text-transparent caret-transparent opacity-0"
                   />
                 </label>
-                <p className="text-sub font-medium text-blue-info">Change icon</p>
+                <label htmlFor="acct-emoji" className="inline-flex min-h-11 cursor-pointer items-center text-sub font-medium text-blue-info">Change icon</label>
               </div>
             </div>
             <div>
@@ -471,7 +472,8 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
               <SavedTick show={profileSaved} />
             </div>
             {profileSaveError && <p role="alert" className="text-xs text-negative-soft">{profileSaveError}</p>}
-            <SourceLine words={signedIn === true ? 'Saved to your account.' : 'Saved on this device.'} />
+            {/* Until the sign-in check answers, nothing is said about where it is saved: the line would change under the reader. */}
+            {(deviceOnly || signedIn !== null) && <SourceLine words={signedIn === true ? 'Saved to your account.' : 'Saved on this device.'} />}
           </div>
         </section>
         )}
