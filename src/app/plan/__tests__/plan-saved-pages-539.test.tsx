@@ -103,6 +103,17 @@ describe('/plan account size, signed in', () => {
     expect(screen.getByText('Invested across your book, after').parentElement?.lastElementChild?.textContent).toBe('100%');
   });
 
+  it('says under the account box when a holding has no price, and counts none of the holdings', async () => {
+    book.constraints = { cashAvailable: 1000, baseCurrency: 'USD', maxPositionSizePct: 20 };
+    const unpriced = { ...held, symbol: 'NOPRICE1', marketValue: Number.NaN };
+    book.data = signedIn([held, unpriced]);
+    render(await PlanPage({}));
+    // The $9,000 held is not counted either: with one holding unvalued the book's worth is unknown.
+    expect(limits()).toContain('$1,000 account');
+    fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
+    expect(screen.getByText('Your holdings are left out: one could not be valued.')).toBeTruthy();
+  });
+
   it('uses the example amount and counts only this plan when no cash is on file', async () => {
     book.constraints = { cashAvailable: null, baseCurrency: 'USD' };
     book.data = signedIn([held]);
