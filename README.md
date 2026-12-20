@@ -50,7 +50,7 @@ To try it, choose **Look around first** in Solo or **Try the read-only demo** in
 
 <a href="docs/screens/telegram-three-reads.png"><img src="docs/screens/telegram-three-reads.png" width="100%" alt="Three sample Telegram reads side by side: the morning read (two messages), the new midday read and the evening read, each with its time and length, covering markets, tech, Asia, Australia, macro, a cross-market check, your names, setups and the news"></a>
 
-The figures and company names are made up. This is the shape of the three daily reads: the morning, midday and evening reads each open with what is worth a look today, and a long morning read arrives as two messages.
+The figures and company names are made up. This is the shape of the three daily reads: the morning, midday and evening reads each open with what is worth a look today, and a long morning read arrives as two messages. The morning read's cross-market check joins once the market indicator data is stored.
 
 <p align="center">
   <a href="docs/screens/telegram-morning.png"><img src="docs/screens/telegram-morning.png" width="318" alt="Sample Telegram morning read with the US close and the outlook for Australia"></a>
