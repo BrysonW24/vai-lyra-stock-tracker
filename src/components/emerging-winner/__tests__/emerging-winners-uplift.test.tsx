@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * The Explore: Emerging Winners mockup: the test-run notice first, "Ranked in this run", compact rows
- * with the likeness score, and a name that opens to what drove it, what it looks like and how far to
+ * with one figure, the priority they are ranked by, and a name that opens to what drove it, what it looks like and how far to
  * trust it, with the risks one row away.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -14,6 +14,7 @@ vi.mock('next/link', () => ({
 
 import { EmergingWinnerView } from '@/components/emerging-winner/EmergingWinnerView';
 import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
+import { championCautionLine } from '@/lib/models/champion';
 import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
 
 afterEach(cleanup);
@@ -56,7 +57,7 @@ describe('Emerging Winners, as drawn', () => {
     expect(figure.textContent).toContain(`${passed} past the risk gates, ${queue.queue.length - passed} held back`);
   });
 
-  it('draws each name as a compact row with its company or archetype and its score', () => {
+  it('draws each name as a compact row with its company or archetype and one figure, its priority', () => {
     const queue = live();
     const first = queue.queue.filter((r) => r.surfaced)[0]!;
     render(<EmergingWinnerView queue={queue} names={{ [first.symbol]: 'Example Co · Space' }} />);
@@ -64,7 +65,8 @@ describe('Emerging Winners, as drawn', () => {
     expect(row.getAttribute('aria-expanded')).toBe('false');
     expect(row.textContent).toContain(first.symbol);
     expect(row.textContent).toContain('Example Co · Space');
-    expect(row.textContent).toContain(String(Math.round(first.winner_similarity)));
+    expect(row.textContent).toContain(String(Math.round(first.priority_score)));
+    expect(row.textContent).not.toMatch(/likeness/);
     expect(row.className).toContain('min-h-[60px]');
   });
 
@@ -110,5 +112,48 @@ describe('Emerging Winners, as drawn', () => {
     expect(row.textContent).toContain(`Failed the ${gate.label} gate`);
     const ranked = within(screen.getByRole('list', { name: 'Ranked names' })).getAllByRole('button');
     for (const r of ranked) expect(r.textContent).not.toMatch(/Failed the/);
+  });
+});
+
+describe('The ranked list as explore-emerging-winners.html draws it', () => {
+  it('says the test run and the model caution in one notice, above the figure', () => {
+    const { container } = render(<EmergingWinnerView queue={live()} />);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.queryByText('How far to trust this list')).toBeNull();
+    const notice = (screen.getByText('A test run').closest('[role="status"]')!.textContent ?? '').replace(/\s+/g, ' ');
+    const caution = championCautionLine().slice(0, 40);
+    expect(notice).toContain(caution);
+    expect(notice.indexOf('This list is its run of')).toBeLessThan(notice.indexOf(caution));
+    expect(container.textContent!.indexOf(caution)).toBeLessThan(container.textContent!.indexOf('Ranked in this run'));
+  });
+
+  it('goes from the figure straight to the rows, with how the list is ranked and what the model learned from one tap deeper', () => {
+    const { container } = render(<EmergingWinnerView queue={live()} />);
+    const text = container.textContent!;
+    const firstRow = within(screen.getByRole('list', { name: 'Ranked names' })).getAllByRole('button')[0]!.textContent!;
+    expect(text.slice(text.indexOf('Ranked in this run'), text.indexOf(firstRow))).not.toMatch(/Ranked by|Where no type/);
+    const more = screen.getByRole('region', { name: 'More about this list' });
+    const summaries = [...more.querySelectorAll('summary')].map((summary) => summary.textContent ?? '');
+    expect(summaries).toHaveLength(2);
+    expect(summaries[0]!.startsWith('How the list is ranked')).toBe(true);
+    expect(summaries[1]!.startsWith('What the model is trained on')).toBe(true);
+    for (const details of more.querySelectorAll('details')) expect((details as HTMLDetailsElement).open).toBe(false);
+    expect(more.textContent).toContain('Ranked by how close the name is to past winners');
+    expect(more.textContent).toContain('volatility alone scores 1.40x');
+    expect(screen.queryByRole('button', { name: /What is this model trained on/ })).toBeNull();
+    expect(text.indexOf('What the model is trained on')).toBeLessThan(text.indexOf('Emerging Winner model, test run'));
+  });
+
+  it('ends each row on one score chip, the priority, named under it', () => {
+    const queue = live();
+    render(<EmergingWinnerView queue={queue} />);
+    const rows = within(screen.getByRole('list', { name: 'Ranked names' })).getAllByRole('button');
+    const surfaced = queue.queue.filter((r) => r.surfaced);
+    rows.forEach((row, i) => {
+      const chips = [...row.querySelectorAll('.sr-only')].filter((el) => el.textContent === 'Score ').map((el) => el.parentElement!);
+      expect(chips).toHaveLength(1);
+      expect(chips[0]!.textContent).toBe(`Score ${Math.round(surfaced[i]!.priority_score)}`);
+      expect(row.textContent).toMatch(/priority$/);
+    });
   });
 });
