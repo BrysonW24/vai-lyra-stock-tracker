@@ -245,7 +245,10 @@ export function SourceLine({
    */
   words?: string;
   href?: string;
-  /** The link's own name where a screen's render calls it something else (Strategy rules: "How the score works"). */
+  /**
+   * The link's name when the screen points at its own explainer, as the renders name it ("How alerts
+   * work", "How the score works", "Why it stays off", "AI system card"). Leave out for How it works.
+   */
   linkLabel?: string;
 }) {
   // Blue as the renders draw it. The underline stays: the blue and the grey around it are the same
@@ -265,7 +268,7 @@ export function SourceLine({
       </p>
     );
   }
-  // The words are fixed: one disclaimer and one link name on every screen.
+  // The disclaimer is fixed on every screen; the link is How it works unless the screen names its own.
   return (
     <p className="text-xs leading-relaxed text-ink-3">
       {source ? `${source} · ` : ''}
@@ -963,7 +966,7 @@ export function EmptyState({
 }: {
   icon?: LucideIcon;
   line: string;
-  /** The muted line under the bold one ("Add a ticker above."). Drawn only without an icon. */
+  /** The muted line under the bold one ("Add a ticker above."); 12px under an icon, as system-states.html draws it. */
   second?: string;
   action?: ReactNode;
   /** A quiet link under the button ("Import from a broker"). */
@@ -984,11 +987,19 @@ export function EmptyState({
       </div>
     );
   }
+  // As the renders' .empty with a tile (system-states.html, account-usage.html, _template.html): 32px
+  // above and below, 12px between, a 36px tile, the line 16px semibold, a 12px line under it.
   return (
-    <div className="grid justify-items-center gap-3 px-4 py-8 text-center">
-      <IconTile icon={icon} group={group} />
-      <p className="text-base font-semibold text-ink">{line}</p>
+    <div className="grid justify-items-center gap-[12px] px-[16px] py-[32px] text-center">
+      <IconTile icon={icon} group={group} row />
+      <p className="text-body font-semibold text-ink">{line}</p>
+      {second ? <p className="text-xs text-ink-3">{second}</p> : null}
       {action}
+      {link ? (
+        <Link href={link.href} className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline">
+          {link.label}
+        </Link>
+      ) : null}
     </div>
   );
 }

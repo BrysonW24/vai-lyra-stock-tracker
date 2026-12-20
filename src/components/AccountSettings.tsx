@@ -86,7 +86,7 @@ const SECTION_HEADERS: Record<Exclude<SettingsSection, 'notifications'>, { title
     subtitle: 'A lock for this browser, and the less used settings.',
   },
   ai: {
-    title: 'AI Settings',
+    title: 'AI',
     subtitle: 'Choose the model that powers Lyra explanations - the hosted beta by default, or bring your own key.',
   },
 };
@@ -125,7 +125,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   const aiHosting = aiHostingCopy(effectiveHosted, freeAnswers);
   const sectionHeader =
     section === 'ai'
-      ? { title: 'AI Settings', subtitle: aiHosting.headerSubtitle }
+      ? { title: 'AI', subtitle: aiHosting.headerSubtitle }
       : section === 'profile' && soloMode
         ? { title: 'Profile', subtitle: '' }
       : SECTION_HEADERS[section];
