@@ -38,22 +38,42 @@ const AVAIL_TONE: Record<Availability, 'live' | 'not-on' | 'reference' | 'planne
   planned: 'planned',
 };
 
-/** Display names and one line for the shared source catalogue (presentation only - the keys and
- * connection states come straight from DATA_SOURCES in lab.ts). */
-const SOURCE_DISPLAY: Record<string, { name: string; blurb: string }> = {
+/** Display names, and a second line where the render draws one, for the shared source catalogue
+ * (presentation only - the keys and connection states come straight from DATA_SOURCES in lab.ts). */
+const SOURCE_DISPLAY: Record<string, { name: string; blurb?: string }> = {
   market: { name: 'Market data', blurb: 'Prices and volume' },
   signals: { name: 'Lyra signals', blurb: 'The fixed-rule scores' },
-  themes: { name: 'Theme maps', blurb: 'Themes and supply chains' },
+  themes: { name: 'Theme maps' },
   fundamentals: { name: 'Fundamentals', blurb: 'SEC filings' },
-  government: { name: 'Government contracts', blurb: 'Contracts and awards' },
-  insider: { name: 'Insider activity', blurb: 'Insider and sponsor flow' },
-  hiring: { name: 'Hiring history', blurb: 'Job posting history' },
+  government: { name: 'Government contracts' },
+  insider: { name: 'Insider activity' },
+  hiring: { name: 'Hiring history' },
 };
+
+/** The plain names of the sources a model reads, for Why this model?. */
+/**
+ * The Reads row: the sources a model reads that are on, then the ones not fully in yet, marked from
+ * DATA_SOURCES ("...; limited: Government contracts, Insider activity"), so the row never says a source
+ * is read while How it works says it is not in yet.
+ */
+function readsLine(model: LabModel): string {
+  const named = (k: string) => SOURCE_DISPLAY[k]?.name ?? DATA_SOURCES[k]?.label ?? k;
+  const stateOf = (k: string) => DATA_SOURCES[k]?.state ?? 'connected';
+  const on = model.sources.filter((k) => stateOf(k) === 'connected').map(named);
+  const limited = model.sources.filter((k) => stateOf(k) === 'limited').map(named);
+  const off = model.sources.filter((k) => stateOf(k) === 'not-connected').map(named);
+  return [on.join(', '), limited.length ? `limited: ${limited.join(', ')}` : '', off.length ? `not connected: ${off.join(', ')}` : '']
+    .filter(Boolean)
+    .join('; ');
+}
+
+/** The render's grey tag (.tag.mut): the kit's Tag has no muted kind yet. */
+const MUTED_TAG = 'inline-block whitespace-nowrap rounded-full bg-well px-[10px] py-[2px] text-xs font-semibold text-ink-2';
 
 function SourceTag({ source }: { source: DataSource }) {
   if (source.state === 'connected') return <Tag kind="good">On</Tag>;
   if (source.state === 'limited') return <Tag kind="caution">Limited</Tag>;
-  return <Tag kind="info">Not connected</Tag>;
+  return <span className={MUTED_TAG}>Not connected</span>;
 }
 
 type SheetKey = 'model' | 'outcome' | 'theme' | 'universe' | 'sources';
@@ -199,7 +219,6 @@ export function ConfigurePanel({
   const limited = allSources.filter((s) => s.state === 'limited').length;
   const missing = allSources.filter((s) => s.state !== 'connected' && s.state !== 'limited').length;
   const sourcesSecond = [limited ? `${limited} limited` : '', missing ? `${missing} not connected` : ''].filter(Boolean).join(', ') || 'All on';
-  const modelSourceNames = model.sources.map((k) => SOURCE_DISPLAY[k]?.name ?? DATA_SOURCES[k]?.label ?? k);
 
   function toggleVertical(label: string) {
     const next = config.verticals.includes(label)
@@ -215,7 +234,7 @@ export function ConfigurePanel({
 
   return (
     <div className="space-y-3">
-      <ListCard title="The question">
+      <ListCard title="The question" titleLook="label">
         <QuestionRow icon={FlaskConical} group="research" name="Model" value={model.name} onOpen={() => setSheet('model')} />
         <QuestionRow icon={Target} group="research" name="Outcome" value={outcome.label} onOpen={() => setSheet('outcome')} />
         <QuestionRow icon={Shapes} group="learn" name={themeName} value={themeValue} onOpen={() => setSheet('theme')} />
@@ -237,9 +256,9 @@ export function ConfigurePanel({
         />
       </ListCard>
 
-      {/* The one primary action. Sticky above the phone's tab bar so it never scrolls away. */}
+      {/* The one primary action, 44px as the render's .btn. Sticky above the phone's tab bar so it never scrolls away. */}
       <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-10 lg:static">
-        <Action block onClick={onRun} disabled={!canRun} className={canRun ? '' : 'cursor-not-allowed opacity-60'}>
+        <Action wide onClick={onRun} disabled={!canRun} className={canRun ? '' : 'cursor-not-allowed opacity-60'}>
           {running ? 'Running...' : outcome.runnable ? model.cta : 'Planned - not yet buildable'}
         </Action>
       </div>
@@ -396,7 +415,7 @@ export function ConfigurePanel({
       <Sheet open={sheet === 'sources'} title="Data sources" onClose={close}>
         <ul>
           {allSources.map((s) => {
-            const display = SOURCE_DISPLAY[s.key] ?? { name: s.label, blurb: '' };
+            const display = SOURCE_DISPLAY[s.key] ?? { name: s.label };
             return (
               <li key={s.key} className="flex min-h-[52px] items-center justify-between gap-3 border-b border-line py-1.5 last:border-b-0">
                 <span className="min-w-0">
@@ -408,9 +427,6 @@ export function ConfigurePanel({
             );
           })}
         </ul>
-        <p className="mt-3 text-xs text-ink-3">
-          {model.name} reads: {modelSourceNames.join(', ')}.
-        </p>
       </Sheet>
     </div>
   );
@@ -434,6 +450,8 @@ export function AboutModel({ model, engineVersion, engineRan = false }: { model:
         <Row k="Horizon" v={model.horizon} />
         <Row k="Universe" v={model.universeNote} />
         <Row k="Explainability" v={model.explainability} />
+        {/* Which of the data sources it reads: the line under the Data sources sheet, one tap deeper. */}
+        <Row k="Reads" v={readsLine(model)} />
         <Row k="Version" v={model.family === 'ew' ? engineVersion || model.version : model.version} />
       </dl>
       <div className="border-t border-line pt-3">
