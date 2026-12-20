@@ -2,11 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Atom, Bot, BrainCircuit, ChevronRight, Cpu, Gem, Network, Orbit, Rocket, Shield, ShieldCheck, Sun, Zap, type LucideIcon } from 'lucide-react';
-import { Action, IconTile, ListCard, Notice, ScoreChip } from '@/components/ScreenKit';
+import { Atom, Banknote, Bot, BrainCircuit, CalendarClock, CircleAlert, Cpu, Gem, Network, Orbit, Rocket, RotateCw, Shield, ShieldCheck, Sun, Zap, type LucideIcon } from 'lucide-react';
+import { Action, ICON, IconTile, ListCard, Notice, ScoreChip } from '@/components/ScreenKit';
 import { Chips, PageHeader } from '@/components/ScreenKitForms';
-import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
-import { MATURITY_TONE, getThemeCompanies, type Theme, type CapitalEvent } from '@/lib/world-radar';
+import { MATURITY_TONE, capitalEventSource, capitalEventWords, getThemeCompanies, type Theme, type CapitalEvent } from '@/lib/world-radar';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 
 // Set both precision bounds so Node and browsers agree on whole amounts.
@@ -21,17 +20,18 @@ const ICONS: Record<string, LucideIcon> = {
   'quantum-computing': Orbit, 'fusion-energy': Sun,
 };
 
-const TERMS: HelpTerm[] = [
-  { term: 'Confidence', what: 'How convincing the written case for a theme was. Highest score ranks themes by confidence.' },
-  { term: 'Price momentum', what: 'How strongly prices and participation were building across the companies.' },
-  { term: 'Capital going in', what: 'How much money was moving into the theme through funds, investment and deals.' },
-  { term: 'Policy support', what: 'How much government funding or regulation helped the theme.' },
-  { term: 'Room for small companies', what: 'How much of the opportunity was still open to smaller companies.', moduleId: 'market-cap' },
-  { term: 'Crowding', what: 'How widely the same view was shared. Higher scores indicate more crowding. Least crowded puts lower scores first.' },
-  { term: 'News', what: 'How fast coverage of the theme was growing.' },
-  { term: 'Stage', what: 'Where the theme was in its development when the research was written.' },
-  { term: 'Bottlenecks', what: 'Inputs or suppliers that are hard to replace and could slow down the whole supply chain.' },
-];
+/** The count opens the sentence, so it is a word, as the render writes "Eleven themes"; digits past twenty. */
+const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty'];
+const themesSub = (count: number) => `${COUNT_WORDS[count] ?? count} ${count === 1 ? 'theme and the companies in it' : 'themes and the companies in them'}`;
+
+/** "Nuclear and Uranium", as the render writes the research's "Nuclear & Uranium". */
+const themeWords = (name: string) => name.replace(/\s*&\s*/g, ' and ');
+const sentenceStart = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** A news row's day: "2 Jun" in the year the research was written, with the year for any other. Dates are calendar days, so read in UTC. */
+const RESEARCH_YEAR = RESEARCH_AS_OF.match(/\d{4}/)?.[0] ?? '';
+const newsDay = (date: string) =>
+  new Date(date).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', ...(RESEARCH_YEAR && date.startsWith(RESEARCH_YEAR) ? {} : { year: 'numeric' }), timeZone: 'UTC' });
 
 type Sort = 'confidence' | 'capitalFlow' | 'crowdingRisk';
 const OPTIONS: { value: Sort; label: string }[] = [
@@ -44,23 +44,23 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
   const sorted = [...themes].sort((a, b) => sort === 'crowdingRisk' ? a[sort] - b[sort] : b[sort] - a[sort]);
   const label = sort === 'crowdingRisk' ? 'Crowding' : sort === 'capitalFlow' ? 'Capital' : 'Confidence';
   const count = 6;
+  // With nothing read there is no count to give, so the head has no sub line.
   if (!themes.length) return (
     <>
       <PageHeader title="World Radar" />
-      <Notice kind="trouble" headline="Data unavailable" lines={['Lyra could not read the themes.']} />
-      <Action quiet onClick={() => window.location.reload()}>Try again</Action>
+      <Notice kind="trouble" icon={CircleAlert} headline="Data unavailable" lines={['Lyra could not read the themes.', 'Nothing is shown in its place.']} />
+      <Action quiet wide onClick={() => window.location.reload()}>
+        <RotateCw aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />
+        Try again
+      </Action>
     </>
   );
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <PageHeader title="World Radar" sub={`${themes.length} themes and the companies in them`} />
-        <HelpDrawer title="What the scores mean" ariaLabel="What the World Radar scores mean" terms={TERMS}
-          intro={`These research scores run from 0 to 100. They were written up to ${RESEARCH_AS_OF}.`}
-          footnote="Only the momentum part of a company score comes from the scanner." />
-      </div>
-      <Notice headline={`Written research to ${RESEARCH_AS_OF}`}
-        lines={[`${label} scores run from 0 to 100. These are research scores, not live readings.`]} />
+      {/* What each score means now sits by How it scores on the opened theme, where all six are shown. */}
+      <PageHeader title="World Radar" sub={themesSub(themes.length)} />
+      {/* One sentence to a line, the house rule (lyra-ux/PATTERNS.md): the render runs the two together. */}
+      <Notice kind="caution" icon={CalendarClock} headline={`Written research to ${RESEARCH_AS_OF}`} lines={['Not a live feed.', 'Theme scores are research scores.']} />
       <div className="min-w-0 overflow-x-auto pb-1 [&>div]:flex-nowrap [&_button]:shrink-0 [&_button]:px-[10px]">
         <Chips<Sort> label="Order themes" value={sort} options={OPTIONS} onChange={setSort} />
       </div>
@@ -74,7 +74,7 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
                   <Link href={`/themes/${theme.slug}`} className="flex min-h-11 items-center gap-[10px] py-[10px] hover:bg-well">
                     <IconTile group="discover" icon={ICONS[theme.slug] ?? Network} row />
                     <span className="min-w-0 flex-1 break-words">
-                      <span className="block text-body font-semibold leading-tight text-ink">{theme.name}</span>
+                      <span className="block text-body font-semibold leading-tight text-ink">{themeWords(theme.name)}</span>
                       <span className="mt-1 flex flex-wrap items-center gap-1 text-xs text-ink-3">
                         <span className={`rounded border px-1 capitalize ${MATURITY_TONE[theme.maturity]}`}>{theme.maturity}</span>
                         <span>· {companies} {companies === 1 ? 'company' : 'companies'}</span>
@@ -83,7 +83,6 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
                     </span>
                     <span className="sr-only">{label}</span>
                     {sort === 'crowdingRisk' ? <span className="rounded-cell bg-well px-2 py-1 font-mono text-sm font-semibold text-ink">{theme[sort]}</span> : <ScoreChip score={theme[sort]} />}
-                    <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
                   </Link>
                 </li>
               );
@@ -92,25 +91,36 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
           {themes.length > count && <Action quiet wide onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${themes.length}`}</Action>}
         </div>
         <ListCard title="Newest capital news">
-          {newest.map((event) => (
-            <li key={event.id} className="border-b border-line last:border-0">
-              <details>
-                <summary className="flex min-h-11 cursor-pointer items-start justify-between gap-3 py-[10px] hover:bg-well">
-                  <span className="min-w-0 break-words">
-                    <span className="block text-body font-semibold leading-tight text-ink">{event.actor}{event.beneficiary && ` → ${event.beneficiary}`}</span>
-                    <span className="block text-xs text-ink-3">{themes.find((t) => t.slug === event.theme)?.name ?? event.theme} · {event.sourceName}</span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    {typeof event.amountUsdM === 'number' && <span className="block font-mono text-sub font-semibold text-ink">US{capitalAmount.format(event.amountUsdM * 1_000_000)}</span>}
-                    <time className="block text-xs text-ink-3" dateTime={event.date}>
-                      {new Date(event.date).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}
-                    </time>
-                  </span>
-                </summary>
-                <p className="pb-3 text-sub text-ink-2">{event.summary}</p>
-              </details>
-            </li>
-          ))}
+          {newest.map((event) => {
+            const amount = typeof event.amountUsdM === 'number' ? `US${capitalAmount.format(event.amountUsdM * 1_000_000)}` : null;
+            const words = capitalEventWords(event);
+            return (
+              <li key={event.id} className="border-b border-line last:border-0">
+                <details>
+                  {/* The render's row: what happened, then the theme and who put the money in, then the day. The full story and its source open under it. */}
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-[12px] py-[10px] hover:bg-well [&::-webkit-details-marker]:hidden">
+                    <IconTile group="discover" icon={Banknote} row />
+                    <span className="min-w-0 flex-1 break-words">
+                      <span className="block text-body font-semibold leading-tight text-ink">
+                        {amount ? (
+                          <>
+                            <span>{amount}</span>
+                            {` ${words}`}
+                          </>
+                        ) : (
+                          sentenceStart(words)
+                        )}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-ink-3">{themeWords(themes.find((t) => t.slug === event.theme)?.name ?? event.theme)} · {event.actor}</span>
+                    </span>
+                    <time className="shrink-0 text-right text-body font-semibold text-ink" dateTime={event.date}>{newsDay(event.date)}</time>
+                  </summary>
+                  <p className="text-sub text-ink-2">{event.summary}</p>
+                  <p className="pb-3 pt-1 text-xs text-ink-3">{capitalEventSource(event)}</p>
+                </details>
+              </li>
+            );
+          })}
           {!newest.length && <li className="py-3 text-sub text-ink-3">No capital events tracked yet.</li>}
         </ListCard>
       </div>
