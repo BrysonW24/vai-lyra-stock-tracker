@@ -1,4 +1,4 @@
-import { formatSessionDay } from '@/lib/format';
+import { formatMarketCap, formatSessionDay } from '@/lib/format';
 import { getTickerFundamentals, type FundamentalsRead, type TickerFundamentals as Figures } from '@/lib/fundamentals-live';
 import { panelClass, statCellClass, statLabelClass, statValueClass } from '@/lib/ui';
 
@@ -13,12 +13,6 @@ const pct = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)}%`;
 const plainPct = (value: number) => `${value.toFixed(1)}%`;
 const times = (value: number) => `${value.toFixed(1)}x`;
 
-function marketCap(billions: number): string {
-  if (billions >= 1000) return `$${(billions / 1000).toFixed(2)}T`;
-  if (billions >= 1) return `$${billions.toFixed(1)}B`;
-  return `$${(billions * 1000).toFixed(0)}M`;
-}
-
 /** A price-to-earnings figure only means something while the company earns: a loss makes it not meaningful. */
 function earningsMultiple(value: number): string {
   return value > 0 ? times(value) : 'Not meaningful (loss)';
@@ -27,7 +21,7 @@ function earningsMultiple(value: number): string {
 /** The figures the snapshot carries, in reading order, each with its plain meaning. Blanks are left out. */
 export function fundamentalsLines(f: Figures): Line[] {
   const lines: Array<Line | null> = [
-    f.marketCapBillions !== null ? { label: 'Market cap', hint: 'What the whole company is valued at on the market.', value: marketCap(f.marketCapBillions) } : null,
+    f.marketCapBillions !== null ? { label: 'Market cap', hint: 'What the whole company is valued at on the market.', value: formatMarketCap(f.marketCapBillions) } : null,
     f.revenueGrowthPct !== null ? { label: 'Revenue growth', hint: 'Sales over the last 12 months against the 12 before.', value: pct(f.revenueGrowthPct) } : null,
     f.grossMarginPct !== null ? { label: 'Gross margin', hint: 'Of each dollar of sales, what is left after the cost of making it.', value: plainPct(f.grossMarginPct) } : null,
     f.operatingMarginPct !== null ? { label: 'Operating margin', hint: 'Of each dollar of sales, what is left after running the business.', value: plainPct(f.operatingMarginPct) } : null,

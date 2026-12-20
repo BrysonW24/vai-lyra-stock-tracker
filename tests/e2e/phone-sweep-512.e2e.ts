@@ -4,8 +4,8 @@ import { asReturningVisitor, expect, test } from './support';
  * Row 512, the phone sweep of 61 routes. It found /small-caps with 77 of 102 targets under 44px and
  * /whats-new 174,402px tall. Both are fixed on main: the coarse-pointer hit area in globals.css plus
  * the TAP classes give every small-caps control 44px on a touch screen, and /whats-new shows the
- * latest five releases with the rest behind "Older releases". This holds both, in a real browser
- * with touch on, because jsdom lays nothing out.
+ * latest five releases with the rest behind "Show older" (as learn-whats-new.html draws it, 20 Dec).
+ * This holds both, in a real browser with touch on, because jsdom lays nothing out.
  */
 test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 
@@ -37,10 +37,11 @@ test('phone sweep: every /small-caps control has a 44px target on a touch screen
 test('phone sweep: /whats-new opens on the latest releases, not all of them', async ({ page }) => {
   await asReturningVisitor(page);
   await page.goto('/whats-new');
-  const older = page.getByRole('button', { name: /Older releases/ });
+  const older = page.getByRole('button', { name: /^Show older/ });
   await expect(older).toBeVisible();
 
-  const releases = page.locator('main li.glass-row');
+  // One list item a release, in the Releases card (the newest five, then the older ones it opens).
+  const releases = page.locator('main section[aria-label="Releases"] li');
   expect(await releases.count()).toBeLessThanOrEqual(5);
   // Five releases, however long their notes, is a long page; every release at once was 174,402px.
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(20_000);
