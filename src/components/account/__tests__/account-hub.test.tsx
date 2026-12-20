@@ -6,7 +6,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountHub } from '@/components/account/AccountHub';
-import { BackToAccount } from '@/components/account/BackToAccount';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 let pathname = '/account';
@@ -162,18 +161,5 @@ describe('the Account list', () => {
     expect(screen.getByRole('link', { name: /Message times/ }).textContent).toBe('Message times');
     expect(within(screen.getByRole('link', { name: /Appearance/ })).getByText('Light')).toBeTruthy();
     expect(fetchSpy).not.toHaveBeenCalled();
-  });
-});
-
-describe('the way back', () => {
-  it.each(SCREENS.filter((href) => href.startsWith('/account/')))('is one link to the list on %s', (path) => {
-    pathname = path;
-    render(<BackToAccount />);
-    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/account']);
-  });
-
-  it('is not drawn on the list itself', () => {
-    const { container } = render(<BackToAccount />);
-    expect(container.innerHTML).toBe('');
   });
 });

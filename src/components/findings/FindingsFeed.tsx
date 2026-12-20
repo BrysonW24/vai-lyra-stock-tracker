@@ -1,7 +1,7 @@
 'use client';
 
 import { Chips } from '@/components/ScreenKitForms';
-import { GroupLabel, Notice, SourceLine } from '@/components/ScreenKit';
+import { Notice, SourceLine } from '@/components/ScreenKit';
 import { FlaskConical } from 'lucide-react';
 import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 import type { BriefingBook } from '@/lib/updates/book';
@@ -15,8 +15,8 @@ import { FindingCard } from './FindingCard';
 import { InvestigationDrawerStack } from './InvestigationDrawerStack';
 
 /**
- * The /findings feed - Lyra's Opportunity Findings. Ranked findings grouped into sections, each a
- * tappable card that opens the nested investigation drawer (finding -> evidence -> source record ->
+ * The /findings feed - what Lyra found. Ranked findings in one list, in the order of their groups, each
+ * a tappable row that opens the nested investigation drawer (finding -> evidence -> source record ->
  * entity -> connected pattern). The whole drawer stack is persisted in the URL (?inv=) so an
  * investigation is shareable and survives reload. Phase 1 runs on demo findings to prove the model.
  * Distinct from /intelligence (the market-news feed) - this is the causal-chain investigation surface.
@@ -114,7 +114,7 @@ export function FindingsFeed({ findings, book, statusesUnavailable = false }: { 
           kind="caution"
           icon={FlaskConical}
           headline="Example findings"
-          lines={['Lyra has no findings for you yet.', 'These examples show the shape of one.']}
+          lines={['Lyra has not written real findings for you yet.', 'These show the shape.']}
         />
       )}
       {isLive && statusesUnavailable && (
@@ -126,19 +126,18 @@ export function FindingsFeed({ findings, book, statusesUnavailable = false }: { 
       )}
       <Chips label="Findings" value={filter} options={options} onChange={setSelection} />
       {!visible.length && <p role="status" className="text-sub text-ink-2">No findings for your names in this read.</p>}
-      {visible.map(({ sec, findings }) => (
-        <section key={sec}>
-          <GroupLabel>{FEED_SECTION_LABELS[sec]}</GroupLabel>
-          <ul className="terminal-panel mt-1 rounded-panel px-4">
-            {findings.map((f) => (
-              <li key={f.id} className="border-b border-line last:border-b-0">
-                <FindingCard finding={f} onOpen={openFinding} sample={!isLive} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      {isLive && <SourceLine words="Built from your alerts." />}
+      {/* One list, as the render draws it, in the groups' order: a chip above picks one group. */}
+      {visible.length ? (
+        <ul className="terminal-panel rounded-panel px-4">
+          {visible.flatMap(({ findings: rows }) => rows).map((f) => (
+            <li key={f.id} className="border-b border-line last:border-b-0">
+              <FindingCard finding={f} onOpen={openFinding} sample={!isLive} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {/* The render's foot line. A reader's own findings come from their alerts, whose scores are the alert's own, not today's scan; the examples come from nowhere real. */}
+      <SourceLine words={isLive ? 'Built from your alerts' : 'Examples written by hand'} />
 
       <InvestigationDrawerStack
         finding={activeFinding}
