@@ -107,7 +107,7 @@ export function MessageCentre() {
 
   return (
     <div className="mx-auto max-w-xl space-y-3">
-      <PageHeader title="Messages" />
+      <PageHeader backHref="/account" title="Messages" />
 
       {loaded === null && <SettingsLoading rows={3} label="Loading your messages" />}
 
