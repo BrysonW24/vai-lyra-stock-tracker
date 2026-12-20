@@ -1,13 +1,11 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { ChevronDown, Clock, ImagePlus, Mail, Search, Smartphone } from 'lucide-react';
-import { ListCard, PlainRow } from '@/components/ScreenKit';
+import type { ReactNode } from 'react';
+import { ChevronRight, Clock, Cpu, Mail, Plus, Search } from 'lucide-react';
+import { Action, BrandBar, ICON, ListCard, PlainRow } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
-import { OtherPages } from '@/components/legal/LegalFrame';
-import { BrandLogo } from '@/components/BrandLogo';
 import { BRAND_NAME } from '@/lib/brand';
 import { TAP_INLINE } from '@/lib/tap';
-import { LEGAL_UPDATED } from '@/app/privacy/policy-date';
 
 export const metadata: Metadata = {
   title: 'Support',
@@ -16,106 +14,131 @@ export const metadata: Metadata = {
 
 const SUPPORT_EMAIL = 'support@vivacityai.com.au';
 
-// PanelCard section (PATTERNS.md): soft glass panel, uppercase ink-title heading, ink-2 prose.
-// Support wording inside is verbatim - this wrapper is presentation only.
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+const LINK = `text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`;
+
+// support.html's rows: 52px at every width (so past 44 on touch too), the name 16px semibold, the arrow
+// muted. No touch class: one could only lower the row (ruling 21 Dec, as the legal pages' rows).
+const ROW = 'flex min-h-[52px] items-center justify-between gap-3 text-[16px] font-semibold leading-6 text-ink';
+const ARROW = 'shrink-0 text-ink-3';
+
+/**
+ * A row that opens in place, as the kit's OpeningRow draws it with chevron="right" (the arrow turns down
+ * while open). It is the page's own because it takes a name: rows with one name open one at a time, as
+ * support.html's note asks ("four rows that open one at a time"). Swap to OpeningRow once it takes one.
+ */
+function Opens({ name, second, group, children }: { name: string; second?: string; group?: string; children: ReactNode }) {
   return (
-    <section className="terminal-panel rounded-panel p-4 sm:p-5 [overflow-wrap:anywhere]">
-      <h2 className="text-body font-semibold text-ink">{title}</h2>
-      <div className="mt-2 space-y-3 text-sub leading-relaxed text-ink-2">{children}</div>
-    </section>
+    <li className="border-b border-line last:border-b-0">
+      <details name={group} className="group/open">
+        <summary className={`${ROW} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+          {second ? (
+            <span className="min-w-0 py-2">
+              <span className="block">{name}</span>
+              <span className="block text-xs font-normal leading-normal text-ink-3 group-open/open:hidden">{second}</span>
+            </span>
+          ) : (
+            <span className="min-w-0">{name}</span>
+          )}
+          <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`${ARROW} transition-transform group-open/open:rotate-90`} />
+        </summary>
+        <p className="pb-3 text-sub leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{children}</p>
+      </details>
+    </li>
+  );
+}
+
+function Goes({ href, name }: { href: string; name: string }) {
+  return (
+    <li className="border-b border-line last:border-b-0">
+      <Link href={href} className={`${ROW} transition hover:bg-panel`}>
+        <span className="min-w-0">{name}</span>
+        <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={ARROW} />
+      </Link>
+    </li>
   );
 }
 
 /**
- * Support page.
+ * Support page, as support.html draws it.
  *
  * Required by App Store Connect: every submission must carry a support URL, and a reviewer
  * opens it. This route did not exist until 2026-07-20 - /support returned a 307 to /welcome,
  * byte-identical to a nonsense path, so a status-code check reported it healthy while there
- * was nothing there.
+ * was nothing there. It stays public, and asking for account deletion stays one tap away
+ * without signing in ("Delete your data").
  */
 export default function SupportPage() {
-
   return (
-    <main className="min-h-screen bg-ground text-ink">
-      <div className="mx-auto max-w-xl space-y-3 px-4 pb-12 pt-[max(12px,env(safe-area-inset-top))]">
-        <BrandLogo size={32} showWordmark />
-        <PageHeader title="Support" sub="We aim to reply within two business days." backHref="/welcome" />
-        <p className="text-xs text-ink-3">Last updated {LEGAL_UPDATED}</p>
+    <main className="min-h-screen bg-ground pt-[env(safe-area-inset-top)] text-ink">
+      <BrandBar />
+      <div className="mx-auto grid max-w-xl gap-[12px] px-[16px] pb-[max(24px,env(safe-area-inset-bottom))] pt-[12px]">
+        {/* "We aim to": a firm reply time is not ours to promise (ruling 21 Dec). */}
+        <PageHeader title="Support" sub="We aim to reply within two business days" backFallback="/welcome" />
 
-        <a href={`mailto:${SUPPORT_EMAIL}`} className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-[image:var(--lyra-brand-gradient)] text-body font-semibold text-[color:var(--lyra-on-brand)]">
-          <Mail aria-hidden size={20} /> Email support
-        </a>
+        <Action wide href={`mailto:${SUPPORT_EMAIL}`}>
+          <Mail aria-hidden size={ICON.small} strokeWidth={ICON.stroke} /> Email support
+        </Action>
+        {/* The address as text under the button, at every width, so it can be read and copied (ruling 21 Dec). */}
+        <p className="-mt-[4px] text-center text-sub text-ink-3">{SUPPORT_EMAIL}</p>
 
-        <ListCard title="Reporting a problem">
-          <PlainRow icon={Clock} name="What you were doing when it happened" />
-          <PlainRow icon={Search} name="The ticker or screen involved, if relevant" />
-          <PlainRow icon={Smartphone} name="Your device and OS version" />
-          <PlainRow icon={ImagePlus} name="A screenshot, if you have one" />
+        <ListCard title="Tell us">
+          <PlainRow icon={Clock} name="What you were doing" />
+          <PlainRow icon={Search} name="The ticker or screen" />
+          <PlainRow icon={Cpu} name="Your device" />
+          <PlainRow icon={Plus} name="A screenshot, if you have one" />
         </ListCard>
 
-        <Section title="Common questions">
-          <details name="support-question" className="group border-b border-line last:border-0">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink">Do I need an account?<ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" /></summary>
-            {/* What an account adds, as the screens that need one say it: "Alerts need an account."
-                (Watchlist, Portfolio), "A free Community account adds push, Telegram..." (Solo) and
-                "Trading profiles need an account" (How you trade). */}
-            <p className="pb-3">
-              <span className="block">No. {BRAND_NAME} runs without one.</span>
-              <span className="block">Creating an account adds alerts on your names, Telegram, your trading profile and syncing across devices.</span>
-            </p>
-          </details>
-          <details name="support-question" className="group border-b border-line last:border-0">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink">I forgot my PIN.<ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" /></summary>
-            <p className="pb-3"> {BRAND_NAME} cannot reset a PIN by
-            email yet. Create a new account with another email to carry on, or ask the person who runs
-            this {BRAND_NAME}.
-          </p>
-          </details>
-          <details name="support-question" className="group border-b border-line last:border-0">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink">Where do the scores come from?<ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" /></summary>
-            <p className="pb-3"> A deterministic
-            engine computes every number from published price and volume data using standard technical
-            indicators. The optional AI layer only phrases the result in readable language; it never
-            invents or adjusts a score.
-          </p>
-          </details>
-          <details name="support-question" className="group border-b border-line last:border-0">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink">Is market data live?<ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" /></summary>
-            <p className="pb-3"> Market data may be delayed
-            depending on the source. {BRAND_NAME} is a research tool, not a trading terminal.
-          </p>
-          </details>
-          <details name="support-question" className="group border-b border-line last:border-0">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink">Is this financial advice?<ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" /></summary>
-            <p className="pb-3"> No. {BRAND_NAME} is
-            informational research software. It does not take your personal circumstances into account,
-            does not recommend trades, does not place orders, and is not connected to any brokerage.
-          </p>
-          </details>
-        </Section>
+        <ListCard title="Common questions">
+          {/* What an account adds, as the screens that need one say it: "Alerts need an account."
+              (Watchlist, Portfolio), "A free Community account adds push, Telegram..." (Solo) and
+              "Trading profiles need an account" (How you trade). */}
+          <Opens group="support-question" name="Do I need an account?">
+            <span className="block">No. {BRAND_NAME} runs without one.</span>
+            <span className="block">Creating an account adds alerts on your names, Telegram, your trading profile and syncing across devices.</span>
+          </Opens>
+          <Opens group="support-question" name="Where do the scores come from?">
+            <span className="block">Code works out every number from published prices and volume.</span>
+            <span className="block">The AI only words the result.</span>
+            <span className="block">It never changes a score.</span>
+          </Opens>
+          <Opens group="support-question" name="Is market data live?">
+            <span className="block">Market data may be delayed depending on the source.</span>
+            <span className="block">{BRAND_NAME} is a research tool, not a trading terminal.</span>
+          </Opens>
+          <Opens group="support-question" name="Is this financial advice?">
+            <span className="block">No. {BRAND_NAME} is informational research software.</span>
+            <span className="block">It does not take your personal circumstances into account, does not recommend trades, does not place orders, and is not connected to any brokerage.</span>
+          </Opens>
+          {/* Not drawn, kept: sign in sends a forgotten PIN here (AuthForm's How it works link). */}
+          <Opens group="support-question" name="I forgot my PIN.">
+            <span className="block">{BRAND_NAME} cannot reset a PIN by email yet.</span>
+            <span className="block">Create a new account with another email to carry on, or ask the person who runs this {BRAND_NAME}.</span>
+          </Opens>
+        </ListCard>
 
-        <Section title="Deleting your data">
-          <p>
-            If you have not created an account, your data is saved on your device. Removing the app
-            removes it. Some of it is sent to our server while you use the app, such as a ticker to
-            price it. The{' '}
-            <Link href="/privacy" className={`text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`}>
-              privacy policy
-            </Link>{' '}
-            says what is sent and when.
-          </p>
-          <p>
-            If you have an account, email{' '}
-            <a href={`mailto:${SUPPORT_EMAIL}`} className={`text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`}>
-              {SUPPORT_EMAIL}
-            </a>{' '}
-            from your registered address and we will delete it and confirm when it is done.
-          </p>
-        </Section>
-
-        <OtherPages current="/support" />
+        <ListCard label="Your data and the legal pages">
+          {/* Every word the old "Deleting your data" card said, one tap deeper, with the in-app delete first. */}
+          <Opens name="Delete your data" second="Account, Data and privacy">
+            <span className="block">
+              Signed in, you can delete it yourself in{' '}
+              <Link href="/account/data" className={LINK}>Account, Data and privacy</Link>.
+            </span>
+            <span className="block">
+              If you have an account, email{' '}
+              <a href={`mailto:${SUPPORT_EMAIL}`} className={LINK}>{SUPPORT_EMAIL}</a>{' '}
+              from your registered address and we will delete it and confirm when it is done.
+            </span>
+            <span className="block">If you have not created an account, your data is saved on your device.</span>
+            <span className="block">Removing the app removes it.</span>
+            <span className="block">Some of it is sent to our server while you use the app, such as a ticker to price it.</span>
+            <span className="block">
+              The <Link href="/privacy" className={LINK}>privacy policy</Link> says what is sent and when.
+            </span>
+          </Opens>
+          <Goes href="/privacy" name="Privacy policy" />
+          <Goes href="/terms" name="Terms of service" />
+          <Goes href="/disclaimer" name="Disclaimer" />
+        </ListCard>
       </div>
     </main>
   );

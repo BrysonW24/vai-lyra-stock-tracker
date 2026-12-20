@@ -1,0 +1,6 @@
+{
+  "title": "Groundwork for Learn on small phones",
+  "highlights": [
+    "Groundwork for the Learn journey picture, empty pages and Back on pages opened from a link: on a 320-wide phone the picture's numbers and the next lesson's name stay readable, an empty page's second line wraps at the width drawn, and Back stays in Lyra after a step of setup. Nothing on screen changes yet."
+  ]
+}

@@ -37,17 +37,21 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 - `Action`: the one button style. One primary per screen at most, in the Lyra gradient
   (`--lyra-brand-gradient`, the landing page's own); everything else is `quiet`. No outlined-colour
   or text-link actions beside them.
-- `HeadlineFigure`: label, big number, change, one muted line.
+- `HeadlineFigure`: label, big number, `sub` (what it means, 16px at 600 in ink-2, as `.hero .sub`), change, one muted line.
 - `PlainRow` (in a `ul`): name left, value or state right, at most one muted line. Movers, what changed.
 - `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
 - `Notice`: `Sentences` in a tinted box: information, caution or trouble.
-- `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label.
+- `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label. Its kinds are the
+  renders' tags: `info` blue, `good` (.tag.ok), `caution` (.tag.amb, .warn, .gold) and `muted` (.tag.mut, the
+  well in ink-2: Not met, Inactive, Sample).
 - `IconTile`: an icon in a soft tile, coloured by group.
 - `AppHeader`: the Lyra mark, search ticker, profile. Nothing else; settings live in Account.
 - `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `GroupLabel`: a
   day or section name above a card.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
+  The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
+  ("How alerts work", "How the score works", "AI system card" to /transparency).
 
 Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 
@@ -95,10 +99,15 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - Two or three choices are `Segmented`, chart ranges included. `Chips` are for filters and days.
 - Score: green from 75, amber from 60, grey below; blue is never a score. `ScoreChip word` adds
   "Strong" from 75 and "Watch" from 60, and no word below 60.
-- Source line: parts joined by a middle dot, no full stops, the link last. The words are fixed:
-  "Research, not advice" and "How it works". Every page with figures has one.
+- Source line: parts joined by a middle dot, no full stops, the link last. The words are "Research,
+  not advice" and "How it works", except where the screen's render names its own explainer
+  (`linkLabel`: "How alerts work", "AI system card") or puts its own words before the link (`words`,
+  which may end with a full stop). Every page with figures has one.
 - Sample data: one mark, the amber "Sample" tag beside the page title.
-- `EmptyState`: icon tile, one line, one button. No headline above it.
+- `EmptyState`: icon tile, one line, one button. No headline above it. With an icon it is the renders'
+  .empty with a tile: a 36px tile, the line at 16px semibold, an optional `second` at 12px ink-3 and at
+  most 26ch wide (raised to 14px on a phone by the reading floor, as the source line is: ruled to stay,
+  20 Dec), the button, an optional link.
 - A right or wrong answer in a lesson is a notice: blue with "Right" first, amber with "Not quite"
   first, then the reason on its own line. Not green or red.
 - A bell, or add and remove, on a row is a quiet icon button at the row's right edge.

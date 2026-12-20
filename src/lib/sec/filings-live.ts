@@ -86,10 +86,15 @@ export function filingCovers(form: string, items: string | undefined): string {
   return `${base}: ${named.map((item) => ITEM_WORDS[item] ?? `item ${item}`).join(', ')}`;
 }
 
+/** The last filing day outside the window at `nowMs`: a filing counts only when it was filed after it. */
+function windowStart(nowMs: number): string {
+  return new Date(nowMs - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** Pure: one company's filings of the kinds above in the window, newest first. */
 export function recentFilings(symbol: string, cik: number, submissions: Submissions, nowMs: number, readAt: string): CompanyFilings['filings'] {
   const recent = submissions.filings?.recent;
-  const start = new Date(nowMs - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const start = windowStart(nowMs);
   const out: CompanyFilings['filings'] = [];
   (recent?.form ?? []).forEach((form, index) => {
     const filed = recent?.filingDate?.[index];
@@ -150,15 +155,24 @@ async function pass({ budgetMs = 6_000, nowMs = Date.now(), fetchImpl = fetch, s
         }
       };
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+      // Another server may have saved its own reads while this pass ran. Keep the newer read of each
+      // company, so a slower pass never puts back what a faster one replaced.
+      const latest = (await cacheGet<Record<string, CompanyFilings>>(CACHE_KEY)) ?? {};
+      for (const [symbol, entry] of Object.entries(latest)) {
+        if (!kept[symbol] || Date.parse(entry.readAt) > Date.parse(kept[symbol].readAt)) kept[symbol] = entry;
+      }
       await cacheSet(CACHE_KEY, kept, KEEP_SECONDS);
     }
   }
 
   const names = new Map(SCANNED_NAMES.map(([symbol, name]) => [symbol, name]));
   const read = SCANNED_NAMES.filter(([symbol]) => kept[symbol]).length;
+  // The window is applied again as the page is read, not only when each company was last read (up to
+  // twelve hours apart), so the count moves only when SEC's own list does.
+  const start = windowStart(nowMs);
   const all = Object.values(kept)
     .flatMap((company) => company.filings)
-    .filter((filing) => names.has(filing.symbol))
+    .filter((filing) => names.has(filing.symbol) && filing.filed > start)
     .map((filing) => ({ ...filing, name: names.get(filing.symbol)! }))
     .sort((a, b) => b.filed.localeCompare(a.filed) || a.symbol.localeCompare(b.symbol));
   const rows = all.slice(0, MAX_ROWS);

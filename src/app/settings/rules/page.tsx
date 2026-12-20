@@ -19,7 +19,7 @@ export default async function StrategyRulesPage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
-        <PageHeader title="Strategy rules" backHref="/settings" />
+        <PageHeader title="Strategy rules" backHref="/account/advanced" />
         <ListCard title="Score levels" titleLook="label">
           <PlainRow name="Strong setup" value={String(data.thresholds.alert)} />
           <PlainRow name="Worth watching" value={String(data.thresholds.watchlist)} />
@@ -32,7 +32,7 @@ export default async function StrategyRulesPage() {
           <PlainRow name="Moving averages" value="20 / 50 / 200" />
           <PlainRow name="Volume minimum" value="0.8x" />
         </ListCard>
-        <SourceLine words="Fixed rules, the same for everyone." href={howItWorks("score")} />
+        <SourceLine words="Fixed rules, the same for everyone." href={howItWorks("score")} linkLabel="How the score works" />
       </div>
     </AppShell>
   );

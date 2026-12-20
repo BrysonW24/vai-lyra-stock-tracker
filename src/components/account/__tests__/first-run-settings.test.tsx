@@ -54,7 +54,7 @@ describe('V4-074: the AI screen leads with one plain line', () => {
   it('keeps the vendor list and the key box inside an Advanced fold, with the practice account a row of its own', async () => {
     render(<AccountSettings section="ai" />);
     expect((await screen.findByTestId('ai-plain-line')).textContent).toMatch(/Lyra explains in plain English/);
-    const fold = document.querySelector('details') as HTMLDetailsElement;
+    const fold = document.querySelector('details#own-key') as HTMLDetailsElement;
     expect(fold.querySelector('summary')?.textContent).toMatch(/^Advanced/);
     expect(within(fold).getByLabelText('Model')).toBeTruthy();
     expect(within(fold).getByLabelText(/API key/)).toBeTruthy();
@@ -62,7 +62,7 @@ describe('V4-074: the AI screen leads with one plain line', () => {
     expect(screen.queryByText('Trading bot (paper)')).toBeNull();
     expect(screen.getByRole('link', { name: /Practice account/ }).getAttribute('href')).toBe('/paper-bot');
     // The confirm-to-act switch is a real choice, so it stays outside the fold.
-    expect(within(fold).queryByText('AI actions (confirm-to-act)')).toBeNull();
-    expect(screen.getByText('AI actions (confirm-to-act)')).toBeTruthy();
+    expect(within(fold).queryByText('Let Lyra suggest actions')).toBeNull();
+    expect(screen.getByText('Let Lyra suggest actions')).toBeTruthy();
   });
 });

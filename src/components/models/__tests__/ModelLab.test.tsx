@@ -63,7 +63,7 @@ const row = (name: string) => screen.getByRole('button', { name: new RegExp(`^${
 describe('ModelLab', () => {
   it('renders the page, the question as five rows and the menu rows', () => {
     renderLab();
-    expect(screen.getByRole('heading', { level: 1, name: 'AI models' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Model Lab' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'The question' })).toBeTruthy();
     for (const name of ['Model', 'Outcome', 'Theme', 'Universe', 'Data sources']) expect(row(name)).toBeTruthy();
     for (const name of ['Previous runs', 'Models and methods', 'Why this model?']) {
@@ -78,8 +78,13 @@ describe('ModelLab', () => {
     const notice = screen.getByText(/It has not scored a/).closest('[role="status"]') as HTMLElement;
     // The notice keeps each sentence's words together with no-break spaces.
     expect(notice.textContent).toMatch(/Built,\s+not\s+switched\s+on/);
-    expect(notice.textContent).toMatch(/It\s+is\s+not\s+scanning\s+the\s+market/);
     expect(notice.textContent).not.toMatch(/engine scans|refreshed dynamically|wired for live runs/);
+    // The render's two lines: the rest of what is true while it is off opens under How it works.
+    expect(notice.textContent).not.toMatch(/scanning|illustrative/);
+    fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+    const how = screen.getByRole('dialog', { name: 'How it works' });
+    expect(how.textContent).toContain('It is not scanning the market.');
+    expect(how.textContent).toContain('The names shown for it are an illustrative set.');
   });
 
   it('shows no empty result panels before a run', () => {

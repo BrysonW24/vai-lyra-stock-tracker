@@ -88,8 +88,9 @@ const lineTone = (tone: keyof typeof TONE = 'flat') => (tone === 'flat' ? 'text-
 /**
  * The number a screen is about, as the renders draw it (.fig, .hero): an optional small-capitals label,
  * the figure at 34px, an optional unit word and tags beside it ("4 watching", "1 strong"), then lines
- * under it: `change` (16px, toned), `lines` (the first 16px, the rest 14px, each a toned figure and
- * muted words) and a 12px note. All spans, so it can sit inside a link or a button.
+ * under it: `sub` (16px words in ink-2, what the figure means), `change` (16px, toned), `lines` (the
+ * first 16px, the rest 14px, each a toned figure and muted words) and a 12px note. All spans, so it
+ * can sit inside a link or a button.
  */
 export function HeadlineFigure({
   label,
@@ -100,6 +101,7 @@ export function HeadlineFigure({
   tone = 'flat',
   lines = [],
   note,
+  sub,
 }: {
   /** Leave out where the figure names itself ("4 watching"). */
   label?: string;
@@ -112,6 +114,11 @@ export function HeadlineFigure({
   tone?: keyof typeof TONE;
   lines?: FigureLine[];
   note?: string;
+  /**
+   * Words that say what the figure means, right under it: the renders' `.hero .sub`, 16px at 600 in
+   * ink-2 ("0 of 7 gates met", "All 99 scored on the last scan"). Not a change, so not toned.
+   */
+  sub?: string;
 }) {
   return (
     <span className="block">
@@ -121,6 +128,7 @@ export function HeadlineFigure({
         {unit ? <span className="mr-[4px] text-body font-semibold text-ink">{unit}</span> : null}
         {tags}
       </span>
+      {sub ? <span className="mt-[2px] block text-body font-semibold text-ink-2">{sub}</span> : null}
       {change ? <span className={`mt-[2px] block font-mono text-body font-semibold tabular-nums ${lineTone(tone)}`}>{change}</span> : null}
       {lines.map((line, index) => (
         <span key={`${line.figure}-${index}`} className={`mt-[2px] block ${index === 0 ? 'text-body' : 'text-sub'}`}>
@@ -234,6 +242,7 @@ export function SourceLine({
   source,
   words,
   href = '/account/how-it-works',
+  linkLabel = 'How it works',
 }: {
   /** Short, no full stop: "Prices: Yahoo Finance, read 9:41pm". */
   source?: string;
@@ -244,8 +253,12 @@ export function SourceLine({
    */
   words?: string;
   href?: string;
+  /**
+   * The link's name when the screen points at its own explainer, as the renders name it ("How alerts
+   * work", "How the score works", "Why it stays off", "AI system card"). Leave out for How it works.
+   */
+  linkLabel?: string;
 }) {
-  const linkLabel = 'How it works';
   // Blue as the renders draw it. The underline stays: the blue and the grey around it are the same
   // lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
   const link = (
@@ -263,7 +276,7 @@ export function SourceLine({
       </p>
     );
   }
-  // The words are fixed: one disclaimer and one link name on every screen.
+  // The disclaimer is fixed on every screen; the link is How it works unless the screen names its own.
   return (
     <p className="text-xs leading-relaxed text-ink-3">
       {source ? `${source} · ` : ''}
@@ -378,7 +391,8 @@ export function ScoreChip({
   );
 }
 
-const TAG = { info: 'bg-blue-tint text-blue-info', good: 'bg-positive-tint text-positive', caution: 'bg-accent-tint text-accent' } as const;
+// `muted` is the renders' .tag.mut (the well, ink-2: 6.45:1 light, 9.26:1 dark): Not met, Inactive, Sample.
+const TAG = { info: 'bg-blue-tint text-blue-info', good: 'bg-positive-tint text-positive', caution: 'bg-accent-tint text-accent', muted: 'bg-well text-ink-2' } as const;
 export type TagKind = keyof typeof TAG;
 
 /** A short label, never a sentence. */
@@ -967,7 +981,7 @@ export function EmptyState({
 }: {
   icon?: LucideIcon;
   line: string;
-  /** The muted line under the bold one ("Add a ticker above."). Drawn only without an icon. */
+  /** The muted line under the bold one ("Add a ticker above."); 12px under an icon, as system-states.html draws it. */
   second?: string;
   action?: ReactNode;
   /** A quiet link under the button ("Import from a broker"). */
@@ -988,11 +1002,20 @@ export function EmptyState({
       </div>
     );
   }
+  // As the renders' .empty with a tile (system-states.html, account-usage.html, _template.html): 32px
+  // above and below, 12px between, a 36px tile, the line 16px semibold, a 12px line under it.
   return (
-    <div className="grid justify-items-center gap-3 px-4 py-8 text-center">
-      <IconTile icon={icon} group={group} />
-      <p className="text-base font-semibold text-ink">{line}</p>
+    <div className="grid justify-items-center gap-[12px] px-[16px] py-[32px] text-center">
+      <IconTile icon={icon} group={group} row />
+      <p className="text-body font-semibold text-ink">{line}</p>
+      {/* At most 26 characters wide, as system-states.html draws it (.empty .src). */}
+      {second ? <p className="max-w-[26ch] text-xs text-ink-3">{second}</p> : null}
       {action}
+      {link ? (
+        <Link href={link.href} className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline">
+          {link.label}
+        </Link>
+      ) : null}
     </div>
   );
 }

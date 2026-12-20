@@ -32,12 +32,12 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const open = async () => {
   const { AccountSettings } = await import('@/components/AccountSettings');
   render(<AccountSettings section="profile" />);
-  return screen.getByLabelText('Base currency') as HTMLSelectElement;
+  return screen.getByLabelText('Currency') as HTMLSelectElement;
 };
 const device = () => JSON.parse(window.localStorage.getItem('lyra.account.profile') ?? 'null') as { baseCurrency?: string; displayName?: string } | null;
 const saveName = () => {
-  fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Sam' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Sam' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 };
 
 describe('signed in with no currency saved', () => {
@@ -56,7 +56,7 @@ describe('signed in with no currency saved', () => {
     await waitFor(() => expect(select.selectedOptions[0]?.textContent).toBe('Not set'));
     fireEvent.change(select, { target: { value: 'AUD' } });
     expect(select.value).toBe('AUD');
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ baseCurrency: 'AUD' });
   });
@@ -79,7 +79,7 @@ describe('while the account is still being read', () => {
     }));
     const select = await open();
     expect(select.selectedOptions[0]?.textContent).toBe('Reading...');
-    await waitFor(() => expect(screen.getByLabelText('Base currency')).toBeTruthy());
+    await waitFor(() => expect(screen.getByLabelText('Currency')).toBeTruthy());
     release();
     await waitFor(() => expect(select.selectedOptions[0]?.textContent).toBe('Not set'));
   });
@@ -131,7 +131,7 @@ describe('Solo', () => {
     expect(soloCurrency()).toBeNull();
     const select = await open();
     fireEvent.change(select, { target: { value: 'AUD' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(device()).toMatchObject({ baseCurrency: 'AUD', baseCurrencyChosen: true }));
     expect(soloCurrency()).toBe('AUD');
   });
@@ -139,7 +139,7 @@ describe('Solo', () => {
   it('writes the currency the reader picks', async () => {
     const select = await open();
     fireEvent.change(select, { target: { value: 'NZD' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(device()?.baseCurrency).toBe('NZD'));
   });
 });

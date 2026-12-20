@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Action, HeadlineFigure, ListCard, Notice, SourceLine, TickerRow } from '@/components/ScreenKit';
+import { CalendarClock, CircleAlert, RotateCw, Search } from 'lucide-react';
+import { Action, HeadlineFigure, ICON, ListCard, Notice, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { Chips, PageHeader } from '@/components/ScreenKitForms';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import type { SmallCapRow, SmallCapTheme } from '@/lib/small-caps-view';
@@ -29,8 +30,9 @@ export function SmallCapsList({ rows, themes, failed = false, fundNote }: { rows
     return (
       <div className="space-y-3 pb-28 xl:pb-6">
         {header}
-        <Notice kind="trouble" headline="Data unavailable" lines={['Lyra could not read the small company research.', 'Nothing is shown in its place.']} />
+        <Notice kind="trouble" icon={CircleAlert} headline="Data unavailable" lines={['Lyra could not read the small company research.', 'Nothing is shown in its place.']} />
         <Action quiet wide onClick={() => router.refresh()}>
+          <RotateCw aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />
           Try again
         </Action>
       </div>
@@ -54,7 +56,8 @@ export function SmallCapsList({ rows, themes, failed = false, fundNote }: { rows
     <div className="space-y-3 pb-28 xl:pb-6">
       {header}
       {fundNote ? <Notice kind="caution" headline={fundNote} lines={['Fund backing may be missing from the names below.']} /> : null}
-      <Notice kind="caution" headline={`Written research to ${RESEARCH_AS_OF}`} lines={['Not a live feed.', "Scores are research scores, not today's scan."]} />
+      {/* One sentence to a line, the house rule (lyra-ux/PATTERNS.md): the render runs the two together. */}
+      <Notice kind="caution" icon={CalendarClock} headline={`Written research to ${RESEARCH_AS_OF}`} lines={['Not a live feed.', "Scores are research scores, not today's scan."]} />
       {choice === ALL && rows.length > 0 ? (
         <section className={`${panelClass} p-4`}>
           <HeadlineFigure label="On the shortlist" value={String(rows.length)} note={`in ${themeCount} ${themeCount === 1 ? 'theme' : 'themes'}`} />
@@ -63,7 +66,7 @@ export function SmallCapsList({ rows, themes, failed = false, fundNote }: { rows
       <Chips label="Theme" value={choice} onChange={choose} options={options} />
       {shown.length === 0 ? (
         <>
-          <Notice headline={choice === SEVERAL ? 'No names with several signals yet' : 'No names in this theme yet'} />
+          <Notice icon={Search} headline={choice === SEVERAL ? 'No names with several signals yet' : 'No names in this theme yet'} />
           <Action quiet wide onClick={() => choose(ALL)}>
             Show all themes
           </Action>
@@ -72,7 +75,7 @@ export function SmallCapsList({ rows, themes, failed = false, fundNote }: { rows
         <>
           <ListCard label="Small companies">
             {visible.map((row) => (
-              <TickerRow key={row.symbol} symbol={row.symbol} company={row.name} score={row.score} href={`/small-caps/${row.symbol}`} prefetch={false} />
+              <TickerRow key={row.symbol} symbol={row.symbol} company={`${row.name} · ${row.sub}`} score={row.score} href={`/small-caps/${row.symbol}`} prefetch={false} />
             ))}
           </ListCard>
           {!open && shown.length > TOP ? (
@@ -80,7 +83,7 @@ export function SmallCapsList({ rows, themes, failed = false, fundNote }: { rows
               Show all {shown.length}
             </Action>
           ) : null}
-          <SourceLine source={`Lyra research, written ${RESEARCH_AS_OF}`} />
+          <SourceLine words={`Lyra research, written ${RESEARCH_AS_OF}`} />
         </>
       )}
     </div>

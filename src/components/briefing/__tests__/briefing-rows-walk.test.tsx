@@ -2,7 +2,7 @@
 /** A closed briefing row shows its takeaway, and says "private" only when Lyra has no ticker for the company. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { briefingFromRow } from '@/lib/briefing';
+import { briefingCard, briefingFromRow } from '@/lib/briefing';
 import { BriefingBody } from '../BriefingView';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
@@ -25,5 +25,18 @@ describe('briefing rows', () => {
   it('never says private: the writer\'s listed flag defaults to false, so false only means nobody set it', () => {
     render(<BriefingBody briefing={edition([item('Nvidia', { lyra_symbols: ['NVDA'] }), item('Oracle', { ticker: 'ORCL' }), item('Some Startup')])} />);
     expect(document.body.textContent).not.toMatch(/private/);
+  });
+
+  it('names an item with no theme by the desk that found it, not "Elsewhere in tech"', () => {
+    const briefing = edition([
+      item('Pentagon awards a drone contract', { theme: 'other', desk: 'government' }),
+      item('A chip maker raises prices', { theme: 'other' }),
+    ]);
+    render(<BriefingBody briefing={briefing} />);
+    const government = screen.getByText('Pentagon awards a drone contract').closest('article')!;
+    expect(government.textContent).toContain('Government money');
+    expect(government.textContent).not.toContain('Elsewhere in tech');
+    expect(screen.getByText('A chip maker raises prices').closest('article')!.textContent).toContain('Elsewhere in tech');
+    expect(briefingCard(briefing).items.map((card) => card.label)).toEqual(['Government money', 'Elsewhere in tech']);
   });
 });
