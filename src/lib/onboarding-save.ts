@@ -87,7 +87,8 @@ export function answeredCapital(capital: CapitalContext | undefined): CapitalCon
   if (!capital) return {};
   const answered: CapitalContext = {};
   for (const key of MONEY_FIGURES) if (given(capital[key])) answered[key] = capital[key];
-  if (capital.primaryOutcome !== undefined) answered.primaryOutcome = capital.primaryOutcome;
+  // An outcome chosen, or cleared (null): the one empty value the form sends on purpose.
+  if (given(capital.primaryOutcome) || capital.primaryOutcome === null) answered.primaryOutcome = capital.primaryOutcome;
   if (capital.simulationEnabled === true) answered.simulationEnabled = true;
   if ((capital.baseCurrency ?? 'AUD') !== 'AUD') answered.baseCurrency = capital.baseCurrency;
   return answered;
