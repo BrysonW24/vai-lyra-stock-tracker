@@ -70,7 +70,7 @@ export function AccountHub() {
       setProfile((now) => ({ name: saved.displayName, avatar: saved.avatarEmoji || '🦎', currency: isSupabaseConfigured() ? now.currency : saved.baseCurrency }));
       setTheme(getStoredTheme() === 'dark' ? 'Dark' : 'Light');
       const ai = loadAi();
-      setAiKey(ai.apiKey.trim() ? `${PROVIDER_WORD[ai.provider] ?? ai.provider}, your key` : '');
+      setAiKey(ai.mode === 'byo' && ai.apiKey.trim() ? `${PROVIDER_WORD[ai.provider] ?? ai.provider}, your key` : '');
       if (!isSupabaseConfigured()) setTimes(messageTimes(loadDeviceProfile().schedule));
     };
     read();

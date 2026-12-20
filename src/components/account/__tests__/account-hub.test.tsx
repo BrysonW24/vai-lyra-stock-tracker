@@ -143,6 +143,11 @@ describe('the Account list', () => {
     window.localStorage.setItem('lyra.account.ai', JSON.stringify({ provider: 'anthropic', apiKey: 'sk-ant-test', model: '', mode: 'byo' }));
     const again = render(<AccountHub />);
     expect(row(again.container)).toContain('Anthropic, your key');
+    again.unmount();
+    // A key kept while the hosted model answers is not "your key" on the list.
+    window.localStorage.setItem('lyra.account.ai', JSON.stringify({ provider: 'openai', apiKey: 'sk-test', model: '', mode: 'hosted' }));
+    const hosted = render(<AccountHub />);
+    expect(row(hosted.container)).toBe('AI');
   });
 
   it('puts This device under the name a Solo reader saved', () => {
