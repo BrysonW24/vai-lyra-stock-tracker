@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.545.0',
+    date: '2026-12-18',
+    title: 'Each theme page lists where to research it',
+    highlights: [
+      'Every theme page now ends with a short list of outside places to research that theme: the agencies, data bodies and research groups that publish the figures.',
+      'Each place says what it is and what it does not show, and opens the original in a new tab.',
+      'They are places to read, never reasons to buy or sell, and Lyra fetches nothing from them.',
+    ],
+  },
+  {
     version: '0.544.4',
     date: '2026-12-18',
     title: 'Ask Lyra never shows its follow-up list as an answer',

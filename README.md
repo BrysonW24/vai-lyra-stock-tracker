@@ -290,6 +290,7 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.545.0  2026-12-18  Each theme page lists where to research it
 0.544.4  2026-12-18  Ask Lyra never shows its follow-up list as an answer
 0.544.3  2026-12-18  Audited retention for score history and news tags, on their own switch
 0.544.2  2026-12-18  Chart Pack: say where Lyra's line is not the one the RBA's chart title names
@@ -1062,7 +1063,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(771 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(772 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
