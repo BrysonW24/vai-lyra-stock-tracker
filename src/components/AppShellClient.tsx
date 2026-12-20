@@ -111,7 +111,7 @@ const navItems: NavItem[] = [
   { href: '/small-caps', label: 'Small companies', was: 'Small Caps', short: 'SmCaps', icon: Microscope, bucket: 'discover' },
   { href: '/emerging-winners', label: 'Rising names', was: 'Emerging Winners', short: 'Winners', icon: TrendingUp, bucket: 'discover' },
   { href: '/themes', label: 'Themes', was: 'World Radar', short: 'Themes', icon: Globe, bucket: 'discover' },
-  { href: '/smart-money', label: 'Government and big-tech backing', was: 'Smart Money', short: 'Smart $', icon: Banknote, bucket: 'discover' },
+  { href: '/smart-money', label: 'Smart Money', short: 'Smart $', icon: Banknote, bucket: 'discover' },
   { href: '/investors', label: 'Well-known investors', was: 'Investor Radar', short: 'Funds', icon: Landmark, bucket: 'discover' },
   { href: '/ipos', label: 'New listings', was: 'IPO Radar', short: 'IPOs', icon: Rocket, bucket: 'discover' },
   { href: '/calendar', label: 'Calendar', short: 'Calendar', icon: CalendarDays, bucket: 'discover' },
