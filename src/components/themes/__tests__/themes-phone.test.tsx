@@ -4,13 +4,14 @@
  * labels and names cut short between 640 and 768px. This reads the rendered screens: no text under
  * 12px, nothing cut short, every control a 44px target.
  */
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeDossier } from '@/components/themes/ThemeDossier';
 import { ThemeRadar } from '@/components/themes/ThemeRadar';
 import { demoDashboardData } from '@/lib/demo-data';
-import { getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
+import { capitalEventSource, crowdingWord, getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemes, newsWord, scoreThemeCompanies } from '@/lib/world-radar';
+import { writtenDay } from '@/lib/local-day';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 import { knownScores } from '@/lib/score-words';
@@ -94,7 +95,8 @@ function textUnder12(root: Element): string[] {
   }
   return small;
 }
-const TARGET = ['max-md:min-h-11', 'max-md:h-11', 'min-h-11', 'min-h-[44px]', 'h-11'];
+// 44px or more: the kit's 52px row is one too, as models-floor and models-taps-uplift count it.
+const TARGET = ['max-md:min-h-11', 'max-md:h-11', 'min-h-11', 'min-h-[44px]', 'h-11', 'min-h-[52px]'];
 
 const cutShort = (root: Element) =>
   [...root.querySelectorAll('*')]
@@ -165,9 +167,10 @@ describe('labels and names that must fit on a phone', () => {
     expect(new Set(lines)).toEqual(new Set([`Research scores, 0 to 100, written up to ${RESEARCH_AS_OF}`]));
   });
 
-  it('the dossier note gives the same date and the scale', () => {
-    const { container } = dossier(slugs[0]);
-    expect(container.textContent).toContain(`This dossier was written up to ${RESEARCH_AS_OF}. Its scores run 0 to 100.`);
+  it('the opened theme gives the same date and the scale, in its help, as the render draws no note', () => {
+    const view = dossier(slugs[0]);
+    fireEvent.click(view.getByRole('button', { name: 'What the World Radar scores mean' }));
+    expect(document.body.textContent).toContain(`These research scores run from 0 to 100 and were written up to ${RESEARCH_AS_OF}.`);
   });
 });
 
@@ -193,4 +196,137 @@ it('renders compact US amounts without a trailing decimal on whole millions', ()
   const view = render(<ThemeRadar themes={getThemes()} newest={newest} />);
   expect(view.getByText('US$350M')).toBeTruthy();
   expect(view.getByText('US$350.5M')).toBeTruthy();
+});
+
+describe('/themes as explore-themes.html draws it', () => {
+  it('opens on the count in words and the dated notice, with the score help one tap deeper, by How it scores', () => {
+    const themes = getThemes();
+    const three = render(<ThemeRadar themes={themes.slice(0, 3)} />);
+    expect(three.getByText('Three themes and the companies in them')).toBeTruthy();
+    expect(three.getByText(`Written research to ${RESEARCH_AS_OF}`)).toBeTruthy();
+    expect(three.getByText('Not a live feed.')).toBeTruthy();
+    expect(three.getByText('Theme scores are research scores.')).toBeTruthy();
+    expect(three.queryByRole('button', { name: 'What the World Radar scores mean' })).toBeNull();
+    cleanup();
+    expect(render(<ThemeRadar themes={themes.slice(0, 1)} />).getByText('One theme and the companies in it')).toBeTruthy();
+    cleanup();
+    const opened = dossier(themes[0].slug);
+    const help = opened.getByRole('button', { name: 'What the World Radar scores mean' });
+    expect(help.parentElement?.textContent).toBe('How it scores');
+  });
+
+  it('writes "and" where the research writes "&" in a theme name', () => {
+    const named = getThemes().filter((theme) => theme.name.includes('&'));
+    expect(named.length).toBeGreaterThan(0);
+    const view = render(<ThemeRadar themes={named} />);
+    for (const theme of named) expect(view.getByText(theme.name.replace(' & ', ' and '))).toBeTruthy();
+    expect(view.container.textContent).not.toContain('&');
+  });
+
+  it('writes a news row as what happened, then the theme and who put the money in, then the day; the story and its source open under it', () => {
+    const [base] = getCapitalEvents();
+    const newest = [
+      { ...base, id: 'a', type: 'contract', actor: 'NASA', beneficiary: 'Redwire', amountUsdM: 45, theme: 'space-economy', date: '2026-04-15', summary: 'NASA ordered parts from Redwire.', sourceName: 'NASA release (2026-04-15)' },
+      { ...base, id: 'b', type: 'expansion', actor: 'GE Vernova', beneficiary: 'GE Vernova', amountUsdM: undefined, theme: 'power-grid', date: '2025-11-03', summary: 'GE Vernova built more plant.', sourceName: 'Press release' },
+    ];
+    const view = render(<ThemeRadar themes={getThemes()} newest={newest} />);
+    const [first, second] = [...view.container.querySelectorAll('summary')];
+    expect(first.textContent).toContain('US$45M contract with Redwire');
+    expect(first.textContent).toContain('Space Economy · NASA');
+    expect(first.querySelector('time')?.textContent).toBe('15 Apr');
+    expect(first.textContent).not.toContain('NASA release');
+    expect(first.parentElement?.textContent).toContain('NASA ordered parts from Redwire.');
+    expect(first.parentElement?.textContent).toContain('NASA release (15 Apr 2026)');
+    // A company spending on itself is named once; a day outside the research's year keeps its year.
+    expect(second.textContent).toContain('Expansion');
+    expect(second.textContent?.split('GE Vernova')).toHaveLength(2);
+    expect(second.querySelector('time')?.textContent).toBe('3 Nov 2025');
+  });
+
+  it('says a failed read in two lines, with no count it cannot know, and offers Try again', () => {
+    const view = render(<ThemeRadar themes={[]} />);
+    expect(view.getByRole('heading', { level: 1 }).textContent).toBe('World Radar');
+    expect(view.getByText('Data unavailable')).toBeTruthy();
+    expect(view.getByText('Lyra could not read the themes.')).toBeTruthy();
+    expect(view.getByText('Nothing is shown in its place.')).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(view.container.textContent).not.toMatch(/themes and the companies/);
+  });
+});
+
+describe('an opened theme as explore-themes.html draws it', () => {
+  const theme = (slug: string) => getThemes().find((t) => t.slug === slug)!;
+
+  it('heads with the count of companies, keeps the stage, and keeps confidence and the years one tap deeper', () => {
+    const grid = theme('power-grid');
+    const companies = scoreThemeCompanies('power-grid', momentum);
+    const view = dossier('power-grid');
+    expect(view.getByText(`${companies.length} companies`)).toBeTruthy();
+    expect(view.queryByText(new RegExp(`companies · ${grid.horizon}`))).toBeNull();
+    expect(view.getByText(grid.maturity)).toBeTruthy();
+    const more = view.getByText('More about the idea').closest('details') as HTMLDetailsElement;
+    expect(more.open).toBe(false);
+    expect(within(more).getByText('Confidence')).toBeTruthy();
+    expect(within(more).getByText(`${grid.confidence} of 100`)).toBeTruthy();
+    expect(within(more).getByText(grid.horizon.replace('-', ' to '))).toBeTruthy();
+    for (const el of view.queryAllByText(/Confidence/)) expect(more.contains(el)).toBe(true);
+    expect(view.container.querySelector('[role="note"]')).toBeNull();
+  });
+
+  it('reads Crowding and News in words, keeps the bar, and leaves what crowding means to the help', () => {
+    const grid = theme('power-grid');
+    const { container } = dossier('power-grid');
+    const reading = (label: string) => [...container.querySelectorAll('section.grid > div')].find((row) => row.firstElementChild?.textContent === label) as HTMLElement;
+    expect(reading('Crowding').lastElementChild?.textContent).toBe(crowdingWord(grid.crowdingRisk));
+    expect(reading('News').lastElementChild?.textContent).toBe(newsWord(grid.newsVelocity));
+    expect(reading('Price momentum').lastElementChild?.textContent).toBe(String(grid.momentum));
+    expect((reading('Crowding').querySelector('[aria-hidden] span') as HTMLElement).style.width).toBe(`${grid.crowdingRisk}%`);
+    expect(container.textContent).not.toContain('Higher crowding means');
+  });
+
+  it('lists the top five companies as the render draws them, each opening to its breakdown, the rest behind Show all', () => {
+    const companies = scoreThemeCompanies('power-grid', momentum);
+    const nodes = getNodesForTheme('power-grid');
+    const view = dossier('power-grid');
+    const card = view.getByRole('region', { name: 'Top companies' });
+    const rows = () => within(card).getAllByRole('button');
+    expect(rows()).toHaveLength(Math.min(5, companies.length));
+    const [first] = companies;
+    const row = rows()[0];
+    const what = nodes.find((node) => node.id === first.nodes[0])?.name;
+    expect(row.textContent).toContain(first.symbol);
+    expect(within(row).getByText(what ? `${first.name} · ${what}` : first.name)).toBeTruthy();
+    expect(row.textContent).toContain(String(first.score.total));
+    expect(row.textContent).not.toContain('Why it matters');
+    fireEvent.click(row);
+    expect(row.getAttribute('aria-expanded')).toBe('true');
+    const opened = row.nextElementSibling as HTMLElement;
+    expect(opened.textContent).toContain(first.score.action);
+    expect(opened.textContent).toContain(first.whyItMatters);
+    fireEvent.click(view.getByRole('button', { name: `Show all ${companies.length}` }));
+    expect(rows()).toHaveLength(companies.length);
+    expect(view.queryByRole('button', { name: /^Show all/ })).toBeNull();
+  });
+
+  it('keeps the rest of the dossier one tap deeper, a closed row each, after See who supplies whom', () => {
+    const view = dossier('agi-infrastructure');
+    const more = view.getByRole('region', { name: 'More about this theme' });
+    expect([...more.querySelectorAll(':scope > ul > li > details > summary')].map((row) => row.textContent)).toEqual([
+      'Why now', 'What would prove this wrong', 'Supply chain', 'Capital news', 'Investors in this theme', 'Theme risks', 'Where to research this theme',
+    ]);
+    for (const row of more.querySelectorAll(':scope > ul > li > details')) expect((row as HTMLDetailsElement).open).toBe(false);
+    const map = view.container.querySelector('a[href="/supply-chain?theme=agi-infrastructure"]') as HTMLElement;
+    expect(map.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('writes capital news as the theme list does: the day in words, who put the money in once, the source with its day', () => {
+    const view = dossier('power-grid');
+    const news = view.getByText('Capital news').closest('details') as HTMLElement;
+    expect(news.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(news.textContent).not.toContain('->');
+    for (const event of getCapitalEvents('power-grid')) {
+      expect(news.textContent).toContain(`${event.actor} · ${writtenDay(event.date)}`);
+      expect(news.textContent).toContain(capitalEventSource(event));
+    }
+  });
 });

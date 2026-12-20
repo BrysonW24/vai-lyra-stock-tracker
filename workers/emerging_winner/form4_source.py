@@ -147,14 +147,16 @@ def insider_window(form4_index: list[dict], *, end: str, window_days: int = 90) 
 
 def sponsorship_features(cik: Optional[int], bundle: Optional[dict], cache_dir: str, *,
                          as_of: str, window_days: int = 90, max_docs: int = 6,
-                         ua: Optional[str] = None, cached_only: bool = False) -> Optional[dict]:
+                         ua: Optional[str] = None, cached_only: bool = False,
+                         company: Optional[str] = None) -> Optional[dict]:
     """The sponsorship dict the domain reads, or None when the Form 4 index itself is unavailable.
 
     A known-empty window is a REAL 0.0 (insiders reportably traded nothing). When more filings exist
     than `max_docs`, the MOST RECENT ones are read and the count notes the truncation - a bounded
     read is labelled, never silently passed off as complete. `cached_only=True` (corpus assembly)
     reads exclusively from the pre-fetched document cache and requires the WHOLE window to be
-    readable - a partially-cached window is unavailable, never a biased partial sum."""
+    readable - a partially-cached window is unavailable, never a biased partial sum. `company` is the
+    issuer's name as SEC lists it; each kept filing carries it, so a reader sees whose shares were traded."""
     if not cik or not bundle or "form4_index" not in bundle:
         return None
     window = insider_window(bundle["form4_index"], end=as_of, window_days=window_days)
@@ -192,6 +194,7 @@ def sponsorship_features(cik: Optional[int], bundle: Optional[dict], cache_dir: 
                 "url": FORM4_DOC_URL.format(cik=int(cik), accession_nodash=entry["accession"].replace("-", ""), doc=_strip_xsl(entry.get("doc", ""))),
                 "transactions": parsed["transactions"],
                 "read_at": parsed.get("read_at"),
+                **({"company": company} if company else {}),
             })
     if read == 0:
         return None  # nothing could actually be read this run - unavailable beats a fake zero

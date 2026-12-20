@@ -2,7 +2,7 @@
 
 import { useBookSymbols } from '@/components/briefing/BriefingView';
 import { HeadlineRow, TextAction } from '@/components/ScreenKit';
-import { BRIEFING_THEME_STYLE, type Briefing } from '@/lib/briefing';
+import { itemStyle, type Briefing } from '@/lib/briefing';
 import type { BriefingBook } from '@/lib/updates/book';
 import { LocalTime } from '@/components/LocalTime';
 import { personalise } from '@/lib/updates/personalise';
@@ -25,7 +25,7 @@ export function BriefingPreview({ briefing, book, companies = {} }: {
             key={item.headline}
             title={item.headline}
             symbol={item.ticker || undefined}
-            meta={[item.ticker, companies[item.ticker] ?? BRIEFING_THEME_STYLE[item.theme].label, item.sources[0]?.label].filter(Boolean).join(' · ')}
+            meta={[item.ticker, companies[item.ticker] ?? itemStyle(item).label, item.sources[0]?.label].filter(Boolean).join(' · ')}
             href="/briefing"
           />
         ))}

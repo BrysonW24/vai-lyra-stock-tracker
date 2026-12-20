@@ -158,7 +158,7 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
   // Discipline reminder
   lines.push({
     label: 'Reminder',
-    text: 'Research only - Lyra never trades for you. Confirm each setup before acting.',
+    text: 'Research only - Lyra never trades for you. A setup is a reading of the data, not a call to act.',
     tone: 'neutral',
   });
 

@@ -35,29 +35,29 @@ describe('Strategy on replay', () => {
   });
 });
 
-it('applies first-run risk, lets the reader pick a different rule and saves only after confirmation', async () => {
+it('reads the first-run risk for the match, and a tap in All seven uses that set', async () => {
   saveOnboardingSummary({
     onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0,
     riskComfort: 'experimental', skipped: ['strategy'], strategy: { strategyId: 'trend-continuation', overrides: { rsiMax: 47 } },
   });
   render(<OnboardingPage />);
   const weekly = await screen.findByRole('button', { name: 'Weekly' });
-  expect(screen.getByText('1 of 4', { exact: false })).toBeTruthy();
+  expect(screen.getByText('1 of 3', { exact: false })).toBeTruthy();
   fireEvent.click(weekly);
-  // The first-run answer (experimental -> Aggressive) is shown as picked on the risk question, and saved only once tapped.
-  expect(screen.getByRole('button', { name: 'Aggressive' }).getAttribute('aria-pressed')).toBe('true');
-  fireEvent.click(screen.getByRole('button', { name: 'Aggressive' }));
+  // Risk is not asked twice: the first-run answer (Experimental, read as Aggressive) feeds the match.
+  expect(screen.queryByRole('button', { name: 'Aggressive' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Ride momentum' }));
   fireEvent.click(screen.getByRole('button', { name: 'Some' }));
   expect(screen.getByRole('heading', { name: 'Breakout Watch' })).toBeTruthy();
   expect(screen.getByText('Not measured yet')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'See all seven' }));
-  fireEvent.click(screen.getByRole('button', { name: /Oversold Bounce/ }));
+  expect(screen.getByText('Tap one to use it')).toBeTruthy();
   expect(loadOnboardingSummary()?.strategy?.strategyId).toBe('trend-continuation');
-  fireEvent.click(screen.getByRole('button', { name: 'Use this' }));
+  fireEvent.click(screen.getByRole('button', { name: /Oversold Bounce/ }));
+  // The tap is the choice: saved with the answers tapped, the first-run risk never written for them.
   await waitFor(() => expect(loadOnboardingSummary()?.strategy).toEqual({
     strategyId: 'oversold-bounce',
-    overrides: { activity: 'weekly', approach: 'waves', growth: 'moderate', risk: 'aggressive', rsiMax: 47 },
+    overrides: { activity: 'weekly', approach: 'waves', growth: 'moderate', rsiMax: 47 },
   }));
   expect(loadOnboardingSummary()?.skipped).toEqual([]);
 });
@@ -71,27 +71,27 @@ it('leaves the saved choice untouched when a reader goes back or closes', async 
   expect(loadOnboardingSummary()?.strategy).toEqual({ strategyId: 'trend-continuation', overrides: {} });
 });
 
-describe('four questions, one at a time', () => {
-  it('counts four, never writes an unanswered question, and saves exactly the four taps', async () => {
+describe('three questions, one at a time', () => {
+  it('counts three, never writes an unanswered question, and saves exactly the three taps', async () => {
     render(<OnboardingPage />);
     await screen.findByRole('button', { name: 'Weekly' });
-    expect(screen.getByText('1 of 4', { exact: false })).toBeTruthy();
+    expect(screen.getByText('1 of 3', { exact: false })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
-    expect(screen.getByText('2 of 4', { exact: false })).toBeTruthy();
-    // No first-run risk answer exists, so nothing is picked on the risk question.
-    for (const name of ['Cautious', 'Balanced', 'Aggressive']) expect(screen.getByRole('button', { name }).getAttribute('aria-pressed')).toBe('false');
-    for (const name of ['Balanced', 'Ride momentum', 'Some']) fireEvent.click(screen.getByRole('button', { name }));
+    expect(screen.getByText('2 of 3', { exact: false })).toBeTruthy();
+    // Risk is asked in the first run only, so there is no risk question here.
+    for (const name of ['Cautious', 'Balanced', 'Aggressive']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['Ride momentum', 'Some']) fireEvent.click(screen.getByRole('button', { name }));
     fireEvent.click(screen.getByRole('button', { name: 'Use this' }));
     await waitFor(() => expect(loadOnboardingSummary()?.strategy).toEqual({
       strategyId: 'momentum-recovery',
-      overrides: { activity: 'weekly', risk: 'balanced', approach: 'waves', growth: 'moderate' },
+      overrides: { activity: 'weekly', approach: 'waves', growth: 'moderate' },
     }));
   });
 
   it('leaving after two answers saves nothing', async () => {
     render(<OnboardingPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Weekly' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cautious' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ride momentum' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(loadOnboardingSummary()?.strategy).toEqual({ strategyId: 'trend-continuation', overrides: {} });
   });
