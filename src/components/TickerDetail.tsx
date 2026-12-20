@@ -3,7 +3,10 @@ import { missingLine } from '@/lib/reading-words';
 import Link from 'next/link';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
-import { TickerInsightsPanel, type TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
+import type { TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
+import { TickerNews } from '@/components/tickers/TickerNews';
+import { TickerPriceChart } from '@/components/tickers/TickerPriceChart';
+import type { DailyPriceSeries } from '@/lib/live-signals';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
 import { ScanDeltaPanel } from '@/components/tickers/ScanDeltaPanel';
 import { MetricHelp } from '@/components/education/MetricHelp';
@@ -40,6 +43,10 @@ interface TickerDetailProps {
   watching?: boolean;
   /** The clock the notes are read against; a test passes a fixed one. */
   now?: Date;
+  /** The live engine's year of daily closes for the price card's chart; absent when it was not read. */
+  series?: DailyPriceSeries;
+  /** The account's checked watch level for the chart's dashed line (Solo reads its own in the browser). */
+  accountLevel?: number;
 }
 
 function MetricBar({ label, value }: { label: string; value: number }) {
@@ -93,7 +100,7 @@ const SCORE_BAND_CLAUSE: Record<SignalStatus, string> = {
   overextended: 'but the price has already run, so Lyra reads it as overextended',
 };
 
-export function TickerDetail({ signal, intel, book, watching = false, now }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel }: TickerDetailProps) {
   const mode = intel.pageMode;
   const solo = mode === 'solo';
   const hasHourlyMove = !solo && signal.scoredOn !== 'daily' && Number.isFinite(signal.priceChange1h);
@@ -103,72 +110,82 @@ export function TickerDetail({ signal, intel, book, watching = false, now }: Tic
   const score = scoreText(signal, mode);
   const tag = shown ? SCORE_TAG[signal.status] : undefined;
   const read = scoreRead(signal, solo);
+  const drivers = shown ? (
+    <div data-testid="ticker-drivers">
+      <ListCard title="What moves the score">
+        {scoreDrivers(signal, solo).map((row) => (
+          <PlainRow key={row.name} name={row.name} value={row.value} tone={row.tone} />
+        ))}
+      </ListCard>
+    </div>
+  ) : null;
   return (
     <section className="grid gap-[12px]">
-      {/* The render's part, ending at the source line. On a phone each column is `contents`, so the DOM order is the
-          reading order: who, the price, the two buttons, score, your book, the source line. On a laptop the left
-          column holds who and the price, and the right one the buttons, score, your book and the source line. */}
-      <div className="grid gap-[12px] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-[16px]">
-        <div className="contents lg:col-start-1 lg:row-start-1 lg:grid lg:min-w-0 lg:gap-[12px]">
-          {/* The who row opens More about this name, with the kit's chevron; Back there returns here. */}
-          <Link href={`/tickers/${encodeURIComponent(signal.symbol)}/more`} prefetch={false} className="flex min-h-11 items-center gap-[12px]" data-testid="ticker-who">
-            <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={44} />
-            <div className="min-w-0 flex-1">
-              <h1 className="break-words text-[20px] font-bold leading-[1.15] tracking-[-0.01em] text-ink">{signal.symbol}</h1>
-              <p className="break-words text-[14px] text-ink-3">{signal.companyName}</p>
-            </div>
-            <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
-          </Link>
+      {/* The render's part, ending at the source line, in its phone order: who, the price and its chart, the two
+          buttons, score, your book, what moves the score, news, the source line. That is the DOM order, so the
+          keyboard and a screen reader meet it as a phone shows it. On a laptop each piece takes its place in the
+          render's columns: who, the price, what moves the score and news on the left; the buttons, score, your book
+          and the source line on the right. What moves the score and news span the left column's last two rows (the
+          last one stretches), so the source line sits right under your book, or under the score when there is no
+          book to draw. */}
+      <div
+        className="grid gap-[12px] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-[16px] lg:[&:has(>[data-book]:empty)>[data-source]]:row-start-3"
+        data-testid="ticker-screen"
+      >
+        {/* The who row opens More about this name, with the kit's chevron; Back there returns here. */}
+        <Link href={`/tickers/${encodeURIComponent(signal.symbol)}/more`} prefetch={false} className="flex min-h-11 items-center gap-[12px] lg:col-start-1 lg:row-start-1" data-testid="ticker-who">
+          <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={44} />
+          <div className="min-w-0 flex-1">
+            <h1 className="break-words text-[20px] font-bold leading-[1.15] tracking-[-0.01em] text-ink">{signal.symbol}</h1>
+            <p className="break-words text-[14px] text-ink-3">{signal.companyName}</p>
+          </div>
+          <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+        </Link>
+        <div className="grid min-w-0 gap-[12px] lg:col-start-1 lg:row-start-2">
           {notice ? <Notice kind="trouble" headline={notice.headline} facts={notice.facts} /> : null}
           <section aria-label="Price" data-testid="ticker-price" className="terminal-panel rounded-panel p-[16px]">
             <HeadlineFigure label="Price" value={priceText(signal, mode)} change={change.text} tone={change.tone} note={priceNote(signal, mode, now) ?? undefined} />
             <SessionOpenNote open={signal.priceFinal === false} behind={signal.priceBehind === true} scoredThrough={signal.scoredThrough} />
+            <TickerPriceChart symbol={signal.symbol} series={series} solo={solo} accountLevel={accountLevel} />
           </section>
         </div>
-
-        <div className="contents lg:col-start-2 lg:row-start-1 lg:grid lg:min-w-0 lg:gap-[12px]">
+        <div className="min-w-0 lg:col-start-2 lg:row-start-1">
           <TickerActions symbol={signal.symbol} watching={watching} mode={mode} />
-          <section aria-label="Score" data-testid="ticker-score" className="terminal-panel rounded-panel p-[16px]">
-            <p className={kitLabelClass}>Score</p>
-            <p className="mt-[2px] flex items-baseline gap-2">
-              <span className="font-mono text-[34px] font-bold leading-none tracking-[-0.02em] tabular-nums text-ink">{score}</span>
-              {tag ? (
-                <span className="ml-auto">
-                  <Tag kind={tag.kind}>{tag.word}</Tag>
-                </span>
-              ) : null}
-            </p>
-            <p className="mt-[12px] text-xs leading-relaxed text-ink-3">{STRONG_LINE}</p>
-            {/* The read, as ticker.html: the band, momentum and the low, in the engine's own states. */}
-            {shown ? (
-              <div className="mt-[12px] text-sub leading-relaxed text-ink-2" data-testid="ticker-score-read">
-                <Sentences headline={read[0]} lines={read.slice(1)} headlineClassName="font-semibold text-ink" />
-              </div>
+        </div>
+        <section aria-label="Score" data-testid="ticker-score" className="terminal-panel rounded-panel p-[16px] lg:col-start-2 lg:row-start-2">
+          <p className={kitLabelClass}>Score</p>
+          <p className="mt-[2px] flex items-baseline gap-2">
+            <span className="font-mono text-[34px] font-bold leading-none tracking-[-0.02em] tabular-nums text-ink">{score}</span>
+            {tag ? (
+              <span className="ml-auto">
+                <Tag kind={tag.kind}>{tag.word}</Tag>
+              </span>
             ) : null}
-          </section>
-          {book}
+          </p>
+          <p className="mt-[12px] text-xs leading-relaxed text-ink-3">{STRONG_LINE}</p>
+          {/* The read, as ticker.html: the band, momentum and the low, in the engine's own states. */}
           {shown ? (
-            <div data-testid="ticker-drivers">
-              <ListCard title="What moves the score">
-                {scoreDrivers(signal, solo).map((row) => (
-                  <PlainRow key={row.name} name={row.name} value={row.value} tone={row.tone} />
-                ))}
-              </ListCard>
+            <div className="mt-[12px] text-sub leading-relaxed text-ink-2" data-testid="ticker-score-read">
+              <Sentences headline={read[0]} lines={read.slice(1)} headlineClassName="font-semibold text-ink" />
             </div>
           ) : null}
-          <div data-testid="ticker-source">
-            <PriceSourceLine readAt={signal.sample === true ? null : signal.lastUpdated} now={now} />
-          </div>
+        </section>
+        <div data-book className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-3">{book}</div>
+        <div className="grid min-w-0 gap-[12px] empty:hidden lg:col-start-1 lg:row-span-2 lg:row-start-3">
+          {drivers}
+          <TickerNews signal={signal} {...intel} />
+        </div>
+        <div data-source data-testid="ticker-source" className="min-w-0 lg:col-start-2 lg:row-start-4">
+          <PriceSourceLine readAt={signal.sample === true ? null : signal.lastUpdated} now={now} />
         </div>
       </div>
 
-      {/* Save and Share, the chart, the month of prices, earnings, past setups, company figures, insider trades and
-          the research summary are one tap away on More about (the who row above). News and the setup read stay here. */}
+      {/* Save and Share, the chart with indicators, the month of prices, earnings, past setups, company figures,
+          insider trades and the research summary are one tap away on More about (the who row above). News is in the
+          render's place above the source line. The momentum read left with it: each of its figures is on this page
+          already (the score's change and volume in More detail, MACD and the low in what moves the score). */}
 
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
-        <TickerInsightsPanel signal={signal} {...intel} />
-        <SetupScorecard signal={signal} solo={solo} />
-      </div>
+      <SetupScorecard signal={signal} solo={solo} />
 
       <section className="terminal-panel rounded-panel p-4">
         <div className="grid gap-5 md:grid-cols-3">

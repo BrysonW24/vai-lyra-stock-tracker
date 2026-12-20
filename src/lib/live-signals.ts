@@ -23,6 +23,7 @@ import type {
 import { computeLyraScore } from '@/lib/score-model';
 import { isRetired } from '@/lib/retired-symbols';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
+import { PRICE_HISTORY_DAYS } from '@/lib/price-range';
 
 // One source for the two lines: the wording on every screen is built from the same constants (board row 516, C5).
 const ALERT_THRESHOLD = STRONG_SCORE;
@@ -408,7 +409,9 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
   if (receiveHistory && ohlcv.currency && /^[A-Z]{3}$/.test(ohlcv.currency)) {
     const end = sessionDayOf(ohlcv, i);
     if (end) {
-      const cutoff = new Date(Date.parse(end) - 30 * 86_400_000).toISOString().slice(0, 10);
+      // A year of finished closes: the ticker page's price card draws 1W to 1Y from it, and More about's month
+      // table cuts its own month (price-range.ts).
+      const cutoff = new Date(Date.parse(end) - PRICE_HISTORY_DAYS * 86_400_000).toISOString().slice(0, 10);
       const points = new Map<string, number>();
       for (let index = i; index >= 0; index--) {
         const date = sessionDayOf(ohlcv, index);

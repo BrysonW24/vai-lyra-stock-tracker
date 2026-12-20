@@ -12,6 +12,7 @@ import { demoDashboardData } from '@/lib/demo-data';
 import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { readClock } from '@/lib/ticker-screen';
 import type { SignalRow } from '@/types/scanner';
+import type { IntelligenceItem } from '@/lib/intelligence';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 const save = vi.hoisted(() => vi.fn());
@@ -38,10 +39,26 @@ const read: SignalRow = {
 };
 // Feeds that answered with nothing for this name: no card of theirs raises an alert of its own.
 const intel = { news: [], newsSource: 'live' as const, pageMode: 'supabase' as const };
+const newsFor = (symbol: string): IntelligenceItem => ({
+  id: `story-${symbol}`,
+  tickers: [symbol],
+  sourceType: 'news',
+  sourceName: 'Reuters',
+  sourceDomain: 'reuters.com',
+  sourceUrl: 'https://www.reuters.com/technology/supplier-outlook',
+  category: 'Guidance',
+  headline: 'Supplier lifts its outlook for next year',
+  summary: 'One line.',
+  publishedAt: '2026-12-14T08:41:00Z',
+  sentiment: 'neutral',
+  relevance: 'high',
+  hypeImpact: 'steady',
+});
 const page = (signal: SignalRow, extra: Partial<React.ComponentProps<typeof TickerDetail>> = {}) =>
   renderToStaticMarkup(
     <TickerDetail signal={signal} intel={intel} now={NOW} book={<div data-testid="book-slot" />} {...extra} />,
   );
+const at = (html: string, needle: string) => html.indexOf(needle);
 const section = (html: string, testId: string) => html.match(new RegExp(`data-testid="${testId}"[^>]*>([\\s\\S]*?)</section>`))?.[1] ?? '';
 
 beforeEach(() => {
@@ -51,12 +68,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the ticker page, as its render draws it', () => {
-  it('runs who, price, the two buttons, score, your book, then the source line, with the extras below it', () => {
-    const html = page(read);
+  it('runs who, price, the two buttons, score, your book, what moves the score, news, then the source line, with the extras below it', () => {
+    const html = page(read, { intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
     const at = (needle: string) => html.indexOf(needle);
-    // Save and Share, the chart, earnings, outcomes, filings and research are on More about (the who row opens it);
-    // news and the setup read stay below the source line.
-    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'book-slot', 'ticker-source', 'News &amp; intelligence', 'ticker-more'].map(at);
+    // Save and Share, the chart with indicators, earnings, outcomes, filings and research are on More about (the who
+    // row opens it); the setup read and More detail stay below the source line.
+    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'book-slot', 'ticker-drivers', 'ticker-news', 'ticker-source', 'Setup read', 'ticker-more'].map(at);
     expect(order.every((position) => position > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(html).toMatch(/<h1[^>]*>NVDA<\/h1>/);
@@ -65,6 +82,20 @@ describe('the ticker page, as its render draws it', () => {
     expect(html.slice(at('ticker-who'), at('ticker-price'))).not.toContain('research queue');
     expect(html).toContain('href="/tickers/NVDA/more"');
     expect(html).not.toContain('Save to your research queue');
+  });
+
+  it('places each piece in the render\'s laptop columns: who, price, what moves the score and news left; the rest right', () => {
+    const html = page(read, { intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
+    const classOf = (testId: string) => html.match(new RegExp(`<[a-z]+ [^>]*(?:class="([^"]*)"[^>]*data-testid="${testId}"|data-testid="${testId}"[^>]*class="([^"]*)")`))?.slice(1).find(Boolean) ?? '';
+    expect(classOf('ticker-who')).toContain('lg:col-start-1 lg:row-start-1');
+    expect(classOf('ticker-score')).toContain('lg:col-start-2 lg:row-start-2');
+    expect(classOf('ticker-source')).toContain('lg:col-start-2 lg:row-start-4');
+    // What moves the score and news share one left-hand block spanning the last two rows.
+    const drivers = html.lastIndexOf('<div', at(html, 'ticker-drivers'));
+    const left = html.slice(html.lastIndexOf('<div', drivers - 1), drivers);
+    expect(left).toContain('lg:col-start-1 lg:row-span-2 lg:row-start-3');
+    // With no book to draw, the source line moves up under the score.
+    expect(classOf('ticker-screen')).toContain('lg:[&amp;:has(&gt;[data-book]:empty)&gt;[data-source]]:row-start-3');
   });
 
   it('prices the name with the day move in dollars and percent, and the session it is from', () => {
