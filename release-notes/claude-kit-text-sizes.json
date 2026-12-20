@@ -1,0 +1,7 @@
+{
+  "title": "Small and body text at their drawn sizes",
+  "highlights": [
+    "Small text across the app is now 14px and body text 16px, the sizes the designs draw; before they came out a little smaller. Line spacing is unchanged.",
+    "The Get Lyra on Telegram card and the connected Telegram card space their title and line as drawn."
+  ]
+}

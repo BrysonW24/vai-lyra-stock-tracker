@@ -127,8 +127,8 @@ export function OfferCard({
           {icon}
         </span>
         <div className="min-w-0 flex-1">
-          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] text-ink'}>{title}</p>
-          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : ''}`}>{line}</p>
+          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] leading-[1.4] text-ink'}>{title}</p>
+          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : 'leading-[1.4]'}`}>{line}</p>
         </div>
         {onDismiss ? (
           <button
@@ -214,8 +214,8 @@ export function StatusCard({
           {icon}
         </span>
         <div className="min-w-0 flex-1">
-          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] text-ink'}>{title}</p>
-          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : ''}`}>{line}</p>
+          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] leading-[1.4] text-ink'}>{title}</p>
+          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : 'leading-[1.4]'}`}>{line}</p>
         </div>
       </div>
       {listed ? (

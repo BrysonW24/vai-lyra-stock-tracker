@@ -81,9 +81,13 @@ const config: Config = {
       // The root is 15px, so Tailwind's stock `xs` painted at 11.25px - under the 12px floor.
       fontSize: {
         xs: ['0.8rem', { lineHeight: '1.15rem' }],
-        // The kit's five sizes in pixels (lyra-ux/TOKENS.md), so a screen can match its render exactly:
-        // the root is 15px, which puts `text-base` at 15 and `text-sm` at 13.1. Size only: the line
-        // height stays as inherited.
+        // `sm` and `base` in pixels, as the renders draw them (14 and 16): on the 15px root the stock
+        // rem sizes painted 13.1 and 15. The line heights are Tailwind's own, unchanged, so no row
+        // grows taller (approved 20 Dec, uplift/lyra-ux-ui.md).
+        sm: ['14px', { lineHeight: '1.25rem' }],
+        base: ['16px', { lineHeight: '1.5rem' }],
+        // The kit's five sizes in pixels (lyra-ux/TOKENS.md), so a screen can match its render exactly.
+        // Size only: the line height stays as inherited.
         small: '12px',
         sub: '14px',
         body: '16px',

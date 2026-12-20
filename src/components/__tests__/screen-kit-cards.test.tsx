@@ -88,13 +88,13 @@ describe('OfferCard', () => {
     expect(run).toHaveBeenCalledOnce();
   });
 
-  it('as home.html rev 3 draws it, in pixels: 16px inside, 12px between, a 16px title at 650, a 14px line, the X in ink-2', () => {
+  it('as home.html rev 3 draws it, in pixels: 16px inside, 12px between, a 16px title at 650 and a 14px line on 1.4, the X in ink-2', () => {
     render(<OfferCard icon={<span>T</span>} title="Get Lyra on Telegram" line="Alerts" action={{ label: 'Connect Telegram', href: '/settings' }} under="Free. Two taps in Telegram." onDismiss={vi.fn()} />);
     const card = screen.getByRole('region', { name: 'Get Lyra on Telegram' });
     expect(card.className).toBe('terminal-panel grid gap-[12px] rounded-card p-[16px]');
     expect(card.firstElementChild?.className).toBe('flex gap-[12px] items-start');
-    expect(screen.getByText('Get Lyra on Telegram').className).toBe('text-body font-[650] text-ink');
-    expect(screen.getByText('Alerts').className.trim()).toBe('text-sub text-ink-2');
+    expect(screen.getByText('Get Lyra on Telegram').className).toBe('text-body font-[650] leading-[1.4] text-ink');
+    expect(screen.getByText('Alerts').className).toBe('text-sub text-ink-2 leading-[1.4]');
     expect(screen.getByText('Free. Two taps in Telegram.').className).toBe('text-center text-xs text-ink-3');
     const x = screen.getByRole('button', { name: 'Close: Get Lyra on Telegram' });
     expect(x.className).toContain('-mr-[12px] -mt-[10px]');
@@ -365,8 +365,8 @@ describe('the beginner walkthrough pieces (7, 8, 10), as learn-lesson.html draws
     );
     const card = screen.getByRole('region', { name: 'Telegram is on' });
     expect(card.firstElementChild?.className).toBe('flex gap-[12px] p-[16px] items-start');
-    expect(screen.getByText('Telegram is on').className).toBe('text-body font-[650] text-ink');
-    expect(screen.getByText('Next summary Tue, 8:30am').className.trim()).toBe('text-sub text-ink-2');
+    expect(screen.getByText('Telegram is on').className).toBe('text-body font-[650] leading-[1.4] text-ink');
+    expect(screen.getByText('Next summary Tue, 8:30am').className).toBe('text-sub text-ink-2 leading-[1.4]');
     expect(screen.getByRole('list').className).toBe('border-t border-line');
     const manage = screen.getByRole('link', { name: 'Manage' });
     expect(manage.className).toBe('flex min-h-[52px] w-full items-center gap-[12px] px-[16px] text-left transition hover:bg-well');
