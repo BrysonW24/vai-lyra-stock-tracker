@@ -127,7 +127,7 @@ describe('/support', () => {
     const { default: SupportPage } = await import('@/app/support/page');
     const { container } = render(<SupportPage />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Support');
-    expect(screen.getByText('We reply within two business days')).toBeTruthy();
+    expect(screen.getByText('We aim to reply within two business days')).toBeTruthy();
     // support.html's "Tell us": the report list in its short words.
     const report = screen.getByRole('region', { name: 'Tell us' });
     expect(within(report).getAllByRole('listitem').map((li) => li.textContent)).toEqual([

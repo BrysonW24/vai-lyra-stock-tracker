@@ -16,9 +16,9 @@ const SUPPORT_EMAIL = 'support@vivacityai.com.au';
 
 const LINK = `text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`;
 
-// support.html's rows: 52px, the name 16px semibold, the arrow muted. 44px on touch is said again in the
-// form the tap-target tests read for a link inside a list.
-const ROW = 'flex min-h-[52px] [@media(pointer:coarse)]:min-h-11 items-center justify-between gap-3 text-[16px] font-semibold leading-6 text-ink';
+// support.html's rows: 52px at every width (so past 44 on touch too), the name 16px semibold, the arrow
+// muted. No touch class: one could only lower the row (ruling 21 Dec, as the legal pages' rows).
+const ROW = 'flex min-h-[52px] items-center justify-between gap-3 text-[16px] font-semibold leading-6 text-ink';
 const ARROW = 'shrink-0 text-ink-3';
 
 /**
@@ -72,13 +72,14 @@ export default function SupportPage() {
     <main className="min-h-screen bg-ground pt-[env(safe-area-inset-top)] text-ink">
       <BrandBar />
       <div className="mx-auto grid max-w-xl gap-[12px] px-[16px] pb-[max(24px,env(safe-area-inset-bottom))] pt-[12px]">
-        <PageHeader title="Support" sub="We reply within two business days" backFallback="/welcome" />
+        {/* "We aim to": a firm reply time is not ours to promise (ruling 21 Dec). */}
+        <PageHeader title="Support" sub="We aim to reply within two business days" backFallback="/welcome" />
 
         <Action wide href={`mailto:${SUPPORT_EMAIL}`}>
           <Mail aria-hidden size={ICON.small} strokeWidth={ICON.stroke} /> Email support
         </Action>
-        {/* The render's note: the address as text under the button on wide screens, so it can be copied. */}
-        <p className="-mt-[4px] hidden text-center text-sub text-ink-3 sm:block">{SUPPORT_EMAIL}</p>
+        {/* The address as text under the button, at every width, so it can be read and copied (ruling 21 Dec). */}
+        <p className="-mt-[4px] text-center text-sub text-ink-3">{SUPPORT_EMAIL}</p>
 
         <ListCard title="Tell us">
           <PlainRow icon={Clock} name="What you were doing" />
@@ -117,10 +118,10 @@ export default function SupportPage() {
 
         <ListCard label="Your data and the legal pages">
           {/* Every word the old "Deleting your data" card said, one tap deeper, with the in-app delete first. */}
-          <Opens name="Delete your data" second="Account, Your data">
+          <Opens name="Delete your data" second="Account, Data and privacy">
             <span className="block">
               Signed in, you can delete it yourself in{' '}
-              <Link href="/account/data" className={LINK}>Account, Your data</Link>.
+              <Link href="/account/data" className={LINK}>Account, Data and privacy</Link>.
             </span>
             <span className="block">
               If you have an account, email{' '}

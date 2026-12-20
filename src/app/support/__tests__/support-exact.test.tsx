@@ -27,7 +27,9 @@ describe('/support, as support.html draws it', () => {
     expect(container.querySelectorAll('[class*="lyra-brand-gradient"]')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Support');
-    expect(screen.getByText('We reply within two business days')).toBeTruthy();
+    // "We aim to": a firm reply time is not ours to promise (ruling 21 Dec).
+    expect(screen.getByText('We aim to reply within two business days')).toBeTruthy();
+    expect(screen.queryByText(/^We reply within/)).toBeNull();
     expect(container.textContent).not.toContain('Last updated');
   });
 
@@ -37,6 +39,10 @@ describe('/support, as support.html draws it', () => {
     expect(email.getAttribute('href')).toBe('mailto:support@vivacityai.com.au');
     expect(email.className).toContain('lyra-brand-gradient');
     expect(icons(email)).toEqual(['lucide-mail']);
+    // The address shows under it at every width, to read or copy (ruling 21 Dec).
+    const address = screen.getByText('support@vivacityai.com.au', { selector: 'p' });
+    expect(address.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+    expect(address.className).not.toContain('sm:block');
   });
 
   it('draws Tell us with its four rows and icons', () => {
@@ -57,7 +63,9 @@ describe('/support, as support.html draws it', () => {
       'Do I need an account?', 'Where do the scores come from?', 'Is market data live?', 'Is this financial advice?', 'I forgot my PIN.',
     ]);
     for (const summary of summaries) {
+      // 52px at every width, with no touch class to lower it (ruling 21 Dec).
       expect(summary.className).toContain('min-h-[52px]');
+      expect(summary.className).not.toContain('pointer:coarse');
       expect(summary.className).toContain('text-[16px]');
       const arrow = summary.querySelector('svg')!;
       expect(icons(summary)).toEqual(['lucide-chevron-right']);
@@ -82,9 +90,11 @@ describe('/support, as support.html draws it', () => {
     const del = row(container, 'Delete your data');
     expect(card.contains(del)).toBe(true);
     expect(del.getAttribute('name')).toBeNull();
-    expect(del.querySelector('summary')!.textContent).toBe('Delete your dataAccount, Your data');
+    // The page's own name, as Account lists it and its tab says it.
+    expect(del.querySelector('summary')!.textContent).toBe('Delete your dataAccount, Data and privacy');
     for (const link of Array.from(card.querySelectorAll(':scope > ul > li > a'))) {
       expect(link.className).toContain('min-h-[52px]');
+      expect(link.className).not.toContain('pointer:coarse');
       expect(link.className).toContain('text-[16px]');
       expect(icons(link)).toEqual(['lucide-chevron-right']);
     }
@@ -94,7 +104,7 @@ describe('/support, as support.html draws it', () => {
     const { container } = render(<SupportPage />);
     const del = row(container, 'Delete your data');
     expect(lines(del)).toEqual([
-      'Signed in, you can delete it yourself in Account, Your data.',
+      'Signed in, you can delete it yourself in Account, Data and privacy.',
       'If you have an account, email support@vivacityai.com.au from your registered address and we will delete it and confirm when it is done.',
       'If you have not created an account, your data is saved on your device.',
       'Removing the app removes it.',
