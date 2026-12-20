@@ -22,16 +22,16 @@ describe('What Lyra knows layout', () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
     render(<KnowsView />);
-    const book = (await screen.findByRole('heading', { name: 'Your holdings and watchlist' })).closest('section') as HTMLElement;
+    const rows = (await screen.findByRole('region', { name: 'What Lyra holds' }));
+    expect(within(rows).getAllByRole('button').map((row) => row.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Your holdings and watchlist')]));
+    fireEvent.click(within(rows).getByRole('button', { name: /Your holdings and watchlist/ }));
+    const book = await screen.findByRole('dialog');
     expect(within(book).getByText('This device only')).toBeTruthy();
-    expect(within(book).getAllByRole('list')).toHaveLength(1);
     expect(within(book).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/portfolio', '/watchlist', '/trades']);
     const take = screen.getByRole('region', { name: 'Take it or delete it' });
-    expect([...within(take).getAllByRole('listitem')[0].children].map((line) => line.textContent)).toEqual([
-      'Everything here lives in this browser.',
-      'You can wipe it from the settings page.',
-    ]);
-    expect(within(take).getByRole('link', { name: 'Wipe this device' }).getAttribute('href')).toBe('/account/data');
+    const wipe = within(take).getByRole('link', { name: /^Wipe this device/ });
+    expect(wipe.textContent).toContain('Everything here lives in this browser. You can wipe it from the settings page.');
+    expect(wipe.getAttribute('href')).toBe('/account/data');
   });
 
   it('shows a failed account read as a trouble notice that can try again', async () => {

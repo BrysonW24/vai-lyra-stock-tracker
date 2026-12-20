@@ -32,11 +32,14 @@ describe('what Lyra knows, in Solo', () => {
       JSON.stringify({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, riskComfort: 'balanced' }),
     );
     render(<KnowsView />);
-    expect(await screen.findByText('balanced')).toBeTruthy();
-    expect(screen.getByText('No AI key of your own is saved.')).toBeTruthy();
+    // One row a thing Lyra holds, each saying a few words; the detail is one tap deeper.
+    expect(await screen.findByText('None saved')).toBeTruthy();
     expect(screen.getByText(/Memory needs an account/)).toBeTruthy();
+    expect(screen.queryByText('balanced')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Your setup answers/ }));
+    expect(await screen.findByText('balanced')).toBeTruthy();
     // Wiping happens on the data screen, not on the account list.
-    expect(screen.getByRole('link', { name: 'Wipe this device' }).getAttribute('href')).toBe('/account/data');
+    expect(screen.getByRole('link', { name: /^Wipe this device/ }).getAttribute('href')).toBe('/account/data');
     fireEvent.click(screen.getByRole('button', { name: 'Clear my answers' }));
     expect(screen.getByText('balanced')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
