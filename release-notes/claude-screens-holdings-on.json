@@ -1,0 +1,7 @@
+{
+  "title": "A Home card you switched on says so when it cannot load",
+  "highlights": [
+    "When Lyra cannot read your dashboard, a card you added to Home (such as Your holdings in depth) now shows its title and says it did not load, instead of vanishing.",
+    "The message says it is not an empty list, so a failed read is never mistaken for an empty book."
+  ]
+}
