@@ -4,6 +4,7 @@ import { Action } from '@/components/ScreenKit';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, GraduationCap } from 'lucide-react';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
+import { TAP } from '@/lib/tap';
 import { EducationCarousel } from '@/components/education/EducationCarousel';
 import { getTrack } from '@/lib/lessons';
 
@@ -310,11 +311,13 @@ export function LearningPath({ titled = true }: { titled?: boolean } = {}) {
 
       {active === 'beginner' && (
         <div className="mt-2">
+          {/* One line at 320 and 375 (GAPS row 88): capitals with wide letter spacing wrapped it inside the
+              card. In sentence case at the same 12px it measures 228px in the 256px a 320 screen leaves. */}
           <button
             type="button"
             onClick={() => setShowWalkthrough((v) => !v)}
             aria-expanded={showWalkthrough}
-            className="inline-flex items-center gap-1.5 rounded-md border border-blue-focus/60 bg-blue-tint px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.1em] text-blue-info transition hover:bg-blue-tint/70"
+            className={`inline-flex items-center gap-1.5 rounded-md border border-blue-focus/60 bg-blue-tint px-3 py-1.5 text-xs font-semibold text-blue-info transition hover:bg-blue-tint/70 ${TAP}`}
           >
             <GraduationCap size={13} /> {showWalkthrough ? 'Hide walkthrough' : 'Start the beginner walkthrough'}
           </button>

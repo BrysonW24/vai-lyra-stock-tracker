@@ -99,4 +99,14 @@ describe('Your learning path, one tap from Your progress', () => {
     expect(screen.getAllByRole('button', { pressed: undefined }).filter((b) => b.hasAttribute('aria-pressed')).map((b) => b.textContent?.replace(' · you', ''))).toEqual(['Beginner', 'Intermediate', 'Advanced']);
     expect(screen.getByRole('button', { name: /Start the beginner walkthrough/i })).toBeTruthy();
   });
+
+  it('keeps Start the beginner walkthrough to one line on a phone, and 44px on touch (GAPS row 88)', async () => {
+    render(<>{await LearningPathPage()}</>);
+    const walk = screen.getByRole('button', { name: 'Start the beginner walkthrough' });
+    // Capitals with wide letter spacing wrapped it at 320 and 375; sentence case at 12px fits.
+    expect(walk.className).not.toMatch(/(^|\s)uppercase(\s|$)/);
+    expect(walk.className).not.toMatch(/tracking-/);
+    expect(walk.className).toContain('text-xs');
+    expect(walk.className).toContain('[@media(pointer:coarse)]:min-h-11');
+  });
 });
