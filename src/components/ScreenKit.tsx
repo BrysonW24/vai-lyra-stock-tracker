@@ -148,6 +148,9 @@ export function PlainRow({
   icon,
   group = 'desk',
   chevron = false,
+  number,
+  tag,
+  progress,
 }: {
   name: string;
   /** Leave out for a menu row, which names a place and has no value. */
@@ -163,28 +166,53 @@ export function PlainRow({
   group?: keyof typeof GROUP;
   /** The arrow at the end of a row that opens a page. */
   chevron?: boolean;
+  /**
+   * A round number tile in place of the icon tile, as learn-home.html draws a track's lessons: 36px,
+   * the number bold at 14px. The row is then 52px with a 16px name, as with an icon.
+   */
+  number?: number;
+  /** A tag at the end in place of the arrow ("Done" good, "Next" info), as learn-home.html's lessons. */
+  tag?: { label: string; kind?: TagKind };
+  /**
+   * The share done, 0 to 1, drawn as learn-home.html's track bar under the second line: 8px, round,
+   * the well with a blue fill. The second line says it in words ("2 of 5 lessons"), so the bar is not
+   * read out.
+   */
+  progress?: number;
 }) {
+  const tiled = Boolean(icon) || number !== undefined;
   const text = (
     <>
       <span className="flex items-baseline justify-between gap-3">
         {/* 16px by pixels: on the 15px root, `text-base` paints 15px. */}
-        <span className={`min-w-0 break-words font-semibold text-ink ${icon ? 'text-[16px] leading-6' : 'text-sm'}`}>{name}</span>
+        <span className={`min-w-0 break-words font-semibold text-ink ${tiled ? 'text-[16px] leading-6' : 'text-sm'}`}>{name}</span>
         {value ? <span className={`shrink-0 font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span> : null}
       </span>
       {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
+      {progress !== undefined ? (
+        <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well">
+          <span className="block h-full rounded-full bg-blue" style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }} />
+        </span>
+      ) : null}
     </>
   );
-  const inside =
-    icon || chevron ? (
-      <>
-        {icon ? <IconTile icon={icon} group={group} row /> : null}
-        <span className="flex min-w-0 flex-1 flex-col justify-center">{text}</span>
-        {chevron ? <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : null}
-      </>
-    ) : (
-      text
-    );
-  const look = `flex ${icon ? 'min-h-[52px]' : 'min-h-11'} py-1.5 ${icon || chevron ? 'items-center gap-3' : 'flex-col justify-center'}`;
+  const rowish = tiled || chevron || Boolean(tag);
+  const inside = rowish ? (
+    <>
+      {icon ? <IconTile icon={icon} group={group} row /> : number !== undefined ? <NumberTile n={number} /> : null}
+      <span className="flex min-w-0 flex-1 flex-col justify-center">{text}</span>
+      {tag ? (
+        <span className="shrink-0 whitespace-nowrap">
+          <Tag kind={tag.kind}>{tag.label}</Tag>
+        </span>
+      ) : chevron ? (
+        <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+      ) : null}
+    </>
+  ) : (
+    text
+  );
+  const look = `flex ${tiled ? 'min-h-[52px]' : 'min-h-11'} py-1.5 ${rowish ? 'items-center gap-3' : 'flex-col justify-center'}`;
   return (
     <li className="border-b border-line last:border-b-0">
       {href ? (
@@ -283,6 +311,11 @@ export function IconTile({
   );
 }
 
+/** A lesson's number in a round tile (learn-home.html, a track's lesson rows): 36px, bold 14px. */
+export function NumberTile({ n }: { n: number }) {
+  return <span className="grid h-[36px] w-[36px] shrink-0 place-items-center rounded-full bg-blue-tint text-[14px] font-bold text-blue-info">{n}</span>;
+}
+
 /** Which band a score sits in, by the strong and watch lines. */
 function scoreBand(score: number | null, strongAt: number, watchAt: number) {
   return score == null ? 'none' : score >= strongAt ? 'strong' : score >= watchAt ? 'watch' : 'none';
@@ -346,6 +379,7 @@ export function ScoreChip({
 }
 
 const TAG = { info: 'bg-blue-tint text-blue-info', good: 'bg-positive-tint text-positive', caution: 'bg-accent-tint text-accent' } as const;
+export type TagKind = keyof typeof TAG;
 
 /** A short label, never a sentence. */
 export function Tag({ children, kind = 'info' }: { children: string; kind?: keyof typeof TAG }) {
@@ -746,6 +780,34 @@ export function Notice({
       <Icon aria-hidden size={ICON.body} strokeWidth={ICON.stroke} className="mt-[2px] shrink-0" />
       <span className="min-w-0">{words}</span>
     </p>
+  );
+}
+
+/**
+ * The bar on pages outside the app shell (legal-page.html, support.html, transparency, onboarding):
+ * the 32px mark and a plain "Lyra" at 16px bold in ink, not the gradient wordmark, so the screen keeps
+ * its one gradient. 10px by 16px inside, a line under it. `href` makes it the way home; pass null
+ * where leaving would lose the reader's place (onboarding).
+ */
+export function BrandBar({ href = '/' }: { href?: string | null }) {
+  const mark = (
+    <>
+      <span aria-hidden className="inline-flex shrink-0">
+        <BrandLogo size={32} />
+      </span>
+      <span className="text-[16px] font-bold tracking-[-0.01em] text-ink">Lyra</span>
+    </>
+  );
+  return (
+    <header className="flex items-center gap-[12px] border-b border-line bg-panel/80 px-[16px] py-[10px]">
+      {href ? (
+        <Link href={href} aria-label="Lyra home" className="-my-[6px] inline-flex min-h-11 items-center gap-[12px]">
+          {mark}
+        </Link>
+      ) : (
+        <span className="inline-flex items-center gap-[12px]">{mark}</span>
+      )}
+    </header>
   );
 }
 
