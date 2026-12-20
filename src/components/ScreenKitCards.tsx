@@ -178,7 +178,7 @@ type StatusLink = { label: string; row?: boolean } & ({ href: string; onClick?: 
 
 const STATUS_LINK = 'inline-flex min-h-11 items-center text-body font-semibold text-blue-info hover:underline';
 const STATUS_ROW = 'flex min-h-[52px] items-center gap-[12px] border-t border-line px-[16px] first:border-t-0';
-const STATUS_ROW_LINK = 'flex min-h-[52px] w-full items-center gap-[12px] px-[16px] text-left transition hover:bg-well';
+const STATUS_ROW_LINK = 'flex min-h-[52px] w-full items-center gap-[12px] px-[16px] text-left transition hover:bg-panel';
 
 /**
  * What is on: the brand's icon with a title and one line, then rows with their value ("On"), lines

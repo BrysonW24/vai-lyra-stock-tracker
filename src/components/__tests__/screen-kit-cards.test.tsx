@@ -369,7 +369,8 @@ describe('the beginner walkthrough pieces (7, 8, 10), as learn-lesson.html draws
     expect(screen.getByText('Next summary Tue, 8:30am').className).toBe('text-sub text-ink-2 leading-[1.4]');
     expect(screen.getByRole('list').className).toBe('border-t border-line');
     const manage = screen.getByRole('link', { name: 'Manage' });
-    expect(manage.className).toBe('flex min-h-[52px] w-full items-center gap-[12px] px-[16px] text-left transition hover:bg-well');
+    // The kit rows' hover (panel), not the well: the well would paint square corners over the card's round foot.
+    expect(manage.className).toBe('flex min-h-[52px] w-full items-center gap-[12px] px-[16px] text-left transition hover:bg-panel');
     expect(manage.firstElementChild?.className).toBe('min-w-0 flex-1 truncate text-body font-semibold text-ink');
     expect(manage.querySelector('svg')?.getAttribute('class')).toContain('text-ink-3');
     expect(manage.closest('li')?.previousElementSibling?.textContent).toContain('Alerts on your names');
