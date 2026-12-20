@@ -49,7 +49,7 @@ describe('/intelligence counts and rows', () => {
     const { container } = render(<IntelligenceFeed source="live" zone="Australia/Sydney" feed={[item({})]} hypeMap={{}} updatedAt="2026-12-11T22:22:00Z" />);
     expect(readWords('2026-12-11T22:22:00Z', 'Australia/Sydney')).toBe('12 Dec, 9:22am');
     // Plain characters only: no narrow no-break space (U+202F) or no-break space before am/pm.
-    expect(container.textContent).toContain('News: Finnhub, read 12 Dec, 9:22am · Buzz counts news, not quality · How it works');
+    expect(container.textContent).toContain('News: Finnhub, read 12 Dec, 9:22am · Most talked about counts news, not quality · How it works');
   });
 });
 

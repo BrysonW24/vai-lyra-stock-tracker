@@ -35,12 +35,24 @@ export function readWords(stamp: string, zone: string = DEFAULT_DAY_ZONE): strin
   return time ? `${day}, ${time}` : day;
 }
 
-/** One story, opened on its own page. */
-export const storyHref = (id: string): string => `/intelligence/${encodeURIComponent(id)}`;
+/**
+ * One story, opened on its own page. The name the feed was on rides along (?name=NVDA), so the story's back
+ * arrow returns to that name's stories, and Show all (?names=all) keeps it.
+ */
+export function storyHref(id: string, name?: string | null, allNames = false): string {
+  const query = new URLSearchParams();
+  if (name) query.set('name', name);
+  if (allNames) query.set('names', 'all');
+  const rest = query.toString();
+  return `/intelligence/${encodeURIComponent(id)}${rest ? `?${rest}` : ''}`;
+}
 
-/** One name from the address, written as a ticker is: letters, digits, a dot or a dash. Anything else is no name. */
-export function oneName(value: string | null | undefined): string | null {
-  const name = value?.trim().toUpperCase();
+/**
+ * One name from the address, written as a ticker is: letters, digits, a dot or a dash. Anything else is no
+ * name. A name given twice (?name=A&name=B) is read as its first.
+ */
+export function oneName(value: string | readonly string[] | null | undefined): string | null {
+  const name = (typeof value === 'string' ? value : value?.[0])?.trim().toUpperCase();
   return name && /^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(name) ? name : null;
 }
 

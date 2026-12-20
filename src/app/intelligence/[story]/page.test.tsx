@@ -24,8 +24,9 @@ const story = (over: Partial<IntelligenceItem> = {}): IntelligenceItem => ({
   sourceUrl: 'https://www.reuters.com/a', sourceReadAt: '2026-12-11T22:22:00Z', ...over,
 }) as IntelligenceItem;
 const live = (feed: IntelligenceItem[]): IntelligenceDataset => ({ feed, hypeMap: {}, source: 'live', updatedAt: '2026-12-11T22:22:00Z' });
-const open = async (id: string, names?: string) =>
-  render(<>{await StoryPage({ params: Promise.resolve({ story: id }), searchParams: Promise.resolve(names ? { names } : {}) })}</>);
+const open = async (id: string, names?: string, name?: string) =>
+  render(<>{await StoryPage({ params: Promise.resolve({ story: id }), searchParams: Promise.resolve({ ...(names ? { names } : {}), ...(name ? { name } : {}) }) })}</>);
+const fields = (form: HTMLFormElement | null) => [...new FormData(form ?? undefined).entries()];
 
 beforeEach(() => mocks.news.mockResolvedValue(live([story()])));
 afterEach(cleanup);
@@ -74,6 +75,30 @@ describe('/intelligence/<story>', () => {
   });
 });
 
+describe('/intelligence/<story> opened from one name\'s stories', () => {
+  const six = ['NVDA', 'ZZZ', 'AMD', 'AVGO', 'TSM', 'MU'];
+
+  it('goes back to that name, and Show all keeps it', async () => {
+    mocks.news.mockResolvedValue(live([story({ tickers: six })]));
+    await open('live-reuters-chip-maker-beats', undefined, 'nvda');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/intelligence?name=NVDA');
+    expect(screen.getByRole('link', { name: 'Show all 6' }).getAttribute('href')).toBe('/intelligence/live-reuters-chip-maker-beats?name=NVDA&names=all');
+  });
+
+  it('Try again keeps the name and Show all, which a get form would otherwise drop', async () => {
+    mocks.news.mockResolvedValue({ feed: [], hypeMap: {}, source: 'unavailable', updatedAt: null });
+    const { container } = await open('live-reuters-chip-maker-beats', 'all', 'NVDA');
+    const form = container.querySelector('form');
+    expect(form?.getAttribute('action')).toBe('/intelligence/live-reuters-chip-maker-beats');
+    expect(fields(form)).toEqual([['name', 'NVDA'], ['names', 'all']]);
+  });
+
+  it('a name that is not a ticker is no name: the arrow goes to the whole feed', async () => {
+    await open('live-reuters-chip-maker-beats', undefined, '<b>');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/intelligence');
+  });
+});
+
 describe('/intelligence', () => {
   it('a failed read says Could not load under the name, with one red notice and Try again', async () => {
     mocks.news.mockResolvedValue({ feed: [], hypeMap: {}, source: 'unavailable', updatedAt: null });
@@ -82,7 +107,15 @@ describe('/intelligence', () => {
     expect(container.textContent).toContain('Could not load');
     expect(screen.getByText('This page did not load.')).toBeTruthy();
     expect(container.querySelector('form')?.getAttribute('action')).toBe('/intelligence');
+    expect(fields(container.querySelector('form'))).toEqual([]);
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('Try again on one name\'s stories comes back to that name', async () => {
+    mocks.news.mockResolvedValue({ feed: [], hypeMap: {}, source: 'unavailable', updatedAt: null });
+    const { container } = render(<>{await FeedPage({ searchParams: Promise.resolve({ name: 'NVDA' }) })}</>);
+    expect(container.querySelector('form')?.getAttribute('action')).toBe('/intelligence');
+    expect(fields(container.querySelector('form'))).toEqual([['name', 'NVDA']]);
   });
 
   it('a live read lists the names talked about with their company and group', async () => {

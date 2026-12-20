@@ -17,6 +17,7 @@ export function IntelligenceStory({
   allNames = false,
   updatedAt = null,
   zone,
+  name = null,
 }: {
   item: IntelligenceItem;
   source: 'live' | 'sample';
@@ -27,6 +28,8 @@ export function IntelligenceStory({
   /** When the news was last read, for a story with no time of its own. */
   updatedAt?: string | null;
   zone: string;
+  /** The name the feed was on when the story was opened, kept through Show all. */
+  name?: string | null;
 }) {
   const tickers = item.tickers;
   const listed = allNames ? tickers : tickers.slice(0, NAMES_AT_FIRST);
@@ -56,7 +59,7 @@ export function IntelligenceStory({
               <HeadlineRow key={symbol} symbol={symbol} title={symbol} meta={names[symbol]} href={nameHref(symbol)} />
             ))}
           </ListCard>
-          {listed.length < tickers.length ? <Action quiet wide href={`${storyHref(item.id)}?names=all`}>Show all {tickers.length}</Action> : null}
+          {listed.length < tickers.length ? <Action quiet wide href={storyHref(item.id, name, true)}>Show all {tickers.length}</Action> : null}
         </>
       ) : null}
       {link ? <Action wide href={link} external>Read at {item.sourceName}</Action> : null}

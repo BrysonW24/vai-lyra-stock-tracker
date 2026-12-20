@@ -34,7 +34,7 @@ type Scope = 'all' | 'mine' | 'talked' | 'name';
 /**
  * The news feed, as explore-intelligence.html draws it: how many stories the read holds, the names talked
  * about most, then the stories by day. A story opens on its own page; a name (?name=, from a row) shows
- * only its stories, with its own chip.
+ * only its stories, with its own chip, and a story opened from there keeps the name for its back arrow.
  */
 export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updatedAt = null, zone, names = {} }: IntelligenceFeedProps) {
   const name = oneName(useSearchParams()?.get('name'));
@@ -127,7 +127,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
                 <GroupLabel>{dayName(day)}</GroupLabel>
                 <ListCard label={`Stories from ${dayName(day)}`}>
                   {items.map((item) => (
-                    <HeadlineRow key={item.id} icon={Newspaper} group="research" title={item.headline} href={storyHref(item.id)}
+                    <HeadlineRow key={item.id} icon={Newspaper} group="research" title={item.headline} href={storyHref(item.id, name)}
                       meta={[item.sourceName, item.tickers.length ? namesWord(item.tickers.length) : ''].filter(Boolean).join(' · ')} />
                   ))}
                 </ListCard>
@@ -137,7 +137,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
           </>
         )
       )}
-      <SourceLine words={`${source === 'live' ? `News: Finnhub${read ? `, read ${read}` : ''}` : 'Sample headlines'} · Buzz counts news, not quality`} />
+      <SourceLine words={`${source === 'live' ? `News: Finnhub${read ? `, read ${read}` : ''}` : 'Sample headlines'} · Most talked about counts news, not quality`} />
     </div>
   );
 }

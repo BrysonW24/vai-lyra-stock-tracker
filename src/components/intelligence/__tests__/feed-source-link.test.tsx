@@ -69,6 +69,10 @@ it('lists the first four names, then Show all on its own address', () => {
   render(<IntelligenceStory item={story} source="live" names={{}} zone="UTC" allNames />);
   expect(screen.getByRole('link', { name: /SNOW/ })).toBeTruthy();
   expect(screen.queryByRole('link', { name: /Show all/ })).toBeNull();
+  cleanup();
+  // Opened from one name's stories: Show all keeps the name for the back arrow.
+  render(<IntelligenceStory item={story} source="live" names={{}} zone="UTC" name="NVDA" />);
+  expect(screen.getByRole('link', { name: 'Show all 7' }).getAttribute('href')).toBe('/intelligence/d1?name=NVDA&names=all');
 });
 
 it('filters the live feed by account and by one name, and keeps samples impersonal', () => {
@@ -94,6 +98,12 @@ it('filters the live feed by account and by one name, and keeps samples imperson
   expect(screen.queryByText('Another foundry')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'All' }));
   expect(push).toHaveBeenCalledWith(null, '', '/intelligence');
+});
+
+it('a story opened from one name\'s stories carries the name, so its back arrow returns there', () => {
+  search.current = new URLSearchParams('name=nvda');
+  render(<IntelligenceFeed source="live" feed={[item({ id: 'd1' }), item({ id: 'd2', tickers: ['AMD'], headline: 'Another foundry' })]} hypeMap={{}} />);
+  expect(screen.getByRole('link', { name: /Chip maker beats/ }).getAttribute('href')).toBe('/intelligence/d1?name=NVDA');
 });
 
 it('an address with no real name shows the whole feed', () => {
