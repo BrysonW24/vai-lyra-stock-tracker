@@ -649,6 +649,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   // book, or a no-account reader's own book (with their own key, or with Include my book on).
   const bookGoes = runtime?.authenticated === true || (soloMode && !bookWithheld);
   const answersFrom = bookGoes ? "Answers come from today's scan and your book" : "Answers come from today's scan";
+  // The dock's one source line, as ask.html draws it: these words, then How it works after a space.
+  const sourceWords = (
+    <>
+      <span>{answersFrom}</span>. Research, not advice.
+    </>
+  );
   // Three to start with; the rest of the questions, and saving them, sit under "More questions".
   const starters = [
     { q: 'What does the score mean?', icon: Gauge, group: 'desk' as const },
@@ -1134,8 +1140,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
               {usingFree ? (
                 <details className="text-xs leading-relaxed text-ink-3">
                   <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                    <span>{answersFrom}</span>. Research, not advice.{' '}
-                    <span className={INLINE_LINK}>How it works</span>
+                    {sourceWords} <span className={INLINE_LINK}>How it works</span>
                   </summary>
                   <p className="max-h-40 overflow-y-auto">
                     A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ''} Free answers are written by an open-source model hosted by Cloudflare or Groq. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
@@ -1151,7 +1156,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                 </details>
               ) : (
                 <p className="text-xs leading-relaxed text-ink-3">
-                  <span>{answersFrom}</span>. Research, not advice.{' '}
+                  {sourceWords}{' '}
                   <Link href="/account/how-it-works" className={INLINE_LINK}>
                     How it works
                   </Link>
