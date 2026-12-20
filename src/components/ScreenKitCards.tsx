@@ -4,7 +4,7 @@
  */
 import { useId, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Sparkles, X, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { Action, ICON, kitLabelClass, ScoreChip, Tag, TextAction } from '@/components/ScreenKit';
 
@@ -86,55 +86,64 @@ export function MoverPair({ up, down, upLabel = 'Up', downLabel = 'Down' }: { up
 type OfferAction = { label: string } & ({ href: string; onClick?: never } | { href?: never; onClick: () => void });
 
 /**
- * A card that offers one thing: the brand's icon, a bold title, one line, a close X, one wide button
- * and a small line under it. The button is the gradient primary, so a screen shows one offer card at
- * a time and nothing else gradient beside it; pass `quiet` where the screen already has its primary.
+ * A card that offers one thing, as home.html and updates.html draw "Get Lyra on Telegram": the brand's
+ * icon, a 16px title at weight 650 and a 14px line beside it, a close X, one wide button and a small
+ * line under it, 16px inside and 12px between. Sizes are pixels: on the app's 15px root the rem sizes
+ * miss the renders. The button is the gradient primary, so a screen shows one offer card at a time and
+ * nothing else gradient beside it; pass `quiet` where the screen already has its primary.
+ *
+ * - `large` is telegram-connect.html's head: a 20px bold title, the icon centred on the words.
+ * - `preview` goes between the words and the button. For the drawn sample (telegram-connect.html
+ *   `.peek`), pass a `MessagePreview` holding a real kind of message.
+ * - Leave out `action` for a card that only says something ("Telegram is unavailable here").
  */
 export function OfferCard({
   icon,
   title,
   line,
-  preview,
   action,
   under,
   onDismiss,
   quiet = false,
+  large = false,
+  preview,
 }: {
-  /** The brand's own mark, about 36px, such as <TelegramLogo size={36} />. */
+  /** The brand's own mark, 36px, such as <TelegramLogo size={36} />, or an `IconTile row`. */
   icon: ReactNode;
   title: string;
   line: string;
-  preview?: ReactNode;
-  action: OfferAction;
+  action?: OfferAction;
   under?: ReactNode;
   /** Leave out for an offer that cannot be put away. */
   onDismiss?: () => void;
   quiet?: boolean;
+  large?: boolean;
+  preview?: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="terminal-panel rounded-panel p-4">
-      <div className="flex items-start gap-3">
+    <section aria-label={title} className="terminal-panel grid gap-[12px] rounded-card p-[16px]">
+      <div className={`flex gap-[12px] ${large ? 'items-center' : 'items-start'}`}>
         <span aria-hidden className="inline-flex shrink-0">
           {icon}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-base font-semibold text-ink">{title}</p>
-          <p className="mt-0.5 text-sm text-ink-2">{line}</p>
+          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] leading-[1.4] text-ink'}>{title}</p>
+          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : 'leading-[1.4]'}`}>{line}</p>
         </div>
         {onDismiss ? (
           <button
             type="button"
             onClick={onDismiss}
             aria-label={`Close: ${title}`}
-            className="-mr-3 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink-2 transition hover:text-ink"
+            className={`-mr-[12px] -mt-[10px] grid h-11 w-11 shrink-0 place-items-center self-start rounded-control transition hover:text-ink ${large ? 'text-ink-3' : 'text-ink-2'}`}
           >
             <X aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
           </button>
         ) : null}
       </div>
-      {preview ? <div className="mt-3">{preview}</div> : null}
-      <div className="mt-3">
-        {action.href ? (
+      {preview ? <div>{preview}</div> : null}
+      {action ? (
+        action.href ? (
           <Action href={action.href} wide quiet={quiet}>
             {action.label}
           </Action>
@@ -142,10 +151,124 @@ export function OfferCard({
           <Action onClick={action.onClick} wide quiet={quiet}>
             {action.label}
           </Action>
-        )}
-      </div>
-      {under ? <p className="mt-[12px] text-center text-xs text-ink-3">{under}</p> : null}
+        )
+      ) : null}
+      {under ? <p className="text-center text-xs text-ink-3">{under}</p> : null}
     </section>
+  );
+}
+
+/**
+ * A sample message for an offer's preview, as telegram-connect.html draws it (`.peek` holding a
+ * `.msg`): the well, 12px inside, and on it a white bubble with its tail corner at the bottom left,
+ * 14px words that keep the line breaks given (pass a new line as {'\n'}; bold what the render bolds
+ * with <b>). A screen reader hears it as an example, never as a real message.
+ */
+export function MessagePreview({ children, label = 'Example message' }: { children: ReactNode; label?: string }) {
+  return (
+    <div role="group" aria-label={label} className="rounded-control bg-well p-[12px]">
+      <div className="w-fit max-w-full whitespace-pre-line rounded-[14px] rounded-bl-[4px] bg-panel px-[11px] py-[8px] text-sub leading-[1.35] text-ink shadow-[0_8px_22px_-18px_rgba(15,29,36,0.35)]">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+type StatusLink = { label: string; row?: boolean } & ({ href: string; onClick?: never } | { href?: never; onClick: () => void });
+
+const STATUS_LINK = 'inline-flex min-h-11 items-center text-body font-semibold text-blue-info hover:underline';
+const STATUS_ROW = 'flex min-h-[52px] items-center gap-[12px] border-t border-line px-[16px] first:border-t-0';
+// Always the card's last row, so its hover is rounded to the card's foot: the 14px corner less the
+// 1px border. Rounded, not clipped, so the focus ring still shows.
+const STATUS_ROW_LINK = 'flex min-h-[52px] w-full items-center gap-[12px] rounded-b-[13px] px-[16px] text-left transition hover:bg-panel';
+
+/**
+ * What is on: the brand's icon with a title and one line, then rows with their value ("On"), lines
+ * between rows only, then "Manage". Two drawings, as the offer card has:
+ * - By default, home.html's "Telegram, connected": the icon at the top, a 16px title at 650 and a 14px
+ *   line, a line under the head, and Manage as the last row (16px at 600 and an arrow).
+ * - `large` is telegram-connect.html's "Telegram is on" / "This phone is on": the icon centred, a 20px
+ *   bold title, the line 2px lower, no line under the head, and Manage as a blue link at the foot.
+ * `link.row` puts Manage in a row or at the foot whichever head is drawn.
+ */
+export function StatusCard({
+  icon,
+  title,
+  line,
+  rows = [],
+  link,
+  large = false,
+}: {
+  /** The brand's own mark, 36px, or an `IconTile row`. */
+  icon: ReactNode;
+  title: string;
+  line: string;
+  rows?: { name: string; second?: string; value: string }[];
+  link?: StatusLink;
+  large?: boolean;
+}) {
+  const linkRow = link ? (link.row ?? !large) : false;
+  const listed = rows.length > 0 || linkRow;
+  return (
+    <section aria-label={title} className="terminal-panel rounded-card">
+      <div className={`flex gap-[12px] p-[16px] ${large ? 'items-center' : 'items-start'}`}>
+        <span aria-hidden className="inline-flex shrink-0">
+          {icon}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] leading-[1.4] text-ink'}>{title}</p>
+          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : 'leading-[1.4]'}`}>{line}</p>
+        </div>
+      </div>
+      {listed ? (
+        <ul className={large ? undefined : 'border-t border-line'}>
+          {rows.map((row) => (
+            <li key={row.name} className={STATUS_ROW}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-body font-semibold text-ink">{row.name}</span>
+                {row.second ? <span className="block truncate text-xs text-ink-3">{row.second}</span> : null}
+              </span>
+              <span className="shrink-0 text-right text-body font-semibold text-ink">{row.value}</span>
+            </li>
+          ))}
+          {link && linkRow ? (
+            <li className="border-t border-line first:border-t-0">
+              {link.href ? (
+                <Link href={link.href} className={STATUS_ROW_LINK}>
+                  <StatusRowLabel label={link.label} />
+                </Link>
+              ) : (
+                <button type="button" onClick={link.onClick} className={STATUS_ROW_LINK}>
+                  <StatusRowLabel label={link.label} />
+                </button>
+              )}
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
+      {link && !linkRow ? (
+        <div className="p-[16px]">
+          {link.href ? (
+            <Link href={link.href} className={STATUS_LINK}>
+              {link.label}
+            </Link>
+          ) : (
+            <button type="button" onClick={link.onClick} className={STATUS_LINK}>
+              {link.label}
+            </button>
+          )}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function StatusRowLabel({ label }: { label: string }) {
+  return (
+    <>
+      <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">{label}</span>
+      <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+    </>
   );
 }
 
@@ -386,6 +509,128 @@ function LessonHead({ label, line }: { label: string; line: string }) {
     <div className="p-[16px]">
       <p className={kitLabelClass}>{label}</p>
       <h2 className="mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{line}</h2>
+    </div>
+  );
+}
+
+/** learn-home.html's journey line: four curves, drawn once when motion is allowed. */
+const JOURNEY_PATH = 'M30 40 C90 0 110 80 160 40 S250 10 281 50 C300 90 200 120 160 110 S60 90 40 120';
+/** The same line as its four curves, start, two controls and end, to place the lessons along it. */
+const JOURNEY_CURVES: [number, number][][] = [
+  [[30, 40], [90, 0], [110, 80], [160, 40]],
+  [[160, 40], [210, 0], [250, 10], [281, 50]],
+  [[281, 50], [300, 90], [200, 120], [160, 110]],
+  [[160, 110], [120, 100], [60, 90], [40, 120]],
+];
+const SPOKEN = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const spoken = (n: number) => (n >= 0 && n < SPOKEN.length ? SPOKEN[n] : String(n));
+
+/** Where each lesson sits on the line: evenly by curve, so five lessons land where the render puts them. */
+/**
+ * The node numbers' size inside the picture, which is drawn 311 wide and scales with its card: 14 as
+ * drawn at 375 and wider, 15 under 375 so a number still paints at 12px or more at 320 (15 x 0.82).
+ */
+const JOURNEY_NUMBER = 'text-[14px] font-semibold max-[374px]:text-[15px]';
+
+export function journeyPoints(count: number): [number, number][] {
+  if (count <= 0) return [];
+  if (count === 1) return [[155, 75]];
+  return Array.from({ length: count }, (_, k) => {
+    const along = (4 * k) / (count - 1);
+    const curve = JOURNEY_CURVES[Math.min(3, Math.floor(along))];
+    const t = along - Math.min(3, Math.floor(along));
+    const u = 1 - t;
+    const at = (axis: 0 | 1) => u * u * u * curve[0][axis] + 3 * u * u * t * curve[1][axis] + 3 * u * t * t * curve[2][axis] + t * t * t * curve[3][axis];
+    return [Math.round(at(0) * 10) / 10, Math.round(at(1) * 10) / 10];
+  });
+}
+
+/** The journey in words, for a screen reader: "Managing emotions: two lessons done, lesson three is next, two to come". */
+export function journeyLabel(track: string, lessons: { done: boolean }[], current: number): string {
+  const done = lessons.filter((l) => l.done).length;
+  if (current < 0) return `${track}: all ${spoken(lessons.length)} lessons done`;
+  const toCome = lessons.filter((l, i) => !l.done && i !== current).length;
+  const said = [
+    done > 0 ? `${spoken(done)} ${done === 1 ? 'lesson' : 'lessons'} done` : '',
+    `lesson ${spoken(current + 1)} is next`,
+    toCome > 0 ? `${spoken(toCome)} to come` : 'the last one',
+  ];
+  return `${track}: ${said.filter(Boolean).join(', ')}`;
+}
+
+/**
+ * The Today card's picture (learn-home.html): one node per lesson of the open track along a drawn
+ * line. Done is a green tick, the current lesson is blue with its number and a gentle pulse, the rest
+ * are white with their number, and the next lesson is named beside its node. Under reduced motion it
+ * is a still frame: the line already drawn, no pulse. `current` defaults to the first lesson not done.
+ */
+export function LessonJourney({ track, lessons, current }: { track: string; lessons: { name: string; done: boolean }[]; current?: number }) {
+  // A track with no lessons yet has no journey to draw.
+  if (lessons.length === 0) return null;
+  const next = current ?? lessons.findIndex((l) => !l.done);
+  const points = journeyPoints(lessons.length);
+  const here = next >= 0 ? points[next] : undefined;
+  const nameAt: { x: number; y: number; anchor: 'start' | 'middle' | 'end' } | undefined = here
+    ? {
+        x: here[0] >= 220 ? Math.min(here[0] + 22, 309) : here[0] <= 90 ? Math.max(here[0] - 22, 2) : here[0],
+        y: here[1] + 42 <= 146 ? here[1] + 42 : here[1] - 28,
+        anchor: here[0] >= 220 ? 'end' : here[0] <= 90 ? 'start' : 'middle',
+      }
+    : undefined;
+  const picture = (
+    <svg viewBox="0 0 311 150" role="img" aria-label={journeyLabel(track, lessons, next)} className="block h-[150px] w-full">
+      {lessons.length > 1 ? (
+        <path
+          d={JOURNEY_PATH}
+          className="fill-none stroke-line-strong motion-safe:animate-journey-draw motion-safe:[stroke-dasharray:700]"
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : null}
+      {points.map(([x, y], i) => {
+        if (lessons[i].done) {
+          return (
+            <g key={i} data-node="done">
+              <circle cx={x} cy={y} r={17} className="fill-positive-tint stroke-positive" strokeWidth={2} />
+              <path d={`M${x - 6} ${y}l4 4 8-9`} className="fill-none stroke-positive" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+          );
+        }
+        if (i === next) {
+          return (
+            <g key={i} data-node="current">
+              <circle cx={x} cy={y} r={22} className="fill-blue-tint [transform-box:fill-box] [transform-origin:center] motion-safe:animate-journey-pulse" />
+              <circle cx={x} cy={y} r={17} className="fill-blue" />
+              <text x={x} y={y + 5} textAnchor="middle" className={`fill-white ${JOURNEY_NUMBER}`}>
+                {i + 1}
+              </text>
+            </g>
+          );
+        }
+        return (
+          <g key={i} data-node="to-come">
+            <circle cx={x} cy={y} r={17} className="fill-panel stroke-line-strong" strokeWidth={2} />
+            <text x={x} y={y + 5} textAnchor="middle" className={`fill-ink-2 ${JOURNEY_NUMBER}`}>
+              {i + 1}
+            </text>
+          </g>
+        );
+      })}
+      {nameAt && next >= 0 ? (
+        <text x={nameAt.x} y={nameAt.y} textAnchor={nameAt.anchor} className="fill-ink-2 text-[12px] font-semibold max-[374px]:hidden">
+          {`${next + 1} ${lessons[next].name}`}
+        </text>
+      ) : null}
+    </svg>
+  );
+  if (next < 0) return picture;
+  return (
+    <div>
+      {picture}
+      {/* Under 375 the picture shrinks (to about 0.82 at 320), so the next lesson's name leaves it for
+          a line of its own at a true 12px. */}
+      <p className="hidden text-center text-small font-semibold text-ink-2 max-[374px]:block">{`${next + 1} ${lessons[next].name}`}</p>
     </div>
   );
 }

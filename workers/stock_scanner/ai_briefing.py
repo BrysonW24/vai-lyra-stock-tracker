@@ -49,9 +49,9 @@ from workers.stock_scanner.briefing_text import (
     grouped_parts,
     h as _h,
     item_html,
+    item_label,
     short_name as _short_name,
     split_messages,
-    theme_label,
 )
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.daily_read import (
@@ -519,8 +519,9 @@ def _research_once(brief: str, *, model: str, effort: str, max_searches: int, ma
 def summary_line(items: list[BriefingItem]) -> str:
     counts: dict[str, int] = {}
     for item in items:
-        counts[item.theme] = counts.get(item.theme, 0) + 1
-    parts = [f"{count} {theme_label(theme)}" for theme, count in counts.items()]
+        label = item_label(item.theme, item.desk)
+        counts[label] = counts.get(label, 0) + 1
+    parts = [f"{count} {label}" for label, count in counts.items()]
     noun = "item" if len(items) == 1 else "items"
     return f"{len(items)} {noun} checked against their original sources: " + ", ".join(parts) + "."
 

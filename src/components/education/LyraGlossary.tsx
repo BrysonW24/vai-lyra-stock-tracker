@@ -1,36 +1,30 @@
+'use client';
+
+import { useState } from 'react';
 import { ListCard, PlainRow } from '@/components/ScreenKit';
-import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
+import { TextField } from '@/components/ScreenKitForms';
+import { GLOSSARY } from '@/lib/glossary';
 
-/** The words Lyra uses everywhere, each meaning one sentence so it reads as one line under its term. */
-const TERMS = [
-  {
-    term: 'Score',
-    meaning: 'A number from 0 to 100 that measures how closely the latest data fits the setup Lyra tracks.',
-  },
-  {
-    term: 'Band',
-    meaning: `A named range of scores: ${SCORE_BANDS_SENTENCE}`,
-  },
-  {
-    term: 'Level',
-    meaning: 'A price you set to compare with the latest available price for a name you watch.',
-  },
-  {
-    term: 'Reading',
-    meaning: 'What Lyra observed from the available data at a stated time; a newer reading can change.',
-  },
-] as const;
+/** Past this many terms the glossary gets a search field (learn-glossary.html: "past about ten"). */
+const SEARCH_FROM = 10;
 
-/** How many terms the glossary holds, for the row that opens it. */
-export const GLOSSARY_TERM_COUNT = TERMS.length;
-
-/** The glossary (learn-glossary.html): one row per term, its meaning under it. */
+/** The glossary (learn-glossary.html): a search once the list is long, then one row per term, its meaning under it. */
 export function LyraGlossary() {
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const shown = q ? GLOSSARY.filter(({ term, meaning }) => term.toLowerCase().includes(q) || meaning.toLowerCase().includes(q)) : GLOSSARY;
   return (
-    <ListCard label="Lyra glossary">
-      {TERMS.map(({ term, meaning }) => (
-        <PlainRow key={term} name={term} second={meaning} />
-      ))}
-    </ListCard>
+    <div className="space-y-3">
+      {GLOSSARY.length > SEARCH_FROM ? <TextField label="Search the glossary" hideLabel type="search" placeholder="Search terms..." value={query} onChange={setQuery} /> : null}
+      {shown.length === 0 ? (
+        <p className="px-1 py-4 text-center text-sub text-ink-3">No term matches &ldquo;{query.trim()}&rdquo;.</p>
+      ) : (
+        <ListCard label="Lyra glossary">
+          {shown.map(({ term, meaning }) => (
+            <PlainRow key={term} name={term} second={meaning} />
+          ))}
+        </ListCard>
+      )}
+    </div>
   );
 }

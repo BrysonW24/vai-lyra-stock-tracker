@@ -1,5 +1,5 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { readForm4FromSec } from '@/lib/sec/form4';
+import { keptForm4Read, readForm4FromSec, type Form4Read } from '@/lib/sec/form4';
 import type { EmergingWinnerResult } from './types';
 
 export type InsiderFilingsRead =
@@ -44,7 +44,22 @@ async function storedRead(symbol: string): Promise<InsiderFilingsRead | null> {
 export async function getInsiderFilings(symbol: string): Promise<InsiderFilingsRead> {
   const stored = await storedRead(symbol);
   if (stored) return stored;
-  const sec = await readForm4FromSec(symbol);
+  return fromSec(await readForm4FromSec(symbol));
+}
+
+function fromSec(sec: Form4Read): InsiderFilingsRead {
   if (sec.status !== 'available') return sec;
   return { status: 'available', filings: sec.filings, predictedAt: sec.readAt, origin: 'sec', notRead: sec.notRead };
+}
+
+/**
+ * What is already known of a name's insider trades, without asking SEC EDGAR: the scan's stored read, else the
+ * last SEC read kept in the cache. Null when neither is there. More about names the trades on the closed row
+ * from this, so opening the page never waits on SEC; the open panel reads in full.
+ */
+export async function getInsiderFilingsKept(symbol: string): Promise<InsiderFilingsRead | null> {
+  const stored = await storedRead(symbol);
+  if (stored) return stored;
+  const kept = await keptForm4Read(symbol);
+  return kept ? fromSec(kept) : null;
 }

@@ -91,7 +91,6 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
   await page.goto('/onboarding?beat=strategy&only=1');
   for (const [title, answer] of [
     [/How often will you trade/, 'Weekly'],
-    [/Your risk appetite/, 'Balanced'],
     [/What’s your approach/, 'Ride momentum'],
     [/How much volatility/, 'Some'],
   ] as const) {
@@ -104,9 +103,8 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
   await button('See all seven').click();
   await heading(/All seven/);
   await fits(page, 'strategy list');
+  // A tap in All seven uses that set and goes home.
   await main.getByRole('button', { name: /^Oversold Bounce/ }).click();
-  await heading(/Oversold Bounce/);
-  await button('Use this').click();
   await expect(page).toHaveURL(/localhost:\d+\/$/);
 
   await page.goto('/onboarding?beat=capital&only=1');

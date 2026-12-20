@@ -1,9 +1,11 @@
+import { cache } from 'react';
 import { demoDashboardData } from '@/lib/demo-data';
 import { byScoreDesc, isKnown } from '@/lib/score-words';
 import { cached } from '@/lib/cache';
 import { fxRate } from '@/lib/fx';
 import type { FxRates } from '@/lib/portfolio-totals';
 import { applyLiveSignals, type DashboardPriceHistory } from '@/lib/live-signals';
+import { isTrendState } from '@/lib/engine-read';
 import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE, watchMoveSteps } from '@/lib/watchlist-rule';
 import { buildSoloMarketDashboard } from '@/lib/local-dashboard';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -198,11 +200,14 @@ function arrayFromPayload(payload: Record<string, unknown> | null, key: string):
 }
 
 function explanationFromPayload(payload: Record<string, unknown> | null, action: ActionState): SignalExplanation {
+  // The engine's plain read, where the worker wrote one (plain_read.py); older rows have none.
+  const plainRead = arrayFromPayload(payload, 'plain_read');
   return {
     action,
     triggeredBecause: arrayFromPayload(payload, 'triggered_because'),
     missingConfirmation: arrayFromPayload(payload, 'missing_confirmation'),
     riskNotes: arrayFromPayload(payload, 'risk_notes'),
+    ...(plainRead.length ? { plainRead } : {}),
   };
 }
 
@@ -247,6 +252,7 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
       trendScore: nullableNumberFromPayload(record.raw_payload, 'trend_score'),
       volumeScore: nullableNumberFromPayload(record.raw_payload, 'volume_score'),
     };
+    const storedTrend: unknown = record.raw_payload?.trend_state;
 
     rows.push({
       symbol: record.symbol,
@@ -276,6 +282,8 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
       priceVsSma20: numberFromPayload(record.raw_payload, 'price_vs_sma_20'),
       priceVsSma50: numberFromPayload(record.raw_payload, 'price_vs_sma_50'),
       priceVsSma200: numberFromPayload(record.raw_payload, 'price_vs_sma_200'),
+      // The worker's trend state for the scored bar, where it was stored; null for older rows, never worked out here.
+      trendState: isTrendState(storedTrend) ? storedTrend : null,
       lastAlert: null,
       lastUpdated: record.candle_time,
       explanation: explanationFromPayload(record.explanation, record.action_state ?? 'hold'),
@@ -760,7 +768,7 @@ export function soloShellRow(symbol: string, companyName: string): SignalRow {
   };
 }
 
-export async function getDashboardData(history?: DashboardPriceHistory): Promise<DashboardData> {
+async function loadDashboardData(history?: DashboardPriceHistory): Promise<DashboardData> {
   // Cookie-aware server client: RLS scopes private rows to the signed-in user. When
   // Supabase isn't configured we stay in demo mode.
   const supabase = await createSupabaseServerClient();
@@ -922,3 +930,6 @@ export async function getDashboardData(history?: DashboardPriceHistory): Promise
     return unavailableDashboard();
   }
 }
+
+/** One read of the dashboard per request: a page and the components it renders share it. */
+export const getDashboardData = cache(loadDashboardData);

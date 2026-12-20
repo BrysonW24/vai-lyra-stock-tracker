@@ -31,6 +31,18 @@ describe('the briefing as rows', () => {
     expect(screen.getByRole('link', { name: /Wire/ })).toBeTruthy();
   });
 
+  it('names a row with no theme by the desk that found it, not "Elsewhere in tech"', () => {
+    const tonight = edition('2026-12-11', [
+      item('Pentagon awards a drone contract', { desk: 'government', theme: 'other', lyra_symbols: [] }),
+      item('A chip maker raises prices', { theme: 'other', lyra_symbols: [] }),
+    ]);
+    render(<BriefingView briefings={[tonight]} source="live" book={{ mode: 'none' } as never} />);
+    const row = screen.getByRole('button', { name: /Pentagon awards a drone contract/ });
+    expect(row.textContent).toContain('Government money');
+    expect(row.textContent).not.toContain('Elsewhere in tech');
+    expect(screen.getByRole('button', { name: /A chip maker raises prices/ }).textContent).toContain('Elsewhere in tech');
+  });
+
   it('keeps Research, not advice, and says how each earlier edition was checked', () => {
     render(<BriefingView briefings={briefings} source="live" book={{ mode: 'none' } as never} />);
     expect(screen.getByText(/Research, not advice\./)).toBeTruthy();

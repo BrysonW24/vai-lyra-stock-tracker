@@ -23,7 +23,7 @@ export function AppearanceSettings({
 }) {
   return (
     <div className="max-w-xl space-y-[12px]">
-      <PageHeader title="Appearance" />
+      <PageHeader backHref="/account" title="Appearance" />
       <section aria-labelledby="appearance-theme" className={card}>
         <h2 id="appearance-theme" className={cardTitle}>
           Theme

@@ -363,8 +363,8 @@
     "name": "Applied Digital",
     "theme": "agi-infrastructure",
     "nodes": [
-      "agi-neoclouds",
-      "agi-data-centre-reits"
+      "agi-data-centre-reits",
+      "agi-neoclouds"
     ],
     "sizeBucket": "small",
     "exposure": "direct",
@@ -460,8 +460,8 @@
     "name": "Redwire",
     "theme": "space-economy",
     "nodes": [
-      "space-in-space-services",
-      "space-satellites"
+      "space-satellites",
+      "space-in-space-services"
     ],
     "sizeBucket": "small",
     "exposure": "direct",
@@ -771,6 +771,7 @@
     "name": "NioCorp Developments",
     "theme": "critical-minerals",
     "nodes": [
+      "min-exploration-development",
       "min-rare-earth-producers",
       "min-processing-refining"
     ],
@@ -962,10 +963,7 @@
     "symbol": "SERV",
     "name": "Serve Robotics",
     "theme": "robotics-automation",
-    "nodes": [
-      "rob-humanoids-platforms",
-      "rob-vision-sensors"
-    ],
+    "nodes": [],
     "sizeBucket": "micro",
     "exposure": "direct",
     "whyItMatters": "Sidewalk delivery robot operator spun out of Uber, with a contract to deploy up to 2,000 robots on Uber Eats. Real deployments, but unit economics remain unproven and funding is equity-led.",
@@ -1149,10 +1147,7 @@
     "symbol": "VOYG",
     "name": "Voyager Technologies",
     "theme": "space-economy",
-    "nodes": [
-      "space-in-space-services",
-      "space-defence-payloads"
-    ],
+    "nodes": [],
     "sizeBucket": "small",
     "exposure": "direct",
     "whyItMatters": "Leads the Starlab commercial space station program under a funded NASA agreement, positioning for the ISS retirement transition, alongside a defence and national-security technology segment. A 2025 IPO that turned private space-station ambitions into a listed vehicle.",
@@ -1903,8 +1898,8 @@
     "name": "Lithium Americas",
     "theme": "critical-minerals",
     "nodes": [
-      "min-lithium-producers",
-      "min-exploration-development"
+      "min-exploration-development",
+      "min-lithium-producers"
     ],
     "sizeBucket": "small",
     "exposure": "direct",
