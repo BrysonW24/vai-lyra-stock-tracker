@@ -27,19 +27,22 @@ TREASURY = (
 )
 TREASURY_KINDS = {"treasury": "daily_treasury_yield_curve", "treasury_real": "daily_treasury_real_yield_curve"}
 RBA = "https://www.rba.gov.au/statistics/tables/csv/{}-data.csv"
-HEADERS = {"User-Agent": "Mozilla/5.0"}
+# Yahoo's chart endpoint refuses a client that names itself, so it keeps the browser string. The Treasury and the
+# RBA published files accept a plain one (checked 20 Dec 2026), so they are asked as what we are.
+BROWSER_HEADERS = {"User-Agent": "Mozilla/5.0"}
+PLAIN_HEADERS = {"User-Agent": "Lyra-indicators/1.0 (+https://lyra.vivacityai.com.au)"}
 PACE_SECONDS = 0.4  # Yahoo publishes no limit; the design's pace
 HISTORY_YEARS = 10
 
 
-def get(url: str) -> requests.Response:
-    response = requests.get(url, headers=HEADERS, timeout=30)
+def get(url: str, headers: dict[str, str] = BROWSER_HEADERS) -> requests.Response:
+    response = requests.get(url, headers=headers, timeout=30)
     response.raise_for_status()
     return response
 
 
 def yahoo_chart(symbol: str) -> dict[str, Any]:
-    result = (get(YAHOO.format(quote(symbol))).json().get("chart") or {}).get("result") or []
+    result = (get(YAHOO.format(quote(symbol)), BROWSER_HEADERS).json().get("chart") or {}).get("result") or []
     if not result:
         raise ValueError("no chart in the answer")
     return result[0]
@@ -102,7 +105,7 @@ def fetch_all(
     settle_minutes: int,
     *,
     chart: Callable[[str], dict[str, Any]] = yahoo_chart,
-    text: Callable[[str], str] = lambda url: get(url).content.decode("utf-8-sig", errors="replace"),
+    text: Callable[[str], str] = lambda url: get(url, PLAIN_HEADERS).content.decode("utf-8-sig", errors="replace"),
     pause: Callable[[float], None] = clock.sleep,
 ) -> tuple[dict[str, Series], dict[str, str]]:
     """Every raw series one run needs, keyed by Yahoo symbol, "treasury:<column>", "treasury_real:<column>"

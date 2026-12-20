@@ -937,7 +937,11 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                          new extremes, momentum turning, 20 session change, divergence from its pair,
                          changes on its newest bar with their record (strict rule: 30+ cases and a
                          two standard error gap, else "no better than usual")
-                         -> current or not (behind, not updating, not read, too short)
+                         -> current or not (behind, not updating, not read, too short); an exchange
+                            none of whose charts traded the session (a two-day close) is held to the
+                            last session it did trade, up to 3 weekdays back, and named in the summary;
+                            past that its charts read "exchange_closed_or_feed_stopped"
+                         -> settle check: yesterday's stored closes against today's fetch, counted
                          -> one summary: counts per class, highs and lows, this week's turns, biggest
                             moves, diverging pairs, quotable changes, what is not current
                        store: new bars only -> indicator_days; the summary -> indicator_summaries
@@ -945,8 +949,10 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                        under 90 current charts: stored anyway, then the run fails -> failure pager
 ```
 
-- **Who reads it back:** the next run reads each chart's last stored session, so a bar is written once
-  and its changes are reported once (a US holiday or a late Treasury file does not repeat them).
+- **Who reads it back:** the next run reads each chart's last stored session and its close, so a bar is
+  written once and its changes are reported once (a US holiday or a late Treasury file does not repeat
+  them). The count of stored closes that differ from today's fetch goes in the run's output and the
+  ledger payload, not in the summary the read is handed.
 - **Known open half-loop:** nothing reads `indicator_summaries` yet. The daily read (an open model writing
   from the summary only, checked by code) and a screen are the next steps; until then the tables are a
   ledger with no reader, kept small by the job's own pruning.

@@ -47,15 +47,21 @@ def scan_list(client: Any) -> list[str]:
     return sorted({str(row.get("symbol") or "").upper() for row in rows or [] if row.get("symbol")})
 
 
-def last_stored(client: Any, today: date) -> dict[str, str]:
-    """Each chart's newest stored session in the last few days: a bar already stored is not new."""
+def stored_latest(client: Any, today: date) -> dict[str, tuple[str, float | None]]:
+    """Each chart's newest stored session in the last few days and the close stored with it: a bar already
+    stored is not new, and its close is what the settle check compares against."""
     since = (today - timedelta(days=LOOK_BACK_FOR_STORED)).isoformat()
-    newest: dict[str, str] = {}
-    query = lambda: client.table(DAYS_TABLE).select("chart_id,as_of").gte("as_of", since).order("as_of")  # noqa: E731
+    newest: dict[str, tuple[str, float | None]] = {}
+    query = lambda: client.table(DAYS_TABLE).select("chart_id,as_of,close").gte("as_of", since).order("as_of")  # noqa: E731
     for row in every_row(query):
-        if row["as_of"] > newest.get(row["chart_id"], ""):
-            newest[row["chart_id"]] = row["as_of"]
+        if row["as_of"] > newest.get(row["chart_id"], ("", None))[0]:
+            newest[row["chart_id"]] = (row["as_of"], row.get("close"))
     return newest
+
+
+def last_stored(client: Any, today: date) -> dict[str, str]:
+    """Each chart's newest stored session in the last few days."""
+    return {chart: as_of for chart, (as_of, _) in stored_latest(client, today).items()}
 
 
 def store(client: Any, rows: list[dict[str, Any]], summary: dict[str, Any]) -> None:
@@ -79,7 +85,11 @@ def run(client: Any, now: datetime, *, fetch=fetch_all) -> dict[str, Any]:
     contract = load_contract()
     members = scan_list(client)
     raw, failed = fetch(registry, members, contract, now, SETTLE_MINUTES)
-    rows, summary = compile_day(registry, raw, members, contract, now, SETTLE_MINUTES, last_stored(client, now.date()))
+    stored = stored_latest(client, now.date())
+    rows, summary = compile_day(registry, raw, members, contract, now, SETTLE_MINUTES,
+                                {chart: as_of for chart, (as_of, _) in stored.items()},
+                                {chart: (as_of, close) for chart, (as_of, close) in stored.items() if close is not None})
+    settle = summary.pop("settle")  # the run's own check; the read is not handed it
     store(client, rows, summary)
     prune(client, date.fromisoformat(summary["as_of"]))
     return {
@@ -90,6 +100,8 @@ def run(client: Any, now: datetime, *, fetch=fetch_all) -> dict[str, Any]:
         "not_current": summary["not_current"],
         "not_read": sorted(failed),
         "enough_for_a_read": summary["enough_for_a_read"],
+        "exchanges_closed": summary["exchanges_closed"],
+        "settle": settle,
     }
 
 
@@ -109,6 +121,12 @@ def main() -> None:
         LOGGER.error("Indicators failed: %s", describe_error(exc))
         raise SystemExit(1) from None
     LOGGER.info("indicators: %s of %s charts current, %s rows written", result["current"], result["charts"], result["rows_written"])
+    settle = result["settle"]
+    LOGGER.info("indicators settle check: %s of %s stored closes differ from today's fetch", settle["differs"], settle["checked"])
+    if settle["differs"]:
+        print(f"::warning::{settle['differs']} of {settle['checked']} stored closes differ from today's fetch: {', '.join(settle['charts'])}")
+    for item in result["exchanges_closed"]:
+        print(f"::notice::exchange {item['exchange']} {item['status']}: last traded {item['last_session']}, due {item['expected']}")
     if result["not_current"]:
         names = ", ".join(f"{item['chart']} ({item['why']})" for item in result["not_current"])
         print(f"::warning::{len(result['not_current'])} of {result['charts']} charts not current: {names}")
