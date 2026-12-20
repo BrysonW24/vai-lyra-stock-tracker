@@ -6,6 +6,9 @@ const getSessionUser = vi.fn();
 const loadRunHistory = vi.fn(async () => ({ scope: 'process' as const, records: [], truncated: false }));
 vi.mock('@/lib/supabase/server', () => ({ getSessionUser: () => getSessionUser() }));
 vi.mock('@/lib/ai/run-history', async (original) => ({ ...(await original<typeof import('@/lib/ai/run-history')>()), loadRunHistory: () => loadRunHistory() }));
+// The app frame reads cookies and the scan: a plain wrapper here, marked so a test can see the frame.
+vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <div data-app-shell="">{children}</div> }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({}) }));
 
 import AiOpsPage from '@/app/ai-ops/page';
 
@@ -39,6 +42,30 @@ describe('/ai-ops', () => {
     vi.stubEnv('FOUNDER_EMAILS', '');
     getSessionUser.mockResolvedValue({ email: 'owner@example.com' });
     expect(await render()).toContain('Only the owner can open this page.');
+  });
+
+  it('draws the not-the-owner frame as ai-ops-mockup.html does, inside the app frame', async () => {
+    getSessionUser.mockResolvedValue(null);
+    const html = await render();
+    expect(html.startsWith('<div data-app-shell="">')).toBe(true);
+    // The lock in a research tile, the line at 16px, the second line small, and Sign in quiet.
+    expect(html).toMatch(/class="[^"]*bg-pending-tint[^"]*"[^>]*><svg[^>]*lucide-lock/);
+    expect(html).toContain('<p class="text-body font-semibold text-ink">Only the owner can open this page.</p>');
+    expect(html).toContain('<p class="text-xs leading-relaxed text-ink-3">Sign in with the owner account to see it.</p>');
+    const signIn = html.match(/<a[^>]*href="\/auth\/login"[^>]*>/)![0];
+    expect(signIn).toContain('border-line-strong');
+    expect(signIn).not.toContain('brand-gradient');
+    // The last line names its link for where it goes.
+    expect(html).toMatch(/What the AI may and may not do is public: <a[^>]*href="\/transparency"[^>]*>AI system card<\/a>/);
+    expect(html).not.toContain('How it works');
+  });
+
+  it('keeps the frame for a signed-in user who is not the owner, with no sign in', async () => {
+    getSessionUser.mockResolvedValue({ email: 'friend@example.com' });
+    const html = await render();
+    expect(html.startsWith('<div data-app-shell="">')).toBe(true);
+    expect(html).toContain('lucide-lock');
+    expect(html).not.toContain('href="/auth/login"');
   });
 
   it('tells the founder plainly that there is no run data', async () => {

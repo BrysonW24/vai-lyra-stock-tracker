@@ -9,6 +9,8 @@ const hoisted = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/supabase/server', () => ({ getSessionUser: async () => hoisted.user }));
 vi.mock('@/lib/pilot-gates/report', () => ({ loadPilotGates: hoisted.load }));
+vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <div data-app-shell="">{children}</div> }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({}) }));
 
 import PilotGatesPage from '@/app/ai-ops/pilot-gates/page';
 
@@ -22,9 +24,12 @@ describe('the pilot gates page', () => {
   it.each([[null], [{ email: 'friend@example.com' }]])('reads nothing for %o', async (user) => {
     vi.stubEnv('FOUNDER_EMAILS', 'owner@example.com');
     hoisted.user = user;
-    render(await PilotGatesPage());
+    const { container } = render(await PilotGatesPage());
     expect(hoisted.load).not.toHaveBeenCalled();
     expect(screen.queryByText('Sends counted')).toBeNull();
+    // The owner-only screen, in the app frame.
+    expect(container.querySelector('[data-app-shell]')).not.toBeNull();
+    expect(screen.getByText('Only the owner can open this page.')).toBeTruthy();
   });
 
   it('shows the owner each line, with not enough data where there is no number', async () => {
