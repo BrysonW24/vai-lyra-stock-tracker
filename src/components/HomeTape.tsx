@@ -1,0 +1,128 @@
+'use client';
+
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { DataMark } from '@/components/phone/DataLabel';
+import { TapePause, useTapePause } from '@/components/TapePause';
+import { formatMove, moveSide } from '@/lib/updates/flat-band';
+
+/** One figure on a tape: its name, the figure in bold, then its move, green up and red down. */
+export interface TapeFigure {
+  key: string;
+  name: string;
+  value: string;
+  /** Percent since the previous close. Left out when there is none. */
+  move?: number | null;
+  href: string;
+  /** A seeded figure says so on itself, so a mixed tape never reads as all live. */
+  sample?: boolean;
+}
+
+const MOVE_TONE = { up: 'text-positive', down: 'text-negative-soft', flat: 'text-ink-2' } as const;
+
+function Figure({ figure }: { figure: TapeFigure }) {
+  return (
+    <>
+      <span>{figure.name}</span> <b className="font-semibold text-ink">{figure.value}</b>
+      {figure.sample ? <DataMark kind="sample" /> : null}
+      {typeof figure.move === 'number' && Number.isFinite(figure.move) ? (
+        <>
+          {' '}
+          <span className={MOVE_TONE[moveSide(figure.move)]}>{formatMove(figure.move)}</span>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+const ITEM = 'inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap transition hover:text-ink';
+
+/** A figure opens its source in a new tab; a headline opens inside Lyra. */
+function Item({ href, label, copy, children }: { href: string; label: string; copy?: boolean; children: ReactNode }) {
+  const hidden = { 'aria-hidden': copy || undefined, tabIndex: copy ? -1 : undefined };
+  return href.startsWith('/') ? (
+    <Link href={href} className={ITEM} {...hidden}>
+      {children}
+    </Link>
+  ) : (
+    <a href={href} target="_blank" rel="noopener noreferrer" title={`Open source for ${label}`} className={ITEM} {...hidden}>
+      {children}
+    </a>
+  );
+}
+
+export type TapeEntry = { kind: 'figure'; figure: TapeFigure } | { kind: 'headline'; key: string; text: string; href: string };
+
+const entryKey = (entry: TapeEntry) => (entry.kind === 'figure' ? entry.figure.key : entry.key);
+const entryLabel = (entry: TapeEntry) => (entry.kind === 'figure' ? entry.figure.name : entry.text);
+
+function EntryBody({ entry }: { entry: TapeEntry }) {
+  return entry.kind === 'figure' ? <Figure figure={entry.figure} /> : <b className="font-semibold text-ink">{entry.text}</b>;
+}
+
+/**
+ * Home's tapes, as revision 3 draws them: the name in small blue capitals, the figures or headlines
+ * moving behind it, and a 44px button at the right end that holds that tape only. Both edges fade, so
+ * a figure slides under the name instead of being cut through (Lyra-walk, 17 Dec). Where figures left
+ * the tape for the render, its name opens the page that has them. Under reduced motion nothing
+ * moves and there is no button: figures stand still and wrap, each once; headlines scroll by hand.
+ */
+export function HomeTape({
+  name,
+  href,
+  entries,
+  speed,
+  sample = false,
+  still = 'wrap',
+}: {
+  name: string;
+  /** Where the tape's name goes, when the rest of what it once carried is on another page. */
+  href?: string;
+  entries: TapeEntry[];
+  /** The CSS track that sets how fast it moves. */
+  speed: 'context-track' | 'macro-track' | 'intel-track';
+  /** The whole tape is sample figures. */
+  sample?: boolean;
+  still?: 'wrap' | 'scroll';
+}) {
+  const { paused, toggle } = useTapePause();
+  return (
+    <div data-paused={paused || undefined} data-tape={name} className="intel-marquee terminal-panel flex min-h-11 items-center overflow-hidden rounded-panel">
+      <span className="flex shrink-0 items-center gap-1.5 pl-4 pr-3">
+        {href ? (
+          <Link href={href} className="flex min-h-11 items-center text-xs font-semibold uppercase tracking-[0.08em] text-blue-info">
+            {name}
+          </Link>
+        ) : (
+          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-blue-info">{name}</span>
+        )}
+        {sample ? <DataMark kind="sample" /> : null}
+      </span>
+
+      {still === 'wrap' ? (
+        <ul aria-label={`${name} figures`} className="hidden min-w-0 flex-1 flex-wrap gap-x-4 py-2 pr-4 text-sm text-ink-2 motion-reduce:flex">
+          {entries.map((entry) => (
+            <li key={entryKey(entry)} className="shrink-0">
+              <Item href={entry.kind === 'figure' ? entry.figure.href : entry.href} label={entryLabel(entry)}>
+                <EntryBody entry={entry} />
+              </Item>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      <div
+        className={`no-scrollbar min-w-0 flex-1 overflow-hidden text-sm text-ink-2 [-webkit-mask-image:linear-gradient(90deg,transparent,#000_24px,#000_88%,transparent)] [mask-image:linear-gradient(90deg,transparent,#000_24px,#000_88%,transparent)] ${still === 'wrap' ? 'motion-reduce:hidden' : 'motion-reduce:overflow-x-auto'}`}
+      >
+        <div className={`${speed} flex w-max items-center gap-x-4 pr-4`}>
+          {[...entries, ...entries].map((entry, i) => (
+            <Item key={`${entryKey(entry)}-${i}`} href={entry.kind === 'figure' ? entry.figure.href : entry.href} label={entryLabel(entry)} copy={i >= entries.length}>
+              <EntryBody entry={entry} />
+            </Item>
+          ))}
+        </div>
+      </div>
+      <TapePause name={name} paused={paused} onToggle={toggle} />
+    </div>
+  );
+}

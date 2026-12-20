@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 import { TELEGRAM_OFFER_KEY, TelegramOffer } from '@/components/simple/TelegramOffer';
+import { SetupRowSlot } from '@/components/simple/SetupRowSlot';
 
 vi.mock('next/link', () => ({ default: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => <a href={href} className={className}>{children}</a> }));
 
@@ -18,6 +19,26 @@ describe('Get Lyra on Telegram on Home', () => {
     expect(connect.className).toContain('lyra-brand-gradient');
     expect(screen.getByText('Free.')).toBeTruthy();
     expect(screen.getByText('Two taps in Telegram.')).toBeTruthy();
+  });
+
+  it('turns quiet beside a setup row that has a gradient button, and stays the gradient beside one that has none', async () => {
+    const gradient = <a href="/portfolio" className="bg-[image:var(--lyra-brand-gradient)]">Add what you own</a>;
+    const { rerender } = render(
+      <>
+        <SetupRowSlot>{gradient}</SetupRowSlot>
+        <TelegramOffer connected={false} />
+      </>,
+    );
+    expect(screen.getByRole('link', { name: 'Connect Telegram' }).className).not.toMatch(/gradient/);
+    rerender(
+      <>
+        <SetupRowSlot>
+          <div>Finish setting up</div>
+        </SetupRowSlot>
+        <TelegramOffer connected={false} />
+      </>,
+    );
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Connect Telegram' }).className).toContain('lyra-brand-gradient'));
   });
 
   it('shows the Updates example and can defer the gradient to another primary action', () => {

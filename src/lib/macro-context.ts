@@ -20,6 +20,8 @@ export interface MacroIndicator {
   value: string;
   /** Optional change note, e.g. "-0.25" or "hold". */
   change?: string;
+  /** A price's change since the previous close, in percent, for the tapes that show it as a figure. */
+  changePct?: number;
   /** Direction of the change, for a muted arrow (macro deltas are not coloured
    *  good/bad because up/down means different things per series). */
   direction?: DeltaDirection;
@@ -60,8 +62,8 @@ const AUSTRALIA_DEMO: MacroSnapshot = {
     { label: 'Unemployment', value: '4.3%', change: '+0.1 percentage points since the previous reading', direction: 'up', source: 'ABS', sourceUrl: 'https://www.abs.gov.au/statistics/labour/employment-and-unemployment/labour-force-australia/latest-release', implication: 'labour softening - dovish, supports more cuts' },
     { label: 'GDP (YoY)', value: '1.8%', change: '+0.2% in the March quarter 2026', direction: 'up', source: 'ABS', sourceUrl: 'https://www.abs.gov.au/statistics/economy/national-accounts/australian-national-accounts-national-income-expenditure-and-product/latest-release', implication: 'soft but positive growth - no recession signal' },
     { label: 'Wages (WPI)', value: '3.5%', change: '-0.1 percentage points since the previous reading', direction: 'down', source: 'ABS', sourceUrl: 'https://www.abs.gov.au/statistics/labour/earnings-and-working-conditions/wage-price-index-australia/latest-release', implication: 'wage pressure easing - keeps inflation contained' },
-    { label: 'AUD/USD', value: '0.668', change: '+0.34% since the previous close', direction: 'up', source: 'RBA', sourceUrl: 'https://www.rba.gov.au/statistics/frequency/exchange-rates.html', implication: 'a softer AUD flatters offshore-earning exporters' },
-    { label: 'ASX 200', value: '8,120.5', change: '+0.41% since the previous close', direction: 'up', source: 'ASX', sourceUrl: 'https://finance.yahoo.com/quote/%5EAXJO/', implication: 'local market firm - risk appetite holding up' },
+    { label: 'AUD/USD', value: '0.668', change: '+0.34% since the previous close', direction: 'up', source: 'RBA', sourceUrl: 'https://www.rba.gov.au/statistics/frequency/exchange-rates.html', implication: 'a softer AUD flatters offshore-earning exporters', changePct: 0.34 },
+    { label: 'ASX 200', value: '8,120.5', change: '+0.41% since the previous close', direction: 'up', source: 'ASX', sourceUrl: 'https://finance.yahoo.com/quote/%5EAXJO/', implication: 'local market firm - risk appetite holding up', changePct: 0.41 },
   ],
   chartPackUrl: 'https://www.rba.gov.au/chart-pack/',
   chartPackLabel: 'RBA chart pack',

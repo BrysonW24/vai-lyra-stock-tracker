@@ -10,10 +10,11 @@ export interface HomeAccount {
   /** The switches already read with alert settings. A connection alone proves no schedule. */
   telegramSummary?: { daily: boolean; weekly: boolean; instant: boolean; muted: boolean; alerts?: AlertStatusWord };
   /**
-   * The reader's alerts as the worker would send them now: switched off, muted, or on for this many
-   * distinct names. Null when signed out or when any of it could not be read: no count is guessed.
+   * The reader's alerts as the worker would send them now: no names watched yet, switched off, muted,
+   * or on for this many distinct names. Null when signed out or when any of it could not be read: no
+   * count is guessed.
    */
-  alerts: { state: 'off' } | { state: 'muted' } | { state: 'on'; names: number } | null;
+  alerts: { state: 'empty' } | { state: 'off' } | { state: 'muted' } | { state: 'on'; names: number } | null;
 }
 
 const UNKNOWN: HomeAccount = { telegramConnected: null, alerts: null };
@@ -51,6 +52,8 @@ export interface NameMuteRow {
  * a later time. Held names' automatic alerts are not counted: they are not set by the reader.
  */
 export function alertsNow(rows: WatchAlertRow[], prefs: AlertPrefsRow | null, mutes: NameMuteRow[], now = new Date()): NonNullable<HomeAccount['alerts']> {
+  // A reader who watches no names has nothing an alert could be about yet.
+  if (rows.length === 0) return { state: 'empty' };
   if (prefs?.alerts_enabled === false) return { state: 'off' };
   const snoozed = prefs?.muted_until && Date.parse(prefs.muted_until) > now.getTime();
   if (prefs?.mute_all || snoozed || prefs?.alert_mode === 'muted') return { state: 'muted' };

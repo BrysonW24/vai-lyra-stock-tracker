@@ -58,7 +58,8 @@ describe('Names you watch, in Solo', () => {
     store([{ symbol: 'NVDA', targetBuyPrice: 125 }]);
     render(<SimpleWatching data={solo} />);
     const row = rowFor('NVDA');
-    expect(row.textContent).toContain('Nvidia · AI hardware');
+    // The worker's group, in the same words Watchlist, Portfolio and Updates use.
+    expect(row.textContent).toContain('Nvidia · AI infrastructure');
     expect(row.textContent).toMatch(/Score 62\s*Watch/);
     // Price and the reader's level are the Watchlist page's.
     expect(row.textContent).not.toMatch(/\$|level/);
