@@ -25,6 +25,15 @@ export function sessionDay(now: Date) {
   return { today, last, closed, next: next >= '2026-01-01' && next <= US_MARKET_CALENDAR_END ? next : null };
 }
 
+/**
+ * The read's first sentence up to its first comma, as revision 3's weekend row reads it: "Chips led".
+ * A sentence with no comma, or a lead of one word, is kept whole. The full read is one tap away.
+ */
+export function leadClause(sentence: string): string {
+  const [lead] = sentence.split(', ');
+  return lead !== sentence && lead.trim().split(/\s+/).length > 1 ? lead.trim() : sentence;
+}
+
 function ReadRow({ read, closed }: { read: PublishedRead; closed: boolean }) {
   const parts = paragraphs(read.prose);
   const sentences = parts.flatMap(splitSentences);
@@ -33,7 +42,7 @@ function ReadRow({ read, closed }: { read: PublishedRead; closed: boolean }) {
   return (
     <UpdateRow
       name="Lyra's read"
-      second={closed ? sentences[0] : undefined}
+      second={closed ? leadClause(sentences[0]!) : undefined}
       preview={closed ? undefined : <p className="leading-[1.4]">{keepLastWords(preview)}</p>}
     >
       <div className="space-y-3">
