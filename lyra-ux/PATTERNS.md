@@ -57,6 +57,8 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   day or section name above a card.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
+  The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
+  ("How alerts work", "How the score works", "AI system card" to /transparency).
 - `ScoreHead` (`ScreenKitCards.tsx`): an opened name's score at 34px bold, one 14px ink-3 line beside it
   on its baseline (.scorehead: "88 Strong · up 6 since yesterday", "82 Research score · June 2026").
 - `FactorMeters` and `FactorCard`: why a name or a theme scored (.fac). Each reading's name left (14px,
@@ -122,7 +124,9 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - Source line: parts joined by a middle dot, no full stops, the link last. The words are fixed:
   "Research, not advice" and "How it works". Every page with figures has one.
 - Sample data: one mark, the amber "Sample" tag beside the page title.
-- `EmptyState`: icon tile, one line, one button. No headline above it.
+- `EmptyState`: icon tile, one line, one button. No headline above it. With an icon it is the renders'
+  .empty with a tile: a 36px tile, the line at 16px semibold, an optional `second` at 12px ink-3
+  (raised to 14px on a phone by the reading floor, as the source line is), the button, an optional link.
 - A right or wrong answer in a lesson is a notice: blue with "Right" first, amber with "Not quite"
   first, then the reason on its own line. Not green or red.
 - A bell, or add and remove, on a row is a quiet icon button at the row's right edge.

@@ -96,7 +96,7 @@ export function AdvancedSettings() {
 
   return (
     <div className="mx-auto max-w-xl space-y-2.5">
-      <PageHeader backHref="/account" title="Advanced" sub="A lock for this browser, and the less used settings." />
+      <PageHeader backHref="/account" title="Advanced" />
 
       <ListCard label="Advanced settings">
         <ActRow
@@ -108,7 +108,8 @@ export function AdvancedSettings() {
           chevron
           onClick={() => setOpen(true)}
         />
-        <PlainRow name="Scan list and strategy rules" href="/settings" icon={ListChecks} chevron />
+        <PlainRow name="Scan list" href="/settings" icon={ListChecks} chevron />
+        <PlainRow name="Strategy rules" href="/settings/rules" icon={ListChecks} chevron />
       </ListCard>
 
       <ListCard title="Help">

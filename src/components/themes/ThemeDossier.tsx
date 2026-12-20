@@ -3,6 +3,7 @@
 import { Action, ListCard, Notice } from '@/components/ScreenKit';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { PageHeader } from '@/components/ScreenKitForms';
+import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 import { useState } from 'react';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -35,6 +36,19 @@ interface ThemeDossierProps {
 }
 
 /** What a manager's filing shows they did - past tense, so it never reads as a step for the reader. */
+/** What each score means, one sentence each. On the theme list's head until its render left the "?" off; here they sit by the six readings. */
+const TERMS: HelpTerm[] = [
+  { term: 'Confidence', what: 'How convincing the written case for a theme was, and the figure Highest score sorts the themes by.' },
+  { term: 'Price momentum', what: 'How strongly prices and participation were building across the companies.' },
+  { term: 'Capital going in', what: 'How much money was moving into the theme through funds, investment and deals.' },
+  { term: 'Policy support', what: 'How much government funding or regulation helped the theme.' },
+  { term: 'Room for small companies', what: 'How much of the opportunity was still open to smaller companies.', moduleId: 'market-cap' },
+  { term: 'Crowding', what: 'How widely the same view was shared: a higher score means more crowded, and Least crowded puts the lowest first.' },
+  { term: 'News', what: 'How fast coverage of the theme was growing.' },
+  { term: 'Stage', what: 'Where the theme was in its development when the research was written.' },
+  { term: 'Bottlenecks', what: 'Inputs or suppliers that are hard to replace and could slow down the whole supply chain.' },
+];
+
 const MOVE_WORD: Record<InvestorAction, string> = { new: 'new', increase: 'added', hold: 'held', reduce: 'trimmed', exit: 'exited', sold_options: 'shares sold, options held', listed: 'listed' };
 
 const MOVE_TONE: Record<InvestorAction, string> = {
@@ -180,7 +194,12 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
         </details>
       </section>
       <section className="terminal-panel grid grid-cols-2 gap-x-5 gap-y-2 rounded-card p-[16px] md:grid-cols-6">
-        <h2 className="col-span-full text-body font-semibold text-ink">How it scores</h2>
+        <div className="col-span-full flex items-center justify-between gap-3">
+          <h2 className="text-body font-semibold text-ink">How it scores</h2>
+          <HelpDrawer title="What the scores mean" ariaLabel="What the World Radar scores mean" terms={TERMS}
+            intro={`These research scores run from 0 to 100 and were written up to ${RESEARCH_AS_OF}.`}
+            footnote="Only the momentum part of a company score comes from the scanner." />
+        </div>
         {scoreTiles.map((tile) => (
           <div key={tile.label} className="col-span-2 flex items-center gap-3 text-sub md:col-span-3">
             <span className="min-w-0 flex-1 break-words text-ink-2">{tile.label}</span>
