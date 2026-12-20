@@ -6,7 +6,7 @@ import { BookOpen, Briefcase, Compass, GraduationCap, Smartphone, Star, Trending
 import { Action, AlertBell, AlertsLine, AppHeader, CompareTable, EmptyState, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, ListCard, Notice, PlainRow, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
 import { ChoiceList, Chips, ConfirmSheet, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, StaticChips, StepHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
-import { AnswerCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
+import { AnswerCard, FactorCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { TelegramLogo } from '@/components/TelegramLogo';
 import { DataMark } from '@/components/phone/DataLabel';
 import {
@@ -36,6 +36,8 @@ export function VisualShowcase() {
   const [level, setLevel] = useState('new');
   const [answer, setAnswer] = useState<string | null>(null);
   const [kept, setKept] = useState(false);
+  const [discoverTheme, setDiscoverTheme] = useState('all');
+  const [opens, setOpens] = useState(0);
   const sizes = [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }];
   useEffect(() => {
     const root = document.documentElement;
@@ -113,6 +115,7 @@ export function VisualShowcase() {
       </div>)}
       {frame('Pages outside the app: the bar and Back', <div className="grid gap-3"><BrandBar /><PageHeader title="Example page" sub="Example line" backFallback="/welcome" /></div>)}
       {frame('A quiet toggle, link chips and the tall row', <div className="grid gap-3"><div className="flex flex-wrap gap-2"><Action quiet pressed={kept} onClick={() => setKept((k) => !k)}>{kept ? 'Example: kept' : 'Example: keep'}</Action><Action quiet>Example quiet</Action></div><LinkChips label="Example names" items={[{ label: 'AMD', href: '/tickers/AMD' }, { label: 'CRM', href: '/tickers/CRM' }, { label: 'ADBE', href: '/tickers/ADBE' }]} /><ListCard label="Example rows"><PlainRow tall name="Example row" second="Example second line" tag={{ label: 'Not met', kind: 'muted' }} /><PlainRow name="Example dense row" second="Example second line" /></ListCard></div>)}
+      {frame('An opened name: rows that open, the score head, factor meters, one-row chips', <div className="grid gap-3"><Chips oneRow label="Example themes" value={discoverTheme} onChange={setDiscoverTheme} options={['All', 'Space', 'Power grid', 'Nuclear', 'Defence', 'Quantum', 'Fusion', 'Robotics'].map((t) => ({ value: t.toLowerCase(), label: t }))} /><ListCard label="Example names"><TickerRow symbol="NVDA" company={`Example · opened ${opens} times`} score={88} onOpen={() => setOpens((n) => n + 1)} /></ListCard><FactorCard label="Example: why it scored" head={{ value: 88, line: 'Example: strong · up 6 since yesterday' }} factors={[{ name: 'Example: selling has eased', reading: 'RSI 44', share: 0.78 }, { name: 'Example: crowding', reading: 'Low', share: 0.25 }, { name: 'Example: price momentum', reading: 'Not measured', share: null }]} /><FactorCard title="Example: how it scores" factors={[{ name: 'Example: capital going in', reading: '85', share: 0.85 }]} /></div>)}
       {frame('Learn progress: this week', <WeekDots days={[
         { day: 'Monday', learned: true }, { day: 'Tuesday', learned: false }, { day: 'Wednesday', learned: true },
         { day: 'Thursday', learned: true, today: true }, { day: 'Friday', learned: false }, { day: 'Saturday', learned: false }, { day: 'Sunday', learned: false },

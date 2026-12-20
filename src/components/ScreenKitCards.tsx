@@ -675,3 +675,90 @@ export function WinCard({ title = 'Lesson done', line, track }: { title?: string
     </section>
   );
 }
+
+/**
+ * The score at the head of an opened name, as explore-radar.html and explore-small-caps.html draw it
+ * (.scorehead): the score at 34px bold, and a 14px ink-3 line beside it on the same baseline ("Strong ·
+ * up 6 since yesterday", "Research score · June 2026").
+ */
+export function ScoreHead({ value, line }: { value: number | string; line?: string }) {
+  return (
+    <p className="flex items-baseline gap-x-[8px]">
+      <span className="shrink-0 text-figure font-bold leading-none tracking-[-0.02em] text-ink">{value}</span>
+      {/* A long line wraps beside the score, not under it, as .scorehead does. */}
+      {line ? <span className="min-w-0 text-sub text-ink-3">{line}</span> : null}
+    </p>
+  );
+}
+
+/** One reading in `FactorMeters`. */
+export type Factor = {
+  name: string;
+  /** What it reads, a number or words ("RSI 44", "Low", "Not measured"). */
+  reading: string;
+  /**
+   * How full the bar is, 0 to 1. The screen sets it, so a reading that runs the other way (Crowding:
+   * low is good) is simply a short bar; every bar is blue, with no score colour. Leave out, or null,
+   * for a reading not measured: the bar is drawn empty and is not read out.
+   */
+  share?: number | null;
+};
+
+/**
+ * Factor meters, as the Discover renders draw why a name or a theme scored (.fac): each reading's name
+ * at the left (14px semibold), the reading at the right (ink-2, regular), an 8px bar under them (the
+ * well, a blue fill), 12px between readings. The bar is said in words for a screen reader ("78 of 100").
+ */
+export function FactorMeters({ factors, label }: { factors: Factor[]; label?: string }) {
+  return (
+    <ul aria-label={label} className="grid gap-[12px] px-[16px] pb-[16px] pt-[12px]">
+      {factors.map(({ name, reading, share }) => {
+        const shown = share === undefined || share === null ? null : Math.round(Math.min(1, Math.max(0, share)) * 100);
+        return (
+          <li key={name}>
+            <span className="flex items-baseline justify-between gap-[12px] text-sub">
+              <span className="min-w-0 font-semibold text-ink">{name}</span>
+              <span className="shrink-0 text-right text-ink-2">
+                {reading}
+                {shown === null ? null : <span className="sr-only">, {shown} of 100</span>}
+              </span>
+            </span>
+            <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well">
+              {shown ? <span className="block h-full rounded-full bg-blue" style={{ width: `${shown}%` }} /> : null}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * The card that says why it scored: an optional title (explore-themes.html "How it scores") or an
+ * optional score head (an opened name on /radar, /small-caps or /emerging-winners), then the factor
+ * meters, all in one card.
+ */
+export function FactorCard({
+  title,
+  head,
+  factors,
+  label,
+}: {
+  title?: string;
+  head?: { value: number | string; line?: string };
+  factors: Factor[];
+  /** Names the card when it has no title. */
+  label?: string;
+}) {
+  return (
+    <section aria-label={label ?? title} className="terminal-panel rounded-panel">
+      {title ? <h2 className="px-[16px] pb-[4px] pt-[12px] text-body font-[650] text-ink">{title}</h2> : null}
+      {head ? (
+        <div className="px-[16px] pt-[16px]">
+          <ScoreHead value={head.value} line={head.line} />
+        </div>
+      ) : null}
+      <FactorMeters factors={factors} />
+    </section>
+  );
+}

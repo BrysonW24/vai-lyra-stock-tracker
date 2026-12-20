@@ -44,6 +44,9 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   `tall` is the renders' plain row with no tile (.rows li): 52px with a 16px name, as /trading,
   /transparency and More about draw it. Without it, a row with no tile is the denser 44px row.
 - `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
+  `onOpen` makes the whole row one button that opens the name's own view (a sheet or a panel), as
+  Discover draws an opened name on /radar and /emerging-winners: no link, nothing opened in place,
+  nothing fetched ahead of the tap. Not with `href`, `opened` or `bell`.
 - `Notice`: `Sentences` in a tinted box: information, caution or trouble.
 - `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label. Its kinds are the
   renders' tags: `info` blue, `good` (.tag.ok), `caution` (.tag.amb, .warn, .gold) and `muted` (.tag.mut, the
@@ -54,6 +57,14 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   day or section name above a card.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
+- `ScoreHead` (`ScreenKitCards.tsx`): an opened name's score at 34px bold, one 14px ink-3 line beside it
+  on its baseline (.scorehead: "88 Strong · up 6 since yesterday", "82 Research score · June 2026").
+- `FactorMeters` and `FactorCard`: why a name or a theme scored (.fac). Each reading's name left (14px,
+  semibold), what it reads right (ink-2, regular), an 8px bar under them (the well, a blue fill), 12px
+  between. Every bar is blue, with no score colour, so a reading that runs the other way (Crowding: low
+  is good) is just a short bar. A reading not measured has an empty bar and the words "Not measured". A
+  screen reader hears the bar as "78 of 100". `FactorCard` puts them in one card under a title ("How
+  it scores") or a `ScoreHead`.
 
 Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 
@@ -63,6 +74,8 @@ Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 - `SwitchRow` (in a `ul`): a setting that is on or off.
 - `TextField`, `SelectField`: label above, one control, at most one hint.
 - `Segmented`: two or three choices, one always chosen. `Chips`: filters and days, one row.
+  `oneRow` keeps a long set on one line that scrolls sideways (the 13 themes on /small-caps), with no
+  scrollbar and the last chip cut at the edge; the chosen chip is drawn first, and Tab reaches every chip.
   `LinkChips`: chips that each open a page, in the unpressed chip look, none pressed (More about's
   "Names Lyra scores now"). A chip, a link chip and a pressed toggle share `kitChipClass` and
   `kitChipOnClass`; the muted `Tag` stays a small status at 12px that offers no tap.

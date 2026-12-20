@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
-import { useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Action, ICON, IconTile, Notice, Tag, TextAction, kitChipClass, kitChipOnClass, type TileGroup } from '@/components/ScreenKit';
 import { useModalDialog } from '@/components/useModalDialog';
 import { Toggle } from '@/components/Toggle';
@@ -336,6 +336,7 @@ export function Chips<T extends string>({
   onChange,
   options,
   even = false,
+  oneRow = false,
 }: {
   label: string;
   /** null presses none, for a choice not read yet (a saved theme before mount). */
@@ -344,18 +345,43 @@ export function Chips<T extends string>({
   options: Option<T>[];
   /** One fixed width for every chip, so nothing moves when the pressed one turns bold. */
   even?: boolean;
+  /**
+   * The chips stay on one line and the row scrolls sideways, as the Discover renders draw a long set
+   * (13 themes on /small-caps): no wrapping, no scrollbar, the last chip cut at the edge to say there
+   * is more. The chosen chip is drawn first (explore-small-caps.html, "Fusion" chosen), and after a
+   * choice the row goes back to its start with focus kept on the chosen chip. Tab reaches every chip,
+   * and the browser scrolls a focused chip into view.
+   */
+  oneRow?: boolean;
 }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const chose = useRef<{ refocus: boolean } | null>(null);
+  const shown = oneRow && value !== null ? [...options.filter((o) => o.value === value), ...options.filter((o) => o.value !== value)] : options;
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!oneRow || !row || !chose.current) return;
+    const { refocus } = chose.current;
+    chose.current = null;
+    row.scrollLeft = 0;
+    // Drawing the chosen chip first moves its node, which drops focus: put it back where the tap left it.
+    if (refocus) row.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  }, [value, oneRow]);
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-      {options.map((option) => {
+    // One row: 4px of room inside the scroll box, taken back as margin, so the 2px focus ring (2px out)
+    // is not clipped and the row does not move.
+    <div ref={rowRef} role="group" aria-label={label} className={oneRow ? 'no-scrollbar -m-[4px] flex gap-2 overflow-x-auto p-[4px]' : 'flex flex-wrap gap-2'}>
+      {shown.map((option) => {
         const on = option.value === value;
         return (
           <button
             key={option.value}
             type="button"
             aria-pressed={on}
-            onClick={() => onChange(option.value)}
-            className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm ${even ? 'w-24 justify-center' : ''} ${on ? kitChipOnClass : kitChipClass}`}
+            onClick={() => {
+              if (oneRow && !on) chose.current = { refocus: Boolean(rowRef.current?.contains(document.activeElement)) };
+              onChange(option.value);
+            }}
+            className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm ${oneRow ? 'shrink-0 whitespace-nowrap' : ''} ${even ? 'w-24 justify-center' : ''} ${on ? kitChipOnClass : kitChipClass}`}
           >
             {option.label}
           </button>
