@@ -29,7 +29,8 @@ describe('the "Larger than your cash" notice', () => {
     const notice = screen.getByText('Larger than your cash').closest('[role]');
     expect(notice?.getAttribute('role')).toBe('status');
     expect(notice?.className).toContain('bg-accent-tint');
-    expect(notice?.textContent).toContain('This trade needs money you have not entered.');
+    // The kit keeps a sentence's last word off a line of its own with a no-break space: read spaces as spaces.
+    expect(notice?.textContent?.replace(/\s+/g, ' ')).toContain('This trade needs money you have not entered.');
     // One line: the weight over 100% is in the Position size row.
     expect(notice?.textContent).not.toContain('100%');
     expect(document.getElementById('simulation-more')?.contains(screen.getByLabelText('Cash'))).toBe(false);
