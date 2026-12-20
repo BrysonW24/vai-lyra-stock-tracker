@@ -2,6 +2,7 @@
   "title": "Scan list is titled Scan list, has a way back, and puts the names first",
   "highlights": [
     "The page is titled Scan list with a back arrow to Advanced, and the extra coverage line under the title is gone.",
-    "On a phone the count and the names come first, then the rows to Appearance, Strategy rules and Stored data."
+    "On a phone the count and the names come first, then the rows to Strategy rules, Appearance and Stored data.",
+    "Where your data lives, with every word unchanged, now sits at the top of Stored data, one tap from the Scan list."
   ]
 }

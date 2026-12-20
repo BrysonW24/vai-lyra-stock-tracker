@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountSettings } from '@/components/AccountSettings';
 import { SettingsPanel } from '@/components/SettingsPanel';
+import { WhereYourDataLives } from '@/components/data/WhereYourDataLives';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData } from '@/types/scanner';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
@@ -74,15 +75,21 @@ describe('/settings on Solo', () => {
     expect(rows.filter((row) => row.textContent?.includes('Not scored'))).toHaveLength(rest);
   });
 
+  it('leaves where your data lives to the Stored data page, one tap from the scan list', async () => {
+    const { container } = render(<SettingsPanel data={data} navigation={<a href="/data">Stored data</a>} />);
+    expect(screen.queryByRole('heading', { name: 'Where your data lives' })).toBeNull();
+    expect(container.querySelector('a[href="/data"]')).toBeTruthy();
+  });
+
   it('says where your data lives in plain words, and links to the other settings page', () => {
-    render(<SettingsPanel data={data} />);
+    render(<WhereYourDataLives solo />);
     expect(screen.getByRole('heading', { name: 'Where your data lives' })).toBeTruthy();
     expect(screen.queryByText('Backend truth')).toBeNull();
     expect(screen.getByRole('link', { name: 'Account settings' }).getAttribute('href')).toBe('/account');
   });
 
   it('says exactly what leaves this browser, in the words agreed for the founder', () => {
-    render(<SettingsPanel data={data} />);
+    render(<WhereYourDataLives solo />);
     // Matches the code: the free model sees the book only after Include my book is ticked (off by
     // default), an own key always sends it, the Full view brief posts a summary on load, and a
     // trade typed into the chat is read on the server. Push and Telegram send nothing on Solo.
