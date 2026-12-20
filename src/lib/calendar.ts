@@ -478,6 +478,25 @@ export function groupEventsByDate(events: CalendarEvent[]): Array<{ date: string
 /**
  * Get a human-readable label for event type.
  */
+/**
+ * Can Lyra name the company a dated row is about? A market-wide row (no ticker) is named by its title. A company row
+ * is named when Lyra knows the ticker (`known`: the scan's names and the reader's own), or when its title says more
+ * than the ticker and the kind of date: "Figma IPO (FIG)" names Figma, "AIMUF Earnings" names nobody. The earnings
+ * feed lists every OTC and foreign ticker as "<TICKER> Earnings" with no time, which filled /calendar's All with
+ * about 190 such rows (walk, 20 Dec); a row like that is left out.
+ */
+export function namesItsCompany(event: Pick<CalendarEvent, 'ticker' | 'title' | 'type'>, known: ReadonlySet<string>): boolean {
+  if (!event.ticker) return true;
+  if (known.has(event.ticker.toUpperCase())) return true;
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rest = event.title
+    .replace(new RegExp(`(^|[^A-Za-z0-9])${escape(event.ticker)}(?=$|[^A-Za-z0-9])`, 'gi'), ' ')
+    .replace(new RegExp(`\\b${escape(eventTypeLabel(event.type))}\\b`, 'gi'), ' ')
+    // A quarter, a fiscal year or the word for the date names no company either.
+    .replace(/\b(?:Q[1-4]|H[12]|FY ?\d{2,4}|\d{2,4}|call|date|report|results)\b/gi, ' ');
+  return /[A-Za-z]{2,}/.test(rest);
+}
+
 export function eventTypeLabel(type: EventType): string {
   const labels: Record<EventType, string> = {
     earnings: 'Earnings',

@@ -8,6 +8,8 @@ import { SourceLink, safeSourceUrl } from '@/components/SourceLink';
 import { SmartMoneyCard } from '@/components/SmartMoneyCard';
 import { getDashboardData } from '@/lib/data';
 import { fetchLiveSmartMoney } from '@/lib/smart-money-live';
+import { aboutBacking } from '@/lib/smart-money';
+import { clockIn } from '@/lib/timezone';
 
 export const metadata = { title: 'Smart Money' };
 
@@ -15,6 +17,8 @@ export default async function SmartMoneyPage() {
   const data = await getDashboardData();
   const read = await fetchLiveSmartMoney();
   const items = read.status === 'extracted' ? read.items : [];
+  // Only a headline about backing is worth showing in place of events; general world news never is (walk, 20 Dec).
+  const backing = read.status === 'headlines' ? read.headlines.filter(({ headline }) => aboutBacking(headline)) : [];
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
@@ -25,13 +29,21 @@ export default async function SmartMoneyPage() {
         {read.status === 'extracted' && <SmartMoneyCard items={items} live book={bookFor(data)} />}
         {read.status === 'headlines' && (
           <>
-            {/* The summary step did not run, so this is not "nothing found": the headlines are shown as they are. */}
-            <Notice headline="Backing events could not be worked out" lines={['Lyra read the latest headlines but could not pick out backing events from them.', ...(read.headlines.length > 0 ? ['The headlines are below as they came.'] : [])]} />
-            {read.headlines.length > 0 ? (
+            {read.headlines.length === 0 ? (
               <>
-                <GroupLabel>Latest headlines</GroupLabel>
-                <ListCard label="Latest headlines">
-                  {read.headlines.map(({ headline, source, datetime, url }) => (
+                <Notice headline="Backing events could not be worked out" lines={['Lyra read the latest headlines but could not pick out backing events from them.']} />
+                <Notice headline="No headlines to show" lines={['The latest feed had no linked headlines.']} />
+              </>
+            ) : backing.length === 0 ? (
+              // No headline names both a backer and money: the drawn "Nothing found" frame, with the time of the read.
+              <Notice headline="Nothing found" lines={[`Lyra read the latest headlines at ${clockIn(new Date(read.readAt), 'Australia/Sydney')} Sydney time and found no backing events.`]} />
+            ) : (
+              <>
+                {/* The summary step did not run, so this is not "nothing found": the headlines about backing are shown as they are. */}
+                <Notice headline="Backing events could not be worked out" lines={['Lyra read the latest headlines but could not pick out backing events from them.', 'The headlines are below as they came.']} />
+                <GroupLabel>Headlines about backing</GroupLabel>
+                <ListCard label="Headlines about backing">
+                  {backing.map(({ headline, source, datetime, url }) => (
                     <HeadlineRow
                       key={url + headline}
                       title={headline}
@@ -42,8 +54,6 @@ export default async function SmartMoneyPage() {
                   ))}
                 </ListCard>
               </>
-            ) : (
-              <Notice headline="No headlines to show" lines={['The latest feed had no linked headlines.']} />
             )}
           </>
         )}
