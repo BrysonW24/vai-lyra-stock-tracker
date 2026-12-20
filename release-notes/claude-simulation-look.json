@@ -1,0 +1,10 @@
+{
+  "title": "What-if tests matches its drawing",
+  "highlights": [
+    "Four boxes come first, as drawn: Ticker, Cash, Stop loss % and Target %. Entry price and Trade amount lead the rest behind More, and if either is missing the page opens More at that box.",
+    "What the trade makes at its target and loses at its stop are the two largest figures, in whole dollars with their share of your cash.",
+    "Three outcomes are three rows, Bull, Base and Bear, each saying where it ends against your stop or target, such as \"-$300 past the stop\".",
+    "Position size, Win rate needed and Compounding over months are rows that open in place. Compounding opens to its chart, where you start, and where you end after those months.",
+    "\"Larger than your cash\" is now one line, after the rows."
+  ]
+}

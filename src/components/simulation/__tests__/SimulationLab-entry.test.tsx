@@ -13,12 +13,12 @@ afterEach(cleanup);
 describe('SimulationLab default entry price', () => {
   it('starts from the live AMD close', () => {
     render(<SimulationLab portfolio={[]} signals={[{ symbol: 'AMD', close: 437.85 }] as never} />);
-    expect((screen.getByLabelText('Entry price (USD)') as HTMLInputElement).value).toBe('437.85');
+    expect((screen.getByLabelText('Entry price') as HTMLInputElement).value).toBe('437.85');
   });
 
   it('leaves the entry blank, not a stale 174.22, when AMD has no signal', () => {
     render(<SimulationLab portfolio={[]} signals={[]} />);
-    const value = (screen.getByLabelText('Entry price (USD)') as HTMLInputElement).value;
+    const value = (screen.getByLabelText('Entry price') as HTMLInputElement).value;
     expect(value).not.toBe('174.22');
     expect(Number(value)).toBe(0);
   });
@@ -30,8 +30,9 @@ describe('SimulationLab position weight', () => {
     expect(screen.getByText('Position weight (share of your cash)')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     // default cash 5,000 and trade 2,000: 40.0%
-    fireEvent.change(screen.getByLabelText('Trade amount (USD)'), { target: { value: '6000' } });
-    fireEvent.blur(screen.getByLabelText('Trade amount (USD)'));
-    expect(screen.getByRole('alert').textContent).toMatch(/Larger than your\scash/);
+    fireEvent.change(screen.getByLabelText('Trade amount'), { target: { value: '6000' } });
+    fireEvent.blur(screen.getByLabelText('Trade amount'));
+    // A caution, as drawn, not an alert.
+    expect(screen.getByText('Larger than your cash').closest('[role]')?.getAttribute('role')).toBe('status');
   });
 });

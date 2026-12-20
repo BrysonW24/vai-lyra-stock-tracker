@@ -56,8 +56,8 @@ describe('tile labels on a phone', () => {
   it('Simulation Lab: no label or figure is cut, and sizing is two across under 400px', () => {
     const { container } = render(<SimulationLab portfolio={[]} signals={[]} />);
     for (const [label, value] of [
-      ['Trade amount (USD)', '1000'], ['Entry price (USD)', '50'],
-      ['Stop loss (%)', '10'], ['Target profit (%)', '20'],
+      ['Trade amount', '1000'], ['Entry price', '50'],
+      ['Stop loss %', '10'], ['Target %', '20'],
     ]) {
       const input = screen.getByLabelText(label);
       fireEvent.change(input, { target: { value } });

@@ -1,30 +1,25 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+/**
+ * The outcomes were a sortable six-column table (row 497 gave its headings hints and 44px taps). The drawing
+ * makes them three rows, Bull, Base and Bear, in that order, each a 44px row with its result in words.
+ */
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SimulationLab } from '@/components/simulation/SimulationLab';
 
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({}) }));
 afterEach(cleanup);
 
-it('explains outcomes, keeps Bull/Base/Bear first, and sorts only chosen numeric data', () => {
+it('keeps Bull, Base and Bear in that order as three 44px rows, with nothing to sort', () => {
+  // The example: $2,000 at $100 is 20 shares, a 6% stop and a 14% target, moves of +20% and -15%.
   const { container } = render(<SimulationLab portfolio={[]} signals={[{ symbol: 'AMD', close: 100 }] as never} />);
-  const table = container.querySelector('table')!;
-  expect(table.getAttribute('class')).toContain('text-[12px]');
-  expect(table.querySelector('caption')?.textContent).toContain('Bull, base and bear');
-  const headings = [...table.querySelectorAll('thead th')];
-  expect(headings).toHaveLength(6);
-  for (const heading of headings) {
-    expect(heading.getAttribute('scope')).toBe('col');
-    expect(heading.getAttribute('aria-description')?.length).toBeGreaterThan(15);
-  }
-  expect(headings[0].querySelector('button')).toBeNull();
-  expect(headings[5].querySelector('button')).toBeNull();
-  expect(headings[1].className).toContain('min-h-[44px]');
-  const order = () => [...table.querySelectorAll('tbody tr')].map((row) => row.querySelector('td')?.textContent?.split(' ')[0]);
-  expect(order()).toEqual(['Bull', 'Base', 'Bear']);
-  fireEvent.click(screen.getByRole('button', { name: 'Sort by Price move' }));
-  expect(headings[1].getAttribute('aria-sort')).toBe('ascending');
-  expect(order()).toEqual(['Bear', 'Base', 'Bull']);
-  fireEvent.click(screen.getByRole('button', { name: /Sort by Price move, currently ascending/ }));
-  expect(order()).toEqual(['Bull', 'Base', 'Bear']);
+  expect(container.querySelector('table')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Sort by/ })).toBeNull();
+  const rows = [...screen.getByRole('region', { name: 'Three outcomes' }).querySelectorAll('li')];
+  expect(rows.map((row) => row.textContent)).toEqual([
+    'Bull · +20%+$400 past the target',
+    'Base · 0%$0',
+    'Bear · -15%-$300 past the stop',
+  ]);
+  for (const row of rows) expect(row.firstElementChild?.className).toContain('min-h-11');
 });
