@@ -175,7 +175,21 @@ describe('figures that agree with the page (20 Dec walk)', () => {
     fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '380' } });
     // 2 shares at $420 is 8.4% of $10,000; with $9,000 already held the book passes 80%.
     expect(screen.getByText('Over 80% invested, counting what you hold')).toBeTruthy();
-    expect(screen.queryByText(/Most of your account/)).toBeNull();
+    // The ruling is applied here: the reader's own holdings, never #1300's interim "your practice account".
+    expect(screen.queryByText(/practice account|Most of your account/)).toBeNull();
+  });
+
+  it('says the over-invested warning counts what you hold in Solo', () => {
+    window.localStorage.setItem('lyra.onboarding.summary', JSON.stringify({ onboarded: true, tradedBefore: 'no', portfolioCount: 1, watchlistCount: 0, capital: { cashAvailable: 1000, baseCurrency: 'USD', maxPositionSizePct: 20 } }));
+    // $1,000 cash and 45 NVDA at its $200 close, $9,000 held in this browser: a $10,000 account.
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'NVDA', quantity: 45, averageBuyPrice: 180 }]));
+    card({ soloMode: true });
+    // NVDA is held, so it leads the list; ADBE is reached by typing it.
+    fireEvent.change(screen.getByLabelText('Ticker or company'), { target: { value: 'adbe' } });
+    pick();
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '380' } });
+    expect(screen.getByText('Over 80% invested, counting what you hold')).toBeTruthy();
+    expect(screen.queryByText(/practice account/)).toBeNull();
   });
 });
 

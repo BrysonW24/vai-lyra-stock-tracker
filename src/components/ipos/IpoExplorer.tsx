@@ -390,23 +390,23 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           <table className="w-full text-left text-xs" data-ipo-table>
             <thead className="bg-chrome font-mono uppercase text-ink-3">
               <tr>
-                <TableHeading label="Company" help="Company name; SPAC units stay after operating companies." className="px-2 py-2 xl:px-3" />
-                <TableHeading label="IPO Date" help="Scheduled or actual IPO date; missing dates sort last." className="px-2 py-2 xl:px-3" sortKey="ipoDate" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
-                <TableHeading label="Status" help="Upcoming, priced or recently traded status." className="px-2 py-2 xl:px-3" />
-                <TableHeading label="Offer" help="Offer price when known; not a current market price." className="px-2 py-2 xl:px-3" />
-                <TableHeading label="Raised" help="Known proceeds in US dollars; missing figures sort last." className="px-2 py-2 xl:px-3" sortKey="proceedsUsdM" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
-                <TableHeading label="Valuation" help="Known valuation in US dollars; missing figures sort last." className="px-2 py-2 xl:px-3" sortKey="valuationUsdM" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
-                <TableHeading label="Return" help="Since-IPO return when tracked; missing figures sort last." className="px-2 py-2 xl:px-3" sortKey={withReturns.length ? 'returnSinceIpoPct' : undefined} sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
-                <TableHeading label="Revenue" help="Reported revenue, when available." className="hidden px-2 py-2 xl:px-3 xl:table-cell" />
-                <TableHeading label="Growth" help="Reported revenue growth, when available; missing values sort last." className="hidden px-2 py-2 xl:px-3 xl:table-cell" sortKey="revenueGrowthPct" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
-                <TableHeading label="Profit" help="Reported profitability, when known." className="hidden px-2 py-2 xl:px-3 xl:table-cell" />
-                <TableHeading label="Sector" help="Reported company sector." className="hidden px-2 py-2 xl:px-3 xl:table-cell" />
+                <TableHeading label="Company" help="Company name; SPAC units stay after operating companies." className="px-2 py-2 xl:px-2" />
+                <TableHeading label="IPO Date" help="Scheduled or actual IPO date; missing dates sort last." className="px-2 py-2 xl:px-2" sortKey="ipoDate" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Status" help="Upcoming, priced or recently traded status." className="px-2 py-2 xl:px-2" />
+                <TableHeading label="Offer" help="Offer price when known; not a current market price." className="px-2 py-2 xl:px-2" />
+                <TableHeading label="Raised" help="Known proceeds in US dollars; missing figures sort last." className="px-2 py-2 xl:px-2" sortKey="proceedsUsdM" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Valuation" help="Known valuation in US dollars; missing figures sort last." className="px-2 py-2 xl:px-2" sortKey="valuationUsdM" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Return" help="Since-IPO return when tracked; missing figures sort last." className="px-2 py-2 xl:px-2" sortKey={withReturns.length ? 'returnSinceIpoPct' : undefined} sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Revenue" help="Reported revenue, when available." className="hidden px-2 py-2 xl:px-2 xl:table-cell" />
+                <TableHeading label="Growth" help="Reported revenue growth, when available; missing values sort last." className="hidden px-2 py-2 xl:px-2 xl:table-cell" sortKey="revenueGrowthPct" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Profit" help="Reported profitability, when known." className="hidden px-2 py-2 xl:px-2 xl:table-cell" />
+                <TableHeading label="Sector" help="Reported company sector." className="hidden px-2 py-2 xl:px-2 xl:table-cell" />
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {displayRows.map((ipo) => (
                 <tr key={ipo.symbol} className="cursor-pointer font-mono text-ink-title hover:bg-line/30" onClick={() => setSelected(ipo)}>
-                  <td className="px-2 py-2 xl:px-3">
+                  <td className="px-2 py-2 xl:px-2">
                     <div className="flex items-center gap-2">
                       <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
                       <div className="min-w-0">
@@ -417,16 +417,16 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                       </div>
                     </div>
                   </td>
-                  <td className="px-2 py-2 xl:px-3">{ipo.status === 'unconfirmed' ? `Expected ${writtenDay(ipo.ipoDate)}, not confirmed` : writtenDay(ipo.ipoDate)}</td>
-                  <td className="px-2 py-2 xl:px-3"><span className={`rounded-full border px-2 py-0.5 text-xs uppercase tracking-[0.1em] ${ipoStatusClass(ipo.status)}`}>{ipoStatusLabel(ipo.status)}</span></td>
-                  <td className="px-2 py-2 xl:px-3">{offerPriceLabel(ipo, formatCurrency)}</td>
-                  <td className="px-2 py-2 xl:px-3">{billions(ipo.proceedsUsdM)}</td>
-                  <td className="px-3 py-2 font-semibold text-ink">{billions(ipo.valuationUsdM)}</td>
-                  <td className={`px-2 py-2 xl:px-3 ${toneClass(ipo.returnSinceIpoPct ?? 0)}`}>{ipo.returnSinceIpoPct !== undefined ? formatSignedPercent(ipo.returnSinceIpoPct) : '-'}</td>
-                  <td className="hidden px-2 py-2 xl:px-3 xl:table-cell">{ipo.revenueTtmUsdM ? billions(ipo.revenueTtmUsdM) : '-'}</td>
-                  <td className={`hidden px-2 py-2 xl:px-3 xl:table-cell ${toneClass(ipo.revenueGrowthPct ?? 0)}`}>{ipo.revenueGrowthPct !== undefined ? formatPercent(ipo.revenueGrowthPct) : '-'}</td>
-                  <td className={`hidden px-2 py-2 xl:px-3 xl:table-cell ${ipo.profitable ? 'text-positive' : 'text-ink-3'}`}>{ipo.profitable ? '●' : Number.isFinite(ipo.netIncomeUsdM ?? Number.NaN) ? '○' : '-'}</td>
-                  <td className="hidden px-2 py-2 xl:px-3 text-ink-2 xl:table-cell">{ipoCategoryLabel(ipo.category)}</td>
+                  <td className="px-2 py-2 xl:px-2">{ipo.status === 'unconfirmed' ? `Expected ${writtenDay(ipo.ipoDate)}, not confirmed` : writtenDay(ipo.ipoDate)}</td>
+                  <td className="px-2 py-2 xl:px-2"><span className={`rounded-full border px-2 py-0.5 text-xs uppercase tracking-[0.1em] ${ipoStatusClass(ipo.status)}`}>{ipoStatusLabel(ipo.status)}</span></td>
+                  <td className="px-2 py-2 xl:px-2">{offerPriceLabel(ipo, formatCurrency)}</td>
+                  <td className="px-2 py-2 xl:px-2">{billions(ipo.proceedsUsdM)}</td>
+                  <td className="px-2 py-2 font-semibold text-ink">{billions(ipo.valuationUsdM)}</td>
+                  <td className={`px-2 py-2 xl:px-2 ${toneClass(ipo.returnSinceIpoPct ?? 0)}`}>{ipo.returnSinceIpoPct !== undefined ? formatSignedPercent(ipo.returnSinceIpoPct) : '-'}</td>
+                  <td className="hidden px-2 py-2 xl:px-2 xl:table-cell">{ipo.revenueTtmUsdM ? billions(ipo.revenueTtmUsdM) : '-'}</td>
+                  <td className={`hidden px-2 py-2 xl:px-2 xl:table-cell ${toneClass(ipo.revenueGrowthPct ?? 0)}`}>{ipo.revenueGrowthPct !== undefined ? formatPercent(ipo.revenueGrowthPct) : '-'}</td>
+                  <td className={`hidden px-2 py-2 xl:px-2 xl:table-cell ${ipo.profitable ? 'text-positive' : 'text-ink-3'}`}>{ipo.profitable ? '●' : Number.isFinite(ipo.netIncomeUsdM ?? Number.NaN) ? '○' : '-'}</td>
+                  <td className="hidden px-2 py-2 xl:px-2 text-ink-2 xl:table-cell">{ipoCategoryLabel(ipo.category)}</td>
                 </tr>
               ))}
             </tbody>

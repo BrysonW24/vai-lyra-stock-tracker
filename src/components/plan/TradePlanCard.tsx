@@ -87,7 +87,8 @@ const WARNINGS: Record<TradePlanFlag, string> = {
   'stop-missing': 'No stop set. Nothing here limits the loss.',
   'negative-expectancy': 'Past signals lost money on average',
   'cost-exceeds-edge': 'Costs outweigh the average gain',
-  // The engine measures the whole book (what is held plus this plan) against the account, so the words say so.
+  // The engine measures the whole book (the reader's own holdings plus this plan) against the whole account,
+  // signed in or in Solo, so the words say so. The practice account is never counted.
   'portfolio-heat-high': `Over ${MAX_PORTFOLIO_HEAT_PCT}% invested, counting what you hold`,
   'theme-concentration': 'A large share would be in one theme',
   'illiquid-for-size': 'This name can be hard to trade at the stated price',

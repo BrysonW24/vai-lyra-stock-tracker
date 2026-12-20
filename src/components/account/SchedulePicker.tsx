@@ -286,7 +286,7 @@ export function SchedulePicker() {
                 </div>
               ))}
               {/* Someone could expect silence: the scheduled reads are not held (briefings-only skips them instead). */}
-              {fixed ? null : (
+              {fixed || !accounts || loaded.signedOut ? null : (
                 <p className={`${muted} col-span-2`}>
                   Scheduled summaries still arrive in these hours.
                 </p>
@@ -305,9 +305,7 @@ export function SchedulePicker() {
               <p className={muted}>
                 {fixed
                   ? "Quiet hours are kept with your account."
-                  : loaded.signedOut
-                    ? "Nothing is saved while you are signed out."
-                    : loaded.timesFrom === "account" &&
+                  : loaded.timesFrom === "account" &&
                         loaded.quietFrom === "account"
                       ? "Kept with your account."
                       : loaded.quietFrom === "account"

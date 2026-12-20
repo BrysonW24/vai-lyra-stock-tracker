@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fetchAbsSeries } from '../abs';
 import { fetchRbaSeries, parseRbaSeries, withYearChange } from '../rba';
 import { periodLabel } from '../period';
 import { CONTEXT_IDS, CONTEXT_SERIES, ECONOMY_SERIES, economySeriesById } from '../series';
@@ -46,14 +47,50 @@ describe('change over a year from a level column', () => {
   });
 });
 
+describe('ABS context series shown as a change over the year', () => {
+  const sdmx = (rows: Array<[string, number]>) => ({
+    data: {
+      structures: [{ dimensions: { observation: [{ id: 'TIME_PERIOD', values: rows.map(([period]) => ({ id: period })) }] } }],
+      dataSets: [{ observations: Object.fromEntries(rows.map(([, value], i) => [String(i), [value]])) }],
+    },
+  });
+  const answer = (payload: unknown) => async () => ({ ok: true, status: 200, json: async () => payload, text: async () => '' }) as never;
+
+  it('jobs growth is employed persons against the same month a year earlier', async () => {
+    const def = CONTEXT_SERIES.find((s) => s.id === 'jobsGrowth')!;
+    expect(def.source).toMatchObject({ agency: 'ABS', dataflow: 'LF', key: 'M3.3.1599.20.AUS.M', yearChange: true });
+    const got = await fetchAbsSeries(def.source as never, {
+      fetchImpl: answer(sdmx([['2025-09', 14000], ['2025-10', 14100], ['2026-09', 14280], ['2026-10', 14241]])),
+    });
+    expect(got).toEqual([{ period: '2026-09', value: 2 }, { period: '2026-10', value: 1 }]);
+  });
+
+  it('house prices are the mean dwelling price against the same quarter a year earlier, none when a year is missing', async () => {
+    const def = CONTEXT_SERIES.find((s) => s.id === 'housePrices')!;
+    expect(def.source).toMatchObject({ agency: 'ABS', dataflow: 'RES_DWELL_ST', key: '5.AUS.Q', yearChange: true });
+    const got = await fetchAbsSeries(def.source as never, {
+      fetchImpl: answer(sdmx([['2025-Q3', 1050.9], ['2026-Q2', 1089.6], ['2026-Q3', 1050.2]])),
+    });
+    expect(got).toEqual([{ period: '2026-Q3', value: -0.07 }]);
+  });
+
+  it('a series not asked for as a change keeps its published values', async () => {
+    const got = await fetchAbsSeries({ agency: 'ABS', dataflow: 'LF', version: '1.0.0', key: 'M13.3.1599.20.AUS.M', startPeriod: '2025-01' }, {
+      fetchImpl: answer(sdmx([['2025-09', 4.3], ['2026-09', 4.4]])),
+    });
+    expect(got).toEqual([{ period: '2025-09', value: 4.3 }, { period: '2026-09', value: 4.4 }]);
+  });
+});
+
 describe('context tiles', () => {
   it('are separate from the verdict series, and each names a real RBA table', () => {
-    expect(CONTEXT_SERIES.map((s) => s.id)).toEqual(['bondYield10', 'homeLoanRate', 'creditGrowth', 'dollar', 'commodityPrices', 'termsOfTrade', 'currentAccount']);
+    expect(CONTEXT_SERIES.map((s) => s.id)).toEqual(['jobsGrowth', 'housePrices', 'bondYield10', 'homeLoanRate', 'creditGrowth', 'dollar', 'commodityPrices', 'termsOfTrade', 'currentAccount']);
+    const absOnes = ['jobsGrowth', 'housePrices'];
     for (const def of CONTEXT_SERIES) {
-      expect(def.source.agency).toBe('RBA');
+      expect(def.source.agency).toBe(absOnes.includes(def.id) ? 'ABS' : 'RBA');
       expect(ECONOMY_SERIES.some((s) => s.id === def.id)).toBe(false);
       expect(economySeriesById(def.id)).toBe(def);
-      expect(def.sourceUrl).toMatch(/^https:\/\/www\.rba\.gov\.au\//);
+      expect(def.sourceUrl).toMatch(absOnes.includes(def.id) ? /^https:\/\/www\.abs\.gov\.au\// : /^https:\/\/www\.rba\.gov\.au\//);
     }
   });
 
