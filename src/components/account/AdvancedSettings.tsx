@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BookOpen, KeyRound, ListChecks, Lock, Play, RotateCcw, Sparkles } from 'lucide-react';
-import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
+import { BookOpen, Flag, Gift, KeyRound, List, Lock, SlidersHorizontal, Target } from 'lucide-react';
+import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { PageHeader, Sheet, fieldLabelClass, compactFieldClass } from '@/components/ScreenKitForms';
 import { ActRow } from '@/components/account/ActRow';
 import { TOUR_REPLAY_KEY } from '@/components/ProductTour';
@@ -31,7 +31,7 @@ function Lines({ lines }: { lines: string[] }) {
  * lock opens a sheet with the same PIN fields, checks and words it had as a panel; the other rows go
  * where the panel's links went, plus the tour and the release notes from the account menu.
  */
-export function AdvancedSettings() {
+export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
   const soloMode = !isSupabaseConfigured();
   const [lock, setLock] = useState<LockSettings>(DEFAULT_LOCK);
   const [open, setOpen] = useState(false);
@@ -101,6 +101,7 @@ export function AdvancedSettings() {
       <ListCard label="Advanced settings">
         <ActRow
           icon={Lock}
+          group="learn"
           name="Device lock"
           value={lock.enabled ? 'On' : 'Off'}
           second="A light lock for this browser only."
@@ -108,16 +109,18 @@ export function AdvancedSettings() {
           chevron
           onClick={() => setOpen(true)}
         />
-        <PlainRow name="Scan list" href="/settings" icon={ListChecks} chevron />
-        <PlainRow name="Strategy rules" href="/settings/rules" icon={ListChecks} chevron />
+        <PlainRow name="Scan list" value={scanCount ? `${scanCount} ${scanCount === 1 ? 'name' : 'names'}` : undefined} href="/settings" icon={List} group="research" chevron />
+        <PlainRow name="Strategy rules" href="/settings/rules" icon={Target} group="research" chevron />
       </ListCard>
 
       <ListCard title="Help">
         <PlainRow name="How Lyra works" href="/account/how-it-works" icon={BookOpen} group="learn" chevron />
-        <ActRow icon={Play} group="learn" name="Take the tour" href="/" onClick={markTour} chevron />
-        <PlainRow name="Change my setup" href={CHANGE_SETUP_HREF} icon={RotateCcw} group="learn" chevron />
-        <PlainRow name="What's new" value={APP_VERSION} href="/whats-new" icon={Sparkles} group="learn" chevron />
+        <ActRow icon={Flag} group="learn" name="Take the tour" href="/" onClick={markTour} chevron />
+        <PlainRow name="Change my setup" href={CHANGE_SETUP_HREF} icon={SlidersHorizontal} group="learn" chevron />
+        <PlainRow name="What's new" value={APP_VERSION} href="/whats-new" icon={Gift} group="learn" chevron />
       </ListCard>
+
+      <SourceLine words="Research only, not financial advice." />
 
       {lockNote && (
         <p role="status" className="terminal-panel rounded-panel border-positive/40 px-4 py-2 text-xs text-positive">

@@ -131,7 +131,7 @@ describe("Account > Appearance", () => {
 });
 
 describe("the ways in", () => {
-  it("/settings is the Scan list, with a way back, and rows to Strategy rules and Appearance", async () => {
+  it("/settings is the Scan list, with a way back, and rows to Appearance and Stored data", async () => {
     const page = await import("@/app/settings/page");
     render(<>{await page.default()}</>);
     expect(
@@ -144,15 +144,12 @@ describe("the ways in", () => {
     const more = screen.getByRole("region", { name: "More settings" });
     const rows = within(more).getAllByRole("link");
     expect(rows.map((row) => row.getAttribute("href"))).toEqual([
-      "/settings/rules",
       "/account/appearance",
       "/data",
     ]);
     expect(screen.queryByRole("group", { name: "Theme" })).toBeNull();
-    // The rules panel moved to its own screen (account-strategy-rules.html); one row opens it.
-    expect(
-      within(more).getByRole("link", { name: /Strategy rules/ }).getAttribute("href"),
-    ).toBe("/settings/rules");
+    // Strategy rules is reached from Advanced (its own screen), not from here.
+    expect(within(more).queryByRole("link", { name: /Strategy rules/ })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Strategy rules" })).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { Database, Palette, SlidersHorizontal } from "lucide-react";
+import { Database, Palette } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ListCard, PlainRow } from "@/components/ScreenKit";
 import { PageHeader } from "@/components/ScreenKitForms";
@@ -23,14 +23,6 @@ export default async function SettingsPage() {
           data={data}
           navigation={
             <ListCard label="More settings">
-              <PlainRow
-                name="Strategy rules"
-                second="The eight fixed values behind the score"
-                href="/settings/rules"
-                icon={SlidersHorizontal}
-                group="learn"
-                chevron
-              />
               <PlainRow
                 name="Appearance"
                 second="Theme, view and the short menu"

@@ -91,8 +91,8 @@ const SECTION_HEADERS: Record<Exclude<SettingsSection, 'notifications'>, { title
   },
 };
 
-export function AccountSettings({ section }: { section: SettingsSection }) {
-  if (section === 'advanced') return <AdvancedSettings />;
+export function AccountSettings({ section, scanCount }: { section: SettingsSection; scanCount?: number }) {
+  if (section === 'advanced') return <AdvancedSettings scanCount={scanCount} />;
   if (section !== 'notifications') return <PersonalSettings section={section} />;
   const solo = !isSupabaseConfigured();
   return (
