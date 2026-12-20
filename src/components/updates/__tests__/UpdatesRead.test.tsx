@@ -49,6 +49,17 @@ describe('Updates on a phone', () => {
     }
   });
 
+  it('opens the read one sentence a line, and names its writer behind How it works (revision 3)', () => {
+    render(<MarketReadView read={{ ...read, writer: { model: 'llama-3.3-70b', provider: 'groq' } }} available now={close} view={view} />);
+    const opened = screen.getByText("Lyra's read").closest('details')!;
+    const lines = [...opened.querySelectorAll('span.block')].map((line) => line.textContent?.replace(/\s+/g, ' '));
+    expect(lines).toEqual(['Chips led, up 3.4%.', 'Cloud was down 4.3%.', 'Two names changed.']);
+    expect(opened.textContent).toContain('AI-generated');
+    expect(opened.textContent).not.toContain('Written by');
+    const source = screen.getByText(/Daily closes: Yahoo Finance/).closest('details')!;
+    expect(source.textContent).toContain('Written by llama-3.3-70b');
+  });
+
   it('folds changes on a weekend and keeps the prior close through a full exchange holiday', () => {
     const { rerender } = render(<MarketReadView read={read} available now={new Date('2026-12-13T17:00:00Z')} view={view} />);
     expect(screen.getByText('Sun 13 Dec')).toBeTruthy();

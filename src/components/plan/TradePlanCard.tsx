@@ -6,11 +6,11 @@ import { OpeningRow, PageHeader, Sheet, TextField } from '@/components/ScreenKit
 import { TickerLogo } from '@/components/TickerLogo';
 import { companyLine } from '@/lib/group-names';
 import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
-import { priceAsOf } from '@/lib/price-as-of';
+import { barPriceAsOf } from '@/lib/price-as-of';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { buildTradePlan, renderTradePlanText, type TradePlanFlag } from '@/lib/edge/trade-plan';
+import { buildTradePlan, MAX_PORTFOLIO_HEAT_PCT, renderTradePlanText, type TradePlan, type TradePlanFlag } from '@/lib/edge/trade-plan';
 import type { ExpectancyInput } from '@/lib/edge/expectancy';
 import { planProblems } from '@/components/forms/checks';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
@@ -38,6 +38,9 @@ export interface PlanSymbolContext {
   name?: string;
   group?: string;
   lastUpdated?: string;
+  /** The exchange day of the newest price bar, and whether its session has closed. They date the price; lastUpdated can be when it was read. */
+  priceDay?: string | null;
+  priceFinal?: boolean;
   close: number;
   status: string;
   liquidity?: number;
@@ -74,7 +77,9 @@ const WARNINGS: Record<TradePlanFlag, string> = {
   'stop-missing': 'No stop set. Nothing here limits the loss.',
   'negative-expectancy': 'Past signals lost money on average',
   'cost-exceeds-edge': 'Costs outweigh the average gain',
-  'portfolio-heat-high': 'Most of your account would be invested',
+  // The engine measures the book (what it counts plus this plan) against the account, so the words say what
+  // it counts: in Solo, the holdings saved in this browser. Signed in, see warning() below.
+  'portfolio-heat-high': `Over ${MAX_PORTFOLIO_HEAT_PCT}% invested, counting what you hold`,
   'theme-concentration': 'A large share would be in one theme',
   'illiquid-for-size': 'This name can be hard to trade at the stated price',
   'wide-stop': 'A wide stop puts more at risk per share',
@@ -83,6 +88,15 @@ const WARNINGS: Record<TradePlanFlag, string> = {
   'over-concentration': 'Held to your limit for one name',
 };
 const NO_NAMES: readonly string[] = [];
+
+/** Reward to risk, or the half it still needs. A target at or under the entry is no target for a buy. */
+function rewardToRisk(plan: TradePlan): string {
+  if (plan.rMultipleToTarget !== null) return `${plan.rMultipleToTarget} to 1`;
+  const stop = plan.stopPrice !== null;
+  const target = plan.targetPrice !== null && plan.targetPrice > plan.entryPrice;
+  if (!stop && !target) return 'Add a stop and a target';
+  return stop ? 'Add a target' : 'Add a stop';
+}
 
 function planNumber(value: number | string): number {
   if (typeof value === 'number') return value;
@@ -374,12 +388,15 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
     );
   }
 
-  const mark = priceAsOf(ctx?.lastUpdated, symbol);
+  const mark = barPriceAsOf({ stamp: ctx?.lastUpdated, symbol, priceDay: ctx?.priceDay, priceFinal: ctx?.priceFinal });
   const flags = (Object.keys(WARNINGS) as TradePlanFlag[]).filter((flag) => plan.flags.includes(flag));
   const [first, ...rest] = flags;
   const warning = (flag: TradePlanFlag) => flag === 'over-concentration'
     ? `Held to your ${maxPositionPct}% limit`
-    : WARNINGS[flag];
+    // Signed in, what the page counts today is the practice account's positions, not the reader's holdings.
+    : flag === 'portfolio-heat-high' && !soloMode
+      ? `Over ${MAX_PORTFOLIO_HEAT_PCT}% invested, counting your practice account`
+      : WARNINGS[flag];
   const limitsInvalid = Boolean(problems.account || problems.riskPct || problems.maxPositionPct);
   const fits = planReady && plan.shares > 0;
   const shareCount = `${plan.shares} ${plan.shares === 1 ? 'share' : 'shares'}`;
@@ -458,7 +475,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                   {stopLoss !== null && <p className="-mt-2 pb-2 text-right text-xs text-ink-3">{(100 * stopLoss / planNumber(accountSize)).toFixed(1)}% of the account</p>}
                 </li>
                 <li className="border-b border-line">
-                  <Row label="Reward to risk" value={plan.rMultipleToTarget === null ? 'Add a stop and a target' : `${plan.rMultipleToTarget} to 1`} />
+                  <Row label="Reward to risk" value={rewardToRisk(plan)} />
                 </li>
                 <li className="border-b border-line">
                   <details className="group">

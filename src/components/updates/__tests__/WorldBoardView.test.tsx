@@ -77,6 +77,30 @@ describe('WorldBoardView', () => {
     expect(container.textContent).not.toMatch(/UTC/);
   });
 
+  it('counts the tech names at their last close on the closed row, and leads the gauges with the Australian dollar (revision 3)', () => {
+    const snapshot = buildWorldSnapshot(new Map([
+      ['^SOX', bars(series([100, 97]), 'America/New_York')],
+      ['XLK', bars(series([100, 99]), 'America/New_York')],
+      ['IGV', bars(series([100, 102]), 'America/New_York')],
+      ['AUDUSD=X', bars([...Array.from({ length: 69 }, () => 0.65), 0.6526], 'Europe/London')],
+    ]), NOW);
+    render(<WorldBoardView snapshot={snapshot} />);
+    expect(screen.getByText('2 of 3 tech names down')).toBeTruthy();
+    const gauges = card('Rates, currencies, commodities').querySelector('summary')!;
+    expect(gauges.textContent).toContain('AUD/USD 0.6526');
+    expect(gauges.textContent).toContain('+0.4%');
+    expect(screen.queryByText('Macro')).toBeNull();
+  });
+
+  it('leaves the closed row without a line when the tech names are evenly split', () => {
+    const snapshot = buildWorldSnapshot(new Map([
+      ['^SOX', bars(series([100, 97]), 'America/New_York')],
+      ['IGV', bars(series([100, 102]), 'America/New_York')],
+    ]), NOW);
+    render(<WorldBoardView snapshot={snapshot} />);
+    expect(screen.queryByText(/tech names/)).toBeNull();
+  });
+
   it('renders nothing when the board could not be read', () => {
     const { container } = render(<WorldBoardView snapshot={null} />);
     expect(container.innerHTML).toBe('');
