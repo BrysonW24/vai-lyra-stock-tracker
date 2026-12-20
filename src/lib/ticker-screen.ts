@@ -196,13 +196,14 @@ export function scoreRead(signal: ScoreInputs, solo = false): string[] {
   return out.filter(Boolean);
 }
 
-/** The engine's trend state (derived_features.trend_state) in words, with its tone. */
+/** The engine's trend state (derived_features.trend_state) as one word, in the render's style
+ * (Lyra-comms ruling, 20 Dec 2026), with its tone. */
 const TREND_WORD: Record<TrendState, { word: string; tone: 'up' | 'down' | 'flat' }> = {
-  short_term_recovery: { word: 'Short-term recovery', tone: 'up' },
-  above_long_trend: { word: 'Above long trend', tone: 'up' },
-  near_long_trend: { word: 'Near long trend', tone: 'flat' },
-  below_long_trend: { word: 'Below long trend', tone: 'down' },
-  broken_trend: { word: 'Broken', tone: 'down' },
+  short_term_recovery: { word: 'Recovering', tone: 'up' },
+  above_long_trend: { word: 'Strong', tone: 'up' },
+  near_long_trend: { word: 'Near average', tone: 'flat' },
+  below_long_trend: { word: 'Weak', tone: 'down' },
+  broken_trend: { word: 'Very weak', tone: 'down' },
 };
 
 export interface ScoreDriver {

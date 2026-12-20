@@ -59,11 +59,11 @@ describe('the engine\'s own read and trend state, where the row carries them', (
   });
 
   it.each([
-    ['short_term_recovery', 'Short-term recovery', 'up'],
-    ['above_long_trend', 'Above long trend', 'up'],
-    ['near_long_trend', 'Near long trend', 'flat'],
-    ['below_long_trend', 'Below long trend', 'down'],
-    ['broken_trend', 'Broken', 'down'],
+    ['short_term_recovery', 'Recovering', 'up'],
+    ['above_long_trend', 'Strong', 'up'],
+    ['near_long_trend', 'Near average', 'flat'],
+    ['below_long_trend', 'Weak', 'down'],
+    ['broken_trend', 'Very weak', 'down'],
   ] as const)('names the trend state %s as "%s"', (trendState, word, tone) => {
     const trend = scoreDrivers({ ...nvda, trendState })[3]!;
     expect([trend.name, trend.value, trend.tone]).toEqual(['Trend', word, tone]);
