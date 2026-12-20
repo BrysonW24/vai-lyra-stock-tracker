@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ActRow } from '@/components/account/ActRow';
 import { MemoryPanel } from '@/components/account/MemoryPanel';
-import { chosenProfileCurrency, loadProfile } from '@/lib/account';
 import { readMemory, type Memory } from '@/lib/knows/memory';
 import { Action as KitAction, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { clearOnDevice, deviceAiSection, deviceSections } from '@/lib/knows/device';
@@ -52,8 +51,13 @@ function summaryOf(section: KnowsSection): string {
       const kept = Boolean(section.actions?.some((action) => action.item === 'noticed')) || Boolean(value('Company sizes you ticked'));
       return kept ? 'Kept' : 'Nothing yet';
     }
-    case 'records':
-      return none ? 'Nothing else' : `${section.facts.length} kept`;
+    case 'records': {
+      // Never a count: kinds are not records, and a failed read is not a record. A failed read of one kind
+      // says "data unavailable" in its fact.
+      const failed = section.facts.some((fact) => fact.value === 'data unavailable');
+      const kept = section.facts.some((fact) => fact.value !== 'data unavailable');
+      return kept ? 'Kept' : failed ? 'Data unavailable' : 'Nothing yet';
+    }
     case 'ai':
       return none ? 'None saved' : 'Saved';
     default:
@@ -76,6 +80,14 @@ async function readSections(accounts: boolean): Promise<Loaded> {
   }
 }
 
+/** The words on the Name and currency row, from the setup answers (the account's when signed in). */
+function nameAndCurrency(sections: KnowsSection[]): string {
+  const setup = sections.find((section) => section.id === 'setup');
+  if (!setup || setup.state === 'unavailable') return 'Data unavailable';
+  const pick = (label: string) => setup.facts.find((fact) => fact.label === label)?.value;
+  return [pick('Name'), pick('Currency')].filter(Boolean).join(', ') || 'Not set yet';
+}
+
 /** What the Facts row says: how many are kept, or why none are. */
 function factsSummary(signedIn: boolean, solo: boolean, memory: Memory | null): string | undefined {
   if (!signedIn) return solo ? 'Needs an account' : 'Sign in to see';
@@ -92,7 +104,6 @@ export function KnowsView() {
   const [openId, setOpenId] = useState<KnowsSection['id'] | null>(null);
   const [sheet, setSheet] = useState<'facts' | null>(null);
   const [memory, setMemory] = useState<Memory | null>(null);
-  const [who, setWho] = useState<{ name: string; currency: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ item: ClearItem; ok: boolean } | null>(null);
 
@@ -102,10 +113,6 @@ export function KnowsView() {
     void load();
   }, [load]);
 
-  // The name and currency are this browser's profile, read after mount so the page draws the same on the server.
-  useEffect(() => {
-    setWho({ name: loadProfile().displayName.trim(), currency: chosenProfileCurrency() });
-  }, []);
   const signedInNow = loaded?.status === 'ready' && loaded.signedIn;
   useEffect(() => {
     if (signedInNow) void readMemory().then(setMemory);
@@ -183,11 +190,14 @@ export function KnowsView() {
               }
             />
           ))}
-          <ActRow
-            name="Name and currency"
-            value={who ? ([who.name, who.currency].filter(Boolean).join(', ') || 'Not set yet') : undefined}
-            after={<div className="pb-1"><Link href="/account/profile" className={linkClass}>Edit</Link></div>}
-          />
+          {/* The name and currency the setup answers hold: the account's own when signed in. A plain row, not a button. */}
+          <li className="border-b border-line last:border-b-0">
+            <div className="flex min-h-[52px] items-center justify-between gap-3 py-2">
+              <span className="text-body font-medium text-ink">Name and currency</span>
+              <span className="min-w-0 break-words text-right text-sub text-ink-3">{nameAndCurrency(loaded.sections)}</span>
+            </div>
+            <div className="pb-1"><Link href="/account/profile" className={linkClass}>Edit</Link></div>
+          </li>
           <ActRow name="Facts you told Lyra" value={factsSummary(loaded.signedIn, !accounts, memory)} chevron onClick={() => setSheet('facts')} />
         </ListCard>
       )}
@@ -215,6 +225,10 @@ export function KnowsView() {
                       </li>
                     ))
                   )}
+                  {/* A link the list does not draw is here, one tap deeper. */}
+                  {section.links.filter((link) => !LIST_LINK[link.label] && link.href !== '/account/profile').map((link) => (
+                    <PlainRow key={link.href} name={link.label} href={link.href} chevron />
+                  ))}
                   {section.actions?.map((action: Action) => (
                     <ActRow
                       key={action.item}

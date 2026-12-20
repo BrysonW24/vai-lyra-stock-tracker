@@ -40,10 +40,10 @@ describe('What Lyra knows layout', () => {
   it('shows the real name and currency as a row with its Edit link', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
-    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam', baseCurrency: 'AUD', baseCurrencyChosen: true }));
+    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam', baseCurrency: 'USD', baseCurrencyChosen: true }));
     render(<KnowsView />);
     const rows = await screen.findByRole('region', { name: 'What Lyra holds' });
-    await vi.waitFor(() => expect(rows.textContent).toContain('Sam, AUD'));
+    await vi.waitFor(() => expect(rows.textContent).toContain('Sam, USD'));
     expect(within(rows).getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/account/profile');
   });
 
@@ -109,5 +109,53 @@ describe('What Lyra knows, signed in', () => {
     })));
     await open();
     await vi.waitFor(() => expect(rowOf()).toContain('Kept'));
+  });
+
+  const sectionsFetch = (sections: object[]) => vi.fn(async (url: string) =>
+    String(url).includes('/api/account/knows') ? Response.json({ ok: true, sections }) : Response.json({ ok: true, facts: [] }));
+  const section = (id: string, title: string, facts: { label: string; value: string }[], extra: object = {}) =>
+    ({ id, title, home: 'account', state: 'ok', empty: '', links: [], facts, actions: [], ...extra });
+  const rowText = async (name: RegExp) => (await screen.findByRole('button', { name })).textContent ?? '';
+
+  it('takes Name and currency from the account, not this browser, and draws it as a plain row with Edit', async () => {
+    vi.stubGlobal('fetch', sectionsFetch([section('setup', 'Setup answers', [{ label: 'Name', value: 'Sam' }, { label: 'Currency', value: 'GBP' }])]));
+    await open();
+    const rows = await screen.findByRole('region', { name: 'What Lyra holds' });
+    await vi.waitFor(() => expect(rows.textContent).toContain('Sam, GBP'));
+    expect(within(rows).queryByRole('button', { name: /Name and currency/ })).toBeNull();
+    expect(within(rows).getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/account/profile');
+  });
+
+  it('draws the links the list does not, in the row\'s sheet', async () => {
+    vi.stubGlobal('fetch', sectionsFetch([
+      section('noticed', 'What Lyra noticed', [{ label: 'Keeping what you open and ask', value: 'on' }], { links: [{ href: '/twin', label: 'What it adds up to' }] }),
+      section('records', 'Also kept about you', [{ label: 'Findings', value: '2 kept, shown on Findings' }], { links: [{ href: '/findings', label: 'Findings' }] }),
+    ]));
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: /What Lyra noticed/ }));
+    expect(within(await screen.findByRole('dialog')).getByRole('link', { name: 'What it adds up to' }).getAttribute('href')).toBe('/twin');
+    cleanup();
+    vi.stubGlobal('fetch', sectionsFetch([section('records', 'Also kept about you', [{ label: 'Findings', value: '2 kept, shown on Findings' }], { links: [{ href: '/findings', label: 'Findings' }] })]));
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: /Also kept about you/ }));
+    expect(within(await screen.findByRole('dialog')).getByRole('link', { name: 'Findings' }).getAttribute('href')).toBe('/findings');
+  });
+
+  it.each([
+    ['Kept', [{ label: 'Findings', value: '2 kept, shown on Findings' }, { label: 'Telegram circle', value: 'data unavailable' }]],
+    ['Data unavailable', [{ label: 'Telegram circle', value: 'data unavailable' }]],
+    ['Nothing yet', []],
+  ])('says %s for Also kept about you, never a count', async (word, facts) => {
+    vi.stubGlobal('fetch', sectionsFetch([section('records', 'Also kept about you', facts)]));
+    await open();
+    const text = await rowText(/Also kept about you/);
+    expect(text).toContain(word);
+    expect(text).not.toMatch(/\d+ kept/);
+  });
+
+  it('reads Kept for What Lyra noticed when only company sizes are ticked', async () => {
+    vi.stubGlobal('fetch', sectionsFetch([section('noticed', 'What Lyra noticed', [{ label: 'Company sizes you ticked', value: 'Large' }, { label: 'Keeping what you open and ask', value: 'off' }])]));
+    await open();
+    expect(await rowText(/What Lyra noticed/)).toContain('Kept');
   });
 });
