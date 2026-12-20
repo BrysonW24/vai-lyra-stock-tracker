@@ -479,6 +479,110 @@ function LessonHead({ label, line }: { label: string; line: string }) {
   );
 }
 
+/** learn-home.html's journey line: four curves, drawn once when motion is allowed. */
+const JOURNEY_PATH = 'M30 40 C90 0 110 80 160 40 S250 10 281 50 C300 90 200 120 160 110 S60 90 40 120';
+/** The same line as its four curves, start, two controls and end, to place the lessons along it. */
+const JOURNEY_CURVES: [number, number][][] = [
+  [[30, 40], [90, 0], [110, 80], [160, 40]],
+  [[160, 40], [210, 0], [250, 10], [281, 50]],
+  [[281, 50], [300, 90], [200, 120], [160, 110]],
+  [[160, 110], [120, 100], [60, 90], [40, 120]],
+];
+const SPOKEN = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const spoken = (n: number) => (n >= 0 && n < SPOKEN.length ? SPOKEN[n] : String(n));
+
+/** Where each lesson sits on the line: evenly by curve, so five lessons land where the render puts them. */
+export function journeyPoints(count: number): [number, number][] {
+  if (count <= 1) return [[155, 75]];
+  return Array.from({ length: count }, (_, k) => {
+    const along = (4 * k) / (count - 1);
+    const curve = JOURNEY_CURVES[Math.min(3, Math.floor(along))];
+    const t = along - Math.min(3, Math.floor(along));
+    const u = 1 - t;
+    const at = (axis: 0 | 1) => u * u * u * curve[0][axis] + 3 * u * u * t * curve[1][axis] + 3 * u * t * t * curve[2][axis] + t * t * t * curve[3][axis];
+    return [Math.round(at(0) * 10) / 10, Math.round(at(1) * 10) / 10];
+  });
+}
+
+/** The journey in words, for a screen reader: "Managing emotions: two lessons done, lesson three is next, two to come". */
+export function journeyLabel(track: string, lessons: { done: boolean }[], current: number): string {
+  const done = lessons.filter((l) => l.done).length;
+  if (current < 0) return `${track}: all ${spoken(lessons.length)} lessons done`;
+  const toCome = lessons.filter((l, i) => !l.done && i !== current).length;
+  const said = [
+    done > 0 ? `${spoken(done)} ${done === 1 ? 'lesson' : 'lessons'} done` : '',
+    `lesson ${spoken(current + 1)} is next`,
+    toCome > 0 ? `${spoken(toCome)} to come` : 'the last one',
+  ];
+  return `${track}: ${said.filter(Boolean).join(', ')}`;
+}
+
+/**
+ * The Today card's picture (learn-home.html): one node per lesson of the open track along a drawn
+ * line. Done is a green tick, the current lesson is blue with its number and a gentle pulse, the rest
+ * are white with their number, and the next lesson is named beside its node. Under reduced motion it
+ * is a still frame: the line already drawn, no pulse. `current` defaults to the first lesson not done.
+ */
+export function LessonJourney({ track, lessons, current }: { track: string; lessons: { name: string; done: boolean }[]; current?: number }) {
+  const next = current ?? lessons.findIndex((l) => !l.done);
+  const points = journeyPoints(lessons.length);
+  const here = next >= 0 ? points[next] : undefined;
+  const nameAt: { x: number; y: number; anchor: 'start' | 'middle' | 'end' } | undefined = here
+    ? {
+        x: here[0] >= 220 ? Math.min(here[0] + 22, 309) : here[0] <= 90 ? Math.max(here[0] - 22, 2) : here[0],
+        y: here[1] + 42 <= 146 ? here[1] + 42 : here[1] - 28,
+        anchor: here[0] >= 220 ? 'end' : here[0] <= 90 ? 'start' : 'middle',
+      }
+    : undefined;
+  return (
+    <svg viewBox="0 0 311 150" role="img" aria-label={journeyLabel(track, lessons, next)} className="block h-[150px] w-full">
+      {lessons.length > 1 ? (
+        <path
+          d={JOURNEY_PATH}
+          className="fill-none stroke-line-strong motion-safe:animate-journey-draw motion-safe:[stroke-dasharray:700]"
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : null}
+      {points.map(([x, y], i) => {
+        if (lessons[i].done) {
+          return (
+            <g key={i} data-node="done">
+              <circle cx={x} cy={y} r={17} className="fill-positive-tint stroke-positive" strokeWidth={2} />
+              <path d={`M${x - 6} ${y}l4 4 8-9`} className="fill-none stroke-positive" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+          );
+        }
+        if (i === next) {
+          return (
+            <g key={i} data-node="current">
+              <circle cx={x} cy={y} r={22} className="fill-blue-tint [transform-box:fill-box] [transform-origin:center] motion-safe:animate-journey-pulse" />
+              <circle cx={x} cy={y} r={17} className="fill-blue" />
+              <text x={x} y={y + 5} textAnchor="middle" className="fill-white text-[14px] font-semibold">
+                {i + 1}
+              </text>
+            </g>
+          );
+        }
+        return (
+          <g key={i} data-node="to-come">
+            <circle cx={x} cy={y} r={17} className="fill-panel stroke-line-strong" strokeWidth={2} />
+            <text x={x} y={y + 5} textAnchor="middle" className="fill-ink-2 text-[14px] font-semibold">
+              {i + 1}
+            </text>
+          </g>
+        );
+      })}
+      {nameAt && next >= 0 ? (
+        <text x={nameAt.x} y={nameAt.y} textAnchor={nameAt.anchor} className="fill-ink-2 text-[12px] font-semibold">
+          {`${next + 1} ${lessons[next].name}`}
+        </text>
+      ) : null}
+    </svg>
+  );
+}
+
 /**
  * One card of a lesson, as learn-lesson.html draws it: a small label, one big line, an optional
  * picture, then up to three short lines at 16px. A question card passes its answers as `children`
