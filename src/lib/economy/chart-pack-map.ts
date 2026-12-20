@@ -121,7 +121,7 @@ export const CHART_PACK: PackSection[] = [
       { title: "Capital Ratios", shows: "Capital per unit of output and per worker", cited: "ABS; RBA", private: false, drawn: [], part: false },
       { title: "Unit Labour Costs Growth", shows: "Labour cost per unit, productivity, earnings per hour", cited: "ABS; RBA", private: false, drawn: ['productivity'], part: true, note: "Lyra does not hold unit labour costs, so it draws output per hour worked, a related measure." },
       { title: "Employment and Participation Rates", shows: "Share of people in work or looking", cited: "ABS", private: false, drawn: ['participation'], part: true },
-      { title: "Employment and Hours Worked", shows: "Jobs, total hours, average hours", cited: "ABS; RBA", private: false, drawn: ['hoursWorked'], part: true },
+      { title: "Employment and Hours Worked", shows: "Jobs, total hours, average hours", cited: "ABS; RBA", private: false, drawn: ['jobsGrowth', 'hoursWorked'], part: true },
       { title: "Labour Underutilisation Rates", shows: "Unemployment plus underemployment", cited: "ABS", private: false, drawn: ['unemployment', 'underemployment'], part: false, note: "Lyra draws unemployment and underemployment as two lines where the RBA adds them into one rate." },
       { title: "Job Vacancies and Advertisements", shows: "Open jobs as a share of the workforce", cited: "ABS; Jobs and Skills Australia; RBA", private: false, drawn: [], part: false },
     ],

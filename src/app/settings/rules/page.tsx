@@ -32,7 +32,7 @@ export default async function StrategyRulesPage() {
           <PlainRow name="Moving averages" value="20 / 50 / 200" />
           <PlainRow name="Volume minimum" value="0.8x" />
         </ListCard>
-        <SourceLine words="Fixed rules, the same for everyone." href={howItWorks("score")} />
+        <SourceLine words="Fixed rules, the same for everyone." href={howItWorks("score")} linkLabel="How the score works" />
       </div>
     </AppShell>
   );

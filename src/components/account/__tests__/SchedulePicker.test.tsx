@@ -79,3 +79,14 @@ it('displays the private Telegram schedule and only writes Sydney quiet hours', 
   expect(updates[0]).toContain('/api/notifications');
   expect(updates[0]).toContain('Australia/Sydney');
 });
+
+it('with an account, says scheduled summaries still arrive in the quiet hours', async () => {
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'test-anon-key');
+  vi.stubGlobal('fetch', async () => Response.json({
+    ok: true, briefingsOnly: false,
+    preferences: { quietHoursEnabled: true, quietStart: '22:00', quietEnd: '07:00', timezone: 'Australia/Sydney' },
+  }));
+  render(<SchedulePicker />);
+  expect(await screen.findByText('Scheduled summaries still arrive in these hours.')).toBeTruthy();
+});
