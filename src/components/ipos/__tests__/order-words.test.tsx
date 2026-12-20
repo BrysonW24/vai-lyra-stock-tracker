@@ -14,12 +14,13 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 afterEach(cleanup);
 
 describe('IPO list order words', () => {
-  it('names the open tab on a phone and says what always comes last', () => {
+  it('names the open tab on a phone and says what always comes last, in the Sort sheet', () => {
     const { container } = render(<IpoExplorer ipos={getIpos()} source="live" updatedAt={null} />);
-    const phone = container.querySelector('span.md\\:hidden');
-    expect(phone?.textContent).toBe('Newest first. Missing figures and blank-cheque companies come last.');
+    // The render's list has no method line over it: the words are one tap deeper, where the order is chosen.
+    fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
+    expect(container.querySelector('[data-order-words]')?.textContent).toBe('Newest first. Missing figures and blank-cheque companies come last.');
     fireEvent.click(screen.getByRole('radio', { name: 'Upcoming' }));
-    expect(container.querySelector('span.md\\:hidden')?.textContent).toBe('Soonest first. Missing figures and blank-cheque companies come last.');
+    expect(container.querySelector('[data-order-words]')?.textContent).toBe('Soonest first. Missing figures and blank-cheque companies come last.');
   });
   it('names the order per column on the table', () => {
     const { container } = render(<IpoExplorer ipos={getIpos()} source="live" updatedAt={null} />);

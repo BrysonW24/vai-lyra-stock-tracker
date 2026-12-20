@@ -5,14 +5,9 @@ import Link from 'next/link';
 import { Atom, Banknote, Bot, BrainCircuit, CalendarClock, CircleAlert, Cpu, Gem, Network, Orbit, Rocket, RotateCw, Shield, ShieldCheck, Sun, Zap, type LucideIcon } from 'lucide-react';
 import { Action, ICON, IconTile, ListCard, Notice, ScoreChip } from '@/components/ScreenKit';
 import { Chips, PageHeader } from '@/components/ScreenKitForms';
-import { MATURITY_TONE, capitalEventSource, capitalEventWords, getThemeCompanies, type Theme, type CapitalEvent } from '@/lib/world-radar';
+import { MATURITY_TONE, capitalAmount, capitalEventSource, capitalEventWords, getThemeCompanies, type Theme, type CapitalEvent } from '@/lib/world-radar';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { writtenDay } from '@/lib/local-day';
-
-// Set both precision bounds so Node and browsers agree on whole amounts.
-const capitalAmount = new Intl.NumberFormat('en-US', {
-  style: 'currency', currency: 'USD', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1,
-});
 
 const ICONS: Record<string, LucideIcon> = {
   'agi-infrastructure': BrainCircuit, 'space-economy': Rocket, 'power-grid': Zap,
@@ -92,7 +87,7 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
         </div>
         <ListCard title="Newest capital news">
           {newest.map((event) => {
-            const amount = typeof event.amountUsdM === 'number' ? `US${capitalAmount.format(event.amountUsdM * 1_000_000)}` : null;
+            const amount = capitalAmount(event.amountUsdM);
             const words = capitalEventWords(event);
             return (
               <li key={event.id} className="border-b border-line last:border-0">

@@ -127,8 +127,8 @@ export function OfferCard({
           {icon}
         </span>
         <div className="min-w-0 flex-1">
-          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] text-ink'}>{title}</p>
-          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : ''}`}>{line}</p>
+          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] leading-[1.4] text-ink'}>{title}</p>
+          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : 'leading-[1.4]'}`}>{line}</p>
         </div>
         {onDismiss ? (
           <button
@@ -178,7 +178,9 @@ type StatusLink = { label: string; row?: boolean } & ({ href: string; onClick?: 
 
 const STATUS_LINK = 'inline-flex min-h-11 items-center text-body font-semibold text-blue-info hover:underline';
 const STATUS_ROW = 'flex min-h-[52px] items-center gap-[12px] border-t border-line px-[16px] first:border-t-0';
-const STATUS_ROW_LINK = 'flex min-h-[52px] w-full items-center gap-[12px] px-[16px] text-left transition hover:bg-well';
+// Always the card's last row, so its hover is rounded to the card's foot: the 14px corner less the
+// 1px border. Rounded, not clipped, so the focus ring still shows.
+const STATUS_ROW_LINK = 'flex min-h-[52px] w-full items-center gap-[12px] rounded-b-[13px] px-[16px] text-left transition hover:bg-panel';
 
 /**
  * What is on: the brand's icon with a title and one line, then rows with their value ("On"), lines
@@ -214,8 +216,8 @@ export function StatusCard({
           {icon}
         </span>
         <div className="min-w-0 flex-1">
-          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] text-ink'}>{title}</p>
-          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : ''}`}>{line}</p>
+          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] leading-[1.4] text-ink'}>{title}</p>
+          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : 'leading-[1.4]'}`}>{line}</p>
         </div>
       </div>
       {listed ? (
@@ -524,8 +526,15 @@ const SPOKEN = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'ei
 const spoken = (n: number) => (n >= 0 && n < SPOKEN.length ? SPOKEN[n] : String(n));
 
 /** Where each lesson sits on the line: evenly by curve, so five lessons land where the render puts them. */
+/**
+ * The node numbers' size inside the picture, which is drawn 311 wide and scales with its card: 14 as
+ * drawn at 375 and wider, 15 under 375 so a number still paints at 12px or more at 320 (15 x 0.82).
+ */
+const JOURNEY_NUMBER = 'text-[14px] font-semibold max-[374px]:text-[15px]';
+
 export function journeyPoints(count: number): [number, number][] {
-  if (count <= 1) return [[155, 75]];
+  if (count <= 0) return [];
+  if (count === 1) return [[155, 75]];
   return Array.from({ length: count }, (_, k) => {
     const along = (4 * k) / (count - 1);
     const curve = JOURNEY_CURVES[Math.min(3, Math.floor(along))];
@@ -556,6 +565,8 @@ export function journeyLabel(track: string, lessons: { done: boolean }[], curren
  * is a still frame: the line already drawn, no pulse. `current` defaults to the first lesson not done.
  */
 export function LessonJourney({ track, lessons, current }: { track: string; lessons: { name: string; done: boolean }[]; current?: number }) {
+  // A track with no lessons yet has no journey to draw.
+  if (lessons.length === 0) return null;
   const next = current ?? lessons.findIndex((l) => !l.done);
   const points = journeyPoints(lessons.length);
   const here = next >= 0 ? points[next] : undefined;
@@ -566,7 +577,7 @@ export function LessonJourney({ track, lessons, current }: { track: string; less
         anchor: here[0] >= 220 ? 'end' : here[0] <= 90 ? 'start' : 'middle',
       }
     : undefined;
-  return (
+  const picture = (
     <svg viewBox="0 0 311 150" role="img" aria-label={journeyLabel(track, lessons, next)} className="block h-[150px] w-full">
       {lessons.length > 1 ? (
         <path
@@ -591,7 +602,7 @@ export function LessonJourney({ track, lessons, current }: { track: string; less
             <g key={i} data-node="current">
               <circle cx={x} cy={y} r={22} className="fill-blue-tint [transform-box:fill-box] [transform-origin:center] motion-safe:animate-journey-pulse" />
               <circle cx={x} cy={y} r={17} className="fill-blue" />
-              <text x={x} y={y + 5} textAnchor="middle" className="fill-white text-[14px] font-semibold">
+              <text x={x} y={y + 5} textAnchor="middle" className={`fill-white ${JOURNEY_NUMBER}`}>
                 {i + 1}
               </text>
             </g>
@@ -600,18 +611,27 @@ export function LessonJourney({ track, lessons, current }: { track: string; less
         return (
           <g key={i} data-node="to-come">
             <circle cx={x} cy={y} r={17} className="fill-panel stroke-line-strong" strokeWidth={2} />
-            <text x={x} y={y + 5} textAnchor="middle" className="fill-ink-2 text-[14px] font-semibold">
+            <text x={x} y={y + 5} textAnchor="middle" className={`fill-ink-2 ${JOURNEY_NUMBER}`}>
               {i + 1}
             </text>
           </g>
         );
       })}
       {nameAt && next >= 0 ? (
-        <text x={nameAt.x} y={nameAt.y} textAnchor={nameAt.anchor} className="fill-ink-2 text-[12px] font-semibold">
+        <text x={nameAt.x} y={nameAt.y} textAnchor={nameAt.anchor} className="fill-ink-2 text-[12px] font-semibold max-[374px]:hidden">
           {`${next + 1} ${lessons[next].name}`}
         </text>
       ) : null}
     </svg>
+  );
+  if (next < 0) return picture;
+  return (
+    <div>
+      {picture}
+      {/* Under 375 the picture shrinks (to about 0.82 at 320), so the next lesson's name leaves it for
+          a line of its own at a true 12px. */}
+      <p className="hidden text-center text-small font-semibold text-ink-2 max-[374px]:block">{`${next + 1} ${lessons[next].name}`}</p>
+    </div>
   );
 }
 

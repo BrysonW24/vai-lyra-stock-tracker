@@ -3,12 +3,13 @@
  * The kit pieces for Learn home and a track (learn-home.html, Lyra-marketing's ask of 20 Dec): a row
  * with a progress bar under its second line (L1), a row ending in a tag (L2), a round number tile
  * (L3) and the Today card's journey picture (L4). With them, the bar for pages outside the app shell
- * (B1) and a Back that returns to the previous Lyra page or else to a given page (B2).
+ * (B1) and a Back that returns to the previous Lyra page or else to a given page (B2). Then, from
+ * learn-live-trading.html: the figure's sub line (K1) and the muted tag (K2).
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GraduationCap } from 'lucide-react';
-import { BrandBar, PlainRow } from '@/components/ScreenKit';
+import { BrandBar, HeadlineFigure, PlainRow, Tag } from '@/components/ScreenKit';
 import { journeyLabel, journeyPoints, LessonJourney } from '@/components/ScreenKitCards';
 import { cameFromLyra, PageHeader } from '@/components/ScreenKitForms';
 
@@ -128,6 +129,28 @@ describe('LessonJourney (L4)', () => {
     const { container } = render(<LessonJourney track="Lyra itself" lessons={EMOTIONS.map((l) => ({ ...l, done: true }))} />);
     expect(container.querySelector('[data-node="current"]')).toBeNull();
     expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Lyra itself: all five lessons done');
+    expect(container.querySelector('p')).toBeNull();
+  });
+
+  it('keeps its words at 12px or more under 375, where the picture shrinks (0.82 at 320)', () => {
+    const { container } = render(<LessonJourney track="Managing emotions" lessons={EMOTIONS} />);
+    // The node numbers: 14 as drawn, 15 under 375 (15 x 0.82 = 12.3 at 320).
+    const numbers = [...container.querySelectorAll('[data-node] text')];
+    expect(numbers).toHaveLength(3);
+    for (const n of numbers) expect(n.getAttribute('class')).toContain('text-[14px] font-semibold max-[374px]:text-[15px]');
+    // The next lesson's name: in the picture from 375, on its own 12px line under it below 375.
+    const inPicture = [...container.querySelectorAll('text')].find((t) => t.textContent === '3 Revenge trades');
+    expect(inPicture?.getAttribute('class')).toContain('max-[374px]:hidden');
+    const line = container.querySelector('svg + p');
+    expect(line?.textContent).toBe('3 Revenge trades');
+    expect(line?.className).toBe('hidden text-center text-small font-semibold text-ink-2 max-[374px]:block');
+  });
+
+  it('draws nothing for a track with no lessons yet', () => {
+    expect(journeyPoints(0)).toEqual([]);
+    expect(journeyPoints(1)).toEqual([[155, 75]]);
+    const { container } = render(<LessonJourney track="Coming soon" lessons={[]} />);
+    expect(container.innerHTML).toBe('');
   });
 });
 
@@ -179,10 +202,37 @@ describe('Back to the previous Lyra page, or to a given page (B2)', () => {
     expect(router.back).not.toHaveBeenCalled();
   });
 
+  it('does not count a change of query alone as moving inside the app', () => {
+    // Onboarding's ?beat= replaces the address without adding a page, so Back must not leave Lyra.
+    window.history.pushState(null, '', '/onboarding?beat=capital');
+    navigatedFrom('http://localhost:3000/onboarding');
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue('https://t.me/');
+    expect(cameFromLyra()).toBe(false);
+    render(<PageHeader title="Your money" backFallback="/" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(router.push).toHaveBeenCalledWith('/');
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
   it('counts a full load from another Lyra page as coming from Lyra', () => {
     window.history.pushState(null, '', '/privacy');
     navigatedFrom(window.location.href);
     vi.spyOn(document, 'referrer', 'get').mockReturnValue(`${window.location.origin}/support`);
     expect(cameFromLyra()).toBe(true);
+  });
+});
+
+describe('Live trading pieces (learn-live-trading.html)', () => {
+  it('says what the figure means under it, 16px at 600 in ink-2, untoned (K1)', () => {
+    render(<HeadlineFigure label="Live trading" value="Off" sub="0 of 7 gates met" note="Example note" />);
+    const sub = screen.getByText('0 of 7 gates met');
+    expect(sub.className).toBe('mt-[2px] block text-body font-semibold text-ink-2');
+    expect(sub.previousElementSibling?.textContent).toBe('Off');
+    expect(sub.nextElementSibling?.textContent).toBe('Example note');
+  });
+
+  it('has a muted tag in the well, as the renders draw Not met, Inactive and Sample (K2)', () => {
+    render(<Tag kind="muted">Not met</Tag>);
+    expect(screen.getByText('Not met').className).toContain('bg-well text-ink-2');
   });
 });
