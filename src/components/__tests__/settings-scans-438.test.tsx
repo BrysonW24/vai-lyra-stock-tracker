@@ -4,7 +4,7 @@
  * headed "What Lyra scans", says in one line how many names are scanned and how many are paused,
  * and keeps the list behind one fold with a 44px summary.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -21,7 +21,7 @@ describe('What Lyra scans, on an account (row 438)', () => {
   it('says how many names are scanned, and keeps the list behind one fold', () => {
     const data = account();
     const { container } = render(<SettingsPanel data={data} />);
-    expect(screen.getByRole('heading', { level: 2, name: 'What Lyra scans' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Scan list' })).toBeTruthy();
     expect(container.querySelector('[data-scan-summary]')?.textContent).toBe(`Lyra scans ${data.tickers.length} names.`);
     // Rows, not a table (account-scan-list.html): the first few, then one button for the rest.
     expect(container.querySelectorAll('li[data-name]')).toHaveLength(5);
@@ -49,7 +49,7 @@ describe('a list that could not be read', () => {
     expect(container.textContent).not.toMatch(/\b0 names?\b/);
     expect(container.querySelector('[data-scan-summary]')).toBeNull();
     expect(screen.queryByLabelText('Find a name')).toBeNull();
-    expect(screen.queryByLabelText('Sort by')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Sort/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^All \d+$/ })).toBeNull();
   });
 
@@ -61,14 +61,20 @@ describe('a list that could not be read', () => {
   });
 });
 
+/** The choices the Sort button opens. */
+const sortChoices = () => {
+  fireEvent.click(screen.getByRole('button', { name: /^Sort/ }));
+  return within(screen.getByRole('dialog')).getAllByRole('button').map((button) => button.textContent ?? '');
+};
+
 describe('the sort menu', () => {
   it('has no sector options while every sector is the same, and gets them when the list spans more', () => {
     const same = demoDashboardData.tickers.map((ticker) => ({ ...ticker, sector: 'Technology' }));
     const { unmount } = render(<SettingsPanel data={account(same)} />);
-    expect([...screen.getByLabelText('Sort by').querySelectorAll('option')].some((o) => o.textContent?.startsWith('Sector'))).toBe(false);
+    expect(sortChoices().some((text) => text.startsWith('Sector'))).toBe(false);
     unmount();
     const mixed = same.map((ticker, i) => (i === 0 ? { ...ticker, sector: 'Energy' } : ticker));
     render(<SettingsPanel data={account(mixed)} />);
-    expect([...screen.getByLabelText('Sort by').querySelectorAll('option')].filter((o) => o.textContent?.startsWith('Sector'))).toHaveLength(2);
+    expect(sortChoices().filter((text) => text.startsWith('Sector'))).toHaveLength(2);
   });
 });
