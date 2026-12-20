@@ -66,6 +66,7 @@ function EntryBody({ entry }: { entry: TapeEntry }) {
 const MOVING_FADE = '[-webkit-mask-image:linear-gradient(90deg,transparent,#000_24px,#000_88%,transparent)] [mask-image:linear-gradient(90deg,transparent,#000_24px,#000_88%,transparent)]';
 const STILL_FADE = '[-webkit-mask-image:linear-gradient(90deg,#000_calc(100%-24px),transparent)] [mask-image:linear-gradient(90deg,#000_calc(100%-24px),transparent)]';
 const NO_FADE = 'motion-reduce:[-webkit-mask-image:none] motion-reduce:[mask-image:none]';
+const STILL_FADE_REDUCED = 'motion-reduce:[-webkit-mask-image:linear-gradient(90deg,#000_calc(100%-24px),transparent)] motion-reduce:[mask-image:linear-gradient(90deg,#000_calc(100%-24px),transparent)]';
 
 /**
  * Home's tapes, as revision 3 draws them: the name in small blue capitals, the figures or headlines
@@ -73,7 +74,8 @@ const NO_FADE = 'motion-reduce:[-webkit-mask-image:none] motion-reduce:[mask-ima
  * into a still row from its first figure: one line, scrolled by hand, every figure reachable with Tab
  * (audit V5B-028). Where figures left the tape for the render, its name opens the page that has them.
  * Under reduced motion nothing moves and there is no button: figures stand still and wrap, each once;
- * headlines keep the one scrolling line.
+ * headlines keep their one line, scrolled by hand. A headline still row is added only while held, so
+ * a screen reader and the Tab key meet each headline once.
  */
 export function HomeTape({
   name,
@@ -95,7 +97,8 @@ export function HomeTape({
   still?: 'wrap' | 'scroll';
 }) {
   const { paused, toggle } = useTapePause();
-  const wraps = still === 'wrap' ? `motion-reduce:flex-wrap motion-reduce:overflow-visible ${NO_FADE}` : '';
+  const wraps = still === 'wrap';
+  const reduced = wraps ? `motion-reduce:flex motion-reduce:flex-wrap motion-reduce:overflow-visible ${NO_FADE}` : '';
   return (
     <div data-paused={paused || undefined} data-tape={name} className="intel-marquee terminal-panel flex min-h-11 items-center overflow-hidden rounded-panel">
       <span className="flex shrink-0 items-center gap-1.5 pl-4 pr-3">
@@ -109,20 +112,22 @@ export function HomeTape({
         {sample ? <DataMark kind="sample" /> : null}
       </span>
 
-      <ul
-        aria-label={`${name} ${entries.some((entry) => entry.kind === 'headline') ? 'headlines' : 'figures'}`}
-        className={`no-scrollbar min-w-0 flex-1 items-center gap-x-4 overflow-x-auto py-2 pr-4 text-sub text-ink-2 ${STILL_FADE} ${paused ? 'flex' : 'hidden'} motion-reduce:flex ${wraps}`}
-      >
-        {entries.map((entry) => (
-          <li key={entryKey(entry)} className="flex shrink-0">
-            <Item href={entry.kind === 'figure' ? entry.figure.href : entry.href} label={entryLabel(entry)}>
-              <EntryBody entry={entry} />
-            </Item>
-          </li>
-        ))}
-      </ul>
+      {wraps || paused ? (
+        <ul
+          aria-label={`${name} ${entries.some((entry) => entry.kind === 'headline') ? 'headlines' : 'figures'}`}
+          className={`no-scrollbar min-w-0 flex-1 items-center gap-x-4 overflow-x-auto py-2 pr-4 text-sub text-ink-2 ${STILL_FADE} ${paused ? 'flex' : 'hidden'} ${reduced}`}
+        >
+          {entries.map((entry) => (
+            <li key={entryKey(entry)} className="flex shrink-0">
+              <Item href={entry.kind === 'figure' ? entry.figure.href : entry.href} label={entryLabel(entry)}>
+                <EntryBody entry={entry} />
+              </Item>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
-      <div className={`no-scrollbar min-w-0 flex-1 overflow-hidden text-sub text-ink-2 ${MOVING_FADE} ${paused ? 'hidden' : ''} motion-reduce:hidden`}>
+      <div className={`no-scrollbar min-w-0 flex-1 overflow-hidden text-sub text-ink-2 ${MOVING_FADE} ${paused ? 'hidden' : ''} ${wraps ? 'motion-reduce:hidden' : `motion-reduce:overflow-x-auto ${STILL_FADE_REDUCED}`}`}>
         <div className={`${speed} flex w-max items-center gap-x-4 pr-4`}>
           {[...entries, ...entries].map((entry, i) => (
             <Item key={`${entryKey(entry)}-${i}`} href={entry.kind === 'figure' ? entry.figure.href : entry.href} label={entryLabel(entry)} copy={i >= entries.length}>

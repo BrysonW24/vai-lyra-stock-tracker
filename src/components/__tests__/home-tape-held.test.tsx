@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MarketContextStrip } from '@/components/MarketContextStrip';
 import { demoMarketContext } from '@/lib/market-context';
+import { IntelligenceTicker } from '@/components/IntelligenceTicker';
+import { demoIntelligenceFeed } from '@/lib/intelligence';
 
 afterEach(cleanup);
 
@@ -44,5 +46,15 @@ describe('a held Home tape', () => {
     const fall = [...dow.querySelectorAll('span')].find((span) => span.textContent?.startsWith('-'))!;
     expect(tokens(fall)).toContain('text-negative');
     expect(tokens(fall)).not.toContain('text-negative-soft');
+  });
+
+  it('adds a still row of headlines only while News is held, so each headline is met once', () => {
+    render(<IntelligenceTicker feed={demoIntelligenceFeed} source="sample" pageMode="demo" />);
+    expect(screen.queryByRole('list', { name: 'News headlines' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause the News tape' }));
+    const still = screen.getByRole('list', { name: 'News headlines' });
+    expect(within(still).getAllByRole('listitem')).toHaveLength(demoIntelligenceFeed.length);
+    expect(tokens(still)).toEqual(expect.arrayContaining(['flex', 'overflow-x-auto', RIGHT_FADE]));
+    expect(tokens(still.parentElement!.querySelector('.intel-track')!.parentElement)).toContain('hidden');
   });
 });

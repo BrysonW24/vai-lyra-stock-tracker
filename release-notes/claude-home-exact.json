@@ -4,7 +4,10 @@
     "The Markets tape shows the S&P 500, Nasdaq 100, Dow, ASX 200 and gold. Its other figures stay on World markets in Updates.",
     "The Australia tape shows the cash rate and the Australian dollar, and its name opens the rest of the economy.",
     "The News tape shows each headline alone, and a headline opens the news page.",
-    "On sample figures a Sample tag sits beside the date, and Your alerts waits until you watch a name.",
-    "Every row on Home names a company's group in the same words as Watchlist, Portfolio and Updates."
+    "On sample figures a Sample tag sits beside the date, and Your alerts waits until you add a holding or watch a name.",
+    "Every row on Home names a company's group in the same words as Watchlist, Portfolio and Updates.",
+    "Hold a tape and it stands still from its first figure, one line you can scroll or tab through.",
+    "Setups turning up counts every strong setup in the scan, the same number Scores at a glance gives.",
+    "A sent level alert names the level it crossed, such as Below US$170.00."
   ]
 }
