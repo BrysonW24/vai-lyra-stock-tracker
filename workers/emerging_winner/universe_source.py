@@ -148,10 +148,38 @@ def _emergence_first() -> list[str]:
 # US listing (SEC) - unchanged behaviour
 # --------------------------------------------------------------------------------------------------
 
+def parse_sec_listing(data: dict) -> list[str]:
+    """Pure: the SEC ticker file -> the companies to scan, in SEC's order. SEC lists every listed security of
+    a company under its one CIK: the common shares and also its warrants (TLSIW), preferreds (NTRSO, ACGLN),
+    listed notes (APOS, CMSC, CCZ, JSM) and other share classes (GOOG). Only alphabetic tickers are kept
+    (BRK.B and units carry punctuation). Then, for each company:
+    1. every ticker the scanner tracks stays (GOOGL and GOOG both), and nothing else of that company;
+    2. otherwise a ticker that is another of its tickers plus letters goes (TLSIW, NTRSO, GOOGM);
+    3. of what is left, the one SEC lists first stays (CMCSA, not its notes CCZ; NAVI, not JSM).
+    So a tracked ticker never changes, and a company's notes never stand in for its shares."""
+    tracked = {t.symbol.upper() for t in NASDAQ_TECH_UNIVERSE}
+    groups: dict[object, list[tuple[int, str]]] = {}  # company -> [(position, ticker)]
+    for position, row in enumerate(data.values()):
+        tkr = str(row.get("ticker", "")).upper().strip()
+        if tkr and tkr.isalpha():
+            cik = row.get("cik_str")
+            groups.setdefault(cik if isinstance(cik, int) else tkr, []).append((position, tkr))  # no CIK: alone
+    kept: dict[str, int] = {}
+    for rows in groups.values():
+        picks = [r for r in rows if r[1] in tracked]
+        if not picks:
+            names = [t for _, t in rows]
+            rest = [r for r in rows if not any(n != r[1] and r[1].startswith(n) for n in names)] or rows
+            picks = [min(rest)]
+        for position, tkr in picks:
+            kept.setdefault(tkr, position)
+    return sorted(kept, key=kept.get)
+
+
 def load_sec_listing(*, timeout: int = 30, use_cache: bool = True) -> list[str]:
-    """Every US-listed common-stock ticker from the SEC listing (the whole landscape), fetched LIVE so new
-    registrants are picked up automatically. Alpha-only tickers (drops warrants/units/preferreds with
-    punctuation) so the downstream price pull stays clean. Cached ~24h to avoid refetching every run."""
+    """Every US-listed company from the SEC listing (the whole landscape), one ticker each, fetched LIVE
+    so new registrants are picked up automatically (see `parse_sec_listing`). Cached ~24h to avoid
+    refetching every run."""
     if use_cache:
         cached = _cached_listing()
         if cached is not None:
@@ -162,13 +190,7 @@ def load_sec_listing(*, timeout: int = 30, use_cache: bool = True) -> list[str]:
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - fixed, trusted SEC host
         data = json.load(resp)
-    out: list[str] = []
-    seen: set[str] = set()
-    for row in data.values():
-        tkr = str(row.get("ticker", "")).upper().strip()
-        if tkr and tkr.isalpha() and tkr not in seen:  # isalpha drops BRK.B / units / warrants
-            seen.add(tkr)
-            out.append(tkr)
+    out = parse_sec_listing(data)
     if use_cache and out:
         _write_cache(out)
     return out

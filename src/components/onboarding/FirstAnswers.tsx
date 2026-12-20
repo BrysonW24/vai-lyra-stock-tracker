@@ -1,14 +1,13 @@
 'use client';
 
-import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  Bell, BookOpen, ChartNoAxesColumnIncreasing, Check, Clock, Cpu, Eye, Flag,
-  Flower2, Gauge, Hourglass, Layers, Moon, Plus, Shield, Smartphone, Sprout, Star, Sun, Target,
-  TrendingUp, Waves, X, Zap, type LucideIcon,
+  Bell, BellOff, BookOpen, Calendar, Check, Clock, Cpu, FlaskConical, GraduationCap, Hourglass, Plus, Scale,
+  Send, Shield, Shuffle, Sprout, Star, Sun, Target, TrendingUp, Waves, X, Zap, createLucideIcon, type IconNode, type LucideIcon,
 } from 'lucide-react';
-import { Action, IconTile } from '@/components/ScreenKit';
+import { Action, IconTile, Notice, kitLabelClass } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
 import { StepHeader } from '@/components/ScreenKitForms';
 import { OnboardingChannels } from '@/components/notifications/OnboardingChannels';
 import { SIZE_TICKS } from '@/lib/preferences/profile';
@@ -16,28 +15,55 @@ import { DEFAULT_WATCHLIST_ALERT_PCTS, type OnboardingState as Setup, type Opera
 import type { Beat } from '@/lib/onboarding-beat';
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import { thresholdsForRisk } from '@/lib/portfolio-actions';
-import { EXPERIENCED_QUESTIONS } from './OperatorProfileForm';
+import { EXPERIENCED_QUESTIONS, articleFor } from './OperatorProfileForm';
 import { TickerLookupInput, type TickerLookup } from './TickerLookupInput';
 
+/** One, two or three solid bars of three, as onboarding.html draws the experience levels. */
+const levelBars = (solid: number) => createLucideIcon(`LevelBars${solid}`, ['M5 21v-6', 'M12 21V9', 'M19 21V3'].map((d, i): IconNode[number] => (
+  ['path', { d, key: d, ...(i < solid ? {} : { opacity: '.3' }) }]
+)));
+
+// The icons onboarding.html gives each answer, in the order the questions list them.
 const options = [
-  [ChartNoAxesColumnIncreasing, ChartNoAxesColumnIncreasing, ChartNoAxesColumnIncreasing, Star],
-  [Flower2, Waves, TrendingUp, Layers, BookOpen],
-  [TrendingUp, Target, Shield, BookOpen, Cpu, Flag],
-  [Clock, Sun, Hourglass, Moon, Sprout],
-  [Shield, Gauge, TrendingUp, Zap],
+  [levelBars(1), levelBars(2), levelBars(3), Star],
+  [Hourglass, Waves, TrendingUp, Shuffle, GraduationCap],
+  [TrendingUp, Target, Shield, BookOpen, Cpu, Check],
+  [Clock, Sun, Calendar, Calendar, Hourglass],
+  [Shield, Scale, Zap, FlaskConical],
 ];
 
 const list = 'terminal-panel overflow-hidden rounded-panel divide-y divide-line';
-const row = 'flex w-full min-h-[56px] items-center gap-3 px-4 py-2 text-left text-body font-semibold text-ink';
-const field = 'mt-1 block min-h-12 w-full rounded-cell border border-line-strong bg-panel px-3 text-base font-normal text-ink';
-type Answer = { value: string; label: string; second?: string; icon: LucideIcon };
+// The kit's pick row (ChoiceList mark="pick"): 56px, 16px sides, a 36px tile and a 24px mark. The root
+// is 15px, so the render's px sizes are written out.
+const row = 'flex w-full min-h-[56px] items-center gap-[12px] px-[16px] py-[8px] text-left text-body font-semibold text-ink';
+const mark = 'grid h-[24px] w-[24px] shrink-0 place-items-center border-[1.5px]';
+const field = 'mt-[4px] block min-h-[48px] w-full rounded-cell border border-line-strong bg-panel px-3 text-base font-normal text-ink';
+const fieldLabel = 'block text-sub font-semibold text-ink';
+/**
+ * `chosenSecond`: what an answer sets (the risk levels). Until an answer is chosen every answer shows
+ * it, so a reader sees what each means before choosing; once one is chosen only that one keeps it, as
+ * onboarding.html draws the chosen state (ruling, Lyra-comms 21 Dec).
+ */
+type Answer = { value: string; label: string; second?: string; chosenSecond?: string; icon: LucideIcon };
+
+/** The chosen risk answer's levels, as the render's Balanced row says them. */
+function riskLevels(risk: string): string {
+  const { cutLossPct, takeProfitPct } = thresholdsForRisk(risk);
+  const balanced = thresholdsForRisk('balanced');
+  const fall = Math.abs(cutLossPct);
+  // "Experimental" has no levels of its own; it says so rather than repeat Balanced's quietly.
+  const same = risk !== 'balanced' && cutLossPct === balanced.cutLossPct && takeProfitPct === balanced.takeProfitPct ? ', the same as Balanced' : '';
+  return `Lyra flags a holding at ${articleFor(fall)} ${fall}% fall or ${articleFor(takeProfitPct)} ${takeProfitPct}% gain${same}.`;
+}
 
 /** Arrows move focus within the list. Only a deliberate activation advances the question. */
 function RadioAnswers({ choices, picked, answer }: { choices: Answer[]; picked?: string; answer: (value: string) => void }) {
   const [focus, setFocus] = useState(Math.max(0, choices.findIndex(c => c.value === picked)));
   return (
     <div role="radiogroup" aria-labelledby="first-heading" className={list}>
-      {choices.map(({ label, value, second, icon }, i) => (
+      {choices.map(({ label, value, second: always, chosenSecond, icon }, i) => {
+        const second = always ?? (!picked || picked === value ? chosenSecond : undefined);
+        return (
         <button key={value} type="button" role="radio" aria-checked={picked === value}
           className={`${row} ${picked === value ? 'bg-blue-tint' : 'hover:bg-well'}`}
           tabIndex={i === focus ? 0 : -1} onClick={() => answer(value)}
@@ -53,11 +79,12 @@ function RadioAnswers({ choices, picked, answer }: { choices: Answer[]; picked?:
           <span className="min-w-0 flex-1">{label}
             {second && <span className="block text-xs font-normal text-ink-3">{second}</span>}
           </span>
-          <span aria-hidden className={`grid size-6 place-items-center rounded-full border ${picked === value ? 'border-blue bg-blue text-white' : 'border-line-strong'}`}>
-            {picked === value && <Check size={16} />}
+          <span aria-hidden className={`${mark} rounded-full ${picked === value ? 'border-blue bg-blue text-white' : 'border-line-strong bg-panel'}`}>
+            {picked === value && <Check size={14} strokeWidth={3} />}
           </span>
         </button>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -70,14 +97,14 @@ function Sizes({ state, update }: { state: Setup; update: (state: Setup) => void
       return (
         <button type="button" role="checkbox" aria-checked={chosen} key={id} className={`${row} ${chosen ? 'bg-blue-tint' : ''}`}
           onClick={() => update({ ...state, capTiers: chosen ? sizes.filter(item => item !== id) : [...sizes, id] })}>
-          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-cell bg-blue-tint text-blue-info">
+          <span aria-hidden className="grid h-[36px] w-[36px] shrink-0 place-items-center rounded-cell bg-blue-tint text-blue-info">
             <span className="rounded-full border border-current" style={{ width: 5 + i * 3.5, height: 5 + i * 3.5 }} />
           </span>
           <span className="min-w-0 flex-1">{id === 'penny' ? 'Penny' : id === 'mega' ? 'Mega' : label}
             <span className="block text-xs font-normal text-ink-3">{plain.replace('worth ', '').replace(/^under/, 'Under').replace(/^over/, 'Over').replace(/^the/, 'The')}</span>
           </span>
-          <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-[6px] border ${chosen ? 'bg-blue text-white border-blue' : 'border-line-strong'}`}>
-            {chosen && <Check size={16} />}
+          <span aria-hidden className={`${mark} rounded-[7px] ${chosen ? 'border-blue bg-blue text-white' : 'border-line-strong bg-panel'}`}>
+            {chosen && <Check size={14} strokeWidth={3} />}
           </span>
         </button>
       );
@@ -114,23 +141,31 @@ function Names({ state, update, book, held }: { state: Setup; update: (state: Se
       ? { ...state, portfolio: state.portfolio.filter(h => h.symbol !== symbol), firstAmounts: amounts }
       : { ...state, watchlist: state.watchlist.filter(w => w.symbol !== symbol) });
   };
+  // onboarding.html names the holding's box "Ticker" above it, like the two boxes under it. The box keeps
+  // its own fuller spoken name, which holds the word.
+  const tickerLabel = <span aria-hidden className={`${fieldLabel} mb-[4px]`}>Ticker</span>;
   return <>
-    {(!book || !names.length || more) && <TickerLookupInput placeholder={book ? 'Ticker' : 'Ticker or company'} onAdd={add} existing={names.map(n => n.symbol)} />}
-    {!names.length && !book && <p className="text-sub text-ink-3">No names yet.<br />Add one, or tap Skip.</p>}
+    {(!book || !names.length || more) && (book
+      ? <div>{tickerLabel}<TickerLookupInput placeholder="Ticker" onAdd={add} existing={names.map(n => n.symbol)} /></div>
+      : <TickerLookupInput placeholder="Ticker or company" onAdd={add} existing={names.map(n => n.symbol)} />)}
+    {!names.length && !book && <Notice headline="No names yet." lines={['Add one, or tap Skip.']} />}
     {names.length > 0 && <ul className={book ? 'space-y-3' : list}>
       {names.map(({ symbol, name, currency }, i) => {
         const holding = state.portfolio[i];
         const draft = state.firstAmounts?.[symbol];
-        return <li key={symbol} className={book ? 'space-y-3' : 'px-4 py-1'}>
-          <div className={`flex items-center justify-between gap-2 ${book ? 'rounded-cell border border-line-strong bg-panel pl-3' : ''}`}>
-            {!book && <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-cell bg-blue-tint text-sub font-bold text-blue-info">{symbol.slice(0, 2)}</span>}
+        const box = (
+          <div className={`flex items-center justify-between ${book ? 'min-h-[48px] gap-2 rounded-cell border border-line-strong bg-panel pl-3' : 'gap-[12px]'}`}>
+            {!book && <span aria-hidden className="grid h-[36px] w-[36px] shrink-0 place-items-center rounded-cell bg-blue-tint text-sub font-bold text-blue-info">{symbol.slice(0, 2)}</span>}
             <span className="min-w-0 flex-1 break-words text-body font-semibold text-ink">{symbol}
               {name && <span className={book ? 'font-normal' : 'block text-xs font-normal text-ink-3'}>{book ? ' · ' : ''}{name}</span>}
             </span>
             <button type="button" aria-label={`Remove ${symbol}`} onClick={() => remove(symbol)} className="grid size-11 shrink-0 place-items-center text-ink-2"><X size={18} /></button>
           </div>
+        );
+        return <li key={symbol} className={book ? 'space-y-3' : 'px-[16px] py-[6px]'}>
+          {book ? <div>{tickerLabel}{box}</div> : box}
           {book && (held?.has(symbol) ? <p className="text-sub text-ink-2">Already held.<br />Your saved figures will stay as they are.</p> : (
-            <div className="grid grid-cols-2 gap-3 text-sub font-semibold">
+            <div className="grid grid-cols-2 gap-[12px] text-sub font-semibold text-ink">
               <label>Shares<input aria-label={`Shares of ${symbol}`} className={field} inputMode="decimal" value={draft?.quantity ?? holding.quantity ?? ''}
                 onChange={e => edit(symbol, 'quantity', e.target.value)} /></label>
               <label>Average price paid<input aria-label={`Average price paid for ${symbol}`} className={field} inputMode="decimal" placeholder={currency ?? ''}
@@ -146,22 +181,19 @@ function Names({ state, update, book, held }: { state: Setup; update: (state: Se
 
 function profileChoices(index: number): Answer[] {
   const question = EXPERIENCED_QUESTIONS[index];
-  const choices = question.options.map(({ value, label }, i) => {
-    const { cutLossPct, takeProfitPct } = thresholdsForRisk(value);
-    return {
-      value, icon: options[index][i],
-      label: value === 'professional' ? 'Professional' : value === 'track_ai_tech' ? 'Track AI and tech' : label,
-      second: question.key === 'riskComfort' ? `Flags a holding at a ${Math.abs(cutLossPct)}% fall or a ${takeProfitPct}% gain.` : undefined,
-    };
-  });
+  const choices: Answer[] = question.options.map(({ value, label }, i) => ({
+    value, icon: options[index][i],
+    label: value === 'professional' ? 'Professional' : value === 'track_ai_tech' ? 'Track AI and tech' : label,
+    chosenSecond: question.key === 'riskComfort' ? riskLevels(value) : undefined,
+  }));
   if (index === 0) choices.unshift({ value: 'new', label: 'New to this', second: 'I have not traded yet', icon: Sprout });
   return choices;
 }
 
 const alertChoices = [
-  { value: 'names', label: 'My names only', second: 'Risk and price levels on what you own and watch', icon: Eye },
-  { value: 'strong', label: 'My names and strong setups', icon: Bell },
-  { value: 'off', label: 'Not now', icon: Moon },
+  { value: 'names', label: 'My names only', second: 'Risk and price levels on what you own and watch', icon: Bell },
+  { value: 'strong', label: 'My names and strong setups', icon: Zap },
+  { value: 'off', label: 'Not now', icon: BellOff },
 ];
 
 export function FirstAnswers({ state, update, held, busy, device, error, notice, back, finish, skipSetup }: {
@@ -247,50 +279,75 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
   }
   const previous = () => first === 0 ? back() : move(state, first === 8 && beginner ? 6 : first - 1);
   const count = Math.min(total, first + 1);
+  // The one muted line, only where onboarding.html draws it: the first question, holdings, alerts and
+  // channels. An answered question shows the hint in its place.
+  const hint = Boolean(picked && question);
+  const saved = device ? 'Saved on this device' : 'Saved to your account';
+  // One sentence to a line (lyra-ux/PATTERNS.md); the last part carries the link.
+  const foot = hint ? ['Tap another answer to change it.']
+    : channels ? ['Change these in Account, Notifications']
+    : first === 0 ? [saved]
+    : first === 7 ? ['No price?', 'Leave it blank.', saved]
+    : first === 8 && !device ? ['Choose channels and times in Account.', saved]
+    : null;
+  const footParts = foot?.map((words, i) => i < foot.length - 1 || hint ? words : (
+    <>{words} · <Link href="/account/how-it-works" className="inline-flex min-h-11 items-center text-blue-info">How it works</Link></>
+  ));
   return <main className="min-h-[100dvh] bg-[var(--lyra-ground)] text-ink">
     {notice}
     <fieldset disabled={busy} className="min-w-0">
       <div className="mx-auto flex min-h-[100dvh] w-full max-w-[375px] flex-col px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
         <StepHeader label="Question" step={count} of={total} onBack={previous}
           onSkip={preview || channels ? undefined : () => question ? choose() : multi(true)} skipLabel="Skip" />
-        <section key={first} className="mt-4 space-y-3">
+        <section key={first} className="mt-[16px] space-y-[12px]">
           <h1 id="first-heading" ref={heading} tabIndex={-1} className="text-[clamp(1.25rem,6.1vw,1.5rem)] font-bold leading-[1.15] tracking-[-0.025em] outline-none">
             <span className="sr-only">Question {count} of {total} · </span>{title}
           </h1>
           {error}
+          {first === 4 && <p className="text-sub text-ink-2">This sets when Lyra flags a holding for review.</p>}
           {question && <RadioAnswers choices={profileChoices(first)} picked={picked} answer={choose} />}
-          {picked && question && <p className="text-sub text-ink-2">Tap another answer to change it.</p>}
-          {first === 5 && <><p className="text-sub text-ink-2">Pick any, or leave blank for every size.</p><Sizes state={state} update={update} /></>}
+          {first === 5 && <>
+            <p className="text-sub text-ink-2"><Sentences plain headline="Pick any." lines={['None picked means every size.']} /></p>
+            <Sizes state={state} update={update} />
+          </>}
           {(first === 6 || first === 7) && <>
-            <p className="text-sub text-ink-2">{first === 6 ? 'US or ASX. Add more any time.' : 'You can start with just one holding.'}</p>
+            <p className="text-sub text-ink-2">
+              {first === 6 ? 'US or ASX. Add more any time.' : <Sentences plain headline="Add one holding now." lines={['The rest can wait.']} />}
+            </p>
             <Names state={state} update={next => { update(next); setProblem(''); }} book={first === 7} held={held} />
             {problem && <p role="alert" className="text-sub text-negative-soft">{problem}</p>}
           </>}
           {preview && <>
-            <p className="text-sub text-ink-2">It runs on this device only.<br />A free account adds</p>
+            <p className="text-sub text-ink-2">It runs on this device only.</p>
+            <p className={kitLabelClass}>A free account adds</p>
             <ul className={list}>
-              <li className={row}><ChannelLogo channel="telegram" /><span>Telegram<span className="block text-xs font-normal text-ink-3">Alerts on your names and market updates</span></span></li>
-              <li className={row}><IconTile icon={Smartphone} row /><span>This phone<span className="block text-xs font-normal text-ink-3">Push alerts when you turn them on</span></span></li>
+              {/* The founder's line, "A morning and evening read, and alerts on your names", is true once
+                  the reads are switched on for accounts (ACCOUNT_READS_ENABLED). Until then the render's
+                  notes give this one. Alerts come from the hourly scan, so the phone line says no more. */}
+              <li className={row}><IconTile icon={Send} row /><span>Telegram<span className="block text-xs font-normal text-ink-3">Alerts on your names, and a summary each morning</span></span></li>
+              <li className={row}><IconTile icon={Bell} group="discover" row /><span>This phone<span className="block text-xs font-normal text-ink-3">Push alerts when you turn them on</span></span></li>
             </ul>
           </>}
-          {first === 8 && !device && <>
+          {first === 8 && !device && (
             <RadioAnswers choices={alertChoices} answer={alerts} picked={state.completedSteps.includes(8) ? (state.alerts?.strongSetupAlerts ? 'strong' : state.alerts?.portfolioRiskAlerts ? 'names' : 'off') : undefined} />
-            <p className="text-sub text-ink-2">Choose channels and times in Account.</p>
-          </>}
+          )}
           {channels && <>
             <p className="text-sub text-ink-2">Pick one, both or neither.</p>
             <OnboardingChannels busy={busy} onContinue={enabled => finish({ ...state, alerts: { ...state.alerts!, pushEnabled: enabled } })} />
           </>}
         </section>
         <footer className="mt-auto pt-6 md:flex md:flex-col">
-          {first >= 5 && first <= 7 && <Action block onClick={() => multi()}>{first === 7 && device ? 'Finish' : 'Continue'}</Action>}
+          {/* An empty watch list leaves on the quiet button, as the render's empty frame draws it. */}
+          {first >= 5 && first <= 7 && <Action block quiet={first === 6 && !state.watchlist.length} onClick={() => multi()}>{first === 7 && device ? 'Finish' : 'Continue'}</Action>}
           {preview ? <>
             <Action block onClick={() => finish(state)}>Finish</Action>
-            <Action quiet wide className="mt-3" href="https://lyra.vivacityai.com.au">Open Lyra with accounts</Action>
-          </> : (first !== 5 && first !== 6) && <p className="text-xs text-ink-3 md:order-first">
-            {first === 7 && 'Leave the price blank if unknown. '}{channels ? 'Change these in Account, Notifications' : device ? 'Saved on this device' : 'Saved to your account'} · <Link href="/account/how-it-works" className="inline-flex min-h-11 items-center text-blue-info">How it works</Link>
+            <Action quiet block className="mt-[12px]" href="https://lyra.vivacityai.com.au">Open Lyra with accounts</Action>
+          </> : footParts && <p className="mt-[12px] text-xs text-ink-3 md:order-first md:mb-[12px] md:mt-0">
+            <Sentences plain headline={footParts[0]} lines={footParts.slice(1)} />
           </p>}
-          {first === 0 && <button type="button" onClick={skipSetup} className="min-h-11 text-sub text-ink-3 underline">Skip setup</button>}
+          {/* Solo leaves setup one tap deeper: Back goes to the welcome page and its "Look around first".
+              An account has no such door (setup is required for it), so it keeps this one. */}
+          {first === 0 && !device && <button type="button" onClick={skipSetup} className="min-h-11 text-sub text-ink-3 underline">Skip setup</button>}
         </footer>
       </div>
     </fieldset>

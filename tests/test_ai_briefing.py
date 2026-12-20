@@ -335,6 +335,20 @@ def test_compose_messages_is_html_safe_and_splits_at_item_boundaries():
     assert "".join(parts).count("<b>Item ") == 4, "every item survives the split"
 
 
+def test_the_summary_names_an_item_with_no_theme_by_its_desk():
+    items = bg.parse_items(
+        [
+            _item(headline="Pentagon awards a drone contract", theme="other", desk="government", listed=False, ticker="", exchange=""),
+            _item(headline="A chip maker raises prices", theme="other", listed=False, ticker="", exchange=""),
+            _item(headline="Cerebras files its S-1", theme="semiconductors", desk="ipo", listed=False, ticker="", exchange=""),
+        ]
+    )
+    assert len(items) == 3
+    assert ab.summary_line(items) == (
+        "3 items checked against their original sources: 1 Government money, 1 Elsewhere in tech, 1 Semiconductors."
+    )
+
+
 def test_items_are_grouped_by_theme_and_desk_items_sit_on_their_desk():
     items = bg.parse_items(
         [

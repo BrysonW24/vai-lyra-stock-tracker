@@ -118,6 +118,20 @@ export function slugId(headline: string, source: string): string {
   return `live-${(source + '-' + headline).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 80)}`;
 }
 
+/** How long a stored summary was when the news worker cut it at a fixed length, mid-word, with no mark. */
+const OLD_CUT = 200;
+
+/**
+ * A summary the news worker cut mid-word, shown up to its last whole word with an ellipsis. The worker
+ * now ends a long summary itself (`clip_summary`), so this is only for rows it stored before: exactly 200
+ * characters and no sentence end. Anything else is shown as stored.
+ */
+export function endCutSummary(summary: string): string {
+  if (Array.from(summary).length !== OLD_CUT || /[.!?\u2026]["')\]\u201d\u2019]*$/.test(summary)) return summary;
+  const whole = summary.replace(/\s+\S*$/, '').replace(/[\s,;:\-\u2013\u2014]+$/, '');
+  return `${whole || summary}\u2026`;
+}
+
 /** All intelligence for the feed. Rows with no ticker mapping are dropped (the feed is ticker-tagged). */
 export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
   const supabase = await createSupabaseServerClient();
@@ -192,7 +206,7 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
         sourceDomain: row.source_domain || `${row.source.toLowerCase().replace(/[^a-z0-9]+/g, '')}.com`,
         category,
         headline: row.headline,
-        summary: row.summary || row.headline,
+        summary: row.summary ? endCutSummary(row.summary) : row.headline,
         publishedAt: row.published_at,
         sentiment: asSentiment(row.sentiment),
         relevance: asRelevance(row.relevance),

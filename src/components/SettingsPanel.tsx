@@ -8,6 +8,7 @@ import { DataUnavailable } from '@/components/DataUnavailable';
 import { TickerLogo } from '@/components/TickerLogo';
 import { sortedTableRows, type TableSort } from '@/components/tables/heading';
 import { Action, HeadlineFigure } from '@/components/ScreenKit';
+import { scanCoverageLine } from '@/lib/scan-coverage';
 import { Chips } from '@/components/ScreenKitForms';
 
 interface SettingsPanelProps {
@@ -48,10 +49,11 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
         enabled={enabled}
         paused={paused}
         unscanned={unscanned}
+        coverage={scanCoverageLine(data.latestRun?.coverage)}
       />}
 
-      {/* Row 438: on a phone the way to Appearance comes first, so "Settings" does not open on a ticker list. */}
-      <aside className="space-y-3 max-lg:order-first">
+      {/* account-scan-list.html: the count and the names first, then the rows to the other settings. */}
+      <aside className="space-y-3">
         {navigation}
 
         <div className="terminal-panel rounded-panel p-4">
@@ -82,13 +84,15 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
  * rows. Nothing the old sortable table did is gone: every name is a row, the sort is one menu, and the
  * state of each name (scored daily or not, scanned, paused, not scanned) is on its row.
  */
-function ScanList({ solo, rows, scored, enabled, paused, unscanned }: {
+function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: {
   solo: boolean;
   rows: TickerSetting[];
   scored: Set<string>;
   enabled: number;
   paused: number;
   unscanned: number;
+  /** "All 99 scored on the last scan", for an account; null when the counts are unavailable. */
+  coverage: string | null;
 }) {
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'in' | 'all'>('in');
@@ -136,6 +140,7 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned }: {
             {unscanned > 0 && ` ${unscanned} other ${unscanned === 1 ? 'name is' : 'names are'} on file but not scanned.`}
           </p>
         )}
+        {!solo && coverage && <p className="mt-1 text-xs leading-5 text-ink-3" data-scan-scored>{coverage}</p>}
       </section>
 
       <div className="flex min-h-11 items-center gap-2 rounded border border-line-strong bg-panel px-2">
