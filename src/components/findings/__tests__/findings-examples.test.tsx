@@ -117,10 +117,11 @@ describe('one set of status words', () => {
     expect(buttons).not.toContain('Monitor');
   });
 
-  it('labels the practice-queue section and its filter chip with the same word', () => {
+  it('labels the practice-queue group and its filter chip with the same word', () => {
     expect(FEED_SECTION_LABELS.paper_bot_queue).toBe(STATE_WORD['Paper-bot research queue']);
     const { container } = render(<FindingsFeed findings={live} />);
-    expect(screen.getByRole('heading', { name: STATE_WORD['Paper-bot research queue'] })).toBeTruthy();
+    // explore-findings.html draws no group headings: the chip is the group's one label.
+    expect(screen.getByRole('button', { name: STATE_WORD['Paper-bot research queue'] }).getAttribute('aria-pressed')).toBe('false');
     expect(container.textContent).not.toMatch(/Paper-bot research queue/);
   });
 

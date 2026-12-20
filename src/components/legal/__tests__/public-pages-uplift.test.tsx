@@ -88,6 +88,33 @@ describe('the legal frame', () => {
       ['Support', '/support'],
     ]);
   });
+
+  it('as legal-page.html draws it: "On this page" is the card\'s own title, and both cards have 52px rows with 16px names', async () => {
+    const { default: PrivacyPage } = await import('@/app/privacy/page');
+    const { container } = render(<PrivacyPage />);
+    // The render's real headings, in its order.
+    expect(headingsOf(container)).toEqual([
+      'What we collect',
+      'What we do not collect',
+      'How your data is stored and protected',
+      'How we use it',
+      'Lyra on Telegram (the invite-only circle)',
+      'Your rights',
+      'Changes & contact',
+    ]);
+    const contents = screen.getByRole('navigation', { name: 'On this page' });
+    const title = within(contents).getByRole('heading', { level: 2 });
+    expect(title.textContent).toBe('On this page');
+    expect(title.className).toContain('text-body');
+    expect(title.className).not.toContain('uppercase');
+    const others = screen.getByRole('navigation', { name: 'Other pages' });
+    const rows = [...within(contents).getAllByRole('link'), ...within(others).getAllByRole('link')];
+    expect(rows).toHaveLength(10);
+    for (const row of rows) {
+      expect(row.className, row.textContent ?? '').toContain('min-h-[52px]');
+      expect(row.className, row.textContent ?? '').toContain('text-[16px]');
+    }
+  });
 });
 
 describe('/support', () => {
@@ -110,5 +137,20 @@ describe('/support', () => {
     expect(container.textContent).toContain('from your registered address and we will delete it and confirm when it is done.');
     const others = screen.getByRole('navigation', { name: 'Other pages' });
     expect(within(others).getAllByRole('link').map((a) => a.textContent)).toEqual(['Privacy Policy', 'Terms of Service', 'Disclaimer']);
+  });
+
+  it('answers "Do I need an account?" with everything an account adds, not syncing alone', async () => {
+    const { default: SupportPage } = await import('@/app/support/page');
+    const { container } = render(<SupportPage />);
+    const question = Array.from(container.querySelectorAll('details')).find((d) => d.querySelector('summary')?.textContent === 'Do I need an account?');
+    expect(question).toBeTruthy();
+    const lines = Array.from(question!.querySelectorAll('p > span')).map((line) => line.textContent);
+    // The screens that need an account say so: alerts (Watchlist, Portfolio), Telegram (Solo's
+    // account offer) and the trading profile (How you trade). The answer names each one.
+    expect(lines).toEqual([
+      'No. Lyra runs without one.',
+      'Creating an account adds alerts on your names, Telegram, your trading profile and syncing across devices.',
+    ]);
+    expect(question!.textContent).not.toMatch(/\bonly\b/);
   });
 });

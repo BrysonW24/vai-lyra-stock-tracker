@@ -1,7 +1,7 @@
 import { escapeHtml as esc } from '@/lib/notifications/telegram-templates';
 import { edgarFilingUrl, type FilingRow } from '@/lib/investor-filings';
 import { getInvestors } from '@/lib/world-radar';
-import type { InstrumentMove } from '@/lib/world/compute';
+import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import type { Headline } from '@/lib/world/news';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
@@ -28,6 +28,8 @@ export function currentEdition(ms: number) {
   const value = (type: string) => parts.find((p) => p.type === type)!.value;
   const slot = slots.get(Number(value('hour')));
   if (!slot || Number(value('minute')) >= 15) return null;
+  // The midday read is for trading days in Sydney: Monday to Friday.
+  if (slot === 'noon' && [0, 6].includes(new Date(`${value('year')}-${value('month')}-${value('day')}T12:00:00Z`).getUTCDay())) return null;
   return { slot, date: `${value('year')}-${value('month')}-${value('day')}` };
 }
 export type Window = NonNullable<ReturnType<typeof currentEdition>>;
@@ -35,7 +37,13 @@ export type Scan = {
   symbol: string;
   signal_status: string;
   candle_time: string;
-  raw_payload: { distance_from_60_period_low?: number; volume_ratio?: number; price_vs_sma_20?: number } | null;
+  signal_score?: number | null;
+  raw_payload: {
+    distance_from_60_period_low?: number;
+    volume_ratio?: number;
+    price_vs_sma_20?: number;
+    close?: number;
+  } | null;
 };
 export type Award = {
   award_date: string;
@@ -45,28 +53,63 @@ export type Award = {
   tickers: string[];
   amount_text: string;
 };
+/** A move market-events.ts recorded: a name, theme or index past its threshold, or a drawdown. */
+export type MarketEvent = {
+  id: string;
+  kind: string;
+  subject: string;
+  session_date: string;
+  direction: string | null;
+  move_pct: number | string | null;
+  thread_day: number | null;
+};
+export type Company = { symbol: string; company_name: string | null; industry: string | null };
+export type Earning = { symbol: string; date: string; source: string | null };
+export type CalendarItem = { event_date: string; title: string; importance: string | null; source_name: string | null };
+export type Ipo = {
+  symbol: string | null;
+  company_name: string;
+  ipo_date: string | null;
+  exchange: string | null;
+  status: string | null;
+  offer_price: number | string | null;
+};
+export type Mood = { fear_greed: number | null; label: string | null };
+
 export interface Inputs {
-  moves: InstrumentMove[];
+  /** The world board. Null when it could not be read: every section drawn from it is then left out. */
+  world: WorldSnapshot | null;
   headlines: Headline[];
+  /** The scan's latest hourly bar, and the last bar of the session before it. */
   scans: Scan[];
+  prior?: Scan[];
   awards: Award[];
   filings: FilingRow[];
   reports: LiveFiling[];
   asx: MarketQuote[];
+  /** The reader's own active holdings and watchlist: symbols only, plus the level they set. */
+  holdings?: string[];
+  watched?: Array<{ symbol: string; target_price: number | string | null }>;
+  companies?: Company[];
+  events?: MarketEvent[];
+  earnings?: Earning[];
+  calendar?: CalendarItem[];
+  ipos?: Ipo[];
+  mood?: Mood | null;
   mutedSymbols?: string[];
   mutedThemes?: string[];
   previous: Set<string>;
 }
 
-const hour = 3_600_000;
-const day = 24 * hour;
-const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)}%`;
-const stamp = (date: string) =>
+export const hour = 3_600_000;
+export const day = 24 * hour;
+export const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)}%`;
+export const stamp = (date: string) =>
   new Date(date).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const valid = (s: string) => /^[A-Z][A-Z0-9.-]{0,11}$/.test(s);
-const inPast = (at: string, ms: number, age: number) => ms - Date.parse(at) >= 0 && ms - Date.parse(at) <= age;
-const link = (href: string, name: string) => `<a href="${esc(href)}">${esc(name)}</a>`;
-function https(raw: string) {
+export const valid = (s: string) => /^[A-Z][A-Z0-9.-]{0,11}$/.test(s);
+export const inPast = (at: string, ms: number, age: number) => ms - Date.parse(at) >= 0 && ms - Date.parse(at) <= age;
+export const link = (href: string, name: string) => `<a href="${esc(href)}">${esc(name)}</a>`;
+export function https(raw: string) {
   try {
     const u = new URL(raw);
     return u.protocol === 'https:' && !u.username && !u.password && u.href.length <= 450 ? u : null;
@@ -74,7 +117,7 @@ function https(raw: string) {
     return null;
   }
 }
-const themes = [
+export const themes = [
   { id: 'chips', name: 'Semiconductors', terms: /\b(chips?|semiconductors?|TSMC|foundr(?:y|ies)|Nvidia|ASML|AMD|Broadcom)\b/i },
   { id: 'robotics', name: 'Robotics', terms: /\b(robot\w*|automation|humanoids?|autonomous)\b/i },
   { id: 'quantum', name: 'Quantum', terms: /\b(quantum|qubits?|IonQ|Rigetti)\b/i },
@@ -82,12 +125,12 @@ const themes = [
 ];
 const deal =
   /\b(invest(?:s|ment|ing)?|funding|stake|backs|acqui\w+|merg\w+|partner\w*|contracts?|collaborat\w+|supply|deals?|orders?|ventures?|joint venture|signs|awards?|teams up|supplier\w*)\b/i;
-const themeOf = (symbol: string) => WORLD_INSTRUMENTS.find((i) => i.symbol === symbol)?.themes ?? [];
+export const themeOf = (symbol: string) => WORLD_INSTRUMENTS.find((i) => i.symbol === symbol)?.themes ?? [];
 const relative = (n: number) => `${Math.abs(n).toFixed(1)}% ${n < 0 ? 'below' : 'above'}`;
 
 // Compare companies in the same session. A single outsized mover can pull an average
 // in the opposite direction to most of the basket.
-function breadth(moves: InstrumentMove[], ms: number, slot: Edition) {
+export function breadth(moves: InstrumentMove[], ms: number, slot: Edition) {
   const today = new Date(ms).toLocaleDateString('en-CA', { timeZone: SYDNEY });
   return themes.flatMap((t) => {
     const eligible = moves.filter(
@@ -117,7 +160,7 @@ function breadth(moves: InstrumentMove[], ms: number, slot: Edition) {
   });
 }
 
-function articles(input: Inputs, ms: number) {
+export function articles(input: Inputs, ms: number) {
   const seen = new Set<string>();
   return input.headlines
     .flatMap((article) => {
@@ -156,7 +199,7 @@ function articles(input: Inputs, ms: number) {
 
 // A filing reports a position at quarter end. An award identifies the recipient,
 // never all of its suppliers. No present-tense inference from either source.
-function records(input: Inputs, ms: number, date: string) {
+export function records(input: Inputs, ms: number, date: string) {
   const awards = input.awards.flatMap((a) => {
     const u = https(a.source_url);
     if (
@@ -248,7 +291,7 @@ function records(input: Inputs, ms: number, date: string) {
   return [...reports, ...awards, ...filings].sort((a, b) => b.at.localeCompare(a.at));
 }
 
-function watch(input: Inputs, ms: number, app: string, focus: Set<string>) {
+export function watch(input: Inputs, ms: number, app: string, focus: Set<string>) {
   const recent = input.scans.filter((s) => inPast(s.candle_time, ms, 96 * hour));
   const last = recent
     .map((s) => s.candle_time)
@@ -312,7 +355,7 @@ function watch(input: Inputs, ms: number, app: string, focus: Set<string>) {
   return { names, note, context };
 }
 
-function australianPair(input: Inputs, ms: number, app: string) {
+export function australianPair(input: Inputs, ms: number, app: string) {
   const prices = input.asx.filter(
     (q) =>
       q.valid &&
@@ -338,65 +381,3 @@ function australianPair(input: Inputs, ms: number, app: string) {
   };
 }
 
-export function composeEdition(window: Window, ms: number, raw: Inputs, app: string) {
-  const muted = new Set(raw.mutedSymbols ?? []);
-  const topics = new Set((raw.mutedThemes ?? []).map((t) => t.toLowerCase()));
-  const allowed = (symbol: string) => !muted.has(symbol) && !themeOf(symbol).some((id) => topics.has(id));
-  const input = {
-    ...raw,
-    moves: raw.moves.filter((m) => allowed(m.symbol)),
-    asx: raw.asx.filter((q) => allowed(q.symbol)),
-    scans: raw.scans.filter((s) => allowed(s.symbol)),
-  };
-  const { slot, date } = window;
-  const keys: string[] = [];
-  const news = articles(input, ms);
-  const tape = breadth(input.moves, ms, slot);
-  const noon = slot === 'noon';
-  const record = records(input, ms, date).filter((r) => r.symbols.every(allowed));
-  const picks = watch(input, ms, app, new Set(record.flatMap((r) => r.symbols)));
-  const focus = new Set(picks.names.map((n) => n.symbol));
-  const lead = news[0];
-  const weight = (t: (typeof tape)[number]) =>
-    t.rank +
-    (t.id === lead?.theme?.id ? 4 : 0) +
-    (noon && t.names.some((n) => focus.has(n.symbol)) ? 6 : 0) -
-    (input.previous.has(t.key) ? 15 : 0);
-  const theme = tape.sort((a, b) => weight(b) - weight(a))[0];
-  const blocks: string[] = [];
-  if (noon) {
-    blocks.push([picks.context, picks.note, ...picks.names.map((n) => n.line)].filter(Boolean).join('\n'));
-  }
-  if (theme && (!input.previous.has(theme.key) || !lead)) {
-    keys.push(theme.key);
-    blocks.push(theme.line);
-  }
-  const local = slot === 'evening' ? australianPair(input, ms, app) : null;
-  if (local) {
-    keys.push(local.key);
-    blocks.push(local.line);
-  }
-  if (!noon && lead) {
-    const second = news.slice(1).find((n) => n.source !== lead.source && n.theme?.id !== lead.theme?.id) ?? news[1];
-    for (const item of [lead, local ? undefined : second]) {
-      if (!item) continue;
-      keys.push(item.title, item.key);
-      blocks.push(item.line);
-    }
-  }
-  const score = (r: (typeof record)[number]) =>
-    (noon && r.symbols.some((s) => focus.has(s)) ? 12 : 0) +
-    (theme && r.symbols.some((s) => theme.names.some((m) => m.symbol === s)) ? 5 : 0) +
-    (slot === 'evening' && r.kind === 'award' ? 6 : 0) +
-    (r.kind === 'deal' ? 5 : 0);
-  const extra = record.sort((a, b) => score(b) - score(a))[0];
-  if (extra && (!noon || score(extra) >= 12 || !picks.names.length)) {
-    blocks.push(extra.line);
-    keys.push(extra.key);
-  }
-  if (!blocks.length || (!noon && !lead && !theme && !local && extra?.kind !== 'deal')) return null;
-  const label = { morning: '☀️ Morning brief', noon: '🔎 Noon watch', evening: '🌙 Evening brief' }[slot];
-  const footer = noon ? 'Volume vs 20-bar average · Research only' : 'Times in Sydney · Research only';
-  const html = [`<b>${label}</b> · ${stamp(date)}`, ...blocks, `<i>${footer}</i>`].join('\n\n');
-  return { html, keys, label };
-}

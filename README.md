@@ -50,7 +50,7 @@ To try it, choose **Look around first** in Solo or **Try the read-only demo** in
 
 <a href="docs/screens/telegram-three-reads.png"><img src="docs/screens/telegram-three-reads.png" width="100%" alt="Three sample Telegram reads side by side: the morning read (two messages), the new midday read and the evening read, each with its time and length, covering markets, tech, Asia, Australia, macro, a cross-market check, your names, setups and the news"></a>
 
-The figures and company names are made up. This is the design for the three daily reads: the morning and evening reads send today in a shorter shape, and the midday read and the morning read's cross-market check are being built.
+The figures and company names are made up. This is the shape of the three daily reads: the morning, midday and evening reads each open with what is worth a look today, and a long morning read arrives as two messages. The morning read's cross-market check joins once the market indicator data is stored.
 
 <p align="center">
   <a href="docs/screens/telegram-morning.png"><img src="docs/screens/telegram-morning.png" width="318" alt="Sample Telegram morning read with the US close and the outlook for Australia"></a>
@@ -294,6 +294,17 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.554.0  2026-12-20  Sign in and Create account match their design
+0.553.0  2026-12-20  Support says what an account adds
+0.552.0  2026-12-20  README: the three daily reads send in the pictured shape, bar one check
+0.551.0  2026-12-20  Fuller morning, midday and evening reads on Telegram
+0.550.0  2026-12-20  README: the sample Telegram alerts use made-up companies
+0.549.1  2026-12-20  Daily market indicator facts, compiled each weekday
+0.549.0  2026-12-20  The Telegram offer, as drawn
+0.548.0  2026-12-20  Learn: How markets fit together
+0.547.1  2026-12-20  Retention rules for signal history and raw news
+0.547.0  2026-12-20  A Home card you switched on says so when it cannot load
+0.546.0  2026-12-20  README: the three daily Telegram reads, side by side
 0.545.0  2026-12-18  Each theme page lists where to research it
 0.544.4  2026-12-18  Ask Lyra never shows its follow-up list as an answer
 0.544.3  2026-12-18  Audited retention for score history and news tags, on their own switch
@@ -1067,7 +1078,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(772 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(783 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

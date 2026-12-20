@@ -47,6 +47,15 @@ function rowSentence(item: FeedItem): string {
 }
 
 /**
+ * An opened item's title says whose it is, as its row does: "CTSH score rose to 100 ...". The engine's text for a
+ * signal change has no ticker and starts in lower case, so the title used to read "score rose to 100 ..." (walk, 20 Dec).
+ */
+function sheetTitle(item: FeedItem): string {
+  if (item.ticker) return `${item.ticker} ${rowSentence(item)}`;
+  return item.text.charAt(0).toUpperCase() + item.text.slice(1);
+}
+
+/**
  * One line of the wire, and one tap: a signal change opens its view, a headline or event opens the page it was
  * read from, and a row with nothing to open is plain. No link sits inside another.
  */
@@ -266,7 +275,7 @@ export function LiveWire({
         </div>
       )}
 
-      <Sheet open={Boolean(opened)} title={opened?.text ?? ''} onClose={() => setOpenId(null)}>
+      <Sheet open={Boolean(opened)} title={opened ? sheetTitle(opened) : ''} onClose={() => setOpenId(null)}>
         {opened ? <SignalView item={opened} sameDay={list.filter((n) => n.kind === 'news' && !n.sample && n.ticker === opened.ticker && Boolean(safeSourceUrl(n.url)) && sameDay(n, opened))} /> : null}
       </Sheet>
 

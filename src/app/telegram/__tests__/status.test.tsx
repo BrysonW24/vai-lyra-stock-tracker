@@ -192,12 +192,12 @@ describe('signed out, Solo and a failed read', () => {
     expect(await screen.findByRole('link', { name: 'Sign in to get alerts on your names' })).toBeTruthy();
   });
 
-  it('says why Solo sends you to Lyra, and reads no account', () => {
+  it('sends Solo to Lyra without saying an account is needed, and reads no account', () => {
     serve({});
     open({ signedIn: false, solo: true, bot: null });
     expect(screen.getByText('No notification delivery in Solo.')).toBeTruthy();
     expect(screen.getByText('Solo shows changes while Lyra is open.')).toBeTruthy();
-    expect(screen.getByText('Telegram messages come from a Lyra account, so setup continues there.')).toBeTruthy();
+    expect(screen.queryByText(/come from a Lyra account/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Continue on Lyra' }).getAttribute('href')).toBe('https://lyra.vivacityai.com.au/telegram');
     expect(screen.queryByText('Have a Lyra account?')).toBeNull();
     expect(requests).toEqual([]);

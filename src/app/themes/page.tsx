@@ -13,7 +13,7 @@ export default async function ThemesPage() {
     <AppShell data={data}>
       <div className="grid min-w-0 grid-cols-1 gap-[12px] pb-28 xl:pb-6">
         <ThemeRadar themes={getThemes()} newest={getCapitalEvents().slice(0, 8)} />
-        <SourceLine words={`Lyra research, written up to ${RESEARCH_AS_OF}`} />
+        <SourceLine words={`Lyra research, written ${RESEARCH_AS_OF}`} />
       </div>
     </AppShell>
   );
