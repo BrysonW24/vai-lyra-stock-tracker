@@ -31,15 +31,15 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const open = async () => {
   const { AccountSettings } = await import('@/components/AccountSettings');
   render(<AccountSettings section="profile" />);
-  return screen.getByLabelText('Base currency') as HTMLSelectElement;
+  return screen.getByLabelText('Currency') as HTMLSelectElement;
 };
 
 describe('Save profile', () => {
   it('shows the saved currency, and sending a name alone sends no currency, timezone or region', async () => {
     const select = await open();
     await waitFor(() => expect(select.value).toBe('GBP'));
-    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Sam' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Sam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ displayName: 'Sam' });
   });
@@ -48,7 +48,7 @@ describe('Save profile', () => {
     const select = await open();
     await waitFor(() => expect(select.value).toBe('GBP'));
     fireEvent.change(select, { target: { value: 'NZD' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ baseCurrency: 'NZD' });
   });
@@ -58,8 +58,8 @@ describe('Save profile', () => {
     const select = await open();
     await waitFor(() => expect(screen.getByText(/saved currency could not be read/)).toBeTruthy());
     expect(select.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Sam' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Sam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).not.toHaveProperty('baseCurrency');
   });
@@ -69,8 +69,8 @@ describe('Save profile', () => {
     const select = await open();
     await waitFor(() => expect(select.value).toBe('CHF'));
     expect(Array.from(select.options).map((o) => o.value)).toContain('CHF');
-    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Sam' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Sam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ displayName: 'Sam' });
   });
@@ -80,8 +80,8 @@ describe('Save profile', () => {
     let release: () => void = () => {};
     hold = new Promise<void>((resolve) => { release = resolve; });
     const select = await open();
-    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Sam' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Sam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ displayName: 'Sam' });
     release();

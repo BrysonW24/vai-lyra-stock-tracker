@@ -206,6 +206,7 @@ export function SourceLine({
   source,
   words,
   href = '/account/how-it-works',
+  linkLabel = 'How it works',
 }: {
   /** Short, no full stop: "Prices: Yahoo Finance, read 9:41pm". */
   source?: string;
@@ -216,8 +217,9 @@ export function SourceLine({
    */
   words?: string;
   href?: string;
+  /** The link's own name where a screen's render calls it something else (Strategy rules: "How the score works"). */
+  linkLabel?: string;
 }) {
-  const linkLabel = 'How it works';
   // Blue as the renders draw it. The underline stays: the blue and the grey around it are the same
   // lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
   const link = (

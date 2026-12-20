@@ -123,7 +123,7 @@ export function MessageCentre() {
       {loaded?.status === 'ready' && loaded.messages.length === 0 && (
         <section className="terminal-panel rounded-panel">
           <EmptyState
-            line="No messages recorded yet"
+            line="No messages yet"
             second={loaded.signedIn ? 'Your account alerts and summaries will appear here.' : accounts ? 'Sign in to see your account messages.' : 'This device has no account inbox.'}
             action={
               <Action quiet href={loaded.signedIn ? '/account/notifications' : accounts ? '/auth/login' : '/telegram'}>

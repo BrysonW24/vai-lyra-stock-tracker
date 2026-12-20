@@ -1,6 +1,6 @@
 'use client';
 
-import { Action, IconTile, ListCard, PlainRow } from '@/components/ScreenKit';
+import { Action, IconTile, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { Toggle } from '@/components/Toggle';
 import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -75,7 +75,7 @@ export type SettingsSection = 'profile' | 'data' | 'advanced' | 'ai' | 'notifica
 const SECTION_HEADERS: Record<Exclude<SettingsSection, 'notifications'>, { title: string; subtitle: string }> = {
   profile: {
     title: 'Profile',
-    subtitle: 'Saved on this device, and synced to your account when you sign in.',
+    subtitle: '',
   },
   data: {
     title: 'Data and privacy',
@@ -127,10 +127,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
     section === 'ai'
       ? { title: 'AI Settings', subtitle: aiHosting.headerSubtitle }
       : section === 'profile' && soloMode
-        ? {
-            title: 'Profile',
-            subtitle: 'Saved in this browser only. There is no account or cloud sync in Solo.',
-          }
+        ? { title: 'Profile', subtitle: '' }
       : SECTION_HEADERS[section];
   const [profile, setProfile] = useState<AccountProfile>(DEFAULT_PROFILE);
 
@@ -379,11 +376,9 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
         {section === 'profile' && (
         // account-profile.html: the form alone in one card, the page title above it, one primary button.
         <section aria-label="Profile" className="terminal-panel rounded-panel p-4">
-          <p className="mb-3 text-sub text-ink-2">Choose how you appear in Lyra.</p>
           <div className="space-y-2.5">
             <div>
-              <label className={labelClass}>Your icon</label>
-              <div className="mt-1 flex flex-col items-center gap-1.5 text-center">
+              <div className="flex flex-col items-center gap-1.5 text-center">
                 {/* The circle IS the picker: a <label> wraps a real (transparent) input so a tap
                     natively focuses it and opens the device keyboard - no text box to type into.
                     A <label> is the most reliable keyboard trigger on iOS. */}
@@ -397,11 +392,11 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     className="absolute inset-0 h-full w-full cursor-pointer rounded-full bg-transparent text-transparent caret-transparent opacity-0"
                   />
                 </label>
-                <p className="text-xs leading-snug text-ink-3">Select the circle to pick any emoji from your keyboard.</p>
+                <p className="text-sub font-medium text-blue-info">Change icon</p>
               </div>
             </div>
             <div>
-              <label className={labelClass} htmlFor="acct-name">Display name</label>
+              <label className={labelClass} htmlFor="acct-name">Name</label>
               <input
                 id="acct-name"
                 className={profileProblems.name ? `${profileInputClass} ${FIELD_INVALID_CLASS}` : profileInputClass}
@@ -438,7 +433,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelClass} htmlFor="acct-currency">Base currency</label>
+                <label className={labelClass} htmlFor="acct-currency">Currency</label>
                 <select
                   id="acct-currency"
                   className={inputClass}
@@ -472,10 +467,11 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
               </div>
             </div>
             <div className="grid gap-1 pt-1">
-              <Action block onClick={commitProfile}>Save profile</Action>
+              <Action block onClick={commitProfile}>Save</Action>
               <SavedTick show={profileSaved} />
             </div>
             {profileSaveError && <p role="alert" className="text-xs text-negative-soft">{profileSaveError}</p>}
+            <SourceLine words={signedIn === true ? 'Saved to your account.' : 'Saved on this device.'} />
           </div>
         </section>
         )}
