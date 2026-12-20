@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RadarList } from '@/components/radar/RadarList';
 import { demoDashboardData } from '@/lib/demo-data';
+import { setupSymbols } from '@/lib/prime-setups';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -100,6 +101,9 @@ describe("Today's scan, drawn to its render", () => {
     expect(screen.getByText('HHH Inc · Semiconductors')).toBeTruthy();
     expect(screen.getByText('GGG Inc')).toBeTruthy();
     expect(container.textContent).toContain('Prices: Yahoo Finance, scanned');
+    // The render's own words and How it works, with no disclaimer in the line: the footer carries it.
+    const source = screen.getByRole('link', { name: 'How it works' }).closest('p');
+    expect(source?.textContent).toMatch(/^Prices: Yahoo Finance, scanned .+ · How it works$/);
     expect(gradients()).toBe(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Show all 8' }));
@@ -110,7 +114,8 @@ describe("Today's scan, drawn to its render", () => {
   it('keeps the engine tags and the reader lists apart, and says so when nothing matches', () => {
     const { container } = draw();
     const chips = screen.getByRole('group', { name: 'Which names' });
-    expect(within(chips).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['All', 'Strong', 'Forming', 'Setups', 'Your list', 'Portfolio']);
+    // The render's five chips; Prime setups is in the sheet (see the Show only test).
+    expect(within(chips).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['All', 'Strong', 'Forming', 'Your list', 'Portfolio']);
 
     fireEvent.click(within(chips).getByRole('button', { name: 'Forming' }));
     expect(tickers(container)).toEqual(['/tickers/FFF']);
@@ -131,7 +136,7 @@ describe("Today's scan, drawn to its render", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
     const sheet = screen.getByRole('dialog', { name: 'Filter and sort' });
     expect(within(sheet).getAllByRole('button').filter((button) => button.closest('[role="group"]')?.getAttribute('aria-label') === 'Show only').map((chip) => chip.textContent)).toEqual([
-      'Any', 'Selling has eased', 'Momentum turning up', 'Near its 60-day low', 'Above its 200-day average', 'Score up 8 or more', 'Weakening',
+      'Any', 'Selling has eased', 'Momentum turning up', 'Near its 60-day low', 'Above its 200-day average', 'Score up 8 or more', 'Weakening', 'Prime setups',
     ]);
 
     fireEvent.click(within(sheet).getByRole('button', { name: 'Weakening' }));
@@ -143,10 +148,45 @@ describe("Today's scan, drawn to its render", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
     const again = screen.getByRole('dialog', { name: 'Filter and sort' });
     fireEvent.click(within(again).getByRole('button', { name: 'Score up 8 or more' }));
-    fireEvent.click(within(again).getByRole('button', { name: 'Ticker, A to Z' }));
+    fireEvent.click(within(again).getByRole('radio', { name: 'Ticker, A to Z' }));
     fireEvent.click(within(again).getByRole('button', { name: 'Show 2 names' }));
     // Up 8 counts a rise of exactly 8; the list is in ticker order.
     expect(tickers(container)).toEqual(['/tickers/DDD', '/tickers/FFF']);
+  });
+
+  it('lists the prime and closing-in names under Prime setups in the sheet, and says when there are none', () => {
+    const setups = [...setupSymbols(SIGNALS)].map((symbol) => `/tickers/${symbol}`);
+    expect(setups.length).toBeGreaterThan(0);
+    const { container } = draw();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
+    const sheet = screen.getByRole('dialog', { name: 'Filter and sort' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Prime setups' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Show \d+ names?$/ }));
+    expect(tickers(container)).toHaveLength(setups.length);
+    expect(new Set(tickers(container))).toEqual(new Set(setups));
+    // Picked in the sheet, not opened from Home: no "from Home" line.
+    expect(container.querySelector('[data-setups-note]')).toBeNull();
+    cleanup();
+
+    // Nothing rising, no engine setup: no name is prime or closing in.
+    const quiet = SIGNALS.map((signal) => ({ ...signal, status: 'no_signal' as const, scoreDelta: 0, rsiDelta: -1, volumeRatio: 0.5 }));
+    expect(setupSymbols(quiet).size).toBe(0);
+    const none = draw({ signals: quiet });
+    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Filter and sort' })).getByRole('button', { name: 'Prime setups' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Filter and sort' })).getByRole('button', { name: 'Show 0 names' }));
+    expect(tickers(none.container)).toEqual([]);
+    expect(screen.getByText("No name in today's scan is prime or closing in.")).toBeTruthy();
+  });
+
+  it('opened from Home on Prime setups, says so, and Show every name clears it', () => {
+    const count = setupSymbols(SIGNALS).size;
+    const { container } = draw({ initialShow: 'setups' });
+    expect(container.querySelector('[data-setups-note]')?.textContent).toContain(`Prime setups, from Home: ${count} ${count === 1 ? 'name' : 'names'}`);
+    expect(tickers(container)).toHaveLength(count);
+    fireEvent.click(screen.getByRole('button', { name: 'Show every name' }));
+    expect(container.querySelector('[data-setups-note]')).toBeNull();
+    expect(tickers(container)).toHaveLength(8);
   });
 
   it("keeps Selling has eased to the engine's 35-50 reset band, both ends in", () => {

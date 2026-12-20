@@ -26,9 +26,10 @@ test('/radar phone chips and the filter sheet fit without making the page slide 
     }
   };
 
-  // Forming is the engine's setup status; Setups is the prime and closing-in names Home counts; Your list is the reader's saved names. Separate chips, each once.
+  // The render's five chips: Forming is the engine's setup status; Your list is the reader's saved names. Prime setups
+  // (the prime and closing-in names Home counts) sits in the sheet's Show only, with Weakening.
   const chips = page.getByRole('group', { name: 'Which names' }).getByRole('button');
-  await expect(chips).toHaveText(['All', 'Strong', 'Forming', 'Setups', 'Your list', 'Portfolio']);
+  await expect(chips).toHaveText(['All', 'Strong', 'Forming', 'Your list', 'Portfolio']);
   fitsAndTaps(await measure(chips));
   await chips.filter({ hasText: 'Forming' }).click();
   await expect(chips.filter({ hasText: 'Forming' })).toHaveAttribute('aria-pressed', 'true');
@@ -38,10 +39,11 @@ test('/radar phone chips and the filter sheet fit without making the page slide 
   const sheet = page.getByRole('dialog', { name: 'Filter and sort' });
   const only = sheet.getByRole('group', { name: 'Show only' }).getByRole('button');
   await expect(only).toHaveText([
-    'Any', 'Selling has eased', 'Momentum turning up', 'Near its 60-day low', 'Above its 200-day average', 'Score up 8 or more', 'Weakening',
+    'Any', 'Selling has eased', 'Momentum turning up', 'Near its 60-day low', 'Above its 200-day average', 'Score up 8 or more', 'Weakening', 'Prime setups',
   ]);
   fitsAndTaps(await measure(only));
-  const sortBy = sheet.getByRole('group', { name: 'Sort by' }).getByRole('button');
+  // Sort by is the render's check lines: a radio each, tapped on its whole line (the label).
+  const sortBy = sheet.getByRole('group', { name: 'Sort by' }).locator('label');
   await expect(sortBy).toHaveCount(6);
   fitsAndTaps(await measure(sortBy));
   await only.filter({ hasText: 'Weakening' }).click();
