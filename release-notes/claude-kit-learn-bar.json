@@ -1,0 +1,8 @@
+{
+  "title": "Learn home pieces and a plain bar for pages outside the app",
+  "highlights": [
+    "Kit rows can show a track's progress bar, end in a Done or Next tag, or start with a lesson's number in a round tile, as the Learn home render draws them.",
+    "A journey picture for Learn's Today card: lessons along a line, the done ones ticked and the next one pulsing and named; it stays still when your phone asks for less motion, and reads out in words.",
+    "Pages outside the app get a plain Lyra bar with no second gradient, and a Back that returns to your last Lyra page or, opened from a link, to a sensible page."
+  ]
+}

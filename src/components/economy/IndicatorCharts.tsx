@@ -3,21 +3,23 @@
 import { useState } from 'react';
 import { LineChart } from '@/components/ScreenKitCards';
 import { Chips } from '@/components/ScreenKitForms';
+import { CHART_PACK } from '@/lib/economy/chart-pack-map';
 import { periodEndMonth, periodLabel } from '@/lib/economy/period';
 import type { EconomyIndicator } from '@/lib/economy/types';
-import { primaryFigure } from './economy-format';
+import { TWO_PLACES, primaryFigure } from './economy-format';
 
-export const PACK_HOME = 'https://www.rba.gov.au/chart-pack/';
-export const PACK_PDF = `${PACK_HOME}pdf/chart-pack.pdf`;
 export const externalClass = 'inline-flex min-h-11 items-center gap-1 text-sub font-medium text-blue-info underline underline-offset-2';
 
+/**
+ * The five groups of explore-economy.html. Underemployment and participation are figures in
+ * Unemployment's detail, and the contributions to growth in GDP growth's: one tap deeper.
+ */
 export const GROUPS = [
-  { title: 'Rates and prices', ids: ['cashRate', 'cpi', 'bondYield10', 'homeLoanRate', 'housePrices'] },
+  { title: 'Rates and prices', ids: ['cashRate', 'cpi', 'bondYield10', 'homeLoanRate'] },
   { title: 'Growth', ids: ['gdp', 'gdpPerCapita', 'productivity', 'creditGrowth'] },
-  { title: 'Jobs and pay', ids: ['unemployment', 'jobsGrowth', 'hoursWorked', 'wages', 'realWages', 'underemployment', 'participation'] },
-  { title: 'Households', ids: ['savingRatio', 'incomePerCapita'] },
+  { title: 'Jobs and pay', ids: ['unemployment', 'jobsGrowth', 'wages', 'realWages'] },
+  { title: 'Households', ids: ['savingRatio', 'housePrices'] },
   { title: 'Trade and the dollar', ids: ['dollar', 'commodityPrices', 'termsOfTrade', 'currentAccount'] },
-  { title: 'Contributions to GDP growth', ids: ['contribHousehold', 'contribGovernment', 'contribPublicInvestment', 'contribPrivateInvestment', 'contribExports'] },
 ];
 
 const LABELS: Record<string, string> = {
@@ -49,25 +51,107 @@ export function amount(i: EconomyIndicator) {
   return annual(i) ? primaryFigure(i).replace(' over the year', '') : observation(i, i.value);
 }
 
+/** The number `amount` shows: the change over the year when the tile is headlined by it, else the latest. */
+export function shownValue(i: EconomyIndicator) {
+  return annual(i) ? i.annual : i.value;
+}
+
+/** The period in short words: "Oct 2026", "Sep qtr 2026". */
+export function shortPeriod(i: EconomyIndicator) {
+  return periodLabel(i.period).replace(/^(\w{3})\w+/, '$1').replace('quarter', 'qtr');
+}
+
 export function when(i: EconomyIndicator) {
   const yearly = annual(i) || i.unit === 'yearChange' || ['cpi', 'cpiTrimmed', 'wages', 'realWages', 'population'].includes(i.id);
-  const short = periodLabel(i.period).replace(/^(\w{3})\w+/, '$1').replace('quarter', 'qtr');
-  return yearly ? `Year to ${short}` : short;
+  return yearly ? `Year to ${shortPeriod(i)}` : shortPeriod(i);
+}
+
+/** A tile's second line, and which way it moved for its colour: 1 up, -1 down, 0 when it names a series or did not move. */
+export type SecondLine = { text: string; move: -1 | 0 | 1 };
+
+/** Tiles that say what the figure is in place of a change, as explore-economy.html draws them. */
+const NAMED: Record<string, string> = {
+  homeLoanRate: 'Standard variable rate',
+  commodityPrices: 'RBA index',
+  termsOfTrade: 'Export against import prices',
+  currentAccount: 'Share of GDP',
+};
+
+/** Tiles whose second line is another series: trimmed mean under inflation, population under GDP per person, hours worked under jobs growth. */
+const COMPANION: Record<string, { id: string; label: string }> = {
+  cpi: { id: 'cpiTrimmed', label: 'Trimmed mean' },
+  gdpPerCapita: { id: 'population', label: 'Population' },
+  jobsGrowth: { id: 'hoursWorked', label: 'Hours worked' },
+};
+
+/** Rates and shares quoted as a level, so a move is in percentage points ("Up 0.1 pts"). */
+const LEVELS: ReadonlySet<string> = new Set(['cashRate', 'unemployment', 'underemployment', 'participation', 'savingRatio', 'bondYield10', 'homeLoanRate', 'currentAccount']);
+
+const sign = (n: number): -1 | 0 | 1 => (n > 0 ? 1 : n < 0 ? -1 : 0);
+
+/** The reading a month before the latest of a daily series; none when the history does not reach it. */
+function monthBefore(i: EconomyIndicator) {
+  const [year, month, day] = i.period.split('-').map(Number);
+  if (!year || !month || !day) return undefined;
+  const last = new Date(Date.UTC(year, month - 1, 0)).getUTCDate();
+  const target = new Date(Date.UTC(year, month - 2, Math.min(day, last))).toISOString().slice(0, 10);
+  const earliest = new Date(Date.parse(target) - 7 * 86_400_000).toISOString().slice(0, 10);
+  const before = (i.chartHistory ?? i.history).filter((point) => Number.isFinite(point.value) && point.period <= target);
+  const point = before[before.length - 1];
+  return point && point.period >= earliest ? point : undefined;
+}
+
+/** How the latest reading differs from the one before, in the render's words. */
+function moveLine(i: EconomyIndicator): SecondLine {
+  if (i.unit === 'usd') {
+    // The dollar is read daily, so it is compared with a month before, as drawn ("Up 1.2% in a month").
+    const back = monthBefore(i);
+    if (!back) return { text: '', move: 0 };
+    const shown = Number(((i.value / back.value - 1) * 100).toFixed(1));
+    return shown === 0
+      ? { text: 'No change in a month', move: 0 }
+      : { text: `${shown > 0 ? 'Up' : 'Down'} ${Math.abs(shown).toFixed(1)}% in a month`, move: sign(shown) };
+  }
+  if (!Number.isFinite(i.previous)) return { text: '', move: 0 };
+  const before = observation(i, i.previous);
+  if (before === observation(i, i.value)) return { text: 'No change', move: 0 };
+  const move = sign(i.value - i.previous);
+  const way = move > 0 ? 'Up' : 'Down';
+  // A growth rate moves from one rate to another ("Up from +0.4%").
+  if (!LEVELS.has(i.id)) return { text: `${way} from ${before}`, move };
+  // A level moves by the difference of the two figures as shown, so the words add up on screen.
+  const places = TWO_PLACES.has(i.id) ? 2 : 1;
+  const points = Math.abs(Number(i.value.toFixed(places)) - Number(i.previous.toFixed(places))).toFixed(places);
+  const { history } = i;
+  const prior = history.length > 1 && history[history.length - 1].period === i.period ? history[history.length - 2].period : '';
+  const overAMonth = i.id === 'bondYield10' && /^\d{4}-\d{2}$/.test(prior) && monthlyIndex(i.period) - monthlyIndex(prior) === 1;
+  return { text: `${way} ${points} pts${overAMonth ? ' in a month' : ''}`, move };
+}
+
+/**
+ * The line under a tile's figure: a named companion series (trimmed mean under inflation, population
+ * under GDP per person), what the figure is, the quarter's own move, or the change since the reading before.
+ */
+export function secondLine(i: EconomyIndicator, indicators: EconomyIndicator[]): SecondLine {
+  const named = COMPANION[i.id];
+  if (named) {
+    const other = indicators.find(({ id }) => id === named.id);
+    if (available(other)) {
+      const period = i.period === other.period ? '' : ` (${when(other).replace('Year to ', '')})`;
+      return { text: `${named.label} ${amount(other)}${period}`, move: 0 };
+    }
+  }
+  if (NAMED[i.id]) return { text: NAMED[i.id], move: 0 };
+  if (annual(i)) {
+    const shown = Number(i.value.toFixed(i.value !== 0 && Math.abs(i.value) < 0.1 ? 2 : 1));
+    return { text: `${observation(i, i.value)} in the quarter`, move: sign(shown) };
+  }
+  if (i.id === 'realWages') return { text: 'After inflation', move: 0 };
+  return moveLine(i);
 }
 
 export function companion(i: EconomyIndicator, indicators: EconomyIndicator[]) {
-  if (i.id === 'cpi' || i.id === 'gdpPerCapita') {
-    const other = indicators.find(({ id }) => id === (i.id === 'cpi' ? 'cpiTrimmed' : 'population'));
-    if (available(other)) {
-      const period = i.period === other.period ? '' : ` (${when(other).replace('Year to ', '')})`;
-      return `${i.id === 'cpi' ? 'Trimmed mean' : 'Population'} ${amount(other)}${period}`;
-    }
-  }
-  if (annual(i)) return `${observation(i, i.value)} in the quarter`;
-  if (i.id === 'realWages') return 'After inflation';
-  if (!Number.isFinite(i.previous)) return '';
-  const previous = observation(i, i.previous);
-  return previous === observation(i, i.value) ? 'No change' : `Was ${previous}`;
+  return secondLine(i, indicators).text;
 }
 
 function monthlyIndex(period: string) {
@@ -122,43 +206,14 @@ export function IndicatorChart({ indicator: i, tiny = false }: { indicator: Econ
   );
 }
 
-// The reviewed Chart Pack index is a guide to matching series, not a claim
-// that we have fetched a particular edition or can reproduce every line.
-const PACK = [
-  { section: 'Australian Growth', ids: ['gdp', ...(GROUPS.find((g) => g.title === 'Contributions to GDP growth')?.ids ?? [])], match: 'GDP Growth and Contributions to GDP Growth' },
-  { section: 'Australian Inflation', ids: ['cpi', 'cpiTrimmed'], match: 'Consumer Price Inflation and Measures of Underlying Inflation' },
-  { section: 'Household Sector', ids: ['savingRatio'], match: 'Household Income and Consumption' },
-  { section: 'Labour Market', ids: ['wages', 'participation', 'jobsGrowth', 'hoursWorked', 'unemployment', 'underemployment'], match: 'Wage Price Index Growth, employment, participation and labour underutilisation' },
-  { section: 'Interest Rates', ids: ['cashRate'], match: 'Australian Cash Rate Target' },
-];
-
-export function matchingSection(id: string) {
-  return PACK.find((item) => item.ids.includes(id))?.section;
-}
-
-export function ChartPack({ indicators, initial }: { indicators: EconomyIndicator[]; initial?: string }) {
-  return (
-    <>
-      <p className="text-sub text-ink-2">Lyra draws selected series from ABS and RBA data.<br />The PDF includes the full set of charts.</p>
-      {PACK.map(({ section, ids, match }) => {
-        const series = indicators.filter((i) => ids.includes(i.id) && available(i));
-        return (
-          <details key={section} open={initial === section} className="terminal-panel rounded-card px-[14px]">
-            <summary className="min-h-11 cursor-pointer py-3 text-body font-semibold text-ink">{section} · {series.length} series</summary>
-            <p className="text-xs text-ink-3">Related Chart Pack figures · {match}</p>
-            {series.map((i) => (
-              <div key={i.id} className="mt-3 border-t border-line py-2">
-                <h3 className="mb-1 text-body font-semibold text-ink">{labelOf(i)} · {amount(i)}</h3>
-                <p className="mb-2 text-xs text-ink-3">{when(i)}</p>
-                <IndicatorChart indicator={i} />
-                <a className={externalClass} href={i.sourceUrl} target="_blank" rel="noopener noreferrer">{i.agency} release</a>
-              </div>
-            ))}
-            {!series.length && <p className="py-3 text-sub text-ink-3">No matching series loaded.</p>}
-          </details>
-        );
-      })}
-      <a className={externalClass} href={PACK_PDF} target="_blank" rel="noopener noreferrer">Open the RBA PDF</a>
-    </>
-  );
+/**
+ * Where a series sits in the RBA Chart Pack (chart-pack-map.ts): the chart that Lyra draws it in,
+ * its section, and how many of that section's charts Lyra draws, for "In the Chart Pack".
+ */
+export function packPlace(id: string) {
+  for (const section of CHART_PACK) {
+    const chart = section.charts.find((c) => c.drawn.includes(id));
+    if (chart) return { slug: section.slug, section: section.title, chart: chart.title, drawn: section.charts.filter((c) => c.drawn.length > 0).length };
+  }
+  return undefined;
 }

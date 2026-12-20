@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
 import { useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Action, ICON, IconTile, Notice, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
@@ -33,6 +34,41 @@ const ERROR = 'mt-1 block text-xs text-negative-soft';
 const BACK = '-ml-[12px] grid h-11 w-11 shrink-0 place-items-center text-ink-2';
 
 /**
+ * Whether the page before this one in the tab is a Lyra page: the reader moved here inside the app
+ * (the page first loaded in this tab is another one), or a Lyra page linked here with a full load.
+ * The address is compared without its #part, so jumping within the page does not count.
+ */
+export function cameFromLyra(): boolean {
+  if (typeof window === 'undefined' || window.history.length < 2) return false;
+  const bare = (url: string) => url.split('#')[0];
+  const first = window.performance?.getEntriesByType?.('navigation')[0]?.name;
+  if (first && bare(first) !== bare(window.location.href)) return true;
+  return document.referrer !== '' && new URL(document.referrer, window.location.href).origin === window.location.origin;
+}
+
+/**
+ * Back that goes to the previous page when it is a Lyra page, and to `fallback` when it is not: a
+ * page opened from a link in a message, from another site, in a new tab, or as the iPhone app's
+ * first screen.
+ */
+export function useBackOr(fallback: string) {
+  const router = useRouter();
+  return () => {
+    if (cameFromLyra()) router.back();
+    else router.push(fallback);
+  };
+}
+
+function BackOr({ fallback }: { fallback: string }) {
+  const goBack = useBackOr(fallback);
+  return (
+    <button type="button" onClick={goBack} aria-label="Back" className={BACK}>
+      <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+    </button>
+  );
+}
+
+/**
  * Back, the page's name, and one muted line. A page outside the app shell shows the Lyra mark before its name.
  * `large` puts the name on its own line under the back arrow and the mark, at 34px: the renders' .q, for sign
  * in, create account and the setup steps. `onBack` is a back button for a step inside one page (a form's
@@ -42,6 +78,7 @@ export function PageHeader({
   title,
   sub,
   backHref,
+  backFallback,
   onBack,
   mark,
   large = false,
@@ -49,6 +86,11 @@ export function PageHeader({
   title: string;
   sub?: string;
   backHref?: string;
+  /**
+   * Back to the previous page when there is one, else to this page (legal-page.html's builder note:
+   * "back to where the reader came from when there is history").
+   */
+  backFallback?: string;
   onBack?: () => void;
   mark?: ReactNode;
   large?: boolean;
@@ -57,6 +99,8 @@ export function PageHeader({
     <button type="button" onClick={onBack} aria-label="Back" className={BACK}>
       <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
     </button>
+  ) : backFallback ? (
+    <BackOr fallback={backFallback} />
   ) : backHref ? (
     <Link href={backHref} aria-label="Back" className={BACK}>
       <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
