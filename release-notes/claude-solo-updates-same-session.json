@@ -1,0 +1,8 @@
+{
+  "title": "Solo's Updates reads the same session as its other screens",
+  "highlights": [
+    "After a quiet stretch, such as a weekend, the first Solo screen to ask for prices could be handed old ones and show the session before the latest close, while the ticker page and radar showed the right one. A price answer older than its own 10 minute cache is now asked for again, so every Solo screen reads the same session.",
+    "The first reader after a long gap may wait a few seconds longer while prices are read afresh."
+  ],
+  "bump": "patch"
+}

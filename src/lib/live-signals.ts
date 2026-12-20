@@ -124,13 +124,32 @@ export function settledClose(
   return price;
 }
 
+/** A cached price answer older than this is not read: its own cache lasts 10 minutes, so it has outlived it. */
+const CACHE_STALE_MS = 15 * 60_000;
+
+/**
+ * Next serves an expired cache entry once, while it fetches a fresh one behind it, so after a quiet stretch
+ * (a weekend) the first reader got Thursday's bars on a Sunday and every later one got Friday's. Solo's
+ * Updates, the first to ask, then worked out and kept a read of the session before the one the ticker page
+ * and the radar showed (walk fault 8, 20 Dec). An answer that has outlived its cache is asked for again,
+ * past the cache; if that fails, the old answer stands, dated by its own `readAt`.
+ */
 async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
+  const cached = await readOhlcv(symbol, { next: { revalidate: 600 } });
+  if (cached && Date.now() - Date.parse(cached.readAt) > CACHE_STALE_MS) {
+    const fresh = await readOhlcv(symbol, { cache: 'no-store' });
+    if (fresh) return fresh;
+  }
+  return cached;
+}
+
+async function readOhlcv(symbol: string, caching: Pick<RequestInit, 'cache'> & { next?: { revalidate: number } }): Promise<Ohlcv | null> {
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1d`;
     const res = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
       // Cache per symbol for 10 min so a page load never fans out fresh calls.
-      next: { revalidate: 600 },
+      ...caching,
       // A price source that hangs must not hang the page - or the chat route, which loads this
       // before it asks a model and has 60 seconds in all. Past the deadline the name is treated
       // as unavailable, exactly like any other failed fetch.
