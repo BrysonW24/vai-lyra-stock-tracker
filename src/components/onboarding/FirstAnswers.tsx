@@ -39,7 +39,11 @@ const row = 'flex w-full min-h-[56px] items-center gap-[12px] px-[16px] py-[8px]
 const mark = 'grid h-[24px] w-[24px] shrink-0 place-items-center border-[1.5px]';
 const field = 'mt-[4px] block min-h-[48px] w-full rounded-cell border border-line-strong bg-panel px-3 text-base font-normal text-ink';
 const fieldLabel = 'block text-sub font-semibold text-ink';
-/** `chosenSecond` shows only on the chosen answer, as onboarding.html draws the risk levels. */
+/**
+ * `chosenSecond`: what an answer sets (the risk levels). Until an answer is chosen every answer shows
+ * it, so a reader sees what each means before choosing; once one is chosen only that one keeps it, as
+ * onboarding.html draws the chosen state (ruling, Lyra-comms 21 Dec).
+ */
 type Answer = { value: string; label: string; second?: string; chosenSecond?: string; icon: LucideIcon };
 
 /** The chosen risk answer's levels, as the render's Balanced row says them. */
@@ -58,7 +62,7 @@ function RadioAnswers({ choices, picked, answer }: { choices: Answer[]; picked?:
   return (
     <div role="radiogroup" aria-labelledby="first-heading" className={list}>
       {choices.map(({ label, value, second: always, chosenSecond, icon }, i) => {
-        const second = always ?? (picked === value ? chosenSecond : undefined);
+        const second = always ?? (!picked || picked === value ? chosenSecond : undefined);
         return (
         <button key={value} type="button" role="radio" aria-checked={picked === value}
           className={`${row} ${picked === value ? 'bg-blue-tint' : 'hover:bg-well'}`}

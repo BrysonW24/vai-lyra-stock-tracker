@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The first-run questions as onboarding.html draws them (Lyra-check-b's walk, 20 Dec).
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInitialOnboardingState, type OnboardingState } from '@/lib/onboarding';
@@ -62,12 +62,13 @@ describe('the muted line sits only where the render draws one', () => {
 });
 
 describe('How much risk?', () => {
-  it('says what the answer sets, and no answer carries levels before one is chosen', () => {
+  it('says what the answer sets, and before one is chosen every answer shows its levels', () => {
     at(4);
     expect(screen.getByText('This sets when Lyra flags a holding for review.')).toBeTruthy();
     for (const name of [/^Conservative/, /^Balanced/, /^Aggressive/, /^Experimental/]) {
-      expect(radioText(name)).not.toMatch(/flags/);
+      expect(radioText(name)).toMatch(/Lyra flags a holding at an? \d+% fall or an? \d+% gain/);
     }
+    expect(radioText(/^Balanced/)).toBe('BalancedLyra flags a holding at an 8% fall or an 18% gain.');
   });
 
   it('the chosen answer shows its levels, with "an 8%" said as it sounds', () => {
@@ -127,6 +128,21 @@ describe('What will you watch?', () => {
     const next = screen.getByRole('button', { name: 'Continue' });
     expect(next.className).toContain('border-line-strong');
     expect(next.className).not.toContain('lyra-brand-gradient');
+  });
+
+  it('Continue on an empty list marks the step skipped and moves on to what you own', () => {
+    const update = vi.fn();
+    const state: OnboardingState = { ...createInitialOnboardingState('full_setup'), firstQuestion: 6 };
+    render(
+      <FirstAnswers state={state} update={update} held={null} busy={false} device error={null}
+        back={() => {}} finish={() => {}} skipSetup={() => {}} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const next = update.mock.calls.at(-1)![0] as OnboardingState;
+    expect(next.watchlist).toEqual([]);
+    expect(next.skipped).toContain('watchlist');
+    expect(next.completedSteps).not.toContain(4);
+    expect(next.firstQuestion).toBe(7);
   });
 
   it('with a name, Continue is the main button again', () => {
