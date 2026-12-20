@@ -21,6 +21,8 @@ const DYNAMIC: Record<string, string> = {
   '/education/tracks/[track]': '/education/tracks/lyra-itself',
   '/ipos/[symbol]': '/ipos/FIGR',
   '/themes/[slug]': '/themes/agi-infrastructure',
+  // A link of the written supply-chain research, which CI serves with no database.
+  '/supply-chain/[link]': '/supply-chain/agi-transformers-switchgear',
 };
 
 function routes(dir = join(process.cwd(), 'src/app'), prefix = ''): string[] {
