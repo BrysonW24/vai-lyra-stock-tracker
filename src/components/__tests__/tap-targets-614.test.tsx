@@ -30,7 +30,12 @@ afterEach(cleanup);
 function reaches44OnTouch(el: Element | null): boolean {
   expect(el).not.toBeNull();
   const classes = Array.from(el!.classList);
-  return classes.includes('[@media(pointer:coarse)]:min-h-11') || classes.includes('[@media(pointer:coarse)]:py-[calc((44px-1lh)/2)]');
+  // A 52px row at every width (the legal pages' lists, as legal-page.html draws them) clears 44 on touch too.
+  return (
+    classes.includes('[@media(pointer:coarse)]:min-h-11') ||
+    classes.includes('[@media(pointer:coarse)]:py-[calc((44px-1lh)/2)]') ||
+    classes.includes('min-h-[52px]')
+  );
 }
 
 function briefing(): Briefing {

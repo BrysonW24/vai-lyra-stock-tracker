@@ -88,6 +88,33 @@ describe('the legal frame', () => {
       ['Support', '/support'],
     ]);
   });
+
+  it('as legal-page.html draws it: "On this page" is the card\'s own title, and both cards have 52px rows with 16px names', async () => {
+    const { default: PrivacyPage } = await import('@/app/privacy/page');
+    const { container } = render(<PrivacyPage />);
+    // The render's real headings, in its order.
+    expect(headingsOf(container)).toEqual([
+      'What we collect',
+      'What we do not collect',
+      'How your data is stored and protected',
+      'How we use it',
+      'Lyra on Telegram (the invite-only circle)',
+      'Your rights',
+      'Changes & contact',
+    ]);
+    const contents = screen.getByRole('navigation', { name: 'On this page' });
+    const title = within(contents).getByRole('heading', { level: 2 });
+    expect(title.textContent).toBe('On this page');
+    expect(title.className).toContain('text-body');
+    expect(title.className).not.toContain('uppercase');
+    const others = screen.getByRole('navigation', { name: 'Other pages' });
+    const rows = [...within(contents).getAllByRole('link'), ...within(others).getAllByRole('link')];
+    expect(rows).toHaveLength(10);
+    for (const row of rows) {
+      expect(row.className, row.textContent ?? '').toContain('min-h-[52px]');
+      expect(row.className, row.textContent ?? '').toContain('text-[16px]');
+    }
+  });
 });
 
 describe('/support', () => {
