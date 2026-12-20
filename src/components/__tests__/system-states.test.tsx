@@ -85,7 +85,7 @@ describe('offline', () => {
     const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     render(<OfflineBanner />);
     expect(screen.getByText('You are offline.')).toBeTruthy();
-    expect(screen.getByText('Prices and scores on screen will not update until you are back.')).toBeTruthy();
+    expect(screen.getByText('Prices and scores will not update until you are back.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     online.mockReturnValue(true);
     act(() => void window.dispatchEvent(new Event('online')));

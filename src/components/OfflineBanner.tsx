@@ -28,7 +28,7 @@ export function OfflineBanner() {
     <div role="status" className="flex items-center gap-3 border-b border-accent-border bg-accent-tint px-4 py-2 text-sub text-ink-2 md:px-5">
       <p className="min-w-0 flex-1">
         <b className="block text-body font-semibold text-ink">You are offline.</b>{' '}
-        <span className="block">Prices and scores on screen will not update until you are back.</span>
+        <span className="block">Prices and scores will not update until you are back.</span>
       </p>
       <button
         type="button"

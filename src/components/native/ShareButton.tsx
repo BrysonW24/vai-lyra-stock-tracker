@@ -7,10 +7,15 @@ import { absoluteShareUrl, shareCapability, shareLink, type ShareLinkData } from
 interface ShareButtonProps extends ShareLinkData {
   /** 'header' matches SaveButton's scale; 'toolbar' matches PineExportButton's. */
   variant?: 'header' | 'toolbar';
+  /**
+   * Also show where there is no share sheet but the link can be copied (most laptop browsers), and copy it:
+   * More about draws Share on every screen (mockups/ticker-more.html).
+   */
+  copyWithoutSheet?: boolean;
 }
 
 /**
- * Share a page via the system share sheet. Renders ONLY where navigator.share
+ * Share a page via the system share sheet. Unless `copyWithoutSheet`, renders ONLY where navigator.share
  * exists (iOS Safari, the native shell, Android Chrome, desktop Safari/Chrome/
  * Edge) - hidden everywhere else per the brief, so clipboard-only browsers see
  * no new affordance. Detection happens client-side after mount, so server and
@@ -18,13 +23,14 @@ interface ShareButtonProps extends ShareLinkData {
  * to clipboard ('Copied' beat, same as PineExportButton) and, failing even
  * that, a copyable prompt - never a silent no-op.
  */
-export function ShareButton({ title, text, url, variant = 'header' }: ShareButtonProps) {
+export function ShareButton({ title, text, url, variant = 'header', copyWithoutSheet = false }: ShareButtonProps) {
   const [supported, setSupported] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (shareCapability() === 'share') setSupported(true);
-  }, []);
+    const can = shareCapability();
+    if (can === 'share' || (copyWithoutSheet && can === 'clipboard')) setSupported(true);
+  }, [copyWithoutSheet]);
 
   if (!supported) return null;
 

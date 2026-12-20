@@ -1,0 +1,204 @@
+// @vitest-environment jsdom
+/**
+ * The kit pieces for Learn home and a track (learn-home.html, Lyra-marketing's ask of 20 Dec): a row
+ * with a progress bar under its second line (L1), a row ending in a tag (L2), a round number tile
+ * (L3) and the Today card's journey picture (L4). With them, the bar for pages outside the app shell
+ * (B1) and a Back that returns to the previous Lyra page or else to a given page (B2). Then, from
+ * learn-live-trading.html: the figure's sub line (K1) and the muted tag (K2).
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GraduationCap } from 'lucide-react';
+import { BrandBar, HeadlineFigure, PlainRow, Tag } from '@/components/ScreenKit';
+import { journeyLabel, journeyPoints, LessonJourney } from '@/components/ScreenKitCards';
+import { cameFromLyra, PageHeader } from '@/components/ScreenKitForms';
+
+const router = { back: vi.fn(), push: vi.fn() };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  router.back.mockReset();
+  router.push.mockReset();
+});
+
+const EMOTIONS = [
+  { name: 'Fear', done: true },
+  { name: 'Greed', done: true },
+  { name: 'Revenge trades', done: false },
+  { name: 'Sitting on your hands', done: false },
+  { name: 'Size so you can sleep', done: false },
+];
+
+describe('PlainRow for Learn', () => {
+  it('draws the share done as an 8px round bar under the second line, which is not read out (L1)', () => {
+    const { container } = render(
+      <ul>
+        <PlainRow name="Managing emotions" second="2 of 5 lessons" icon={GraduationCap} group="learn" progress={0.4} chevron href="/education/track/emotions" />
+      </ul>,
+    );
+    const bar = container.querySelector('[aria-hidden].h-\\[8px\\]');
+    expect(bar?.className).toContain('rounded-full');
+    expect(bar?.className).toContain('bg-well');
+    expect((bar?.firstElementChild as HTMLElement).style.width).toBe('40%');
+    expect(screen.getByText('2 of 5 lessons').nextElementSibling).toBe(bar);
+    expect(screen.getByRole('link').textContent).toBe('Managing emotions2 of 5 lessons');
+  });
+
+  it('keeps the bar between empty and full', () => {
+    const { container } = render(
+      <ul>
+        <PlainRow name="Over" second="7 of 6 lessons" progress={1.4} />
+        <PlainRow name="Under" second="0 of 5 lessons" progress={-0.2} />
+      </ul>,
+    );
+    const fills = [...container.querySelectorAll('.bg-blue')].map((el) => (el as HTMLElement).style.width);
+    expect(fills).toEqual(['100%', '0%']);
+  });
+
+  it('ends a row in a tag in place of the arrow (L2)', () => {
+    render(
+      <ul>
+        <PlainRow name="Fear" second="Why we sell the bottom" number={1} tag={{ label: 'Done', kind: 'good' }} chevron />
+        <PlainRow name="Revenge trades" second="Winning it back, fast" number={3} tag={{ label: 'Next' }} />
+      </ul>,
+    );
+    expect(screen.getByText('Done').className).toContain('bg-positive-tint text-positive');
+    expect(screen.getByText('Next').className).toContain('bg-blue-tint text-blue-info');
+    expect(screen.getAllByRole('listitem')[0].querySelector('svg')).toBeNull();
+  });
+
+  it('puts the lesson number in a 36px round tile, bold 14px, with the 16px name (L3)', () => {
+    const { container } = render(
+      <ul>
+        <PlainRow name="Sitting on your hands" second="Doing nothing is a move" number={4} chevron />
+      </ul>,
+    );
+    const tile = screen.getByText('4');
+    expect(tile.className).toContain('h-[36px] w-[36px]');
+    expect(tile.className).toContain('rounded-full');
+    expect(tile.className).toContain('text-[14px] font-bold');
+    expect(screen.getByText('Sitting on your hands').className).toContain('text-[16px]');
+    expect(container.querySelector('.min-h-\\[52px\\]')).not.toBeNull();
+  });
+});
+
+describe('LessonJourney (L4)', () => {
+  it('puts five lessons where learn-home.html draws them', () => {
+    expect(journeyPoints(5)).toEqual([
+      [30, 40],
+      [160, 40],
+      [281, 50],
+      [160, 110],
+      [40, 120],
+    ]);
+  });
+
+  it('says the journey in words', () => {
+    expect(journeyLabel('Managing emotions', EMOTIONS, 2)).toBe('Managing emotions: two lessons done, lesson three is next, two to come');
+    expect(journeyLabel('Lyra itself', EMOTIONS.map((l) => ({ ...l, done: false })), 0)).toBe('Lyra itself: lesson one is next, four to come');
+    expect(journeyLabel('Lyra itself', EMOTIONS.map((l, i) => ({ ...l, done: i < 4 })), 4)).toBe('Lyra itself: four lessons done, lesson five is next, the last one');
+    expect(journeyLabel('Lyra itself', EMOTIONS.map((l) => ({ ...l, done: true })), -1)).toBe('Lyra itself: all five lessons done');
+  });
+
+  it('ticks the lessons done, pulses the next one and names it beside its node', () => {
+    const { container } = render(<LessonJourney track="Managing emotions" lessons={EMOTIONS} />);
+    const picture = screen.getByRole('img');
+    expect(picture.getAttribute('aria-label')).toBe('Managing emotions: two lessons done, lesson three is next, two to come');
+    expect(container.querySelectorAll('[data-node="done"]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-node="to-come"]')).toHaveLength(2);
+    const current = container.querySelector('[data-node="current"]');
+    expect(current?.textContent).toBe('3');
+    expect(current?.querySelector('.motion-safe\\:animate-journey-pulse')).not.toBeNull();
+    const name = [...container.querySelectorAll('text')].find((t) => t.textContent === '3 Revenge trades');
+    expect(name?.getAttribute('x')).toBe('303');
+    expect(name?.getAttribute('y')).toBe('92');
+    expect(name?.getAttribute('text-anchor')).toBe('end');
+  });
+
+  it('moves only when motion is allowed, so reduced motion shows the still frame', () => {
+    const { container } = render(<LessonJourney track="Managing emotions" lessons={EMOTIONS} />);
+    const moving = [...container.querySelectorAll('[class*="animate-"]')];
+    expect(moving).toHaveLength(2);
+    for (const el of moving) expect(el.getAttribute('class')).not.toMatch(/(^|\s)animate-/);
+    expect(container.querySelector('path')?.getAttribute('class')).toContain('motion-safe:[stroke-dasharray:700]');
+  });
+
+  it('has no pulse and no name once the track is done', () => {
+    const { container } = render(<LessonJourney track="Lyra itself" lessons={EMOTIONS.map((l) => ({ ...l, done: true }))} />);
+    expect(container.querySelector('[data-node="current"]')).toBeNull();
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Lyra itself: all five lessons done');
+  });
+});
+
+describe('BrandBar (B1)', () => {
+  it('is the mark and a plain Lyra in ink, 10px by 16px, with a line under it', () => {
+    const { container } = render(<BrandBar />);
+    const bar = container.querySelector('header');
+    expect(bar?.className).toContain('px-[16px] py-[10px]');
+    expect(bar?.className).toContain('border-b border-line');
+    const word = screen.getByText('Lyra');
+    expect(word.className).toContain('text-[16px] font-bold');
+    expect(word.className).toContain('text-ink');
+    expect(word.className).not.toMatch(/gradient|bg-clip-text/);
+    expect(container.querySelectorAll('linearGradient')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Lyra home' }).getAttribute('href')).toBe('/');
+  });
+
+  it('is not a link where leaving would lose the reader’s place', () => {
+    render(<BrandBar href={null} />);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Lyra')).toBeTruthy();
+  });
+});
+
+describe('Back to the previous Lyra page, or to a given page (B2)', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/privacy');
+  });
+
+  const navigatedFrom = (first: string) =>
+    vi.spyOn(window.performance, 'getEntriesByType').mockReturnValue([{ name: first }] as unknown as PerformanceEntryList);
+
+  it('goes back when the reader moved here inside the app', () => {
+    window.history.pushState(null, '', '/privacy');
+    navigatedFrom('http://localhost:3000/welcome');
+    render(<PageHeader title="Privacy Policy" backFallback="/welcome" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(router.back).toHaveBeenCalledOnce();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('goes to the given page when this page was opened first in the tab, from outside Lyra', () => {
+    window.history.pushState(null, '', '/privacy#cookies');
+    navigatedFrom(window.location.href.split('#')[0]);
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue('https://t.me/');
+    render(<PageHeader title="Privacy Policy" backFallback="/welcome" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(router.push).toHaveBeenCalledWith('/welcome');
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it('counts a full load from another Lyra page as coming from Lyra', () => {
+    window.history.pushState(null, '', '/privacy');
+    navigatedFrom(window.location.href);
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue(`${window.location.origin}/support`);
+    expect(cameFromLyra()).toBe(true);
+  });
+});
+
+describe('Live trading pieces (learn-live-trading.html)', () => {
+  it('says what the figure means under it, 16px at 600 in ink-2, untoned (K1)', () => {
+    render(<HeadlineFigure label="Live trading" value="Off" sub="0 of 7 gates met" note="Example note" />);
+    const sub = screen.getByText('0 of 7 gates met');
+    expect(sub.className).toBe('mt-[2px] block text-body font-semibold text-ink-2');
+    expect(sub.previousElementSibling?.textContent).toBe('Off');
+    expect(sub.nextElementSibling?.textContent).toBe('Example note');
+  });
+
+  it('has a muted tag in the well, as the renders draw Not met, Inactive and Sample (K2)', () => {
+    render(<Tag kind="muted">Not met</Tag>);
+    expect(screen.getByText('Not met').className).toContain('bg-well text-ink-2');
+  });
+});

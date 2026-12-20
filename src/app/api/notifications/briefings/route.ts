@@ -59,7 +59,7 @@ export async function GET(req: Request) {
       now: Date.now,
       send: sendTelegramMessage,
       headlines: marketHeadlines,
-      moves: async (ms) => (await getWorldSnapshot(ms)).moves,
+      world: (ms) => getWorldSnapshot(ms),
       filings: async (ms) => (await readSecFilings({ nowMs: ms, budgetMs: 12_000 })).rows,
       app: 'https://lyra.vivacityai.com.au',
     });

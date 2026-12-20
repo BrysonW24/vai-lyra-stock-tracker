@@ -51,6 +51,29 @@ describe('the read under the score', () => {
   });
 });
 
+describe('the engine\'s own read and trend state, where the row carries them', () => {
+  it('shows the read the engine wrote, word for word, instead of composing one', () => {
+    const plainRead = ['No setup here right now.', 'Momentum has just turned up.', 'It sits 2% above its 60-day low.'];
+    expect(scoreRead({ ...nvda, explanation: { ...nvda.explanation, plainRead } })).toEqual(plainRead);
+    expect(page({ ...nvda, explanation: { ...nvda.explanation, plainRead } })).toContain('Momentum has just turned up.');
+  });
+
+  it.each([
+    ['short_term_recovery', 'Recovering', 'up'],
+    ['above_long_trend', 'Strong', 'up'],
+    ['near_long_trend', 'Near average', 'flat'],
+    ['below_long_trend', 'Weak', 'down'],
+    ['broken_trend', 'Very weak', 'down'],
+  ] as const)('names the trend state %s as "%s"', (trendState, word, tone) => {
+    const trend = scoreDrivers({ ...nvda, trendState })[3]!;
+    expect([trend.name, trend.value, trend.tone]).toEqual(['Trend', word, tone]);
+  });
+
+  it('shows "-" for the trend when no 200 average was measured, whatever the state', () => {
+    expect(scoreDrivers({ ...nvda, trendState: 'broken_trend', priceVsSma200: Number.NaN })[3]!.value).toBe('-');
+  });
+});
+
 describe('What moves the score', () => {
   it('has the four rows of the mockup, each from the engine', () => {
     expect(scoreDrivers(nvda).map((row) => [row.name, row.value])).toEqual([

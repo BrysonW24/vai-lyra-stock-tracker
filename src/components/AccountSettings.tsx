@@ -86,7 +86,7 @@ const SECTION_HEADERS: Record<Exclude<SettingsSection, 'notifications'>, { title
     subtitle: 'A lock for this browser, and the less used settings.',
   },
   ai: {
-    title: 'AI Settings',
+    title: 'AI',
     subtitle: 'Choose the model that powers Lyra explanations - the hosted beta by default, or bring your own key.',
   },
 };
@@ -97,7 +97,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   const solo = !isSupabaseConfigured();
   return (
     <div id="notifications" className="mx-auto max-w-xl space-y-3">
-      <PageHeader title={solo ? 'Notification limits' : 'Notifications'} />
+      <PageHeader backHref="/account" title={solo ? 'Notification limits' : 'Notifications'} />
       {solo ? <SoloNotificationLimits /> : <NotificationsSetup />}
     </div>
   );
@@ -125,7 +125,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   const aiHosting = aiHostingCopy(effectiveHosted, freeAnswers);
   const sectionHeader =
     section === 'ai'
-      ? { title: 'AI Settings', subtitle: aiHosting.headerSubtitle }
+      ? { title: 'AI', subtitle: aiHosting.headerSubtitle }
       : section === 'profile' && soloMode
         ? {
             title: 'Profile',
@@ -372,7 +372,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   return (
     // Data and privacy, AI and the Profile form take the Account hub's centred column.
     <div className={section === 'data' || section === 'ai' || section === 'profile' ? 'mx-auto max-w-xl space-y-2.5' : 'space-y-2.5'}>
-      <PageHeader title={sectionHeader.title}
+      <PageHeader backHref="/account" title={sectionHeader.title}
         sub={section !== 'ai' || (statusSettled && canChangeAiSettings) ? sectionHeader.subtitle : undefined} />
 
       <div className="space-y-2.5">
