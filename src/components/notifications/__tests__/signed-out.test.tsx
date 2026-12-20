@@ -41,6 +41,11 @@ describe('notification settings, signed out', () => {
     const card = await screen.findByRole('region', { name: 'Get Lyra on Telegram' });
     expect(within(card).getByRole('link', { name: 'Connect Telegram' }).getAttribute('href')).toBe('/telegram#alerts');
     expect(screen.queryByText('Set up Lyra on Telegram')).toBeNull();
+    // One gradient on the page, and it is Connect Telegram: Sign in is the quiet button.
+    const gradient = (el: Element) => el.className.includes('lyra-brand-gradient');
+    expect(gradient(within(card).getByRole('link', { name: 'Connect Telegram' }))).toBe(true);
+    expect(gradient(screen.getByRole('link', { name: 'Sign in' }))).toBe(false);
+    expect(screen.getAllByRole('link').filter(gradient)).toHaveLength(1);
   });
 
   it('switches every control off, so nothing looks like it will be saved', async () => {
