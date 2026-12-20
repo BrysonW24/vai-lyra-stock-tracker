@@ -220,3 +220,10 @@ export function formatSessionDay(day: string | null | undefined): string {
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
   return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 }
+
+/** What a company is valued at, from billions of dollars: "$4.45T", "$12.3B", "$850M". */
+export function formatMarketCap(billions: number): string {
+  if (billions >= 1000) return `$${(billions / 1000).toFixed(2)}T`;
+  if (billions >= 1) return `$${billions.toFixed(1)}B`;
+  return `$${(billions * 1000).toFixed(0)}M`;
+}
