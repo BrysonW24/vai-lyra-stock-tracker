@@ -58,9 +58,13 @@ export default function SupportPage() {
         <Section title="Common questions">
           <details name="support-question" className="group border-b border-line last:border-0">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink">Do I need an account?<ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" /></summary>
-            <p className="pb-3"> No. {BRAND_NAME} runs
-            without one. Creating an account only adds syncing across devices.
-          </p>
+            {/* What an account adds, as the screens that need one say it: "Alerts need an account."
+                (Watchlist, Portfolio), "A free Community account adds push, Telegram..." (Solo) and
+                "Trading profiles need an account" (How you trade). */}
+            <p className="pb-3">
+              <span className="block">No. {BRAND_NAME} runs without one.</span>
+              <span className="block">Creating an account adds alerts on your names, Telegram, your trading profile and syncing across devices.</span>
+            </p>
           </details>
           <details name="support-question" className="group border-b border-line last:border-0">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink">I forgot my PIN.<ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" /></summary>

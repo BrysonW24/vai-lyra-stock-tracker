@@ -59,6 +59,12 @@ interface ProposedAction {
 }
 
 /** Said when an account undo's reply is missing or unreadable: the server may have done it, so nothing is claimed. */
+/**
+ * A link inside a 12px line, as the kit's SourceLine draws it: blue and underlined (WCAG 1.4.1), 44px to
+ * tap by padding with the same margin taken back, so the line keeps its height.
+ */
+const INLINE_LINK = 'inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink';
+
 const UNDO_UNCONFIRMED = ["Lyra couldn't confirm the undo.", 'Check your trade log.'].join(' ');
 
 const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
@@ -643,6 +649,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   // book, or a no-account reader's own book (with their own key, or with Include my book on).
   const bookGoes = runtime?.authenticated === true || (soloMode && !bookWithheld);
   const answersFrom = bookGoes ? "Answers come from today's scan and your book" : "Answers come from today's scan";
+  // The dock's one source line, as ask.html draws it: these words, then How it works after a space.
+  const sourceWords = (
+    <>
+      <span>{answersFrom}</span>. Research, not advice.
+    </>
+  );
   // Three to start with; the rest of the questions, and saving them, sit under "More questions".
   const starters = [
     { q: 'What does the score mean?', icon: Gauge, group: 'desk' as const },
@@ -1019,7 +1031,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                   {visitor && (
                     <p className="text-xs leading-relaxed text-ink-3">
                       Sign in to ask about your own holdings.{' '}
-                      <Link href="/auth/login" className="font-semibold text-blue-info underline-offset-2 hover:underline">
+                      {/* 44px to tap, by padding taken back as margin, so the line does not move (walk 20 Dec: 14px). */}
+                      <Link href="/auth/login" className={INLINE_LINK}>
                         Sign in
                       </Link>
                     </p>
@@ -1123,12 +1136,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
               {figuresAvailable && <p className="text-xs text-ink-3">Lyra can answer with figures from the scan.</p>}
               {bookChoice && !empty && <ul>{bookSwitch}</ul>}
               {!empty && composer}
-              <p className="text-xs leading-relaxed text-ink-3">
-                <span>{answersFrom}</span>. Research, not advice.
-              </p>
+              {/* One line, as ask.html draws it: the source, then How it works after a space. */}
               {usingFree ? (
                 <details className="text-xs leading-relaxed text-ink-3">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center font-semibold text-blue-info [&::-webkit-details-marker]:hidden">How it works</summary>
+                  <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                    {sourceWords} <span className={INLINE_LINK}>How it works</span>
+                  </summary>
                   <p className="max-h-40 overflow-y-auto">
                     A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ''} Free answers are written by an open-source model hosted by Cloudflare or Groq. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
                     {bookChoice
@@ -1142,9 +1155,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                   </p>
                 </details>
               ) : (
-                <Link href="/account/how-it-works" className="flex min-h-11 items-center text-xs font-semibold text-blue-info underline-offset-2 hover:underline">
-                  How it works
-                </Link>
+                <p className="text-xs leading-relaxed text-ink-3">
+                  {sourceWords}{' '}
+                  <Link href="/account/how-it-works" className={INLINE_LINK}>
+                    How it works
+                  </Link>
+                </p>
               )}
             </div>
           </>

@@ -170,6 +170,7 @@ export function SchedulePicker() {
   return (
     <div className="max-w-xl space-y-[12px]">
       <PageHeader
+        backHref="/account"
         title="Message times"
         sub={
           accounts

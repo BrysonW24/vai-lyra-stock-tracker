@@ -27,6 +27,8 @@ export interface AbsSeriesSpec {
   key: string;
   /** Earliest period to request. Enough history for a trend word, not a chart. */
   startPeriod: string;
+  /** The series is a level: show its change over the year (computed from the same series, matched by period). Start a year earlier than the first figure wanted. */
+  yearChange?: boolean;
 }
 
 export interface RbaSeriesSpec {
@@ -75,6 +77,8 @@ const WPI_RELEASE =
   'https://www.abs.gov.au/statistics/labour/earnings-and-working-conditions/wage-price-index-australia/latest-release';
 const ERP_RELEASE =
   'https://www.abs.gov.au/statistics/people/population/national-state-and-territory-population/latest-release';
+const DWELLINGS_RELEASE =
+  'https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/total-value-dwellings/latest-release';
 const CASH_RATE_RELEASE = 'https://www.rba.gov.au/statistics/cash-rate/';
 
 /** Quarterly national-accounts aggregate, seasonally adjusted, Australia. */
@@ -285,13 +289,31 @@ export function seriesKeyLabel(def: EconomySeriesDef): string {
 }
 
 /**
- * Official context tiles, all RBA statistical tables read live and keyless (nothing stored).
+ * Official context tiles, read live and keyless (nothing stored): RBA statistical tables, plus two ABS
+ * series (jobs growth, house prices) read through the same ABS client as the verdict series.
  * They feed no verdict: `readEconomy` carries them as `context`. Columns were checked against
  * the published CSVs on 18 Dec 2026, including that each still has 2026 data (the RBA's
  * "Credit; Total" column DGFAC12 stopped in 2019; the live total is DGFACNW12).
  */
 const RBA_STATS = 'https://www.rba.gov.au/statistics/';
 export const CONTEXT_SERIES: EconomySeriesDef[] = [
+  {
+    id: 'jobsGrowth',
+    favourable: 'up',
+    label: 'Jobs growth',
+    unit: 'yearChange',
+    measures: 'The change over the year in the number of people in work (employed persons, seasonally adjusted, ABS Labour Force).',
+    sourceUrl: LF_RELEASE,
+    source: { agency: 'ABS', dataflow: 'LF', version: '1.0.0', key: 'M3.3.1599.20.AUS.M', startPeriod: '2024-01', yearChange: true },
+  },
+  {
+    id: 'housePrices',
+    label: 'House prices',
+    unit: 'yearChange',
+    measures: "The average value of all homes in Australia, houses and apartments, sold or not: the ABS's total value of dwellings divided by their number, against the same quarter a year ago.",
+    sourceUrl: DWELLINGS_RELEASE,
+    source: { agency: 'ABS', dataflow: 'RES_DWELL_ST', version: '1.0.0', key: '5.AUS.Q', startPeriod: '2024-Q1', yearChange: true },
+  },
   {
     id: 'bondYield10',
     label: '10-year bond yield',
