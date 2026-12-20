@@ -26,6 +26,7 @@ vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: R
 import EducationPage from '@/app/education/page';
 import { OpenOnHash } from '@/components/education/OpenOnHash';
 import { EDUCATION_MODULES } from '@/lib/education';
+import { GLOSSARY_TERM_COUNT } from '@/lib/glossary';
 
 afterEach(() => {
   cleanup();
@@ -47,7 +48,7 @@ describe('/education', () => {
     const lookUp = screen.getByRole('region', { name: 'Look something up' });
     const glossary = within(lookUp).getByRole('link', { name: /Glossary/ });
     expect(glossary.getAttribute('href')).toBe('/education/glossary');
-    expect(glossary.textContent).toContain('4 terms');
+    expect(glossary.textContent).toContain(`${GLOSSARY_TERM_COUNT} terms`);
     const topics = within(lookUp).getByRole('link', { name: /All topics/ });
     expect(topics.getAttribute('href')).toBe('/education/topics');
     expect(topics.textContent).toContain(`${EDUCATION_MODULES.length} topics`);
