@@ -100,6 +100,10 @@ export function VisualShowcase() {
           { name: 'Example lesson', done: true }, { name: 'Example lesson', done: true }, { name: 'Example lesson', done: false },
           { name: 'Example lesson', done: false }, { name: 'Example lesson', done: false },
         ]} />
+        <LessonJourney track="Example six-lesson track" lessons={[
+          { name: 'Example lesson', done: true }, { name: 'Example lesson', done: true }, { name: 'Example longer lesson', done: false },
+          { name: 'Example lesson', done: false }, { name: 'Example lesson', done: false }, { name: 'Example lesson', done: false },
+        ]} />
         <ListCard title="Tracks"><ul>
           <PlainRow name="Example track" second="2 of 5 lessons" icon={GraduationCap} group="learn" progress={0.4} chevron />
           <PlainRow name="Example track" second="6 of 6 lessons" icon={Compass} group="learn" progress={1} tag={{ label: 'Done', kind: 'good' }} />
