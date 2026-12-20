@@ -27,7 +27,7 @@ export const FORM_WORDS: Record<string, string> = {
   '20-F': 'Annual report (foreign issuer)',
   '6-K': 'Report from a foreign issuer',
   'S-1': 'Registration statement',
-  'S-3': 'Shelf registration',
+  'S-3': 'Registration statement',
 };
 
 /** The 8-K items people most often need named; any other item is shown by its number. */

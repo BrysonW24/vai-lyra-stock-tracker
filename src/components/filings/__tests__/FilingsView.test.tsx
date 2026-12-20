@@ -32,7 +32,7 @@ it('draws each filing as explore-filings.html does: a short title, the company a
   expect(annual.getAttribute('href')).toBe(url(0));
   expect(annual.getAttribute('target')).toBe('_blank');
 
-  const officer = screen.getByRole('link', { name: /^Officer change, vote/ });
+  const officer = screen.getByRole('link', { name: /^Director or officer change, vote/ });
   expect(officer.getAttribute('href')).toBe('/filings/0000006951-26-000001');
   expect(officer.getAttribute('target')).toBeNull();
 

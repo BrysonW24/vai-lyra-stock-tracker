@@ -11,7 +11,15 @@ describe('a filing title', () => {
     expect(filingTitle('8-K', filingCovers('8-K', '2.02,9.01'))).toBe('Results');
     expect(filingTitle('8-K', filingCovers('8-K', '2.03'))).toBe('New debt agreement');
     expect(filingTitle('8-K', filingCovers('8-K', '8.01'))).toBe('Other events');
-    expect(filingTitle('8-K', filingCovers('8-K', '5.02,5.07'))).toBe('Officer change, vote');
+    expect(filingTitle('8-K', filingCovers('8-K', '5.02,5.07'))).toBe('Director or officer change, vote');
+  });
+
+  it('names what an item or form always covers, not only its usual case', () => {
+    // 5.02 covers directors as well as officers, 5.03 the charter as well as the bylaws, and an S-3 is not always a shelf.
+    expect(filingTitle('8-K', filingCovers('8-K', '5.02'))).toBe('Director or officer change');
+    expect(filingTitle('8-K', filingCovers('8-K', '5.03'))).toBe('Charter or bylaw change');
+    expect(filingTitle('S-3', filingCovers('S-3', undefined))).toBe('Registration statement');
+    expect(filingTitle('S-1', filingCovers('S-1', undefined))).toBe('Registration statement');
   });
 
   it('calls a foreign annual report an annual report: its tag says 20-F', () => {
@@ -21,7 +29,7 @@ describe('a filing title', () => {
   it('keeps a current report that names no item, and an item the table does not know, in the read\'s own words', () => {
     expect(filingTitle('8-K', filingCovers('8-K', ''))).toBe('Current report');
     expect(filingTitle('8-K', filingCovers('8-K', '4.01'))).toBe('Item 4.01');
-    expect(filingTitle('8-K', filingCovers('8-K', '5.02,4.01'))).toBe('Officer change, item 4.01');
+    expect(filingTitle('8-K', filingCovers('8-K', '5.02,4.01'))).toBe('Director or officer change, item 4.01');
   });
 
   it('keeps a form it has no title for as the read gave it', () => {

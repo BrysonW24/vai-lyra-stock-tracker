@@ -11,7 +11,7 @@ import { savedZone } from '@/lib/local-day-server';
 import { readSecFilings } from '@/lib/sec/filings-live';
 import { accessionFromUrl, readSummarisedAccessions } from '@/lib/sec/filing-summaries';
 
-export const metadata = { title: 'Filings' };
+export const metadata = { title: 'Company filings' };
 /** Room to finish reading SEC after the page has answered. */
 export const maxDuration = 60;
 
@@ -34,7 +34,7 @@ export default async function FilingsPage() {
   return (
     <AppShell data={data}>
       <div className="mb-[12px]">
-        <PageHeader title="Filings" sub={live.unavailable ? 'Could not load' : 'From the companies Lyra scans'} backFallback="/" />
+        <PageHeader title="Company filings" sub={live.unavailable ? 'Could not load' : 'From the companies Lyra scans'} backFallback="/" />
       </div>
       <div className="mx-auto max-w-3xl pb-28 xl:pb-6">
         <FilingsView
