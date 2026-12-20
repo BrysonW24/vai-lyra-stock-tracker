@@ -286,7 +286,7 @@ export function SchedulePicker() {
                 </div>
               ))}
               {/* Someone could expect silence: the scheduled reads are not held (briefings-only skips them instead). */}
-              {fixed ? null : (
+              {fixed || !accounts ? null : (
                 <p className={`${muted} col-span-2`}>
                   Scheduled summaries still arrive in these hours.
                 </p>
