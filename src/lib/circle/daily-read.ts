@@ -188,7 +188,7 @@ function worthALook(c: Context, tape: ReturnType<typeof breadth>): string {
     }
     for (const d of c.days.values()) {
       if (d.status === 'strong_setup' && d.priorStatus && d.priorStatus !== 'strong_setup') {
-        add(70 + (d.score ?? 0) / 10, d.symbol, `${c.ticker(d.symbol)}${whose(d.symbol)}: a new strong setup${d.score !== null ? `, score ${Math.round(d.score)}` : ''}. A beaten-down name starting to turn.`);
+        add(70 + (d.score ?? 0) / 10, d.symbol, [`${c.ticker(d.symbol)}${whose(d.symbol)}: a new strong setup${d.score !== null ? `, score ${Math.round(d.score)}` : ''}.`, 'A beaten-down name starting to turn.'].join(' '));
       }
     }
   }
@@ -433,7 +433,7 @@ function setupsHtml(c: Context): string {
   if (c.slot === 'noon') {
     const picks = watch(c.input, c.ms, c.app, new Set([...c.holdings, ...c.watched.map((w) => w.symbol)]));
     if (!picks.names.length) return '';
-    return [`🎯 <b>Setups near their lows</b>`, picks.context, ...picks.names.map((n) => `• ${n.line}`), `<i>${picks.note}. Near a low is where Lyra looks, not a call to act.</i>`].filter(Boolean).join('\n');
+    return [`🎯 <b>Setups near their lows</b>`, picks.context, ...picks.names.map((n) => `• ${n.line}`), `<i>${[`${picks.note}.`, 'Near a low is where Lyra looks, not a call to act.'].join(' ')}</i>`].filter(Boolean).join('\n');
   }
   if (c.slot !== 'morning') return '';
   const all = [...c.days.values()];
