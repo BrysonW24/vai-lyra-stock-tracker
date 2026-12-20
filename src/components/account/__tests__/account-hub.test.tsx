@@ -122,6 +122,29 @@ describe('the Account list', () => {
     expect(again.container.querySelector('a[href="/account/profile"]')?.textContent).toContain('AUD');
   });
 
+  it('names the notifications row the same everywhere, and says Off on Solo without a call', () => {
+    configured = false;
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    const { container } = render(<AccountHub />);
+    const row = container.querySelector('a[href="/account/notifications"]')?.textContent ?? '';
+    expect(row).toContain('Notifications');
+    expect(row).toContain('Off');
+    expect(row).not.toContain('limits');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('names the AI provider only when the reader uses a key of their own', () => {
+    configured = false;
+    const row = (container: HTMLElement) => container.querySelector('a[href="/account/ai"]')?.textContent ?? '';
+    const { container, unmount } = render(<AccountHub />);
+    expect(row(container)).toBe('AI');
+    unmount();
+    window.localStorage.setItem('lyra.account.ai', JSON.stringify({ provider: 'anthropic', apiKey: 'sk-ant-test', model: '', mode: 'byo' }));
+    const again = render(<AccountHub />);
+    expect(row(again.container)).toContain('Anthropic, your key');
+  });
+
   it('puts This device under the name a Solo reader saved', () => {
     configured = false;
     window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam' }));
