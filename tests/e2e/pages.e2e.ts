@@ -8,6 +8,8 @@ const DYNAMIC: Record<string, string> = {
   '/education/lesson/[track]/[n]': '/education/lesson/lyra-itself/1',
   '/education/tracks/[track]': '/education/tracks/lyra-itself',
   '/filings/[accession]': '/filings/0000000000-26-000000',
+  // The first story of the sample news read, which CI serves with no database.
+  '/intelligence/[story]': '/intelligence/intel-001',
   '/ipos/[symbol]': '/ipos/SPCX',
   '/small-caps/[symbol]': '/small-caps/POWL',
   '/themes/[slug]': '/themes/fusion-energy',
