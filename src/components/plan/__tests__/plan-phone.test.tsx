@@ -135,13 +135,24 @@ describe('figures that agree with the page (20 Dec walk)', () => {
     }
   });
 
-  it('says the over-invested warning counts what is already held, not this plan alone', () => {
+  it('says the over-invested warning counts the practice account when signed in, not this plan alone', () => {
     card({ openPositionsValue: 9000 });
     pick();
     fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '380' } });
-    // 2 shares at $420 is 8.4% of $10,000; with $9,000 already held the book passes 80%.
+    // 2 shares at $420 is 8.4% of $10,000; with $9,000 in the practice account the book passes 80%.
+    expect(screen.getByText('Over 80% invested, counting your practice account')).toBeTruthy();
+    expect(screen.queryByText(/counting what you hold|Most of your account/)).toBeNull();
+  });
+
+  it('says the over-invested warning counts what you hold in Solo', () => {
+    window.localStorage.setItem('lyra.onboarding.summary', JSON.stringify({ onboarded: true, tradedBefore: false, portfolioCount: 1, watchlistCount: 0, capital: { cashAvailable: 10000, baseCurrency: 'USD', maxPositionSizePct: 20 } }));
+    // 45 NVDA at its $200 close: $9,000 held in this browser.
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'NVDA', quantity: 45, averageBuyPrice: 180 }]));
+    card({ soloMode: true });
+    pick();
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '380' } });
     expect(screen.getByText('Over 80% invested, counting what you hold')).toBeTruthy();
-    expect(screen.queryByText(/Most of your account/)).toBeNull();
+    expect(screen.queryByText(/practice account/)).toBeNull();
   });
 });
 

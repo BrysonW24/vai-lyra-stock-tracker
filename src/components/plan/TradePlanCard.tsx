@@ -77,7 +77,8 @@ const WARNINGS: Record<TradePlanFlag, string> = {
   'stop-missing': 'No stop set. Nothing here limits the loss.',
   'negative-expectancy': 'Past signals lost money on average',
   'cost-exceeds-edge': 'Costs outweigh the average gain',
-  // The engine measures the whole book (what is held plus this plan) against the account, so the words say so.
+  // The engine measures the book (what it counts plus this plan) against the account, so the words say what
+  // it counts: in Solo, the holdings saved in this browser. Signed in, see warning() below.
   'portfolio-heat-high': `Over ${MAX_PORTFOLIO_HEAT_PCT}% invested, counting what you hold`,
   'theme-concentration': 'A large share would be in one theme',
   'illiquid-for-size': 'This name can be hard to trade at the stated price',
@@ -392,7 +393,10 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const [first, ...rest] = flags;
   const warning = (flag: TradePlanFlag) => flag === 'over-concentration'
     ? `Held to your ${maxPositionPct}% limit`
-    : WARNINGS[flag];
+    // Signed in, what the page counts today is the practice account's positions, not the reader's holdings.
+    : flag === 'portfolio-heat-high' && !soloMode
+      ? `Over ${MAX_PORTFOLIO_HEAT_PCT}% invested, counting your practice account`
+      : WARNINGS[flag];
   const limitsInvalid = Boolean(problems.account || problems.riskPct || problems.maxPositionPct);
   const fits = planReady && plan.shares > 0;
   const shareCount = `${plan.shares} ${plan.shares === 1 ? 'share' : 'shares'}`;
