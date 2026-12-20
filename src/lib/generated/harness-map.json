@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 42,
+    "sections": 43,
     "chains": 16,
     "gates": 11,
     "layers": 5
@@ -583,6 +583,17 @@
       ],
       "chains": [
         "data-integrity"
+      ]
+    },
+    {
+      "section": "Indicator layer (100 market charts and 60 funds as daily facts: the chart registry and the pure functions - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule; no prose, no weights, no market score)",
+      "paths": [
+        "workers/indicators/",
+        "lyra-harness/indicators.json"
+      ],
+      "chains": [
+        "data-integrity",
+        "signal-quality"
       ]
     },
     {

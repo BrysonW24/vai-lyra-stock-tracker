@@ -30,6 +30,8 @@ export interface PackChart {
   drawn: string[];
   /** The RBA chart has more lines than the series Lyra draws. */
   part: boolean;
+  /** Where Lyra's series is not what the RBA's title names, said in one sentence under the title. */
+  note?: string;
 }
 
 export interface PackSection {
@@ -106,7 +108,7 @@ export const CHART_PACK: PackSection[] = [
     slug: 'credit-and-money', num: 6, title: "Credit and Money",
     charts: [
       { title: "Credit and Broad Money Growth", shows: "Yearly growth in lending and in money", cited: "ABS; APRA; RBA", private: false, drawn: [], part: false },
-      { title: "Credit Growth", shows: "Housing (owner and investor) and business", cited: "ABS; APRA; RBA", private: false, drawn: ['creditGrowth'], part: true },
+      { title: "Credit Growth", shows: "Housing (owner and investor) and business", cited: "ABS; APRA; RBA", private: false, drawn: ['creditGrowth'], part: true, note: "Lyra draws total credit growth, not the split between housing and business." },
       { title: "Monetary Aggregates Growth", shows: "Currency, M3, broad money", cited: "ABS; APRA; RBA", private: false, drawn: [], part: false },
       { title: "Credit Growth by Sector", shows: "Housing, personal, business, total", cited: "ABS; APRA; RBA", private: false, drawn: [], part: false },
     ],
@@ -117,10 +119,10 @@ export const CHART_PACK: PackSection[] = [
       { title: "Factors of Production", shows: "Growth in capital and in working-age population", cited: "ABS; RBA", private: false, drawn: [], part: false },
       { title: "Wage Price Index Growth", shows: "Wage growth, quarterly and yearly", cited: "ABS", private: false, drawn: ['wages'], part: false },
       { title: "Capital Ratios", shows: "Capital per unit of output and per worker", cited: "ABS; RBA", private: false, drawn: [], part: false },
-      { title: "Unit Labour Costs Growth", shows: "Labour cost per unit, productivity, earnings per hour", cited: "ABS; RBA", private: false, drawn: ['productivity'], part: true },
+      { title: "Unit Labour Costs Growth", shows: "Labour cost per unit, productivity, earnings per hour", cited: "ABS; RBA", private: false, drawn: ['productivity'], part: true, note: "Lyra does not hold unit labour costs, so it draws output per hour worked, a related measure." },
       { title: "Employment and Participation Rates", shows: "Share of people in work or looking", cited: "ABS", private: false, drawn: ['participation'], part: true },
       { title: "Employment and Hours Worked", shows: "Jobs, total hours, average hours", cited: "ABS; RBA", private: false, drawn: ['hoursWorked'], part: true },
-      { title: "Labour Underutilisation Rates", shows: "Unemployment plus underemployment", cited: "ABS", private: false, drawn: ['unemployment', 'underemployment'], part: false },
+      { title: "Labour Underutilisation Rates", shows: "Unemployment plus underemployment", cited: "ABS", private: false, drawn: ['unemployment', 'underemployment'], part: false, note: "Lyra draws unemployment and underemployment as two lines where the RBA adds them into one rate." },
       { title: "Job Vacancies and Advertisements", shows: "Open jobs as a share of the workforce", cited: "ABS; Jobs and Skills Australia; RBA", private: false, drawn: [], part: false },
     ],
   },
@@ -176,7 +178,7 @@ export const CHART_PACK: PackSection[] = [
   {
     slug: 'interest-rates', num: 13, title: "Interest Rates",
     charts: [
-      { title: "Australian Cash Rate Target", shows: "The cash rate over time", cited: "RBA", private: false, drawn: ['cashRate'], part: false },
+      { title: "Australian Cash Rate Target", shows: "The cash rate over time", cited: "RBA", private: false, drawn: ['cashRate'], part: false, note: "Lyra draws the cash rate as a monthly average, not the target itself, so it can sit between the target's steps." },
       { title: "Policy Interest Rates", shows: "US, euro area, Japan", cited: "Central banks", private: false, drawn: [], part: false },
       { title: "Australian Cash Rate and 90-day Bill Yield", shows: "Cash rate, bill yield, real cash rate", cited: "ABS; AFMA; ASX; RBA", private: false, drawn: [], part: false },
       { title: "Policy Interest Rates - Selected Advanced Economies", shows: "Canada, NZ, UK, Sweden, Switzerland", cited: "Central banks", private: false, drawn: [], part: false },
@@ -190,7 +192,7 @@ export const CHART_PACK: PackSection[] = [
       { title: "US Corporate Bond Yields", shows: "By credit rating", cited: "ICE Data", private: true, drawn: [], part: false },
       { title: "Chinese Corporate Bond Yields", shows: "High and low rated", cited: "CEIC Data", private: true, drawn: [], part: false },
       { title: "US Corporate Bond Spreads", shows: "Over US government bonds", cited: "Bloomberg; ICE Data", private: true, drawn: [], part: false },
-      { title: "Average Housing Interest Rates", shows: "Variable and fixed, new and existing loans", cited: "APRA; banks' websites; CANSTAR; RBA", private: false, drawn: ['homeLoanRate'], part: true },
+      { title: "Average Housing Interest Rates", shows: "Variable and fixed, new and existing loans", cited: "APRA; banks' websites; CANSTAR; RBA", private: false, drawn: ['homeLoanRate'], part: true, note: "Lyra draws the standard variable rate banks advertise to owner-occupiers, not the average rate paid." },
       { title: "Fixed Housing Interest Rates", shows: "Three-year fixed against the swap rate", cited: "Banks' websites; CANSTAR; LSEG; RBA", private: false, drawn: [], part: false },
       { title: "Housing Interest Rates - Outstanding Loans", shows: "Owner and investor, by repayment type", cited: "APRA; RBA", private: false, drawn: [], part: false },
       { title: "Australian Business Lending Rates", shows: "By size of business", cited: "APRA; RBA", private: false, drawn: [], part: false },

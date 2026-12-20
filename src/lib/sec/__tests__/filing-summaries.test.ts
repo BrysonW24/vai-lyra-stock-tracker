@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accessionFromUrl, isAccession } from '@/lib/sec/filing-accession';
+import { accessionFromUrl, isAccession, summaryState } from '@/lib/sec/filing-accession';
 import { checkWords, modelName, readMinutes, summaryFromRow } from '@/lib/sec/filing-summaries';
 
 const ROW = {
@@ -60,5 +60,20 @@ describe('the words around the summary', () => {
   it('gives the model its short name and a read time of at least a minute', () => {
     expect(modelName('groq:openai/gpt-oss-120b')).toBe('gpt-oss-120b');
     expect(readMinutes(summaryFromRow(ROW)!)).toBe(1);
+  });
+});
+
+describe('summaryState', () => {
+  const now = Date.parse('2026-12-18T05:00:00Z');
+  const acc = '0000006951-26-000012';
+  it('is ready when a summary is stored', () => {
+    expect(summaryState(acc, '2026-12-01', new Set([acc]), now)).toBe('ready');
+  });
+  it('is pending inside the nightly window', () => {
+    expect(summaryState(acc, '2026-12-17', new Set(), now)).toBe('pending');
+    expect(summaryState(null, '2026-12-11', new Set(), now)).toBe('pending');
+  });
+  it('is never once older than the window', () => {
+    expect(summaryState(acc, '2026-12-10', new Set(), now)).toBe('never');
   });
 });

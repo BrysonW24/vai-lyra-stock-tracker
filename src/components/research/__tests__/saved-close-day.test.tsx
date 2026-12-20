@@ -10,11 +10,15 @@ import { ResearchQueueView, type CurrentSnapshot } from '@/components/research/R
 import { toggleSave } from '@/lib/research-queue';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
+// The screen checks a close against the clock, so the clock is held at the morning this price was read: Thu 17 Dec, 9:30am Sydney.
+const READ_AT = new Date('2026-12-16T22:30:00Z');
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: READ_AT });
   installMemoryStorage();
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ actions: { AAA: { splits: [] } } })));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 // Read on the morning of Thu 17 Dec (Sydney), from the finished session of Wed 16 Dec in New York.
 const read: Record<string, CurrentSnapshot> = {
