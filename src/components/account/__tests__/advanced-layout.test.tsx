@@ -29,7 +29,8 @@ describe('Advanced layout', () => {
     const lock = screen.getByRole('button', { name: 'Device lock' });
     const described = (lock.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
     expect(described).toEqual(['Off', 'A light lock for this browser only.']);
-    expect(screen.getByRole('link', { name: 'Scan list and strategy rules' }).getAttribute('href')).toBe('/settings');
+    expect(screen.getByRole('link', { name: 'Scan list' }).getAttribute('href')).toBe('/settings');
+    expect(screen.getByRole('link', { name: 'Strategy rules' }).getAttribute('href')).toBe('/settings/rules');
     const help = screen.getByRole('region', { name: 'Help' });
     expect(within(help).getByRole('link', { name: 'How Lyra works' }).getAttribute('href')).toBe('/account/how-it-works');
     expect(within(help).getByRole('link', { name: new RegExp(`^What's new\\s*${APP_VERSION.replace(/\./g, '\\.')}$`) }).getAttribute('href')).toBe('/whats-new');

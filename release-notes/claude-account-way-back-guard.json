@@ -1,0 +1,4 @@
+{
+  "title": "A new Account page cannot ship without a way back",
+  "highlights": ["A check now lists every page under Account and fails if one has no back arrow, and the Account list itself has none."]
+}
