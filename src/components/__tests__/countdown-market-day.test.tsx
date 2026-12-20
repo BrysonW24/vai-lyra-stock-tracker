@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CatalystCountdown, countdownWords, EVERY_NAME } from '@/components/CatalystCountdown';
 import { CalendarView } from '@/components/calendar/CalendarView';
 import { marketDays, stillOnItsMarketDay, type CalendarEvent } from '@/lib/calendar';
+import type { SignalRow } from '@/types/scanner';
 
 const SYDNEY = 'Australia/Sydney';
 // Fri 18 Dec 2026, 1:30pm in Sydney; still Thu 17 Dec, 9:30pm, in New York.
@@ -22,6 +23,9 @@ const SATURDAY_PAST_NEW_YORK_MIDNIGHT = '2026-12-19T05:30:00Z';
 const earnings = (ticker: string, date: string): CalendarEvent => ({
   id: `earnings-${ticker}-${date}`, date, type: 'earnings', ticker, title: `${ticker} Earnings`, importance: 'high',
 });
+
+/** The companies in these dates are names the scan carries: the calendar leaves out a row Lyra cannot name (walk, 20 Dec). */
+const scanned = ['AAA', 'XYZ.AX', 'CCC', 'AIMUF'].map((symbol) => ({ symbol, status: 'no_signal' })) as unknown as SignalRow[];
 
 afterEach(() => {
   cleanup();
@@ -100,7 +104,7 @@ describe('a date-only row lasts through its own market day', () => {
 describe('the calendar page keeps the same rows', () => {
   const events = [earnings('AAA', '2026-12-18'), earnings('XYZ.AX', '2026-12-18'), earnings('CCC', '2026-12-21')];
   const view = (marketToday?: ReturnType<typeof marketDays>) => render(
-    <CalendarView signals={[]} events={events} source="live" todayIso="2026-12-19" marketToday={marketToday} zone={SYDNEY} />,
+    <CalendarView signals={scanned} events={events} source="live" todayIso="2026-12-19" marketToday={marketToday} zone={SYDNEY} />,
   );
 
   it('lists a Friday US report on Saturday morning in Sydney, and not a Friday ASX one', () => {
@@ -143,7 +147,7 @@ describe('what the countdown and the calendar say about whose dates they are', (
     earnings('AIMUF', '2026-12-21'),
     { id: 'rba-minutes-2026-12-22', date: '2026-12-22', type: 'macro', ticker: null, title: 'RBA Board Minutes (11:30am Sydney)', importance: 'medium' },
   ];
-  const mine = () => render(<CalendarView signals={[]} events={mixed} source="live" todayIso="2026-12-18" ownSymbols={['NVDA']} zone={SYDNEY} />);
+  const mine = () => render(<CalendarView signals={scanned} events={mixed} source="live" todayIso="2026-12-18" ownSymbols={['NVDA']} zone={SYDNEY} />);
 
   it('says an empty Earnings filter is empty for the reader\'s names, and Show all names keeps the filter', () => {
     mine();
@@ -162,14 +166,14 @@ describe('what the countdown and the calendar say about whose dates they are', (
   });
 
   it('keeps the old words when no name has a date of that kind', () => {
-    render(<CalendarView signals={[]} events={[mixed[1]]} source="live" todayIso="2026-12-18" ownSymbols={['NVDA']} zone={SYDNEY} />);
+    render(<CalendarView signals={scanned} events={[mixed[1]]} source="live" todayIso="2026-12-18" ownSymbols={['NVDA']} zone={SYDNEY} />);
     fireEvent.click(screen.getByRole('button', { name: 'Earnings' }));
     expect(screen.queryByRole('button', { name: 'Show all names' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Show all events' })).toBeTruthy();
   });
 
   it('gives each month-grid event a 28px mouse target and 44px on touch', () => {
-    render(<CalendarView signals={[]} events={mixed} source="live" todayIso="2026-12-18" zone={SYDNEY} />);
+    render(<CalendarView signals={scanned} events={mixed} source="live" todayIso="2026-12-18" zone={SYDNEY} />);
     fireEvent.click(screen.getByRole('button', { name: 'Month View' }));
     const chips = [...document.querySelectorAll('button[title]')].filter((b) => / - /.test(b.getAttribute('title') ?? ''));
     expect(chips.length).toBeGreaterThan(0);

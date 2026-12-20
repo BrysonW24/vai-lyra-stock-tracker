@@ -63,6 +63,8 @@ export const JUNE_2026: EconomyIndicator[] = [
   indicator('underemployment', { value: 6.3258024, previous: 6.2219544, period: '2026-09', direction: 'up' }),
   indicator('participation', { value: 66.76317272, previous: 66.99604671, period: '2026-09', direction: 'down' }),
   indicator('realWages', { value: -0.6, previous: -1.4, period: '2026-Q2', direction: 'up' }),
+  indicator('jobsGrowth', { value: 0.74, previous: 0.9, period: '2026-11', direction: 'down' }),
+  indicator('housePrices', { value: -0.07, previous: 3.1, period: '2026-Q3', direction: 'down' }),
 ];
 
 /** Replace some indicators in a set by id - for "what if the data turned" cases. */
