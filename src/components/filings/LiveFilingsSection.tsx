@@ -97,8 +97,9 @@ export function LiveFilingsSection({ board, book, summarised = [] }: { board: Li
         <div key={day}>
           <div className="mb-2"><GroupLabel>{filedDay.format(new Date(`${day}T12:00:00Z`))}</GroupLabel></div>
           <ul className="terminal-panel divide-y divide-line rounded-panel px-4">
+            {/* GOOGL and GOOG are one company, so SEC's one filing is listed under each ticker: the key needs both. */}
             {rows.map((filing) => (
-              <li key={filing.url}>
+              <li key={`${filing.symbol} ${filing.url}`}>
                 <details className="group">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-3 [&::-webkit-details-marker]:hidden">
                     <TickerLogo symbol={filing.symbol} companyName={filing.name} size={32} />

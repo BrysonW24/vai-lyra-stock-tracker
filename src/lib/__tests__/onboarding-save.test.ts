@@ -83,6 +83,11 @@ describe('what counts as answered in one run of setup', () => {
     expect(capitalAnswered({ baseCurrency: 'AUD', simulationEnabled: true })).toBe(true);
   });
 
+  it('a cleared outcome is an answer, so the saved outcome is cleared; a missing one is not', () => {
+    expect(capitalAnswered({ baseCurrency: 'AUD', primaryOutcome: null })).toBe(true);
+    expect(capitalAnswered({ baseCurrency: 'AUD', primaryOutcome: undefined })).toBe(false);
+  });
+
   it('alert choices left as the step opened are not an answer, whatever push says', () => {
     expect(alertsAnswered(undefined)).toBe(false);
     expect(alertsAnswered(DEFAULT_ALERTS)).toBe(false);

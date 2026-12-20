@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { demoDashboardData } from '@/lib/demo-data';
 import { byScoreDesc, isKnown } from '@/lib/score-words';
 import { cached } from '@/lib/cache';
@@ -767,7 +768,7 @@ export function soloShellRow(symbol: string, companyName: string): SignalRow {
   };
 }
 
-export async function getDashboardData(history?: DashboardPriceHistory): Promise<DashboardData> {
+async function loadDashboardData(history?: DashboardPriceHistory): Promise<DashboardData> {
   // Cookie-aware server client: RLS scopes private rows to the signed-in user. When
   // Supabase isn't configured we stay in demo mode.
   const supabase = await createSupabaseServerClient();
@@ -929,3 +930,6 @@ export async function getDashboardData(history?: DashboardPriceHistory): Promise
     return unavailableDashboard();
   }
 }
+
+/** One read of the dashboard per request: a page and the components it renders share it. */
+export const getDashboardData = cache(loadDashboardData);

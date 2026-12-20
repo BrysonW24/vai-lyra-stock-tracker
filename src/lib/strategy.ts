@@ -200,10 +200,11 @@ export const PRESET_STRATEGIES: Strategy[] = [
 
   {
     // The id stays as saved; the name says what the rules check. Lyra has no earnings dates for these
-    // names, so a name that said earnings were near was a claim no row could back.
+    // names, so a name that said earnings were near was a claim no row could back. One line on every
+    // screen (ruling, 21 Dec); the figures are in the rules, which Strategy Lab lists under it.
     id: 'earnings-caution',
     name: 'High score, flat momentum',
-    description: 'Score 70 or more on a watchlist setup, with RSI moving less than 5 points either way.',
+    description: 'Scores well, but momentum is flat.',
     rules: [
       { field: 'score', operator: 'gte', value: 70 },
       { field: 'status', operator: 'eq', value: 'watchlist_setup' },
@@ -222,8 +223,8 @@ export const PRESET_STRATEGIES: Strategy[] = [
 
   {
     id: 'high-hype-low-confirmation',
-    name: 'High Hype / Low Confirmation',
-    description: 'High score but weak technical confirmation; wait for rhythm alignment.',
+    name: 'High Hype, Low Confirmation',
+    description: 'High score, but trend and volume do not back it yet.',
     rules: [
       { field: 'score', operator: 'gte', value: 75 },
       { field: 'histDelta', operator: 'lte', value: 0.01 },

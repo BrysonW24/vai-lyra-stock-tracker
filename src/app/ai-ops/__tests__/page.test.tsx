@@ -1,4 +1,4 @@
-/** AI Ops is the operator's page: FOUNDER_EMAILS only, nothing read for anyone else, and honest when it has nothing to show. */
+/** AI Ops is the operator's page: FOUNDER_EMAILS only, nothing of AI Ops read for anyone else, and honest when it has nothing to show. */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,9 +6,17 @@ const getSessionUser = vi.fn();
 const loadRunHistory = vi.fn(async () => ({ scope: 'process' as const, records: [], truncated: false }));
 vi.mock('@/lib/supabase/server', () => ({ getSessionUser: () => getSessionUser() }));
 vi.mock('@/lib/ai/run-history', async (original) => ({ ...(await original<typeof import('@/lib/ai/run-history')>()), loadRunHistory: () => loadRunHistory() }));
-// The app frame reads cookies and the scan: a plain wrapper here, marked so a test can see the frame.
-vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <div data-app-shell="">{children}</div> }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({}) }));
+// The app frame reads cookies and the scan: a plain wrapper here, marked so a test can see the frame,
+// that keeps what the page handed it besides its children.
+const shellProps: Array<Record<string, unknown>> = [];
+const DASHBOARD = { the: 'dashboard data' };
+vi.mock('@/components/AppShell', () => ({
+  AppShell: ({ children, ...rest }: { children: React.ReactNode }) => {
+    shellProps.push(rest);
+    return <div data-app-shell="">{children}</div>;
+  },
+}));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => DASHBOARD }));
 
 import AiOpsPage from '@/app/ai-ops/page';
 
@@ -58,6 +66,16 @@ describe('/ai-ops', () => {
     // The last line names its link for where it goes.
     expect(html).toMatch(/What the AI may and may not do is public: <a[^>]*href="\/transparency"[^>]*>AI system card<\/a>/);
     expect(html).not.toContain('How it works');
+  });
+
+  it('hands the app frame only its dashboard data for anyone else, and reads nothing of AI Ops', async () => {
+    shellProps.length = 0;
+    for (const user of [null, { email: 'friend@example.com' }]) {
+      getSessionUser.mockResolvedValue(user);
+      await render();
+    }
+    expect(shellProps).toEqual([{ data: DASHBOARD }, { data: DASHBOARD }]);
+    expect(loadRunHistory).not.toHaveBeenCalled();
   });
 
   it('keeps the frame for a signed-in user who is not the owner, with no sign in', async () => {

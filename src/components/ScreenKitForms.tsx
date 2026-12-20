@@ -373,10 +373,16 @@ export function OpeningRow({
   icon,
   group = 'desk',
   chevron = 'down',
+  openGroup,
 }: {
   name: string;
   children: ReactNode;
   open?: boolean;
+  /**
+   * Rows given the same word open one at a time: opening one closes the others (the details
+   * element's own name, so no script runs). Leave out for rows that open on their own.
+   */
+  openGroup?: string;
   /** A preview below the header, replaced by the full content when open. */
   preview?: ReactNode;
   /** A line under the name while closed. */
@@ -398,7 +404,7 @@ export function OpeningRow({
   return (
     <li className="border-b border-line last:border-b-0">
       {/* A named group: a row inside an open row turns only by its own state, not its parent's. */}
-      <details open={open} className="group/open peer">
+      <details open={open} name={openGroup} className="group/open peer">
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
           {icon ? (
             <span className="flex min-w-0 items-center gap-[12px]">

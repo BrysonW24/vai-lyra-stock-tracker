@@ -1,12 +1,11 @@
-import { Database, Palette, SlidersHorizontal } from "lucide-react";
+import { Database, Palette } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ListCard, PlainRow } from "@/components/ScreenKit";
 import { PageHeader } from "@/components/ScreenKitForms";
 import { SettingsPanel } from "@/components/SettingsPanel";
-import { ScanCoverageLine } from "@/components/ScanCoverageLine";
 import { getDashboardData } from "@/lib/data";
 
-export const metadata = { title: "Scan list and strategy rules" };
+export const metadata = { title: "Scan list" };
 
 /**
  * The names Lyra scans, where your data lives and the strategy rules. Theme, view and the short menu
@@ -19,8 +18,7 @@ export default async function SettingsPage() {
   return (
     <AppShell data={data}>
       <div className="pb-28 xl:pb-6">
-        <PageHeader title="Scan list and strategy rules" />
-        <ScanCoverageLine data={data} className="mb-3" />
+        <PageHeader backHref="/account/advanced" title="Scan list" />
         <SettingsPanel
           data={data}
           navigation={
@@ -30,14 +28,6 @@ export default async function SettingsPage() {
                 second="Theme, view and the short menu"
                 href="/account/appearance"
                 icon={Palette}
-                chevron
-              />
-              <PlainRow
-                name="Strategy rules"
-                second="The eight fixed values behind the score"
-                href="/settings/rules"
-                icon={SlidersHorizontal}
-                group="learn"
                 chevron
               />
               {/* Off the Explore menu, so it is reached from here. */}

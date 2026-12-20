@@ -38,6 +38,27 @@ describe('Strategy Lab uplift', () => {
     });
   });
 
+  it('says what High Hype, Low Confirmation measures, in the same words as the setup picker (ruling, 21 Dec)', () => {
+    render(<StrategyLab signals={signals} />);
+    const rows = within(screen.getByRole('list', { name: 'Rule sets' })).getAllByRole('button');
+    const row = rows.find((button) => button.textContent?.includes('High Hype, Low Confirmation'))!;
+    expect(row.textContent).toContain('High score, but trend and volume do not back it yet.');
+    expect(row.textContent).not.toMatch(/buzz|rhythm/i);
+  });
+
+  it('says High score, flat momentum in the same words as setup, with the figures in its rules (ruling, 21 Dec)', () => {
+    render(<StrategyLab signals={signals} />);
+    const rows = within(screen.getByRole('list', { name: 'Rule sets' })).getAllByRole('button');
+    const row = rows.find((button) => button.textContent?.includes('High score, flat momentum'))!;
+    expect(row.textContent).toContain('Scores well, but momentum is flat.');
+    expect(row.textContent).not.toMatch(/RSI moving|barely|gone flat/);
+    fireEvent.click(row);
+    const rules = screen.getByRole('region', { name: 'High score, flat momentum rules' });
+    expect(within(rules).getAllByRole('listitem').map((item) => item.textContent)).toHaveLength(3);
+    expect(rules.textContent).toContain('70');
+    expect(rules.textContent).toMatch(/between -5 and 5/);
+  });
+
   it('opens a rule set to its own address and shows its rules and its matches', () => {
     const pushState = vi.spyOn(window.history, 'pushState');
     render(<StrategyLab signals={signals} />);

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
-import { closeDayOf, lastCloseWords, priceAsOf, sharedCloseDay, watchPriceAsOf } from '@/lib/price-as-of';
+import { barPriceAsOf, closeDayOf, lastCloseWords, priceAsOf, sharedCloseDay, watchPriceAsOf } from '@/lib/price-as-of';
 
 // Thursday 10 Dec 2026, 15:45 in New York (20:45Z).
 const NOW = new Date('2026-12-10T20:45:00Z');
@@ -25,6 +25,28 @@ describe('priceAsOf (row 517)', () => {
     expect(priceAsOf('2026-12-10T05:10:00Z', 'CBA.AX', new Date('2026-12-10T05:30:00Z'))?.label).toBe('16:10 Sydney');
     expect(priceAsOf(null, 'NVDA', NOW)).toBeNull();
     expect(priceAsOf('not a date', 'NVDA', NOW)).toBeNull();
+  });
+});
+
+describe('barPriceAsOf: a price read on a weekend', () => {
+  // Read on Sunday 20 Dec 2026 at 06:24 in New York (11:24Z); the last session was Friday 18 Dec.
+  const SUNDAY = new Date('2026-12-20T11:24:00Z');
+  const read = '2026-12-20T11:24:00Z';
+
+  it('names the close of the bar day, never the day the prices were read', () => {
+    expect(priceAsOf(read, 'NVDA', SUNDAY)?.label).toBe('close, Sun 20 Dec');
+    expect(barPriceAsOf({ stamp: read, symbol: 'NVDA', priceDay: '2026-12-18', priceFinal: true }, SUNDAY)).toEqual({ label: 'close, Fri 18 Dec', stale: false });
+    expect(barPriceAsOf({ stamp: read, symbol: 'NVDA', priceDay: '2026-12-18' }, SUNDAY)?.label).toBe('close, Fri 18 Dec');
+  });
+
+  it('is stale when the bar is more than a trading day old', () => {
+    expect(barPriceAsOf({ stamp: read, symbol: 'NVDA', priceDay: '2026-12-16', priceFinal: true }, SUNDAY)?.stale).toBe(true);
+  });
+
+  it('keeps the read time while the session is open, and reads the stamp when the bar day is unknown', () => {
+    expect(barPriceAsOf({ stamp: '2026-12-10T20:42:00Z', symbol: 'NVDA', priceDay: '2026-12-10', priceFinal: false }, NOW)).toEqual({ label: '15:42 New York', stale: false });
+    expect(barPriceAsOf({ stamp: '2026-12-09T21:00:00Z', symbol: 'NVDA' }, NOW)).toEqual(priceAsOf('2026-12-09T21:00:00Z', 'NVDA', NOW));
+    expect(barPriceAsOf({ stamp: null, symbol: 'NVDA' }, NOW)).toBeNull();
   });
 });
 
