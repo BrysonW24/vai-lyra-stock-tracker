@@ -43,6 +43,47 @@ FINDB_CSV = (
 # FinanceDatabase listing parser
 # --------------------------------------------------------------------------------------------------
 
+def test_sec_listing_keeps_one_ticker_per_company():
+    # SEC lists a company's warrants, preferreds and listed notes under its own CIK. /flows showed insider
+    # trades under TLSIW, NTRSO, ACGLN, APOS and CMSC because each was scanned as a company of its own.
+    data = {
+        "0": {"cik_str": 73124, "ticker": "NTRS", "title": "NORTHERN TRUST CORP"},
+        "1": {"cik_str": 1826667, "ticker": "TLSIW", "title": "TriSalus Life Sciences, Inc."},
+        "2": {"cik_str": 1826667, "ticker": "TLSI", "title": "TriSalus Life Sciences, Inc."},
+        "3": {"cik_str": 73124, "ticker": "NTRSO", "title": "NORTHERN TRUST CORP"},
+        "4": {"cik_str": 1067983, "ticker": "BRK-B", "title": "BERKSHIRE HATHAWAY INC"},
+        "5": {"cik_str": 947484, "ticker": "ACGL", "title": "ARCH CAPITAL GROUP LTD."},
+        "6": {"cik_str": 947484, "ticker": "ACGLN", "title": "ARCH CAPITAL GROUP LTD."},
+        "7": {"cik_str": 811156, "ticker": "CMSC", "title": "CMS ENERGY CORP"},
+        "8": {"cik_str": 811156, "ticker": "CMS", "title": "CMS ENERGY CORP"},
+        "9": {"cik_str": 1858681, "ticker": "APOS", "title": "Apollo Global Management, Inc."},
+        "10": {"cik_str": 1858681, "ticker": "APO", "title": "Apollo Global Management, Inc."},
+        "11": {"cik_str": 1355096, "ticker": "LBTYK", "title": "Liberty Global Ltd."},
+        "12": {"cik_str": 1355096, "ticker": "LBTYA", "title": "Liberty Global Ltd."},
+        "13": {"ticker": "NOCIK"},
+    }
+    # Another of its tickers plus letters goes (TLSIW, NTRSO, ACGLN, CMSC, APOS); of the rest, SEC's first stays.
+    assert us.parse_sec_listing(data) == ["NTRS", "TLSI", "ACGL", "CMS", "APO", "LBTYK", "NOCIK"]
+
+
+def test_sec_listing_never_moves_a_tracked_ticker_or_takes_notes_for_shares():
+    # Shortest-first moved GOOGL to GOOG and kept notes over shares: CCZ for Comcast, JSM for Navient.
+    data = {
+        "0": {"cik_str": 1166691, "ticker": "CMCSA", "title": "COMCAST CORP"},
+        "1": {"cik_str": 1652044, "ticker": "GOOGL", "title": "Alphabet Inc."},
+        "2": {"cik_str": 1652044, "ticker": "GOOG", "title": "Alphabet Inc."},
+        "3": {"cik_str": 1166691, "ticker": "CCZ", "title": "COMCAST CORP"},
+        "4": {"cik_str": 1652044, "ticker": "GOOGM", "title": "Alphabet Inc."},
+        "5": {"cik_str": 1652044, "ticker": "GOOGN", "title": "Alphabet Inc."},
+        "6": {"cik_str": 1593538, "ticker": "NAVI", "title": "Navient Corp"},
+        "7": {"cik_str": 1593538, "ticker": "JSM", "title": "Navient Corp"},
+    }
+    assert us.parse_sec_listing(data) == ["CMCSA", "GOOGL", "GOOG", "NAVI"]
+    # Tracked tickers keep their places however SEC orders the company; its other tickers still go.
+    swapped = {"0": data["4"], "1": data["2"], "2": data["1"]}
+    assert us.parse_sec_listing(swapped) == ["GOOG", "GOOGL"]
+
+
 def test_findb_parse_is_delisted_free_validated_and_small_first():
     syms = us.parse_findb_listing(FINDB_CSV, expect_suffix=".AX")
     # Delisted excluded, wrong-suffix and malformed symbols excluded.
