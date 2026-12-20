@@ -2,7 +2,8 @@
 /**
  * Walk of live 0.545.0 (20 Dec): with the summary step down, /smart-money listed about 44 general world headlines
  * (oil, Disney, the Bank of England) and none was about backing. A headline now shows only when it names a backer
- * and money; when none does, the page shows the drawn "Nothing found" frame with the time of the read.
+ * and money; when none does, the page says the backing events could not be worked out, with the time of the read.
+ * "Nothing found" is for a summary step that ran and found none, never for one that did not run.
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -32,13 +33,14 @@ const WORLD = [
 const READ_AT = '2026-12-17T10:00:00Z';
 
 describe('/smart-money when the summary step is down', () => {
-  it('shows Nothing found, with the read time, when no headline is about backing, and lists none of them', async () => {
+  it('says the events could not be worked out, with the read time, when no headline is about backing, and lists none of them', async () => {
     read.value = { status: 'headlines', readAt: READ_AT, headlines: WORLD.map(headline) };
     render(await Page());
-    expect(screen.getByText('Nothing found')).toBeTruthy();
-    expect(screen.getByText('Lyra read the latest headlines at 9pm Sydney time and found no backing events.')).toBeTruthy();
+    expect(screen.getByText('Backing events could not be worked out')).toBeTruthy();
+    expect(screen.getByText('Lyra read the latest headlines at 9pm Sydney time but could not pick out backing events from them.')).toBeTruthy();
     for (const text of WORLD) expect(screen.queryByText(text)).toBeNull();
-    expect(screen.queryByText('Backing events could not be worked out')).toBeNull();
+    expect(screen.queryByText('Nothing found')).toBeNull();
+    expect(screen.queryByText('Headlines about backing')).toBeNull();
     expect(screen.queryByRole('link', { name: /Oil climbs/ })).toBeNull();
   });
 

@@ -5,6 +5,6 @@
     "Well-known investors: with a manager opened on a phone, company names keep a real column and no longer break mid-word.",
     "Latest news: an opened signal change is titled with its ticker, as its row reads.",
     "Calendar: an earnings row Lyra cannot name (\"AIMUF Earnings\", no company, no time) is left out. Names the scan carries, your own names and market-wide dates stay.",
-    "Smart Money: general world headlines no longer fill the page. When none is about backing, it says Nothing found, with the time of the read."
+    "Smart Money: general world headlines no longer fill the page. When none is about backing, it says the backing events could not be worked out, with the time of the read, and lists nothing (Nothing found is only for a summary step that ran)."
   ]
 }

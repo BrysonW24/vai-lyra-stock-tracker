@@ -35,8 +35,9 @@ export default async function SmartMoneyPage() {
                 <Notice headline="No headlines to show" lines={['The latest feed had no linked headlines.']} />
               </>
             ) : backing.length === 0 ? (
-              // No headline names both a backer and money: the drawn "Nothing found" frame, with the time of the read.
-              <Notice headline="Nothing found" lines={[`Lyra read the latest headlines at ${clockIn(new Date(read.readAt), 'Australia/Sydney')} Sydney time and found no backing events.`]} />
+              // The summary step did not run and no headline names both a backer and money. That is not "Nothing found"
+              // (only a step that ran can say so): the page says the events could not be worked out, with the time of the read.
+              <Notice headline="Backing events could not be worked out" lines={[`Lyra read the latest headlines at ${clockIn(new Date(read.readAt), 'Australia/Sydney')} Sydney time but could not pick out backing events from them.`]} />
             ) : (
               <>
                 {/* The summary step did not run, so this is not "nothing found": the headlines about backing are shown as they are. */}
