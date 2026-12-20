@@ -18,7 +18,7 @@
 import iposData from '@/lib/generated/ipos.json';
 import { todayHere } from '@/lib/today-here';
 import { writtenDay } from '@/lib/local-day';
-import { formatCurrency, formatNumber, formatPercent, formatSignedPercent } from '@/lib/format';
+import { formatNumber, formatPercent, formatSignedPercent } from '@/lib/format';
 
 export type IpoCategory =
   | 'mega_cap_platform'
@@ -307,6 +307,12 @@ export function listingAmount(usdM: number): string {
   return `US${LISTING_AMOUNT.format(usdM * 1_000_000)}`;
 }
 
+/** A share price as the opened listing writes it: "US$33" when whole, "US$46.53" otherwise. */
+export function listingPrice(n: number): string {
+  const cents = Number.isInteger(n) ? 0 : 2;
+  return `US${n.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: cents, maximumFractionDigits: cents })}`;
+}
+
 /** The listing's day in words: "Listed 31 Jul 2026", "Expected 31 Jul 2999", "Expected 2 Jan 2020, not confirmed". */
 export function listingDayWords(ipo: Pick<IpoCompany, 'ipoDate'>, status: IpoStatus): string {
   if (status === 'unconfirmed') return `Expected ${writtenDay(ipo.ipoDate)}, not confirmed`;
@@ -336,13 +342,13 @@ export function listingRows(
   const rows: [string, string][] = [];
   if (known(ipo.proceedsUsdM)) rows.push(['Raised', listingAmount(ipo.proceedsUsdM)]);
   if (known(ipo.valuationUsdM)) rows.push([status === 'recent' ? 'Value at listing' : 'Expected value', listingAmount(ipo.valuationUsdM)]);
-  if (!figure && known(ipo.offerPrice)) rows.push(['Offer price', offerPriceLabel(ipo, formatCurrency)]);
+  if (!figure && known(ipo.offerPrice)) rows.push(['Offer price', offerPriceLabel(ipo, listingPrice)]);
   if (known(ipo.currentPrice)) {
-    if (!figure) rows.push(['Current price', formatCurrency(ipo.currentPrice)]);
+    if (!figure) rows.push(['Current price', listingPrice(ipo.currentPrice)]);
   } else if (lastClose) rows.push(lastClose);
   if (known(ipo.sharesOfferedM) && ipo.sharesOfferedM > 0) rows.push(['Shares offered', `${formatNumber(ipo.sharesOfferedM, 1)}M`]);
   if (known(ipo.firstDayClosePct)) rows.push(['First-day close', formatSignedPercent(ipo.firstDayClosePct)]);
-  if (known(ipo.revenueGrowthPct)) rows.push(['Revenue growth', `${formatPercent(ipo.revenueGrowthPct)} a year`]);
+  if (known(ipo.revenueGrowthPct)) rows.push(['Revenue growth', `${formatPercent(ipo.revenueGrowthPct, Number.isInteger(ipo.revenueGrowthPct) ? 0 : 1)} a year`]);
   const profit = listingProfit(ipo);
   if (profit) rows.push(['Profit', profit]);
   if (ipo.exchange && ipo.exchange !== '-') rows.push(['Exchange', ipo.exchange]);

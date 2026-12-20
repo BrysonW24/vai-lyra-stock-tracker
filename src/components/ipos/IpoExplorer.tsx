@@ -344,7 +344,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             </div>
             <p className="mt-1 font-mono text-xs text-ink-3">
               <span className="max-md:hidden">{tableOrderWords}</span>
-              <span className="max-md:hidden"> Tap a row for the dense detail drawer.</span> Research only - not advice.{' '}
+              <span className="max-md:hidden"> Tap a row to open the listing.</span> Research only - not advice.{' '}
               <span className={source === 'stale' || source === 'unavailable' ? 'text-accent' : 'text-ink-3'}>
                 {source === 'live'
                   ? `Live calendar${updatedAt ? ` · synced ${updatedAt.slice(0, 10)}` : ''}`

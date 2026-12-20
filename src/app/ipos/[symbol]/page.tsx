@@ -11,12 +11,13 @@ import {
   ipoCategoryLabel,
   listingDayWords,
   listingFinancials,
+  listingPrice,
   listingRows,
   noScenarioWords,
   offerPriceLabel,
   SCENARIO_BAND_WORDS,
 } from '@/lib/ipos';
-import { formatCurrency, formatNumber, formatSignedPercent } from '@/lib/format';
+import { formatNumber, formatSignedPercent } from '@/lib/format';
 
 export const revalidate = 3600;
 
@@ -94,8 +95,8 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
               label="Since listing"
               value={formatSignedPercent(ipo.returnSinceIpoPct as number)}
               tone={(ipo.returnSinceIpoPct as number) > 0 ? 'up' : (ipo.returnSinceIpoPct as number) < 0 ? 'down' : 'flat'}
-              change={ipo.currentPrice ? `${formatCurrency(ipo.currentPrice)} now` : undefined}
-              note={`${day}${Number.isFinite(ipo.offerPrice) ? ` at ${offerPriceLabel(ipo, formatCurrency)}` : ''}`}
+              change={ipo.currentPrice ? `${listingPrice(ipo.currentPrice)} now` : undefined}
+              note={`${day}${Number.isFinite(ipo.offerPrice) ? ` at ${offerPriceLabel(ipo, listingPrice)}` : ''}`}
             />
           </section>
         ) : (
@@ -130,9 +131,9 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
             {est ? (
               <div className="space-y-2">
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <p><span className="block text-xs text-ink-3">Bear</span><span className="font-mono text-sub text-negative">{formatCurrency(est.bearPrice)}</span></p>
-                  <p><span className="block text-xs text-ink-3">Base</span><span className="font-mono text-sub text-ink">{formatCurrency(est.basePrice)}</span></p>
-                  <p><span className="block text-xs text-ink-3">Bull</span><span className="font-mono text-sub text-positive">{formatCurrency(est.bullPrice)}</span></p>
+                  <p><span className="block text-xs text-ink-3">Bear</span><span className="font-mono text-sub text-negative">{listingPrice(est.bearPrice)}</span></p>
+                  <p><span className="block text-xs text-ink-3">Base</span><span className="font-mono text-sub text-ink">{listingPrice(est.basePrice)}</span></p>
+                  <p><span className="block text-xs text-ink-3">Bull</span><span className="font-mono text-sub text-positive">{listingPrice(est.bullPrice)}</span></p>
                 </div>
                 <p data-testid="band-words" className="text-xs leading-5 text-ink-2">{SCENARIO_BAND_WORDS}</p>
                 <p className="text-xs leading-5 text-ink-3">Confidence: {est.confidence}</p>

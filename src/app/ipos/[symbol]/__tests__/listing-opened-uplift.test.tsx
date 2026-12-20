@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getIpos } from '@/lib/ipos';
-import { formatCurrency } from '@/lib/format';
 import { localDayIso, writtenDay } from '@/lib/local-day';
 
 const lookup = vi.fn();
@@ -199,15 +198,16 @@ describe('/ipos/[symbol] as explore-ipos.html draws "A listing opened"', () => {
   });
 
   it('puts the prices in the figure, the rest in the listing rows, then one Open and the source line', async () => {
-    const ipo = await open({ returnSinceIpoPct: 41, status: 'recent', currentPrice: 46.53, proceedsUsdM: 1200, valuationUsdM: 19300 });
+    const ipo = await open({ returnSinceIpoPct: 41, status: 'recent', currentPrice: 46.53, offerPrice: 33, offerPriceHigh: undefined, proceedsUsdM: 1200, valuationUsdM: 19300, revenueGrowthPct: 46 });
     const figure = screen.getByRole('region', { name: 'Since listing' });
-    expect(figure.textContent).toContain(`${formatCurrency(46.53)} now`);
-    expect(figure.textContent).toContain(`Listed ${writtenDay(ipo.ipoDate)} at`);
+    expect(figure.textContent).toContain('US$46.53 now');
+    expect(figure.textContent).toContain(`Listed ${writtenDay(ipo.ipoDate)} at US$33`);
     const card = screen.getByRole('region', { name: 'The listing' });
     expect(card.textContent).not.toContain('Offer price');
     expect(card.textContent).not.toContain('Current price');
     expect(within(card).getByText('US$1.2B')).toBeTruthy();
     expect(within(card).getByText('US$19.3B')).toBeTruthy();
+    expect(within(card).getByText('46% a year')).toBeTruthy();
     const opens = screen.getAllByRole('link').filter((a) => /^Open /.test(a.textContent ?? ''));
     expect(opens.map((a) => a.getAttribute('href'))).toEqual([`/tickers/${ipo.symbol}`]);
     expect(screen.getByRole('link', { name: 'How it works' }).closest('p')?.textContent).toMatch(/^Finnhub IPO calendar/);
