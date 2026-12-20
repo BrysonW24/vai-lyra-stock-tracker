@@ -69,11 +69,11 @@ describe('1 of 2: How much to invest?', () => {
   });
 });
 
-describe('2 of 2: The most in one share?', () => {
+describe('2 of 2: The most in one holding?', () => {
   it('asks it in the render\'s words, which are true: Lyra flags a holding past this share', () => {
     render(<Money />);
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'The most in one share?' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'The most in one holding?' })).toBeTruthy();
     expect(screen.getByText('Lyra flags a holding that grows past this.')).toBeTruthy();
     // The source line sits on screen 1 only, as the render draws it.
     expect(source()).toBeNull();

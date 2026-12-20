@@ -176,7 +176,7 @@ export function CapitalContextForm(props: CapitalContextFormProps) {
           onChange={(v) => handleChange(key, v)} onValidityChange={onValidityChange(key)} />
       </label>
     );
-    const title = limits ? 'The most in one share?' : 'How much to invest?';
+    const title = limits ? 'The most in one holding?' : 'How much to invest?';
     const invalid = limits ? invalidFields.defaultTradeAmount && capital.simulationEnabled : invalidFields.cashAvailable || invalidFields.monthlyContribution;
     return (
       <SetupAnswerFrame label="Your money" title={title} step={limits ? 2 : 1} total={2}
@@ -218,8 +218,9 @@ export function CapitalContextForm(props: CapitalContextFormProps) {
               onChange={(pct) => handleChange('maxPositionSizePct', capital.maxPositionSizePct === Number(pct) ? undefined : Number(pct))} />
             <div className="mt-[12px] flex flex-wrap items-center justify-between gap-1">
               <GroupLabel id={outcomeHeading}>What you want most</GroupLabel>
+              {/* null, not undefined: a cleared outcome has to reach the save, or the saved one comes back. */}
               {capital.primaryOutcome && <button type="button" className="min-h-11 text-sub text-blue-info"
-                onClick={() => handleChange('primaryOutcome', undefined)}>Clear outcome</button>}
+                onClick={() => handleChange('primaryOutcome', null)}>Clear outcome</button>}
             </div>
             <div className="terminal-panel overflow-hidden rounded-card">
               <ChoiceList label="What you want most" labelledBy={outcomeHeading} choices={OUTCOMES} mark="pick"
@@ -299,7 +300,7 @@ export function CapitalContextForm(props: CapitalContextFormProps) {
           <select
             className="h-11 lg:h-8 rounded-cell border border-line-strong bg-panel px-3 text-[13px] text-ink-title outline-none focus:border-accent/50"
             value={capital.primaryOutcome || ''}
-            onChange={(e) => handleChange('primaryOutcome', e.target.value || undefined)}
+            onChange={(e) => handleChange('primaryOutcome', e.target.value || null)}
           >
             <option value="">Select an outcome...</option>
             <option value="portfolio_growth">Portfolio growth</option>

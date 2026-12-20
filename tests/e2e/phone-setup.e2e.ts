@@ -117,7 +117,7 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
   await fits(page, 'money with inline error');
   await cash.fill('5000');
   await button('Continue').click();
-  await heading(/The most in one share/);
+  await heading(/The most in one holding/);
   await button('10%').click();
   await fits(page, 'money limits');
   await button('Done').click();

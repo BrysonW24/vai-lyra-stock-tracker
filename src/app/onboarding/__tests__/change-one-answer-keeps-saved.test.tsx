@@ -133,6 +133,33 @@ describe('Money to invest, opened from "Change my setup"', () => {
     expect(setupWrites()[0].body.alerts).toBeUndefined();
   });
 
+  /** Opens the limits page, taps Clear outcome, then Done. */
+  const clearOutcome = async () => {
+    await cashBox();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect((screen.getByRole('radio', { name: /Portfolio growth/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear outcome' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+  };
+
+  it('on an account: a cleared outcome is sent as cleared (null), so the saved one does not come back', async () => {
+    configured = true;
+    account = { ok: true, profile: null, capital: { baseCurrency: 'USD', cashAvailable: 80000, primaryOutcome: 'portfolio_growth' }, alerts: null };
+    open('capital');
+    await clearOutcome();
+    expect(setupWrites()).toHaveLength(1);
+    expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'USD', cashAvailable: 80000, primaryOutcome: null });
+  });
+
+  it('on a device: a cleared outcome is saved cleared, and the figures stay', async () => {
+    saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { baseCurrency: 'NZD', cashAvailable: 25000, primaryOutcome: 'portfolio_growth' } });
+    open('capital');
+    await clearOutcome();
+    expect(loadOnboardingSummary()?.capital?.primaryOutcome ?? null).toBeNull();
+    expect(loadOnboardingSummary()?.capital).toMatchObject({ baseCurrency: 'NZD', cashAvailable: 25000 });
+  });
+
   it('on an account: when the saved answer cannot be read, Continue is refused, and Try again opens on what was saved', async () => {
     configured = true;
     account = { ok: false, error: 'Could not read your saved answers.' };
