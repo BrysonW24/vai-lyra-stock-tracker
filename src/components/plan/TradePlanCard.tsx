@@ -75,6 +75,8 @@ interface Props {
   cashWithoutCurrency?: boolean;
   /** What the reader holds, in the account's currency (account mode). Undefined when it cannot be valued; Solo reads its own. */
   heldValue?: number;
+  /** Holdings Lyra could not value in the account's currency (account mode). With any, none is counted. */
+  unvaluedHoldings?: number;
   /** "Other names Lyra scans", opened one tap deeper from the start as its own list. */
   allNames?: boolean;
   soloMode?: boolean;
@@ -96,6 +98,7 @@ const WARNINGS: Record<TradePlanFlag, string> = {
   'lottery-tier': 'This company is still at the concept stage',
   'cost-drag-high': 'Buying and selling would cost over 2%',
   'over-concentration': 'Held to your limit for one name',
+  'cash-limited': 'Held to your cash',
 };
 const NO_NAMES: readonly string[] = [];
 /** The source line where no price is shown: the start, and a ticker Lyra has no price for. */
@@ -125,21 +128,29 @@ const asMoney = (price: number) => Math.round(price * (price >= 1 ? 100 : 10_000
  * buy price, at the dated rate for the other currency. Undefined when one holding cannot be valued in
  * it: then none is counted rather than part of the book.
  */
-function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (symbol: string) => number | undefined, audPerUsd: number | null): number | undefined {
+function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (symbol: string) => number | undefined, audPerUsd: number | null): { value: number | undefined; unvalued: number } {
   let sum = 0;
+  let unvalued = 0;
   for (const holding of holdings) {
     const value = holding.quantity * (closeOf(holding.symbol) || holding.averageBuyPrice);
-    if (!Number.isFinite(value)) return undefined;
     const from = tradeCurrency(holding.symbol);
-    if (from === currency) sum += value;
-    else if (from === 'USD' && currency === 'AUD' && audPerUsd) sum += value * audPerUsd;
-    else if (from === 'AUD' && currency === 'USD' && audPerUsd) sum += value / audPerUsd;
-    else return undefined;
+    const inCurrency = !Number.isFinite(value)
+      ? null
+      : from === currency
+        ? value
+        : from === 'USD' && currency === 'AUD' && audPerUsd
+          ? value * audPerUsd
+          : from === 'AUD' && currency === 'USD' && audPerUsd
+            ? value / audPerUsd
+            : null;
+    if (inCurrency === null) unvalued += 1;
+    else sum += inCurrency;
   }
-  return Math.round(sum * 100) / 100;
+  // One holding that cannot be valued leaves the book's worth unknown: then none is counted, not part of it.
+  return { value: unvalued > 0 ? undefined : Math.round(sum * 100) / 100, unvalued };
 }
 
-export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSize, baseCurrency, defaultMaxPositionPct, crossCurrencyDefault, hasCapitalOnFile, cashWithoutCurrency = false, heldValue, allNames = false, soloMode = false, mine = NO_NAMES }: Props) {
+export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSize, baseCurrency, defaultMaxPositionPct, crossCurrencyDefault, hasCapitalOnFile, cashWithoutCurrency = false, heldValue, unvaluedHoldings = 0, allNames = false, soloMode = false, mine = NO_NAMES }: Props) {
   const sorted = useMemo(() => [...symbols].sort((a, b) => a.symbol.localeCompare(b.symbol)), [symbols]);
   // The reader's own names lead the list. Solo keeps them in this browser, so they are read after mount.
   const [ownNames, setOwnNames] = useState<readonly string[]>(mine);
@@ -221,7 +232,8 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
     const refreshCapital = () => {
       const capital = loadOnboardingSummary()?.capital;
       const currency = capital?.baseCurrency?.toUpperCase();
-      const cash = typeof capital?.cashAvailable === 'number' && capital.cashAvailable >= 0 ? capital.cashAvailable : null;
+      // $0 saved is no cash on file, as an account takes it: the plan uses the example and says so.
+      const cash = typeof capital?.cashAvailable === 'number' && capital.cashAvailable > 0 ? capital.cashAvailable : null;
       // Cash with no saved currency is in no currency yet: the plan keeps the example until it is set.
       setSoloCash(cash !== null && currency ? cash : null);
       setSoloCashNoCurrency(cash !== null && !currency);
@@ -258,12 +270,16 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
     const closes = new Map(symbols.map((item) => [item.symbol, item.close]));
     return (name: string) => closes.get(name);
   }, [symbols]);
-  const soloHeld = useMemo(() => (base ? heldIn(base, localHeld, closeOf, audRate?.rate ?? null) : undefined), [base, localHeld, closeOf, audRate]);
+  const soloBook = useMemo(() => (base ? heldIn(base, localHeld, closeOf, audRate?.rate ?? null) : undefined), [base, localHeld, closeOf, audRate]);
+  const soloHeld = soloBook?.value;
   const capitalOnFile = soloMode ? soloCash !== null : hasCapitalOnFile;
   const cashNoCurrency = soloMode ? soloCashNoCurrency : cashWithoutCurrency;
   const held = soloMode ? soloHeld : heldValue;
-  // With the example amount only this plan is counted, never the reader's holdings against it.
-  const countedHeld = capitalOnFile ? held : 0;
+  // With the example amount only this plan is counted, never the reader's holdings against it, so there is no
+  // book to call over-invested.
+  const countedHeld = capitalOnFile ? held : undefined;
+  const unvalued = soloMode ? (soloBook?.unvalued ?? 0) : unvaluedHoldings;
+  const leftOut = capitalOnFile && unvalued > 0 ? `Your holdings are left out: ${unvalued === 1 ? 'one' : unvalued} could not be valued.` : undefined;
   const autoAccount = soloMode && soloCash !== null ? Math.round((soloCash + (soloHeld ?? 0)) * 100) / 100 : defaultAccountSize;
   const accountSize: number | string = typedAccount ?? autoAccount;
   const exampleInUse = !capitalOnFile && typedAccount === null;
@@ -459,16 +475,20 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
             className="terminal-panel flex min-h-[52px] w-full items-center gap-[12px] rounded-panel px-[16px] py-[12px] text-left"
           >
             <TickerLogo symbol={symbol} companyName={ctx?.name} drawn size={36} />
-            <span className="min-w-0 flex-1 break-words">
+            {/* No min-w-0: the name is never narrower than its longest word, so it wraps between words and the
+                price column gives way first. */}
+            <span className="flex-1 break-words">
               <b className="block text-body font-semibold">{symbol}</b>
               {ctx
                 ? <span className="block text-xs text-ink-3">{companyLine(ctx.name, ctx.group)}</span>
                 : <span className="block text-xs text-ink-3" data-unscored>Typed by you · not in Lyra&apos;s scan</span>}
             </span>
             {ctx && (
-              <span className="max-w-[45%] break-words text-right">
+              <span className="max-w-[45%] text-right">
                 <b className="block font-mono text-sub tabular-nums">{localCurrency === 'unknown' ? formatNumber(ctx.close, 2) : formatCurrency(ctx.close, localCurrency)}</b>
-                <span className={`block text-xs ${mark?.stale ? 'text-accent' : 'text-ink-3'}`}>{priceWords}{mark?.stale ? ' - stale' : ''}</span>
+                <span className="block text-xs text-ink-3">{priceWords}</span>
+                {/* On its own line, so "stale" never widens the price column. */}
+                {mark?.stale && <span className="block text-xs text-accent">stale</span>}
               </span>
             )}
             <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
@@ -495,6 +515,12 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
             <p className="rounded-panel bg-well p-3 text-sub text-ink-2">
               {problemCount === 0 ? `Enter a positive ${activeCurrency ? `${activeCurrency} ` : ''}entry price` : problemCount === 1 ? 'One box needs fixing' : `${problemCount} boxes need fixing`}
             </p>
+          ) : !fits && plan.flags.includes('cash-limited') ? (
+            <Notice
+              kind="caution"
+              headline={wholeShares ? 'Your cash buys less than one share.' : 'Your cash buys less than 0.01 of a share.'}
+              lines={[wholeShares ? 'Add cash, or allow part shares.' : 'Add cash.']}
+            />
           ) : !fits ? (
             <Notice
               kind="caution"
@@ -579,7 +605,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
       </div>
       <Sheet open={limits} title="Your limits" onClose={() => setLimits(false)}>
         <div className="grid grid-cols-1 gap-3">
-          <TextField compact label="Account size" inputMode="decimal" value={String(accountSize)} onChange={setTypedAccount} hint={exampleInUse ? 'An example until your cash is in setup.' : undefined} error={problems.account} />
+          <TextField compact label="Account size" inputMode="decimal" value={String(accountSize)} onChange={setTypedAccount} hint={exampleInUse ? 'An example until your cash is in setup.' : leftOut} error={problems.account} />
           <div className="grid grid-cols-1 items-end gap-3 min-[360px]:grid-cols-2">
             <TextField compact label={<>At risk if the stop is hit<span className="sr-only"> (%)</span></>} inputMode="decimal" value={String(riskPct)} onChange={setRiskPct} suffix={percent} error={problems.riskPct} />
             <TextField compact label={<>Most in one name<span className="sr-only"> (%)</span></>} inputMode="decimal" value={String(maxPositionPct)} onChange={setMaxPositionPct} suffix={percent} error={problems.maxPositionPct} />
@@ -599,15 +625,16 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
 function Row({ label, value, sub, loss = false }: { label: string; value: string; sub?: string; loss?: boolean }) {
   const tone = loss ? 'text-negative-soft' : 'text-ink-2';
   return (
+    // The label gives way and wraps between words; a figure is never split ("97.56" over "%" at 320).
     <div className="flex min-h-[48px] items-center justify-between gap-3 py-2 text-sub">
       <span className="min-w-0 font-semibold text-ink">{label}</span>
       {sub ? (
-        <span className="min-w-0 break-words text-right">
-          <span className={`block tabular-nums ${tone}`}>{value}</span>
+        <span className="text-right">
+          <span className={`block whitespace-nowrap tabular-nums ${tone}`}>{value}</span>
           <span className="block text-xs text-ink-3">{sub}</span>
         </span>
       ) : (
-        <span className={`min-w-0 break-words text-right tabular-nums ${tone}`}>{value}</span>
+        <span className={`whitespace-nowrap text-right tabular-nums ${tone}`}>{value}</span>
       )}
     </div>
   );

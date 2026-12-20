@@ -53,6 +53,8 @@ export default async function PlanPage({ searchParams }: Props) {
   const liveHoldings = data.portfolio.filter((holding) => !holding.retired);
   const book = hasCapitalOnFile ? bookTotals(liveHoldings, baseCurrency, cash ?? 0, data.fx ?? null) : null;
   const heldValue = book && book.currency === baseCurrency && book.valued.length === liveHoldings.length ? book.value : undefined;
+  // How many were left unvalued, so the plan can say why no holding is counted.
+  const unvaluedHoldings = book && heldValue === undefined ? Math.max(0, liveHoldings.length - book.valued.length) : 0;
   const themeOf = (sym: string) => companies.find((c) => c.symbol.toUpperCase() === sym.toUpperCase())?.theme;
   const themeValue = new Map<string, number>();
   for (const { holding, value } of heldValue === undefined ? [] : book?.valued ?? []) {
@@ -123,6 +125,7 @@ export default async function PlanPage({ searchParams }: Props) {
         hasCapitalOnFile={hasCapitalOnFile}
         cashWithoutCurrency={cashWithoutCurrency}
         heldValue={heldValue}
+        unvaluedHoldings={unvaluedHoldings}
         allNames={allNames}
         soloMode={soloMode}
       />

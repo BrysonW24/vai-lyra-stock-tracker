@@ -168,6 +168,22 @@ describe('figures that agree with the page (20 Dec walk)', () => {
     }
   });
 
+  // Lyra-ux-ui's text-size check, 21 Dec: at 320 "stale" beside the words widened the price column until the
+  // company name broke mid-word. It now sits on its own line under them.
+  it('puts "stale" on its own line under the price', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-21T02:00:00Z'));
+    try {
+      const old: PlanSymbolContext = { symbol: 'NVDA', name: 'Nvidia', close: 200, status: 'strong_setup', outcome, provenance: 'illustrative', lastUpdated: '2026-12-02T21:00:00Z', priceDay: '2026-12-02', priceFinal: true };
+      card({ symbols: [old, ...names('illustrative').filter((name) => name.symbol !== 'NVDA')] });
+      pick('NVDA');
+      const stale = screen.getByText('stale');
+      expect(stale.previousElementSibling?.textContent).toBe('last close');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says the over-invested warning counts what is already held, not this plan alone', () => {
     // A $10,000 account: $1,000 cash and $9,000 already held.
     card({ heldValue: 9000 });
@@ -246,6 +262,52 @@ describe('the account size', () => {
     expect(screen.getByText('Enter at least $9,000.00, what you already hold.')).toBeTruthy();
     fireEvent.change(box, { target: { value: '9000' } });
     expect(box.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  // Lyra-walk, 21 Dec: $1,000 cash beside $19,000 held. The cash buys 5 NVDA; the 10% limit would allow 10.
+  it('says the cash holds the size when the cash binds, not the one-name limit', () => {
+    card({ defaultAccountSize: 20000, heldValue: 19000, defaultMaxPositionPct: 10 });
+    pick('NVDA');
+    stopAt('170');
+    expect(screen.getByText('5 shares')).toBeTruthy();
+    expect(screen.getByText('Held to your cash')).toBeTruthy();
+    expect(screen.queryByText(/Held to your 10% limit/)).toBeNull();
+  });
+
+  it('says the cash buys less than one share when the cash leaves nothing to fit', () => {
+    // $100 cash beside $19,900 held, at $200 a share.
+    card({ defaultAccountSize: 20000, heldValue: 19900 });
+    pick('NVDA');
+    expect(screen.getByText('Your cash buys less than one share.')).toBeTruthy();
+    expect(screen.getByText('Add cash, or allow part shares.')).toBeTruthy();
+    expect(screen.queryByText('No whole share fits.')).toBeNull();
+  });
+
+  it('in Solo, takes $0 saved cash as no cash, as an account does', () => {
+    summary({ cashAvailable: 0, baseCurrency: 'USD' });
+    card({ soloMode: true, hasCapitalOnFile: false, defaultAccountSize: 5000 });
+    pick();
+    expect(screen.getByText('Add your cash to size against it.')).toBeTruthy();
+    expect(limits()).toContain('$5,000 example account');
+  });
+
+  it('raises no invested warning against the example, where only this plan is counted', () => {
+    // No stop and 100% in one name: 11 ADBE at $420 is 92% of the $5,000 example, and nothing held is counted.
+    card({ hasCapitalOnFile: false, defaultAccountSize: 5000, defaultMaxPositionPct: 100 });
+    pick();
+    expect(screen.getByText('11 shares')).toBeTruthy();
+    expect(screen.queryByText(/invested, counting/)).toBeNull();
+  });
+
+  it('says under the account box when a holding could not be valued, and counts none of them', () => {
+    // An ASX holding beside US dollar cash, with no exchange rate to value it in dollars.
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'BHP.AX', quantity: 250, averageBuyPrice: 40 }]));
+    summary({ cashAvailable: 1000, baseCurrency: 'USD' });
+    card({ soloMode: true, hasCapitalOnFile: false, defaultAccountSize: 5000 });
+    typeAdbe();
+    expect(limits()).toContain('$1,000 account');
+    fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
+    expect(screen.getByText('Your holdings are left out: one could not be valued.')).toBeTruthy();
   });
 });
 

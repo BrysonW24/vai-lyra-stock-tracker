@@ -22,6 +22,7 @@ export type TradePlanFlag =
   | 'capital-too-small'
   | 'exceeds-account'
   | 'over-concentration'
+  | 'cash-limited'
   | 'portfolio-heat-high'
   | 'theme-concentration'
   | 'cost-drag-high'
@@ -103,6 +104,8 @@ export interface TradePlan {
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+/** Down to the hundredth, so part shares never cost more than the cash (the 1e-9 keeps 5.48 from flooring to 5.47). */
+const floor2 = (n: number) => Math.floor(n * 100 + 1e-9) / 100;
 const clampPos = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
 
 const COST_DRAG_HIGH_PCT = 2; // round-trip friction above this is a serious drag on a small account
@@ -146,7 +149,11 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
   const cash = Math.max(0, accountSize - clampPos(input.openPositionsValue ?? 0));
   const sharesByCash = entryPrice > 0 ? cash / entryPrice : 0;
   const rawShares = Math.max(0, Math.min(sharesByRisk, sharesByConcentration, sharesByCash));
-  const shares = wholeSharesOnly ? Math.floor(rawShares) : round2(rawShares);
+  const shares = wholeSharesOnly ? Math.floor(rawShares) : floor2(rawShares);
+  // Which limit holds the size. Cash binds only when it is tighter than both others; with nothing held the cash
+  // is the whole account, so it never binds before the one-name limit.
+  const cashBinds = sharesByCash < Math.min(sharesByRisk, sharesByConcentration);
+  const capBinds = Number.isFinite(sharesByRisk) && sharesByConcentration < sharesByRisk && sharesByConcentration <= sharesByCash;
 
   if (shares <= 0) {
     flags.push('capital-too-small');
@@ -154,12 +161,17 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
       `At a ${entryPrice} entry, ${maxPositionPct}% of a ${accountSize} account is under one whole share - this name is priced out of reach for this capital at this risk budget.`,
     );
   }
-  if (sharesByRisk < sharesByConcentration && Number.isFinite(sharesByRisk) && shares > 0 && Math.floor(sharesByConcentration) > shares) {
+  if (!cashBinds && sharesByRisk < sharesByConcentration && Number.isFinite(sharesByRisk) && shares > 0 && Math.floor(sharesByConcentration) > shares) {
     notes.push('Risk-based sizing (not the concentration cap) is the binding limit here - the stop distance sets the size.');
   }
-  if (Number.isFinite(sharesByRisk) && sharesByRisk > sharesByConcentration && shares > 0) {
+  if (capBinds && shares > 0) {
     flags.push('over-concentration');
     notes.push(`The risk budget would buy more than the ${maxPositionPct}% single-position cap allows; size is capped to protect against concentration.`);
+  }
+
+  if (cashBinds) {
+    flags.push('cash-limited');
+    notes.push('The cash (the account less what is already held) is the binding limit here, not the risk budget or the one-name cap.');
   }
 
   const positionValue = round2(shares * entryPrice);
