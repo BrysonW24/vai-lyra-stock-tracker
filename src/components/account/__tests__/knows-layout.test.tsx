@@ -23,27 +23,28 @@ describe('What Lyra knows layout', () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
     render(<KnowsView />);
     const rows = (await screen.findByRole('region', { name: 'What Lyra holds' }));
-    expect(within(rows).getAllByRole('button').map((row) => row.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Your holdings and watchlist')]));
-    fireEvent.click(within(rows).getByRole('button', { name: /Your holdings and watchlist/ }));
+    expect(within(rows).getAllByRole('button').map((row) => row.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Holdings and watchlist')]));
+    fireEvent.click(within(rows).getByRole('button', { name: /Holdings and watchlist/ }));
     const book = await screen.findByRole('dialog');
     expect(within(book).getByText('This device only')).toBeTruthy();
-    expect(within(book).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/portfolio', '/watchlist', '/trades']);
+    // The edit links are on the list, one tap, not behind the sheet.
+    expect(within(book).queryAllByRole('link')).toHaveLength(0);
+    expect(within(rows).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(expect.arrayContaining(['/portfolio', '/watchlist', '/trades']));
+    expect(within(rows).getByRole('link', { name: 'Holdings' })).toBeTruthy();
     const take = screen.getByRole('region', { name: 'Take it or delete it' });
     const wipe = within(take).getByRole('link', { name: /^Wipe this device/ });
-    expect(wipe.textContent).toContain('Everything here lives in this browser. You can wipe it from the settings page.');
+    expect(wipe.textContent).toContain('Everything here lives in this browser. You can wipe it from Data and privacy.');
     expect(wipe.getAttribute('href')).toBe('/account/data');
   });
 
-  it('shows the real name and currency as a row whose sheet links to Profile', async () => {
+  it('shows the real name and currency as a row with its Edit link', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
     window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam', baseCurrency: 'AUD', baseCurrencyChosen: true }));
     render(<KnowsView />);
-    const row = await screen.findByRole('button', { name: /Name and currency/ });
-    expect(row.textContent).toContain('Sam, AUD');
-    fireEvent.click(row);
-    const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).getByRole('link', { name: /Edit name and currency/ }).getAttribute('href')).toBe('/account/profile');
+    const rows = await screen.findByRole('region', { name: 'What Lyra holds' });
+    await vi.waitFor(() => expect(rows.textContent).toContain('Sam, AUD'));
+    expect(within(rows).getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/account/profile');
   });
 
   it('keeps the facts Lyra holds as one row with a count, and opens them in a sheet', async () => {
@@ -67,5 +68,46 @@ describe('What Lyra knows layout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(fetcher.mock.calls.length).toBeGreaterThan(1);
     expect(screen.getByRole('region', { name: 'Take it or delete it' })).toBeTruthy();
+  });
+});
+
+describe('What Lyra knows, signed in', () => {
+  const account = (noticed: { facts: { label: string; value: string }[]; actions?: object[] }) => async (url: string) =>
+    String(url).includes('/api/account/knows')
+      ? Response.json({
+          ok: true,
+          sections: [
+            { id: 'noticed', title: 'What Lyra noticed', home: 'account', state: 'ok', empty: '', links: [], facts: noticed.facts, actions: noticed.actions ?? [] },
+          ],
+        })
+      : Response.json({ ok: true, facts: [] });
+
+  const open = async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://db.test');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
+    return render(<KnowsView />);
+  };
+
+  it('opens Data and privacy from Download or delete, where both are, and says where things are kept', async () => {
+    vi.stubGlobal('fetch', vi.fn(account({ facts: [] })));
+    const { container } = await open();
+    const row = await screen.findByRole('link', { name: /^Download or delete/ });
+    expect(row.getAttribute('href')).toBe('/account/data');
+    expect(container.querySelector('a[href="/api/account/export"]')).toBeNull();
+    expect(container.textContent).toContain('Kept in your account, private to you. Your AI key stays on this device.');
+  });
+
+  it('reads Nothing yet for What Lyra noticed when only the on/off fact is there, and Kept once something is', async () => {
+    vi.stubGlobal('fetch', vi.fn(account({ facts: [{ label: 'Keeping what you open and ask', value: 'on' }] })));
+    const first = await open();
+    const rowOf = () => screen.getByRole('button', { name: /What Lyra noticed/ }).textContent ?? '';
+    await vi.waitFor(() => expect(rowOf()).toContain('Nothing yet'));
+    first.unmount();
+    vi.stubGlobal('fetch', vi.fn(account({
+      facts: [{ label: 'Keeping what you open and ask', value: 'on' }, { label: 'Things you opened, kept', value: '3' }],
+      actions: [{ item: 'noticed', label: 'Clear what was noticed', confirm: 'Sure?' }],
+    })));
+    await open();
+    await vi.waitFor(() => expect(rowOf()).toContain('Kept'));
   });
 });

@@ -39,7 +39,7 @@ describe('what Lyra knows, in Solo', () => {
     expect(await screen.findByText(/Memory needs an account/)).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByText('balanced')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Your setup answers/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Setup answers/ }));
     expect(await screen.findByText('balanced')).toBeTruthy();
     // Wiping happens on the data screen, not on the account list.
     expect(screen.getByRole('link', { name: /^Wipe this device/ }).getAttribute('href')).toBe('/account/data');
@@ -63,6 +63,7 @@ describe('what Lyra knows, signed out on the account site', () => {
     expect(screen.getByText('Sign in to download what your account holds, or to delete it.')).toBeTruthy();
     expect(container.textContent).not.toContain('Solo');
     expect(container.querySelector('a[href="/api/account/export"]')).toBeNull();
+    expect(container.textContent).toContain('Kept on this device only.');
     vi.unstubAllGlobals();
   });
 });

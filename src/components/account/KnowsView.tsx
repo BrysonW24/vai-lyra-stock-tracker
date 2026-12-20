@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { ActRow } from '@/components/account/ActRow';
 import { MemoryPanel } from '@/components/account/MemoryPanel';
 import { chosenProfileCurrency, loadProfile } from '@/lib/account';
@@ -13,6 +14,18 @@ import { SettingsLoading } from '@/components/account/SettingsLoading';
 import { PageHeader, Sheet } from '@/components/ScreenKitForms';
 
 const button = 'inline-flex min-h-11 items-center justify-center rounded-cell border px-3 text-sm font-semibold disabled:opacity-40';
+
+/** The edit links drawn on the list beside a row, in the words the render uses. */
+const LIST_LINK: Record<string, string> = {
+  'Answer again': 'Answer',
+  'Edit holdings': 'Holdings',
+  'Edit watchlist': 'Watchlist',
+  'Edit trades': 'Trades',
+  'Edit schedule': 'Message times',
+  'Edit alerts': 'Alerts',
+  'Change or remove': 'Change',
+};
+const linkClass = 'inline-flex min-h-11 items-center text-sub font-medium text-blue-info';
 
 /** What a row says about its section, in a few words: the rest is one tap deeper, in its sheet. */
 function summaryOf(section: KnowsSection): string {
@@ -33,8 +46,12 @@ function summaryOf(section: KnowsSection): string {
       const quiet = value('Quiet hours');
       return quiet === undefined ? 'Set' : quiet === 'off' ? 'Quiet hours off' : `Quiet ${quiet}`;
     }
-    case 'noticed':
-      return none ? 'Nothing yet' : 'Kept';
+    case 'noticed': {
+      // The on/off fact is always there, so it says nothing: something is kept when there is a thing to clear
+      // or company sizes are ticked.
+      const kept = Boolean(section.actions?.some((action) => action.item === 'noticed')) || Boolean(value('Company sizes you ticked'));
+      return kept ? 'Kept' : 'Nothing yet';
+    }
     case 'records':
       return none ? 'Nothing else' : `${section.facts.length} kept`;
     case 'ai':
@@ -73,7 +90,7 @@ export function KnowsView() {
   const [loaded, setLoaded] = useState<Loaded>(null);
   const [asking, setAsking] = useState<ClearItem | null>(null);
   const [openId, setOpenId] = useState<KnowsSection['id'] | null>(null);
-  const [sheet, setSheet] = useState<'profile' | 'facts' | null>(null);
+  const [sheet, setSheet] = useState<'facts' | null>(null);
   const [memory, setMemory] = useState<Memory | null>(null);
   const [who, setWho] = useState<{ name: string; currency: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -126,8 +143,8 @@ export function KnowsView() {
   const takeLines = signedOut
     ? ['Sign in to download what your account holds, or to delete it.']
     : accounts
-      ? ['Download what your account holds, or delete the account from the account page.']
-      : ['Everything here lives in this browser.', 'You can wipe it from the settings page.'];
+      ? ['Download what your account holds, or delete the account, in Data and privacy.']
+      : ['Everything here lives in this browser.', 'You can wipe it from Data and privacy.'];
 
   // account-knows.html: each thing Lyra holds is a card of rows, its edit links as rows under it,
   // in the Account hub's centred column.
@@ -149,9 +166,28 @@ export function KnowsView() {
       {loaded?.status === 'ready' && (
         <ListCard label="What Lyra holds">
           {loaded.sections.map((section) => (
-            <ActRow key={section.id} name={section.title} value={summaryOf(section)} chevron onClick={() => { setNotice(null); setAsking(null); setOpenId(section.id); }} />
+            <ActRow
+              key={section.id}
+              name={section.title}
+              value={summaryOf(section)}
+              chevron
+              onClick={() => { setNotice(null); setAsking(null); setOpenId(section.id); }}
+              after={
+                section.links.some((link) => LIST_LINK[link.label]) ? (
+                  <div className="flex flex-wrap gap-x-4 pb-1">
+                    {section.links.filter((link) => LIST_LINK[link.label]).map((link) => (
+                      <Link key={link.href} href={link.href} className={linkClass}>{LIST_LINK[link.label]}</Link>
+                    ))}
+                  </div>
+                ) : null
+              }
+            />
           ))}
-          <ActRow name="Name and currency" value={who ? ([who.name, who.currency].filter(Boolean).join(', ') || 'Not set yet') : undefined} chevron onClick={() => setSheet('profile')} />
+          <ActRow
+            name="Name and currency"
+            value={who ? ([who.name, who.currency].filter(Boolean).join(', ') || 'Not set yet') : undefined}
+            after={<div className="pb-1"><Link href="/account/profile" className={linkClass}>Edit</Link></div>}
+          />
           <ActRow name="Facts you told Lyra" value={factsSummary(loaded.signedIn, !accounts, memory)} chevron onClick={() => setSheet('facts')} />
         </ListCard>
       )}
@@ -179,9 +215,6 @@ export function KnowsView() {
                       </li>
                     ))
                   )}
-                  {section.links.map((link) => (
-                    <PlainRow key={link.href} name={link.label} href={link.href} chevron />
-                  ))}
                   {section.actions?.map((action: Action) => (
                     <ActRow
                       key={action.item}
@@ -220,11 +253,6 @@ export function KnowsView() {
         );
       })()}
 
-      <Sheet open={sheet === 'profile'} title="Name and currency" onClose={() => setSheet(null)}>
-        <ul>
-          <PlainRow name="Edit name and currency" href="/account/profile" chevron />
-        </ul>
-      </Sheet>
       {loaded?.status === 'ready' && (
         <Sheet open={sheet === 'facts'} title="Facts you told Lyra" onClose={() => setSheet(null)}>
           <MemoryPanel signedIn={loaded.signedIn} solo={!accounts} bare onLoaded={setMemory} />
@@ -237,14 +265,14 @@ export function KnowsView() {
           {signedOut
             ? <PlainRow name="Sign in" second={takeLines[0]} href="/auth/login" chevron />
             : accounts
-              ? <ActRow name="Download or delete" second={takeLines} href="/api/account/export" />
+              ? <PlainRow name="Download or delete" second={takeLines[0]} href="/account/data" chevron />
               : <PlainRow name="Wipe this device" second={takeLines.join(' ')} href="/account/data" chevron />}
         </ListCard>
       )}
 
       {loaded?.status === 'ready' && (
         <p className="text-xs leading-relaxed text-ink-3">
-          {signedOut ? 'Nothing is kept for you until you sign in.' : accounts ? 'Kept in your account, private to you.' : 'Kept on this device only.'}
+          {signedOut || !accounts ? 'Kept on this device only.' : 'Kept in your account, private to you. Your AI key stays on this device.'}
         </p>
       )}
     </div>
