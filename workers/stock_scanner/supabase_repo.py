@@ -321,6 +321,8 @@ class SupabaseRepository:
         "volume_ratio", "volume_score", "distance_from_60_period_low",
         "price_vs_sma_20", "price_vs_sma_50", "price_vs_sma_200",
         "price_location_score", "trend_score",
+        # The trend state, so the app reads the engine's own state instead of working one out.
+        "trend_state",
     })
 
     def save_signal(self, signal: SignalResult) -> str | None:

@@ -18,7 +18,9 @@ export function pageGuide(path: string, solo: boolean): [label: string, facts: s
     case '/themes':
       return ['World Radar', 'Dated written research on themes and their companies. Highest score ranks confidence in the written case, Most capital ranks capital going in, and Least crowded puts lower crowding first. The scores run from 0 to 100. They are neither live scan scores nor probabilities. Open a theme for its companies.'];
     case '/economy':
-      return ["Australia's economy", 'This shows Australian Bureau of Statistics (ABS) and Reserve Bank of Australia (RBA) releases. Tap an available figure for its period and details. What these figures mean uses fixed rules. Read each figure at its own date. A missing figure is unknown. Never substitute the market strip or a forecast.'];
+      return ["Australia's economy", 'This shows Australian Bureau of Statistics (ABS) and Reserve Bank of Australia (RBA) releases. Tap an available figure for its period, its details and the verdict it feeds. The verdicts use fixed rules, set out on How to read these figures, which the How it works link under the figures opens. Read each figure at its own date. A missing figure is unknown. Never substitute the market strip or a forecast.'];
+    case '/economy/how-to-read':
+      return ['How to read these figures', "Four ways the economy figures are often misread, then the fixed rules behind each verdict on Australia's economy, with their thresholds. This page shows no figures of its own. Never forecast the economy or RBA decisions."];
     case '/economy/chart-pack':
       return ['RBA Chart Pack', "Lyra's own drawings of the RBA Chart Pack charts that official ABS and RBA figures support, section by section, each with its source. The RBA publishes charts only. A chart Lyra does not draw is listed with the reason. Never substitute a figure that did not load."];
     case '/awards':
