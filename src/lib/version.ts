@@ -23,6 +23,32 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.554.0',
+    date: '2026-12-20',
+    title: 'Sign in and Create account match their design',
+    highlights: [
+      'Sign in and Create your account now sit on their own line in large type, under the back arrow and the Lyra mark.',
+      'Their buttons are taller and easier to tap.',
+    ],
+  },
+  {
+    version: '0.553.0',
+    date: '2026-12-20',
+    title: 'Support says what an account adds',
+    highlights: [
+      'On Support, the answer to Do I need an account? now lists what an account adds: alerts on your names, Telegram, your trading profile and syncing across devices.',
+      'It used to say an account only adds syncing.',
+    ],
+  },
+  {
+    version: '0.552.0',
+    date: '2026-12-20',
+    title: 'README: the three daily reads send in the pictured shape, bar one check',
+    highlights: [
+      'The README no longer calls the midday read unbuilt: the three daily reads send in the shape shown. The morning read\'s cross-market check joins once the market indicator data is stored.',
+    ],
+  },
+  {
     version: '0.551.0',
     date: '2026-12-20',
     title: 'Fuller morning, midday and evening reads on Telegram',
