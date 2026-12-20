@@ -86,7 +86,7 @@ Top tables by size, with measured growth. `bytes/row` includes indexes (total re
 | `stock_candles` | 139,445 | 51 MB | ~380 B | **1,287 rows/day** (9,009/7d) ≈ 0.49 MB/day | none | **+177 MB -> ~228 MB** |
 | `stock_alerts` | 4,311 | 9.0 MB | ~2.1 kB | **102 rows/day** (716/7d) ≈ 0.22 MB/day | none | +79 MB -> ~88 MB |
 | `stock_signals` | 2,080 | 5.0 MB | ~2.4 kB | ~69 rows/day (30d avg) | none | +61 MB -> ~66 MB |
-| `stock_signal_scores` | 2,080 | 2.2 MB | ~1.1 kB | ~69 rows/day | none | +27 MB |
+| `stock_signal_scores` | 54,626 (18 Dec 2026) | 52.9 MiB | ~1.0 kB | **693 rows a scan day** (one per ticker per scan, Mon-Fri) | 30 days (`PRUNE_SCORES_NEWS`, off until set) | ~15 MiB steady at 30 days |
 | `stock_indicators` | 2,080 | 1.2 MB | ~0.6 kB | ~69 rows/day | none | +15 MB |
 | `signal_outcomes` | 647 | 0.7 MB | ~1.1 kB | ~69 rows/day at steady state | none | +27 MB |
 | `scout_items` | 434 | 1.1 MB | ~2.5 kB | est 50-150/night after first-night backfill | **90 days** (pruned nightly) | plateaus ~10-30 MB by October, then ~flat |
@@ -148,7 +148,8 @@ adversarially verified by an independent agent hunting for longer readers). Resu
 | `stock_alerts` | 30-day price-move threshold dedupe (`recently_alerted` cooldown 24*30h) - prune younger and sent alerts re-fire | **31 days** | ~400 rows (~0.9 MB) | ~7 MB |
 | `stock_signals` | `outcome_job` LOOKBACK_DAYS=90. Caveat: any prune must keep each symbol's newest row (lifecycle continuity) | **120 days** (90 + margin) | 0 rows | ~20 MB |
 | `stock_indicators` | The reader context card (`src/lib/ai/context-card.ts`, used by chat): newest close per holding, 5 days old at most | 30 days | ~400 rows (~0.2 MB) | ~1 MB |
-| `stock_signal_scores` | Its one full-history reader, the `component_efficacy` rebuild, is retired (row 285): what else needs the full history has not been audited since | **keep** until audited | - | grows ~27 MB/yr |
+| `stock_signal_scores` | **Audited 2026-12-18: no reader on main.** Only the writer (`supabase_repo.py:306`) touches it; no view, function or foreign key depends on it. The `component_efficacy` rebuild that read it is retired (row 285) | **30 days** (a month for a re-audit or retune) | 41,013 rows, ~39.7 MiB on 18 Dec | ~15 MiB steady |
+| `ticker_news_map` | Tags for the newest 120 `news_items` only (`intelligence-live.ts:143,151`) - under a day of headlines. The nightly fetch reads 7 days (`intelligence_worker/main.py:60`) with ignore-duplicates, so the horizon must be past 7 days | **10 days** on `published_at` | 0 rows on 18 Dec; the 8-11 Dec backfill (~53,200 rows, ~18.7 MiB) passes it by 21-22 Dec | ~4,500 rows, ~1.6 MiB steady |
 | `signal_outcomes` | Public track record = ALL-TIME aggregate from raw rows; no persisted stand-in exists | **keep** | - | grows ~30 MB/yr |
 | `notification_events` / `deliveries` / `engagements` | Verifier REFUTED a finite horizon: findings/graph project events age-unbounded; portfolio/watchlist dedupe keys are holding-lifetime; held deliveries must live until released; engagements are the behavioral ledger | **keep** (tiny - 0.4 MB) | - | ~2-4 MB/yr |
 | `scout_items` | `/draft-vertical` chain reads the full retained window | **90 days** (already worker-enforced) | 0 (worker prunes nightly) | ~14 MB |
@@ -278,3 +279,24 @@ sections 3, 4 and 6, which predate it.
   [`lyra-operations/2026-12-07-ci-data-intake-audit.md`](lyra-operations/2026-12-07-ci-data-intake-audit.md).
 - Actions (12 days of runs): the hourly scanner fired 567 times, median 4.0 minutes (233 s of it the
   scan itself), about 5,700 minutes a month. Free while the repository is public.
+
+## 11. Measured 2026-12-18 - 300 MiB this week, and two audited trims
+
+Read-only queries against production (audit: Lyra-space, 18 Dec 2026). This supersedes section 10's
+growth rate.
+
+- **Database: 293.8 MiB** (`pg_database_size`, 18 Dec 3:40pm Sydney). The nightly gate fails at 300.
+- **Growth: about 6.2 MiB a scan day** (Mon-Fri; 14-17 Dec, from each table's row dates, one-off
+  backfills on 7 and 10-11 Dec left out), about 31 MiB a week. Largest: `emerging_winner_predictions`
+  1.70, `stock_signals` 1.58, `stock_signal_scores` 0.67, `stock_indicators` 0.38, `scout_items` 0.37,
+  `news_items` 0.33, `stock_candles` 0.32, `signal_outcomes` 0.23 MiB a scan day.
+- **At that rate (no holidays allowed for):** 300 MiB after the 18 Dec scan; 400 MiB about 12 Jan 2027;
+  500 MiB about 3 Feb 2027. With the indicator layer's 4 MiB: about 11 Jan and 2 Feb.
+- **`stock_signal_scores` writes 693 rows a scan day**, not ~69: section 4's row was ten times low.
+- **Two audited trims, on their own switch** (`PRUNE_SCORES_NEWS`, separate from the held
+  `PRUNE_OLD_ROWS`): `stock_signal_scores` at 30 days and `ticker_news_map` at 10 days on
+  `published_at` (section 6). Together they free about 58 MiB once the news backfill ages out. A delete
+  frees space for reuse; the reported size falls only after the one-off reclaim in
+  `scripts/reclaim-scores-news.sql`, run by hand after the founder's yes.
+- After the trims the database still grows about 5.4 MiB a scan day: the larger retention design is
+  the next audit.

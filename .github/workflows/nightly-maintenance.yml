@@ -211,18 +211,21 @@ jobs:
 
       # Retention, after tonight's outcomes are measured and the digest has read its week. OFF unless
       # the repository variable PRUNE_OLD_ROWS is set: 'dry-run' prints counts, 'on' deletes.
-      # Deleting cannot be undone, so only the founder sets it.
+      # PRUNE_SCORES_NEWS is the separate switch for the two rules audited on 18 Dec (stock_signal_scores
+      # 30 days, ticker_news_map 10 days): same values, independent of the six held rules.
+      # Deleting cannot be undone, so only the founder sets either.
       - name: Prune rows past retention
-        if: ${{ !cancelled() && steps.outcomes.outcome == 'success' && (vars.PRUNE_OLD_ROWS == 'dry-run' || vars.PRUNE_OLD_ROWS == 'on') }}
+        if: ${{ !cancelled() && steps.outcomes.outcome == 'success' && (vars.PRUNE_OLD_ROWS == 'dry-run' || vars.PRUNE_OLD_ROWS == 'on' || vars.PRUNE_SCORES_NEWS == 'dry-run' || vars.PRUNE_SCORES_NEWS == 'on') }}
         env:
           SUPABASE_POOLER_URL: ${{ secrets.SUPABASE_POOLER_URL }}
           APPLY: ${{ vars.PRUNE_OLD_ROWS == 'on' && '1' || '0' }}
+          APPLY_TRIM: ${{ vars.PRUNE_SCORES_NEWS == 'on' && '1' || '0' }}
         run: |
           if [ -z "$SUPABASE_POOLER_URL" ]; then
             echo "::notice::SUPABASE_POOLER_URL is not set, so nothing was counted or pruned."
             exit 0
           fi
-          PGCONNECT_TIMEOUT=20 psql "$SUPABASE_POOLER_URL" -X -q -v apply="$APPLY" -f scripts/prune-old-rows.sql
+          PGCONNECT_TIMEOUT=20 psql "$SUPABASE_POOLER_URL" -X -q -v apply="$APPLY" -v apply_trim="$APPLY_TRIM" -f scripts/prune-old-rows.sql
 
       # Not `curl -sf`: that exits 22 on any 4xx/5xx while hiding the status, body, and
       # response headers - a 0.2s edge rejection and a 401 from the route look identical.

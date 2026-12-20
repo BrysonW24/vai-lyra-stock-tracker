@@ -101,7 +101,9 @@ describe('Needs you on Home', () => {
       const { container } = render(
         <SimpleNeedsYou {...book({ splitsRead: 'ok', split: { state: 'unknown', factor: 4, splits: [] } })} />,
       );
-      expect(screen.getByText(/left out NVDA: share count unclear after a split/)).toBeTruthy();
+      expect(screen.getByText('The size limit and loss line left out NVDA')).toBeTruthy();
+      // The split sentence itself belongs to Your book, so it is not said again here.
+      expect(container.textContent).not.toMatch(/share count unclear/i);
       expect(container.textContent).not.toContain('Nothing reached');
     });
 
