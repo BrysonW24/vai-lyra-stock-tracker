@@ -2,11 +2,12 @@
  * "As of" for a price (board row 517): the session the figure is from, read from the stamp of the
  * newest bar or quote, in the exchange's own zone. A price from today's open session reads as a
  * time ("15:42 New York"); any other as the close of its day ("close, Wed 9 Dec"). It is stale when
- * more than one trading day has passed since that day, so a price that stopped updating says so.
+ * more than one trading day, by the exchange's own holiday calendar, has passed since that day, so a price that stopped updating says so.
  * No stamp, no mark: nothing is guessed.
  */
 import { sessionDay } from '@/lib/saved-price-since';
 import { dayInWords, localDayIso } from '@/lib/local-day';
+import { exchangeOf, tradingDaysBetween } from '@/lib/market-calendar';
 
 export interface PriceAsOf {
   /** "close, Wed 9 Dec" or "15:42 New York". */
@@ -20,26 +21,14 @@ const placeOf = (symbol: string) => (isSydney(symbol) ? 'Sydney' : 'New York');
 
 const dayIn = (at: Date, zone: string): string => localDayIso(at, zone);
 
-/** Whole weekdays from `from` to `to` (YYYY-MM-DD), not counting `from` itself. */
-function weekdaysBetween(from: string, to: string): number {
-  let count = 0;
-  const cursor = new Date(`${from}T00:00:00Z`);
-  const end = new Date(`${to}T00:00:00Z`);
-  while (cursor < end) {
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-    const day = cursor.getUTCDay();
-    if (day !== 0 && day !== 6) count += 1;
-  }
-  return count;
-}
-
 export function priceAsOf(stamp: string | null | undefined, symbol: string, now: Date = new Date()): PriceAsOf | null {
   const at = stamp ? new Date(stamp) : null;
   if (!at || !Number.isFinite(at.getTime())) return null;
   const zone = zoneOf(symbol);
   const barDay = dayIn(at, zone);
   const today = dayIn(now, zone);
-  const stale = weekdaysBetween(barDay, today) > 1;
+  // Trading days by the exchange's own calendar: a holiday is not a day the price should have moved (Christmas, New Year).
+  const stale = tradingDaysBetween(barDay, today, exchangeOf(symbol)) > 1;
   const today_ = barDay === today;
   const inSession = today_ && sessionDay(at.toISOString(), symbol) === barDay;
   if (inSession && now.getTime() - at.getTime() < 6 * 3_600_000 && now.getTime() >= at.getTime()) {
