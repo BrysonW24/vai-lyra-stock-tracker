@@ -196,10 +196,12 @@ describe('/small-caps/<symbol>', () => {
 
 describe('/supply-chain?theme=', () => {
   it('opens on the theme a link names, and on the first theme otherwise', () => {
+    // The head names the theme under "Supply Chain"; its thesis is behind How it works.
+    const sub = () => screen.getByRole('heading', { level: 1 }).nextElementSibling?.textContent;
     render(<SupplyChainGraph initialSlug="power-grid" />);
-    expect(screen.getByText(getTheme('power-grid')!.thesis)).toBeTruthy();
+    expect(sub()).toBe(plainThemeName(getTheme('power-grid')!.name));
     cleanup();
     render(<SupplyChainGraph initialSlug="no-such-theme" />);
-    expect(screen.getByText(getThemes()[0].thesis)).toBeTruthy();
+    expect(sub()).toBe(plainThemeName(getThemes()[0].name));
   });
 });

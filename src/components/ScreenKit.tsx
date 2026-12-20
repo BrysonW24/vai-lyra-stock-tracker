@@ -143,6 +143,7 @@ export function PlainRow({
   name,
   value,
   tone = 'flat',
+  progressTone = 'blue',
   second,
   href,
   icon,
@@ -156,6 +157,8 @@ export function PlainRow({
   /** Leave out for a menu row, which names a place and has no value. */
   value?: string;
   tone?: keyof typeof TONE;
+  /** The bar's fill: blue, or amber for the one that stands out, as explore-supply-chain.html draws its tightest link. */
+  progressTone?: 'blue' | 'accent';
   second?: string;
   href?: string;
   /**
@@ -191,7 +194,7 @@ export function PlainRow({
       {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
       {progress !== undefined ? (
         <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well">
-          <span className="block h-full rounded-full bg-blue" style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }} />
+          <span className={`block h-full rounded-full ${progressTone === 'accent' ? 'bg-accent' : 'bg-blue'}`} style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }} />
         </span>
       ) : null}
     </>

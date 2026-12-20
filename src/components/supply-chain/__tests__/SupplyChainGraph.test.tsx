@@ -1,59 +1,157 @@
 // @vitest-environment jsdom
-/** The map shown must belong to the theme picked, including what would prove the thesis wrong. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+/** The chain shown must belong to the theme picked, and each link opens to its companies and what would break it. */
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SupplyChainGraph } from '@/components/supply-chain/SupplyChainGraph';
-import { getNodesForTheme, getThemes } from '@/lib/world-radar';
 
-afterEach(cleanup);
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ back: vi.fn(), push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
+}));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({}) }));
+vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
+
+import { SupplyChainGraph, SupplyChainLink } from '@/components/supply-chain/SupplyChainGraph';
+import { SupplyChainReading } from '@/components/supply-chain/SupplyChainReading';
+import { asSentence, chainOf, tierWord } from '@/components/supply-chain/chain';
+import { plainThemeName, themeChipLabel } from '@/lib/small-caps-view';
+import { getNodesForTheme, getTheme, getThemeCompanies, getThemes } from '@/lib/world-radar';
+
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
 
 const [first, second] = getThemes();
+const sub = () => screen.getByRole('heading', { level: 1 }).nextElementSibling?.textContent;
 
-describe('SupplyChainGraph', () => {
-  it('opens on the first theme with its falsifier and every node scored', () => {
+describe('a theme\'s chain, as explore-supply-chain.html draws it', () => {
+  it('heads the screen with the theme, says the research is written, and puts the tightest link in its card', () => {
     render(<SupplyChainGraph />);
-    expect(screen.getByText(first.falsifier)).toBeTruthy();
-    expect(screen.getAllByText('Tier 1').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Upstream / bottleneck')).toBeNull();
-    expect(screen.getAllByTitle('Bottleneck score')).toHaveLength(getNodesForTheme(first.slug).length);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Supply Chain');
+    expect(sub()).toBe(plainThemeName(first.name));
+    expect(screen.getByText('Sample research.')).toBeTruthy();
+    expect(screen.getByText('Written June 2026.')).toBeTruthy();
+    const tightest = chainOf(first.slug).find((link) => link.tightest)!;
+    expect(screen.getByText('Tightest link')).toBeTruthy();
+    expect(screen.getByText(`${tightest.node.name} · out of 100`)).toBeTruthy();
   });
 
-  it('swaps the thesis, falsifier and nodes together when another theme is picked', () => {
-    render(<SupplyChainGraph />);
-    fireEvent.click(screen.getByRole('button', { name: `${second.emoji} ${second.name}` }));
-    expect(screen.getByText(second.falsifier)).toBeTruthy();
-    expect(screen.queryByText(first.falsifier)).toBeNull();
-    expect(screen.getAllByTitle('Bottleneck score')).toHaveLength(getNodesForTheme(second.slug).length);
+  it('draws a bar per link from demand down, the tightest in amber, each row opening its link', () => {
+    const { container } = render(<SupplyChainGraph initialSlug={first.slug} />);
+    const nodes = getNodesForTheme(first.slug);
+    const rows = within(screen.getByRole('region', { name: 'Links in this chain' })).getAllByRole('link');
+    expect(rows).toHaveLength(nodes.length);
+    expect(rows.map((row) => row.getAttribute('href'))).toEqual(nodes.map((node) => `/supply-chain/${node.id}`));
+    expect(rows[0].textContent).toContain('Demand');
+    expect(container.querySelectorAll('.bg-accent')).toHaveLength(1);
+    const hot = chainOf(first.slug).find((link) => link.tightest)!;
+    expect(container.querySelector('.bg-accent')!.closest('a')!.getAttribute('href')).toBe(`/supply-chain/${hot.node.id}`);
+  });
+
+  it('keeps every theme as a chip, and a chip swaps the whole chain and moves the address with it', () => {
+    render(<SupplyChainGraph initialSlug={first.slug} />);
+    const chips = within(screen.getByRole('group', { name: 'Choose a theme' })).getAllByRole('button');
+    expect(chips.map((chip) => chip.textContent)).toEqual(getThemes().map((t) => themeChipLabel(t.slug, t.name)));
+    fireEvent.click(screen.getByRole('button', { name: themeChipLabel(second.slug, second.name) }));
+    expect(sub()).toBe(plainThemeName(second.name));
+    const rows = within(screen.getByRole('region', { name: 'Links in this chain' })).getAllByRole('link');
+    expect(rows).toHaveLength(getNodesForTheme(second.slug).length);
+    expect(window.location.search).toBe(`?theme=${second.slug}`);
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe(`/supply-chain/how-to-read?theme=${second.slug}`);
+  });
+
+  it('lists every link of a tier that holds several, under the same tier words', () => {
+    const crowded = getThemes().find((t) => {
+      const layers = getNodesForTheme(t.slug).map((node) => node.layer);
+      return new Set(layers).size < layers.length;
+    });
+    expect(crowded).toBeTruthy();
+    const chain = chainOf(crowded!.slug);
+    expect(chain).toHaveLength(getNodesForTheme(crowded!.slug).length);
+    const words = chain.map((link) => link.tier);
+    expect(new Set(words).size).toBeLessThan(words.length);
+  });
+
+  it('calls the first tier Demand and counts the rest from the top', () => {
+    expect([0, 1, 5].map(tierWord)).toEqual(['Demand', 'Tier 2', 'Tier 6']);
   });
 });
 
-it('switches the phone map and its evidence together', () => {
-  render(<SupplyChainGraph initialSlug={first.slug} />);
-  fireEvent.change(screen.getByRole('combobox', { name: 'Supply chain theme' }), { target: { value: second.slug } });
-  expect(screen.getByText(second.falsifier)).toBeTruthy();
-  expect(screen.queryByText(first.falsifier)).toBeNull();
-  expect(screen.getAllByTitle('Bottleneck score')).toHaveLength(getNodesForTheme(second.slug).length);
+describe('a link opened as its own screen', () => {
+  const id = 'agi-transformers-switchgear';
+  const link = chainOf('agi-infrastructure').find((each) => each.node.id === id)!;
+  const theme = getTheme('agi-infrastructure')!;
+
+  it('names the link, its theme and tier, and how tight it is', () => {
+    render(<SupplyChainLink id={id} />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(link.node.name);
+    expect(sub()).toBe(`${plainThemeName(theme.name)} · ${link.tier}`);
+    expect(screen.getByText('Tightness')).toBeTruthy();
+    expect(screen.getByText(link.tightest ? 'Out of 100 · the tightest link in this chain' : 'Out of 100')).toBeTruthy();
+  });
+
+  it('lists the companies at the link with how each is exposed, each opening its stock', () => {
+    render(<SupplyChainLink id={id} />);
+    const companies = getThemeCompanies(theme.slug).filter((c) => c.nodes.includes(id));
+    expect(companies.length).toBeGreaterThan(0);
+    const list = screen.getByRole('region', { name: 'Companies at this link' });
+    expect(within(list).getAllByRole('link').map((row) => row.getAttribute('href'))).toEqual(companies.map((c) => `/tickers/${c.symbol}`));
+    expect(within(list).getAllByText(/ · (Direct|Supplier|Second-order)$/)).toHaveLength(companies.length);
+  });
+
+  it('says what would break it: the chain\'s falsifier first, then the link\'s own risks as sentences', () => {
+    render(<SupplyChainLink id={id} />);
+    expect(screen.getByRole('heading', { name: 'What would break this' })).toBeTruthy();
+    expect(screen.getByText(theme.falsifier)).toBeTruthy();
+    for (const risk of link.node.risks) expect(screen.getByText(asSentence(risk))).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe(`/supply-chain/how-to-read?theme=${theme.slug}`);
+  });
+
+  it('draws nothing for a link no chain has', () => {
+    const { container } = render(<SupplyChainLink id="no-such-link" />);
+    expect(container.textContent).toBe('');
+  });
+
+  it('gives the tab the link\'s name, and a page no chain has is not found', async () => {
+    const page = await import('@/app/supply-chain/[link]/page');
+    expect(await page.generateMetadata({ params: Promise.resolve({ link: id }) })).toEqual({ title: link.node.name });
+    expect(await page.generateMetadata({ params: Promise.resolve({ link: 'no-such-link' }) })).toEqual({ title: 'Supply chain link' });
+    expect(page.generateStaticParams()).toContainEqual({ link: id });
+    await expect(page.default({ params: Promise.resolve({ link: 'no-such-link' }) })).rejects.toThrow('NEXT_NOT_FOUND');
+    render(<>{await page.default({ params: Promise.resolve({ link: id }) })}</>);
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([link.node.name]);
+  });
 });
 
-it('opens on the tightest link, names its companies, and opens another link on a tap', () => {
-  const { container } = render(<SupplyChainGraph initialSlug={first.slug} />);
-  const nodes = getNodesForTheme(first.slug);
-  const tightest = nodes.reduce((a, b) => (b.bottleneck > a.bottleneck ? b : a));
-  expect(screen.getByText('Tightest link')).toBeTruthy();
-  expect(screen.getByText('What would break the whole chain')).toBeTruthy();
-  expect(screen.getAllByText(/set by hand in June 2026/).length).toBeGreaterThan(1);
-  expect(container.textContent).toContain('Written research, not a live feed');
-  for (const link of container.querySelectorAll('a')) expect(link.getAttribute('href') ?? '').not.toMatch(/\/ticker\//);
-  expect(container.querySelector('a[href^="/tickers/"]')).toBeTruthy();
-  const other = nodes.find((n) => n.id !== tightest.id)!;
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(other.name) }));
-  expect(screen.getByRole('button', { name: new RegExp(other.name) }).getAttribute('aria-pressed')).toBe('true');
-  expect(screen.getByRole('button', { name: new RegExp(tightest.name) }).getAttribute('aria-pressed')).toBe('false');
+describe('How it works for the chain', () => {
+  it('says what the words mean and gives the theme\'s thesis, with the theme one tap away', () => {
+    render(<SupplyChainReading theme={first} />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How to read the chain');
+    expect(screen.getByText('Each chain runs from demand down to the bottleneck.')).toBeTruthy();
+    expect(screen.getByText('Supplier: it supplies the direct players, one step removed.')).toBeTruthy();
+    expect(screen.getByText(first.thesis)).toBeTruthy();
+    expect(screen.getByRole('link', { name: `Open ${plainThemeName(first.name)}` }).getAttribute('href')).toBe(`/themes/${first.slug}`);
+  });
+
+  it('opens on the theme the chain was on, and its one heading is the tab\'s title', async () => {
+    const page = await import('@/app/supply-chain/how-to-read/page');
+    render(<>{await page.default({ searchParams: Promise.resolve({ theme: second.slug }) })}</>);
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([page.metadata.title]);
+    expect(screen.getByText(second.thesis)).toBeTruthy();
+  });
 });
 
 it('draws valid HTML: no list item inside a list item, and React reports no nesting problem', () => {
   const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const { container } = render(<SupplyChainGraph initialSlug={first.slug} />);
+  const { container } = render(
+    <>
+      <SupplyChainGraph initialSlug={first.slug} />
+      <SupplyChainLink id="agi-transformers-switchgear" />
+    </>,
+  );
   expect(container.querySelectorAll('li li')).toHaveLength(0);
   expect(container.querySelectorAll('p div, p ul, p section, p h2')).toHaveLength(0);
   const nesting = errors.mock.calls.filter((call) => /cannot be a descendant|cannot contain|validateDOMNesting|hydrat/i.test(String(call[0])));
