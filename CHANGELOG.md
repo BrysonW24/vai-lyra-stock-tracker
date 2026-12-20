@@ -6,6 +6,32 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.554.0] - 2026-12-20
+
+Sign in and Create account match their design.
+
+### Changed
+
+- Sign in and Create your account now sit on their own line in large type, under the back arrow and the Lyra mark.
+- Their buttons are taller and easier to tap.
+
+## [0.553.0] - 2026-12-20
+
+Support says what an account adds.
+
+### Changed
+
+- On Support, the answer to Do I need an account? now lists what an account adds: alerts on your names, Telegram, your trading profile and syncing across devices.
+- It used to say an account only adds syncing.
+
+## [0.552.0] - 2026-12-20
+
+README: the three daily reads send in the pictured shape, bar one check.
+
+### Changed
+
+- The README no longer calls the midday read unbuilt: the three daily reads send in the shape shown. The morning read's cross-market check joins once the market indicator data is stored.
+
 ## [0.551.0] - 2026-12-20
 
 Fuller morning, midday and evening reads on Telegram.
@@ -8190,7 +8216,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.551.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.554.0...HEAD
+[0.554.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.553.0...v0.554.0
+[0.553.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.552.0...v0.553.0
+[0.552.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.551.0...v0.552.0
 [0.551.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.550.0...v0.551.0
 [0.550.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.549.1...v0.550.0
 [0.549.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.549.0...v0.549.1

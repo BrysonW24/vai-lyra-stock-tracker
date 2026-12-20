@@ -11,12 +11,12 @@
  */
 
 import { useState } from 'react';
-import { ChevronRight, ListChecks, ShieldCheck } from 'lucide-react';
-import { Action, HeadlineFigure, IconTile, ListCard, Tag } from '@/components/ScreenKit';
+import { ChevronRight, OctagonMinus, ShieldCheck } from 'lucide-react';
+import { Action, HeadlineFigure, ICON, IconTile, ListCard, Notice, Tag } from '@/components/ScreenKit';
 import { PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { LocalTime } from '@/components/LocalTime';
 import { DataMark } from '@/components/phone/DataLabel';
-import type { PreTradeReport } from '@/lib/trading/types';
+import type { PreTradeCheck, PreTradeReport } from '@/lib/trading/types';
 
 export interface KillSwitchInfo {
   id: string;
@@ -38,6 +38,8 @@ export interface TradingReadinessProps {
   report: PreTradeReport;
   killSwitches: KillSwitchInfo[];
   demoIntent: DemoIntentSummary;
+  /** The checks whose limit is not set at all (0), so they read "No ... limit set" rather than "over". */
+  unsetLimits?: string[];
 }
 
 /** Every gate that must pass before live execution is even considered. All honestly unchecked. */
@@ -86,14 +88,100 @@ const AI_BOUNDARY_POINTS: string[] = [
 ];
 
 const panels = { switches: 'Safety switches', example: 'Example blocked order', why: 'Why it stays off' };
-const mutedTag = 'shrink-0 rounded-cell bg-ground px-2 py-1 text-xs font-semibold text-ink-2';
+// The render's .tag.mut: the kit Tag's pill in the well colour, for a state that is neither good nor a
+// warning ("Not met", "Inactive", "Sample"). The kit Tag has no such kind yet.
+const mutedTag = 'inline-block shrink-0 rounded-full bg-well px-[10px] py-[2px] text-xs font-semibold text-ink-2';
+// The render's rows (.rows li): 52px, the name 16px semibold (by pixels: on the 15px root, `text-base`
+// paints 15px), the line under it 12px.
+const ROW = 'flex min-h-[52px] w-full items-center gap-[12px] py-1.5 text-left';
+const NAME = 'block text-[16px] font-semibold leading-6 text-ink';
+const UNDER = 'block text-xs text-ink-3';
 
-export function TradingReadiness({ report, killSwitches, demoIntent }: TradingReadinessProps) {
+/**
+ * The safety switches as the render's sheet names them: what each stops, in a few words, with the six it
+ * draws first. The engine's longer sentences stay in the engine. A switch the engine adds later shows
+ * its own sentence until it has words here.
+ */
+const SWITCH_WORDS: Record<string, string> = {
+  global: 'Stops everything',
+  user: 'Stops this account',
+  strategy: 'Stops one strategy',
+  broker: 'On an outage',
+  symbol: 'Blocks one ticker',
+  daily_loss: 'At the loss limit',
+  theme: 'Blocks one theme',
+  error_rate: 'On too many errors',
+  slippage: 'On fills worse than allowed',
+  data_staleness: 'On out-of-date prices',
+  ai_system: 'Stops the AI layer',
+};
+const SWITCH_ORDER = Object.keys(SWITCH_WORDS);
+
+/**
+ * Each check as one plain line, as the render's example sheet draws them ("Trading is disabled", "No daily
+ * loss limit set"): what failed, or what held. No code names, no raw figures. A check the engine adds later
+ * shows its own label or reason until it has words here.
+ */
+const CHECK_WORDS: Record<string, { pass: string; fail: string; unset?: string }> = {
+  trading_mode: { pass: 'Trading is enabled', fail: 'Trading is disabled' },
+  no_live_execution: { pass: 'No live trading', fail: 'Live trading is not built' },
+  kill_switches: { pass: 'No safety switch on', fail: 'A safety switch is on' },
+  strategy_allowed: { pass: 'Strategy allowed', fail: 'Strategy not on the allowed list' },
+  symbol_not_blocked: { pass: 'Ticker not blocked', fail: 'Ticker is blocked' },
+  theme_not_blocked: { pass: 'Theme not blocked', fail: 'Theme is blocked' },
+  market_open: { pass: 'Market open', fail: 'Market closed' },
+  symbol_tradable: { pass: 'Ticker can trade', fail: 'Ticker halted' },
+  broker_connected: { pass: 'Broker connected', fail: 'No broker connected' },
+  quote_fresh: { pass: 'Price is current', fail: 'Price is out of date' },
+  max_order_notional: { pass: 'Order within the size limit', fail: 'Order over the size limit', unset: 'No order size limit set' },
+  max_position_pct: { pass: 'Position within the size limit', fail: 'Position over the size limit' },
+  max_daily_loss: { pass: 'Daily loss within the limit', fail: 'Daily loss limit reached', unset: 'No daily loss limit set' },
+  max_drawdown: { pass: 'Drawdown within the limit', fail: 'Drawdown limit reached' },
+  liquidity: { pass: 'Enough trading each day', fail: 'Too little trading each day' },
+  spread: { pass: 'Spread within the limit', fail: 'Spread too wide' },
+  earnings_blackout: { pass: 'No earnings due', fail: 'Earnings due soon' },
+  news_blackout: { pass: 'No news risk flagged', fail: 'News risk flagged' },
+  duplicate: { pass: 'Not a repeat order', fail: 'A repeat of an open order' },
+  intent_sane: { pass: 'Order figures make sense', fail: 'Order figures do not make sense' },
+};
+/** The blocks the render shows first: trading switched off, then the limits not set. */
+const FIRST_BLOCKS = ['trading_mode', 'no_live_execution', 'max_daily_loss', 'max_order_notional'];
+
+function checkLine(check: PreTradeCheck, unset: string[]): string {
+  const words = CHECK_WORDS[check.id];
+  if (check.passed) return words?.pass ?? check.label;
+  if (words?.unset && unset.includes(check.id)) return words.unset;
+  return words?.fail ?? check.detail;
+}
+
+function firstBlocksFirst(blocks: PreTradeCheck[]): PreTradeCheck[] {
+  const rank = (check: PreTradeCheck) => {
+    const at = FIRST_BLOCKS.indexOf(check.id);
+    return at === -1 ? FIRST_BLOCKS.length : at;
+  };
+  return blocks.map((check, at) => ({ check, at })).sort((a, b) => rank(a.check) - rank(b.check) || a.at - b.at).map(({ check }) => check);
+}
+
+/** "Show all 11": a row of the list, as drawn, that opens the rest in place. */
+function ShowAllRow({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <li className="border-b border-line last:border-b-0">
+      <button type="button" onClick={onPress} className={`${ROW} transition hover:bg-panel`}>
+        <span className={`min-w-0 flex-1 ${NAME}`}>{label}</span>
+        <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+      </button>
+    </li>
+  );
+}
+
+export function TradingReadiness({ report, killSwitches, demoIntent, unsetLimits = [] }: TradingReadinessProps) {
   const [panel, setPanel] = useState<keyof typeof panels | null>(null);
   const [all, setAll] = useState(false);
   const blocked = report.blocking.length;
   const passed = report.checks.filter(c => c.passed).length;
-  const checks = [...report.blocking, ...report.checks.filter(c => c.passed || c.severity !== 'blocking')];
+  const checks = [...firstBlocksFirst(report.blocking), ...report.checks.filter(c => c.passed || c.severity !== 'blocking')];
+  const rankSwitch = (id: string) => (SWITCH_ORDER.includes(id) ? SWITCH_ORDER.indexOf(id) : SWITCH_ORDER.length);
+  const switches = killSwitches.map((sw, at) => ({ sw, at })).sort((a, b) => rankSwitch(a.sw.id) - rankSwitch(b.sw.id) || a.at - b.at).map(({ sw }) => sw);
 
   return (
     <div className="mx-auto max-w-xl space-y-3 pb-8">
@@ -101,13 +189,14 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
       <section className="terminal-panel rounded-panel p-4">
         <HeadlineFigure label="Live trading" value="Off" note={`0 of ${REQUIRED_GATES.length} gates met`} />
       </section>
-      <ListCard title="Before it can turn on">
+      {/* The render's small capitals over the gates; each gate opens on its full requirement. */}
+      <ListCard title="Before it can turn on" titleLook="label">
         {REQUIRED_GATES.map(gate => (
           <li key={gate.label} className="border-b border-line last:border-0">
             <details>
-              <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-2 py-2 [&::-webkit-details-marker]:hidden">
-                <span><span className="block text-body font-semibold">{gate.label}</span>
-                  <span className="block text-sub text-ink-3">{gate.summary}</span></span>
+              <summary className={`${ROW} cursor-pointer list-none justify-between [&::-webkit-details-marker]:hidden`}>
+                <span className="min-w-0 flex-1"><span className={NAME}>{gate.label}</span>
+                  <span className={UNDER}>{gate.summary}</span></span>
                 <span className={mutedTag}>Not met</span>
               </summary>
               <p className="pb-3 text-sub text-ink-2">{gate.requirement}</p>
@@ -118,18 +207,20 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
       <ListCard label="Trading safeguards">
         {(['switches', 'example'] as const).map(key => (
           <li key={key} className="border-b border-line last:border-0">
-            <button className="flex min-h-[52px] w-full items-center gap-2 py-2 text-left" type="button" aria-haspopup="dialog"
+            <button className={ROW} type="button" aria-haspopup="dialog"
               onClick={() => { setAll(false); setPanel(key); }}>
-              <IconTile icon={key === 'switches' ? ShieldCheck : ListChecks} group="learn" row />
-              <span className="min-w-0 flex-1"><span className="block text-body font-semibold">{panels[key]}</span>
-                <span className="block text-sub text-ink-3">{key === 'switches' ? 'Display only' : 'Made-up ticker'}</span></span>
-              <span className="text-sub font-medium">{key === 'switches' ? `${killSwitches.length} ready` : `${blocked} blocks`}</span>
-              <ChevronRight size={16} aria-hidden className="text-ink-3" />
+              {/* The render's icons: a stop sign for the switches, a shield with a tick for the example. */}
+              <IconTile icon={key === 'switches' ? OctagonMinus : ShieldCheck} group="learn" row />
+              <span className="min-w-0 flex-1"><span className={NAME}>{panels[key]}</span>
+                <span className={UNDER}>{key === 'switches' ? 'Display only' : 'Made-up ticker'}</span></span>
+              <span className="shrink-0 text-sub text-ink-2">{key === 'switches' ? `${killSwitches.length} ready` : `${blocked} blocks`}</span>
+              <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
             </button>
           </li>
         ))}
       </ListCard>
-      <Action href="/paper-bot" block>Open the Paper Bot</Action>
+      {/* The render's quiet white button: the one gradient on this screen is the Lyra mark. */}
+      <Action href="/paper-bot" quiet wide>Open the Paper Bot</Action>
       <p className="text-center text-xs text-ink-3">Lyra does not place trades.{' '}
         <button type="button" className="min-h-[44px] text-blue-info underline" onClick={() => setPanel('why')}>Why it stays off</button>
       </p>
@@ -140,29 +231,40 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
         </div>}
         {panel === 'switches' && <>
           <p className="text-sub text-ink-3">Display only. These are the safety switches for the example account.</p>
-          <ul className="divide-y divide-line">
-            {killSwitches.slice(0, all ? undefined : 6).map(sw => (
-              <li key={sw.id} className="flex items-center justify-between gap-2 py-2">
-                <span><strong>{sw.label}</strong><span className="block text-sub text-ink-3">{sw.description}</span></span>
+          <ul>
+            {switches.slice(0, all ? undefined : 6).map(sw => (
+              <li key={sw.id} className={`${ROW} border-b border-line last:border-b-0`}>
+                <span className="min-w-0 flex-1"><span className={NAME}>{sw.label}</span><span className={UNDER}>{SWITCH_WORDS[sw.id] ?? sw.description}</span></span>
                 <span className={mutedTag}>Inactive</span>
               </li>
             ))}
+            {!all && switches.length > 6 && <ShowAllRow label={`Show all ${switches.length}`} onPress={() => setAll(true)} />}
           </ul>
-          {!all && killSwitches.length > 6 && <Action block quiet onClick={() => setAll(true)}>Show all {killSwitches.length}</Action>}
         </>}
         {panel === 'example' && <div className="space-y-3 text-sub">
+          {/* V4-046 (Lyra-comms ruling): the example is labelled before its first figure. */}
           <p role="note"><DataMark kind="example" /> Demo - not your account. The order and market figures are made up.</p>
-          <HeadlineFigure value={blocked ? `Blocked by ${blocked} checks` : 'Checks complete'} note={`${passed} passed, ${report.warnings.length} warnings`} />
-          <p><b>{demoIntent.symbol} · Example Co</b><br />Made-up ticker · {demoIntent.side} {demoIntent.quantity} · {demoIntent.orderType}</p>
-          <ul className="divide-y divide-line">{checks.slice(0, all ? undefined : 2).map(c => (
-            <li key={c.id} className="flex items-start justify-between gap-2 py-2">
-              <span><b>{c.label}</b><span className={`block text-xs ${c.passed ? 'text-ink-3' : c.severity === 'blocking' ? 'text-negative-soft' : 'text-accent'}`}>{c.detail}</span></span>
-              <Tag kind={c.passed ? 'good' : 'caution'}>{c.passed ? 'Pass' : c.severity === 'blocking' ? 'Block' : 'Warning'}</Tag>
+          <Notice kind="caution" headline={blocked ? `Blocked by ${blocked} checks` : 'Checks complete'} lines={[`${passed} passed, ${report.warnings.length} warnings`]} />
+          {/* As the render's sheet: the order, then one line a check, an amber tag on a block (the kit
+              keeps red for "down"). */}
+          <ul>
+            <li className={`${ROW} border-b border-line`}>
+              <span className="min-w-0 flex-1"><span className={NAME}>{demoIntent.symbol} · Example Co</span>
+                <span className={UNDER}>Made-up ticker · {demoIntent.side} {demoIntent.quantity}</span></span>
+              <span className={mutedTag}>Sample</span>
             </li>
-          ))}</ul>
-          {!all && checks.length > 2 && <Action block quiet onClick={() => setAll(true)}>Show all {checks.length} checks</Action>}
-          <p className="break-words text-xs text-ink-3">US${demoIntent.notionalValue.toLocaleString('en-US')} · {demoIntent.orderType} order<br />
-            Checked <LocalTime iso={report.evaluatedAt} /> · needs approval: {report.requiresApproval ? 'yes' : 'no'}</p>
+            {checks.slice(0, all ? undefined : 2).map(c => (
+              <li key={c.id} className={`${ROW} border-b border-line last:border-b-0`}>
+                <span className={`min-w-0 flex-1 ${NAME}`}>{checkLine(c, unsetLimits)}</span>
+                <Tag kind={c.passed ? 'good' : 'caution'}>{c.passed ? 'Pass' : c.severity === 'blocking' ? 'Block' : 'Warning'}</Tag>
+              </li>
+            ))}
+            {!all && checks.length > 2 && <ShowAllRow label={`Show all ${checks.length} checks`} onPress={() => setAll(true)} />}
+          </ul>
+          {/* The render's sheet ends at "Show all 20 checks": the order's value and type, when it was checked
+              and whether it needs approval sit at the end of the full list, one tap deeper. */}
+          {(all || checks.length <= 2) && <p className="break-words text-xs text-ink-3">US${demoIntent.notionalValue.toLocaleString('en-US')} · {demoIntent.orderType} order<br />
+            Checked <LocalTime iso={report.evaluatedAt} /> · needs approval: {report.requiresApproval ? 'yes' : 'no'}</p>}
         </div>}
       </Sheet>
     </div>
