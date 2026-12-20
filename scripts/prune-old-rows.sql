@@ -15,8 +15,8 @@
   \set apply 0
 \endif
 -- The two rules audited on 18 Dec 2026 (stock_signal_scores, ticker_news_map) have their own switch,
--- PRUNE_SCORES_NEWS, so they can run while the six above stay held. The unmeasured-setup block guards
--- candles and signals; these two tables measure nothing, so with PRUNE_OLD_ROWS off it does not hold
+-- PRUNE_SCORES_NEWS, so they can run on their own. The unmeasured-setup block guards
+-- candles and signals; these two tables measure nothing, so with PRUNE_OLD_ROWS off (it is on since 10 Dec 2026) it does not hold
 -- them back. With both switches on, a block still stops the whole run (one transaction), these included.
 \if :{?apply_trim}
 \else

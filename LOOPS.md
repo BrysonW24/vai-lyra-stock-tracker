@@ -811,7 +811,7 @@ each AUDITED benefit horizon; 7d write rates
   +--> red: nightly fails, Telegram/Slack page fires
   |
   v
-scripts/prune-old-rows.sql (nightly, after the     off until the founder sets PRUNE_OLD_ROWS
+scripts/prune-old-rows.sql (nightly, after the     under PRUNE_OLD_ROWS, on since 10 Dec 2026
 outcome job) deletes past the section 6            ('dry-run' or 'on'); a check never deletes
 horizons -> tables plateau -> free tier holds (~130 MB bounded
 plateau + ~60 MB/yr learning tables)

@@ -86,7 +86,7 @@ Top tables by size, with measured growth. `bytes/row` includes indexes (total re
 | `stock_candles` | 139,445 | 51 MB | ~380 B | **1,287 rows/day** (9,009/7d) ≈ 0.49 MB/day | none | **+177 MB -> ~228 MB** |
 | `stock_alerts` | 4,311 | 9.0 MB | ~2.1 kB | **102 rows/day** (716/7d) ≈ 0.22 MB/day | none | +79 MB -> ~88 MB |
 | `stock_signals` | 2,080 | 5.0 MB | ~2.4 kB | ~69 rows/day (30d avg) | none | +61 MB -> ~66 MB |
-| `stock_signal_scores` | 54,626 (18 Dec 2026) | 52.9 MiB | ~1.0 kB | **693 rows a scan day** (one per ticker per scan, Mon-Fri) | 30 days (`PRUNE_SCORES_NEWS`, off until set) | ~15 MiB steady at 30 days |
+| `stock_signal_scores` | 54,626 (18 Dec 2026) | 52.9 MiB | ~1.0 kB | **693 rows a scan day** (one per ticker per scan, Mon-Fri) | 30 days (`PRUNE_SCORES_NEWS`, on since 18 Dec 2026) | ~15 MiB steady at 30 days |
 | `stock_indicators` | 2,080 | 1.2 MB | ~0.6 kB | ~69 rows/day | none | +15 MB |
 | `signal_outcomes` | 647 | 0.7 MB | ~1.1 kB | ~69 rows/day at steady state | none | +27 MB |
 | `scout_items` | 434 | 1.1 MB | ~2.5 kB | est 50-150/night after first-night backfill | **90 days** (pruned nightly) | plateaus ~10-30 MB by October, then ~flat |
@@ -181,8 +181,9 @@ The manifest lives in [`scripts/check-data-economics.mjs`](./scripts/check-data-
 and mirrors this section - change horizons HERE first, then the manifest.
 
 **Pruning.** [`scripts/prune-old-rows.sql`](./scripts/prune-old-rows.sql) runs nightly after a
-successful outcome job. It is off until the repository variable `PRUNE_OLD_ROWS` is set (`dry-run`
-prints counts, `on` deletes), because deleting cannot be undone. It refuses to delete anything while
+successful outcome job. It is under the repository variable `PRUNE_OLD_ROWS` (`dry-run`
+prints counts, `on` deletes), which has been `on` since 10 Dec 2026, so a rule added here deletes from the
+night after it merges. It refuses to delete anything while
 a setup past the cut-off has no measured outcome. It honours the audited hazards: each symbol's
 newest `stock_signals` row stays, notification
 tables are never touched, and candles are kept 380 days (below ~372 the yearly-review query
@@ -274,8 +275,8 @@ sections 3, 4 and 6, which predate it.
   `stock_signal_scores` 47 MB.
 - Past their audited horizons: `stock_alerts` older than 31 days (about 58 MB, 93% of rows),
   `stock_indicators` older than 30 days (about 23 MB), `stock_signals` older than 120 days
-  (about 28 MB). A pruning job now exists (section 6); it is off until
-  `PRUNE_OLD_ROWS` is set. Deleted space is reused rather than returned, so the figure stops growing
+  (about 28 MB). A pruning job now exists (section 6); `PRUNE_OLD_ROWS` has been on
+  since 10 Dec 2026. Deleted space is reused rather than returned, so the figure stops growing
   more than it falls. The one-off commands are in
   [`lyra-operations/2026-12-07-ci-data-intake-audit.md`](lyra-operations/2026-12-07-ci-data-intake-audit.md).
 - Actions (12 days of runs): the hourly scanner fired 567 times, median 4.0 minutes (233 s of it the
@@ -304,9 +305,11 @@ growth rate.
 
 ## 12. The growth audit, 18 Dec 2026 - the lossless rules
 
-Read-only audit (Lyra-space, 18 Dec 2026; full design in the shared notes). Two rules join the held
+Read-only audit (Lyra-space, 18 Dec 2026; full design in the shared notes). Two rules join the
 `PRUNE_OLD_ROWS` switch, not `PRUNE_SCORES_NEWS`: that switch is the founder's yes for two tables
-nothing reads, and must not cover a third. Both stay unset; merging deletes nothing.
+nothing reads, and must not cover a third. `PRUNE_OLD_ROWS` has been `on` since 10 Dec 2026, so both
+rules delete from the night after this merges. The founder said yes on 18 Dec 2026 ("Yes, allow it", to
+"Let the nightly clean-up also remove old signal rows and news stories?").
 
 ### `stock_signals`: setups 125 days, other statuses 8 days, each symbol's newest 8 rows kept
 

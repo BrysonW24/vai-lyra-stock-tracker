@@ -18,7 +18,7 @@ def test_it_deletes_only_from_the_nine_audited_tables() -> None:
     ]
 
 
-def test_the_signal_split_and_news_rule_sit_under_the_held_switch() -> None:
+def test_the_signal_split_and_news_rule_sit_under_the_prune_old_rows_switch() -> None:
     # Growth audit, 18 Dec 2026 (DATA-ECONOMICS.md section 12): setups 125 days (outcome_job LOOKBACK_DAYS),
     # other statuses 8 days (digest's 7-day snapshot), each symbol's newest 8 rows kept (daily_read
     # SIGNALS_PER_TICKER), news 10 days (past the 7-day fetch). Under PRUNE_OLD_ROWS, not PRUNE_SCORES_NEWS.
