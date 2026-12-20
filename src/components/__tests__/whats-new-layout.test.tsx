@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 /**
- * /whats-new on learn-whats-new.html: the title, three chips (Updates, Ideas, Scout), then one card of
- * releases, each a title with its version and date and its notes folded under it. The tagline and the
- * version pill in the header are gone (the newest row carries the version). Nothing a person could do
- * before has gone: the three lists, the search, the folds and Older releases are all still here.
+ * /whats-new on learn-whats-new.html: back and the title, three chips (Updates, Ideas, Scout), then one
+ * card of releases, each a row with its title, version and date that opens on its notes, then "Show
+ * older". The tagline and the version pill in the header are gone (the newest row carries the version).
+ * Nothing a person could do before has gone: the three lists, the notes, the older releases and the
+ * search, which is one tap deeper, behind Show older (20 Dec).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { WhatsNewClient } from '@/components/WhatsNewClient';
 import { shortDate } from '@/components/ProductUpdatesTimeline';
 import { APP_VERSION, RELEASES } from '@/lib/version';
+import { readerReleases } from '@/lib/release-reader';
+
+const READER = readerReleases(RELEASES);
 
 let query = '';
 vi.mock('next/navigation', () => ({
@@ -35,8 +39,11 @@ describe("What's New", () => {
     expect(chips.map((c) => c.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
     chips.forEach((c) => expect(c.className).toContain('min-h-11'));
     expect(screen.queryByText(/Everything that shipped/)).toBeNull();
-    // The version shows once: on the newest release's row.
-    expect(screen.getAllByText(new RegExp(`v${APP_VERSION.replace(/\./g, '\\.')}\\b`))).toHaveLength(1);
+    // The version shows once: on the newest release's row, as the render writes it, with no "v".
+    expect(screen.getAllByText(new RegExp(`^${APP_VERSION.replace(/\./g, '\\.')} · `))).toHaveLength(1);
+    expect(document.body.textContent).not.toContain(`v${APP_VERSION}`);
+    // Back, as drawn: to Learn, where What's New lives.
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/education');
   });
 
   it('shows each release as a title with its version and date, the newest marked Current', () => {
@@ -44,11 +51,39 @@ describe("What's New", () => {
     const first = screen.getByRole('region', { name: 'Releases' }).querySelector('ol > li') as HTMLElement;
     expect(within(first).getByText(RELEASES[0]!.title)).toBeTruthy();
     expect(within(first).getByText('Current')).toBeTruthy();
-    expect(first.textContent).toContain(`v${RELEASES[0]!.version} · `);
+    expect(first.textContent).toContain(`${RELEASES[0]!.version} · `);
+    expect(first.textContent).not.toContain(`v${RELEASES[0]!.version}`);
     expect(first.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    // The row is the render's: 52px, the title 16px; a tap on it opens the notes.
     const summary = first.querySelector('summary')!;
-    expect(summary.className).toContain('min-h-11');
-    expect(screen.getByText(`${RELEASES.length} updates so far.`)).toBeTruthy();
+    expect(summary.className).toContain('min-h-[52px]');
+    expect(within(summary).getByText(RELEASES[0]!.title).className).toContain('text-[16px]');
+    expect(screen.queryByText(/^Details/)).toBeNull();
+    const count = screen.getByText(`${RELEASES.length} updates so far.`);
+    expect(count.className).toContain('text-center');
+  });
+
+  it('shows five releases, then Show older with how many more; older ones come 25 at a time with their search', () => {
+    render(<WhatsNewClient />);
+    const card = screen.getByRole('region', { name: 'Releases' });
+    expect(card.querySelectorAll('ol > li')).toHaveLength(5);
+    // The search is one tap deeper: not on the first screen.
+    expect(screen.queryByLabelText('Search older updates')).toBeNull();
+    const older = screen.getByRole('button', { name: `Show older ${READER.length - 5} more` });
+    expect(older.className).toContain('min-h-[52px]');
+    fireEvent.click(older);
+    expect(card.querySelectorAll('ol > li')).toHaveLength(5 + Math.min(25, READER.length - 5));
+    expect(within(screen.getByRole('list', { name: 'Older releases' })).getByText(READER[5]!.title)).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Show older ${READER.length - 30} more` })).toBeTruthy();
+    // The search looks through every older release, not only the ones showing.
+    const oldest = READER[READER.length - 1]!;
+    fireEvent.change(screen.getByLabelText('Search older updates'), { target: { value: oldest.title } });
+    expect(within(screen.getByRole('list', { name: 'Older releases' })).getByText(oldest.title)).toBeTruthy();
+    expect(screen.getByText(/\d+ found/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Search older updates'), { target: { value: 'zzqqxx no such words' } });
+    expect(screen.getByText(/No older updates match/)).toBeTruthy();
+    // The newest five stay above whatever is searched.
+    expect(card.querySelectorAll('ol > li')).toHaveLength(5);
   });
 
   it('keeps the search, the Ideas and Scout lists and their deep links', () => {
@@ -60,7 +95,8 @@ describe("What's New", () => {
     expect(screen.getByText('Ideas board')).toBeTruthy();
     expect(screen.getByText('Features readers want Lyra to build.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Updates' }));
-    expect(screen.getByLabelText('Search updates')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Show older/ }));
+    expect(screen.getByLabelText('Search older updates')).toBeTruthy();
   });
 });
 
@@ -82,6 +118,9 @@ describe('release dates across New Year', () => {
     const folds = Array.from(screen.getByRole('region', { name: 'Releases' }).querySelectorAll('[data-release-details]')) as HTMLDetailsElement[];
     expect(folds[0]!.open).toBe(true);
     expect(folds.slice(1).every((fold) => !fold.open)).toBe(true);
-    expect(folds[0]!.querySelector('summary')!.textContent).toBe(`Details (${RELEASES[0]!.highlights.length})`);
+    // The row is the summary; the notes are one line each under it, as plain 16px lines.
+    expect(folds[0]!.querySelector('summary')!.textContent).toContain(READER[0]!.title);
+    const notes = Array.from(folds[0]!.querySelectorAll(':scope > div > p')).map((p) => p.textContent);
+    expect(notes).toEqual(READER[0]!.highlights);
   });
 });

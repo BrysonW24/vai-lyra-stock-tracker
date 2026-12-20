@@ -10,7 +10,7 @@ import { loadAiUsage } from '@/lib/ai/usage';
 import { examLines } from '@/lib/messaging/exam-sittings';
 import { RECOVERY_MODEL_META } from '@/lib/ml/recovery-probability';
 import { AiOpsDashboard, type AiOpsData } from './AiOpsDashboard';
-import { OwnerOnly } from './OwnerOnly';
+import { ownerOnlyPage } from './OwnerOnly';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'AI Ops' };
@@ -24,7 +24,7 @@ export const metadata = { title: 'AI Ops' };
  */
 export default async function AiOpsPage() {
   const user = await getSessionUser().catch(() => null);
-  if (!user || !isFounder(user.email)) return <OwnerOnly title="AI Ops" signedIn={Boolean(user)} />;
+  if (!user || !isFounder(user.email)) return ownerOnlyPage('AI Ops', Boolean(user));
 
   const history = await loadRunHistory();
   const [pool, usage, calls] = await Promise.all([
