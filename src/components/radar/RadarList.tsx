@@ -366,7 +366,7 @@ export function RadarList({
         <div className="space-y-3">
           <GroupLabel>Show only</GroupLabel>
           <Chips label="Show only" value={only} onChange={setOnly} options={ONLY} />
-          <ul><SwitchRow name="Prime setups" second="Names that are prime or closing in. Stacks with the choices above." checked={prime} onChange={choosePrime} /></ul>
+          <ul><SwitchRow name="Prime setups" second="Names that are prime or closing in." checked={prime} onChange={choosePrime} /></ul>
           <GroupLabel id={sortId}>Sort by</GroupLabel>
           {/* One choice, a check on the chosen line, as the render's Sort by draws it. */}
           <ChoiceList label="Sort by" labelledBy={sortId} mark="check" choices={chosenSizes.length ? [...SORT, SORT_MINE] : SORT} value={sort} onChange={setSort} />
