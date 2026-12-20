@@ -14,7 +14,7 @@ import type {
   EWGate,
 } from '@/lib/emerging-winner/types';
 import { championCautionLine } from '@/lib/models/champion';
-import { runTime } from '@/lib/emerging-winner/run-time';
+import { runDay, runTime } from '@/lib/emerging-winner/run-time';
 
 
 /**
@@ -513,8 +513,9 @@ export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinne
 
       <TrainedOnPanel demo={queue.demo} />
 
+      {/* Plain words only: the engine's version id ("emerging-winner-engine-v1-shadow-live") is for the run log, not the page. */}
       {queue.engine_version && (
-        <SourceLine words={`Emerging Winner model ${queue.engine_version}${when ? `, run ${when}` : ''}`} href="/models" />
+        <SourceLine words={queue.demo ? 'Emerging Winner model, sample output' : `Emerging Winner model, test run${queue.generated_at ? ` ${runDay(queue.generated_at)}` : ''}`} href="/models" />
       )}
     </div>
   );

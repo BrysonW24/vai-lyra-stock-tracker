@@ -1,7 +1,7 @@
 {
   "title": "Empty pages drawn at their designed sizes",
   "highlights": [
-    "When Your activity has nothing to show yet, its picture and line are now the sizes the design draws.",
+    "When Your activity, your trading profile or Home has nothing to show yet, its picture and line are now the sizes the design draws.",
     "Groundwork for coming updates: a page's source line can point at its own explainer, such as the AI system card."
   ]
 }
