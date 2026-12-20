@@ -45,7 +45,9 @@ type ActionProps = {
       /**
        * Makes the button a toggle that stays quiet: off it is the quiet button, on it takes the pressed
        * chip's look (the renders draw no other "on" for a control), and aria-pressed says which. For
-       * "Save for research" on More about. Leave out for a button that does not stay on.
+       * "Save for research" on More about. A toggle keeps its words: aria-pressed already says it is on.
+       * Where a render draws the word changing instead ("Save" to "Saved"), that caller follows the render
+       * and leaves this out, so nothing is said twice. Leave out for a button that does not stay on.
        */
       pressed?: boolean;
       /**

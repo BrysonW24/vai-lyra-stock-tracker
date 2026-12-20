@@ -627,7 +627,8 @@ export function LinkChips({ items, label }: { items: { label: string; href: stri
     <ul aria-label={label} className="flex flex-wrap gap-[8px]">
       {items.map((item) => (
         <li key={item.href}>
-          <Link href={item.href} className={`inline-flex min-h-11 items-center rounded-full px-[16px] text-sub transition hover:bg-well ${kitChipClass}`}>
+          {/* Not prefetched: chips of names (More about's "Names Lyra scores now") would send each ticker before a tap. */}
+          <Link href={item.href} prefetch={false} className={`inline-flex min-h-11 items-center rounded-full px-[16px] text-sub transition hover:bg-well ${kitChipClass}`}>
             {item.label}
           </Link>
         </li>
@@ -644,7 +645,7 @@ export function StaticChips({ items, label }: { items: string[]; label: string }
   return (
     <ul aria-label={label} className="flex flex-wrap gap-[8px]">
       {items.map((item) => (
-        <li key={item} className="inline-flex min-h-11 items-center rounded-full bg-blue-tint px-[16px] text-sub font-semibold text-blue-info">
+        <li key={item} className={`inline-flex min-h-11 items-center rounded-full px-[16px] text-sub ${kitChipOnClass}`}>
           {item}
         </li>
       ))}
