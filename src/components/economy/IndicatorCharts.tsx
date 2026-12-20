@@ -12,9 +12,9 @@ export const PACK_PDF = `${PACK_HOME}pdf/chart-pack.pdf`;
 export const externalClass = 'inline-flex min-h-11 items-center gap-1 text-sub font-medium text-blue-info underline underline-offset-2';
 
 export const GROUPS = [
-  { title: 'Rates and prices', ids: ['cashRate', 'cpi', 'bondYield10', 'homeLoanRate'] },
+  { title: 'Rates and prices', ids: ['cashRate', 'cpi', 'bondYield10', 'homeLoanRate', 'housePrices'] },
   { title: 'Growth', ids: ['gdp', 'gdpPerCapita', 'productivity', 'creditGrowth'] },
-  { title: 'Jobs and pay', ids: ['unemployment', 'hoursWorked', 'wages', 'realWages', 'underemployment', 'participation'] },
+  { title: 'Jobs and pay', ids: ['unemployment', 'jobsGrowth', 'hoursWorked', 'wages', 'realWages', 'underemployment', 'participation'] },
   { title: 'Households', ids: ['savingRatio', 'incomePerCapita'] },
   { title: 'Trade and the dollar', ids: ['dollar', 'commodityPrices', 'termsOfTrade', 'currentAccount'] },
   { title: 'Contributions to GDP growth', ids: ['contribHousehold', 'contribGovernment', 'contribPublicInvestment', 'contribPrivateInvestment', 'contribExports'] },
@@ -128,7 +128,7 @@ const PACK = [
   { section: 'Australian Growth', ids: ['gdp', ...(GROUPS.find((g) => g.title === 'Contributions to GDP growth')?.ids ?? [])], match: 'GDP Growth and Contributions to GDP Growth' },
   { section: 'Australian Inflation', ids: ['cpi', 'cpiTrimmed'], match: 'Consumer Price Inflation and Measures of Underlying Inflation' },
   { section: 'Household Sector', ids: ['savingRatio'], match: 'Household Income and Consumption' },
-  { section: 'Labour Market', ids: ['wages', 'participation', 'hoursWorked', 'unemployment', 'underemployment'], match: 'Wage Price Index Growth, employment, participation and labour underutilisation' },
+  { section: 'Labour Market', ids: ['wages', 'participation', 'jobsGrowth', 'hoursWorked', 'unemployment', 'underemployment'], match: 'Wage Price Index Growth, employment, participation and labour underutilisation' },
   { section: 'Interest Rates', ids: ['cashRate'], match: 'Australian Cash Rate Target' },
 ];
 

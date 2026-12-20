@@ -1,0 +1,8 @@
+{
+  "title": "The economy page now has Jobs growth and House prices",
+  "highlights": [
+    "Jobs growth is the change in employed persons over the year (ABS Labour Force, seasonally adjusted), and House prices is the change in the ABS mean price of a residential dwelling over the year (ABS Total Value of Dwellings). Both are read live from the ABS with no key, like the other economy figures, and say \"not available\" if the ABS cannot be reached.",
+    "They sit beside the other figures as context and do not change the economy read's verdict."
+  ],
+  "bump": "patch"
+}
