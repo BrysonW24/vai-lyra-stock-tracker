@@ -1,0 +1,8 @@
+{
+  "title": "Daily market indicator facts, compiled each weekday",
+  "highlights": [
+    "Each weekday morning Lyra reads ten years of daily closes for 100 market charts and 60 funds, works out the facts for each, and writes one summary of the day: how many are trending up or down by class, new highs and lows, this week's turns, the biggest moves, and pairs moving apart.",
+    "A chart whose data is late is named and left out of the counts, and a change is reported once, on the day it happens. A market that is shut for two days, such as Australia over Christmas and Boxing Day, is recorded as closed instead of paging as a stale feed. Each run also checks the previous day's stored closes against a fresh fetch and counts any that moved. Nothing changes on screen yet."
+  ],
+  "bump": "patch"
+}

@@ -1,0 +1,54 @@
+name: Indicators
+
+# The indicator layer (workers/indicators): ten years of daily closes for the 100 charts and 60 funds in
+# lyra-harness/indicators.json (Yahoo's chart endpoint paced at 0.4 seconds, the US Treasury's yield curve
+# CSVs, the RBA's tables), turned into deterministic facts and one compiled summary for the day, stored in
+# indicator_days and indicator_summaries (migration 120), then pruned to 35 and 400 days. No candle is
+# stored and no model is called. Until migration 120 is applied the job prints a notice and stops green.
+#
+# 21:10 UTC is 10 minutes after the US close in the northern winter (8:10am Sydney in December) and 70
+# minutes after it in summer. A chart whose newest bar is behind is named in the summary, not counted;
+# under 90 current charts the run stores what it has, then fails so the pager tells the operator.
+
+on:
+  schedule:
+    - cron: '10 21 * * 1-5'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indicators
+  cancel-in-progress: false
+
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Compile the day's indicators
+        run: python -m workers.indicators.main
+
+  notify:
+    needs: [compile]
+    if: ${{ failure() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra indicators FAILED
+          detail: compile=${{ needs.compile.result }} - fewer than 90 of the 100 charts were current (no read today), or a fetch or write failed.
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
