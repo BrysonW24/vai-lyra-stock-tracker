@@ -81,7 +81,8 @@ test('phone fit: a track record with measured rows', async ({ page }) => {
   await expect(summary.getByText('Measured since 1 Jun 2026.', { exact: true })).toBeVisible();
   await fits(page);
   // The score bands open one tap deeper, and fit too.
-  await page.getByText('By score band', { exact: true }).click();
+  // The row's summary takes the tap (the name inside it reads as covered to Playwright).
+  await page.locator('summary').filter({ hasText: 'By score band' }).click();
   await expect(page.getByRole('heading', { name: 'Strong setup', exact: true })).toBeVisible();
   await fits(page);
 });
