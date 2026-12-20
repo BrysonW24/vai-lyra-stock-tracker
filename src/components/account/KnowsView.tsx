@@ -272,7 +272,7 @@ export function KnowsView() {
 
       {loaded?.status === 'ready' && (
         <p className="text-xs leading-relaxed text-ink-3">
-          {signedOut || !accounts ? 'Kept on this device only.' : 'Kept in your account, private to you. Your AI key stays on this device.'}
+          {signedOut || !accounts ? 'Kept on this device only.' : ['Kept in your account, private to you.', 'Your AI key stays on this device.'].join(' ')}
         </p>
       )}
     </div>
