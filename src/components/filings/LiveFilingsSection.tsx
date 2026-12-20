@@ -100,11 +100,12 @@ export function LiveFilingsSection({
               <ListCard label={`Filed ${name}`}>
                 {rows.map((filing) => {
                   // A row with a checked summary opens it in Lyra; every other row opens the filing where it was published.
+                  // GOOGL and GOOG are one company, so SEC's one filing is listed under each ticker: the key needs both.
                   const accession = accessionFromUrl(filing.url);
                   const summary = accession && hasSummary.has(accession) ? `/filings/${accession}` : null;
                   return (
                     <HeadlineRow
-                      key={filing.url}
+                      key={`${filing.symbol} ${filing.url}`}
                       symbol={filing.symbol}
                       title={filingTitle(filing.form, filing.covers)}
                       meta={[filing.symbol, companyLine(filing.name, groups[filing.symbol])].filter(Boolean).join(' · ')}
