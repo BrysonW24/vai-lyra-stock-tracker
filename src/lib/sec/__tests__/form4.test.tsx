@@ -11,7 +11,7 @@ vi.mock('@/lib/cache', () => ({
   cacheGet: async (key: string) => store.get(key) ?? null,
   cacheSet: async (key: string, value: unknown) => void store.set(key, structuredClone(value)),
 }));
-import { form4InWindow, parseForm4Trades, readForm4FromSec } from '@/lib/sec/form4';
+import { form4InWindow, keptForm4Read, parseForm4Trades, readForm4FromSec } from '@/lib/sec/form4';
 import { InsiderFilingsPanel } from '@/components/tickers/InsiderFilingsPanel';
 
 afterEach(cleanup);
@@ -90,6 +90,20 @@ describe('reading SEC EDGAR for a ticker page', () => {
       expect((await readForm4FromSec(symbol, { fetchImpl: secFetch(calls), spacingMs: 0 })).status).toBe('not-us');
     }
     expect(calls).toEqual([]);
+  });
+
+  it('gives back the last good read it kept without asking SEC, and nothing before one was kept', async () => {
+    const asked = vi.fn();
+    vi.stubGlobal('fetch', asked);
+    expect(await keptForm4Read('NVDZ')).toBeNull();
+    const read = await readForm4FromSec('nvdz', { nowMs: NOW, fetchImpl: secFetch([]), spacingMs: 0 });
+    expect(await keptForm4Read('nvdz')).toEqual(read);
+    expect(await keptForm4Read('BHP.AX')).toEqual({ status: 'not-us' });
+    const refused = (async () => new Response('', { status: 429 })) as unknown as typeof fetch;
+    await readForm4FromSec('ZZZQ', { nowMs: NOW, fetchImpl: refused, spacingMs: 0 });
+    expect(await keptForm4Read('ZZZQ')).toBeNull();
+    expect(asked).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it('says unavailable, not "no trades", when SEC refuses', async () => {
