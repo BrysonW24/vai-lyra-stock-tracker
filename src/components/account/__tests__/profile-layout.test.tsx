@@ -19,12 +19,21 @@ describe('Profile layout', () => {
     render(<AccountSettings section="profile" />);
     expect(screen.getAllByRole('heading', { name: 'Profile' })).toHaveLength(1);
     const card = screen.getByRole('region', { name: 'Profile' });
-    expect(within(card).getByText('Choose how you appear in Lyra.')).toBeTruthy();
-    for (const label of ['Pick an emoji from your keyboard', 'Display name', 'Email (optional)', 'Base currency', 'Region']) {
+    expect(within(card).getByText('Saved on this device.')).toBeTruthy();
+    for (const label of ['Pick an emoji from your keyboard', 'Name', 'Email (optional)', 'Currency', 'Region']) {
       expect(within(card).getByLabelText(label)).toBeTruthy();
     }
-    fireEvent.change(within(card).getByLabelText('Display name'), { target: { value: 'Sam' } });
-    fireEvent.click(within(card).getByRole('button', { name: 'Save profile' }));
+    fireEvent.change(within(card).getByLabelText('Name'), { target: { value: 'Sam' } });
+    fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
     expect(within(card).getByText('Saved')).toBeTruthy();
+  });
+
+  it('labels the icon picker with the words Change icon, so tapping them opens it', async () => {
+    const { AccountSettings } = await import('@/components/AccountSettings');
+    render(<AccountSettings section="profile" />);
+    const words = screen.getByText('Change icon');
+    expect(words.tagName).toBe('LABEL');
+    expect((screen.getByLabelText('Change icon') as HTMLInputElement).id).toBe(words.getAttribute('for'));
+    expect(words.className).toContain('min-h-11');
   });
 });

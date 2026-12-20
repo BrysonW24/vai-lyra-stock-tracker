@@ -118,7 +118,7 @@ export function UsageDashboard() {
       </section>
 
       <ListCard label="Your counts">
-        <PlainRow name="Sessions" value={String(summary.sessions)} second={`${summary.activeDays} active day${summary.activeDays === 1 ? '' : 's'}`} />
+        <PlainRow name="Sessions" value={String(summary.sessions)} />
         {/* Whole minutes, as account-usage.html shows them; the stored figure keeps its decimal. */}
         <PlainRow name="Average session" value={averageWords(summary.sessions, summary.avgSessionMinutes)} />
         <PlainRow name="Questions asked" value={String(summary.aiRequests)} />
