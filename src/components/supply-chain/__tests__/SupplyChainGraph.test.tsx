@@ -15,9 +15,9 @@ vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: R
 
 import { SupplyChainGraph, SupplyChainLink } from '@/components/supply-chain/SupplyChainGraph';
 import { SupplyChainReading } from '@/components/supply-chain/SupplyChainReading';
-import { asSentence, chainOf, tierWord } from '@/components/supply-chain/chain';
+import { asSentence, chainOf, companiesAt, tierWord } from '@/components/supply-chain/chain';
 import { plainThemeName, themeChipLabel } from '@/lib/small-caps-view';
-import { getNodesForTheme, getTheme, getThemeCompanies, getThemes } from '@/lib/world-radar';
+import { getNodesForTheme, getTheme, getThemeCompanies, getThemes, type ThemeCompany } from '@/lib/world-radar';
 
 afterEach(() => {
   cleanup();
@@ -114,11 +114,47 @@ describe('a link opened as its own screen', () => {
 
   it('lists the companies at the link with how each is exposed, each opening its stock', () => {
     render(<SupplyChainLink id={id} />);
-    const companies = getThemeCompanies(theme.slug).filter((c) => c.nodes.includes(id));
+    const companies = companiesAt(id, theme.slug);
     expect(companies.length).toBeGreaterThan(0);
     const list = screen.getByRole('region', { name: 'Companies at this link' });
     expect(within(list).getAllByRole('link').map((row) => row.getAttribute('href'))).toEqual(companies.map((c) => `/tickers/${c.symbol}`));
     expect(within(list).getAllByText(/ · (Direct|Supplier|Second-order)$/)).toHaveLength(companies.length);
+  });
+
+  it('lists every company the research puts at a link, from any theme, each once', () => {
+    let gained = 0;
+    for (const node of getThemes().flatMap((t) => getNodesForTheme(t.slug))) {
+      const listed = companiesAt(node.id, node.theme).map((c) => c.symbol);
+      expect(new Set(listed).size).toBe(listed.length);
+      expect(new Set(listed)).toEqual(new Set(getThemeCompanies().filter((c) => c.nodes.includes(node.id)).map((c) => c.symbol)));
+      const own = getThemeCompanies(node.theme).filter((c) => c.nodes.includes(node.id));
+      if (own.length === 0 && listed.length > 0) gained += 1;
+    }
+    // Links whose own theme files no company there, and that now show the companies other themes file there.
+    expect(gained).toBeGreaterThan(0);
+  });
+
+  it('shows TSMC at Foundries and NVIDIA at Chip designers, each marked for the theme its record is under', () => {
+    expect(companiesAt('semi-foundries', 'semiconductors').map((c) => c.symbol)).toContain('TSM');
+    expect(companiesAt('semi-designers', 'semiconductors').map((c) => c.symbol)).toContain('NVDA');
+    render(<SupplyChainLink id="semi-foundries" />);
+    const tsmc = getThemeCompanies().find((c) => c.symbol === 'TSM')!;
+    const home = getTheme(tsmc.theme)!;
+    expect(home.slug).not.toBe('semiconductors');
+    const word = { direct: 'Direct', supplier: 'Supplier', 'second-order': 'Second-order' }[tsmc.exposure];
+    const list = screen.getByRole('region', { name: 'Companies at this link' });
+    expect(within(list).getByText(`${tsmc.name} · ${word} in ${plainThemeName(home.name)}`)).toBeTruthy();
+  });
+
+  it('keeps one row per company, its record under the link\'s own theme first', () => {
+    const base = getThemeCompanies()[0];
+    const record = (symbol: string, theme: string, exposure: ThemeCompany['exposure']): ThemeCompany => ({ ...base, symbol, name: symbol, theme, nodes: ['x'], exposure });
+    const at = companiesAt('x', 'b', [record('AAA', 'a', 'direct'), record('BBB', 'b', 'supplier'), record('AAA', 'b', 'second-order'), record('CCC', 'a', 'direct')]);
+    expect(at.map((c) => [c.symbol, c.theme, c.exposure])).toEqual([
+      ['BBB', 'b', 'supplier'],
+      ['AAA', 'b', 'second-order'],
+      ['CCC', 'a', 'direct'],
+    ]);
   });
 
   it('says what would break it: the chain\'s falsifier first, then the link\'s own risks as sentences', () => {
