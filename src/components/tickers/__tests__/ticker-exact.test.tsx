@@ -72,8 +72,8 @@ describe('the ticker page, as its render draws it', () => {
     const html = page(read, { intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
     const at = (needle: string) => html.indexOf(needle);
     // Save and Share, the chart with indicators, earnings, outcomes, filings and research are on More about (the who
-    // row opens it); the setup read and More detail stay below the source line.
-    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'book-slot', 'ticker-drivers', 'ticker-news', 'ticker-source', 'Setup read', 'ticker-more'].map(at);
+    // row opens it); More detail, holding the setup read (ruling 10), stays below the source line.
+    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'book-slot', 'ticker-drivers', 'ticker-news', 'ticker-source', 'ticker-more', 'Setup read'].map(at);
     expect(order.every((position) => position > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(html).toMatch(/<h1[^>]*>NVDA<\/h1>/);

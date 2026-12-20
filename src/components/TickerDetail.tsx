@@ -183,21 +183,12 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
       {/* Save and Share, the chart with indicators, the month of prices, earnings, past setups, company figures,
           insider trades and the research summary are one tap away on More about (the who row above). News is in the
           render's place above the source line. The momentum read left with it: each of its figures is on this page
-          already (the score's change and volume in More detail, MACD and the low in what moves the score). */}
-
-      <SetupScorecard signal={signal} solo={solo} />
-
-      <section className="terminal-panel rounded-panel p-4">
-        <div className="grid gap-5 md:grid-cols-3">
-          <ExplanationList title="Triggered because" items={signal.explanation.triggeredBecause} tone="text-positive" />
-          <ExplanationList title="Missing confirmation" items={signal.explanation.missingConfirmation.map((line) => missingLine(line, signal))} tone="text-accent" />
-          <ExplanationList title="Risk notes" items={signal.explanation.riskNotes} tone="text-negative" />
-        </div>
-      </section>
+          already (the score's change and volume in More detail, MACD and the low in what moves the score). The setup
+          read and the three lists are one tap deeper, in More detail (Lyra-comms ruling 10, 20 Dec 2026). */}
 
       <details className="group/more terminal-panel rounded-panel p-3" data-testid="ticker-more">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-[12px] font-semibold text-ink-2 sm:min-h-[28px] [&::-webkit-details-marker]:hidden">
-          <span>More detail: RSI, MACD, moving averages and the change since yesterday</span>
+          <span>More detail: the setup read, what is missing, risks, RSI, MACD and the change since yesterday</span>
           <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-ink-3 transition-transform group-open/more:rotate-180" />
         </summary>
         <div className="mt-3 space-y-3">
@@ -207,6 +198,16 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
           </p>
           {/* Row 525's link to the original quote page, moved here from the top of the page with the price tile. */}
           {signal.sample !== true && <SourceLink name="Yahoo Finance" href={yahooQuoteUrl(signal.symbol)} readAt={signal.lastUpdated} />}
+          {/* The setup read and why it triggered, what is missing and the risks, moved here from the page body: the
+              render (mockups/ticker.html) ends the page at the source line. */}
+          <SetupScorecard signal={signal} solo={solo} />
+          <section className="terminal-panel rounded-panel p-4" data-testid="ticker-explanation">
+            <div className="grid gap-5 md:grid-cols-3">
+              <ExplanationList title="Triggered because" items={signal.explanation.triggeredBecause} tone="text-positive" />
+              <ExplanationList title="Missing confirmation" items={signal.explanation.missingConfirmation.map((line) => missingLine(line, signal))} tone="text-accent" />
+              <ExplanationList title="Risk notes" items={signal.explanation.riskNotes} tone="text-negative" />
+            </div>
+          </section>
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
             <ScanDeltaPanel signal={signal} solo={solo} />
     
