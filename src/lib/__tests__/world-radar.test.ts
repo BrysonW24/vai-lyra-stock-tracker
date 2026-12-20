@@ -119,7 +119,7 @@ describe('capital news in plain words', () => {
   });
 
   it('writes a date inside a source as a day, and leaves any other source as it is', () => {
-    expect(capitalEventSource({ ...event, sourceName: 'Furukawa Electric press release (2026-06-15) / World Nuclear News' })).toBe('Furukawa Electric press release (15 June 2026) / World Nuclear News');
+    expect(capitalEventSource({ ...event, sourceName: 'Furukawa Electric press release (2026-06-15) / World Nuclear News' })).toBe('Furukawa Electric press release (15 Jun 2026) / World Nuclear News');
     expect(capitalEventSource({ ...event, sourceName: 'Company 8-K' })).toBe('Company 8-K');
   });
 

@@ -7,6 +7,7 @@ import { Action, ICON, IconTile, ListCard, Notice, ScoreChip } from '@/component
 import { Chips, PageHeader } from '@/components/ScreenKitForms';
 import { MATURITY_TONE, capitalEventSource, capitalEventWords, getThemeCompanies, type Theme, type CapitalEvent } from '@/lib/world-radar';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
+import { writtenDay } from '@/lib/local-day';
 
 // Set both precision bounds so Node and browsers agree on whole amounts.
 const capitalAmount = new Intl.NumberFormat('en-US', {
@@ -28,10 +29,9 @@ const themesSub = (count: number) => `${COUNT_WORDS[count] ?? count} ${count ===
 const themeWords = (name: string) => name.replace(/\s*&\s*/g, ' and ');
 const sentenceStart = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
-/** A news row's day: "2 Jun" in the year the research was written, with the year for any other. Dates are calendar days, so read in UTC. */
+/** A news row's day, as the render writes it: "2 Jun" in the year the research was written, "3 Nov 2025" in any other. */
 const RESEARCH_YEAR = RESEARCH_AS_OF.match(/\d{4}/)?.[0] ?? '';
-const newsDay = (date: string) =>
-  new Date(date).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', ...(RESEARCH_YEAR && date.startsWith(RESEARCH_YEAR) ? {} : { year: 'numeric' }), timeZone: 'UTC' });
+const newsDay = (date: string) => (RESEARCH_YEAR && date.startsWith(RESEARCH_YEAR) ? writtenDay(date).replace(/ \d{4}$/, '') : writtenDay(date));
 
 type Sort = 'confidence' | 'capitalFlow' | 'crowdingRisk';
 const OPTIONS: { value: Sort; label: string }[] = [

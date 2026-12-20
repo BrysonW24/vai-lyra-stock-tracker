@@ -15,6 +15,7 @@ import nodesData from '@/lib/generated/supply-chain-nodes.json';
 import companiesData from '@/lib/generated/theme-companies.json';
 import eventsData from '@/lib/generated/capital-events.json';
 import investorsData from '@/lib/generated/investors.json';
+import { writtenDay } from '@/lib/local-day';
 
 /* ------------------------------------------------------------------ types */
 
@@ -534,9 +535,7 @@ export function capitalEventWords(event: CapitalEvent): string {
 
 /** Where an event was read, with a date inside it written as a day ("press release (15 Jun 2026)"), not 2026-06-15. */
 export function capitalEventSource(event: CapitalEvent): string {
-  return event.sourceName.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (iso) =>
-    new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }),
-  );
+  return event.sourceName.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (iso) => writtenDay(iso));
 }
 
 export const MATURITY_TONE: Record<ThemeMaturity, string> = {
