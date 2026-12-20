@@ -13,6 +13,8 @@ const TEXT_GUARD_PX = 11;
 const KNOWN: Record<string, string> = {};
 
 const DYNAMIC: Record<string, string> = {
+  // One economy figure as its own page: inflation is always in the read, fetched or not available.
+  '/economy/[figure]': '/economy/cpi',
   '/small-caps/[symbol]': '/small-caps/POWL',
   '/tickers/[symbol]': '/tickers/NVDA',
   '/tickers/[symbol]/more': '/tickers/NVDA/more',

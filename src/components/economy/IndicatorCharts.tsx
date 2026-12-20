@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Sentences } from '@/components/Sentences';
 import { LineChart } from '@/components/ScreenKitCards';
 import { Chips } from '@/components/ScreenKitForms';
 import { CHART_PACK } from '@/lib/economy/chart-pack-map';
@@ -133,26 +134,45 @@ function moveLine(i: EconomyIndicator): SecondLine {
  * under GDP per person), what the figure is, the quarter's own move, or the change since the reading before.
  */
 export function secondLine(i: EconomyIndicator, indicators: EconomyIndicator[]): SecondLine {
-  const named = COMPANION[i.id];
-  if (named) {
-    const other = indicators.find(({ id }) => id === named.id);
-    if (available(other)) {
-      const period = i.period === other.period ? '' : ` (${when(other).replace('Year to ', '')})`;
-      return { text: `${named.label} ${amount(other)}${period}`, move: 0 };
-    }
-  }
-  if (NAMED[i.id]) return { text: NAMED[i.id], move: 0 };
-  if (annual(i)) {
-    const shown = Number(i.value.toFixed(i.value !== 0 && Math.abs(i.value) < 0.1 ? 2 : 1));
-    return { text: `${observation(i, i.value)} in the quarter`, move: sign(shown) };
-  }
+  const words = companionWords(i, indicators);
+  if (words) return { text: words, move: 0 };
+  if (annual(i)) return quarterLine(i);
   if (i.id === 'realWages') return { text: 'After inflation', move: 0 };
   return moveLine(i);
 }
 
-export function companion(i: EconomyIndicator, indicators: EconomyIndicator[]) {
-  return secondLine(i, indicators).text;
+/** A yearly growth rate's own quarter ("+0.4% in the quarter"). */
+function quarterLine(i: EconomyIndicator): SecondLine {
+  const shown = Number(i.value.toFixed(i.value !== 0 && Math.abs(i.value) < 0.1 ? 2 : 1));
+  return { text: `${observation(i, i.value)} in the quarter`, move: sign(shown) };
 }
+
+/** The series named beside a figure (trimmed mean beside inflation), when it was fetched. */
+export function companionOf(i: EconomyIndicator, indicators: EconomyIndicator[]) {
+  const named = COMPANION[i.id];
+  const other = named ? indicators.find(({ id }) => id === named.id) : undefined;
+  return named && available(other) ? { label: named.label, indicator: other } : undefined;
+}
+
+/** The companion series in words ("Trimmed mean 3.6%"), or what the figure is ("Standard variable rate"); empty for the rest. */
+export function companionWords(i: EconomyIndicator, indicators: EconomyIndicator[]) {
+  const companion = companionOf(i, indicators);
+  if (companion) {
+    const other = companion.indicator;
+    const period = i.period === other.period ? '' : ` (${when(other).replace('Year to ', '')})`;
+    return `${companion.label} ${amount(other)}${period}`;
+  }
+  return NAMED[i.id] ?? '';
+}
+
+/**
+ * The change beside an opened figure's number, as frame 3 draws it ("up from 4.7%"): the quarter's own move
+ * for a yearly growth rate, else the change since the reading before, whatever the tile's second line shows.
+ */
+export function changeLine(i: EconomyIndicator): SecondLine {
+  return annual(i) ? quarterLine(i) : moveLine(i);
+}
+
 
 function monthlyIndex(period: string) {
   const [year, month] = periodEndMonth(period).split('-').map(Number);
@@ -162,7 +182,8 @@ function monthlyIndex(period: string) {
 /** The underlying history records quarter-on-quarter moves even for a tile
  * headlined by an annual comparison. Always name the series actually drawn. */
 export function IndicatorChart({ indicator: i, tiny = false }: { indicator: EconomyIndicator; tiny?: boolean }) {
-  const [range, setRange] = useState('1');
+  // Frame 3 draws the chart at 3 years; a shorter history shows all of it.
+  const [range, setRange] = useState('3');
   if (!available(i)) return null;
   const history = (i.chartHistory ?? i.history).filter((item) => Number.isFinite(item.value));
   if (history.length < 2) return tiny ? null : <p className="text-sub text-ink-3">Not enough readings to draw a trend.</p>;
@@ -190,7 +211,8 @@ export function IndicatorChart({ indicator: i, tiny = false }: { indicator: Econ
         <span>{periodLabel(last.period)} · {observation(i, last.value)}</span>
       </div>
       <figcaption className="break-words text-xs text-ink-3">
-        Lyra chart from {i.agency} data · {i.seriesKey} · {periodLabel(last.period)}
+        {/* Frame 3's credit, one sentence to a line. The render names the publication; Lyra holds its series key. */}
+        <Sentences plain headline={`Lyra's chart from ${i.agency} data.`} lines={[`Source: ${i.agency}, ${i.seriesKey}, ${periodLabel(last.period)}.`]} />
       </figcaption>
       <details>
         <summary className="min-h-11 cursor-pointer py-3 text-sub text-blue-info">View readings</summary>

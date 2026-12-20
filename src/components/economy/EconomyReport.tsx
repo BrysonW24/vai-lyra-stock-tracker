@@ -1,16 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, PieChart } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { ArrowUpRight, ChevronRight, PieChart } from 'lucide-react';
 import { DetailDrawer } from '@/components/DetailDrawer';
-import { Action, GroupLabel, HeadlineFigure, IconTile, ListCard, Notice, SourceLine } from '@/components/ScreenKit';
+import { Action, GroupLabel, HeadlineFigure, IconTile, ListCard, Notice, PlainRow, SourceLine, kitLabelClass } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { economySeriesById } from '@/lib/economy/series';
 import { CHART_PACK_EDITION, CHART_PACK_PDF } from '@/lib/economy/chart-pack-map';
 import { openLauncher } from '@/lib/launcher-events';
 import {
-  GROUPS, IndicatorChart, amount, available, companion, externalClass, labelOf,
+  GROUPS, IndicatorChart, amount, available, changeLine, companionOf, companionWords, externalClass, labelOf,
   observation, packPlace, secondLine, shortPeriod, shownValue, when, type SecondLine,
 } from './IndicatorCharts';
 import { periodLabel } from '@/lib/economy/period';
@@ -28,10 +30,29 @@ const CONTRIBUTION_IDS = new Set([
   'contribExports',
 ]);
 
-function IndicatorRow({ indicator }: { indicator: EconomyIndicator }) {
+/** A figure's own page, where it opens on a phone (explore-economy.html frame 3). */
+const figureHref = (id: string) => `/economy/${id}`;
+
+/** From 1280 a figure opens in the right panel; under it, as its own page, as the render's builder notes say. */
+function inPanel() {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1280px)').matches;
+}
+
+/** A click with a key held, or not with the main button, is the browser's: a new tab, a new window. */
+function plainClick(event: MouseEvent) {
+  return event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+}
+
+/** Opens a figure in the panel from 1280. Under it the link goes to the figure's own page. */
+type OpenFigure = (id: string, event: MouseEvent<HTMLAnchorElement>) => void;
+
+const ROW = 'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5';
+
+/** A related figure. Every one but the figure whose detail this is opens as its own figure. */
+function IndicatorRow({ indicator, current, open }: { indicator: EconomyIndicator; current?: string; open?: OpenFigure }) {
   const unavailable = indicator.provenance !== 'live';
-  return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2.5">
+  const body = (
+    <>
       <div className="min-w-0 flex-1 basis-56">
         <p className="text-[13px] font-medium text-ink-title">{indicator.label}</p>
         <p className="mt-0.5 text-[12px] leading-relaxed text-ink-3">{indicator.measures}</p>
@@ -44,6 +65,15 @@ function IndicatorRow({ indicator }: { indicator: EconomyIndicator }) {
         </p>
         <p className="mt-0.5 text-xs text-ink-3">{secondaryFigure(indicator)}</p>
       </div>
+    </>
+  );
+  if (indicator.id === current) return <li className={`${ROW} py-2.5`}>{body}</li>;
+  return (
+    <li>
+      <Link href={figureHref(indicator.id)} prefetch={false} onClick={(event) => open?.(indicator.id, event)} className="flex min-h-11 items-center gap-3 py-2.5 transition hover:bg-well/40">
+        <div className={`${ROW} min-w-0 flex-1`}>{body}</div>
+        <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
+      </Link>
     </li>
   );
 }
@@ -82,13 +112,13 @@ export function SourceList({ indicators }: { indicators: EconomyIndicator[] }) {
 }
 
 /** The figures behind a verdict, with the contributions to growth under their own line, as the question card had them. */
-function RelatedFigures({ question }: { question: EconomyQuestion }) {
+function RelatedFigures({ question, current, open }: { question: EconomyQuestion; current: string; open?: OpenFigure }) {
   const contributions = question.indicators.filter((i) => CONTRIBUTION_IDS.has(i.id));
   const main = question.indicators.filter((i) => !CONTRIBUTION_IDS.has(i.id));
   const quarter = contributions.find((i) => i.period)?.period;
   return (
     <>
-      {main.length > 0 && <ul className="divide-y divide-line">{main.map((i) => <IndicatorRow key={i.id} indicator={i} />)}</ul>}
+      {main.length > 0 && <ul className="divide-y divide-line">{main.map((i) => <IndicatorRow key={i.id} indicator={i} current={current} open={open} />)}</ul>}
       {contributions.length > 0 && (
         <div className="mt-3">
           <p className="text-[12px] font-medium text-ink-2">
@@ -97,7 +127,7 @@ function RelatedFigures({ question }: { question: EconomyQuestion }) {
           <p className="text-xs text-ink-3">
             <Sentences plain headline="Percentage points of that quarter's growth." lines={['Imports and stock changes are not listed.']} />
           </p>
-          <ul className="mt-1 divide-y divide-line">{contributions.map((i) => <IndicatorRow key={i.id} indicator={i} />)}</ul>
+          <ul className="mt-1 divide-y divide-line">{contributions.map((i) => <IndicatorRow key={i.id} indicator={i} current={current} open={open} />)}</ul>
         </div>
       )}
     </>
@@ -131,7 +161,7 @@ const TILE_LABEL = 'w-full break-words text-small font-medium text-ink-3';
 function EconomyTile({ indicator: i, indicators, open, decision, today }: {
   indicator: EconomyIndicator;
   indicators: EconomyIndicator[];
-  open: () => void;
+  open: (event: MouseEvent<HTMLAnchorElement>) => void;
   decision: string | null;
   today?: string;
 }) {
@@ -139,11 +169,11 @@ function EconomyTile({ indicator: i, indicators, open, decision, today }: {
   if (!available(i)) {
     const reason = unavailableReason(i, today);
     return (
-      <button type="button" aria-label={`${title} Not available. ${reason}`} aria-haspopup="dialog" onClick={open} className={TILE}>
+      <Link href={figureHref(i.id)} prefetch={false} aria-label={`${title} Not available. ${reason}`} onClick={open} className={TILE}>
         <span className={TILE_LABEL}>{title}</span>
         <span className="text-sub font-semibold text-ink-3">Not available</span>
         <span className="text-small text-ink-3">{reason}</span>
-      </button>
+      </Link>
     );
   }
   const line = secondLine(i, indicators);
@@ -155,13 +185,13 @@ function EconomyTile({ indicator: i, indicators, open, decision, today }: {
   // The tile quotes the dollar to two places, as drawn ("US$0.68"); its detail keeps the RBA's four.
   const figure = i.unit === 'usd' ? `US$${i.value.toFixed(2)}` : amount(i);
   return (
-    <button type="button" aria-label={`${title} ${[figure, change, foot].filter(Boolean).join(', ')}`} aria-haspopup="dialog" onClick={open} className={TILE}>
+    <Link href={figureHref(i.id)} prefetch={false} aria-label={`${title} ${[figure, change, foot].filter(Boolean).join(', ')}`} onClick={open} className={TILE}>
       <span className={TILE_LABEL}>{title}</span>
       <span className="w-full break-words font-mono text-[22px] font-bold leading-[1.15] tracking-[-0.02em] tabular-nums text-ink">{figure}</span>
       {change ? <span className={`text-small font-semibold tabular-nums ${toneOf(i, line)}`}>{change}</span> : null}
       <span className="my-[2px] w-full"><IndicatorChart indicator={i} tiny /></span>
       <span className="text-small text-ink-3">{foot}</span>
-    </button>
+    </Link>
   );
 }
 
@@ -252,52 +282,101 @@ function Digest({ indicators }: { indicators: EconomyIndicator[] }) {
   );
 }
 
-function TileDetail({ indicator: i, question, ask, today }: {
+const CHART_CARD = 'terminal-panel min-w-0 rounded-panel p-[16px]';
+
+/** The figure's change in the kit's tones: up when the move is good for households, down when not, flat when neither. */
+function heroTone(i: EconomyIndicator, line: SecondLine): 'up' | 'down' | 'flat' {
+  const favourable = economySeriesById(i.id)?.favourable;
+  if (!favourable || !line.move) return 'flat';
+  return (line.move > 0) === (favourable === 'up') ? 'up' : 'down';
+}
+
+/**
+ * An opened figure, as explore-economy.html frame 3 draws it: its label and period, the figure with its change
+ * and companion, the chart, its parts and the next figures, then its Chart Pack section, Ask Lyra and what it
+ * measures. The verdict it feeds is one line. The answer behind that verdict, the related figures and the
+ * sources are one tap deeper, in What this means.
+ */
+function TileDetail({ indicator: i, indicators, question, ask, today, named = false, open }: {
   indicator: EconomyIndicator;
+  /** Every figure on the page, where the companion series is found. */
+  indicators: EconomyIndicator[];
   /** Absent for a context tile: it feeds no verdict, so there is no answer or related list to show. */
   question?: EconomyQuestion;
   ask: () => void;
   today?: string;
+  /** On its own page the label names the figure ("Inflation · year to Oct 2026"); the panel's title already does. */
+  named?: boolean;
+  /** From 1280 a related figure opens in the panel in place of this one. */
+  open?: OpenFigure;
 }) {
   const place = packPlace(i.id);
   const next = nextFigures(i.id, today);
+  const period = when(i);
+  const change = changeLine(i);
+  const companion = companionOf(i, indicators);
+  const words = companionWords(i, indicators);
+  const aim = i.id === 'cpi' ? `The RBA aims for ${THRESHOLDS.targetLow} to ${THRESHOLDS.targetHigh}%.` : '';
   return (
     <>
       {available(i) ? <>
-        <HeadlineFigure label={when(i)} value={amount(i)} note={companion(i, question?.indicators ?? [i])} />
-        {i.id === 'cpi' && <p className="text-sub text-ink-2">The RBA aims for {THRESHOLDS.targetLow} to {THRESHOLDS.targetHigh}% inflation.</p>}
-        <IndicatorChart indicator={i} />
+        <HeadlineFigure
+          label={named ? `${labelOf(i)} · ${period.replace(/^Year /, 'year ')}` : period}
+          value={amount(i)}
+          change={change.text ? change.text.charAt(0).toLowerCase() + change.text.slice(1) : undefined}
+          tone={heroTone(i, change)}
+          note={[words && `${words}.`, aim].filter(Boolean).join(' ') || undefined}
+        />
+        <div className={CHART_CARD}><IndicatorChart indicator={i} /></div>
+        <ListCard label="The parts">
+          <PlainRow name={i.id === 'cpi' ? 'Headline' : labelOf(i)} value={amount(i)} />
+          {companion ? <PlainRow name={companion.label} value={amount(companion.indicator)} /> : null}
+          {next ? <PlainRow name="Next figures" value={`${next.agency} · ${next.date}`} /> : null}
+        </ListCard>
       </> : (
         <div className="flex flex-col">
+          {named ? <span className={kitLabelClass}>{labelOf(i)}</span> : null}
           <span className="text-body font-semibold text-ink-2">Not available</span>
           <span className="text-xs text-ink-3">{unavailableReason(i, today)}</span>
         </div>
       )}
+      {question && <VerdictChip verdict={question.verdict} prefix={QUESTION_SHORT[question.id]} />}
+      {place && (
+        <ListCard label="In the Chart Pack">
+          <PlainRow
+            icon={PieChart}
+            group="research"
+            name="In the Chart Pack"
+            value={`${place.drawn} ${place.drawn === 1 ? 'chart' : 'charts'}`}
+            href={`/economy/chart-pack?section=${place.slug}`}
+            chevron
+          />
+        </ListCard>
+      )}
+      <Action quiet wide onClick={ask}>Ask Lyra</Action>
       <div>
         <h3 className="text-sub font-semibold text-ink">What this measures</h3>
         <p className="mt-1 text-sub text-ink-2">{i.measures}</p>
-        {next && <p className="mt-2 text-sub text-ink-2"><span className="font-semibold text-ink">Next figures</span> · {next.agency} · {next.date} <a className={externalClass} target="_blank" rel="noopener noreferrer" href={next.url}>{next.agency === 'RBA' ? 'RBA schedule' : 'ABS calendar'} <ArrowUpRight size={14} /></a></p>}
-        {i.sourceUrl && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={i.sourceUrl}>{i.agency} release <ArrowUpRight size={14} /></a>}
+        <div className="flex flex-wrap gap-x-4">
+          {i.sourceUrl && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={i.sourceUrl}>{i.agency} release <ArrowUpRight size={14} /></a>}
+          {next && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={next.url}>{next.agency === 'RBA' ? 'RBA schedule' : 'ABS calendar'} <ArrowUpRight size={14} /></a>}
+        </div>
       </div>
-      {question && <div className="space-y-2">
-        <VerdictChip verdict={question.verdict} prefix={QUESTION_SHORT[question.id]} />
-        <p className="text-sub leading-relaxed text-ink-2">{question.answer}</p>
-        {question.wouldChange && (
-          <p className="text-sub leading-relaxed text-ink-2"><span className="font-semibold text-ink">What would change this: </span>{question.wouldChange}</p>
-        )}
-        <p className="text-sub leading-relaxed text-ink-2"><span className="font-semibold text-ink">What this cannot tell you: </span>{question.cannotTell}</p>
+      {question && (
         <details className="border-y border-line">
-          <summary className="min-h-11 cursor-pointer py-3 text-sub font-semibold text-ink">Related figures</summary>
-          <RelatedFigures question={question} />
+          <summary className="min-h-11 cursor-pointer py-3 text-sub font-semibold text-ink">What this means</summary>
+          <div className="space-y-2 pb-3">
+            <p className="text-sub leading-relaxed text-ink-2">{question.answer}</p>
+            {question.wouldChange && (
+              <p className="text-sub leading-relaxed text-ink-2"><span className="font-semibold text-ink">What would change this: </span>{question.wouldChange}</p>
+            )}
+            <p className="text-sub leading-relaxed text-ink-2"><span className="font-semibold text-ink">What this cannot tell you: </span>{question.cannotTell}</p>
+            <h3 className="pt-1 text-sub font-semibold text-ink">Related figures</h3>
+            <RelatedFigures question={question} current={i.id} open={open} />
+            <SourceList indicators={question.indicators} />
+          </div>
         </details>
-        <SourceList indicators={question.indicators} />
-      </div>}
-      {place && (
-        <Action quiet wide href={`/economy/chart-pack?section=${place.slug}`}>
-          In the Chart Pack · {place.drawn} {place.drawn === 1 ? 'chart' : 'charts'}
-        </Action>
       )}
-      <Action wide onClick={ask}>Ask Lyra</Action>
     </>
   );
 }
@@ -310,6 +389,7 @@ function tileFor(questions: EconomyQuestion[], shown: ReadonlySet<string>, quest
 }
 
 export function EconomyReport({ read, today }: { read: EconomyRead; today?: string }) {
+  const router = useRouter();
   const [opened, setOpened] = useState<string | null>(null);
   const indicators = useMemo(() => [...read.questions.flatMap((q) => q.indicators), ...read.context], [read]);
   const groups = useMemo(() => GROUPS.map(({ title, ids }) => {
@@ -325,6 +405,12 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
   const selected = indicators.find((i) => i.id === opened);
   const question = read.questions.find((q) => q.indicators.some((i) => i.id === opened));
   const decision = nextFigures('cashRate', today)?.date ?? null;
+  // From 1280 a tile or a related figure opens in the panel; under it, its link opens the figure's own page.
+  const open = useCallback<OpenFigure>((id, event) => {
+    if (!inPanel() || !plainClick(event)) return;
+    event.preventDefault();
+    setOpened(id);
+  }, []);
   const close = useCallback(() => {
     setOpened(null);
     // Closing forgets a #growth the page was opened with, so Back does not open it again.
@@ -333,22 +419,20 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
   useEffect(() => {
     function reveal() {
       const id = tileFor(read.questions, shown, window.location.hash.slice(1));
-      if (id) setOpened(id);
+      if (!id) return;
+      // Under 1280 the figure is its own page. The address is replaced, so Back returns to where the reader came from.
+      if (inPanel()) setOpened(id);
+      else router.replace(figureHref(id));
     }
     reveal();
     window.addEventListener('hashchange', reveal);
     return () => window.removeEventListener('hashchange', reveal);
-  }, [read.questions, shown]);
+  }, [read.questions, shown, router]);
 
   if (read.empty) {
     return <div className="mx-auto max-w-2xl space-y-4">
       <PageHeader title="Australia's economy" />
-      <Notice kind="trouble" headline="No official figures available" lines={['Lyra could not reach the ABS or RBA.']} />
-      <Action onClick={() => window.location.reload()}>Try again</Action>
-      <div className="flex flex-wrap gap-x-4">
-        <a className={externalClass} href="https://www.abs.gov.au/statistics/economy" target="_blank" rel="noopener noreferrer">ABS economy statistics</a>
-        <a className={externalClass} href="https://www.rba.gov.au/statistics/" target="_blank" rel="noopener noreferrer">RBA statistics</a>
-      </div>
+      <NoFigures />
     </div>;
   }
 
@@ -368,7 +452,7 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
         <section key={title} className="space-y-[12px] pt-[4px]">
           <GroupLabel>{title}</GroupLabel>
           <div className="grid grid-cols-2 gap-[8px] md:grid-cols-3 xl:grid-cols-6">
-            {rows.map((i) => <EconomyTile key={i.id} indicator={i} indicators={indicators} decision={decision} today={today} open={() => setOpened(i.id)} />)}
+            {rows.map((i) => <EconomyTile key={i.id} indicator={i} indicators={indicators} decision={decision} today={today} open={(event) => open(i.id, event)} />)}
           </div>
         </section>
       ))}
@@ -378,8 +462,40 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
       </div>
       <SourceLine words="Figures: ABS and RBA, fetched by Lyra." href="/economy/how-to-read" />
       <DetailDrawer open={!!selected} onClose={close} title={selected ? labelOf(selected) : ''}>
-        {selected ? <TileDetail indicator={selected} question={question} ask={() => { close(); openLauncher('chat'); }} today={today} /> : null}
+        {selected ? <TileDetail indicator={selected} indicators={indicators} question={question} ask={() => { close(); openLauncher('chat'); }} today={today} open={open} /> : null}
       </DetailDrawer>
+    </div>
+  );
+}
+
+/** Nothing could be fetched: say so, offer to try again, and point to the agencies' own figures. */
+function NoFigures() {
+  return (
+    <>
+      <Notice kind="trouble" headline="No official figures available" lines={['Lyra could not reach the ABS or RBA.']} />
+      <Action onClick={() => window.location.reload()}>Try again</Action>
+      <div className="flex flex-wrap gap-x-4">
+        <a className={externalClass} href="https://www.abs.gov.au/statistics/economy" target="_blank" rel="noopener noreferrer">ABS economy statistics</a>
+        <a className={externalClass} href="https://www.rba.gov.au/statistics/" target="_blank" rel="noopener noreferrer">RBA statistics</a>
+      </div>
+    </>
+  );
+}
+
+/**
+ * One figure as its own page (/economy/<figure>), how frame 3 opens on a phone: the render's back row,
+ * "Australia's economy", over the figure's detail. Its related figures open their own pages.
+ */
+export function EconomyFigure({ read, id, today }: { read: EconomyRead; id: string; today?: string }) {
+  const indicators = useMemo(() => [...read.questions.flatMap((q) => q.indicators), ...read.context], [read]);
+  const indicator = indicators.find((i) => i.id === id);
+  const question = read.questions.find((q) => q.indicators.some((i) => i.id === id));
+  return (
+    <div className="mx-auto min-w-0 max-w-2xl space-y-[12px] pb-24 xl:pb-6">
+      <PageHeader title="Australia's economy" backFallback="/economy" />
+      {read.empty || !indicator
+        ? <NoFigures />
+        : <TileDetail indicator={indicator} indicators={indicators} question={question} ask={() => openLauncher('chat')} today={today} named />}
     </div>
   );
 }
