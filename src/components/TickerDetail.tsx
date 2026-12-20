@@ -171,7 +171,7 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
           ) : null}
         </section>
         <div data-book className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-3">{book}</div>
-        <div className="grid min-w-0 gap-[12px] empty:hidden lg:col-start-1 lg:row-span-2 lg:row-start-3">
+        <div className="grid min-w-0 gap-[12px] empty:hidden lg:col-start-1 lg:row-span-2 lg:row-start-3" data-testid="ticker-moves-news">
           {drivers}
           <TickerNews signal={signal} {...intel} />
         </div>

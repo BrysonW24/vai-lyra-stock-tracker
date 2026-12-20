@@ -91,9 +91,9 @@ describe('the ticker page, as its render draws it', () => {
     expect(classOf('ticker-score')).toContain('lg:col-start-2 lg:row-start-2');
     expect(classOf('ticker-source')).toContain('lg:col-start-2 lg:row-start-4');
     // What moves the score and news share one left-hand block spanning the last two rows.
-    const drivers = html.lastIndexOf('<div', at(html, 'ticker-drivers'));
-    const left = html.slice(html.lastIndexOf('<div', drivers - 1), drivers);
-    expect(left).toContain('lg:col-start-1 lg:row-span-2 lg:row-start-3');
+    expect(classOf('ticker-moves-news')).toContain('lg:col-start-1 lg:row-span-2 lg:row-start-3');
+    expect(at(html, 'ticker-moves-news')).toBeLessThan(at(html, 'ticker-drivers'));
+    expect(at(html, 'ticker-drivers')).toBeLessThan(at(html, 'ticker-news'));
     // With no book to draw, the source line moves up under the score.
     expect(classOf('ticker-screen')).toContain('lg:[&amp;:has(&gt;[data-book]:empty)&gt;[data-source]]:row-start-3');
   });
