@@ -149,28 +149,31 @@ def _emergence_first() -> list[str]:
 # --------------------------------------------------------------------------------------------------
 
 def parse_sec_listing(data: dict) -> list[str]:
-    """Pure: the SEC ticker file -> one ticker per company, in SEC's order. SEC lists every listed security
-    of a company under its one CIK: the common shares and also its warrants (TLSIW), preferreds (NTRSO,
-    ACGLN) and listed notes (APOS, CMSC), so an alphabetic ticker is not enough to mean a company. Only
-    alphabetic tickers are kept (BRK.B and units carry punctuation), and of one company's tickers the
-    shortest, its own (TLSI, NTRS, ACGL, APO, CMS); between equal lengths SEC's order decides."""
-    best: dict[object, tuple[int, int, str]] = {}  # company -> (length, position, ticker)
+    """Pure: the SEC ticker file -> the companies to scan, in SEC's order. SEC lists every listed security of
+    a company under its one CIK: the common shares and also its warrants (TLSIW), preferreds (NTRSO, ACGLN),
+    listed notes (APOS, CMSC, CCZ, JSM) and other share classes (GOOG). Only alphabetic tickers are kept
+    (BRK.B and units carry punctuation). Then, for each company:
+    1. every ticker the scanner tracks stays (GOOGL and GOOG both), and nothing else of that company;
+    2. otherwise a ticker that is another of its tickers plus letters goes (TLSIW, NTRSO, GOOGM);
+    3. of what is left, the one SEC lists first stays (CMCSA, not its notes CCZ; NAVI, not JSM).
+    So a tracked ticker never changes, and a company's notes never stand in for its shares."""
+    tracked = {t.symbol.upper() for t in NASDAQ_TECH_UNIVERSE}
+    groups: dict[object, list[tuple[int, str]]] = {}  # company -> [(position, ticker)]
     for position, row in enumerate(data.values()):
         tkr = str(row.get("ticker", "")).upper().strip()
-        if not tkr or not tkr.isalpha():
-            continue
-        cik = row.get("cik_str")
-        company = cik if isinstance(cik, int) else tkr  # no CIK: the ticker stands alone
-        held = best.get(company)
-        if held is None or (len(tkr), position) < held[:2]:
-            best[company] = (len(tkr), position, tkr)
-    out: list[str] = []
-    seen: set[str] = set()
-    for _length, _position, tkr in sorted(best.values(), key=lambda kept: kept[1]):
-        if tkr not in seen:
-            seen.add(tkr)
-            out.append(tkr)
-    return out
+        if tkr and tkr.isalpha():
+            cik = row.get("cik_str")
+            groups.setdefault(cik if isinstance(cik, int) else tkr, []).append((position, tkr))  # no CIK: alone
+    kept: dict[str, int] = {}
+    for rows in groups.values():
+        picks = [r for r in rows if r[1] in tracked]
+        if not picks:
+            names = [t for _, t in rows]
+            rest = [r for r in rows if not any(n != r[1] and r[1].startswith(n) for n in names)] or rows
+            picks = [min(rest)]
+        for position, tkr in picks:
+            kept.setdefault(tkr, position)
+    return sorted(kept, key=kept.get)
 
 
 def load_sec_listing(*, timeout: int = 30, use_cache: bool = True) -> list[str]:

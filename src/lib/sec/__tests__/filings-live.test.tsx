@@ -147,6 +147,19 @@ describe('the /filings screen with a live read', () => {
     expect(document.querySelector('[data-label="sample"]')).toBeNull();
   });
 
+  it('lists one Alphabet filing under GOOGL and GOOG without two rows sharing a key', () => {
+    // GOOGL and GOOG are one company, so SEC's one filing reaches the screen under each ticker.
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const url = 'https://www.sec.gov/Archives/edgar/data/1652044/000165204426000100/goog-20261210.htm';
+    const row = (symbol: string, name: string) => ({ symbol, name, form: '8-K', filed: '2026-12-10', covers: 'Current report: results of operations', url, readAt: '2026-12-13T00:00:00Z' });
+    render(<FilingsView live={{ read: 2, pending: 0, unavailable: false, rows: [row('GOOGL', 'Alphabet Class A'), row('GOOG', 'Alphabet Class C')] }} />);
+    expect(screen.getByText('GOOGL · Alphabet Class A')).toBeTruthy();
+    expect(screen.getByText('GOOG · Alphabet Class C')).toBeTruthy();
+    const repeated = errors.mock.calls.filter((call) => /same key/i.test(String(call[0])));
+    errors.mockRestore();
+    expect(repeated).toEqual([]);
+  });
+
   it('says plainly when SEC could not be read', () => {
     render(<FilingsView live={{ read: 0, pending: 63, unavailable: true, rows: [] }} />);
     expect(screen.getByText(/SEC EDGAR could not be read just now/)).toBeTruthy();

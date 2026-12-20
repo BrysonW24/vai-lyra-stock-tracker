@@ -62,8 +62,26 @@ def test_sec_listing_keeps_one_ticker_per_company():
         "12": {"cik_str": 1355096, "ticker": "LBTYA", "title": "Liberty Global Ltd."},
         "13": {"ticker": "NOCIK"},
     }
-    # The company's own ticker, at its own place in SEC's order; equal lengths keep the one SEC lists first.
+    # Another of its tickers plus letters goes (TLSIW, NTRSO, ACGLN, CMSC, APOS); of the rest, SEC's first stays.
     assert us.parse_sec_listing(data) == ["NTRS", "TLSI", "ACGL", "CMS", "APO", "LBTYK", "NOCIK"]
+
+
+def test_sec_listing_never_moves_a_tracked_ticker_or_takes_notes_for_shares():
+    # Shortest-first moved GOOGL to GOOG and kept notes over shares: CCZ for Comcast, JSM for Navient.
+    data = {
+        "0": {"cik_str": 1166691, "ticker": "CMCSA", "title": "COMCAST CORP"},
+        "1": {"cik_str": 1652044, "ticker": "GOOGL", "title": "Alphabet Inc."},
+        "2": {"cik_str": 1652044, "ticker": "GOOG", "title": "Alphabet Inc."},
+        "3": {"cik_str": 1166691, "ticker": "CCZ", "title": "COMCAST CORP"},
+        "4": {"cik_str": 1652044, "ticker": "GOOGM", "title": "Alphabet Inc."},
+        "5": {"cik_str": 1652044, "ticker": "GOOGN", "title": "Alphabet Inc."},
+        "6": {"cik_str": 1593538, "ticker": "NAVI", "title": "Navient Corp"},
+        "7": {"cik_str": 1593538, "ticker": "JSM", "title": "Navient Corp"},
+    }
+    assert us.parse_sec_listing(data) == ["CMCSA", "GOOGL", "GOOG", "NAVI"]
+    # Tracked tickers keep their places however SEC orders the company; its other tickers still go.
+    swapped = {"0": data["4"], "1": data["2"], "2": data["1"]}
+    assert us.parse_sec_listing(swapped) == ["GOOG", "GOOGL"]
 
 
 def test_findb_parse_is_delisted_free_validated_and_small_first():

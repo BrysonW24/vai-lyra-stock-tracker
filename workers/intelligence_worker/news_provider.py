@@ -32,22 +32,20 @@ class NewsItem:
 
 
 SUMMARY_LIMIT = 200
-_SENTENCE_END = (".", "!", "?", "\u2026")
-_CLOSERS = "\"')]\u201d\u2019"
 
 
 def clip_summary(text: object, limit: int = SUMMARY_LIMIT) -> str:
     """The article's summary as the source wrote it when it fits. A longer one is cut after the last whole
-    word that fits and ends in an ellipsis, unless the cut falls at the end of a sentence: it never stops
-    mid-word or mid-sentence with nothing to show it was cut."""
+    word that fits and always ends in an ellipsis: a cut summary has more after it, even where the cut
+    falls on a full stop, which may be an abbreviation's ("Apple Inc.", "U.S."). It never stops mid-word,
+    or with nothing to show it was cut."""
     text = str(text or "").strip()
     if len(text) <= limit:
         return text
     cut = text[: limit - 1]
     if not text[limit - 1].isspace():
         cut = re.sub(r"\s+\S*$", "", cut)  # drop the word the limit fell inside
-    cut = cut.rstrip(" \t\r\n,;:-\u2013\u2014")
-    return cut if cut.rstrip(_CLOSERS).endswith(_SENTENCE_END) else cut + "\u2026"
+    return cut.rstrip(" \t\r\n,;:-\u2013\u2014") + "\u2026"
 
 
 class NewsProvider(Protocol):
