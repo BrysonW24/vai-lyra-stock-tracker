@@ -46,7 +46,9 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 - `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
   `onOpen` makes the whole row one button that opens the name's own view (a sheet or a panel), as
   Discover draws an opened name on /radar and /emerging-winners: no link, nothing opened in place,
-  nothing fetched ahead of the tap. Not with `href`, `opened` or `bell`.
+  nothing fetched ahead of the tap. Not with `href`, `opened` or `bell`. The screen decides where the
+  view goes: on a phone it can take the list's place, from md up sit beside it, with `current` marking
+  the open name in the blue tint and as current for a screen reader.
 - `Notice`: `Sentences` in a tinted box: information, caution or trouble.
 - `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label. Its kinds are the
   renders' tags: `info` blue, `good` (.tag.ok), `caution` (.tag.amb, .warn, .gold) and `muted` (.tag.mut, the
@@ -71,6 +73,9 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 
 - `PageHeader`: back, the page's name as its `h1`, one muted line.
+- `BackRow`: back with its word, on its own row above a view's title (portfolio-holding.html's
+  "‹ Portfolio"): the chevron in ink-2, the word at 14px in ink-3, one 44px control heard as "Back to
+  Portfolio". `onBack` for a view inside one page, `href` for another page.
   `backPrefetch={false}` keeps a Back to a ticker page from loading ahead of a tap (More about's Back:
   the ticker may be the reader's own, ticker-link-prefetch.test.ts).
 - `SwitchRow` (in a `ul`): a setting that is on or off.

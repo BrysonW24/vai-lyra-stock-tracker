@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ListCard, TickerRow } from '@/components/ScreenKit';
 import { FactorCard, FactorMeters, ScoreHead } from '@/components/ScreenKitCards';
-import { Chips } from '@/components/ScreenKitForms';
+import { BackRow, Chips } from '@/components/ScreenKitForms';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ back: () => {}, push: () => {} }) }));
 
@@ -42,6 +42,42 @@ describe('a TickerRow that opens its own view (S5)', () => {
       </ListCard>,
     );
     expect(screen.getByRole('link').getAttribute('href')).toBe('/tickers/CRWD');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('marks the name open beside the list as current, in the blue tint, and only that one', () => {
+    render(
+      <ListCard label="Holdings">
+        <TickerRow symbol="NVDA" onOpen={() => {}} current />
+        <TickerRow symbol="AMD" onOpen={() => {}} />
+      </ListCard>,
+    );
+    const [open, other] = screen.getAllByRole('button');
+    expect(open.getAttribute('aria-current')).toBe('true');
+    expect(classes(open)).toContain('bg-blue-tint');
+    expect(classes(open)).not.toContain('hover:bg-panel');
+    expect(other.hasAttribute('aria-current')).toBe(false);
+    expect(classes(other)).toContain('hover:bg-panel');
+  });
+});
+
+describe('a back row with its word (portfolio-holding.html)', () => {
+  it('is one 44px control: the chevron in ink-2, then the word at 14px in ink-3, heard as Back to Portfolio', () => {
+    const onBack = vi.fn();
+    render(<BackRow label="Portfolio" onBack={onBack} />);
+    const back = screen.getByRole('button', { name: 'Back to Portfolio' });
+    expect(back.textContent).toBe('Back to Portfolio');
+    expect(classes(back)).toEqual(expect.arrayContaining(['min-h-11', 'text-sub', 'text-ink-3', '-ml-[12px]', '-my-[4px]', 'w-fit']));
+    const mark = back.firstElementChild!;
+    expect(mark.getAttribute('aria-hidden')).toBe('true');
+    expect(classes(mark)).toEqual(expect.arrayContaining(['h-11', 'w-11', 'text-ink-2']));
+    fireEvent.click(back);
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('is a link when it goes to another page', () => {
+    render(<BackRow label="Portfolio" href="/portfolio" />);
+    expect(screen.getByRole('link', { name: 'Back to Portfolio' }).getAttribute('href')).toBe('/portfolio');
     expect(screen.queryByRole('button')).toBeNull();
   });
 });

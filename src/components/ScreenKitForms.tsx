@@ -69,6 +69,38 @@ function BackOr({ fallback }: { fallback: string }) {
 }
 
 /**
+ * Back with its word, on a row of its own above a view's title, as portfolio-holding.html draws
+ * "‹ Portfolio" over an opened holding: the chevron in ink-2 in a 44px box set 12px into the margin, so
+ * the mark lines up with the page's edge, then the word at 14px in ink-3. The whole row is the one
+ * control, 44px tall, with 4px taken back above and below. A screen reader hears "Back to Portfolio".
+ * `onBack` for a view inside one page (the holding opened from the list on a phone), `href` for a page.
+ */
+export function BackRow({ label, href, onBack }: { label: string } & ({ href: string; onBack?: never } | { onBack: () => void; href?: never })) {
+  const look = '-my-[4px] -ml-[12px] flex min-h-11 w-fit items-center pr-[8px] text-sub text-ink-3 transition hover:text-ink';
+  const inside = (
+    <>
+      <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center text-ink-2">
+        <ChevronLeft size={ICON.body} strokeWidth={ICON.stroke} />
+      </span>
+      {/* The space sits outside the hidden words: one inside them is dropped from the spoken name. */}
+      <span className="sr-only">Back to</span> {label}
+    </>
+  );
+  if (onBack) {
+    return (
+      <button type="button" onClick={onBack} className={look}>
+        {inside}
+      </button>
+    );
+  }
+  return (
+    <Link href={href!} className={look}>
+      {inside}
+    </Link>
+  );
+}
+
+/**
  * Back, the page's name, and one muted line. A page outside the app shell shows the Lyra mark before its name.
  * `large` puts the name on its own line under the back arrow and the mark, at 34px: the renders' .q, for sign
  * in, create account and the setup steps. `onBack` is a back button for a step inside one page (a form's
