@@ -14,7 +14,7 @@
  */
 import { withRetry } from '@/lib/ai/resilience';
 import type { FetchImpl } from './abs';
-import type { RbaSeriesSpec } from './series';
+import type { AbsSeriesSpec, RbaSeriesSpec } from './series';
 import { yearEarlier } from './period';
 import type { EconomyObservation } from './types';
 
@@ -106,7 +106,7 @@ export function parseRbaSeries(csv: string, seriesId: string, frequency?: RbaSer
  * a year earlier, matched by period (never by array offset, so a gap cannot compare the wrong
  * months). An observation with no year-earlier partner is dropped, not shown as zero.
  */
-export function withYearChange(levels: EconomyObservation[], spec: RbaSeriesSpec): EconomyObservation[] {
+export function withYearChange(levels: EconomyObservation[], spec: RbaSeriesSpec | AbsSeriesSpec): EconomyObservation[] {
   if (!spec.yearChange) return levels;
   const byPeriod = new Map(levels.map((o) => [o.period, o.value]));
   const out: EconomyObservation[] = [];

@@ -6,7 +6,7 @@ import { DataMark } from '@/components/phone/DataLabel';
 import { STATE_WORD, type Finding, type FindingState } from '@/lib/findings/types';
 
 export { STATE_WORD };
-import { ChevronRight, FileSearch } from 'lucide-react';
+import { FileSearch } from 'lucide-react';
 
 /** "11 Dec" from an ISO time, in the reader's Sydney day; the text as given when it is not one. */
 function day(iso: string): string {
@@ -31,16 +31,29 @@ export function StateTag({ state }: { state: FindingState }) {
 }
 
 /**
- * One finding in the feed, as a row: what was found, which name and its status, and the score at the
- * right. Tapping it opens the finding, where the evidence, the scores and what could be wrong sit.
+ * The name a finding is about, as the render's second line: "XVOX1 · Example Voice Systems · AI voice
+ * infrastructure". The company only when it is more than the ticker again, and the theme only when it
+ * reads as words: a bare key such as "space-economy" waits in the opened finding.
+ */
+export function aboutWords(finding: Finding): string {
+  const company = finding.entities.find((e) => e.type === 'company' && e.id === finding.symbol)?.name;
+  const theme = finding.entities.find((e) => e.type === 'theme')?.name;
+  const words = (name: string | undefined) => (name && /[A-Z\s]/.test(name) ? name : undefined);
+  return [finding.symbol, company && company !== finding.symbol ? company : undefined, words(theme)].filter(Boolean).join(' · ');
+}
+
+/**
+ * One finding in the feed, as explore-findings.html draws it: the logo, what was found, the name it is
+ * about, and its status at the end. Tapping it opens the finding, where the summary, the scores, the
+ * evidence and what could be wrong sit.
  */
 export function FindingCard({ finding, onOpen, sample = false }: { finding: Finding; onOpen: (id: string) => void; sample?: boolean }) {
-  const rated = finding.scores.total > 0;
+  const about = aboutWords(finding);
   return (
     <button
       type="button"
       onClick={() => onOpen(finding.id)}
-      className="flex min-h-[60px] w-full items-start gap-[12px] py-[10px] text-left"
+      className="flex min-h-[60px] w-full items-center gap-[12px] py-[10px] text-left"
     >
       {finding.symbol ? (
         <TickerLogo symbol={finding.symbol} size={36} drawn />
@@ -50,25 +63,19 @@ export function FindingCard({ finding, onOpen, sample = false }: { finding: Find
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block break-words text-body font-semibold text-ink">{finding.title}</span>
-        <span className="mt-0.5 block break-words text-xs text-ink-3">{finding.summary}</span>
-        <span className="mt-1 flex flex-wrap items-center gap-1.5">
-          {finding.symbol && <span className="font-mono text-xs font-semibold text-ink-2">{finding.symbol}</span>}
-          <StateTag state={finding.state} />
-          {sample && <DataMark kind="example" />}
-        </span>
+        <span className="block break-words text-body font-semibold leading-[1.25] text-ink">{finding.title}</span>
+        {about ? <span className="mt-0.5 block break-words text-xs text-ink-3">{about}</span> : null}
+        {/* Not in the render, which draws examples only: a reader's own finding keeps its day, so an earlier one never reads as current. */}
         {!sample && finding.createdAt ? (
           <span className="mt-1 block text-xs text-ink-3">
             {finding.replacedOn ? earlierWords(finding.createdAt, finding.replacedOn) : `Found ${day(finding.createdAt)}`}
           </span>
         ) : null}
       </span>
-      <span className="shrink-0 text-right">
-        <span className="numeric block font-mono text-title font-bold tabular-nums text-ink">{rated ? finding.scores.total : 'NR'}</span>
-        <span className="block text-xs text-ink-3">{rated ? 'score' : 'not rated'}</span>
-        <span className="mt-1 inline-flex min-h-6 items-center gap-0.5 text-xs text-ink-3">
-          Open finding <ChevronRight aria-hidden size={14} />
-        </span>
+      {/* The status at the end, as drawn; an example also says it is one. The score is in the opened finding. */}
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <StateTag state={finding.state} />
+        {sample && <DataMark kind="example" />}
       </span>
     </button>
   );

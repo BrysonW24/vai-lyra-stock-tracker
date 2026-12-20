@@ -16,7 +16,7 @@ const signed = (v: number, dp?: number) => {
 };
 
 /** Rates quoted to two places, as the RBA quotes them. */
-const TWO_PLACES = new Set(['cashRate', 'bondYield10', 'homeLoanRate']);
+export const TWO_PLACES: ReadonlySet<string> = new Set(['cashRate', 'bondYield10', 'homeLoanRate']);
 
 /** The figure a reader should see first: the change over a year when we have it, else the latest. */
 export function primaryFigure(i: EconomyIndicator): string {
