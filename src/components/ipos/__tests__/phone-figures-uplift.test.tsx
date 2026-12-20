@@ -15,7 +15,7 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString
 const first = (patch: Record<string, unknown>) => [{ ...getIpos()[0]!, status: 'recent', ipoDate: daysAgo(5), valuationUsdM: Number.NaN, proceedsUsdM: Number.NaN, returnSinceIpoPct: undefined, ...patch }] as ReturnType<typeof getIpos>;
 const line = (ipos: ReturnType<typeof getIpos>) => {
   const { container } = render(<IpoExplorer ipos={ipos} source="live" updatedAt="2026-12-09T00:00:00Z" />);
-  return container.querySelector('.md\\:hidden button p.mt-2')?.textContent ?? null;
+  return container.querySelector('.md\\:hidden a p.mt-2')?.textContent ?? null;
 };
 
 describe('phone listing figures', () => {
@@ -42,7 +42,7 @@ describe('phone tabs and sort', () => {
     const a = { ...getIpos()[0]!, symbol: 'AAA', companyName: 'Aaa Co', status: 'recent' as const, ipoDate: daysAgo(5), valuationUsdM: 100, proceedsUsdM: 900 };
     const b = { ...getIpos()[1]!, symbol: 'BBB', companyName: 'Bbb Co', status: 'recent' as const, ipoDate: daysAgo(6), valuationUsdM: 900, proceedsUsdM: 100 };
     const { container } = view([a, b]);
-    const order = () => [...container.querySelectorAll('.md\\:hidden button')].map((n) => (n.textContent?.includes('Aaa') ? 'A' : 'B')).join('');
+    const order = () => [...container.querySelectorAll('.md\\:hidden a')].map((n) => (n.textContent?.includes('Aaa') ? 'A' : 'B')).join('');
     fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
     fireEvent.click(screen.getByLabelText('Valuation'));
     expect(order()).toBe('BA');
@@ -54,7 +54,7 @@ describe('phone tabs and sort', () => {
 
 describe('phone tabs: what is listed and what is not', () => {
   const view = (ipos: ReturnType<typeof getIpos>) => render(<IpoExplorer ipos={ipos} source="live" updatedAt="2026-12-09T00:00:00Z" />);
-  const cards = (c: HTMLElement) => c.querySelectorAll('.md\\:hidden button').length;
+  const cards = (c: HTMLElement) => c.querySelectorAll('.md\\:hidden a').length;
 
   it('puts a priced deal with Upcoming, not Recent: it has not traded', () => {
     const { container } = view(first({ status: 'priced', ipoDate: daysAgo(-3) }));

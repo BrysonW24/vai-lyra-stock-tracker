@@ -1,11 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_DAY_ZONE, localDayIso, writtenDay } from '@/lib/local-day';
 import { todayHere } from '@/lib/today-here';
 import { deviceTimezone } from '@/lib/timezone';
 import { SourceFavicon } from '@/components/SourceFavicon';
-import { IpoDrawer } from '@/components/ipos/IpoDrawer';
 import { RotatingFaces } from '@/components/RotatingFaces';
 import { DataMark } from '@/components/phone/DataLabel';
 import { Action, HeadlineFigure, ICON, Notice, SourceLine } from '@/components/ScreenKit';
@@ -64,6 +64,9 @@ interface IpoExplorerProps {
   updatedAt: string | null;
 }
 
+/** A listing opens on its own page, as explore-ipos.html draws "A listing opened". */
+const listingHref = (symbol: string) => `/ipos/${encodeURIComponent(symbol)}`;
+
 /** The visible mark on every sample row and tile: no invented figure sits unmarked beside a real company name. */
 function ExampleChip() {
   return (
@@ -89,7 +92,6 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   const [categoryFilter, setCategoryFilter] = useState<IpoCategory | 'all'>('all');
   const [sortKey, setSortKey] = useState<SortKey>('ipoDate');
   const { sort: headingSort, toggle: toggleHeadingSort, clear: clearHeadingSort } = useTableSort<SortKey>();
-  const [selected, setSelected] = useState<IpoCompany | null>(null);
   const [phoneAll, setPhoneAll] = useState(false);
   // Phone only: the Recent or Upcoming tab, and the Sort sheet. The desktop table and its filters are as they were.
   const [tab, setTab] = useState<'recent' | 'upcoming'>('recent');
@@ -405,12 +407,20 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             </thead>
             <tbody className="divide-y divide-line">
               {displayRows.map((ipo) => (
-                <tr key={ipo.symbol} className="cursor-pointer font-mono text-ink-title hover:bg-line/30" onClick={() => setSelected(ipo)}>
+                <tr
+                  key={ipo.symbol}
+                  className="cursor-pointer font-mono text-ink-title hover:bg-line/30"
+                  // The name is the row's link; a click anywhere else on the row follows it too.
+                  onClick={(event) => {
+                    if ((event.target as Element).closest('a')) return;
+                    event.currentTarget.querySelector('a')?.click();
+                  }}
+                >
                   <td className="px-2 py-2 xl:px-3">
                     <div className="flex items-center gap-2">
                       <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
                       <div className="min-w-0">
-                        <p className="break-words font-semibold text-ink">{ipo.companyName}</p>
+                        <Link href={listingHref(ipo.symbol)} prefetch={false} className="block break-words font-semibold text-ink hover:underline">{ipo.companyName}</Link>
                         <p className="text-xs text-ink-3">{ipo.symbol}</p>
                         {isSpacUnit(ipo) && <SpacChip />}
                         {source === 'sample' && <ExampleChip />}
@@ -441,7 +451,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             {tab === 'recent' && phoneAll && ipo.ipoDate < windowStart && (at === 0 || phoneShown[at - 1]!.ipoDate >= windowStart) && (
               <p className="px-3 pt-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">Earlier</p>
             )}
-            <button onClick={() => setSelected(ipo)} className="block min-h-11 w-full px-3 py-3 text-left" type="button">
+            <Link href={listingHref(ipo.symbol)} prefetch={false} className="block min-h-11 w-full px-3 py-3 text-left">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2">
                   <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
@@ -467,7 +477,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                   </p>
                 );
               })()}
-            </button>
+            </Link>
             </Fragment>
           ))}
         </div>
@@ -477,10 +487,10 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             <OpeningRow name="Not confirmed" second={`${notConfirmed.length} past ${notConfirmed.length === 1 ? 'listing' : 'listings'} the calendar has not confirmed`}>
               <div className="divide-y divide-line">
                 {notConfirmed.map((ipo) => (
-                  <button key={ipo.symbol} onClick={() => setSelected(ipo)} className="block min-h-11 w-full py-3 text-left" type="button">
+                  <Link key={ipo.symbol} href={listingHref(ipo.symbol)} prefetch={false} className="block min-h-11 w-full py-3 text-left">
                     <p className="font-mono font-semibold text-ink">{ipo.companyName}</p>
                     <p className="font-mono text-xs text-ink-3">{ipo.symbol} · Expected {writtenDay(ipo.ipoDate)}, not confirmed</p>
-                  </button>
+                  </Link>
                 ))}
               </div>
             </OpeningRow>
@@ -557,7 +567,6 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
       {/* The render's foot line: the calendar and the day Lyra read it, in the reader's zone. A sample set has none: its notice says what it is. */}
       {source !== 'sample' ? <SourceLine words={readWords} /> : null}
 
-      <IpoDrawer ipo={selected} source={source} onClose={() => setSelected(null)} />
     </div>
   );
 }

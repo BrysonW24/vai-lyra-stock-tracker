@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 /** An opened listing reads as the mockup draws it: the return since listing, the listing's rows, one way on. */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getIpos } from '@/lib/ipos';
-import { localDayIso } from '@/lib/local-day';
+import { formatCurrency } from '@/lib/format';
+import { localDayIso, writtenDay } from '@/lib/local-day';
 
 const lookup = vi.fn();
 vi.mock('@/lib/ipos-live', () => ({ getIpoBySymbolLive: () => lookup() }));
@@ -42,9 +43,9 @@ describe('/ipos/[symbol]', () => {
     expect(screen.queryByText('Not tracked yet')).toBeNull();
   });
 
-  it('keeps the financials and the model scenario it had', async () => {
+  it('keeps the financials and the model scenario it had, one tap deeper', async () => {
     await open({});
-    expect(screen.getByText('Financials (TTM)')).toBeTruthy();
+    expect(screen.getByText('Financials, last 12 months')).toBeTruthy();
     expect(screen.getByText(/Price band/)).toBeTruthy();
   });
 
@@ -63,10 +64,11 @@ describe('/ipos/[symbol]', () => {
     expect(document.body.textContent).not.toMatch(/-M\b|Not yet/);
   });
 
-  it('does not call an unmeasured company not yet profitable', async () => {
+  it('does not call an unmeasured company not yet profitable: its profit is left out', async () => {
     await open({ ...live });
-    expect(screen.getByText('not tracked')).toBeTruthy();
+    expect(screen.queryByText('Profit')).toBeNull();
     expect(screen.queryByText('Not yet')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Not yet/);
   });
 
   it('reads Expected, not Listed, for an upcoming listing, and writes the day out', async () => {
@@ -146,9 +148,96 @@ describe('/ipos/[symbol]', () => {
 
   it('shows the status the calendar gives, not the stored one', async () => {
     await open({ ...live, status: 'upcoming', ipoDate: '2020-01-02' });
-    // A past date alone is not a listing: it reads "Not confirmed", never "recent" or "Listed".
-    expect(screen.getAllByText('Not confirmed').length).toBeGreaterThan(0);
+    // A past date alone is not a listing: it reads "not confirmed", never "recent" or "Listed".
+    expect(screen.getByText('Expected 2 Jan 2020, not confirmed')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Listed 2 Jan 2020');
     expect(screen.queryByText('recent')).toBeNull();
     expect(screen.queryByText('upcoming')).toBeNull();
+  });
+});
+
+/** Font size in px on a phone, from the size classes an element carries (as ipos-phone reads the list). */
+const SIZES: Record<string, number> = { xs: 12, sm: 13.125, base: 15, lg: 16.875, xl: 18.75, '2xl': 22.5 };
+const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+function phoneSize(el: Element): number | null {
+  for (const cls of classesOf(el)) {
+    const px = cls.match(/^text-\[(\d+(?:\.\d+)?)px\]$/);
+    if (px) return Number(px[1]);
+    const named = cls.match(/^text-(xs|sm|base|lg|xl|2xl)$/);
+    if (named) return SIZES[named[1]];
+  }
+  return null;
+}
+function textUnder12(root: Element): string[] {
+  const small: string[] = [];
+  for (const el of root.querySelectorAll('*')) {
+    const words = [...el.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent?.trim() ?? '').join(' ').trim();
+    if (!words) continue;
+    let size: number | null = null;
+    for (let at: Element | null = el; at && size === null; at = at.parentElement) size = phoneSize(at);
+    if (size !== null && size < 12) small.push(`${words} (${size}px)`);
+  }
+  return small;
+}
+
+describe('/ipos/[symbol] as explore-ipos.html draws "A listing opened"', () => {
+  // A live record with no figures at all, as Production's calendar rows are today.
+  const bare = { status: 'recent', valuationUsdM: Number.NaN, proceedsUsdM: Number.NaN, sharesOfferedM: Number.NaN, offerPrice: Number.NaN, offerPriceHigh: undefined, currentPrice: undefined, firstDayClosePct: undefined, revenueTtmUsdM: undefined, revenueGrowthPct: undefined, grossMarginPct: undefined, returnSinceIpoPct: undefined, netIncomeUsdM: undefined, profitable: null, employees: undefined, exchange: '-', modelEstimate: undefined };
+
+  it('heads with the ticker, then the company and its sector, with no status tags and a way back', async () => {
+    const ipo = await open({ returnSinceIpoPct: 41, status: 'recent', category: 'software', description: 'Makes design software.' });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(ipo.symbol);
+    expect(screen.getByText(`${ipo.companyName} · Software`)).toBeTruthy();
+    expect(screen.getAllByText(ipo.companyName, { exact: false })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(screen.queryByText('recent')).toBeNull();
+    expect(document.body.textContent).not.toContain(`${ipo.symbol} · `);
+    cleanup();
+    const plain = await open({ category: 'uncategorised' });
+    expect(screen.getByText(plain.companyName)).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Not categorised');
+  });
+
+  it('puts the prices in the figure, the rest in the listing rows, then one Open and the source line', async () => {
+    const ipo = await open({ returnSinceIpoPct: 41, status: 'recent', currentPrice: 46.53, proceedsUsdM: 1200, valuationUsdM: 19300 });
+    const figure = screen.getByRole('region', { name: 'Since listing' });
+    expect(figure.textContent).toContain(`${formatCurrency(46.53)} now`);
+    expect(figure.textContent).toContain(`Listed ${writtenDay(ipo.ipoDate)} at`);
+    const card = screen.getByRole('region', { name: 'The listing' });
+    expect(card.textContent).not.toContain('Offer price');
+    expect(card.textContent).not.toContain('Current price');
+    expect(within(card).getByText('US$1.2B')).toBeTruthy();
+    expect(within(card).getByText('US$19.3B')).toBeTruthy();
+    const opens = screen.getAllByRole('link').filter((a) => /^Open /.test(a.textContent ?? ''));
+    expect(opens.map((a) => a.getAttribute('href'))).toEqual([`/tickers/${ipo.symbol}`]);
+    expect(screen.getByRole('link', { name: 'How it works' }).closest('p')?.textContent).toMatch(/^Finnhub IPO calendar/);
+  });
+
+  // Row 579, moved here with the opened listing from the sheet it used to open in.
+  it('links the stored Source on a live listing, and never on a sample one', async () => {
+    const stored = { source: { name: 'Finnhub', url: 'https://finnhub.io/e/1', readAt: '2026-12-10T02:00:00Z' } };
+    await open(stored);
+    expect(document.querySelector('a[data-source-link="link"]')?.getAttribute('href')).toBe('https://finnhub.io/e/1');
+    cleanup();
+    await open(stored, 'sample');
+    expect(document.querySelector('[data-source-link]')).toBeNull();
+  });
+
+  it('keeps the rest one tap deeper, a closed row each, and leaves out what it has nothing for', async () => {
+    await open({ description: 'Makes chips.', revenueTtmUsdM: 310, revenueGrowthPct: 130, grossMarginPct: 62, products: ['A chip'], notableProjects: [], keyPeople: [] });
+    const more = screen.getByRole('region', { name: 'More about the listing' });
+    expect([...more.querySelectorAll('summary')].map((row) => row.textContent)).toEqual(['About the company', 'Financials, last 12 months', 'Price band', 'Products']);
+    for (const row of more.querySelectorAll('details')) expect((row as HTMLDetailsElement).open).toBe(false);
+    cleanup();
+    await open({ ...bare });
+    expect(screen.queryByText('Financials, last 12 months')).toBeNull();
+    expect(document.body.textContent).not.toContain('n/a');
+  });
+
+  it('has no text under 12px and nothing cut short, closed or open', async () => {
+    await open({ returnSinceIpoPct: 41, status: 'recent' });
+    for (const row of document.body.querySelectorAll('details')) (row as HTMLDetailsElement).open = true;
+    expect(textUnder12(document.body)).toEqual([]);
+    expect([...document.body.querySelectorAll('*')].filter((el) => classesOf(el).some((cls) => cls === 'truncate' || /^line-clamp-\d$/.test(cls)))).toEqual([]);
   });
 });
