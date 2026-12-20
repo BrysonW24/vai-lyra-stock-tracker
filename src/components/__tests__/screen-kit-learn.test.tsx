@@ -128,6 +128,28 @@ describe('LessonJourney (L4)', () => {
     const { container } = render(<LessonJourney track="Lyra itself" lessons={EMOTIONS.map((l) => ({ ...l, done: true }))} />);
     expect(container.querySelector('[data-node="current"]')).toBeNull();
     expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Lyra itself: all five lessons done');
+    expect(container.querySelector('p')).toBeNull();
+  });
+
+  it('keeps its words at 12px or more under 375, where the picture shrinks (0.82 at 320)', () => {
+    const { container } = render(<LessonJourney track="Managing emotions" lessons={EMOTIONS} />);
+    // The node numbers: 14 as drawn, 15 under 375 (15 x 0.82 = 12.3 at 320).
+    const numbers = [...container.querySelectorAll('[data-node] text')];
+    expect(numbers).toHaveLength(3);
+    for (const n of numbers) expect(n.getAttribute('class')).toContain('text-[14px] font-semibold max-[374px]:text-[15px]');
+    // The next lesson's name: in the picture from 375, on its own 12px line under it below 375.
+    const inPicture = [...container.querySelectorAll('text')].find((t) => t.textContent === '3 Revenge trades');
+    expect(inPicture?.getAttribute('class')).toContain('max-[374px]:hidden');
+    const line = container.querySelector('svg + p');
+    expect(line?.textContent).toBe('3 Revenge trades');
+    expect(line?.className).toBe('hidden text-center text-small font-semibold text-ink-2 max-[374px]:block');
+  });
+
+  it('draws nothing for a track with no lessons yet', () => {
+    expect(journeyPoints(0)).toEqual([]);
+    expect(journeyPoints(1)).toEqual([[155, 75]]);
+    const { container } = render(<LessonJourney track="Coming soon" lessons={[]} />);
+    expect(container.innerHTML).toBe('');
   });
 });
 
@@ -176,6 +198,18 @@ describe('Back to the previous Lyra page, or to a given page (B2)', () => {
     render(<PageHeader title="Privacy Policy" backFallback="/welcome" />);
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(router.push).toHaveBeenCalledWith('/welcome');
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it('does not count a change of query alone as moving inside the app', () => {
+    // Onboarding's ?beat= replaces the address without adding a page, so Back must not leave Lyra.
+    window.history.pushState(null, '', '/onboarding?beat=capital');
+    navigatedFrom('http://localhost:3000/onboarding');
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue('https://t.me/');
+    expect(cameFromLyra()).toBe(false);
+    render(<PageHeader title="Your money" backFallback="/" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(router.push).toHaveBeenCalledWith('/');
     expect(router.back).not.toHaveBeenCalled();
   });
 
