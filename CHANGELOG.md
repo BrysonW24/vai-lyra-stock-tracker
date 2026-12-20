@@ -6,6 +6,81 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.551.0] - 2026-12-20
+
+Fuller morning, midday and evening reads on Telegram.
+
+### Changed
+
+- The morning, midday and evening reads now open with what is worth a look today and why, each with a link to where to look.
+- They cover themes, the biggest movers, small caps, names under US$5, how Australia compares with other markets, your own names and watchlist, setups, deals, government spending, IPOs and the dates coming up.
+- The midday read now comes on weekdays only, and a long morning read arrives as two messages.
+
+## [0.550.0] - 2026-12-20
+
+README: the sample Telegram alerts use made-up companies.
+
+### Changed
+
+- The sample personal alerts in the README now show two made-up companies, Tallow and Kestrel Micro, instead of real ones, with the same figures and layout.
+
+## [0.549.1] - 2026-12-20
+
+Daily market indicator facts, compiled each weekday.
+
+### Changed
+
+- Each weekday morning Lyra reads ten years of daily closes for 100 market charts and 60 funds, works out the facts for each, and writes one summary of the day: how many are trending up or down by class, new highs and lows, this week's turns, the biggest moves, and pairs moving apart.
+- A chart whose data is late is named and left out of the counts, and a change is reported once, on the day it happens. A market that is shut for two days, such as Australia over Christmas and Boxing Day, is recorded as closed instead of paging as a stale feed. Each run also checks the previous day's stored closes against a fresh fetch and counts any that moved. Nothing changes on screen yet.
+
+## [0.549.0] - 2026-12-20
+
+The Telegram offer, as drawn.
+
+### Changed
+
+- The Get Lyra on Telegram card on Home now uses the drawn sizes: a slightly larger title and line, and even spacing.
+- The pieces for the Telegram setup screens are ready: a sample message inside the offer, a card that only says something, and a card that shows what is on.
+
+## [0.548.0] - 2026-12-20
+
+Learn: How markets fit together.
+
+### Changed
+
+- A new Learn track, How markets fit together: eight short lessons on what each market says, what this study is called (global macro and intermarket analysis), speed and change of speed, the inside of the share market, when markets agree, liquidity, the track record, and risk first.
+- Twelve new terms join the glossary, which now has a search.
+- Progress, the week and Clear my progress work for the new track as for Lyra itself, and each lesson has a lasting link.
+
+## [0.547.1] - 2026-12-20
+
+Retention rules for signal history and raw news.
+
+### Changed
+
+- Signal history keeps setups for 125 days and other statuses for 8, and always keeps each symbol's newest 8 rows.
+- Raw news is kept for 10 days, past the 7-day news fetch.
+- Both rules run under PRUNE_OLD_ROWS, which has been on since 10 Dec 2026, so they start deleting the night after this merges. The founder said yes on 18 Dec.
+- A new database test runs the rules against real rows and shows what each keeps.
+- The scanner-run log gets its line in the data budget, with a proposed horizon that keeps each job's newest runs.
+
+## [0.547.0] - 2026-12-20
+
+A Home card you switched on says so when it cannot load.
+
+### Changed
+
+- When Lyra cannot read your dashboard, a card you added to Home (such as Your holdings in depth) now shows its title and says it did not load, instead of vanishing.
+- The message says it is not an empty list, so a failed read is never mistaken for an empty book.
+
+## [0.546.0] - 2026-12-20
+
+README: the three daily Telegram reads, side by side.
+
+### Changed
+
+- The README's Telegram section now opens with the design for the three daily reads, morning, midday and evening, shown side by side with sample figures. The morning and evening reads send today in a shorter shape; the midday read and the morning read's cross-market check are being built.
+
 ## [0.545.0] - 2026-12-18
 
 Each theme page lists where to research it.
@@ -8115,7 +8190,15 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.545.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.551.0...HEAD
+[0.551.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.550.0...v0.551.0
+[0.550.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.549.1...v0.550.0
+[0.549.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.549.0...v0.549.1
+[0.549.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.548.0...v0.549.0
+[0.548.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.547.1...v0.548.0
+[0.547.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.547.0...v0.547.1
+[0.547.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.546.0...v0.547.0
+[0.546.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.545.0...v0.546.0
 [0.545.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.544.4...v0.545.0
 [0.544.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.544.3...v0.544.4
 [0.544.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.544.2...v0.544.3
