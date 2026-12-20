@@ -99,12 +99,15 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - Two or three choices are `Segmented`, chart ranges included. `Chips` are for filters and days.
 - Score: green from 75, amber from 60, grey below; blue is never a score. `ScoreChip word` adds
   "Strong" from 75 and "Watch" from 60, and no word below 60.
-- Source line: parts joined by a middle dot, no full stops, the link last. The words are fixed:
-  "Research, not advice" and "How it works". Every page with figures has one.
+- Source line: parts joined by a middle dot, no full stops, the link last. The words are "Research,
+  not advice" and "How it works", except where the screen's render names its own explainer
+  (`linkLabel`: "How alerts work", "AI system card") or puts its own words before the link (`words`,
+  which may end with a full stop). Every page with figures has one.
 - Sample data: one mark, the amber "Sample" tag beside the page title.
 - `EmptyState`: icon tile, one line, one button. No headline above it. With an icon it is the renders'
-  .empty with a tile: a 36px tile, the line at 16px semibold, an optional `second` at 12px ink-3
-  (raised to 14px on a phone by the reading floor, as the source line is), the button, an optional link.
+  .empty with a tile: a 36px tile, the line at 16px semibold, an optional `second` at 12px ink-3 and at
+  most 26ch wide (raised to 14px on a phone by the reading floor, as the source line is: ruled to stay,
+  20 Dec), the button, an optional link.
 - A right or wrong answer in a lesson is a notice: blue with "Right" first, amber with "Not quite"
   first, then the reason on its own line. Not green or red.
 - A bell, or add and remove, on a row is a quiet icon button at the row's right edge.

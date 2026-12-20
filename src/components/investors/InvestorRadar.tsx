@@ -63,7 +63,9 @@ function MoveRow({ move, inv, smallCap }: { move: Investor['moves'][number]; inv
     <li className="border-b border-line py-[8px] last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {move.symbol ? <TickerLogo symbol={move.symbol} companyName={move.name} size={36} drawn /> : null}
-        <span className="min-w-0 flex-1">
+        {/* On a phone the name keeps a 10rem column and the weight and tag wrap under it: squeezed by them it was
+            36px wide at 375px and names broke mid-word (walk, 20 Dec). From 640px up the sheet is wide enough for one line. */}
+        <span data-testid="move-name" className="min-w-0 grow basis-40 sm:basis-0">
           <span className="block text-body font-semibold text-ink">
             {move.symbol || move.name}
             {smallCap ? <span className="ml-2 align-middle rounded border border-pending/40 bg-pending/10 px-1 py-px font-mono text-xs tracking-[0.08em] text-pending">SMALL CAP</span> : null}

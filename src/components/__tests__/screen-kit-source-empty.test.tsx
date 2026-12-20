@@ -52,7 +52,8 @@ describe('the empty state with an icon (K8)', () => {
     expect(line.textContent).toBe('That page does not exist');
     expect(classes(line)).toEqual(expect.arrayContaining(['text-body', 'font-semibold', 'text-ink']));
     expect(second.textContent).toBe('The link may be old.');
-    expect(classes(second)).toEqual(expect.arrayContaining(['text-xs', 'text-ink-3']));
+    // At most 26 characters wide, as system-states.html draws it (.empty .src).
+    expect(classes(second)).toEqual(expect.arrayContaining(['max-w-[26ch]', 'text-xs', 'text-ink-3']));
     expect(action.textContent).toBe('Back to Home');
     expect(link.getAttribute('href')).toBe('/radar');
     expect(classes(link)).toContain('min-h-11');

@@ -40,9 +40,10 @@ const BACK = '-ml-[12px] grid h-11 w-11 shrink-0 place-items-center text-ink-2';
  */
 export function cameFromLyra(): boolean {
   if (typeof window === 'undefined' || window.history.length < 2) return false;
-  const bare = (url: string) => url.split('#')[0];
+  // Pathnames, not whole addresses: a replace that only changes the query (onboarding's ?beat=) or the
+  // hash adds no page to go back to, so it is not a move inside the app.
   const first = window.performance?.getEntriesByType?.('navigation')[0]?.name;
-  if (first && bare(first) !== bare(window.location.href)) return true;
+  if (first && new URL(first, window.location.href).pathname !== window.location.pathname) return true;
   return document.referrer !== '' && new URL(document.referrer, window.location.href).origin === window.location.origin;
 }
 

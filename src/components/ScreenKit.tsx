@@ -1002,7 +1002,8 @@ export function EmptyState({
     <div className="grid justify-items-center gap-[12px] px-[16px] py-[32px] text-center">
       <IconTile icon={icon} group={group} row />
       <p className="text-body font-semibold text-ink">{line}</p>
-      {second ? <p className="text-xs text-ink-3">{second}</p> : null}
+      {/* At most 26 characters wide, as system-states.html draws it (.empty .src). */}
+      {second ? <p className="max-w-[26ch] text-xs text-ink-3">{second}</p> : null}
       {action}
       {link ? (
         <Link href={link.href} className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline">
