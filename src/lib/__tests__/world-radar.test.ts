@@ -8,6 +8,9 @@ import {
   getNode,
   getThemeCompanies,
   getSmallCapCompanies,
+  getCapitalEvents,
+  capitalEventSource,
+  capitalEventWords,
   type ThemeCompany,
 } from '@/lib/world-radar';
 
@@ -101,5 +104,26 @@ describe('data integrity', () => {
         expect(getNode(nodeId), `${c.symbol} -> ${nodeId}`).toBeDefined();
       }
     }
+  });
+});
+
+describe('capital news in plain words', () => {
+  const [event] = getCapitalEvents();
+  it('names the kind of deal and who the money went to, never the spender twice', () => {
+    expect(capitalEventWords({ ...event, type: 'grant', actor: 'US Department of Energy', beneficiary: 'Energy Fuels' })).toBe('grant to Energy Fuels');
+    expect(capitalEventWords({ ...event, type: 'offtake', actor: 'Apple', beneficiary: undefined })).toBe('supply deal');
+    expect(capitalEventWords({ ...event, type: 'expansion', actor: 'TSMC', beneficiary: 'TSMC' })).toBe('expansion');
+    expect(capitalEventWords({ ...event, type: 'ppa', actor: 'Microsoft', beneficiary: 'Constellation Energy' })).toBe('power purchase agreement with Constellation Energy');
+    // A kind the list does not know keeps its own name, in words.
+    expect(capitalEventWords({ ...event, type: 'joint-venture', actor: 'A', beneficiary: 'B' })).toBe('joint venture');
+  });
+
+  it('writes a date inside a source as a day, and leaves any other source as it is', () => {
+    expect(capitalEventSource({ ...event, sourceName: 'Furukawa Electric press release (2026-06-15) / World Nuclear News' })).toBe('Furukawa Electric press release (15 Jun 2026) / World Nuclear News');
+    expect(capitalEventSource({ ...event, sourceName: 'Company 8-K' })).toBe('Company 8-K');
+  });
+
+  it('gives every kind of event in the research its own words', () => {
+    for (const e of getCapitalEvents()) expect(capitalEventWords({ ...e, beneficiary: undefined })).not.toMatch(/^(ma|ppa|capex|offtake)$/);
   });
 });
