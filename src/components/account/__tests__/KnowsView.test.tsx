@@ -34,7 +34,10 @@ describe('what Lyra knows, in Solo', () => {
     render(<KnowsView />);
     // One row a thing Lyra holds, each saying a few words; the detail is one tap deeper.
     expect(await screen.findByText('None saved')).toBeTruthy();
-    expect(screen.getByText(/Memory needs an account/)).toBeTruthy();
+    // The facts are one row; its sheet says why there are none.
+    fireEvent.click(screen.getByRole('button', { name: /Facts you told Lyra/ }));
+    expect(await screen.findByText(/Memory needs an account/)).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByText('balanced')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Your setup answers/ }));
     expect(await screen.findByText('balanced')).toBeTruthy();
@@ -55,6 +58,7 @@ describe('what Lyra knows, signed out on the account site', () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false }), { status: 401 }));
     const { container } = render(<KnowsView />);
+    fireEvent.click(await screen.findByRole('button', { name: /Facts you told Lyra/ }));
     expect(await screen.findByText('Sign in to see the facts you told Lyra.')).toBeTruthy();
     expect(screen.getByText('Sign in to download what your account holds, or to delete it.')).toBeTruthy();
     expect(container.textContent).not.toContain('Solo');

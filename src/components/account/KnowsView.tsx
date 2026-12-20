@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActRow } from '@/components/account/ActRow';
 import { MemoryPanel } from '@/components/account/MemoryPanel';
+import { chosenProfileCurrency, loadProfile } from '@/lib/account';
+import { readMemory, type Memory } from '@/lib/knows/memory';
 import { Action as KitAction, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { clearOnDevice, deviceAiSection, deviceSections } from '@/lib/knows/device';
 import type { Action, ClearItem, KnowsSection } from '@/lib/knows/sections';
@@ -57,11 +59,23 @@ async function readSections(accounts: boolean): Promise<Loaded> {
   }
 }
 
+/** What the Facts row says: how many are kept, or why none are. */
+function factsSummary(signedIn: boolean, solo: boolean, memory: Memory | null): string | undefined {
+  if (!signedIn) return solo ? 'Needs an account' : 'Sign in to see';
+  if (memory === null) return undefined;
+  if (memory.status === 'off') return 'Not on yet';
+  if (memory.status === 'unavailable') return 'Data unavailable';
+  return memory.facts.length === 0 ? 'None saved' : `${memory.facts.length} saved`;
+}
+
 export function KnowsView() {
   const accounts = isSupabaseConfigured();
   const [loaded, setLoaded] = useState<Loaded>(null);
   const [asking, setAsking] = useState<ClearItem | null>(null);
   const [openId, setOpenId] = useState<KnowsSection['id'] | null>(null);
+  const [sheet, setSheet] = useState<'profile' | 'facts' | null>(null);
+  const [memory, setMemory] = useState<Memory | null>(null);
+  const [who, setWho] = useState<{ name: string; currency: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ item: ClearItem; ok: boolean } | null>(null);
 
@@ -70,6 +84,15 @@ export function KnowsView() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // The name and currency are this browser's profile, read after mount so the page draws the same on the server.
+  useEffect(() => {
+    setWho({ name: loadProfile().displayName.trim(), currency: chosenProfileCurrency() });
+  }, []);
+  const signedInNow = loaded?.status === 'ready' && loaded.signedIn;
+  useEffect(() => {
+    if (signedInNow) void readMemory().then(setMemory);
+  }, [signedInNow]);
 
   const run = async (section: KnowsSection, item: ClearItem) => {
     setBusy(true);
@@ -128,6 +151,8 @@ export function KnowsView() {
           {loaded.sections.map((section) => (
             <ActRow key={section.id} name={section.title} value={summaryOf(section)} chevron onClick={() => { setNotice(null); setAsking(null); setOpenId(section.id); }} />
           ))}
+          <ActRow name="Name and currency" value={who ? ([who.name, who.currency].filter(Boolean).join(', ') || 'Not set yet') : undefined} chevron onClick={() => setSheet('profile')} />
+          <ActRow name="Facts you told Lyra" value={factsSummary(loaded.signedIn, !accounts, memory)} chevron onClick={() => setSheet('facts')} />
         </ListCard>
       )}
 
@@ -195,7 +220,16 @@ export function KnowsView() {
         );
       })()}
 
-      {loaded?.status === 'ready' && <MemoryPanel signedIn={loaded.signedIn} solo={!accounts} />}
+      <Sheet open={sheet === 'profile'} title="Name and currency" onClose={() => setSheet(null)}>
+        <ul>
+          <PlainRow name="Edit name and currency" href="/account/profile" chevron />
+        </ul>
+      </Sheet>
+      {loaded?.status === 'ready' && (
+        <Sheet open={sheet === 'facts'} title="Facts you told Lyra" onClose={() => setSheet(null)}>
+          <MemoryPanel signedIn={loaded.signedIn} solo={!accounts} bare onLoaded={setMemory} />
+        </Sheet>
+      )}
 
       {/* On the account site, nothing is offered until it is known whether anyone is signed in. */}
       {(!accounts || loaded !== null) && (

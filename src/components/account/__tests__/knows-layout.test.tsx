@@ -34,6 +34,29 @@ describe('What Lyra knows layout', () => {
     expect(wipe.getAttribute('href')).toBe('/account/data');
   });
 
+  it('shows the real name and currency as a row whose sheet links to Profile', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam', baseCurrency: 'AUD', baseCurrencyChosen: true }));
+    render(<KnowsView />);
+    const row = await screen.findByRole('button', { name: /Name and currency/ });
+    expect(row.textContent).toContain('Sam, AUD');
+    fireEvent.click(row);
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByRole('link', { name: /Edit name and currency/ }).getAttribute('href')).toBe('/account/profile');
+  });
+
+  it('keeps the facts Lyra holds as one row with a count, and opens them in a sheet', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    render(<KnowsView />);
+    const row = await screen.findByRole('button', { name: /Facts you told Lyra/ });
+    expect(row.textContent).toContain('Needs an account');
+    fireEvent.click(row);
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByText(/Memory needs an account/)).toBeTruthy();
+  });
+
   it('shows a failed account read as a trouble notice that can try again', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://db.test');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
