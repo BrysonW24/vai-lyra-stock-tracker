@@ -1,0 +1,6 @@
+{
+  "title": "The footer's Disclaimer and Support links clear the tab bar on a phone",
+  "highlights": [
+    "On a phone the links at the foot of every page sat behind the tab bar, even scrolled to the end. The page now keeps room for the bar, so Disclaimer and Support can be tapped."
+  ]
+}
