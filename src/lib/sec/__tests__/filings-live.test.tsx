@@ -3,7 +3,7 @@
  * Row 524: /filings lists what the scanned companies actually filed with SEC, each opening the filing,
  * instead of an example set marked SAMPLE.
  */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const store = new Map<string, unknown>();
@@ -83,21 +83,32 @@ describe('the /filings screen with a live read', () => {
         }}
       />,
     );
-    const report = screen.getByText('Current report: results of operations');
-    const row = report.closest('details')!;
+    // The row is the link: with no summary stored it opens the filing where it was published, in a new tab.
+    const row = screen.getByRole('link', { name: /^Results/ });
+    expect(row.getAttribute('href')).toBe('https://www.sec.gov/Archives/edgar/data/1045810/000104581026000200/nvda-20261210.htm');
+    expect(row.getAttribute('target')).toBe('_blank');
     expect(within(row).getByText('NVDA · NVIDIA')).toBeTruthy();
     expect(within(row).getByText('8-K')).toBeTruthy();
-    expect(row.open).toBe(false);
-    fireEvent.click(report);
-    expect(row.open).toBe(true);
-    expect(within(row).getByRole('link', { name: /Source: SEC EDGAR 8-K/ }).getAttribute('href'))
-      .toBe('https://www.sec.gov/Archives/edgar/data/1045810/000104581026000200/nvda-20261210.htm');
     expect(document.querySelector('[data-label="sample"]')).toBeNull();
   });
 
   it('says plainly when SEC could not be read', () => {
     render(<FilingsView live={{ read: 0, pending: 63, unavailable: true, rows: [] }} />);
-    expect(screen.getByText(/SEC EDGAR could not be read just now/)).toBeTruthy();
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('This page did not load.')).toBeTruthy();
+    // No filing is linked: the only link is the source line's How it works.
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['How it works']);
+  });
+});
+
+describe('the time of the read', () => {
+  it('is the read of the company read longest ago, so every row is at least that fresh', async () => {
+    store.set('sec:filings:v1', {
+      NVDA: { readAt: '2026-12-12T20:00:00.000Z', filings: [] },
+      AMD: { readAt: '2026-12-12T15:00:00.000Z', filings: [] },
+    });
+    const refused = (async () => new Response('', { status: 429 })) as unknown as typeof fetch;
+    const board = await readSecFilings({ nowMs: NOW, fetchImpl: refused, spacingMs: 0 });
+    expect(board.read).toBe(2);
+    expect(board.readAt).toBe('2026-12-12T15:00:00.000Z');
   });
 });
