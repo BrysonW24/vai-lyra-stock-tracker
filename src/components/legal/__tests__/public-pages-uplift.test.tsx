@@ -145,10 +145,11 @@ describe('/support', () => {
       'Is this financial advice?',
       'I forgot my PIN.',
     ]);
-    // The deletion words are kept, one tap deeper, under "Delete your data".
-    expect(container.textContent).toContain('from your registered address and we will delete it and confirm when it is done.');
+    // The deletion words are kept, signed out, in the "Signed out?" notice under the last card.
+    expect(container.textContent?.replace(/\u00a0/g, ' ')).toContain('from your registered address and we will delete it and confirm when it is done.');
     const last = screen.getByRole('region', { name: 'Your data and the legal pages' });
     expect(Array.from(last.querySelectorAll(':scope > ul > li > a')).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Delete your dataSign in first', '/auth/login'],
       ['Privacy policy', '/privacy'],
       ['Terms of service', '/terms'],
       ['Disclaimer', '/disclaimer'],
