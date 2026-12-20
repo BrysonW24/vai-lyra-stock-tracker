@@ -127,8 +127,8 @@ export function OfferCard({
           {icon}
         </span>
         <div className="min-w-0 flex-1">
-          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] text-ink'}>{title}</p>
-          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : ''}`}>{line}</p>
+          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] leading-[1.4] text-ink'}>{title}</p>
+          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : 'leading-[1.4]'}`}>{line}</p>
         </div>
         {onDismiss ? (
           <button
@@ -178,7 +178,9 @@ type StatusLink = { label: string; row?: boolean } & ({ href: string; onClick?: 
 
 const STATUS_LINK = 'inline-flex min-h-11 items-center text-body font-semibold text-blue-info hover:underline';
 const STATUS_ROW = 'flex min-h-[52px] items-center gap-[12px] border-t border-line px-[16px] first:border-t-0';
-const STATUS_ROW_LINK = 'flex min-h-[52px] w-full items-center gap-[12px] px-[16px] text-left transition hover:bg-well';
+// Always the card's last row, so its hover is rounded to the card's foot: the 14px corner less the
+// 1px border. Rounded, not clipped, so the focus ring still shows.
+const STATUS_ROW_LINK = 'flex min-h-[52px] w-full items-center gap-[12px] rounded-b-[13px] px-[16px] text-left transition hover:bg-panel';
 
 /**
  * What is on: the brand's icon with a title and one line, then rows with their value ("On"), lines
@@ -214,8 +216,8 @@ export function StatusCard({
           {icon}
         </span>
         <div className="min-w-0 flex-1">
-          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] text-ink'}>{title}</p>
-          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : ''}`}>{line}</p>
+          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] leading-[1.4] text-ink'}>{title}</p>
+          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : 'leading-[1.4]'}`}>{line}</p>
         </div>
       </div>
       {listed ? (

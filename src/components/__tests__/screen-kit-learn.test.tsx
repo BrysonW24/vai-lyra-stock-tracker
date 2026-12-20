@@ -3,12 +3,13 @@
  * The kit pieces for Learn home and a track (learn-home.html, Lyra-marketing's ask of 20 Dec): a row
  * with a progress bar under its second line (L1), a row ending in a tag (L2), a round number tile
  * (L3) and the Today card's journey picture (L4). With them, the bar for pages outside the app shell
- * (B1) and a Back that returns to the previous Lyra page or else to a given page (B2).
+ * (B1) and a Back that returns to the previous Lyra page or else to a given page (B2). Then, from
+ * learn-live-trading.html: the figure's sub line (K1) and the muted tag (K2).
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GraduationCap } from 'lucide-react';
-import { BrandBar, PlainRow } from '@/components/ScreenKit';
+import { BrandBar, HeadlineFigure, PlainRow, Tag } from '@/components/ScreenKit';
 import { journeyLabel, journeyPoints, LessonJourney } from '@/components/ScreenKitCards';
 import { cameFromLyra, PageHeader } from '@/components/ScreenKitForms';
 
@@ -218,5 +219,20 @@ describe('Back to the previous Lyra page, or to a given page (B2)', () => {
     navigatedFrom(window.location.href);
     vi.spyOn(document, 'referrer', 'get').mockReturnValue(`${window.location.origin}/support`);
     expect(cameFromLyra()).toBe(true);
+  });
+});
+
+describe('Live trading pieces (learn-live-trading.html)', () => {
+  it('says what the figure means under it, 16px at 600 in ink-2, untoned (K1)', () => {
+    render(<HeadlineFigure label="Live trading" value="Off" sub="0 of 7 gates met" note="Example note" />);
+    const sub = screen.getByText('0 of 7 gates met');
+    expect(sub.className).toBe('mt-[2px] block text-body font-semibold text-ink-2');
+    expect(sub.previousElementSibling?.textContent).toBe('Off');
+    expect(sub.nextElementSibling?.textContent).toBe('Example note');
+  });
+
+  it('has a muted tag in the well, as the renders draw Not met, Inactive and Sample (K2)', () => {
+    render(<Tag kind="muted">Not met</Tag>);
+    expect(screen.getByText('Not met').className).toContain('bg-well text-ink-2');
   });
 });
