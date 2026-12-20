@@ -12,6 +12,7 @@ import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { LocalQuotes } from '@/lib/local-dashboard';
 import { RELEASES } from '@/lib/version';
+import { readerReleases } from '@/lib/release-reader';
 import type { DashboardData, SignalRow, WatchlistRow } from '@/types/scanner';
 
 const quotes: { current: LocalQuotes } = { current: {} };
@@ -140,35 +141,43 @@ describe('Simple home', () => {
 });
 
 describe('the release list (A10)', () => {
+  // The list reads releases as readers see them (learn-whats-new.html, 20 Dec): each row says
+  // "0.551.0 · 20 Dec", and the older ones, with their search, sit behind one "Show older" row.
+  const READER = readerReleases(RELEASES);
   const versions = (container: HTMLElement) => Array.from(container.querySelectorAll('ol > li')).length;
+  const older = (container: HTMLElement) => container.querySelectorAll('ol[aria-label="Older releases"] > li').length;
+  const showOlder = () => screen.getByRole('button', { name: /^Show older/ });
 
   it('opens on the last five releases, with the rest behind one button', () => {
     const { container } = render(<ProductUpdatesTimeline />);
     expect(versions(container)).toBe(5);
-    expect(container.textContent).toContain(`v${RELEASES[0]!.version}`);
-    expect(container.textContent).not.toContain(`v${RELEASES[5]!.version}`);
+    expect(container.textContent).toContain(`${READER[0]!.version} ·`);
+    expect(container.textContent).not.toContain(`${READER[5]!.version} ·`);
 
-    const older = screen.getByRole('button', { name: /Older releases/ });
-    expect(older.textContent).toBe(`Older releases: show 25 more of ${RELEASES.length - 5}`);
-    expect(older.className).toContain('min-h-[44px]');
-    fireEvent.click(older);
+    const button = showOlder();
+    expect(button.textContent).toBe(`Show older ${READER.length - 5} more`);
+    expect(button.className).toContain('min-h-[52px]');
+    fireEvent.click(button);
     expect(versions(container)).toBe(30);
-    expect(container.textContent).toContain(`v${RELEASES[5]!.version}`);
+    expect(container.textContent).toContain(`${READER[5]!.version} ·`);
   });
 
   it('a search looks through every release, not only the ones on screen', () => {
-    const old = RELEASES.at(-1)!;
+    const old = READER.at(-1)!;
     const { container } = render(<ProductUpdatesTimeline />);
-    expect(container.textContent).not.toContain(`v${old.version}`);
-    fireEvent.change(screen.getByLabelText('Search updates'), { target: { value: `v${old.version}` } });
+    expect(container.textContent).not.toContain(`${old.version} ·`);
+    fireEvent.click(showOlder());
+    fireEvent.change(screen.getByLabelText('Search older updates'), { target: { value: `v${old.version}` } });
     expect(container.textContent).toContain(old.title);
-    expect(screen.queryByRole('button', { name: /Older releases/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Show older/ })).toBeNull();
   });
 
   it('pressing Older and then searching starts the search from its own first page', () => {
     const { container } = render(<ProductUpdatesTimeline />);
-    fireEvent.click(screen.getByRole('button', { name: /Older releases/ }));
-    fireEvent.change(screen.getByLabelText('Search updates'), { target: { value: 'the' } });
-    expect(versions(container)).toBeLessThanOrEqual(25);
+    fireEvent.click(showOlder());
+    fireEvent.click(showOlder());
+    expect(older(container)).toBe(50);
+    fireEvent.change(screen.getByLabelText('Search older updates'), { target: { value: 'the' } });
+    expect(older(container)).toBeLessThanOrEqual(25);
   });
 });

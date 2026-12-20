@@ -446,7 +446,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         </aside>
       )}
 
-      <div className={daily ? undefined : 'xl:pl-[72px]'}>
+      {/* Room under the page for the fixed tab bar, so the footer's Disclaimer and Support can be
+          reached at full scroll (walk 20 Dec: footer 718-812, bar from 740). The bar is its line (1)
+          + 6 above + the 51px tab + max(safe area, 14) below; from xl the rail replaces it. */}
+      <div className={`${daily ? '' : 'xl:pl-[72px] '}pb-[calc(58px+max(env(safe-area-inset-bottom),14px))] xl:pb-0`}>
         <header
           className="glass-chrome sticky top-0 z-20 border-b border-line"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}

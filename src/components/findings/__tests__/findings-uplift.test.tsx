@@ -19,10 +19,11 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.inv ? { inv: nav.inv } : {}),
 }));
 
-import { FindingCard, STATE_WORD } from '@/components/findings/FindingCard';
+import { aboutWords, FindingCard, STATE_WORD } from '@/components/findings/FindingCard';
 import { FindingsFeed } from '@/components/findings/FindingsFeed';
 import { InvestigationDrawerStack } from '@/components/findings/InvestigationDrawerStack';
 import { DEMO_FINDINGS } from '@/lib/findings/demo-findings';
+import { findingFromEvent } from '@/lib/findings/from-events';
 import type { Finding } from '@/lib/findings/types';
 
 afterEach(() => {
@@ -39,7 +40,7 @@ describe('Findings, as drawn', () => {
   it('puts the Example notice first when none of the findings are the reader own', () => {
     const { container } = render(<FindingsFeed />);
     const notice = (screen.getByText('Example findings').closest('[role="status"]')!.textContent ?? '').replace(/\s+/g, ' ');
-    expect(notice).toContain('Lyra has no findings for you yet.');
+    expect(notice).toContain('Lyra has not written real findings for you yet.');
     expect(container.textContent!.indexOf('Example findings')).toBeLessThan(container.textContent!.indexOf(DEMO_FINDINGS[0]!.title));
     // Every example row carries the Example mark: the findings and their companies are made up.
     const rows = container.querySelectorAll('li button');
@@ -51,17 +52,22 @@ describe('Findings, as drawn', () => {
     const { container } = render(<FindingsFeed findings={[finding]} />);
     expect(screen.queryByText('Example findings')).toBeNull();
     expect(container.querySelector('[data-mark="example"]')).toBeNull();
-    expect(container.textContent).toContain('Built from your alerts.');
+    expect(container.textContent).toContain('Built from your alerts · How it works');
   });
 
-  it('draws a finding as a row: title, symbol, status word and score', () => {
+  it('draws a finding as a row: title, the name it is about and the status word, with the score one tap deeper', () => {
     render(<FindingCard finding={finding} onOpen={() => {}} />);
     const row = screen.getByRole('button');
     expect(row.textContent).toContain(finding.title);
-    expect(row.textContent).toContain(finding.symbol!);
+    expect(aboutWords(finding).startsWith(`${finding.symbol} · `)).toBe(true);
+    expect(row.textContent).toContain(aboutWords(finding));
     expect(row.textContent).toContain(STATE_WORD[finding.state]);
-    expect(row.textContent).toContain(String(finding.scores.total));
     expect(row.className).toContain('min-h-[60px]');
+    // explore-findings.html ends the row on its status: the score is in the opened finding.
+    expect(row.querySelector('.numeric')).toBeNull();
+    cleanup();
+    open(finding);
+    expect(screen.getByText('Total').parentElement?.textContent).toBe(`Total${finding.scores.total}`);
   });
 
   it('words every lifecycle status, and draws Review risk as Risk in caution', () => {
@@ -103,5 +109,38 @@ describe('Findings, as drawn', () => {
     const feed = render(<FindingsFeed />);
     const small = [...container.querySelectorAll('*'), ...feed.container.querySelectorAll('*')].filter((el) => /(^|\s)text-\[(9|10|10\.5|11)px\]/.test(el.getAttribute('class') ?? ''));
     expect(small.map((el) => el.textContent)).toEqual([]);
+  });
+});
+
+describe('Findings as explore-findings.html draws it', () => {
+  const live = DEMO_FINDINGS.map((f) => ({ ...f, id: `own-${f.id}` }));
+
+  it('says under the Example notice that these show the shape', () => {
+    render(<FindingsFeed />);
+    const notice = (screen.getByText('Example findings').closest('[role="status"]')!.textContent ?? '').replace(/\s+/g, ' ');
+    expect(notice).toContain('These show the shape.');
+  });
+
+  it('lists the findings in one card, with no group headings: a chip picks a group', () => {
+    const { container } = render(<FindingsFeed findings={live} />);
+    expect(container.querySelectorAll('ul').length).toBe(1);
+    expect(container.querySelectorAll('li button').length).toBe(live.length);
+    expect(screen.queryAllByRole('heading')).toEqual([]);
+  });
+
+  it('names each row by its ticker, company and theme, and leaves a bare theme key for the opened finding', () => {
+    const voice = DEMO_FINDINGS.find((f) => f.symbol === 'XVOX1')!;
+    expect(aboutWords(voice)).toBe('XVOX1 · Example Voice Systems · AI voice infrastructure');
+    const own = findingFromEvent({ id: 'e1', type: 'signal_alert', title: 'WDAY strong setup', body: 'b', symbol: 'WDAY', theme: 'space-economy', created_at: '2026-12-10T02:00:00Z', payload: { signal_score: 77 } });
+    expect(aboutWords(own)).toBe('WDAY');
+  });
+
+  it('ends on the source line: the reader own alerts, or examples written by hand', () => {
+    const { container } = render(<FindingsFeed />);
+    expect(container.textContent).toContain('Examples written by hand · How it works');
+    expect(container.textContent).not.toContain('Built from your alerts');
+    cleanup();
+    render(<FindingsFeed findings={live} />);
+    expect(screen.getByRole('link', { name: 'How it works' }).closest('p')?.textContent).toBe('Built from your alerts · How it works');
   });
 });

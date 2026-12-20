@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { communitySignupHref } from '@/lib/community';
 import { Action, ICON, ListCard, Notice, PlainRow, TextAction } from '@/components/ScreenKit';
+import { OfferCard } from '@/components/ScreenKitCards';
+import { TelegramLogo } from '@/components/TelegramLogo';
 import { ChoiceList, compactFieldClass, Sheet, StaticChips, SwitchRow } from '@/components/ScreenKitForms';
 import { loadNotifications, saveNotifications } from '@/lib/account';
 import { saveAlertPrefsOnDevice, type AlertPrefs } from '@/lib/alert-prefs';
@@ -325,15 +327,18 @@ export function PushNotificationSetup() {
         <div role="status" className="terminal-panel space-y-2 rounded-panel p-4">
           <h2 className="text-body font-semibold text-ink">Sign in to set up notifications.</h2>
           <p className="text-sub text-ink-2">{ACCOUNT_GETS_YOU}</p>
-          <Action wide href="/auth/login">Sign in</Action>
+          <Action wide quiet href="/auth/login">Sign in</Action>
         </div>
       )}
       {status === 'failed' && <Notice kind="trouble" headline="Your notification settings could not be loaded." lines={['Reload the page to try again.']} />}
       {ready && !connected && <TelegramConnect account={account} onPaired={paired} disabled={waiting} />}
-      {(status === 'signedOut' || (ready && !connected)) && (
-        <a href="/telegram#alerts" className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info underline underline-offset-4">
-          Set up Lyra on Telegram
-        </a>
+      {status === 'signedOut' && (
+        <OfferCard
+          icon={<TelegramLogo size={36} />}
+          title="Get Lyra on Telegram"
+          line="Alerts on your names, and a summary each morning"
+          action={{ label: 'Connect Telegram', href: '/telegram#alerts' }}
+        />
       )}
       {ready && account.briefingsOnly && (
         <TelegramTimes />
