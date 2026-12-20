@@ -1,0 +1,8 @@
+{
+  "title": "Solo's Updates says why its figures are a day behind",
+  "highlights": [
+    "When Yahoo Finance has not yet sent the newest session's closes for enough names, Solo's Updates names the missing day and the day it shows, and says Lyra asks again in a few minutes.",
+    "It no longer says a read is waiting to be checked: Solo works its figures out itself and has no writer."
+  ],
+  "bump": "patch"
+}
