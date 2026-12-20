@@ -132,12 +132,17 @@ export function daysSince(day: string, now: Date = new Date()): number {
   return Math.max(0, Math.floor((now.getTime() - then) / 86_400_000));
 }
 
+/** "3 Jun 2026" - a YYYY-MM-DD day in words, as the record's dates are shown. */
+export function dayWords(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return `${date} ${MONTHS[month - 1]} ${year}`;
+}
+
 /** "31 Jul 2026, 129 days ago" - how old a record is, in plain words. */
 export function dateWithAge(day: string, now: Date = new Date()): string {
-  const [year, month, date] = day.split('-').map(Number);
   const age = daysSince(day, now);
   const ago = age === 0 ? 'today' : age === 1 ? 'yesterday' : `${age} days ago`;
-  return `${date} ${MONTHS[month - 1]} ${year}, ${ago}`;
+  return `${dayWords(day)}, ${ago}`;
 }
 
 /**

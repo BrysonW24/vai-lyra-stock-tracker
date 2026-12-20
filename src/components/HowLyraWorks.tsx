@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import scoutSources from '@/lib/generated/scout-sources.json';
+import { MIN_SAMPLE_FOR_CONFIDENCE, WIN_THRESHOLD_PCT } from '@/lib/track-record';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { HOW_IT_WORKS_ANCHOR } from '@/lib/how-it-works-links';
 import { SCORE_BANDS_SENTENCE, STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
@@ -214,6 +215,7 @@ export function HowLyraWorks() {
         </Section>
 
         <Section
+          id={HOW_IT_WORKS_ANCHOR.trackRecord}
           icon={ShieldCheck}
           title="Why trust the ranking"
           second="Every score is checked later"
@@ -225,16 +227,21 @@ export function HowLyraWorks() {
                 - computed from the same candles that scored it, so it is reproducible.
               </p>
               <p>
-                The track record shows the measured win rate or says &quot;not yet measured&quot; - it
+                The track record shows the measured win rate or says &quot;Not measured yet&quot; - it
                 never shows a decorative number. The weights are only changed by a person, against those
                 measured outcomes. You are
                 never asked to trust the weights - you are shown whether they predicted reality.
               </p>
+              <p>One stock can give several signals as its score is re-read, so the counts overlap and are not that many separate trades.</p>
+              <p>A day is seven hourly bars, about one US trading day.</p>
             </>
           }
         >
-          <p>Every setup is checked after 1, 5, 20 and 60 days.</p>
-          <p>The track record shows the measured win rate, or says &quot;not yet measured&quot;.</p>
+          <p>Every setup is checked after 1, 5, 20 and 60 trading days, from its closing price.</p>
+          <p>A setup counts as a win when it closed more than {WIN_THRESHOLD_PCT}% above that price, Lyra&apos;s estimate for trading costs.</p>
+          <p>The track record shows the measured win rate, or says &quot;Not measured yet&quot;.</p>
+          <p>Under {MIN_SAMPLE_FOR_CONFIDENCE} results, it shows the count and no rate.</p>
+          <p>&quot;Measured since&quot; is the day of the first signal it counts.</p>
           <p>Only a person changes the weights.</p>
         </Section>
 
