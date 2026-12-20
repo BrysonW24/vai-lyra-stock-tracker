@@ -29,7 +29,7 @@ export default function HelpersPage() {
           <NameRow key={tool} name={neverGivenWords(tool)} />
         ))}
       </ListCard>
-      <CardSource />
+      <CardSource href="/transparency" />
     </CardPage>
   );
 }

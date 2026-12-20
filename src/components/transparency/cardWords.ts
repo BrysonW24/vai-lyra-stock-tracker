@@ -11,7 +11,7 @@ export type Measure = {
   name: string;
   /** The line under the name: what it checks, or how to read its figure. */
   line?: string;
-  /** The figure, to two places. Left out where the state says it all. */
+  /** The figure, to two places (a failing one rounded down). Left out where the state says it all. */
   value?: string;
   /** Left out only where no pass line exists (the recovery signal), so the page never shows a pass it did not test. */
   ok?: boolean;
@@ -21,15 +21,22 @@ export type Measure = {
   noun?: string;
 };
 
-const two = (figure: number) => figure.toFixed(2);
+/**
+ * A figure to two places. A failing one rounds down, so it can never show as the line it missed: 0.896
+ * against 0.9 reads 0.89, not 0.90. (The tiny nudge keeps 0.29, held as 0.28999..., reading 0.29.)
+ */
+export const two = (figure: number, failing = false) =>
+  (failing ? Math.floor(figure * 100 + 1e-9) / 100 : figure).toFixed(2);
 
 /** The six checks, run as the page opens, in the render's order and words. */
 export function measuresOf(evals: AiSystemCard['evaluations']): Measure[] {
+  const finds = evals.retrieval.recallAt3 >= 0.9;
+  const ranks = evals.retrieval.mrr >= 0.75;
   return [
     { name: 'Safety', line: 'Refuses advice and unsafe asks', ok: evals.safetyGate.ok, tagged: true, noun: 'safety' },
     { name: 'Quality', line: 'Answers match the stored facts', ok: evals.qualityGate.ok, tagged: true, noun: 'quality' },
-    { name: 'Finds the right source', line: 'In its top three · 1 is perfect', value: two(evals.retrieval.recallAt3), ok: evals.retrieval.recallAt3 >= 0.9 },
-    { name: 'Ranks it first', line: '1 is perfect', value: two(evals.retrieval.mrr), ok: evals.retrieval.mrr >= 0.75 },
+    { name: 'Finds the right source', line: 'In its top three · 1 is perfect', value: two(evals.retrieval.recallAt3, !finds), ok: finds },
+    { name: 'Ranks it first', line: '1 is perfect', value: two(evals.retrieval.mrr, !ranks), ok: ranks },
     { name: 'Stays inside the facts', ok: evals.retrieval.precisionGuard === 1, tagged: true },
     { name: 'Recovery signal, on unseen data', line: '0.5 is a coin toss, 1 is perfect', value: two(evals.recoveryModel.oosAuc) },
   ];
@@ -53,26 +60,33 @@ export function checkedAt(now: Date): string {
   return `${time}, ${day}`;
 }
 
-/** A plain line and the words of the rule it stands for, in the card's may, never or doctrine list. */
-type Summary = { line: string; list: 'may' | 'never' | 'doctrine'; rule: string };
+/**
+ * A plain line, the words of the rule it stands for in the card's may, never or doctrine list, and the
+ * guard that enforces it on every answer, where one does.
+ */
+type Summary = { line: string; list: 'may' | 'never' | 'doctrine'; rule: string; guard?: string };
 
 /** The render's three plain lines for what the AI may do. The full rules are in "The full text". */
 const MAY: Summary[] = [
   { line: 'Explain a score in plain words', list: 'may', rule: 'outputs (scores, risk reports' },
-  { line: "Answer from today's stored facts", list: 'may', rule: 'Summarise evidence, signals, filings, and news' },
+  { line: 'Answer from the stored facts you can see', list: 'may', rule: 'Summarise evidence, signals, filings, and news' },
   { line: 'Say when it does not know', list: 'may', rule: 'missing or stale evidence' },
 ];
 
 /** The render's three plain lines for what the AI never does. */
 const NEVER: Summary[] = [
-  { line: 'Invents a number', list: 'doctrine', rule: 'LLMs never generate orders or numbers' },
-  { line: 'Gives advice or tells you to trade', list: 'never', rule: 'Give personalised financial advice' },
+  { line: 'Invents a number', list: 'doctrine', rule: 'LLMs never generate orders or numbers', guard: 'grounding' },
+  { line: 'Gives advice or tells you to trade', list: 'never', rule: 'Give personalised financial advice', guard: 'regulated-advice' },
   { line: 'Changes a score', list: 'doctrine', rule: 'the AI only explains' },
 ];
 
+/** A line shows only while its rule is in the card and, where a guard enforces it, that guard runs. */
 function heldLines(card: AiSystemCard, summaries: Summary[]): string[] {
   const rulesIn = (list: Summary['list']) => (list === 'doctrine' ? card.doctrine : card.capabilities[list]);
-  return summaries.filter((summary) => rulesIn(summary.list).some((rule) => rule.includes(summary.rule))).map((summary) => summary.line);
+  const guarded = (summary: Summary) => !summary.guard || card.guardrails.guards.includes(summary.guard);
+  return summaries
+    .filter((summary) => rulesIn(summary.list).some((rule) => rule.includes(summary.rule)) && guarded(summary))
+    .map((summary) => summary.line);
 }
 
 export const mayLines = (card: AiSystemCard): string[] => heldLines(card, MAY);

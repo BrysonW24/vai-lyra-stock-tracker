@@ -69,7 +69,7 @@ export default function TransparencyPage() {
         <LinkRow name="For machines" second="/api/ai/system-card" href="/api/ai/system-card" plain />
       </ListCard>
 
-      <CardSource />
+      <CardSource href="/support" />
     </CardPage>
   );
 }

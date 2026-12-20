@@ -24,9 +24,12 @@ export function CardPage({ title, sub, backHref, children }: { title: string; su
   );
 }
 
-/** The render's source line, on every page of the card. */
-export function CardSource() {
-  return <SourceLine source="Built from the code, so it cannot drift" />;
+/**
+ * The render's source line, on every page of the card. "How it works" goes to Support from the front
+ * page, which anyone can read, and back to the card's front from the two inner pages (ruling 21 Dec).
+ */
+export function CardSource({ href }: { href: '/support' | '/transparency' }) {
+  return <SourceLine source="Built from the code, so it cannot drift" href={href} />;
 }
 
 function StateTag({ ok }: { ok: boolean }) {

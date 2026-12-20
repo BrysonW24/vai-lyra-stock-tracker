@@ -26,7 +26,7 @@ export default function MeasuresPage() {
           <MeasureRow key={measure.name} measure={measure} />
         ))}
       </ListCard>
-      <CardSource />
+      <CardSource href="/transparency" />
     </CardPage>
   );
 }

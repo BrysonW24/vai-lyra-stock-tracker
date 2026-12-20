@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { AI_AGENT_NAMES, AI_MAY, AI_NEVER, ALL_AI_TOOLS, FORBIDDEN_TOOLS } from '@/lib/ai/policy';
 import { buildAiSystemCard } from '@/lib/ai/system-card';
-import { helperName, mayLines, neverGivenWords, neverLines, toolWords } from '@/components/transparency/cardWords';
+import { helperName, mayLines, measuresOf, neverGivenWords, neverLines, toolWords, two } from '@/components/transparency/cardWords';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...props }: { href: string; children: ReactNode }) => <a href={href} {...props}>{children}</a> }));
 
@@ -36,7 +36,7 @@ describe('/transparency, the front page', () => {
     expect(within(checks).getByRole('link', { name: 'All six measures' }).getAttribute('href')).toBe('/transparency/measures');
 
     const may = screen.getByRole('region', { name: 'The AI may' });
-    expect(rowsOf(may).map((row) => row[0])).toEqual(['Explain a score in plain words', "Answer from today's stored facts", 'Say when it does not know']);
+    expect(rowsOf(may).map((row) => row[0])).toEqual(['Explain a score in plain words', 'Answer from the stored facts you can see', 'Say when it does not know']);
     expect(may.querySelector('li > span')?.className).toContain('bg-positive-tint');
     const never = screen.getByRole('region', { name: 'The AI never' });
     expect(rowsOf(never).map((row) => row[0])).toEqual(['Invents a number', 'Gives advice or tells you to trade', 'Changes a score']);
@@ -57,7 +57,8 @@ describe('/transparency, the front page', () => {
     for (const rule of [...AI_MAY, ...AI_NEVER]) expect(full).toContain(rule);
 
     expect(container.textContent).toContain('Built from the code, so it cannot drift');
-    expect(screen.getByRole('link', { name: 'How it works' })).toBeTruthy();
+    // How it works goes to Support from the front page, which anyone can read (ruling 21 Dec).
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/support');
     // The render's rows: 52px, names 16px. No old headings.
     expect(within(checks).getByText('Safety').className).toContain('text-[16px]');
     expect(container.textContent).not.toMatch(/Guard set v\d+ Limits|How Lyra checks answers|Research tooling/);
@@ -69,6 +70,16 @@ describe('/transparency, the front page', () => {
     expect(neverLines(card)).toHaveLength(3);
     const withoutAdvice = { ...card, capabilities: { ...card.capabilities, never: card.capabilities.never.filter((rule) => !rule.startsWith('Give personalised')) } };
     expect(neverLines(withoutAdvice)).not.toContain('Gives advice or tells you to trade');
+  });
+
+  it('ties the two never lines a guard enforces to that guard as well as their rule', () => {
+    const card = buildAiSystemCard();
+    const without = (guard: string) => ({ ...card, guardrails: { ...card.guardrails, guards: card.guardrails.guards.filter((id) => id !== guard) } });
+    expect(card.guardrails.guards).toEqual(expect.arrayContaining(['grounding', 'regulated-advice']));
+    expect(neverLines(without('grounding'))).toEqual(['Gives advice or tells you to trade', 'Changes a score']);
+    expect(neverLines(without('regulated-advice'))).toEqual(['Invents a number', 'Changes a score']);
+    // A guard with no line of its own takes none away.
+    expect(neverLines(without('pii-exposure'))).toHaveLength(3);
   });
 });
 
@@ -88,6 +99,21 @@ describe('/transparency/measures', () => {
     expect(rows[4]).toEqual(['Stays inside the facts', 'Passing']);
     expect(rows[5]?.[1]).toBe('0.5 is a coin toss, 1 is perfect');
     expect(rows[5]?.[2]).toMatch(/^\d\.\d{2}$/);
+    // Back to the card's front from an inner page (ruling 21 Dec).
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/transparency');
+  });
+
+  it('rounds a failing figure down, so it never shows as the line it missed', () => {
+    const evals = buildAiSystemCard().evaluations;
+    const at = (recallAt3: number, mrr: number) => measuresOf({ ...evals, retrieval: { ...evals.retrieval, recallAt3, mrr } });
+    const [, , finds, ranks] = at(0.896, 0.746);
+    expect([finds.value, finds.ok]).toEqual(['0.89', false]);
+    expect([ranks.value, ranks.ok]).toEqual(['0.74', false]);
+    // A passing figure keeps ordinary rounding, and a held-in-binary figure keeps its own two places.
+    const [, , passes] = at(0.904, 0.8);
+    expect([passes.value, passes.ok]).toEqual(['0.90', true]);
+    expect(two(0.29, true)).toBe('0.29');
+    expect(two(0.899999, true)).toBe('0.89');
   });
 
   it('says Failing on a measure below its line, never a bare figure', async () => {
@@ -116,6 +142,7 @@ describe('/transparency/helpers', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What each helper can use');
     expect(container.textContent).toContain('Each gets only what its job needs');
     expect(screen.getByRole('link', { name: /Back/ }).getAttribute('href')).toBe('/transparency');
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/transparency');
     const titles = Array.from(container.querySelectorAll('section > h2')).map((h) => h.textContent);
     expect(titles).toEqual([...AI_AGENT_NAMES.map(helperName), 'Never given to any helper']);
     expect(rowsOf(screen.getByRole('region', { name: 'Ask' })).map((row) => row[0])).toContain('Read your book');
