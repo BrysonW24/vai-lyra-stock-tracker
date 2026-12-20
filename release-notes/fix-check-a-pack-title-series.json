@@ -1,7 +1,0 @@
-{
-  "title": "Chart Pack: say where Lyra's line is not the one the RBA's chart title names",
-  "highlights": [
-    "Five Chart Pack charts now carry a one-line note, for example that the cash rate chart draws the monthly average rather than the target itself."
-  ],
-  "bump": "patch"
-}
