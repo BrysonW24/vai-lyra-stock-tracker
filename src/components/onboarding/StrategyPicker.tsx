@@ -58,7 +58,7 @@ const PLAIN_SUMMARY: Record<string, string> = {
   'Breakout Watch': 'A stock coiling quietly near a key level that could break out soon.',
   'Overextended Risk': 'A stock that has run too hot and may be due for a pullback - a caution flag.',
   'High score, flat momentum': 'Scores well, but its momentum has gone flat for now.',
-  'High Hype, Low Confirmation': 'Lots of buzz, but the numbers do not back it up yet - be patient.',
+  'High Hype, Low Confirmation': 'High score, but trend and volume do not back it yet.',
 };
 
 const SUITABILITY: Record<string, { label: string; cls: string }> = {
@@ -535,7 +535,7 @@ const MATCH_LINES: Record<string, string> = {
   'Breakout Watch': 'A share moving in a narrow range near a key level.',
   'Overextended Risk': 'A caution flag for a share that rose unusually fast.',
   'High score, flat momentum': 'A high score with RSI barely moving.',
-  'High Hype, Low Confirmation': 'Lots of buzz, with little support from the numbers.',
+  'High Hype, Low Confirmation': 'High score, but trend and volume do not back it yet.',
 };
 
 /** All seven as the render's list draws them: an icon and a short line. Keyed by id: names are copy. */
@@ -548,7 +548,7 @@ const SET_ROW: Record<string, { line: string; icon: LucideIcon }> = {
   // The render draws "Earnings Caution, strong but earnings are near" with a calendar. Lyra has no
   // earnings dates for these names (renamed 17 Dec), so the line and icon say what the rules check.
   'earnings-caution': { line: 'Scores well, but momentum is flat', icon: Gauge },
-  'high-hype-low-confirmation': { line: 'Buzz the numbers do not back yet', icon: FlaskConical },
+  'high-hype-low-confirmation': { line: 'High score, but trend and volume do not back it yet', icon: FlaskConical },
 };
 
 const ROW = 'flex min-h-[56px] items-center gap-[12px] px-[16px]';

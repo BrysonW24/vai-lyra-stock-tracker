@@ -112,7 +112,7 @@ describe('All seven', () => {
       ['Breakout Watch', 'Coiling near a key level'],
       ['Overextended Risk', 'Run too hot: a caution flag'],
       ['High score, flat momentum', 'Scores well, but momentum is flat'],
-      ['High Hype, Low Confirmation', 'Buzz the numbers do not back yet'],
+      ['High Hype, Low Confirmation', 'High score, but trend and volume do not back it yet'],
     ]);
     expect(icons()).toEqual(['lucide-trending-up', 'lucide-zap', 'lucide-waves', 'lucide-target', 'lucide-shield', 'lucide-gauge', 'lucide-flask-conical']);
     const list = within(document.querySelector('ul')!);

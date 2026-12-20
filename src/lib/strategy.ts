@@ -223,7 +223,7 @@ export const PRESET_STRATEGIES: Strategy[] = [
   {
     id: 'high-hype-low-confirmation',
     name: 'High Hype, Low Confirmation',
-    description: 'High score but weak technical confirmation; wait for rhythm alignment.',
+    description: 'High score, but trend and volume do not back it yet.',
     rules: [
       { field: 'score', operator: 'gte', value: 75 },
       { field: 'histDelta', operator: 'lte', value: 0.01 },
