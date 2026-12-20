@@ -71,7 +71,10 @@ describe('the schedule, signed out (V4-073)', () => {
     expect(within(notice).getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
     const morning = screen.getByLabelText('Morning');
     expect(notice.compareDocumentPosition(morning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText('Nothing is saved while you are signed out.')).toBeTruthy();
+    // The notice says it once; the line above Save does not say it again.
+    expect(screen.getAllByText(/Nothing (on this page )?is saved while you are signed out/)).toHaveLength(1);
+    // A guest is sent nothing, so the page does not say summaries still arrive.
+    expect(screen.queryByText(/Scheduled summaries still arrive/)).toBeNull();
   });
 
   it('switches every control off, the save button included', async () => {
