@@ -48,6 +48,8 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   day or section name above a card.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
+  The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
+  ("How alerts work", "How the score works", "AI system card" to /transparency).
 
 Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 
@@ -98,7 +100,9 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - Source line: parts joined by a middle dot, no full stops, the link last. The words are fixed:
   "Research, not advice" and "How it works". Every page with figures has one.
 - Sample data: one mark, the amber "Sample" tag beside the page title.
-- `EmptyState`: icon tile, one line, one button. No headline above it.
+- `EmptyState`: icon tile, one line, one button. No headline above it. With an icon it is the renders'
+  .empty with a tile: a 36px tile, the line at 16px semibold, an optional `second` at 12px ink-3
+  (raised to 14px on a phone by the reading floor, as the source line is), the button, an optional link.
 - A right or wrong answer in a lesson is a notice: blue with "Right" first, amber with "Not quite"
   first, then the reason on its own line. Not green or red.
 - A bell, or add and remove, on a row is a quiet icon button at the row's right edge.
@@ -205,6 +209,21 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   buttons; a tap shows that answer's why and tags the right one "Yes", even after a wrong tap; no
   score). `WinCard` ends a lesson: an 84px green medal that pops in once (still under reduced
   motion), "Lesson done", one line, then the track ("Managing emotions · 3 of 5") over its bar.
+- Learn home and a track (20 Dec, learn-home.html): `PlainRow progress` draws the share done (0 to 1)
+  as an 8px round bar in the well under the second line, which says it in words ("2 of 5 lessons"),
+  so the bar is not read out. `PlainRow tag` ends a row in a `Tag` in place of the arrow ("Done"
+  `good`, "Next" `info`). `PlainRow number` puts a lesson's number in a 36px round tile, bold 14px,
+  in place of the icon tile (the row is then 52px with a 16px name). `LessonJourney` is the Today
+  card's picture: one node per lesson along a drawn line, a green tick for done, the next lesson blue
+  with its number and a gentle pulse and named beside it, the rest white with their number. It moves
+  only under `motion-safe`, so reduced motion shows the still frame, and it reads as words ("two
+  lessons done, lesson three is next, two to come").
+- Pages outside the app shell (legal-page.html, support.html, transparency, onboarding): `BrandBar`
+  is the 32px mark and a plain "Lyra" at 16px bold in ink, 10px by 16px inside, a line under it.
+  Not `BrandLogo showWordmark`: its gradient word is a second gradient on the screen. Pass
+  `href={null}` where leaving would lose the reader's place. `PageHeader backFallback="/welcome"`
+  goes back when the page before is a Lyra page and to the given page when it is not (opened from a
+  message, another site or a new tab); `useBackOr` is the same for a Back outside the header.
 - Setup's `StepHeader` (onboarding.html): back, a 6px bar with "1 of 8" under it, a quiet Skip. The
   page gives it its 10px 16px space. Setup's answers are `ChoiceList mark="pick"` in a card.
 - `ListCard title="Your book"` draws a card's own title inside it, 16px at weight 650, 12px above and

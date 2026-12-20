@@ -40,7 +40,10 @@ const shortControls = (root: ParentNode) =>
 
 describe('the economy report', () => {
   it('draws its figures, sources and verdicts at 12px or more; source-list release links 28px with a mouse, every other outside link 44px at every width', () => {
-    const { container } = render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
+    render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
+    // The sources list and the verdict sit in a figure's detail, which the drawer draws outside the report.
+    fireEvent.click(screen.getByRole('button', { name: /^Inflation / }));
+    const container = document.body;
     for (const summary of Array.from(container.querySelectorAll('summary'))) fireEvent.click(summary);
     const links = Array.from(container.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]'));
     // The compact release links in the sources list (shrink-0, ink-2) were 28px with a mouse before, so

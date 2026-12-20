@@ -208,6 +208,25 @@ describe('the empty screen', () => {
     expect(more.querySelector('[aria-pressed]')).toBeNull();
   });
 
+  it('makes Sign in 44px to tap without moving the line (walk 20 Dec: 14px)', async () => {
+    boot([], { authenticated: false });
+    render(<ChatWidget open onClose={() => {}} />);
+    const line = await screen.findByText('Sign in to ask about your own holdings.', { exact: false });
+    const link = line.querySelector('a')!;
+    expect(link.textContent).toBe('Sign in');
+    expect(link.className).toContain('py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)]');
+    expect(link.className).toContain('inline-block');
+  });
+
+  it('ends the source line with How it works, on the same line, as ask.html draws it', async () => {
+    boot([], { authenticated: false });
+    render(<ChatWidget open onClose={() => {}} />);
+    const link = (await screen.findAllByText('How it works')).pop()!;
+    const line = link.parentElement!;
+    expect(line.textContent).toMatch(/^Answers come from today's scan(?: and your book)?\. Research, not advice\. How it works$/);
+    expect(link.className).toContain('py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)]');
+  });
+
   it('gives Include my book its own row under the starters, off to begin with', async () => {
     hoisted.accounts = false;
     boot([], { authenticated: false });

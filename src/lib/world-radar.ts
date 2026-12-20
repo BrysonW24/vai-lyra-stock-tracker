@@ -15,6 +15,7 @@ import nodesData from '@/lib/generated/supply-chain-nodes.json';
 import companiesData from '@/lib/generated/theme-companies.json';
 import eventsData from '@/lib/generated/capital-events.json';
 import investorsData from '@/lib/generated/investors.json';
+import { writtenDay } from '@/lib/local-day';
 
 /* ------------------------------------------------------------------ types */
 
@@ -505,6 +506,37 @@ export function bucketSmallCaps(scored: ScoredCompany[]): SmallCapBucket[] {
 }
 
 /* ------------------------------------------------------------- ui helpers */
+
+/** A capital event's kind in plain words, with the word that joins it to the company the money went to. */
+const EVENT_WORDS: Record<string, [string, string?]> = {
+  capex: ['capital spending'],
+  contract: ['contract', 'with'],
+  grant: ['grant', 'to'],
+  ppa: ['power purchase agreement', 'with'],
+  offtake: ['supply deal', 'with'],
+  ma: ['acquisition', 'of'],
+  investment: ['investment', 'in'],
+  expansion: ['expansion'],
+  partnership: ['partnership', 'with'],
+  funding: ['funding', 'for'],
+  'government-program': ['government programme', 'for'],
+};
+
+/**
+ * What happened, in a few plain words, as a news row's title: "contract with Redwire". Who put the money
+ * in is the row's second line, so a company spending on itself is not named twice. The amount, when the
+ * event has one, goes before these words.
+ */
+export function capitalEventWords(event: CapitalEvent): string {
+  const [word, joiner] = EVENT_WORDS[event.type] ?? [event.type.replace(/-/g, ' ')];
+  const to = event.beneficiary && event.beneficiary !== event.actor ? event.beneficiary : undefined;
+  return joiner && to ? `${word} ${joiner} ${to}` : word;
+}
+
+/** Where an event was read, with a date inside it written as a day ("press release (15 Jun 2026)"), not 2026-06-15. */
+export function capitalEventSource(event: CapitalEvent): string {
+  return event.sourceName.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (iso) => writtenDay(iso));
+}
 
 export const MATURITY_TONE: Record<ThemeMaturity, string> = {
   early: 'border-[#2a4a7a] bg-[#0f1a2c] text-[#7fb0ff]',
