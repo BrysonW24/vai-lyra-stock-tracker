@@ -126,3 +126,22 @@ describe('sign in', () => {
     expect(plainAuthError('Email not confirmed', 'login')).toMatch(/Confirm your email first/);
   });
 });
+
+describe('as the renders draw it (auth-sign-in.html, auth-sign-up.html)', () => {
+  it.each([
+    ['login', 'Sign in', 'Create an account'],
+    ['signup', 'Create your account', 'I have an account'],
+  ] as const)('%s: back and the mark in a row, the name on its own line at 34px, both buttons 52px', (mode, title, other) => {
+    render(<AuthForm mode={mode} />);
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.textContent).toBe(title);
+    expect(heading.className).toContain('text-figure');
+    // The back arrow sits in the row above the name, not beside it.
+    const back = screen.getByRole('link', { name: 'Back' });
+    expect(back.getAttribute('href')).toBe('/welcome');
+    expect(back.parentElement!.contains(heading)).toBe(false);
+    const main = document.querySelector('button[type="submit"]')!;
+    expect(main.className).toContain('min-h-[52px]');
+    expect(screen.getByRole('link', { name: other }).className).toContain('min-h-[52px]');
+  });
+});

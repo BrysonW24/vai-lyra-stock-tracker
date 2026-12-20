@@ -111,4 +111,19 @@ describe('/support', () => {
     const others = screen.getByRole('navigation', { name: 'Other pages' });
     expect(within(others).getAllByRole('link').map((a) => a.textContent)).toEqual(['Privacy Policy', 'Terms of Service', 'Disclaimer']);
   });
+
+  it('answers "Do I need an account?" with everything an account adds, not syncing alone', async () => {
+    const { default: SupportPage } = await import('@/app/support/page');
+    const { container } = render(<SupportPage />);
+    const question = Array.from(container.querySelectorAll('details')).find((d) => d.querySelector('summary')?.textContent === 'Do I need an account?');
+    expect(question).toBeTruthy();
+    const lines = Array.from(question!.querySelectorAll('p > span')).map((line) => line.textContent);
+    // The screens that need an account say so: alerts (Watchlist, Portfolio), Telegram (Solo's
+    // account offer) and the trading profile (How you trade). The answer names each one.
+    expect(lines).toEqual([
+      'No. Lyra runs without one.',
+      'Creating an account adds alerts on your names, Telegram, your trading profile and syncing across devices.',
+    ]);
+    expect(question!.textContent).not.toMatch(/\bonly\b/);
+  });
 });
