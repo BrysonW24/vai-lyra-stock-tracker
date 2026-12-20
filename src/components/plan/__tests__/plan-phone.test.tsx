@@ -7,6 +7,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TradePlanCard, type PlanSymbolContext } from '@/components/plan/TradePlanCard';
+import { HowLyraWorks } from '@/components/HowLyraWorks';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
@@ -34,14 +35,25 @@ const picked = () => [screen.getByRole('button', { name: /Change ticker/ }).quer
 const groupNames = () => Array.from(document.querySelectorAll('[aria-label="Your names"] button b'), (entry) => entry.textContent);
 const otherNames = () => Array.from(document.querySelectorAll('[aria-label="Other names Lyra scans"] button b'), (entry) => entry.textContent);
 const valueOf = (label: string) => screen.getByText(label).parentElement?.lastElementChild?.textContent;
+/** As drawn: "Other names Lyra scans" is one row that opens the rest one tap deeper. */
+const restRow = () => screen.getByRole('link', { name: /^Other names Lyra scans/ });
+const average = () => screen.getByRole('link', { name: /^Average result per trade/ });
+const stopAt = (value: string) => fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value } });
 
 describe('the symbol list', () => {
-  it('puts the names the reader holds or watches first, in an account', () => {
+  it('puts the names the reader holds or watches first, in an account, and the rest one tap deeper', () => {
     card({ mine: ['NVDA', 'AMD'] });
     expect(groupNames()).toEqual(['AMD', 'NVDA']);
-    expect(otherNames()).toEqual(['ADBE']);
+    expect(restRow().getAttribute('href')).toBe('/plan?names=all');
+    expect(restRow().textContent).toContain('1 name');
     pick('AMD');
     expect(picked()).toEqual(['AMD', '160']);
+    cleanup();
+    card({ mine: ['NVDA', 'AMD'], allNames: true });
+    expect(groupNames()).toEqual([]);
+    expect(otherNames()).toEqual(['ADBE']);
+    pick('ADBE');
+    expect(picked()).toEqual(['ADBE', '420']);
   });
 
   it('reads the reader\'s own names from this browser in Solo, and says which of them Lyra does not scan', () => {
@@ -49,10 +61,13 @@ describe('the symbol list', () => {
     window.localStorage.setItem('lyra.watchlist.items', JSON.stringify([{ symbol: 'CBA.AX' }, { symbol: 'NVDA' }]));
     card({ soloMode: true });
     expect(groupNames()).toEqual(['NVDA']);
-    expect(otherNames()).toEqual(['ADBE', 'AMD']);
+    expect(restRow().textContent).toContain('2 names');
     expect(document.querySelector('[data-not-scanned]')?.textContent).toBe('BHP.AX, CBA.AX are not in this list: Lyra does not scan them. Type one in the box above to plan from your own entry price.');
     pick('NVDA');
     expect(picked()).toEqual(['NVDA', '200']);
+    cleanup();
+    card({ soloMode: true, allNames: true });
+    expect(otherNames()).toEqual(['ADBE', 'AMD']);
   });
 
   it('stays one plain list when the reader has no names yet', () => {
@@ -74,17 +89,27 @@ describe('the symbol list', () => {
 });
 
 describe('the plan, in plain words', () => {
-  it('opens the Capital question when cash is missing', () => {
+  it('opens the Capital question when cash is missing, and says the account is an example', () => {
     card({ hasCapitalOnFile: false });
-    expect(screen.getByRole('link', { name: 'guided setup' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
+    pick();
+    expect(screen.getByText('Add your cash to size against it.')).toBeTruthy();
+    expect(screen.getByText('Lyra is using an example $10,000.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Your money, in setup' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
   });
 
-  it('explains stop, target, risk % and max pos % under the boxes', () => {
+  it('explains stop, target, risk % and most in one name behind How it works', () => {
     card();
     pick();
-    fireEvent.click(screen.getByText('How it works'));
-    expect(screen.getByText(/Stop is the price below your entry where this plan ends at a loss\. Target is the price above it where the plan ends at a gain\./)).toBeTruthy();
-    expect(screen.getByText(/Risk % is the share of the account you would lose if the stop is hit\. Max pos % is the most of the account one position may take\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works#plan');
+    cleanup();
+    render(<HowLyraWorks />);
+    const words = document.getElementById('plan')?.textContent ?? '';
+    for (const line of [
+      'Stop is the price below your entry where the plan ends at a loss.',
+      'Target is the price above it where the plan ends at a gain.',
+      'At risk if the stop is hit is the share of the account you would lose.',
+      'Most in one name is the most of the account one position may take.',
+    ]) expect(words).toContain(line);
   });
 
   it('says what to add where a figure needs a stop or a target, not a dash', () => {
@@ -98,13 +123,18 @@ describe('the plan, in plain words', () => {
     fireEvent.change(screen.getByLabelText(/^Hope to sell at/), { target: { value: '460' } });
     expect(valueOf('If the stop is hit')).toMatch(/^-\$/);
     expect(valueOf('Reward to risk')).toBe('2 to 1');
+    // One decimal, as drawn: $42.40 of reward on $20 of risk is 2.12, shown "2.1 to 1".
+    fireEvent.change(screen.getByLabelText(/^Hope to sell at/), { target: { value: '462.4' } });
+    expect(valueOf('Reward to risk')).toBe('2.1 to 1');
   });
 
   it('writes the size out in words and names the copy button for what it copies', () => {
     card();
     pick();
-    fireEvent.click(screen.getByText('More'));
-    expect(valueOf('Size')).toMatch(/^\d+ shares? = \$[\d,.]+ \([\d.]+% of account\)$/);
+    // 20% of $10,000 at $420 a share: 4 whole shares, $1,680 of the account.
+    expect(screen.getByText('Example size')).toBeTruthy();
+    expect(screen.getByText('4 shares')).toBeTruthy();
+    expect(screen.getByText('$1,680.00 of your $10,000')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy these numbers' })).toBeTruthy();
   });
 });
@@ -128,15 +158,19 @@ describe('figures that agree with the page (20 Dec walk)', () => {
       card({ symbols: [read, ...names('illustrative').filter((name) => name.symbol !== 'NVDA')] });
       pick('NVDA');
       const line = screen.getByRole('button', { name: /Change ticker/ }).textContent ?? '';
-      expect(line).toContain('close, Fri 18 Dec');
+      expect(line).toContain('last close');
       expect(line).not.toMatch(/Sun|stale/);
+      // As drawn, the day is in the source line: Friday's close, never the Sunday it was read.
+      expect(screen.getByText(/^Prices: Yahoo Finance/).textContent).toMatch(/^Prices: Yahoo Finance, Fri close · /);
+      expect(document.body.textContent).not.toMatch(/Sun/);
     } finally {
       vi.useRealTimers();
     }
   });
 
   it('says the over-invested warning counts what is already held, not this plan alone', () => {
-    card({ openPositionsValue: 9000 });
+    // A $10,000 account: $1,000 cash and $9,000 already held.
+    card({ heldValue: 9000 });
     pick();
     fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '380' } });
     // 2 shares at $420 is 8.4% of $10,000; with $9,000 already held the book passes 80%.
@@ -145,21 +179,79 @@ describe('figures that agree with the page (20 Dec walk)', () => {
   });
 });
 
+// 20 Dec ruling: the account is the whole account, cash plus holdings; the example counts only this plan.
+describe('the account size', () => {
+  const summary = (capital: Record<string, unknown>) =>
+    window.localStorage.setItem('lyra.onboarding.summary', JSON.stringify({ onboarded: true, tradedBefore: 'yes', portfolioCount: 1, watchlistCount: 0, capital }));
+  const limits = () => screen.getByRole('button', { name: /^Your limits/ }).textContent ?? '';
+  // NVDA is held, so it leads the list; ADBE is reached by typing it.
+  const typeAdbe = () => {
+    fireEvent.change(screen.getByLabelText('Ticker or company'), { target: { value: 'adbe' } });
+    pick('ADBE');
+  };
+
+  it('in Solo, is the cash saved here plus the holdings kept here, at the scan close', () => {
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'NVDA', quantity: 10, averageBuyPrice: 150 }]));
+    summary({ cashAvailable: 1000, baseCurrency: 'USD' });
+    card({ soloMode: true, hasCapitalOnFile: false, defaultAccountSize: 5000, defaultMaxPositionPct: 100 });
+    typeAdbe();
+    // $1,000 cash and 10 NVDA at the $200 close.
+    expect(limits()).toContain('$3,000 account');
+    expect(screen.queryByText('Add your cash to size against it.')).toBeNull();
+    // Only the $1,000 cash buys: 2 shares at $420, never the 7 the whole account would allow.
+    expect(screen.getByText('2 shares')).toBeTruthy();
+  });
+
+  it('in Solo, keeps the example and says to set the currency when cash is saved without one', () => {
+    // 30 NVDA at the $200 close is $6,000, more than the $5,000 example.
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'NVDA', quantity: 30, averageBuyPrice: 150 }]));
+    summary({ cashAvailable: 1000 });
+    card({ soloMode: true, hasCapitalOnFile: false, defaultAccountSize: 5000 });
+    typeAdbe();
+    expect(screen.getByText('Set your currency to size against your cash.')).toBeTruthy();
+    expect(limits()).toContain('$5,000 example account');
+    // 20% of the $5,000 example at $420 is 2 shares: the $6,000 held here is not set against it.
+    expect(screen.getByText('2 shares')).toBeTruthy();
+  });
+
+  it('says the example is an example in the account box', () => {
+    card({ hasCapitalOnFile: false });
+    pick();
+    fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
+    expect(screen.getByLabelText(/^Account size/).getAttribute('aria-describedby')).toBeTruthy();
+    expect(screen.getByText('An example until your cash is in setup.')).toBeTruthy();
+  });
+
+  it('refuses an account smaller than what is already held', () => {
+    card({ heldValue: 9000 });
+    pick();
+    fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
+    const box = screen.getByLabelText(/^Account size/);
+    fireEvent.change(box, { target: { value: '8000' } });
+    expect(box.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Enter at least $9,000.00, what you already hold.')).toBeTruthy();
+    fireEvent.change(box, { target: { value: '9000' } });
+    expect(box.getAttribute('aria-invalid')).toBeNull();
+  });
+});
+
 describe('expected return', () => {
   it('prints no figure from a placeholder basis, and points to the measured record', () => {
     card();
     pick();
+    stopAt('400');
     fireEvent.click(screen.getByText('More'));
-    expect(valueOf('Average result per trade')).toBe('Not enough history yet');
+    expect(average().textContent).toBe('Average result per tradeMeasured from past signalsNot measured yet');
     expect(document.body.textContent).not.toMatch(/% gross/);
-    expect(screen.getByRole('link', { name: 'See how past signals turned out' }).getAttribute('href')).toBe('/track-record');
+    expect(average().getAttribute('href')).toBe('/track-record');
   });
 
   it('still prints it when the basis is measured', () => {
     card({ symbols: names('measured') });
     pick();
+    stopAt('400');
     fireEvent.click(screen.getByText('More'));
-    expect(valueOf('Average result per trade')).toMatch(/% gross · .*% net$/);
+    expect(average().textContent).toMatch(/% gross · .*% net$/);
   });
 });
 
@@ -204,21 +296,20 @@ describe('trade plan text on a phone', () => {
     card();
     pick();
     fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
-    for (const label of [
-      /Price you would buy at \(USD\)/,
-      /Get out at \(stop\)/,
-      /Hope to sell at/,
-      /Money available \(USD\)/,
-      /At risk if the stop is hit \(%\)/,
-      /Most in one name \(%\)/,
-    ]) {
+    // As drawn at 375: the entry and the account across the screen; stop and target, and the two
+    // limits, side by side from 360px (one column below it).
+    const across = [/^Price you would buy at$/, /^Account size$/];
+    const pairs = [/Get out at \(stop\)/, /Hope to sell at/, /At risk if the stop is hit \(%\)/, /Most in one name \(%\)/];
+    for (const label of [...across, ...pairs]) {
       const input = screen.getByLabelText(label);
       expect(input.closest('.grid')?.className).toContain('grid-cols-1');
       expect(input.className).toContain('h-11');
     }
+    for (const label of across) expect(screen.getByLabelText(label).closest('.grid')?.className).not.toContain('grid-cols-2');
+    for (const label of pairs) expect(screen.getByLabelText(label).closest('.grid')?.className).toContain('min-[360px]:grid-cols-2');
     expect(screen.getByText('4 shares')).toBeTruthy();
-    expect(screen.getByText('$1,680.00 of your $10,000.00')).toBeTruthy();
-    expect(screen.getByText('Size')).toBeTruthy();
+    expect(screen.getByText('$1,680.00 of your $10,000')).toBeTruthy();
+    expect(screen.getByText('Example size')).toBeTruthy();
   });
 
   it('has no text under 12px, with a full plan and with a stop still to add', () => {

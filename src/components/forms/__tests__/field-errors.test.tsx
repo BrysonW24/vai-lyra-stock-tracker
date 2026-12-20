@@ -40,7 +40,7 @@ describe('trade plan', () => {
     plan();
     expect(screen.getByRole('button', { name: /Change ticker, currently NVDA/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
-    for (const label of [ /^Price you would buy at/, /^Get out at/, /^Hope to sell at/, /^Money available/, /^At risk if the stop is hit/, /^Most in one name/]) {
+    for (const label of [ /^Price you would buy at/, /^Get out at/, /^Hope to sell at/, /^Account size/, /^At risk if the stop is hit/, /^Most in one name/]) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
   });
@@ -52,7 +52,7 @@ describe('trade plan', () => {
     expect(errorOf(stop)).toBe('A stop for a buy must be below the entry. Enter a lower price.');
     expect(screen.queryByText(/No stop set/)).toBeNull();
     // No size or worst case is worked out from it.
-    expect(screen.queryByText('Size')).toBeNull();
+    expect(screen.queryByText('Example size')).toBeNull();
     expect(screen.getByText('One box needs fixing')).toBeTruthy();
   });
 
@@ -67,7 +67,7 @@ describe('trade plan', () => {
     expect(errorOf(type(/^At risk if the stop is hit/, '150'))).toBe('Risk must be between 0.1 and 5%.');
     expect(errorOf(type(/^Most in one name/, '-5'))).toBe('Max position must be between 1 and 100%.');
     expect(screen.getByText('2 boxes need fixing')).toBeTruthy();
-    expect(screen.queryByText('Risk budget')).toBeNull();
+    expect(screen.queryByText('Example size')).toBeNull();
   });
 
   it('refuses a price of twenty 9s in a sentence', () => {
@@ -82,7 +82,7 @@ describe('trade plan', () => {
     fireEvent.change(stop, { target: { value: '190' } });
     expect(stop.getAttribute('aria-invalid')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByText('Size')).toBeTruthy();
+    expect(screen.getByText('Example size')).toBeTruthy();
     expect(screen.getByText('If the stop is hit')).toBeTruthy();
   });
 

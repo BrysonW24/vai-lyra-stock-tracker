@@ -11,10 +11,13 @@ import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
-const book = vi.hoisted(() => ({ data: null as unknown as DashboardData }));
+const book = vi.hoisted(() => ({ data: null as unknown as DashboardData, constraints: null as null | Record<string, unknown> }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => book.data }));
-vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => null }));
-vi.mock('@/lib/trading/paper-account-repo', () => ({ getPaperAccountSummaryAuthAware: async () => null }));
+vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => book.constraints }));
+// A practice account worth $50,000: the plan must never count it as the reader's own.
+vi.mock('@/lib/trading/paper-account-repo', () => ({
+  getPaperAccountSummaryAuthAware: async () => ({ positions: [{ symbol: 'PRAC1', marketValue: 50000 }] }),
+}));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => '/plan' }));
@@ -29,29 +32,38 @@ const withSignals = (signals: DashboardData['signals']): DashboardData => ({ ...
 
 beforeEach(() => {
   installMemoryStorage();
+  book.constraints = null;
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
 });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('/plan', () => {
   it('says why the list is empty when every name is a sample', async () => {
     book.data = withSignals([sample]);
-    const { container } = render(await PlanPage());
+    const { container } = render(await PlanPage({}));
     expect(container.querySelector('[data-plan-empty]')?.textContent).toBe(
       'The list is empty because the available prices are samples. You can type a ticker and enter your own price.',
     );
     expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
-    // On this device with no saved currency, the plan says so instead of planning in US dollars.
-    expect(screen.getByText("Your currency isn't set.")).toBeTruthy();
+    // As drawn, the title carries the Sample tag when the scan is sample data.
+    expect(screen.getByText('Sample')).toBeTruthy();
     expect(screen.queryByText('SAMP1')).toBeNull();
+    // On this device with no saved currency, a typed ASX name is planned in its own currency, never
+    // US dollars by default, against an example account that says so.
+    fireEvent.change(screen.getByLabelText('Ticker or company'), { target: { value: 'bhp.ax' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Plan it' }));
+    expect(screen.getByLabelText(/^Price you would buy at/).getAttribute('placeholder')).toBe('Type a price in AUD');
+    expect(screen.getByText('Add your cash to size against it.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Your money, in setup' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
   });
 
   it('says why when no name is scored at all', async () => {
     book.data = withSignals([]);
-    const { container } = render(await PlanPage());
+    const { container } = render(await PlanPage({}));
     expect(container.querySelector('[data-plan-empty]')?.textContent).toBe(
       'The list has no scored names with a price yet. You can type a ticker and enter your own price.',
     );
@@ -59,12 +71,57 @@ describe('/plan', () => {
 
   it('lists a scored name and says nothing about an empty list', async () => {
     book.data = withSignals([live, sample]);
-    const { container } = render(await PlanPage());
+    const { container } = render(await PlanPage({}));
     expect(container.querySelector('[data-plan-empty]')).toBeNull();
     expect(screen.getByRole('button', { name: /Change ticker, currently LIVE1/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Change ticker/ }));
     expect(screen.getByRole('button', { name: /^LIVE1/ })).toBeTruthy();
     expect(screen.queryByText('SAMP1')).toBeNull();
+  });
+});
+
+// 20 Dec ruling: the account is the whole account, cash plus the reader's own holdings.
+describe('/plan account size, signed in', () => {
+  const held = { ...demoDashboardData.portfolio[0], symbol: 'HELD1', currency: 'USD', quantity: 100, marketValue: 9000, retired: false };
+  const signedIn = (portfolio: DashboardData['portfolio']): DashboardData => ({ ...withSignals([live]), mode: 'supabase', baseCurrency: 'USD', cashAvailable: 1000, portfolio });
+  const limits = () => screen.getByRole('button', { name: /^Your limits/ }).textContent ?? '';
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
+  });
+
+  it('is the cash on file plus the reader\'s own holdings, never the practice account', async () => {
+    book.constraints = { cashAvailable: 1000, baseCurrency: 'USD', maxPositionSizePct: 20 };
+    book.data = signedIn([held]);
+    render(await PlanPage({}));
+    expect(limits()).toContain('$10,000 account · 1% at risk · 20% in one name');
+    expect(screen.queryByText('Add your cash to size against it.')).toBeNull();
+    // $1,000 of cash buys 25 shares at $40 at most: the plan never spends what is already held.
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '39.9' } });
+    expect(screen.getByText('25 shares')).toBeTruthy();
+    fireEvent.click(screen.getByText('More'));
+    expect(screen.getByText('Invested across your book, after').parentElement?.lastElementChild?.textContent).toBe('100%');
+  });
+
+  it('uses the example amount and counts only this plan when no cash is on file', async () => {
+    book.constraints = { cashAvailable: null, baseCurrency: 'USD' };
+    book.data = signedIn([held]);
+    render(await PlanPage({}));
+    expect(limits()).toContain('$5,000 example account');
+    expect(screen.getByText('Add your cash to size against it.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '36' } });
+    // $50 at risk with a $4 stop is 12 shares: the $9,000 held is not set against the example.
+    expect(screen.getByText('12 shares')).toBeTruthy();
+    expect(screen.queryByText(/Invested across your book/)).toBeNull();
+    expect(screen.queryByText(/counting what you hold/)).toBeNull();
+  });
+
+  it('says to set the currency when cash is saved without one', async () => {
+    book.constraints = { cashAvailable: 1000, baseCurrency: null };
+    book.data = { ...signedIn([held]), baseCurrency: null };
+    render(await PlanPage({}));
+    expect(screen.getByText('Set your currency to size against your cash.')).toBeTruthy();
+    expect(limits()).toContain('$5,000 example account');
   });
 });
 

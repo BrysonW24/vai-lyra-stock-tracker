@@ -36,7 +36,12 @@ export interface TradePlanInput {
   entryPrice: number;
   stopPrice?: number;
   targetPrice?: number;
-  /** Real available capital in the account base currency. */
+  /**
+   * The whole account in its base currency: the cash plus what is already held (openPositionsValue).
+   * Risk and the one-name limit are shares of it; what can be bought is capped by the cash, the
+   * account less what is held, so the book is never more than 100% invested. Without
+   * openPositionsValue the whole account is taken as cash.
+   */
   accountSize: number;
   /** Risk budget per trade as % of the account (e.g. 1). */
   riskPercentPerTrade: number;
@@ -137,7 +142,9 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
   // Sizing: risk-first when a stop exists, otherwise the concentration cap governs.
   const sharesByRisk = stopDistancePerShare > 0 ? riskDollars / stopDistancePerShare : Infinity;
   const sharesByConcentration = entryPrice > 0 ? (accountSize * maxPositionPct) / 100 / entryPrice : 0;
-  const sharesByCash = entryPrice > 0 ? accountSize / entryPrice : 0;
+  // Only the cash buys: the account less what is already held.
+  const cash = Math.max(0, accountSize - clampPos(input.openPositionsValue ?? 0));
+  const sharesByCash = entryPrice > 0 ? cash / entryPrice : 0;
   const rawShares = Math.max(0, Math.min(sharesByRisk, sharesByConcentration, sharesByCash));
   const shares = wholeSharesOnly ? Math.floor(rawShares) : round2(rawShares);
 
@@ -157,9 +164,9 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
 
   const positionValue = round2(shares * entryPrice);
   const positionPctOfAccount = accountSize > 0 ? round2((positionValue / accountSize) * 100) : 0;
-  if (positionValue > accountSize && accountSize > 0) {
+  if (positionValue > cash && accountSize > 0) {
     flags.push('exceeds-account');
-    notes.push('The position value exceeds the account balance - this would require leverage the plan does not assume.');
+    notes.push('The position value exceeds the cash in the account - this would require leverage the plan does not assume.');
   }
 
   // Portfolio-level guards: a plan that is safe in isolation can still over-concentrate the book.

@@ -136,6 +136,28 @@ describe('buildTradePlan portfolio guards', () => {
     expect(p.flags).not.toContain('portfolio-heat-high');
   });
 
+  // 20 Dec ruling: the account is the whole account, cash plus holdings, so only the cash buys.
+  it('buys only with the cash, the account less what is held, so the book is never over 100% invested', () => {
+    // $4,800 held of a $5,000 account leaves $200: 20 shares at $10, not the 50 the risk budget allows.
+    const p = buildTradePlan({ ...base, openPositionsValue: 4800 });
+    expect(p.shares).toBe(20);
+    expect(p.positionValue).toBe(200);
+    expect(p.portfolioHeatPct).toBe(100);
+    expect(p.flags).not.toContain('exceeds-account');
+  });
+
+  it('fits no share when everything is already held', () => {
+    const p = buildTradePlan({ ...base, openPositionsValue: 5000 });
+    expect(p.shares).toBe(0);
+    expect(p.flags).toContain('capital-too-small');
+    expect(p.portfolioHeatPct).toBe(100);
+  });
+
+  it('takes the whole account as cash when no holdings are given', () => {
+    expect(buildTradePlan(base).shares).toBe(50);
+    expect(buildTradePlan({ ...base, openPositionsValue: 0 }).shares).toBe(50);
+  });
+
   it('flags theme-concentration when same-theme exposure exceeds the cap', () => {
     // $500 position + $1800 already in the same theme = 46% of the account (> 40%).
     const p = buildTradePlan({ ...base, sameThemeValue: 1800, themeLabel: 'nuclear-uranium' });
