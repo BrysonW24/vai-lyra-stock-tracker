@@ -51,8 +51,20 @@ const SOURCE_DISPLAY: Record<string, { name: string; blurb?: string }> = {
 };
 
 /** The plain names of the sources a model reads, for Why this model?. */
-function sourceNames(model: LabModel): string[] {
-  return model.sources.map((k) => SOURCE_DISPLAY[k]?.name ?? DATA_SOURCES[k]?.label ?? k);
+/**
+ * The Reads row: the sources a model reads that are on, then the ones not fully in yet, marked from
+ * DATA_SOURCES ("...; limited: Government contracts, Insider activity"), so the row never says a source
+ * is read while How it works says it is not in yet.
+ */
+function readsLine(model: LabModel): string {
+  const named = (k: string) => SOURCE_DISPLAY[k]?.name ?? DATA_SOURCES[k]?.label ?? k;
+  const stateOf = (k: string) => DATA_SOURCES[k]?.state ?? 'connected';
+  const on = model.sources.filter((k) => stateOf(k) === 'connected').map(named);
+  const limited = model.sources.filter((k) => stateOf(k) === 'limited').map(named);
+  const off = model.sources.filter((k) => stateOf(k) === 'not-connected').map(named);
+  return [on.join(', '), limited.length ? `limited: ${limited.join(', ')}` : '', off.length ? `not connected: ${off.join(', ')}` : '']
+    .filter(Boolean)
+    .join('; ');
 }
 
 /** The render's grey tag (.tag.mut): the kit's Tag has no muted kind yet. */
@@ -439,7 +451,7 @@ export function AboutModel({ model, engineVersion, engineRan = false }: { model:
         <Row k="Universe" v={model.universeNote} />
         <Row k="Explainability" v={model.explainability} />
         {/* Which of the data sources it reads: the line under the Data sources sheet, one tap deeper. */}
-        <Row k="Reads" v={sourceNames(model).join(', ')} />
+        <Row k="Reads" v={readsLine(model)} />
         <Row k="Version" v={model.family === 'ew' ? engineVersion || model.version : model.version} />
       </dl>
       <div className="border-t border-line pt-3">

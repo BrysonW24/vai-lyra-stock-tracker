@@ -116,6 +116,7 @@ describe('Model Lab, as learn-model-lab.html draws it', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Why this model?' }));
     const why = screen.getByRole('dialog', { name: 'Why Emerging Winner?' });
     const reads = within(why).getByText('Reads').closest('div') as HTMLElement;
-    expect(reads.textContent).toBe('ReadsMarket data, Lyra signals, Theme maps, Fundamentals, Government contracts, Insider activity');
+    // Sources not fully in yet are marked from DATA_SOURCES, as How it works says them.
+    expect(reads.textContent).toBe('ReadsMarket data, Lyra signals, Theme maps, Fundamentals; limited: Government contracts, Insider activity');
   });
 });
