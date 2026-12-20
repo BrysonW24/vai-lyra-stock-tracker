@@ -516,6 +516,8 @@ const EVENT_WORDS: Record<string, [string, string?]> = {
   offtake: ['supply deal', 'with'],
   ma: ['acquisition', 'of'],
   investment: ['investment', 'in'],
+  // A company raising money from others (a funding round or an IPO): the row reads "US$1B raised", never as if it invested it.
+  raise: ['raised'],
   expansion: ['expansion'],
   partnership: ['partnership', 'with'],
   funding: ['funding', 'for'],
