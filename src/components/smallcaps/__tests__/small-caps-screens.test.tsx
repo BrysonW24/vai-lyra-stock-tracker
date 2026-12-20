@@ -98,6 +98,17 @@ describe('the small company research, picked out for the screens', () => {
     }
   });
 
+  it('places the names the 20 Dec walk found misplaced, and gives a plain theme name where no step fits', () => {
+    const sub = (symbol: string) => buildSmallCapsView([]).rows.find((row) => row.symbol === symbol)?.sub;
+    expect(sub('APLD')).toBe('Data centre REITs and operators');
+    expect(sub('LAC')).toBe('Exploration and pre-production development');
+    expect(sub('NB')).toBe('Exploration and pre-production development');
+    expect(sub('RDW')).toBe('Satellite manufacturers');
+    // No value-chain step describes a sidewalk delivery robot or a space station: the theme's own plain name.
+    expect(sub('SERV')).toBe('Robotics and automation');
+    expect(sub('VOYG')).toBe('Space economy');
+  });
+
   it('writes theme names in plain words', () => {
     expect(plainThemeName('Nuclear & Uranium')).toBe('Nuclear and uranium');
     expect(plainThemeName('AGI Infrastructure')).toBe('AGI infrastructure');
