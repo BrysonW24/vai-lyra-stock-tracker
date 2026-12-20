@@ -29,6 +29,7 @@ const HELP: Partial<Record<Tab, string>> = {
  * the AI scout's proposal cards plus the perception stream of what it read. The split is doctrine, not
  * layout: an external news signal must never appear on the Ideas tab. Deep-linkable via ?tab=ideas /
  * ?tab=scout. The version is on the newest release's row, so the header no longer repeats it.
+ * Ideas and Scout keep their own lists: ideas-scout.html, their render, is marked "mockup v1, not built".
  */
 export function WhatsNewClient() {
   const params = useSearchParams();
@@ -37,7 +38,9 @@ export function WhatsNewClient() {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-3">
-      <PageHeader title="What's New" />
+      {/* What's New lives in Learn (its bucket, and the render's "Learn: What's New"): back goes
+          there, as Learn's other pages do. */}
+      <PageHeader title="What's New" backHref="/education" />
       <Chips label="Show" value={tab} onChange={setTab} options={TABS} />
       {HELP[tab] ? <p className="text-sub text-ink-2">{HELP[tab]}</p> : null}
 

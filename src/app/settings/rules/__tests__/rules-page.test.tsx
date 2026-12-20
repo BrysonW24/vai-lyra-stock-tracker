@@ -24,6 +24,6 @@ describe('/settings/rules', () => {
       expect(within(reads).getByText(name).closest('li')?.textContent).toContain(value);
     }
     expect(within(reads).getByText('Timeframe')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toContain('/account/how-it-works#');
+    expect(screen.getByRole('link', { name: 'How the score works' }).getAttribute('href')).toContain('/account/how-it-works#');
   });
 });

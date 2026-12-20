@@ -1,0 +1,8 @@
+{
+  "title": "One read of each stock, whichever prices it came from",
+  "highlights": [
+    "The three lines under a stock's score are now written by Lyra's engine, by one fixed rule for every score, so the same facts always read the same way.",
+    "What moves the score now names the trend in one word, such as Weak or Recovering, instead of only saying which side of the 200-day average the price sits.",
+    "Scores from the scan now keep their trend, so the page reads it rather than working it out."
+  ]
+}

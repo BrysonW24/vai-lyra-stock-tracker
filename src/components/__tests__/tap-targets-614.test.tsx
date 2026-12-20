@@ -30,7 +30,18 @@ afterEach(cleanup);
 function reaches44OnTouch(el: Element | null): boolean {
   expect(el).not.toBeNull();
   const classes = Array.from(el!.classList);
-  return classes.includes('[@media(pointer:coarse)]:min-h-11') || classes.includes('[@media(pointer:coarse)]:py-[calc((44px-1lh)/2)]');
+  // A 52px row at every width (the legal pages' lists, as legal-page.html draws them) clears 44 on touch
+  // too, but only as a row: a box (min-height does nothing on an inline link) with no other min-h class
+  // that could lower it.
+  const row52 =
+    classes.includes('min-h-[52px]') &&
+    classes.some((c) => ['flex', 'inline-flex', 'block', 'inline-block', 'grid'].includes(c)) &&
+    classes.every((c) => c === 'min-h-[52px]' || !/(^|:)min-h-/.test(c));
+  return (
+    classes.includes('[@media(pointer:coarse)]:min-h-11') ||
+    classes.includes('[@media(pointer:coarse)]:py-[calc((44px-1lh)/2)]') ||
+    row52
+  );
 }
 
 function briefing(): Briefing {
@@ -77,11 +88,12 @@ describe('links that the global hit area skips get their own (row 614)', () => {
   });
 
   it('the other way in under each auth form is a full-height button at every width', () => {
+    // 52px since the auth forms took the renders' block buttons (auth-sign-in.html): above the 44px floor.
     render(<AuthForm mode="login" />);
-    expect(screen.getByRole('link', { name: 'Create an account' }).classList.contains('min-h-11')).toBe(true);
+    expect(screen.getByRole('link', { name: 'Create an account' }).classList.contains('min-h-[52px]')).toBe(true);
     cleanup();
     render(<AuthForm mode="signup" />);
-    expect(screen.getByRole('link', { name: 'I have an account' }).classList.contains('min-h-11')).toBe(true);
+    expect(screen.getByRole('link', { name: 'I have an account' }).classList.contains('min-h-[52px]')).toBe(true);
   });
 
   it("Today's action link (\"Portfolio\")", () => {

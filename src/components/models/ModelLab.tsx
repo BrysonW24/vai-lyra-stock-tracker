@@ -206,16 +206,14 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
   // It shows on the sub-pages too, as the old banner sat above every tab.
   const engineRan = !ew.demo && !ew.unavailable && !ew.empty;
   const lastRun = ew.generated_at ? sydneyDay(ew.generated_at) : null;
+  // Off, the notice is the render's two lines; the rest of what is true then opens under How it works.
+  const engineOff = !ew.unavailable && !engineRan;
   const notice = ew.unavailable ? (
     <Notice kind="caution" headline="The engine's runs could not be read" lines={[engineNote]} />
   ) : engineRan ? (
     <Notice kind="info" headline="Switched on" lines={['It has scored real companies and logged them.', lastRun ? `The latest finished run is from ${lastRun}.` : 'A finished run is stored.']} />
   ) : (
-    <Notice
-      kind="caution"
-      headline="Built, not switched on"
-      lines={['It has not scored a real company.', 'It is not scanning the market.', engineNote]}
-    />
+    <Notice kind="caution" headline="Built, not switched on" lines={['It has not scored a real company.']} />
   );
 
   if (view !== 'lab') {
@@ -264,7 +262,7 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
     <div className={`mx-auto w-full max-w-6xl pt-1 ${bottom}`}>
       {/* Before a run the page is a reading page: heading and question centred, as the others are. */}
       <div className={`mb-3 ${run ? '' : 'mx-auto max-w-xl'}`}>
-        <PageHeader title="AI models" />
+        <PageHeader title="Model Lab" />
       </div>
 
       {run ? (
@@ -311,6 +309,12 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
 
       <Sheet open={howOpen} title="How it works" onClose={() => setHowOpen(false)}>
         <div className="space-y-2 text-sub text-ink-2">
+          {engineOff ? (
+            <>
+              <p>It is not scanning the market.</p>
+              <p>{engineNote}</p>
+            </>
+          ) : null}
           <p>The winner classifier is trained on real historical outcomes.</p>
           <p>Its backtest set runs 2016 to 2025 and is survivor-biased: delisted companies are still missing.</p>
           <p>Government contracts, insider flow and sponsorship, and adoption data are not in yet.</p>
