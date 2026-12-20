@@ -120,7 +120,7 @@ export function AdvancedSettings({ scanCount }: { scanCount?: number }) {
         <PlainRow name="What's new" value={APP_VERSION} href="/whats-new" icon={Gift} group="learn" chevron />
       </ListCard>
 
-      <SourceLine words="Research only, not financial advice." />
+      <SourceLine words="Research only, not financial advice." linkLabel="How Lyra works" />
 
       {lockNote && (
         <p role="status" className="terminal-panel rounded-panel border-positive/40 px-4 py-2 text-xs text-positive">

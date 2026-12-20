@@ -32,6 +32,8 @@ describe('Advanced layout', () => {
     expect(screen.getByRole('link', { name: /^Scan list/ }).getAttribute('href')).toBe('/settings');
     expect(screen.getByRole('link', { name: /^Scan list/ }).textContent).toContain('62 names');
     expect(screen.getByText('Research only, not financial advice.')).toBeTruthy();
+    // The Help row and the foot link both go there.
+    expect(screen.getAllByRole('link', { name: 'How Lyra works' }).map((link) => link.getAttribute('href'))).toEqual(['/account/how-it-works', '/account/how-it-works']);
     expect(screen.getByRole('link', { name: 'Strategy rules' }).getAttribute('href')).toBe('/settings/rules');
     const help = screen.getByRole('region', { name: 'Help' });
     expect(within(help).getByRole('link', { name: 'How Lyra works' }).getAttribute('href')).toBe('/account/how-it-works');
