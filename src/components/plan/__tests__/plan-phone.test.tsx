@@ -145,7 +145,7 @@ describe('figures that agree with the page (20 Dec walk)', () => {
   });
 
   it('says the over-invested warning counts what you hold in Solo', () => {
-    window.localStorage.setItem('lyra.onboarding.summary', JSON.stringify({ onboarded: true, tradedBefore: false, portfolioCount: 1, watchlistCount: 0, capital: { cashAvailable: 10000, baseCurrency: 'USD', maxPositionSizePct: 20 } }));
+    window.localStorage.setItem('lyra.onboarding.summary', JSON.stringify({ onboarded: true, tradedBefore: 'no', portfolioCount: 1, watchlistCount: 0, capital: { cashAvailable: 10000, baseCurrency: 'USD', maxPositionSizePct: 20 } }));
     // 45 NVDA at its $200 close: $9,000 held in this browser.
     window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'NVDA', quantity: 45, averageBuyPrice: 180 }]));
     card({ soloMode: true });
