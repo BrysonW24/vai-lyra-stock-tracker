@@ -117,7 +117,8 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
 
   return (
     <div className="mx-auto flex w-full max-w-sm flex-1 flex-col gap-4 py-3 sm:flex-none sm:rounded-panel sm:border sm:border-line sm:bg-panel sm:p-6">
-      <PageHeader title={signup ? 'Create your account' : 'Sign in'} backHref="/welcome" mark={<BrandLogo size={32} />} />
+      {/* As the renders draw it: back and the mark in a row, the name on its own line at 34px. */}
+      <PageHeader large title={signup ? 'Create your account' : 'Sign in'} backHref="/welcome" mark={<BrandLogo size={32} />} />
 
       {demo && (
         <Notice headline="Solo mode: there are no accounts here." lines={['Your watchlist, holdings and trade log stay in this browser.']} />
@@ -128,10 +129,10 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
         <>
           <Notice kind="good" headline="Check your email." lines={[`Tap the link we sent to ${sentTo}.`, 'Then sign in with your PIN.', 'Not there in a minute? Look in junk.']} />
           <div className="mt-auto grid gap-2">
-            <Action wide href="/auth/login">
+            <Action block href="/auth/login">
               Sign in
             </Action>
-            <Action quiet wide onClick={() => setSentTo(null)}>Use a different email</Action>
+            <Action quiet block onClick={() => setSentTo(null)}>Use a different email</Action>
           </div>
         </>
       ) : (
@@ -167,10 +168,11 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
             }
           />
           <div className="mt-auto grid gap-2 pt-2">
-            <Action type="submit" wide disabled={loading}>
+            {/* The renders' 52px buttons (.btn.block), the main one and the quiet one alike. */}
+            <Action type="submit" block disabled={loading}>
               {loading ? 'Working…' : demo ? 'Continue without an account' : signup ? 'Create account' : 'Sign in'}
             </Action>
-            <Action quiet wide href={signup ? '/auth/login' : '/auth/signup'}>
+            <Action quiet block href={signup ? '/auth/login' : '/auth/signup'}>
               {signup ? 'I have an account' : 'Create an account'}
             </Action>
           </div>
