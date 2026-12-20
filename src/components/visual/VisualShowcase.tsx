@@ -2,7 +2,8 @@
 
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useState } from 'react';
-import { BookOpen, Briefcase, Compass, GraduationCap, Smartphone, Star, TrendingUp } from 'lucide-react';
+import { BookOpen, Briefcase, Compass, GraduationCap, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
+import { openLauncher } from '@/lib/launcher-events';
 import { Action, AlertBell, AlertsLine, AppHeader, CompareTable, EmptyState, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, ListCard, Notice, PlainRow, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
 import { ChoiceList, Chips, ConfirmSheet, LessonAnswers, OpeningRow, PageHeader, Segmented, SelectField, StaticChips, StepHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -103,6 +104,9 @@ export function VisualShowcase() {
         <ListCard title="Tracks"><ul>
           <PlainRow name="Example track" second="2 of 5 lessons" icon={GraduationCap} group="learn" progress={0.4} chevron />
           <PlainRow name="Example track" second="6 of 6 lessons" icon={Compass} group="learn" progress={1} tag={{ label: 'Done', kind: 'good' }} />
+        </ul></ListCard>
+        <ListCard><ul>
+          <PlainRow name="Example: ask Lyra about this" icon={Sparkles} chevron onClick={() => openLauncher('chat')} />
         </ul></ListCard>
         <ListCard><ul>
           <PlainRow name="Example lesson" second="Example line" number={2} tag={{ label: 'Done', kind: 'good' }} />

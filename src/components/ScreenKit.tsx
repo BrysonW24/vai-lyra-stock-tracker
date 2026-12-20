@@ -153,6 +153,7 @@ export function PlainRow({
   tone = 'flat',
   second,
   href,
+  onClick,
   icon,
   group = 'desk',
   chevron = false,
@@ -165,7 +166,6 @@ export function PlainRow({
   value?: string;
   tone?: keyof typeof TONE;
   second?: string;
-  href?: string;
   /**
    * An icon tile before the name, coloured by its Explore group. The row is then the Account hub
    * render's: 52px high, a 36px tile and a 16px name.
@@ -187,7 +187,18 @@ export function PlainRow({
    * read out.
    */
   progress?: number;
-}) {
+} & (
+  | { href?: string; onClick?: never }
+  | {
+      /**
+       * Runs something in place of opening a page, as explore-economy.html's "Ask Lyra about
+       * inflation" opens Ask. The row keeps its look (tile, chevron, 44 or 52px) and is a button
+       * named by the row.
+       */
+      onClick: () => void;
+      href?: never;
+    }
+)) {
   const tiled = Boolean(icon) || number !== undefined;
   const text = (
     <>
@@ -227,6 +238,10 @@ export function PlainRow({
         <Link href={href} className={`${look} transition hover:bg-panel`}>
           {inside}
         </Link>
+      ) : onClick ? (
+        <button type="button" onClick={onClick} className={`${look} w-full text-left transition hover:bg-panel`}>
+          {inside}
+        </button>
       ) : (
         <div className={look}>{inside}</div>
       )}
