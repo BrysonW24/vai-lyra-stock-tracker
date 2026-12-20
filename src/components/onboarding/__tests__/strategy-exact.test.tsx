@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+/** "How you pick a name" as onboarding-strategy.html draws it: three questions, the match, All seven. */
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState, type ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/link', () => ({
+  default: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => <a href={href} className={className}>{children}</a>,
+}));
+
+import { StrategyPicker, type StrategyValue } from '@/components/onboarding/StrategyPicker';
+import type { RiskComfort } from '@/lib/onboarding';
+
+afterEach(cleanup);
+
+/** The page's part: it holds the answer, and Next saves whatever it holds at that moment. */
+function Page({ onNext, riskComfort }: { onNext: (value: StrategyValue) => void; riskComfort?: RiskComfort }) {
+  const [value, setValue] = useState<StrategyValue>({ strategyId: 'momentum-recovery', overrides: {} });
+  return <StrategyPicker value={value} onChange={setValue} onNext={() => onNext(value)} onClose={() => {}} riskComfort={riskComfort} hasSavedStrategy={false} />;
+}
+
+const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+/** Each row's tile icon: the row's first child is its 36px tile. */
+const tiles = () => [...document.querySelectorAll('ul button > :first-child > svg')];
+const icons = () => tiles().map((svg) => [...svg.classList].find((name) => name.startsWith('lucide-')));
+const lines = () => [...document.querySelectorAll('ul button')].map((row) => [...row.querySelectorAll('span.block')].map((line) => line.textContent));
+const source = () => document.querySelector('a[href="/account/how-it-works"]')?.parentElement?.textContent?.replace(/\u00a0/g, ' ');
+
+function answerAll() {
+  tap('Weekly');
+  tap('Ride momentum');
+  tap('Some');
+}
+
+describe('the three questions', () => {
+  it('asks how often, the approach and how much volatility, with the render\'s icons and Close', () => {
+    render(<Page onNext={() => {}} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'How often will you trade?' })).toBeTruthy();
+    expect(screen.getByText('How you pick a name · 1 of 3')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(icons()).toEqual(['lucide-zap', 'lucide-calendar', 'lucide-hourglass']);
+
+    tap('Weekly');
+    expect(screen.getByRole('heading', { level: 1, name: 'What’s your approach?' })).toBeTruthy();
+    expect(screen.getByText('How you pick a name · 2 of 3')).toBeTruthy();
+    expect(lines()).toEqual([['Slow and steady', 'Add a little, often'], ['Ride momentum'], ['Active day trading']]);
+    expect(icons()).toEqual(['lucide-sprout', 'lucide-waves', 'lucide-clock']);
+
+    tap('Ride momentum');
+    expect(screen.getByRole('heading', { level: 1, name: 'How much volatility?' })).toBeTruthy();
+    // A little, Some, A lot: one ring, small to large.
+    const rings = tiles().map((svg) => [...svg.querySelectorAll('circle')].map((c) => c.getAttribute('r')));
+    expect(rings).toEqual([['2'], ['6'], ['10']]);
+  });
+
+  it('never asks risk: the first-run answer feeds the match', () => {
+    for (const [risk, match] of [[undefined, 'Oversold Recovery'], ['conservative', 'Trend Continuation'], ['experimental', 'Breakout Watch']] as const) {
+      render(<Page onNext={() => {}} riskComfort={risk} />);
+      tap('Weekly');
+      expect(screen.queryByRole('button', { name: 'Cautious' })).toBeNull();
+      tap('Ride momentum');
+      tap('Some');
+      expect(screen.getByRole('heading', { level: 1, name: match })).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it('marks an answer with the kit\'s 24px pick mark', () => {
+    render(<Page onNext={() => {}} />);
+    tap('Weekly');
+    tap('Back');
+    const mark = [...screen.getByRole('button', { name: 'Weekly' }).querySelectorAll('span[aria-hidden]')].at(-1);
+    expect(mark?.className).toContain('h-[24px] w-[24px]');
+    expect(mark?.className).toContain('border-[1.5px]');
+    expect(mark?.querySelector('svg')?.getAttribute('stroke-width')).toBe('3');
+  });
+});
+
+describe('the match', () => {
+  it('has no Close, then Fits, Track record and See all seven, and Use this', () => {
+    render(<Page onNext={() => {}} />);
+    answerAll();
+    expect(screen.getByText('Your match')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Oversold Recovery' })).toBeTruthy();
+    expect(screen.getByText('How you pick a name · done')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(screen.getByText('A beaten-down share that is starting to turn back up.')).toBeTruthy();
+    const rows = [...document.querySelectorAll('ul > li')].map((row) => row.textContent);
+    expect(rows).toEqual(['FitsBalanced', 'Track recordNot measured yet', 'See all seven']);
+    expect(screen.getByText('Not measured yet').className).toContain('text-body');
+    // The plain line under the name says what it looks for; the rules in figures are not repeated here.
+    expect(screen.queryByText('What it looks for')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Use this' })).toBeTruthy();
+    expect(source()).toBe('Research, not advice · Change it any time · How it works');
+  });
+});
+
+describe('All seven', () => {
+  it('opens with Back, its title and "Tap one to use it", and lists each set with a short line', () => {
+    render(<Page onNext={() => {}} />);
+    answerAll();
+    tap('See all seven');
+    expect(screen.getByRole('heading', { level: 1, name: 'All seven' })).toBeTruthy();
+    expect(screen.getByText('Tap one to use it')).toBeTruthy();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use this' })).toBeNull();
+    expect(lines()).toEqual([
+      ['Oversold Recovery', 'Beaten down, starting to turn'],
+      ['Oversold Bounce', 'Sold off hard, may snap back'],
+      ['Trend Continuation', 'Climbing steadily'],
+      ['Breakout Watch', 'Coiling near a key level'],
+      ['Overextended Risk', 'Run too hot: a caution flag'],
+      ['High score, flat momentum', 'Scores well, but momentum is flat'],
+      ['High Hype, Low Confirmation', 'Buzz the numbers do not back yet'],
+    ]);
+    expect(icons()).toEqual(['lucide-trending-up', 'lucide-zap', 'lucide-waves', 'lucide-target', 'lucide-shield', 'lucide-gauge', 'lucide-flask-conical']);
+    const list = within(document.querySelector('ul')!);
+    expect(list.getAllByRole('button').filter((row) => row.getAttribute('aria-pressed') === 'true').map((row) => row.textContent)).toEqual(['Oversold RecoveryBeaten down, starting to turn']);
+    expect(source()).toBe('Research, not advice · How it works');
+  });
+
+  it('uses a set on one tap, with the answers given', () => {
+    const onNext = vi.fn();
+    render(<Page onNext={onNext} />);
+    answerAll();
+    tap('See all seven');
+    fireEvent.click(screen.getByRole('button', { name: /^Oversold Bounce/ }));
+    expect(onNext).toHaveBeenCalledTimes(1);
+    expect(onNext).toHaveBeenCalledWith({ strategyId: 'oversold-bounce', overrides: { activity: 'weekly', approach: 'waves', growth: 'moderate' } });
+  });
+
+  it('Back returns to the match', () => {
+    render(<Page onNext={() => {}} />);
+    answerAll();
+    tap('See all seven');
+    tap('Back');
+    expect(screen.getByRole('heading', { level: 1, name: 'Oversold Recovery' })).toBeTruthy();
+  });
+});
