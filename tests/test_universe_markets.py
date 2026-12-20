@@ -43,6 +43,29 @@ FINDB_CSV = (
 # FinanceDatabase listing parser
 # --------------------------------------------------------------------------------------------------
 
+def test_sec_listing_keeps_one_ticker_per_company():
+    # SEC lists a company's warrants, preferreds and listed notes under its own CIK. /flows showed insider
+    # trades under TLSIW, NTRSO, ACGLN, APOS and CMSC because each was scanned as a company of its own.
+    data = {
+        "0": {"cik_str": 73124, "ticker": "NTRS", "title": "NORTHERN TRUST CORP"},
+        "1": {"cik_str": 1826667, "ticker": "TLSIW", "title": "TriSalus Life Sciences, Inc."},
+        "2": {"cik_str": 1826667, "ticker": "TLSI", "title": "TriSalus Life Sciences, Inc."},
+        "3": {"cik_str": 73124, "ticker": "NTRSO", "title": "NORTHERN TRUST CORP"},
+        "4": {"cik_str": 1067983, "ticker": "BRK-B", "title": "BERKSHIRE HATHAWAY INC"},
+        "5": {"cik_str": 947484, "ticker": "ACGL", "title": "ARCH CAPITAL GROUP LTD."},
+        "6": {"cik_str": 947484, "ticker": "ACGLN", "title": "ARCH CAPITAL GROUP LTD."},
+        "7": {"cik_str": 811156, "ticker": "CMSC", "title": "CMS ENERGY CORP"},
+        "8": {"cik_str": 811156, "ticker": "CMS", "title": "CMS ENERGY CORP"},
+        "9": {"cik_str": 1858681, "ticker": "APOS", "title": "Apollo Global Management, Inc."},
+        "10": {"cik_str": 1858681, "ticker": "APO", "title": "Apollo Global Management, Inc."},
+        "11": {"cik_str": 1355096, "ticker": "LBTYK", "title": "Liberty Global Ltd."},
+        "12": {"cik_str": 1355096, "ticker": "LBTYA", "title": "Liberty Global Ltd."},
+        "13": {"ticker": "NOCIK"},
+    }
+    # The company's own ticker, at its own place in SEC's order; equal lengths keep the one SEC lists first.
+    assert us.parse_sec_listing(data) == ["NTRS", "TLSI", "ACGL", "CMS", "APO", "LBTYK", "NOCIK"]
+
+
 def test_findb_parse_is_delisted_free_validated_and_small_first():
     syms = us.parse_findb_listing(FINDB_CSV, expect_suffix=".AX")
     # Delisted excluded, wrong-suffix and malformed symbols excluded.

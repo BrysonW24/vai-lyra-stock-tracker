@@ -148,10 +148,35 @@ def _emergence_first() -> list[str]:
 # US listing (SEC) - unchanged behaviour
 # --------------------------------------------------------------------------------------------------
 
+def parse_sec_listing(data: dict) -> list[str]:
+    """Pure: the SEC ticker file -> one ticker per company, in SEC's order. SEC lists every listed security
+    of a company under its one CIK: the common shares and also its warrants (TLSIW), preferreds (NTRSO,
+    ACGLN) and listed notes (APOS, CMSC), so an alphabetic ticker is not enough to mean a company. Only
+    alphabetic tickers are kept (BRK.B and units carry punctuation), and of one company's tickers the
+    shortest, its own (TLSI, NTRS, ACGL, APO, CMS); between equal lengths SEC's order decides."""
+    best: dict[object, tuple[int, int, str]] = {}  # company -> (length, position, ticker)
+    for position, row in enumerate(data.values()):
+        tkr = str(row.get("ticker", "")).upper().strip()
+        if not tkr or not tkr.isalpha():
+            continue
+        cik = row.get("cik_str")
+        company = cik if isinstance(cik, int) else tkr  # no CIK: the ticker stands alone
+        held = best.get(company)
+        if held is None or (len(tkr), position) < held[:2]:
+            best[company] = (len(tkr), position, tkr)
+    out: list[str] = []
+    seen: set[str] = set()
+    for _length, _position, tkr in sorted(best.values(), key=lambda kept: kept[1]):
+        if tkr not in seen:
+            seen.add(tkr)
+            out.append(tkr)
+    return out
+
+
 def load_sec_listing(*, timeout: int = 30, use_cache: bool = True) -> list[str]:
-    """Every US-listed common-stock ticker from the SEC listing (the whole landscape), fetched LIVE so new
-    registrants are picked up automatically. Alpha-only tickers (drops warrants/units/preferreds with
-    punctuation) so the downstream price pull stays clean. Cached ~24h to avoid refetching every run."""
+    """Every US-listed company from the SEC listing (the whole landscape), one ticker each, fetched LIVE
+    so new registrants are picked up automatically (see `parse_sec_listing`). Cached ~24h to avoid
+    refetching every run."""
     if use_cache:
         cached = _cached_listing()
         if cached is not None:
@@ -162,13 +187,7 @@ def load_sec_listing(*, timeout: int = 30, use_cache: bool = True) -> list[str]:
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - fixed, trusted SEC host
         data = json.load(resp)
-    out: list[str] = []
-    seen: set[str] = set()
-    for row in data.values():
-        tkr = str(row.get("ticker", "")).upper().strip()
-        if tkr and tkr.isalpha() and tkr not in seen:  # isalpha drops BRK.B / units / warrants
-            seen.add(tkr)
-            out.append(tkr)
+    out = parse_sec_listing(data)
     if use_cache and out:
         _write_cache(out)
     return out

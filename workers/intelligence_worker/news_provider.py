@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
@@ -28,6 +29,25 @@ class NewsItem:
     category: str  # e.g., 'Earnings', 'Analyst upgrade'
     published_at: datetime
     url: str | None = None
+
+
+SUMMARY_LIMIT = 200
+_SENTENCE_END = (".", "!", "?", "\u2026")
+_CLOSERS = "\"')]\u201d\u2019"
+
+
+def clip_summary(text: object, limit: int = SUMMARY_LIMIT) -> str:
+    """The article's summary as the source wrote it when it fits. A longer one is cut after the last whole
+    word that fits and ends in an ellipsis, unless the cut falls at the end of a sentence: it never stops
+    mid-word or mid-sentence with nothing to show it was cut."""
+    text = str(text or "").strip()
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    if not text[limit - 1].isspace():
+        cut = re.sub(r"\s+\S*$", "", cut)  # drop the word the limit fell inside
+    cut = cut.rstrip(" \t\r\n,;:-\u2013\u2014")
+    return cut if cut.rstrip(_CLOSERS).endswith(_SENTENCE_END) else cut + "\u2026"
 
 
 class NewsProvider(Protocol):
@@ -77,7 +97,7 @@ class FinnhubNewsProvider:
                 item = NewsItem(
                     symbol=symbol,
                     headline=article.get("headline", ""),
-                    summary=article.get("summary", "")[:200],  # Truncate to 200 chars
+                    summary=clip_summary(article.get("summary", "")),
                     source=article.get("source", "Unknown"),
                     source_domain=article.get("url", "").split("/")[2] if article.get("url") else "",
                     category=_infer_category(article.get("headline", "")),

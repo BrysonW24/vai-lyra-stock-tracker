@@ -63,6 +63,15 @@ def desk_label(desk: str) -> str:
     return DESK_STYLE[desk][1]
 
 
+def item_label(theme: str, desk: str = "news") -> str:
+    """What one item is called on its own: its theme, or, when the research gave it no theme, the
+    standing desk that found it. A government-money item with no theme is not "Elsewhere in tech"."""
+    if theme not in THEME_STYLE or theme == "other":
+        if desk in DESK_STYLE:
+            return desk_label(desk)
+    return theme_label(theme)
+
+
 def as_sentence(text: str) -> str:
     text = text.strip()
     return text if not text or text[-1] in ".!?" else text + "."
