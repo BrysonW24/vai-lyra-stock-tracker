@@ -88,8 +88,9 @@ const lineTone = (tone: keyof typeof TONE = 'flat') => (tone === 'flat' ? 'text-
 /**
  * The number a screen is about, as the renders draw it (.fig, .hero): an optional small-capitals label,
  * the figure at 34px, an optional unit word and tags beside it ("4 watching", "1 strong"), then lines
- * under it: `change` (16px, toned), `lines` (the first 16px, the rest 14px, each a toned figure and
- * muted words) and a 12px note. All spans, so it can sit inside a link or a button.
+ * under it: `sub` (16px words in ink-2, what the figure means), `change` (16px, toned), `lines` (the
+ * first 16px, the rest 14px, each a toned figure and muted words) and a 12px note. All spans, so it
+ * can sit inside a link or a button.
  */
 export function HeadlineFigure({
   label,
@@ -100,6 +101,7 @@ export function HeadlineFigure({
   tone = 'flat',
   lines = [],
   note,
+  sub,
 }: {
   /** Leave out where the figure names itself ("4 watching"). */
   label?: string;
@@ -112,6 +114,11 @@ export function HeadlineFigure({
   tone?: keyof typeof TONE;
   lines?: FigureLine[];
   note?: string;
+  /**
+   * Words that say what the figure means, right under it: the renders' `.hero .sub`, 16px at 600 in
+   * ink-2 ("0 of 7 gates met", "All 99 scored on the last scan"). Not a change, so not toned.
+   */
+  sub?: string;
 }) {
   return (
     <span className="block">
@@ -121,6 +128,7 @@ export function HeadlineFigure({
         {unit ? <span className="mr-[4px] text-body font-semibold text-ink">{unit}</span> : null}
         {tags}
       </span>
+      {sub ? <span className="mt-[2px] block text-body font-semibold text-ink-2">{sub}</span> : null}
       {change ? <span className={`mt-[2px] block font-mono text-body font-semibold tabular-nums ${lineTone(tone)}`}>{change}</span> : null}
       {lines.map((line, index) => (
         <span key={`${line.figure}-${index}`} className={`mt-[2px] block ${index === 0 ? 'text-body' : 'text-sub'}`}>
@@ -378,7 +386,8 @@ export function ScoreChip({
   );
 }
 
-const TAG = { info: 'bg-blue-tint text-blue-info', good: 'bg-positive-tint text-positive', caution: 'bg-accent-tint text-accent' } as const;
+// `muted` is the renders' .tag.mut (the well, ink-2: 6.45:1 light, 9.26:1 dark): Not met, Inactive, Sample.
+const TAG = { info: 'bg-blue-tint text-blue-info', good: 'bg-positive-tint text-positive', caution: 'bg-accent-tint text-accent', muted: 'bg-well text-ink-2' } as const;
 export type TagKind = keyof typeof TAG;
 
 /** A short label, never a sentence. */
