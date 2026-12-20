@@ -29,6 +29,7 @@ import {
   answeredProfile,
   capitalAnswered,
   classifySaveResponse,
+  mergeCapital,
   holdingsToSave,
   noCountFailure,
   holdingsToAdd,
@@ -979,7 +980,9 @@ export default function OnboardingPage() {
         experienceLevel: profileNow?.experienceLevel ?? kept?.experienceLevel,
         riskComfort: profileNow?.riskComfort ?? kept?.riskComfort,
         profile: profileNow,
-        capital: keepCapital && kept ? kept.capital : state.capital,
+        // Money as the profile above: this run's answers over the saved answer, so a figure the reader
+        // did not touch survives a second run (it used to be replaced by this run's blanks).
+        capital: keepCapital && kept ? kept.capital : kept ? mergeCapital(kept.capital, state.capital) : state.capital,
         // Still to answer: skipped now, or skipped before and not answered on this run.
         skipped: Array.from(
           new Set([

@@ -211,6 +211,21 @@ describe('a second run of setup on a device (Solo)', () => {
     expect(loadOnboardingSummary()?.profile).toEqual({ tradedBefore: 'yes', experienceLevel: 'advanced', riskComfort: 'aggressive' });
     expect(loadOnboardingSummary()?.capital).toEqual(SAVED.capital);
   });
+
+  it('one money figure answered this run replaces its saved value, and the figures it did not touch survive', async () => {
+    const savedMoney = { baseCurrency: 'NZD', cashAvailable: 25000, monthlyContribution: 500, maxPositionSizePct: 10, simulationEnabled: true, defaultTradeAmount: 1000, primaryOutcome: 'portfolio_growth' };
+    saveOnboardingSummary({ ...SAVED, capital: savedMoney });
+    // The form fills in AUD by itself as the step opens; only the cash figure is this run's answer.
+    await finishRun({ capital: { baseCurrency: 'AUD', cashAvailable: 30000 } });
+    await finishedOnDevice();
+    expect(loadOnboardingSummary()?.capital).toEqual({ ...savedMoney, cashAvailable: 30000 });
+  });
+
+  it('a currency picked this run replaces the saved one, with the saved figures kept', async () => {
+    await finishRun({ capital: { baseCurrency: 'USD', monthlyContribution: 800 } });
+    await finishedOnDevice();
+    expect(loadOnboardingSummary()?.capital).toEqual({ baseCurrency: 'USD', cashAvailable: 25000, monthlyContribution: 800 });
+  });
 });
 
 describe('a first run on a device', () => {
