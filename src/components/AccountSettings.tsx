@@ -1,6 +1,6 @@
 'use client';
 
-import { Action, IconTile, ListCard, PlainRow } from '@/components/ScreenKit';
+import { Action, IconTile, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { Toggle } from '@/components/Toggle';
 import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -373,7 +373,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
     // Data and privacy, AI and the Profile form take the Account hub's centred column.
     <div className={section === 'data' || section === 'ai' || section === 'profile' ? 'mx-auto max-w-xl space-y-2.5' : 'space-y-2.5'}>
       <PageHeader backHref="/account" title={sectionHeader.title}
-        sub={section !== 'ai' || (statusSettled && canChangeAiSettings) ? sectionHeader.subtitle : undefined} />
+        sub={section === 'ai' ? undefined : sectionHeader.subtitle} />
 
       <div className="space-y-2.5">
         {section === 'profile' && (
@@ -519,15 +519,27 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             {/* The kit's switch row, with two muted lines where SwitchRow keeps one. */}
             <li className="flex min-h-[52px] items-center gap-3 border-b border-line py-2">
               <div className="min-w-0 flex-1 text-xs leading-snug text-ink-3">
-                <p className="text-body font-medium text-ink">AI actions (confirm-to-act)</p>
-                <p>
-                  When on, Lyra can <span className="text-ink-2">propose</span> reversible actions in chat - like adding a stock to your watchlist, portfolio, or trade log - and you confirm each one.
-                </p>
-                {/* Undo is refused when the holding has since changed too much to put back (#1120). */}
-                <p>Lyra never changes your data on its own, and never trades.</p>
-                <p>{"You can undo what you confirm, unless you've since changed that holding too much to put it back."}</p>
+                <p className="text-body font-medium text-ink">Let Lyra suggest actions</p>
+                <p>You confirm each one</p>
               </div>
-              <Toggle checked={agentActions} onChange={toggleAgentActions} label="AI actions (confirm-to-act)" largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+              <Toggle checked={agentActions} onChange={toggleAgentActions} label="Let Lyra suggest actions" largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+            </li>
+            {/* What the switch does, one tap deeper: the three sentences it used to carry under it. */}
+            <li className="border-b border-line">
+              <details className="group">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sub font-medium text-blue-info [&::-webkit-details-marker]:hidden">
+                  How suggested actions work
+                  <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3 transition group-open:rotate-180" />
+                </summary>
+                <div className="space-y-1 pb-3 text-xs leading-snug text-ink-3">
+                  <p>
+                    When on, Lyra can <span className="text-ink-2">propose</span> reversible actions in chat - like adding a stock to your watchlist, portfolio, or trade log - and you confirm each one.
+                  </p>
+                  {/* Undo is refused when the holding has since changed too much to put back (#1120). */}
+                  <p>Lyra never changes your data on its own, and never trades.</p>
+                  <p>{"You can undo what you confirm, unless you've since changed that holding too much to put it back."}</p>
+                </div>
+              </details>
             </li>
 
             <li>
@@ -656,6 +668,9 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             {/* The practice account already exists, so this row goes to it (Lyra-comms, 17 Dec). */}
             <PlainRow name="Practice account" href="/paper-bot" icon={Bot} group="practice" chevron />
           </ListCard>
+          <div className="mt-3">
+            <SourceLine words={['Lyra explains.', 'It never decides or trades.'].join(' ')} />
+          </div>
         </div>
         )}
 
