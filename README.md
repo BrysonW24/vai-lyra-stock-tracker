@@ -294,6 +294,9 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.554.0  2026-12-20  Sign in and Create account match their design
+0.553.0  2026-12-20  Support says what an account adds
+0.552.0  2026-12-20  README: the three daily reads send in the pictured shape, bar one check
 0.551.0  2026-12-20  Fuller morning, midday and evening reads on Telegram
 0.550.0  2026-12-20  README: the sample Telegram alerts use made-up companies
 0.549.1  2026-12-20  Daily market indicator facts, compiled each weekday
@@ -1075,7 +1078,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(780 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(783 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
