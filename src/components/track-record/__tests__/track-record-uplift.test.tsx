@@ -43,7 +43,8 @@ describe('Track record uplift', () => {
     reply({ ...aggregateTrackRecord(rows), window: { from: '2026-06-03', to: today } });
     render(<TrackRecordView />);
     const headline = await screen.findByRole('group', { name: '20-day performance' });
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Track Record');
+    // The menu's name for the page, not the drawing's "Track Record".
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How past signals did');
     expect(headline.textContent).toContain('Strong setups above costs after 20 days');
     expect(headline.textContent).toContain('60%');
     expect(headline.textContent).toContain('of 30');

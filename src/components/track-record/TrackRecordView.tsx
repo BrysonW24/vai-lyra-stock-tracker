@@ -23,8 +23,8 @@ interface TrackRecordResponse extends TrackRecord {
   window: { from: string; to: string } | null;
 }
 
-/** The page's name, as practice-track-record.html draws it. */
-const TITLE = 'Track Record';
+/** The page's name: the one the menu opens it by (the 21 Dec titles ruling), not the drawing's "Track Record". */
+const TITLE = 'How past signals did';
 
 const STATUS_LABEL: Record<string, string> = {
   strong_setup: 'Strong setup',
