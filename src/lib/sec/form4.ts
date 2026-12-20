@@ -110,6 +110,17 @@ export function form4InWindow(submissions: Submissions, nowMs: number, windowDay
 }
 
 /**
+ * The last good SEC read for a name, if one is kept, without asking SEC: for a line that names the trades on a
+ * closed row. Null when nothing is kept, so the caller says less rather than wait on SEC EDGAR.
+ */
+export async function keptForm4Read(symbol: string): Promise<Form4Read | null> {
+  const ticker = secTicker(symbol);
+  if (!ticker) return { status: 'not-us' };
+  const kept = await cacheGet<Form4Read>(READ_KEY(ticker));
+  return kept && kept.status !== 'unavailable' ? kept : null;
+}
+
+/**
  * Only plain US tickers are SEC filers: BHP.AX, 7203.T or SHEL.L never are. A US share class (BRK.B,
  * BRK-B, HEI.A) is, and SEC lists it with a dash. A one-letter suffix past C is an exchange (.L London,
  * .V Venture, .F Frankfurt), never a class.
