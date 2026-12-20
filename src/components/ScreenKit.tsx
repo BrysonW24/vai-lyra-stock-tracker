@@ -779,11 +779,12 @@ export function GroupLabel({ children, id }: { children: string; id?: string }) 
 /**
  * A headline in a list, as ticker.html draws its news: up to two lines at 16px, its source and age
  * small below, and a chevron when it opens the story. The line under a row sits on the row itself.
+ * `icon` puts a 36px tile before the headline in place of a logo, as explore-intelligence.html draws a story.
  */
-export function HeadlineRow({ title, meta, href, symbol, external = false }: { title: string; meta?: ReactNode; href?: string; symbol?: string; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean }) {
+export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', external = false }: { title: string; meta?: ReactNode; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean }) {
   const inside = (
     <>
-      {symbol ? <TickerLogo symbol={symbol} size={36} drawn /> : null}
+      {icon ? <IconTile icon={icon} group={group} row /> : symbol ? <TickerLogo symbol={symbol} size={36} drawn /> : null}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{title}</span>
         {meta ? <span className="block truncate text-xs text-ink-3">{meta}</span> : null}
