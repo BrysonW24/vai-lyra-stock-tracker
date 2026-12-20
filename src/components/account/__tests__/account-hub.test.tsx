@@ -162,4 +162,10 @@ describe('the Account list', () => {
     expect(within(screen.getByRole('link', { name: /Appearance/ })).getByText('Light')).toBeTruthy();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it('ends with its foot line and a How Lyra works link', () => {
+    render(<AccountHub />);
+    expect(screen.getByText(/Research only, not financial advice\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'How Lyra works' }).getAttribute('href')).toBe('/account/how-it-works');
+  });
 });

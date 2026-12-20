@@ -156,7 +156,7 @@ export function AccountHub() {
           Create a free account
         </Action>
       ) : null}
-      <SourceLine />
+      <SourceLine words="Research only, not financial advice." linkLabel="How Lyra works" />
     </div>
   );
 }
