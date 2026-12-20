@@ -96,10 +96,14 @@ describe('44px targets on a phone', () => {
     expect(cutShort(container)).toEqual([]);
   });
 
-  it('Economy: the section chips and the fold headers, with figures or with none', () => {
-    const full = render(<EconomyReport read={readEconomy(JUNE_2026)} />);
-    expect(full.container.querySelectorAll('a[href^="#"]').length).toBeGreaterThanOrEqual(4);
-    expect(smallTargets(full.container)).toEqual([]);
+  it('Economy: the tiles, the Chart Pack buttons and the source link, with figures or with none', () => {
+    const full = render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
+    expect(full.container.querySelectorAll('button[aria-haspopup="dialog"]').length).toBeGreaterThanOrEqual(11);
+    expect(full.container.querySelectorAll('a[href]').length).toBeGreaterThanOrEqual(3);
+    // The kit's How it works link reaches 44px by padding, with the same margin taken back, as on Comparison.
+    expect(smallTargets(full.container)).toEqual(['How it works']);
+    expect(classesOf(screen.getByRole('link', { name: 'How it works' }))).toContain('py-[calc((44px-1lh)/2)]');
+    expect(cutShort(full.container)).toEqual([]);
     full.unmount();
     const none = render(<EconomyReport read={readEconomy([])} />);
     expect(none.container.querySelectorAll('a[href]').length).toBe(2);

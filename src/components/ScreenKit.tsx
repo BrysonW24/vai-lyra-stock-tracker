@@ -721,18 +721,22 @@ export function FactLine({ facts, join = 'dot', end }: { facts: Fact[]; join?: F
  * `title` draws that name inside the card, above the first row with no line between, as the renders
  * do: 16px semibold for a card's own title (ticker.html "Your book", "News"), or `titleLook="label"`
  * for the small capitals a settings section carries (account-notifications.html "Send to"). The title
- * also names the card for a screen reader.
+ * also names the card for a screen reader. `foot` is a small muted note inside the card under the
+ * last row, one sentence to a line, as explore-economy.html closes its digest ("Lyra's comparison ...").
  */
 export function ListCard({
   children,
   label,
   title,
   titleLook = 'title',
+  foot,
 }: {
   children: ReactNode;
   label?: string;
   title?: string;
   titleLook?: 'title' | 'label';
+  /** The note's sentences, one to a line. */
+  foot?: string[];
 }) {
   return (
     <section aria-label={label ?? title} className="terminal-panel rounded-panel px-4">
@@ -741,6 +745,7 @@ export function ListCard({
         <h2 className={`-mx-4 px-[16px] pb-[4px] pt-[12px] ${titleLook === 'label' ? kitLabelClass : 'text-body font-[650] text-ink'}`}>{title}</h2>
       ) : null}
       <ul>{children}</ul>
+      {foot?.length ? <p className="pb-[12px] pt-[6px] text-small leading-[1.4] text-ink-3"><Sentences plain headline={foot[0]} lines={foot.slice(1)} /></p> : null}
     </section>
   );
 }
