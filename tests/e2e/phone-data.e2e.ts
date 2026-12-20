@@ -73,7 +73,7 @@ test('phone fit: a track record with measured rows', async ({ page }) => {
     }),
   );
   await page.goto('/track-record');
-  await expect(page.getByRole('heading', { name: 'By how long you wait', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Strong setups by how long you wait', exact: true })).toBeVisible();
   const summary = page.getByRole('group', { name: '20-day performance' });
   await expect(summary.getByText('Strong setups above costs after 20 days', { exact: true })).toBeVisible();
   await expect(summary.getByText('54%', { exact: true })).toBeVisible();

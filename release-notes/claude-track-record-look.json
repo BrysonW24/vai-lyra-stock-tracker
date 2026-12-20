@@ -2,9 +2,10 @@
   "title": "How past signals did matches its drawing",
   "highlights": [
     "How past signals did leads with one figure: how many Strong setups were above costs after 20 days, how many signals that rests on, and since when.",
-    "Each holding period is one row with its win rate, its count and a bar.",
+    "\"Measured since\" is the day of the first Strong setup the figure counts, not the first signal of any kind.",
+    "Each holding period is one row under \"Strong setups by how long you wait\", with its win rate, its count and a bar.",
     "Results by score band, with the average and middle return, open one tap deeper.",
-    "How a win is counted is now in How it works, under Why trust the ranking.",
+    "How a win is counted is now in How it works, under Why trust the ranking, measured from the price at the close of the hour the signal fired.",
     "Share is a full-width button at the foot of the page."
   ]
 }

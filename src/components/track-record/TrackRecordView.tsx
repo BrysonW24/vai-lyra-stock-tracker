@@ -111,6 +111,9 @@ export function TrackRecordView() {
   // The figures on the page itself are never drawn from a demo reply; By score band marks those as a sample.
   const strong = measured && !data.demo ? data.groups.find((group) => group.signalStatus === 'strong_setup') : undefined;
   const strongMonth = strong?.horizons.find((row) => row.horizon === '20d');
+  // The figure counts Strong setups, so it is measured since the first of those. A reply cached before
+  // bands carried their oldest date falls back to the record's first signal of any band.
+  const since = strong?.oldest ?? data?.window?.from ?? null;
   const tier = measured ? tierComparisonLines(data.groups) : null;
 
   return (
@@ -151,13 +154,14 @@ export function TrackRecordView() {
                 label="Strong setups above costs after 20 days"
                 value={`${strongMonth.winRatePct.toFixed(0)}%`}
                 unit={`of ${withCommas(strongMonth.n)}`}
-                note={data.window ? `Measured since ${dayWords(data.window.from)}.` : undefined}
+                note={since ? `Measured since ${dayWords(since)}.` : undefined}
               />
             </div>
           )}
 
+          {/* Whose rows they are, so the heading says it when the figure above is not shown (under 20). */}
           {strong && (
-            <ListCard title="By how long you wait">
+            <ListCard title="Strong setups by how long you wait">
               {strong.horizons.map((stat) => (
                 <HorizonRow key={stat.horizon} stat={stat} />
               ))}

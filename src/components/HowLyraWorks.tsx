@@ -237,11 +237,11 @@ export function HowLyraWorks() {
             </>
           }
         >
-          <p>Every setup is checked after 1, 5, 20 and 60 trading days, from its closing price.</p>
+          <p>Every setup is checked after 1, 5, 20 and 60 trading days, from the price at the close of the hour it fired.</p>
           <p>A setup counts as a win when it closed more than {WIN_THRESHOLD_PCT}% above that price, Lyra&apos;s estimate for trading costs.</p>
           <p>The track record shows the measured win rate, or says &quot;Not measured yet&quot;.</p>
           <p>Under {MIN_SAMPLE_FOR_CONFIDENCE} results, it shows the count and no rate.</p>
-          <p>&quot;Measured since&quot; is the day of the first signal it counts.</p>
+          <p>&quot;Measured since&quot; is the day of the first strong setup it counts.</p>
           <p>Only a person changes the weights.</p>
         </Section>
 
