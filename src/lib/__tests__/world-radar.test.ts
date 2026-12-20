@@ -9,8 +9,11 @@ import {
   getThemeCompanies,
   getSmallCapCompanies,
   getCapitalEvents,
+  capitalAmount,
   capitalEventSource,
   capitalEventWords,
+  crowdingWord,
+  newsWord,
   type ThemeCompany,
 } from '@/lib/world-radar';
 
@@ -125,5 +128,20 @@ describe('capital news in plain words', () => {
 
   it('gives every kind of event in the research its own words', () => {
     for (const e of getCapitalEvents()) expect(capitalEventWords({ ...e, beneficiary: undefined })).not.toMatch(/^(ma|ppa|capex|offtake)$/);
+  });
+});
+
+describe('an opened theme in words', () => {
+  it('reads Crowding as Low at 40 or under and High at 70 or over, the cut points the company scoring uses', () => {
+    expect([0, 40, 41, 69, 70, 100].map(crowdingWord)).toEqual(['Low', 'Low', 'Medium', 'Medium', 'High', 'High']);
+  });
+
+  it('reads News as Quiet at 40 or under and Rising at 70 or over', () => {
+    expect([0, 40, 41, 69, 70, 100].map(newsWord)).toEqual(['Quiet', 'Quiet', 'Steady', 'Steady', 'Rising', 'Rising']);
+  });
+
+  it('writes an amount the same way on the theme list and an opened theme', () => {
+    expect([350, 350.5, 1500, 2000].map(capitalAmount)).toEqual(['US$350M', 'US$350.5M', 'US$1.5B', 'US$2B']);
+    expect(capitalAmount(undefined)).toBeNull();
   });
 });
