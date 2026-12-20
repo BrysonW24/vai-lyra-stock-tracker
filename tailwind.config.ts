@@ -81,9 +81,13 @@ const config: Config = {
       // The root is 15px, so Tailwind's stock `xs` painted at 11.25px - under the 12px floor.
       fontSize: {
         xs: ['0.8rem', { lineHeight: '1.15rem' }],
-        // The kit's five sizes in pixels (lyra-ux/TOKENS.md), so a screen can match its render exactly:
-        // the root is 15px, which puts `text-base` at 15 and `text-sm` at 13.1. Size only: the line
-        // height stays as inherited.
+        // `sm` and `base` in pixels, as the renders draw them (14 and 16): on the 15px root the stock
+        // rem sizes painted 13.1 and 15. The line heights are Tailwind's own, unchanged, so no row
+        // grows taller (approved 20 Dec, uplift/lyra-ux-ui.md).
+        sm: ['14px', { lineHeight: '1.25rem' }],
+        base: ['16px', { lineHeight: '1.5rem' }],
+        // The kit's five sizes in pixels (lyra-ux/TOKENS.md), so a screen can match its render exactly.
+        // Size only: the line height stays as inherited.
         small: '12px',
         sub: '14px',
         body: '16px',
@@ -101,8 +105,16 @@ const config: Config = {
       // motion it is still (`motion-reduce:animate-none`).
       keyframes: {
         pop: { '0%': { transform: 'scale(0.6)', opacity: '0' }, '100%': { transform: 'scale(1)', opacity: '1' } },
+        // learn-home.html's journey: the current lesson's ring breathes, and the line draws itself once.
+        // Both are `motion-safe:` only, so reduced motion shows the still frame.
+        'journey-pulse': { '0%, 100%': { transform: 'scale(1)', opacity: '1' }, '50%': { transform: 'scale(1.5)', opacity: '0.5' } },
+        'journey-draw': { '0%': { strokeDashoffset: '700' }, '55%, 100%': { strokeDashoffset: '0' } },
       },
-      animation: { pop: 'pop 0.6s ease-out' },
+      animation: {
+        pop: 'pop 0.6s ease-out',
+        'journey-pulse': 'journey-pulse 1.8s ease-in-out infinite',
+        'journey-draw': 'journey-draw 3.6s ease-out 1 forwards',
+      },
       borderRadius: {
         // The kit's two radii in pixels, as every render draws them: cards 14, controls 10. `card` and
         // `control` are the renders' names (--r-card, --r-control) for the same two values.
