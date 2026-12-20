@@ -38,10 +38,12 @@ function ReadRow({ read, closed }: { read: PublishedRead; closed: boolean }) {
     >
       <div className="space-y-3">
         <AiGeneratedLabel size={12} />
-        {parts.map((paragraph, index) => (
-          <p key={index} className="text-sub leading-relaxed text-ink">{keepLastWords(paragraph)}</p>
-        ))}
-        {read.writer && <p className="text-xs leading-relaxed text-ink-3">{writerLabel(read)}</p>}
+        {/* One sentence a line, as revision 3 opens it. Which model wrote it sits behind How it works in the source line. */}
+        <p className="text-sub leading-relaxed text-ink">
+          {sentences.map((sentence, index) => (
+            <span key={index} className="block">{keepLastWords(sentence)}</span>
+          ))}
+        </p>
       </div>
       <TextAction label="How it works" href="/account/how-it-works" />
     </UpdateRow>
@@ -104,6 +106,7 @@ export function MarketReadView({ read, available, solo, view, computedAt, now = 
             <>
               <p>An open-source model writes the commentary.</p>
               <p>Lyra checks its figures against the engine before publication.</p>
+              {read && writerLabel(read) && <p>{writerLabel(read)}</p>}
             </>
           )}
           {read && <p>{solo ? 'Prices worked out ' : 'Read published '}<LocalTime iso={read.publishedAt} />.</p>}

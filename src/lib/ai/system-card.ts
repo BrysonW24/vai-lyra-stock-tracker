@@ -83,6 +83,9 @@ export function renderSystemCardMarkdown(card: AiSystemCard): string {
   const lines: string[] = [];
   lines.push(`# ${card.name} - System Card`, '', `_${card.generatedFrom}_`, '');
   lines.push('## Doctrine', ...card.doctrine.map((d) => `- ${d}`), '');
+  // The /transparency cards show three plain lines each; every rule in full is here.
+  lines.push('## The AI may', ...card.capabilities.may.map((rule) => `- ${rule}`), '');
+  lines.push('## The AI never', ...card.capabilities.never.map((rule) => `- ${rule}`), '');
   lines.push('## Guardrails', `- Guard set v${card.guardrails.version}: ${card.guardrails.guards.join(', ')}`, '');
   lines.push('## Agents (least-privilege tool grants)');
   for (const a of card.agents) lines.push(`- **${a.name}**: ${a.allowedTools.join(', ') || '(none)'}`);
