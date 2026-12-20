@@ -205,6 +205,13 @@ describe('a second run of setup on a device (Solo)', () => {
     expect(loadAlertPrefs().mode).toBe('quiet');
   });
 
+  it('an outcome cleared this run is saved cleared, not brought back from the saved answer', async () => {
+    saveOnboardingSummary({ ...SAVED, capital: { ...SAVED.capital, primaryOutcome: 'portfolio_growth' } });
+    await finishRun({ capital: { primaryOutcome: null } });
+    await finishedOnDevice();
+    expect(loadOnboardingSummary()?.capital?.primaryOutcome ?? null).toBeNull();
+  });
+
   it('one question answered this run changes that answer and keeps the others', async () => {
     await finishRun({ profile: { riskComfort: 'aggressive' } });
     await finishedOnDevice();
@@ -364,6 +371,13 @@ describe('a second run of setup on an account', () => {
     expect(body.strategy).toBeUndefined();
     expect(body.completionPct).toBeUndefined();
     expect(loadAlertPrefs().mode).toBe('muted');
+  });
+
+  it('an outcome cleared this run is sent as cleared (null), so the saved outcome is cleared', async () => {
+    await finishRun({ capital: { primaryOutcome: null } });
+    await finishedOnAccount();
+    expect(to('/api/onboarding')).toHaveLength(1);
+    expect(to('/api/onboarding')[0].body.capital).toHaveProperty('primaryOutcome', null);
   });
 
   it('is recognised by the saved answers alone, when the session does not carry the mark', async () => {

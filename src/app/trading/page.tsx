@@ -94,6 +94,7 @@ export default async function TradingPage() {
           }}
           killSwitches={ALL_KILL_SWITCHES}
           report={report}
+          tradingMode={ctx.settings.tradingMode}
           unsetLimits={[
             ...(ctx.settings.maxOrderNotional <= 0 ? ['max_order_notional'] : []),
             ...(ctx.settings.maxDailyLoss <= 0 ? ['max_daily_loss'] : []),

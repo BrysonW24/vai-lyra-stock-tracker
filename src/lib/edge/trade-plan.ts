@@ -103,7 +103,7 @@ const clampPos = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
 const COST_DRAG_HIGH_PCT = 2; // round-trip friction above this is a serious drag on a small account
 const WIDE_STOP_PCT = 25; // a stop this far below entry risks a large loss per share
 const ILLIQUID_BELOW = 40; // liquidity score under this is thin for a retail fill
-const MAX_PORTFOLIO_HEAT_PCT = 80; // total account deployed above this leaves little dry powder / diversification
+export const MAX_PORTFOLIO_HEAT_PCT = 80; // total account deployed above this leaves little dry powder / diversification
 const MAX_THEME_EXPOSURE_PCT = 40; // same-theme exposure above this is a correlated concentration risk
 
 /**

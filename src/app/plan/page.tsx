@@ -67,6 +67,9 @@ export default async function PlanPage() {
         name: s.companyName,
         group: groups[s.symbol],
         lastUpdated: s.lastUpdated,
+        // The bar's own day dates the price: lastUpdated is when the prices were read, a Sunday as often as not.
+        priceDay: s.priceDay ?? null,
+        priceFinal: s.priceFinal,
         close: Number(s.close) || 0,
         status: String(s.status),
         liquidity: company?.liquidity,

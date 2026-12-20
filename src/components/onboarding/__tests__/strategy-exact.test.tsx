@@ -138,3 +138,30 @@ describe('All seven', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Oversold Recovery' })).toBeTruthy();
   });
 });
+
+describe('High score, flat momentum (ruling, 21 Dec)', () => {
+  const LINE = 'Scores well, but momentum is flat.';
+
+  it('says one line on every screen of setup: the full run\'s list, All seven and its own match', () => {
+    // The full run's strategy step, where the cards sit under Advanced.
+    render(<StrategyPicker value={{ strategyId: 'earnings-caution', overrides: {} }} onChange={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Advanced/ }));
+    expect(screen.getByRole('button', { name: /^High score, flat momentum/ }).textContent).toContain(LINE);
+    cleanup();
+
+    // Change my setup, with this set saved: its own match, then All seven.
+    function Saved() {
+      const [value, setValue] = useState<StrategyValue>({ strategyId: 'earnings-caution', overrides: {} });
+      return <StrategyPicker value={value} onChange={setValue} onNext={() => {}} onClose={() => {}} hasSavedStrategy />;
+    }
+    render(<Saved />);
+    fireEvent.click(screen.getByRole('button', { name: /^Current choice/ }));
+    expect(screen.getByText('Your choice')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'High score, flat momentum' })).toBeTruthy();
+    expect(screen.getByText(LINE)).toBeTruthy();
+    tap('See all seven');
+    expect(lines().find(([name]) => name === 'High score, flat momentum')).toEqual(['High score, flat momentum', LINE.slice(0, -1)]);
+    expect(document.body.textContent).not.toMatch(/barely moving|gone flat|RSI moving/);
+  });
+});
+
