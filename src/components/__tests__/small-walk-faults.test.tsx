@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/' }));
 
-import { WhereYourDataLives } from '@/components/data/WhereYourDataLives';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { scoreCadence } from '@/lib/format';
 import { calculateRule72, doublingSentence } from '@/lib/calculators';
@@ -28,12 +27,9 @@ describe('a build with no database', () => {
 
   it('settings on a database keep the scan column', () => {
     const html = renderToStaticMarkup(<SettingsPanel data={{ ...demoDashboardData, mode: 'supabase' }} />);
+    expect(html).toContain('worked out by Lyra');
     expect(html).not.toContain('Supabase');
     expect(html).toContain('>Scanned<');
-    // The card on where data lives moved to Stored data, with its words.
-    const card = renderToStaticMarkup(<WhereYourDataLives solo={false} />);
-    expect(card).toContain('worked out by Lyra');
-    expect(card).not.toContain('Supabase');
   });
 });
 
