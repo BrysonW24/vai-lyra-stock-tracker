@@ -3,6 +3,7 @@ import { BRIEFINGS_ONLY, SYDNEY } from '@/lib/notifications/briefing-mode';
 import { withProvenTelegram } from '@/lib/notifications/chat-proof';
 import { isWithinQuietHours } from '@/lib/notifications/router';
 import type { sendTelegramMessage } from '@/lib/notifications/telegram';
+import { visibleText } from '@/lib/notifications/telegram-templates';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import type { MarketQuote } from '@/lib/market/quote';
 import type { LiveFiling } from '@/lib/sec/filings-live';
@@ -10,6 +11,9 @@ import type { WorldSnapshot } from '@/lib/world/compute';
 import type { Headline } from '@/lib/world/news';
 import { currentEdition, type Inputs, type Scan } from './briefing-edition';
 import { composeRead, MESSAGE_CHARS, visibleLength } from './daily-read';
+
+/** Room for Telegram's own words on both tries, and no more. */
+const ERROR_CHARS = 500;
 
 interface IO {
   client: SupabaseLike;
@@ -143,6 +147,8 @@ async function sources(io: IO, ms: number, slot: 'morning' | 'noon' | 'evening',
       client
         .from('gov_awards')
         .select('agency,recipient,tickers,award_date,amount_text,source_url')
+        // This week's whole-of-government contracts (kind new_contract) are not about the reader's names.
+        .neq('kind', 'new_contract')
         .order('award_date', { ascending: false })
         .limit(40),
     ),
@@ -264,14 +270,7 @@ export async function sendEdition(io: IO) {
 
   // The unique (user_id, dedupe_key) index is the cross-instance claim. Never
   // release it on a timeout: Telegram may already have delivered the message.
-  const body = edition.parts
-    .join('\n\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&');
+  const body = visibleText(edition.parts.join('\n\n'));
   const { data: event, error } = await client
     .from('notification_events')
     .insert({
@@ -292,7 +291,7 @@ export async function sendEdition(io: IO) {
   if (error || !event?.id) throw new Error('claim_failed');
   // A long read goes as consecutive messages; the buttons sit under the last one. A part that fails
   // stops the rest, so a reader never gets a second half without the first.
-  let ok = true;
+  let failure: string | null = null;
   for (const [index, part] of edition.parts.entries()) {
     const last = index === edition.parts.length - 1;
     const sent = await io.send(confirmed.chat, part, event.id + ':telegram' + (index ? `:${index + 1}` : ''), {
@@ -316,7 +315,9 @@ export async function sendEdition(io: IO) {
         : {}),
     });
     if (sent.status !== 'sent') {
-      ok = false;
+      // Which part, and why: the sender has already taken the bot token out of its reason.
+      const which = `part ${index + 1} of ${edition.parts.length}${index ? `, after ${index} sent` : ''}`;
+      failure = `${which}: ${sent.errorMessage ?? sent.status}`.slice(0, ERROR_CHARS);
       break;
     }
   }
@@ -324,10 +325,11 @@ export async function sendEdition(io: IO) {
     event_id: event.id,
     user_id: user,
     channel: 'telegram',
-    status: ok ? 'sent' : 'failed',
+    status: failure === null ? 'sent' : 'failed',
+    error_message: failure,
     idempotency_key: 'sydney-read/' + event.id + ':telegram',
-    delivered_at: ok ? new Date(io.now()).toISOString() : null,
+    delivered_at: failure === null ? new Date(io.now()).toISOString() : null,
   });
-  if (logError || !ok) throw new Error('check_delivery');
+  if (logError || failure !== null) throw new Error('check_delivery');
   return 'sent';
 }

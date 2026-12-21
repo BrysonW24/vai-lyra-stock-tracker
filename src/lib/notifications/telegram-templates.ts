@@ -150,6 +150,17 @@ export function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
+/** The text a reader sees: the tags read, then what escapeHtml wrote turned back into characters. */
+export function visibleText(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
 /**
  * A 10-cell relevance meter, coloured by band so the bar carries meaning on its own:
  * green = strong (70+), amber = middling (40-69), red = weak (<40).
