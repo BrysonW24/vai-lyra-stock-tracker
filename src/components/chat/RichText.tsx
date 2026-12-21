@@ -1,55 +1,39 @@
-import { answerShape, type AnswerItem } from '@/lib/ai/answer-shape';
+import { answerShape } from '@/lib/ai/answer-shape';
 
 /** Longer than this in bold is a block of its own, so it stays in the plain weight. */
 const BOLD_LEAD = 170;
-const BOLD_HEADING = 45;
-
-function Item({ label, text, mark }: AnswerItem) {
-  return (
-    <li className={mark ? '-ml-6 list-none' : undefined}>
-      {mark && (
-        <span aria-hidden className="inline-block w-6">
-          {mark}
-        </span>
-      )}
-      {label && <span className="font-semibold">{label}: </span>}
-      {text}
-    </li>
-  );
-}
 
 /**
- * One of Lyra's answers: the lead line, then short sections with one emoji each (`answerShape`), and
- * when the figures were read at the foot. An emoji is a signpost for the eye only, so a screen reader
- * hears the words without it.
+ * One of Lyra's answers: the lead line, then short parts under a label with one emoji (`answerShape`), and
+ * when the figures were read at the foot. The label's words carry its meaning, so a screen reader is not
+ * read the emoji.
  */
 export function RichText({ text }: { text: string }) {
-  const { lead, sections, asOf } = answerShape(text);
-  // Words before the first emoji keep the card's full width; the ones after it line up under it.
-  const firstEmoji = sections.findIndex((section) => section.emoji);
+  const { lead, parts, asOf } = answerShape(text);
   return (
     <div className="space-y-3">
-      {lead && <p className={sections.length > 0 && lead.length <= BOLD_LEAD ? 'font-semibold' : undefined}>{lead}</p>}
-      {sections.map(({ emoji, heading, lines, items }, i) => (
-        <div key={i} className="flex gap-2">
-          {firstEmoji >= 0 && i >= firstEmoji && (
-            <span aria-hidden className="w-6 shrink-0 text-center">
-              {emoji}
-            </span>
+      {lead && <p className={parts.length > 0 && lead.length <= BOLD_LEAD ? 'font-semibold' : undefined}>{lead}</p>}
+      {parts.map(({ emoji, label, lines, items }, i) => (
+        <div key={i} className="space-y-1">
+          {label && (
+            <p className="font-semibold">
+              {emoji && <span aria-hidden>{emoji} </span>}
+              {label}
+            </p>
           )}
-          <div className="min-w-0 flex-1 space-y-1">
-            {heading && <p className={heading.length <= BOLD_HEADING ? 'font-semibold' : undefined}>{heading}</p>}
-            {lines.map((line, n) => (
-              <p key={n}>{line}</p>
-            ))}
-            {items.length > 0 && (
-              <ul className="list-disc space-y-1 pl-6 marker:text-ink-dim">
-                {items.map((item, n) => (
-                  <Item key={n} {...item} />
-                ))}
-              </ul>
-            )}
-          </div>
+          {lines.map((line, n) => (
+            <p key={n}>{line}</p>
+          ))}
+          {items.length > 0 && (
+            <ul className="list-disc space-y-1 pl-4 marker:text-ink-dim">
+              {items.map((item, n) => (
+                <li key={n}>
+                  {item.label && `${item.label}: `}
+                  {item.text}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ))}
       {asOf.map((line, i) => (

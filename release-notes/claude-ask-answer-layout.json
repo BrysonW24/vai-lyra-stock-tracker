@@ -1,9 +1,9 @@
 {
   "title": "Ask Lyra's answers are easier to read",
   "highlights": [
-    "An answer opens with its main point in bold.",
-    "The rest sits in short sections, and each opens with one emoji that says what it is about.",
-    "Price rises and falls in a list carry a green or red dot.",
+    "A longer answer opens with its main point in bold.",
+    "The rest sits in up to three short parts, each under a label with the emoji Lyra's Telegram messages use for it.",
+    "A simple question still gets a plain answer.",
     "The words and figures in an answer do not change."
   ],
   "bump": "patch"
