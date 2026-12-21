@@ -12,6 +12,7 @@
 // src/lib/generated/smart-money.json by scripts/build-content.mjs. Edit the JSONL,
 // not this file, to change the smart-money entries.
 import smartMoneyData from '@/lib/generated/smart-money.json';
+import { localDayIso, writtenDay } from '@/lib/local-day';
 
 export type Backer = 'government' | 'big-tech' | 'big-ai';
 
@@ -27,12 +28,29 @@ export interface SmartMoneyItem {
   source: string;
   /** The headline's own link, when the item was read from a live feed. */
   url?: string;
+  /** The headline as the feed wrote it, when the item was read from a live feed: `catalyst` is a summary of it. */
+  headline?: string;
 }
 
 /** True until the live Finnhub-news -> AI-extraction pipeline replaces the sample. */
 export const SMART_MONEY_IS_SAMPLE = true;
 
 export const SMART_MONEY: SmartMoneyItem[] = smartMoneyData as SmartMoneyItem[];
+
+/** The day of a feed time in Sydney, short: "11 Dec". The server and the reader's browser print the same text. */
+export const eventDay = (iso: string) => writtenDay(localDayIso(new Date(iso), 'Australia/Sydney')).replace(/ \d{4}$/, '');
+
+const plainName = (name: string) =>
+  name.toLowerCase().replace(/\b(?:inc|corp|corporation|ltd|limited|plc|co|company|holdings|class [a-z])\b\.?/g, '').replace(/[^a-z0-9]/g, '');
+
+/**
+ * Whether the scan list's company is the one an event names. The model writes an event's ticker, and a wrong one
+ * could be another company's, so the scan list's group and score are used only when the two names agree.
+ */
+export function sameCompany(event: string, listed: string | null | undefined): boolean {
+  const [a, b] = [plainName(event), plainName(listed ?? '')];
+  return a.length > 2 && b.length > 2 && (a.startsWith(b) || b.startsWith(a));
+}
 
 /** Money changing hands. */
 const MONEY = /\b(?:invest(?:s|ed|ing|ment|ments)?|stakes?|contracts?|awards?|awarded|grants?|funding|funded|financ(?:es|ed|ing)|loans?|backs|backed|backing|subsid(?:y|ies)|orders?|deals?|offtake)\b/i;
