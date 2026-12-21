@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { visibleText } from '@/lib/notifications/telegram-templates';
 import { currentEdition, type Inputs } from '../briefing-edition';
-import { READ_CHARS, usOpen, visibleLength } from '../daily-read';
-import { board, CHRISTMAS, eightAm, HOUR, monday, mondayEvening, mondayNoon, move, quiet, read } from './read-fixtures';
+import { composeRead, READ_CHARS, usOpen, visibleLength } from '../daily-read';
+import { APP, board, CHRISTMAS, eightAm, HOUR, monday, mondayEvening, mondayNoon, move, quiet, read } from './read-fixtures';
 
 const MON = eightAm('2026-12-21');
 const FRI = eightAm('2026-12-25');
@@ -96,7 +96,8 @@ describe('the morning read', () => {
   it('says a story once with no company sections too: the holding points to the story above it', () => {
     const { html: dayOne, keys } = read(MON, { ...monday(), smallCaps: null, largeCaps: null, govContracts: null, themeRanks: null })!;
     expect(dayOne.match(/news\.example\.test\/kestrel/g)).toHaveLength(1);
-    expect(visibleText(dayOne)).toContain('Kestrel Micro +6.5%: news above');
+    // The pointer is built on the line's lead, which says its own day.
+    expect(visibleText(dayOne)).toContain('Kestrel Micro +6.5% on Friday: news above');
     // It was shown, so a later read does not show it again.
     expect(keys.some((key) => key.includes('/kestrel'))).toBe(true);
   });
@@ -297,6 +298,127 @@ describe('a name’s move carries its day', () => {
     expect(words).toContain('Your names\n1 up and 1 down on Friday');
     expect(words).toContain('• Kestrel Micro +6.5%: no news found');
     expect(words.match(/on Friday/g)).toHaveLength(1);
+  });
+});
+
+describe('a company move with no world pulse above it', () => {
+  const { smallCaps, largeCaps, companies } = monday();
+
+  it('says its day, since no heading gives one', () => {
+    const words = text(MON, { ...quiet(null), smallCaps, largeCaps, companies });
+    expect(words).toContain('Small caps\n• Pennyworth Labs +14.2% on Friday');
+    expect(words).toContain('• Tallow Systems -11.6% on Friday: no news found');
+    expect(words).toContain('Large caps\n• Orrin Devices +6.1% on Friday: no news found');
+    // Shown again on Saturday morning, it is still Friday's move.
+    expect(text(eightAm('2026-12-19'), { ...quiet(null), smallCaps, largeCaps, companies })).toContain('• Orrin Devices +6.1% on Friday');
+  });
+
+  it('never shows a bare weekday from an earlier week: a move that old is left out', () => {
+    const old = largeCaps!.map((m) => ({ ...m, session: '2026-12-11' }));
+    // Four days on it is still last Friday's, and says so.
+    expect(text(eightAm('2026-12-15'), { ...quiet(null), largeCaps: old, companies })).toContain('• Orrin Devices +6.1% on Friday');
+    // A week on, the same word would read as this week's Friday, and the move is no longer shown.
+    expect(read(eightAm('2026-12-18'), { ...quiet(null), largeCaps: old, companies })).toBeNull();
+  });
+
+  it('leaves the day to the pulse heading when the pulse was read for that day', () => {
+    const words = text(MON, { ...quiet(board('2026-12-18')), smallCaps, largeCaps, companies });
+    expect(words).toContain('World pulse, Fri, 18 Dec');
+    expect(words).toContain('• Orrin Devices +6.1%: no news found');
+    // A move from another day than the pulse still says its own.
+    const other = text(MON, { ...quiet(board('2026-12-18')), largeCaps: largeCaps!.map((m) => ({ ...m, session: '2026-12-17' })), companies });
+    expect(other).toContain('• Orrin Devices +6.1% on Thursday: no news found');
+  });
+});
+
+describe('a company line the room cannot take', () => {
+  // A contract's purpose at its full 100 characters, as a real one often is, leaves the morning short of room.
+  const base = monday();
+  const purpose = 'Engineering, installation and ten years of support for the control software that balances supply...';
+  const tight: Inputs = { ...base, govContracts: { ...base.govContracts!, items: base.govContracts!.items.map((g, i) => (i === 0 ? { ...g, purpose } : g)) } };
+
+  it('is cut to the move alone, so the larger move is not passed over for a smaller one', () => {
+    const out = read(MON, tight)!;
+    const lines = visibleText(out.html).split('\n');
+    expect(visibleLength(out.html)).toBeLessThanOrEqual(READ_CHARS.morning);
+    // With room, the same line carries its headline (the morning read's own test above).
+    expect(lines).toContain('• Pennyworth Labs +14.2%');
+    const smaller = lines.findIndex((l) => l.includes('Tallow Systems'));
+    if (smaller >= 0) expect(smaller).toBeGreaterThan(lines.indexOf('• Pennyworth Labs +14.2%'));
+    // The move was shown, so a later read does not repeat it. Its story was not, so it can still be told.
+    expect(out.keys).toContain('cap/PNNY/2026-12-18');
+    expect(out.keys.some((k) => k.includes('news.example.test/penny'))).toBe(false);
+    // The next morning's read has the company sections too, and Friday's is still the last session it knows.
+    const next = (previous: Set<string>) => visibleText(read(eightAm('2026-12-22'), { ...tight, previous })!.html);
+    expect(next(new Set())).toContain('Pennyworth Labs +14.2%');
+    expect(next(new Set(out.keys))).not.toContain('Pennyworth Labs +14.2%');
+  });
+
+  it('says its day on a held name’s move cut to the move alone, whatever became of the line above it', () => {
+    // The first line of Your names gives the day, and a move under it leaves the day out. Cut to the move
+    // alone, the line can be kept where that first line is not, so it says the day itself.
+    // One held name, so its move is the section's second line, and a coverage note one character longer
+    // each time, so the room left for that line shrinks one character at a time.
+    const cut = new Set<string>();
+    const whole = new Set<string>();
+    for (let length = 0; length <= 400; length += 1) {
+      const input: Inputs = { ...base, holdings: ['KSTL'], watched: [], earnings: [], govContracts: { ...base.govContracts!, covers: 'x'.repeat(length) } };
+      const mine = visibleText(read(MON, input)!.html).split('\n').find((l) => l.startsWith('• Kestrel Micro +6.5%'));
+      if (mine) (mine.includes(':') ? whole : cut).add(mine);
+    }
+    // With room, the line carries its story and leaves the day to the line above it.
+    expect([...whole]).toEqual(['• Kestrel Micro +6.5% · In the news: Kestrel Micro signs a five-year supply deal with a European carmaker (Example Wire)']);
+    expect([...cut]).toEqual(['• Kestrel Micro +6.5% on Friday']);
+  });
+
+  it('says nothing about news it did not show', () => {
+    const words = visibleText(read(MON, tight)!.html);
+    expect(words).not.toMatch(/Pennyworth Labs \+14\.2%(:| ·)/);
+  });
+});
+
+describe('a market that shut after the board was copied', () => {
+  // 8:00am in Sydney on Tuesday 22 December is 4:00pm on Monday in New York: the bell has just rung, and the copy is minutes older.
+  const TUE = eightAm('2026-12-22');
+  const us = ['^GSPC', '^NDX', '^DJI', '^RUT', '^SOX'];
+  const copied = (trading: boolean, session = '2026-12-21'): Inputs => {
+    const world = board('2026-12-21', Object.fromEntries(us.map((symbol) => [symbol, { trading, session }])));
+    world.moves.push(move('NVDA', 'Nvidia', 'us', 4.2, 6, session, { kind: 'stock', trading }));
+    return { ...quiet(world), watched: [{ symbol: 'NVDA', target_price: null }] };
+  };
+  const morning = (ms: number, input: Inputs) => composeRead({ slot: 'morning', date: '2026-12-22' }, ms, input, APP)!.html;
+
+  it('reads as a closed market, with the day the move is from', () => {
+    const html = morning(TUE, copied(true));
+    expect(visibleText(html)).toContain('Your names\n• NVDA +4.2% on Monday: no news found');
+    expect(visibleText(html)).not.toMatch(/so far|\bnow\b/);
+    // Exactly the message a copy taken after the bell gives.
+    expect(html).toBe(morning(TUE, copied(false)));
+  });
+
+  it('still says so far while the bell has not rung, and names the day the session belongs to', () => {
+    // 7:30am in Sydney is 3:30pm in New York, and New York's Monday is not Sydney's today.
+    const words = visibleText(morning(TUE - HOUR / 2, copied(true)));
+    expect(words).toContain('• NVDA +4.2% so far on Monday: no news found');
+    expect(words).not.toContain('so far today');
+  });
+
+  it('says so far today only for a session of the reader’s own day', () => {
+    // 10:30am on Tuesday in Sydney: the Australian market is open and its day is the reader's.
+    const world = board('2026-12-21');
+    world.moves.push(move('XRO.AX', 'Xero', 'australia', 3.4, 1, '2026-12-22', { kind: 'stock', trading: true }));
+    const input: Inputs = { ...quiet(world), watched: [{ symbol: 'XRO.AX', target_price: null }] };
+    expect(visibleText(morning(TUE + 2.5 * HOUR, input))).toContain('• XRO.AX +3.4% so far today: no news found');
+    // Ten minutes after the Australian close the same copy is a finished day.
+    const shut = visibleText(morning(TUE + 8.2 * HOUR, input));
+    expect(shut).toContain('• XRO.AX +3.4% on Tuesday: no news found');
+    expect(shut).not.toContain('so far');
+  });
+
+  it('never calls a shut market open on the word of the clock alone', () => {
+    // A half day or a holiday: the copy says closed during normal hours, and that stands.
+    const words = visibleText(morning(TUE - HOUR / 2, copied(false)));
+    expect(words).toContain('• NVDA +4.2% on Monday: no news found');
   });
 });
 
