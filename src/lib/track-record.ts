@@ -72,6 +72,11 @@ export interface TrackRecordGroup {
   totalRows: number;
   /** Date (YYYY-MM-DD) of the newest signal in this group; null when the rows carry no date. */
   newest: string | null;
+  /**
+   * Date (YYYY-MM-DD) of the oldest signal in this group; null when the rows carry no date. Left out of
+   * replies cached under track-record:v1 before it existed: read it as missing, never as no history.
+   */
+  oldest?: string | null;
   horizons: HorizonStat[];
 }
 
@@ -123,6 +128,16 @@ export function newestSignalDate(rows: Array<{ signal_candle_time?: string | nul
   return newest;
 }
 
+/** The oldest signal date (YYYY-MM-DD) among the rows, read from the data. */
+export function oldestSignalDate(rows: Array<{ signal_candle_time?: string | null }>): string | null {
+  let oldest: string | null = null;
+  for (const { signal_candle_time: time } of rows) {
+    const day = time?.slice(0, 10);
+    if (day && (!oldest || day < oldest)) oldest = day;
+  }
+  return oldest;
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Whole UTC calendar days between a YYYY-MM-DD date and now. */
@@ -132,12 +147,17 @@ export function daysSince(day: string, now: Date = new Date()): number {
   return Math.max(0, Math.floor((now.getTime() - then) / 86_400_000));
 }
 
+/** "3 Jun 2026" - a YYYY-MM-DD day in words, as the record's dates are shown. */
+export function dayWords(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return `${date} ${MONTHS[month - 1]} ${year}`;
+}
+
 /** "31 Jul 2026, 129 days ago" - how old a record is, in plain words. */
 export function dateWithAge(day: string, now: Date = new Date()): string {
-  const [year, month, date] = day.split('-').map(Number);
   const age = daysSince(day, now);
   const ago = age === 0 ? 'today' : age === 1 ? 'yesterday' : `${age} days ago`;
-  return `${date} ${MONTHS[month - 1]} ${year}, ${ago}`;
+  return `${dayWords(day)}, ${ago}`;
 }
 
 /**
@@ -162,6 +182,7 @@ export function aggregateTrackRecord(rows: OutcomeRow[]): TrackRecord {
       signalStatus,
       totalRows: groupRows.length,
       newest: newestSignalDate(groupRows),
+      oldest: oldestSignalDate(groupRows),
       horizons: HORIZONS.map((h) => horizonStat(groupRows, h)),
     }))
     .sort((a, b) => b.totalRows - a.totalRows || a.signalStatus.localeCompare(b.signalStatus));

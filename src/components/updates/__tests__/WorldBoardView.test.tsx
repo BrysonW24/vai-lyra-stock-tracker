@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { buildWorldSnapshot, type DailyBars } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel } from '@/lib/world/text';
-import { WorldBoardLoader, WorldBoardView } from '../WorldBoardView';
+import { MOOD_WAIT_MS, moodFrom, WorldBoardLoader, WorldBoardView } from '../WorldBoardView';
+import { demoMarketContext } from '@/lib/market-context';
 
 afterEach(() => {
   cleanup();
@@ -75,6 +76,30 @@ describe('WorldBoardView', () => {
     // The read time names its place (Sydney first, from the pinned zone) and never says UTC.
     expect(container.textContent).toMatch(/Board read at .*Sydney time/);
     expect(container.textContent).not.toMatch(/UTC/);
+  });
+
+  it('counts the tech names at their last close on the closed row, and leads the gauges with the Australian dollar (revision 3)', () => {
+    const snapshot = buildWorldSnapshot(new Map([
+      ['^SOX', bars(series([100, 97]), 'America/New_York')],
+      ['XLK', bars(series([100, 99]), 'America/New_York')],
+      ['IGV', bars(series([100, 102]), 'America/New_York')],
+      ['AUDUSD=X', bars([...Array.from({ length: 69 }, () => 0.65), 0.6526], 'Europe/London')],
+    ]), NOW);
+    render(<WorldBoardView snapshot={snapshot} />);
+    expect(screen.getByText('2 of 3 tech names down')).toBeTruthy();
+    const gauges = card('Rates, currencies, commodities').querySelector('summary')!;
+    expect(gauges.textContent).toContain('AUD/USD 0.6526');
+    expect(gauges.textContent).toContain('+0.4%');
+    expect(screen.queryByText('Macro')).toBeNull();
+  });
+
+  it('leaves the closed row without a line when the tech names are evenly split', () => {
+    const snapshot = buildWorldSnapshot(new Map([
+      ['^SOX', bars(series([100, 97]), 'America/New_York')],
+      ['IGV', bars(series([100, 102]), 'America/New_York')],
+    ]), NOW);
+    render(<WorldBoardView snapshot={snapshot} />);
+    expect(screen.queryByText(/tech names/)).toBeNull();
   });
 
   it('renders nothing when the board could not be read', () => {
@@ -156,6 +181,45 @@ describe('WorldBoardLoader', () => {
     const snapshot = buildWorldSnapshot(new Map([['^N225', bars(series([100, 97]), 'Asia/Tokyo')]]), NOW);
     render(await WorldBoardLoader({ load: async () => snapshot }));
     expect(screen.getByText('The world right now')).toBeTruthy();
+  });
+
+  const gaugesBoard = () => buildWorldSnapshot(new Map([['AUDUSD=X', bars([...Array.from({ length: 69 }, () => 0.65), 0.6526], 'Europe/London')]]), NOW);
+
+  it('puts Crypto Fear and Greed with the gauges, linked and dated, so nothing the Home Markets tape carried is gone (Lyra-comms, 21 Dec)', async () => {
+    render(await WorldBoardLoader({ load: async () => gaugesBoard(), loadMood: async () => ({ index: 23, label: 'Extreme Fear', capturedAt: '2026-12-20T22:17:00Z' }) }));
+    const gauges = card('Rates, currencies, commodities');
+    expect(gauges.textContent).toContain('Crypto Fear & Greed');
+    expect(gauges.textContent).toContain('23 Extreme Fear');
+    const source = within(gauges).getByRole('link', { name: 'alternative.me' });
+    expect(source.getAttribute('href')).toBe('https://alternative.me/crypto/fear-and-greed-index/');
+    // Dated by its own read, so the card's "unless dated" head never makes it Friday's.
+    const read = source.parentElement!.querySelector('time')!;
+    expect(read.getAttribute('datetime')).toBe('2026-12-20T22:17:00Z');
+    expect(source.parentElement!.textContent).toMatch(/alternative\.me, read .+ time$/);
+  });
+
+  it('keeps the board when the mood figure cannot be read', async () => {
+    render(await WorldBoardLoader({ load: async () => gaugesBoard(), loadMood: async () => { throw new Error('snapshot down'); } }));
+    expect(card('Rates, currencies, commodities')).toBeTruthy();
+    expect(screen.queryByText('Crypto Fear & Greed')).toBeNull();
+  });
+
+  it('never waits on a slow mood read past its deadline', async () => {
+    render(await WorldBoardLoader({ load: async () => gaugesBoard(), loadMood: () => new Promise(() => {}), moodWaitMs: 5 }));
+    expect(card('Rates, currencies, commodities')).toBeTruthy();
+    expect(screen.queryByText('Crypto Fear & Greed')).toBeNull();
+    expect(MOOD_WAIT_MS).toBe(2_000);
+  });
+
+  it('shows the mood figure only from a live snapshot at most 3 hours old', () => {
+    const now = Date.parse('2026-12-20T23:00:00Z');
+    const market = { ...demoMarketContext, source: 'live' as const, fearGreedIndex: 23, fearGreedLabel: 'Extreme Fear' };
+    const at = (iso: string) => moodFrom({ ...market, capturedAt: iso }, now);
+    expect(at('2026-12-20T22:17:00Z')).toEqual({ index: 23, label: 'Extreme Fear', capturedAt: '2026-12-20T22:17:00Z' });
+    expect(at('2026-12-20T20:00:00Z')).not.toBeNull();
+    expect(at('2026-12-20T19:59:00Z')).toBeNull();
+    expect(moodFrom({ ...market, capturedAt: '2026-12-20T22:17:00Z', fearGreedIndex: null }, now)).toBeNull();
+    expect(moodFrom({ ...market, capturedAt: '2026-12-20T22:17:00Z', source: 'sample' }, now)).toBeNull();
   });
 
   it('renders nothing when the board cannot be read', async () => {

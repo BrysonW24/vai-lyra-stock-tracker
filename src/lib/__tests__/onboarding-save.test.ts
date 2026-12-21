@@ -6,7 +6,9 @@ import {
   answeredProfile,
   capitalAnswered,
   classifySaveResponse,
+  answeredCapital,
   holdingsToAdd,
+  mergeCapital,
   profileAnswered,
   shouldBlockCompletion,
   strategyAnswered,
@@ -83,6 +85,11 @@ describe('what counts as answered in one run of setup', () => {
     expect(capitalAnswered({ baseCurrency: 'AUD', simulationEnabled: true })).toBe(true);
   });
 
+  it('a cleared outcome is an answer, so the saved outcome is cleared; a missing one is not', () => {
+    expect(capitalAnswered({ baseCurrency: 'AUD', primaryOutcome: null })).toBe(true);
+    expect(capitalAnswered({ baseCurrency: 'AUD', primaryOutcome: undefined })).toBe(false);
+  });
+
   it('alert choices left as the step opened are not an answer, whatever push says', () => {
     expect(alertsAnswered(undefined)).toBe(false);
     expect(alertsAnswered(DEFAULT_ALERTS)).toBe(false);
@@ -125,5 +132,30 @@ describe('setup only adds to a book', () => {
   it('says which tickers were left alone, for one and for several', () => {
     expect(alreadyHeldNotice(['NVDA'])).toBe('You already hold NVDA, so it was left as it is. Change it in Portfolio.');
     expect(alreadyHeldNotice(['NVDA', 'AMD'])).toBe('You already hold NVDA, AMD, so they were left as they are. Change them in Portfolio.');
+  });
+});
+
+describe('a second run\'s money answer over the saved one (Lyra-comms, 21 Dec)', () => {
+  const SAVED = { baseCurrency: 'NZD', cashAvailable: 25000, monthlyContribution: 500, maxPositionSizePct: 10, simulationEnabled: true, defaultTradeAmount: 1000, primaryOutcome: 'portfolio_growth' };
+
+  it('keeps only what this run answered: figures, an outcome, the switch turned on, a currency other than AUD', () => {
+    expect(answeredCapital(undefined)).toEqual({});
+    expect(answeredCapital({ baseCurrency: 'AUD', simulationEnabled: false })).toEqual({});
+    expect(answeredCapital({ baseCurrency: 'AUD', cashAvailable: 0, primaryOutcome: 'dividend_income' })).toEqual({ cashAvailable: 0, primaryOutcome: 'dividend_income' });
+    expect(answeredCapital({ baseCurrency: 'USD', simulationEnabled: true, defaultTradeAmount: 250 })).toEqual({ baseCurrency: 'USD', simulationEnabled: true, defaultTradeAmount: 250 });
+  });
+
+  it('a figure answered replaces its saved value, and every figure not touched survives', () => {
+    expect(mergeCapital(SAVED, { baseCurrency: 'AUD', cashAvailable: 30000 })).toEqual({ ...SAVED, cashAvailable: 30000 });
+  });
+
+  it('the AUD the form fills in never replaces a saved currency, but fills one never saved', () => {
+    expect(mergeCapital(SAVED, { baseCurrency: 'AUD', monthlyContribution: 900 })?.baseCurrency).toBe('NZD');
+    expect(mergeCapital({ cashAvailable: 25000 }, { baseCurrency: 'AUD', monthlyContribution: 900 })).toEqual({ baseCurrency: 'AUD', cashAvailable: 25000, monthlyContribution: 900 });
+    expect(mergeCapital(SAVED, { baseCurrency: 'USD', cashAvailable: 1 })?.baseCurrency).toBe('USD');
+  });
+
+  it('with nothing saved, this run\'s answer is taken as it is', () => {
+    expect(mergeCapital(undefined, { baseCurrency: 'AUD', cashAvailable: 5000 })).toEqual({ baseCurrency: 'AUD', cashAvailable: 5000 });
   });
 });
