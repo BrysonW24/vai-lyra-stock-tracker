@@ -16,7 +16,8 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/ratelimit', () => ({ rateLimitShared: async () => ({ allowed: true, remaining: 19, retryAfterSec: 0 }) }));
-vi.mock('@/lib/updates/facts', () => ({
+vi.mock('@/lib/updates/facts', async () => ({
+  ...(await vi.importActual<typeof import('@/lib/updates/facts')>('@/lib/updates/facts')),
   currentSession: async () => '2026-12-18',
   computeSessionFacts: async () => {
     state.computes += 1;
@@ -119,6 +120,12 @@ describe('the one rewrite from the final volume', () => {
     expect(await ask()).not.toHaveProperty('refresh');
     expect(state.keys.get(`done:${SESSION}`)).toBe(true);
     expect(read()).toEqual(after);
+  });
+
+  it('tries later while a name still has prices read before the volume settled', async () => {
+    state.computed = { ok: true, facts: facts(75, 0.999, 'a'), early: ['GTLB'] };
+    expect(await ask()).not.toHaveProperty('refresh');
+    expect(state.keys.has(`done:${SESSION}`)).toBe(false);
   });
 
   it('does nothing when the hash has not changed, and does not look again', async () => {
