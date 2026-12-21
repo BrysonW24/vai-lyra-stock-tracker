@@ -1,0 +1,7 @@
+{
+  "title": "The data behind \"Every signal and what happened\" on the Track Record",
+  "highlights": [
+    "The Track Record can now list every signal with its band, score, entry price and what each period returned, newest first, one signal per name per trading day, and a period that has not resolved yet reads \"not yet\"."
+  ],
+  "bump": "patch"
+}

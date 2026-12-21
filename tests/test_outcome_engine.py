@@ -508,3 +508,14 @@ def test_a_young_setup_has_no_20_or_60_day_return(base_time):
     assert result.return_5d is None
     assert result.return_20d is None
     assert result.return_60d is None
+
+
+def test_the_entry_price_travels_with_the_result_and_into_the_record(base_time):
+    """The per-signal list shows what each signal was measured from: compute_outcome keeps it and to_record writes it."""
+    candles = [Candle(symbol="A", timeframe="1h", candle_time=base_time + timedelta(hours=i + 1), open=100.0, high=101.0, low=99.0, close=100.0 + i, adjusted_close=100.0 + i, volume=1000.0, source="yfinance") for i in range(8)]
+    result = compute_outcome(
+        symbol="A", signal_candle_time=base_time, signal_type="momentum_recovery_v1", signal_status="strong_setup",
+        signal_score=80.0, entry_price=98.5, candles_after=candles, horizons_bars={"1d": 7, "5d": 35, "20d": 140, "60d": 420},
+    )
+    assert result.entry_price == 98.5
+    assert result.to_record()["entry_price"] == 98.5
