@@ -138,7 +138,7 @@ function answerRows(
     .sort((a, b) => a.rank - b.rank || b.score - a.score || a.symbol.localeCompare(b.symbol));
   const rows = scored.slice(0, ROW_LIMIT).map(({ symbol, company, score }) => ({ symbol, company, score }));
   // The rows say each name and its score, so a list in the words that says only the same is not drawn twice.
-  const words = withoutListedNames(text, new Map(scored.map(({ symbol }) => [symbol, `${nameOf(symbol) ?? ''} ${groups[symbol] ?? ''}`])));
+  const words = withoutListedNames(text, new Map(scored.map(({ symbol, score }) => [symbol, { company: `${nameOf(symbol) ?? ''} ${groups[symbol] ?? ''}`, score }])));
   // A name the text gives with no row is covered by code's own words: never a name with no row and no word.
   const note = rowsNote({
     over: scored.slice(ROW_LIMIT).map(({ symbol, score, rank: at }) => ({

@@ -138,12 +138,20 @@ describe('every name in the text has a row or a reason', () => {
   });
 
   describe('a list that only repeats the rows under it (walk 21 Dec: the names were given three times)', () => {
-    const names = new Map([['SWKS', 'Skyworks Solutions, Inc. Semiconductors'], ['TSM', 'Taiwan Semiconductor Semiconductors'], ['AMD', 'Advanced Micro Devices']]);
+    const names = new Map([
+      ['SWKS', { company: 'Skyworks Solutions, Inc. Semiconductors', score: 95 }],
+      ['TSM', { company: 'Taiwan Semiconductor Semiconductors', score: 79.6 }],
+      ['AMD', { company: 'Advanced Micro Devices', score: 62 }],
+    ]);
     const drawn = (text: string) => withoutListedNames(text, names);
 
     it('goes, and its sentence runs on to the rows', () => {
       expect(drawn('The strongest setups today are:\n- SWKS with a score of 95\n- TSM with a score of 80')).toBe('The strongest setups today are:');
       expect(drawn('Two names lead.\n\n1. **Skyworks Solutions (SWKS)** - score 95\n\n2. **TSM**: 80/100, strong setup')).toBe('Two names lead.');
+    });
+
+    it('goes when it gives the names alone', () => {
+      expect(drawn('Strong setups today:\n- SWKS\n- Taiwan Semiconductor (TSM)')).toBe('Strong setups today:');
     });
 
     it('leaves a whole sentence where words follow it', () => {
@@ -160,6 +168,13 @@ describe('every name in the text has a row or a reason', () => {
       ['nothing leads into it', '- SWKS 95\n- TSM 80'],
       ['its sentence cannot stand without it', 'Strong setups include:\n- SWKS 95\n\nIt reset last week.'],
       ['there is none', 'SWKS scores 95 and TSM 80.'],
+      // A figure that is not the name's score: the rows under it would put the score in its place.
+      ['its figures are days', 'Days until each reports:\n- SWKS 12\n- TSM 30'],
+      ['its figures are RSI readings', 'RSI readings are:\n- SWKS 41\n- TSM 47'],
+      ['its figures are older scores', 'Their scores a month ago:\n- SWKS 71\n- TSM 64'],
+      ['only one figure is not a score', 'Days until each reports:\n- SWKS 95\n- TSM 30'],
+      ['two names have each other\u2019s score', 'The strongest are:\n- SWKS 80 and TSM 95'],
+      ['one figure stands for two names', 'The strongest are:\n- SWKS and TSM 95'],
     ])('stays when %s', (_, text) => {
       expect(drawn(text)).toBe(text);
     });

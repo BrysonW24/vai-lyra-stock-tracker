@@ -94,17 +94,28 @@ const LIST_LINE = /^\s*(?:[-*\u2022]|\d{1,2}[.)])\s+(\S.*)$/;
 /** What a list line may say beside a name and its score and still tell the reader nothing its row does not. */
 const ROW_WORDS = new Set('a and at co corp corporation has holdings inc is ltd of plc point points score scored scores scoring setup strong the today with'.split(' '));
 
-/** True when a line gives scored names and their scores and nothing else, so their rows say all of it. */
-function onlyNamesAndScores(line: string, names: ReadonlyMap<string, string>): boolean {
+/** A name with a row, or in the note after the rows: its company words, and the score shown there. */
+export interface ListedName {
+  company: string;
+  score: number;
+}
+
+/**
+ * True when a line gives scored names and their scores and nothing else, so their rows say all of it. A figure is
+ * a name's score only when it is the score its row shows: "NVDA 12" may be days until it reports, and dropping it
+ * would leave the row's 88 to be read as the days.
+ */
+function onlyNamesAndScores(line: string, names: ReadonlyMap<string, ListedName>): boolean {
   const symbols = namedIn(line, new Set(names.keys()));
   if (!symbols.length) return false;
   let rest = line.replace(/\bout of 100\b|\/\s*100\b/gi, ' ');
   for (const symbol of symbols) rest = rest.split(symbol).join(' ');
-  const company = new Set(symbols.flatMap((symbol) => names.get(symbol)!.toLowerCase().match(/[a-z0-9]+/g) ?? []));
+  const company = new Set(symbols.flatMap((symbol) => names.get(symbol)!.company.toLowerCase().match(/[a-z0-9]+/g) ?? []));
   const words = rest.toLowerCase().match(/[+$-]?\d[\d.,]*%?|[a-z]+/g) ?? [];
   const other = words.filter((word) => !ROW_WORDS.has(word) && !company.has(word));
-  // One plain figure for each name is its score. A change, a price or a percent is news the row does not carry.
-  return other.length <= symbols.length && other.every((word) => /^\d{1,3}$/.test(word) && Number(word) <= 100);
+  // No figure at all, or one plain figure for each name in turn. A change, a price or a percent is news the row does not carry.
+  if (!other.length) return true;
+  return other.length === symbols.length && other.every((word, i) => /^\d{1,3}$/.test(word) && Number(word) === Math.round(names.get(symbols[i])!.score));
 }
 
 /** The line before a dropped list, when words still follow it: "The strongest are:" cannot run on to them. */
@@ -118,11 +129,11 @@ function leadWithoutList(lead: string): string | null {
 /**
  * An answer's words without a list that only repeats the name rows under it: ask.html draws one sentence, then the
  * rows (the walk of 21 Dec: eight bullets, a sentence naming five of them again, then three rows). `names` are the
- * names the rows and `rowsNote` cover, with their company words. The list goes whole or stays whole: it stays when a
- * line in it has something more to say, when no sentence leads into it, and when there are two lists, since the rows
+ * names the rows and `rowsNote` cover, with their company words and scores. The list goes whole or stays whole: it
+ * stays when a line in it has something more to say or a figure that is not that name's score, when no sentence leads into it, and when there are two lists, since the rows
  * cannot say which name came from which.
  */
-export function withoutListedNames(text: string, names: ReadonlyMap<string, string>): string {
+export function withoutListedNames(text: string, names: ReadonlyMap<string, ListedName>): string {
   const lines = text.split('\n');
   const start = lines.findIndex((line) => LIST_LINE.test(line));
   if (start < 0) return text;
