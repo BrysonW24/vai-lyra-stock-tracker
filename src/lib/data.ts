@@ -599,7 +599,7 @@ function deriveSignalChanges(signals: SignalRow[]): SignalChange[] {
       read: {
         score: Math.round(signal.score!),
         was: Math.round(signal.score!) - Math.round(delta),
-        basis: signal.scoredOn === 'daily' ? 'daily' : 'scan',
+        ...(signal.scoredOn === 'daily' ? { basis: 'daily' as const, day: signal.scoredDay ?? null } : { basis: 'scan' as const }),
         status: signal.status,
         wasStatus: signal.previousStatus ?? null,
         momentum: momentumWords(signal.macdState),

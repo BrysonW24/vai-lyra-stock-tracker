@@ -287,6 +287,8 @@ export interface SignalChangeRead {
   was: number;
   /** What `was` is measured against: a daily recompute's day before, or a stored row's scan before. */
   basis: 'daily' | 'scan';
+  /** A daily score only: the exchange's day (YYYY-MM-DD) whose close it was read from. Null when the read does not know it. */
+  day?: string | null;
   status: SignalStatus;
   /** Null when the row does not hold it: say nothing, never "no change". */
   wasStatus: SignalStatus | null;

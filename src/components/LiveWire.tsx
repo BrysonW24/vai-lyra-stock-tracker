@@ -11,7 +11,8 @@ import { LocalTime } from '@/components/LocalTime';
 import { DataMark } from '@/components/phone/DataLabel';
 import { safeSourceUrl } from '@/components/SourceLink';
 import { TryAgain } from '@/components/TryAgain';
-import { byDay, clockIn, dayOf, dayWords, openedTitle, rowLine, rowTitle, sourceWords, wasWords } from '@/components/wire/words';
+import { byDay, closeWords, dayWords, openedTitle, rowLine, rowTitle, sameDayAs, sourceWords, wasWords, whenWords } from '@/components/wire/words';
+import type { MarketDays } from '@/lib/calendar';
 import type { FeedItem, FeedKind } from '@/lib/feed';
 import { STATUS_WORD } from '@/lib/score-words';
 import type { BriefingBook } from '@/lib/updates/book';
@@ -50,8 +51,7 @@ const PART: Record<FeedKind, { name: string; failed: string; why: string; rest: 
 function WireRow({ item, zone, onOpen }: { item: FeedItem; zone?: string; onOpen: () => void }) {
   const url = item.kind === 'news' && !item.sample ? safeSourceUrl(item.url) : null;
   const opens = !item.sample && (item.kind === 'signal' || Boolean(item.event));
-  // An event has a date, and a time only where one is published.
-  const time = item.kind === 'event' ? item.clock?.split(' ')[0] : clockIn(item.time, zone);
+  const time = whenWords(item, zone);
   const body = (
     <>
       <IconTile {...TILE[item.kind]} row />
@@ -81,6 +81,7 @@ const DIRECTION: Record<NonNullable<FeedItem['status']>, string> = { improving: 
 /** A signal change opened: the score and status before and after, the headlines of the same day, and the way to the ticker. */
 function SignalView({ item, sameDay }: { item: FeedItem; sameDay: FeedItem[] }) {
   const { read } = item;
+  const close = closeWords(item);
   return (
     <div className="space-y-[12px]">
       {item.who ? <p className="-mt-[8px] text-sub text-ink-3">{item.who}</p> : null}
@@ -110,7 +111,10 @@ function SignalView({ item, sameDay }: { item: FeedItem; sameDay: FeedItem[] }) 
           Open {item.ticker}
         </Link>
       ) : null}
-      <p className="text-xs text-ink-3">{item.source}, <LocalTime iso={item.time} /></p>
+      <div className="text-xs text-ink-3">
+        {close ? <p>{item.source}, {close}</p> : null}
+        <p>{read?.basis === 'daily' ? 'Prices read' : `${item.source},`} <LocalTime iso={item.time} /></p>
+      </div>
     </div>
   );
 }
@@ -128,6 +132,7 @@ export function LiveWire({
   book,
   zone,
   todayIso,
+  marketToday,
   newsReadAt,
   children,
 }: {
@@ -144,6 +149,8 @@ export function LiveWire({
   /** The reader's saved zone and today in it, both read on the server (as /calendar does), so the day headings are there from the first paint. Without today there are no headings. */
   zone?: string;
   todayIso?: string;
+  /** Each market's own today, as /calendar passes it: an opened event says the same thing on both pages. */
+  marketToday?: MarketDays;
   /** When the headlines were last read. */
   newsReadAt?: string | null;
   /** What stands after the days and before the source line. */
@@ -176,7 +183,7 @@ export function LiveWire({
   const opened = list.find((item) => item.id === openId) ?? null;
   const signal = opened?.kind === 'signal' ? opened : null;
   const sameDay = signal
-    ? list.filter((item) => item.kind === 'news' && !item.sample && item.ticker === signal.ticker && safeSourceUrl(item.url) && dayOf(item, zone) === dayOf(signal, zone))
+    ? list.filter((item) => item.kind === 'news' && !item.sample && item.ticker === signal.ticker && safeSourceUrl(item.url) && sameDayAs(signal, item, zone))
     : [];
   const empty = list.length === 0;
   const failedTab = !empty && shown.length === 0 && filter !== 'all' && unread.includes(filter) ? PART[filter] : null;
@@ -207,7 +214,7 @@ export function LiveWire({
             <TryAgain />
           </>
         ) : solo ? (
-          <Notice headline="Nothing on the wire" lines={['Solo keeps no history of signal changes and has no news or calendar feed.']} />
+          <Notice headline="Nothing on the wire" lines={['Solo keeps no history of signal changes and has no news feed.', 'Coming dates are in Calendar.']} />
         ) : (
           <Notice headline="Nothing on the wire yet" lines={['Signal changes appear after the next scan.', 'Headlines and dates appear as Lyra reads them.']} />
         )
@@ -256,7 +263,7 @@ export function LiveWire({
       <Sheet open={Boolean(signal)} title={signal ? openedTitle(signal) : ''} onClose={() => setOpenId(null)}>
         {signal ? <SignalView item={signal} sameDay={sameDay} /> : null}
       </Sheet>
-      <CalendarEventDrawer event={opened?.event ?? null} signals={signals} source="live" todayIso={todayIso} time={opened?.clock} onClose={() => setOpenId(null)} />
+      <CalendarEventDrawer event={opened?.event ?? null} signals={signals} source="live" todayIso={todayIso} marketToday={marketToday} time={opened?.clock} onClose={() => setOpenId(null)} />
     </section>
   );
 }

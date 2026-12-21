@@ -10,6 +10,9 @@ describe('the empty wire', () => {
   it('in Solo has no sample badge and promises no rows', () => {
     const { container } = render(<LiveWire items={[]} solo />);
     expect(screen.getByText(/Solo keeps no history of signal changes/)).toBeTruthy();
+    // Solo has a calendar of its own, so its empty wire never says it has none.
+    expect(screen.getByText(/Coming dates are in Calendar/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/calendar feed/);
     expect(screen.queryByText('Sample')).toBeNull();
     expect(container.textContent).not.toMatch(/\byet\b|rows appear|newest first/);
   });

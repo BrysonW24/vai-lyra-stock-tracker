@@ -9,7 +9,7 @@ import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { MarketEvents } from './MarketEvents';
 import { readMarketEvents } from './market-events';
 import { eventInZone } from '@/components/calendar/event-time';
-import { namesItsCompany } from '@/lib/calendar';
+import { marketDays, namesItsCompany } from '@/lib/calendar';
 import { companyLine, knownGroupName } from '@/lib/group-names';
 import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
 import { savedZone } from '@/lib/local-day-server';
@@ -30,7 +30,8 @@ export default async function WirePage() {
   // stays as the second line of defence for the demo tour itself.
   const isDemoTour = data.mode === 'demo';
   const wireNews = intel.source === 'live' || isDemoTour ? intel.feed : [];
-  const today = localDayIso(new Date(), zone);
+  const now = new Date();
+  const today = localDayIso(now, zone);
   const listed = new Map((data.tickers ?? []).map((ticker) => [ticker.symbol.toUpperCase(), ticker]));
   const clocks = new Map<string, string | null>();
   const wireEvents = (calendar.source === 'live' || isDemoTour ? calendar.events : []).map((stored) => {
@@ -82,6 +83,7 @@ export default async function WirePage() {
           signals={(data.signals ?? []).filter((signal) => dated.some((event) => event.ticker === signal.symbol))}
           zone={zone ?? DEFAULT_DAY_ZONE}
           todayIso={today}
+          marketToday={marketDays(now)}
           newsReadAt={intel.updatedAt}
         >
           <MarketEvents read={marketEvents} />

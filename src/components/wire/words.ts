@@ -1,4 +1,5 @@
 /** What the wire says about each thing on it, in the shape explore-wire.html draws: a sentence, then whose and what it is. */
+import { MARKET_DAY_ZONE } from '@/lib/calendar';
 import type { FeedItem, FeedKind } from '@/lib/feed';
 import { DEFAULT_DAY_ZONE, dayLabel, localDayIso } from '@/lib/local-day';
 import { STATUS_WORD } from '@/lib/score-words';
@@ -60,8 +61,33 @@ export function clockIn(iso: string, zone?: string): string {
 /** "13 Dec" for a day. */
 const dayMonth = (day: string) => dayLabel(day).replace(/^\w+ /, '');
 
-/** The reader's day an item belongs to. An event's day is its own date, which no zone moves. */
-export const dayOf = (item: FeedItem, zone?: string) => (item.kind === 'event' ? item.time.slice(0, 10) : localDayIso(new Date(item.time), zone));
+/** True of a daily score: it moved at a close, and the row's own time is only when Lyra last read prices. */
+const isDaily = (item: FeedItem) => item.kind === 'signal' && item.read?.basis === 'daily';
+
+/** The close a daily score was read from: "Fri 18 Dec close". Undefined for a scan's score, or a day the read does not know. */
+export const closeWords = (item: FeedItem): string | undefined => (isDaily(item) && item.read?.day ? `${dayLabel(item.read.day)} close` : undefined);
+
+/**
+ * The day an item belongs to: the reader's day for something that happened at a time, an event's own date, and for a
+ * daily score the exchange's day it closed on, however long ago that was and whenever prices were last read.
+ */
+export function dayOf(item: FeedItem, zone?: string): string {
+  if (item.kind === 'event') return item.time.slice(0, 10);
+  return (isDaily(item) && item.read?.day) || localDayIso(new Date(item.time), zone);
+}
+
+/** When, at the end of a row: a time of day, "close" for a daily score, and an event's own time where one is published. */
+export function whenWords(item: FeedItem, zone?: string): string | undefined {
+  if (item.kind === 'event') return item.clock?.split(' ')[0];
+  if (isDaily(item)) return item.read?.day ? 'close' : undefined;
+  return clockIn(item.time, zone);
+}
+
+/** Did this headline come out on the day of the change? A close belongs to its exchange's day, so the headline is dated there too. */
+export function sameDayAs(signal: FeedItem, headline: FeedItem, zone?: string): boolean {
+  const market = /\.AX$/i.test(signal.ticker ?? '') ? MARKET_DAY_ZONE.au : MARKET_DAY_ZONE.us;
+  return dayOf(headline, closeWords(signal) ? market : zone) === dayOf(signal, zone);
+}
 
 const dayBefore = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
@@ -90,11 +116,26 @@ const momentIn = (iso: string, zone?: string, todayIso?: string) => {
   return day === todayIso ? clockIn(iso, zone) : `${clockIn(iso, zone)}, ${dayMonth(day)}`;
 };
 
-/** The foot of the wire: "Scan 9:05am · Headlines: Finnhub, read 5:34pm, 12 Dec". Only what was really read is named. */
+/**
+ * Where the signal rows came from: "Scores at the Fri 18 Dec close, prices read 1:41pm" for daily scores, "Scan 9:05am"
+ * for a stored scan's. Exchanges close on different days, so each close among the rows is named.
+ */
+function scoresWords(signals: FeedItem[], zone?: string, todayIso?: string): string[] {
+  const newest = (rows: FeedItem[]) => rows.map((item) => item.time).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+  const daily = signals.filter(isDaily);
+  const closes = [...new Set(daily.flatMap((item) => item.read?.day ?? []))].sort().map(dayLabel);
+  const pricesRead = newest(daily);
+  const scan = newest(signals.filter((item) => !isDaily(item)));
+  return [
+    ...(pricesRead ? [`${closes.length ? `Scores at the ${closes.join(' and ')} ${closes.length > 1 ? 'closes' : 'close'}, prices` : 'Prices'} read ${momentIn(pricesRead, zone, todayIso)}`] : []),
+    ...(scan ? [`Scan ${momentIn(scan, zone, todayIso)}`] : []),
+  ];
+}
+
+/** The foot of the wire: the scores, then "Headlines: Finnhub, read 5:34pm, 12 Dec". Only what was really read is named. */
 export function sourceWords(items: FeedItem[], newsReadAt: string | null | undefined, zone?: string, todayIso?: string): string | undefined {
   const live = items.filter((item) => !item.sample);
-  const scan = live.filter((item) => item.kind === 'signal').map((item) => item.time).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
   const news = live.some((item) => item.kind === 'news');
   const read = newsReadAt && Number.isFinite(Date.parse(newsReadAt)) ? `, read ${momentIn(newsReadAt, zone, todayIso)}` : '';
-  return [scan ? `Scan ${momentIn(scan, zone, todayIso)}` : undefined, news ? `Headlines: Finnhub${read}` : undefined].filter(Boolean).join(' · ') || undefined;
+  return [...scoresWords(live.filter((item) => item.kind === 'signal'), zone, todayIso), ...(news ? [`Headlines: Finnhub${read}`] : [])].join(' · ') || undefined;
 }

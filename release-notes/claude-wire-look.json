@@ -2,8 +2,9 @@
   "title": "Latest news reads as plain sentences, a card for each day",
   "highlights": [
     "Each line on Latest news says what happened, whose it is and the time, such as \"NVDA moved to Strong, score 88\".",
+    "A score is dated by the close it was worked out on, not by when prices were last read.",
     "An opened signal change shows the score and status before and after.",
-    "It opens on today and yesterday, with older days one tap away.",
+    "It opens on the two newest days with anything on them, with older days one tap away.",
     "A date opens its calendar entry, and tomorrow's dates stay in Calendar.",
     "If the headlines cannot be read, News says so and the rest still shows."
   ]

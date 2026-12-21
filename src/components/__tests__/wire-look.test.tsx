@@ -12,7 +12,7 @@ import type { SignalChangeRead } from '@/types/scanner';
 
 afterEach(cleanup);
 
-const read = (over: Partial<SignalChangeRead> = {}): SignalChangeRead => ({ score: 88, was: 72, basis: 'daily', status: 'strong_setup', wasStatus: 'watchlist_setup', momentum: 'Improving but has not confirmed', ...over });
+const read = (over: Partial<SignalChangeRead> = {}): SignalChangeRead => ({ score: 88, was: 72, basis: 'scan', status: 'strong_setup', wasStatus: 'watchlist_setup', momentum: 'Improving but has not confirmed', ...over });
 const change = (ticker: string, over: Partial<SignalChangeRead> = {}): FeedItem => ({
   id: `sig-${ticker}`, kind: 'signal', tone: 'pos', ticker, text: 'the engine\'s own sentence', time: '2026-12-12T22:05:00Z', source: 'Signal engine', who: 'Nvidia · Semiconductors', read: read(over),
 });
@@ -45,6 +45,43 @@ describe('a row on the wire', () => {
   });
 });
 
+describe('a daily score', () => {
+  // Scored on Friday 11 Dec's close; Lyra last read prices at 1:41pm on Sunday.
+  const daily = (ticker: string, day: string | null): FeedItem => ({ ...change(ticker, { basis: 'daily', day }), time: '2026-12-13T02:41:00Z' });
+  const headline = (id: string, time: string): FeedItem => ({ ...news, id, ticker: 'NVDA', text: `Headline ${id}`, url: `https://example.com/${id}`, time });
+
+  it('stands under the day it closed, and says close, never the time prices were last read', () => {
+    const { container } = render(<LiveWire items={[daily('NVDA', '2026-12-11'), news]} {...TODAY} />);
+    expect(words(within(screen.getByRole('region', { name: 'Fri 11 Dec' })).getByRole('button'))).toBe('NVDA moved to Strong, score 88 Nvidia · Semiconductors · Signal close');
+    expect(within(screen.getByRole('region', { name: 'Today, 13 Dec' })).queryByText(/NVDA/)).toBeNull();
+    expect(words(container)).toMatch(/Scores at the Fri 11 Dec close, prices read 1:41pm · Headlines: Finnhub · How it works$/);
+    expect(words(container)).not.toContain('Scan ');
+  });
+
+  it('names each close when exchanges closed on different days', () => {
+    const { container } = render(<LiveWire items={[daily('NVDA', '2026-12-10'), daily('BHP.AX', '2026-12-11')]} {...TODAY} />);
+    expect(words(container)).toContain('Scores at the Thu 10 Dec and Fri 11 Dec closes, prices read 1:41pm');
+  });
+
+  it('gives no time at all when the read does not know its day', () => {
+    render(<LiveWire items={[daily('NVDA', null)]} {...TODAY} />);
+    expect(words(screen.getByRole('button', { name: /^NVDA/ }))).toMatch(/· Signal ?$/);
+  });
+
+  it('opens with its close, when prices were read, and the headlines of that day on its exchange', () => {
+    // 9am Saturday in Sydney is still Friday in New York; 9am Friday in Sydney is Thursday there.
+    const items = [daily('NVDA', '2026-12-11'), headline('after', '2026-12-11T22:00:00Z'), headline('before', '2026-12-10T22:00:00Z')];
+    render(<LiveWire items={items} {...TODAY} />);
+    fireEvent.click(screen.getByRole('button', { name: /^NVDA/ }));
+    const text = words(screen.getByRole('dialog'));
+    expect(text).toContain('Was 72 the trading day before');
+    expect(text).toContain('Headline after');
+    expect(text).not.toContain('Headline before');
+    expect(text).toContain('Signal engine, Fri 11 Dec close');
+    expect(text).toContain('Prices read');
+  });
+});
+
 describe('a signal change opened', () => {
   const open = (over: Partial<SignalChangeRead> = {}) => {
     render(<LiveWire items={[change('NVDA', over)]} {...TODAY} />);
@@ -57,14 +94,14 @@ describe('a signal change opened', () => {
     expect(within(dialog).getByRole('heading', { level: 2 }).textContent).toBe('NVDA moved to Strong');
     const text = words(dialog);
     expect(text).toContain('Nvidia · Semiconductors');
-    expect(text).toContain('Score88Was 72 the trading day before');
+    expect(text).toContain('Score88Was 72 at the scan before');
     expect(text).toContain('StatusStrongWas Forming');
     expect(text).toContain('MomentumImproving but has not confirmed');
     expect([...dialog.querySelectorAll('[class*="lyra-brand-gradient"]')].map((link) => link.textContent)).toEqual(['Open NVDA']);
   });
 
   it('says nothing about a status before that was not kept', () => {
-    const text = words(open({ basis: 'scan', wasStatus: null, momentum: undefined }));
+    const text = words(open({ wasStatus: null, momentum: undefined }));
     expect(text).toContain('Was 72 at the scan before');
     expect(text).toContain('StatusStrong');
     expect(text).not.toMatch(/Was Forming|No change|Momentum/);
@@ -99,6 +136,17 @@ describe('dates on the wire', () => {
     fireEvent.click(screen.getByRole('button', { name: /BBB Earnings/ }));
     // By its words: jsdom cannot work out roles inside the open drawer.
     expect(screen.getByText(/^Open BBB/).closest('a')?.getAttribute('href')).toBe('/tickers/BBB');
+  });
+});
+
+describe('an event opened from the wire', () => {
+  it('says it is still today on its own market, as /calendar does', () => {
+    // Sunday in Sydney, still Saturday in New York.
+    const items = buildLiveWire([], [], [event('AAA', '2026-12-12')], false, false, false, false, TODAY.todayIso);
+    render(<LiveWire items={items} marketToday={{ us: '2026-12-12', au: '2026-12-13' }} {...TODAY} />);
+    fireEvent.click(screen.getByRole('button', { name: /AAA Earnings/ }));
+    expect(screen.getByText(/Today in New York/)).toBeTruthy();
+    expect(screen.queryByText(/1d ago/)).toBeNull();
   });
 });
 
