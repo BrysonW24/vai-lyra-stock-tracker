@@ -133,9 +133,17 @@ describe('deliverFeedback', () => {
       expect(fetchMock.mock.calls.filter(([, init]) => (init as RequestInit).method === 'POST')).toHaveLength(1);
     });
 
-    it('does not take an old issue with the same words for it', async () => {
+    it('does not take an old issue with the same words for it, and still cannot tell', async () => {
       fetchMock.mockRejectedValueOnce(new Error('timed out')).mockResolvedValueOnce(list([{ ...same(), created_at: '2026-01-01T00:00:00Z' }]));
-      expect(await deliverFeedback(item)).toEqual({ filed: false, issue: null, unsure: false });
+      expect(await deliverFeedback(item)).toEqual({ filed: false, issue: null, unsure: true });
+    });
+
+    it.each([
+      ['a timeout', () => Promise.reject(new Error('timed out'))],
+      ['a GitHub fault', () => Promise.resolve(new Response('Bad gateway', { status: 502 }))],
+    ])('never says nothing was posted after %s, even when the issue is not on the list yet', async (_what, answer) => {
+      fetchMock.mockImplementationOnce(answer).mockResolvedValueOnce(list([]));
+      expect(await deliverFeedback(item)).toEqual({ filed: false, issue: null, unsure: true });
     });
 
     it('says it cannot tell when it cannot look either', async () => {

@@ -79,6 +79,24 @@ describe('POST /api/feedback', () => {
     });
   });
 
+  it('says it cannot tell when GitHub never answers', async () => {
+    switchOn();
+    github.mockImplementation(async (_url, init) => {
+      if (init.method === 'POST') throw new Error('timed out');
+      return new Response('[]');
+    });
+    expect(await post({ message: 'hello', agreedPublic: true })).toEqual({
+      status: 502,
+      body: { ok: false, filed: false, issue: null, unsure: true, error: "GitHub did not answer, so Lyra can't tell whether it was posted." },
+    });
+  });
+
+  it('asks for a message when what was sent would show as nothing', async () => {
+    switchOn();
+    expect(await post({ message: ' \u200b\u2060 ', agreedPublic: true })).toMatchObject({ status: 400, body: { error: 'Please enter a message.' } });
+    expect(github).not.toHaveBeenCalled();
+  });
+
   it('stops at five a minute and says so, before GitHub is asked', async () => {
     switchOn();
     for (let i = 0; i < 5; i += 1) await post({ message: `note ${i}`, agreedPublic: true });

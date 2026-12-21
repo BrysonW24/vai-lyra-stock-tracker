@@ -1,15 +1,16 @@
 /** The issue is public, so what the reader is shown and what GitHub is sent come from one place and must match. */
 import { describe, expect, it } from 'vitest';
-import { forGitHubIssue, gitHubIssueBody, issueText, type FeedbackType } from '@/lib/feedback/issue';
+import { forGitHubIssue, gitHubIssueBody, issueText, plainWords, type FeedbackType } from '@/lib/feedback/issue';
 
 /** GitHub's side of it: a backslash before punctuation is not drawn, and neither is a zero-width joiner. */
-const asDrawn = (text: string) => text.replace(/\\([\\`<[\]])/g, '$1').replace(/\u200d/g, '');
+const asDrawn = (text: string) => text.replace(/\\([!-/:-@[-`{-~])/g, '$1').replace(/\u200d/g, '');
 
 const MESSAGES = [
   'The radar chart is blank on Safari',
   '  Two lines,\nand a gap.\n\nThen more.  ',
   'Ask @lyra-bot about `NVDA` <b>now</b> [here](https://example.com) \\<!-- hidden -->',
   '![pic](https://example.com/p.png) & 100% of it',
+  '# Not a heading\n- not a list\n1. nor this\n> or this\n---',
   'x'.repeat(4000),
 ];
 
@@ -21,7 +22,7 @@ describe('the issue a reader is shown', () => {
       expect(asDrawn(sent.title)).toBe(shown.title);
       expect(asDrawn(sent.body)).toBe(`${shown.words}\n\n---\n_${shown.footer}_`);
       expect(sent.labels).toEqual(shown.labels);
-      expect(shown.words).toBe(message.trim());
+      expect(shown.words).toBe(plainWords(message));
     }
   });
 
@@ -35,14 +36,58 @@ describe('the issue a reader is shown', () => {
     const { title } = issueText('bug', `${'a'.repeat(59)}🐞 and more`);
     expect(title).toBe(`🐞 Bug: ${'a'.repeat(59)}🐞…`);
   });
+
+  it('has no backtick in its title, where GitHub would draw code and drop it', () => {
+    expect(issueText('bug', 'The `NVDA` page is blank')).toMatchObject({ title: "🐞 Bug: The 'NVDA' page is blank", words: 'The `NVDA` page is blank' });
+  });
 });
 
+describe('the words a reader typed', () => {
+  it('lose anything that draws nothing, so no text can be posted that the reader was not shown', () => {
+    const tags = Array.from('ignore this', (letter) => String.fromCodePoint(0xe0000 + letter.codePointAt(0)!)).join('');
+    expect(plainWords(`Blank\u200b page${tags}\u202e\u0000\ufeff\ud800`)).toBe('Blank page');
+    expect(plainWords(`\u200b${tags}\u2060`)).toBe('');
+  });
+
+  it('keep emoji, accents and other scripts', () => {
+    const words = '👨‍👩‍👧 café 漢字 می‌خواهم ✅️';
+    expect(plainWords(words)).toBe(words);
+  });
+
+  it('close up the spaces and blank lines that GitHub closes up', () => {
+    expect(plainWords('  a  b\t c \r\n    d\n\n\n\n\ne  ')).toBe('a b c\nd\n\ne');
+  });
+});
+
+/**
+ * Each of these was drawn by GitHub's own renderer (POST /markdown, 21 Dec 2026) as the typed words and
+ * nothing else. `~` stands for the zero-width joiner, which draws nothing.
+ */
 describe('the words on GitHub', () => {
-  it('start no HTML, link, picture or code, and mention no one', () => {
-    for (const message of MESSAGES) {
-      const text = forGitHubIssue(message);
-      expect(text.replace(/\\[\\`<[\]]/g, '')).not.toMatch(/[`<[\]]/);
-      expect(text).not.toMatch(/@[a-z0-9]/i);
-    }
+  it.each([
+    ['mention no one, however the @ is typed', '@octocat &#64;octocat &commat;octocat', '@~octocat \\&#~64;octocat \\&commat;octocat'],
+    ['land on no other issue', '#12 GH-12 octocat/hello-world#1', '#~12 GH-~12 octocat/hello-world#~1'],
+    ['keep a GitHub link as words', 'https://github.com/o/r/issues/1', 'https:~//github.com/o/r/issues/~1'],
+    ['keep any link as words', 'www.example.com http://example.com/a_b', 'www~.example.com http:~//example.com/a\\_b'],
+    ['turn no code into a picture', ':bug: at 10:30', ':~bug: at 10:30'],
+    ['turn no price into maths', 'from $x$ to $120', 'from ~$x~$ to ~$120'],
+    ['cut no long number short', '8a70d35ab', '8a70d3~5ab'],
+    ['start no HTML', '<b>x</b> <!-- y -->', '\\<b>x\\</b> \\<!-- y -->'],
+    ['hide no link behind other words', '[x](y) ![p](q)', '\\[x\\](y) !\\[p\\](q)'],
+    ['lose no star, line or tick', '*a* _b_ `c`', '\\*a\\* \\_b\\_ \\`c\\`'],
+    ['start no heading, list, quote or line', '# a\n- b\n+ c\n> d\n1. e\n2) f\n---\n===', '#~ a\n\\- b\n\\+ c\n\\> d\n1\\. e\n2\\) f\n\\---\n\\==='],
+    ['start no table', 'a | b\n--- | ---', 'a \\| b\n\\--- \\| ---'],
+    ['keep a typed backslash', 'C:\\me', 'C:\\\\me'],
+    ['read as typed when nothing is special', 'At 8am it still says Friday\'s close (why?).', 'At 8am it still says Friday\'s close (why?).'],
+  ])('%s', (_what, typed, sent) => {
+    expect(forGitHubIssue(typed)).toBe(sent.replace(/~/g, '\u200d'));
+  });
+
+  it('strike nothing out', () => {
+    expect(forGitHubIssue('~~gone~~')).toBe('\\~\\~gone\\~\\~');
+  });
+
+  it('are left alone in the title too, where no backslash is drawn', () => {
+    expect(gitHubIssueBody('bug', '@octocat :bug: *now*').title).toBe('🐞 Bug: @\u200doctocat :\u200dbug: *now*');
   });
 });

@@ -39,11 +39,29 @@ export function coerceFeedbackType(raw: unknown): FeedbackType {
   return raw === 'bug' ? 'bug' : raw === 'other' ? 'other' : 'idea';
 }
 
+/**
+ * The words as they are shown and posted. Characters that draw nothing are dropped, so no one can put text
+ * on the page that the preview did not show. Spaces and blank lines that GitHub closes up are closed up here.
+ */
+export function plainWords(message: string): string {
+  return message
+    .replace(/\r\n?|[\v\f\u0085\u2028\u2029]/g, '\n')
+    .replace(/\t/g, ' ')
+    // Control, invisible, broken and unassigned-by-anyone characters. A new line and the two joiners that
+    // emoji and some scripts need are kept.
+    .replace(/(?![\n\u200c\u200d])[\p{Cc}\p{Cf}\p{Cs}\p{Co}\u{e0100}-\u{e01ef}]/gu, '')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 /** The issue as it reads on GitHub. */
 export function issueText(type: FeedbackType, message: string): IssueText {
   const { tag, label } = KINDS[type];
-  const words = message.trim();
-  const line = Array.from(words.replace(/\s+/g, ' '));
+  const words = plainWords(message);
+  // GitHub draws `this` as code in a title and has no way to escape it, so the title shows an apostrophe.
+  const line = Array.from(words.replace(/\s+/g, ' ').replace(/`/g, "'"));
   return {
     title: `${tag}: ${line.slice(0, TITLE_WORDS).join('').trimEnd()}${line.length > TITLE_WORDS ? '…' : ''}`,
     words,
@@ -52,20 +70,38 @@ export function issueText(type: FeedbackType, message: string): IssueText {
   };
 }
 
-/** `@name` would ping that GitHub user from the maintainer's account; a zero-width joiner after `@` mentions no one and reads the same. */
-const mentionsNoOne = (text: string) => text.replace(/@/g, '@\u200d');
+const JOINER = '\u200d';
 
 /**
- * The words written so GitHub shows them as typed. A backslash keeps `<` from starting HTML (a hidden
- * comment, an image), `[` from starting a link whose text hides where it goes, and a backtick from
- * starting code, where these backslashes would show.
+ * GitHub rewrites some plain text after the markdown is read, so a backslash cannot stop it: `@name` pings
+ * that person from the maintainer's account, `#12` and a GitHub link land on someone else's issue, `:bug:`
+ * turns into a picture, `$x$` into maths, a commit's number is cut short. A zero-width joiner in the middle
+ * breaks each one and draws nothing. Web links stay as words for the same reason.
+ */
+function leftAlone(text: string): string {
+  return text
+    .replace(/[@#]/g, `$&${JOINER}`)
+    .replace(/\$/g, `${JOINER}$&`)
+    .replace(/:(?=\/\/|[\w+-]+:)/g, `:${JOINER}`)
+    .replace(/www(?=\.)/gi, `$&${JOINER}`)
+    .replace(/\bgh-(?=\d)/gi, `$&${JOINER}`)
+    .replace(/\/(issues|pull|discussions)\/(?=\d)/gi, `$&${JOINER}`)
+    .replace(/[0-9a-f]{7,}/gi, (run) => run.replace(/.{6}(?=.)/g, `$&${JOINER}`));
+}
+
+/**
+ * The words written so GitHub shows them as typed: a backslash before everything markdown or HTML would
+ * act on, anywhere in a line or only at its start. Checked against GitHub's own renderer, 21 Dec 2026.
  */
 export function forGitHubIssue(text: string): string {
-  return mentionsNoOne(text.replace(/[\\`<[\]]/g, '\\$&'));
+  return leftAlone(text)
+    .replace(/[\\`*_~<[\]&|]/g, '\\$&')
+    .replace(/^[>+=-]/gm, '\\$&')
+    .replace(/^(\d+)([.)])/gm, '$1\\$2');
 }
 
 /** What the server sends GitHub for that text. */
 export function gitHubIssueBody(type: FeedbackType, message: string): { title: string; body: string; labels: string[] } {
   const { title, words, footer, labels } = issueText(type, message);
-  return { title: mentionsNoOne(title), body: `${forGitHubIssue(words)}\n\n---\n_${footer}_`, labels };
+  return { title: leftAlone(title), body: `${forGitHubIssue(words)}\n\n---\n_${footer}_`, labels };
 }

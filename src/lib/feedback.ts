@@ -98,14 +98,15 @@ async function fileGitHubIssue(item: FeedbackItem): Promise<{ issue: FiledIssue 
   } catch (error) {
     console.warn('[feedback] GitHub issue error:', error);
   }
-  // No clear answer is not a no: GitHub may have opened it. Look, so the reader is not told to put the same
-  // words on a public page twice.
+  // No clear answer is not a no: GitHub may have opened it, or still be opening it. Finding it settles that.
+  // Not finding it settles nothing, because the list can be read before the issue is on it.
   try {
     const res = await fetch(`${endpoint}?state=all&sort=created&direction=desc&per_page=10`, { headers, cache: 'no-store', signal: AbortSignal.timeout(RECHECK_TIMEOUT_MS) });
-    if (!res.ok) return { issue: null, unsure: true };
+    if (!res.ok) throw new Error(`GitHub ${res.status}`);
     const rows = (await res.json()) as IssueRow[];
     const found = rows.find((row) => row.title === issue.title && row.body === issue.body && Date.now() - Date.parse(String(row.created_at)) < JUST_FILED_MS);
-    return found ? { issue: filedIssue(found), unsure: false } : none;
+    const issueFound = found ? filedIssue(found) : null;
+    return { issue: issueFound, unsure: issueFound === null };
   } catch {
     return { issue: null, unsure: true };
   }

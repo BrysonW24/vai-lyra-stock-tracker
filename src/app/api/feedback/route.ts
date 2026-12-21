@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { coerceFeedbackType, deliverFeedback, feedbackChannel } from '@/lib/feedback';
+import { plainWords } from '@/lib/feedback/issue';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
 
@@ -48,7 +49,7 @@ export async function POST(request: NextRequest) {
   // A JSON body can be `null`, and its fields can be anything: check before treating as text.
   if (!body || typeof body !== 'object') return NextResponse.json({ ok: false, error: 'Invalid request.' }, { status: 400 });
 
-  const message = typeof body.message === 'string' ? body.message.trim() : '';
+  const message = typeof body.message === 'string' ? plainWords(body.message) : '';
   if (!message) return NextResponse.json({ ok: false, error: 'Please enter a message.' }, { status: 400 });
   if (message.length > 4000) return NextResponse.json({ ok: false, error: 'Message too long.' }, { status: 400 });
 
