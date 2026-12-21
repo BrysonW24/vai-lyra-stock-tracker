@@ -6,6 +6,7 @@ import { Flag } from 'lucide-react';
 import type { GoalProgress } from '@/lib/goal';
 import type { PortfolioAction } from '@/lib/portfolio-actions';
 import { Action, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
+import { useGradientTaken } from '@/components/GradientTaken';
 import { TextField } from '@/components/ScreenKitForms';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -93,6 +94,8 @@ function Flags({ actions }: { actions: PortfolioAction[] }) {
 
 function GoalEditor({ currentTarget, startOpen }: { currentTarget: number | null; startOpen: boolean }) {
   const { open, setOpen, value, edit, saving, error, submit } = useGoalTarget(currentTarget, startOpen);
+  // On Home, the setup row or Connect Telegram may already hold the page's one gradient button.
+  const taken = useGradientTaken();
   if (!open) {
     return (
       <RowActions>
@@ -110,7 +113,7 @@ function GoalEditor({ currentTarget, startOpen }: { currentTarget: number | null
     >
       <TextField label="Your goal amount" value={value} onChange={edit} inputMode="decimal" placeholder="e.g. 50000" error={error ?? undefined} compact />
       <RowActions>
-        <Action type="submit" disabled={saving}>
+        <Action type="submit" quiet={taken} className={taken ? 'font-semibold' : ''} disabled={saving}>
           {saving ? 'Saving' : 'Save'}
         </Action>
         {currentTarget ? <TextAction label="Clear goal" onClick={() => void submit(true)} disabled={saving} /> : null}

@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Check, ArrowRight, ChevronDown, SquareCheckBig } from 'lucide-react';
-import { IconTile, Tag } from '@/components/ScreenKit';
+import { Action, IconTile, Tag } from '@/components/ScreenKit';
 import type { SetupStatus } from '@/lib/setup-status';
+import { isFirstDay } from '@/lib/home-gradient';
 import type { Beat } from '@/lib/onboarding-beat';
 import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
@@ -171,7 +172,10 @@ export function SimpleSetup({
   const fresh = !status.signedIn && !local?.onboarded;
 
   // Show the first steps to a new account. A returning reader can open the same compact row.
-  const firstDay = status.signedIn && !status.hasPortfolio && !status.hasWatchlist;
+  const firstDay = isFirstDay(status);
+  // On a first day the open row ends in its next step as Home's one gradient button ("Add what you
+  // own", the First day frame); Connect Telegram turns quiet beside it (src/lib/home-gradient.ts).
+  const next = firstDay ? items.find((item) => !item.done) : undefined;
   return (
     <div className="terminal-panel overflow-hidden rounded-panel">
     <details className="group" open={firstDay}>
@@ -236,6 +240,13 @@ export function SimpleSetup({
           </li>
         ))}
       </ul>
+      {next ? (
+        <div className="px-4 pb-4 pt-1">
+          <Action wide href={next.href}>
+            {next.label}
+          </Action>
+        </div>
+      ) : null}
       <div className="flex items-center justify-between gap-3 border-t border-line/70 px-4">
         <Link
           href={fresh ? '/onboarding?resume=1' : CHANGE_SETUP_HREF}
