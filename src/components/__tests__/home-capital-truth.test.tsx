@@ -12,6 +12,7 @@ import { computeGoalProgress } from '@/lib/goal';
 import { demoDashboardData } from '@/lib/demo-data';
 import { buildSoloMarketDashboard } from '@/lib/local-dashboard';
 import { addLocalHolding } from '@/lib/local-portfolio';
+import { saveOnboardingSummary, type OnboardingSummary } from '@/lib/onboarding-summary';
 import { beginPriceRead } from '@/lib/solo-prices-reading';
 
 afterEach(() => {
@@ -69,5 +70,44 @@ describe('the Solo capital card while prices are read', () => {
     expect(view.container.textContent).not.toMatch(/\$0\.00|ahead of pace/i);
     act(() => endRead());
     await waitFor(() => expect(view.container.querySelector('[data-capital-placeholder]')).toBeNull());
+  });
+});
+
+describe('the currency notice on Solo Home', () => {
+  const NOTICE = "Your currency isn't set.";
+  const home = async (setUp: () => void = () => {}) => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+      removeItem: (key: string) => void stored.delete(key),
+    });
+    Object.defineProperty(window, 'localStorage', { configurable: true, value: localStorage });
+    stored.set('lyra.commandLayout.v2', JSON.stringify({ order: ['needs-you', 'goal-cockpit'], hidden: [], seen: ['needs-you', 'goal-cockpit'] }));
+    vi.stubGlobal('fetch', async () => new Response('{}'));
+    setUp();
+    const data = buildSoloMarketDashboard(demoDashboardData, demoDashboardData.signals);
+    const sections = [{ id: 'needs-you', title: 'needs', node: null }, { id: 'goal-cockpit', title: 'goal', node: null }];
+    const { container } = render(<SoloCommandLayout {...({ sourceData: data, market: {}, sections } as unknown as Parameters<typeof SoloCommandLayout>[0])} />);
+    // The book has been read, and both cards are drawn.
+    await waitFor(() => expect(container.querySelector('[data-capital-placeholder]')).toBeNull());
+    // A line's last words are kept together with a no-break space, which would hide the notice from every test here.
+    return (container.textContent ?? '').replace(/\u00a0/g, ' ');
+  };
+
+  it('says nothing to a reader who has entered nothing', async () => {
+    const text = await home();
+    expect(text).toContain('Your goal and cash');
+    expect(text).not.toContain(NOTICE);
+  });
+
+  it('says nothing about cash to a reader who has holdings and no cash', async () => {
+    const text = await home(() => addLocalHolding({ symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 }));
+    expect(text).toContain('Your goal and cash');
+    expect(text).not.toContain(NOTICE);
+  });
+
+  it('is there once cash is saved with no currency', async () => {
+    expect(await home(() => void saveOnboardingSummary({ onboarded: true, tradedBefore: 'no', portfolioCount: 0, watchlistCount: 0, capital: { cashAvailable: 500 } } as unknown as OnboardingSummary))).toContain(NOTICE);
   });
 });

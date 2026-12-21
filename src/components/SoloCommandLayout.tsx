@@ -131,6 +131,9 @@ export function SoloCommandLayout({
   // One currency, priced holdings only; whatever that leaves out is said beside the total.
   // No saved currency means none: the notice says so and the cash is left out (never counted as US dollars).
   const baseCurrency = bookRead ? soloCurrency(summary) : (capital?.baseCurrency ?? null);
+  const currencyNotice = !baseCurrency && (
+    <CurrencyNotSet holdings={holdings} hasCash={(capital?.cashAvailable ?? 0) > 0} />
+  );
   const book = bookTotals(holdings, baseCurrency, cashAvailable, sourceData.fx ?? null);
   const inBase = book.currency === baseCurrency;
   const equity = book.value + cashAvailable;
@@ -168,7 +171,7 @@ export function SoloCommandLayout({
     [
       'needs-you',
       <div key="solo-needs" className="space-y-3">
-        {bookRead && !baseCurrency && <CurrencyNotSet holdings={holdings} />}
+        {bookRead && currencyNotice}
         <SimpleNeedsYou
           mode="solo"
           reading={needsReading}
@@ -190,7 +193,7 @@ export function SoloCommandLayout({
           <span data-skeleton className={`mt-2 block h-7 w-40 ${SKELETON}`} />
           <span className="sr-only">Reading your book</span>
         </section>
-      ) : <div key="solo-goal" className="space-y-3">{!baseCurrency && <CurrencyNotSet holdings={holdings} />}<SimpleGoal
+      ) : <div key="solo-goal" className="space-y-3">{currencyNotice}<SimpleGoal
         goal={goal}
         actions={portfolioActions}
         currency={book.currency}
