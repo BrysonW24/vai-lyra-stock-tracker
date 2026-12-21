@@ -35,17 +35,23 @@ describe('CommoditiesCard', () => {
     expect(container.textContent).not.toMatch(/\$\s?\d|[+-]\d+(\.\d+)?%/);
   });
 
-  it('opens a material in place to its note, marked as a sample, and says when it is tied to the build-out', () => {
+  it('leads with the render\'s five, in its order', () => {
+    render(<CommoditiesCard />);
+    expect(rows().map((li) => li.querySelector('button')?.getAttribute('aria-label'))).toEqual(
+      ['Copper', 'Gold', 'Uranium', 'Natural gas', 'Lithium'].map((name) => `${name} details`),
+    );
+  });
+
+  it('opens a material to its note, marked as a sample, and says when it is tied to the build-out', () => {
     render(<CommoditiesCard />);
     const copper = COMMODITIES.find((c) => c.name === 'Copper')!;
-    const row = rows().find((li) => li.textContent?.includes('Copper'))!;
-    const open = within(row).getByRole('button', { name: 'Copper details' });
-    expect(open.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(open);
-    expect(open.getAttribute('aria-expanded')).toBe('true');
-    expect(within(row).getByText(copper.note)).toBeTruthy();
-    expect(row.querySelector('[data-mark="sample"]')?.textContent).toBe('Sample');
-    expect(within(row).getByText('Tied to the AI build-out.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Copper details' }));
+    const sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByText(copper.note)).toBeTruthy();
+    expect(sheet.querySelector('[data-mark="sample"]')?.textContent).toBe('Sample');
+    expect(within(sheet).getByText('Tied to the AI build-out.')).toBeTruthy();
+    expect(within(sheet).getByText('No prices yet.')).toBeTruthy();
+    expect(sheet.textContent).not.toMatch(/\$\s?\d|[+-]\d+(\.\d+)?%/);
   });
 });
 
