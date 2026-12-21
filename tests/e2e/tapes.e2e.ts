@@ -68,7 +68,18 @@ test('nothing moves under reduced motion, and each headline shows once', async (
   await page.goto('/visual-library');
   const news = page.locator('.tape[data-tape="News"]');
   await news.scrollIntoViewIfNeeded();
-  expect(await news.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0);
+  // Movement, not every animation: a headline's colour fades for a moment as the page settles, in place.
+  const moved = await news.evaluate(async (element) => {
+    const places = () => [...element.querySelectorAll('a')].map((link) => link.getBoundingClientRect().x);
+    const before = places();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return {
+      running: element.getAnimations({ subtree: true }).filter((motion) => motion instanceof CSSAnimation).length,
+      furthest: Math.max(...places().map((x, i) => Math.abs(x - before[i]!))),
+    };
+  });
+  // At the tape's speed 600ms would be 27 pixels.
+  expect(moved).toEqual({ running: 0, furthest: 0 });
   await expect(news.locator('a:visible')).toHaveCount(12);
   await expect(news.getByRole('button')).toBeHidden();
 });
