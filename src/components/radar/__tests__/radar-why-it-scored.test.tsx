@@ -105,6 +105,10 @@ describe('a name opened on the radar', () => {
     render(<WhyItScored signal={{ ...signal, priceVsSma200: Number.NaN }} record={null} />);
     expect(partLines()[4]).toBe('Long-term trendNot measured');
     cleanup();
+    // The same for a name with under 60 bars: no 60-day low, so it is not "near" it.
+    render(<WhyItScored signal={{ ...signal, distanceFromLow: Number.NaN }} record={null} />);
+    expect(partLines()[2]).toBe('Against its 60-day lowNot measured');
+    cleanup();
     // Level with the average is a reading, and it is not below.
     render(<WhyItScored signal={{ ...signal, priceVsSma200: 0 }} record={null} />);
     expect(partLines()[4]!.replace(/, \d+ of 100$/, '')).toBe('Long-term trendAbove 200-day');
@@ -178,20 +182,22 @@ describe('a name opened on the radar', () => {
     fireEvent.click(chip('Strong'));
     fireEvent.click(rowOf('NVDA'));
     expect(new URLSearchParams(window.location.search).get('name')).toBe('NVDA');
-    expect(window.history.state).toMatchObject({ radarName: 'NVDA', radarList: { show: 'strong', only: 'any', sort: 'score' } });
+    expect(window.history.state).toMatchObject({ radarName: 'NVDA', radarList: { show: 'strong', only: 'any', sort: 'score' }, radarFrom: { row: 0, top: 0 } });
   });
 
   it('comes back to the opened name from its ticker page, with the list under it as the reader left it', async () => {
     // Back from /tickers/NVDA draws the page afresh on the entry the opened name pushed.
     window.history.replaceState(null, '', '/radar');
-    window.history.pushState({ radarName: 'NVDA', radarList: { show: 'strong', only: 'any', prime: false, setupsFromHome: false, sort: 'score', band: null, all: false } }, '', '/radar?name=NVDA');
+    window.history.pushState({ radarName: 'AMD', radarList: { show: 'strong', only: 'any', prime: false, setupsFromHome: false, sort: 'score', band: null, all: false }, radarFrom: { row: 1, top: 0 } }, '', '/radar?name=AMD');
     render(twoNames());
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NVDA'));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('AMD'));
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Today's scan"));
     expect(chip('Strong').getAttribute('aria-pressed')).toBe('true');
     expect(chip('All').getAttribute('aria-pressed')).toBe('false');
     expect(window.location.search).toBe('');
+    // The row the name was opened from, the second, has the focus again.
+    await waitFor(() => expect(document.activeElement).toBe(rowOf('AMD')));
   });
 
   it('ignores choices on a history entry that this list does not offer', async () => {

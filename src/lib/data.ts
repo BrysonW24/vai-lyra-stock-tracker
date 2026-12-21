@@ -279,7 +279,8 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
       macdState: textOrFallback(record.raw_payload?.macd_state as string | null, 'Tracked'),
       histogramSlope: numberFromPayload(record.raw_payload, 'macd_histogram_slope'),
       volumeRatio: numberFromPayload(record.raw_payload, 'volume_ratio'),
-      distanceFromLow: numberFromPayload(record.raw_payload, 'distance_from_60_period_low'),
+      // A name with under 60 bars has no 60-bar low. NaN (renders '-'): a 0 here read as "at its low".
+      distanceFromLow: nullableNumberFromPayload(record.raw_payload, 'distance_from_60_period_low') ?? Number.NaN,
       priceVsSma20: numberFromPayload(record.raw_payload, 'price_vs_sma_20'),
       priceVsSma50: numberFromPayload(record.raw_payload, 'price_vs_sma_50'),
       // A name too new for a 200-day average has none. NaN (renders '-'), as Solo's rows carry it: a 0 here read as "above".

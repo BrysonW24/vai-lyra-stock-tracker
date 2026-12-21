@@ -72,7 +72,8 @@ const SORT_MINE: { value: Sort; label: string } = { value: 'mine', label: 'My si
 /**
  * The engine's own bands: an RSI inside the 35-50 reset band (both ends count, as signal_engine.py
  * scores it), the MACD histogram up since the last scan, within 10% of the 60-period low, and a
- * score up 8 or more (8 counts).
+ * score up 8 or more (8 counts). A reading the scan does not have (NaN: a name too new for a 60-bar
+ * low or a 200-bar average) passes no test here, so the name is left out of that choice.
  */
 const KEEPS: Record<Only, (signal: SignalRow) => boolean> = {
   any: () => true,
@@ -117,6 +118,22 @@ function choicesIn(state: unknown): Choices | null {
   if (!show || !only || !sort) return null;
   return { show, only, sort, prime: kept.prime === true, setupsFromHome: kept.setupsFromHome === true, band: parseScoreBand(kept.band), all: kept.all === true };
 }
+
+/** Where on the list a name was opened from: its row and how far the page was scrolled. Kept on the name's history entry too. */
+interface Place {
+  row: number;
+  top: number;
+}
+
+function placeIn(state: unknown): Place | null {
+  const kept = (state as { radarFrom?: Partial<Record<keyof Place, unknown>> | null } | null)?.radarFrom;
+  if (!kept || typeof kept !== 'object') return null;
+  const { row, top } = kept;
+  return typeof row === 'number' && Number.isInteger(row) && row >= 0 && typeof top === 'number' && Number.isFinite(top) && top >= 0 ? { row, top } : null;
+}
+
+/** Smallest first. A figure the scan does not have goes after every one it has. */
+const knownFirst = (a: number, b: number) => (isKnown(a) && isKnown(b) ? a - b : isKnown(a) ? -1 : isKnown(b) ? 1 : 0);
 
 /** A test DOM without scrolling skips it. */
 const scrollPage = (top: number) => document.documentElement.scrollTo?.({ top, behavior: 'instant' });
@@ -241,7 +258,7 @@ export function RadarList({
   // returns to the list as it was, and a link to the list itself, as the menu's is, leaves the name.
   const params = useSearchParams();
   const [opened, setOpened] = useState<string | null>(() => params.get(NAME));
-  const from = useRef<{ row: number; top: number } | null>(null);
+  const from = useRef<Place | null>(null);
   const view = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -253,29 +270,18 @@ export function RadarList({
     const onShow = (event: PageTransitionEvent) => {
       if (event.persisted) read();
     };
-    window.addEventListener('popstate', read);
+    // Forward to a name opened earlier brings its place on the list with it, for the Back that follows.
+    const onPop = (event: PopStateEvent) => {
+      from.current = placeIn(event.state) ?? from.current;
+      read();
+    };
+    window.addEventListener('popstate', onPop);
     window.addEventListener('pageshow', onShow);
     return () => {
-      window.removeEventListener('popstate', read);
+      window.removeEventListener('popstate', onPop);
       window.removeEventListener('pageshow', onShow);
     };
   }, [params]);
-  // Back from the ticker page draws this list afresh. The entry it lands on still carries the choices the reader
-  // had made, so the list under the opened name is the one they left.
-  const restored = useRef(false);
-  useEffect(() => {
-    if (restored.current) return;
-    restored.current = true;
-    const kept = choicesIn(window.history.state);
-    if (!kept) return;
-    setShow(kept.show);
-    setOnly(kept.only);
-    setPrime(kept.prime);
-    setSetupsFromHome(kept.setupsFromHome);
-    setSort(kept.sort);
-    setBand(bandEdges ? kept.band : null);
-    setAll(kept.all);
-  }, [bandEdges]);
   useEffect(() => {
     if (opened) readRecord();
   }, [opened, readRecord]);
@@ -290,12 +296,31 @@ export function RadarList({
     list.current?.querySelectorAll<HTMLButtonElement>('li > button')[from.current.row]?.focus({ preventScroll: true });
     from.current = null;
   }, [opened]);
+  // Back from the ticker page draws this list afresh. The entry it lands on still carries the choices the reader
+  // had made and the row they opened, so the next Back returns to the list as they left it. This runs after the
+  // effect above, which would otherwise spend the place before the name is drawn.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    if (!from.current) from.current = placeIn(window.history.state);
+    const kept = choicesIn(window.history.state);
+    if (!kept) return;
+    setShow(kept.show);
+    setOnly(kept.only);
+    setPrime(kept.prime);
+    setSetupsFromHome(kept.setupsFromHome);
+    setSort(kept.sort);
+    setBand(bandEdges ? kept.band : null);
+    setAll(kept.all);
+  }, [bandEdges]);
   const openName = (symbol: string, row: number) => {
-    from.current = { row, top: document.documentElement.scrollTop };
+    const place: Place = { row, top: document.documentElement.scrollTop };
+    from.current = place;
     const address = new URL(window.location.href);
     address.searchParams.set(NAME, symbol);
     const choices: Choices = { show, only, prime, setupsFromHome, sort, band, all };
-    window.history.pushState({ radarName: symbol, radarList: choices }, '', address);
+    window.history.pushState({ radarName: symbol, radarList: choices, radarFrom: place }, '', address);
     setOpened(symbol);
   };
   const backToList = () => {
@@ -338,7 +363,7 @@ export function RadarList({
       // Biggest rise first; a first scan has no change, so it goes last.
       if (sort === 'change') return byChangeDesc(a, b);
       if (sort === 'ticker') return a.symbol.localeCompare(b.symbol);
-      if (sort === 'low') return a.distanceFromLow - b.distanceFromLow;
+      if (sort === 'low') return knownFirst(a.distanceFromLow, b.distanceFromLow);
       if (sort === 'volume') return b.volumeRatio - a.volumeRatio;
       if (sort === 'size') return (tiers.get(b.symbol)?.marketCapUsdM ?? -1) - (tiers.get(a.symbol)?.marketCapUsdM ?? -1) || byScoreDesc(a, b);
       return byScoreDesc(a, b);

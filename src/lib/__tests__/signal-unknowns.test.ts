@@ -66,6 +66,17 @@ describe('unknowns stay unknown on the radar row', () => {
     expect(level.priceVsSma200).toBe(0);
   });
 
+  it('keeps a missing 60-bar low unmeasured, never a 0 that reads as sitting at its low', () => {
+    // A name with under 60 bars: the worker scores it from 35 and stores no 60-bar low.
+    const [bare] = latestSignals([record()], []);
+    expect(Number.isNaN(bare.distanceFromLow)).toBe(true);
+    const [above] = latestSignals([record({}, { ...PARTS, distance_from_60_period_low: 4.2 })], []);
+    expect(above.distanceFromLow).toBe(4.2);
+    // At the low is a figure the worker stored, so it stays a 0.
+    const [atLow] = latestSignals([record({}, { ...PARTS, distance_from_60_period_low: 0 })], []);
+    expect(atLow.distanceFromLow).toBe(0);
+  });
+
   it('keeps every figure of a whole row', () => {
     const [row] = latestSignals([record()], []);
     expect(row).toMatchObject({ score: 60, scoreDelta: 6, scoreBreakdown: { rsiScore: 20, macdScore: 25, priceLocationScore: 10, trendScore: 3, volumeScore: 2 } });

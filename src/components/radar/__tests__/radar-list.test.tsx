@@ -218,6 +218,37 @@ describe("Today's scan, drawn to its render", () => {
     expect(tickers(container).length).toBeGreaterThanOrEqual(eased.length);
   });
 
+  it('leaves a name the scan has no reading for out of that choice, and lists it last by its low', () => {
+    // NEW has 40 bars: the scan scores it, with no 60-bar low and no 200-bar average yet.
+    const { container } = draw({
+      signals: [
+        row('NEW', 90, 'strong_setup', { distanceFromLow: Number.NaN, priceVsSma200: Number.NaN }),
+        row('FAR', 80, 'strong_setup', { distanceFromLow: 30, priceVsSma200: 0 }),
+        row('NEAR', 70, 'watchlist_setup', { distanceFromLow: 4, priceVsSma200: -3 }),
+      ],
+    });
+    const sheet = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
+      return within(screen.getByRole('dialog', { name: 'Filter and sort' }));
+    };
+    // Level with the average counts as above it; no average does not.
+    let open = sheet();
+    fireEvent.click(open.getByRole('button', { name: 'Above its 200-day average' }));
+    fireEvent.click(open.getByRole('button', { name: 'Show 1 name' }));
+    expect(tickers(container)).toEqual(['/tickers/FAR']);
+
+    open = sheet();
+    fireEvent.click(open.getByRole('button', { name: 'Near its 60-day low' }));
+    fireEvent.click(open.getByRole('button', { name: 'Show 1 name' }));
+    expect(tickers(container)).toEqual(['/tickers/NEAR']);
+
+    open = sheet();
+    fireEvent.click(open.getByRole('button', { name: 'Any' }));
+    fireEvent.click(open.getByRole('radio', { name: 'Closest to its low' }));
+    fireEvent.click(open.getByRole('button', { name: 'Show 3 names' }));
+    expect(tickers(container)).toEqual(['/tickers/NEAR', '/tickers/FAR', '/tickers/NEW']);
+  });
+
   it("keeps Selling has eased to the engine's 35-50 reset band, both ends in", () => {
     const { container } = draw({
       signals: [
