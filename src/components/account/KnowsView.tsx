@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ActRow } from '@/components/account/ActRow';
 import { MemoryPanel } from '@/components/account/MemoryPanel';
@@ -173,8 +173,8 @@ export function KnowsView() {
       {loaded?.status === 'ready' && (
         <ListCard label="What Lyra holds">
           {loaded.sections.map((section) => (
+            <Fragment key={section.id}>
             <ActRow
-              key={section.id}
               name={section.title}
               value={summaryOf(section)}
               chevron
@@ -189,15 +189,20 @@ export function KnowsView() {
                 ) : null
               }
             />
+            {section.id === 'setup' && (
+              <>
+            {/* The name and currency the setup answers hold: the account's own when signed in. A plain row, not a button. */}
+            <li className="border-b border-line last:border-b-0">
+              <div className="flex min-h-[52px] items-center justify-between gap-3 py-2">
+                <span className="text-body font-medium text-ink">Name and currency</span>
+                <span className="min-w-0 break-words text-right text-sub text-ink-3">{nameAndCurrency(loaded.sections)}</span>
+              </div>
+              <div className="pb-1"><Link href="/account/profile" className={linkClass}>Edit</Link></div>
+            </li>
+              </>
+            )}
+            </Fragment>
           ))}
-          {/* The name and currency the setup answers hold: the account's own when signed in. A plain row, not a button. */}
-          <li className="border-b border-line last:border-b-0">
-            <div className="flex min-h-[52px] items-center justify-between gap-3 py-2">
-              <span className="text-body font-medium text-ink">Name and currency</span>
-              <span className="min-w-0 break-words text-right text-sub text-ink-3">{nameAndCurrency(loaded.sections)}</span>
-            </div>
-            <div className="pb-1"><Link href="/account/profile" className={linkClass}>Edit</Link></div>
-          </li>
           <ActRow name="Facts you told Lyra" value={factsSummary(loaded.signedIn, !accounts, memory)} chevron onClick={() => setSheet('facts')} />
         </ListCard>
       )}

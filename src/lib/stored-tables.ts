@@ -21,7 +21,7 @@ export const STORED_TABLES: StoredTableSpec[] = [
     rowProvenance: true,
     title: 'Market events',
     about: 'Big one-day moves of indexes, themes and names, names that closed well under their recent high, and dates coming up. Measured says which each row is.',
-    source: "Lyra's market-events job, from stored prices and the events calendar",
+    source: 'Worked out by Lyra from stored prices and the events calendar',
     readAt: 'detected_at',
     columns: [
       { key: 'session_date', label: 'Session' },
@@ -45,7 +45,7 @@ export const STORED_TABLES: StoredTableSpec[] = [
     sourceLabel: 'Source feed',
     title: 'Event risks',
     about: 'How close a name is to a scheduled event, worked out by rule (elevated, moderate or low).',
-    source: "Lyra's event-risk job, from the events calendar",
+    source: 'Worked out by Lyra from the events calendar',
     readAt: 'computed_at',
     columns: [
       { key: 'symbol', label: 'Name' },
@@ -56,9 +56,9 @@ export const STORED_TABLES: StoredTableSpec[] = [
   {
     table: 'fundamental_snapshots',
     rowProvenance: true,
-    title: 'Fundamentals snapshots',
+    title: 'Fundamentals',
     about: 'Company size, growth and margins as last stored. Money figures are in US dollars (market cap in billions, the rest in millions).',
-    source: "Lyra's fundamentals job",
+    source: 'Company figures as Lyra last stored them',
     readAt: 'snapshot_date',
     columns: [
       { key: 'symbol', label: 'Name' },
@@ -72,9 +72,9 @@ export const STORED_TABLES: StoredTableSpec[] = [
     table: 'valuation_metrics',
     rowProvenance: true,
     sourceLabel: 'Source feed',
-    title: 'Valuation figures',
+    title: 'Valuations',
     about: 'Ratios worked out from the fundamentals by rule, with a rich, fair or cheap flag. Research only.',
-    source: "Lyra's valuation job, from the fundamentals snapshots",
+    source: 'Worked out by Lyra from the stored fundamentals · Research only',
     readAt: 'computed_at',
     columns: [
       { key: 'symbol', label: 'Name' },

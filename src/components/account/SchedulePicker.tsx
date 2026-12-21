@@ -168,7 +168,7 @@ export function SchedulePicker() {
   const failed = Boolean(saved && (saved.failed || saved.deviceOk === false));
 
   return (
-    <div className="max-w-xl space-y-[12px]">
+    <div className="mx-auto max-w-xl space-y-[12px]">
       <PageHeader
         backHref="/account"
         title="Message times"

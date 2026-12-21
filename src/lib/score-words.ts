@@ -1,4 +1,4 @@
-import type { ScoreBreakdown } from '@/types/scanner';
+import type { ScoreBreakdown, SignalStatus } from '@/types/scanner';
 
 /**
  * One set of words for a score that may not exist, shared by every screen, update and AI grounding.
@@ -7,6 +7,16 @@ import type { ScoreBreakdown } from '@/types/scanner';
 export const NO_SCORE_YET = 'no score yet';
 export const FIRST_SCAN = 'first scan';
 export const NO_CHANGE = 'no change';
+
+/** An engine status as one word on a screen. */
+export const STATUS_WORD: Record<SignalStatus, string> = {
+  strong_setup: 'Strong',
+  watchlist_setup: 'Forming',
+  weakening: 'Weakening',
+  overextended: 'Overextended',
+  invalidated: 'Invalidated',
+  no_signal: 'No setup',
+};
 
 /** True for a score (or a change) the engine actually stored. */
 export function isKnown(value: number | null | undefined): value is number {

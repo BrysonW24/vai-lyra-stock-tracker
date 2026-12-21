@@ -3,6 +3,7 @@
     "id": "situational-awareness-lp",
     "name": "Leopold Aschenbrenner",
     "firm": "Situational Awareness LP",
+    "style": "AI buildout",
     "strategy": "Concentrated long-duration bets on the AGI buildout: compute, power, and the physical supply chain behind frontier AI. High conviction, low name count, multi-year horizon.",
     "themes": [
       "agi-infrastructure",
@@ -61,6 +62,7 @@
     "id": "coatue-management",
     "name": "Philippe Laffont",
     "firm": "Coatue Management",
+    "style": "Technology",
     "strategy": "Crossover technology fund blending public and private exposure; leans into platform shifts early and sizes up as evidence compounds.",
     "themes": [
       "agi-infrastructure",
@@ -111,6 +113,7 @@
     "id": "ark-invest",
     "name": "Cathie Wood",
     "firm": "ARK Investment Management",
+    "style": "Innovation",
     "strategy": "Thematic open-ended funds targeting disruptive innovation across robotics, space, and autonomous systems. ARK publishes daily trades, so 13F snapshots lag the live book.",
     "themes": [
       "robotics-automation",
@@ -163,6 +166,7 @@
     "id": "berkshire-hathaway",
     "name": "Warren Buffett",
     "firm": "Berkshire Hathaway",
+    "style": "Value",
     "strategy": "Long-horizon value investing in businesses with durable moats; technology exposure arrives late and only at scale. The 13F covers the equity portfolio, not operating subsidiaries such as Berkshire Hathaway Energy's grid assets.",
     "themes": [
       "power-grid"
@@ -204,6 +208,7 @@
     "id": "scion-asset-management",
     "name": "Michael Burry",
     "firm": "Scion Asset Management",
+    "style": "Contrarian value",
     "strategy": "Contrarian value with episodic macro hedges; uses index and single-name options to express bearish views. Option positions on a 13F report notional value, which overstates economic exposure.",
     "themes": [
       "agi-infrastructure",
@@ -245,6 +250,7 @@
     "id": "renaissance-technologies",
     "name": "Renaissance Technologies",
     "firm": "Renaissance Technologies LLC",
+    "style": "Quantitative",
     "strategy": "Systematic quantitative trading across thousands of names; positions turn over rapidly and reflect statistical signals rather than fundamental theses, so quarter-end snapshots are weak evidence of conviction.",
     "themes": [
       "semiconductors",
@@ -293,6 +299,7 @@
     "id": "duquesne-family-office",
     "name": "Stanley Druckenmiller",
     "firm": "Duquesne Family Office",
+    "style": "Macro",
     "strategy": "Macro-driven equity book that rotates aggressively around inflection points; has favoured power, copper, and nuclear as second-derivative expressions of the AI trade.",
     "themes": [
       "power-grid",
@@ -344,6 +351,7 @@
     "id": "baillie-gifford",
     "name": "Baillie Gifford",
     "firm": "Baillie Gifford & Co",
+    "style": "Long-term growth",
     "strategy": "Long-duration growth investing with five-to-ten-year holding periods; backs companies through volatility while the growth thesis is intact. Significant private exposure, including SpaceX, does not appear in 13F filings.",
     "themes": [
       "space-economy",

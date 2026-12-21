@@ -9,7 +9,7 @@ export function pageGuide(path: string, solo: boolean): [label: string, facts: s
   switch (path) {
     case '/calendar':
       return ['the Calendar', [
-        'Upcoming events by date. When events are available, My names filters company events to holdings and watchlist names while keeping wider market events. All clears filters. Tap an event for details or switch between Agenda View and Month View.',
+        'Upcoming events by date. When events are available, it opens on All. My names filters company events to holdings and watchlist names while keeping wider market events. All clears filters. Tap an event for details. More holds every event type and, on a phone, Month view; a wide screen always shows the month beside the list.',
         solo
           ? 'Solo has no synced calendar. If nothing has synced, do not suggest filters or invent dates.'
           : 'An empty filter, a sync that has not arrived and an unavailable calendar mean different things. Sample dates on a demo tour are examples only.',

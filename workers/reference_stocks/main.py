@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import os
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
@@ -29,6 +31,8 @@ LOGGER = get_logger("reference_stocks")
 # code for the ASX is "AX".
 ASX_EXCHANGE = "AX"
 EXCHANGES = {"US": "", ASX_EXCHANGE: ".AX"}
+# Kept list of large US companies: profiled first, so ticker search finds them.
+LARGE_US_COMPANIES = Path(__file__).resolve().parents[2] / "content" / "large-us-companies.json"
 # Profile calls per run (about 54 a minute): 2,400 is about 45 minutes.
 BATCH = int(os.environ.get("REFERENCE_STOCKS_BATCH", "2400"))
 COMMON = "Common Stock"
@@ -224,7 +228,8 @@ def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: i
 def known_symbols() -> set[str]:
     from workers.stock_scanner.universe import NASDAQ_TECH_UNIVERSE
 
-    return {ticker.symbol.upper() for ticker in NASDAQ_TECH_UNIVERSE}
+    large = json.loads(LARGE_US_COMPANIES.read_text())["companies"]
+    return {ticker.symbol.upper() for ticker in NASDAQ_TECH_UNIVERSE} | {company["symbol"] for company in large}
 
 
 def main() -> None:

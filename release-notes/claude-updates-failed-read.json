@@ -1,0 +1,6 @@
+{
+  "title": "Updates says when the evening briefing could not be read",
+  "highlights": [
+    "A failed read now says Could not load just now, with Try again, instead of None published yet."
+  ]
+}

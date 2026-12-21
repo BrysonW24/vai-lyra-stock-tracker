@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 
 from workers.crossover.engine import Weight
-from workers.crossover.main import record, to_row, window_reading
+from workers.crossover.main import load_readings, record, to_row, window_reading
 from workers.crossover.engine import find_crossovers, Source
 
 TODAY = date(2026, 12, 11)
@@ -66,3 +66,20 @@ def test_the_table_is_rewritten_to_tonights_crossovers_and_departed_ones_deleted
     client = _Client([{"id": "symbol:NVDA"}, {"id": "symbol:OLD"}])
     assert record(client, rows) == 1
     assert client.t.upserted == rows and client.t.deleted == ["symbol:OLD"]
+
+
+def test_this_weeks_contract_list_does_not_count_an_award_twice():
+    class Rows:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def __getattr__(self, _name):
+            return lambda *a, **k: self
+
+        def execute(self):
+            return type("R", (), {"data": self.rows})()
+
+    award = {"id": "usa-1", "kind": "contract", "tickers": ["LMT"], "award_date": TODAY.isoformat(), "source_url": "https://example.org/a"}
+    client = type("C", (), {"table": lambda _self, name: Rows([award, {**award, "id": "new-1", "kind": "new_contract"}] if name == "gov_awards" else [])})()
+    _, weights = load_readings(client, TODAY, {})
+    assert len(weights["LMT"]) == 1

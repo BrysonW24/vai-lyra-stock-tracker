@@ -10,7 +10,6 @@ vi.mock('@/components/DualLauncher', () => ({ DualLauncher: () => null }));
 vi.mock('@/components/RatingPrompt', () => ({ RatingPrompt: () => null }));
 vi.mock('@/components/simple/ViewModeToggle', () => ({ ViewModeToggle: () => null }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
-vi.mock('@/components/investors/InvestorRadar', () => ({ InvestorRadar: () => null }));
 vi.mock('@/lib/investor-filings', () => ({ getInvestorsLive: async () => [], getInvestorsRead: async () => ({ investors: [], failed: false }) }));
 vi.mock('@/lib/data', async () => {
   const { demoDashboardData } = await import('@/lib/demo-data');
@@ -47,7 +46,7 @@ describe('row 546', () => {
     expect(screen.getAllByText('Every trade you have logged').length).toBeGreaterThan(0);
   });
 
-  it('the investors intro says the Small caps held tile reads 0 when none is held', async () => {
+  it('the investors page says the Small caps held count reads 0 when none is held', async () => {
     render(await InvestorsPage());
     expect(screen.getByText(/it reads 0 when no tracked book holds a small cap this quarter/)).toBeTruthy();
   });

@@ -29,7 +29,7 @@ DORMANT = "dormant / weakening"
 ACCUMULATING = "evidence accumulating"
 CONFIRMING = "confirmation building"
 CROWDED = "crowded - attention ahead of evidence"
-NOT_ASSESSED = "not assessed (temporal model is a Production v2 challenger)"
+NOT_ASSESSED = "not assessed"
 
 
 @dataclass
@@ -41,12 +41,10 @@ class TimingNetworkResult:
     network_score: float | None           # 0-100, None when network inputs are absent
     network_notes: list[str] = field(default_factory=list)
     challenger_note: str = (
-        "Model 6 runs as a shadow challenger: it annotates timing and network context only, and "
-        "contributes nothing to priority or risk until it earns promotion (Production v2/v3)."
+        "This timing read is shown for context only and does not change the ranking or the risk checks."
     )
     provenance: str = (
-        f"{MODEL_VERSION} (shadow-live): deterministic reference read of temporal momentum and "
-        "network connectivity; not a trained temporal or graph model."
+        "A rule-of-thumb read of momentum over time and links to other companies, not a trained model."
     )
 
     def to_dict(self) -> dict:
@@ -127,7 +125,7 @@ def _assess_network(features: dict) -> tuple[str, float | None, list[str]]:
     inst = sponsorship.get("institutional_ownership_change_pct")
     awards = government.get("award_count")
     if insider is None and inst is None and centrality is None and awards is None:
-        return "not assessed (graph model is a Production v3 challenger)", None, []
+        return "not assessed", None, []
 
     score = 40.0
     notes: list[str] = []
