@@ -159,7 +159,8 @@ describe('a name opened', () => {
 
 describe('the top of the page', () => {
   it('is where a name opens and where its Back returns, and a link opened over it moves nothing', () => {
-    const scrolled = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const scrolled = vi.fn();
+    document.documentElement.scrollTo = scrolled;
     const page = render(<InvestigationGraph />);
     const follow = () => {
       inv = new URLSearchParams(window.location.search).get('inv');
@@ -169,7 +170,8 @@ describe('the top of the page', () => {
     expect(scrolled).not.toHaveBeenCalled();
     follow();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Example Orbital Co');
-    expect(scrolled.mock.calls).toEqual([[0, 0]]);
+    // At once, not sliding: the page's own scrolling is smooth.
+    expect(scrolled.mock.calls).toEqual([[{ top: 0, behavior: 'instant' }]]);
 
     fireEvent.click(within(screen.getByRole('region', { name: 'What Example Orbital Co links to' })).getAllByRole('button')[0]);
     follow();

@@ -34,10 +34,20 @@ test('a name on the map opens with no second read of the page, and Back and Forw
   await expect(name).toHaveAttribute('aria-pressed', 'true');
   const asked = await neverSendAgain(page, '/graph');
 
+  // From part way down the page, the name opens at its top at once: the page's own smooth scrolling would slide there.
+  await page.evaluate(() => {
+    window.scrollTo({ top: 120, behavior: 'instant' });
+    const seen: number[] = [];
+    Object.assign(window, { seenAt: seen });
+    new MutationObserver(() => {
+      if (document.querySelector('h1')?.textContent === 'Example Voice Systems') requestAnimationFrame(() => seen.push(window.scrollY));
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await page.getByRole('region', { name: 'Selected name' }).getByRole('button').click();
   await expect(title(page, 'Example Voice Systems')).toBeVisible();
   expect(opened(page)).toBe('company:XVOX1');
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { seenAt: number[] }).seenAt[0])).toBe(0);
 
   await page.getByRole('region', { name: 'What Example Voice Systems links to' }).getByRole('button').first().click();
   await expect(drawer(page)).toBeVisible();

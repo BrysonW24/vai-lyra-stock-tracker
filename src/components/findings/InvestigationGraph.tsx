@@ -195,7 +195,8 @@ export function InvestigationGraph({ findings, industries = {} }: {
   useLayoutEffect(() => {
     if (!toTop.current) return;
     toTop.current = false;
-    window.scrollTo(0, 0);
+    // At once: the page's own smooth scrolling would slide the new screen up from where the reader was.
+    document.documentElement.scrollTo?.({ top: 0, behavior: 'instant' });
   }, [stack]);
   const push = useCallback((item: DrawerStackItem) => go([...stack, item]), [go, stack]);
   const back = useCallback(() => go(stack.slice(0, -1)), [go, stack]);
