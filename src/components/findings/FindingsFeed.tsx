@@ -10,7 +10,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { DEMO_FINDINGS } from '@/lib/findings/demo-findings';
 import { FEED_SECTION_LABELS, type DrawerStackItem, type FeedSection, type Finding } from '@/lib/findings/types';
-import { encodeStack, parseStack } from '@/lib/findings/stack';
+import { openInAddress, parseStack } from '@/lib/findings/stack';
 import { FindingCard } from './FindingCard';
 import { InvestigationDrawerStack } from './InvestigationDrawerStack';
 
@@ -70,13 +70,7 @@ export function FindingsFeed({ findings, book, statusesUnavailable = false }: { 
     [activeFindingId, all],
   );
 
-  const setStack = useCallback(
-    (next: DrawerStackItem[]) => {
-      const qs = next.length ? `?inv=${encodeURIComponent(encodeStack(next))}` : '';
-      router.push(`${pathname}${qs}`, { scroll: false });
-    },
-    [router, pathname],
-  );
+  const setStack = useCallback((next: DrawerStackItem[]) => openInAddress(pathname, next), [pathname]);
 
   const openFinding = useCallback((id: string) => setStack([{ type: 'finding', id }]), [setStack]);
   const push = useCallback((item: DrawerStackItem) => setStack([...stack, item]), [setStack, stack]);

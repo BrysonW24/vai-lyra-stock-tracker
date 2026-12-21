@@ -67,5 +67,15 @@ test.describe('phone, 375px wide', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Example Voice Systems' })).toBeVisible();
     await expect(page.locator(MAP)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(376);
+
+    // The phone's own Back returns to the map, Forward opens the name again, and a reload keeps it.
+    await page.goBack();
+    await expect(page.locator(MAP)).toBeVisible();
+    await expect(page).not.toHaveURL(/inv=/);
+    await page.goForward();
+    await expect(page.getByRole('heading', { level: 1, name: 'Example Voice Systems' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'Example Voice Systems' })).toBeVisible();
+    await expect(page).toHaveURL(/inv=company/);
   });
 });
