@@ -40,3 +40,16 @@ describe('the money outcome on save', () => {
     expect(savedRow()).not.toHaveProperty('primary_outcome');
   });
 });
+
+describe('a money figure on save', () => {
+  it.each([
+    ['cashAvailable', 'cash_available'],
+    ['monthlyContribution', 'monthly_contribution'],
+    ['maxPositionSizePct', 'max_position_size_pct'],
+    ['defaultTradeAmount', 'default_trade_amount'],
+  ])('%s cleared (null) is written as cleared, and no other figure is written', async (figure, column) => {
+    expect((await (await submit({ capital: { [figure]: null } })).json()).ok).toBe(true);
+    const figures = ['cash_available', 'monthly_contribution', 'max_position_size_pct', 'default_trade_amount'];
+    expect(Object.entries(savedRow()!).filter(([name]) => figures.includes(name))).toEqual([[column, null]]);
+  });
+});

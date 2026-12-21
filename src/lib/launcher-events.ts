@@ -5,6 +5,9 @@
 export const OPEN_LAUNCHER_EVENT = 'lyra:open-launcher';
 export type LauncherSlot = 'chat' | 'feedback';
 
-export function openLauncher(slot: LauncherSlot): void {
-  window.dispatchEvent(new CustomEvent<LauncherSlot>(OPEN_LAUNCHER_EVENT, { detail: slot }));
+/** What the event carries: the slot, and for chat a question to start from, which the reader sends. */
+export type LauncherRequest = { slot: LauncherSlot; question?: string };
+
+export function openLauncher(slot: LauncherSlot, question?: string): void {
+  window.dispatchEvent(new CustomEvent<LauncherRequest>(OPEN_LAUNCHER_EVENT, { detail: { slot, question } }));
 }
