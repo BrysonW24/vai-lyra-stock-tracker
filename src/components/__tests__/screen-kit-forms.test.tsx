@@ -160,6 +160,20 @@ describe('the Watchlist and Portfolio pieces (K7, K8)', () => {
     expect(container.querySelector('summary svg.lucide-chevron-down')).not.toBeNull();
   });
 
+  it('shows a value, muted at the right end, in place of the mark', () => {
+    const { container } = render(<ul><OpeningRow name="Dividends" icon={Briefcase} value="$0.80 a year">Paid in March</OpeningRow></ul>);
+    const summary = container.querySelector('summary') as HTMLElement;
+    expect(summary.querySelector('svg[class*="lucide-chevron"]')).toBeNull();
+    const value = screen.getByText('$0.80 a year');
+    expect(summary.lastElementChild).toBe(value);
+    expect(value.className.split(' ')).toEqual(expect.arrayContaining(['text-sub', 'font-normal', 'text-ink-3']));
+    expect(container.querySelector('details')?.textContent).toContain('Paid in March');
+    cleanup();
+    // A holding with no figure yet keeps its mark, so the row still looks like one that opens.
+    const { container: without } = render(<ul><OpeningRow name="Dividends" value={undefined}>None yet</OpeningRow></ul>);
+    expect(without.querySelector('summary svg.lucide-chevron-down')).not.toBeNull();
+  });
+
   it('draws a compact add-row box: 44px, label for screen readers only, handlers and a list under it', () => {
     const keyed = vi.fn();
     render(
