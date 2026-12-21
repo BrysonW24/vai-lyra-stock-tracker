@@ -50,7 +50,8 @@ describe('ChatWidget trade card', () => {
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(screen.getAllByText('Confirm', { selector: 'button' })).toHaveLength(2));
     expect(gradient()).toEqual([screen.getAllByText('Confirm', { selector: 'button' })[1]]);
-    fireEvent.click(screen.getByLabelText('New chat'));
+    fireEvent.click(screen.getByText('log it again'));
+    fireEvent.click(screen.getByText('New chat', { selector: 'button' }));
     expect(gradient()).toEqual([screen.getByLabelText('Send')]);
   });
 

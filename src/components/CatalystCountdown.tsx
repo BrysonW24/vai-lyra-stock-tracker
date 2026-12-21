@@ -39,18 +39,20 @@ function zonedTimeToMs(dateIso: string, hour: number, minute: number, timeZone: 
   }
 }
 
-/** Announcement instants for the seeded macro events, by event-id prefix. */
-const MACRO_INSTANT: Array<{ prefix: string; hour: number; minute: number; timeZone: string }> = [
-  { prefix: 'rba-decision-', hour: 14, minute: 30, timeZone: 'Australia/Sydney' },
-  { prefix: 'rba-minutes-', hour: 11, minute: 30, timeZone: 'Australia/Sydney' },
-  { prefix: 'rba-chart-pack-', hour: 11, minute: 30, timeZone: 'Australia/Sydney' },
-  { prefix: 'fomc-decision-', hour: 14, minute: 0, timeZone: 'America/New_York' },
+/** The seeded macro events by event-id prefix: when each is announced, and its plain name (its full title and time are on the calendar). */
+const MACRO_INSTANT: Array<{ prefix: string; name: string; hour: number; minute: number; timeZone: string }> = [
+  { prefix: 'rba-decision-', name: 'Reserve Bank decision', hour: 14, minute: 30, timeZone: 'Australia/Sydney' },
+  { prefix: 'rba-minutes-', name: 'Reserve Bank minutes', hour: 11, minute: 30, timeZone: 'Australia/Sydney' },
+  { prefix: 'rba-chart-pack-', name: 'Reserve Bank chart pack', hour: 11, minute: 30, timeZone: 'Australia/Sydney' },
+  { prefix: 'fomc-decision-', name: 'US rate decision', hour: 14, minute: 0, timeZone: 'America/New_York' },
 ];
+
+/** How far ahead the card looks: "None in the next two weeks" is only ever said of these days. */
+const WINDOW_DAYS = 14;
 
 interface LiveMoment {
   id: string;
   title: string;
-  category: CatalystCategory;
   /** The calendar day it lands (YYYY-MM-DD), as the row names it. */
   date: string;
   /** Curated moments only: whether the date is confirmed, expected or rumoured. Calendar rows are dated. */
@@ -69,20 +71,19 @@ interface LiveMoment {
 
 /**
  * Live calendar events -> countdown moments. Seeded macro events count down to their actual
- * announcement instant and go once it has passed. A date-only earnings or listing row stays until
- * its own market's day has ended: a US report dated Friday is still to come on Saturday morning in
- * Sydney. Any other date-only row stays through the reader's day. Heat is a fixed mapping of the
- * row's importance - no inference.
+ * announcement instant and go once it has passed. A date-only listing row stays until its own market's
+ * day has ended: a US listing dated Friday is still to come on Saturday morning in Sydney. Company
+ * results are not here: the reader's own are on Coming up, everyone's on the calendar. Any other
+ * date-only row stays through the reader's day. Heat is a fixed mapping of the row's importance - no
+ * inference.
  */
 function liveMoments(events: CalendarEvent[], nowMs: number, zone: string): LiveMoment[] {
   const now = new Date(nowMs);
   const markets = marketDays(now);
   return events
-    .filter((event) => event.type === 'macro' || event.type === 'ipo' || event.type === 'earnings')
+    .filter((event) => event.type === 'macro' || event.type === 'ipo')
     .map((event) => {
       const instant = MACRO_INSTANT.find(({ prefix }) => event.id.startsWith(prefix));
-      const category: CatalystCategory =
-        event.type === 'ipo' ? 'ipo' : event.type === 'earnings' ? 'earnings' : 'macro';
       const keep = instant
         ? zonedTimeToMs(event.date, instant.hour, instant.minute, instant.timeZone) > nowMs
         : stillOnItsMarketDay(event, markets) || daysUntilInZone(event.date, now, zone) >= 0;
@@ -90,8 +91,7 @@ function liveMoments(events: CalendarEvent[], nowMs: number, zone: string): Live
         keep,
         moment: {
           id: event.id,
-          title: rowTitle(event),
-          category,
+          title: instant?.name ?? rowTitle(event),
           date: event.date,
           confidence: 'confirmed' as const,
           targetMs: instant
@@ -114,16 +114,6 @@ export function rowTitle(event: CalendarEvent): string {
   return event.title.toUpperCase().includes(event.ticker.toUpperCase()) ? event.title : `${event.ticker}: ${event.title}`;
 }
 
-const CATEGORY_WORD: Record<CatalystCategory, string> = {
-  ipo: 'Listing',
-  funding: 'Funding',
-  earnings: 'Earnings',
-  product: 'Product',
-  launch: 'Launch',
-  regulatory: 'Regulation',
-  macro: 'Economy',
-};
-
 /** "3 days", "5 hrs", "Under an hour": a countdown in the unit a reader plans by. */
 export function untilWords(targetMs: number, nowMs: number): string {
   const diff = Math.max(0, targetMs - nowMs);
@@ -136,7 +126,7 @@ export function untilWords(targetMs: number, nowMs: number): string {
 
 /**
  * How long until a moment, in the unit a reader plans by. A date counts calendar days from the
- * reader's today: "Today", "Tomorrow", then "3 days" (Friday to Monday is three days, whatever the
+ * reader's today: "Today", "1 day", then "3 days" (Friday to Monday is three days, whatever the
  * hour). A row the reader's day has passed and its market's has not is "Today in New York". A timed
  * announcement under a day away counts hours.
  */
@@ -150,29 +140,29 @@ export function countdownWords(
   const days = daysUntilInZone(date, new Date(nowMs), zone);
   if (days < 0) return moment.marketRow ? todayInMarketWords(moment.marketRow) : 'Today';
   if (days === 0) return 'Today';
-  if (days === 1) return 'Tomorrow';
-  return `${days} days`;
+  return `${days} day${days === 1 ? '' : 's'}`;
 }
 
 function localDay(ms: number, zone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
 }
 
-/** The second line: the day, what kind of date it is, and how sure the date is when it is not confirmed. */
+/** The second line: the day, and how sure the date is when it is not confirmed. */
 function whenLine(moment: LiveMoment): string {
   const day = formatSessionDay(moment.date) || moment.date;
   const sure = moment.confidence === 'confirmed' ? '' : moment.confidence === 'expected' ? ' · date expected' : ' · date rumoured';
-  return `${day} · ${CATEGORY_WORD[moment.category]}${sure}`;
+  return `${day}${sure}`;
 }
 
 const TITLE = 'Countdown to big dates';
-/** Said when a company's date is shown: the card reads the whole calendar, not the reader's names (that is Coming up). */
-export const EVERY_NAME = 'Across the whole calendar, not only your names';
+
+/** Of the hand-curated moments, the kinds this card is for: listings and the economy. */
+const CURATED_KINDS: ReadonlySet<CatalystCategory> = new Set(['ipo', 'macro']);
 
 /**
- * The next big dates - central bank decisions, listings, earnings and the hand-curated moments - as
- * kit rows: what it is, the day, and how long until it. The three with the most heat are picked
- * and shown soonest first. Research framing only.
+ * "Countdown to big dates" on Home (home-widgets-markets.html): central bank, data and listing dates in
+ * the next two weeks, as kit rows: what it is, the day, and how long until it. The three with the most
+ * heat are picked and shown soonest first. Research framing only.
  */
 export function CatalystCountdown({
   events = [],
@@ -209,13 +199,13 @@ export function CatalystCountdown({
 
   const readerZone = validTimezone(zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone) ?? DEFAULT_DAY_ZONE;
   // Two sources, one card: the hand-curated catalyst list plus the LIVE calendar
-  // (seeded RBA/FOMC macro events, IPO listings, earnings).
+  // (seeded RBA/FOMC macro events, IPO listings).
+  const near = (moment: LiveMoment) => daysUntilInZone(moment.timed ? localDay(moment.targetMs, readerZone) : moment.date, new Date(nowMs), readerZone) <= WINDOW_DAYS;
   const curated: LiveMoment[] = CATALYSTS.map((catalyst) => scoreCatalyst(catalyst, new Date(nowMs)))
-    .filter((catalyst: ScoredCatalyst) => daysUntilInZone(catalyst.date, new Date(nowMs), readerZone) >= 0)
+    .filter((catalyst: ScoredCatalyst) => CURATED_KINDS.has(catalyst.category) && daysUntilInZone(catalyst.date, new Date(nowMs), readerZone) >= 0)
     .map((catalyst) => ({
       id: catalyst.id,
       title: catalyst.title,
-      category: catalyst.category,
       date: catalyst.date,
       confidence: catalyst.dateConfidence,
       targetMs: zonedTimeToMs(catalyst.date, 0, 0, readerZone),
@@ -223,11 +213,15 @@ export function CatalystCountdown({
       heat: catalyst.heat,
     }));
   const featured: LiveMoment[] = [...curated, ...(useCalendar ? liveMoments(events, nowMs, readerZone) : [])]
+    .filter(near)
     .sort((a, b) => (b.heat !== a.heat ? b.heat - a.heat : a.targetMs - b.targetMs))
     .slice(0, 3)
     .sort((a, b) => a.targetMs - b.targetMs);
 
-  // No upcoming moments loaded. The card says so in the reader's words; how old the curated list is
+  // The calendar holds dates and none of these kinds falls in the two weeks. A calendar with no dates at
+  // all is not a clear one, so it says so below.
+  if (featured.length === 0 && useCalendar && events.length > 0) return <SimpleSection {...frame} sub="None in the next two weeks" chip={calendarIsSample ? <DataMark kind="sample" /> : undefined} />;
+  // No calendar was read. The card says so in the reader's words; how old the curated list is
   // belongs to the maintainers, not on the home screen (row 454, V4-132).
   if (featured.length === 0) {
     return (
@@ -238,7 +232,7 @@ export function CatalystCountdown({
   }
 
   return (
-    <SimpleSection {...frame} sub={featured.some((moment) => moment.marketRow?.ticker) ? EVERY_NAME : undefined} chip={calendarIsSample ? <DataMark kind="sample" /> : undefined} rows>
+    <SimpleSection {...frame} chip={calendarIsSample ? <DataMark kind="sample" /> : undefined} rows>
       <ul>
         {featured.map((moment) => (
           <PlainRow key={moment.id} name={moment.title} second={whenLine(moment)} value={countdownWords(moment, nowMs, readerZone)} href={moment.href} />

@@ -194,8 +194,61 @@ describe('a confirm card', () => {
   });
 });
 
+describe('an answer', () => {
+  it('gives each name once: the words, its row, then the rest and the 30-day line under them', async () => {
+    const said = 'The strongest setups today are:\n- ADBE with a score of 95';
+    const asked = boot([{ ok: true, text: 'The strongest setups today are:', said, rows: [{ symbol: 'ADBE', company: 'Adobe', score: 95 }], note: ['Then NVDA 41.'], chart: { symbol: 'ADBE', scores: [62, 80, 95], lastDay: '2026-12-18' } }]);
+    await ask('Which names are strongest today?');
+    const words = await screen.findByText('The strongest setups today are:');
+    const card = words.closest('[class*="terminal-panel"]')!;
+    expect(card.textContent).not.toContain('with a score of');
+    const inOrder = [words, screen.getByText('Adobe'), screen.getByText('Then NVDA 41.'), screen.getByText('ADBE score, 30 days'), card.querySelector('svg[aria-label="ADBE score over 30 days, from 62 to 95"]')!, screen.getByText("Each day's close to Fri 18 Dec, scored by today's rules.")];
+    for (const [i, part] of inOrder.slice(1).entries()) {
+      expect(card.contains(part)).toBe(true);
+      expect(inOrder[i].compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    // The next question carries the whole answer, so "the second one" still means something.
+    fireEvent.change(screen.getByLabelText('Message to Lyra'), { target: { value: 'Tell me about the first one' } });
+    fireEvent.click(screen.getByLabelText('Send'));
+    await screen.findByText('Noted.');
+    expect(asked[1]).toEqual(['Which names are strongest today?', said, 'Tell me about the first one']);
+  });
+
+  it('draws no chart when the reply carries none', async () => {
+    boot([{ ok: true, text: 'ADBE scores 72.', rows: [{ symbol: 'ADBE', company: 'Adobe', score: 72 }] }]);
+    await ask('How is ADBE?');
+    await screen.findByText('Adobe');
+    expect(document.body.textContent).not.toMatch(/30 days|today's rules/);
+  });
+});
+
+describe('the question the reader asked', () => {
+  it('stands alone, and a tap on it opens Save question and New chat', async () => {
+    boot([]);
+    await ask('How is ADBE?');
+    await screen.findByText('Noted.');
+    // ask.html draws no star beside it and no New beside Close (walk 21 Dec).
+    expect(screen.queryByText('Save question', { selector: 'button' })).toBeNull();
+    expect(screen.queryByText('New chat', { selector: 'button' })).toBeNull();
+    const question = screen.getByText('How is ADBE?').closest('button')!;
+    expect(question.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(question);
+    expect(question.getAttribute('aria-expanded')).toBe('true');
+    const save = screen.getByText('Save question', { selector: 'button' });
+    expect(save.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(save);
+    expect(save.getAttribute('aria-pressed')).toBe('true');
+    expect(gradientControls()).toEqual([screen.getByLabelText('Send')]);
+    fireEvent.click(screen.getByText('New chat', { selector: 'button' }));
+    // The chat is empty again, and the question just saved waits in How it works.
+    expect(screen.queryByText('Noted.')).toBeNull();
+    expect(screen.getByText('More questions').closest('details')!.contains(screen.getByText('How is ADBE?'))).toBe(true);
+    expect(screen.getByPlaceholderText('Ask a question')).toBeTruthy();
+  });
+});
+
 describe('the empty screen', () => {
-  it('puts the sign-in line straight under the starters, and keeps saved questions under More questions', async () => {
+  it('puts the sign-in line straight under the starters, and keeps saved questions in the How it works fold', async () => {
     boot([], { authenticated: false, store: { 'lyra.savedPrompts.v1': JSON.stringify(['Which signals improved the most this scan?']) } });
     render(<ChatWidget open onClose={() => {}} />);
     const signIn = await screen.findByText('Sign in to ask about your own holdings.', { exact: false });
@@ -208,7 +261,7 @@ describe('the empty screen', () => {
     expect(more.querySelector('[aria-pressed]')).toBeNull();
   });
 
-  it('draws what ask.html draws, with More questions and What can I do one tap deeper under the source line', async () => {
+  it('draws what ask.html draws, with More questions and What can I do inside the fold How it works opens', async () => {
     boot([], { authenticated: true });
     render(<ChatWidget open onClose={() => {}} />);
     const log = await screen.findByRole('log');
@@ -217,9 +270,9 @@ describe('the empty screen', () => {
     const more = screen.getByText('More questions').closest('details')!;
     expect(log.contains(more)).toBe(false);
     expect(more.open).toBe(false);
-    // Under the dock's source line, the last thing on the sheet.
-    const source = screen.getByText("Answers come from today's scan and your book").closest('details, p')!;
-    expect(source.nextElementSibling).toBe(more);
+    // Behind the dock's source line, the last thing on the sheet: no row of its own (walk 21 Dec).
+    expect(screen.getByText("Answers come from today's scan and your book").closest('details')).toBe(more);
+    expect(screen.getByText('More questions').closest('summary')).toBeNull();
     expect(more.nextElementSibling).toBeNull();
     // What can I do comes along, with its Telegram commands.
     expect(more.textContent).toContain('What can I do?');
@@ -228,25 +281,25 @@ describe('the empty screen', () => {
     expect(gradientControls()).toEqual([screen.getByLabelText('Send')]);
   });
 
-  it('keeps the question box in view with both folds open, and closes them when the box takes focus (walk 21 Dec)', async () => {
+  it('keeps the question box in view with the fold open, and closes it when the box takes focus or a question goes (walk 21 Dec)', async () => {
     boot([], { authenticated: true });
     render(<ChatWidget open onClose={() => {}} />);
     const log = await screen.findByRole('log');
     await screen.findByText("Answers come from today's scan and your book");
     const how = screen.getByText('How it works').closest('details')!;
-    const more = screen.getByText('More questions').closest('details')!;
     how.open = true;
-    more.open = true;
     // The conversation keeps a floor that holds the box; the dock shrinks and scrolls instead.
     expect(log.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-h-[96px]', 'flex-1', 'overflow-y-auto']));
-    const dock = more.parentElement!;
-    expect(dock.contains(how)).toBe(true);
+    const dock = how.parentElement!;
     expect(dock.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-h-0', 'overflow-y-auto']));
     const box = screen.getByLabelText('Message to Lyra');
     expect(log.contains(box)).toBe(true);
     fireEvent.focus(box);
     expect(how.open).toBe(false);
-    expect(more.open).toBe(false);
+    how.open = true;
+    fireEvent.click(screen.getByText('Which signals improved the most this scan?', { selector: 'button' }));
+    await screen.findByText('Noted.');
+    expect(how.open).toBe(false);
   });
 
   it('makes Sign in 44px to tap without moving the line (walk 20 Dec: 14px)', async () => {
@@ -268,18 +321,17 @@ describe('the empty screen', () => {
     expect(link.className).toContain('py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)]');
   });
 
-  it('ends the source line with a How it works link when the reader answers with their own key', async () => {
+  it('opens the way to How Lyra works, and no words about the free model, when the reader answers with their own key', async () => {
     boot([], {
       authenticated: false,
       store: { 'lyra.account.ai': JSON.stringify({ mode: 'byo', provider: 'openai', apiKey: 'test-key', model: 'test-model' }) },
     });
     render(<ChatWidget open onClose={() => {}} />);
-    const link = (await screen.findByText('How it works')).closest('a')!;
-    expect(link.getAttribute('href')).toBe('/account/how-it-works');
-    const line = link.parentElement!;
-    expect(line.tagName).toBe('P');
+    const line = (await screen.findByText('How it works')).closest('summary')!;
     expect(line.textContent).toBe("Answers come from today's scan. Research, not advice. How it works");
-    expect(link.className).toContain('py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)]');
+    const link = screen.getByText('How Lyra works').closest('a')!;
+    expect(link.getAttribute('href')).toBe('/account/how-it-works');
+    expect(line.parentElement!.contains(link)).toBe(true);
     expect(screen.queryByText(/A free open-source model answers/)).toBeNull();
   });
 

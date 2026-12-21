@@ -23,8 +23,8 @@ export function plainAuthError(message: string, mode: 'login' | 'signup'): strin
 /**
  * Simple, founder-friendly auth: first name, last name, email and a 6-digit PIN.
  * The PIN is the account secret (mapped to the Supabase password, which needs ≥6 chars).
- * In demo mode (no Supabase configured) the form is shown as a preview and the button
- * drops straight into the demo console.
+ * In Solo (no Supabase configured) there are no accounts, so no form is drawn: one button goes on
+ * to onboarding, which Solo's middleware allows and which sets the onboarded cookie.
  */
 export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** A confirmation link that failed: a headline, then further lines. */ linkProblem?: string[] }) {
   const router = useRouter();
@@ -69,12 +69,8 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
       return;
     }
 
-    // Demo mode: no backend yet - route into onboarding (which the demo middleware allows and which
-    // sets the onboarded cookie). Pushing to '/' here would bounce back to /welcome (no cookie yet).
-    if (!supabase) {
-      router.push('/onboarding');
-      return;
-    }
+    // Solo draws no form, so nothing is submitted without the account service.
+    if (!supabase) return;
 
     setLoading(true);
     if (mode === 'signup') {
@@ -120,12 +116,18 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
       {/* As the renders draw it: back and the mark in a row, the name on its own line at 34px. */}
       <PageHeader large title={signup ? 'Create your account' : 'Sign in'} backHref="/welcome" mark={<BrandLogo size={32} />} />
 
+      {/* Solo has no accounts, so it draws no boxes to fill in: the note, and the one way on. */}
       {demo && (
-        <Notice headline="Solo mode: there are no accounts here." lines={['Your watchlist, holdings and trade log stay in this browser.']} />
+        <>
+          <Notice headline="Solo mode: there are no accounts here." lines={['Your watchlist, holdings and trade log stay in this browser.']} />
+          <div className="mt-auto grid gap-2 pt-2">
+            <Action block href="/onboarding">Continue without an account</Action>
+          </div>
+        </>
       )}
       {showLinkProblem && linkProblem && <Notice kind="caution" headline={linkProblem[0]} lines={linkProblem.slice(1)} />}
 
-      {sentTo ? (
+      {demo ? null : sentTo ? (
         <>
           <Notice kind="good" headline="Check your email." lines={[`Tap the link we sent to ${sentTo}.`, 'Then sign in with your PIN.', 'Not there in a minute? Look in junk.']} />
           <div className="mt-auto grid gap-2">
@@ -161,6 +163,7 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
             onChange={changePin}
             error={problems.pin ?? (error?.box === 'pin' ? error.text : undefined)}
             input={{ name: 'pin', autoComplete: signup ? 'new-password' : 'current-password', pattern: '[0-9]*' }}
+            // Not in the render: a way to see what was typed is a reader need (row 422), so it stays.
             suffix={
               <button type="button" onClick={() => setShowPin((value) => !value)} aria-pressed={showPin} className="min-h-11 px-3 text-sm font-semibold text-ink-2">
                 {showPin ? 'Hide' : 'Show'}
@@ -170,7 +173,7 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
           <div className="mt-auto grid gap-2 pt-2">
             {/* The renders' 52px buttons (.btn.block), the main one and the quiet one alike. */}
             <Action type="submit" block disabled={loading}>
-              {loading ? 'Working…' : demo ? 'Continue without an account' : signup ? 'Create account' : 'Sign in'}
+              {loading ? 'Working…' : signup ? 'Create account' : 'Sign in'}
             </Action>
             <Action quiet block href={signup ? '/auth/login' : '/auth/signup'}>
               {signup ? 'I have an account' : 'Create an account'}

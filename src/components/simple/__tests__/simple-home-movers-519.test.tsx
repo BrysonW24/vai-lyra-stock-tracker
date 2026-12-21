@@ -39,11 +39,8 @@ const view = (data: DashboardData) =>
   render(
     <AllWidgets
       data={data}
-      awards={[]}
-      awardsSource="mixed"
-      govBackedCaps={[]}
-      themes={[]}
-      themeCount={0}
+      governmentBacked={0}
+      leadingThemes={[]}
       setupStatus={{ signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false }}
     />,
   );

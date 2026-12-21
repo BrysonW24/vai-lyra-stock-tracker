@@ -1,0 +1,53 @@
+name: Feedback Digest
+
+# Once a day: which issues readers raised from the app, changed and closed, as one comment on the pinned
+# "Feedback digest" issue (scripts/feedback-digest.mjs). Numbers and links, never a reader's words. No model. A day with nothing writes
+# nothing. It makes the labels, the issue and its pin itself the first time.
+#
+# OFF until the repository variable ENABLE_FEEDBACK_DIGEST is 'true'. A manual run defaults to a rehearsal,
+# which prints the comment and writes nothing.
+on:
+  schedule:
+    # 8:23am in Sydney in summer, 7:23am in winter.
+    - cron: '23 21 * * *'
+  workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: Rehearse - print the comment, write nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: feedback-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    if: vars.ENABLE_FEEDBACK_DIGEST == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      # No install: the script uses Node alone.
+      - name: Write the digest
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/feedback-digest.mjs ${{ inputs.rehearsal && '--rehearsal' || '' }}
+
+      - name: Notify on failure
+        if: failure()
+        uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra feedback digest FAILED
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

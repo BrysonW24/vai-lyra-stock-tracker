@@ -14,7 +14,7 @@ import { WorldBoardLoader } from '@/components/updates/WorldBoardView';
 import { briefingDayLabel, briefingHasStopped } from '@/lib/briefing';
 import { readLatestBriefing } from '@/lib/briefing-live';
 import { getDashboardData } from '@/lib/data';
-import { companyLine, knownGroupName } from '@/lib/group-names';
+import { knownGroupName } from '@/lib/group-names';
 import { getTelegramConnected } from '@/lib/home-account';
 import { checkInOn } from '@/lib/preferences/check-in';
 import { bookFor } from '@/lib/updates/book';
@@ -61,10 +61,11 @@ export default async function UpdatesPage() {
           <BriefingPreview
             briefing={briefing}
             book={bookFor(data)}
-            companies={Object.fromEntries(briefing.items.map(({ ticker }) => {
-              const name = data.tickers.find((item) => item.symbol === ticker);
-              return [ticker, companyLine(name?.companyName, knownGroupName(name?.category))];
-            }))}
+            companies={Object.fromEntries(
+              data.tickers
+                .filter(({ symbol }) => briefing.items.some((item) => item.lyraSymbols[0] === symbol))
+                .map(({ symbol, companyName, category }) => [symbol, { name: companyName === symbol ? '' : companyName, industry: knownGroupName(category) ?? '' }]),
+            )}
           />
         </UpdateRow>
       )}

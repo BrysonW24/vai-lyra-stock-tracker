@@ -13,6 +13,7 @@ import { SimpleNearLevels, distanceWords, nearLevelRows } from '@/components/sim
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
 import { WatchlistTriggerBoard } from '@/components/WatchlistTriggerBoard';
 import { formatCompactCurrency } from '@/lib/format';
+import type { CalendarEvent } from '@/lib/calendar';
 
 const base = demoDashboardData.watchlist[0];
 const row = (symbol: string, over: Partial<WatchlistRow>): WatchlistRow => ({ ...base, symbol, companyName: symbol, ...over });
@@ -149,5 +150,66 @@ describe('What to check next', () => {
   it('shows the header and one line when nothing is new', () => {
     const html = renderToStaticMarkup(<SimpleCheckNext signals={[]} portfolio={[]} watchlist={[]} />);
     expect(html).toContain('Nothing new');
+  });
+
+  const friday = { open: false, day: 'Friday' };
+  /** Each row's words, without the letter a logo falls back to. */
+  const rowsOf = (html: string) =>
+    html.split('<li').slice(1).map((part) => `<li${part}`.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[A-Z] (?=[A-Z])/, ''));
+
+  it('says the day of the close each fact is from, and "Now strong" only for a score that crossed the line then', () => {
+    const at = (scoreDelta: number) =>
+      rowsOf(renderToStaticMarkup(
+        <SimpleCheckNext
+          signals={[{ symbol: 'NVDA', companyName: 'NVIDIA', score: 82, scoreDelta, status: 'strong_setup' }]}
+          portfolio={[{ symbol: 'TSLA', unrealisedPnl: -900, marketValue: 4100, riskState: 'elevated' }]}
+          watchlist={[{ symbol: 'AMD', triggerState: 'approaching' }]}
+          session={friday}
+        />,
+      ));
+    const crossed = at(9);
+    expect(crossed[0]).toMatch(/^TSLA .*-18% Against cost/);
+    expect(crossed.find((row) => row.startsWith('AMD'))).toMatch(/Fri Near level/);
+    expect(crossed.find((row) => row.startsWith('NVDA'))).toMatch(/Fri Now strong/);
+    // 82 up 2 was 80 before: already past the line, so nothing about it is new.
+    const already = at(2).find((row) => row.startsWith('NVDA'));
+    expect(already).toMatch(/Fri Strong/);
+    expect(already).not.toContain('Now strong');
+  });
+
+  it('gives a name one row, its loss before its level', () => {
+    const rows = rowsOf(renderToStaticMarkup(
+      <SimpleCheckNext
+        signals={[]}
+        portfolio={[{ symbol: 'TSLA', unrealisedPnl: -900, marketValue: 4100, riskState: 'elevated' }]}
+        watchlist={[{ symbol: 'TSLA', triggerState: 'triggered' }]}
+        session={friday}
+      />,
+    ));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toContain('Against cost');
+  });
+
+  it('lists a held or watched name that reports today, once, after a loss and before the rest, and no other name', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // Mon 21 Dec 2026, 10am in New York.
+    vi.setSystemTime(new Date('2026-12-21T15:00:00Z'));
+    try {
+      const report = (ticker: string, date = '2026-12-21'): CalendarEvent => ({ id: `earnings-${ticker}`, date, type: 'earnings', ticker, title: `${ticker} Earnings`, importance: 'high' });
+      const rows = rowsOf(renderToStaticMarkup(
+        <SimpleCheckNext
+          signals={[]}
+          portfolio={[{ symbol: 'TSLA', unrealisedPnl: -900, marketValue: 4100, riskState: 'elevated' }]}
+          watchlist={[{ symbol: 'AMD', triggerState: 'approaching' }, { symbol: 'NVDA', triggerState: 'approaching' }]}
+          session={friday}
+          events={[report('NVDA'), report('ZZZ'), report('AMD', '2026-12-22')]}
+        />,
+      ));
+      expect(rows.map((row) => row.split(' ')[0])).toEqual(['TSLA', 'NVDA', 'AMD']);
+      expect(rows[1]).toMatch(/Today Earnings/);
+      expect(rows[2]).toMatch(/Fri Near level/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

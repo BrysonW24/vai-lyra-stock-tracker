@@ -56,9 +56,7 @@ export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   'market-story': { label: "Today's market story", group: 'markets' },
   economy: { label: "Australia's economy", group: 'markets' },
   countdown: { label: 'Countdown to big dates', group: 'markets', wide: true },
-  awards: { label: 'Where government money went', group: 'markets' },
-  'gov-caps': { label: 'Small companies with government backing', group: 'markets' },
-  themes: { label: 'Themes running now', group: 'markets' },
+  government: { label: 'Government money and themes', group: 'markets' },
   'daily-brief': { label: 'Daily brief', group: 'markets', wide: true },
 
   'goal-cockpit': { label: 'Your goal and cash', group: 'money', wide: true },
@@ -95,6 +93,10 @@ export const HOLDINGS_WIDGET = 'holdings';
 /** The three boards one Scores card replaced (Lyra-comms, 18 Dec): the counts strip, the short list and the strongest table. */
 export const OLD_SCORES_PARTS = ['metrics', 'compact-feed', 'strongest'];
 export const SCORES_WIDGET = 'scores';
+
+/** The three cards one government card replaced (home-widgets-markets.html): the awards, the backed companies, the themes. */
+export const OLD_GOVERNMENT_PARTS = ['awards', 'gov-caps', 'themes'];
+export const GOVERNMENT_WIDGET = 'government';
 
 export interface HomeStacks {
   top: string[];
@@ -227,7 +229,8 @@ export function loadCommandLayout(known: string[], australia = false): CommandLa
   try {
     const read = readSaved();
     if (!read) return base;
-    const saved = mergeOldParts(mergeOldHoldings(read), OLD_SCORES_PARTS, SCORES_WIDGET);
+    const scored = mergeOldParts(mergeOldHoldings(read), OLD_SCORES_PARTS, SCORES_WIDGET);
+    const saved = mergeOldParts(scored, OLD_GOVERNMENT_PARTS, GOVERNMENT_WIDGET);
     const seen = new Set(saved.seen ?? saved.order ?? []);
     const hidden = new Set((saved.hidden ?? []).filter((id) => known.includes(id)));
     // A widget added since the reader last saved takes its default state, on or off.
