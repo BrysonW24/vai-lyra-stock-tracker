@@ -233,8 +233,11 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   approved render paints: its `.av` asks for 28px, but its `.who span` rule wins.
 - Ask's answers (15 Dec, from ask.html, ai-next-step-chips.html, ai-confirm-card.html): `AnswerCard`
   holds the words, then the names as `TickerRow`s (from the scan, never typed by the model), then the
-  chart: a `GroupLabel` caption over a `LineChart`. `sample` puts the Sample data tag first. Row lines
-  run to the card's edges, as drawn. `NextSteps` tints by kind: Ask blue with a spark, Do amber with
+  chart: a `GroupLabel` caption over a `LineChart`. `note` is code's quiet line under the rows on the
+  names that got none ("The rest are on Radar."). A name is said once: a list in the words that only
+  repeats the rows is left out, and goes back whole with the next question. `sample` puts the Sample
+  data tag first. Row lines run to the card's edges, as drawn. The question stands alone above it: a
+  tap on it opens Save question and New chat. `NextSteps` tints by kind: Ask blue with a spark, Do amber with
   the icon of where it goes (it opens the confirm card), Go green with that page's icon (a link).
   The caller picks at most three, in the order Ask, Ask or Do, Go. `TickerHead` heads the confirm card:
   logo, symbol, company · industry, the score with its word inside, no link.

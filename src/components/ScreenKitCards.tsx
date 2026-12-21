@@ -314,13 +314,14 @@ export function WhoCard({
 /**
  * An answer from Lyra in Ask, as ask.html draws it: one card holding the words, then the names they are
  * about as `TickerRow`s (drawn by code from the scan, never typed by the model), then the answer chart.
+ * `note` is code's line on the names that got no row ("The rest are on Radar."), quiet, straight under them.
  * `sample` puts the Sample data tag first, for an answer read from the built-in sample scan. A plain
  * answer is the words alone. Row lines run to the card's edges, as drawn.
  */
-export function AnswerCard({ sample = false, children, rows, chart }: { sample?: boolean; children: ReactNode; rows?: ReactNode; chart?: ReactNode }) {
+export function AnswerCard({ sample = false, children, rows, note, chart }: { sample?: boolean; children: ReactNode; rows?: ReactNode; note?: ReactNode; chart?: ReactNode }) {
   return (
     <div className="terminal-panel rounded-card">
-      <div className={`grid gap-[12px] p-[16px] text-body ${rows || chart ? 'pb-[8px]' : ''}`}>
+      <div className={`grid gap-[12px] p-[16px] text-body ${rows || note || chart ? 'pb-[8px]' : ''}`}>
         {sample ? (
           <span>
             <Tag kind="caution">Sample data</Tag>
@@ -329,6 +330,7 @@ export function AnswerCard({ sample = false, children, rows, chart }: { sample?:
         {children}
       </div>
       {rows ? <ul className="[&>li]:px-[16px]">{rows}</ul> : null}
+      {note ? <div className={`px-[16px] text-sub text-ink-3 ${rows ? 'pt-[8px]' : ''} ${chart ? 'pb-[4px]' : 'pb-[16px]'}`}>{note}</div> : null}
       {chart ? <div className="p-[16px] pt-[8px]">{chart}</div> : null}
     </div>
   );

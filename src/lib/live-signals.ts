@@ -272,6 +272,15 @@ export function pctRatio(value: number, base: number | null): number | null {
   return ((value - base) / base) * 100;
 }
 
+/** RSI(14) and MACD(12,26,9) at every bar, as every read below scores from them. */
+function indicatorsOf(close: number[]) {
+  const ema12 = ema(close, 12);
+  const ema26 = ema(close, 26);
+  const macdLine = close.map((_, i) => ema12[i] - ema26[i]);
+  const signal = ema(macdLine, 9);
+  return { rsi: wilderRsi(close, 14), macdLine, signal, hist: macdLine.map((_, i) => macdLine[i] - signal[i]) };
+}
+
 function buildSnap(ohlcv: Ohlcv, rsi: number[], macdLine: number[], signal: number[], hist: number[], i: number): Snap | null {
   if (i < 2) return null;
   const { close, low, volume } = ohlcv;
@@ -417,12 +426,7 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
   if (!ohlcv) return null;
 
   const { close } = ohlcv;
-  const rsi = wilderRsi(close, 14);
-  const ema12 = ema(close, 12);
-  const ema26 = ema(close, 26);
-  const macdLine = close.map((_, i) => ema12[i] - ema26[i]);
-  const signal = ema(macdLine, 9);
-  const hist = macdLine.map((_, i) => macdLine[i] - signal[i]);
+  const { rsi, macdLine, signal, hist } = indicatorsOf(close);
 
   // The engine judges FINISHED sessions only, exactly like the hourly worker (which drops the bar still
   // forming). While the session is open Yahoo's newest daily bar is a few minutes of trading: scored,
@@ -625,12 +629,7 @@ export async function buildLiveSession(symbol: string, nowMs: number = Date.now(
   if (!ohlcv) return null;
 
   const { close, time } = ohlcv;
-  const rsi = wilderRsi(close, 14);
-  const ema12 = ema(close, 12);
-  const ema26 = ema(close, 26);
-  const macdLine = close.map((_, i) => ema12[i] - ema26[i]);
-  const signal = ema(macdLine, 9);
-  const hist = macdLine.map((_, i) => macdLine[i] - signal[i]);
+  const { rsi, macdLine, signal, hist } = indicatorsOf(close);
 
   const k = lastBarIsFinal(ohlcv, nowMs) ? close.length - 1 : close.length - 2;
   if (k < 4 || !Number.isFinite(time[k]) || !Number.isFinite(time[k - 1])) return null;
@@ -654,6 +653,41 @@ export async function buildLiveSession(symbol: string, nowMs: number = Date.now(
     session: { time: stamp(k), close: now.close, score, status: statusFor(score, priorScore), volumeRatio: now.volumeRatio },
     prior: { time: stamp(k - 1), close: before.close, score: priorScore, status: statusFor(priorScore, scoreAt(k - 2)), volumeRatio: before.volumeRatio },
   };
+}
+
+/** The score at one finished session, on the exchange's own day (YYYY-MM-DD). */
+export interface ScoreDay {
+  day: string;
+  score: number;
+}
+
+/**
+ * One name's score at each finished session of the last `days` calendar days, oldest first: the small
+ * chart under an Ask answer. Nothing is stored for it. The engine reads the same year of daily closes it
+ * scores the name from now and works out each day's score from the bars up to that day, so the last figure is
+ * the score on screen. A day before the bars the score needs ends the line. Empty when there is nothing to read.
+ */
+export async function buildScoreHistory(symbol: string, days = 30, nowMs: number = Date.now()): Promise<ScoreDay[]> {
+  if (await isRetired(symbol)) return [];
+  const ohlcv = await fetchOhlcv(symbol);
+  if (!ohlcv) return [];
+
+  const { close } = ohlcv;
+  const { rsi, macdLine, signal, hist } = indicatorsOf(close);
+  const snapAt = (i: number) => buildSnap(ohlcv, rsi, macdLine, signal, hist, i);
+  const end = lastBarIsFinal(ohlcv, nowMs) ? close.length - 1 : close.length - 2;
+  const newest = sessionDayOf(ohlcv, end);
+  if (!newest) return [];
+  const cutoff = new Date(Date.parse(newest) - days * 86_400_000).toISOString().slice(0, 10);
+
+  const out: ScoreDay[] = [];
+  for (let i = end; i > 0; i--) {
+    const day = sessionDayOf(ohlcv, i);
+    const snap = snapAt(i);
+    if (!day || day < cutoff || !snap) break;
+    out.push({ day, score: Math.round(scoreSnap(snap, snapAt(i - 1)).final) });
+  }
+  return out.reverse();
 }
 
 /**

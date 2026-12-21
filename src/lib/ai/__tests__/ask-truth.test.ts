@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { removeSampleClaims, sampleClaimSentences } from '@/lib/ai/scan-basis';
-import { alreadyAnswered, asksAgain, nextSteps, NO_INTERESTS, rowsNote } from '@/lib/ai/next-steps';
+import { alreadyAnswered, asksAgain, nextSteps, NO_INTERESTS, rowsNote, withoutListedNames, type NameWithoutRow } from '@/lib/ai/next-steps';
 import { buildGrounding } from '@/lib/ai/chat-context';
 import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -122,17 +122,48 @@ describe('an answer calling Lyra figures placeholder or made up becomes the plai
 
 describe('every name in the text has a row or a reason', () => {
   it('says in plain words which names have no row and where they are', () => {
-    const note = (strongOver: string[], otherOver: string[], unscored: string[], shown = 3, restOnRadar = true) => rowsNote({ shown, strongOver, otherOver, unscored, restOnRadar });
-    expect(note(['VRT'], [], [])).toBe('Scores are shown for the first 3. VRT is also a strong setup.');
-    expect(note(['VRT'], ['AMD', 'MSFT'], ['CRWV'])).toBe('Scores are shown for the first 3. VRT is also a strong setup; the rest are on Radar.');
-    expect(note(['VRT', 'ADBE'], [], [])).toBe('Scores are shown for the first 3. VRT and ADBE are also strong setups.');
-    expect(note([], ['AMD'], [])).toBe('Scores are shown for the first 3. The rest are on Radar.');
+    const strong = (symbol: string, onRadar = true): NameWithoutRow => ({ symbol, onRadar, strong: true });
+    const other = (symbol: string, onRadar = true): NameWithoutRow => ({ symbol, onRadar });
+    const note = (over: NameWithoutRow[], unscored: NameWithoutRow[] = [], said: string[] = []) => rowsNote({ over, unscored, said: new Set(said) });
+    // On Radar: one line, and no name given again.
+    expect(note([strong('VRT'), strong('ADBE')])).toEqual(['The rest are on Radar.']);
+    expect(note([strong('VRT'), other('AMD')], [other('CRWV')], ['VRT', 'AMD', 'CRWV'])).toEqual(['The rest are on Radar.']);
     // Solo's Radar lists only the names it scored today: a name from the read that is not there is never sent to Radar.
-    expect(note(['VRT'], ['AMD'], ['CRWV'], 3, false)).toBe('Scores are shown for the first 3. VRT is also a strong setup; the others have no row here.');
-    expect(note([], ['AMD'], ['CRWV'], 3, false)).toBe('Scores are shown for the first 3. The others have no row here.');
-    // Fewer than three rows and a name with no score: not "the first 3".
-    expect(note([], [], ['ZZZ'], 2)).toBe('ZZZ has no score from the scan yet.');
-    expect(note([], [], [])).toBeNull();
+    // It is named here once, and only when the words on screen no longer name it.
+    expect(note([strong('VRT', false)])).toEqual(['VRT is also a strong setup.']);
+    expect(note([strong('ENTG', false), strong('VRT', false), strong('ADBE', false)])).toEqual(['ENTG, VRT and ADBE are also strong setups.']);
+    expect(note([strong('VRT', false)], [], ['VRT'])).toEqual(['The others have no row here.']);
+    expect(note([strong('VRT', false), other('AMD')], [other('CRWV', false)], ['CRWV'])).toEqual(['VRT is also a strong setup.', 'AMD has no row here.', 'The others have no row here.']);
+    expect(note([], [other('ZZZ')], ['ZZZ'])).toEqual(['ZZZ has no score from the scan yet.']);
+    expect(note([])).toEqual([]);
+  });
+
+  describe('a list that only repeats the rows under it (walk 21 Dec: the names were given three times)', () => {
+    const names = new Map([['SWKS', 'Skyworks Solutions, Inc. Semiconductors'], ['TSM', 'Taiwan Semiconductor Semiconductors'], ['AMD', 'Advanced Micro Devices']]);
+    const drawn = (text: string) => withoutListedNames(text, names);
+
+    it('goes, and its sentence runs on to the rows', () => {
+      expect(drawn('The strongest setups today are:\n- SWKS with a score of 95\n- TSM with a score of 80')).toBe('The strongest setups today are:');
+      expect(drawn('Two names lead.\n\n1. **Skyworks Solutions (SWKS)** - score 95\n\n2. **TSM**: 80/100, strong setup')).toBe('Two names lead.');
+    });
+
+    it('leaves a whole sentence where words follow it', () => {
+      expect(drawn('The strongest are:\n- SWKS 95\n- TSM 80\n\nBoth reset together.')).toBe('The strongest are below.\n\nBoth reset together.');
+      expect(drawn('Top of the scan:\n- SWKS 95\n\nIt reset last week.')).toBe('Top of the scan.\n\nIt reset last week.');
+    });
+
+    it.each([
+      ['a line says why', 'The strongest are:\n- SWKS 95, RSI turning up\n- TSM 80'],
+      ['a line gives a change', 'The strongest are:\n- SWKS 95 (+12)\n- TSM 80'],
+      ['a line gives a price', 'The strongest are:\n- SWKS $95\n- TSM $80'],
+      ['a line names a stock with no row', 'The strongest are:\n- SWKS 95\n- ZZZ 80'],
+      ['two lists sort the names', 'Strong setups:\n- SWKS 95\n\nForming:\n- AMD 62'],
+      ['nothing leads into it', '- SWKS 95\n- TSM 80'],
+      ['its sentence cannot stand without it', 'Strong setups include:\n- SWKS 95\n\nIt reset last week.'],
+      ['there is none', 'SWKS scores 95 and TSM 80.'],
+    ])('stays when %s', (_, text) => {
+      expect(drawn(text)).toBe(text);
+    });
   });
 
   it('no next step asks for what the answer just gave', () => {

@@ -48,6 +48,8 @@ vi.mock('@/lib/market-context-live', async () => {
   return { getMarketContextLive: async () => ({ ...demoMarketContext, source: 'sample' }) };
 });
 vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => mocks.constraints, buildConstraintsBlock: () => '' }));
+// No case here reaches a price source: the 30-day line under an answer has its own cases in ask-truth.test.ts.
+vi.mock('@/lib/live-signals', async (original) => ({ ...(await original<object>()), buildScoreHistory: async () => [] }));
 vi.mock('@/lib/ai/audit', () => ({ recordAiRun: mocks.recordAiRun, hashInput: () => 'hash' }));
 vi.mock('@/lib/twin/chat-memory', () => ({ loadRecentChatTurns: async () => [], appendChatTurns: async () => {} }));
 vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: async () => mocks.quote }));

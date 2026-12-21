@@ -42,8 +42,8 @@ describe('ChatWidget first-run surface, book kept on the device', () => {
   it('makes the command guide visible before typing a question and from a discovery answer', async () => {
     boot(false);
     const { container } = render(<ChatWidget open onClose={() => {}} />);
-    // One tap deeper, under the source line (ruled 21 Dec).
-    fireEvent.click(await screen.findByText('More questions'));
+    // One tap deeper, in the fold the source line's How it works opens (walk 21 Dec).
+    fireEvent.click(await screen.findByText('How it works'));
     expect(screen.getByText('Browse Telegram commands').closest('a')?.getAttribute('href')).toBe('/telegram#commands');
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, text: 'Try /today.', guide: 'telegram' })));
     fireEvent.change(screen.getByLabelText('Message to Lyra'), { target: { value: 'What can I do?' } });

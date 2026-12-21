@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
-import { X, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, Gauge, KeyRound, Loader2, Newspaper, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
+import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, Gauge, KeyRound, Loader2, Newspaper, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TickerRow, kitLabelClass } from '@/components/ScreenKit';
 import { SwitchRow, TextField } from '@/components/ScreenKitForms';
@@ -19,7 +19,7 @@ import { tradeCurrency } from '@/lib/symbols';
 import { NOT_COVERED } from '@/lib/request-quote';
 import { panelClass } from '@/lib/ui';
 import { Sentences } from '@/components/Sentences';
-import { AnswerCard, NextSteps, type NextStep } from '@/components/ScreenKitCards';
+import { AnswerCard, LineChart, NextSteps, type NextStep } from '@/components/ScreenKitCards';
 import { useModalDialog } from '@/components/useModalDialog';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
@@ -130,8 +130,14 @@ interface CodeNext {
 interface ChatMessage {
   commandGuide?: boolean;
   rows?: AnswerRow[];
+  /** Code's lines on the names in the answer that got no row. */
+  note?: string[];
+  /** The first name's score at each close over 30 days, worked out by the engine. */
+  chart?: { symbol: string; scores: number[] };
   role: 'user' | 'assistant';
   content: string;
+  /** The answer in full, when the rows took over part of it: sent back with the next question, never drawn. */
+  said?: string;
   action?: ProposedAction;
   actionStatus?: 'proposed' | 'running' | 'done' | 'undone' | 'failed' | 'demo' | 'dismissed';
   /** Why it failed, when there is more to say than "try again". */
@@ -305,8 +311,11 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const runningActions = useRef(new Set<number>());
   /** Undos running now, by message index: a second tap must not replace the first one's message. */
   const runningUndos = useRef(new Set<number>());
-  // The dock under the conversation, whose folds (How it works, More questions) close when the box takes focus.
+  // The dock under the conversation, whose fold (How it works) closes when the box takes focus or a question goes.
   const dockRef = useRef<HTMLDivElement>(null);
+  const closeFold = () => dockRef.current?.querySelectorAll('details[open]').forEach((fold) => fold.removeAttribute('open'));
+  /** The question whose two choices (save it, start a new chat) are open, by message index. */
+  const [openAsked, setOpenAsked] = useState<number | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   // The Do and Go steps code built for the newest answer (never the model's): see codeSteps in the chat route.
   const [codeNext, setCodeNext] = useState<CodeNext>({});
@@ -328,6 +337,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
 
   const newChat = () => {
     setMessages([]);
+    setOpenAsked(null);
     setSuggestions([]);
     setCodeNext({});
     setNextLink(null);
@@ -424,6 +434,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     bookInChat.current = soloMode && !bookWithheld ? true : prior.length === 0 ? false : bookInChat.current;
     const next = [...prior, { role: 'user' as const, content: trimmed }];
     setMessages(next);
+    setOpenAsked(null);
+    closeFold();
     if (!keepDraft) setInput('');
     setSuggestions([]);
     setCodeNext({});
@@ -455,7 +467,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: turns.map(({ role, content }) => ({ role, content })), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
+        body: JSON.stringify({ messages: turns.map(({ role, content, said }) => ({ role, content: said ?? content })), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -464,6 +476,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         suggestions?: string[];
         link?: { href: string; label: string };
         rows?: AnswerRow[];
+        note?: string[];
+        chart?: { symbol: string; scores: number[] };
+        said?: string;
         action?: ProposedAction | null;
         figuresOnly?: boolean;
         answeredBy?: string;
@@ -487,6 +502,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             content: data.text as string,
             commandGuide: data.guide === 'telegram',
             rows: Array.isArray(data.rows) ? data.rows.slice(0, 3) : undefined,
+            note: Array.isArray(data.note) ? data.note : undefined,
+            chart: data.chart && Array.isArray(data.chart.scores) && data.chart.scores.length > 1 ? data.chart : undefined,
+            said: data.said,
             action,
             actionStatus: action ? 'proposed' : undefined,
             ...typed,
@@ -657,7 +675,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       <span>{answersFrom}</span>. Research, not advice.
     </>
   );
-  // Three to start with; the rest of the questions, and saving them, sit under "More questions".
+  // Three to start with; the rest of the questions, and the saved ones, sit in the How it works fold.
   const starters = [
     { q: 'What does the score mean?', icon: Gauge, group: 'desk' as const },
     { q: 'Which names are strongest today?', icon: TrendingUp, group: 'discover' as const },
@@ -730,7 +748,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         value={input}
         onChange={(e) => setInput(e.target.value)}
         // Typing wants the room: an open fold in the dock gives it back (walk 21 Dec, a short screen).
-        onFocus={() => dockRef.current?.querySelectorAll('details[open]').forEach((fold) => fold.removeAttribute('open'))}
+        onFocus={closeFold}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
@@ -781,37 +799,31 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     );
   };
 
-  // ask.html draws neither the rest of the questions nor what else Lyra can do, so both sit one tap
-  // deeper, behind one quiet row under the dock's source line (ruled 21 Dec): the reader's saved
-  // questions, the rest of the questions under their topics, then what Lyra can do and its Telegram
-  // commands. The list scrolls inside the dock, as the free model's explanation above it does.
+  // ask.html draws neither the rest of the questions nor what else Lyra can do, so both sit in the fold its
+  // How it works opens (walk 21 Dec): the reader's saved questions, the rest under their topics, then what
+  // Lyra can do and its Telegram commands.
   const moreQuestions = (
-    <details className="group">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sub font-medium text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1">More questions</span>
-        <ChevronDown aria-hidden size={ICON.small} className="shrink-0 text-ink-3 transition group-open:rotate-180" />
-      </summary>
-      <div className="max-h-[40vh] space-y-3 overflow-y-auto border-t border-line pb-2 pt-3">
-        {saved.length > 0 && (
-          <div>
-            <p className={kitLabelClass}>Saved</p>
-            <ul>{saved.map(questionRow)}</ul>
-          </div>
-        )}
-        {topics.map((topic) => (
-          <div key={topic.label}>
-            <p className={kitLabelClass}>{topic.label}</p>
-            <ul>{topic.questions.map(questionRow)}</ul>
-          </div>
-        ))}
-        <div className="text-sm leading-relaxed text-ink-2">
-          <p className={kitLabelClass}>What can I do?</p>
-          <p className="mt-1">Explore signals, understand a score or check upcoming events.</p>
-          <p className="mt-2">On Telegram, read market updates, connect alerts or join a friend’s private circle.</p>
-          {commandGuide}
+    <>
+      <GroupLabel>More questions</GroupLabel>
+      {saved.length > 0 && (
+        <div>
+          <p className={kitLabelClass}>Saved</p>
+          <ul>{saved.map(questionRow)}</ul>
         </div>
+      )}
+      {topics.map((topic) => (
+        <div key={topic.label}>
+          <p className={kitLabelClass}>{topic.label}</p>
+          <ul>{topic.questions.map(questionRow)}</ul>
+        </div>
+      ))}
+      <div className="text-sm leading-relaxed text-ink-2">
+        <p className={kitLabelClass}>What can I do?</p>
+        <p className="mt-1">Explore signals, understand a score or check upcoming events.</p>
+        <p className="mt-2">On Telegram, read market updates, connect alerts or join a friend’s private circle.</p>
+        {commandGuide}
       </div>
-    </details>
+    </>
   );
 
   const setDraft = (i: number, field: 'qty' | 'price', value: string) =>
@@ -971,16 +983,6 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         <div className="flex items-center gap-[12px] px-[16px] py-[12px]" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
           <BrandLogo size={32} />
           <p className="min-w-0 flex-1 text-title font-bold tracking-tight text-ink">Ask Lyra</p>
-          {messages.length > 0 && (
-            <button
-              type="button"
-              onClick={newChat}
-              aria-label="New chat"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-cell px-2 text-sm font-semibold text-blue-info hover:underline"
-            >
-              <SquarePen size={ICON.small} /> New
-            </button>
-          )}
           <button
             ref={closeBtnRef}
             type="button"
@@ -1050,18 +1052,28 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
 
               {messages.map((m, i) =>
                 m.role === 'user' ? (
-                  <div key={i} className="flex items-center justify-end gap-1">
+                  <div key={i} className="space-y-2">
+                    {/* The question alone, as ask.html draws it. A tap opens what the reader can do with it: save it, or start again. */}
                     <button
                       type="button"
-                      onClick={() => toggleSave(m.content)}
-                      aria-label={saved.includes(m.content) ? 'Unsave this question' : 'Save this question'}
-                      className="grid h-11 w-11 shrink-0 place-items-center text-ink-3"
+                      onClick={() => setOpenAsked((at) => (at === i ? null : i))}
+                      aria-expanded={openAsked === i}
+                      className="ml-auto flex min-h-11 max-w-[85%] items-center justify-end text-left"
                     >
-                      <Star size={ICON.small} className={saved.includes(m.content) ? 'fill-accent text-accent' : undefined} />
+                      <span className="block min-w-0 rounded-2xl rounded-br bg-[image:var(--lyra-brand-gradient)] px-3.5 py-2.5 text-base font-medium leading-snug text-[color:var(--lyra-on-brand)] [overflow-wrap:anywhere]">
+                        {m.content}
+                      </span>
                     </button>
-                    <div className="min-w-0 max-w-[85%] rounded-2xl rounded-br bg-[image:var(--lyra-brand-gradient)] px-3.5 py-2.5 text-base font-medium leading-snug text-[color:var(--lyra-on-brand)] [overflow-wrap:anywhere]">
-                      {m.content}
-                    </div>
+                    {openAsked === i && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <Action pressed={saved.includes(m.content)} onClick={() => toggleSave(m.content)}>
+                          <Star size={ICON.small} className={saved.includes(m.content) ? 'fill-current' : undefined} /> Save question
+                        </Action>
+                        <Action quiet onClick={newChat}>
+                          <SquarePen size={ICON.small} /> New chat
+                        </Action>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div key={i} className="space-y-3">
@@ -1069,6 +1081,15 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                       rows={m.rows?.map(({ symbol, company, score }) => (
                         <TickerRow key={symbol} symbol={symbol} company={company} score={score} word={false} />
                       ))}
+                      note={m.note?.map((line) => <p key={line}>{line}</p>)}
+                      chart={
+                        m.chart && (
+                          <>
+                            <GroupLabel>{m.chart.symbol} score, 30 days</GroupLabel>
+                            <LineChart values={m.chart.scores} label={`${m.chart.symbol} score over 30 days, from ${m.chart.scores[0]} to ${m.chart.scores.at(-1)}`} />
+                          </>
+                        )
+                      }
                     >
                       <div className="min-w-0 leading-relaxed text-ink [overflow-wrap:anywhere]"><RichText text={m.content} /></div>
                       {m.commandGuide && commandGuide}
@@ -1144,33 +1165,32 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
               {figuresAvailable && <p className="text-xs text-ink-3">Lyra can answer with figures from the scan.</p>}
               {bookChoice && !empty && <ul>{bookSwitch}</ul>}
               {!empty && composer}
-              {/* One line, as ask.html draws it: the source, then How it works after a space. */}
-              {usingFree ? (
-                <details className="text-xs leading-relaxed text-ink-3">
-                  <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                    {sourceWords} <span className={INLINE_LINK}>How it works</span>
-                  </summary>
-                  <p className="max-h-40 overflow-y-auto">
-                    A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ''} Free answers are written by an open-source model hosted by Cloudflare or Groq. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
-                    {bookChoice
-                      ? '. Your book - holdings with quantities and average prices, watchlist targets, and the cash and goal settings you entered - is sent only while Include my book is switched on; switching it off starts a new chat.'
-                      : ', and the account details that ground the answer: your holdings and their profit or loss, your watchlist, and your cash, goal, horizon and risk settings.'}{' '}
-                    Both say they do not train on it. There is a daily allowance shared by everyone - when it runs out you get the figures without the commentary. Add your own key in{' '}
-                    <Link href="/account/ai" className="font-semibold text-blue-info underline-offset-2 hover:underline">
-                      AI settings
-                    </Link>{' '}
-                    to use a model of your choice.
-                  </p>
-                </details>
-              ) : (
-                <p className="text-xs leading-relaxed text-ink-3">
-                  {sourceWords}{' '}
-                  <Link href="/account/how-it-works" className={INLINE_LINK}>
-                    How it works
-                  </Link>
-                </p>
-              )}
-              {empty && moreQuestions}
+              {/* One line, as ask.html draws it: the source, then How it works after a space. It opens who answers, then the rest of the questions. */}
+              <details className="text-xs leading-relaxed text-ink-3">
+                <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                  {sourceWords} <span className={INLINE_LINK}>How it works</span>
+                </summary>
+                <div className="max-h-[40vh] space-y-3 overflow-y-auto pb-2">
+                  {usingFree ? (
+                    <p>
+                      A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ''} Free answers are written by an open-source model hosted by Cloudflare or Groq. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
+                      {bookChoice
+                        ? '. Your book - holdings with quantities and average prices, watchlist targets, and the cash and goal settings you entered - is sent only while Include my book is switched on; switching it off starts a new chat.'
+                        : ', and the account details that ground the answer: your holdings and their profit or loss, your watchlist, and your cash, goal, horizon and risk settings.'}{' '}
+                      Both say they do not train on it. There is a daily allowance shared by everyone - when it runs out you get the figures without the commentary. Add your own key in{' '}
+                      <Link href="/account/ai" className="font-semibold text-blue-info underline-offset-2 hover:underline">
+                        AI settings
+                      </Link>{' '}
+                      to use a model of your choice.
+                    </p>
+                  ) : (
+                    <Link href="/account/how-it-works" className="inline-flex min-h-11 items-center text-sm font-medium text-blue-info hover:underline">
+                      How Lyra works
+                    </Link>
+                  )}
+                  {empty ? moreQuestions : <p>Tap a question you asked to save it or to start a new chat.</p>}
+                </div>
+              </details>
             </div>
           </>
         )}
