@@ -42,12 +42,13 @@ describe('V5B-036 one wording for the score lines', () => {
   it('uses one sentence and makes no alert claim on Solo', () => {
     expect(scoreBandsText(false)).toBe(SCORE_BANDS_SENTENCE);
     expect(scoreBandsText(false).toLowerCase()).not.toContain('alert');
-    // The add form's More names the bands in the one line under the list (watchlist.html, "Adding"
-    // frame). That line joins its parts with a dot, so the sentence's own full stop is left off there.
+    // The add form's More names the bands under the list (watchlist.html, "Adding" frame), one
+    // sentence to a line.
     render(<><AddWatchRuleForm /><WatchlistSource closeDay={null} soloMode /></>);
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     const text = document.body.textContent ?? '';
-    expect(text).toContain('60 or more is worth watching, 75 or more is a strong setup');
+    expect(screen.getByText('60 or more is worth watching.')).toBeTruthy();
+    expect(text).toContain('75 or more is a strong setup.');
     expect(text).not.toContain('strong setup (60+)');
   });
 });
@@ -91,7 +92,8 @@ describe('V5B-040 what the price is as of', () => {
 describe('V5B-045 where cash is really set', () => {
   it('links the plan note to guided setup, not a settings field that does not exist', () => {
     render(<TradePlanCard symbols={[{ symbol: 'NVDA', close: 132.82 } as never]} defaultAccountSize={5000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile={false} />);
-    const link = screen.getByText('guided setup');
+    // One name opens its plan, where the example account says where cash is set.
+    const link = screen.getByRole('link', { name: 'Your money, in setup' });
     // A finished account opens the Capital answer directly, without replaying setup.
     expect(link.getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
     expect(document.body.textContent).not.toContain('cash in settings');

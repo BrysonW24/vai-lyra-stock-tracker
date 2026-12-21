@@ -1,4 +1,5 @@
-import type { SignalRow } from '@/types/scanner';
+import type { SignalRow, SignalStatus } from '@/types/scanner';
+import { statusLabel } from '@/lib/format';
 
 /**
  * Strategy rule evaluation framework.
@@ -35,7 +36,12 @@ export interface StrategyBacktestStats {
 export interface Strategy {
   id: string;
   name: string;
+  /** The longer line the setup picker falls back to and the assistant reads. */
   description: string;
+  /** The rule set in a few words, for a list. Says only what its rules check. */
+  short: string;
+  /** The same in one sentence, over the rules themselves. */
+  about: string;
   rules: StrategyRule[];
   backtestStats: StrategyBacktestStats;
   riskLevel: 'low' | 'medium' | 'high'; // based on strategy selectivity
@@ -98,6 +104,8 @@ export const PRESET_STRATEGIES: Strategy[] = [
     id: 'momentum-recovery',
     name: 'Oversold Recovery',
     description: 'Beaten-down name turning up - RSI oversold but rising, near its 60-day low; early-turn catch.',
+    short: 'Beaten-down, turning up',
+    about: 'Beaten-down names showing an early turn.',
     rules: [
       { field: 'rsi', operator: 'between', value: [30, 50] },
       { field: 'rsiDelta', operator: 'gt', value: 0 },
@@ -120,6 +128,8 @@ export const PRESET_STRATEGIES: Strategy[] = [
     id: 'oversold-bounce',
     name: 'Oversold Bounce',
     description: 'Extreme oversold (RSI < 30) with volume support; sharp reversal potential.',
+    short: 'Extreme oversold',
+    about: 'Extreme oversold names.',
     rules: [
       { field: 'rsi', operator: 'lt', value: 30 },
       { field: 'volumeRatio', operator: 'gte', value: 1.2 },
@@ -140,6 +150,8 @@ export const PRESET_STRATEGIES: Strategy[] = [
     id: 'trend-continuation',
     name: 'Trend Continuation',
     description: 'Strong uptrend (RSI 50-70) with positive MACD slope; ride the wave.',
+    short: 'Strong uptrend, momentum rising',
+    about: 'Names in a strong uptrend, with momentum rising.',
     rules: [
       { field: 'rsi', operator: 'between', value: [50, 70] },
       { field: 'histDelta', operator: 'gt', value: 0 },
@@ -161,6 +173,8 @@ export const PRESET_STRATEGIES: Strategy[] = [
     id: 'breakout-watch',
     name: 'Breakout Watch',
     description: 'Consolidating near SMA200; elevated volume; breakout imminent.',
+    short: 'Near 200-day average, volume up',
+    about: 'Names near their 200-day average, with volume above usual.',
     rules: [
       { field: 'rsi', operator: 'between', value: [40, 60] },
       { field: 'priceVsSma200', operator: 'between', value: [-2, 2] },
@@ -182,6 +196,8 @@ export const PRESET_STRATEGIES: Strategy[] = [
     id: 'overextended-risk',
     name: 'Overextended Risk',
     description: 'Overbought (RSI > 70) with negative divergence; pullback or trend break.',
+    short: 'Overbought, stretched',
+    about: 'Overbought names with momentum falling.',
     rules: [
       { field: 'rsi', operator: 'gt', value: 70 },
       { field: 'rsiDelta', operator: 'lt', value: 0 },
@@ -200,10 +216,13 @@ export const PRESET_STRATEGIES: Strategy[] = [
 
   {
     // The id stays as saved; the name says what the rules check. Lyra has no earnings dates for these
-    // names, so a name that said earnings were near was a claim no row could back.
+    // names, so a name that said earnings were near was a claim no row could back. One line on every
+    // screen (ruling, 21 Dec); the figures are in the rules, which Strategy Lab lists under it.
     id: 'earnings-caution',
     name: 'High score, flat momentum',
-    description: 'Score 70 or more on a watchlist setup, with RSI moving less than 5 points either way.',
+    description: 'Scores well, but momentum is flat.',
+    short: 'Scores well, but momentum is flat.',
+    about: 'Scores well, but momentum is flat.',
     rules: [
       { field: 'score', operator: 'gte', value: 70 },
       { field: 'status', operator: 'eq', value: 'watchlist_setup' },
@@ -224,6 +243,8 @@ export const PRESET_STRATEGIES: Strategy[] = [
     id: 'high-hype-low-confirmation',
     name: 'High Hype, Low Confirmation',
     description: 'High score, but trend and volume do not back it yet.',
+    short: 'High score, but trend and volume do not back it yet.',
+    about: 'High score, but trend and volume do not back it yet.',
     rules: [
       { field: 'score', operator: 'gte', value: 75 },
       { field: 'histDelta', operator: 'lte', value: 0.01 },
@@ -262,81 +283,89 @@ export function getStrategyList(): Array<{ id: string; name: string; description
   }));
 }
 
-/**
- * Calculate human-readable condition string for UI rendering.
- */
-export function describeRule(rule: StrategyRule): string {
-  const fieldLabel = formatFieldLabel(rule.field);
+/** What a moving average is called on screen. */
+const AVERAGE: Partial<Record<keyof SignalRow, string>> = {
+  priceVsSma20: '20-day average',
+  priceVsSma50: '50-day average',
+  priceVsSma200: '200-day average',
+};
 
-  switch (rule.operator) {
-    case 'eq':
-      return `${fieldLabel} = ${rule.value}`;
-    case 'ne':
-      return `${fieldLabel} ≠ ${rule.value}`;
-    case 'gt':
-      return `${fieldLabel} > ${rule.value}`;
-    case 'gte':
-      return `${fieldLabel} ≥ ${rule.value}`;
-    case 'lt':
-      return `${fieldLabel} < ${rule.value}`;
-    case 'lte':
-      return `${fieldLabel} ≤ ${rule.value}`;
-    case 'between':
-      if (Array.isArray(rule.value) && rule.value.length === 2) {
-        return `${fieldLabel} between ${rule.value[0]} and ${rule.value[1]}`;
-      }
-      return fieldLabel;
+/** The bounds of a rule, whichever way it is written. null: open on that side. */
+function boundsOf(rule: StrategyRule): { low: number | null; high: number | null } {
+  if (Array.isArray(rule.value)) return { low: rule.value[0] ?? null, high: rule.value[1] ?? null };
+  const value = Number(rule.value);
+  if (rule.operator === 'gt' || rule.operator === 'gte') return { low: value, high: null };
+  if (rule.operator === 'lt' || rule.operator === 'lte') return { low: null, high: value };
+  return { low: value, high: value };
+}
+
+/** A change since the last scan: a rule against zero is a direction, any other says its figures. */
+function changeRow(name: string, rule: StrategyRule): { name: string; value: string } {
+  const { low, high } = boundsOf(rule);
+  if (low !== null && high !== null) return { name: `${name} change between`, value: `${low} and ${high}` };
+  if (low === 0) return { name, value: 'Rising' };
+  if (high === 0) return { name, value: 'Falling' };
+  return low !== null ? { name, value: `Up more than ${low}` } : { name, value: `Up no more than ${high}` };
+}
+
+/** Where the price sits against an average, in percent of it. */
+function averageRow(average: string, rule: StrategyRule): { name: string; value: string } {
+  const { low, high } = boundsOf(rule);
+  if (low !== null && high !== null) {
+    return { name: 'Price', value: low === -high ? `Within ${high}% of its ${average}` : `Between ${low}% and ${high}% from its ${average}` };
+  }
+  const side = (figure: number) => (figure < 0 ? 'below' : 'above');
+  if (low !== null) return { name: 'Price', value: `More than ${Math.abs(low)}% ${side(low)} its ${average}` };
+  const figure = high ?? 0;
+  return { name: 'Price', value: `${figure < 0 ? 'More' : 'Less'} than ${Math.abs(figure)}% ${side(figure)} its ${average}` };
+}
+
+/**
+ * One rule as a row: what it checks, then what it needs. Written from the rule's own figures, so the
+ * words cannot drift from what is matched.
+ */
+export function ruleRow(rule: StrategyRule): { name: string; value: string } {
+  const { low, high } = boundsOf(rule);
+  const average = AVERAGE[rule.field];
+  if (average) return averageRow(average, rule);
+  switch (rule.field) {
+    case 'rsi':
+      if (low !== null && high !== null) return { name: 'RSI between', value: `${low} and ${high}` };
+      return low !== null ? { name: 'RSI above', value: `${low}` } : { name: 'RSI below', value: `${high}` };
+    case 'rsiDelta':
+      return changeRow('RSI', rule);
+    case 'histDelta':
+      return changeRow('MACD histogram', rule);
+    case 'distanceFromLow':
+      return { name: 'Price', value: `Within ${high}% of its 60-day low` };
+    case 'volumeRatio':
+      return { name: 'Volume', value: low !== null ? `At least ${low}x usual` : `Under ${high}x usual` };
+    case 'score':
+      return { name: 'Score', value: low !== null ? `${low} or more` : `Under ${high}` };
+    case 'status':
+      return { name: 'Setup', value: `${rule.operator === 'ne' ? 'Not ' : ''}${statusLabel(rule.value as SignalStatus)}` };
     default:
-      return fieldLabel;
+      return { name: String(rule.field), value: String(rule.value) };
   }
 }
 
 /**
- * Convert field name to human-readable label.
+ * The RSI range a rule set checks, 0 to 100 on a side its rule leaves open ("RSI below 30" is 0 to 30).
+ * null when it has no RSI rule, so there is no range to adjust.
  */
-function formatFieldLabel(field: keyof SignalRow): string {
-  const labels: Record<keyof SignalRow, string> = {
-    symbol: 'Ticker',
-    companyName: 'Company',
-    exchange: 'Exchange',
-    tickerActive: 'On the followed list',
-    score: 'Signal Score',
-    scoreDelta: 'Score Δ',
-    status: 'Status',
-    actionState: 'Action',
-    lifecycleState: 'Lifecycle',
-    signalType: 'Signal Type',
-    scoreBreakdown: 'Score Breakdown',
-    close: 'Close Price',
-    priceChange1h: 'Price Δ 1h',
-    priceChange1d: 'Price Δ 1d',
-    rsi: 'RSI',
-    previousRsi: 'Previous RSI',
-    rsiDelta: 'RSI Δ',
-    macdHistogram: 'MACD Hist',
-    previousMacdHistogram: 'Prev Hist',
-    histDelta: 'Hist Δ',
-    macdState: 'MACD State',
-    histogramSlope: 'Hist Slope',
-    volumeRatio: 'Vol Ratio',
-    distanceFromLow: 'Dist from Low',
-    priceVsSma20: 'Price vs SMA20',
-    priceVsSma50: 'Price vs SMA50',
-    priceVsSma200: 'Price vs SMA200',
-    trendState: 'Trend state',
-    lastAlert: 'Last Alert',
-    lastUpdated: 'Updated',
-    sample: 'Sample row',
-    scoredOn: 'Scored on',
-    priceFinal: 'Price is a finished close',
-    scoredThrough: 'Scored through (last full session)',
-    priceBehind: 'Latest close not in yet',
-    scoredDay: 'Session read',
-    priceDay: "Exchange day of the price bar",
+export function rsiRange(strategy: Strategy): [number, number] | null {
+  const rule = strategy.rules.find((r) => r.field === 'rsi');
+  if (!rule) return null;
+  const { low, high } = boundsOf(rule);
+  return [low ?? 0, high ?? 100];
+}
 
-    explanation: 'Explanation',
-    summary: 'Summary',
+/** The rule set with its RSI range changed. Its own range gives back the rule set as written. */
+export function withRsiRange(strategy: Strategy, [low, high]: [number, number]): Strategy {
+  const own = rsiRange(strategy);
+  if (!own || (own[0] === low && own[1] === high)) return strategy;
+  return {
+    ...strategy,
+    rules: strategy.rules.map((rule) => (rule.field === 'rsi' ? { ...rule, operator: 'between' as const, value: [low, high] } : rule)),
   };
-
-  return labels[field] || field;
 }

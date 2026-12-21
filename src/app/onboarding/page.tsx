@@ -17,7 +17,8 @@ import {
   resumeSetupQuestionStep,
 } from '@/lib/onboarding';
 import { accountSave, onDemoTour } from '@/lib/account-save';
-import { loadSavedProfile, loadSavedSetup } from '@/lib/saved-profile';
+import { hasNewAmount, openMoneyFresh, openMoneyOn, savedCurrencyOf } from '@/lib/money-currency';
+import { loadSavedProfile, loadSavedSetup, type SavedAnswer } from '@/lib/saved-profile';
 import { getPushSupportStatus } from '@/lib/push/client';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
@@ -29,6 +30,7 @@ import {
   answeredProfile,
   capitalAnswered,
   classifySaveResponse,
+  mergeCapital,
   holdingsToSave,
   noCountFailure,
   holdingsToAdd,
@@ -91,6 +93,10 @@ const FIRST_QUESTION = 2;
 const STEP_BEAT: Record<number, Beat> = { 2: 'profile', 3: 'markets', 4: 'watchlist', 5: 'holdings', 10: 'strategy', 7: 'capital', 8: 'alerts' };
 /** The summary step, kept only so a checkpoint saved on it before this change can still finish. */
 const OLD_SUMMARY_STEP = 9;
+/** "Your money". */
+const MONEY_STEP = 7;
+/** How long Money waits for the saved currency before it asks for one instead. */
+const CURRENCY_WAIT_MS = 5_000;
 
 /** The question after each one, in the order the setup checklist lists them. None means home. */
 const NEXT_BEAT: Partial<Record<Beat, Beat>> = { holdings: 'watchlist', watchlist: 'profile' };
@@ -113,7 +119,9 @@ interface OpenedAnswer {
   unread: boolean;
   /** Push is saved on, and shows off only because this browser has not granted it. Written back as saved. */
   savedPush?: boolean;
-  /** The saved currency could not be read: the one shown is a stand-in, written only if the reader picks one. */
+  /** The money answer it opened on, to tell an amount typed on this visit from one already saved. */
+  capital?: CapitalContext;
+  /** The saved currency could not be read: none is shown, and an amount typed here waits for one. */
   currencyUnread?: boolean;
 }
 
@@ -164,15 +172,22 @@ async function openOnSaved(beat: Beat, base: OnboardingState, opened: { current:
     return { ...base, profile: profile ?? base.profile, strategy: saved.strategy.state === 'saved' ? saved.strategy.value : base.strategy };
   }
   if (beat === 'capital') {
-    const capital: CapitalContext = { ...(saved.capital.state === 'saved' ? saved.capital.value : (base.capital ?? {})) };
-    // The account's currency can be saved while every money figure is unanswered, so it is read on its
-    // own. AUD is the default only when the account has none. When it cannot be read, AUD is shown as
-    // a stand-in and is not written (the form commits AUD itself when the field is empty).
-    const known = saved.currency.state === 'saved' ? saved.currency.value : saved.capital.state === 'saved' ? saved.capital.value.baseCurrency : undefined;
-    const currencyUnread = !known && saved.currency.state === 'unknown';
-    capital.baseCurrency = known ?? (currencyUnread ? 'AUD' : capital.baseCurrency || 'AUD');
-    opened.current = { beat, firstAnswer: saved.capital.state === 'none', shown: fingerprint(capital), unread: saved.capital.state === 'unknown', currencyUnread };
-    return { ...base, capital };
+    // On the saved figures, or on what a run left unfinished here, in the saved currency. AUD is the
+    // default only when there is none; when it cannot be read, no currency is shown at all.
+    const currency = savedCurrencyOf(saved);
+    const answer = saved.capital.state === 'saved' ? { ...base, capital: { ...saved.capital.value, baseCurrency: undefined } } : base;
+    const loaded = openMoneyOn(answer, currency);
+    const capital: CapitalContext = { ...loaded.capital };
+    if (currency.state === 'none') capital.baseCurrency ||= 'AUD';
+    opened.current = {
+      beat,
+      firstAnswer: saved.capital.state === 'none',
+      shown: fingerprint(capital),
+      capital,
+      unread: saved.capital.state === 'unknown',
+      currencyUnread: currency.state === 'unknown',
+    };
+    return { ...loaded, capital };
   }
   const alerts: AlertPreferences = { ...(saved.alerts.state === 'saved' ? saved.alerts.value : (base.alerts ?? DEFAULT_ALERTS)) };
   // The panel turns Push off when this browser has not granted it; same reason. The saved choice is
@@ -188,6 +203,40 @@ async function openOnSaved(beat: Beat, base: OnboardingState, opened: { current:
     ...(savedPush ? { savedPush: true } : {}),
   };
   return { ...base, alerts };
+}
+
+/**
+ * Whether this person already has a saved setup, so this is a second run of the questionnaire.
+ * On a device: its setup snapshot. On an account: the "finished setup" mark, or saved answers. If
+ * neither can be read this is treated as a first run, which is what it nearly always is.
+ */
+async function alreadySetUp(localMode: boolean): Promise<boolean> {
+  if (localMode) return Boolean(loadOnboardingSummary()?.onboarded);
+  try {
+    const session = await createSupabaseBrowserClient()?.auth.getSession?.();
+    if (session?.data.session?.user.user_metadata?.onboarded) return true;
+  } catch {
+    /* fall through to the saved answers */
+  }
+  return (await loadSavedProfile()) !== null;
+}
+
+/**
+ * The saved currency the whole setup's Money step opens on. `none` on a first run, which opens on AUD.
+ * An account that could not be read at all may be a second run, so it is `unknown`, and so is one that
+ * takes too long: Money then asks for a currency instead of leaving the reader waiting.
+ */
+async function currencyForMoney(): Promise<SavedAnswer<string>> {
+  const demoTour = onDemoTour();
+  const read = async (): Promise<SavedAnswer<string>> => {
+    const [saved, again] = await Promise.all([loadSavedSetup(demoTour), alreadySetUp(!isSupabaseConfigured() || demoTour)]);
+    return again || saved.strategy.state === 'unknown' ? savedCurrencyOf(saved) : { state: 'none' };
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<SavedAnswer<string>>((resolve) => {
+    timer = setTimeout(() => resolve({ state: 'unknown' }), CURRENCY_WAIT_MS);
+  });
+  return Promise.race([read(), late]).finally(() => clearTimeout(timer));
 }
 
 /** The answers a replayed question can change, as one string to compare. */
@@ -253,9 +302,10 @@ export default function OnboardingPage() {
   const [readAttempt, setReadAttempt] = useState(0);
   const [rereading, setRereading] = useState(false);
   const retryButton = useRef<HTMLButtonElement | null>(null);
-  /** Whether the reader moved the Push switch, or picked a currency, on this visit. */
+  /** Whether the reader moved the Push switch on this visit. */
   const pushTouched = useRef(false);
-  const currencyPicked = useRef(false);
+  /** The saved currency the whole setup's Money step opened on; null while it is read. */
+  const [moneyCurrency, setMoneyCurrency] = useState<SavedAnswer<string> | null>(null);
 
   const addedHoldings = useRef(new Set<string>());
   /**
@@ -387,7 +437,8 @@ export default function OnboardingPage() {
       // Rehydrate all of it and fast-path - skip the reveal + primer they already saw and land on
       // a one-tap "save your demo setup to your account" confirmation, instead of replaying the
       // whole questionnaire from scratch.
-      setState(carried);
+      // Its amounts were typed beside its own currency, which they keep whatever the account holds.
+      setState(carried.capital ? openMoneyFresh(carried) : carried);
       setPhase('carryover');
       logActivation('demo_carryover_resumed');
     } else {
@@ -420,6 +471,24 @@ export default function OnboardingPage() {
     }
     setHydrated(true);
   }, []);
+
+  // Money opens on the currency already saved, or on AUD where none is, so an amount is typed beside the
+  // one it is kept in. Read each time the step opens. The form waits for it, so the run holds the currency
+  // on screen before anything can be typed.
+  const onMoneyStep = hydrated && !singleBeat && currentStep === MONEY_STEP;
+  useEffect(() => {
+    if (!onMoneyStep) return;
+    let live = true;
+    void currencyForMoney().then((saved) => {
+      if (!live) return;
+      setState((now) => now && (saved.state === 'none' ? openMoneyFresh(now) : openMoneyOn(now, saved)));
+      setMoneyCurrency(saved);
+    });
+    return () => {
+      live = false;
+      setMoneyCurrency(null);
+    };
+  }, [onMoneyStep]);
 
   // Checkpoint progress on every change so it's resumable; cleared on completion. The 'carryover'
   // fast-path is deliberately NOT checkpointed - its source of truth is the demo-carryover snapshot
@@ -568,22 +637,6 @@ export default function OnboardingPage() {
     }
   };
 
-  /**
-   * Whether this person already has a saved setup, so this is a second run of the questionnaire.
-   * On a device: its setup snapshot. On an account: the "finished setup" mark, or saved answers. If
-   * neither can be read this is treated as a first run, which is what it nearly always is.
-   */
-  const alreadySetUp = async (localMode: boolean): Promise<boolean> => {
-    if (localMode) return Boolean(loadOnboardingSummary()?.onboarded);
-    try {
-      const session = await createSupabaseBrowserClient()?.auth.getSession?.();
-      if (session?.data.session?.user.user_metadata?.onboarded) return true;
-    } catch {
-      /* fall through to the saved answers */
-    }
-    return (await loadSavedProfile()) !== null;
-  };
-
   const markOnboarded = async (demoTour: boolean): Promise<boolean> => {
     if (!isSupabaseConfigured() || demoTour) return true;
     let markError: string | null = null;
@@ -617,19 +670,13 @@ export default function OnboardingPage() {
     if (beat === 'alerts' && state.alerts && was?.savedPush && !pushTouched.current) {
       toSave = { ...state, alerts: { ...state.alerts, pushEnabled: true } };
     }
-    if (beat === 'capital' && state.capital && was?.currencyUnread && !currencyPicked.current) {
-      const capital = { ...state.capital };
-      delete capital.baseCurrency;
-      toSave = { ...state, capital };
-    }
     const kept: { word: string | null } = { word: null };
     const failed = await saveOnboardingBeat(beat, toSave, {
       onKeptAlertChoice: (status) => { kept.word = status; },
       localMode,
       demoTour,
       added: addedHoldings.current,
-      untouched: Boolean(was && !was.firstAnswer && was.shown === shownNow &&
-        !(was.currencyUnread && currencyPicked.current)),
+      untouched: Boolean(was && !was.firstAnswer && was.shown === shownNow),
       openedAlerts: was?.alerts,
     });
     if (shouldBlockCompletion(failed)) {
@@ -669,7 +716,6 @@ export default function OnboardingPage() {
     try {
       const loaded = await openOnSaved(singleBeat, state, opened);
       pushTouched.current = false;
-      currencyPicked.current = false;
       setUnreadSaved(Boolean(opened.current?.unread));
       setState(loaded);
       setReadAttempt((attempt) => attempt + 1);
@@ -681,7 +727,7 @@ export default function OnboardingPage() {
   const onScreen = state;
   /** `given`: the answers as they stand after a skip, which this render's state does not hold yet. */
   const handleFinish = async (given?: OnboardingState) => {
-    const state = given ?? onScreen;
+    const run = given ?? onScreen;
     if (isSaving) return;
     setIsSaving(true);
     setSaveError(null);
@@ -742,14 +788,30 @@ export default function OnboardingPage() {
       // they answered in this run is written, never this run's blank defaults, and a book is added to.
       const returning = await alreadySetUp(localMode);
       // A skipped question writes nothing: no blank and no default goes over what is saved.
-      const skipped = new Set<Beat>(state.skipped ?? []);
+      const skipped = new Set<Beat>(run.skipped ?? []);
+      // An amount with no currency beside it is not saved: Money asks which one it is in.
+      if (!skipped.has('capital') && hasNewAmount(run.capital) && !run.capital?.baseCurrency) {
+        setPhase('questionnaire');
+        setCurrentStep(MONEY_STEP);
+        setSaveError('Choose the currency your amounts are in.');
+        return;
+      }
+      // A first run left at a later step before Money kept its currency: kept now, since a save that stops
+      // half way makes the next try read as a second run.
+      if (!returning && run.capital && run.openedCurrency === undefined) setState((now) => now && { ...now, openedCurrency: 'AUD' });
+      const savedCurrency: SavedAnswer<string> = returning && run.capital ? savedCurrencyOf(await loadSavedSetup(demoTour)) : { state: 'none' };
+      const state = openMoneyOn(run, savedCurrency);
+      // The currency goes with the money answer only when it differs from the saved one.
+      const currencySaved = savedCurrency.state === 'saved' && state.capital?.baseCurrency === savedCurrency.value;
+      const money = currencySaved ? { ...state.capital, baseCurrency: undefined } : state.capital;
+      const currencyChanged = savedCurrency.state !== 'none' && Boolean(money?.baseCurrency);
       const keepProfile = (returning && !profileAnswered(state.profile)) || skipped.has('profile');
-      const keepCapital = (returning && !capitalAnswered(state.capital)) || skipped.has('capital');
+      const keepCapital = (returning && !currencyChanged && !capitalAnswered(money)) || skipped.has('capital');
       const pushGranted = pushIsGranted();
       // Solo never asked the Alerts question. Keep any earlier device preference untouched.
       const keepAlerts = !isSupabaseConfigured() || (returning && !alertsAnswered(state.alerts, { granted: pushGranted, changed: pushChanged.current })) || skipped.has('alerts');
       const profileToSave = keepProfile ? undefined : returning ? answeredProfile(state.profile) : state.profile;
-      const capitalToSave = keepCapital ? undefined : state.capital;
+      const capitalToSave = keepCapital ? undefined : money;
       // On a browser that has not granted Push the step shows it off by itself. A second run sends the
       // other choices without it, so that "off" is never written over a saved "on".
       const alertsToSave = keepAlerts
@@ -979,7 +1041,9 @@ export default function OnboardingPage() {
         experienceLevel: profileNow?.experienceLevel ?? kept?.experienceLevel,
         riskComfort: profileNow?.riskComfort ?? kept?.riskComfort,
         profile: profileNow,
-        capital: keepCapital && kept ? kept.capital : state.capital,
+        // Money as the profile above: this run's answers over the saved answer, so a figure the reader
+        // did not touch survives a second run (it used to be replaced by this run's blanks).
+        capital: keepCapital && kept ? kept.capital : kept ? mergeCapital(kept.capital, state.capital, savedCurrency.state === 'saved') : state.capital,
         // Still to answer: skipped now, or skipped before and not answered on this run.
         skipped: Array.from(
           new Set([
@@ -1011,7 +1075,9 @@ export default function OnboardingPage() {
                   ...carried,
                   ...state,
                   profile: { ...carried.profile, ...answeredProfile(state.profile) },
-                  capital: keepCapital ? carried.capital : state.capital,
+                  // As on a device: this run's answered money fields go over the carried answer, so
+                  // the figures and currency left alone survive (Money reopens on them; sign-up loads them).
+                  capital: keepCapital ? carried.capital : mergeCapital(carried.capital, state.capital, savedCurrency.state === 'saved'),
                   alerts: keepAlerts ? carried.alerts : state.alerts,
                   strategy: strategyAnswered(state.strategy) ? state.strategy : carried.strategy,
                   portfolio: merged(carried.portfolio, state.portfolio),
@@ -1123,18 +1189,21 @@ export default function OnboardingPage() {
           />
         );
 
-      case 7: // Capital Context
+      case MONEY_STEP: // Capital Context
+        if (!singleBeat && !moneyCurrency) return <p role="status" className="text-sm text-ink-2">Reading your saved currency</p>;
         return (
           <CapitalContextForm
             onClose={singleBeat && onlyThisBeat.current ? handleBack : undefined}
             saving={isSaving}
-            onCurrencyPick={() => { currencyPicked.current = true; }}
+            currencyUnread={
+              singleBeat ? (unreadSaved ? 'blank' : opened.current?.currencyUnread ? 'ask' : undefined)
+                : moneyCurrency?.state === 'unknown' ? 'ask' : undefined
+            }
+            // Where nothing saved could be read, Continue points at "Try again" instead.
+            needsCurrency={!unreadSaved && !state.capital?.baseCurrency && hasNewAmount(state.capital, singleBeat ? opened.current?.capital : undefined)}
             deviceOnly={!isSupabaseConfigured() || onDemoTour()}
             capital={state.capital || {}}
-            onChange={(capital) => {
-              if (capital.baseCurrency !== state.capital?.baseCurrency) currencyPicked.current = true;
-              setState({ ...state, capital });
-            }}
+            onChange={(capital) => setState({ ...state, capital })}
             onNext={handleNext}
           />
         );

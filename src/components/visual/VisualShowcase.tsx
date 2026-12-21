@@ -2,11 +2,12 @@
 
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useState } from 'react';
-import { BookOpen, Briefcase, Compass, GraduationCap, Smartphone, Star, TrendingUp } from 'lucide-react';
+import { BookOpen, Briefcase, Compass, GraduationCap, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
+import { openLauncher } from '@/lib/launcher-events';
 import { Action, AlertBell, AlertsLine, AppHeader, CompareTable, EmptyState, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, ListCard, Notice, PlainRow, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
-import { ChoiceList, Chips, ConfirmSheet, LessonAnswers, OpeningRow, PageHeader, Segmented, SelectField, StaticChips, StepHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, StaticChips, StepHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
-import { AnswerCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
+import { AnswerCard, FactorCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { TelegramLogo } from '@/components/TelegramLogo';
 import { DataMark } from '@/components/phone/DataLabel';
 import {
@@ -35,6 +36,9 @@ export function VisualShowcase() {
   const [sortBy, setSortBy] = useState('score');
   const [level, setLevel] = useState('new');
   const [answer, setAnswer] = useState<string | null>(null);
+  const [kept, setKept] = useState(false);
+  const [discoverTheme, setDiscoverTheme] = useState('all');
+  const [opens, setOpens] = useState(0);
   const sizes = [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }];
   useEffect(() => {
     const root = document.documentElement;
@@ -80,6 +84,7 @@ export function VisualShowcase() {
       {frame('Page header', <PageHeader title="Small caps" sub="Example: 42 names in the scan" backHref="/welcome" />)}
       {frame('Switch and opening rows', <ul><SwitchRow name="Evening briefing" second="Example setting" checked={on} onChange={setOn} /><OpeningRow name="Why the score fell">Example: RSI rose out of the reset band.</OpeningRow><OpeningRow name="Example: is Lyra free?" openGroup="gallery-one-open">Example: opening this closes the row below.</OpeningRow><OpeningRow name="Example: where do prices come from?" openGroup="gallery-one-open">Example: opening this closes the row above.</OpeningRow></ul>)}
       {frame('Fields', <div className="grid gap-3"><TextField label="Starting cash" value={cash} onChange={setCash} inputMode="decimal" hint="Example field" /><SelectField label="Text size" value={size} onChange={setSize} options={sizes} /></div>)}
+      {frame('Back with its word, and rows that open a view', <div className="grid gap-3"><BackRow label="Portfolio" href="/visual-library" /><ListCard label="Example holdings"><TickerRow symbol="NVDA" company="Example: tap to open" onOpen={() => undefined} /><TickerRow symbol="AMD" company="Example: tap to open" onOpen={() => undefined} /></ListCard></div>)}
       {frame('Sign in pieces', <div className="grid gap-3"><PageHeader large title="Sign in" backHref="/visual-library" mark={<BrandLogo size={32} />} /><TextField label="Email" value="sam@example.com" onChange={() => undefined} /><TextField label="PIN" value="" onChange={() => undefined} error="Example: that email and PIN do not match." /><Notice kind="good" headline="Example: check your email." lines={['We sent a link to sam@example.com.']} /><Action block>Sign in</Action><Action block quiet>Create an account</Action></div>)}
       {frame('Segmented and chips', <div className="grid gap-3"><Segmented label="Text size" value={size} onChange={setSize} options={sizes} /><Chips label="Show" value={size} onChange={setSize} options={sizes} /></div>)}
       {frame('Removing something', <><Action quiet onClick={() => setAsking(true)}>Remove NVDA</Action><ConfirmSheet open={asking} title="Remove NVDA?" loss="Example: its watch level is removed for good." confirmLabel="Remove NVDA" onConfirm={() => setAsking(false)} onClose={() => setAsking(false)} /></>)}
@@ -94,15 +99,22 @@ export function VisualShowcase() {
       {frame('Who card', <div className="grid gap-3"><WhoCard avatar="🦎" name="Example name" status="Signed in" /><WhoCard avatar="🦎" action={{ label: 'Change icon', onClick: () => undefined }} /></div>)}
       {frame('Ask answer, next steps, card head, price line', <div className="grid gap-3"><AnswerCard sample rows={<><TickerRow symbol="NVDA" company="Example Semiconductors" score={88} /><TickerRow symbol="CRWD" company="Example Cyber security" score={81} /></>} chart={<><GroupLabel>Example score, 30 days</GroupLabel><LineChart values={[62, 64, 63, 70, 68, 75, 74, 80, 79, 85, 88]} label="Example score over 30 days, from 62 to 88" /></>}><p>Example: two names score highest in this scan.</p></AnswerCard><NextSteps steps={[{ kind: 'ask', label: 'Example question', onClick: () => undefined }, { kind: 'do', label: 'Example: add to watchlist', icon: Star, onClick: () => undefined }, { kind: 'go', label: 'Open Portfolio', icon: Briefcase, href: '/visual-library' }]} /><div className="terminal-panel rounded-card p-[14px]"><TickerHead symbol="ADBE" company="Example Software" score={78} /></div><LineChart height={120} tone="range" values={[110, 104, 101, 108, 115, 121]} level={106} label="Example price, up over the period, with a dashed line at the level" /></div>)}
       {frame('Choice lists: tag, check, pick; static chips', <div className="grid gap-3"><ChoiceList label="Example voice" choices={[{ value: 'analyst', label: 'Analyst', second: 'Example: precise and neutral' }, { value: 'coach', label: 'Coach', second: 'Example: warm and direct' }]} value={voice} onChange={setVoice} /><ChoiceList mark="check" label="Example sort" choices={[{ value: 'score', label: 'Score, highest first' }, { value: 'ticker', label: 'Ticker, A to Z' }]} value={sortBy} onChange={setSortBy} /><div className="terminal-panel overflow-hidden rounded-card"><ChoiceList mark="pick" label="Example question" choices={[{ value: 'new', label: 'New to this', second: 'Example second line', icon: GraduationCap }, { value: 'some', label: 'Beginner', icon: BookOpen }]} value={level} onChange={setLevel} /></div><StaticChips label="Example move sizes" items={['5%', '10%', '20%']} /></div>)}
-      {frame('Lesson cards, answers, win; setup step header', <div className="grid gap-3"><StepHeader step={1} of={8} onBack={() => undefined} onSkip={() => undefined} /><LessonDots count={4} current={3} /><LessonCard label="Example label" line="Example big line." lines={['Example first line.', 'Example second line.']} /><LessonCard label="Check yourself" line="Example question?"><LessonAnswers label="Example question?" answers={[{ value: 'a', label: 'Example right answer', why: 'Example why it helps.' }, { value: 'b', label: 'Example wrong answer', why: 'Example why it does not.' }]} right="a" picked={answer} onPick={setAnswer} /></LessonCard><WinCard line="Example line." track={{ label: 'Example track', done: 3, of: 5 }} /></div>)}
+      {frame('Lesson cards, answers, win; setup step header', <div className="grid gap-3"><StepHeader step={1} of={8} onBack={() => undefined} onSkip={() => undefined} /><LessonDots count={4} current={3} /><LessonCard label="Example label" line="Example big line." lines={['Example first line.', 'Example second line.']} /><LessonCard label="Example track · 2 of 5 done" line="Example track line." progress={0.4} /><LessonCard label="Check yourself" line="Example question?"><LessonAnswers label="Example question?" answers={[{ value: 'a', label: 'Example right answer', why: 'Example why it helps.' }, { value: 'b', label: 'Example wrong answer', why: 'Example why it does not.' }]} right="a" picked={answer} onPick={setAnswer} /></LessonCard><WinCard line="Example line." track={{ label: 'Example track', done: 3, of: 5 }} /></div>)}
       {frame('Learn home: the journey, tracks and a track\'s lessons', <div className="grid gap-3">
         <LessonJourney track="Example track" lessons={[
           { name: 'Example lesson', done: true }, { name: 'Example lesson', done: true }, { name: 'Example lesson', done: false },
           { name: 'Example lesson', done: false }, { name: 'Example lesson', done: false },
         ]} />
+        <LessonJourney track="Example six-lesson track" lessons={[
+          { name: 'Example lesson', done: true }, { name: 'Example lesson', done: true }, { name: 'Example longer lesson', done: false },
+          { name: 'Example lesson', done: false }, { name: 'Example lesson', done: false }, { name: 'Example lesson', done: false },
+        ]} />
         <ListCard title="Tracks"><ul>
           <PlainRow name="Example track" second="2 of 5 lessons" icon={GraduationCap} group="learn" progress={0.4} chevron />
           <PlainRow name="Example track" second="6 of 6 lessons" icon={Compass} group="learn" progress={1} tag={{ label: 'Done', kind: 'good' }} />
+        </ul></ListCard>
+        <ListCard><ul>
+          <PlainRow name="Example: ask Lyra about this" icon={Sparkles} chevron onClick={() => openLauncher('chat')} />
         </ul></ListCard>
         <ListCard><ul>
           <PlainRow name="Example lesson" second="Example line" number={2} tag={{ label: 'Done', kind: 'good' }} />
@@ -111,6 +123,9 @@ export function VisualShowcase() {
         </ul></ListCard>
       </div>)}
       {frame('Pages outside the app: the bar and Back', <div className="grid gap-3"><BrandBar /><PageHeader title="Example page" sub="Example line" backFallback="/welcome" /></div>)}
+      {frame('A card of link chips', <ChipLinks title="Example topics" items={[{ label: 'Example topic', href: '/education?track=beginner' }, { label: 'Example longer topic', href: '/education' }, { label: 'Example third', href: '/welcome' }]} />)}
+      {frame('A quiet toggle, link chips and the tall row', <div className="grid gap-3"><div className="flex flex-wrap gap-2"><Action quiet pressed={kept} onClick={() => setKept((k) => !k)}>Example: keep for research</Action><Action quiet>Example quiet</Action></div><LinkChips label="Example names" items={[{ label: 'AMD', href: '/tickers/AMD' }, { label: 'CRM', href: '/tickers/CRM' }, { label: 'ADBE', href: '/tickers/ADBE' }]} /><ListCard label="Example rows"><PlainRow tall name="Example row" second="Example second line" tag={{ label: 'Not met', kind: 'muted' }} /><PlainRow name="Example dense row" second="Example second line" /></ListCard></div>)}
+      {frame('An opened name: rows that open, the score head, factor meters, one-row chips', <div className="grid gap-3"><Chips oneRow label="Example themes" value={discoverTheme} onChange={setDiscoverTheme} options={['All', 'Space', 'Power grid', 'Nuclear', 'Defence', 'Quantum', 'Fusion', 'Robotics'].map((t) => ({ value: t.toLowerCase(), label: t }))} /><ListCard label="Example names"><TickerRow symbol="NVDA" company={`Example · opened ${opens} times`} score={88} onOpen={() => setOpens((n) => n + 1)} /></ListCard><FactorCard label="Example: why it scored" head={{ value: 88, line: 'Example: strong · up 6 since yesterday' }} factors={[{ name: 'Example: selling has eased', reading: 'RSI 44', share: 0.78 }, { name: 'Example: crowding', reading: 'Low', share: 0.25 }, { name: 'Example: price momentum', reading: 'Not measured', share: null }]} /><FactorCard title="Example: how it scores" factors={[{ name: 'Example: capital going in', reading: '85', share: 0.85 }]} /></div>)}
       {frame('Learn progress: this week', <WeekDots days={[
         { day: 'Monday', learned: true }, { day: 'Tuesday', learned: false }, { day: 'Wednesday', learned: true },
         { day: 'Thursday', learned: true, today: true }, { day: 'Friday', learned: false }, { day: 'Saturday', learned: false }, { day: 'Sunday', learned: false },

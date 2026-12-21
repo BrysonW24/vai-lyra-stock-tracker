@@ -48,9 +48,9 @@ describe('one word for alerts', () => {
 describe('Home and Notifications say the same word', () => {
   it('Home shows the word for the connected account, with no names watched too', async () => {
     const { container } = render(<TelegramOffer connected summary={{ daily: true, weekly: false, instant: false, muted: false, alerts: 'Briefs only' }} />);
-    await waitFor(() => expect(container.querySelector('dl')).not.toBeNull());
-    const rows = [...container.querySelectorAll('dl > div')].map((row) => row.textContent);
-    expect(rows).toEqual(['AlertsBriefs only', 'Daily summaryOn', 'Weekly reviewOff']);
+    await waitFor(() => expect(container.querySelector('ul')).not.toBeNull());
+    const rows = [...container.querySelectorAll('li')].slice(0, 3).map((row) => [row.querySelector('span > span')!.textContent, row.lastElementChild!.textContent]);
+    expect(rows).toEqual([['Alerts on your names', 'Briefs only'], ['Daily summary', 'On'], ['Weekly review', 'Off']]);
   });
 
   it('Notifications presses no choice and names the switch when the alerts switch is off', () => {

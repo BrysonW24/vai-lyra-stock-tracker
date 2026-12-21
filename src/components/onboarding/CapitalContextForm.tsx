@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { CapitalContext } from '@/lib/onboarding';
-import { BookOpen, ChartNoAxesCombined, Cpu, Landmark, PiggyBank, ShieldCheck } from 'lucide-react';
+import { Coins, Cpu, GraduationCap, PiggyBank, Shield, TrendingUp } from 'lucide-react';
 import { Action, GroupLabel } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
+import { formatCurrency } from '@/lib/format';
 import { Chips, ChoiceList, Sheet, SwitchRow } from '@/components/ScreenKitForms';
 import { AnswerRow, SetupAnswerFrame } from './SetupAnswerFrame';
 import { Toggle } from '@/components/Toggle';
@@ -13,7 +15,13 @@ interface CapitalContextFormProps {
   onChange: (capital: CapitalContext) => void;
   onNext: () => void;
   onClose?: () => void;
-  onCurrencyPick?: () => void;
+  /**
+   * The saved currency could not be read, so none is shown until the reader picks one. `ask` says so
+   * beside it; `blank` says nothing, for a visit whose saved answers could not be read at all.
+   */
+  currencyUnread?: 'ask' | 'blank';
+  /** An amount typed here has no currency beside it yet: Continue asks for one instead of going on. */
+  needsCurrency?: boolean;
   saving?: boolean;
   deviceOnly?: boolean;
 }
@@ -46,13 +54,18 @@ export function readMoney(typed: string): { ok: true; text: string; value: numbe
 
 const CURRENCY_SIGN: Record<string, string> = { GBP: '£', EUR: '€' };
 
+/** The currency's own sign, as the money render writes a figure: A$5,000, $500, £20. None ('') has no sign. */
+const signFor = (currency?: string) => (currency === '' ? '' : currency && /^[A-Z]{3}$/.test(currency) ? formatCurrency(0, currency).replace(/[\d.,\s]/g, '') : '$');
+
 const labelClass = 'text-xs font-semibold uppercase tracking-[0.14em] text-ink-3';
 const moneyInputClass =
   'h-11 lg:h-8 w-full rounded-cell border border-line-strong bg-panel pl-16 pr-3 font-mono text-[13px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50';
 
 /**
  * Money input. While it has focus it shows what was typed; on leaving it the figure is grouped in
- * thousands. The code and sign in front follow the account currency.
+ * thousands. The code and sign in front follow the account currency. A setup question (`question`)
+ * draws it as onboarding-money.html does: an empty box shows only its example, and a figure carries its
+ * currency's sign once the box is left ("A$5,000").
  */
 function MoneyInput({ value, onChange, onValidityChange, currency, question }: { question?: string; value?: number; onChange: (v?: number) => void; onValidityChange: (invalid: boolean) => void; currency?: string }) {
   const noteId = useId();
@@ -69,20 +82,22 @@ function MoneyInput({ value, onChange, onValidityChange, currency, question }: {
   return (
     <div>
       <div className="relative">
-        <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[13px] text-ink-dim">
-          {currency ?? 'AUD'} {CURRENCY_SIGN[currency ?? ''] ?? '$'}
-        </span>
+        {!question && currency !== '' && (
+          <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[13px] text-ink-dim">
+            {currency ?? 'AUD'} {CURRENCY_SIGN[currency ?? ''] ?? '$'}
+          </span>
+        )}
         <input
           aria-label={question}
           type="text"
           inputMode="decimal"
           className={question
-            ? `h-[48px] w-full min-w-0 rounded-control border bg-panel pl-[78px] pr-[12px] text-body tabular-nums text-ink outline-none focus:border-blue focus:ring-4 focus:ring-blue-tint ${why ? 'border-negative' : 'border-line-strong'}`
+            ? `h-[48px] w-full min-w-0 rounded-control bg-panel px-[12px] text-body tabular-nums text-ink outline-none focus:border-[1.5px] focus:border-blue focus:ring-4 focus:ring-blue-tint ${why ? 'border-[1.5px] border-negative' : 'border border-line-strong'}`
             : moneyInputClass}
           placeholder={question === 'Added each month' ? 'e.g. 500' : 'e.g. 5000'}
           aria-invalid={why ? true : undefined}
           aria-describedby={why ? noteId : undefined}
-          value={why ? text : focused ? text : grouped(value)}
+          value={why ? text : focused ? text : question && value != null ? `${signFor(currency)}${grouped(value)}` : grouped(value)}
           onFocus={() => {
             if (!why) setText(plain(value));
             setFocused(true);
@@ -106,7 +121,7 @@ function MoneyInput({ value, onChange, onValidityChange, currency, question }: {
         />
       </div>
       {why && (
-        <p id={noteId} role="alert" className="mt-1 text-xs leading-snug text-negative">
+        <p id={noteId} role="alert" className="mt-[4px] text-xs leading-snug text-negative">
           {why}
         </p>
       )}
@@ -120,16 +135,18 @@ const CURRENCIES = [
 ];
 
 const OUTCOMES = [
-  { value: 'portfolio_growth', label: 'Portfolio growth', icon: ChartNoAxesCombined },
-  { value: 'income_from_trading', label: 'Income from trading', icon: Landmark },
+  // The render folds these six into four rows and says to keep all six when they cannot be mapped
+  // cleanly: each is a stored answer the AI and What Lyra knows read back. Icons as it draws them.
+  { value: 'portfolio_growth', label: 'Portfolio growth', icon: TrendingUp },
+  { value: 'income_from_trading', label: 'Income from trading', icon: Coins },
   { value: 'dividend_income', label: 'Dividend income', icon: PiggyBank },
-  { value: 'capital_preservation', label: 'Keeping what I have', icon: ShieldCheck },
-  { value: 'learning_discipline', label: 'Learning and discipline', icon: BookOpen },
+  { value: 'capital_preservation', label: 'Keeping what I have', icon: Shield },
+  { value: 'learning_discipline', label: 'Learning and discipline', icon: GraduationCap },
   { value: 'high_growth_tech', label: 'High-growth tech exposure', icon: Cpu },
 ];
 
 export function CapitalContextForm(props: CapitalContextFormProps) {
-  const { capital, onChange, onNext } = props;
+  const { capital, onChange, currencyUnread } = props;
   const [limits, setLimits] = useState(false);
   // The outcome list takes its name from the heading above it, so "What you want most" is said once.
   const outcomeHeading = useId();
@@ -142,19 +159,39 @@ export function CapitalContextForm(props: CapitalContextFormProps) {
     onChange({ ...capital, [key]: value });
   };
 
+  /** What the amounts are shown in: '' while the saved currency is unread and none is picked. */
+  const currency = capital.baseCurrency || (currencyUnread ? '' : 'AUD');
+
+  // Presses of Continue that were turned back for want of a currency. Each one moves focus to the choice.
+  const [asked, setAsked] = useState(0);
+  const chooser = useRef<HTMLDivElement | null>(null);
+  const currencyNote = useId();
+  useEffect(() => {
+    if (asked) chooser.current?.querySelector<HTMLElement>('select, button')?.focus();
+  }, [asked]);
+  const onNext = () => {
+    if (!props.needsCurrency) return props.onNext();
+    setLimits(false);
+    setAsked((times) => times + 1);
+  };
+  const note = currencyUnread === 'ask' && !currency && (
+    <p key={asked} id={currencyNote} role={asked ? 'alert' : undefined} className={`text-xs leading-snug ${asked ? 'text-negative' : 'text-ink-2'}`}>
+      Your saved currency could not be read, so choose the one your amounts are in.
+    </p>
+  );
+
   // Commit the AUD default on mount so an untouched select still persists a base currency (the
   // trade guard reads it). Without this, an unchanged select would leave it undefined -> stuck at USD.
+  // Never where the saved currency could not be read: that AUD would stand for one nobody knows.
   useEffect(() => {
-    if (!capital.baseCurrency) onChange({ ...capital, baseCurrency: 'AUD' });
+    if (!capital.baseCurrency && !currencyUnread) onChange({ ...capital, baseCurrency: 'AUD' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (props.onClose) {
-    const { onClose, saving, onCurrencyPick } = props;
-    const currency = capital.baseCurrency ?? 'AUD';
-    const more = currency === 'AUD' || currency === 'USD';
+    const { onClose, saving } = props;
+    const more = !currency || currency === 'AUD' || currency === 'USD';
     function pick(code: string) {
-      onCurrencyPick?.();
       handleChange('baseCurrency', code);
       setCurrencies(false);
     }
@@ -170,21 +207,26 @@ export function CapitalContextForm(props: CapitalContextFormProps) {
     return (
       <SetupAnswerFrame label="Your money" title={title} step={limits ? 2 : 1} total={2}
         back={limits ? () => setLimits(false) : onClose} close={onClose} saving={saving}
-        note={`Lyra never moves money · ${props.deviceOnly ? 'On this device' : 'In your account'}`}
+        // The render draws this line under Continue on screen 1 only; screen 2 is one Back away from it.
+        note={limits ? undefined : `Lyra never moves money · ${props.deviceOnly ? 'Saved on this device' : 'Saved to your account'}`}
         action={
-          <Action block disabled={!!invalid || saving} onClick={limits ? onNext : () => setLimits(true)}>
+          // A box to fix turns Continue quiet, as the render draws it: the one gradient waits for a usable answer.
+          <Action block quiet={!!invalid} disabled={!!invalid || saving} onClick={limits || props.needsCurrency ? onNext : () => setLimits(true)}>
             {saving ? 'Saving…' : limits ? 'Done' : 'Continue'}
           </Action>
         }>
         <div hidden={limits}>
           <div className="grid min-w-0 gap-[12px]">
-            <p className="text-sub text-ink-2">Optional · Used for what-if sums only.</p>
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Account currency">
-              <Chips label="Currency" value={currency} options={[{ value: 'AUD', label: 'AUD' }, { value: 'USD', label: 'USD' }]} onChange={pick} />
-              <button type="button" aria-haspopup="dialog" aria-pressed={!more} onClick={() => setCurrencies(true)}
-                className={`min-h-11 rounded-full border px-4 text-sm ${more ? 'border-line-strong bg-panel text-ink-2' : 'border-transparent bg-blue-tint font-semibold text-blue-info'}`}>
-                {more ? '4 more' : currency}
-              </button>
+            <p className="text-sub text-ink-2"><Sentences plain headline="Optional." lines={['Used for what-if sums only.']} /></p>
+            <div className="grid gap-[4px]">
+              <div ref={chooser} className="flex flex-wrap items-center gap-2" role="group" aria-label="Account currency" aria-describedby={note ? currencyNote : undefined}>
+                <Chips label="Currency" value={currency} options={[{ value: 'AUD', label: 'AUD' }, { value: 'USD', label: 'USD' }]} onChange={pick} />
+                <button type="button" aria-haspopup="dialog" aria-pressed={!more} onClick={() => setCurrencies(true)}
+                  className={`min-h-11 rounded-full border px-4 text-sm ${more ? 'border-line-strong bg-panel text-ink-2' : 'border-transparent bg-blue-tint font-semibold text-blue-info'}`}>
+                  {more ? '4 more' : currency}
+                </button>
+              </div>
+              {note}
             </div>
             <Sheet open={currencies} title="Currency" onClose={() => setCurrencies(false)}>
               <ul>
@@ -198,16 +240,16 @@ export function CapitalContextForm(props: CapitalContextFormProps) {
         </div>
         <div hidden={!limits}>
           <div className="grid min-w-0 gap-[12px]">
-            <p className="text-sub text-ink-2">Lyra checks each holding against this share of your portfolio.</p>
-            <div className="[&_button]:px-[12px]">
-              <Chips label="Maximum position size" value={String(capital.maxPositionSizePct ?? '')}
-                options={[5, 10, 15, 20].map((pct) => ({ value: String(pct), label: `${pct}%` }))}
-                onChange={(pct) => handleChange('maxPositionSizePct', capital.maxPositionSizePct === Number(pct) ? undefined : Number(pct))} />
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-1">
+            {/* True: Lyra marks a holding over this share of the book "concentrated" (portfolio-actions.ts). */}
+            <p className="text-sub text-ink-2">Lyra flags a holding that grows past this.</p>
+            <Chips label="Maximum position size" value={String(capital.maxPositionSizePct ?? '')}
+              options={[5, 10, 15, 20].map((pct) => ({ value: String(pct), label: `${pct}%` }))}
+              onChange={(pct) => handleChange('maxPositionSizePct', capital.maxPositionSizePct === Number(pct) ? undefined : Number(pct))} />
+            <div className="mt-[12px] flex flex-wrap items-center justify-between gap-1">
               <GroupLabel id={outcomeHeading}>What you want most</GroupLabel>
+              {/* null, not undefined: a cleared outcome has to reach the save, or the saved one comes back. */}
               {capital.primaryOutcome && <button type="button" className="min-h-11 text-sub text-blue-info"
-                onClick={() => handleChange('primaryOutcome', undefined)}>Clear outcome</button>}
+                onClick={() => handleChange('primaryOutcome', null)}>Clear outcome</button>}
             </div>
             <div className="terminal-panel overflow-hidden rounded-card">
               <ChoiceList label="What you want most" labelledBy={outcomeHeading} choices={OUTCOMES} mark="pick"
@@ -232,32 +274,39 @@ export function CapitalContextForm(props: CapitalContextFormProps) {
 
       {/* 2-up grid: fills the horizontal space and halves the vertical footprint. */}
       <div className="grid gap-2.5 md:grid-cols-2">
-        <label className="grid content-start gap-1">
-          <span className={labelClass}>
-            Account currency <span className="font-normal lowercase tracking-normal text-ink-dim">· your cash is held in this</span>
-          </span>
-          <select
-            className="h-11 lg:h-8 rounded-cell border border-line-strong bg-panel px-3 text-[13px] text-ink-title outline-none focus:border-accent/50"
-            value={capital.baseCurrency || 'AUD'}
-            onChange={(e) => handleChange('baseCurrency', e.target.value)}
-          >
-            <option value="AUD">AUD - Australian dollar</option>
-            <option value="USD">USD - US dollar</option>
-            <option value="GBP">GBP - British pound</option>
-            <option value="EUR">EUR - Euro</option>
-            <option value="CAD">CAD - Canadian dollar</option>
-            <option value="NZD">NZD - New Zealand dollar</option>
-          </select>
-        </label>
+        <div ref={chooser} className="grid content-start gap-1">
+          <label className="grid content-start gap-1">
+            <span className={labelClass}>
+              Account currency <span className="font-normal lowercase tracking-normal text-ink-dim">· your cash is held in this</span>
+            </span>
+            <select
+              className="h-11 lg:h-8 rounded-cell border border-line-strong bg-panel px-3 text-[13px] text-ink-title outline-none focus:border-accent/50"
+              value={currency}
+              aria-describedby={note ? currencyNote : undefined}
+              onChange={(e) => handleChange('baseCurrency', e.target.value)}
+            >
+              {!currency && <option value="" disabled>Choose a currency</option>}
+              {/* A saved currency outside these six is shown as it is: with no option of its own the box would read AUD. */}
+              {currency && !CURRENCIES.some(([code]) => code === currency) && <option value={currency}>{currency}</option>}
+              <option value="AUD">AUD - Australian dollar</option>
+              <option value="USD">USD - US dollar</option>
+              <option value="GBP">GBP - British pound</option>
+              <option value="EUR">EUR - Euro</option>
+              <option value="CAD">CAD - Canadian dollar</option>
+              <option value="NZD">NZD - New Zealand dollar</option>
+            </select>
+          </label>
+          {note}
+        </div>
 
         <label className="grid content-start gap-1">
           <span className={labelClass}>Cash available</span>
-          <MoneyInput value={capital.cashAvailable} onChange={(v) => handleChange('cashAvailable', v)} onValidityChange={onValidityChange('cashAvailable')} currency={capital.baseCurrency} />
+          <MoneyInput value={capital.cashAvailable} onChange={(v) => handleChange('cashAvailable', v)} onValidityChange={onValidityChange('cashAvailable')} currency={currency} />
         </label>
 
         <label className="grid content-start gap-1">
           <span className={labelClass}>Monthly contribution</span>
-          <MoneyInput value={capital.monthlyContribution} onChange={(v) => handleChange('monthlyContribution', v)} onValidityChange={onValidityChange('monthlyContribution')} currency={capital.baseCurrency} />
+          <MoneyInput value={capital.monthlyContribution} onChange={(v) => handleChange('monthlyContribution', v)} onValidityChange={onValidityChange('monthlyContribution')} currency={currency} />
         </label>
 
         <div className="grid content-start gap-1">
@@ -287,7 +336,7 @@ export function CapitalContextForm(props: CapitalContextFormProps) {
           <select
             className="h-11 lg:h-8 rounded-cell border border-line-strong bg-panel px-3 text-[13px] text-ink-title outline-none focus:border-accent/50"
             value={capital.primaryOutcome || ''}
-            onChange={(e) => handleChange('primaryOutcome', e.target.value || undefined)}
+            onChange={(e) => handleChange('primaryOutcome', e.target.value || null)}
           >
             <option value="">Select an outcome...</option>
             <option value="portfolio_growth">Portfolio growth</option>
@@ -316,7 +365,7 @@ export function CapitalContextForm(props: CapitalContextFormProps) {
         {capital.simulationEnabled && (
           <label className="grid gap-1 border-t border-line px-3 py-2">
             <span className={labelClass}>Default trade amount</span>
-            <MoneyInput value={capital.defaultTradeAmount} onChange={(v) => handleChange('defaultTradeAmount', v)} onValidityChange={onValidityChange('defaultTradeAmount')} currency={capital.baseCurrency} />
+            <MoneyInput value={capital.defaultTradeAmount} onChange={(v) => handleChange('defaultTradeAmount', v)} onValidityChange={onValidityChange('defaultTradeAmount')} currency={currency} />
           </label>
         )}
       </div>

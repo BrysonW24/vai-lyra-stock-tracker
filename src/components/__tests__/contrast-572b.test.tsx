@@ -2,7 +2,8 @@
 /**
  * Row 572, the rest (the files were in other lanes' pull requests when #504 went up):
  * - /trading drew why a check failed in red and amber at 75%, 4.24 to 1 and 4.0 on the raised
- *   panel; the reasons are now full colour, 6.72 and 8.92 to 1.
+ *   panel. Since learn-live-trading.html (20 Dec) the reason is in full ink and the state is on an
+ *   amber tag, so no reason is drawn at a reduced strength.
  * - /trades drew the empty undo cell's dash at 60% of the dim ink, 2.69 to 1 dark and 2.42 light;
  *   it is full dim ink, 5.31 and 5.28. The table frame and row lines use the app's line colour,
  *   not 70% of it.
@@ -26,7 +27,7 @@ const smallLinesWithoutFloor = (root: Element) =>
     return cls.some((c) => /^text-\[(9|10|11)px\]$/.test(c)) && !cls.includes('max-md:text-xs');
   });
 
-describe('/trading says why a check failed in full colour (row 572)', () => {
+describe('/trading says why a check failed in full ink (row 572)', () => {
   // Since learn-live-trading.html (20 Dec): a check is one line, the reason itself, in full ink, and the
   // state is the tag's (a block amber, as the render says: the kit keeps red for "down"). Still no
   // colour at a reduced strength.
@@ -35,7 +36,7 @@ describe('/trading says why a check failed in full colour (row 572)', () => {
   const report: PreTradeReport = { intentId: 'x', passed: false, requiresApproval: true, checks: [blocked, warned], blocking: [blocked], warnings: [warned], evaluatedAt: '2026-12-11T00:00:00Z' };
 
   it('draws the reasons in full ink with the state on an amber tag, and every small line 12px on a phone', () => {
-    const { container } = render(<TradingReadiness report={report} killSwitches={[]} demoIntent={{ symbol: 'NVDA', side: 'buy', orderType: 'limit', quantity: 10, notionalValue: 1850, strategyId: 'momentum_recovery', reasonCode: 'momentum_recovery_entry' }} />);
+    const { container } = render(<TradingReadiness report={report} tradingMode="disabled" killSwitches={[]} demoIntent={{ symbol: 'NVDA', side: 'buy', orderType: 'limit', quantity: 10, notionalValue: 1850, strategyId: 'momentum_recovery', reasonCode: 'momentum_recovery_entry' }} />);
     fireEvent.click(screen.getByRole('button', { name: /Example blocked order/ }));
     // A check the sheet has no words for shows the engine's reason.
     const block = screen.getByText(blocked.detail);

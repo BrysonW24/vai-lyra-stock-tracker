@@ -17,8 +17,8 @@ import { companyLine, knownGroupName } from '@/lib/group-names';
 import { getTelegramConnected } from '@/lib/home-account';
 import { checkInOn } from '@/lib/preferences/check-in';
 import { bookFor } from '@/lib/updates/book';
-import { loadFacts, loadLatestRead, updatesAvailable, type PublishedRead } from '@/lib/updates/store';
-import { sessionView } from '@/lib/updates/session-view';
+import { latestReadForPage } from '@/lib/updates/last-read';
+import { updatesAvailable } from '@/lib/updates/store';
 
 export const metadata = { title: 'Updates' };
 export const dynamic = 'force-dynamic';
@@ -30,8 +30,7 @@ export default async function UpdatesPage() {
   const available = updatesAvailable();
   const [data, briefings] = await Promise.all([getDashboardData(), getBriefings(1)]);
   const solo = data.mode === 'solo';
-  const read = !solo && available ? await loadLatestRead().catch(() => null) : null;
-  const figures = read ? await viewFor(read) : null;
+  const latest = !solo && available ? await latestReadForPage() : null;
   const briefing = briefings.briefings[0];
   const now = new Date();
   const rows = (
@@ -80,7 +79,7 @@ export default async function UpdatesPage() {
           <SoloMarketRead now={now} afterRows={afterRows}>{rows}</SoloMarketRead>
         </Suspense>
       ) : (
-        <MarketReadView read={read} available={available} view={figures?.view} computedAt={figures?.computedAt} now={now} coverage={<ScanCoverageLine data={data} />} afterRows={afterRows}>
+        <MarketReadView read={latest?.read ?? null} failed={latest?.failed} available={available} view={latest?.figures?.view} computedAt={latest?.figures?.computedAt} now={now} coverage={<ScanCoverageLine data={data} />} afterRows={afterRows}>
           {rows}
         </MarketReadView>
       )}
@@ -92,7 +91,7 @@ async function UpdatesTelegram({ closed }: { closed: boolean }) {
   return (
     <TelegramOffer
       connected={await getTelegramConnected()}
-      primary={!closed}
+      // Connect is the page's one gradient button on a weekend too (revision 3). Only the example waits for a session day.
       preview={!closed && (
         <div className="rounded-control bg-well p-[12px]">
           <p className="mb-1 text-xs text-ink-3">Example</p>
@@ -105,14 +104,4 @@ async function UpdatesTelegram({ closed }: { closed: boolean }) {
       )}
     />
   );
-}
-
-/** Never combine a writer's words with numbers or a timestamp from a different read. */
-async function viewFor(read: PublishedRead) {
-  try {
-    const facts = await loadFacts(read.session);
-    return facts && facts.hash === read.factsHash ? { view: sessionView(facts, 'worker'), computedAt: facts.computedAt } : null;
-  } catch {
-    return null;
-  }
 }

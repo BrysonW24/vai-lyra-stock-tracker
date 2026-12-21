@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 /** /settings/rules: the eight fixed values, read-only, in two cards (account-strategy-rules.html). */
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoDashboardData } from '@/lib/demo-data';
+import type { DashboardData } from '@/types/scanner';
 
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => demoDashboardData }));
+const board = vi.hoisted(() => ({ data: null as unknown as DashboardData }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => board.data }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/settings/rules' }));
+beforeEach(() => { board.data = demoDashboardData; });
 afterEach(cleanup);
 
 describe('/settings/rules', () => {
@@ -25,5 +28,18 @@ describe('/settings/rules', () => {
     }
     expect(within(reads).getByText('Timeframe')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'How the score works' }).getAttribute('href')).toContain('/account/how-it-works#');
+  });
+
+  // Ruling, 21 Dec: the row names the bars of the score shown, not of the hourly scan behind the alerts.
+  it.each([
+    ['every score was worked out on daily bars', ['daily', 'daily', 'daily'], 'TimeframeDaily'],
+    ['one name kept the scan score', ['daily', 'daily', undefined], "TimeframeDaily1 name shows the last scan's score, hourly"],
+    ['no score was worked out again', [undefined, undefined, undefined], 'TimeframeHourly'],
+  ] as const)('names the timeframe of the score shown: %s', async (_, scoredOn, words) => {
+    const signals = demoDashboardData.signals.slice(0, 3).map((signal, i) => ({ ...signal, score: 70, sample: false, scoredOn: scoredOn[i] }));
+    board.data = { ...demoDashboardData, mode: 'supabase', latestRun: { ...demoDashboardData.latestRun, timeframe: '1h' }, signals };
+    const page = await import('@/app/settings/rules/page');
+    render(<>{await page.default()}</>);
+    expect(screen.getByText('Timeframe').closest('li')?.textContent).toBe(words);
   });
 });

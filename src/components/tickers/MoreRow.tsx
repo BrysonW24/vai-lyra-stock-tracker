@@ -39,7 +39,7 @@ export function MoreRow({
         className="flex min-h-[52px] items-center gap-3 py-1.5 transition hover:bg-panel"
       >
         <span className="flex min-w-0 flex-1 flex-col justify-center">
-          <span className="break-words text-sm font-semibold text-ink">{name}</span>
+          <span className="break-words text-body font-semibold leading-6 text-ink">{name}</span>
           <span className={`mt-0.5 block break-words text-xs ${tone === 'trouble' ? 'text-negative' : 'text-ink-3'}`}>{line}</span>
         </span>
         <MoreRowChevron open={isOpen} />

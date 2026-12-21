@@ -62,18 +62,53 @@ export function profileAnswered(profile: OperatorProfile | undefined): boolean {
 
 /**
  * Whether this run gave a money answer. The form fills in AUD by itself and the simulations switch
- * starts off, so neither of those alone is an answer.
+ * starts off, so neither of those alone is an answer. A cleared outcome (null) is one: it clears the
+ * saved outcome, on an account and on a device.
  */
 export function capitalAnswered(capital: CapitalContext | undefined): boolean {
   if (!capital) return false;
   const typed = [capital.cashAvailable, capital.monthlyContribution, capital.maxPositionSizePct, capital.defaultTradeAmount, capital.primaryOutcome];
-  return typed.some(given) || capital.simulationEnabled === true || (capital.baseCurrency ?? 'AUD') !== 'AUD';
+  return typed.some(given) || capital.primaryOutcome === null || capital.simulationEnabled === true || (capital.baseCurrency ?? 'AUD') !== 'AUD';
 }
 
 /** Whether this run picked a strategy: another one than the step opens on, or a setting changed on it. */
 export function strategyAnswered(strategy: StrategySelection | undefined): boolean {
   if (!strategy) return false;
   return strategy.strategyId !== DEFAULT_STRATEGY.strategyId || Object.keys(strategy.overrides ?? {}).length > 0;
+}
+
+const MONEY_FIGURES = ['cashAvailable', 'monthlyContribution', 'maxPositionSizePct', 'defaultTradeAmount'] as const;
+
+/**
+ * The money answers this run gave, and nothing else: a figure typed, an outcome chosen (or cleared), the
+ * simulations switch turned on, or a currency other than the AUD the form fills in by itself. The same
+ * test as capitalAnswered, field by field.
+ */
+export function answeredCapital(capital: CapitalContext | undefined): CapitalContext {
+  if (!capital) return {};
+  const answered: CapitalContext = {};
+  for (const key of MONEY_FIGURES) if (given(capital[key])) answered[key] = capital[key];
+  // An outcome chosen, or cleared (null): the one empty value the form sends on purpose.
+  if (given(capital.primaryOutcome) || capital.primaryOutcome === null) answered.primaryOutcome = capital.primaryOutcome;
+  if (capital.simulationEnabled === true) answered.simulationEnabled = true;
+  if ((capital.baseCurrency ?? 'AUD') !== 'AUD') answered.baseCurrency = capital.baseCurrency;
+  return answered;
+}
+
+/**
+ * A second run's money answer on a device, over the saved one (Lyra-comms, 21 Dec): what this run
+ * answered replaces the saved value and everything else stays as saved, so a figure the reader did not
+ * touch survives, as an account's save writes only the answered fields. The form's own AUD fills a
+ * currency that was never saved, and never replaces one that was.
+ *
+ * `settled`: the run's currency has been through openMoneyOn against the saved one, so it is either that
+ * one or the reader's own pick, and an AUD in it is a real one.
+ */
+export function mergeCapital(saved: CapitalContext | undefined, run: CapitalContext | undefined, settled = false): CapitalContext | undefined {
+  if (!saved) return run;
+  const answered = answeredCapital(run);
+  const baseCurrency = (settled ? run?.baseCurrency : answered.baseCurrency) ?? saved.baseCurrency ?? run?.baseCurrency;
+  return { ...saved, ...answered, ...(baseCurrency ? { baseCurrency } : {}) };
 }
 
 /**

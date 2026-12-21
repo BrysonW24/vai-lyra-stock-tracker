@@ -876,12 +876,31 @@ class SupabaseRepository:
     def save_signal_outcomes(self, records: list[dict[str, Any]]) -> int:
         if not self.client or not records:
             return 0
+        # entry_price needs migration 121: until it is applied the batch is written without it (logged once),
+        # so a deploy that lands first costs only the entry price, never the night's labels.
+        keep_entry_price = True
         for start in range(0, len(records), _WRITE_BATCH):
-            self.client.table("signal_outcomes").upsert(
-                records[start : start + _WRITE_BATCH],
-                on_conflict="symbol,signal_candle_time,signal_type,signal_status",
-                returning=_NO_ECHO,
-            ).execute()
+            batch = records[start : start + _WRITE_BATCH]
+            if not keep_entry_price:
+                batch = [{k: v for k, v in row.items() if k != "entry_price"} for row in batch]
+            try:
+                self.client.table("signal_outcomes").upsert(
+                    batch,
+                    on_conflict="symbol,signal_candle_time,signal_type,signal_status",
+                    returning=_NO_ECHO,
+                ).execute()
+            except Exception as exc:  # noqa: BLE001 - only the missing-column case is handled; the rest re-raises
+                text = str(exc)
+                missing = str(getattr(exc, "code", "") or "") in ("PGRST204", "42703") or "does not exist" in text or "schema cache" in text
+                if not (keep_entry_price and missing and "entry_price" in text):
+                    raise
+                logger.warning("signal_outcomes.entry_price is not there yet (migration 121 is not applied): writing without it.")
+                keep_entry_price = False
+                self.client.table("signal_outcomes").upsert(
+                    [{k: v for k, v in row.items() if k != "entry_price"} for row in batch],
+                    on_conflict="symbol,signal_candle_time,signal_type,signal_status",
+                    returning=_NO_ECHO,
+                ).execute()
         return len(records)
 
     def followup_already_sent(self, symbol: str, signal_candle_time_iso: str) -> bool:

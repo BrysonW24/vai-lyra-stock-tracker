@@ -294,6 +294,102 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.635.0  2026-12-21  Portfolio, as its design draws it
+0.634.0  2026-12-21  Watchlist, as its design draws it
+0.633.0  2026-12-21  What-if tests open in your own currency
+0.632.0  2026-12-21  Your holdings writes the date in words
+0.631.0  2026-12-21  Company figures: filing links that open, and clearer rows
+0.630.0  2026-12-21  Compare names starts from your own holdings
+0.629.0  2026-12-21  One page width on a computer, a quiet looking-around button, and Explore lit only on its own pages
+0.628.0  2026-12-21  The Telegram card on Home says when each summary comes
+0.627.1  2026-12-21  Headlines now refresh every day
+0.627.0  2026-12-21  Groundwork for opening a name in Discover and a holding
+0.626.0  2026-12-21  Smart Money reads like its design
+0.625.0  2026-12-21  Delete your data on Support goes where you can use it
+0.624.0  2026-12-21  What-if tests leads with what the trade makes and loses
+0.623.0  2026-12-21  Company figures: a shorter list you can rank, with each company's detail one tap away
+0.622.0  2026-12-21  Test a rule matches its drawing
+0.621.0  2026-12-21  News stories open inside Lyra, and More about matches its design
+0.620.0  2026-12-21  Updates keeps the last good read when a new one does not load
+0.619.0  2026-12-21  Home has one coloured button
+0.618.0  2026-12-21  Groundwork for an open track in Learn: its bar and its topics
+0.617.0  2026-12-21  Groundwork for rows that run something, such as asking Lyra
+0.616.1  2026-12-21  Lyra now keeps the price each signal is measured from
+0.616.0  2026-12-21  Scan list: says so when the list did not load, with Try again
+0.615.0  2026-12-21  Guides, as its design draws it
+0.614.0  2026-12-21  Shorter tapes on Home
+0.613.0  2026-12-21  Scan list: Sort is one button, names are no longer cut off, and Solo says what it scores in two short lines
+0.612.1  2026-12-21  One way to count a supply chain's links
+0.612.0  2026-12-21  Crypto Fear and Greed joins World markets on Updates
+0.611.0  2026-12-21  How past signals did matches its drawing
+0.610.0  2026-12-21  AI page: on a device without an account, your own key stays folded until you open it
+0.609.1  2026-12-21  Solo's Updates says why its figures are a day behind
+0.609.0  2026-12-21  Groundwork for the ticker's More about page and the trading pages
+0.608.0  2026-12-21  A stock's page, closer to its design
+0.607.0  2026-12-21  What Lyra knows is one short list, with the edit links on it and the detail one tap away
+0.606.1  2026-12-21  The coaching follow-up counts a win the same way as the track record
+0.606.0  2026-12-21  A second setup keeps the money figures you did not change
+0.605.0  2026-12-21  Company filings, laid out as one clear list
+0.604.0  2026-12-21  Pages named as they title themselves, and a calmer Ask
+0.603.0  2026-12-21  Account list: Notifications has one name everywhere, and AI names your provider only if you added your own key
+0.602.0  2026-12-21  Plan a trade looks as drawn, and sizes against your whole account
+0.601.2  2026-12-21  Updates no longer says a newer US session may have closed after a market holiday
+0.601.1  2026-12-21  A company's row says what it does in its own words
+0.601.0  2026-12-21  An opened finding reads like its design
+0.600.1  2026-12-21  Money a company raised reads as raised, and each government loan is listed once
+0.600.0  2026-12-21  High score, flat momentum says one line everywhere
+0.599.0  2026-12-21  How Lyra's AI works, in plain words
+0.598.1  2026-12-21  News that matters matches its design
+0.598.0  2026-12-21  Updates matches its design
+0.597.0  2026-12-21  Live trading's checks say what they found
+0.596.0  2026-12-21  Your money, as its design draws it
+0.595.0  2026-12-21  Groundwork for Learn's journey picture
+0.594.0  2026-12-21  Every company at a supply chain link
+0.593.0  2026-12-21  Who supplies whom, drawn as one chain you can open link by link
+0.592.1  2026-12-21  A price after a market holiday is no longer called stale
+0.592.0  2026-12-21  Plan a trade: the price day, the invested warning and reward to risk agree with the page
+0.591.0  2026-12-21  Groundwork for Support and Plan a trade
+0.590.0  2026-12-21  Support, as its design draws it
+0.589.0  2026-12-21  Today's scan follows its design more closely
+0.588.1  2026-12-21  Corrections on four screens
+0.588.0  2026-12-21  Scan list: a clearer page, and Advanced shows how many names it holds
+0.587.0  2026-12-21  The AI page says less: a short switch line, and the details one tap away
+0.586.0  2026-12-21  Small companies rows say what each company does
+0.585.0  2026-12-21  Setup's first questions, as their design draws them
+0.584.1  2026-12-21  The new listings table fits the one page width on a computer
+0.584.0  2026-12-21  How you pick a name, as its design draws it
+0.583.0  2026-12-21  Model Lab, as its design draws it
+0.582.0  2026-12-21  Message times only says summaries still arrive when you have an account and are signed in
+0.581.0  2026-12-21  Profile is shorter and clearer, and Messages, Strategy rules and Usage lose a few extra words
+0.580.0  2026-12-21  Legal pages match their design
+0.579.0  2026-12-21  The Account list ends with "Research only, not financial advice" and a link to How Lyra works
+0.578.0  2026-12-21  Five Discover faults from the 20 Dec walk
+0.577.0  2026-12-21  An opened theme, as the design draws it
+0.576.0  2026-12-21  Groundwork for Learn on small phones
+0.575.1  2026-12-21  The economy page now has Jobs growth and House prices
+0.575.0  2026-12-21  What Lyra found follows its design more closely
+0.574.0  2026-12-21  A figure's meaning under it, and a muted tag
+0.573.0  2026-12-21  Small and body text at their drawn sizes
+0.572.0  2026-12-21  Notifications offers Telegram as a card before you sign in
+0.571.0  2026-12-21  New listings follows its design more closely on a phone
+0.570.0  2026-12-21  AI, What Lyra knows and Advanced use the words of their renders
+0.569.0  2026-12-21  Ask's Sign in is easier to tap, and the offline words match the design
+0.568.0  2026-12-21  Empty pages drawn at their designed sizes
+0.567.0  2026-12-21  World Radar follows its design more closely
+0.566.0  2026-12-21  A new Account page cannot ship without a way back
+0.565.1  2026-12-21  Solo's Updates reads the same session as its other screens
+0.565.0  2026-12-21  Australia's economy matches its design
+0.564.0  2026-12-21  Learn home pieces and a plain bar for pages outside the app
+0.563.0  2026-12-21  More about a stock, with what each part holds at a glance
+0.562.0  2026-12-21  Account pages: the way back is an arrow on the title row
+0.561.0  2026-12-21  Two wording faults: Solo's Telegram page and the Daily brief reminder
+0.560.0  2026-12-21  The footer's Disclaimer and Support links clear the tab bar on a phone
+0.559.0  2026-12-21  AI Ops, for anyone but the owner, as its design draws it
+0.558.0  2026-12-21  What's New matches its design
+0.557.0  2026-12-21  Groundwork for the connected Telegram card on Home
+0.556.0  2026-12-21  The Live trading page matches its design, and trading stays off
+0.555.0  2026-12-21  One read of each stock, whichever prices it came from
+0.554.1  2026-12-21  A daily read of the market charts, checked line by line
 0.554.0  2026-12-20  Sign in and Create account match their design
 0.553.0  2026-12-20  Support says what an account adds
 0.552.0  2026-12-20  README: the three daily reads send in the pictured shape, bar one check
@@ -1078,7 +1174,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(783 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(879 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

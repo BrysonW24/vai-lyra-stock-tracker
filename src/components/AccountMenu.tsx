@@ -243,7 +243,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
             onClick={() => setOpen(false)}
             className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11"
           >
-            <BellRing size={15} className="text-ink-3" /> {soloMode ? 'Notification limits' : 'Notifications'}
+            <BellRing size={15} className="text-ink-3" /> Notifications
           </Link>
           {/* Row 520, A8: below 768px the Live Wire bell is not in the bar, so the menu carries it. */}
           <Link

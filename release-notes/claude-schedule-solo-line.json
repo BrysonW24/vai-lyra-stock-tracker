@@ -1,7 +1,0 @@
-{
-  "title": "Message times only says summaries still arrive when you have an account and are signed in",
-  "highlights": [
-    "In Solo, and when you are signed out, the quiet hours box no longer says scheduled summaries still arrive in those hours, because nothing is sent to you there.",
-    "Signed out, the page says once that nothing is saved, not twice."
-  ]
-}

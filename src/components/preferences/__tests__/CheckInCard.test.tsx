@@ -40,6 +40,16 @@ describe('the check-in card', () => {
     expect(screen.queryByText('What would be useful from Lyra?')).toBeNull();
   });
 
+  it('keeps both answers quiet, Not now first, so the Telegram card stays the one gradient button (revision 3)', () => {
+    visited(5);
+    render(<CheckInCard />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual(['Not now', 'Done']);
+    for (const button of buttons) expect(button.className).not.toContain('lyra-brand-gradient');
+    // They share the card's width side by side.
+    expect(buttons[0]!.parentElement!.className.split(/\s+/)).toEqual(expect.arrayContaining(['grid', 'grid-cols-2']));
+  });
+
   it('Not now records no yes', () => {
     visited(5);
     render(<CheckInCard />);

@@ -1,0 +1,138 @@
+import { NextRequest } from 'next/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const hoisted = vi.hoisted(() => ({ client: null as unknown }));
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => hoisted.client }));
+vi.mock('@/lib/ratelimit', () => ({ rateLimitShared: async () => ({ allowed: true, remaining: 100, retryAfterSec: 0 }) }));
+
+import { resetCacheForTests } from '@/lib/cache';
+import { GET } from '../route';
+
+const request = (query = '') => new NextRequest(`http://localhost/api/track-record/signals${query}`);
+
+interface Row { id: string; symbol: string; signal_candle_time: string; signal_status: string; signal_score: number; return_1d: number | null; return_5d: number | null; return_20d: number | null; return_60d: number | null; entry_price?: number }
+
+/** Behaves like PostgREST where it matters: serves .range(), never more than `cap` rows, filters .eq(), and fails a select that names a column the table lacks. */
+function client(rows: Row[], { cap = 1000, hasEntryPrice = true }: { cap?: number; hasEntryPrice?: boolean } = {}) {
+  const selects: string[] = [];
+  const build = (columns: string) => {
+    let filtered = rows;
+    const chain = {
+      eq: (_c: string, v: string) => { filtered = filtered.filter((r) => r.signal_status === v); return chain; },
+      order: () => chain,
+      range: (from: number, to: number) => {
+        selects.push(columns);
+        if (!hasEntryPrice && columns.includes('entry_price')) return Promise.resolve({ data: null, error: { code: '42703', message: 'column signal_outcomes.entry_price does not exist' } });
+        const served = filtered.slice(from, Math.min(to + 1, from + cap));
+        // Like PostgREST, only the columns asked for come back.
+        return Promise.resolve({ data: columns.includes('entry_price') ? served : served.map(({ entry_price: _dropped, ...rest }) => rest), error: null });
+      },
+    };
+    return chain;
+  };
+  return { selects, from: () => ({ select: (columns: string) => build(columns) }) };
+}
+
+const mk = (n: number, status = 'strong_setup'): Row[] =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `id${String(i).padStart(4, '0')}`, symbol: `T${i}`, signal_candle_time: new Date(Date.parse('2026-12-10T15:00:00Z') - i * 86_400_000).toISOString(),
+    signal_status: status, signal_score: 70, return_1d: 1, return_5d: null, return_20d: null, return_60d: null, entry_price: 10,
+  }));
+
+describe('GET /api/track-record/signals', () => {
+  afterEach(() => { hoisted.client = null; resetCacheForTests(); });
+
+  it('answers empty without Supabase (Solo), never made-up rows', async () => {
+    const body = await (await GET(request())).json();
+    expect(body).toMatchObject({ ok: true, provenance: 'empty', rows: [], nextCursor: null });
+    expect(body.rule).toContain('first of the day');
+  });
+
+  it('reads past the 1000-row cap and pages newest first through the cursor', async () => {
+    hoisted.client = client(mk(1500));
+    const first = await (await GET(request('?limit=100'))).json();
+    expect(first.total).toBe(1500);
+    expect(first.rows).toHaveLength(100);
+    expect(first.rows[0].id).toBe('id0000');
+    const second = await (await GET(request(`?limit=100&cursor=${encodeURIComponent(first.nextCursor)}`))).json();
+    expect(second.rows[0].id).toBe('id0100');
+    expect(first.rows[0].periods[0]).toEqual({ horizon: '1d', returnPct: 1, win: true });
+    expect(first.rows[0].periods[1]).toEqual({ horizon: '5d', returnPct: null, win: null });
+  });
+
+  it('filters to a band, and refuses a band that is not a plain word', async () => {
+    hoisted.client = client([...mk(3, 'strong_setup'), ...mk(2, 'watchlist_setup').map((r, i) => ({ ...r, id: `w${i}`, symbol: `W${i}` }))]);
+    const body = await (await GET(request('?band=watchlist_setup'))).json();
+    expect(body.rows.map((r: { band: string }) => r.band)).toEqual(['watchlist_setup', 'watchlist_setup']);
+    expect((await GET(request('?band=x;drop'))).status).toBe(400);
+  });
+
+  it('reduces to the first signal per name per band per exchange day, and says so', async () => {
+    const rows = [
+      { ...mk(1)[0], id: 'late', symbol: 'NVDA', signal_candle_time: '2026-12-10T19:00:00Z' },
+      { ...mk(1)[0], id: 'early', symbol: 'NVDA', signal_candle_time: '2026-12-10T15:00:00Z' },
+    ];
+    hoisted.client = client(rows);
+    const body = await (await GET(request())).json();
+    expect(body.rows.map((r: { id: string }) => r.id)).toEqual(['early']);
+    expect(body.rule).toContain('One signal per name per band per exchange trading day');
+  });
+
+  it('still answers when migration 121 is not applied: reads without entry_price, which is null', async () => {
+    const c = client(mk(2), { hasEntryPrice: false });
+    hoisted.client = c;
+    const body = await (await GET(request())).json();
+    expect(body.ok).toBe(true);
+    expect(body.rows).toHaveLength(2);
+    expect(body.rows[0].entryPrice).toBeNull();
+    expect(c.selects.some((s) => !s.includes('entry_price'))).toBe(true);
+  });
+
+  it('answers 500, not an empty list, when the read fails outright', async () => {
+    hoisted.client = { from: () => ({ select: () => { const chain = { eq: () => chain, order: () => chain, range: () => Promise.resolve({ data: null, error: { message: 'down' } }) }; return chain; } }) };
+    expect((await GET(request())).status).toBe(500);
+  });
+
+  it('shows AMD twice unfiltered (watchlist then strong the same day) and once under the strong band', async () => {
+    hoisted.client = client([
+      { ...mk(1)[0], id: 's', symbol: 'AMD', signal_candle_time: '2026-12-10T17:30:00Z', signal_status: 'strong_setup' },
+      { ...mk(1)[0], id: 'w', symbol: 'AMD', signal_candle_time: '2026-12-10T14:30:00Z', signal_status: 'watchlist_setup' },
+    ]);
+    expect((await (await GET(request())).json()).rows.map((r: { id: string }) => r.id)).toEqual(['s', 'w']);
+    expect((await (await GET(request('?band=strong_setup'))).json()).rows.map((r: { id: string }) => r.id)).toEqual(['s']);
+  });
+
+  it('answers 500 when the first read fails for any reason but the missing column, without retrying', async () => {
+    for (const error of [{ code: '57014', message: 'canceling statement due to statement timeout' }, { code: '42703', message: 'column signal_outcomes.signal_score does not exist' }]) {
+      let calls = 0;
+      hoisted.client = { from: () => ({ select: () => { const chain = { eq: () => chain, order: () => chain, range: () => { calls += 1; return Promise.resolve({ data: null, error }); } }; return chain; } }) };
+      expect((await GET(request())).status).toBe(500);
+      expect(calls).toBe(1);
+    }
+  });
+
+  it('walks a list longer than a cached chunk through URL-safe cursors, from the cache, without skipping', async () => {
+    const rows = mk(2300).map((r) => ({ ...r, signal_candle_time: r.signal_candle_time.replace('Z', '+00:00') }));
+    const c = client(rows);
+    const from = vi.spyOn(c, 'from');
+    hoisted.client = c;
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const body: { rows: { id: string }[]; nextCursor: string | null; total: number } = await (await GET(request(`?limit=100${cursor ? `&cursor=${cursor}` : ''}`))).json();
+      expect(body.total).toBe(2300);
+      seen.push(...body.rows.map((r) => r.id));
+      cursor = body.nextCursor;
+    } while (cursor);
+    expect(seen).toEqual(rows.map((r) => r.id));
+    // Three pages of 1000 to build once; every later page view came out of the cache.
+    expect(from).toHaveBeenCalledTimes(3);
+    // A page that straddles two chunks is whole.
+    const first = await (await GET(request('?limit=50'))).json();
+    expect(first.rows).toHaveLength(50);
+  });
+
+  it('sends total 0 on the empty reply', async () => {
+    expect((await (await GET(request())).json()).total).toBe(0);
+  });
+});

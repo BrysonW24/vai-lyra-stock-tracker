@@ -47,7 +47,7 @@ describe('a notice with a link', () => {
     const line = link.parentElement!;
     expect(classes(line)).toEqual(expect.arrayContaining(['mt-1', 'block', 'text-xs']));
     expect(line.nextElementSibling).toBeNull();
-    expect(classes(link)).toEqual(expect.arrayContaining(['inline-block', 'py-[calc((44px-1lh)/2)]', '-my-[calc((44px-1lh)/2)]', 'text-blue-info', 'underline']));
+    expect(classes(link)).toEqual(expect.arrayContaining(['inline-block', 'min-w-11', 'py-[calc((44px-1lh)/2)]', '-my-[calc((44px-1lh)/2)]', 'text-blue-info', 'underline']));
   });
 
   it('keeps the link last beside an icon, after the facts', () => {

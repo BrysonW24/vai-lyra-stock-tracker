@@ -81,7 +81,7 @@ export function HomeWorld() {
   );
 }
 
-const FOOT = '-mx-4 border-t border-line px-4 py-2 text-xs text-ink-3';
+const FOOT = '-mx-[16px] border-t border-line px-[16px] py-2 text-xs text-ink-3';
 
 function Rows({ rows, line }: { rows: WorldCardRow[]; line: (row: WorldCardRow) => string }) {
   return rows.length === 0 ? (

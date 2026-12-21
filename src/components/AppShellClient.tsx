@@ -111,7 +111,7 @@ const navItems: NavItem[] = [
   { href: '/small-caps', label: 'Small companies', was: 'Small Caps', short: 'SmCaps', icon: Microscope, bucket: 'discover' },
   { href: '/emerging-winners', label: 'Rising names', was: 'Emerging Winners', short: 'Winners', icon: TrendingUp, bucket: 'discover' },
   { href: '/themes', label: 'Themes', was: 'World Radar', short: 'Themes', icon: Globe, bucket: 'discover' },
-  { href: '/smart-money', label: 'Government and big-tech backing', was: 'Smart Money', short: 'Smart $', icon: Banknote, bucket: 'discover' },
+  { href: '/smart-money', label: 'Smart Money', short: 'Smart $', icon: Banknote, bucket: 'discover' },
   { href: '/investors', label: 'Well-known investors', was: 'Investor Radar', short: 'Funds', icon: Landmark, bucket: 'discover' },
   { href: '/ipos', label: 'New listings', was: 'IPO Radar', short: 'IPOs', icon: Rocket, bucket: 'discover' },
   { href: '/calendar', label: 'Calendar', short: 'Calendar', icon: CalendarDays, bucket: 'discover' },
@@ -142,7 +142,7 @@ const navItems: NavItem[] = [
   // Live trading is the real-money desk, switched off, so it does not sit under "no real money" (audit V4-034, V4-046).
   { href: '/trading', label: 'Live trading (switched off)', short: 'Live (off)', icon: ShieldCheck, bucket: 'learn', menu: false },
   { href: '/education', label: 'Guides', was: 'Education', short: 'Learn', icon: GraduationCap, bucket: 'learn' },
-  { href: '/settings', label: 'Settings', short: 'Settings', icon: SlidersHorizontal, bucket: 'learn', gloss: 'The names Lyra scans', menu: false },
+  { href: '/settings', label: 'Scan list', was: 'Settings', short: 'Scan list', icon: SlidersHorizontal, bucket: 'learn', gloss: 'The names Lyra scans', menu: false },
   { href: '/account/appearance', label: 'Appearance', short: 'Appearance', icon: Palette, bucket: 'learn', gloss: 'Theme, Simple or Full view, and the short menu', menu: false },
   { href: '/saved', label: 'Saved', short: 'Saved', icon: Bookmark, bucket: 'learn' },
   { href: '/whats-new', label: "What's New", short: 'New', icon: Sparkles, bucket: 'learn', menu: false },
@@ -293,8 +293,12 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
     setCustomPrimaries(null);
   };
 
-  const exploreActive = !primaryItems.some((item) => isActive(item.href));
-  const phoneExploreActive = !phoneItems.some((item) => isActive(item.href));
+  // Explore is lit only on a page its menu lists (a sub-page counts: /themes/power-grid), never on
+  // a page reached another way: Account and its pages from the profile button, /settings, a ticker
+  // (walk 20 Dec: Explore was lit on every /account page).
+  const onMenuPage = menuItems.some((item) => isActive(item.href));
+  const exploreActive = onMenuPage && !primaryItems.some((item) => isActive(item.href));
+  const phoneExploreActive = onMenuPage && !phoneItems.some((item) => isActive(item.href));
   useEffect(() => {
     closeExplore();
   }, [pathname]);
@@ -638,7 +642,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
         <OfflineBanner />
 
-        <main id="main" tabIndex={-1} className="min-h-[calc(100dvh-64px)] px-[16px] py-[12px] outline-none md:px-5 md:py-4">
+        {/* One page width for every page (walk 20 Dec: at 1280 the column sat at x 19, 58, 276, 366...):
+            the laptop frames' column, 1120px centred with 24px inside, so pages start where Home does. */}
+        <main id="main" tabIndex={-1} className="mx-auto min-h-[calc(100dvh-64px)] w-full max-w-[1120px] px-[16px] py-[12px] outline-none md:px-[24px] md:py-4">
           <DemoConversionCta />
           {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>

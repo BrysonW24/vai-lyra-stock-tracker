@@ -104,7 +104,11 @@ export interface CapitalContext {
   cashAvailable?: number;
   monthlyContribution?: number;
   maxPositionSizePct?: number;
-  primaryOutcome?: string;
+  /**
+   * null: cleared in this run, so the saved outcome is cleared too. Left out, the saved outcome stays
+   * (board row 494): JSON drops an undefined, so only null can carry a clear to the account.
+   */
+  primaryOutcome?: string | null;
   simulationEnabled?: boolean;
   defaultTradeAmount?: number;
 }
@@ -146,6 +150,8 @@ export interface OnboardingState {
   watchlist: WatchlistItem[];
   portfolio: PortfolioHolding[];
   capital?: CapitalContext;
+  /** The currency Money opened on ('' when the saved one could not be read), so one the reader picks is told from it. */
+  openedCurrency?: string;
   alerts?: AlertPreferences;
   completedSteps: number[];
   /** Questions passed with "Skip for now" on this run: nothing of theirs is saved (rows 514, 523, 451). */

@@ -84,18 +84,21 @@ describe('the rest reach 44px on touch', () => {
   });
 
   it('the /comparison remove chips', () => {
+    // The page chooses nothing for a reader with no holdings, so this one holds two names.
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify(demoDashboardData.signals.slice(0, 2).map((s) => ({ symbol: s.symbol, quantity: 1, averageBuyPrice: 10 }))));
     const { container } = render(<ComparisonLab data={demoDashboardData} />);
     const chips = [...container.querySelectorAll('button[title="Remove"]')];
     expect(chips.length).toBeGreaterThan(0);
     for (const chip of chips) hasAll(chip, TAP);
   });
 
-  it('the /plan checkbox labels', () => {
+  it('the /plan option switches', () => {
     const symbols: PlanSymbolContext[] = [{ symbol: 'NVDA', name: 'Nvidia', close: 200, status: 'strong_setup', outcome: null }];
     render(<TradePlanCard symbols={symbols} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
     fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
-    const labels = [...document.querySelectorAll('input[type="checkbox"]')].map((box) => box.closest('label'));
-    expect(labels.length).toBe(2);
-    for (const label of labels) hasAll(label, TAP);
+    // As drawn, the options are switches: each one 44px tall and 46px wide on any screen.
+    const switches = screen.getAllByRole('switch');
+    expect(switches.map((toggle) => toggle.getAttribute('aria-label'))).toEqual(['Whole shares only', 'Count currency cost']);
+    for (const toggle of switches) hasAll(toggle, 'h-11 w-[46px]');
   });
 });

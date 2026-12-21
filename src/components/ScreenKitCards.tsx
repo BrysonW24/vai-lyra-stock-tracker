@@ -504,11 +504,17 @@ export function WeekDots({ days }: { days: WeekDay[] }) {
 }
 
 /** The lesson card's head: a small label, then the one big line at 20px. */
-function LessonHead({ label, line }: { label: string; line: string }) {
+function LessonHead({ label, line, progress }: { label: string; line: string; progress?: number }) {
   return (
     <div className="p-[16px]">
       <p className={kitLabelClass}>{label}</p>
       <h2 className="mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{line}</h2>
+      {progress !== undefined && Number.isFinite(progress) ? (
+        // learn-home.html's track bar, 10px under the line; the label says it in words, so it is not read.
+        <div aria-hidden className="mt-[10px] h-[8px] overflow-hidden rounded-full bg-well">
+          <div className="h-full rounded-full bg-blue" style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -546,13 +552,15 @@ export function journeyPoints(count: number): [number, number][] {
 }
 
 /** The journey in words, for a screen reader: "Managing emotions: two lessons done, lesson three is next, two to come". */
-export function journeyLabel(track: string, lessons: { done: boolean }[], current: number): string {
+export function journeyLabel(track: string, lessons: { name?: string; done: boolean }[], current: number): string {
   const done = lessons.filter((l) => l.done).length;
-  if (current < 0) return `${track}: all ${spoken(lessons.length)} lessons done`;
+  if (current < 0 || current >= lessons.length) return `${track}: all ${spoken(lessons.length)} lessons done`;
   const toCome = lessons.filter((l, i) => !l.done && i !== current).length;
+  // The next lesson by name too, since the picture's name is part of the picture.
+  const name = lessons[current].name;
   const said = [
     done > 0 ? `${spoken(done)} ${done === 1 ? 'lesson' : 'lessons'} done` : '',
-    `lesson ${spoken(current + 1)} is next`,
+    name ? `lesson ${spoken(current + 1)}, ${name}, is next` : `lesson ${spoken(current + 1)} is next`,
     toCome > 0 ? `${spoken(toCome)} to come` : 'the last one',
   ];
   return `${track}: ${said.filter(Boolean).join(', ')}`;
@@ -564,19 +572,47 @@ export function journeyLabel(track: string, lessons: { done: boolean }[], curren
  * are white with their number, and the next lesson is named beside its node. Under reduced motion it
  * is a still frame: the line already drawn, no pulse. `current` defaults to the first lesson not done.
  */
+/** About how wide one character of the 12px semibold name draws, rounded up, to keep it clear of the nodes. */
+const NAME_CHAR = 6.8;
+type JourneySpot = { x: number; y: number; anchor: 'start' | 'middle' | 'end' };
+
+/**
+ * Where the next lesson's name sits in the picture: where learn-home.html draws it (under the node, or
+ * beside it toward either end) when that is clear of every other node, otherwise the first clear spot
+ * under, over, right of or left of it. Null when none is clear (a long name on a crowded track); then
+ * the name takes its line under the picture at every width, as it does under 375.
+ */
+export function journeyNameSpot(points: [number, number][], index: number, words: string): JourneySpot | null {
+  const [hx, hy] = points[index];
+  const width = words.length * NAME_CHAR;
+  const centred = (y: number): JourneySpot =>
+    hx - width / 2 < 2 ? { x: 2, y, anchor: 'start' } : hx + width / 2 > 309 ? { x: 309, y, anchor: 'end' } : { x: hx, y, anchor: 'middle' };
+  const drawn: JourneySpot = {
+    x: hx >= 220 ? Math.min(hx + 22, 309) : hx <= 90 ? Math.max(hx - 22, 2) : hx,
+    y: hy + 42 <= 146 ? hy + 42 : hy - 28,
+    anchor: hx >= 220 ? 'end' : hx <= 90 ? 'start' : 'middle',
+  };
+  // The name's box, 10 above its baseline and 3 below, must stay in the picture and keep 2px off every
+  // other node (17 across) and off its own node's pulse (22).
+  const clear = ({ x, y, anchor }: JourneySpot) => {
+    const left = anchor === 'start' ? x : anchor === 'end' ? x - width : x - width / 2;
+    const [top, right, bottom] = [y - 10, left + width, y + 3];
+    if (left < 1 || right > 310 || top < 0 || bottom > 150) return false;
+    return points.every(([px, py], j) => Math.hypot(Math.max(left, Math.min(px, right)) - px, Math.max(top, Math.min(py, bottom)) - py) >= (j === index ? 24 : 19));
+  };
+  const spots: JourneySpot[] = [drawn, centred(hy + 42), centred(hy - 28), { x: hx + 26, y: hy + 5, anchor: 'start' }, { x: hx - 26, y: hy + 5, anchor: 'end' }];
+  return spots.find(clear) ?? null;
+}
+
 export function LessonJourney({ track, lessons, current }: { track: string; lessons: { name: string; done: boolean }[]; current?: number }) {
   // A track with no lessons yet has no journey to draw.
   if (lessons.length === 0) return null;
-  const next = current ?? lessons.findIndex((l) => !l.done);
+  // A reader who has finished every lesson can be handed current = lessons.length: no lesson is next.
+  const asked = current ?? lessons.findIndex((l) => !l.done);
+  const next = asked >= 0 && asked < lessons.length ? asked : -1;
   const points = journeyPoints(lessons.length);
-  const here = next >= 0 ? points[next] : undefined;
-  const nameAt: { x: number; y: number; anchor: 'start' | 'middle' | 'end' } | undefined = here
-    ? {
-        x: here[0] >= 220 ? Math.min(here[0] + 22, 309) : here[0] <= 90 ? Math.max(here[0] - 22, 2) : here[0],
-        y: here[1] + 42 <= 146 ? here[1] + 42 : here[1] - 28,
-        anchor: here[0] >= 220 ? 'end' : here[0] <= 90 ? 'start' : 'middle',
-      }
-    : undefined;
+  const nextWords = next >= 0 ? `${next + 1} ${lessons[next].name}` : '';
+  const nameAt = next >= 0 ? journeyNameSpot(points, next, nextWords) : null;
   const picture = (
     <svg viewBox="0 0 311 150" role="img" aria-label={journeyLabel(track, lessons, next)} className="block h-[150px] w-full">
       {lessons.length > 1 ? (
@@ -617,9 +653,9 @@ export function LessonJourney({ track, lessons, current }: { track: string; less
           </g>
         );
       })}
-      {nameAt && next >= 0 ? (
+      {nameAt ? (
         <text x={nameAt.x} y={nameAt.y} textAnchor={nameAt.anchor} className="fill-ink-2 text-[12px] font-semibold max-[374px]:hidden">
-          {`${next + 1} ${lessons[next].name}`}
+          {nextWords}
         </text>
       ) : null}
     </svg>
@@ -629,8 +665,11 @@ export function LessonJourney({ track, lessons, current }: { track: string; less
     <div>
       {picture}
       {/* Under 375 the picture shrinks (to about 0.82 at 320), so the next lesson's name leaves it for
-          a line of its own at a true 12px. */}
-      <p className="hidden text-center text-small font-semibold text-ink-2 max-[374px]:block">{`${next + 1} ${lessons[next].name}`}</p>
+          a line of its own at a true 12px; so it does at every width when no spot in the picture is clear. */}
+      {/* Hidden from a screen reader, which hears the name in the picture's label at every width. */}
+      <p aria-hidden className={nameAt ? 'hidden text-center text-small font-semibold text-ink-2 max-[374px]:block' : 'text-center text-small font-semibold text-ink-2'}>
+        {nextWords}
+      </p>
     </div>
   );
 }
@@ -640,10 +679,28 @@ export function LessonJourney({ track, lessons, current }: { track: string; less
  * picture, then up to three short lines at 16px. A question card passes its answers as `children`
  * (`LessonAnswers`) in place of the lines.
  */
-export function LessonCard({ label, line, lines = [], picture, children }: { label: string; line: string; lines?: string[]; picture?: ReactNode; children?: ReactNode }) {
+export function LessonCard({
+  label,
+  line,
+  lines = [],
+  picture,
+  progress,
+  children,
+}: {
+  label: string;
+  line: string;
+  lines?: string[];
+  picture?: ReactNode;
+  /**
+   * The share of a track done, 0 to 1, as learn-home.html's open track: an 8px round bar 10px under
+   * the line. The label gives the count in words ("Track · 2 of 5 done"), so the bar is not read.
+   */
+  progress?: number;
+  children?: ReactNode;
+}) {
   return (
     <section className="terminal-panel rounded-card">
-      <LessonHead label={label} line={line} />
+      <LessonHead label={label} line={line} progress={progress} />
       {picture ? <div className="px-[16px] pb-[14px]">{picture}</div> : null}
       {lines.length ? (
         <div className="px-[16px] pb-[14px] text-body">
@@ -692,6 +749,94 @@ export function WinCard({ title = 'Lesson done', line, track }: { title?: string
           <span className="block h-full rounded-full bg-blue" style={{ width: `${(done / of) * 100}%` }} />
         </div>
       </div>
+    </section>
+  );
+}
+
+/**
+ * The score at the head of an opened name, as explore-radar.html and explore-small-caps.html draw it
+ * (.scorehead): the score at 34px bold, and a 14px ink-3 line beside it on the same baseline ("Strong ·
+ * up 6 since yesterday", "Research score · June 2026").
+ */
+export function ScoreHead({ value, line }: { value: number | string; line?: string }) {
+  return (
+    <p className="flex items-baseline gap-x-[8px]">
+      <span className="shrink-0 text-figure font-bold leading-none tracking-[-0.02em] text-ink">{value}</span>
+      {/* A long line wraps beside the score, not under it, as .scorehead does. */}
+      {line ? <span className="min-w-0 text-sub text-ink-3">{line}</span> : null}
+    </p>
+  );
+}
+
+/** One reading in `FactorMeters`. */
+export type Factor = {
+  name: string;
+  /** What it reads, a number or words ("RSI 44", "Low", "Not measured"). */
+  reading: string;
+  /**
+   * How full the bar is, 0 to 1. The screen sets it, so a reading that runs the other way (Crowding:
+   * low is good) is simply a short bar; every bar is blue, with no score colour. Leave out, or null,
+   * for a reading not measured: the bar is drawn empty and is not read out. NaN counts as not measured.
+   */
+  share?: number | null;
+};
+
+/**
+ * Factor meters, as the Discover renders draw why a name or a theme scored (.fac): each reading's name
+ * at the left (14px semibold), the reading at the right (ink-2, regular), an 8px bar under them (the
+ * well, a blue fill), 12px between readings. The bar is said in words for a screen reader ("78 of 100").
+ */
+export function FactorMeters({ factors, label }: { factors: Factor[]; label?: string }) {
+  return (
+    <ul aria-label={label} className="grid gap-[12px] px-[16px] pb-[16px] pt-[12px]">
+      {factors.map(({ name, reading, share }) => {
+        // A share that is not a number (0 of 0, say) was not measured either.
+        const shown = typeof share === 'number' && Number.isFinite(share) ? Math.round(Math.min(1, Math.max(0, share)) * 100) : null;
+        return (
+          <li key={name}>
+            <span className="flex items-baseline justify-between gap-[12px] text-sub">
+              <span className="min-w-0 font-semibold text-ink">{name}</span>
+              <span className="shrink-0 text-right text-ink-2">
+                {reading}
+                {shown === null ? null : <span className="sr-only">, {shown} of 100</span>}
+              </span>
+            </span>
+            <span aria-hidden className="mt-[6px] block h-[8px] overflow-hidden rounded-full bg-well">
+              {shown ? <span className="block h-full rounded-full bg-blue" style={{ width: `${shown}%` }} /> : null}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * The card that says why it scored: an optional title (explore-themes.html "How it scores") or an
+ * optional score head (an opened name on /radar, /small-caps or /emerging-winners), then the factor
+ * meters, all in one card.
+ */
+export function FactorCard({
+  title,
+  head,
+  factors,
+  label,
+}: {
+  title?: string;
+  head?: { value: number | string; line?: string };
+  factors: Factor[];
+  /** Names the card when it has no title. */
+  label?: string;
+}) {
+  return (
+    <section aria-label={label ?? title} className="terminal-panel rounded-panel">
+      {title ? <h2 className="px-[16px] pb-[4px] pt-[12px] text-body font-[650] text-ink">{title}</h2> : null}
+      {head ? (
+        <div className="px-[16px] pt-[16px]">
+          <ScoreHead value={head.value} line={head.line} />
+        </div>
+      ) : null}
+      <FactorMeters factors={factors} />
     </section>
   );
 }
