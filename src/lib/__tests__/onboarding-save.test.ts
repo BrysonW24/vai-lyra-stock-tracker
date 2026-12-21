@@ -12,6 +12,8 @@ import {
   profileAnswered,
   shouldBlockCompletion,
   strategyAnswered,
+  clearedFigures,
+  notCleared,
 } from '@/lib/onboarding-save';
 
 /**
@@ -163,5 +165,23 @@ describe('a second run\'s money answer over the saved one (Lyra-comms, 21 Dec)',
 
   it('with nothing saved, this run\'s answer is taken as it is', () => {
     expect(mergeCapital(undefined, { baseCurrency: 'AUD', cashAvailable: 5000 })).toEqual({ baseCurrency: 'AUD', cashAvailable: 5000 });
+  });
+});
+
+describe('money figures blanked on a visit', () => {
+  const opened = { baseCurrency: 'NZD', cashAvailable: 25000.5, monthlyContribution: 500, maxPositionSizePct: 10 };
+
+  it('are the ones there when the question opened and empty now, never one left blank before', () => {
+    expect(clearedFigures(opened, { ...opened, cashAvailable: undefined })).toEqual(['cashAvailable']);
+    expect(clearedFigures(opened, { baseCurrency: 'NZD' })).toEqual(['cashAvailable', 'monthlyContribution', 'maxPositionSizePct']);
+    expect(clearedFigures(opened, { ...opened, cashAvailable: 0 })).toEqual([]);
+    expect(clearedFigures(undefined, { cashAvailable: undefined })).toEqual([]);
+  });
+
+  it('are named with the figure still saved, in the currency it is saved in', () => {
+    expect(notCleared(['cashAvailable'], opened)).toBe('That did not save, so cash available is still NZ$25,000.50 - check your connection and try again.');
+    expect(notCleared(['cashAvailable', 'monthlyContribution', 'maxPositionSizePct'], opened)).toBe(
+      'That did not save, so cash available is still NZ$25,000.50, the amount added each month is still NZ$500 and maximum position size is still 10% - check your connection and try again.',
+    );
   });
 });

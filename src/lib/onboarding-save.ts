@@ -8,6 +8,7 @@
  * This is the exact classification handleFinish applies to every /api/watchlist and /api/portfolio
  * response - the highest-stakes branch in the vertical, previously inline and untested.
  */
+import { formatCurrency } from '@/lib/format';
 import { DEFAULT_ALERTS, DEFAULT_STRATEGY, type AlertPreferences, type CapitalContext, type OperatorProfile, type StrategySelection } from '@/lib/onboarding';
 
 export type SaveOutcome = 'ok' | 'demo' | 'failed';
@@ -78,6 +79,32 @@ export function strategyAnswered(strategy: StrategySelection | undefined): boole
 }
 
 const MONEY_FIGURES = ['cashAvailable', 'monthlyContribution', 'maxPositionSizePct', 'defaultTradeAmount'] as const;
+export type MoneyFigure = (typeof MONEY_FIGURES)[number];
+
+/** A money answer as an account is sent it. A figure left out keeps the saved one, and null clears it. */
+export type CapitalToSave = Omit<CapitalContext, MoneyFigure> & { [Figure in MoneyFigure]?: number | null };
+
+/** The figures blanked on this visit: there when the question opened (`opened`), and empty now. */
+export function clearedFigures(opened: CapitalContext | undefined, now: CapitalContext | undefined): MoneyFigure[] {
+  return MONEY_FIGURES.filter((key) => given(opened?.[key]) && !given(now?.[key]));
+}
+
+const FIGURE_WORDS: Record<MoneyFigure, string> = {
+  cashAvailable: 'cash available',
+  monthlyContribution: 'the amount added each month',
+  maxPositionSizePct: 'maximum position size',
+  defaultTradeAmount: 'default trade amount',
+};
+
+/** What is said when blanked figures did not clear: each one, with the figure still saved ("cash available is still A$25,000"). */
+export function notCleared(figures: MoneyFigure[], saved: CapitalContext): string {
+  const said = figures.map((key) => {
+    const value = saved[key] ?? 0;
+    return `${FIGURE_WORDS[key]} is still ${key === 'maxPositionSizePct' ? `${value}%` : formatCurrency(value, saved.baseCurrency ?? '').replace(/\.00$/, '')}`;
+  });
+  const list = said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0];
+  return `That did not save, so ${list} - check your connection and try again.`;
+}
 
 /**
  * The money answers this run gave, and nothing else: a figure typed, an outcome chosen (or cleared), the

@@ -40,6 +40,8 @@ import {
   profileAnswered,
   shouldBlockCompletion,
   strategyAnswered,
+  clearedFigures,
+  notCleared,
 } from '@/lib/onboarding-save';
 import { merged, saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
 import { loadOnboardingSummary, markSetupAnswered, saveOnboardingSummary } from '@/lib/onboarding-summary';
@@ -671,7 +673,9 @@ export default function OnboardingPage() {
       toSave = { ...state, alerts: { ...state.alerts, pushEnabled: true } };
     }
     const kept: { word: string | null } = { word: null };
+    const cleared = beat === 'capital' ? clearedFigures(was?.capital, state.capital) : [];
     const failed = await saveOnboardingBeat(beat, toSave, {
+      cleared,
       onKeptAlertChoice: (status) => { kept.word = status; },
       localMode,
       demoTour,
@@ -680,6 +684,16 @@ export default function OnboardingPage() {
       openedAlerts: was?.alerts,
     });
     if (shouldBlockCompletion(failed)) {
+      // A blank box over a figure that is still saved would say it had gone, so that figure goes back in
+      // its box. Asked again first: an account clears its figures before it saves the currency.
+      const after = cleared.length > 0 ? (await loadSavedSetup(demoTour)).capital : null;
+      const still = after?.state === 'none' ? [] : cleared.filter((figure) => after?.state !== 'saved' || after.value[figure] != null);
+      if (was?.capital && still.length > 0) {
+        const back = Object.fromEntries(still.map((figure) => [figure, was.capital?.[figure]]));
+        setState((now) => now && { ...now, capital: { ...now.capital, ...back } });
+        setSaveError(notCleared(still, was.capital));
+        return;
+      }
       setSaveError(`We could not save ${failed.join(', ')}. Your entries are kept - check your connection and tap Continue to retry.`);
       return;
     }
