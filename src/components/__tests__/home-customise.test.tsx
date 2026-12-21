@@ -6,7 +6,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
-import { COMMAND_LAYOUT_KEY } from '@/lib/command-layout';
+import { COMMAND_LAYOUT_KEY, HOME_WIDGETS } from '@/lib/command-layout';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
@@ -36,10 +36,26 @@ describe('Customise Home', () => {
     fireEvent.click(screen.getByText('Customise'));
     const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
     expect(document.getElementById(dialog.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Customise Home');
-    expect(dialog.textContent).toContain('Saved on this device.');
+    expect(screen.getByText('Saved on this device')).toBeTruthy();
     expect([...dialog.querySelectorAll('[data-on-widget]')].map((row) => row.getAttribute('data-on-widget'))).toEqual(['markets-tape', 'book', 'watching']);
     expect(dialog.querySelector('[data-widget-group="markets"] [data-off-widget="au-tape"]')?.textContent).toContain('Australia tape');
     expect(dialog.querySelector('[data-widget-group="money"] [data-off-widget="goal-cockpit"]')?.textContent).toContain('Your goal and cash');
+  });
+
+  it('lists what can be added group by group in the drawn order, names only but for two', () => {
+    // Given in another order, as a page may: the list keeps its own.
+    render(<CommandLayout sections={Object.keys(HOME_WIDGETS).reverse().map((id) => ({ id, node: <p>{id}</p> }))} />);
+    fireEvent.click(screen.getByText('Customise'));
+    const names = (group: string) => [...document.querySelectorAll(`[data-widget-group="${group}"] [data-off-widget] > span:not([aria-hidden])`)].map((name) => name.textContent).filter(Boolean);
+    expect(names('markets')).toEqual([
+      'Australia tape', 'World marketsBy region', 'Evening briefing', "Today's market story", "Australia's economy", 'Countdown to big dates',
+      'Where government money went', 'Small companies with government backing', 'Themes running now', 'Daily brief',
+    ]);
+    expect(names('money')).toEqual(['Your goal and cash', 'Your holdings in depthTrend and spread', 'Names near your price levels', 'What to check next']);
+    expect(names('setups')).toEqual([
+      'Scores at a glance', 'Recent setup changes', 'Events that could move a name', 'Tip of the day', 'Practice trading', 'Finish setting up',
+      'Prime setups', 'Ask Lyra', 'Date and weather',
+    ]);
   });
 
   it('adds a widget at the foot, removes one, and saves both on the device', () => {

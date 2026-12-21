@@ -39,6 +39,16 @@ export function priceAsOf(stamp: string | null | undefined, symbol: string, now:
   return { label: `close, ${label}`, stale };
 }
 
+/** A scan's time on its exchange's own clock: "Fri 18 Dec, 15:32 New York". Null with no stamp. */
+export function scanTimeWords(stamp: string | null | undefined, symbol: string): string | null {
+  const at = stamp ? new Date(stamp) : null;
+  if (!at || !Number.isFinite(at.getTime())) return null;
+  const zone = zoneOf(symbol);
+  const day = new Intl.DateTimeFormat('en-AU', { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short' }).format(at).replace(',', '');
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false }).format(at);
+  return `${day}, ${time} ${placeOf(symbol)}`;
+}
+
 /** Reader clock for a current-session quote. Keep the exchange clock beside it so the session is clear. */
 export function watchPriceAsOf(stamp: string | null | undefined, symbol: string, readerZone: string, now: Date = new Date()): PriceAsOf | null {
   const market = priceAsOf(stamp, symbol, now);
@@ -115,3 +125,38 @@ export function sourceTimeWords(price: PriceStamp, now: Date = new Date()): stri
 
 /** The source line's words for prices that share one close. */
 export const lastCloseWords = (day: string) => `Prices at the last close, ${day}`;
+
+/** When a looked-up price is from, for a sentence about it. */
+export type QuoteWhen = { live: true } | { live: false; at: string };
+
+/** A price this fresh, from a session still open, is the price "now". Yahoo's own delay is under this. */
+const NOW_WINDOW_MS = 30 * 60_000;
+
+/**
+ * Whether a looked-up price may be called the price "now", and when it is from if not. "Now" needs a
+ * stamp from the exchange's open session in the last half hour. Anything else is named: "Friday's
+ * close" (a stamp at or after 4pm exchange time, or any earlier day), "the close on Fri 11 Dec" for one more than a trading day old, or "15:42 New York" for an
+ * older price in a session still open. A price with no stamp and no session day is never "now".
+ */
+export function quoteWhen(quote: { symbol: string; asOf?: string | null; sessionDate?: string | null }, now: Date = new Date()): QuoteWhen {
+  if (quote.sessionDate && /^\d{4}-\d{2}-\d{2}$/.test(quote.sessionDate)) return { live: false, at: `the close on ${dayInWords(quote.sessionDate)}` };
+  const read = priceAsOf(quote.asOf, quote.symbol, now);
+  if (!read) return { live: false, at: 'its last close' };
+  const at = new Date(quote.asOf!);
+  const zone = zoneOf(quote.symbol);
+  // A stamp at or after 4pm on the exchange's own clock is the day's closing price, not one still moving.
+  const atClose = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hour12: false }).format(at)) >= 16;
+  if (!read.label.startsWith('close, ') && !atClose) {
+    const age = now.getTime() - at.getTime();
+    return age >= 0 && age < NOW_WINDOW_MS && !read.stale ? { live: true } : { live: false, at: read.label };
+  }
+  if (read.stale && !read.label.startsWith('close, ')) return { live: false, at: read.label };
+  if (read.stale) return { live: false, at: `the close on ${read.label.slice('close, '.length)}` };
+  const weekday = new Intl.DateTimeFormat('en-AU', { timeZone: zone, weekday: 'long' }).format(at);
+  return { live: false, at: `${weekday}'s close` };
+}
+
+/** "NVDA is $127.53 now." or "NVDA was $141.22 at Friday's close.": the one sentence for a looked-up price. */
+export function quotedPriceLine(symbol: string, money: string, when: QuoteWhen): string {
+  return when.live ? `${symbol} is ${money} now.` : `${symbol} was ${money} at ${when.at}.`;
+}

@@ -34,13 +34,16 @@ describe('a wire with rows and a failed read', () => {
   ])('says %s could not be read', async (part, broken) => {
     await wire(broken);
     expect(screen.getByText(`Could not be read just now: ${part}. This list may be incomplete.`)).toBeTruthy();
-    expect(screen.getByText('Live')).toBeTruthy();
+    expect(screen.getByText('Headline')).toBeTruthy();
   });
 
   it('names the failed read on its own tab, which has no rows', async () => {
     await wire({ calendar: { unavailable: true } });
-    fireEvent.click(screen.getByRole('button', { name: 'Events' }));
-    expect(screen.getByText('Could not be read just now: the calendar. This list may be incomplete.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Events' }));
+    const failed = screen.getByRole('alert');
+    expect(failed.textContent).toContain('Events unavailable');
+    expect(failed.textContent!.replace(/\s+/g, ' ')).toContain('Lyra could not read the calendar. Signals and news are still shown under All.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.queryByText('Nothing of this kind on the wire.')).toBeNull();
   });
 
@@ -56,7 +59,7 @@ describe('a wire with rows and a failed read', () => {
 
   it('leaves the line off a tab the failed read does not feed', async () => {
     await wire({ calendar: { unavailable: true } });
-    fireEvent.click(screen.getByRole('button', { name: 'News' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'News' }));
     expect(screen.queryByText(/may be incomplete/)).toBeNull();
   });
 });

@@ -46,6 +46,12 @@ export function splitFactorSince(splits: ReadonlyArray<Split>, savedDay: string,
     .reduce((product, split) => product * split.factor, 1);
 }
 
+/** Whether a split since the save makes the two recorded prices disagree with the percent change shown. */
+export function splitSinceSaved(symbol: string, savedAt: string, splits: ReadonlyArray<Split> | null, closeAt?: string | null): boolean {
+  const savedDay = sessionDay(savedAt, symbol);
+  return splits !== null && savedDay !== null && splitFactorSince(splits, savedDay, sessionDay(closeAt, symbol)) !== 1;
+}
+
 /**
  * Percent change from the saved price to the close, with the saved price put into the close's
  * shares. Null when there is nothing to compare, the save stamp cannot be read, or the split history

@@ -4,9 +4,9 @@
  * checked items on the row's payload. The mapping itself is in briefing.ts (client-safe); this
  * file only does the read.
  *
- * Fallback contract (same as intelligence-live.ts): unconfigured, empty, or any error degrades to
- * `source: 'none'` and an empty list - the page says there is no briefing yet rather than showing a
- * sample dressed as tonight's research.
+ * Fallback contract: unconfigured, empty, or any error degrades to `source: 'none'` and an empty list,
+ * never a sample dressed as tonight's research. When either source did not answer, `failed` says so: with
+ * nothing found the page says it did not load, and with an edition found it says a newer one may be missing.
  */
 import { briefingFromRow, type Briefing, type BriefingRunRow } from '@/lib/briefing';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -16,6 +16,8 @@ export interface BriefingDataset {
   briefings: Briefing[];
   /** 'live' = rows from the worker; 'none' = nothing stored yet (or unreachable). */
   source: 'live' | 'none';
+  /** A source did not answer, so what was found may not be all there is, or the newest. */
+  failed?: boolean;
 }
 
 /**
@@ -24,15 +26,14 @@ export interface BriefingDataset {
  * that needs no database). A date with both keeps the paid one (it researched the web).
  */
 export async function getBriefings(limit = 7): Promise<BriefingDataset> {
-  const [paid, free] = await Promise.all([paidBriefings(limit), freeBriefings(limit)]);
+  // Either source failing leaves the other, and is said: the one that answered can hold only old editions.
+  const [paidRead, freeRead] = await Promise.allSettled([paidBriefingsOrThrow(limit), freeBriefingsOrThrow(limit)]);
+  const paid = paidRead.status === 'fulfilled' ? paidRead.value : [];
+  const free = freeRead.status === 'fulfilled' ? freeRead.value : [];
   const seen = new Set(paid.map((briefing) => briefing.date));
   const briefings = [...paid, ...free.filter((briefing) => !seen.has(briefing.date))].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, limit);
-  return { briefings, source: briefings.length > 0 ? 'live' : 'none' };
-}
-
-/** The free briefing's evenings from the updates store; an unconfigured or unreachable store is simply none. */
-async function freeBriefings(limit: number): Promise<Briefing[]> {
-  return freeBriefingsOrThrow(limit).catch(() => []);
+  const failed = paidRead.status === 'rejected' || freeRead.status === 'rejected';
+  return { briefings, source: briefings.length > 0 ? 'live' : 'none', failed };
 }
 
 /** The free briefing's evenings; an unconfigured store is none, and a store that does not answer throws. */
@@ -40,10 +41,6 @@ async function freeBriefingsOrThrow(limit: number): Promise<Briefing[]> {
   if (!updatesAvailable()) return [];
   const stored = await loadRecentBriefings(limit);
   return stored.map((entry) => briefingFromRow({ payload: entry.payload, finished_at: entry.publishedAt })).filter((briefing): briefing is Briefing => briefing !== null);
-}
-
-async function paidBriefings(limit: number): Promise<Briefing[]> {
-  return paidBriefingsOrThrow(limit).catch(() => []);
 }
 
 /** The paid briefing's rows; no database is none, and a read that fails throws. */

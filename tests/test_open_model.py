@@ -144,8 +144,21 @@ def test_a_reasoning_field_the_endpoint_refuses_is_dropped_and_the_request_asked
     # A 400 that is not about the extras is not retried forever.
     post = Recorder(FakeResponse(status=400), FakeResponse(status=400))
     assert _call("groq:openai/gpt-oss-120b", post).reason == "api_400" and len(post.calls) == 2
+    # Nor is one asked again when there was no extra to drop.
     post = Recorder(FakeResponse(status=400))
-    assert _call("cloudflare:@cf/google/gemma-4-26b-a4b-it", post).reason == "api_400" and len(post.calls) == 1
+    assert _call("cloudflare:@cf/example/no-extras", post).reason == "api_400" and len(post.calls) == 1
+
+
+def test_cloudflare_models_that_think_by_default_are_told_not_to():
+    """Left to think, both spend the whole budget on it and answer nothing (measured 2026-12-21)."""
+    for model in ("@cf/google/gemma-4-26b-a4b-it", "@cf/zai-org/glm-4.7-flash"):
+        post = Recorder(FakeResponse(payload=chat("ok")))
+        assert _call(f"cloudflare:{model}", post).ok
+        assert post.calls[0]["json"]["chat_template_kwargs"] == {"enable_thinking": False}
+    # The copy on the runner has its thinking set where its server is started, not in the request.
+    post = Recorder(FakeResponse(payload=chat("ok")))
+    _call("local:gemma-4-12b-qat", post)
+    assert "chat_template_kwargs" not in post.calls[0]["json"]
 
 
 def test_a_refused_answer_is_not_asked_for_twice():

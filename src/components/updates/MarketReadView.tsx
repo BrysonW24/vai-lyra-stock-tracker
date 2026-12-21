@@ -124,11 +124,13 @@ export function MarketReadView({ read, available, failed, solo, view, computedAt
               <p>This copy works the figures out itself from Yahoo Finance daily prices.</p>
               <p>No model writes commentary here.</p>
             </>
+          ) : read && writerLabel(read) ? (
+            // Who wrote this one, and that its figures were checked.
+            <p>{writerLabel(read)}</p>
           ) : (
             <>
               <p>An open-source model writes the commentary.</p>
               <p>Lyra checks its figures against the engine before publication.</p>
-              {read && writerLabel(read) && <p>{writerLabel(read)}</p>}
             </>
           )}
           {read && <p>{solo ? 'Prices worked out ' : 'Read published '}<LocalTime iso={read.publishedAt} />.</p>}

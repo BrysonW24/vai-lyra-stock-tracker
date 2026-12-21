@@ -1,0 +1,5 @@
+{
+  "title": "Groundwork: trimming old signal notes",
+  "highlights": ["A nightly step that can empty the written reasons on old signals to save database space. It is switched off."],
+  "bump": "patch"
+}

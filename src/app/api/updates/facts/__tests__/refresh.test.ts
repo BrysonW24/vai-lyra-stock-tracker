@@ -11,6 +11,7 @@ import { signatureHeader, SIGNATURE_HEADER } from '@/lib/updates/publish-auth';
 const state = vi.hoisted(() => ({
   computed: null as unknown,
   computes: 0,
+  markFails: 0,
   keys: new Map<string, unknown>(),
 }));
 
@@ -37,7 +38,10 @@ vi.mock('@/lib/updates/store', async () => {
     loadRead: load('read'),
     saveRead: save('read'),
     loadRefreshed: load('done'),
-    markRefreshed: async (session: string) => void state.keys.set(`done:${session}`, true),
+    markRefreshed: async (session: string) => {
+      if (state.markFails-- > 0) throw new Error('store down');
+      state.keys.set(`done:${session}`, true);
+    },
   };
 });
 
@@ -76,6 +80,7 @@ beforeEach(() => {
   vi.stubEnv('UPDATES_PUBLISH_SECRET', SECRET);
   state.keys.clear();
   state.computes = 0;
+  state.markFails = 0;
   state.keys.set(`facts:${SESSION}`, facts(75, 0.999, 'a'));
   state.keys.set(`read:${SESSION}`, { kind: 'market_read', session: SESSION, factsHash: 'a'.repeat(64), publishedAt: FIRST, figures: [], prose: null, proseNote: null, writer: null });
   state.computed = { ok: true, facts: facts(80, 1.008, 'b') };
@@ -103,6 +108,17 @@ describe('the one rewrite from the final volume', () => {
     expect(await ask()).not.toHaveProperty('refresh');
     expect(await publish('b'.repeat(64))).toMatchObject({ already: true });
     expect([read(), state.computes]).toEqual([after, 1]);
+  });
+
+  it('does not write the read a second time when only the done mark failed', async () => {
+    state.markFails = 1;
+    expect(await publish((await ask()).hash)).toMatchObject({ ok: false });
+    const after = read();
+    expect(after.updatedAt).toBe('2026-12-19T09:05:00.000Z');
+    vi.setSystemTime(new Date('2026-12-19T15:05:00Z'));
+    expect(await ask()).not.toHaveProperty('refresh');
+    expect(state.keys.get(`done:${SESSION}`)).toBe(true);
+    expect(read()).toEqual(after);
   });
 
   it('does nothing when the hash has not changed, and does not look again', async () => {

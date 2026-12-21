@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { BarChart3, History } from 'lucide-react';
-import { Action, HeadlineFigure, KeyValueLine, ListCard, Tag } from '@/components/ScreenKit';
+import { BarChart3, Bot, History, Plus } from 'lucide-react';
+import { Action, EmptyState, HeadlineFigure, ICON, KeyValueLine, ListCard } from '@/components/ScreenKit';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
 import { MIN_SAMPLE_FOR_CONFIDENCE } from '@/lib/track-record';
@@ -27,29 +27,36 @@ export function signedMoney(value: number, digits = 0): string {
 
 export const cashText = (amount: number) => '$' + amount.toLocaleString('en-US', { maximumFractionDigits: 0 });
 
+/** True once the account has an open position or a closed trade: until then the page is its empty state. */
+export const hasPaperTrades = (account: Account | null) => !!account && (account.openPositions > 0 || account.closedTrades > 0);
+
 export function PaperAccountPanel({ account, closing, loading, onClosePosition, onPropose, children }: PaperAccountPanelProps) {
   const [confirm, setConfirm] = useState<string | null>(null);
-  const hasTrades = !!account && (account.openPositions > 0 || account.closedTrades > 0);
+  const hasTrades = hasPaperTrades(account);
   const missing = account?.positions.some(p => p.priceMissing);
   const gain = account ? account.equity - account.startingEquity : 0;
   const pct = account && account.startingEquity > 0 ? ` (${gain > 0 ? '+' : ''}${(gain / account.startingEquity * 100).toFixed(1)}%)` : '';
+  const propose = <Action wide onClick={onPropose}><Plus aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />Propose a paper trade</Action>;
   return <>
-    <section className="terminal-panel space-y-3 rounded-panel p-4">
-      {/* Every figure here is practice money; the tag says so beside the first one. While the account
-          is read there is no figure yet: three dots, never a dash that could read as a value. */}
+    {/* As drawn, the figure sits on the page and not in a card. The page's title says it is practice
+        money. While the account is read there is no figure yet: three dots, never a dash that could
+        read as a value. */}
+    <div className="px-1">
       <HeadlineFigure label="Paper account" value={account ? cashText(account.equity) : '...'}
-        tags={account ? <Tag>Practice</Tag> : undefined}
         note={!account ? loading ? 'Reading your practice account…' : 'Could not read the practice account. Retrying…'
           : missing ? 'A price is missing. That position is valued at entry.' : hasTrades ? undefined : 'Fake money to practise with.'}
         tone={gain < 0 ? 'down' : gain > 0 ? 'up' : 'flat'}
         change={hasTrades && !missing ? `${signedMoney(gain)}${pct} since you started` : undefined} />
-      {account && !hasTrades && <p className="text-sub text-ink-2"><strong className="block text-body text-ink">No paper trades yet.</strong>Propose one and approve it yourself.</p>}
-      <Action block onClick={onPropose}>Propose a paper trade</Action>
-      {account && hasTrades && <dl className="grid grid-cols-3 gap-1 border-t border-line pt-3">
-        {[['Cash free',cashText(account.equity-account.marketValue)],['In positions',cashText(account.marketValue)],['Open',account.openPositions]].map(([key,value]) =>
-          <div key={key}><dt className="text-xs text-ink-3">{key}</dt><dd className="break-words text-body font-semibold tabular-nums">{value}</dd></div>)}
-      </dl>}
-    </section>
+    </div>
+    {account && !hasTrades ? (
+      <section className="terminal-panel rounded-panel">
+        <EmptyState icon={Bot} group="practice" line="No paper trades yet." second="Propose one and approve it yourself." action={propose} />
+      </section>
+    ) : propose}
+    {account && hasTrades && <dl className="terminal-panel grid grid-cols-3 gap-1 rounded-panel p-4">
+      {[['Cash free',cashText(account.equity-account.marketValue)],['In positions',cashText(account.marketValue)],['Open',account.openPositions]].map(([key,value]) =>
+        <div key={key}><dt className="text-xs text-ink-3">{key}</dt><dd className="break-words text-body font-semibold tabular-nums">{value}</dd></div>)}
+    </dl>}
     {account && account.positions.length > 0 && <ListCard title="Open positions">
       {account.positions.map(p => <li key={p.symbol} className="border-b border-line last:border-0">
         <details>
@@ -70,8 +77,9 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
         </details>
       </li>)}
     </ListCard>}
-    <ListCard label="Practice details">
-      {account && hasTrades && <>
+    {/* Drawn only once there are trades: before that there is nothing to chart, close or alert on. */}
+    {account && hasTrades && <ListCard label="Practice details">
+      <>
         <OpeningRow name="Account over time" icon={BarChart3} group="practice">
           <p>{account.fillCount} fills · {account.dataSource === 'persisted' ? 'Saved' : 'Session only'}</p>
           <KeyValueLine label="Invested" value={cashText(account.totalInvested)} />
@@ -91,8 +99,8 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
             <KeyValueLine label="Expectancy" value={signedMoney(account.expectancy, 2)} />
           </>}
         </OpeningRow>
-      </>}
+      </>
       {children}
-    </ListCard>
+    </ListCard>}
   </>;
 }
