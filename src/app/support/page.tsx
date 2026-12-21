@@ -5,40 +5,25 @@ import { ChevronRight, Clock, Cpu, Mail, Plus, Search } from 'lucide-react';
 import { Action, BrandBar, ICON, ListCard, PlainRow } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { BRAND_NAME } from '@/lib/brand';
-import { TAP_INLINE } from '@/lib/tap';
+import { ARROW, ROW, SUPPORT_EMAIL } from './rows';
+import { YourDataCard } from './YourDataCard';
 
 export const metadata: Metadata = {
   title: 'Support',
   description: `Get help with ${BRAND_NAME}, report a problem, or request account deletion.`,
 };
 
-const SUPPORT_EMAIL = 'support@vivacityai.com.au';
-
-const LINK = `text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`;
-
-// support.html's rows: 52px at every width (so past 44 on touch too), the name 16px semibold, the arrow
-// muted. No touch class: one could only lower the row (ruling 21 Dec, as the legal pages' rows).
-const ROW = 'flex min-h-[52px] items-center justify-between gap-3 text-[16px] font-semibold leading-6 text-ink';
-const ARROW = 'shrink-0 text-ink-3';
-
 /**
  * A row that opens in place, as the kit's OpeningRow draws it with chevron="right" (the arrow turns down
  * while open). It is the page's own because it takes a name: rows with one name open one at a time, as
  * support.html's note asks ("four rows that open one at a time"). Swap to OpeningRow once it takes one.
  */
-function Opens({ name, second, group, children }: { name: string; second?: string; group?: string; children: ReactNode }) {
+function Opens({ name, group, children }: { name: string; group?: string; children: ReactNode }) {
   return (
     <li className="border-b border-line last:border-b-0">
       <details name={group} className="group/open">
         <summary className={`${ROW} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
-          {second ? (
-            <span className="min-w-0 py-2">
-              <span className="block">{name}</span>
-              <span className="block text-xs font-normal leading-normal text-ink-3 group-open/open:hidden">{second}</span>
-            </span>
-          ) : (
-            <span className="min-w-0">{name}</span>
-          )}
+          <span className="min-w-0">{name}</span>
           <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`${ARROW} transition-transform group-open/open:rotate-90`} />
         </summary>
         <p className="pb-3 text-sub leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{children}</p>
@@ -64,8 +49,8 @@ function Goes({ href, name }: { href: string; name: string }) {
  * Required by App Store Connect: every submission must carry a support URL, and a reviewer
  * opens it. This route did not exist until 2026-07-20 - /support returned a 307 to /welcome,
  * byte-identical to a nonsense path, so a status-code check reported it healthy while there
- * was nothing there. It stays public, and asking for account deletion stays one tap away
- * without signing in ("Delete your data").
+ * was nothing there. It stays public, and asking for account deletion stays reachable without
+ * signing in: the page is built signed out, with the "Signed out?" notice (YourDataCard).
  */
 export default function SupportPage() {
   return (
@@ -116,29 +101,12 @@ export default function SupportPage() {
           </Opens>
         </ListCard>
 
-        <ListCard label="Your data and the legal pages">
-          {/* Every word the old "Deleting your data" card said, one tap deeper, with the in-app delete first. */}
-          <Opens name="Delete your data" second="Account, Data and privacy">
-            <span className="block">
-              Signed in, you can delete it yourself in{' '}
-              <Link href="/account/data" className={LINK}>Account, Data and privacy</Link>.
-            </span>
-            <span className="block">
-              If you have an account, email{' '}
-              <a href={`mailto:${SUPPORT_EMAIL}`} className={LINK}>{SUPPORT_EMAIL}</a>{' '}
-              from your registered address and we will delete it and confirm when it is done.
-            </span>
-            <span className="block">If you have not created an account, your data is saved on your device.</span>
-            <span className="block">Removing the app removes it.</span>
-            <span className="block">Some of it is sent to our server while you use the app, such as a ticker to price it.</span>
-            <span className="block">
-              The <Link href="/privacy" className={LINK}>privacy policy</Link> says what is sent and when.
-            </span>
-          </Opens>
+        {/* Delete your data switches by session; signed out, every word of the deletion card follows it. */}
+        <YourDataCard>
           <Goes href="/privacy" name="Privacy policy" />
           <Goes href="/terms" name="Terms of service" />
           <Goes href="/disclaimer" name="Disclaimer" />
-        </ListCard>
+        </YourDataCard>
       </div>
     </main>
   );

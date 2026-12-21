@@ -31,10 +31,12 @@ export interface CompanyReading {
   readAt: string;
   /** Null when SEC has no recent US-dollar annual figures for the name. */
   figures: AnnualFigures | null;
+  /** SEC's company number, for the filing list. Readings cached before 21 Dec 2026 have none. */
+  cik?: number;
 }
 
 export type FundamentalsRow =
-  | { symbol: string; name: string; state: 'ok'; readAt: string; figures: AnnualFigures }
+  | { symbol: string; name: string; state: 'ok'; readAt: string; figures: AnnualFigures; cik?: number }
   | { symbol: string; name: string; state: 'none' | 'pending' | 'failed' };
 
 export interface FundamentalsBoard {
@@ -124,7 +126,7 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
           const res = await get(FACTS_URL(cik));
           // 404: SEC holds no company facts for this filer.
           if (res.status === 404) kept[symbol] = { readAt, figures: null };
-          else if (res.ok) kept[symbol] = { readAt, figures: parseCompanyFacts((await res.json()) as CompanyFacts, nowMs) };
+          else if (res.ok) kept[symbol] = { readAt, cik, figures: parseCompanyFacts((await res.json()) as CompanyFacts, nowMs) };
           else failed.add(symbol);
         } catch (error) {
           if (error instanceof Refused) refused = true;
@@ -140,9 +142,10 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
     await cacheSet(CACHE_KEY, kept, KEEP_SECONDS);
   }
 
+  const numbers = await cacheGet<Record<string, number>>(TICKERS_KEY);
   const rows = SCANNED_NAMES.map(([symbol, name]): FundamentalsRow => {
     const reading = kept[symbol];
-    if (reading?.figures) return { symbol, name, state: 'ok', readAt: reading.readAt, figures: reading.figures };
+    if (reading?.figures) return { symbol, name, state: 'ok', readAt: reading.readAt, figures: reading.figures, cik: reading.cik ?? numbers?.[symbol] };
     if (reading) return { symbol, name, state: 'none' };
     return { symbol, name, state: failed.has(symbol) ? 'failed' : 'pending' };
   });

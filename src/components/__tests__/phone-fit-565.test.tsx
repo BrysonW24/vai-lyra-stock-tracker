@@ -58,8 +58,8 @@ describe('tile labels on a phone', () => {
   it('Simulation Lab: no label or figure is cut, and sizing is two across under 400px', () => {
     const { container } = render(<SimulationLab portfolio={[]} signals={[]} />);
     for (const [label, value] of [
-      ['Trade amount (USD)', '1000'], ['Entry price (USD)', '50'],
-      ['Stop loss (%)', '10'], ['Target profit (%)', '20'],
+      ['Trade amount', '1000'], ['Entry price', '50'],
+      ['Stop loss %', '10'], ['Target %', '20'],
     ]) {
       const input = screen.getByLabelText(label);
       fireEvent.change(input, { target: { value } });
@@ -87,6 +87,7 @@ describe('tile labels on a phone', () => {
 describe('44px targets on a phone', () => {
   // explore-comparison.html (17 Dec): the chips and metric buttons became name rows and a sortable table.
   it('Comparison: Use my portfolio, the Add and Remove words and the sortable figures', () => {
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify(demoDashboardData.signals.slice(0, 2).map((s) => ({ symbol: s.symbol, quantity: 1, averageBuyPrice: 10 }))));
     const { container } = render(<ComparisonLab data={demoDashboardData} />);
     fireEvent.change(screen.getByLabelText('Add a name'), { target: { value: 'A' } });
     expect(container.querySelectorAll('button').length).toBeGreaterThan(4);
