@@ -1,0 +1,7 @@
+{
+  "title": "Saved never calls an old price Now",
+  "highlights": [
+    "On Saved, a name whose scan has stopped now shows the day of its last close, such as Fri 4 Dec close, in place of Now.",
+    "A price from a session still open shows its own time."
+  ]
+}
