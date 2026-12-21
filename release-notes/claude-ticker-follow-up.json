@@ -1,9 +1,0 @@
-{
-  "title": "News stories open inside Lyra, and More about matches its design",
-  "highlights": [
-    "A news story on a stock's page now opens inside Lyra, with its summary, the other names in it and the link to the article. Back returns you to the stock.",
-    "More about a stock has the same simple heading as the rest of the app, and its Save and Share buttons look like every other button. A saved stock's button turns blue.",
-    "When a stock has more insider filings than Lyra read, its insider trades line now says more were not read. It shows from the next nightly read.",
-    "For a stock Lyra does not score, the names it does score are now a short row of buttons you can tap."
-  ]
-}
