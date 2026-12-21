@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowUpRight, ChevronRight, Search, User, type LucideIcon } from 'lucide-react';
 import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
-import { RowOpener } from '@/components/ScreenKitOpen';
+import { RowButton, RowOpener } from '@/components/ScreenKitOpen';
 import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
 
@@ -484,9 +484,11 @@ export function KeyValueLine({ label, value }: { label: string; value: string })
 /**
  * The opened area's actions on one line, 20px apart, as the renders draw Add plan, Edit and Remove.
  * The render draws each 28px high; each keeps a 44px target, with 8px of it reaching past the line.
+ * When they wrap, 16px between the lines keeps those targets apart: without it a tap low on Open
+ * landed on the Remove under it (tests/e2e/row-actions-wrap.e2e.ts).
  */
 export function RowActions({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-x-[20px] [&>*]:-my-[8px]">{children}</div>;
+  return <div className="flex flex-wrap items-center gap-x-[20px] gap-y-[16px] [&>*]:-my-[8px]">{children}</div>;
 }
 
 /** The renders' bell, drawn as they draw it: filled when on, and the clapper stays a line. */
@@ -623,14 +625,16 @@ type TickerRowProps = TickerRowBase &
          * The row opens its own view on a tap (a sheet or a panel with why it scored), as the Discover
          * renders draw an opened name: the whole row is one button, the ticker is not a separate link and
          * nothing opens in place. Nothing is fetched ahead of the tap, where a link would prefetch, so
-         * it suits a list of the reader's own names. Not with `href`, `opened` or `bell`.
+         * it suits a list of the reader's own names. Not with `href` or `opened`.
          */
         onOpen: () => void;
+        /** The alert bell at the head's right edge, with its own tap: the rest of the row still opens. */
+        bell?: ReactNode;
+        /** With `bell`, names the row's button for a screen reader. Defaults to "SYMBOL details". */
+        openLabel?: string;
         href?: never;
         prefetch?: never;
-        bell?: never;
         opened?: never;
-        openLabel?: never;
       }
   );
 
@@ -711,6 +715,8 @@ export function TickerRow({
           <RowOpener label={openLabel ?? `${symbol} details`} className="col-span-full row-start-4 min-w-0">
             {opened}
           </RowOpener>
+        ) : onOpen ? (
+          <RowButton label={openLabel ?? `${symbol} details`} onClick={onOpen} />
         ) : null}
       </li>
     );

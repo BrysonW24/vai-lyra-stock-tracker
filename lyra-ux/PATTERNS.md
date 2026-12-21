@@ -48,7 +48,8 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 - `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
   `onOpen` makes the whole row one button that opens the name's own view (a sheet or a panel), as
   Discover draws an opened name on /radar and /emerging-winners: no link, nothing opened in place,
-  nothing fetched ahead of the tap. Not with `href`, `opened` or `bell`. A holding opens as
+  nothing fetched ahead of the tap. Not with `href` or `opened`. With `bell`, the bell keeps its own tap
+  and the rest of the row opens. A holding opens as
   portfolio-holding.html draws it: on a phone it takes the list's place, with `BackRow` ("Portfolio")
   to go back; on a laptop it opens in place under its row (`opened`). The types forbid `onOpen` and
   `opened` on one row, so a screen that does either by width chooses in code which one to pass (a
@@ -90,7 +91,8 @@ Controls and page furniture (`src/components/ScreenKitForms.tsx`):
   `LinkChips`: chips that each open a page, in the unpressed chip look, none pressed (More about's
   "Names Lyra scores now"). A chip, a link chip and a pressed toggle share `kitChipClass` and
   `kitChipOnClass`; the muted `Tag` stays a small status at 12px that offers no tap.
-- `OpeningRow` (in a `ul`): a row that opens to show one or two lines.
+- `OpeningRow` (in a `ul`): a row that opens to show one or two lines. `value` stands in for the chevron,
+  muted at 14px (a holding's Dividends, "$0.80 a year").
 - `Sheet`: a panel from the bottom on a phone, centred on a wide screen.
 - `ConfirmSheet`: asking before something is removed for good.
 
@@ -210,7 +212,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   A score chip is drawn top right but read after the second line and the level. The `below` slot
   brings its own space: `LevelBar short` has the render's 10px, a tag line under a holding `mt-[6px]`.
   Fill the opened box with `KeyValueLine` (label muted, value bold), a line of words and `RowActions`
-  (`TextAction`s 20px apart, drawn 28px high with 44px targets). Remove is `danger`, in
+  (`TextAction`s 20px apart, drawn 28px high with 44px targets; lines that wrap stand 16px apart, so
+  no two targets overlap). Remove is `danger`, in
   `negative-soft`: the drawn `#dc2626` is 4.4:1 on the ground colour at 14px.
 - The alert bell opens the screen's alert sheet, so it is a button with `aria-haspopup="dialog"` and a
   label that carries the state ("Alerts on for NVDA"): filled blue when on, a grey outline when off,
