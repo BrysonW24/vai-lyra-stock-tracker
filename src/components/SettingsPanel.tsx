@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { KeyRound, Search, X } from 'lucide-react';
+import { Check, KeyRound, Search, X } from 'lucide-react';
 import type { DashboardData, TickerSetting } from '@/types/scanner';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -75,6 +75,13 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
           </p>
         </div>
       </aside>
+
+      {/* Solo's foot comes last on a phone, under both columns. */}
+      {solo && (
+        <div className="lg:col-span-2">
+          <SourceLine words="Solo scores the names it has daily prices for." />
+        </div>
+      )}
     </section>
   );
 }
@@ -120,8 +127,9 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
 
   const inWord = solo ? 'Scored' : 'Scanned';
   const sortOptions = SORTS.filter((item) => manySectors || !item.value.startsWith('sector:'));
-  // The button says what the list is sorted by in a word: "Ticker" from "Ticker, A to Z".
-  const sortWord = sort ? (SORTS.find((item) => item.value === sortId)?.label.split(',')[0] ?? 'default') : 'default';
+  // The button says the whole choice, so A to Z and Z to A read differently: "company, Z to A".
+  const chosen = sort ? SORTS.find((item) => item.value === sortId)?.label : undefined;
+  const sortWord = chosen ? chosen.charAt(0).toLowerCase() + chosen.slice(1) : 'default';
 
   return (
     <div className="space-y-3">
@@ -136,11 +144,12 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
         {solo ? (
           outside > 0 && <p className="mt-2 text-xs leading-5 text-ink-3" data-scan-summary>{`${outside} more listed, not scored`}</p>
         ) : (
-          <p className="mt-2 text-xs leading-5 text-ink-3" data-scan-summary>
-            Lyra scans {enabled} {enabled === 1 ? 'name' : 'names'}
-            {paused > 0 ? `, and ${paused} ${paused === 1 ? 'is' : 'are'} paused.` : '.'}
-            {unscanned > 0 && ` ${unscanned} other ${unscanned === 1 ? 'name is' : 'names are'} on file but not scanned.`}
-          </p>
+          // The figure above says the count; this says only what it does not.
+          (paused > 0 || unscanned > 0) && (
+            <p className="mt-2 text-xs leading-5 text-ink-3" data-scan-summary>
+              {[paused > 0 ? `${paused} paused` : '', unscanned > 0 ? `${unscanned} on file, not scanned` : ''].filter(Boolean).join(' · ')}
+            </p>
+          )
         )}
         {!solo && coverage && <p className="mt-1 text-xs leading-5 text-ink-3" data-scan-scored>{coverage}</p>}
       </section>
@@ -172,7 +181,7 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
       )}
 
       <div>
-        <Action quiet onClick={() => setSortOpen(true)}>{`Sort: ${sortWord.toLowerCase()}`}</Action>
+        <Action quiet onClick={() => setSortOpen(true)}>{`Sort: ${sortWord}`}</Action>
       </div>
       <Sheet open={sortOpen} title="Sort" onClose={() => setSortOpen(false)}>
         <ul>
@@ -185,6 +194,7 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
                 className={`flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-body ${item.value === sortId ? 'font-semibold text-blue-info' : 'text-ink'}`}
               >
                 {item.label}
+                {item.value === sortId ? <Check aria-hidden size={18} strokeWidth={2.5} className="shrink-0 text-blue-info" /> : null}
               </button>
             </li>
           ))}
@@ -205,7 +215,7 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
                   <TickerLogo symbol={ticker.symbol} companyName={ticker.companyName} size={32} />
                   <span className="min-w-0 flex-1">
                     <span className="block text-body font-semibold text-ink">{ticker.symbol}</span>
-                    <span className="block truncate text-xs text-ink-3">{ticker.companyName}</span>
+                    <span className="block text-xs text-ink-3 [overflow-wrap:anywhere]">{ticker.companyName}</span>
                     {facts.length > 0 && <span className="block text-xs text-ink-3 [overflow-wrap:anywhere]">{facts.join(' · ')}</span>}
                   </span>
                   <span className={`shrink-0 text-sub ${isIn(ticker) ? 'text-positive' : 'text-ink-3'}`} data-status>{state}</span>
@@ -216,7 +226,6 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
         </section>
       )}
       {!needle && !openAll && shown.length > FIRST && <Action quiet wide onClick={() => setOpenAll(true)}>{`Show all ${shown.length}`}</Action>}
-      {solo && <SourceLine words="Solo scores the names it has daily prices for." />}
     </div>
   );
 }

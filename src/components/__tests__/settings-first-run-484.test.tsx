@@ -60,6 +60,16 @@ describe('/settings on Solo', () => {
     expect(symbols()).toEqual([...scored].sort((a, b) => a.companyName.localeCompare(b.companyName, undefined, { numeric: true })).map((ticker) => ticker.symbol));
   });
 
+  it('says the whole sort choice, both directions, and cuts off no name', () => {
+    const { container } = render(<SettingsPanel data={data} />);
+    for (const direction of ['A to Z', 'Z to A']) {
+      fireEvent.click(screen.getByRole('button', { name: /^Sort:/ }));
+      fireEvent.click(screen.getByRole('button', { name: `Company, ${direction}` }));
+      expect(screen.getByRole('button', { name: `Sort: company, ${direction}` })).toBeTruthy();
+    }
+    for (const row of rowsOf(container)) expect(row.querySelector('.truncate')).toBeNull();
+  });
+
   it('finds a name by symbol or company, across the names not scored too', () => {
     const { container } = render(<SettingsPanel data={data} />);
     const other = data.tickers.find((ticker) => !scoredSymbols(data).has(ticker.symbol))!;
