@@ -133,9 +133,9 @@ describe('the latest briefing for Home', () => {
 });
 
 describe('getBriefings, which the briefing and Updates pages read', () => {
-  it('still reads a failed source as none, as before', async () => {
+  it('still reads a failed source as none, and says it could not look', async () => {
     state.paidError = { message: 'down' };
     state.storeThrows = true;
-    expect(await getBriefings(1)).toEqual({ briefings: [], source: 'none' });
+    expect(await getBriefings(1)).toEqual({ briefings: [], source: 'none', failed: true });
   });
 });

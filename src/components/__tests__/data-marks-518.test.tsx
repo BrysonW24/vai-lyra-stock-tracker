@@ -79,17 +79,16 @@ describe('one mark each for Example, Sample and Stale (D2)', () => {
 
 describe('the live wire never mixes sample and live rows (D3)', () => {
   it('leaves the sample rows off while a live row is there, and says so', () => {
-    const { container } = render(<LiveWire items={[row('live', false), row('s1', true), row('s2', true)]} intelligenceIsSample={false} />);
+    const { container } = render(<LiveWire items={[row('live', false), row('s1', true), row('s2', true)]} />);
     expect(screen.getByText('Headline live')).toBeTruthy();
     expect(screen.queryByText('Headline s1')).toBeNull();
     expect(screen.queryByText('Headline s2')).toBeNull();
     expect(marksIn(container)).toHaveLength(0);
-    expect(screen.getByText('Live')).toBeTruthy();
     expect(container.textContent).toContain('2 sample rows are left off, so sample and live rows are never mixed in one list.');
   });
 
   it('shows an all-sample wire under one Sample mark', () => {
-    const { container } = render(<LiveWire items={[row('s1', true), row('s2', true)]} intelligenceIsSample={false} />);
+    const { container } = render(<LiveWire items={[row('s1', true), row('s2', true)]} />);
     expect(screen.getByText('Headline s1')).toBeTruthy();
     expect(expectOneShape(container)).toEqual(['sample']);
     expect(container.textContent).not.toContain('left off');

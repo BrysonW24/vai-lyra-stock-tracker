@@ -1,4 +1,6 @@
 import { LocalTime } from '@/components/LocalTime';
+import { ListCard, PlainRow } from '@/components/ScreenKit';
+import { OpeningRow } from '@/components/ScreenKitForms';
 import { SourceLink } from '@/components/SourceLink';
 import contract from '../../../contracts/market-events.json';
 import type { MarketEvent, readMarketEvents } from './market-events';
@@ -26,34 +28,40 @@ function eventTitle(event: MarketEvent): string {
   return move === null ? subject : `${subject} ${signedMove.format(move)}%`;
 }
 
+/** What stands in the row when there is nothing to open: a failed read is said here, never behind a tap. */
+const NOTHING = {
+  unconfigured: 'The market event source is unavailable in this mode.',
+  unavailable: 'Market events could not be loaded. Try reloading.',
+  empty: 'No market events have been recorded.',
+};
+
+/** Not in explore-wire.html: index, theme and drawdown moves with where each was read, one tap deeper. */
 export function MarketEvents({ read }: { read: Awaited<ReturnType<typeof readMarketEvents>> }) {
+  const events = read.status === 'available' ? read.events : [];
   return (
-    <section aria-labelledby="wire-market-events" className="terminal-panel rounded-panel p-4">
-      <h2 id="wire-market-events" className="text-sm font-semibold text-ink">Latest market events</h2>
-      {read.status === 'unconfigured' && <p className="mt-2 text-xs text-ink-3">The market event source is unavailable in this mode.</p>}
-      {read.status === 'unavailable' && <p className="mt-2 text-xs text-ink-3">Market events could not be loaded. Try reloading.</p>}
-      {read.status === 'available' && (
-        read.events.length === 0
-          ? <p className="mt-2 text-xs text-ink-3">No market events have been recorded.</p>
-          : (
-            <ul className="mt-2 divide-y divide-line">
-              {read.events.map((event) => (
-                <li key={event.id} className="space-y-1 break-words py-2">
-                  <p className="text-sm font-medium text-ink">{eventTitle(event)}</p>
-                  <p className="text-xs text-ink-3">
-                    {event.kind === 'scheduled' ? 'Scheduled for' : 'Trading session'}{' '}
-                    <time dateTime={event.session_date}>{sessionDate.format(new Date(event.session_date))}</time>
-                    {' · '}Detected <LocalTime iso={event.detected_at} />
-                  </p>
-                  {event.source_name
-                    ? <SourceLink name={event.source_name} href={event.source_url} readAt={event.read_at} className="max-w-full flex-wrap !text-xs" />
-                    : <p className="text-xs text-ink-3">Source not recorded.{event.read_at && <> Read <LocalTime iso={event.read_at} />.</>}</p>}
-                  {!event.read_at && <p className="text-xs text-ink-3">Source read time not recorded.</p>}
-                </li>
-              ))}
-            </ul>
-          )
+    <ListCard label="Latest market events">
+      {events.length === 0 ? (
+        <PlainRow tall name="Latest market events" second={NOTHING[read.status === 'available' ? 'empty' : read.status]} />
+      ) : (
+        <OpeningRow name="Latest market events" second={`${events.length} recorded, newest ${sessionDate.format(new Date(events[0]!.session_date))}`}>
+          <ul className="divide-y divide-line">
+            {events.map((event) => (
+              <li key={event.id} className="space-y-1 break-words py-2">
+                <p className="text-sm font-medium text-ink">{eventTitle(event)}</p>
+                <p className="text-xs text-ink-3">
+                  {event.kind === 'scheduled' ? 'Scheduled for' : 'Trading session'}{' '}
+                  <time dateTime={event.session_date}>{sessionDate.format(new Date(event.session_date))}</time>
+                  {' · '}Detected <LocalTime iso={event.detected_at} />
+                </p>
+                {event.source_name
+                  ? <SourceLink name={event.source_name} href={event.source_url} readAt={event.read_at} className="max-w-full flex-wrap !text-xs" />
+                  : <p className="text-xs text-ink-3">Source not recorded.{event.read_at && <> Read <LocalTime iso={event.read_at} />.</>}</p>}
+                {!event.read_at && <p className="text-xs text-ink-3">Source read time not recorded.</p>}
+              </li>
+            ))}
+          </ul>
+        </OpeningRow>
       )}
-    </section>
+    </ListCard>
   );
 }
