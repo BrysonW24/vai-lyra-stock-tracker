@@ -340,6 +340,18 @@ counts them, with its own shrinking list (`tests/builder-talk.json`).
 - **Empty/insufficient states**: say "not enough evidence" / "no data yet" in `text-ink-3` -
   never a fake number, never a bare blank. Loading = skeleton blocks, not spinners.
 
+## Moving tapes (`src/components/Tape.tsx`)
+
+- `Tape` is the only moving strip: Home's Markets, News and Australia (`HomeTape`) and Insight's strip.
+- One speed for all of them, `TAPE_SPEED` in `src/lib/tape.ts`: 45 pixels a second. A loop's time comes from
+  its measured width, so more content takes longer and never goes faster. Never give a tape its own time.
+- A tape whose entries fit its row stands still, with no hold button. A wider one draws two copies, which
+  always fill the row, so there is no gap and no jump.
+- It waits under a finger or a mouse, off the screen and in a hidden tab. The 44px button holds it as one
+  still line, scrolled by hand. Under reduced motion nothing moves.
+- News carries the newest 12 headlines of 110 characters or fewer. A longer one is left out, never cut.
+- Figures in a tile do not roll or flip: show them all, standing still.
+
 ## Honesty rules (design-level, non-negotiable)
 
 - Provenance banners (shadow-live, demo labelling, "Research only - never advice") are part of

@@ -62,7 +62,7 @@ describe('the market strips can be read (V5B-028)', () => {
     const labels = within(still).getAllByRole('listitem').map((li) => li.querySelector('span')?.textContent);
     expect(labels.length).toBeGreaterThan(3);
     expect(new Set(labels).size).toBe(labels.length);
-    const tape = still.parentElement?.querySelector('.context-track')?.parentElement;
+    const tape = still.parentElement?.querySelector('.tape-run')?.parentElement;
     expect(tape?.className).toContain('motion-reduce:hidden');
     const strip = still.parentElement as HTMLElement;
     const pause = screen.getByRole('button', { name: 'Pause the Markets tape' });
@@ -84,7 +84,7 @@ describe('the market strips can be read (V5B-028)', () => {
     const labels = within(still).getAllByRole('listitem').map((li) => li.querySelector('span')?.textContent);
     expect(labels).toEqual(['Cash rate', 'AUD/USD']);
     expect(screen.getByRole('link', { name: 'Australia' }).getAttribute('href')).toBe('/economy');
-    const tape = still.parentElement?.querySelector('.macro-track')?.parentElement;
+    const tape = still.parentElement?.querySelector('.tape-run')?.parentElement;
     expect(tape?.className).toContain('motion-reduce:hidden');
     fireEvent.click(screen.getByRole('button', { name: 'Pause the Australia tape' }));
     expect((still.parentElement as HTMLElement).hasAttribute('data-paused')).toBe(true);
