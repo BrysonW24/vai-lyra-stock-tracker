@@ -54,7 +54,7 @@ describe('LogTradeForm', () => {
     fill('NVDA', '10', '100');
     submit();
     await waitFor(() => expect(loadLocalTradeLogs()).toHaveLength(1));
-    fireEvent.click(screen.getByRole('radio', { name: 'Sold' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sold' }));
     fill('NVDA', '50', '100');
     submit();
     await waitFor(() => expect(screen.getByPlaceholderText('e.g. 10').getAttribute('aria-invalid')).toBe('true'));
@@ -73,7 +73,7 @@ describe('LogTradeForm', () => {
     expect(screen.queryByText(/Cash out/)).toBeNull();
     fill('BHP.AX', '0.5', '55');
     expect(screen.getByText(/Cash out/).textContent).toContain('A$27.50');
-    fireEvent.click(screen.getByRole('radio', { name: 'Sold' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sold' }));
     expect(screen.getByText(/Cash in/).textContent).toContain('A$27.50');
     expect(loadLocalTradeLogs()).toHaveLength(0);
   });

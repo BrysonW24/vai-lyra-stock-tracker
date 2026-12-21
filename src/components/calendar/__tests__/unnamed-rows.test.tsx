@@ -21,6 +21,8 @@ const events: CalendarEvent[] = [
   { id: 'f', date: '2026-12-23', type: 'ipo', ticker: 'FIG', title: 'Figma IPO (FIG)', importance: 'medium' },
   { id: 'h', date: '2026-12-24', type: 'earnings', ticker: 'HOLDF', title: 'HOLDF Earnings', importance: 'medium' },
 ];
+/** A company's row, found by its ticker. */
+const row = (ticker: string) => screen.queryByRole('button', { name: new RegExp(`^${ticker}`) });
 const signals = [{ symbol: 'NVDA', companyName: 'Nvidia', status: 'strong_setup', score: 80 }] as unknown as SignalRow[];
 
 describe('/calendar keeps a company row only when Lyra can name the company', () => {
@@ -31,12 +33,12 @@ describe('/calendar keeps a company row only when Lyra can name the company', ()
 
   it('leaves the unnamed earnings rows out of All, and keeps scanned, own, titled and market-wide rows', () => {
     view();
-    expect(screen.queryByText('AIMUF Earnings')).toBeNull();
-    expect(screen.queryByText('BRDCY Earnings')).toBeNull();
-    expect(screen.getByText('NVDA Earnings')).toBeTruthy();
+    expect(row('AIMUF')).toBeNull();
+    expect(row('BRDCY')).toBeNull();
+    expect(row('NVDA')).toBeTruthy();
     expect(screen.getByText('Nvidia')).toBeTruthy();
-    expect(screen.getByText('HOLDF Earnings')).toBeTruthy();
-    expect(screen.getByText('Figma IPO (FIG)')).toBeTruthy();
+    expect(row('HOLDF')).toBeTruthy();
+    expect(row('FIG')?.textContent).toContain('Figma');
     expect(screen.getByText('RBA Board Minutes (11:30am Sydney)')).toBeTruthy();
   });
 
@@ -50,9 +52,9 @@ describe('/calendar keeps a company row only when Lyra can name the company', ()
   it('keeps them out under the Earnings filter too', () => {
     view();
     fireEvent.click(screen.getByRole('button', { name: 'Earnings' }));
-    expect(screen.queryByText('AIMUF Earnings')).toBeNull();
-    expect(screen.getByText('NVDA Earnings')).toBeTruthy();
-    expect(screen.getByText('HOLDF Earnings')).toBeTruthy();
+    expect(row('AIMUF')).toBeNull();
+    expect(row('NVDA')).toBeTruthy();
+    expect(row('HOLDF')).toBeTruthy();
   });
 });
 

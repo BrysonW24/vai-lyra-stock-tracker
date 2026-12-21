@@ -61,7 +61,7 @@ describe('the trade form, for a US name and cash saved in Australian dollars', (
   it('says a sale goes onto the saved cash', async () => {
     saveCash(10_000);
     render(<LogTradeForm />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Sold' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sold' }));
     fill('AMD', '2', '100');
     expect(await screen.findByText(/goes onto your saved cash/)).toBeTruthy();
     expect(screen.getByText(/Cash in/).textContent).toContain('A$304.68 goes onto your saved cash');
