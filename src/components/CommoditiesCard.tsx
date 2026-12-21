@@ -43,6 +43,7 @@ export function CommoditiesCard() {
       </div>
       <Chips
         label="Materials"
+        oneRow
         value={group}
         onChange={setGroup}
         options={groups.map((value) => ({ value, label: value === 'All' ? `All ${COMMODITIES.length}` : value }))}
