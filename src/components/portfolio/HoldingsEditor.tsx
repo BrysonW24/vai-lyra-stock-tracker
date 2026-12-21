@@ -126,7 +126,10 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
     if (!ready || askedDate.current) return;
     askedDate.current = true;
     const wanted = normaliseSymbol(new URLSearchParams(window.location.search).get('date') ?? '');
-    const row = wanted ? rows.find((candidate) => candidate.symbol === wanted && !candidate.date) : undefined;
+    // Only a name held as one row. A name bought more than once has no Edit in the list, because its
+    // form saves one row in place of the name's whole record: the link must not go around that.
+    const held = wanted ? rows.filter((candidate) => candidate.symbol === wanted) : [];
+    const row = held.length === 1 && !held[0].date ? held[0] : undefined;
     if (!row) return;
     setForm({ symbol: row.symbol, quantity: String(row.quantity), price: row.price > 0 ? String(row.price) : '', fee: row.fee ? String(row.fee) : '', date: '', notes: row.notes, noCost: !(row.price > 0) });
     setError('');

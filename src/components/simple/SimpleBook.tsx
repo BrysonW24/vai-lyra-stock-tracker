@@ -211,8 +211,8 @@ export function SimpleBook({ data }: { data: DashboardData }) {
           {failed.length > 0 && <p>Could not read {priceOf(failed)} just now.</p>}
           {retired.length > 0 && <p>No longer covered, so not priced: {retired.map((h) => h.symbol).join(', ')}.</p>}
           {unclear && <p>{unclear}.</p>}
-          {splitUnclearFix(unresolved).lines.map((line) => <p key={line}>{line}</p>)}
-          {splitUnclearFix(unresolved).needDate.map((symbol) => (
+          {splitUnclearFix(unresolved, holdings).lines.map((line) => <p key={line}>{line}</p>)}
+          {splitUnclearFix(unresolved, holdings).needDate.map((symbol) => (
             <Link key={symbol} href={addPurchaseDateHref(symbol)} aria-label={`Add purchase date for ${symbol}`} className="inline-flex min-h-11 items-center font-semibold text-blue-info">
               Add purchase date for {symbol}
             </Link>
@@ -226,7 +226,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
   const book = bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, counted);
   const change = bookDayChange(data, counted, soloMode ? visibleQuotes : {}, book);
   const unclearNote = unresolved.length ? splitUnclearNote(unresolved) : null;
-  const unclearFix = splitUnclearFix(unresolved);
+  const unclearFix = splitUnclearFix(unresolved, holdings);
   const session = latestSession(data);
   const when = session ? (session.open ? 'today' : `on ${session.day}`) : 'over the last session';
   const sign = change && change.money < 0 ? '-' : '+';

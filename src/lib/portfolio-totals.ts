@@ -106,6 +106,9 @@ export function currencyNotSetLines(holdings: PortfolioHolding[]): string[] {
   return lines;
 }
 
+/** Each holding's name once, in the order first met: a name bought more than once is several rows. */
+export const uniqueNames = (holdings: PortfolioHolding[]): string[] => [...new Set(holdings.map((holding) => holding.symbol))];
+
 /** A holding with no value because its share count cannot be told across a split. */
 export const splitUnresolved = (holding: PortfolioHolding): boolean => !isPriced(holding) && Boolean(holding.splitUnclear);
 
@@ -114,13 +117,19 @@ export const splitUnresolved = (holding: PortfolioHolding): boolean => !isPriced
  * whether a split came before or after the purchase, and the date is what tells it. With a date and
  * a price paid that fits neither side of the split, only the record itself can be corrected.
  */
-export function splitUnclearFix(holdings: PortfolioHolding[]): { lines: string[]; needDate: string[] } {
+export function splitUnclearFix(holdings: PortfolioHolding[], book: PortfolioHolding[] = holdings): { lines: string[]; needDate: string[] } {
   const unclear = holdings.filter((holding) => holding.splitUnclear);
-  const needDate = unclear.filter((holding) => !holding.purchaseDate).map((holding) => holding.symbol);
-  const dated = unclear.filter((holding) => holding.purchaseDate).map((holding) => holding.symbol);
+  // A name bought more than once is several rows. Its form edits one row and saves in place of the
+  // name's whole record, so it is never opened from here: that save would drop the other purchases.
+  const lots = (symbol: string) => book.filter((holding) => holding.symbol === symbol).length;
+  const severalLots = uniqueNames(unclear.filter((holding) => lots(holding.symbol) > 1));
+  const single = unclear.filter((holding) => lots(holding.symbol) === 1);
+  const needDate = uniqueNames(single.filter((holding) => !holding.purchaseDate));
+  const dated = uniqueNames(single.filter((holding) => holding.purchaseDate));
   const lines: string[] = [];
   if (needDate.length) lines.push(`Add the date you bought ${needDate.join(', ')} so Lyra can check the split.`);
   if (dated.length) lines.push(`The price saved for ${dated.join(', ')} fits neither side of the split.`, "Save it again in today's shares and price.");
+  if (severalLots.length) lines.push(`${severalLots.join(', ')} was bought more than once, so a date cannot be added to it here.`, 'Remove it, then add each purchase again with its date.');
   return { lines, needDate };
 }
 
@@ -129,7 +138,7 @@ export const addPurchaseDateHref = (symbol: string): string => `/holdings?date=$
 
 /** The one sentence every screen says about a holding whose share count cannot be told across a split, or null. */
 export function splitUnclearNote(holdings: PortfolioHolding[]): string | null {
-  const names = holdings.filter((holding) => holding.splitUnclear).map((holding) => holding.symbol);
+  const names = uniqueNames(holdings.filter((holding) => holding.splitUnclear));
   return names.length === 0 ? null : `Share count unclear after a split for ${names.join(', ')}. Left out of value, cost and gain`;
 }
 

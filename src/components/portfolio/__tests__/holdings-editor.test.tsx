@@ -213,4 +213,17 @@ describe('the link from an unclear share split', () => {
     await screen.findByRole('button', { name: 'Add holding' });
     expect(screen.queryByLabelText('Purchase date')).toBeNull();
   });
+
+  it('opens no form for a name bought more than once, so no save can replace its other purchases', async () => {
+    // Signed in, a name's lots are separate rows and one row's form saves in place of all of them.
+    const lot = (id: string, quantity: number) => ({ id, symbol: 'AAPL', quantity, averagePrice: 232, brokerageFee: 0, purchaseDate: null, notes: null });
+    window.history.replaceState(null, '', '/holdings?date=AAPL');
+    render(<HoldingsEditor data={account([lot('a', 12), lot('b', 5)])} />);
+    await screen.findByRole('button', { name: 'Add holding' });
+    expect(screen.queryByLabelText('Purchase date')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit AAPL' })).toBeNull();
+    expect(screen.getAllByText('Bought more than once')).toHaveLength(2);
+    expect(calls).toEqual([]);
+  });
 });

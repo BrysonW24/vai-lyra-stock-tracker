@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addPurchaseDateHref, splitUnclearFix, splitUnresolved } from '@/lib/portfolio-totals';
+import { addPurchaseDateHref, splitUnclearFix, splitUnclearNote, splitUnresolved } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
 
 const holding = (symbol: string, extra: Partial<PortfolioHolding> = {}): PortfolioHolding =>
@@ -27,5 +27,24 @@ describe('what settles a share count that is unclear after a split', () => {
   it('counts a holding as unresolved only when it has no value', () => {
     expect(splitUnresolved(holding('AAPL'))).toBe(true);
     expect(splitUnresolved(holding('AAPL', { marketValue: 100 }))).toBe(false);
+  });
+
+  it('offers no date link for a name bought more than once, and names it once', () => {
+    // Two AAPL purchases are two rows. A form opened on one would save in place of both.
+    const lots = [holding('AAPL'), holding('AAPL', { quantity: 5 }), holding('NVDA')];
+    const fix = splitUnclearFix(lots, lots);
+    expect(fix.needDate).toEqual(['NVDA']);
+    expect(fix.lines).toEqual([
+      'Add the date you bought NVDA so Lyra can check the split.',
+      'AAPL was bought more than once, so a date cannot be added to it here.',
+      'Remove it, then add each purchase again with its date.',
+    ]);
+    expect(splitUnclearNote(lots)).toBe('Share count unclear after a split for AAPL, NVDA. Left out of value, cost and gain');
+  });
+
+  it('counts lots across the whole book, not only the unclear rows', () => {
+    // One AAPL lot is unclear and the other is valued: it is still a name with two rows.
+    const book = [holding('AAPL'), holding('AAPL', { splitUnclear: false, marketValue: 900 })];
+    expect(splitUnclearFix(book.filter(splitUnresolved), book).needDate).toEqual([]);
   });
 });
