@@ -63,7 +63,7 @@ function whoLine(award: GovAward, companies: Record<string, string>, industries:
   return [symbol || award.agency, name, (symbol && industries[symbol]) || theme].filter(Boolean).join(' · ');
 }
 
-function AwardDetail({ award, title, theme, who, readAt, close }: { award: GovAward; title: string; theme: string; who: string; readAt: string; close: () => void }) {
+function AwardDetail({ award, title, theme, who, described, readAt, close }: { award: GovAward; title: string; theme: string; who: string; described: string; readAt: string; close: () => void }) {
   const url = safeSourceUrl(award.source.url);
   const date = started(award);
   return (
@@ -73,7 +73,7 @@ function AwardDetail({ award, title, theme, who, readAt, close }: { award: GovAw
           note={`${award.kind === 'grant' ? 'Grant' : 'Contract'} · ${date ?? 'Start date unavailable'}`} />
       </div>
       <dl className="terminal-panel divide-y divide-line rounded-card px-[16px]">
-        {[['From', award.agency], ['Theme', theme], ['Described as', award.summary]].map(([key, value]) => (
+        {[['From', award.agency], ['Theme', theme], ['Described as', described]].map(([key, value]) => (
           <div key={key} className="grid gap-1 py-[12px]">
             <dt className="text-xs font-semibold text-ink-3">{key}</dt>
             <dd className="break-words text-body text-ink">{value}</dd>
@@ -84,12 +84,17 @@ function AwardDetail({ award, title, theme, who, readAt, close }: { award: GovAw
         <a href={url} target="_blank" rel="noopener noreferrer" data-source-link="link"
           className="flex min-h-[52px] flex-col items-center justify-center rounded-control bg-[image:var(--lyra-brand-gradient)] p-2 text-center text-body font-semibold text-[color:var(--lyra-on-brand)]">
           <span className="inline-flex items-center gap-1">Open on {award.source.name} <ArrowUpRight aria-hidden size={16} /></span>
-          {readAt && <span className="text-xs font-normal">Record read <LocalTime iso={readAt} /></span>}
         </a>
       ) : <p className="text-sub text-ink-3">No source link was recorded.</p>}
+      <p className="text-xs leading-relaxed text-ink-3">{award.source.name}{readAt && <>, read <LocalTime iso={readAt} /></>} ·{' '}
+        <Link href="/account/how-it-works" className="inline-block -my-[calc((44px-1lh)/2)] py-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">How it works</Link>
+      </p>
     </DetailDrawer>
   );
 }
+
+/** The chips' short names, as explore-awards.html draws them. A theme not listed keeps its own name. */
+const CHIP_NAME: Record<string, string> = { 'Defence & Drones': 'Defence', 'Space Economy': 'Space' };
 
 type ReadStatus = 'complete' | 'partial' | 'failed';
 
@@ -138,7 +143,7 @@ export function GovAwardsView({
   return (
     <section className="grid min-w-0 grid-cols-1 gap-[12px]">
       <div className="terminal-panel rounded-card p-[16px]">
-        <HeadlineFigure label="Awards on record" value={String(live.length)} note="Live: United States, from USAspending" />
+        <HeadlineFigure label="Awards on record" value={String(live.length)} note="United States" />
       </div>
       {readStatus === 'partial' && <p role="status" className="rounded-card bg-accent-tint px-[16px] py-[12px] text-sub text-ink">{coverage}, so some awards may be missing.</p>}
       <div className="no-scrollbar flex min-w-0 items-center gap-[6px] overflow-x-auto pb-1 [&>div]:shrink-0 [&>div]:flex-nowrap">
@@ -148,7 +153,7 @@ export function GovAwardsView({
           <button type="button" key={group} aria-pressed={filter === group}
             onClick={() => { setFilter(filter === group ? '' : group); setAll(false); }}
             className={`min-h-11 shrink-0 rounded-full border px-[12px] text-sub ${filter === group ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong bg-panel text-ink-2'}`}>
-            {themes[group] ?? nameCase(group.replaceAll('-', ' '))}
+            {CHIP_NAME[themes[group] ?? ''] ?? themes[group] ?? nameCase(group.replaceAll('-', ' '))}
           </button>
         ))}
       </div>
@@ -184,7 +189,8 @@ export function GovAwardsView({
       </p>
       {opened && (
         <AwardDetail award={opened} title={awardTitle(opened, companies)} theme={themes[opened.theme] ?? opened.theme}
-          who={whoLine(opened, companies, industries, themes[opened.theme] ?? opened.theme)} readAt={fetchedAt} close={() => setOpened(null)} />
+          who={whoLine(opened, companies, industries, themes[opened.theme] ?? opened.theme)}
+          described={sentenceCase(opened.summary, namesFor(opened, companies))} readAt={fetchedAt} close={() => setOpened(null)} />
       )}
     </section>
   );

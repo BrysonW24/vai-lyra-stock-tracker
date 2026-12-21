@@ -37,9 +37,22 @@ describe('Gov Awards', () => {
     fireEvent.click(screen.getByRole('button', { name: /US\$5M/ }));
     const drawer = screen.getByRole('dialog', { name: 'Superconductor motor' });
     expect(within(drawer).getByText('AMSC · American Superconductor · Power')).toBeTruthy();
-    // Described as is the record: the agency's own words, exactly as filed.
-    expect(within(drawer).getByText('SUPERCONDUCTOR MOTOR. PHASES I, II AND III.')).toBeTruthy();
+    // Described as is the record's own words, in sentence case; the source link holds the record as filed.
+    expect(within(drawer).getByText('Superconductor motor. Phases I, II and III.')).toBeTruthy();
     expect(within(drawer).getByText('Open on USAspending', { exact: false })).toBeTruthy();
+  });
+
+  it('draws the count, short chip names and a source line under the opened award', () => {
+    const { container } = render(<GovAwardsView awards={[award('usa-1')]} themes={{ grid: 'Defence & Drones' }} readStatus="complete" fetchedAt="2026-12-10T00:00:00Z" />);
+    expect(container.textContent).toContain('United States');
+    expect(container.textContent).not.toContain('Live:');
+    expect(screen.getByRole('button', { name: 'Defence' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /US\$5M/ }));
+    const drawer = screen.getByRole('dialog');
+    // Found by address: jsdom throws resolving styles for a role lookup inside this drawer.
+    expect(drawer.querySelector('a[href="/account/how-it-works"]')?.textContent).toBe('How it works');
+    expect(drawer.textContent).toContain('USAspending, read');
+    expect(drawer.textContent).not.toContain('Record read');
   });
 
   it('says plainly that the read failed, shows nothing stale, and offers Try again across the width', () => {
