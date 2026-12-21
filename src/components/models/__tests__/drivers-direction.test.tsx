@@ -18,8 +18,8 @@ const contributions = [
 ];
 
 /** Opens the only name of a run and returns the section on what drove its resemblance. */
-function drivers(explanation_version: number | undefined) {
-  const only = { ...DEMO_QUEUE.queue[0]!, contributions, explanation_version };
+function drivers(explanation_version: number | undefined, moved = contributions) {
+  const only = { ...DEMO_QUEUE.queue[0]!, contributions: moved, explanation_version };
   const data = { signals: [], tickers: [], ew: { ...DEMO_QUEUE, queue: [only] }, watchlist: [], portfolio: [], generatedFrom: 'demo' } as unknown as RunData;
   render(<ResultsView run={buildRun(RECOMMENDED_CONFIG, data)} />);
   fireEvent.click(screen.getByRole('button', { name: 'Open finding' }));
@@ -41,5 +41,17 @@ describe('what drove the resemblance on the Models page', () => {
     expect(text).toContain('Area that raised it12');
     expect(text).not.toContain('Area that lowered it');
     expect(text).not.toContain('cannot say');
+  });
+
+  it('sizes each bar against the largest area that raised the score, even when the biggest mover lowered it', () => {
+    // The engine lists areas by the size of their move, either way, so one that lowered the score can come first.
+    drivers(2, [
+      { domain: 'drag', label: 'Area that lowered it most', contribution: -20 },
+      { domain: 'large', label: 'Larger driver', contribution: 8 },
+      { domain: 'small', label: 'Smaller driver', contribution: 2 },
+    ]);
+    const width = (label: string) => screen.getByText(label).parentElement!.parentElement!.querySelector<HTMLElement>('[style]')!.style.width;
+    expect(width('Larger driver')).toBe('100%');
+    expect(width('Smaller driver')).toBe('25%');
   });
 });

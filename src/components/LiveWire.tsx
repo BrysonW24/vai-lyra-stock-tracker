@@ -6,7 +6,8 @@ import { Activity, CalendarDays, Newspaper, type LucideIcon } from 'lucide-react
 import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
 import { Chips, Segmented, Sheet } from '@/components/ScreenKitForms';
 import { Action, GroupLabel, HeadlineRow, IconTile, ListCard, Notice, PlainRow, SourceLine, type TileGroup } from '@/components/ScreenKit';
-import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
+import { useBookSymbols, useDeviceBook } from '@/components/briefing/useDeviceSymbols';
+import type { CalendarNames } from '@/components/calendar/words';
 import { LocalTime } from '@/components/LocalTime';
 import { DataMark } from '@/components/phone/DataLabel';
 import { safeSourceUrl } from '@/components/SourceLink';
@@ -129,6 +130,9 @@ export function LiveWire({
   unread = [],
   unlisted = [],
   signals = [],
+  companies,
+  held,
+  watched,
   book,
   zone,
   todayIso,
@@ -145,6 +149,11 @@ export function LiveWire({
   unlisted?: string[];
   /** The scanned rows behind the events shown, for an opened event. */
   signals?: SignalRow[];
+  /** Each scanned name's company and group, as /calendar passes it, so an opened event carries the same line under its title. */
+  companies?: CalendarNames;
+  /** An account's holdings and watchlist, apart: an opened event says which the name is in. A book kept on this device is read here. */
+  held?: string[];
+  watched?: string[];
   book?: BriefingBook;
   /** The reader's saved zone and today in it, both read on the server (as /calendar does), so the day headings are there from the first paint. Without today there are no headings. */
   zone?: string;
@@ -157,6 +166,7 @@ export function LiveWire({
   children?: ReactNode;
 }) {
   const names = useBookSymbols(book);
+  const device = useDeviceBook(book?.mode === 'device');
   const [filter, setFilter] = useState<'all' | FeedKind>('all');
   const [scope, setScope] = useState<'all' | 'mine'>('all');
   const [days, setDays] = useState(DAYS);
@@ -181,6 +191,10 @@ export function LiveWire({
   const older = grouped ? grouped.length > days : shown.length > limit;
 
   const opened = list.find((item) => item.id === openId) ?? null;
+  // Whether the opened event's name is in the reader's own book. A sample book, or none, is nobody's.
+  const eventTicker = opened?.event?.ticker?.toUpperCase();
+  const own = book?.mode === 'device' ? device : book?.mode === 'account' ? { held: held ?? [], watched: watched ?? [] } : null;
+  const inBook = (symbols: string[] | undefined) => !!eventTicker && !!symbols?.some((symbol) => symbol.toUpperCase() === eventTicker);
   const signal = opened?.kind === 'signal' ? opened : null;
   const sameDay = signal
     ? list.filter((item) => item.kind === 'news' && !item.sample && item.ticker === signal.ticker && safeSourceUrl(item.url) && sameDayAs(signal, item, zone))
@@ -263,7 +277,8 @@ export function LiveWire({
       <Sheet open={Boolean(signal)} title={signal ? openedTitle(signal) : ''} onClose={() => setOpenId(null)}>
         {signal ? <SignalView item={signal} sameDay={sameDay} /> : null}
       </Sheet>
-      <CalendarEventDrawer event={opened?.event ?? null} signals={signals} source="live" todayIso={todayIso} marketToday={marketToday} time={opened?.clock} onClose={() => setOpenId(null)} />
+      <CalendarEventDrawer event={opened?.event ?? null} names={companies} signals={signals} source="live" todayIso={todayIso} marketToday={marketToday} time={opened?.clock}
+        held={inBook(own?.held)} watched={inBook(own?.watched)} onClose={() => setOpenId(null)} />
     </section>
   );
 }

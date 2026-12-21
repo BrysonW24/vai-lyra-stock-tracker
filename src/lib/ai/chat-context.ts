@@ -7,6 +7,8 @@
 import { currencyOf, isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes } from '@/lib/portfolio-totals';
 import { ipoGrounding } from '@/lib/ai/ipo-facts';
 import { calendarGrounding } from '@/lib/ai/calendar-facts';
+import { economyGrounding } from '@/lib/ai/prompts/economy-facts';
+import type { EconomyRead } from '@/lib/economy/types';
 import type { CalendarDataset } from '@/lib/calendar-live';
 import type { IpoDataset } from '@/lib/ipos-live';
 import { tradingCurrency } from '@/lib/fx';
@@ -351,6 +353,7 @@ export function buildGrounding(
     fundStatus = 'read',
     ipoRead = null,
     calendarRead = null,
+    economyRead = null,
     deviceNames = [],
   }: {
     cardOwnsBook?: boolean;
@@ -364,6 +367,8 @@ export function buildGrounding(
     ipoRead?: IpoDataset | null;
     /** The stored calendar, read the way /calendar reads it. Null or the sample set says nothing: sample dates never reach the AI. */
     calendarRead?: CalendarDataset | null;
+    /** The figures of the economy page Ask was opened from. Null there means they did not load, and Ask says so; no other page uses it. */
+    economyRead?: EconomyRead | null;
     /** A no-account reader's own held and watched names, from the device book they sent with the question. */
     deviceNames?: string[];
     /** Positions from stored SEC filings. Without them the grounding makes no claim about fund backing. */
@@ -402,6 +407,8 @@ export function buildGrounding(
   lines.push(scanBasisLine(data.latestRun?.finishedAt, now, timeZone));
   const where = screenLine(screen, soloMode);
   if (where) lines.push(where);
+  const economy = economyGrounding(screen, economyRead);
+  if (economy) lines.push(economy);
 
   if (data.portfolio.length > 0) {
     const book = totalsByCurrency(data.portfolio)

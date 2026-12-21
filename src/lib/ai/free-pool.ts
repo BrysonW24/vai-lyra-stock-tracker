@@ -66,6 +66,7 @@ export const REASONING_HEADROOM_TOKENS = 700;
 const DEFAULT_COOLDOWN_SEC = 600; // a 429 with no Retry-After: leave the target alone for ten minutes
 const MAX_COOLDOWN_SEC = 3_600;
 const AUTH_COOLDOWN_SEC = 3_600; // a rejected key does not fix itself within the hour
+const EMPTY_COOLDOWN_SEC = 300; // answered nothing to a question the next model could answer
 
 /** One slow provider may not cost a reader more than this; the next target gets what is left. */
 const ATTEMPT_TIMEOUT_MS = 20_000;
@@ -252,6 +253,7 @@ export async function completeFromPool(
   if (targets.length === 0) return { ok: false, reason: 'free_pool_exhausted', tried: [] };
 
   const tried: PoolAttempt[] = [];
+  const emptied: PoolTarget[] = [];
   const startedAt = clock();
   for (const target of targets) {
     const name = `${target.provider}:${target.model}`;
@@ -299,9 +301,14 @@ export async function completeFromPool(
         await countPool('answered', nowMs);
         // A model later in the chain answered: the first choice was cooling, out of time or failed.
         if (tried.length > 0) void countAiOutcome(component, target.provider, target.model, 'fell_next');
+        // This model could answer, so the ones that came back empty were at fault, not the question: the next
+        // readers skip them for a few minutes instead of each waiting out the same silence. When nobody answers,
+        // nothing is cooled: one odd question must not take the pool away from everyone.
+        for (const silent of emptied) void cool(silent, EMPTY_COOLDOWN_SEC, nowMs);
         return { ok: true, result, tried: [...tried, { target: name, reason: 'ok' }], target: name };
       }
       tried.push({ target: name, reason: 'empty_response' });
+      emptied.push(target);
     } catch (error) {
       const reason = error instanceof CircuitOpenError ? 'provider_unavailable' : classifyAiFailure(error);
       // A breaker that is open made no call, so there is nothing to time.

@@ -90,9 +90,6 @@ const AI_BOUNDARY_POINTS: string[] = [
 ];
 
 const panels = { switches: 'Safety switches', example: 'Example blocked order', why: 'Why it stays off' };
-// The render's .tag.mut: the kit Tag's pill in the well colour, for a state that is neither good nor a
-// warning ("Not met", "Inactive", "Sample"). The kit Tag has no such kind yet.
-const mutedTag = 'inline-block shrink-0 rounded-full bg-well px-[10px] py-[2px] text-xs font-semibold text-ink-2';
 // The render's rows (.rows li): 52px, the name 16px semibold (by pixels: on the 15px root, `text-base`
 // paints 15px), the line under it 12px.
 const ROW = 'flex min-h-[52px] w-full items-center gap-[12px] py-1.5 text-left';
@@ -202,7 +199,7 @@ export function TradingReadiness({ report, killSwitches, demoIntent, unsetLimits
     <div className="mx-auto max-w-xl space-y-3 pb-8">
       <PageHeader title="Live trading" backHref="/education" />
       <section className="terminal-panel rounded-panel p-4">
-        <HeadlineFigure label="Live trading" value="Off" note={`0 of ${REQUIRED_GATES.length} gates met`} />
+        <HeadlineFigure label="Live trading" value="Off" sub={`0 of ${REQUIRED_GATES.length} gates met`} />
       </section>
       {/* The render's small capitals over the gates; each gate opens on its full requirement. */}
       <ListCard title="Before it can turn on" titleLook="label">
@@ -212,7 +209,7 @@ export function TradingReadiness({ report, killSwitches, demoIntent, unsetLimits
               <summary className={`${ROW} cursor-pointer list-none justify-between [&::-webkit-details-marker]:hidden`}>
                 <span className="min-w-0 flex-1"><span className={NAME}>{gate.label}</span>
                   <span className={UNDER}>{gate.summary}</span></span>
-                <span className={mutedTag}>Not met</span>
+                <Tag kind="muted">Not met</Tag>
               </summary>
               <p className="pb-3 text-sub text-ink-2">{gate.requirement}</p>
             </details>
@@ -250,7 +247,7 @@ export function TradingReadiness({ report, killSwitches, demoIntent, unsetLimits
             {switches.slice(0, all ? undefined : 6).map(sw => (
               <li key={sw.id} className={`${ROW} border-b border-line last:border-b-0`}>
                 <span className="min-w-0 flex-1"><span className={NAME}>{sw.label}</span><span className={UNDER}>{SWITCH_WORDS[sw.id] ?? sw.description}</span></span>
-                <span className={mutedTag}>Inactive</span>
+                <Tag kind="muted">Inactive</Tag>
               </li>
             ))}
             {!all && switches.length > 6 && <ShowAllRow label={`Show all ${switches.length}`} onPress={() => setAll(true)} />}
@@ -266,7 +263,7 @@ export function TradingReadiness({ report, killSwitches, demoIntent, unsetLimits
             <li className={`${ROW} border-b border-line`}>
               <span className="min-w-0 flex-1"><span className={NAME}>{demoIntent.symbol} · Example Co</span>
                 <span className={UNDER}>Made-up ticker · {demoIntent.side} {demoIntent.quantity}</span></span>
-              <span className={mutedTag}>Sample</span>
+              <Tag kind="muted">Sample</Tag>
             </li>
             {checks.slice(0, all ? undefined : 2).map(c => (
               <li key={c.id} className={`${ROW} border-b border-line last:border-b-0`}>
