@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addedSymbol, addRequest, signInToAdd } from '@/lib/ai/add-request';
+import { addedSymbol, addReply, addRequest } from '@/lib/ai/add-request';
 import { explicitlyAsked } from '@/lib/ai/action-offer';
 
 const names = [
@@ -63,7 +63,18 @@ describe('a plain request to add a name is read by code', () => {
     }
   });
 
-  it('says what a guest has to do and that nothing was saved', () => {
-    expect(signInToAdd(addRequest('Add ADBE to my watchlist')!, 'ADBE')).toBe('Sign in to add ADBE to your watchlist.\nNothing was added.');
+  const answer = (question: string, guest: boolean, watching: string[] = []) => addReply(addRequest(question)!, { guest, names, watching: new Set(watching) });
+
+  it('tells a guest what to do and that nothing was saved, and never offers a card', () => {
+    expect(answer('Add ADBE to my watchlist', true)).toEqual({ text: 'Sign in to add ADBE to your watchlist.\nNothing was added.', symbol: 'ADBE', offer: null, link: { href: '/auth/login', label: 'Sign in' } });
+    expect(answer('Add ADBE and NVDA to my portfolio', true)?.text).toBe('Sign in to add names to your portfolio.\nNothing was added.');
+    expect(answer('Track the market', true)).toBeNull();
+  });
+
+  it('offers a reader the card once, and leaves a portfolio or an unclear name to the model', () => {
+    expect(answer('Add ADBE to my watchlist', false)).toMatchObject({ offer: { type: 'add_watchlist', symbol: 'ADBE' } });
+    expect(answer('Add ADBE to my watchlist', false, ['ADBE'])).toMatchObject({ text: 'ADBE is already on your watchlist.', offer: null });
+    expect(answer('Add ADBE to my portfolio', false)).toBeNull();
+    expect(answer('Add it to my watchlist', false)).toBeNull();
   });
 });

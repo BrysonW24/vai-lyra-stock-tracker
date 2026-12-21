@@ -9,7 +9,7 @@
  * "Don't add NVDA" and "Add NVDA and tell me why it fell" are left to the paths that already answer them.
  * A buy is never read here: a share count or an amount in the request leaves it to the trade log.
  */
-import type { OfferedAction } from '@/lib/ai/action-offer';
+import { offerText, type OfferedAction } from '@/lib/ai/action-offer';
 
 export interface AddRequest {
   type: OfferedAction['type'];
@@ -64,7 +64,29 @@ export function addedSymbol(request: AddRequest, names: readonly { symbol: strin
   return request.namesList && capitals && /^(?=.*[A-Z])[A-Z0-9]{1,6}(?:[.-][A-Z0-9]{1,3})?$/.test(word) ? word : null;
 }
 
-/** What a signed-out reader is told. Saving needs an account, and nothing was saved. */
-export function signInToAdd(request: AddRequest, symbol: string | null): string {
-  return `Sign in to add ${symbol ?? 'names'} to your ${request.type === 'add_watchlist' ? 'watchlist' : 'portfolio'}.\nNothing was added.`;
+export interface AddReply {
+  text: string;
+  symbol: string | null;
+  /** The change the confirm card offers; null when there is nothing to confirm. */
+  offer: OfferedAction | null;
+  link?: { href: string; label: string };
+}
+
+/**
+ * What the app says to the request, or null to leave it to the model. `guest` is a signed-out reader on a
+ * site with accounts: saving needs one, so they are told that and that nothing was saved. Everyone else
+ * gets the card for a watchlist, or is told the name is already there. A reader's own "add to my
+ * portfolio" stays with the model path, which asks for the shares and price the same way it did.
+ */
+export function addReply(request: AddRequest, reader: { guest: boolean; names: readonly { symbol: string; name?: string | null }[]; watching: ReadonlySet<string> }): AddReply | null {
+  const symbol = addedSymbol(request, reader.names);
+  if (reader.guest) {
+    if (!symbol && !request.namesList) return null;
+    const list = request.type === 'add_watchlist' ? 'watchlist' : 'portfolio';
+    return { text: `Sign in to add ${symbol ?? 'names'} to your ${list}.\nNothing was added.`, symbol, offer: null, link: { href: '/auth/login', label: 'Sign in' } };
+  }
+  if (!symbol || request.type !== 'add_watchlist') return null;
+  if (reader.watching.has(symbol)) return { text: `${symbol} is already on your watchlist.`, symbol, offer: null, link: { href: '/watchlist', label: 'Open your watchlist' } };
+  const offer: OfferedAction = { type: request.type, symbol };
+  return { text: offerText(offer), symbol, offer };
 }
