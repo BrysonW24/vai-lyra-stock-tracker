@@ -78,8 +78,9 @@ describe('the form\'s More button', () => {
 });
 
 describe('the add message on Solo (row 332)', () => {
-  const add = async (symbol: string) => {
-    const { container } = render(<AddWatchRuleForm />);
+  // ADBE is a name Solo scores that the type-ahead's starter list does not carry.
+  const add = async (symbol: string, scored: readonly string[] | undefined = ['NVDA', 'ADBE']) => {
+    const { container } = render(<AddWatchRuleForm scored={scored} />);
     fireEvent.change(container.querySelector('input[name="symbol"]')!, { target: { name: 'symbol', value: symbol } });
     fireEvent.submit(container.querySelector('form')!);
     return container;
@@ -90,9 +91,18 @@ describe('the add message on Solo (row 332)', () => {
     await waitFor(() => expect(container.textContent).toContain('Watching COST - saved on this device. Not scored on Solo.'));
   });
 
-  it('adds nothing about scoring for a name Lyra scans', async () => {
-    const container = await add('NVDA');
-    await waitFor(() => expect(container.textContent).toContain('Watching NVDA - saved on this device'));
+  it.each(['NVDA', 'ADBE'])('adds nothing about scoring for %s, a name the page\'s scan scores', async (symbol) => {
+    lookup.mockResolvedValue({ ok: true, json: async () => ({ valid: true, symbol, price: 100 }) });
+    const container = await add(symbol);
+    await waitFor(() => expect(container.textContent).toContain(`Watching ${symbol} - saved on this device`));
+    expect(container.textContent).not.toContain('Not scored on Solo');
+  });
+
+  it('claims nothing about scoring when the page gave no list', async () => {
+    const { container } = render(<AddWatchRuleForm />);
+    fireEvent.change(container.querySelector('input[name="symbol"]')!, { target: { name: 'symbol', value: 'COST' } });
+    fireEvent.submit(container.querySelector('form')!);
+    await waitFor(() => expect(container.textContent).toContain('Watching COST - saved on this device'));
     expect(container.textContent).not.toContain('Not scored on Solo');
   });
 });
