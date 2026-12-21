@@ -106,6 +106,7 @@ export function MarketReadView({ read, available, failed, solo, view, computedAt
       ) : closed ? (
         <Notice headline="No US session today." lines={[`These are ${weekday}'s figures.`]} facts={next ? [`Next session ${dayLabel(next)}, 9:30am New York`] : undefined} />
       ) : null}
+      {read?.updatedAt && <p className="text-xs text-ink-3">Figures updated with the final volume, {dayLabel(localDayIso(new Date(read.updatedAt), 'Australia/Sydney'))}.</p>}
       {read && !view && <FigureGrid figures={read.figures} />}
       <SessionRows closed={closed} view={view} readRow={read?.prose ? <ReadRow read={read} closed={closed} /> : null}>
         {children}
