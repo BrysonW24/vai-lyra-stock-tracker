@@ -131,6 +131,16 @@ describe('the insider panel on a ticker page', () => {
     expect(screen.getByRole('link', { name: /Source: SEC EDGAR Form 4/ }).getAttribute('href')).toBe('https://www.sec.gov/Archives/edgar/data/1/2/f.xml');
   });
 
+  it('says how many filings the scan did not read, and nothing when it read them all or never kept the count', () => {
+    const read = { status: 'available', origin: 'scan', predictedAt: '2026-12-13T00:00:00Z', filings: [] } as const;
+    const { rerender } = render(<InsiderFilingsPanel read={{ ...read, filings: [], notRead: 3 }} />);
+    expect(screen.getByText('3 more Form 4 filings in the window were not read.')).toBeTruthy();
+    rerender(<InsiderFilingsPanel read={{ ...read, filings: [], notRead: 0 }} />);
+    expect(screen.queryByText(/not read/)).toBeNull();
+    rerender(<InsiderFilingsPanel read={{ ...read, filings: [] }} />);
+    expect(screen.queryByText(/not read/)).toBeNull();
+  });
+
   it('tells a reader of a non-US name that Form 4 is a US filing', () => {
     render(<InsiderFilingsPanel read={{ status: 'not-us' }} />);
     expect(screen.getByText(/Form 4 is a US filing/)).toBeTruthy();

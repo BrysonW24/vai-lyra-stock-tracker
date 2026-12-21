@@ -18,6 +18,7 @@ export function IntelligenceStory({
   updatedAt = null,
   zone,
   name = null,
+  fromTicker = false,
 }: {
   item: IntelligenceItem;
   source: 'live' | 'sample';
@@ -30,6 +31,8 @@ export function IntelligenceStory({
   zone: string;
   /** The name the feed was on when the story was opened, kept through Show all. */
   name?: string | null;
+  /** Opened from that name's own page, kept through Show all so Back still returns there. */
+  fromTicker?: boolean;
 }) {
   const tickers = item.tickers;
   const listed = allNames ? tickers : tickers.slice(0, NAMES_AT_FIRST);
@@ -59,7 +62,7 @@ export function IntelligenceStory({
               <HeadlineRow key={symbol} symbol={symbol} title={symbol} meta={names[symbol]} href={nameHref(symbol)} />
             ))}
           </ListCard>
-          {listed.length < tickers.length ? <Action quiet wide href={storyHref(item.id, name, true)}>Show all {tickers.length}</Action> : null}
+          {listed.length < tickers.length ? <Action quiet wide href={storyHref(item.id, name, true, fromTicker)}>Show all {tickers.length}</Action> : null}
         </>
       ) : null}
       {link ? <Action wide href={link} external>Read at {item.sourceName}</Action> : null}

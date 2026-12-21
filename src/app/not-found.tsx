@@ -5,7 +5,7 @@ import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 /**
  * Branded 404, as system-states.html draws it: one line, one button. The ticker search is the bar's
  * own search, and the scan stays as a quiet link, so nothing a reader could do here before is lost. The
- * link names the scan as its tab and heading do (Today's scan), not the render's older Signal Radar.
+ * link names the scan as its tab and heading do (Today's scan).
  */
 export default function NotFound() {
   return (

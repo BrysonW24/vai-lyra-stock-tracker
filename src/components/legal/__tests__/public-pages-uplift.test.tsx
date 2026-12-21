@@ -125,7 +125,7 @@ describe('the legal frame', () => {
 });
 
 describe('/support', () => {
-  it('keeps the report list, the questions and the deletion words, with the questions opening one at a time', async () => {
+  it('keeps the report list, the questions and the delete row, with the questions opening one at a time', async () => {
     const { default: SupportPage } = await import('@/app/support/page');
     const { container } = render(<SupportPage />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Support');
@@ -147,10 +147,11 @@ describe('/support', () => {
       'Is this financial advice?',
       'I forgot my PIN.',
     ]);
-    // The deletion words are kept, one tap deeper, under "Delete your data".
-    expect(container.textContent).toContain('from your registered address and we will delete it and confirm when it is done.');
+    // These tests run as Solo, built with no accounts: the row goes to its own delete, with no sign in.
+    // The deletion words for an account are checked in support-exact.test.tsx.
     const last = screen.getByRole('region', { name: 'Your data and the legal pages' });
     expect(Array.from(last.querySelectorAll(':scope > ul > li > a')).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Delete your dataAccount, Data and privacy', '/account/data'],
       ['Privacy policy', '/privacy'],
       ['Terms of service', '/terms'],
       ['Disclaimer', '/disclaimer'],

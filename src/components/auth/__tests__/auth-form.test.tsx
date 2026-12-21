@@ -6,7 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const signUp = vi.fn();
 const signInWithPassword = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-vi.mock('@/lib/supabase/client', () => ({ createSupabaseBrowserClient: () => ({ auth: { signUp, signInWithPassword } }) }));
+vi.mock('@/lib/supabase/client', () => ({
+  isSupabaseConfigured: () => true,
+  createSupabaseBrowserClient: () => ({ auth: { signUp, signInWithPassword, getSession: async () => ({ data: { session: null } }) } }),
+}));
 
 import { AuthForm, plainAuthError } from '@/components/auth/AuthForm';
 import SupportPage from '@/app/support/page';

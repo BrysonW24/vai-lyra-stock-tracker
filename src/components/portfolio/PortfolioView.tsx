@@ -157,7 +157,11 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     setAdding(false);
     setImportOpen(false);
     setAdded(message);
-    if (window.location.hash === '#add-holding') window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    if (window.location.hash === '#add-holding') {
+      // null, not the entry's own state: Next skips an entry that already carries its state, so it would
+      // go on believing the address ends in #add-holding and the next refresh would put it back.
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
     window.requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-portfolio-start]')?.focus());
   }
   useEffect(() => {
@@ -174,9 +178,13 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const [removing, setRemoving] = useState<string | null>(null);
   // The add form waits behind the one Add holding button; a link to #add-holding opens it.
   const [adding, setAdding] = useState(false);
+  // Only when the form opens: opening or closing the import link later leaves the focus where it is.
+  const focusedForm = useRef(false);
   useEffect(() => {
-    if (!adding) return;
-    const selector = importOpen ? '#add-holding summary' : '#add-holding input[name="symbol"]';
+    const opened = adding && !focusedForm.current;
+    focusedForm.current = adding;
+    if (!opened) return;
+    const selector = importOpen ? '#add-holding [aria-controls="portfolio-import"]' : '#add-holding input[name="symbol"]';
     document.querySelector<HTMLElement>(selector)?.focus();
   }, [adding, importOpen]);
   useEffect(() => {
@@ -471,7 +479,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   );
 
   return (
-    <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:max-w-none xl:pb-6">
+    <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:max-w-none xl:pb-6">
     {pending && (
       <div
         role="status"
@@ -556,7 +564,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       )}
 
       {/* The holdings take the full width; the forms sit in a row underneath, reached by Add holding. */}
-      <section className="grid gap-3">
+      <section className="grid gap-[12px]">
         {bookRead && !empty && !adding && (
         <div className="overflow-hidden rounded-panel border border-line bg-panel">
           <div className={`flex flex-wrap items-start justify-between gap-3 border-b border-line px-3 py-3 ${simple ? 'hidden' : 'max-md:hidden'}`}>
@@ -715,7 +723,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 </table>
               </div>
 
-              <ul data-view="list" className={`px-4 ${simple ? '' : LIST_UNTIL}`}>
+              <ul data-view="list" className={`px-[16px] ${simple ? '' : LIST_UNTIL}`}>
                 {holdings.map((holding) => {
                   const plan = statusFor(holding);
                   const tag = planTag(planRead, holding.symbol, currencyOf(holding), todayIso, splitHistory(holding.symbol));
@@ -733,12 +741,13 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                   else {
                     if (splitUnresolved(holding)) facts.push({ text: 'Share count unclear', tone: 'muted' });
                     // A weight with no figure behind it (a share count still unclear) is left out, not drawn as "-".
-                    if (holding.splitCheck || Number.isFinite(holding.currencyWeight ?? Number.NaN) || Number.isFinite(holding.portfolioWeight)) facts.push({ text: weight });
+                    if (holding.splitCheck || Number.isFinite(holding.currencyWeight ?? Number.NaN) || Number.isFinite(holding.portfolioWeight)) facts.push({ text: weight, tone: 'muted' });
                     if (!hasCost(holding)) facts.push({ text: NO_COST, tone: 'muted' });
                     else if (!Number.isFinite(holding.unrealisedPnlPercent)) facts.push({ text: 'gain not read yet', tone: 'muted' });
                     else {
+                      // Grey like its share of the book, as the render draws the line: the sign says which way.
                       const move = holding.splitCheck ? 0 : holding.unrealisedPnl;
-                      facts.push({ text: `${move > 0 ? '+' : ''}${formatPercent(holding.unrealisedPnlPercent)} since bought${splitCaveat(holding)}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' });
+                      facts.push({ text: `${move > 0 ? '+' : ''}${formatPercent(holding.unrealisedPnlPercent)} since bought${splitCaveat(holding)}`, tone: 'muted' });
                     }
                     if (holding.retired) facts.push({ text: 'no longer covered, not priced', tone: 'muted' });
                   }
@@ -757,7 +766,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       below={
                         <>
                           {(tag || flagged) && (
-                            <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <div className="mt-[6px] flex flex-wrap items-center gap-2">
                               {tag && <Tag kind={tag.kind}>{tag.text}</Tag>}
                               {flagged && <Tag kind="caution">{RISK_READ[holding.riskState]}</Tag>}
                             </div>
@@ -800,15 +809,25 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         {bookRead && !empty && !adding && <Action wide onClick={() => setAdding(true)}>Add holding</Action>}
         <section id="add-holding" className={`scroll-mt-24 ${adding ? '' : 'hidden'}`}>
           <fieldset disabled={importSaving} className="min-w-0">
-            <AddHoldingForm onAdded={closeAdd} />
+            <AddHoldingForm onAdded={closeAdd} quiet={importOpen} />
           </fieldset>
-          <ul className="mt-3">
-            <OpeningRow name="Import from a broker" open={importOpen || undefined}>
-              <div data-card="import">
-                {adding && <ImportHoldings heldSymbols={holdings.map((holding) => holding.symbol)} onSaving={setImportSaving} onView={() => closeAdd()} />}
+          {adding && (
+            <>
+              <button
+                type="button"
+                aria-expanded={importOpen}
+                aria-controls="portfolio-import"
+                disabled={importSaving}
+                onClick={() => setImportOpen((open) => !open)}
+                className="mx-auto mt-[12px] flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline"
+              >
+                Import from a broker
+              </button>
+              <div id="portfolio-import" data-card="import" hidden={!importOpen} className="mt-[12px]">
+                <ImportHoldings heldSymbols={holdings.map((holding) => holding.symbol)} onSaving={setImportSaving} onView={() => closeAdd()} />
               </div>
-            </OpeningRow>
-          </ul>
+            </>
+          )}
         </section>
       </section>
       {soloMode && (
