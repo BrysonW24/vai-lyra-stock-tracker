@@ -33,8 +33,8 @@ You do NOT need Python for this walkthrough. Python is only for the scanner work
 ## Step 1 - Clone the repo
 
 ```bash
-git clone https://github.com/BrysonW24/vai-lyra-stock-tracker.git
-cd vai-lyra-stock-tracker
+git clone https://github.com/BrysonW24/lyra-stock-intelligence.git
+cd lyra-stock-intelligence
 ```
 
 **You know it worked when:** `ls` shows `package.json`, `src/`, `workers/`, and `content/` in the new directory.

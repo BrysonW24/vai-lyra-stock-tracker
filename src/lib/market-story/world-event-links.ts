@@ -61,7 +61,7 @@ function remaining(deadline: number): AbortSignal {
 
 async function readJson(url: string, fetcher: Fetcher, deadline: number): Promise<unknown> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (url.startsWith(WIKIPEDIA)) headers['User-Agent'] = 'LyraWorldEventLinks/1.0 (https://github.com/BrysonW24/vai-lyra-stock-tracker/issues)';
+  if (url.startsWith(WIKIPEDIA)) headers['User-Agent'] = 'LyraWorldEventLinks/1.0 (https://github.com/BrysonW24/lyra-stock-intelligence/issues)';
   const response = await fetcher(url, { signal: remaining(deadline), headers, cache: 'no-store' });
   return JSON.parse(await boundedText(response, MAX_INDEX_BYTES)) as unknown;
 }

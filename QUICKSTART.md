@@ -6,7 +6,7 @@ Get it running in a few minutes. Research software, **not financial advice**.
 
 ```bash
 git clone <repo-url>
-cd vai-lyra-stock-tracker
+cd lyra-stock-intelligence
 npm install
 cp .env.example .env.local      # optional - works without it in demo mode
 npm run doctor                  # checks your setup and tells you what's missing

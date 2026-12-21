@@ -20,7 +20,33 @@ Lyra helps you check whether selling has eased, momentum has shifted and trading
 
 **Solo** keeps your watchlist, holdings and trade log in this browser without a sign-up. **An account** lets you sync across devices and set up [background alerts](docs/walkthroughs/06-alerts-on-your-phone.md).
 
-[Telegram](#telegram-updates) · [Models](#models-and-evidence) · [Roadmap](#roadmap) · [Architecture](#architecture)
+[Feedback](#tell-us-what-to-change) · [Telegram](#telegram-updates) · [Models](#models-and-evidence) · [Roadmap](#roadmap) · [Architecture](#architecture)
+
+## Tell us what to change
+
+Lyra is in beta. Ask for a feature, ask for a change or report a bug from inside the app.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/feedback-how-dark.png">
+  <img src="docs/screens/feedback-how-light.png" width="318" alt="How feedback works. Write it. See what will be public. Post it, and get its number. The example reads Idea: Show the price before the market opens, and is posted as number 1512, open.">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screens/feedback-sheet-dark.png">
+  <img src="docs/screens/feedback-sheet-light.png" width="318" alt="The Send feedback sheet with Idea chosen. Under the words, a box headed What goes on GitHub shows the exact post: its title, one line, the note Sent from the feedback box in the Lyra app, and the labels enhancement and beta.">
+</picture>
+</p>
+
+*Design renders with sample words. No real person or post is shown.*
+
+1. **Write it** in Lyra's feedback box, and choose Idea, Bug or Other.
+2. **See it first.** Lyra shows the exact post before anything is sent.
+3. **Post it.** It becomes a public issue on GitHub.
+4. **Get its number** and a link to it.
+
+**What is posted:** your words, the kind you chose, and two labels. Nothing else about you is added, and the post goes up from the account that runs Lyra, not under your name. It is public and it stays there.
+
+[See what beta readers have raised](https://github.com/BrysonW24/lyra-stock-intelligence/issues?q=label%3Abeta). You can read the list without a GitHub account.
 
 ## What can I do in Lyra?
 
@@ -161,8 +187,8 @@ The December redesign is visible in [the running apps](#inside-the-running-apps)
 The demo includes sample data and can refresh prices when a feed is available. You can explore it without an account, database, Python installation or AI key. Use Git, npm 10 or later and a supported Node.js release (22.22.2+ on 22.x or 24.15.0+ on 24.x).
 
 ```sh
-git clone https://github.com/BrysonW24/vai-lyra-stock-tracker.git
-cd vai-lyra-stock-tracker
+git clone https://github.com/BrysonW24/lyra-stock-intelligence.git
+cd lyra-stock-intelligence
 npm ci
 npm run dev -- -p 3042
 ```
