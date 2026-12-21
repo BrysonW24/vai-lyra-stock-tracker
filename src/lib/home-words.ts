@@ -1,3 +1,4 @@
+import { knownGroupName } from '@/lib/group-names';
 import { newYorkDay } from '@/lib/live-signals';
 import type { DashboardData } from '@/types/scanner';
 
@@ -19,26 +20,13 @@ export function latestSession(data: Pick<DashboardData, 'signals' | 'unavailable
   return { open: false, day: new Date(`${last}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' }) };
 }
 
-/** A sector in one plain word, as the rows on Home say it after the company name. */
-const INDUSTRY: Record<string, string> = {
-  semiconductor: 'Chips',
-  software: 'Software',
-  enterprise_software: 'Software',
-  consumer_internet: 'Internet',
-  cybersecurity: 'Security',
-  cloud_data: 'Cloud',
-  ai_infrastructure: 'AI hardware',
-  mega_cap_platform: 'Platforms',
-  fintech_tech: 'Payments',
-};
-
-/** The sector in one plain word, or undefined when it has none. */
+/** The name's group as the worker files it, or undefined when it is not one of the worker's groups. */
 export function industryOf(data: Pick<DashboardData, 'tickers'>, symbol: string): string | undefined {
-  const category = data.tickers.find((ticker) => ticker.symbol === symbol)?.category;
-  return category ? INDUSTRY[category] : undefined;
+  // The worker's own group, from the one table Updates, Watchlist and Portfolio read (Lyra-comms, 15 Dec).
+  return knownGroupName(data.tickers.find((ticker) => ticker.symbol === symbol)?.category) ?? undefined;
 }
 
-/** "Texas Instruments · Chips"; the name alone when its sector has no plain word. */
+/** "Texas Instruments · Semiconductors"; the company alone when no group is known. */
 export function companyLine(data: Pick<DashboardData, 'tickers'>, symbol: string, company: string): string {
   const industry = industryOf(data, symbol);
   const name = company === symbol ? '' : company;

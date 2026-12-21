@@ -1,8 +1,0 @@
-{
-  "title": "A company's row says what it does in its own words",
-  "highlights": [
-    "A company row can now say what the company does in the words of its research, so Voyager reads \"Commercial space station (Starlab) and defence technology\" and Serve Robotics reads \"Sidewalk delivery robots for Uber Eats\" instead of a supply-chain step that does not fit.",
-    "Voyager is back on the Defence payloads step of the space chain."
-  ],
-  "bump": "patch"
-}

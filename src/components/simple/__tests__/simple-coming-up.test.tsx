@@ -51,6 +51,20 @@ describe('Simple Home next event for a saved name', () => {
     expect(screen.getByRole('link', { name: 'Open alert settings' }).getAttribute('href')).toBe('/account/notifications');
   });
 
+  it('names the level a sent alert crossed, as stored when it went out, in the name\'s own currency (revision 3)', () => {
+    const sent = { ...demoDashboardData.alerts[0], sentAt: '2026-12-11T19:00:00Z', sentStatus: 'sent' };
+    const alerts = [
+      { ...sent, symbol: 'TXN', alertType: 'reader_level_below', payload: { target_price: 170, current_price: 168.4 } },
+      { ...sent, symbol: 'BHP.AX', alertType: 'reader_level_above', payload: { target_price: 45.5 } },
+      { ...sent, symbol: 'NVDA', alertType: 'watchlist_price_move_up_5', payload: null },
+    ];
+    render(<SimpleAlerts data={{ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', alerts }} alerts={{ state: 'on', names: 3 }} />);
+    fireEvent.click(screen.getByText('Your alerts'));
+    expect(screen.getByText('Below US$170.00')).toBeTruthy();
+    expect(screen.getByText('Above A$45.50')).toBeTruthy();
+    expect(screen.getByText('Up 5%')).toBeTruthy();
+  });
+
   it('counts the names with a date today, and asks for a name when there is none', () => {
     const today = new Date().toISOString().slice(0, 10);
     expect(comingUpLine(['BHP.AX', 'NVDA'], [{ ...event, date: today }], today)).toBe('1 name reports today');
