@@ -43,9 +43,7 @@ const OWN: Record<string, number> = {
   'components/portfolio/HoldingPage.tsx': 1,
   // Two rows, and Open on an opened holding.
   'components/portfolio/PortfolioView.tsx': 3,
-  // Today's scan has Your list and Portfolio chips, so the same row also lists the reader's own names.
-  'components/radar/RadarList.tsx': 1,
-  // Open on a name opened from that list.
+  // Open on a name opened from the radar.
   'components/radar/WhyItScored.tsx': 1,
   // The row, and its Open.
   'components/research/ResearchQueueView.tsx': 2,
@@ -58,6 +56,8 @@ const OWN: Record<string, number> = {
   'components/simple/SimpleSetups.tsx': 1,
   'components/simple/SimpleSignals.tsx': 1,
   'components/simple/SimpleWatching.tsx': 1,
+  // The Full read lists the reader's own holdings and watchlist names when they are signed in.
+  'components/updates/FullReadView.tsx': 1,
   'components/watchlist/WatchTriggers.tsx': 2,
 };
 

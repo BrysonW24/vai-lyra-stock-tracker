@@ -10,6 +10,9 @@ const tapeName = (code: string) => (code === 'AU' ? 'Australia' : `${code} Macro
 /** The two figures revision 3 puts on the tape. The rest of the economy is one tap away. */
 const ON_THE_TAPE = ['Cash rate', 'AUD/USD'];
 
+/** The RBA's live monthly figure is the month's average, which can sit off its target. The sample is a target. */
+const nameOn = (label: string, live: boolean) => (live && label === 'Cash rate' ? 'Average cash rate' : label);
+
 /**
  * The Australia tape on Home, as revision 3 draws it: the cash rate and the Australian dollar.
  * Each figure opens its source (RBA). Inflation, jobs, growth and wages, with the notes on each,
@@ -24,15 +27,16 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
     return <TapeNote label={name} text="Economy figures unavailable just now." />;
   }
 
+  const live = (label: string) => !data.isDemo || (data.liveOverlay ?? []).includes(label);
   const entries: TapeEntry[] = shown.map((indicator) => ({
     kind: 'figure',
     figure: {
       key: indicator.label,
-      name: indicator.label,
+      name: nameOn(indicator.label, live(indicator.label)),
       value: indicator.value,
       move: indicator.changePct,
       href: indicator.sourceUrl ?? '/economy',
-      sample: data.isDemo && !(data.liveOverlay ?? []).includes(indicator.label),
+      sample: !live(indicator.label),
     },
   }));
   return <HomeTape name={name} href="/economy" entries={entries} />;

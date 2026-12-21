@@ -47,9 +47,11 @@ interface YahooChart {
 async function yahooChart(symbol: string, range: '1d' | '5d'): Promise<YahooChart | null> {
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`;
+    // Never Next's saved answer: after its window Next serves the old answer once more, however old,
+    // and refreshes behind it, so the first asker after a quiet spell got the last asker's price.
     const res = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
-      next: { revalidate: 300 },
+      cache: 'no-store',
       signal: AbortSignal.timeout(8_000),
     });
     if (!res.ok) return null;
@@ -73,9 +75,10 @@ function latestDatedClose(chart: YahooChart, symbol: string): { price: number; s
   return null;
 }
 
-/** 60s bounds preview staleness. The trade-confirm leg (POST /api/trades) deliberately uses
- *  lookupMarketQuoteUncached so a logged fill price never comes from this cache - though it
- *  still rides the Yahoo fetch's pre-existing `next: { revalidate: 300 }` window above. */
+/** A looked-up price is kept 60 seconds, so a preview is at most a minute behind the source and
+ *  Yahoo is asked at most once a minute for a name. The trade-confirm leg (POST /api/trades) uses
+ *  lookupMarketQuoteUncached, which asks Yahoo every time (the fetch above is never saved), so a
+ *  logged fill price never comes from this cache or any other. */
 const QUOTE_TTL_SECONDS = 60;
 
 const notCovered = (symbol: string): MarketQuote => ({

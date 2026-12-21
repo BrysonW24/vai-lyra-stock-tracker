@@ -28,7 +28,7 @@ type DetailDrawerProps = {
 /**
  * Reusable right-slide explainer drawer. Right-anchored on desktop, full-screen sheet on
  * mobile; scrollable body, sticky header, slides in, closes on backdrop click or Esc. The
- * shared shell behind the calendar / signal / smart-money explainers (mirrors IpoDrawer).
+ * shared shell behind the calendar / signal / smart-money explainers.
  */
 export function DetailDrawer({ open, onClose, title, subtitle, badge, back = false, children }: DetailDrawerProps) {
   const [shown, setShown] = useState(false);

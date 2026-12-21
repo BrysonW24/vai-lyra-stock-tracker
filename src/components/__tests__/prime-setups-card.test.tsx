@@ -96,9 +96,10 @@ describe('the radar list the card opens', () => {
     const { container } = render(
       <RadarList signals={signals} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday initialShow="setups" />,
     );
-    const names = [...container.querySelectorAll('a[href^="/tickers/"]')].filter((link) => !link.closest('[hidden]')).map((link) => link.getAttribute('href'));
+    // A row is one button that opens the name.
+    const names = [...container.querySelectorAll('li > button')].map((button) => button.querySelector('.truncate')!.textContent);
     expect(names).toHaveLength(7);
-    expect(new Set(names)).toEqual(new Set([...setupSymbols(signals)].map((symbol) => `/tickers/${symbol}`)));
+    expect(new Set(names)).toEqual(setupSymbols(signals));
     // Prime setups is its own switch in the sheet since the render's five chips; the list says where it came from.
     expect(screen.getByText('Prime setups, from Home: 7 names')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
