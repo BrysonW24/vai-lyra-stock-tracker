@@ -28,6 +28,9 @@ const sentenceStart = (words: string) => words.charAt(0).toUpperCase() + words.s
 const RESEARCH_YEAR = RESEARCH_AS_OF.match(/\d{4}/)?.[0] ?? '';
 const newsDay = (date: string) => (RESEARCH_YEAR && date.startsWith(RESEARCH_YEAR) ? writtenDay(date).replace(/ \d{4}$/, '') : writtenDay(date));
 
+/** The news rows the render shows before Show more. The page holds only the newest few, so the button never says all. */
+const NEWS_SHOWN = 3;
+
 type Sort = 'confidence' | 'capitalFlow' | 'crowdingRisk';
 const OPTIONS: { value: Sort; label: string }[] = [
   { value: 'confidence', label: 'Highest score' }, { value: 'capitalFlow', label: 'Most capital' }, { value: 'crowdingRisk', label: 'Least crowded' },
@@ -36,6 +39,7 @@ const OPTIONS: { value: Sort; label: string }[] = [
 export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: CapitalEvent[] }) {
   const [sort, setSort] = useState<Sort>('confidence');
   const [all, setAll] = useState(false);
+  const [allNews, setAllNews] = useState(false);
   const sorted = [...themes].sort((a, b) => sort === 'crowdingRisk' ? a[sort] - b[sort] : b[sort] - a[sort]);
   const label = sort === 'crowdingRisk' ? 'Crowding' : sort === 'capitalFlow' ? 'Capital' : 'Confidence';
   const count = 6;
@@ -85,8 +89,9 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
           </ListCard>
           {themes.length > count && <Action quiet wide onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${themes.length}`}</Action>}
         </div>
+        <div className="min-w-0 space-y-[12px]">
         <ListCard title="Newest capital news">
-          {newest.map((event) => {
+          {newest.slice(0, allNews ? undefined : NEWS_SHOWN).map((event) => {
             const amount = capitalAmount(event.amountUsdM);
             const words = capitalEventWords(event);
             return (
@@ -118,6 +123,8 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
           })}
           {!newest.length && <li className="py-3 text-sub text-ink-3">No capital events tracked yet.</li>}
         </ListCard>
+        {newest.length > NEWS_SHOWN && <Action quiet wide onClick={() => setAllNews(!allNews)}>{allNews ? 'Show fewer' : `Show ${newest.length - NEWS_SHOWN} more`}</Action>}
+        </div>
       </div>
     </>
   );

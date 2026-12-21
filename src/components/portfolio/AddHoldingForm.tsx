@@ -25,6 +25,17 @@ function localToday(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+/**
+ * What was typed into the ticker box. While the box shows "MSFT · Microsoft" a key adds to or takes from
+ * that whole line: anything added after it carries on the ticker, and otherwise the ticker is what is
+ * left before the dot, so the company's name is never read as part of a ticker.
+ */
+export function typedTicker(value: string, shown: string, symbol: string): string {
+  if (shown === symbol) return value;
+  if (value.startsWith(shown)) return symbol + value.slice(shown.length);
+  return value.split('·')[0]!.trim();
+}
+
 /** `quiet` hands the screen's one gradient to the import's own Save while that is open. */
 export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message: string) => void; quiet?: boolean } = {}) {
   const router = useRouter();
@@ -44,6 +55,8 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
     type: 'idle',
   });
   const [focused, setFocused] = useState(false);
+  // Whether the ticker box shows the company after the ticker; never while it is being typed in.
+  const [named, setNamed] = useState(false);
   const [more, setMore] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   // Nothing is marked wrong before the first try to add. After it, each sentence clears as its box is fixed.
@@ -75,14 +88,20 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
   const cls = (name: keyof HoldingFields, base = FIELD) => (problems[name] ? `${base} ${FIELD_INVALID_CLASS}` : base);
 
   const query = formData.symbol.trim().toUpperCase();
-  const suggestions = useUniverseSearch(query).slice(0, 5);
+  const matches = useUniverseSearch(query);
+  const suggestions = matches.slice(0, 5);
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
+  // The render's filled box, "MSFT · Microsoft": once a name is picked or the box is left, and only for a
+  // ticker Lyra can put a company to. While it is typed in, the box holds the ticker alone.
+  const company = matches.find((match) => match.symbol.toUpperCase() === query)?.name;
+  const tickerShown = named && company ? `${query} · ${company}` : formData.symbol;
 
   function pickSuggestion(sym: string) {
     const upper = sym.toUpperCase();
     setFormData((prev) => ({ ...prev, symbol: upper }));
     setLookupError(null);
     setFocused(false);
+    setNamed(true);
     setActiveIdx(-1);
   }
 
@@ -223,14 +242,22 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
             placeholder="Ticker"
             name="symbol"
             autoComplete="off"
-            value={formData.symbol}
+            value={tickerShown}
             onChange={(e) => {
+              const typed = typedTicker(e.target.value, tickerShown, formData.symbol).toUpperCase();
               setActiveIdx(-1);
-              setFormData((prev) => ({ ...prev, symbol: e.target.value.toUpperCase() }));
+              setNamed(false);
+              setFormData((prev) => ({ ...prev, symbol: typed }));
               setLookupError(null);
             }}
-            onFocus={() => setFocused(true)}
-            onBlur={() => window.setTimeout(() => setFocused(false), 150)}
+            onFocus={() => {
+              setFocused(true);
+              setNamed(false);
+            }}
+            onBlur={() => window.setTimeout(() => {
+              setFocused(false);
+              setNamed(true);
+            }, 150)}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown' && showSuggestions) { e.preventDefault(); setActiveIdx(i => Math.min(i + 1, suggestions.length - 1)); }
               else if (e.key === 'ArrowUp' && showSuggestions) { e.preventDefault(); setActiveIdx(i => Math.max(i - 1, -1)); }

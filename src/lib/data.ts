@@ -20,6 +20,7 @@ import { pickLatestRun } from '@/lib/latest-run';
 import { readScanCoverage } from '@/lib/scan-coverage';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
+import { momentumWords } from '@/lib/ticker-screen';
 import { signalChangeLabel } from '@/lib/updates/signal-change-words';
 import type {
   ActionState,
@@ -278,10 +279,12 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
       macdState: textOrFallback(record.raw_payload?.macd_state as string | null, 'Tracked'),
       histogramSlope: numberFromPayload(record.raw_payload, 'macd_histogram_slope'),
       volumeRatio: numberFromPayload(record.raw_payload, 'volume_ratio'),
-      distanceFromLow: numberFromPayload(record.raw_payload, 'distance_from_60_period_low'),
+      // A name with under 60 bars has no 60-bar low. NaN (renders '-'): a 0 here read as "at its low".
+      distanceFromLow: nullableNumberFromPayload(record.raw_payload, 'distance_from_60_period_low') ?? Number.NaN,
       priceVsSma20: numberFromPayload(record.raw_payload, 'price_vs_sma_20'),
       priceVsSma50: numberFromPayload(record.raw_payload, 'price_vs_sma_50'),
-      priceVsSma200: numberFromPayload(record.raw_payload, 'price_vs_sma_200'),
+      // A name too new for a 200-day average has none. NaN (renders '-'), as Solo's rows carry it: a 0 here read as "above".
+      priceVsSma200: nullableNumberFromPayload(record.raw_payload, 'price_vs_sma_200') ?? Number.NaN,
       // The worker's trend state for the scored bar, where it was stored; null for older rows, never worked out here.
       trendState: isTrendState(storedTrend) ? storedTrend : null,
       lastAlert: null,
@@ -564,6 +567,7 @@ function mapWatchlist(
         ...(signal?.priceFinal === false ? { scoreOpen: true, scoredThrough: signal.scoredThrough ?? null } : {}),
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'watchlist_setup') as SignalStatus,
         triggerState,
+        ...(overlay ? { ruleReadAt: overlay.created_at ?? overlay.candle_time } : {}),
         // NULL target -> the stated default (60), matching the Solo builder. 0 means
         // "triggered on every scan" per watchlist-rule.ts doctrine - a target the user
         // never set (2026-08-14 audit).
@@ -595,6 +599,14 @@ function deriveSignalChanges(signals: SignalRow[]): SignalChange[] {
       label,
       status: delta > 0 ? 'improving' : delta < 0 ? 'weakening' : 'neutral',
       at: signal.lastUpdated,
+      read: {
+        score: Math.round(signal.score!),
+        was: Math.round(signal.score!) - Math.round(delta),
+        ...(signal.scoredOn === 'daily' ? { basis: 'daily' as const, day: signal.scoredDay ?? null } : { basis: 'scan' as const }),
+        status: signal.status,
+        wasStatus: signal.previousStatus ?? null,
+        momentum: momentumWords(signal.macdState),
+      },
     }));
 }
 

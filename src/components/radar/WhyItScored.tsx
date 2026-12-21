@@ -1,29 +1,25 @@
 'use client';
 
 import Link from 'next/link';
-import { Action, GroupLabel, HeadlineFigure } from '@/components/ScreenKit';
+import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { FactorCard, ScoreHead, type Factor } from '@/components/ScreenKitCards';
+import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { DataLabel } from '@/components/phone/DataLabel';
-import { formatSignedPercent, formatVolumeRatio } from '@/lib/format';
+import { scannedWords } from '@/components/radar/words';
+import { formatNumber } from '@/lib/format';
+import { DEFAULT_DAY_ZONE, dayLabel } from '@/lib/local-day';
+import { NEAR_LOW_PCT, RSI_BAND } from '@/lib/reading-words';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
 import { MIN_SAMPLE_FOR_CONFIDENCE, WIN_THRESHOLD_PCT, dateWithAge, type TrackRecordGroup } from '@/lib/track-record';
 import type { ScoreBreakdown, SignalRow, SignalStatus } from '@/types/scanner';
-import { FIRST_SCAN, isKnown, NO_CHANGE } from '@/lib/score-words';
-import { sinceRead } from '@/components/tickers/ScanDeltaPanel';
+import { FIRST_SCAN, isKnown, NO_CHANGE, STATUS_WORD } from '@/lib/score-words';
+import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
 
 /** The track record as the opened name needs it: read once, on the first name opened. */
 export type StatusRecord =
   | { kind: 'loading' }
   | { kind: 'error' }
   | { kind: 'ready'; measured: boolean; groups: TrackRecordGroup[]; to: string | null };
-
-const STATUS_WORD: Record<SignalStatus, string> = {
-  strong_setup: 'Strong',
-  watchlist_setup: 'Forming',
-  weakening: 'Weakening',
-  overextended: 'Overextended',
-  invalidated: 'Invalidated',
-  no_signal: 'No setup',
-};
 
 /** The same status in a sentence: "strong setups", "forming setups". */
 const STATUS_PLURAL: Record<SignalStatus, string> = {
@@ -35,14 +31,42 @@ const STATUS_PLURAL: Record<SignalStatus, string> = {
   no_signal: 'names with no setup',
 };
 
-/** The engine's five score parts, in its own order, each named in plain words with the reading behind it. */
-const FACTOR: Record<keyof ScoreBreakdown, { name: string; reading: (signal: SignalRow) => string }> = {
-  rsiScore: { name: 'Selling pressure', reading: (s) => `RSI ${s.rsi.toFixed(0)}` },
-  macdScore: { name: 'Momentum', reading: (s) => `MACD ${s.macdState.toLowerCase()}` },
-  priceLocationScore: { name: 'Against its 60-day low', reading: (s) => `${s.distanceFromLow.toFixed(1)}% above` },
-  trendScore: { name: 'Long-term trend', reading: (s) => `${formatSignedPercent(s.priceVsSma200)} against its 200-day average` },
-  volumeScore: { name: 'Volume against usual', reading: (s) => formatVolumeRatio(s.volumeRatio) },
-};
+const NOT_MEASURED = 'Not measured';
+
+/**
+ * The engine's five score parts in the render's order. A name says what is so only where it is, by the
+ * same tests as the list's own filters: "Selling has eased" is an RSI in the 35-50 band and nothing
+ * else. Null is a reading the engine does not have.
+ */
+const FACTORS: Array<{ key: keyof ScoreBreakdown; name: (signal: SignalRow) => string; reading: (signal: SignalRow) => string | null }> = [
+  {
+    key: 'rsiScore',
+    name: ({ rsi }) => (rsi >= RSI_BAND.low && rsi <= RSI_BAND.high ? 'Selling has eased' : 'Selling pressure'),
+    reading: ({ rsi }) => (isKnown(rsi) ? `RSI ${formatNumber(rsi, 0)}` : null),
+  },
+  {
+    key: 'macdScore',
+    name: ({ histDelta }) => (histDelta > 0 ? 'Momentum turning up' : 'Momentum'),
+    reading: ({ histDelta }) => (isKnown(histDelta) ? `MACD ${histDelta > 0 ? 'rising' : histDelta < 0 ? 'falling' : 'flat'}` : null),
+  },
+  {
+    key: 'priceLocationScore',
+    name: ({ distanceFromLow }) => (distanceFromLow <= NEAR_LOW_PCT ? 'Near its 60-day low' : 'Against its 60-day low'),
+    reading: ({ distanceFromLow }) => (isKnown(distanceFromLow) ? `${formatNumber(distanceFromLow, distanceFromLow < 1 ? 1 : 0)}% above` : null),
+  },
+  { key: 'volumeScore', name: () => 'Volume against usual', reading: ({ volumeRatio }) => (isKnown(volumeRatio) ? `${formatNumber(volumeRatio, 1)} times` : null) },
+  { key: 'trendScore', name: () => 'Long-term trend', reading: ({ priceVsSma200 }) => (isKnown(priceVsSma200) ? `${priceVsSma200 >= 0 ? 'Above' : 'Below'} 200-day` : null) },
+];
+
+/** Each part's own points out of its maximum, as its bar. */
+function factorsOf(signal: SignalRow): Factor[] {
+  const parts = buildScoreBreakdown(signal.scoreBreakdown);
+  return FACTORS.map(({ key, name, reading }) => {
+    const words = reading(signal);
+    const part = parts.find((entry) => entry.key === key);
+    return { name: name(signal), reading: words ?? NOT_MEASURED, share: words === null || !part || part.value === null ? null : part.pct / 100 };
+  });
+}
 
 /**
  * The score's change against what it was read against: the previous trading day for a daily read
@@ -70,128 +94,118 @@ export function partsAddUp(signal: SignalRow): boolean {
   return Math.abs(Math.min(100, sum) - signal.score) <= 0.5;
 }
 
-/** What names with this status went on to do over 20 trading days, from the labelled outcomes. */
-function SetupsBefore({
-  signal,
-  record,
-  solo,
-  example,
-  onRetry,
-}: {
-  signal: SignalRow;
-  record: StatusRecord | null;
-  solo: boolean;
-  example: boolean;
-  onRetry: () => void;
-}) {
+/** The score this one is measured against, where the engine kept the change. A sample row compares nothing. */
+function ScoreBefore({ signal, solo }: { signal: SignalRow; solo: boolean }) {
+  const basis = readBasis(signal, solo);
+  if (basis === 'sample' || !isKnown(signal.score) || !isKnown(signal.scoreDelta)) return null;
+  return <PlainRow tall name={basis === 'daily' ? 'The trading day before' : 'The scan before'} value={String(Math.round(signal.score) - Math.round(signal.scoreDelta))} />;
+}
+
+/** What names with this status went on to do over 20 trading days, from the labelled outcomes, and what that counts on a tap. */
+function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; record: StatusRecord | null; solo: boolean; example: boolean }) {
   const plural = STATUS_PLURAL[signal.status];
+  const isSetup = plural.endsWith('setups');
+  const month = record?.kind === 'ready' && record.measured ? record.groups.find((group) => group.signalStatus === signal.status)?.horizons.find((row) => row.horizon === '20d') : undefined;
   // Solo keeps no outcomes, and a real rate never sits beside made-up scores.
-  if (solo) return <p className="text-ink-2">Solo keeps no results.</p>;
-  if (example) return <p className="text-ink-2">Past results are not shown beside example scores.</p>;
-  if (!record || record.kind === 'loading') return <p className="text-ink-3">Reading the track record.</p>;
-  if (record.kind === 'error') {
-    return (
-      <>
-        <p className="text-ink-3">Lyra could not read the track record.</p>
-        <Action quiet wide onClick={onRetry} className="min-h-[44px]">
-          Try again
-        </Action>
-      </>
-    );
-  }
-  const month = record.groups.find((group) => group.signalStatus === signal.status)?.horizons.find((row) => row.horizon === '20d');
-  if (!record.measured || !month || month.n === 0) return <p className="text-ink-2">No {plural} have a 20-day result yet.</p>;
-  const notForecast = <p className="text-ink-3">Past results for setups like this, not a forecast for {signal.symbol}.</p>;
-  if (month.n < MIN_SAMPLE_FOR_CONFIDENCE || month.winRatePct === null) {
-    return (
-      <>
-        <p className="text-ink-2">Only {month.n} {plural} have a 20-day result so far.</p>
-        <p className="text-ink-3">That is too few to judge.</p>
-        {notForecast}
-      </>
-    );
-  }
+  const counted = !solo && !example && month && month.n > 0 ? month : null;
+  const count = counted ? formatNumber(counted.n, 0) : '';
+  const rate = !counted || counted.n < MIN_SAMPLE_FOR_CONFIDENCE || counted.winRatePct === null ? null : Math.round(counted.winRatePct);
+  const said = (): { second: string; value?: string } => {
+    if (solo) return { second: 'Solo keeps no results.' };
+    if (example) return { second: 'Past results are not shown beside example scores.' };
+    if (!record || record.kind === 'loading') return { second: 'Reading the track record.' };
+    if (record.kind === 'error') return { second: 'Lyra could not read the track record.', value: 'Data unavailable' };
+    if (!counted) return { second: `No ${plural} have a 20-day result yet.` };
+    return { second: `Over 20 days · ${count} in Track Record`, value: rate === null ? 'Too few to judge' : `${rate} of 100 rose` };
+  };
   return (
-    <>
-      <p className="text-ink">
-        {Math.round(month.winRatePct)}% of {month.n} {plural} rose more than {WIN_THRESHOLD_PCT}% within 20 trading days.
-      </p>
-      {notForecast}
-      <p className="text-ink-3">One stock can signal more than once, so the count overlaps.</p>
-      {record.to ? <p className="text-ink-3">Signals to {dateWithAge(record.to)}.</p> : null}
-    </>
+    <ListCard title={isSetup ? 'How this setup has done' : 'How names like this have done'}>
+      <PlainRow tall name={isSetup ? 'Setups like this before' : 'Names like this before'} {...said()} />
+      <ScoreBefore signal={signal} solo={solo} />
+      {counted ? (
+        <OpeningRow name="How this is counted">
+          <div className="space-y-[8px]">
+            {rate === null ? (
+              <p>Only {count} {plural} have a 20-day result so far.</p>
+            ) : (
+              <>
+                <p>
+                  {rate}% of {count} {plural} rose more than {WIN_THRESHOLD_PCT}% within 20 trading days.
+                </p>
+                <p>One stock can signal more than once, so the count overlaps.</p>
+              </>
+            )}
+            <p>Past results for {isSetup ? 'setups' : 'names'} like this, not a forecast for {signal.symbol}.</p>
+            {rate !== null && record?.kind === 'ready' && record.to ? <p>Signals to {dateWithAge(record.to)}.</p> : null}
+            <Link href="/track-record" prefetch={false} className="inline-flex min-h-11 items-center font-medium text-blue-info hover:underline">
+              See the track record
+            </Link>
+          </div>
+        </OpeningRow>
+      ) : null}
+    </ListCard>
   );
 }
 
+/** When the score was read. A daily score belongs to a close, and prices may have been read long after it. */
+function readWords(signal: SignalRow, zone: string): string {
+  const read = scannedWords(signal.lastUpdated, zone);
+  return signal.scoredOn === 'daily' && signal.scoredDay ? `Scored at the ${dayLabel(signal.scoredDay)} close, prices read ${read}` : `Scanned ${read}`;
+}
+
 /**
- * A name opened on Today's scan: why it scored. The score and its status, the engine's five parts with
- * the reading behind each, how names with the same status did before, and Open. Every figure is the
- * engine's own; this only lays them out.
+ * A name opened on Today's scan (explore-radar.html, "A name opened: why it scored"): the score and its
+ * status over the engine's five parts, how names with the same status did before, and Open. Every figure
+ * is the engine's own; this only lays them out.
  */
 export function WhyItScored({
   signal,
+  group,
   record,
   solo = false,
   example = false,
+  zone = DEFAULT_DAY_ZONE,
   onRetry = () => {},
+  onBack = () => {},
 }: {
   signal: SignalRow;
+  /** The name's group from the scan list; without one the company stands alone. */
+  group?: string;
   record: StatusRecord | null;
   /** No account: Lyra keeps no outcomes here. */
   solo?: boolean;
   /** A built-in example row: its figures are made up. */
   example?: boolean;
+  /** The reader's own time zone. */
+  zone?: string;
   /** Read the track record again after a failed read. */
   onRetry?: () => void;
+  onBack?: () => void;
 }) {
-  const parts = buildScoreBreakdown(signal.scoreBreakdown);
-  const breakdown = partsAddUp(signal);
+  const line = [STATUS_WORD[signal.status], changeWords(signal, solo)].filter(Boolean).join(' · ');
+  const scored = isKnown(signal.score);
   return (
     <>
+      <PageHeader title={signal.symbol} sub={[signal.companyName, group].filter(Boolean).join(' · ')} onBack={onBack} />
       {example ? <DataLabel kind="example" phrase="Made-up figures, not today's scan." /> : null}
-      {!isKnown(signal.score) ? (
-        <HeadlineFigure label="Score, out of 100" value="No score yet" note={STATUS_WORD[signal.status]} />
+      {scored && partsAddUp(signal) ? (
+        <FactorCard label="Why it scored" head={{ value: Math.round(signal.score!), line }} factors={factorsOf(signal)} />
       ) : (
-        <HeadlineFigure
-          label="Score, out of 100"
-          value={String(signal.score)}
-          note={[STATUS_WORD[signal.status], changeWords(signal, solo)].filter(Boolean).join(' · ')}
-        />
+        <section aria-label="Why it scored" className="terminal-panel space-y-[12px] rounded-panel p-[16px]">
+          <ScoreHead value={scored ? Math.round(signal.score!) : '-'} line={scored ? line : 'No score yet'} />
+          {scored ? <p className="text-sub text-ink-3">The breakdown of this score is not available.</p> : null}
+        </section>
       )}
-      {!isKnown(signal.score) ? null : (
-        <>
-          <GroupLabel>What it scored on</GroupLabel>
-          {breakdown ? (
-            <ul className="space-y-[10px]">
-              {parts.map((part) => (
-                <li key={part.key}>
-                  <span className="flex items-baseline justify-between gap-2">
-                    <span className="min-w-0 break-words text-ink">{FACTOR[part.key].name}</span>
-                    <span className="shrink-0 font-mono text-xs tabular-nums text-ink-3">
-                      {part.value} of {part.max}
-                    </span>
-                  </span>
-                  <span aria-hidden className="mt-1 block h-1.5 overflow-hidden rounded-full bg-well">
-                    <span className="block h-full rounded-full bg-blue-focus" style={{ width: `${part.pct}%` }} />
-                  </span>
-                  <span className="mt-0.5 block text-xs text-ink-3">{FACTOR[part.key].reading(signal)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-ink-3">The breakdown of this score is not available.</p>
-          )}
-        </>
-      )}
-      <GroupLabel>Setups like this before</GroupLabel>
-      <SetupsBefore signal={signal} record={record} solo={solo} example={example} onRetry={onRetry} />
-      <Link href="/track-record" prefetch={false} className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline">
-        See the track record
-      </Link>
-      {/* Quiet: on this page Show in Filter and sort is the one gradient button. */}
-      <Action quiet wide href={`/tickers/${signal.symbol}`}>
+      <HowItHasDone signal={signal} record={record} solo={solo} example={example} />
+      {!solo && !example && record?.kind === 'error' ? (
+        <Action quiet wide onClick={onRetry}>
+          Try again
+        </Action>
+      ) : null}
+      <Action wide href={`/tickers/${signal.symbol}`}>
         Open {signal.symbol}
       </Action>
+      <SourceLine words={example ? undefined : readWords(signal, zone)} />
     </>
   );
 }

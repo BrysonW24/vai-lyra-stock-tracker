@@ -37,6 +37,16 @@ describe('opening rows that open one at a time', () => {
 });
 
 describe('a notice with a link', () => {
+  it('opens another site in a new tab with the arrow out, and a page of Lyra in this one', () => {
+    render(<><Notice headline="Removed from this list." link={{ label: 'Open #12', href: 'https://example.com/12', external: true }} /><Notice headline="Add your cash." link={{ label: 'Your money', href: '/onboarding' }} /></>);
+    const out = screen.getByRole('link', { name: 'Open #12' });
+    expect([out.getAttribute('target'), out.getAttribute('rel')]).toEqual(['_blank', 'noopener noreferrer']);
+    expect(out.querySelector('svg')).toBeTruthy();
+    const inside = screen.getByRole('link', { name: 'Your money' });
+    expect(inside.getAttribute('target')).toBeNull();
+    expect(inside.querySelector('svg')).toBeNull();
+  });
+
   it('ends with the link on its own 12px line, blue and underlined, 44px to tap without moving the line', () => {
     render(<Notice headline="Add your cash to size against it." lines={['Lyra is using an example $10,000.']} link={{ label: 'Your money, in setup', href: '/onboarding?resume=1' }} />);
     const notice = screen.getByRole('status');

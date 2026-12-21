@@ -11,56 +11,15 @@ import { RatingPrompt } from '@/components/RatingPrompt';
 import { DemoConversionCta } from '@/components/DemoConversionCta';
 import { SetupReconfirm } from '@/components/onboarding/SetupReconfirm';
 import {
-  BarChart3,
-  Banknote,
   Bell,
-  Bot,
-  Bookmark,
-  BriefcaseBusiness,
-  CalendarDays,
-  Calculator,
-  Coins,
-  Trophy,
-  FileText,
-  Gem,
-  HeartPulse,
   House,
-  FlaskConical,
-  Gauge,
-  GitCompare,
-  Globe,
-  GraduationCap,
-  Landmark,
   Megaphone,
-  Microscope,
-  Network,
-  Palette,
-  Newspaper,
-  Radio,
-  PieChart,
   Pin,
-  Radar,
-  Rocket,
-  Rss,
-  ScrollText,
-  ShieldCheck,
-  SlidersHorizontal,
   Sparkles,
-  Sunrise,
-  BrainCircuit,
-  Star,
-  Workflow,
   Wand2,
-  ReceiptText,
-  Telescope,
-  Fingerprint,
-  Target,
   LayoutGrid,
   X,
-  Compass,
-  Search,
   TrendingUp,
-  Building2,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DashboardData } from '@/types/scanner';
@@ -80,74 +39,15 @@ import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 import { captureInteraction } from '@/lib/twin/capture';
 import { NavCustomizer } from '@/components/NavCustomizer';
 import { getPrimaryHrefs, setPrimaryHrefs, clearPrimaryHrefs, sanitizePrimaries } from '@/lib/nav-prefs';
-import { ExploreMenu, type ExploreBucket, type ExploreItem } from '@/components/ExploreMenu';
+import { ExploreMenu } from '@/components/ExploreMenu';
+import { menuPages, NAV_BUCKETS, NAV_ITEMS, type NavItem } from '@/lib/nav-pages';
 import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { DEFAULT_VIEW_MODE, SHORT_NAV_HREFS, VIEW_HINT_SLOT_ID, SHORT_NAV_NAMES, SIMPLE_NAV_HREFS, SIMPLE_NAV_NAMES, type ViewMode } from '@/lib/view-mode';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { openLauncher } from '@/lib/launcher-events';
-import { BRIEFING_NAV_LABEL, briefingNavLabel } from '@/lib/nav-labels';
+import { briefingNavLabel } from '@/lib/nav-labels';
 import { ICON } from '@/components/ScreenKit';
 import { dataSourceWords } from '@/lib/data-source-words';
-
-// The full section map, grouped BY JOB (what you're trying to do), not by data type. A slim set of
-// daily-drivers (`primary`) stays permanently on the rail / bottom bar; everything else lives one
-// tap away in the grouped Explore drawer, so the ~30 research surfaces stop shouting at once. The
-// cockpit-led Command page owns the first screen; Explore is the door to the depth behind it.
-// `label` is the plain name the Explore menu shows; `was` is the name the page had before, kept so a
-// search for it still finds the page. `menu: false` keeps a page off the Explore rows (it is reached
-// from the menu's foot, from Settings, or by its address) while a bar that pinned it still works.
-type NavItem = ExploreItem & { primary?: boolean; menu?: false };
-
-const navItems: NavItem[] = [
-  // YOUR DESK - what you own and act on
-  { href: '/', label: 'Home', short: 'Home', icon: Gauge, bucket: 'desk', primary: true, gloss: 'Your book and what is setting up' },
-  { href: '/portfolio', label: 'Portfolio', short: 'Portfolio', icon: BriefcaseBusiness, bucket: 'desk', primary: true, gloss: 'What you own and how it is doing' },
-  { href: '/watchlist', label: 'Watchlist', short: 'Watchlist', icon: Star, bucket: 'desk', primary: true, gloss: 'Names you follow, and the levels you set' },
-  { href: '/plan', label: 'Plan a trade', was: 'Trade Plan', short: 'Plan', icon: Target, bucket: 'desk', gloss: 'Size and cost for one name' },
-  { href: '/trades', label: 'Your trades', was: 'Trade Log', short: 'Trades', icon: ReceiptText, bucket: 'desk', gloss: 'Every trade you have logged' },
-  { href: '/twin', label: 'How you trade', was: 'Your Twin', short: 'Twin', icon: Fingerprint, bucket: 'desk', gloss: 'What Lyra has learned about you' },
-  // DISCOVER - find the next opportunity
-  { href: '/radar', label: "Today's scan", was: 'Signal Radar', short: 'Radar', icon: Radar, bucket: 'discover' },
-  { href: '/small-caps', label: 'Small companies', was: 'Small Caps', short: 'SmCaps', icon: Microscope, bucket: 'discover' },
-  { href: '/emerging-winners', label: 'Rising names', was: 'Emerging Winners', short: 'Winners', icon: TrendingUp, bucket: 'discover' },
-  { href: '/themes', label: 'Themes', was: 'World Radar', short: 'Themes', icon: Globe, bucket: 'discover' },
-  { href: '/smart-money', label: 'Smart Money', short: 'Smart $', icon: Banknote, bucket: 'discover' },
-  { href: '/investors', label: 'Well-known investors', was: 'Investor Radar', short: 'Funds', icon: Landmark, bucket: 'discover' },
-  { href: '/ipos', label: 'New listings', was: 'IPO Radar', short: 'IPOs', icon: Rocket, bucket: 'discover' },
-  { href: '/calendar', label: 'Calendar', short: 'Calendar', icon: CalendarDays, bucket: 'discover' },
-  { href: '/wire', label: 'Latest news', was: 'Live Wire', short: 'Wire', icon: Rss, bucket: 'discover' },
-  { href: '/findings', label: 'What Lyra found', was: 'Opportunity Findings', short: 'Find', icon: Telescope, bucket: 'discover' },
-  // RESEARCH - dig into the evidence
-  { href: '/briefing', label: BRIEFING_NAV_LABEL, short: 'Brief', icon: Radio, bucket: 'research' },
-  { href: '/updates', label: 'Updates', short: 'Updates', icon: Sunrise, bucket: 'research' },
-  { href: '/intelligence', label: 'News that matters', was: 'Intelligence', short: 'Intel', icon: Newspaper, bucket: 'research' },
-  { href: '/filings', label: 'Company filings', was: 'Filings & Evidence', short: 'Filings', icon: FileText, bucket: 'research' },
-  { href: '/fundamentals', label: 'Company figures', was: 'Fundamentals', short: 'Fundies', icon: BarChart3, bucket: 'research' },
-  { href: '/supply-chain', label: 'Who supplies whom', was: 'Supply Chain', short: 'Chain', icon: Workflow, bucket: 'research' },
-  { href: '/comparison', label: 'Compare names', was: 'Comparison Lab', short: 'Compare', icon: GitCompare, bucket: 'research' },
-  { href: '/charts', label: 'Charts', short: 'Charts', icon: PieChart, bucket: 'research' },
-  { href: '/graph', label: 'Connections map', was: 'Investigation Graph', short: 'Graph', icon: Network, bucket: 'research' },
-  { href: '/awards', label: 'Government contracts', was: 'Gov Awards', short: 'Awards', icon: ScrollText, bucket: 'research' },
-  { href: '/flows', label: 'Insiders and expansion', was: 'Capital Flows', short: 'Flows', icon: Building2, bucket: 'research' },
-  { href: '/commodities', label: 'Commodities', short: 'Commod', icon: Gem, bucket: 'research' },
-  { href: '/economy', label: 'Australian Economy', short: 'Economy', icon: HeartPulse, bucket: 'research' },
-  { href: '/data', label: 'Stored data', short: 'Data', icon: BarChart3, bucket: 'research', gloss: 'Market events, event risks, fundamentals and valuation figures, as stored', menu: false },
-  // PRACTICE - test ideas with no real money
-  { href: '/paper-bot', label: 'Practice account', was: 'Paper Bot', short: 'Paper Bot', icon: Bot, bucket: 'practice', primary: true },
-  { href: '/simulation', label: 'What-if tests', was: 'Simulation Lab', short: 'Simulate', icon: Calculator, bucket: 'practice' },
-  { href: '/strategy-lab', label: 'Test a rule', was: 'Strategy Lab', short: 'Strategy', icon: FlaskConical, bucket: 'practice' },
-  { href: '/track-record', label: 'How past signals did', was: 'Track Record', short: 'Record', icon: Trophy, bucket: 'practice' },
-  { href: '/calculators', label: 'Calculators', short: 'Calc', icon: Coins, bucket: 'practice' },
-  // LEARN & SET UP
-  // Live trading is the real-money desk, switched off, so it does not sit under "no real money" (audit V4-034, V4-046).
-  { href: '/trading', label: 'Live trading (switched off)', short: 'Live (off)', icon: ShieldCheck, bucket: 'learn', menu: false },
-  { href: '/education', label: 'Guides', was: 'Education', short: 'Learn', icon: GraduationCap, bucket: 'learn' },
-  { href: '/settings', label: 'Scan list', was: 'Settings', short: 'Scan list', icon: SlidersHorizontal, bucket: 'learn', gloss: 'The names Lyra scans', menu: false },
-  { href: '/account/appearance', label: 'Appearance', short: 'Appearance', icon: Palette, bucket: 'learn', gloss: 'Theme, Simple or Full view, and the short menu', menu: false },
-  { href: '/saved', label: 'Saved', short: 'Saved', icon: Bookmark, bucket: 'learn' },
-  { href: '/whats-new', label: "What's New", short: 'New', icon: Sparkles, bucket: 'learn', menu: false },
-  { href: '/models', label: 'AI models', was: 'Model Lab', short: 'Models', icon: BrainCircuit, bucket: 'learn' },
-];
 
 // The daily destinations on the phone bar and the standard Simple desktop header.
 function desktopTab(current: boolean) {
@@ -156,21 +56,12 @@ function desktopTab(current: boolean) {
 
 const PHONE_NAV_HREFS = ['/', '/watchlist', '/portfolio', '/updates'];
 
-// The menu's groups. Each has its own tint (ExploreMenu) so the eye learns the group by colour.
-const NAV_BUCKETS: (ExploreBucket & { blurb: string; color: string })[] = [
-  { id: 'desk', label: 'Your desk', icon: Gauge, blurb: 'What you own and act on', color: 'var(--lyra-blue-info)' },
-  { id: 'discover', label: 'Discover', icon: Compass, blurb: 'Find the next opportunity', color: 'var(--lyra-positive)' },
-  { id: 'research', label: 'Research', icon: Search, blurb: 'Dig into the evidence', color: 'var(--lyra-pending)' },
-  { id: 'practice', label: 'Practice', icon: FlaskConical, blurb: 'Test ideas with no real money', color: 'var(--lyra-accent)' },
-  { id: 'learn', label: 'Learn', icon: GraduationCap, blurb: 'Get better, tune the rules', color: 'var(--lyra-ink-2)' },
-];
-
-const NAV_BY_HREF = new Map(navItems.map((item) => [item.href, item]));
+const NAV_BY_HREF = new Map(NAV_ITEMS.map((item) => [item.href, item]));
 
 // The bottom bar / rail defaults, and how far the user may customise it. Home stays optional now -
 // the user owns the bar - but we keep at least one primary so the bar is never empty, and cap the
 // count so it stays scannable next to the permanent Explore control.
-const DEFAULT_PRIMARY_HREFS = navItems.filter((item) => item.primary).map((item) => item.href);
+const DEFAULT_PRIMARY_HREFS = NAV_ITEMS.filter((item) => item.primary).map((item) => item.href);
 const MIN_PRIMARIES = 1;
 const MAX_PRIMARIES = 5;
 // The set of hrefs the primary bar may contain - the live section map keys. Bound once so the pure
@@ -208,13 +99,15 @@ export interface AppShellProps {
   shortNav?: boolean;
   /** A visitor with no account on a public page (/updates, /whats-new): no Live chip, alert badge, bell or avatar - a Sign in link instead. */
   signedOut?: boolean;
+  /** This page's own figures are among what Ask answers from (the economy pages), so Ask's source line names them. */
+  pageFigures?: boolean;
 }
 
 /**
  * The interactive shell. Render it through `AppShell` (the server wrapper in ./AppShell), which
  * resolves the view mode; import this directly only where there is no request to read (tests).
  */
-export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true }: AppShellProps) {
+export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true, pageFigures = false }: AppShellProps) {
   const ago = useRelativeTime();
   const pathname = usePathname();
   const isSimple = viewMode === 'simple';
@@ -262,9 +155,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
     return item.href === '/briefing' ? { ...item, label: briefingNavLabel(showBriefingInExplore) } : item;
   };
   const exploreName = short ? 'Research' : 'Explore';
-  const exploreItems = showBriefingInExplore ? navItems : navItems.filter(({ href }) => href !== '/briefing');
+  const exploreItems = showBriefingInExplore ? NAV_ITEMS : NAV_ITEMS.filter(({ href }) => href !== '/briefing');
   // The menu is the same in Simple and Full view: every page, under its plain name.
-  const menuItems = exploreItems.filter((item) => item.menu !== false).map(named);
+  const menuItems = menuPages(showBriefingInExplore).map(named);
   const primaryItems = primaryHrefs.map((href) => NAV_BY_HREF.get(href)).filter((i): i is NavItem => Boolean(i)).map(named);
 
   const phoneHrefs = short ? primaryHrefs : !isSimple && customPrimaries ? customPrimaries : PHONE_NAV_HREFS;
@@ -779,7 +672,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         </div>
       )}
 
-      <DualLauncher floating={!daily} />
+      <DualLauncher floating={!daily} pageFigures={pageFigures} />
       <RatingPrompt />
       <SetupReconfirm />
     </div>

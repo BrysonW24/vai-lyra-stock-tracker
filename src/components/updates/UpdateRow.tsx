@@ -15,9 +15,9 @@ const rows = {
   'Evening briefing': { icon: Sunrise, group: 'research', chevron: 'right' },
 } as const;
 
-export function UpdateRow({ name, second, preview, children }: { name: keyof typeof rows; second?: string; preview?: ReactNode; children: ReactNode }) {
+export function UpdateRow({ name, second, preview, open, children }: { name: keyof typeof rows; second?: string; preview?: ReactNode; /** Starts open. */ open?: boolean; children: ReactNode }) {
   return (
-    <OpeningRow name={name} second={second} preview={preview} {...rows[name]}>
+    <OpeningRow name={name} second={second} preview={preview} open={open} {...rows[name]}>
       {children}
     </OpeningRow>
   );

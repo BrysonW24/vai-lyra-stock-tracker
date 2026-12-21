@@ -167,7 +167,7 @@ function governmentHighlights(company: ScoredCompany): string[] {
 
 function governmentScore(company: ScoredCompany): number {
   const theme = getTheme(company.theme);
-  // Highlights are listed for the reader, but today's award and smart-money rows are curated examples: they must not add points.
+  // Highlights are listed for the reader and add no points: most award and smart-money rows are curated examples.
   return clamp(company.evidence * 0.55 + (theme?.policySupport ?? 50) * 0.25);
 }
 

@@ -26,8 +26,8 @@ import {
   type ThemeCompany,
   type CapitalEvent,
 } from '@/lib/world-radar';
-import { GOV_AWARDS } from '@/lib/gov-awards';
-import { SMART_MONEY } from '@/lib/smart-money';
+import { GOV_AWARDS, GOV_AWARDS_SAMPLE } from '@/lib/gov-awards';
+import { SMART_MONEY, isExampleRow } from '@/lib/smart-money';
 
 const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 
@@ -62,6 +62,15 @@ export interface BackingSource {
   detail: string;
   /** ISO date when known. */
   date?: string;
+  /**
+   * From the example award or smart-money rows, which nobody has checked against a source. Absent on
+   * the written research and on stored filings. A screen must never show one as disclosed backing.
+   */
+  example?: true;
+  /** Where a checked row was read, whose page it is, and the day it was checked. */
+  url?: string;
+  sourceName?: string;
+  checkedOn?: string;
 }
 
 export interface BackingProfile {
@@ -152,24 +161,35 @@ const GOVERNMENT_ACTORS =
  * Capital events with a government actor connect here as GOVERNMENT backing - the single most
  * important "early + backed" signal the flagship exists to surface.
  */
-export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVENTS, fundMoves: StoredFundMove[] = []): BackingProfile {
+// The mark goes when the live feed replaces the example rows and its flag is turned off. A smart-money row
+// that has been checked against its source carries no mark.
+const AWARD_EXAMPLE: Pick<BackingSource, 'example'> = GOV_AWARDS_SAMPLE ? { example: true } : {};
+
+/** Which rows count as backing. */
+export interface BackingOptions {
+  /** Count the example award and smart-money rows. Off unless turned on: an example is not backing. */
+  examples?: boolean;
+}
+
+/** Real backing only, the default, said out loud: the research, stored filings and checked rows. */
+export const REAL_BACKING_ONLY: BackingOptions = { examples: false };
+
+export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVENTS, fundMoves: StoredFundMove[] = [], options: BackingOptions = {}): BackingProfile {
   const sym = symbol.toUpperCase();
   const sources: BackingSource[] = [];
 
   for (const award of GOV_AWARDS) {
     if (award.tickers.map((t) => t.toUpperCase()).includes(sym)) {
-      sources.push({ kind: 'government', name: `${award.agency}`, detail: award.summary, date: award.date });
+      sources.push({ kind: 'government', name: `${award.agency}`, detail: award.summary, date: award.date, ...AWARD_EXAMPLE });
     }
   }
 
   for (const sm of SMART_MONEY) {
     if (sm.ticker.toUpperCase() !== sym) continue;
-    if (sm.backer === 'government') {
-      sources.push({ kind: 'government', name: sm.backerName, detail: sm.catalyst, date: sm.date });
-    } else {
-      // 'big-tech' | 'big-ai'
-      sources.push({ kind: 'big-tech', name: sm.backerName, detail: sm.catalyst, date: sm.date });
-    }
+    // 'big-tech' | 'big-ai' both count as big tech.
+    const kind = sm.backer === 'government' ? 'government' : 'big-tech';
+    const mark = isExampleRow(sm) ? { example: true as const } : { url: sm.url, sourceName: sm.source, checkedOn: sm.checkedOn };
+    sources.push({ kind, name: sm.backerName, detail: sm.catalyst, date: sm.date, ...mark });
   }
 
   for (const ev of events) {
@@ -200,9 +220,11 @@ export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVEN
     });
   }
 
-  const government = sources.some((s) => s.kind === 'government');
-  const bigTech = sources.some((s) => s.kind === 'big-tech');
-  const smartMoney = sources.some((s) => s.kind === 'smart-money');
+  // An example row counts only when a reader asks for examples.
+  const counted = options.examples === true ? sources : sources.filter((s) => !s.example);
+  const government = counted.some((s) => s.kind === 'government');
+  const bigTech = counted.some((s) => s.kind === 'big-tech');
+  const smartMoney = counted.some((s) => s.kind === 'smart-money');
   const quarters = fundMoves
     .filter((m) => m.symbol.toUpperCase() === sym && (m.action === 'new' || m.action === 'increase'))
     .map((m) => m.periodEnd)
@@ -216,18 +238,23 @@ export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVEN
     ...(heldBy.length ? { heldBy } : {}),
     strength: Number(government) + Number(bigTech) + Number(smartMoney),
     // De-dupe by (kind,name) so one backer named twice is one source; cap the list.
-    sources: dedupeSources(sources).slice(0, 6),
+    sources: dedupeSources(counted).slice(0, 6),
   };
 }
 
 function dedupeSources(sources: BackingSource[]): BackingSource[] {
-  const seen = new Set<string>();
+  const seen = new Map<string, number>();
   const out: BackingSource[] = [];
   for (const s of sources) {
     const key = `${s.kind}:${s.name}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(s);
+    const at = seen.get(key);
+    if (at === undefined) {
+      seen.set(key, out.length);
+      out.push(s);
+      continue;
+    }
+    // The same backer in an example row and in the research is the research's.
+    if (out[at]?.example && !s.example) out[at] = s;
   }
   return out;
 }
@@ -389,11 +416,11 @@ function joinList(items: string[]): string {
  * Build the full lifecycle candidate set: every small/micro cap, staged, backing-profiled and
  * emergence-scored, ranked by emergence (highest first). `momentumBySymbol` joins the scanner.
  */
-export function buildLifecycleCandidates(momentumBySymbol: Record<string, number> = {}, fundMoves: StoredFundMove[] = []): LifecycleCandidate[] {
+export function buildLifecycleCandidates(momentumBySymbol: Record<string, number> = {}, fundMoves: StoredFundMove[] = [], options: BackingOptions = {}): LifecycleCandidate[] {
   return getSmallCapCompanies()
     .map((company) => {
       const momentum = momentumBySymbol[company.symbol] ?? 50;
-      const backing = backingFor(company.symbol, CAPITAL_EVENTS, fundMoves);
+      const backing = backingFor(company.symbol, CAPITAL_EVENTS, fundMoves, options);
       const stage = stageFor(company, backing, momentum);
       const emergence = emergenceFor(company, backing, stage, momentum);
       const upside = computeUpside(company, backing, stage, emergence);
@@ -429,8 +456,9 @@ export function buildEmergenceShortlist(
   momentumBySymbol: Record<string, number> = {},
   limit = 8,
   fundMoves: StoredFundMove[] = [],
+  options: BackingOptions = {},
 ): LifecycleCandidate[] {
-  const all = buildLifecycleCandidates(momentumBySymbol, fundMoves);
+  const all = buildLifecycleCandidates(momentumBySymbol, fundMoves, options);
   const early: LifecycleStage[] = ['concept', 'funded', 'contracted', 'scaling'];
   const shortlist = all.filter((c) => early.includes(c.stage) && c.backing.strength >= 1);
   // If backing data is too sparse to fill the list, fall back to the top emergence names so the

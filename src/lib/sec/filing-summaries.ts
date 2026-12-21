@@ -66,11 +66,6 @@ export function summaryFromRow(row: unknown): FilingSummary | null {
   };
 }
 
-/** The model's short name, as a reader sees it: "groq:openai/gpt-oss-120b" -> "gpt-oss-120b". */
-export function modelName(spec: string): string {
-  return spec.split(':').slice(1).join(':').split('/').pop() || spec;
-}
-
 const WORDS_PER_MINUTE = 200;
 
 /** Minutes to read the lines and their passages, at least one. */
@@ -79,12 +74,17 @@ export function readMinutes(summary: FilingSummary): number {
   return Math.max(1, Math.round(words / WORDS_PER_MINUTE));
 }
 
-/** Who wrote and who checked, said as it happened, one sentence a line: never an independent check that was not one. */
+/**
+ * Who wrote and who checked, said as it happened, one sentence a line: never an independent check that was not one.
+ * A model's id ("gpt-oss-120b") means nothing to a reader, so it is named as Ask and the AI Briefing name it. Only
+ * where it ran is read from the stored "groq:openai/gpt-oss-120b"; every writer of these is an open model.
+ */
 export function checkWords(summary: FilingSummary): string[] {
-  const writer = modelName(summary.writerModel);
+  const writer = summary.writerModel.startsWith('local:') ? "an open-source model running on Lyra's own machine" : 'a free open-source model';
+  const written = `AI summary, written from the filing itself by ${writer}.`;
   return summary.judgeIndependent
-    ? [`AI summary, written by an open model (${writer}) from the filing itself.`, `Each line was checked against its passage by a second model (${modelName(summary.judgeModel)}).`]
-    : [`AI summary, written by an open model (${writer}) from the filing itself.`, 'Each line was checked against its passage by the same model.', 'No second model checked it.'];
+    ? [written, 'Each line was checked against its passage by a second model.']
+    : [written, 'Each line was checked against its passage by the same model.', 'No second model checked it.'];
 }
 
 function client() {

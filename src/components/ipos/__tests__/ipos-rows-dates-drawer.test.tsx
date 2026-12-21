@@ -38,14 +38,13 @@ describe('/ipos rows and drawer', () => {
     expect(screen.getAllByText('Earlier')).toHaveLength(1);
   });
 
-  it('reads the drawer from the calendar status and calls unknown profit n/a, not Not yet', () => {
+  it('opens the listing on its own page, which reads the calendar status and leaves unknown profit out', () => {
     view([make({ status: 'upcoming', ipoDate: '2020-01-02', profitable: null, netIncomeUsdM: undefined }, 'ZZZ')]);
     fireEvent.click(screen.getByRole('radio', { name: 'Upcoming' }));
-    fireEvent.click(screen.getByText('ZZZ Co', { selector: '.md\\:hidden p' }));
-    const dialog = document.body.querySelector('[role="dialog"]')!;
-    expect(dialog.textContent).toContain('Expected 2 Jan 2020, not confirmed');
-    expect(dialog.textContent).not.toMatch(/Not yet/);
-    expect(dialog.textContent).toContain('n/a');
+    const row = screen.getByText('ZZZ Co', { selector: '.md\\:hidden p' }).closest('a');
+    expect(row?.getAttribute('href')).toBe('/ipos/ZZZ');
+    expect(row?.textContent).not.toMatch(/Not yet/);
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('groups before it sorts: one Earlier heading with nothing recent under it, even sorted by value or with a recent SPAC', () => {
