@@ -10,7 +10,10 @@ const insider = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/emerging-winner/insider-filings', () => ({ getInsiderFilings: insider }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  insider.mockReset();
+});
 
 const names = [{ symbol: 'NVDA', companyName: 'Nvidia' }];
 const score = () => screen.getByTestId('ticker-score');
@@ -68,7 +71,8 @@ describe('a name Lyra does not know', () => {
 describe('the insider count that follows the page', () => {
   const sale = { date: '2026-12-01', side: 'sell', shares: 100, price_usd: 120, value_usd: 12000 };
   const read = (transactions: unknown[]) => ({ status: 'available', predictedAt: '2026-12-12T02:00:00Z', filings: [{ filed: '2026-12-05', url: 'https://www.sec.gov/a', read_at: null, transactions }] });
-  const said = async () => render(await InsiderCount({ symbol: 'NVDA' })).container;
+  // A failed read is held per symbol for the length of this file, so each case that fails has a symbol of its own.
+  const said = async (symbol = 'NVDA') => render(await InsiderCount({ symbol })).container;
 
   it('says the real count, none, or that the read failed', async () => {
     insider.mockResolvedValueOnce(read([sale, sale]));
@@ -76,8 +80,28 @@ describe('the insider count that follows the page', () => {
     insider.mockResolvedValueOnce(read([]));
     expect((await said()).textContent).toBe('No open-market trades in the last 90 days');
     insider.mockResolvedValueOnce({ status: 'unavailable' });
-    expect((await said()).textContent).toBe('Did not load');
+    expect((await said('MU')).textContent).toBe('Did not load');
     insider.mockRejectedValueOnce(new Error('SEC EDGAR refused the read'));
-    expect((await said()).querySelector('.text-negative')?.textContent).toBe('Did not load');
+    expect((await said('QCOM')).querySelector('.text-negative')?.textContent).toBe('Did not load');
+    expect(insider.mock.calls.map(([symbol]) => symbol)).toEqual(['NVDA', 'NVDA', 'MU', 'QCOM']);
+  });
+
+  it('leaves SEC alone for ten minutes after a failed read, then asks again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-14T10:00:00Z'));
+      insider.mockResolvedValue({ status: 'unavailable' });
+      await said('INTC');
+      vi.setSystemTime(new Date('2026-12-14T10:09:00Z'));
+      expect((await said('INTC')).textContent).toBe('Did not load');
+      expect(insider).toHaveBeenCalledTimes(1);
+
+      insider.mockResolvedValue(read([sale]));
+      vi.setSystemTime(new Date('2026-12-14T10:11:00Z'));
+      expect((await said('INTC')).textContent).toBe('1 sale in the last 90 days');
+      expect(insider).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
