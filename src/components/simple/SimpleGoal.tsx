@@ -6,7 +6,7 @@ import { Flag } from 'lucide-react';
 import type { GoalProgress } from '@/lib/goal';
 import type { PortfolioAction } from '@/lib/portfolio-actions';
 import { Action, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
-import { useGradientTaken } from '@/components/GradientTaken';
+import { useGoalEditorOpen, useGradientTaken } from '@/components/GradientTaken';
 import { TextField } from '@/components/ScreenKitForms';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -94,8 +94,10 @@ function Flags({ actions }: { actions: PortfolioAction[] }) {
 
 function GoalEditor({ currentTarget, startOpen }: { currentTarget: number | null; startOpen: boolean }) {
   const { open, setOpen, value, edit, saving, error, submit } = useGoalTarget(currentTarget, startOpen);
-  // On Home, the setup row or Connect Telegram may already hold the page's one gradient button.
+  // On Home, the setup row or Connect Telegram may already hold the page's one gradient button. With
+  // neither, this Save holds it while the editor is open, and "Add your own key" goes quiet.
   const taken = useGradientTaken();
+  useGoalEditorOpen(open);
   if (!open) {
     return (
       <RowActions>

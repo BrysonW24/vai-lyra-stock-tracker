@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
-import { GradientTaken } from '@/components/GradientTaken';
+import { HomeGradientProvider } from '@/components/GradientTaken';
 import { gradientTaken, type GradientHolder } from '@/lib/home-gradient';
 import { Sheet } from '@/components/ScreenKitForms';
 import { Action, EmptyState, ICON, IconTile, Notice } from '@/components/ScreenKit';
@@ -174,7 +174,7 @@ export function CommandLayout({ sections, leading, afterHeader, asked, gradientH
   ) : null;
 
   return (
-    <GradientTaken.Provider value={gradientTaken(gradientHolder, shown)}>
+    <HomeGradientProvider taken={gradientTaken(gradientHolder, shown)}>
       <div className="flex items-center justify-end gap-2 min-[375px]:gap-3">
         {/* Keep the page heading inside the row so it doesn't add an extra stack gap. */}
         <h1 className="sr-only">Home</h1>
@@ -298,6 +298,6 @@ export function CommandLayout({ sections, leading, afterHeader, asked, gradientH
           </div>
         </div>
       </Sheet>
-    </GradientTaken.Provider>
+    </HomeGradientProvider>
   );
 }
