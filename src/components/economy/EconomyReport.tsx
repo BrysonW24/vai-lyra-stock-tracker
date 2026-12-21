@@ -188,14 +188,16 @@ function EconomyTile({ indicator: i, indicators, open, decision, today }: {
   const line = secondLine(i, indicators);
   // The cash rate's last line is its next decision, as drawn, so the reading's month moves up beside its change.
   const decided = i.id === 'cashRate' && decision;
-  const change = decided && line.text ? `${line.text}, ${when(i)}` : line.text;
+  const change = decided && line.text ? `${line.text}, ${shortPeriod(i)}` : line.text;
+  // It is the month's average. The name says so here: beside the change those words would not fit a phone's tile.
+  const name = i.id === 'cashRate' ? 'Average cash rate' : title;
   // The year is in the detail's Next figures line; the tile says the day, as drawn ("Next decision 9 Feb").
   const foot = decided ? `Next decision ${decision.replace(/ \d{4}$/, '')}` : when(i);
   // The tile quotes the dollar to two places, as drawn ("US$0.68"); its detail keeps the RBA's four.
   const figure = i.unit === 'usd' ? `US$${i.value.toFixed(2)}` : amount(i);
   return (
-    <Link href={href} prefetch={false} aria-label={`${title} ${[figure, change, foot].filter(Boolean).join(', ')}`} onClick={open} className={TILE}>
-      <span className={TILE_LABEL}>{title}</span>
+    <Link href={href} prefetch={false} aria-label={`${name} ${[figure, change, foot].filter(Boolean).join(', ')}`} onClick={open} className={TILE}>
+      <span className={TILE_LABEL}>{name}</span>
       <span className="w-full break-words font-mono text-[22px] font-bold leading-[1.15] tracking-[-0.02em] tabular-nums text-ink">{figure}</span>
       {change ? <span className={`text-small font-semibold tabular-nums ${toneOf(i, line)}`}>{change}</span> : null}
       <span className="my-[2px] w-full"><IndicatorChart indicator={i} tiny /></span>
@@ -276,14 +278,16 @@ function Digest({ indicators }: { indicators: EconomyIndicator[] }) {
       {readings.map((i) => {
         const prior = observation(i, i.previous);
         const latest = observation(i, i.value);
-        const label = i.id === 'gdp' ? 'Quarterly GDP growth' : labelOf(i);
+        const label = i.id === 'gdp' ? 'Quarterly GDP growth' : i.id === 'cashRate' ? 'Average cash rate' : labelOf(i);
+        // The RBA's cash rate chart draws its target; this figure is the month's average, so it is not given the chart's name.
+        const from = i.id === 'cashRate' ? 'RBA monthly average' : packPlace(i.id)?.chart ?? i.agency;
         const words = prior === latest
           ? `${label} held at ${latest}.`
           : `${label} ${i.value > i.previous ? 'rose' : 'fell'} to ${latest}, from ${prior}.`;
         return (
           <li key={i.id} className="border-b border-line py-[10px] last:border-b-0">
             <p className="text-[15px] text-ink">{words}</p>
-            <p className="mt-[2px] text-small text-ink-3">{packPlace(i.id)?.chart ?? i.agency} · {shortPeriod(i)}</p>
+            <p className="mt-[2px] text-small text-ink-3">{from} · {shortPeriod(i)}</p>
           </li>
         );
       })}
@@ -296,8 +300,15 @@ const CHART_CARD = 'terminal-panel min-w-0 rounded-panel p-[16px]';
 /** A figure's name inside a sentence: "inflation", "the dollar", but "GDP growth" keeps its capitals. */
 const inSentence = (name: string) => (/^[A-Z][a-z]/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name);
 
+/** Whose next date it is: "Next jobs growth figures"; the RBA decides its rate. */
+const nextName = (i: EconomyIndicator) => (i.id === 'cashRate' ? 'Next cash rate decision' : `Next ${inSentence(labelOf(i))} figures`);
+
+/** The same, with "the" where English wants it: "the cash rate", but "inflation". */
+const TAKES_THE: ReadonlySet<string> = new Set(['cashRate', 'participation', 'bondYield10', 'homeLoanRate', 'termsOfTrade', 'currentAccount']);
+const asked = (i: EconomyIndicator) => `${TAKES_THE.has(i.id) ? 'the ' : ''}${inSentence(labelOf(i))}`;
+
 /** The question Ask starts from, which the reader sends or changes. It asks for the figure only: Lyra holds nothing on why one moved. */
-const askAbout = (i: EconomyIndicator) => `What is the latest on ${inSentence(labelOf(i))} in Australia?`;
+const askAbout = (i: EconomyIndicator) => `What is the latest on ${asked(i)} in Australia?`;
 
 /**
  * An opened figure, as explore-economy.html frame 3 draws it: its label and period, the figure with its change
@@ -347,7 +358,7 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
       {/* A figure that did not load still has its companion and its next release date. */}
       {(available(i) || companion || next) && (
         <ListCard label="The parts">
-          {available(i) ? <PlainRow name={i.id === 'cpi' ? 'Headline' : labelOf(i)} value={amount(i)} /> : null}
+          {available(i) ? <PlainRow name={i.id === 'cpi' ? 'Headline' : i.id === 'cashRate' ? 'Monthly average' : labelOf(i)} value={amount(i)} /> : null}
           {companion ? (
             <PlainRow
               name={companion.label}
@@ -355,7 +366,8 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
               second={companion.indicator.period === i.period ? undefined : when(companion.indicator)}
             />
           ) : null}
-          {next ? <PlainRow name="Next figures" value={`${next.agency} · ${next.date}`} /> : null}
+          {/* With the figure itself missing, the date would read as the row above's, so it is named. */}
+          {next ? <PlainRow name={available(i) ? 'Next figures' : nextName(i)} value={`${next.agency} · ${next.date}`} /> : null}
         </ListCard>
       )}
       {question && <VerdictChip verdict={question.verdict} prefix={QUESTION_SHORT[question.id]} />}
@@ -373,7 +385,7 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
             chevron
           />
         )}
-        <PlainRow icon={Sparkles} group="research" name={`Ask Lyra about ${inSentence(labelOf(i))}`} onClick={() => ask(askAbout(i))} chevron />
+        <PlainRow icon={Sparkles} group="research" name={`Ask Lyra about ${asked(i)}`} onClick={() => ask(askAbout(i))} chevron />
         <OpeningRow name="What this measures" openGroup={`economy-${i.id}`}>
           <p className="text-sub text-ink-2">{i.measures}</p>
           <div className="flex flex-wrap gap-x-4">

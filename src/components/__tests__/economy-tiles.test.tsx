@@ -118,11 +118,12 @@ it('shows missing figures without substituting zero, says when they were tried, 
 it('names the next figures on the cash rate tile and in its opened detail, and an ABS tile with its own date, none before the calendar was read', () => {
   const read = readEconomy(JUNE_2026);
   render(<EconomyReport read={read} today="2026-12-18" />);
-  expect([...tile('Cash rate').querySelectorAll('span')].map((span) => span.textContent)).toContain('Next decision 9 Feb');
+  expect([...tile('Average cash rate').querySelectorAll('span')].map((span) => span.textContent)).toContain('Next decision 9 Feb');
   // The reading's month moves up beside its change, so the tile still dates its figure.
-  expect(tile('Cash rate').textContent).toContain('Up 0.24 pts, Oct 2026');
+  // It is the month's average, which can sit off the RBA's target, and its name says so.
+  expect(tile('Average cash rate').textContent).toContain('Up 0.24 pts, Oct 2026');
   expect(tiles().filter((b) => b.textContent?.includes('Next decision'))).toHaveLength(1);
-  fireEvent.click(tile('Cash rate'));
+  fireEvent.click(tile('Average cash rate'));
   // Frame 3's parts card names the next figures; the calendar they come from sits under What this measures.
   // Read the panel directly: a role query walks its styles, which jsdom cannot read.
   const opened = () => document.querySelector('[role=dialog]')!;

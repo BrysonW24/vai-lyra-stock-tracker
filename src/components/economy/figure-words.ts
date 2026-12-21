@@ -55,6 +55,8 @@ export function shortPeriod(i: EconomyIndicator) {
 }
 
 export function when(i: EconomyIndicator) {
+  // The RBA's monthly figure is the month's average, which can sit off its target ("4.83%" beside a 4.85% target).
+  if (i.id === 'cashRate') return `${shortPeriod(i)} average`;
   const yearly = annual(i) || i.unit === 'yearChange' || ['cpi', 'cpiTrimmed', 'wages', 'realWages', 'population'].includes(i.id);
   return yearly ? `Year to ${shortPeriod(i)}` : shortPeriod(i);
 }
@@ -72,6 +74,11 @@ const NAMED: Record<string, string> = {
   termsOfTrade: 'Export against import prices',
   currentAccount: 'Share of GDP',
 };
+
+/** What Ask is told the figure is, where its name alone would mislead: the tile's own words, and which cash rate it is. */
+export function whatItIs(i: EconomyIndicator) {
+  return i.id === 'cashRate' ? "The month's average, not the RBA's target" : NAMED[i.id] ?? '';
+}
 
 /** Tiles whose second line is another series: trimmed mean under inflation, population under GDP per person, hours worked under jobs growth. */
 const COMPANION: Record<string, { id: string; label: string }> = {
