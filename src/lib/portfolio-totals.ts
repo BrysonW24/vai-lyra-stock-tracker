@@ -129,7 +129,7 @@ export function splitUnclearFix(holdings: PortfolioHolding[], book: PortfolioHol
   const lines: string[] = [];
   if (needDate.length) lines.push(`Add the date you bought ${needDate.join(', ')} so Lyra can check the split.`);
   if (dated.length) lines.push(`The price saved for ${dated.join(', ')} fits neither side of the split.`, "Save it again in today's shares and price.");
-  if (severalLots.length) lines.push(`${severalLots.join(', ')} was bought more than once, so a date cannot be added to it here.`, 'Remove it, then add each purchase again with its date.');
+  if (severalLots.length) lines.push(`${severalLots.join(', ')} was bought more than once, so a date cannot be added to it here yet.`);
   return { lines, needDate };
 }
 

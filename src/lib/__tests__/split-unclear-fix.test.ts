@@ -36,8 +36,7 @@ describe('what settles a share count that is unclear after a split', () => {
     expect(fix.needDate).toEqual(['NVDA']);
     expect(fix.lines).toEqual([
       'Add the date you bought NVDA so Lyra can check the split.',
-      'AAPL was bought more than once, so a date cannot be added to it here.',
-      'Remove it, then add each purchase again with its date.',
+      'AAPL was bought more than once, so a date cannot be added to it here yet.',
     ]);
     expect(splitUnclearNote(lots)).toBe('Share count unclear after a split for AAPL, NVDA. Left out of value, cost and gain');
   });
