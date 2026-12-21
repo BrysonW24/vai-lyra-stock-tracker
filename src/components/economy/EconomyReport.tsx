@@ -11,13 +11,13 @@ import { Sentences } from '@/components/Sentences';
 import { economySeriesById } from '@/lib/economy/series';
 import { CHART_PACK_EDITION, CHART_PACK_PDF } from '@/lib/economy/chart-pack-map';
 import { openLauncher } from '@/lib/launcher-events';
+import { GROUPS, IndicatorChart, externalClass, packPlace } from './IndicatorCharts';
 import {
-  GROUPS, IndicatorChart, amount, available, changeLine, companionOf, companionWords, externalClass, labelOf,
-  observation, packPlace, secondLine, shortPeriod, shownValue, when, type SecondLine,
-} from './IndicatorCharts';
+  RBA_AIM, amount, available, changeLine, companionOf, companionWords, labelOf, observation, secondLine, shortPeriod,
+  shownValue, when, type SecondLine,
+} from './figure-words';
 import { periodLabel } from '@/lib/economy/period';
 import { dateWords, nextFigures } from '@/lib/economy/release-dates';
-import { THRESHOLDS } from '@/lib/economy/read';
 import type { EconomyIndicator, EconomyQuestion, EconomyRead, EconomyVerdict } from '@/lib/economy/types';
 import { VerdictChip } from '@/components/economy/VerdictChip';
 import { QUESTION_SHORT, primaryFigure, secondaryFigure } from '@/components/economy/economy-format';
@@ -147,7 +147,6 @@ function unavailableReason(i: EconomyIndicator, today?: string) {
   return `${i.agency} figure did not load.${today ? ` Tried ${dayMonth(today)}.` : ''}`;
 }
 
-/** Green when the move is good for households and red when it is not, by the series' own flag; the render's .flat grey when neither. */
 /** A move in the kit's tones: up when it is good for households, down when it is not, flat when neither. */
 function householdTone(i: EconomyIndicator, line: SecondLine): 'up' | 'down' | 'flat' {
   const favourable = economySeriesById(i.id)?.favourable;
@@ -157,6 +156,7 @@ function householdTone(i: EconomyIndicator, line: SecondLine): 'up' | 'down' | '
 
 const TILE_TONE = { up: 'text-positive', down: 'text-negative', flat: 'text-ink-2' } as const;
 
+/** Green when the move is good for households and red when it is not, by the series' own flag; the render's .flat grey when neither. */
 function toneOf(i: EconomyIndicator, line: SecondLine) {
   return TILE_TONE[householdTone(i, line)];
 }
@@ -296,8 +296,8 @@ const CHART_CARD = 'terminal-panel min-w-0 rounded-panel p-[16px]';
 /** A figure's name inside a sentence: "inflation", "the dollar", but "GDP growth" keeps its capitals. */
 const inSentence = (name: string) => (/^[A-Z][a-z]/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name);
 
-/** The question Ask starts from, which the reader sends or changes. */
-const askAbout = (i: EconomyIndicator) => `What is the latest on ${inSentence(labelOf(i))} in Australia, and what moved it?`;
+/** The question Ask starts from, which the reader sends or changes. It asks for the figure only: Lyra holds nothing on why one moved. */
+const askAbout = (i: EconomyIndicator) => `What is the latest on ${inSentence(labelOf(i))} in Australia?`;
 
 /**
  * An opened figure, as explore-economy.html frame 3 draws it: its label and period, the figure with its change
@@ -325,7 +325,7 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
   const change = changeLine(i);
   const companion = companionOf(i, indicators);
   const words = companionWords(i, indicators);
-  const aim = i.id === 'cpi' ? `The RBA aims for ${THRESHOLDS.targetLow} to ${THRESHOLDS.targetHigh}%.` : '';
+  const aim = i.id === 'cpi' ? RBA_AIM : '';
   return (
     <>
       {available(i) ? <>
@@ -337,17 +337,26 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
           note={[words && `${words}.`, aim].filter(Boolean).join(' ') || undefined}
         />
         <div className={CHART_CARD}><IndicatorChart indicator={i} /></div>
-        <ListCard label="The parts">
-          <PlainRow name={i.id === 'cpi' ? 'Headline' : labelOf(i)} value={amount(i)} />
-          {companion ? <PlainRow name={companion.label} value={amount(companion.indicator)} /> : null}
-          {next ? <PlainRow name="Next figures" value={`${next.agency} · ${next.date}`} /> : null}
-        </ListCard>
       </> : (
         <div className="flex flex-col">
           {named ? <span className={kitLabelClass}>{labelOf(i)}</span> : null}
           <span className="text-body font-semibold text-ink-2">Not available</span>
           <span className="text-xs text-ink-3">{unavailableReason(i, today)}</span>
         </div>
+      )}
+      {/* A figure that did not load still has its companion and its next release date. */}
+      {(available(i) || companion || next) && (
+        <ListCard label="The parts">
+          {available(i) ? <PlainRow name={i.id === 'cpi' ? 'Headline' : labelOf(i)} value={amount(i)} /> : null}
+          {companion ? (
+            <PlainRow
+              name={companion.label}
+              value={amount(companion.indicator)}
+              second={companion.indicator.period === i.period ? undefined : when(companion.indicator)}
+            />
+          ) : null}
+          {next ? <PlainRow name="Next figures" value={`${next.agency} · ${next.date}`} /> : null}
+        </ListCard>
       )}
       {question && <VerdictChip verdict={question.verdict} prefix={QUESTION_SHORT[question.id]} />}
       {/* Frame 3's card: the figure's Chart Pack section and what it measures, each a kit row. What it
@@ -421,6 +430,11 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
     if (!inPanel() || !plainClick(event)) return;
     event.preventDefault();
     setOpened(id);
+    // A related figure takes this panel over: start at its top, on Close, as a panel that has just opened does.
+    const panel = event.currentTarget.closest('[role="dialog"]');
+    if (!panel) return;
+    panel.scrollTop = 0;
+    panel.querySelector<HTMLElement>('button[aria-label="Close"]')?.focus();
   }, []);
   const close = useCallback(() => {
     setOpened(null);
@@ -473,7 +487,7 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
       </div>
       <SourceLine words="Figures: ABS and RBA, fetched by Lyra." href="/economy/how-to-read" />
       <DetailDrawer open={!!selected} onClose={close} title={selected ? labelOf(selected) : ''}>
-        {selected ? <TileDetail indicator={selected} indicators={indicators} question={question} ask={(asked) => { close(); openLauncher('chat', asked); }} today={today} open={open} /> : null}
+        {selected ? <TileDetail key={selected.id} indicator={selected} indicators={indicators} question={question} ask={(asked) => { close(); openLauncher('chat', asked); }} today={today} open={open} /> : null}
       </DetailDrawer>
     </div>
   );

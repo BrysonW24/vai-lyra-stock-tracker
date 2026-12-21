@@ -41,6 +41,20 @@ it('draws the chart in a card from 3 years, then the parts and the next figures'
   expect(within(parts).getByText('Headline')).toBeTruthy();
   expect(within(parts).getByText('Trimmed mean')).toBeTruthy();
   expect(parts.textContent).toContain('ABS · 6 Jan 2027');
+  // Both of these are for September, so neither row repeats the period the page is headed with.
+  expect(parts.textContent).not.toContain('Sep 2026');
+});
+
+it('dates the second figure in the parts when it covers another period', () => {
+  const partsOf = (id: string) => {
+    cleanup();
+    render(<EconomyFigure read={readEconomy(JUNE_2026)} id={id} today="2026-12-18" />);
+    return screen.getByRole('region', { name: 'The parts' }).textContent;
+  };
+  // GDP per person is the June quarter's, Population the March quarter's.
+  expect(partsOf('gdpPerCapita')).toMatch(/Population.*Year to Mar qtr 2026/);
+  // Jobs growth is monthly, Hours worked quarterly.
+  expect(partsOf('jobsGrowth')).toMatch(/Hours worked.*Year to Jun qtr 2026/);
 });
 
 it('opens its Chart Pack section and what it measures from one card of kit rows, and asks Lyra about it', () => {
@@ -57,7 +71,7 @@ it('opens its Chart Pack section and what it measures from one card of kit rows,
   window.addEventListener(OPEN_LAUNCHER_EVENT, heard);
   fireEvent.click(screen.getByRole('button', { name: 'Ask Lyra about inflation' }));
   window.removeEventListener(OPEN_LAUNCHER_EVENT, heard);
-  expect((heard.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({ slot: 'chat', question: 'What is the latest on inflation in Australia, and what moved it?' });
+  expect((heard.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({ slot: 'chat', question: 'What is the latest on inflation in Australia?' });
 });
 
 it('keeps the verdict as one line, and its answer, related figures and sources one tap down, each related figure opening its own page', () => {
@@ -80,6 +94,9 @@ it('names a figure that could not be fetched, and says so when nothing could be'
   const block = screen.getAllByText('Not available')[0].parentElement!;
   expect(block.firstElementChild?.textContent).toBe('Cash rate');
   expect(block.textContent).toContain('RBA figure did not load. Tried 11 Feb.');
+  // The next release date does not depend on this one having loaded.
+  const parts = screen.getByRole('region', { name: 'The parts' });
+  expect(within(parts).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Next figuresRBA · 23 Mar 2027']);
   one.unmount();
   render(<EconomyFigure read={readEconomy([])} id="cpi" />);
   expect(screen.getByText('No official figures available')).toBeTruthy();

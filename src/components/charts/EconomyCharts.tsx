@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { IndicatorChart, amount, available, labelOf, when } from '@/components/economy/IndicatorCharts';
+import { IndicatorChart } from '@/components/economy/IndicatorCharts';
+import { amount, available, labelOf, when } from '@/components/economy/figure-words';
 import type { EconomyIndicator } from '@/lib/economy/types';
 
 const MORE = ['gdpPerCapita', 'unemployment', 'cpi', 'cashRate'];

@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { EconomyFigure } from '@/components/economy/EconomyReport';
+import { holdsEconomyFigures } from '@/lib/ai/prompts/economy-facts';
 import { getDashboardData } from '@/lib/data';
 import { getEconomyRead } from '@/lib/economy/live';
 import { localDayIso } from '@/lib/local-day';
@@ -22,7 +23,7 @@ export default async function EconomyFigurePage({ params }: { params: Promise<{ 
   const known = [...read.questions.flatMap((q) => q.indicators), ...read.context].some((i) => i.id === figure);
   if (!known && !read.empty) notFound();
   return (
-    <AppShell data={data}>
+    <AppShell data={data} pageFigures={holdsEconomyFigures(`/economy/${figure}`, read)}>
       <EconomyFigure read={read} id={figure} today={localDayIso(new Date())} />
     </AppShell>
   );

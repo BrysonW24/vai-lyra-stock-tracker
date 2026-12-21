@@ -287,3 +287,28 @@ it('opens a related figure from the panel in its place, and links each one to it
   expect(dialog('Underemployment')).toBeTruthy();
   expect(screen.queryByLabelText('Unemployment', { selector: '[role=dialog]' })).toBeNull();
 });
+
+it('starts a related figure afresh in the panel: its own chart range, rows folded, at the top, on Close', () => {
+  const history = Array.from({ length: 37 }, (_, n) => ({
+    period: new Date(Date.UTC(2023, 8 + n, 1)).toISOString().slice(0, 7),
+    value: 4 + n / 100,
+  }));
+  const long = new Set(['unemployment', 'underemployment']);
+  render(<EconomyReport read={readEconomy(JUNE_2026.map((i) => long.has(i.id) ? { ...i, history: history.slice(-8), chartHistory: history } : i))} today="2026-12-15" />);
+  fireEvent.click(tile('Unemployment'));
+  const first = dialog('Unemployment');
+  fireEvent.click(within(first).getByText('1 year'));
+  expect(first.querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2025');
+  const fold = within(first).getByText('What this means').closest('details')!;
+  fireEvent.click(within(first).getByText('What this means'));
+  expect(fold.open).toBe(true);
+  first.scrollTop = 600;
+  fireEvent.click([...fold.querySelectorAll('a')].find((a) => a.textContent?.includes('Underemployment'))!);
+  const next = dialog('Underemployment');
+  // The panel itself stays: it is not closed and opened again.
+  expect(next).toBe(first);
+  expect(next.querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2023');
+  expect([...next.querySelectorAll('details')].some((d) => d.open)).toBe(false);
+  expect(next.scrollTop).toBe(0);
+  expect(document.activeElement).toBe(within(next).getByLabelText('Close'));
+});

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }) }));
 
 import { EconomyReport } from '@/components/economy/EconomyReport';
-import { secondLine } from '@/components/economy/IndicatorCharts';
+import { secondLine } from '@/components/economy/figure-words';
 import { JUNE_2026, indicator } from '@/lib/economy/__tests__/fixtures';
 import { readEconomy } from '@/lib/economy/read';
 

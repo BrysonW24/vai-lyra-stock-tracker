@@ -19,7 +19,7 @@ const SLOTS: { id: Slot; label: string; icon: typeof Sparkles; accent: string; r
  * action forward; tap the pill to open it. Owns the open state for both sheets so only one
  * floating control sits in the corner. Replaces the standalone feedback button.
  */
-export function DualLauncher({ floating = true }: { floating?: boolean } = {}) {
+export function DualLauncher({ floating = true, pageFigures = false }: { floating?: boolean; pageFigures?: boolean } = {}) {
   const [active, setActive] = useState<Slot>('chat');
   const [chatOpen, setChatOpen] = useState(false);
   /** The question a screen opened the chat with ("Ask Lyra about inflation"), until the chat closes. */
@@ -46,6 +46,7 @@ export function DualLauncher({ floating = true }: { floating?: boolean } = {}) {
     // A replay can be requested from outside Home. Never leave a second sheet underneath it.
     const onTour = () => {
       setChatOpen(false);
+      setQuestion(undefined);
       setFeedbackOpen(false);
     };
     window.addEventListener(OPEN_LAUNCHER_EVENT, onOpen);
@@ -117,7 +118,7 @@ export function DualLauncher({ floating = true }: { floating?: boolean } = {}) {
         </>
       )}
 
-      <ChatWidget open={chatOpen} question={question} onClose={() => { setChatOpen(false); setQuestion(undefined); }} />
+      <ChatWidget open={chatOpen} question={question} pageFigures={pageFigures} onClose={() => { setChatOpen(false); setQuestion(undefined); }} />
       <FeedbackWidget open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </>
   );
