@@ -81,11 +81,12 @@ describe('the Solo updates page (row 408)', () => {
     expect(words()).toContain('No figures for Wed 9 Dec yet.');
     expect(words()).toContain('The figures below are from Fri 4 Dec.');
     expect(words()).toContain("Yahoo Finance has not sent Wed 9 Dec's closes for enough of the names yet.");
+    expect(words()).toContain('Lyra asks again in a few minutes.');
   });
 
   it('says nothing when the read is the latest close', () => {
     render(<SoloMarketReadView read={{ ...(read as object), session: '2026-12-09' } as never} now={new Date('2026-12-10T03:25:00Z')} />);
     expect(words()).toContain('Wed 9 Dec');
-    expect(words()).not.toMatch(/No figures for|The figures below are from|has not sent|A newer US session may have closed/);
+    expect(words()).not.toMatch(/No figures for|The figures below are from|has not sent|Lyra asks again|A newer US session may have closed/);
   });
 });
