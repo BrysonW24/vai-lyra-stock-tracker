@@ -28,7 +28,7 @@ const sentenceStart = (words: string) => words.charAt(0).toUpperCase() + words.s
 const RESEARCH_YEAR = RESEARCH_AS_OF.match(/\d{4}/)?.[0] ?? '';
 const newsDay = (date: string) => (RESEARCH_YEAR && date.startsWith(RESEARCH_YEAR) ? writtenDay(date).replace(/ \d{4}$/, '') : writtenDay(date));
 
-/** The news rows the render shows before Show all. */
+/** The news rows the render shows before Show more. The page holds only the newest few, so the button never says all. */
 const NEWS_SHOWN = 3;
 
 type Sort = 'confidence' | 'capitalFlow' | 'crowdingRisk';
@@ -123,7 +123,7 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
           })}
           {!newest.length && <li className="py-3 text-sub text-ink-3">No capital events tracked yet.</li>}
         </ListCard>
-        {newest.length > NEWS_SHOWN && <Action quiet wide onClick={() => setAllNews(!allNews)}>{allNews ? 'Show fewer news' : `Show all ${newest.length} news`}</Action>}
+        {newest.length > NEWS_SHOWN && <Action quiet wide onClick={() => setAllNews(!allNews)}>{allNews ? 'Show fewer' : `Show ${newest.length - NEWS_SHOWN} more`}</Action>}
         </div>
       </div>
     </>
