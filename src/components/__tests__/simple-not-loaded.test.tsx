@@ -15,7 +15,7 @@ describe('a Home widget switched on while the dashboard could not be read', () =
   });
 
   it('has a name for every widget that needs the dashboard', () => {
-    for (const id of ['goal-cockpit', 'scores', 'daily-brief', 'next-best', 'prime', 'holdings', 'signals', 'watchlist', 'gov-caps']) {
+    for (const id of ['goal-cockpit', 'scores', 'daily-brief', 'next-best', 'prime', 'holdings', 'signals', 'watchlist']) {
       expect(HOME_WIDGETS[id]?.label, id).toBeTruthy();
     }
   });

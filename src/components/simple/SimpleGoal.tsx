@@ -252,9 +252,12 @@ export function SimpleGoal({
           {canSetTarget ? <GoalEditor currentTarget={currentTarget} startOpen={editing} /> : null}
           {!canSetTarget && noTarget === 'solo' ? <p data-no-target className="text-xs text-ink-2">Solo keeps no goal.</p> : null}
           {isEmptyState ? (
-            <RowActions>
-              <TextAction label="Add holdings and cash" href="/onboarding?replay=1" />
-            </RowActions>
+            // Under "Set a goal": the two 44px taps reach 8px past each link, so 16px and more keeps them apart.
+            <div className="mt-[10px]">
+              <RowActions>
+                <TextAction label="Add holdings and cash" href="/onboarding?replay=1" />
+              </RowActions>
+            </div>
           ) : null}
         </div>
         <Flags actions={actions} />

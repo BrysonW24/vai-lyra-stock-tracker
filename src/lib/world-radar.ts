@@ -201,6 +201,12 @@ export function getThemes(): Theme[] {
   return THEMES;
 }
 
+/** The themes with the highest research score, the order World Radar opens in. More than one when they tie. */
+export function leadingThemes(themes: Theme[] = THEMES): string[] {
+  const top = Math.max(...themes.map((theme) => theme.confidence));
+  return themes.filter((theme) => theme.confidence === top).map((theme) => theme.name.replace(/\s*&\s*/g, ' and '));
+}
+
 export function getTheme(slug: string): Theme | undefined {
   return THEMES.find((t) => t.slug === slug);
 }

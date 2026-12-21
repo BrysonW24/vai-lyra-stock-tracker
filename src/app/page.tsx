@@ -51,16 +51,14 @@ import { homeGradientHolder } from '@/lib/home-gradient';
 import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
 import { HomeWorld } from '@/components/simple/SimpleWorld';
-import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
-import { getStoredFundMoves } from '@/lib/investor-filings';
-import { getThemes } from '@/lib/world-radar';
-import { knownScores } from '@/lib/score-words';
+import { governmentBackedCount } from '@/lib/small-cap-lifecycle';
+import { leadingThemes } from '@/lib/world-radar';
 
 export const metadata = { title: { absolute: 'Home · Lyra' } };
 
 const NEEDS_DASHBOARD = new Set([
   'goal-cockpit', 'scores', 'daily-brief', 'next-best', 'prime', 'holdings', 'signals',
-  'watchlist', 'gov-caps',
+  'watchlist',
 ]);
 
 /**
@@ -99,16 +97,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     getFxRatesLive().catch(() => null),
     getHomeAccount(),
   ]);
-
-  // Small caps whose backing profile names a GOVERNMENT body - the join the founder
-  // asked for ("small caps that are taking advantage of that"). Derived from the same
-  // deterministic lifecycle engine /small-caps uses, filtered, never re-scored here.
-  const momentumBySymbol = knownScores(data.signals);
-  const govBackedCaps = buildEmergenceShortlist(momentumBySymbol, 24, await getStoredFundMoves()).filter((c) => c.backing.government);
-  // Themes ranked by their authored research scores, strongest first. These are analyst-set
-  // in content/themes.jsonl (NOT engine-computed) - the copy says so, per the honesty audit.
-  const allThemes = getThemes();
-  const themes = [...allThemes].sort((a, b) => b.momentum + b.capitalFlow - (a.momentum + a.capitalFlow)).slice(0, 5);
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
   // that personalises the action thresholds. Deterministic; safe in demo (constraints null -> cash 0).
@@ -159,9 +147,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const calm = new Map(
     homeWidgets({
       data,
-      govBackedCaps,
-      themes,
-      themeCount: allThemes.length,
+      governmentBacked: governmentBackedCount(),
+      leadingThemes: leadingThemes(),
       setupStatus,
       economySlot: (
         <Suspense fallback={<SimpleEconomyPending />}>
@@ -233,7 +220,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   ];
 
   const setupWidget = calmWidget('setup');
-  sections.push(calmWidget('awards'), calmWidget('gov-caps'), calmWidget('themes'), {
+  sections.push(calmWidget('government'), {
     ...setupWidget,
     // The row is usually at the top of Home already: the widget then draws nothing.
     node: <WhenNoTopRow signedIn={setupStatus.signedIn}>{setupWidget.node}</WhenNoTopRow>,

@@ -6,11 +6,12 @@ import {
   computeUpside,
   buildLifecycleCandidates,
   buildEmergenceShortlist,
+  governmentBackedCount,
   stageDistribution,
   LIFECYCLE_ORDER,
   type LifecycleStage,
 } from '@/lib/small-cap-lifecycle';
-import { getSmallCapCompanies, type ThemeCompany } from '@/lib/world-radar';
+import { getCapitalEvents, getSmallCapCompanies, type CapitalEvent, type ThemeCompany } from '@/lib/world-radar';
 import { buildEmergenceGrounding } from '@/lib/ai/chat-context';
 
 const mk = (over: Partial<ThemeCompany>): ThemeCompany => ({
@@ -179,5 +180,23 @@ describe('AI grounding (flagship signals are first-class to the AI)', () => {
     expect(block).toMatch(/backed by/);
     // At least one shortlisted name should carry a disclosed backer (not "none disclosed" for all).
     expect(block).not.toMatch(/backed by none disclosed[\s\S]*backed by none disclosed[\s\S]*backed by none disclosed/);
+  });
+});
+
+describe('governmentBackedCount', () => {
+  const [first, second] = getSmallCapCompanies();
+  const event = (symbol: string, actor: string) => ({ ...getCapitalEvents()[0], symbol, actor }) as CapitalEvent;
+
+  it('counts a small company once, only when a government body is named in a dated event', () => {
+    expect(governmentBackedCount([event(first.symbol, 'NASA'), event(first.symbol, 'US Army'), event(second.symbol, 'Microsoft')])).toBe(1);
+    expect(governmentBackedCount([event('NOTSMALL', 'NASA')])).toBe(0);
+    expect(governmentBackedCount([])).toBe(0);
+  });
+
+  it('leaves out names backed only by the example award and smart-money rows', () => {
+    const withExamples = getSmallCapCompanies().filter((company) => backingFor(company.symbol).government).length;
+    const counted = governmentBackedCount();
+    expect(counted).toBeGreaterThan(0);
+    expect(counted).toBeLessThan(withExamples);
   });
 });

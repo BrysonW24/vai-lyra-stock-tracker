@@ -161,8 +161,8 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
   const evidence: SmallCapLine[] = [];
   if (life) {
     evidence.push({ name: 'Disclosed backing', second: backingLine(life.backing, fundStatus) });
-    // Each government backer in full: who, what the money is for, and when. Home shows only the first
-    // sentence of the note, so this is where the whole of it is read.
+    // Each government backer in full: who, what the money is for, and when. Home only
+    // counts these names, so this is where a note is read.
     for (const source of life.backing.sources) {
       if (source.kind !== 'government' || !source.detail.trim()) continue;
       evidence.push({ name: source.name, second: source.detail.trim(), value: backingDate(source.date) });
