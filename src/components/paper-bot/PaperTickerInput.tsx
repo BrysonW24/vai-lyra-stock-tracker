@@ -15,6 +15,10 @@ export interface MarketQuote {
   currency: string | null;
   exchange: string | null;
   changePercent: number | null;
+  /** ISO instant the price is from, when the source gives one. */
+  asOf?: string | null;
+  /** Exchange calendar day of a closing price that came with no instant. */
+  sessionDate?: string;
   error?: string;
 }
 
