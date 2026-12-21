@@ -13,7 +13,7 @@ import { cardOwnsBook, DEFAULT_ZONE, loadReaderCard, renderContextCard, withoutS
 import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, readerSymbols, type ChatTurn } from '@/lib/ai/prompts/chat';
 import { companyLine, groupsBySymbol } from '@/lib/group-names';
-import { namedIn, nextSteps, rowsNote } from '@/lib/ai/next-steps';
+import { namedIn, nextSteps, rowsNote, withoutListedNames } from '@/lib/ai/next-steps';
 import { isStrongSetup } from '@/lib/strong-setups';
 import { deviceBookNames, sanitiseSoloContext } from '@/lib/ai/solo-context';
 import { readerInterests } from '@/lib/ai/reader-interests';
@@ -24,6 +24,7 @@ import { addReply, addRequest } from '@/lib/ai/add-request';
 import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
+import { buildScoreHistory, type ScoreDay } from '@/lib/live-signals';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import {
   buildGrounding,
@@ -126,27 +127,58 @@ function answerRows(
     if (strong.has(symbol) || (!close && isStrongSetup(status))) return 0;
     return status === 'watchlist_setup' ? 1 : 2;
   };
+  const nameOf = (symbol: string) => signals.get(symbol)?.companyName ?? data.tickers?.find((ticker) => ticker.symbol === symbol)?.companyName;
   const scored = names
     .flatMap((symbol) => {
-      const signal = signals.get(symbol);
-      const score = strong.get(symbol) ?? signal?.score;
+      const score = strong.get(symbol) ?? signals.get(symbol)?.score;
       if (score == null || !Number.isFinite(score) || score < 0 || score > 100) return [];
-      const name = signal?.companyName ?? data.tickers?.find((ticker) => ticker.symbol === symbol)?.companyName;
+      const name = nameOf(symbol);
       return [{ symbol, company: companyLine(name === symbol ? null : name, groups[symbol]), score, rank: rank(symbol) }];
     })
     .sort((a, b) => a.rank - b.rank || b.score - a.score || a.symbol.localeCompare(b.symbol));
   const rows = scored.slice(0, ROW_LIMIT).map(({ symbol, company, score }) => ({ symbol, company, score }));
-  const over = scored.slice(ROW_LIMIT);
-  // A name the text gives with no row is covered by one line in code's words: never a name with no row and no word.
+  // The rows say each name and its score, so a list in the words that says only the same is not drawn twice.
+  const words = withoutListedNames(text, new Map(scored.map(({ symbol }) => [symbol, `${nameOf(symbol) ?? ''} ${groups[symbol] ?? ''}`])));
+  // A name the text gives with no row is covered by code's own words: never a name with no row and no word.
   const note = rowsNote({
-    shown: rows.length,
-    strongOver: over.filter((row) => row.rank === 0).map((row) => row.symbol),
-    otherOver: over.filter((row) => row.rank !== 0).map((row) => row.symbol),
-    unscored: names.filter((symbol) => !scored.some((row) => row.symbol === symbol)),
-    // Radar lists the scan's own names; on Solo that is not every name in the read.
-    restOnRadar: [...over.filter((row) => row.rank !== 0).map((row) => row.symbol), ...names.filter((symbol) => !scored.some((row) => row.symbol === symbol))].every((symbol) => signals.has(symbol)),
+    over: scored.slice(ROW_LIMIT).map(({ symbol, score, rank: at }) => ({
+      symbol,
+      score,
+      // Radar lists the scan's own names; on Solo that is not every name in the read, and it can score one lower than the close did.
+      onRadar: signals.has(symbol) && (at !== 0 || isStrongSetup(signals.get(symbol)?.status)),
+    })),
+    unscored: names.filter((symbol) => !scored.some((row) => row.symbol === symbol)).map((symbol) => ({ symbol, onRadar: signals.has(symbol) })),
+    said: new Set(namedIn(words, new Set(names))),
   });
-  return { text: note ? `${text}\n\n${note}` : text, ...(rows.length ? { rows } : {}) };
+  return {
+    text: words,
+    ...(rows.length ? { rows } : {}),
+    ...(note.length ? { note } : {}),
+    // The whole answer, names and all: what the next question is asked against ("tell me about the second one").
+    ...(words !== text ? { said: text } : {}),
+  };
+}
+
+/** How long an answer waits for its chart. The closes are the ones the scan has just read, so they are usually to hand. */
+const CHART_WAIT_MS = 1_500;
+/** The least a line called "30 days" may span: a month, less a week for weekends and holidays. */
+const CHART_SPAN_MS = 23 * 86_400_000;
+
+/**
+ * The small chart under an answer, as ask.html draws it: the first name's score at each close over 30 days, worked out by
+ * the engine. No chart when it cannot be read in time, does not span the month, or does not end on the score in the row.
+ */
+async function answerChart(row: { symbol: string; score: number } | undefined): Promise<{ chart?: { symbol: string; scores: number[]; lastDay: string } }> {
+  if (!row) return {};
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const days = await Promise.race([
+    buildScoreHistory(row.symbol).catch((): ScoreDay[] => []),
+    new Promise<ScoreDay[]>((resolve) => { timer = setTimeout(() => resolve([]), CHART_WAIT_MS); }),
+  ]);
+  clearTimeout(timer);
+  const [first, last] = [days[0], days.at(-1)];
+  if (!first || !last || last.score !== Math.round(row.score) || Date.parse(last.day) - Date.parse(first.day) < CHART_SPAN_MS) return {};
+  return { chart: { symbol: row.symbol, scores: days.map((day) => day.score), lastDay: last.day } };
 }
 
 /**
@@ -319,7 +351,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         ok: true,
         ...named,
-        ...(await stepsAfter(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol), { general: false, answered: named.text })),
+        ...(await answerChart(named.rows?.[0])),
+        ...(await stepsAfter(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol), { general: false, answered: text })),
         // The same Do and Go as a model's reply: a figures-only answer names stocks too.
         ...codeSteps(named.rows, watching, Boolean(agentActions)),
         figuresOnly: true,
@@ -559,7 +592,8 @@ export async function POST(request: NextRequest) {
     const next = await stepsAfter(scanned, { card, answered: finished.text });
     // The data is an hourly scan on daily bars, never real-time: a sentence that says otherwise is replaced by the true basis.
     const named = answerRows(removeRealTimeClaims(finished.text, scanBasisSentence(data.latestRun?.finishedAt, new Date())).text, data, closeSetups);
-    const finalText = named.text;
+    // What the reader was told in full, whatever of it the rows and the note now carry.
+    const finalText = [named.said ?? named.text, ...(named.note ?? [])].join('\n\n');
 
     // The Listening layer captures the question on purpose; the run itself is already on record.
     if (authenticated && last?.role === 'user') recordQuestionSignal(last.content);
@@ -578,8 +612,12 @@ export async function POST(request: NextRequest) {
     const rows = action ? named.rows?.filter((row) => row.symbol !== action.symbol) : named.rows;
     return NextResponse.json({
       ok: true,
-      text: named.text,
+      // Beside a confirm card the words stay whole: its name has no row to carry what a list said.
+      text: action ? (named.said ?? named.text) : named.text,
       ...(rows?.length ? { rows } : {}),
+      ...(named.note ? { note: named.note } : {}),
+      ...(named.said && !action ? { said: named.said } : {}),
+      ...(action ? {} : await answerChart(rows?.[0])),
       ...next,
       // No Do step beside a card already on screen: one change offered at a time.
       ...codeSteps(named.rows, watching, Boolean(agentActions) && !action),

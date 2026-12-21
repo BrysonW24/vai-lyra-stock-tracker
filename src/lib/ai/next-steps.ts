@@ -89,24 +89,79 @@ export function asksAgain(step: NextStep, question: string): boolean {
   return ASKS.some(([text, asked]) => text.test(step.text) && (asked.length === 0 || name !== '') && asked(name).test(question));
 }
 
+/** A list line: "- NVDA 88", "* NVDA 88" or "1. NVDA 88". */
+const LIST_LINE = /^\s*(?:[-*\u2022]|\d{1,2}[.)])\s+(\S.*)$/;
+/** What a list line may say beside a name and its score and still tell the reader nothing its row does not. */
+const ROW_WORDS = new Set('a and at co corp corporation has holdings inc is ltd of plc point points score scored scores scoring setup strong the today with'.split(' '));
+
+/** True when a line gives scored names and their scores and nothing else, so their rows say all of it. */
+function onlyNamesAndScores(line: string, names: ReadonlyMap<string, string>): boolean {
+  const symbols = namedIn(line, new Set(names.keys()));
+  if (!symbols.length) return false;
+  let rest = line.replace(/\bout of 100\b|\/\s*100\b/gi, ' ');
+  for (const symbol of symbols) rest = rest.split(symbol).join(' ');
+  const company = new Set(symbols.flatMap((symbol) => names.get(symbol)!.toLowerCase().match(/[a-z0-9]+/g) ?? []));
+  const words = rest.toLowerCase().match(/[+$-]?\d[\d.,]*%?|[a-z]+/g) ?? [];
+  const other = words.filter((word) => !ROW_WORDS.has(word) && !company.has(word));
+  // One plain figure for each name is its score. A change, a price or a percent is news the row does not carry.
+  return other.length <= symbols.length && other.every((word) => /^\d{1,3}$/.test(word) && Number(word) <= 100);
+}
+
+/** The line before a dropped list, when words still follow it: "The strongest are:" cannot run on to them. */
+function leadWithoutList(lead: string): string | null {
+  if (!/:\W*$/.test(lead)) return lead;
+  if (/\b(?:include|includes|included|like|as|follow|follows|following)\s*:\W*$/i.test(lead)) return null;
+  const words = lead.replace(/:(\W*)$/, '$1').trimEnd();
+  return /\b(?:are|is|were|was)\W*$/i.test(words) ? `${words} below.` : `${words}.`;
+}
+
+/**
+ * An answer's words without a list that only repeats the name rows under it: ask.html draws one sentence, then the
+ * rows (the walk of 21 Dec: eight bullets, a sentence naming five of them again, then three rows). `names` are the
+ * names the rows and `rowsNote` cover, with their company words. The list goes whole or stays whole: it stays when a
+ * line in it has something more to say, when no sentence leads into it, and when there are two lists, since the rows
+ * cannot say which name came from which.
+ */
+export function withoutListedNames(text: string, names: ReadonlyMap<string, string>): string {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => LIST_LINE.test(line));
+  if (start < 0) return text;
+  let end = start;
+  for (let i = start; i < lines.length && (LIST_LINE.test(lines[i]) || !lines[i].trim()); i++) if (lines[i].trim()) end = i + 1;
+  const list = lines.slice(start, end).filter((line) => line.trim());
+  const before = lines.slice(0, start).join('\n').trimEnd();
+  const after = lines.slice(end).join('\n').trim();
+  if (!before || after.split('\n').some((line) => LIST_LINE.test(line))) return text;
+  if (!list.every((line) => onlyNamesAndScores(LIST_LINE.exec(line)![1], names))) return text;
+  // The rows come straight after the words, so with nothing after the list its lead runs on to them as it is.
+  if (!after) return before;
+  const at = before.lastIndexOf('\n') + 1;
+  const lead = leadWithoutList(before.slice(at));
+  return lead === null ? text : `${before.slice(0, at)}${lead}\n\n${after}`;
+}
+
+/** A name an answer gives that has no row under it. */
+export interface NameWithoutRow {
+  symbol: string;
+  /** Radar shows it the way the answer speaks of it. Solo's Radar lists the names it scored today, not every name in the read. */
+  onRadar: boolean;
+}
+
 /**
  * The names an answer gives that got no name row, said by code in plain words: every named stock has a
- * row or is covered by this line. `strongOver` are strong setups past the row limit, `otherOver` other
- * scored names past it, `unscored` names the scan has no score for. `restOnRadar` only when every one of
- * those other names is on Radar: Solo's Radar lists the names it scored today, not every name in the read.
+ * row or is covered here. `over` are scored names past the row limit, in the rows' order, and `unscored` those the
+ * scan has no score for. `said` are the names the words on screen still give. A name that went with a dropped list
+ * is given here with its score, so asking for five gets five; one the words still give is never named a second time.
  */
-export function rowsNote({ shown, strongOver, otherOver, unscored, restOnRadar }: { shown: number; strongOver: string[]; otherOver: string[]; unscored: string[]; restOnRadar: boolean }): string | null {
-  const list = (names: string[]) => (names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-  if (strongOver.length || otherOver.length) {
-    const head = `Scores are shown for the first ${shown}.`;
-    const rest = otherOver.length || unscored.length;
-    const where = restOnRadar ? 'the rest are on Radar' : 'the others have no row here';
-    if (!strongOver.length) return `${head} ${where.charAt(0).toUpperCase()}${where.slice(1)}.`;
-    const strong = `${list(strongOver)} ${strongOver.length === 1 ? 'is also a strong setup' : 'are also strong setups'}`;
-    return `${head} ${strong}${rest ? `; ${where}.` : '.'}`;
-  }
-  if (unscored.length) return `${list(unscored)} ${unscored.length === 1 ? 'has' : 'have'} no score from the scan yet.`;
-  return null;
+export function rowsNote({ over, unscored, said }: { over: Array<NameWithoutRow & { score: number }>; unscored: NameWithoutRow[]; said: ReadonlySet<string> }): string[] {
+  const list = (parts: string[]) => parts.join(', ').replace(/, ([^,]+)$/, ' and $1');
+  if (!over.length) return unscored.length ? [`${list(unscored.map(({ symbol }) => symbol))} ${unscored.length === 1 ? 'has' : 'have'} no score from the scan yet.`] : [];
+  const next = over.filter(({ symbol }) => !said.has(symbol));
+  const rest = [...over.filter(({ symbol }) => said.has(symbol)), ...unscored];
+  return [
+    ...(next.length ? [`Then ${list(next.map(({ symbol, score }) => `${symbol} ${score}`))}.`] : []),
+    ...(rest.length ? [rest.every(({ onRadar }) => onRadar) ? 'The rest are on Radar.' : 'The others have no row here.'] : []),
+  ];
 }
 
 /**
