@@ -3,7 +3,8 @@
  * reads (daily-read.ts), with the world pulse first and what is new next. SERVER-ONLY.
  *
  * OFF unless SHORT_READS_ENABLED is exactly '1'. Until then nothing here runs, and both audiences get
- * the read they get today.
+ * the read they get today. The one exception is a rehearsal that asks for it: that goes to the owners
+ * only, so they can see the short read in their own chat before it is switched on for anyone else.
  *
  * Switched on, it changes what a read says and nothing else. The same two reads a day go to the same
  * people at the same times, claimed the same way, with the same buttons under them. Whether a person
@@ -74,9 +75,9 @@ export function fullReadPage(address: string | null | undefined): string | null 
 
 export const sydneyDay = (ms: number): string => new Date(ms).toLocaleDateString('en-CA', { timeZone: SYDNEY });
 
-/** The senders' handle on the short reads, or nothing while they are switched off. */
-export function shortReadsIo(deps: { client: SupabaseLike | null; app: string; filings: (ms: number) => Promise<LiveFiling[]> }): ShortReadsIo | undefined {
-  if (!shortReadsOn()) return undefined;
+/** The senders' handle on the short reads, or nothing while they are switched off. `preview` is an owners' rehearsal that asked to see them. */
+export function shortReadsIo(deps: { client: SupabaseLike | null; app: string; filings: (ms: number) => Promise<LiveFiling[]> }, preview = false): ShortReadsIo | undefined {
+  if (!shortReadsOn() && !preview) return undefined;
   const { client, app } = deps;
   return {
     async prepare(kind, ms, have) {

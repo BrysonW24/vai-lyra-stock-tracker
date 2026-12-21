@@ -39,6 +39,8 @@ const Body = z.object({
   audience: z.enum(['circle', 'accounts']).optional(),
   rehearsal: z.boolean().optional(),
   force: z.boolean().optional(),
+  /** With `rehearsal` only: show the owners the short read while it is still switched off for everyone else. */
+  short: z.boolean().optional(),
 });
 
 const refuse = (reason: string, status: number) => NextResponse.json({ ok: false, reason }, { status });
@@ -50,9 +52,9 @@ function appUrl(request: NextRequest): string {
 
 const updatesUrl = (request: NextRequest): string => `${appUrl(request)}/updates`;
 
-/** The short reads for this firing, or nothing while SHORT_READS_ENABLED is off (src/lib/circle/short-reads.ts). */
-const shortReads = (request: NextRequest, client: ReturnType<typeof createSupabaseServiceClient>) =>
-  shortReadsIo({ client, app: appUrl(request), filings: async (ms) => (await readSecFilings({ nowMs: ms, budgetMs: 8_000 })).rows });
+/** The short reads for this firing, or nothing while SHORT_READS_ENABLED is off (src/lib/circle/short-reads.ts). `preview` is an owners' rehearsal that asked for them. */
+const shortReads = (request: NextRequest, client: ReturnType<typeof createSupabaseServiceClient>, preview: boolean) =>
+  shortReadsIo({ client, app: appUrl(request), filings: async (ms) => (await readSecFilings({ nowMs: ms, budgetMs: 8_000 })).rows }, preview);
 
 /** The scanner's own latest prices. Never the sample book: without a live read there is nothing to screen. */
 async function scannedPrices() {
@@ -96,7 +98,7 @@ export async function POST(request: NextRequest) {
           holdings: (symbols) => describeHoldings(symbols),
           updatesUrl: updatesUrl(request),
           appUrl: appUrl(request),
-          short: shortReads(request, client),
+          short: shortReads(request, client, body.rehearsal === true && body.short === true),
         },
         { rehearsal: body.rehearsal ? body.kind : undefined },
       );
@@ -119,7 +121,7 @@ export async function POST(request: NextRequest) {
         circleOn: circleIsOn(config),
         groupChatId: config.groupChatId,
         updatesUrl: updatesUrl(request),
-        short: shortReads(request, createSupabaseServiceClient()),
+        short: shortReads(request, createSupabaseServiceClient(), body.rehearsal === true && body.short === true),
         cues: cuesOn()
           ? {
               events: async () => eventsFromBriefing((await getBriefings(1)).briefings[0]),

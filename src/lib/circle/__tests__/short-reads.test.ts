@@ -114,7 +114,7 @@ function circle(data: Record<string, Row[]> = market()) {
     short: shortReadsIo({ client, app: APP, filings: async () => [] }),
     ...extra,
   });
-  return { store, sent, io, data, redis };
+  return { store, sent, io, data, redis, client };
 }
 
 beforeEach(() => vi.stubEnv('SHORT_READS_ENABLED', '1'));
@@ -347,13 +347,34 @@ describe('the friends read, switched on', () => {
     const h = circle();
     await h.store.saveMember(member());
     await h.store.saveMember(member({ chatId: '9000', name: 'Owner', role: 'owner' }));
-    await h.store.addOwner?.('9000');
     const result = await sendCircleRead('morning', TUE_MORNING, h.io(TUE_MORNING, '2026-12-21'), { rehearsal: true });
-    expect(result.rehearsal).toBe(true);
-    expect(h.sent.every((message) => message.chatId === '9000')).toBe(true);
-    for (const message of h.sent) expect(words(message)).toContain('Rehearsal');
+    expect(result).toMatchObject({ status: 'sent', rehearsal: true, delivered: 1, short: 1 });
+    expect(h.sent.map((message) => message.chatId)).toEqual(['9000']);
+    expect(isShort(h.sent[0]!)).toBe(true);
+    expect(words(h.sent[0]!).split('\n')[0]).toBe('🧪 Rehearsal - only owners see this.');
+    // It shows the line a member's first short read will carry, and uses it up for nobody.
+    expect(words(h.sent[0]!)).toContain('New look');
     expect(await h.store.shortRead('9000')).toBeNull();
     expect(await h.store.shortRead(EVERYONE)).toBeNull();
+    expect(await h.store.shortTold()).toEqual(new Set());
+    // The real read that follows is untouched by it.
+    expect((await sendCircleRead('morning', TUE_MORNING, h.io(TUE_MORNING, '2026-12-21'))).delivered).toBe(2);
+  });
+
+  it('lets the owners rehearse the short read while it is still switched off for everyone else', async () => {
+    vi.stubEnv('SHORT_READS_ENABLED', '');
+    const h = circle();
+    await h.store.saveMember(member());
+    await h.store.saveMember(member({ chatId: '9000', name: 'Owner', role: 'owner' }));
+    const preview = shortReadsIo({ client: h.client, app: APP, filings: async () => [] }, true);
+    const rehearsal = await sendCircleRead('morning', TUE_MORNING, h.io(TUE_MORNING, '2026-12-21', '2026-12-21', { short: preview }), { rehearsal: true });
+    expect(rehearsal).toMatchObject({ rehearsal: true, delivered: 1, short: 1 });
+    expect(h.sent.map((message) => message.chatId)).toEqual(['9000']);
+    expect(isShort(h.sent[0]!)).toBe(true);
+    // The read everyone gets that morning is still today's read.
+    const real = await sendCircleRead('morning', TUE_MORNING, h.io(TUE_MORNING, '2026-12-21'));
+    expect(real).toMatchObject({ delivered: 2, short: 0 });
+    for (const message of h.sent.slice(1)) expect(isShort(message)).toBe(false);
   });
 
   it('shows the read again on /read exactly as it was sent, and forgets it when the member leaves', async () => {

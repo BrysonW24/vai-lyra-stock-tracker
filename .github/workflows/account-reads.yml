@@ -23,6 +23,10 @@ on:
         description: Rehearse - send it to the owners only, marked as a rehearsal
         type: boolean
         default: true
+      short:
+        description: With Rehearse - show the owners the short read (switched off for everyone else until SHORT_READS_ENABLED=1)
+        type: boolean
+        default: false
 
 # Least privilege. `actions: write` is only for the keepalive step (see its action for why).
 permissions:
@@ -50,7 +54,8 @@ jobs:
           LYRA_CIRCLE_URL: ${{ vars.LYRA_CIRCLE_URL || 'https://lyra.vivacityai.com.au' }}
           KIND: ${{ inputs.kind || 'morning' }}
           REHEARSAL: ${{ inputs.rehearsal && '--rehearsal' || '' }}
-        run: node scripts/circle-read.mjs "$KIND" --accounts $REHEARSAL
+          SHORT: ${{ inputs.short && '--short' || '' }}
+        run: node scripts/circle-read.mjs "$KIND" --accounts $REHEARSAL $SHORT
 
       - name: Keepalive (reset the 60-day cron auto-disable clock)
         if: always()
