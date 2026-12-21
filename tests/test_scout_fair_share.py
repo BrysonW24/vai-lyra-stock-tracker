@@ -1,6 +1,7 @@
 """The per-run limit is shared between feeds, so a feed late in the list still gets in."""
 from datetime import datetime, timedelta, timezone
 
+from workers.scout.cluster import _entities
 from workers.scout.main import fair_share
 from workers.scout.providers import ScoutItem
 
@@ -39,3 +40,15 @@ def test_new_stories_from_one_busy_feed_come_before_old_ones_from_others():
     items = dated("busy", [1] * 30) + dated("quiet", [500] * 30)
     kept = fair_share(items, 30, now=NOW)
     assert {i.source_id for i in kept} == {"busy"}
+
+
+def test_undated_stories_share_the_second_round_and_are_not_dropped():
+    undated = feed("iaea", 15)
+    old = dated("older", [500] * 15)
+    new = dated("fresh", [1] * 15)
+    assert [i.source_id for i in fair_share(undated + old + new, 45, now=NOW)][:15] == ["fresh"] * 15
+    assert {i.id for i in fair_share(undated + old + new, 45, now=NOW)} == {i.id for i in undated + old + new}
+
+
+def test_a_feeds_own_name_is_not_an_idea():
+    assert _entities("Semiconductor Engineering reports on Silicon Photonics") == {"Silicon Photonics"}

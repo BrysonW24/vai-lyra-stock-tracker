@@ -48,12 +48,12 @@ RETENTION_DAYS = 90
 def fair_share(items: list[ScoutItem], limit: int, now: datetime | None = None) -> list[ScoutItem]:
     """At most `limit` items: the last 48 hours' stories first, one per feed in turn and newest first, then older
     ones the same way. A cut in feed order left the last feeds with nothing, and not every feed lists its newest
-    story first. An item with no date counts as new, so an undated feed still gets its turns."""
+    story first. An item with no date shares the second round with the older ones."""
     now = now or datetime.now(timezone.utc)
 
     def published(item: ScoutItem) -> datetime:
         stamp = item.published_at
-        return now if stamp is None else stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
+        return datetime.min.replace(tzinfo=timezone.utc) if stamp is None else stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
 
     feeds: dict[str, list[ScoutItem]] = {}
     for item in sorted(items, key=published, reverse=True):
