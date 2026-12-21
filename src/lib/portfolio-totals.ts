@@ -106,6 +106,27 @@ export function currencyNotSetLines(holdings: PortfolioHolding[]): string[] {
   return lines;
 }
 
+/** A holding with no value because its share count cannot be told across a split. */
+export const splitUnresolved = (holding: PortfolioHolding): boolean => !isPriced(holding) && Boolean(holding.splitUnclear);
+
+/**
+ * What settles an unclear share count, one line per case. Without a purchase date Lyra cannot tell
+ * whether a split came before or after the purchase, and the date is what tells it. With a date and
+ * a price paid that fits neither side of the split, only the record itself can be corrected.
+ */
+export function splitUnclearFix(holdings: PortfolioHolding[]): { lines: string[]; needDate: string[] } {
+  const unclear = holdings.filter((holding) => holding.splitUnclear);
+  const needDate = unclear.filter((holding) => !holding.purchaseDate).map((holding) => holding.symbol);
+  const dated = unclear.filter((holding) => holding.purchaseDate).map((holding) => holding.symbol);
+  const lines: string[] = [];
+  if (needDate.length) lines.push(`Add the date you bought ${needDate.join(', ')} so Lyra can check the split.`);
+  if (dated.length) lines.push(`The price saved for ${dated.join(', ')} fits neither side of the split. Save it again in today's shares and price.`);
+  return { lines, needDate };
+}
+
+/** Where a holding's purchase date is added: its own form, opened on that box. */
+export const addPurchaseDateHref = (symbol: string): string => `/holdings?date=${encodeURIComponent(symbol)}`;
+
 /** The one sentence every screen says about a holding whose share count cannot be told across a split, or null. */
 export function splitUnclearNote(holdings: PortfolioHolding[]): string | null {
   const names = holdings.filter((holding) => holding.splitUnclear).map((holding) => holding.symbol);

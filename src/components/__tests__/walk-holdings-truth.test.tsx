@@ -43,8 +43,13 @@ describe('a holding whose share count cannot be told across a split (row 647)', 
   it('Home says what Portfolio says, not a failed price read or a missing cost', async () => {
     const { container } = render(<SimpleBook data={data} />);
     await waitFor(() => expect(container.textContent).toContain(unclear));
-    // Home shows one total, so with that holding unpriced it shows none.
-    expect(container.textContent).toContain('No total until every holding can be valued.');
+    // One unclear holding does not blank the book: NVDA and MSFT keep their total and their change.
+    expect(container.textContent).not.toContain('No total until every holding can be valued.');
+    expect(container.textContent).toContain('$5,800');
+    expect(container.textContent).toContain('-$46 (-0.79%)');
+    // And it says what settles it, with the way there.
+    expect(container.textContent).toContain('Add the date you bought AAPL so Lyra can check the split.');
+    expect(screen.getByRole('link', { name: 'Add purchase date for AAPL' }).getAttribute('href')).toBe('/holdings?date=AAPL');
     expect(container.textContent).not.toMatch(/Could not read AAPL|No cost saved|not priced/i);
   });
 

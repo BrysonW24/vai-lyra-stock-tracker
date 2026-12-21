@@ -5,7 +5,7 @@ import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
-import { bookOf, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
+import { bookOf, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal, addPurchaseDateHref, splitUnclearFix, splitUnresolved } from '@/lib/portfolio-totals';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -363,8 +363,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // More than one currency and the day's rate: one combined figure in the account's currency, said with the rate and its day.
   const converted = totals.length > 1 && data.fx ? bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, holdings.filter((holding) => !holding.splitUnclear)) : null;
   const together = converted;
-  const splitUnresolved = (holding: PortfolioHolding) => !isPriced(holding) && Boolean(holding.splitUnclear);
   const unresolvedNames = holdings.filter(splitUnresolved).map((holding) => holding.symbol);
+  const unclearFix = splitUnclearFix(holdings.filter(splitUnresolved));
   const money = (pick: (t: CurrencyTotal) => number) =>
     totals.length === 0 ? formatWholeCurrency(unresolvedNames.length ? Number.NaN : 0) : totals.map((t) => formatWholeCurrency(pick(t), t.currency)).join(' + ');
   // A holding has no price until Solo's first read ends: say so, never "$0.00" or "not priced".
@@ -454,14 +454,17 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const isFlagged = (holding: PortfolioHolding) => holding.scanned !== false && !holding.retired && ['elevated_risk', 'invalidated', 'overextended'].includes(holding.riskState);
   const headline: FigureLine[] = [];
   const dayBasis = totals.length === 1 ? totals[0] : convertedTotal;
-  if (dayBasis && holdings.every((holding) => sessionMove(holding) !== null)) {
-    const change = bookDayChange(data, holdings, soloMode ? quotes : {}, dayBasis);
+  // A holding whose share count is unclear has no value, so it is in neither the total nor its change.
+  // It must not blank the change of every other holding: the change is of the holdings the total counts.
+  const counted = holdings.filter((holding) => !splitUnresolved(holding));
+  if (dayBasis && counted.length > 0 && counted.every((holding) => sessionMove(holding) !== null)) {
+    const change = bookDayChange(data, counted, soloMode ? quotes : {}, dayBasis);
     if (change) {
       const sign = change.money < 0 ? '-' : '+';
       headline.push({
         figure: `${sign}${formatWholeCurrency(Math.abs(change.money), dayBasis.currency)} (${formatSignedPercent(change.pct)})`,
         tone: mood(change.money),
-        words: 'today',
+        words: unresolvedNames.length ? `today, without ${unresolvedNames.join(', ')}` : 'today',
       });
     }
   }
@@ -646,7 +649,13 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         </section>
         {alerts.line}
         {!pricesPending && unresolvedNames.length > 0 && (
-          <p className="px-1 text-xs text-accent">Share count unclear after a split for {unresolvedNames.join(', ')}. Left out of value, cost and gain.</p>
+          <div className="px-1 text-xs text-accent" data-testid="split-unclear">
+            <p>Share count unclear after a split for {unresolvedNames.join(', ')}. Left out of value, cost and gain.</p>
+            {unclearFix.lines.map((line) => <p key={line}>{line}</p>)}
+            {unclearFix.needDate.map((symbol) => (
+              <TextAction key={symbol} href={addPurchaseDateHref(symbol)} label={unclearFix.needDate.length > 1 ? `Add purchase date for ${symbol}` : 'Add purchase date'} ariaLabel={`Add purchase date for ${symbol}`} />
+            ))}
+          </div>
         )}
         {notPriced && <p className="px-1 text-xs text-accent">{notPriced} - left out of value, cost and P/L.</p>}
         {noCost && !pricesPending && <p className="px-1 text-xs text-accent">{noCost}</p>}

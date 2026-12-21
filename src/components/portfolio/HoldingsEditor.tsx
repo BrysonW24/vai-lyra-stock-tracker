@@ -119,6 +119,23 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
     open({ name: 'form', editing: null });
   };
 
+  // Portfolio and Home link here as /holdings?date=AAPL when a split cannot be checked without the
+  // purchase date: open that holding's form with the date box showing. Once, when the rows are read.
+  const askedDate = useRef(false);
+  useEffect(() => {
+    if (!ready || askedDate.current) return;
+    askedDate.current = true;
+    const wanted = normaliseSymbol(new URLSearchParams(window.location.search).get('date') ?? '');
+    const row = wanted ? rows.find((candidate) => candidate.symbol === wanted && !candidate.date) : undefined;
+    if (!row) return;
+    setForm({ symbol: row.symbol, quantity: String(row.quantity), price: row.price > 0 ? String(row.price) : '', fee: row.fee ? String(row.fee) : '', date: '', notes: row.notes, noCost: !(row.price > 0) });
+    setError('');
+    setDone('');
+    setSuggesting(false);
+    setScreen({ name: 'form', editing: row });
+    setMore(true);
+  }, [ready, rows]);
+
   const startEdit = (row: Row) => {
     setForm({ symbol: row.symbol, quantity: String(row.quantity), price: row.price > 0 ? String(row.price) : '', fee: row.fee ? String(row.fee) : '', date: row.date.slice(0, 10), notes: row.notes, noCost: !(row.price > 0) });
     open({ name: 'form', editing: row });

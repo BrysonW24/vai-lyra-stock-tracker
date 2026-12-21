@@ -187,3 +187,30 @@ describe('HoldingsEditor', () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe('the link from an unclear share split', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('opens that holding with the purchase date box showing, and saving the date keeps the rest', async () => {
+    hoisted.account = false;
+    saveLocalHoldings([{ symbol: 'NVDA', quantity: 5, averageBuyPrice: 100 }, { symbol: 'AAPL', quantity: 12, averageBuyPrice: 232 }]);
+    window.history.replaceState(null, '', '/holdings?date=AAPL');
+    render(<HoldingsEditor data={solo} />);
+    const date = await screen.findByLabelText('Purchase date');
+    expect(screen.getByRole('button', { name: 'Less' }).getAttribute('aria-expanded')).toBe('true');
+    expect((screen.getByLabelText(/quantity/i) as HTMLInputElement).value).toBe('12');
+    fireEvent.change(date, { target: { value: '2019-03-01' } });
+    press(/^Save/);
+    await waitFor(() => expect(loadLocalHoldings().find((h) => h.symbol === 'AAPL')?.purchaseDate).toBe('2019-03-01'));
+    expect(loadLocalHoldings().find((h) => h.symbol === 'AAPL')).toMatchObject({ quantity: 12, averageBuyPrice: 232 });
+  });
+
+  it('stays on the list when the holding already has a date, or is not held', async () => {
+    hoisted.account = false;
+    saveLocalHoldings([{ symbol: 'AAPL', quantity: 12, averageBuyPrice: 232, purchaseDate: '2019-03-01' }]);
+    window.history.replaceState(null, '', '/holdings?date=AAPL');
+    render(<HoldingsEditor data={solo} />);
+    await screen.findByRole('button', { name: 'Add holding' });
+    expect(screen.queryByLabelText('Purchase date')).toBeNull();
+  });
+});
