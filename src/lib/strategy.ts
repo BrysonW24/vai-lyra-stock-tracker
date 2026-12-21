@@ -173,7 +173,7 @@ export const PRESET_STRATEGIES: Strategy[] = [
     id: 'breakout-watch',
     name: 'Breakout Watch',
     description: 'Consolidating near SMA200; elevated volume; breakout imminent.',
-    short: 'Near its 200-day average, volume up',
+    short: 'Near 200-day average, volume up',
     about: 'Names near their 200-day average, with volume above usual.',
     rules: [
       { field: 'rsi', operator: 'between', value: [40, 60] },

@@ -102,8 +102,10 @@ export function StrategyLab({ signals, industries = {} }: StrategyLabProps) {
 
   const choose = (id: string) => {
     show(id);
-    const state = window.history.state as Record<string, unknown> | null;
-    window.history.pushState({ ...(state ?? {}), [OPENED_HERE]: id }, '', `?strategy=${encodeURIComponent(id)}`);
+    // Only this page's own mark: Next adds its own state and then follows the address. Given a copy of
+    // Next's state it takes the entry for one of its own, never sees the address change, and Back left
+    // the rule set on screen (found 21 Dec).
+    window.history.pushState({ [OPENED_HERE]: id }, '', `?strategy=${encodeURIComponent(id)}`);
   };
   // Back from a rule set this page opened goes back one entry, so the phone's own Back does not
   // return to it. A ?strategy link opened directly has nothing of ours behind it: that entry becomes
@@ -113,8 +115,7 @@ export function StrategyLab({ signals, industries = {} }: StrategyLabProps) {
       window.history.back();
       return;
     }
-    const { [OPENED_HERE]: _none, ...rest } = (window.history.state as Record<string, unknown> | null) ?? {};
-    window.history.replaceState(rest, '', window.location.pathname);
+    window.history.replaceState({}, '', window.location.pathname);
     show(null);
   };
   const closeDay = signals.length ? sharedCloseDay(signals.map((signal) => ({ symbol: signal.symbol, stamp: signal.lastUpdated, priceDay: signal.priceDay, priceFinal: signal.priceFinal }))) : null;
@@ -159,12 +160,15 @@ export function StrategyLab({ signals, industries = {} }: StrategyLabProps) {
         </aside>
 
         <div className={`min-w-0 space-y-3 ${chosen ? '' : 'max-lg:hidden'}`}>
-          <div className="lg:hidden">
-            <PageHeader title={selectedStrategy.name} sub={selectedStrategy.about} onBack={backToList} />
-          </div>
-          <div className="max-lg:hidden">
-            <h2 className="text-title font-bold leading-tight tracking-[-0.01em] text-ink">{selectedStrategy.name}</h2>
-            <p className="text-sub text-ink-3">{selectedStrategy.about}</p>
+          {/* One box for both, so the hidden one leaves no gap over the other. */}
+          <div>
+            <div className="lg:hidden">
+              <PageHeader title={selectedStrategy.name} sub={selectedStrategy.about} onBack={backToList} />
+            </div>
+            <div className="max-lg:hidden">
+              <h2 className="text-title font-bold leading-tight tracking-[-0.01em] text-ink">{selectedStrategy.name}</h2>
+              <p className="text-sub text-ink-3">{selectedStrategy.about}</p>
+            </div>
           </div>
 
           <section className="terminal-panel rounded-panel" aria-label={`${selectedStrategy.name} rules`}>

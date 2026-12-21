@@ -208,6 +208,23 @@ describe('Strategy Lab uplift', () => {
       expect(pushState).toHaveBeenCalledTimes(1);
     });
 
+    it('gives Next only its own mark, never a copy of Next\'s state, so Next follows the address and Back shows the list', () => {
+      // Next's patched pushState and replaceState skip an entry that carries its own __NA key.
+      window.history.replaceState({ __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: ['tree'] }, '', '/strategy-lab');
+      const pushState = vi.spyOn(window.history, 'pushState');
+      render(<StrategyLab signals={signals} />);
+      openBounce();
+      expect(pushState.mock.lastCall?.[0]).toEqual({ labStrategy: 'oversold-bounce' });
+      cleanup();
+      // A link opened directly: its entry becomes the list, again without Next's keys.
+      window.history.replaceState({ __NA: true }, '', '/strategy-lab?strategy=oversold-bounce');
+      address.params = new URLSearchParams('strategy=oversold-bounce');
+      const replaceState = vi.spyOn(window.history, 'replaceState');
+      render(<StrategyLab signals={signals} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(replaceState.mock.lastCall?.[0]).toEqual({});
+    });
+
     it('turns a ?strategy link opened directly into the list in place, and stays on the page', () => {
       const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
       const replaceState = vi.spyOn(window.history, 'replaceState');
