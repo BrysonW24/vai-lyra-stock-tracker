@@ -10,8 +10,8 @@ export default async function StrategyLabPage() {
 
   return (
     <AppShell data={data}>
-      <Suspense fallback={<div className="terminal-panel rounded-panel p-4 text-sm text-ink-3">Loading strategy lab...</div>}>
-        <StrategyLab signals={data.signals} />
+      <Suspense fallback={<div className="terminal-panel rounded-panel p-4 text-sm text-ink-3">Loading the rule sets...</div>}>
+        <StrategyLab signals={data.signals} industries={Object.fromEntries(data.tickers.map((ticker) => [ticker.symbol, ticker.industry]))} />
       </Suspense>
     </AppShell>
   );
