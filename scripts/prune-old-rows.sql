@@ -4,6 +4,7 @@
 --   psql "$URL" -f scripts/prune-old-rows.sql               # dry run: counts only (the default)
 --   psql "$URL" -v apply=1 -f scripts/prune-old-rows.sql    # delete (the six held rules)
 --   psql "$URL" -v apply_trim=1 -f scripts/prune-old-rows.sql   # delete (the two audited 18 Dec, own switch)
+--   psql "$URL" -v apply_thin=1 -f scripts/prune-old-rows.sql   # empty two columns of old setups (own switch)
 --
 -- It REFUSES to delete anything while a setup older than the signal cut-off has no measured outcome and
 -- still could be measured (a setup that never can be does not count - see unmeasured_setups).
@@ -21,6 +22,11 @@
 \if :{?apply_trim}
 \else
   \set apply_trim 0
+\endif
+-- THIN_OLD_SIGNALS (founder yes, 21 Dec 2026): empties two columns of old stock_signals rows. No row is deleted.
+\if :{?apply_thin}
+\else
+  \set apply_thin 0
 \endif
 
 begin;
@@ -121,6 +127,17 @@ create temp view prune_stock_signal_scores as
 create temp view prune_ticker_news_map as
   select id from public.ticker_news_map where published_at < now() - interval '10 days';
 
+-- The reasons and indicator readings of rows older than 8 days and outside each symbol's newest 8 per
+-- timeframe (DATA-ECONOMICS.md section 13). No reader takes them from a row that old: outcome labelling reads
+-- plain columns, everything else the newest rows. Emptied for good; the row, its score and status stay.
+create temp view thin_stock_signals as
+  select r.id from (
+    select s.id, s.created_at, s.explanation is not null or s.raw_payload is not null as has_text,
+           row_number() over (partition by s.symbol, s.timeframe order by s.candle_time desc) as newest
+      from public.stock_signals s
+  ) r
+   where r.newest > 8 and r.created_at < now() - interval '8 days' and r.has_text;
+
 select 'stock_candles' as table_name, count(*) as rows_past_retention from prune_stock_candles
 union all select 'stock_alerts', count(*) from prune_stock_alerts
 union all select 'stock_signals', count(*) from prune_stock_signals
@@ -160,6 +177,15 @@ select count(*) as unmeasurable from unmeasurable_setups \gset
   \echo 'trimmed scores and news links'
 \else
   \echo 'scores and news links: count only - nothing deleted'
+\endif
+
+select count(*) as thinnable from thin_stock_signals \gset
+\echo 'old signal rows with reasons or readings to empty:' :thinnable
+\if :apply_thin
+  update public.stock_signals set explanation = null, raw_payload = null where id in (select id from thin_stock_signals);
+  \echo 'emptied'
+\else
+  \echo 'old signal text: count only - nothing emptied'
 \endif
 
 commit;

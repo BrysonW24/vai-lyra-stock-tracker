@@ -1,4 +1,4 @@
-import { LIFECYCLE_LABEL, buildLifecycleCandidates, type BackerKind } from '@/lib/small-cap-lifecycle';
+import { LIFECYCLE_LABEL, REAL_BACKING_ONLY, buildLifecycleCandidates, type BackerKind } from '@/lib/small-cap-lifecycle';
 import { fundStatusWords, quarterEnded, type FundFilingsStatus, type StoredFundMove } from '@/lib/world-radar';
 import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
 import { companyChainPosition, traceThemeChain } from '@/lib/value-chain';
@@ -88,7 +88,8 @@ function smallCompanies(momentum: Record<string, number>): ScoredCompany[] {
 
 export function buildSmallCapsView(signals: SignalRow[], fundMoves: StoredFundMove[] = []): SmallCapsView {
   const momentum = marketMomentum(signals);
-  const several = new Set(topConvergence(buildSignalIntelligence(momentum, undefined, fundMoves), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
+  // Several signals counts real signals only: an example award or backer is never one of the two.
+  const several = new Set(topConvergence(buildSignalIntelligence(momentum, undefined, fundMoves, REAL_BACKING_ONLY), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
   return {
     rows: smallCompanies(momentum).map((company) => ({
       symbol: company.symbol,

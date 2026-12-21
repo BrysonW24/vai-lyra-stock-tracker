@@ -7,7 +7,9 @@ import {
   buildLifecycleCandidates,
   buildEmergenceShortlist,
   stageDistribution,
+  LIFECYCLE_LABEL,
   LIFECYCLE_ORDER,
+  REAL_BACKING_ONLY,
   type LifecycleStage,
 } from '@/lib/small-cap-lifecycle';
 import { getSmallCapCompanies, type ThemeCompany } from '@/lib/world-radar';
@@ -179,5 +181,73 @@ describe('AI grounding (flagship signals are first-class to the AI)', () => {
     expect(block).toMatch(/backed by/);
     // At least one shortlisted name should carry a disclosed backer (not "none disclosed" for all).
     expect(block).not.toMatch(/backed by none disclosed[\s\S]*backed by none disclosed[\s\S]*backed by none disclosed/);
+  });
+});
+
+describe('real backing only (the example rows left out)', () => {
+  const small = getSmallCapCompanies().map((c) => c.symbol);
+  // The names whose every listed backer is an example row.
+  const exampleOnly = small.filter((symbol) => {
+    const { sources } = backingFor(symbol);
+    return sources.length > 0 && sources.every((s) => s.example);
+  });
+
+  it('counts the example rows unless told otherwise, so nothing a page scores has moved', () => {
+    expect(exampleOnly.length).toBeGreaterThan(0);
+    for (const symbol of exampleOnly) expect(backingFor(symbol).strength, symbol).toBeGreaterThan(0);
+    expect(buildLifecycleCandidates({}, [], { examples: true })).toEqual(buildLifecycleCandidates({}));
+    expect(buildEmergenceShortlist({}, 8, [], {})).toEqual(buildEmergenceShortlist({}, 8));
+  });
+
+  it('gives a name backed only by an example no backing at all', () => {
+    for (const symbol of exampleOnly) {
+      const real = backingFor(symbol, undefined, [], REAL_BACKING_ONLY);
+      expect(real, symbol).toMatchObject({ government: false, bigTech: false, smartMoney: false, strength: 0, sources: [] });
+    }
+  });
+
+  it('never lists or counts an example row, and keeps every kind the research itself names', () => {
+    for (const symbol of small) {
+      const all = backingFor(symbol);
+      const real = backingFor(symbol, undefined, [], REAL_BACKING_ONLY);
+      expect(real.sources.filter((s) => s.example), symbol).toEqual([]);
+      expect(real.strength, symbol).toBeLessThanOrEqual(all.strength);
+      if (real.government) expect(all.government, symbol).toBe(true);
+      if (real.bigTech) expect(all.bigTech, symbol).toBe(true);
+      if (all.sources.some((s) => !s.example && s.kind === 'government')) expect(real.government, symbol).toBe(true);
+      if (all.sources.some((s) => !s.example && s.kind === 'big-tech')) expect(real.bigTech, symbol).toBe(true);
+    }
+  });
+
+  it('stages a name Funded only on real money, and moves no other stage', () => {
+    const before = new Map(buildLifecycleCandidates({}).map((c) => [c.symbol, c]));
+    const moved = buildLifecycleCandidates({}, [], REAL_BACKING_ONLY).filter((c) => c.stage !== before.get(c.symbol)?.stage);
+    expect(moved.length).toBeGreaterThan(0);
+    for (const c of moved) {
+      expect(before.get(c.symbol)?.stage, c.symbol).toBe('funded');
+      expect(c.stage, c.symbol).toBe('concept');
+      expect(c.backing.government || c.backing.bigTech, c.symbol).toBe(false);
+    }
+  });
+
+  it("builds Ask Lyra's small company list from real backing only", () => {
+    const block = buildEmergenceGrounding({});
+    const real = new Map(buildLifecycleCandidates({}, [], REAL_BACKING_ONLY).map((c) => [c.symbol, c]));
+    const lines = block.split('\n').filter((line) => line.startsWith('- '));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      const c = real.get(line.slice(2).split(' ')[0] ?? '');
+      expect(c, line).toBeDefined();
+      if (!c) continue;
+      // What the line says backs the name, up to the next clause.
+      const backers = /backed by ([^;]*)/.exec(line)?.[1] ?? '';
+      expect(backers.includes('government'), line).toBe(c.backing.government);
+      expect(backers.includes('big-tech'), line).toBe(c.backing.bigTech);
+      expect(line).toContain(`${LIFECYCLE_LABEL[c.stage]} stage`);
+      expect(line).toContain(`emergence ${c.emergence.total}/100`);
+      expect(c.backing.strength, line).toBeGreaterThan(0);
+    }
+    // A name backed only by an example is not on a list headed "early + backed".
+    for (const symbol of exampleOnly) expect(block).not.toContain(`- ${symbol} (`);
   });
 });
