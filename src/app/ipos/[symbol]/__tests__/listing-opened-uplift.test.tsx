@@ -238,10 +238,11 @@ describe('/ipos/[symbol] as explore-ipos.html draws "A listing opened"', () => {
     lookup.mockResolvedValue({ source: 'unavailable' });
     render(await IpoDetailPage({ params: Promise.resolve({ symbol: 'helx' }) }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('HELX');
-    const notice = screen.getByRole('alert');
-    expect(notice.textContent).toContain('Data unavailable');
-    expect(notice.textContent).toContain('Lyra could not read the IPO calendar.');
-    expect(notice.textContent).toContain('Nothing is shown in its place.');
+    // The kit keeps a sentence's last words on one line with a non-breaking space; read it as plain spaces.
+    const notice = screen.getByRole('alert').textContent!.replace(/\s+/g, ' ');
+    expect(notice).toContain('Data unavailable');
+    expect(notice).toContain('Lyra could not read the IPO calendar.');
+    expect(notice).toContain('Nothing is shown in its place.');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     // Nothing stands in for the listing: no sample, no figures, no way on to a ticker Lyra could not confirm.
     expect(document.body.textContent).not.toMatch(/example|Since listing|The listing/i);
