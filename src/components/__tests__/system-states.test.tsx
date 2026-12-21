@@ -30,7 +30,7 @@ describe('page not found', () => {
     expect(screen.getByRole('heading', { name: 'That page does not exist' })).toBeTruthy();
     expect(screen.getByText('The link may be old.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to Home' }).getAttribute('href')).toBe('/');
-    // The scan by the name its tab and heading use (ruled 21 Dec), not the render's older Signal Radar.
+    // The scan by the name its tab and heading use (ruled 21 Dec).
     expect(screen.getByRole('link', { name: "Open Today's scan" }).getAttribute('href')).toBe('/radar');
     expect(screen.getByLabelText('Search a ticker')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(BUILDER_WORDS);
