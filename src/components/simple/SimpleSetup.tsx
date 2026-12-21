@@ -5,6 +5,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Check, ArrowRight, ChevronDown, SquareCheckBig } from 'lucide-react';
 import { Action, IconTile, Tag } from '@/components/ScreenKit';
 import type { SetupStatus } from '@/lib/setup-status';
+import { useSetupHoldsGradient } from '@/components/GradientTaken';
 import { isFirstDay } from '@/lib/home-gradient';
 import type { Beat } from '@/lib/onboarding-beat';
 import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
@@ -75,6 +76,11 @@ export function SimpleSetup({
       window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
     };
   }, []);
+
+  // Show the first steps to a reader with nothing added yet: by the account when signed in, else by
+  // this browser's own book. A returning reader can open the same compact row.
+  const firstDay = local !== null && isFirstDay(status, local);
+  useSetupHoldsGradient(firstDay);
 
   const skipped = local?.skipped ?? null;
   const skippedHere = (beat: Beat) => Boolean(skipped?.includes(beat));
@@ -171,8 +177,6 @@ export function SimpleSetup({
   // Someone who has not been through setup yet starts it; everyone else changes it.
   const fresh = !status.signedIn && !local?.onboarded;
 
-  // Show the first steps to a new account. A returning reader can open the same compact row.
-  const firstDay = isFirstDay(status);
   // On a first day the open row ends in its next step as Home's one gradient button ("Add what you
   // own", the First day frame); Connect Telegram turns quiet beside it (src/lib/home-gradient.ts).
   const next = firstDay ? items.find((item) => !item.done) : undefined;

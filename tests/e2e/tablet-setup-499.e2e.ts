@@ -94,6 +94,7 @@ test('Home holds the setup row until the tour closes, then its controls are full
   await page.keyboard.press('Escape');
   await expect(tour).toHaveCount(0);
   await expect(row).toBeVisible();
-  await row.click();
+  // Nothing is added on this device, so the row is already open on its steps.
+  await expect(row.locator('xpath=..')).toHaveAttribute('open', '');
   await checkTargets(row.locator('xpath=..').locator('a:visible, button:visible'), 4);
 });

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Home draws one gradient button (revision 3). On a new account's first day the open setup row
+ * Home draws one gradient button (revision 3). On a reader's first day, with an account or without, the open setup row
  * holds it ("Add what you own") and Connect Telegram turns quiet beside it; otherwise Connect holds
  * it, and "Ask Lyra" and the goal editor turn quiet beside either. With neither, an open goal
  * editor's Save holds it and "Add your own key" goes quiet, so Home never shows two (Lyra-comms, 21 Dec).
@@ -13,7 +13,7 @@ import { SimpleAsk } from '@/components/simple/SimpleAsk';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { computeGoalProgress } from '@/lib/goal';
-import { gradientTaken, homeGradientHolder } from '@/lib/home-gradient';
+import { gradientTaken, homeGradientHolder, isFirstDay } from '@/lib/home-gradient';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
@@ -44,6 +44,17 @@ describe('which part of Home holds the gradient', () => {
     expect(homeGradientHolder({ ...firstDay, signedIn: false }, false)).toBeNull();
   });
 
+  it('asks the account when signed in, and the book in this browser when not', () => {
+    const lookingAround = { ...firstDay, signedIn: false };
+    expect(isFirstDay(firstDay, { holdings: 1, watch: 1 })).toBe(true);
+    expect(isFirstDay(returning, { holdings: 0, watch: 0 })).toBe(false);
+    expect(isFirstDay(lookingAround, { holdings: 0, watch: 0 })).toBe(true);
+    expect(isFirstDay(lookingAround, { holdings: 1, watch: 0 })).toBe(false);
+    expect(isFirstDay(lookingAround, { holdings: 0, watch: 1 })).toBe(false);
+    // The server cannot see this browser's book.
+    expect(isFirstDay(lookingAround)).toBe(false);
+  });
+
   it('counts a widget only while the reader has it on, and the setup row always', () => {
     expect(gradientTaken('setup', [])).toBe(true);
     expect(gradientTaken('telegram', ['book', 'telegram'])).toBe(true);
@@ -67,6 +78,20 @@ describe('the setup row on a first day', () => {
   it('has no gradient for a returning reader, whose row is closed and whose steps are plain rows', () => {
     const { container } = render(<SimpleSetup status={returning} />);
     expect([...container.querySelectorAll('a, button')].some(isGradient)).toBe(false);
+  });
+
+  it('opens for someone looking around with nothing added, and stays closed once this browser has a name', () => {
+    const lookingAround = { ...firstDay, signedIn: false };
+    const { container, unmount } = render(<SimpleSetup status={lookingAround} visitor />);
+    expect(container.querySelector('details')?.open).toBe(true);
+    const button = screen.getByRole('link', { name: 'Add what you own' });
+    expect(isGradient(button)).toBe(true);
+    expect(button.getAttribute('href')).toBe('/onboarding?beat=holdings&only=1');
+    unmount();
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'NVDA', quantity: 10, averageBuyPrice: 100 }]));
+    const added = render(<SimpleSetup status={lookingAround} visitor />).container;
+    expect(added.querySelector('details')?.open).toBe(false);
+    expect([...added.querySelectorAll('a, button')].some(isGradient)).toBe(false);
   });
 });
 
@@ -106,6 +131,22 @@ describe('the widgets that turn quiet', () => {
     unmount();
     render(<SimpleAsk />);
     await act(async () => {});
+    expect(isGradient(screen.getByRole('link', { name: 'Add your own key' }))).toBe(true);
+  });
+
+  it('"Add your own key" is quiet beside the open setup row of someone with no account, and takes the gradient once it is put away', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => NONE })));
+    const home = (row: boolean) => (
+      <HomeGradientProvider taken={false}>
+        {row ? <SimpleSetup status={{ ...firstDay, signedIn: false }} visitor /> : null}
+        <SimpleAsk />
+      </HomeGradientProvider>
+    );
+    const { rerender } = render(home(true));
+    await act(async () => {});
+    expect(isGradient(screen.getByRole('link', { name: 'Add what you own' }))).toBe(true);
+    expect(isGradient(screen.getByRole('link', { name: 'Add your own key' }))).toBe(false);
+    rerender(home(false));
     expect(isGradient(screen.getByRole('link', { name: 'Add your own key' }))).toBe(true);
   });
 
