@@ -10,7 +10,7 @@
  * counts them (visible text in UTF-16 units; Telegram allows 4,096). A long morning goes as two
  * messages, split between the markets and the reader's own names, never inside a section.
  */
-import { escapeHtml as esc } from '@/lib/notifications/telegram-templates';
+import { escapeHtml as esc, visibleText } from '@/lib/notifications/telegram-templates';
 import { dateWords, nextAbsRelease, nextRbaDecision } from '@/lib/economy/release-dates';
 import type { InstrumentMove, RegionMoves, WorldSnapshot } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS, type WorldRegion } from '@/lib/world/instruments';
@@ -48,13 +48,7 @@ const BREAK = '\u0000break';
 
 /** The characters Telegram counts: the text left once the tags are read, in UTF-16 units. */
 export function visibleLength(html: string): number {
-  return html
-    .replace(/<[^>]+>/g, '')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&').length;
+  return visibleText(html).length;
 }
 
 const finite = (value: unknown): number | null => {

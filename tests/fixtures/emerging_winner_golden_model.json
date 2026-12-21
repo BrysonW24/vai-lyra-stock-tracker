@@ -1,0 +1,631 @@
+{
+  "version": 1,
+  "modelVersion": "emerging-winner-classifier-real-v1",
+  "trainedAt": "2026-07-31",
+  "algorithm": "logistic-regression (stdlib GD, L2) over 10 domain scores + completeness",
+  "featureOrder": [
+    "technical",
+    "accumulation",
+    "liquidity",
+    "theme",
+    "business_quality",
+    "capital",
+    "government",
+    "adoption",
+    "sponsorship",
+    "narrative",
+    "completeness"
+  ],
+  "mean": [
+    0.02122536,
+    -0.48225647,
+    -0.42683904,
+    0.0,
+    -0.2189245,
+    0.37199,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    -0.0900443
+  ],
+  "std": [
+    0.26085558,
+    0.3889367,
+    0.4798527,
+    1.0,
+    0.39980951,
+    0.53263114,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.08760653
+  ],
+  "weights": [
+    -0.27875645,
+    0.03519849,
+    -0.18168781,
+    0.0,
+    0.11724137,
+    -0.0854886,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.3902193
+  ],
+  "bias": -2.3974594,
+  "metrics": {
+    "oos_pr_auc": 0.1135,
+    "oos_auc": 0.5786,
+    "oos_brier": 0.0847,
+    "baseline_brier": 0.0851,
+    "ece": 0.026,
+    "base_rate": 0.0928,
+    "precision_at_k": 0.1213,
+    "lift_at_k": 1.307,
+    "precision_at_k_by_cohort": {
+      "n_cohorts": 23,
+      "mean": 0.1541,
+      "median": 0.122,
+      "worst": 0.0,
+      "worst_cohort": "2019Q2",
+      "per_cohort": [
+        {
+          "cohort": "2017Q2",
+          "precision_at_k": 0.1333,
+          "k": 15,
+          "n": 316,
+          "base_rate": 0.0791
+        },
+        {
+          "cohort": "2017Q4",
+          "precision_at_k": 0.0714,
+          "k": 28,
+          "n": 564,
+          "base_rate": 0.0709
+        },
+        {
+          "cohort": "2018Q1",
+          "precision_at_k": 0.0714,
+          "k": 28,
+          "n": 567,
+          "base_rate": 0.0494
+        },
+        {
+          "cohort": "2018Q2",
+          "precision_at_k": 0.1071,
+          "k": 28,
+          "n": 576,
+          "base_rate": 0.0486
+        },
+        {
+          "cohort": "2018Q3",
+          "precision_at_k": 0.1429,
+          "k": 28,
+          "n": 577,
+          "base_rate": 0.0468
+        },
+        {
+          "cohort": "2018Q4",
+          "precision_at_k": 0.1034,
+          "k": 29,
+          "n": 582,
+          "base_rate": 0.043
+        },
+        {
+          "cohort": "2019Q1",
+          "precision_at_k": 0.1034,
+          "k": 29,
+          "n": 586,
+          "base_rate": 0.0802
+        },
+        {
+          "cohort": "2019Q2",
+          "precision_at_k": 0.0,
+          "k": 29,
+          "n": 597,
+          "base_rate": 0.0369
+        },
+        {
+          "cohort": "2019Q3",
+          "precision_at_k": 0.2,
+          "k": 30,
+          "n": 610,
+          "base_rate": 0.0656
+        },
+        {
+          "cohort": "2019Q4",
+          "precision_at_k": 0.2333,
+          "k": 30,
+          "n": 618,
+          "base_rate": 0.1084
+        },
+        {
+          "cohort": "2020Q1",
+          "precision_at_k": 0.3871,
+          "k": 31,
+          "n": 630,
+          "base_rate": 0.1302
+        },
+        {
+          "cohort": "2020Q2",
+          "precision_at_k": 0.4839,
+          "k": 31,
+          "n": 629,
+          "base_rate": 0.3466
+        },
+        {
+          "cohort": "2020Q3",
+          "precision_at_k": 0.2812,
+          "k": 32,
+          "n": 653,
+          "base_rate": 0.2389
+        },
+        {
+          "cohort": "2020Q4",
+          "precision_at_k": 0.1765,
+          "k": 68,
+          "n": 1364,
+          "base_rate": 0.1672
+        },
+        {
+          "cohort": "2021Q2",
+          "precision_at_k": 0.0571,
+          "k": 35,
+          "n": 702,
+          "base_rate": 0.0499
+        },
+        {
+          "cohort": "2021Q3",
+          "precision_at_k": 0.0571,
+          "k": 35,
+          "n": 708,
+          "base_rate": 0.0424
+        },
+        {
+          "cohort": "2021Q4",
+          "precision_at_k": 0.1096,
+          "k": 73,
+          "n": 1475,
+          "base_rate": 0.0292
+        },
+        {
+          "cohort": "2022Q2",
+          "precision_at_k": 0.0513,
+          "k": 39,
+          "n": 782,
+          "base_rate": 0.0243
+        },
+        {
+          "cohort": "2022Q3",
+          "precision_at_k": 0.1772,
+          "k": 79,
+          "n": 1583,
+          "base_rate": 0.079
+        },
+        {
+          "cohort": "2022Q4",
+          "precision_at_k": 0.122,
+          "k": 41,
+          "n": 831,
+          "base_rate": 0.1047
+        },
+        {
+          "cohort": "2023Q1",
+          "precision_at_k": 0.1905,
+          "k": 42,
+          "n": 843,
+          "base_rate": 0.0925
+        },
+        {
+          "cohort": "2023Q2",
+          "precision_at_k": 0.0714,
+          "k": 42,
+          "n": 847,
+          "base_rate": 0.0826
+        },
+        {
+          "cohort": "2023Q4",
+          "precision_at_k": 0.2143,
+          "k": 42,
+          "n": 855,
+          "base_rate": 0.1216
+        }
+      ]
+    },
+    "k_frac": 0.05,
+    "k": 874,
+    "calibration": [
+      {
+        "bin": 0.05,
+        "predicted": 0.0268,
+        "actual": 0.0463,
+        "n": 1749
+      },
+      {
+        "bin": 0.15,
+        "predicted": 0.0426,
+        "actual": 0.0634,
+        "n": 1750
+      },
+      {
+        "bin": 0.25,
+        "predicted": 0.0514,
+        "actual": 0.0738,
+        "n": 1749
+      },
+      {
+        "bin": 0.35,
+        "predicted": 0.0589,
+        "actual": 0.0874,
+        "n": 1750
+      },
+      {
+        "bin": 0.45,
+        "predicted": 0.066,
+        "actual": 0.0995,
+        "n": 1749
+      },
+      {
+        "bin": 0.55,
+        "predicted": 0.0737,
+        "actual": 0.1023,
+        "n": 1750
+      },
+      {
+        "bin": 0.65,
+        "predicted": 0.0829,
+        "actual": 0.1023,
+        "n": 1749
+      },
+      {
+        "bin": 0.75,
+        "predicted": 0.0951,
+        "actual": 0.1206,
+        "n": 1750
+      },
+      {
+        "bin": 0.85,
+        "predicted": 0.1158,
+        "actual": 0.1098,
+        "n": 1749
+      },
+      {
+        "bin": 0.95,
+        "predicted": 0.1789,
+        "actual": 0.1229,
+        "n": 1750
+      }
+    ],
+    "purge": {
+      "applied": true,
+      "n_dropped": 14396,
+      "horizon": 430,
+      "embargo": 15
+    },
+    "n_oos": 17495
+  },
+  "floor": {
+    "passed": false,
+    "min_auc": 0.55,
+    "min_lift": 1.5,
+    "max_ece": null,
+    "regression_tol": 0.05,
+    "checked_against_champion": true,
+    "forced": true,
+    "reasons": [
+      "lift_at_k 1.307 < floor 1.5",
+      "lift_at_k 1.307 regressed vs champion 2.774 (tol 0.05)"
+    ]
+  },
+  "dataset": {
+    "source": "historical-survivor-v1",
+    "n": 20993,
+    "provenance": "Trained on the historical-survivor-v1 historical corpus DEV split: 20993 point-in-time rows (curated hindsight names and score dates >= 2024-01-01 excluded from training), quarterly score dates from 2016-01-02, matured 12-month first-touch outcomes. Survivor-biased corpus: universe = the CURRENT SEC listing, so delisted names are absent, the ruin class is censored, and precision here is an optimistic bound. A second selection bias is disclosed and quarantined: the curated emergence names were hand-picked WITH hindsight (they are in the curated set because they later won), so their rows are flagged `curated`, EXCLUDED from all training, and reported as a separate slice - the random-sample slice is the honest headline. Features are point-in-time (causal indicators; EDGAR facts filtered on filed <= entry date); labels are matured 12-month first-touch outcomes. Walk-forward purged + embargoed on the real timeline (calendar-day spans). Research only, never advice."
+  },
+  "training": {
+    "seed": 42,
+    "n_bootstrap": 6000,
+    "folds": 6
+  },
+  "champion": true,
+  "provenance": "Trained via the emerging-winner lifecycle on the 'historical-survivor-v1' dataset. Mirrors recovery_model.py (stdlib logistic, purged+embargoed walk-forward, frozen JSON, drift fixtures). The deck's CatBoost/LightGBM ordinal classifier is a drop-in that keeps this exact export + inference contract. Research only - informs a resemblance probability, never decides.",
+  "fixtures": [
+    {
+      "scores": [
+        15.1,
+        7.2,
+        36.6,
+        null,
+        3.7,
+        7.0,
+        null,
+        82.7,
+        null,
+        null
+      ],
+      "completeness": 0.6,
+      "probability": 0.29194619,
+      "kind": "random"
+    },
+    {
+      "scores": [
+        20.0,
+        null,
+        null,
+        25.1,
+        68.4,
+        93.8,
+        42.2,
+        21.7,
+        37.4,
+        68.2
+      ],
+      "completeness": 0.8,
+      "probability": 0.4942472,
+      "kind": "random"
+    },
+    {
+      "scores": [
+        null,
+        null,
+        10.8,
+        3.8,
+        33.2,
+        16.0,
+        33.4,
+        null,
+        null,
+        8.8
+      ],
+      "completeness": 0.6,
+      "probability": 0.22883781,
+      "kind": "random"
+    },
+    {
+      "scores": [
+        null,
+        33.0,
+        92.7,
+        17.0,
+        null,
+        null,
+        49.9,
+        52.1,
+        89.3,
+        83.8
+      ],
+      "completeness": 0.7,
+      "probability": 0.19293603,
+      "kind": "random"
+    },
+    {
+      "scores": [
+        null,
+        51.2,
+        10.3,
+        null,
+        55.7,
+        54.8,
+        76.8,
+        58.7,
+        null,
+        11.1
+      ],
+      "completeness": 0.7,
+      "probability": 0.31949473,
+      "kind": "random"
+    },
+    {
+      "scores": [
+        null,
+        null,
+        68.4,
+        null,
+        null,
+        null,
+        14.7,
+        66.2,
+        null,
+        44.8
+      ],
+      "completeness": 0.4,
+      "probability": 0.0722569,
+      "kind": "random"
+    },
+    {
+      "scores": [
+        null,
+        12.6,
+        8.5,
+        null,
+        20.9,
+        45.9,
+        49.5,
+        null,
+        9.0,
+        null
+      ],
+      "completeness": 0.6,
+      "probability": 0.19258816,
+      "kind": "random"
+    },
+    {
+      "scores": [
+        null,
+        0.3,
+        null,
+        33.3,
+        10.0,
+        66.8,
+        53.2,
+        null,
+        75.0,
+        null
+      ],
+      "completeness": 0.6,
+      "probability": 0.13001517,
+      "kind": "random"
+    },
+    {
+      "scores": [
+        55.7,
+        32.1,
+        69.3,
+        35.9,
+        33.0,
+        null,
+        89.4,
+        63.5,
+        43.4,
+        null
+      ],
+      "completeness": 0.8,
+      "probability": 0.2627786,
+      "kind": "random"
+    },
+    {
+      "scores": [
+        null,
+        36.9,
+        33.6,
+        92.3,
+        62.2,
+        28.9,
+        92.9,
+        88.8,
+        null,
+        93.4
+      ],
+      "completeness": 0.8,
+      "probability": 0.40329951,
+      "kind": "random"
+    },
+    {
+      "scores": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "completeness": 0.0,
+      "probability": 0.01484873,
+      "kind": "boundary"
+    },
+    {
+      "scores": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "completeness": 1.0,
+      "probability": 0.81507981,
+      "kind": "boundary"
+    },
+    {
+      "scores": [
+        50.0,
+        50.0,
+        50.0,
+        50.0,
+        50.0,
+        50.0,
+        50.0,
+        50.0,
+        50.0,
+        50.0
+      ],
+      "completeness": 1.0,
+      "probability": 0.56447539,
+      "kind": "boundary"
+    },
+    {
+      "scores": [
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0
+      ],
+      "completeness": 1.0,
+      "probability": 0.27594401,
+      "kind": "boundary"
+    },
+    {
+      "scores": [
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "completeness": 0.5,
+      "probability": 0.04603252,
+      "kind": "boundary"
+    },
+    {
+      "scores": [
+        100.0,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "completeness": 0.1,
+      "probability": 0.00801748,
+      "kind": "boundary"
+    },
+    {
+      "scores": [
+        0.0,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "completeness": 0.1,
+      "probability": 0.06411379,
+      "kind": "boundary"
+    }
+  ],
+  "promotion": {
+    "forced_over_floor": true,
+    "reason": "Incumbent bootstrap-synthetic champion REFUTED on real matured outcomes: dev OOS lift 0.78x CI90[0.62,0.97] and one-shot holdout (2024Q1-2025Q2, untouched) lift 0.70x CI90[0.47,0.92] - both CIs exclude 1.0 (anti-predictive). Challenger trained on real 2016-2023 outcomes: dev walk-forward lift 1.31x CI90[1.09,1.56], holdout lift 1.72x CI90[1.38,2.05], ECE 0.042 - CI floor above both incumbents' ceilings. Missing the 1.5x dev floor does not justify deploying the refuted model. Shadow-live unchanged; surfacing remains monitor+founder gated.",
+    "promoted_over": "incumbent champion artifact (see git history)"
+  }
+}

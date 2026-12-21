@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeFilings, type FilingRow } from '@/lib/investor-filings';
+import { mergeFilings, shareChangePct, type FilingRow } from '@/lib/investor-filings';
 import type { Investor } from '@/lib/world-radar';
 
 const roster = (id: string): Investor => ({
@@ -78,5 +78,29 @@ describe('a name sold down to options', () => {
     const move = mergeFilings([roster('a')], [row])[0].moves[0];
     expect(move.action).toBe('sold_options');
     expect(move.optionsHeld).toBe('calls and puts');
+  });
+});
+
+describe('how far a holding changed', () => {
+  const change = (action: string, shares: number | null, prev_shares: number | null) =>
+    mergeFilings([roster('a')], [filing({ positions: [{ cusip: '1', symbol: 'NVDA', name: 'Nvidia', weight_pct: 4, action, shares, prev_shares }] })])[0]!.moves[0]!.changePct;
+
+  it('is the move in the share count, up or down', () => {
+    expect(change('increase', 118, 100)).toBe(18);
+    expect(change('reduce', 91, 100)).toBe(-9);
+  });
+
+  it('is left out where it would say nothing or mislead: held, new, sold, or no earlier count', () => {
+    expect(change('hold', 102, 100)).toBeUndefined();
+    expect(change('new', 100, 0)).toBeUndefined();
+    expect(change('exit', 0, 100)).toBeUndefined();
+    expect(change('increase', 118, null)).toBeUndefined();
+  });
+
+  it('is left out when the count doubled or halved, or more: a share split looks the same', () => {
+    expect(shareChangePct(1000, 100)).toBeNull();
+    expect(shareChangePct(200, 100)).toBeNull();
+    expect(shareChangePct(50, 100)).toBeNull();
+    expect(shareChangePct(199, 100)).toBe(99);
   });
 });
