@@ -65,13 +65,13 @@ function flagWords(move: InstrumentMove, flag: MoveFlag): string {
   return band === null ? 'well below its three-month high' : `more than ${band}% below its three-month high`;
 }
 
-/** "Tue 18 Nov" for a YYYY-MM-DD session. Some date data writes "Tue, 18 Nov", so the comma is taken out: one wording everywhere. */
+/** "Tue 18 Nov" for a YYYY-MM-DD session. */
 export function sessionLabel(session: string | null): string {
   if (!session) return 'latest session';
   const date = new Date(`${session}T12:00:00Z`);
   return Number.isNaN(date.getTime())
     ? session
-    : date.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '');
+    : date.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
 const sinceWords = (day: string) => `since the ${sessionLabel(day)} close`;
@@ -440,16 +440,19 @@ export function recordedWorldCard(series: ReadonlyMap<string, StoredSeries>): Re
   return { rows };
 }
 
+/** A day as Home writes it, "Fri 18 Dec": some date data puts a comma after the weekday, which Updates and Telegram keep. */
+const homeDay = (words: string): string => words.replace(/^([A-Z][a-z]{2}), /, '$1 ');
+
 /**
  * A row's second line. "Trading now" only while the board is fresh; after that the board is as it was
  * when read, so a market trading then "was trading when read".
  */
 export function worldRowLine(row: WorldCardRow, freshUntil: string, nowMs: number, shared: string | null = null): string {
-  const when = !row.trading ? row.day : nowMs < Date.parse(freshUntil) ? 'Trading now' : 'Was trading when read';
+  const when = !row.trading ? homeDay(row.day) : nowMs < Date.parse(freshUntil) ? 'Trading now' : 'Was trading when read';
   // The header already gives the day most rows share, so only a row from another day says its own.
   const said = !row.trading && row.index !== null && row.session !== null && row.session === shared;
   const line = said ? row.index! : row.index ? `${row.index} · ${when}` : when;
-  return row.since ? `${line}, change since ${row.since}` : line;
+  return row.since ? `${line}, change since ${homeDay(row.since)}` : line;
 }
 
 /** The close most of the card's rows are from; the newest when two days tie. Null when no row is a finished close. */
@@ -462,7 +465,8 @@ export function sharedCloseDay(rows: readonly WorldCardRow[]): string | null {
 /** "Friday's close" for a close in the last week, "Fri 4 Dec close" for an older one, so an old Friday is never read as the last. */
 export function closeDayWords(session: string, nowMs: number): string {
   const at = Date.parse(`${session}T00:00:00Z`);
-  if (!Number.isFinite(at)) return `${sessionLabel(session)} close`;
+  const dated = `${homeDay(sessionLabel(session))} close`;
+  if (!Number.isFinite(at)) return dated;
   const recent = (nowMs - at) / 86_400_000 < 6;
-  return recent ? `${new Date(at).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' })}'s close` : `${sessionLabel(session)} close`;
+  return recent ? `${new Date(at).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' })}'s close` : dated;
 }

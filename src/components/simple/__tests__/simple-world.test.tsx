@@ -158,4 +158,11 @@ describe('World markets on Home', () => {
     expect(screen.getByText("Thursday's close")).toBeTruthy();
     expect(screen.getByText('Nikkei 225 · Wed 16 Dec close')).toBeTruthy();
   });
+
+  it('writes a day with no comma, though the board it is sent may carry one', () => {
+    const [asia, ...others] = CARD.rows;
+    const card = { ...CARD, rows: [{ ...asia!, day: 'Wed, 16 Dec close', session: '2026-12-16', since: 'Mon, 14 Dec' }, ...others] };
+    render(<SimpleWorld read={{ status: 'stored', card }} nowMs={Date.parse('2026-12-18T05:00:00Z')} />);
+    expect(screen.getByText('Nikkei 225 · Wed 16 Dec close, change since Mon 14 Dec')).toBeTruthy();
+  });
 });
