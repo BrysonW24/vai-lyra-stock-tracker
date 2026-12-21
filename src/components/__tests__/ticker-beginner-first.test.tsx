@@ -1,7 +1,28 @@
-import { describe, it, expect } from 'vitest';
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TickerDetail } from '@/components/TickerDetail';
 import { demoDashboardData } from '@/lib/demo-data';
+import { buildScoreBreakdown } from '@/lib/score-breakdown';
+import MorePage from '@/app/tickers/[symbol]/more/page';
+
+// Only for drawing More about below: the demo's data, no calendar database, and its heavier panels left out.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }), usePathname: () => '/tickers' }));
+vi.mock('@/lib/data', async () => {
+  const { demoDashboardData: data } = await import('@/lib/demo-data');
+  return { getDashboardData: async () => data };
+});
+vi.mock('@/lib/calendar-live', () => ({ getCalendarEventsLive: async () => ({ events: [], source: 'live', unavailable: false }) }));
+vi.mock('@/lib/retired-symbols', () => ({ isRetired: async () => false }));
+vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock('@/components/research/SaveButton', () => ({ SaveButton: () => null }));
+vi.mock('@/components/TickerChartView', () => ({ TickerChartView: () => null }));
+vi.mock('@/components/tickers/ResearchSummary', () => ({ ResearchSummary: () => null }));
+vi.mock('@/components/tickers/OutcomeHistoryPanel', () => ({ OutcomeHistoryPanel: () => null }));
+vi.mock('@/components/tickers/TickerMonthPrice', () => ({ TickerMonthPrice: () => null }));
+
+afterEach(cleanup);
 
 const signal = demoDashboardData.signals[0];
 const intel = { news: [], newsSource: 'sample' as const, pageMode: 'supabase' as const };
@@ -24,16 +45,45 @@ describe('ticker page is beginner-first', () => {
     expect(at('Price')).toBeLessThan(at('ticker-score'));
     expect(at('ticker-score')).toBeLessThan(at('book-slot'));
     expect(at('book-slot')).toBeLessThan(at('ticker-source'));
-    expect(at('ticker-source')).toBeLessThan(at('Setup read'));
-    expect(at('book-slot')).toBeLessThan(at('Setup read'));
     expect(at('book-slot')).toBeLessThan(at('ticker-more'));
+    expect(at('ticker-source')).toBeLessThan(at('ticker-more'));
   });
 
-  it('keeps what a beginner needs to avoid a mistake in front: missing confirmation and risk notes', () => {
-    const more = at('ticker-more');
-    expect(at('Missing confirmation')).toBeLessThan(more);
-    expect(at('Risk notes')).toBeLessThan(more);
-    expect(at('Past similar setups')).toBeLessThan(more);
+  // The founder approved mockups/ticker.html on 13 Dec 2026, after this test pinned the setup read and the lists in
+  // front (10 Dec). Lyra-comms ruling 10 (20 Dec 2026): they move one tap deeper, into More detail on this page,
+  // never to the general How it works page. What a beginner needs to avoid a mistake is still drawn for the name,
+  // and reachable by keyboard, with its open state announced.
+  it('holds the setup read, its factor bars and each list for the name inside More detail, keyboard-reachable, its open state announced', () => {
+    const { container } = render(<TickerDetail signal={signal} intel={intel} book={<div data-testid="book-slot" />} />);
+    const details = container.querySelector('details[data-testid="ticker-more"]') as HTMLDetailsElement;
+    const summary = details.firstElementChild as HTMLElement;
+    // A native summary is in the tab order and tells a screen reader whether it is open; nothing here takes that away.
+    expect(summary.tagName).toBe('SUMMARY');
+    for (const attribute of ['tabindex', 'role', 'aria-hidden']) expect(summary.hasAttribute(attribute)).toBe(false);
+    expect(summary.textContent).toContain('the setup read, what is missing, risks');
+    expect(details.open).toBe(false);
+    fireEvent.click(summary);
+    expect(details.open).toBe(true);
+
+    const inside = within(details);
+    expect(inside.getByText('Setup read · oversold-recovery')).toBeTruthy();
+    for (const factor of buildScoreBreakdown(signal.scoreBreakdown)) expect(inside.getAllByText(factor.label, { exact: false }).length).toBeGreaterThan(0);
+    expect(details.textContent).toContain('A high score means beaten-down and turning up');
+    expect(inside.getByRole('link', { name: 'How past signals turned out' }).getAttribute('href')).toBe('/track-record');
+    const lists = within(inside.getByTestId('ticker-explanation'));
+    for (const title of ['Triggered because', 'Missing confirmation', 'Risk notes']) expect(lists.getByText(title)).toBeTruthy();
+    for (const line of [...signal.explanation.triggeredBecause, ...signal.explanation.riskNotes]) expect(lists.getByText(line)).toBeTruthy();
+    expect(signal.explanation.missingConfirmation.length).toBeGreaterThan(0);
+    // None of it is also drawn in the page body above More detail.
+    expect(container.querySelectorAll('[data-testid="ticker-explanation"]')).toHaveLength(1);
+  });
+
+  it('keeps past similar setups for the name on More about, one tap from the who row', async () => {
+    expect(html).toContain(`href="/tickers/${signal.symbol}/more"`);
+    render(await MorePage({ params: Promise.resolve({ symbol: signal.symbol }), searchParams: Promise.resolve({}) }));
+    const row = screen.getByTestId('more-row-outcomes');
+    expect(row.textContent).toContain('Past similar setups');
+    expect(within(row).getByRole('link').getAttribute('href')).toBe(`/tickers/${signal.symbol}/more?open=outcomes`);
   });
 
   it('puts the indicator detail behind a native, keyboard-reachable disclosure that still holds every number', () => {
