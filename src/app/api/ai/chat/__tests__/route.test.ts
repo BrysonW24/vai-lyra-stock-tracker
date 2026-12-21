@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   quote: null as unknown,
   /** Solo's close setups (src/lib/updates/solo-read.ts): the strong setups Solo's Updates lists. */
   closeSetups: null as unknown,
+  /** The economy pages' own reader (src/lib/economy/live.ts). */
+  economyRead: vi.fn(),
 }));
 
 vi.mock('@/lib/api/ai-guard', () => ({
@@ -52,10 +54,13 @@ vi.mock('@/lib/ai/audit', () => ({ recordAiRun: mocks.recordAiRun, hashInput: ()
 vi.mock('@/lib/twin/chat-memory', () => ({ loadRecentChatTurns: async () => [], appendChatTurns: async () => {} }));
 vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: async () => mocks.quote }));
 vi.mock('@/lib/updates/solo-read', () => ({ soloCloseSetups: async () => mocks.closeSetups }));
+vi.mock('@/lib/economy/live', () => ({ getEconomyRead: mocks.economyRead }));
 
 import { demoDashboardData } from '@/lib/demo-data';
 import { madeUpCard } from '@/lib/ai/__tests__/fixtures/context-card';
 import { FIGURES_ONLY_LEADS } from '@/lib/ai/figures-answer';
+import { JUNE_2026 } from '@/lib/economy/__tests__/fixtures';
+import { readEconomy } from '@/lib/economy/read';
 import { POST } from '../route';
 
 const AI = { mode: 'hosted', provider: 'openai', apiKey: '' };
@@ -108,6 +113,23 @@ describe('POST /api/ai/chat with the free pool', () => {
     await ask('What can I do on this page?', { screen: '/trades' });
     await ask('What can Lyra do with my NVDA position?');
     expect(mocks.answerWith).toHaveBeenCalledTimes(2);
+  });
+
+  it("adds an economy page's own figures to what the model is given, and nothing on any other page", async () => {
+    const question = 'What is the latest on inflation in Australia?';
+    mocks.economyRead.mockReset();
+    mocks.economyRead.mockResolvedValue(readEconomy(JUNE_2026));
+    for (const page of ['/economy', '/economy/cpi']) {
+      expect(await ask(question, { screen: page })).toMatchObject({ ok: true, pageFigures: true });
+      expect(shown()).toContain('4.3%, year to Sep 2026, up from 4.0%. Source: ABS.');
+    }
+    expect(mocks.economyRead).toHaveBeenCalledTimes(2);
+    expect(await ask(question, { screen: '/radar' })).not.toHaveProperty('pageFigures');
+    expect(shown()).not.toContain('ECONOMY FIGURES');
+    expect(mocks.economyRead).toHaveBeenCalledTimes(2);
+    mocks.economyRead.mockRejectedValue(new Error('down'));
+    expect(await ask(question, { screen: '/economy/cpi' })).toMatchObject({ ok: true, pageFigures: false });
+    expect(shown()).toContain('the ABS and RBA figures on this page did not load just now');
   });
 
   describe('delivery help on Notification limits', () => {

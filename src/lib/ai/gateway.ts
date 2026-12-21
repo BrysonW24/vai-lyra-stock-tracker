@@ -222,7 +222,8 @@ async function callOpenAiResponses(
 
 /**
  * What a reasoning model needs so its thinking neither reaches the reader nor eats the answer's
- * budget (the same fields workers/stock_scanner/open_model.py sends; Groq's docs, read 2026-11-06).
+ * budget (the same fields workers/stock_scanner/open_model.py sends; Groq's docs, read 2026-11-06, and
+ * Cloudflare's, read 2026-12-21).
  */
 export function reasoningExtras(provider: AiProvider, model: string): Record<string, unknown> | undefined {
   const id = model.toLowerCase();
@@ -230,7 +231,12 @@ export function reasoningExtras(provider: AiProvider, model: string): Record<str
     if (id.includes('gpt-oss')) return { reasoning_effort: 'low', include_reasoning: false };
     if (id.startsWith('qwen/')) return { reasoning_effort: 'low', reasoning_format: 'hidden' };
   }
-  if (provider === 'cloudflare' && id.includes('gpt-oss')) return { reasoning_effort: 'low' };
+  if (provider === 'cloudflare') {
+    if (id.includes('gpt-oss')) return { reasoning_effort: 'low' };
+    // Both think by default and spend the whole answer budget on it: 400 tokens came back as an empty answer
+    // (measured on the live account, 2026-12-21). With thinking off the same question was answered in 35 tokens.
+    if (id.includes('/gemma-4') || id.includes('/glm-4')) return { chat_template_kwargs: { enable_thinking: false } };
+  }
   return undefined;
 }
 

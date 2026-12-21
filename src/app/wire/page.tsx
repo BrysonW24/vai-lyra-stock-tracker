@@ -9,6 +9,7 @@ import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { MarketEvents } from './MarketEvents';
 import { readMarketEvents } from './market-events';
 import { eventInZone } from '@/components/calendar/event-time';
+import type { CalendarNames } from '@/components/calendar/words';
 import { marketDays, namesItsCompany } from '@/lib/calendar';
 import { companyLine, knownGroupName } from '@/lib/group-names';
 import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
@@ -62,6 +63,14 @@ export default async function WirePage() {
   });
   const dated = items.flatMap((item) => (item.event ? [item.event] : []));
   const known = new Set(listed.keys());
+  const scanned = (data.signals ?? []).filter((signal) => dated.some((event) => event.ticker === signal.symbol));
+  // Each dated name's company and group, as /calendar gives an opened event: the scan's own company, then the listed one with its group.
+  const companies: Record<string, CalendarNames[string]> = {};
+  for (const signal of scanned) companies[signal.symbol] = { company: signal.companyName };
+  for (const event of dated) {
+    const ticker = event.ticker ? listed.get(event.ticker.toUpperCase()) : undefined;
+    if (event.ticker && ticker) companies[event.ticker] = { company: ticker.companyName, group: knownGroupName(ticker.category) };
+  }
 
   // A read that failed leaves the same empty list as a quiet day; the wire has to be told which.
   const unread: FeedKind[] = [
@@ -80,7 +89,10 @@ export default async function WirePage() {
           solo={data.mode === 'solo'}
           unread={unread}
           unlisted={dated.flatMap((event) => (event.ticker && !namesItsCompany(event, known) ? [event.ticker] : []))}
-          signals={(data.signals ?? []).filter((signal) => dated.some((event) => event.ticker === signal.symbol))}
+          signals={scanned}
+          companies={companies}
+          held={data.mode === 'demo' ? undefined : data.portfolio?.map((holding) => holding.symbol)}
+          watched={data.mode === 'demo' ? undefined : data.watchlist?.map((row) => row.symbol)}
           zone={zone ?? DEFAULT_DAY_ZONE}
           todayIso={today}
           marketToday={marketDays(now)}

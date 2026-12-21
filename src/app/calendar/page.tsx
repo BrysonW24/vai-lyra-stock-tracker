@@ -6,6 +6,7 @@ import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable'
 import { CALENDAR_NOT_READ, calendarLastReadLine, SOLO_NO_CALENDAR, SOLO_NO_CALENDAR_LINE, marketDays } from '@/lib/calendar';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { getDashboardData } from '@/lib/data';
+import { knownGroupName } from '@/lib/group-names';
 import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
 import { savedZone } from '@/lib/local-day-server';
 
@@ -42,6 +43,7 @@ export default async function CalendarPage() {
         ) : (
           <CalendarView
             signals={data.signals}
+            names={Object.fromEntries((data.tickers ?? []).map((ticker) => [ticker.symbol, { company: ticker.companyName, group: knownGroupName(ticker.category) }]))}
             ownSymbols={data.mode === 'demo' ? undefined : [...(data.portfolio ?? []), ...(data.watchlist ?? [])].map((item) => item.symbol)}
             holdingSymbols={data.mode === 'demo' ? undefined : data.portfolio?.map((item) => item.symbol)}
             watchSymbols={data.mode === 'demo' ? undefined : data.watchlist?.map((item) => item.symbol)}

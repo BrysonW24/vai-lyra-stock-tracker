@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** The figures quoted in words must be the current exam's - the one the evidence file holds. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import evidence from '@/lib/generated/model-evidence.json';
 import { MODEL_GROUPS } from '@/lib/models/registry';
-import { TrainedOnPanel } from '@/components/emerging-winner/EmergingWinnerView';
+import { TrainedOnWords } from '@/components/emerging-winner/EmergingWinnerView';
 
 afterEach(cleanup);
 
@@ -23,8 +23,7 @@ describe('the exam quoted for Model 2', () => {
   });
 
   it('is the one the Emerging Winners explainer gives', () => {
-    const { container } = render(<TrainedOnPanel demo />);
-    fireEvent.click(screen.getByRole('button', { name: /What is this model trained on/ }));
+    const { container } = render(<TrainedOnWords demo />);
     expect(container.textContent).toContain(`${champion.lift.toFixed(2)}x lift`);
     expect(container.textContent).toContain('volatility alone scores 1.40x');
     expect(container.textContent).toContain('leaves out delisted companies');

@@ -28,10 +28,11 @@ vi.mock('@/lib/cache', () => ({
   },
 }));
 
-import { CircuitOpenError, complete, providerBreakerStatus, resetProviderBreakersForTests } from '../gateway';
+import MODEL_POOL from '@/lib/ai/model-pool.json';
+import { CircuitOpenError, complete, providerBreakerStatus, reasoningExtras, resetProviderBreakersForTests } from '../gateway';
 import { resetRateLimits } from '@/lib/ratelimit';
 import { loadPoolTally, resetPoolTallyForTests } from '../pool-tally';
-import { chargeFreeCaps, completeFromPool, DEFAULT_POOL, freePoolAvailable, parsePool, poolTargets, resetFreePoolForTests } from '../free-pool';
+import { chargeFreeCaps, completeFromPool, DEFAULT_POOL, freePoolAvailable, isReasoningModel, parsePool, poolTargets, resetFreePoolForTests } from '../free-pool';
 
 const NOW = Date.parse('2026-11-06T03:00:00Z');
 
@@ -141,8 +142,16 @@ describe('the free pool', () => {
     vi.stubEnv('LYRA_FREE_POOL', 'cloudflare:@cf/google/gemma-4-26b-a4b-it');
     const gemma = provider({ content: 'ok' });
     await completeFromPool(REQUEST, NOW);
-    expect(gemma[0].body).toMatchObject({ max_tokens: 600 });
+    // Thinking off, so the 600 tokens are all answer and none of them need adding.
+    expect(gemma[0].body).toMatchObject({ max_tokens: 600, chat_template_kwargs: { enable_thinking: false } });
     expect(gemma[0].body).not.toHaveProperty('reasoning_effort');
+  });
+
+  it('names no model whose thinking is left to chance: each one is turned down, or given room to think', () => {
+    // Gemma went first in the pool with neither, and every answer it gave was empty (2026-12-21).
+    for (const target of parsePool([...MODEL_POOL.freePool, ...MODEL_POOL.candidates].join(','))) {
+      expect(Boolean(reasoningExtras(target.provider, target.model)) || isReasoningModel(target), `${target.provider}:${target.model}`).toBe(true);
+    }
   });
 
   it('asks again plainly when an endpoint refuses a reasoning field', async () => {
@@ -160,6 +169,26 @@ describe('the free pool', () => {
     expect(outcome.ok && outcome.result.text).toBe('A real answer.');
     expect(outcome.tried.map((attempt) => attempt.reason)).toEqual(['empty_response', 'ok']);
     expect(sent.length).toBe(2);
+  });
+
+  it('leaves a model that answered nothing alone for five minutes, so the next reader does not wait on it too', async () => {
+    provider({ content: '' }, { content: 'A real answer.' });
+    await completeFromPool(REQUEST, NOW);
+    const next = await completeFromPool(REQUEST, NOW + 60_000);
+    expect(next.tried.map((attempt) => attempt.reason)).toEqual(['cooling', 'ok']);
+    // In one instance's memory the wait has passed; the shared store would have let its copy expire.
+    redis.store.clear();
+    const later = await completeFromPool(REQUEST, NOW + 301_000);
+    expect(later.tried).toEqual([{ target: 'cloudflare:@cf/google/gemma-4-26b-a4b-it', reason: 'ok' }]);
+  });
+
+  it('cools nobody when no model could answer: one odd question must not take the pool from everyone', async () => {
+    provider({ content: '' });
+    const outcome = await completeFromPool(REQUEST, NOW);
+    expect(outcome.tried.map((attempt) => attempt.reason)).toEqual(['empty_response', 'empty_response', 'empty_response', 'empty_response']);
+    expect([...redis.store.keys()].filter((key) => key.startsWith('pool:cool:'))).toEqual([]);
+    provider({ content: 'back' });
+    expect((await completeFromPool(REQUEST, NOW + 1_000)).tried).toHaveLength(1);
   });
 
   it('says exhausted when nobody can answer, and no_key when the pool was never set up', async () => {

@@ -11,28 +11,28 @@
     "emoji": "🥈",
     "from": "Mexico · China · Peru",
     "ai": true,
-    "note": "Haven plus heavy solar + electronics demand - rides the buildout."
+    "note": "Haven plus heavy solar and electronics demand - rides the buildout."
   },
   {
     "name": "Copper",
     "emoji": "🔌",
     "from": "Chile · Peru · DR Congo",
     "ai": true,
-    "note": "\"Dr. Copper\" - grids + data centres make it the core AI metal."
+    "note": "\"Dr. Copper\" - grids and data centres make it the core AI metal."
   },
   {
     "name": "Lithium",
     "emoji": "🔋",
     "from": "Australia · Chile · China",
     "ai": true,
-    "note": "Battery cornerstone; price cyclical on EV + grid-storage demand."
+    "note": "Battery cornerstone; price cyclical on EV and grid-storage demand."
   },
   {
     "name": "Crude oil",
     "emoji": "🛢️",
     "from": "USA · Saudi Arabia · Russia",
     "ai": false,
-    "note": "Global growth + OPEC+ supply discipline set the tone."
+    "note": "Global growth and OPEC+ supply discipline set the tone."
   },
   {
     "name": "Natural gas",
@@ -60,13 +60,13 @@
     "emoji": "🧲",
     "from": "China · USA · Myanmar",
     "ai": true,
-    "note": "Magnets for motors + robotics; China controls processing."
+    "note": "Magnets for motors and robotics; China controls processing."
   },
   {
     "name": "Platinum",
     "emoji": "⚪",
     "from": "South Africa · Russia",
     "ai": false,
-    "note": "Autocatalysts + hydrogen; concentrated supply means volatility."
+    "note": "Autocatalysts and hydrogen; concentrated supply means volatility."
   }
 ]

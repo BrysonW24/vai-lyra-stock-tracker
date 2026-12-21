@@ -1,7 +1,7 @@
 'use client';
 
 import { refusedPaste } from '@/lib/pasted-number';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Action, SourceLine } from '@/components/ScreenKit';
 import { Sheet, compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
 import { formatCurrency } from '@/lib/format';
@@ -161,7 +161,8 @@ export function HoldingPlans({
     };
   }, [solo]);
 
-  useEffect(() => {
+  // Before the browser draws: a saved plan is on its row the moment the sheet closes, never a moment later.
+  useLayoutEffect(() => {
     onRead?.({ state, plans });
   }, [state, plans, onRead]);
 

@@ -10,6 +10,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModelsAnimation } from '@/components/activation/ModelsAnimation';
+import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
 import { CalendarView } from '@/components/calendar/CalendarView';
 import { EducationCarousel } from '@/components/education/EducationCarousel';
 import { TopicView } from '@/components/education/EducationHub';
@@ -160,12 +161,15 @@ const signals = [
 const THEMES: Theme[] = ['dark', 'light'];
 
 describe('calendar tags', () => {
-  it.each(THEMES)('importance tags read at 4.5 to 1 or better in %s', (theme) => {
-    render(<CalendarView signals={signals} events={events} source="live" todayIso={TODAY} />);
-    for (const word of ['high', 'medium', 'low']) {
-      const tag = screen.getByText(word);
-      expect(worstRatio(tag, theme), `${word} in ${theme}`).toBeGreaterThanOrEqual(4.5);
-      expect(dimmed(tag), `${word} is dimmed`).toBe(false);
+  it.each(THEMES)('an event\'s importance reads at 4.5 to 1 or better in %s', (theme) => {
+    // Importance is said in the opened event, one tap deeper: no row carries a tag for it.
+    for (const [index, word] of (['High', 'Medium', 'Low'] as const).entries()) {
+      render(<CalendarEventDrawer event={events[index]!} signals={signals} source="live" todayIso={TODAY} onClose={() => {}} />);
+      const said = screen.getByText(word);
+      // The word takes its colour from the opened row it sits in.
+      expect(worstRatio(said.closest('[class*="text-ink"]')!, theme), `${word} in ${theme}`).toBeGreaterThanOrEqual(4.5);
+      expect(dimmed(said), `${word} is dimmed`).toBe(false);
+      cleanup();
     }
   });
 
