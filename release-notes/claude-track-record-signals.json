@@ -1,0 +1,7 @@
+{
+  "title": "Lyra now keeps the price each signal is measured from",
+  "highlights": [
+    "Each signal's result now keeps the price it was measured from, so the Track Record can list every signal and what happened next."
+  ],
+  "bump": "patch"
+}
