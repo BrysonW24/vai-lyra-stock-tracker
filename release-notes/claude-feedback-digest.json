@@ -1,8 +1,0 @@
-{
-  "title": "A daily summary of the feedback readers raise",
-  "highlights": [
-    "Once it is switched on, one comment a day on GitHub lists what readers raised, what changed and what closed, each with its number.",
-    "A day with nothing writes nothing."
-  ],
-  "bump": "patch"
-}

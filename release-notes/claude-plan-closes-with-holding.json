@@ -1,8 +1,0 @@
-{
-  "title": "Back closes a holding and its plan together",
-  "highlights": [
-    "On your phone, going back from a holding while its plan, a trade or its alerts are open now closes them too. The plan editor used to come back under your list.",
-    "Turning your phone keeps a plan you are part way through writing."
-  ],
-  "bump": "patch"
-}

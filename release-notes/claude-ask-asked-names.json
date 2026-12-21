@@ -1,8 +1,0 @@
-{
-  "title": "Ask Lyra knows the score of the name you ask about",
-  "highlights": [
-    "Ask a question about any scanned name, or from its page, and the answer uses that name's own score and the points behind it.",
-    "Before, Ask was given scores for only the highest names, so it could deny the score on the page."
-  ],
-  "bump": "patch"
-}

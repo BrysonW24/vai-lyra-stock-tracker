@@ -6,6 +6,422 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.722.0] - 2026-12-21
+
+Links follow the repository's new name.
+
+### Changed
+
+- The link to how Lyra works now opens the repository under its new name, lyra-stock-intelligence.
+- The README shows how to ask for a feature, a change or a fix from inside the app, with pictures.
+
+## [0.721.0] - 2026-12-21
+
+Ask Lyra puts a score in context.
+
+### Changed
+
+- Ask about a company to see how scores changed across its group, which themes it touches and what could weaken the case.
+- Open Behind the read for the evidence, including dated company figures, linked headlines and US government contracts where available.
+
+## [0.720.0] - 2026-12-21
+
+A move names the day it is from.
+
+### Changed
+
+- Friday's move is no longer called today on a Monday: the ticker page, Watchlist and Portfolio say on Friday once the session has closed.
+- After an exchange shuts for the day, a looked-up price says its own time until the closing price arrives, and is no longer called now.
+
+## [0.719.0] - 2026-12-21
+
+Groundwork for the RSI topic.
+
+### Changed
+
+- Groundwork for the RSI topic in Learn: one line that says where the scale turns oversold and overbought. Nothing on your screens changes yet.
+
+## [0.718.0] - 2026-12-21
+
+Gov Awards: shorter words, and an opened award reads in sentence case.
+
+### Changed
+
+- Theme chips read Defence and Space, and the count line reads United States.
+- An opened award's Described as is in sentence case instead of capitals, and ends with when USAspending was read and a How it works link.
+
+## [0.717.1] - 2026-12-21
+
+Ask Lyra's answers are easier to read.
+
+### Changed
+
+- A longer answer opens with its main point in bold.
+- The rest sits in up to three short parts, each under a label with the emoji Lyra's Telegram messages use for it.
+- A simple question still gets a plain answer.
+- The words and figures in an answer do not change.
+
+## [0.717.0] - 2026-12-21
+
+Ask can send your feedback.
+
+### Changed
+
+- Tell Ask what should change, such as "Can you ask them to add a dark chart?". It shows the exact post first, and that it is public on GitHub.
+- Nothing goes up until you press Post it. Then you get its number and its link, and it is in Your feedback.
+- Support has "Or ask Lyra" beside Your feedback.
+
+## [0.716.1] - 2026-12-21
+
+Back closes a holding and its plan together.
+
+### Changed
+
+- On your phone, going back from a holding while its plan, a trade or its alerts are open now closes them too. The plan editor used to come back under your list.
+- Turning your phone keeps a plan you are part way through writing.
+
+## [0.716.0] - 2026-12-21
+
+Buttons to a ticker page wait for your tap.
+
+### Changed
+
+- A button that opens a ticker page, such as Open on one of your holdings, now waits for your tap before it starts loading that page.
+- With a keyboard or a screen reader, opening a calendar event or a government award now takes you into it. The focus used to stay on the page behind.
+- Groundwork for opened events and names: Back and a full-size title at the top, ready for each screen to use.
+
+## [0.715.1] - 2026-12-21
+
+No currency warning on an empty Home.
+
+### Changed
+
+- Home no longer says your cash is left out when you have not entered any cash. If your holdings use several currencies, Home still shows where to set yours and explains why the totals stay separate.
+
+## [0.715.0] - 2026-12-21
+
+Home opens the setup steps for someone with nothing added.
+
+### Changed
+
+- Looking around without an account, or on Solo, Home now opens Finish setting up on its steps until you add a name, as it already did for a new account.
+- Its button, Add what you own, is the one bold button on Home that day.
+
+## [0.714.1] - 2026-12-21
+
+Ask Lyra's answers are tested on one set of questions.
+
+### Changed
+
+- Each free AI model Lyra can use is now asked the same made-up questions about themes, prices, filings, news and actions.
+- The same checks mark every answer, so the best model can be put first.
+
+## [0.714.0] - 2026-12-21
+
+Track Record: every signal row shows the company, not the ticker alone.
+
+### Changed
+
+- Rows under "Every signal and what happened" now take the company name from the same table the rest of Lyra reads, so US names such as SPOT, APP and ABNB are named.
+
+## [0.713.0] - 2026-12-21
+
+Practice account: told before a paper fill that will not be saved.
+
+### Changed
+
+- Not signed in on the site with accounts, the paper trade form now says a fill made now is not saved, with a Sign in link.
+- The approval step says it again above the Approve button, and the filled screen says the fill was not saved.
+- The command line says the same before a fill is typed.
+
+## [0.712.0] - 2026-12-21
+
+How you trade: clearer when there is no profile to show.
+
+### Changed
+
+- Signed out, the page now asks you to sign in, where it used to say your profile was unavailable.
+- Each signal you act on shows how many times it came up.
+- The summary of the gap sits under Why Lyra says so, and opening that row shows the reasons.
+- A trading profile that could not be read now says so, instead of "Lyra is still learning how you trade".
+
+## [0.711.0] - 2026-12-21
+
+Telegram reads: company moves, government contracts and theme places.
+
+### Changed
+
+- The reads and the Full read page now show the small and large companies that moved most, with a matching headline given as In the news and never as the reason.
+- They show the week's largest government contracts, and say which departments the list leaves out.
+- A theme on the move now says where it stood a week ago.
+- Each of the three drops out without the others when its figures cannot be read.
+
+## [0.710.0] - 2026-12-21
+
+The short reads, ready for friends and connected accounts.
+
+### Changed
+
+- The new short Telegram read (the world pulse first, then what is new, then your names) can now go to the friends circle and to connected accounts. It is behind one switch that is off, so nothing changes for anyone today.
+- Switched on, each person keeps their two reads a day at the same times, with the same buttons and a Full read button. Nobody gets a read twice, and mute, pause, reads off and quiet hours still hold.
+- A person whose short read cannot be made still gets the read they get today.
+
+## [0.709.0] - 2026-12-21
+
+Telegram reads: every move says its day.
+
+### Changed
+
+- A company's move in a read says which day it is from whenever no heading above it gives the day.
+- A read no longer calls a move still running after that market has shut for the day.
+- A move from a session that is still open says which day that session belongs to.
+- When a read is short of room, a company's move is shown without its headline before a smaller move takes its place.
+
+## [0.708.0] - 2026-12-21
+
+The stock page ends where its drawing ends.
+
+### Changed
+
+- The stock page lists the two newest news stories, and More detail sits above the source line, which now ends the page.
+- A stock Lyra does not score opens in the same cards as any other: its price when there is one, and a dash for the score with the plain reason.
+- On More about, insider trades show their count even when nobody has opened them yet.
+
+## [0.707.0] - 2026-12-21
+
+An opened small company offers its ticker page only when Lyra scans the name.
+
+### Changed
+
+- An opened small company shows Open and the ticker only when the scan carries that name, as an opened listing does.
+- Where Lyra does not scan the name, both pages now say so and promise only what is known: there is no score to open.
+- When the scan could not be read, the page says the data is unavailable and claims neither.
+
+## [0.706.0] - 2026-12-21
+
+Watchlist and Practice account: three small fixes.
+
+### Changed
+
+- "Alert rule met at the last scan" now gives the time of that scan, where a later scan could show an earlier time.
+- On Solo, the wide Watchlist table no longer says "triggered", as the rows already do not.
+- A fill typed in How it works on the Practice account keeps its reply on screen until you close the sheet.
+
+## [0.705.0] - 2026-12-21
+
+Updates leads each briefing row with its news.
+
+### Changed
+
+- Open Evening briefing on Updates and each row now says what happened, with the company under it. It used to show only the company's name.
+
+## [0.704.2] - 2026-12-21
+
+Ask Lyra keeps the answers it got right.
+
+### Changed
+
+- When Ask Lyra offers to add a name to your watchlist, the offer is no longer replaced by a line saying your watchlist is empty.
+- Around New Year, a right answer about dates in January is no longer refused.
+
+## [0.704.1] - 2026-12-21
+
+Ask Lyra knows the score of the name you ask about.
+
+### Changed
+
+- Ask a question about any scanned name, or from its page, and the answer uses that name's own score and the points behind it.
+- Before, Ask was given scores for only the highest names, so it could deny the score on the page.
+
+## [0.704.0] - 2026-12-21
+
+Ask Lyra says each name once and shows its month.
+
+### Changed
+
+- An answer about the strongest names is now one sentence, the names with their scores, and a small chart of the first name's score over 30 days: each day's close, scored by today's rules.
+- Tap a question you asked to save it or to start a new chat.
+- More questions, and the ones you saved, now open from How it works under the box.
+
+## [0.703.0] - 2026-12-21
+
+Feedback side by side on a laptop.
+
+### Changed
+
+- On a laptop, Send feedback now shows your words on the left and the post that will go on GitHub on the right. A phone still shows one under the other.
+- What you have typed in Send feedback stays while you close it and look at another page.
+- After you remove a post from Your feedback, its link opens GitHub in a new tab, so your list stays open.
+- If a post does not go up, the reason comes into view first, on the smallest phone too.
+
+## [0.702.0] - 2026-12-21
+
+Remove a post from Your feedback.
+
+### Changed
+
+- Your feedback has "Remove from this list" under each post. It asks first, and shows which post it is about.
+- Only Lyra's own list changes. The post stays on GitHub, where anyone can still read it, and the page gives you its link.
+- The line under the title now counts what is on the page.
+
+## [0.701.0] - 2026-12-21
+
+Ask for a change in one screen, and follow it.
+
+### Changed
+
+- The feedback box is one screen: what goes on GitHub is drawn under your words as you type, before anything is sent.
+- Your feedback lists what you have sent, each with its number, open or closed, and its link. It is in Explore, Account and Support.
+- A short first sentence is now the title of your post, and is not said twice.
+- If Lyra cannot tell whether your post went up, it still says so after you close the box and open it again.
+- How feedback works, in pictures: on Support, in How Lyra works, on a card on Home and as the last card of the quick tour.
+- All of this shows only where feedback is posted on GitHub. Anywhere else the box sends privately, as before.
+
+## [0.700.0] - 2026-12-21
+
+One unclear holding no longer blanks your book's change.
+
+### Changed
+
+- A holding whose share count is unclear after a split is left out and named, and the rest of your book keeps its total and today's change on Home and Portfolio.
+- Lyra now says what settles it: add the date you bought the holding, so it can check the split.
+- A link beside that sentence opens the holding with its purchase date box ready.
+
+## [0.699.0] - 2026-12-21
+
+Home cards say one thing each.
+
+### Changed
+
+- The daily brief is two sentences about your book: how it moved, and whether a name you hold reports today. The whole brief is one tap under them.
+- What to check next says the day each thing happened, and lists a name you hold or watch when it reports today.
+- Recent setup changes shows only names that crossed into Strong or left it.
+- Countdown to big dates keeps to rate decisions, economy dates and listings in the next two weeks.
+- World markets, the evening briefing and the market story give their day once, at the top.
+- Government money and themes is one card with three rows: the awards on record, how many small companies have a government body behind them, and the theme with the highest research score. Each row opens its own page. If you had any of the three old cards on Home, the new one takes its place.
+- An opened theme now says what each stage means, from Early to Bubble risk, under How it scores.
+- Ask Lyra on Home is one row that opens Ask.
+
+## [0.698.0] - 2026-12-21
+
+Sign-in pages without the dead end.
+
+### Changed
+
+- In Solo, the sign-in and create-account pages no longer show boxes that do nothing: they say there are no accounts and offer one button to carry on.
+
+## [0.697.0] - 2026-12-21
+
+Lyra remembers which feedback is yours.
+
+### Changed
+
+- When you post feedback to GitHub, Lyra now keeps its number and link: on your account if you are signed in, otherwise on this device.
+- Your feedback, in Explore, lists them, with what is open and what is closed.
+- Guests together can post 40 of the 60 public posts a day, so a guest can never stop someone with an account.
+
+## [0.696.1] - 2026-12-21
+
+A daily summary of the feedback readers raise.
+
+### Changed
+
+- Once it is switched on, one comment a day on GitHub lists what readers raised, what changed and what closed, each with its number.
+- A day with nothing writes nothing.
+
+## [0.696.0] - 2026-12-21
+
+A listing offers its ticker page only when Lyra covers the name.
+
+### Changed
+
+- An opened listing shows Open and the ticker only when the scan carries that name, so the button never leads to a page that says Lyra does not cover it.
+- A listing Lyra does not cover says so in the button's place.
+- When the scan could not be read, the listing says the data is unavailable and claims neither.
+
+## [0.695.1] - 2026-12-21
+
+Solo Updates figures catch up with final volume.
+
+### Changed
+
+- The price source revises the last day's volume, so Updates could keep an early score for days. It is now worked out once more when the volume has settled, and says so when the figures changed.
+
+## [0.695.0] - 2026-12-21
+
+A new landing page that shows how Lyra works.
+
+### Changed
+
+- The landing page now shows Lyra in pictures: how far it runs itself, what it reads, the models behind it, the chat, a day with it and its tools.
+- Each picture opens into its words, so every status and source is still there to read.
+- Each model shows its real status, taken from the same record the Models page uses.
+- The page names only the sources Lyra reads, and shows the free AI models and the morning and evening reads only where they are switched on.
+- The tools are listed and counted from the app's own menu.
+- A link to the code on GitHub is in the header and the footer.
+- A link to Lyra shared in a chat now shows a large picture and a plain line about what Lyra does.
+
+## [0.694.0] - 2026-12-21
+
+A second action on a row in the visual library.
+
+### Changed
+
+- The visual library's headline row can carry a quiet second action, and a notice can link to another site in a new tab. No screen uses them yet.
+
+## [0.693.0] - 2026-12-21
+
+Room for two columns in a sheet.
+
+### Changed
+
+- The visual library has a wider sheet for laptops and an offer card that needs no icon. No screen uses them yet.
+
+## [0.692.1] - 2026-12-21
+
+Small companies show only backing that has been checked.
+
+### Changed
+
+- Intuitive Machines, BlackSky, Rigetti, Ondas and NioCorp now show their government money with its date and a link to the source.
+- Unchecked example rows no longer count. Where no backer was found, the page says so with the date it looked.
+- A customer or partner is listed as such and is not counted as backing.
+
+## [0.692.0] - 2026-12-21
+
+Saved never calls an old price Now.
+
+### Changed
+
+- On Saved, a name whose scan has stopped now shows the day of its last close, such as Fri 4 Dec close, in place of Now.
+- A price from a session still open shows its own time.
+
+## [0.691.0] - 2026-12-21
+
+Pieces for the new feedback screens.
+
+### Changed
+
+- The visual library has four new pieces: steps shown as pictures, a post as it goes to GitHub, GitHub's own mark, and a box for longer text. No screen uses them yet.
+
+## [0.690.2] - 2026-12-21
+
+Ask Lyra adds a name to your watchlist straight away.
+
+### Changed
+
+- Ask Lyra to add a name to your watchlist and the card to confirm it now appears at once, with no wait for an AI model.
+- If you are signed out, Lyra tells you to sign in to save it, where it used to say your watchlist was empty.
+- If the name is already on your watchlist, Lyra says so and leaves your price level as it was.
+
+## [0.690.1] - 2026-12-21
+
+A tap on a finding or a name on the Connections map always opens it.
+
+### Changed
+
+- Findings and the Connections map now open what you tap straight away, even on a slow connection. Before, a tap could now and then do nothing.
+
 ## [0.690.0] - 2026-12-21
 
 See exactly what your feedback posts, and get its link.
@@ -9856,7 +10272,50 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.690.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.722.0...HEAD
+[0.722.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.721.0...v0.722.0
+[0.721.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.720.0...v0.721.0
+[0.720.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.719.0...v0.720.0
+[0.719.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.718.0...v0.719.0
+[0.718.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.717.1...v0.718.0
+[0.717.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.717.0...v0.717.1
+[0.717.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.716.1...v0.717.0
+[0.716.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.716.0...v0.716.1
+[0.716.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.715.1...v0.716.0
+[0.715.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.715.0...v0.715.1
+[0.715.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.714.1...v0.715.0
+[0.714.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.714.0...v0.714.1
+[0.714.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.713.0...v0.714.0
+[0.713.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.712.0...v0.713.0
+[0.712.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.711.0...v0.712.0
+[0.711.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.710.0...v0.711.0
+[0.710.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.709.0...v0.710.0
+[0.709.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.708.0...v0.709.0
+[0.708.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.707.0...v0.708.0
+[0.707.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.706.0...v0.707.0
+[0.706.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.705.0...v0.706.0
+[0.705.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.704.2...v0.705.0
+[0.704.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.704.1...v0.704.2
+[0.704.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.704.0...v0.704.1
+[0.704.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.703.0...v0.704.0
+[0.703.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.702.0...v0.703.0
+[0.702.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.701.0...v0.702.0
+[0.701.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.700.0...v0.701.0
+[0.700.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.699.0...v0.700.0
+[0.699.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.698.0...v0.699.0
+[0.698.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.697.0...v0.698.0
+[0.697.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.696.1...v0.697.0
+[0.696.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.696.0...v0.696.1
+[0.696.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.695.1...v0.696.0
+[0.695.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.695.0...v0.695.1
+[0.695.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.694.0...v0.695.0
+[0.694.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.693.0...v0.694.0
+[0.693.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.692.1...v0.693.0
+[0.692.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.692.0...v0.692.1
+[0.692.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.691.0...v0.692.0
+[0.691.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.690.2...v0.691.0
+[0.690.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.690.1...v0.690.2
+[0.690.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.690.0...v0.690.1
 [0.690.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.689.1...v0.690.0
 [0.689.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.689.0...v0.689.1
 [0.689.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.688.0...v0.689.0

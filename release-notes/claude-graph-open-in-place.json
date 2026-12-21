@@ -1,5 +1,0 @@
-{
-  "title": "A tap on a finding or a name on the Connections map always opens it",
-  "highlights": ["Findings and the Connections map now open what you tap straight away, even on a slow connection. Before, a tap could now and then do nothing."],
-  "bump": "patch"
-}

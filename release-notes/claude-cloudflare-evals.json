@@ -1,8 +1,0 @@
-{
-  "title": "Ask Lyra's answers are tested on one set of questions",
-  "highlights": [
-    "Each free AI model Lyra can use is now asked the same made-up questions about themes, prices, filings, news and actions.",
-    "The same checks mark every answer, so the best model can be put first."
-  ],
-  "bump": "patch"
-}

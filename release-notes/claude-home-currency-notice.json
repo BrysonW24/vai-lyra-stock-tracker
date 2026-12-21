@@ -1,7 +1,0 @@
-{
-  "title": "No currency warning on an empty Home",
-  "highlights": [
-    "Home no longer says your cash is left out when you have not entered any cash. If your holdings use several currencies, Home still shows where to set yours and explains why the totals stay separate."
-  ],
-  "bump": "patch"
-}

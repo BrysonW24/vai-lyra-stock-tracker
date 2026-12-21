@@ -1,9 +1,0 @@
-{
-  "title": "Ask Lyra adds a name to your watchlist straight away",
-  "highlights": [
-    "Ask Lyra to add a name to your watchlist and the card to confirm it now appears at once, with no wait for an AI model.",
-    "If you are signed out, Lyra tells you to sign in to save it, where it used to say your watchlist was empty.",
-    "If the name is already on your watchlist, Lyra says so and leaves your price level as it was."
-  ],
-  "bump": "patch"
-}
