@@ -121,6 +121,7 @@ test("/radar with a name open, the menu's Today's scan leads back to the list", 
   await menu.getByPlaceholder('Search pages').fill("Today's scan");
   await menu.getByRole('link', { name: /Today's scan/ }).first().click();
 
-  await expect(main.getByRole('heading', { level: 1, name: "Today's scan" })).toBeVisible();
+  // The address loses the name first, then the list is drawn: a failure says which of the two did not happen.
   await expect.poll(() => new URL(page.url()).searchParams.get('name')).toBeNull();
+  await expect(main.getByRole('heading', { level: 1, name: "Today's scan" })).toBeVisible();
 });
