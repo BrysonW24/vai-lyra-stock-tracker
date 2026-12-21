@@ -3,6 +3,7 @@ import { FactorCard } from '@/components/ScreenKitCards';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { SourceLink } from '@/components/SourceLink';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
+import { noTickerPageWords, type TickerPageState } from '@/lib/scan-coverage';
 import type { SmallCapDetail } from '@/lib/small-caps-view';
 
 /**
@@ -10,7 +11,7 @@ import type { SmallCapDetail } from '@/lib/small-caps-view';
  * research score over the six parts behind it, each in words with a bar, why it matters, the evidence,
  * then its value chain and its ticker page. The pages the backing was read from are linked under the evidence.
  */
-export function SmallCapName({ detail }: { detail: SmallCapDetail }) {
+export function SmallCapName({ detail, tickerPage }: { detail: SmallCapDetail; tickerPage: TickerPageState }) {
   return (
     <div className="space-y-3 pb-28 xl:pb-6">
       <PageHeader title={detail.symbol} sub={detail.sub} backHref="/small-caps" />
@@ -36,9 +37,14 @@ export function SmallCapName({ detail }: { detail: SmallCapDetail }) {
       <Action quiet wide href={`/supply-chain?theme=${detail.themeSlug}`}>
         See its value chain
       </Action>
-      <Action wide href={`/tickers/${detail.symbol}`}>
-        Open {detail.symbol}
-      </Action>
+      {/* A button must lead somewhere: the ticker page only for a name the scan carries. */}
+      {tickerPage === 'scanned' ? (
+        <Action wide href={`/tickers/${detail.symbol}`}>
+          Open {detail.symbol}
+        </Action>
+      ) : (
+        <p className="text-sub text-ink-2">{noTickerPageWords(detail.symbol, tickerPage)}</p>
+      )}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { getDashboardData } from '@/lib/data';
 import { getIpoBySymbolLive } from '@/lib/ipos-live';
 import { closeDayOf } from '@/lib/price-as-of';
 import { isRetired } from '@/lib/retired-symbols';
+import { noTickerPageWords, tickerPageState } from '@/lib/scan-coverage';
 import {
   aboutWords,
   companyNameKey,
@@ -75,15 +76,10 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
   const est = ipo.modelEstimate;
   // Listed means trading: a priced or upcoming deal has an expected day, not a listing day.
   const shownStatus = effectiveIpoStatus(ipo, new Date());
-  // The ticker page's own test for a name it can show: the scan carries the ticker and it is not retired. Any
-  // other name lands on "We don't cover X yet", so the button is drawn only when that page has something to open.
-  const ticker = ipo.symbol.toUpperCase();
-  const covered =
-    data.signals.some((signal) => signal.symbol.toUpperCase() === ticker) &&
-    !(data.retiredSymbols?.includes(ticker) ?? false) &&
-    !(await isRetired(ticker));
-  // A scan that could not be read cannot say either way.
-  const scanRead = data.unavailable !== true;
+  // The ticker page's own test for a name it can score (scan-coverage.ts), with the names retired by hand. Any
+  // other name lands on "We don't cover X yet", so the button is drawn only when that page has a score to open.
+  const inScan = tickerPageState(ipo.symbol, data);
+  const tickerPage = inScan === 'scanned' && (await isRetired(ipo.symbol)) ? 'not-scanned' : inScan;
   // The close Lyra already holds for a company in its scan set, with that close's date. Shown as stored, never turned into a return here.
   // Matched on the ticker AND the company (its exchange, or failing that its name): a reused ticker must never show another company's price.
   const held = data.signals.find((signal) => {
@@ -158,14 +154,12 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
         ) : null}
 
         {/* A button must lead somewhere: the ticker page only for a name the scan carries. */}
-        {covered ? (
+        {tickerPage === 'scanned' ? (
           <Action wide href={`/tickers/${encodeURIComponent(ipo.symbol)}`}>
             Open {ipo.symbol}
           </Action>
-        ) : scanRead ? (
-          <p className="text-sub text-ink-2">Lyra does not cover {ipo.symbol} yet, so it has no score or chart to open.</p>
         ) : (
-          <p className="text-sub text-ink-2">Data unavailable: Lyra could not read its scan, so it cannot say whether it covers {ipo.symbol}.</p>
+          <p className="text-sub text-ink-2">{noTickerPageWords(ipo.symbol, tickerPage)}</p>
         )}
 
         {/* Not in the render: what the company is, its own figures, the modelled band and the rest, one tap deeper. */}

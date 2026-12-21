@@ -3,6 +3,8 @@ import { AppShell } from '@/components/AppShell';
 import { SmallCapName } from '@/components/smallcaps/SmallCapName';
 import { getDashboardData } from '@/lib/data';
 import { getFundMovesRead } from '@/lib/investor-filings';
+import { isRetired } from '@/lib/retired-symbols';
+import { tickerPageState } from '@/lib/scan-coverage';
 import { buildSmallCapDetail } from '@/lib/small-caps-view';
 
 /** The tab is named for the company: "POWL · Lyra". */
@@ -17,9 +19,12 @@ export default async function SmallCapNamePage({ params }: { params: Promise<{ s
   const fundRead = await getFundMovesRead();
   const detail = buildSmallCapDetail(decodeURIComponent(symbol), data.signals, data.unavailable === true, fundRead.moves, fundRead.status);
   if (!detail) notFound();
+  // Open and the ticker only when the ticker page has a score to open: its own test, with the names retired by hand.
+  const inScan = tickerPageState(detail.symbol, data);
+  const tickerPage = inScan === 'scanned' && (await isRetired(detail.symbol)) ? 'not-scanned' : inScan;
   return (
     <AppShell data={data}>
-      <SmallCapName detail={detail} />
+      <SmallCapName detail={detail} tickerPage={tickerPage} />
     </AppShell>
   );
 }
