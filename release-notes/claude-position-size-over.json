@@ -1,6 +1,0 @@
-{
-  "title": "Position size says when it is more than the account can hold",
-  "highlights": [
-    "A stop close to the entry can size more shares than the account buys, and the answer now says so in a line under the figure."
-  ]
-}

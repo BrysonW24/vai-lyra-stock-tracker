@@ -4,6 +4,8 @@ import {
   topConvergence,
   recencyWeight,
 } from '@/lib/signal-intelligence';
+import { REAL_BACKING_ONLY } from '@/lib/small-cap-lifecycle';
+import { SMART_MONEY, SMART_MONEY_IS_SAMPLE } from '@/lib/smart-money';
 
 // A fixed clock so recency + ordering are deterministic (the content dates are mid-2026).
 const NOW = Date.parse('2026-07-16T00:00:00Z');
@@ -88,5 +90,47 @@ describe('topConvergence - the most-effective-data-points selector', () => {
     const intel = buildSignalIntelligence({ NVDA: 88 }, NOW);
     const nvda = intel.convergence.find((c) => c.entity === 'NVDA');
     expect(nvda?.points.some((p) => p.kind === 'momentum' && p.freshness === 'live')).toBe(true);
+  });
+});
+
+describe('buildSignalIntelligence - real backing only (the example rows left out)', () => {
+  const every = Number.POSITIVE_INFINITY;
+  // A point made from an example smart-money row.
+  const fromExample = (p: { headline: string; detail: string }) => SMART_MONEY.some((row) => p.headline === `${row.backerName} backing` && p.detail === row.catalyst);
+
+  it('counts the example rows unless told otherwise', () => {
+    expect(buildSignalIntelligence({}, NOW, [], { examples: true })).toEqual(buildSignalIntelligence({}, NOW));
+    expect(buildSignalIntelligence({}, NOW, [], {})).toEqual(buildSignalIntelligence({}, NOW));
+  });
+
+  it('leaves the example rows out of the feed, the kinds and the conviction', () => {
+    // The smart-money file is illustrative. When a live feed replaces it this test is rewritten with the flag.
+    expect(SMART_MONEY_IS_SAMPLE).toBe(true);
+    const all = buildSignalIntelligence({}, NOW);
+    const real = buildSignalIntelligence({}, NOW, [], REAL_BACKING_ONLY);
+    expect(all.feed.some(fromExample)).toBe(true);
+    expect(real.feed.some(fromExample)).toBe(false);
+    expect(real.feed.length).toBeLessThan(all.feed.length);
+    const before = new Map(all.convergence.map((c) => [c.entity, c]));
+    for (const c of real.convergence) {
+      const was = before.get(c.entity);
+      expect(was, c.entity).toBeDefined();
+      if (!was) continue;
+      for (const kind of c.kinds) expect(was.kinds, c.entity).toContain(kind);
+      expect(c.convergenceScore, c.entity).toBeLessThanOrEqual(was.convergenceScore);
+      expect(c.points.some(fromExample), c.entity).toBe(false);
+    }
+  });
+
+  it('marks a name as several signals only when two real kinds meet', () => {
+    const all = new Set(topConvergence(buildSignalIntelligence({}, NOW), every).map((c) => c.entity));
+    const real = topConvergence(buildSignalIntelligence({}, NOW, [], REAL_BACKING_ONLY), every);
+    expect(real.length).toBeGreaterThan(0);
+    for (const c of real) {
+      expect(all.has(c.entity), c.entity).toBe(true);
+      expect(c.kinds.length, c.entity).toBeGreaterThanOrEqual(2);
+    }
+    // Some names had their second kind from an example alone, and are no longer marked.
+    expect(real.length).toBeLessThan(all.size);
   });
 });
