@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 import os
 from datetime import datetime, timedelta, timezone
+from itertools import zip_longest
 from typing import Any
 
 from postgrest.types import ReturnMethod
@@ -40,6 +41,15 @@ WINDOW_LIMIT = 5000
 # scout_items is the drumbeat accumulator, not an archive: rows far beyond the clustering
 # window are dead weight (~2k rows/week unbounded), so the nightly run prunes them.
 RETENTION_DAYS = 90
+
+
+def fair_share(items: list[ScoutItem], limit: int) -> list[ScoutItem]:
+    """At most `limit` items, one per feed in turn: a cut in feed order left the last feeds with nothing."""
+    feeds: dict[str, list[ScoutItem]] = {}
+    for item in items:
+        feeds.setdefault(item.source_id, []).append(item)
+    turns = zip_longest(*feeds.values())
+    return [item for turn in turns for item in turn if item is not None][:limit]
 
 
 def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only: bool = False) -> dict[str, Any]:
@@ -85,7 +95,7 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
         seen: dict[str, ScoutItem] = {}
         for item in items:
             seen.setdefault(item.id, item)
-        items = list(seen.values())[:MAX_ITEMS_PER_RUN]
+        items = fair_share(list(seen.values()), MAX_ITEMS_PER_RUN)
         summary["items_fetched"] = len(items)
 
         # Attach each item to the vertical map (deterministic). Accumulated maintainer
