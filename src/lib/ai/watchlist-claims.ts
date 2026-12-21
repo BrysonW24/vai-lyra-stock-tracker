@@ -48,16 +48,6 @@ const OFFER = new RegExp([
   String.raw`\b(?:I['\u2019]ll|I will) (?:add|put|save) ${NAME} ${LIST}\b(?= (?:once|when|after|if) you\b)`,
   String.raw`\bcan be (?:added|saved|put) ${LIST}\b`,
 ].join('|'), 'gi');
-/** What the reader has yet to do ("once you have signed in"): its "have" is not Lyra saying it is done. */
-const WAITS = /\b(?:once|when|after|if|until) you\b[^,;]*/gi;
-/** Words beside an offer that say it has been taken up: "You want me to add ADBE to your watchlist, so I did." */
-const HAPPENED = /\b(?:did|done|added|saved|put|placed|completed?|already (?:there|on|in|have))\b|\b(?:have|has|had)(?= (?:been|now|already)\b|\s*(?:[,;:.!?]|$))|\bit(?:['\u2019]s| is)(?: now)? (?:there|on|in)\b/i;
-
-/** The sentence with a real offer taken out. An offer whose other words say it happened stays in, as a claim to check. */
-function withoutOffer(sentence: string): string {
-  const rest = sentence.replace(OFFER, ' ');
-  return rest !== sentence && HAPPENED.test(rest.replace(WAITS, ' ')) ? sentence : rest;
-}
 
 /**
  * Replace each sentence that puts a name on the watchlist when it is not there. Returns the text and the names found.
@@ -74,7 +64,7 @@ export function guardWatchlistClaims(text: string, system: string): { text: stri
   let replaced = false;
   const pieces = text.match(/(?:[A-Z]{1,5}\.[A-Z]{1,2}|[^.!?\n])+[.!?]*|\n+/g) ?? [text];
   const out = pieces.map((sentence) => {
-    const claim = withoutOffer(sentence.replace(/watchlist[- _]setups?/gi, ' '));
+    const claim = sentence.replace(/watchlist[- _]setups?/gi, ' ').replace(OFFER, ' ');
     if (!/watch ?list/i.test(claim) || NEGATION.test(claim)) return sentence;
     const named = [...claim.matchAll(/(?<![A-Z0-9.])([A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?)(?![A-Z0-9.])/g)]
       .map((m) => m[1])

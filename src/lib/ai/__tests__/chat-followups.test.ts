@@ -23,25 +23,6 @@ describe('follow-ups in a chat answer', () => {
     expect(out.suggestions).toEqual(['How does the score work?', 'What does RSI mean?', 'How are alerts sent?']);
   });
 
-  it.each([
-    ['on its own line', 'I can add ADBE to your portfolio.\nACTION: add_portfolio || ADBE'],
-    ['before the follow-ups', `I can add ADBE to your portfolio.\nACTION: add_portfolio || ADBE\n${GENERAL}`],
-    ['on the same line as the follow-ups', `I can add ADBE to your portfolio. ACTION: add_portfolio || ADBE ${GENERAL}`],
-    ['after the follow-ups', `I can add ADBE to your portfolio.\n${GENERAL}\n**ACTION: add_portfolio || ADBE**`],
-  ])('never shows a raw action line when actions are off: %s', (_name, text) => {
-    const out = parseChatReply(text, false);
-    expect(out.answer).toBe('I can add ADBE to your portfolio.');
-    expect(out.action).toBeNull();
-    expect(out.suggestions).toEqual(text.includes('FOLLOW_UPS') ? ['How does the score work?', 'What does RSI mean?', 'How are alerts sent?'] : []);
-  });
-
-  it('hides an action line it cannot read, and still reads a good one', () => {
-    expect(parseChatReply('Noted.\nACTION: buy_now || ADBE || 5', true)).toEqual({ answer: 'Noted.', suggestions: [], action: null });
-    expect(parseChatReply('Noted.\nACTION: add_watchlist || ADBE', true)).toEqual({ answer: 'Noted.', suggestions: [], action: { type: 'add_watchlist', symbol: 'ADBE' } });
-    const prose = 'The next action: read the filing || wait for the close.';
-    expect(parseChatReply(prose, false).answer).toBe(prose);
-  });
-
   it('drops chips that name a ticker a visitor with no book never mentioned', () => {
     const text = 'Lyra scans for oversold names.\nFOLLOW_UPS: What drives MSFT? || Is NVDA cheap? || How is AMD placed? || What does RSI mean?';
     const visitor = readerSymbols({ conversation: [{ role: 'user', content: 'What does Lyra do?' }] });

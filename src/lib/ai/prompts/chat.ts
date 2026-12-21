@@ -152,9 +152,6 @@ export function parseChatReply(text: string, actionsEnabled: boolean, allowedSym
     }
   }
 
-  // An ACTION line that was not read above (actions are off, or it is malformed) is never shown to the reader.
-  cleaned = cleaned.replace(/\s*\**ACTION\s*:\s*\w+\s*\|\|(?:(?!\**\s*FOLLOW)[^\n])*/gi, '').trim();
-
   let answer = cleaned;
   let suggestions: string[] = [];
   // The marker may sit on its own line, run on after the answer, be bold ("**FOLLOW_UPS:**"), hyphenated

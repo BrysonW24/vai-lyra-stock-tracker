@@ -11,7 +11,7 @@ export function requestTickerLookup(symbol: string, account = false): Promise<Re
   });
 }
 
-/** How long a reader waits on the card. A check can try three listings in a row, so this can end a slow one too. */
+/** Longer than the server's own wait for one price, so this ends only a check that is stuck. */
 const LISTING_WAIT_MS = 12_000;
 
 /**
