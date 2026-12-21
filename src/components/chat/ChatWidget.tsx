@@ -149,6 +149,8 @@ interface ChatMessage {
   said?: string;
   /** The reader asked to send feedback: the post they approve, and what became of it. */
   feedback?: FeedbackDraft;
+  /** Keep feedback local even after dismissal, editing or posting. */
+  feedbackTurn?: boolean;
   action?: ProposedAction;
   actionStatus?: 'proposed' | 'running' | 'done' | 'undone' | 'failed' | 'demo' | 'dismissed';
   /** Why it failed, when there is more to say than "try again". */
@@ -457,7 +459,8 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
     // earlier turns (and the answers that quoted the book) would go with it. Start afresh instead.
     const prior = bookWithheld && bookInChat.current ? [] : base;
     bookInChat.current = soloMode && !bookWithheld ? true : prior.length === 0 ? false : bookInChat.current;
-    const next = [...prior, { role: 'user' as const, content: trimmed }];
+    const feedback = feedbackAsked(trimmed, [...prior].reverse().find((m) => m.role === 'user')?.content);
+    const next: ChatMessage[] = [...prior, { role: 'user', content: trimmed, feedbackTurn: Boolean(feedback) }];
     setMessages(next);
     setOpenAsked(null);
     closeFold();
@@ -468,12 +471,11 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
     setStatus('sending');
     setErrorReason(null);
     // Read from what the reader just typed, by code: no model can start a public post, and none is asked here.
-    const feedback = feedbackAsked(trimmed, [...prior].reverse().find((m) => m.role === 'user')?.content);
     if (feedback) {
       const repo = (await readChannel())?.publicRepo ?? null;
       const ready = repo !== null && feedback.message !== '' && feedback.message.length <= MOST_FEEDBACK;
       const content = (repo === null ? FEEDBACK_ELSEWHERE : ready ? FEEDBACK_OFFER : feedback.message ? FEEDBACK_TOO_LONG : FEEDBACK_WHAT).join('\n');
-      setMessages((m) => [...m, { role: 'assistant', content, feedback: ready ? { ...feedback, repo, status: 'proposed' } : undefined }]);
+      setMessages((m) => [...m, { role: 'assistant', content, feedbackTurn: true, feedback: ready ? { ...feedback, repo, status: 'proposed' } : undefined }]);
       setStatus('idle');
       return;
     }
@@ -498,7 +500,8 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
       // key, an account, or has switched on "Include my book". The route applies the same rule.
       const tradesShared = hasOwnKey || runtime?.authenticated === true || (soloMode && !bookWithheld);
       if (!figuresAvailable) bumpAiUsage();
-      const turns = tradesShared ? next : withoutTradeTurns(next, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []);
+      const conversation = next.filter((message) => !message.feedbackTurn);
+      const turns = tradesShared ? conversation : withoutTradeTurns(conversation, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []);
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -107,7 +107,10 @@ describe('where a reader looks for help', () => {
     expect(screen.getByRole('link', { name: /Your feedback/ }).getAttribute('href')).toBe('/feedback');
     // Support has no app shell, so its Ask row brings Ask with it.
     fireEvent.click(screen.getByRole('button', { name: /Or ask Lyra/ }));
-    expect(await screen.findByRole('dialog', { name: 'Lyra copilot chat' })).toBeTruthy();
+    // Cold-loading the real lazy chat module can outlast Testing Library's default wait.
+    const chat = await screen.findByRole('dialog', { name: 'Lyra copilot chat' }, { timeout: 5000 });
+    fireEvent.click(within(chat).getByLabelText('Close'));
+    expect(screen.queryByRole('dialog', { name: 'Lyra copilot chat' })).toBeNull();
     expect(screen.getByRole('link', { name: /Email support/ }).getAttribute('href')).toBe('mailto:support@vivacityai.com.au');
     for (const kept of ['support@vivacityai.com.au', 'Common questions', 'Delete your data', 'Privacy policy', 'Terms of service', 'Disclaimer']) expect(screen.getAllByText(kept).length).toBeGreaterThan(0);
     press('Send feedback');

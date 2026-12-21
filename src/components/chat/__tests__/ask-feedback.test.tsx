@@ -70,6 +70,17 @@ describe('feedback from Ask', () => {
     expect(deviceRaised().map((issue) => issue.url)).toEqual([ISSUE.url]);
   });
 
+  it('leaves a dismissed draft and its receipt out of the next model request', async () => {
+    render(<ChatWidget open onClose={() => {}} />);
+    await say(ASKED);
+    await card();
+    press('Not now');
+    await say('How is NVDA?');
+    await waitFor(() => expect(models).toHaveLength(1));
+    expect(JSON.parse(models[0]!).messages).toEqual([{ role: 'user', content: 'How is NVDA?' }]);
+    expect(posts).toEqual([]);
+  });
+
   it('never starts a post from what a model answers', async () => {
     render(<ChatWidget open onClose={() => {}} />);
     await say('How is NVDA?');
