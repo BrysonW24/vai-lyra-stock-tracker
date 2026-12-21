@@ -8,15 +8,15 @@
  * the command if this wrapper is SIGKILLed or crashes.
  * The default vitest path sets TZ=UTC itself. SIGINT/SIGTERM/SIGHUP end the child's whole process group too.
  *
- * Takes the machine-wide slot (one heavy local run at a time), queues if another lane has it, and frees it
- * on exit. The holder beats every 20 s; a dead holder, or one silent for LYRA_SLOT_STALE_MIN (default 5), never
+ * Takes the machine-wide slot (one heavy local run at a time), queues if another lane has it (first come, first
+ * served), and frees it on exit. The holder beats every 20 s; a dead holder, or one silent for LYRA_SLOT_STALE_MIN (default 5), never
  * blocks, while a long legitimate run keeps its slot. The lock is ~/.cache/lyra/test-slot (LYRA_SLOT_DIR overrides);
  * `cat ~/.cache/lyra/test-slot/info.json` says who holds it. LYRA_SLOT_WAIT_MIN (default 60) is how long this run will queue before giving
  * up with exit 3. CI on the pull request is still the evidence for the full suite.
  */
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_LOCK_DIR, HEARTBEAT_MS, commandFor, dequeue, enqueue, heartbeat, queuePosition, recordGroup, release, tryAcquire } from './lib/test-slot.mjs';
+import { DEFAULT_LOCK_DIR, HEARTBEAT_MS, commandFor, dequeue, enqueue, heartbeat, recordGroup, release, takeTurn } from './lib/test-slot.mjs';
 
 const lockDir = process.env.LYRA_SLOT_DIR || DEFAULT_LOCK_DIR;
 const staleMs = Number(process.env.LYRA_SLOT_STALE_MIN || 5) * 60_000;
@@ -26,12 +26,13 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const started = Date.now();
 let lastNote = 0;
-let queued = null;
 const label = [cmd.file, ...cmd.args].join(' ');
+const meta = { cwd: process.cwd(), cmd: label };
+// Every run stands in line before its first try, so one that has just arrived cannot pass the ones waiting.
+const queued = enqueue(lockDir, meta);
 for (;;) {
-  const taken = tryAcquire(lockDir, { cwd: process.cwd(), cmd: label }, { staleMs });
+  const taken = takeTurn(lockDir, queued, meta, { staleMs });
   if (taken.acquired) break;
-  if (!queued) queued = enqueue(lockDir, { cwd: process.cwd(), cmd: label });
   if (Date.now() - started > waitMs) {
     dequeue(queued);
     console.error(`[test-slot] gave up after ${Math.round(waitMs / 60_000)} min queued behind ${taken.holder?.cwd ?? 'another run'}`);
@@ -39,15 +40,14 @@ for (;;) {
   }
   if (Date.now() - lastNote > 30_000) {
     const h = taken.holder;
-    const { position, total } = queuePosition(queued);
     const mins = h ? Math.round((Date.now() - h.startedAt) / 60_000) : 0;
     const where = h ? `holder: ${h.cwd} (pid ${h.pid}) has held it ${mins} min, running: ${String(h.cmd ?? '').slice(0, 100)}` : 'another run is starting';
-    console.error(`[test-slot] waiting: queue position ${position} of ${total}. ${where}`);
+    console.error(`[test-slot] waiting: queue position ${taken.position} of ${taken.total}. ${where}`);
     lastNote = Date.now();
   }
   await sleep(3000);
 }
-if (queued) dequeue(queued);
+dequeue(queued);
 console.error(`[test-slot] ${cmd.maxMs ? `ends after ${cmd.maxMs / 60_000} min` : 'no time limit'}`);
 
 const beat = setInterval(() => heartbeat(lockDir), HEARTBEAT_MS);

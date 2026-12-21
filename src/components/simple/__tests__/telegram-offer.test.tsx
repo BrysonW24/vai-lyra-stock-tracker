@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 import { TELEGRAM_OFFER_KEY, TelegramOffer } from '@/components/simple/TelegramOffer';
+import type { AlertStatusWord } from '@/lib/alert-status';
 
 vi.mock('next/link', () => ({ default: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => <a href={href} className={className}>{children}</a> }));
 
@@ -43,12 +44,33 @@ describe('Get Lyra on Telegram on Home', () => {
 
   it('shows only confirmed preferences on Home and links to Manage without promising a send time', () => {
     render(<TelegramOffer connected summary={{ instant: true, daily: true, weekly: false, muted: true }} />);
-    expect(screen.getByRole('heading', { name: 'Telegram is on' })).toBeTruthy();
+    const card = screen.getByRole('region', { name: 'Telegram is on' });
     expect(screen.getByText('Messages are muted')).toBeTruthy();
-    expect(screen.getByText('Weekly review').nextElementSibling?.textContent).toBe('Off');
+    // home.html's rows, in its order: the name, one line on what or when, and the value.
+    const rows = within(card).getAllByRole('listitem');
+    const parts = (row: HTMLElement) => [...row.firstElementChild!.children, row.lastElementChild!].map((part) => part.textContent);
+    expect(rows.slice(0, 3).map(parts)).toEqual([
+      ['Alerts on your names', 'Your levels and holdings', 'On'],
+      ['Daily summary', 'Tuesday to Saturday mornings', 'On'],
+      ['Weekly review', 'Saturday morning', 'Off'],
+    ]);
+    expect(rows.slice(3).map((row) => row.textContent)).toEqual(['Manage']);
     expect(screen.getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe('/account/notifications');
     expect(screen.queryByText('Connect Telegram')).toBeNull();
     expect(screen.queryByText(/Next summary/)).toBeNull();
+    // No clock time anywhere on the card: the send moves with daylight saving.
+    expect(card.textContent).not.toMatch(/\d\s*(am|pm)|\d:\d\d/i);
+  });
+
+  it("gives the header's word for the alerts, without saying Alerts twice", () => {
+    const summary = { instant: true, daily: true, weekly: true, muted: false };
+    const value = (alerts?: AlertStatusWord) => {
+      const { container, unmount } = render(<TelegramOffer connected summary={{ ...summary, alerts }} />);
+      const text = container.querySelector('li')!.lastElementChild!.textContent;
+      unmount();
+      return text;
+    };
+    expect([value('Alerts on'), value('Alerts off'), value('Briefs only'), value('Not set'), value()]).toEqual(['On', 'Off', 'Briefs only', 'Not set', 'On']);
   });
 
   it('hides the offer for a reader already connected', () => {
