@@ -183,16 +183,19 @@ function nowLabel(symbol: string, cur: CurrentSnapshot | undefined, listDay: str
 
 /** Open, Add to Watchlist and Remove. A name already on the list links to it instead. */
 function SavedActions({ symbol, watching: onAccountList, mode }: { symbol: string; watching: boolean; mode: DashboardData['mode'] }) {
-  const { watching, busy, problem, add } = useWatchlistAdd(symbol, onAccountList, mode);
+  const { watching, busy, problem, add, place, said } = useWatchlistAdd(symbol, onAccountList, mode);
   return (
-    <>
+    // No box of its own: it only marks where the add's button and link are, for focus to follow.
+    <div ref={place} className="contents">
       <RowActions>
         <TextAction label={`Open ${symbol}`} href={`/tickers/${symbol}/more?view=setup`} />
         {watching ? <TextAction label="On Watchlist" href="/watchlist" /> : <TextAction label="Add to Watchlist" onClick={add} disabled={busy} />}
         <TextAction label="Remove" ariaLabel={`Remove ${symbol}`} danger onClick={() => removeSaved(symbol)} />
       </RowActions>
       {problem && <p role="alert" className="text-sm text-negative">{problem}</p>}
-    </>
+      {/* For a screen reader: the button has just become a link. Always here, so the words are heard when they arrive. */}
+      <p role="status" className="sr-only">{said}</p>
+    </div>
   );
 }
 
