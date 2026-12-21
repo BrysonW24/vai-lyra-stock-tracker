@@ -9,10 +9,8 @@
  * published, so the page never pairs one read's words with another's figures.
  */
 import { closeOn } from '@/lib/market-story/load';
-import { computeSessionFacts, type SessionFacts } from '@/lib/updates/facts';
+import { computeSessionFacts, SETTLE_MS, type SessionFacts } from '@/lib/updates/facts';
 import { loadFinalFacts, loadRead, loadRefreshed, markRefreshed, saveFinalFacts, tryLock } from '@/lib/updates/store';
-
-export const SETTLE_MS = 11 * 3_600_000;
 
 /** The facts the newest session's read should be rewritten from, or null when there is nothing to redo. */
 export async function refreshedFacts(served: SessionFacts, now: number = Date.now()): Promise<SessionFacts | null> {
@@ -30,7 +28,7 @@ export async function refreshedFacts(served: SessionFacts, now: number = Date.no
   if (!(now >= closeOn(session).getTime() + SETTLE_MS) || !(await tryLock(`final:${session}`, 90))) return null;
   const computed = await computeSessionFacts();
   // A thinner or different session is a poor read of the source, not a revision: a later run tries again.
-  if (!computed.ok || computed.facts.session !== session || computed.facts.rows.length < served.rows.length) return null;
+  if (!computed.ok || computed.early?.length || computed.facts.session !== session || computed.facts.rows.length < served.rows.length) return null;
   if (computed.facts.hash === served.hash) {
     await markRefreshed(session);
     return null;
