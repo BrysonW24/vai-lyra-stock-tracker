@@ -1,0 +1,8 @@
+{
+  "title": "Plan a trade: the price day, the invested warning and reward to risk agree with the page",
+  "highlights": [
+    "A price read at the weekend is dated by the close it comes from, so on Sunday the plan reads \"close, Fri 18 Dec\", never \"close, Sun 20 Dec\".",
+    "The warning about an over-invested account now says it counts what you hold, so it no longer seems to contradict a plan that is a small share of the account.",
+    "Reward to risk names only the part it still needs: \"Add a target\" once a stop is set, \"Add a stop\" once a target is set, and both when neither is."
+  ]
+}

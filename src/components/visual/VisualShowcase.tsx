@@ -69,7 +69,7 @@ export function VisualShowcase() {
       {frame('Actions', <div className="flex flex-wrap gap-2"><Action>Add a name</Action><Action quiet>Not now</Action></div>)}
       {frame('App header', <AppHeader onSearch={() => undefined} />)}
       {frame('Ticker rows', <ul><TickerRow symbol="NVDA" company="NVIDIA Corporation" value="$182.40" sub="+1.2%" tone="up" href="/welcome" /><TickerRow symbol="ADBE" company="Adobe Inc." score={78} /></ul>)}
-      {frame('Notices', <div className="grid gap-2"><Notice headline="Example: you are looking around." lines={['A free account keeps your setup.']} /><Notice kind="trouble" headline="Example: live data is unavailable right now." facts={['Last good read 9:41pm, 13 Dec']} /></div>)}
+      {frame('Notices', <div className="grid gap-2"><Notice headline="Example: you are looking around." lines={['A free account keeps your setup.']} /><Notice kind="trouble" headline="Example: live data is unavailable right now." facts={['Last good read 9:41pm, 13 Dec']} /><Notice headline="Example: add your cash to size against it." lines={['Lyra is using an example $10,000.']} link={{ label: 'Your money, in setup', href: '/visual-library' }} /></div>)}
       {frame('Score chips and tags', <div className="flex flex-wrap items-center gap-2"><ScoreChip score={78} /><ScoreChip score={61} /><ScoreChip score={34} /><Tag>AI chips</Tag><Tag kind="good">Held</Tag><Tag kind="caution">Example</Tag><Tag kind="muted">Example: not met</Tag></div>)}
       {frame('Icon tiles, by Explore group', <div className="flex gap-2"><IconTile icon={TrendingUp} /><IconTile icon={Briefcase} group="discover" /><IconTile icon={Compass} group="research" /><IconTile icon={TrendingUp} group="practice" /><IconTile icon={BookOpen} group="learn" /></div>)}
       {frame('What moved: up beside down', <div className="terminal-panel rounded-panel"><MoverPair up={[{ symbol: 'AVGO', move: '+8.7%', tone: 'up', company: 'Example Inc.', group: 'Chips', href: '/tickers/AVGO' }, { symbol: 'AFRM', move: '+7.3%', tone: 'up', company: 'Example Holdings', group: 'Payments', href: '/tickers/AFRM' }]} down={[{ symbol: 'DELL', move: '-8.8%', tone: 'down', company: 'Example Technologies', group: 'Hardware', href: '/tickers/DELL' }]} /></div>)}
@@ -78,7 +78,7 @@ export function VisualShowcase() {
       {frame('Offer card', <OfferCard icon={<TelegramLogo size={36} />} title="Get Lyra on Telegram" line="Example: alerts on your names, and a summary each morning" action={{ label: 'Connect Telegram', href: '/settings' }} under="Free, two taps in Telegram" onDismiss={() => undefined} />)}
       {frame('Empty state and score words', <div><EmptyState icon={Briefcase} line="Example: nothing on your watchlist yet" second="Example: the link may be old." action={<Action>Add a name</Action>} link={{ label: 'Example link', href: '/visual-library' }} /><div className="flex gap-3"><ScoreChip score={78} word /><ScoreChip score={64} word /><ScoreChip score={55} word /></div></div>)}
       {frame('Page header', <PageHeader title="Small caps" sub="Example: 42 names in the scan" backHref="/welcome" />)}
-      {frame('Switch and opening rows', <ul><SwitchRow name="Evening briefing" second="Example setting" checked={on} onChange={setOn} /><OpeningRow name="Why the score fell">Example: RSI rose out of the reset band.</OpeningRow></ul>)}
+      {frame('Switch and opening rows', <ul><SwitchRow name="Evening briefing" second="Example setting" checked={on} onChange={setOn} /><OpeningRow name="Why the score fell">Example: RSI rose out of the reset band.</OpeningRow><OpeningRow name="Example: is Lyra free?" openGroup="gallery-one-open">Example: opening this closes the row below.</OpeningRow><OpeningRow name="Example: where do prices come from?" openGroup="gallery-one-open">Example: opening this closes the row above.</OpeningRow></ul>)}
       {frame('Fields', <div className="grid gap-3"><TextField label="Starting cash" value={cash} onChange={setCash} inputMode="decimal" hint="Example field" /><SelectField label="Text size" value={size} onChange={setSize} options={sizes} /></div>)}
       {frame('Sign in pieces', <div className="grid gap-3"><PageHeader large title="Sign in" backHref="/visual-library" mark={<BrandLogo size={32} />} /><TextField label="Email" value="sam@example.com" onChange={() => undefined} /><TextField label="PIN" value="" onChange={() => undefined} error="Example: that email and PIN do not match." /><Notice kind="good" headline="Example: check your email." lines={['We sent a link to sam@example.com.']} /><Action block>Sign in</Action><Action block quiet>Create an account</Action></div>)}
       {frame('Segmented and chips', <div className="grid gap-3"><Segmented label="Text size" value={size} onChange={setSize} options={sizes} /><Chips label="Show" value={size} onChange={setSize} options={sizes} /></div>)}
@@ -99,6 +99,10 @@ export function VisualShowcase() {
         <LessonJourney track="Example track" lessons={[
           { name: 'Example lesson', done: true }, { name: 'Example lesson', done: true }, { name: 'Example lesson', done: false },
           { name: 'Example lesson', done: false }, { name: 'Example lesson', done: false },
+        ]} />
+        <LessonJourney track="Example six-lesson track" lessons={[
+          { name: 'Example lesson', done: true }, { name: 'Example lesson', done: true }, { name: 'Example longer lesson', done: false },
+          { name: 'Example lesson', done: false }, { name: 'Example lesson', done: false }, { name: 'Example lesson', done: false },
         ]} />
         <ListCard title="Tracks"><ul>
           <PlainRow name="Example track" second="2 of 5 lessons" icon={GraduationCap} group="learn" progress={0.4} chevron />

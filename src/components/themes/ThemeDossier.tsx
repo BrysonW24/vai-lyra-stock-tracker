@@ -174,8 +174,8 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
   const sortedEvents = [...events].sort((a, b) => b.date.localeCompare(a.date));
   const themeSymbols = new Set(companies.map((c) => c.symbol));
   const shownCompanies = allCompanies ? companies : companies.slice(0, TOP_COMPANIES);
-  // What a company does in the theme, as the render's second line: the first link of the supply chain it sits on.
-  const nodeName = (company: ScoredCompany) => nodes.find((n) => n.id === company.nodes[0])?.name;
+  // What a company does, as the render's second line: its own words from the research, else the first link of the supply chain it sits on.
+  const nodeName = (company: ScoredCompany) => company.whatItDoes ?? nodes.find((n) => n.id === company.nodes[0])?.name;
 
   const scoreTiles: { label: string; value: number; risk?: boolean; word?: string }[] = [
     { label: 'Price momentum', value: theme.momentum },

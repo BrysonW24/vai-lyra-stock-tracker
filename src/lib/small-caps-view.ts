@@ -134,9 +134,9 @@ function chainPosition(company: ScoredCompany) {
   return positions.find((entry) => entry.themeSlug === company.theme) ?? positions[0];
 }
 
-/** What a company does in its theme, in a few words: its value-chain step, or the theme's plain name. */
+/** What a company does, in a few words: its own words from the research, else its value-chain step, else the theme's plain name. */
 function stepWords(company: ScoredCompany): string {
-  return chainPosition(company)?.node.name ?? plainThemeName(getTheme(company.theme)?.name ?? company.theme);
+  return company.whatItDoes ?? chainPosition(company)?.node.name ?? plainThemeName(getTheme(company.theme)?.name ?? company.theme);
 }
 
 /**
