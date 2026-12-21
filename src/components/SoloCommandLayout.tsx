@@ -40,6 +40,8 @@ import {
   type OnboardingSummary,
 } from '@/lib/onboarding-summary';
 import { computeGoalProgress } from '@/lib/goal';
+import type { CalendarEvent } from '@/lib/calendar';
+import { latestSession } from '@/lib/home-words';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import type {
@@ -53,6 +55,8 @@ interface Props {
   sections: CommandSectionNode[];
   leading?: ReactNode;
   afterHeader?: ReactNode;
+  /** The calendar's dates, or null when it was not read. */
+  reportDates?: CalendarEvent[] | null;
   /** A widget a link asked for: see CommandLayout. */
   asked?: AskedWidget;
 }
@@ -69,6 +73,7 @@ export function SoloCommandLayout({
   sections,
   leading,
   afterHeader,
+  reportDates = null,
   asked,
 }: Props) {
   const [holdings, setHoldings] = useState<PortfolioHolding[]>([]);
@@ -204,7 +209,7 @@ export function SoloCommandLayout({
     ['scores', <SimpleScores key="solo-scores" data={personalData} />],
     [
       'daily-brief',
-      <DailyBriefCard key="solo-brief" data={personalData} market={market} />,
+      <DailyBriefCard key="solo-brief" data={personalData} market={market} events={reportDates} quotes={quotes} reading={needsReading} />,
     ],
     ['market-story', <MarketStoryCard key="solo-story" />],
     [
@@ -214,6 +219,9 @@ export function SoloCommandLayout({
         signals={sourceData.signals}
         portfolio={holdings}
         watchlist={allWatchItems}
+        tickers={sourceData.tickers}
+        session={latestSession(sourceData)}
+        events={reportDates}
       />,
     ],
     [

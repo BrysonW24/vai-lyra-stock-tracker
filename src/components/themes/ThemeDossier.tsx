@@ -20,6 +20,7 @@ import {
   type ScoredCompany,
   type SupplyChainNode,
   type Theme,
+  type ThemeMaturity,
   type ThemeResearchPlace,
   capitalAmount,
   capitalEventSource,
@@ -41,6 +42,16 @@ interface ThemeDossierProps {
 }
 
 /** What a manager's filing shows they did - past tense, so it never reads as a step for the reader. */
+/** What each stage means. Home's themes card said these until it became one row; the stage is on this page's pill. */
+const THEME_STAGES: Record<ThemeMaturity, HelpTerm> = {
+  early: { term: 'Early', what: 'The theme is taking shape and evidence is still limited.' },
+  emerging: { term: 'Emerging', what: 'The first signs of adoption or investment are visible.' },
+  accelerating: { term: 'Accelerating', what: 'Evidence of adoption and investment is building.' },
+  crowded: { term: 'Crowded', what: 'Many investors already favour the theme, leaving it more exposed if sentiment turns.' },
+  'bubble-risk': { term: 'Bubble risk', what: 'Expectations may have run ahead of the evidence.' },
+  cooling: { term: 'Cooling', what: 'Interest and investment are slowing.' },
+};
+
 /** What each score means, one sentence each. On the theme list's head until its render left the "?" off; here they sit by the six readings. */
 const TERMS: HelpTerm[] = [
   { term: 'Confidence', what: 'How convincing the written case for a theme was, and the figure Highest score sorts the themes by.' },
@@ -51,6 +62,7 @@ const TERMS: HelpTerm[] = [
   { term: 'Crowding', what: 'How widely the same view was shared: Low at 40 or under, High at 70 or over, and Least crowded puts the lowest first.' },
   { term: 'News', what: 'How fast coverage of the theme was growing: Quiet at 40 or under, Rising at 70 or over.' },
   { term: 'Stage', what: 'Where the theme was in its development when the research was written.' },
+  ...Object.values(THEME_STAGES),
   { term: 'Bottlenecks', what: 'Inputs or suppliers that are hard to replace and could slow down the whole supply chain.' },
 ];
 

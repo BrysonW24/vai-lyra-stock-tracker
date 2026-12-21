@@ -151,6 +151,15 @@ const GOVERNMENT_ACTORS =
   /\bnasa\b|department of defense|\bdod\b|department of energy|\bdoe\b|\bdarpa\b|space development agency|space force|\bus army\b|\bus navy\b|air force|department of commerce|\bchips\b|\barpa\b|national reconnaissance|\bnro\b|arena|austender|grantconnect|government|ministry|defence/i;
 
 /**
+ * How many small companies have a government backer: one named in a dated event of the written research, or
+ * in a row checked against its source. The same rule as each company's own page (`backingFor`), so an
+ * example row is never counted.
+ */
+export function governmentBackedCount(events: CapitalEvent[] = CAPITAL_EVENTS): number {
+  return getSmallCapCompanies().filter((company) => backingFor(company.symbol, events).government).length;
+}
+
+/**
  * Build the backing profile for a symbol from every independent evidence source, so no backing
  * signal is left dangling:
  *   - government: a gov award naming the ticker, a smart-money row with a government backer, OR a
