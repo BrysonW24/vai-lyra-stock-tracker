@@ -89,7 +89,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
 /**
  * The scan list as the account-scan-list render draws it: the count first, then a search, a filter, and
  * rows. Nothing the old sortable table did is gone: every name is a row, the sort is one menu, and the
- * state of each name (scored daily or not, scanned, paused, not scanned) is on its row.
+ * state of each name (scored daily or on its page, scanned, paused, not scanned) is on its row.
  */
 function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: {
   solo: boolean;
@@ -110,7 +110,7 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
   const isIn = (ticker: TickerSetting) => (solo ? scored.has(ticker.symbol) : ticker.isActive && ticker.scanEnabled !== false);
   const inRows = rows.filter(isIn);
   const outside = rows.length - inRows.length;
-  const status = (ticker: TickerSetting) => (solo ? (scored.has(ticker.symbol) ? 'Daily' : 'Not scored') : !ticker.isActive ? 'Paused' : ticker.scanEnabled === false ? 'Not scanned' : 'Scanned');
+  const status = (ticker: TickerSetting) => (solo ? (scored.has(ticker.symbol) ? 'Daily' : 'On its page') : !ticker.isActive ? 'Paused' : ticker.scanEnabled === false ? 'Not scanned' : 'Scanned');
 
   // The sector is worth a place on a row, and in the sort menu, only once the list spans more than one.
   const manySectors = new Set(rows.map((ticker) => known(ticker.sector)).filter(Boolean)).size > 1;
@@ -125,7 +125,8 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
   }, [rows, view, needle, sortId, outside]);
   const visible = needle || openAll ? shown : shown.slice(0, FIRST);
 
-  const inWord = solo ? 'Scored' : 'Scanned';
+  // Solo scores every listed name: these every day for Radar, the rest on their own pages (and on Updates).
+  const inWord = solo ? 'Every day' : 'Scanned';
   // Solo scores the names it has daily prices for, so scoring none means they did not arrive.
   const notLoaded = solo && inRows.length === 0;
   const sortOptions = SORTS.filter((item) => manySectors || !item.value.startsWith('sector:'));
@@ -144,7 +145,7 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
           unit={(solo ? inRows.length : enabled) === 1 ? 'name' : 'names'}
         />
         {solo ? (
-          outside > 0 && inRows.length > 0 && <p className="mt-2 text-xs leading-5 text-ink-3" data-scan-summary>{`${outside} more listed, not scored`}</p>
+          outside > 0 && inRows.length > 0 && <p className="mt-2 text-xs leading-5 text-ink-3" data-scan-summary>{`${outside} more listed, scored on ${outside === 1 ? 'its own page' : 'their own pages'}`}</p>
         ) : (
           // The figure above says the count; this says only what it does not.
           (paused > 0 || unscanned > 0) && (
