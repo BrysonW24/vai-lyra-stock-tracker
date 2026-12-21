@@ -475,6 +475,15 @@ describe('private delivery', () => {
     expect(String(event.body)).toContain('Your names');
   });
 
+  it('never reads this week\'s whole-of-government contracts into the government spending lines', async () => {
+    const { io, tables } = setup();
+    const award = data().awards[0]!;
+    tables.gov_awards = [{ ...award, kind: 'new_contract', recipient: 'Mozzarella Makers', award_date: '2026-12-31' }];
+    io.now = () => morning;
+    expect(await sendEdition(io)).toBe('sent');
+    expect(io.send.mock.calls.map((args) => String(args[1])).join('\n')).not.toContain('Mozzarella');
+  });
+
   it('stops at a part that fails, keeping the claim', async () => {
     const { io } = setup();
     io.now = () => morning;

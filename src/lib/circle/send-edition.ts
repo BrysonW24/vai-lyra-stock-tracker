@@ -147,6 +147,8 @@ async function sources(io: IO, ms: number, slot: 'morning' | 'noon' | 'evening',
       client
         .from('gov_awards')
         .select('agency,recipient,tickers,award_date,amount_text,source_url')
+        // This week's whole-of-government contracts (kind new_contract) are not about the reader's names.
+        .neq('kind', 'new_contract')
         .order('award_date', { ascending: false })
         .limit(40),
     ),
