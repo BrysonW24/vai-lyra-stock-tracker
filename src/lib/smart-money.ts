@@ -28,9 +28,14 @@ export interface SmartMoneyItem {
   source: string;
   /** The headline's own link, when the item was read from a live feed. */
   url?: string;
+  /** The day someone opened `url` and checked this row against it. A row without it is an example. */
+  checkedOn?: string;
   /** The headline as the feed wrote it, when the item was read from a live feed: `catalyst` is a summary of it. */
   headline?: string;
 }
+
+/** True for a row nobody has checked against a source: it is never counted as backing. */
+export const isExampleRow = (row: SmartMoneyItem): boolean => SMART_MONEY_IS_SAMPLE && !row.checkedOn;
 
 /** True until the live Finnhub-news -> AI-extraction pipeline replaces the sample. */
 export const SMART_MONEY_IS_SAMPLE = true;

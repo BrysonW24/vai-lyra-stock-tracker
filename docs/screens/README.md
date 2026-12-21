@@ -1,4 +1,4 @@
-> **Purpose** Product screenshots and design previews | **Audience** Readers and contributors | **Status** Active | **Owner** Lyra | **Last updated** 2026-12-14
+> **Purpose** Product screenshots and design previews | **Audience** Readers and contributors | **Status** Active | **Owner** Lyra | **Last updated** 2026-12-21
 
 [Back to Lyra](../../README.md) · [Get started](../walkthroughs/README.md) · [Tools and views](#tools-and-views) · [Telegram](#telegram-updates) · [Design previews](#design-previews)
 
@@ -6,34 +6,54 @@
 
 ## Running apps
 
-These screenshots came from fresh mobile browser sessions at 390 x 844 on 14 December 2026. Both sites reported v0.310.0. No personal account was used. Figures can change with the session and the data source.
+Captured on 21 December 2026 in fresh mobile browser sessions at 390 × 844. Both [Solo](https://solo.lyra.vivacityai.com.au) and [Lyra](https://lyra.vivacityai.com.au) reported v0.635.0. These examples use no personal account. Tap any screen to enlarge it.
 
 ### Choose how to start
 
 <p align="center">
-  <a href="solo-welcome.png"><img src="solo-welcome.png" width="318" alt="Solo welcome page with Set up Lyra and Look around first"></a>
-  <a href="lyra-welcome.png"><img src="lyra-welcome.png" width="318" alt="Lyra welcome page with Create account, Try the read-only demo and Sign in"></a>
+  <a href="solo-welcome.png"><img src="solo-welcome.png" width="318" alt="Solo welcome screen with Set up Lyra and Look around first"></a>
+  <a href="lyra-welcome.png"><img src="lyra-welcome.png" width="318" alt="Lyra welcome screen with Create account, Look around first and Sign in"></a>
 </p>
 
-[**Solo**](https://solo.lyra.vivacityai.com.au) offers **Look around first**. [**Lyra**](https://lyra.vivacityai.com.au) offers **Try the read-only demo** and account access.
+Choose **Look around first** on either welcome screen. Solo saves changes in this browser. Lyra opens a read-only demo and offers an account if you want to save changes across devices.
+
+### From Home to the scan
+
+<p align="center">
+  <a href="lyra-home.png"><img src="lyra-home.png" width="318" alt="Lyra Home with the market strip, portfolio, watchlist and Setups turning up"></a>
+  <a href="lyra-discover.png"><img src="lyra-discover.png" width="318" alt="Explore menu with Discover expanded and Today’s scan at the top of the group"></a>
+</p>
+
+Finish the quick tour or tap **Skip**. Home shows a shortlist under **Setups turning up**. To reach the full scan, tap **Explore** in the bottom bar, expand **Discover** and choose **Today’s scan**.
 
 ### Compare the scans
 
 <p align="center">
-  <a href="solo-radar.png"><img src="solo-radar.png" width="318" alt="Solo Signal Radar showing the daily price source, filters and ranked list"></a>
-  <a href="lyra-radar.png"><img src="lyra-radar.png" width="318" alt="Read-only demo of Signal Radar showing the completed scan and daily price source"></a>
+  <a href="solo-radar.png"><img src="solo-radar.png" width="318" alt="Today’s scan in Solo with Microsoft at 95 and Adobe at 85, plus filters for strong and forming setups"></a>
+  <a href="lyra-radar.png"><img src="lyra-radar.png" width="318" alt="Today’s scan in the Lyra demo with 99 stocks, 17 strong setups and 39 forming"></a>
 </p>
 
-Solo uses its own daily list. The read-only demo shows the coverage of the account site's last completed scan. Check the source and time on each screen before comparing scores.
+In this snapshot, Solo scanned **9** stocks and Lyra’s demo scanned **99**. Choose **Strong** or **Forming** to narrow the list. Tap a score for the calculation or a ticker for the company page.
+
+### Where the points came from
+
+<p align="center">
+  <a href="solo-score.png"><img src="solo-score.png" width="318" alt="Microsoft’s 95-point breakdown in Solo, with 30 points for momentum and 10 of 15 for the long-term trend"></a>
+  <a href="lyra-msft.png"><img src="lyra-msft.png" width="318" alt="Microsoft in the Lyra demo with a one-month price chart, a daily gain of 2.9% and a recovery score of 95"></a>
+</p>
+
+Microsoft earned **95 out of 100**. It received full points for selling pressure, momentum, distance from its 60-day low and volume. Its long-term trend earned **10 of 15**. The **2.9%** beside the price is Microsoft’s one-day gain at the 18 December close. The chart covers a month.
+
+[How the recovery score works](../walkthroughs/05-understand-the-score.md)
 
 ### Watch a level or inspect a stock
 
 <p align="center">
-  <a href="solo-watch.png"><img src="solo-watch.png" width="318" alt="Empty Solo watchlist with a ticker field, optional price level and score threshold"></a>
-  <a href="lyra-ticker.png"><img src="lyra-ticker.png" width="318" alt="Nvidia in the read-only demo with the price, daily change, score and time of the price"></a>
+  <a href="solo-watch.png"><img src="solo-watch.png" width="318" alt="Empty Solo watchlist with fields for a ticker and price level, plus Add and More"></a>
+  <a href="lyra-ticker.png"><img src="lyra-ticker.png" width="318" alt="Nvidia in the Lyra demo with a daily gain of 2.5% and a score of 57, below the strong setup threshold of 75"></a>
 </p>
 
-The Solo watchlist starts empty on a new device. The ticker view in the read-only demo separates the price move from the recovery score.
+In Solo, open **Watchlist** to enter a ticker and a price level. In the Lyra demo, Nvidia gained **2.5%** at the 18 December close and scored **57**. The strong setup threshold is **75**.
 
 ## Telegram updates
 
