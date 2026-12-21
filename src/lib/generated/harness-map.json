@@ -722,7 +722,10 @@
         "src/lib/community-contract.ts",
         "src/lib/community-key.ts",
         "src/app/api/feedback/",
-        "src/app/api/community/"
+        "src/app/api/community/",
+        "scripts/feedback-digest.mjs",
+        "scripts/lib/feedback-digest.mjs",
+        ".github/workflows/feedback-digest.yml"
       ],
       "chains": [
         "feedback-loop"
@@ -857,6 +860,7 @@
         "src/lib/money-named.ts",
         "src/lib/gradient.ts",
         "src/lib/nav-prefs.ts",
+        "src/lib/nav-pages.ts",
         "src/lib/research-queue.ts",
         "src/lib/saved-price-since.ts",
         "src/lib/scan-freshness.ts",

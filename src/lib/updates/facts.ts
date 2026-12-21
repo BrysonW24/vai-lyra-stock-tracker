@@ -23,6 +23,7 @@
 import { createHash } from 'node:crypto';
 import { demoDashboardData } from '@/lib/demo-data';
 import { buildLiveSession, newYorkDay, type LiveSession } from '@/lib/live-signals';
+import { closeOn } from '@/lib/market-story/load';
 
 export interface SessionSignal {
   candle_time: string;
@@ -58,8 +59,14 @@ export interface SessionFacts {
  * `waiting`: names with a price whose newest close is still a session before this one, so their closes are still
  * coming in. Beside the facts, not in them: the writer's facts contract is unchanged. Solo pins no read while any
  * name is waiting (18 Dec).
+ *
+ * `early`: names on this session whose prices were read before its volume settled. When the price source does not
+ * answer, an old cached read stands in, so a rework from the final volume tries later while there is any.
  */
-export type SessionFactsResult = { ok: true; facts: SessionFacts; waiting?: string[] } | { ok: false; reason: 'no_prices' | 'thin'; covered: number; listed: number };
+export type SessionFactsResult = { ok: true; facts: SessionFacts; waiting?: string[]; early?: string[] } | { ok: false; reason: 'no_prices' | 'thin'; covered: number; listed: number };
+
+/** How long after a session's close its volume is taken as final. */
+export const SETTLE_MS = 11 * 3_600_000;
 
 /** Below this share of the listed names on one session, there is no read (mirrors the worker's coverage rule). */
 export const MIN_COVERAGE = 0.6;
@@ -125,7 +132,12 @@ export function assembleFacts(computed: Array<{ name: ListedName; live: LiveSess
     .sort((a, b) => (a.symbol < b.symbol ? -1 : 1));
   if (rows.length / listed < MIN_COVERAGE) return { ok: false, reason: 'thin', covered: rows.length, listed };
   const waiting = live.filter((item) => sessionOf(item.live) < session).map((item) => item.name.symbol).sort();
-  return { ok: true, facts: { session, listed, rows, hash: hashRows(rows), computedAt }, ...(waiting.length ? { waiting } : {}) };
+  const settled = closeOn(session).getTime() + SETTLE_MS;
+  const early = live
+    .filter((item) => sessionOf(item.live) === session && Date.parse(item.live.readAt ?? '') < settled)
+    .map((item) => item.name.symbol)
+    .sort();
+  return { ok: true, facts: { session, listed, rows, hash: hashRows(rows), computedAt }, ...(waiting.length ? { waiting } : {}), ...(early.length ? { early } : {}) };
 }
 
 /** Compute every listed name's last completed session, a bounded number at a time, inside one deadline. */
