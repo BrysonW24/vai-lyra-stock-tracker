@@ -125,7 +125,7 @@ describe('Evening briefing on Home', () => {
   });
 
   it('titles an item with its news and names the company once, without its exchange', () => {
-    const item = { headline: 'Nebius Group (Nasdaq: NBIS)', lead: 'Nebius signed a five-year supply deal.', ticker: 'NBIS', theme: 'cloud', sources: [] };
+    const item = { headline: 'Nebius Group (Nasdaq: NBIS)', lead: 'Nebius signed a five-year supply deal.', ticker: 'NBIS', theme: 'agi-infrastructure', desk: 'news', sources: [] };
     const plain = { ...item, headline: 'Cloud spending rises again', lead: '', ticker: '' };
     const briefing = { date: '2026-12-14', generatedAt: null, items: [item, plain, plain] } as unknown as Briefing;
     const { items, count } = briefingCard(briefing);
