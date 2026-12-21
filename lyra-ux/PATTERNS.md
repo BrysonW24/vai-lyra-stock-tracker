@@ -57,14 +57,16 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   to go back; on a laptop it opens in place under its row (`opened`). The types forbid `onOpen` and
   `opened` on one row, so a screen that does either by width chooses in code which one to pass (a
   width hook), not with a CSS breakpoint.
-- `Notice`: `Sentences` in a tinted box: information, caution or trouble.
+- `Notice`: `Sentences` in a tinted box: information, caution or trouble. A `link` to another site takes
+  `external`, which opens a new tab and shows the arrow out.
 - `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label. Its kinds are the
   renders' tags: `info` blue, `good` (.tag.ok), `caution` (.tag.amb, .warn, .gold) and `muted` (.tag.mut, the
   well in ink-2: Not met, Inactive, Sample).
 - `IconTile`: an icon in a soft tile, coloured by group.
 - `AppHeader`: the Lyra mark, search ticker, profile. Nothing else; settings live in Account.
-- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `GroupLabel`: a
-  day or section name above a card.
+- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `under` adds a quiet
+  action below the words, outside the row's link (feedback.html's "Remove from this list").
+  `GroupLabel`: a day or section name above a card.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
   The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
@@ -96,7 +98,8 @@ Controls and page furniture (`src/components/ScreenKitForms.tsx`):
   `kitChipOnClass`; the muted `Tag` stays a small status at 12px that offers no tap.
 - `OpeningRow` (in a `ul`): a row that opens to show one or two lines. `value` stands in for the chevron,
   muted at 14px (a holding's Dividends, "$0.80 a year").
-- `Sheet`: a panel from the bottom on a phone, centred on a wide screen.
+- `Sheet`: a panel from the bottom on a phone, centred on a wide screen. `wide="columns"` lets it reach
+  760px from a 768px screen up, for a body in two columns (feedback.html); lay the columns out with `md:`.
 - `ConfirmSheet`: asking before something is removed for good.
 
 **Removing something.** The row that starts it and both buttons are in ink, never red: red is kept
@@ -254,7 +257,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - `IssueCard` is the exact post before it goes to GitHub: pass the text the server will post. Words show
   as typed, stop at 240px and scroll inside. It makes no claim about how GitHub styles them.
 - `GitHubMark` goes wherever the kit takes an icon. It is never tinted: `IconTile` gives it a tile in
-  the text colour, whatever the group.
+  the text colour, whatever the group. It takes the colour of the words around it, so keep it out of a
+  coloured link or chip.
 - `TextArea` is `TextField` for more than one line: at least 96px, growing with the words to 240px.
 - A plain `TickerRow` (no second line) carries the line between rows on its `li`. Until 15 Dec it sat
   on the row's only child, where `last:` always matched, so Updates and Home lists drew no lines.
@@ -309,7 +313,7 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   telegram-connect.html's head (20px bold, icon centred, line 2px lower, X in ink-3). `preview` sits
   between the words and the button; for the drawn sample pass `MessagePreview` (the well, a white
   bubble, 14px words that keep the line breaks given, read as "Example message"). Leave out `action` for a card that
-  only says something ("Telegram is unavailable here").
+  only says something ("Telegram is unavailable here"), and `icon` where the preview is the picture.
 - `StatusCard` says what is on, in the two drawings the offer card has. By default it is home.html's
   "Telegram, connected": the icon at the top, a 16px title at 650, a 14px line, a line under the
   head, rows with their value ("On"), and Manage as the last row (16px at 600 and an arrow). `large`

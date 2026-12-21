@@ -74,6 +74,13 @@ describe('OfferCard', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('starts with its words when it is given no icon, with no empty space held for one', () => {
+    render(<OfferCard title="Tell us what to change" line="A feature, a change or a bug" />);
+    const head = screen.getByRole('region', { name: 'Tell us what to change' }).firstElementChild as HTMLElement;
+    expect(head.children).toHaveLength(1);
+    expect(head.textContent).toBe('Tell us what to changeA feature, a change or a bug');
+  });
+
   it('closes on a 44px X, and goes quiet where the screen already has its gradient', () => {
     const close = vi.fn();
     const run = vi.fn();
@@ -448,6 +455,17 @@ describe('the feedback pieces, as feedback.html draws them', () => {
     expect(github.className).toContain('bg-ink text-panel');
     expect(github.className).not.toContain('accent');
     expect(eye.className).toContain('bg-accent-tint');
+  });
+
+  it("draws GitHub's mark at 24px in the full steps and 20px in the short row, beside 20px icons", () => {
+    const drawn = (short: boolean) => {
+      const { container, unmount } = render(<FlowSteps short={short} label="How" steps={[{ icon: PenLine, title: 'Write it' }, { icon: GitHubMark, title: 'Post it' }]} />);
+      const sizes = [...container.querySelectorAll('svg')].map((icon) => icon.getAttribute('width'));
+      unmount();
+      return sizes;
+    };
+    expect(drawn(false)).toEqual(['20', '24']);
+    expect(drawn(true)).toEqual(['20', '20']);
   });
 
   it("names GitHub's mark only where no words beside it do", () => {
