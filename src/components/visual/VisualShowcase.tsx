@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, Briefcase, Compass, GraduationCap, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
 import { openLauncher } from '@/lib/launcher-events';
 import { Action, AlertBell, AlertsLine, AppHeader, CompareTable, EmptyState, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, ListCard, Notice, PlainRow, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
-import { ChoiceList, Chips, ConfirmSheet, LessonAnswers, OpeningRow, PageHeader, Segmented, SelectField, StaticChips, StepHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { ChoiceList, Chips, ConfirmSheet, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, StaticChips, StepHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
 import { AnswerCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { TelegramLogo } from '@/components/TelegramLogo';
@@ -36,6 +36,7 @@ export function VisualShowcase() {
   const [sortBy, setSortBy] = useState('score');
   const [level, setLevel] = useState('new');
   const [answer, setAnswer] = useState<string | null>(null);
+  const [kept, setKept] = useState(false);
   const sizes = [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }];
   useEffect(() => {
     const root = document.documentElement;
@@ -101,6 +102,10 @@ export function VisualShowcase() {
           { name: 'Example lesson', done: true }, { name: 'Example lesson', done: true }, { name: 'Example lesson', done: false },
           { name: 'Example lesson', done: false }, { name: 'Example lesson', done: false },
         ]} />
+        <LessonJourney track="Example six-lesson track" lessons={[
+          { name: 'Example lesson', done: true }, { name: 'Example lesson', done: true }, { name: 'Example longer lesson', done: false },
+          { name: 'Example lesson', done: false }, { name: 'Example lesson', done: false }, { name: 'Example lesson', done: false },
+        ]} />
         <ListCard title="Tracks"><ul>
           <PlainRow name="Example track" second="2 of 5 lessons" icon={GraduationCap} group="learn" progress={0.4} chevron />
           <PlainRow name="Example track" second="6 of 6 lessons" icon={Compass} group="learn" progress={1} tag={{ label: 'Done', kind: 'good' }} />
@@ -115,6 +120,7 @@ export function VisualShowcase() {
         </ul></ListCard>
       </div>)}
       {frame('Pages outside the app: the bar and Back', <div className="grid gap-3"><BrandBar /><PageHeader title="Example page" sub="Example line" backFallback="/welcome" /></div>)}
+      {frame('A quiet toggle, link chips and the tall row', <div className="grid gap-3"><div className="flex flex-wrap gap-2"><Action quiet pressed={kept} onClick={() => setKept((k) => !k)}>Example: keep for research</Action><Action quiet>Example quiet</Action></div><LinkChips label="Example names" items={[{ label: 'AMD', href: '/tickers/AMD' }, { label: 'CRM', href: '/tickers/CRM' }, { label: 'ADBE', href: '/tickers/ADBE' }]} /><ListCard label="Example rows"><PlainRow tall name="Example row" second="Example second line" tag={{ label: 'Not met', kind: 'muted' }} /><PlainRow name="Example dense row" second="Example second line" /></ListCard></div>)}
       {frame('Learn progress: this week', <WeekDots days={[
         { day: 'Monday', learned: true }, { day: 'Tuesday', learned: false }, { day: 'Wednesday', learned: true },
         { day: 'Thursday', learned: true, today: true }, { day: 'Friday', learned: false }, { day: 'Saturday', learned: false }, { day: 'Sunday', learned: false },

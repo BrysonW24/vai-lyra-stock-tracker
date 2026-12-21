@@ -48,6 +48,18 @@ describe('slugId', () => {
     // Deterministic - same inputs, same id (dedupe key).
     expect(slugId('Goldman elevates NVDA to conviction buy', 'Bloomberg')).toBe(id);
   });
+
+  it('gives two stories from one source that open with the same words their own ids, still short', () => {
+    // Past the old 80-character cut, these two differed only in their last word, so the second row opened the first story.
+    const opening = 'Chip maker beats on data centre demand as hyperscalers lift spending again, and the shares';
+    const rise = slugId(`${opening} rise`, 'Yahoo');
+    const fall = slugId(`${opening} fall`, 'Yahoo');
+    expect(rise).not.toBe(fall);
+    for (const id of [rise, fall]) {
+      expect(id).toMatch(/^live-[a-z0-9-]+$/);
+      expect(id.length).toBeLessThanOrEqual(85);
+    }
+  });
 });
 
 describe('endCutSummary', () => {

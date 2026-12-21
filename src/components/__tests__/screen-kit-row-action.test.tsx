@@ -37,6 +37,16 @@ describe('PlainRow onClick, a row that runs something', () => {
     expect(row.className).not.toContain('min-h-[52px]');
   });
 
+  it('is the 52px tall row with a 16px name when tall, still a button', () => {
+    const run = vi.fn();
+    render(<ul><PlainRow name="Example: ask about this" tall chevron onClick={run} /></ul>);
+    const row = screen.getByRole('button', { name: 'Example: ask about this' });
+    expect(row.className.split(/\s+/)).toContain('min-h-[52px]');
+    expect(screen.getByText('Example: ask about this').className).toContain('text-[16px]');
+    fireEvent.click(row);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves a row with an address a link, and a row with neither plain', () => {
     render(
       <ul>

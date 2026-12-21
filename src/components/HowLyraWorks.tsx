@@ -4,9 +4,10 @@ import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { HOW_IT_WORKS_ANCHOR } from '@/lib/how-it-works-links';
 import { SCORE_BANDS_SENTENCE, STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
+import { MAX_PORTFOLIO_HEAT_PCT } from '@/lib/edge/trade-plan';
 import { Action, ICON, IconTile, kitLabelClass, Tag } from '@/components/ScreenKit';
 import { HowItWorksHashOpener } from '@/components/HowItWorksHashOpener';
-import { Briefcase, ChevronDown, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target, type LucideIcon } from 'lucide-react';
+import { Briefcase, Calculator, ChevronDown, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target, type LucideIcon } from 'lucide-react';
 
 /**
  * In-app "How Lyra works", as account-how-it-works.html draws it: the one rule as the headline, then
@@ -14,7 +15,7 @@ import { Briefcase, ChevronDown, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCh
  * arrival. Each section keeps its full text one tap further, under "More detail", so nothing the
  * page said before is gone. The numbers mirror the code and the root doc HOW-LYRA-WORKS.md; when a
  * weight changes, change both. No AI, no live data. The rows are native disclosures; one small client
- * piece opens the row a link points at (#pipeline, #score, #watchlist-portfolio), since Safari may not.
+ * piece opens the row a link points at (#pipeline, #score, #watchlist-portfolio, #plan), since Safari may not.
  */
 
 const SCOUT_FEEDS = scoutSources.filter((source) => source.kind === 'rss').length;
@@ -329,6 +330,23 @@ export function HowLyraWorks() {
           <p>Solo sends no alerts.</p>
           <p>On Solo, scores are recomputed from daily prices.</p>
           <p>{SOLO_NOT_SCORED_NOTE}</p>
+        </Section>
+
+        <Section id={HOW_IT_WORKS_ANCHOR.plan} icon={Calculator} title="Plan a trade" second="Sizing from your own numbers">
+          <p>Stop is the price below your entry where the plan ends at a loss.</p>
+          <p>Target is the price above it where the plan ends at a gain.</p>
+          <p>Both are optional.</p>
+          <p>Account size is your whole account: your cash and what you already hold.</p>
+          <p>At risk if the stop is hit is the share of the account you would lose.</p>
+          <p>Most in one name is the most of the account one position may take.</p>
+          <p>With a $10,000 account and 1% at risk, the risk budget is $100 before costs.</p>
+          <p>The plan only spends cash, the account less what you hold, so the book is never more than 100% invested.</p>
+          <p>Invested across your book is what you hold plus this plan, as a share of the account.</p>
+          <p>Over {MAX_PORTFOLIO_HEAT_PCT}%, the plan says so.</p>
+          <p>With no cash saved, the plan uses an example amount and counts only this plan.</p>
+          <p>The size is an example from your numbers.</p>
+          <p>Copying it never places an order.</p>
+          <p>Costs and the price you actually get can differ.</p>
         </Section>
 
         <Section
