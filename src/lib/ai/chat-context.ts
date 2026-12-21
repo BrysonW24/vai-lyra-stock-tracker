@@ -12,7 +12,7 @@ import type { EconomyRead } from '@/lib/economy/types';
 import type { CalendarDataset } from '@/lib/calendar-live';
 import type { IpoDataset } from '@/lib/ipos-live';
 import { tradingCurrency } from '@/lib/fx';
-import type { DashboardData } from '@/types/scanner';
+import type { DashboardData, SignalRow } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { SAMPLE_MACRO_LINE, catalystListLines, scanBasisLine, screenLine } from '@/lib/ai/scan-basis';
 import { dataSourceWords } from '@/lib/data-source-words';
@@ -27,6 +27,7 @@ import { THEME_COMPANIES, getTheme, getNodesForTheme, quarterEnded, fundStatusWo
 import { buildEmergenceShortlist, LIFECYCLE_LABEL, REAL_BACKING_ONLY } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
 import { buildSignalIntelligence, topConvergence, type SignalConvergence } from '@/lib/signal-intelligence';
+import { buildScoreBreakdown } from '@/lib/score-breakdown';
 import { byScoreDesc, isKnown, knownScores, scorePhrase, scoreText } from '@/lib/score-words';
 import { currencyLabel, currencyWord } from '@/lib/money-named';
 // Listings are not read here: the bundled IPO file is a sample, and a hand-typed price must never reach the AI as "now".
@@ -123,11 +124,12 @@ export function convergenceLine(c: Pick<SignalConvergence, 'entity' | 'name' | '
       return `- ${who}: ${known ? `the last read I have is from ${plainDay(c.latestDate)}, which is older than ${CONVERGENCE_FRESH_DAYS} days` : 'the date of the last read is not known'}; there is no current conviction score. Do not quote one.`;
     }
   }
-  return `- ${who}: conviction ${c.convergenceScore}/100 from ${c.kinds.length} independent signals [${c.kinds.join(', ')}]${c.latestDate ? `, latest ${c.latestDate}` : ''}.`;
+  return `- ${who}: conviction ${c.convergenceScore}/100 (this is not its score) from ${c.kinds.length} independent signals [${c.kinds.join(', ')}]${c.latestDate ? `, latest ${c.latestDate}` : ''}.`;
 }
 
 export function buildConvergenceGrounding(momentumBySymbol: Record<string, number> = {}, nowMs: number = Date.now(), fundMoves: StoredFundMove[] = [], fundStatus: FundFilingsStatus = 'read'): string {
-  const intel = buildSignalIntelligence(momentumBySymbol, nowMs, fundMoves);
+  // Real backing only, as the shortlist above: an example award must not lift a figure quoted as a reading.
+  const intel = buildSignalIntelligence(momentumBySymbol, nowMs, fundMoves, REAL_BACKING_ONLY);
   // A sample or seed convergence is never a reading: only names with a live signal behind them are quoted.
   const top = topConvergence(intel, 6, 2).filter((c) => c.freshness === 'live');
   if (top.length === 0) return '';
@@ -340,6 +342,25 @@ function soloMarketLines(close: CloseSetups | null): string[] {
   ];
 }
 
+const signalLine = (s: SignalRow) =>
+  `- ${s.symbol}: ${scorePhrase(s.score, s.scoreDelta)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${formatVolumeRatio(s.volumeRatio)}, ${plainStatus(s.status)}`;
+
+/**
+ * The scan row of each name the question is about. TOP SIGNALS is only the eight highest, so any other scanned
+ * name reached the model with no score at all, and it gave another figure about that name as its score.
+ */
+function askedNameLines(signals: SignalRow[], asked: string[]): string[] {
+  const rows = asked.flatMap((symbol) => signals.find((s) => s.symbol === symbol) ?? []);
+  if (rows.length === 0) return [];
+  return [
+    "NAMES ASKED ABOUT (this score is the one on the name's own page and on the card under your answer; no other figure out of 100 is its score):",
+    ...rows.map((s) => {
+      const parts = buildScoreBreakdown(s.scoreBreakdown).filter((part) => part.value !== null);
+      return `${signalLine(s)}${isKnown(s.score) && parts.length ? `. Points: ${parts.map((part) => `${part.label} ${part.value} of ${part.max}`).join(', ')}` : ''}`;
+    }),
+  ];
+}
+
 export function buildGrounding(
   data: DashboardData,
   now: Date,
@@ -357,6 +378,7 @@ export function buildGrounding(
     calendarRead = null,
     economyRead = null,
     deviceNames = [],
+    asked = [],
   }: {
     cardOwnsBook?: boolean;
     screen?: string | null;
@@ -373,6 +395,8 @@ export function buildGrounding(
     economyRead?: EconomyRead | null;
     /** A no-account reader's own held and watched names, from the device book they sent with the question. */
     deviceNames?: string[];
+    /** The scanned names the question is about (askedNames), each given with its own scan row. */
+    asked?: string[];
     /** Positions from stored SEC filings. Without them the grounding makes no claim about fund backing. */
     fundMoves?: StoredFundMove[];
     /** Whether those filings could be read: 'failed' and 'not-connected' mean fund backing is unknown, not absent. */
@@ -453,8 +477,9 @@ export function buildGrounding(
   );
   lines.push('TOP SIGNALS:');
   for (const s of topSignals) {
-    lines.push(`- ${s.symbol}: ${scorePhrase(s.score, s.scoreDelta)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${formatVolumeRatio(s.volumeRatio)}, ${plainStatus(s.status)}`);
+    lines.push(signalLine(s));
   }
+  lines.push(...askedNameLines(data.signals, asked));
 
   // Every name the engine calls a strong setup - the same list and count the Updates page shows. The
   // prime list below is a stricter subset; "which names are strong" is answered from THIS list.

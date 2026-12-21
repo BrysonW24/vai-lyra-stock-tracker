@@ -17,10 +17,12 @@ describe('a sample or old convergence is never quoted as a reading (row 541)', (
     const lines = text.split('\n').filter((l) => l.includes('conviction'));
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) expect(line).not.toMatch(/latest 2026-06-\d\d/);
-    const nvda = lines.find((l) => l.startsWith('- NVDA'));
-    expect(nvda).toContain('the last read I have is from 10 June 2026');
-    expect(nvda).toContain('older than 45 days');
-    expect(nvda).not.toMatch(/\d+\/100/);
+    // Centrus's dated signal is from the written research. NVIDIA's was an example award, which no longer counts.
+    const leu = lines.find((l) => l.startsWith('- LEU'));
+    expect(leu).toContain('the last read I have is from 14 May 2026');
+    expect(leu).toContain('older than 45 days');
+    expect(leu).not.toMatch(/\d+\/100/);
+    expect(text).not.toContain('10 June 2026');
     expect(text).not.toContain('53/100');
   });
 

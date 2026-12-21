@@ -24,6 +24,7 @@ import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
 import { getMarketContextLive } from '@/lib/market-context-live';
+import { askedNames } from '@/lib/ai/asked-names';
 import {
   buildGrounding,
   buildSoloDeviceGrounding,
@@ -481,6 +482,8 @@ export async function POST(request: NextRequest) {
     // Dated events come only from the stored calendar; a failed read is said, and an empty one is never "nothing is coming".
     // On an economy page, that page's ABS and RBA figures too; a slow or failed read is said there as "did not load".
     const [ipoRead, calendarRead, economyRead] = await Promise.all([readIposForAi(), readCalendarForAi(), readEconomyForAi(screen)]);
+    // This question and the one before it, so "and what would lift it?" keeps its name.
+    const lately = screenedTurns.filter((turn) => turn.role === 'user').slice(-2).map((turn) => turn.content).join('\n');
     const completion = await askModel(
       CHAT_ANSWER,
       {
@@ -488,7 +491,7 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, economyRead, deviceNames: deviceBookNames(soloContext) }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, economyRead, deviceNames: deviceBookNames(soloContext), asked: askedNames(data.signals, lately, screen) }),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,
