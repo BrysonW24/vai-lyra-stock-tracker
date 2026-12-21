@@ -23,6 +23,10 @@ export const ASX_MARKET_HOLIDAYS: ReadonlySet<string> = new Set([
   '2027-01-01', '2027-01-26', '2027-03-26', '2027-03-29', '2027-06-14', '2027-12-27', '2027-12-28',
 ]);
 
+/** The last day each list is known for. Past it a holiday would count as a trading day. */
+export const US_MARKET_CALENDAR_END = '2028-12-31';
+export const ASX_MARKET_CALENDAR_END = '2027-12-31';
+
 export type Exchange = 'US' | 'ASX';
 
 /** The exchange a ticker trades on: .AX is the ASX, anything else is read as a US listing. */

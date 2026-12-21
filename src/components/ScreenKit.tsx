@@ -884,8 +884,9 @@ export function GroupLabel({ children, id }: { children: string; id?: string }) 
  * A headline in a list, as ticker.html draws its news: up to two lines at 16px, its source and age
  * small below, and a chevron when it opens the story. The line under a row sits on the row itself.
  * `icon` puts a 36px tile before the headline in place of a logo, as explore-intelligence.html draws a story.
+ * `tag` sits before the arrow, as explore-filings.html ends a filing with its form ("10-K").
  */
-export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', external = false }: { title: string; meta?: ReactNode; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean }) {
+export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', external = false, tag }: { title: string; meta?: ReactNode; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind } }) {
   const inside = (
     <>
       {icon ? <IconTile icon={icon} group={group} row /> : symbol ? <TickerLogo symbol={symbol} size={36} drawn /> : null}
@@ -893,6 +894,11 @@ export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', e
         <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{title}</span>
         {meta ? <span className="block truncate text-xs text-ink-3">{meta}</span> : null}
       </span>
+      {tag ? (
+        <span className="shrink-0 whitespace-nowrap">
+          <Tag kind={tag.kind}>{tag.label}</Tag>
+        </span>
+      ) : null}
       {href ? (external ? <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />) : null}
     </>
   );

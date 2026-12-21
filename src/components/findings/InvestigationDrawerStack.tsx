@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Globe, Landmark, Newspaper, ScrollText, TrendingUp, type LucideIcon } from 'lucide-react';
 import { OpeningRow } from '@/components/ScreenKitForms';
-import { Action } from '@/components/ScreenKit';
-import { StateTag } from './FindingCard';
+import { Action, ICON, IconTile, ListCard, PlainRow, type TileGroup } from '@/components/ScreenKit';
+import { aboutWords } from './FindingCard';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { containFocus, registerDialog } from '@/lib/focus-trap';
-import { STATE_WORD, type DrawerStackItem, type Finding, type FindingState } from '@/lib/findings/types';
+import { STATE_WORD, type DrawerStackItem, type EvidenceSourceType, type Finding, type FindingState } from '@/lib/findings/types';
 import { loadAi } from '@/lib/account';
 import { buildAllowedMetrics, buildDefaultGenUIView, type GenUIView } from '@/lib/findings/genui';
 
@@ -85,7 +85,8 @@ export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClo
   const top = stack[stack.length - 1];
 
   return (
-    <div className="fixed inset-0 z-50 flex">
+    // !m-0: a spaced column around the drawer (space-y) would give it a top margin, and the page would show above its head.
+    <div className="fixed inset-0 z-50 !m-0 flex">
       <div className="flex-1 bg-black/50 backdrop-blur-sm" onClick={onClose} aria-hidden />
       <aside
         ref={asideRef}
@@ -95,28 +96,38 @@ export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClo
         className="flex h-full w-full max-w-xl flex-col border-l border-line bg-ground shadow-2xl md:w-[34rem]"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)', paddingRight: 'env(safe-area-inset-right)' }}
       >
-        {/* breadcrumb + controls */}
-        <div
-          className="flex items-center gap-2 border-b border-line px-3 py-2"
-          style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}
-        >
-          {stack.length > 1 && (
-            <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-0.5 rounded-cell px-2 text-xs text-ink-2 hover:text-ink">
-              <ChevronLeft aria-hidden size={16} /> Back
+        {/* An opened finding heads as explore-findings.html draws it: back to the list, what was found and the
+            name it is about. A layer deeper keeps the breadcrumb, with Back one layer and Close. */}
+        {stack.length === 1 && top.type === 'finding' ? (
+          <div className="flex items-center gap-2 border-b border-line px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+            <button ref={closeBtnRef} type="button" onClick={onClose} aria-label="Back" className="grid h-11 w-11 shrink-0 place-items-center text-ink-2 hover:text-ink">
+              <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
             </button>
-          )}
-          <nav className="min-w-0 flex-1 truncate text-xs text-ink-3">
-            {stack.map((item, i) => (
-              <span key={`${item.type}:${item.id}:${i}`}>
-                {i > 0 && <span className="px-1 text-line-hair">/</span>}
-                <span className={i === stack.length - 1 ? 'text-ink-2' : ''}>{item.title || item.id}</span>
-              </span>
-            ))}
-          </nav>
-          <button ref={closeBtnRef} type="button" onClick={onClose} className="inline-flex min-h-11 items-center rounded-cell px-2 text-xs text-ink-2 hover:text-ink">
-            Close
-          </button>
-        </div>
+            <div className="min-w-0">
+              <h2 className="break-words text-title font-bold leading-tight tracking-[-0.01em] text-ink">{finding.title}</h2>
+              {aboutWords(finding) ? <p className="break-words text-sm text-ink-3">{aboutWords(finding)}</p> : null}
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 border-b border-line px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+            {stack.length > 1 && (
+              <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-0.5 rounded-cell px-2 text-xs text-ink-2 hover:text-ink">
+                <ChevronLeft aria-hidden size={16} /> Back
+              </button>
+            )}
+            <nav className="min-w-0 flex-1 truncate text-xs text-ink-3">
+              {stack.map((item, i) => (
+                <span key={`${item.type}:${item.id}:${i}`}>
+                  {i > 0 && <span className="px-1 text-line-hair">/</span>}
+                  <span className={i === stack.length - 1 ? 'text-ink-2' : ''}>{item.title || item.id}</span>
+                </span>
+              ))}
+            </nav>
+            <button ref={closeBtnRef} type="button" onClick={onClose} className="inline-flex min-h-11 items-center rounded-cell px-2 text-xs text-ink-2 hover:text-ink">
+              Close
+            </button>
+          </div>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           {example && <DataLabel kind="example" phrase="A made-up example, not a finding for you." />}
@@ -145,10 +156,22 @@ function shortDay(iso: string): string {
   return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'Australia/Sydney' });
 }
 
+/** Each kind of evidence as a tile, as explore-findings.html draws them: a record in Research's colour, a reading of the market in Discover's. */
+const EVIDENCE_TILE: Record<EvidenceSourceType, { icon: LucideIcon; group: TileGroup }> = {
+  government_contract: { icon: ScrollText, group: 'research' },
+  filing: { icon: ScrollText, group: 'research' },
+  patent: { icon: ScrollText, group: 'research' },
+  news: { icon: Newspaper, group: 'research' },
+  scanner_signal: { icon: TrendingUp, group: 'discover' },
+  theme_score: { icon: Globe, group: 'discover' },
+  investor_holding: { icon: Landmark, group: 'discover' },
+};
+
 /**
- * An opened finding, top to bottom as the mockup draws it: its status, the score, why it surfaced,
- * the evidence (each opens its own layer), what could be wrong (the finding's own risks, never words
- * the page writes), then the timeline and the actions one row away, and the links out.
+ * An opened finding, top to bottom as explore-findings.html draws it: its status and score, the evidence
+ * (each opens its own layer), what could be wrong (the finding's own risks, each opening its layer), the
+ * connections map and Open. The summary, why it surfaced, the six-part score, the timeline and the actions
+ * wait one tap deeper, a closed row each.
  */
 function FindingBody({
   finding,
@@ -169,111 +192,117 @@ function FindingBody({
 
   return (
     <div className="space-y-[16px]">
-      <div>
-        <h2 className="break-words text-title font-semibold text-ink-title">{finding.title}</h2>
-        {finding.symbol && <p className="mt-0.5 font-mono text-xs font-semibold text-ink-2">{finding.symbol}</p>}
-        <p className="mt-1 text-sub leading-relaxed text-ink-2">{finding.summary}</p>
-      </div>
-
-      <Section title="Status">
-        <div className="flex flex-wrap items-center gap-2 text-sub text-ink-2">
-          {!example && <span>Found {shortDay(finding.createdAt)}</span>}
-          <StateTag state={finding.state} />
-        </div>
-      </Section>
-
-      <Section title="Scores">
-        <div className="grid grid-cols-3 gap-1.5">
-          {([['Total', s.total], ['Government', s.government], ['Technical', s.technical], ['Volume', s.volume], ['Theme fit', s.themeFit], ['Risk penalty', s.riskPenalty]] as [string, number | undefined][])
-            .filter(([, v]) => typeof v === 'number')
-            .map(([label, v]) => (
-              <div key={label} className="rounded-cell bg-well p-1.5">
-                <p className="text-xs text-ink-3">{label}</p>
-                <p className="numeric font-mono text-sm font-semibold tabular-nums text-ink">{label === 'Total' && v === 0 ? 'NR' : v}</p>
-              </div>
-            ))}
-        </div>
-      </Section>
-
-      {finding.whySurfaced.length > 0 && (
-        <Section title="Why surfaced">
-          <ol className="space-y-1">
-            {finding.whySurfaced.map((w, i) => (
-              <li key={i} className="text-sub leading-relaxed text-ink-2">
-                <span className="text-blue-focus">{i + 1}.</span> {w}
-              </li>
-            ))}
-          </ol>
-        </Section>
-      )}
+      {/* An example's day is made up, so only a reader's own finding says when it was found. */}
+      <ListCard label="Status and score">
+        <PlainRow
+          name="Status"
+          second={example ? undefined : `Found ${shortDay(finding.createdAt)}`}
+          tag={{ label: STATE_WORD[finding.state], kind: finding.state === 'Review risk' ? 'caution' : 'info' }}
+        />
+        <PlainRow name="Score" value={s.total === 0 ? 'NR' : String(s.total)} />
+      </ListCard>
 
       {finding.evidence.length > 0 && (
-        <Section title="Evidence">
-          <ul className="divide-y divide-line">
-            {finding.evidence.map((ev) => (
-              <li key={ev.id}>
+        <ListCard title="Evidence">
+          {finding.evidence.map((ev) => {
+            const tile = EVIDENCE_TILE[ev.sourceType] ?? EVIDENCE_TILE.filing;
+            return (
+              <li key={ev.id} className="border-b border-line last:border-b-0">
                 <button
                   type="button"
                   onClick={() => onPush({ type: 'evidence', id: ev.id, title: ev.sourceName })}
-                  className="flex min-h-11 w-full items-start gap-2 py-2 text-left"
+                  className="flex min-h-[52px] w-full items-center gap-3 py-1.5 text-left"
                 >
+                  <IconTile icon={tile.icon} group={tile.group} row />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sub text-ink">{ev.summary}</span>
-                    <span className="block text-xs text-ink-3">{ev.sourceName} · {ev.eventDate} · {ev.freshness} · <span className={confidenceTone[ev.confidence]}>{ev.confidence} confidence</span></span>
+                    <span className="block break-words text-[16px] font-semibold leading-6 text-ink">{ev.summary}</span>
+                    <span className="mt-0.5 block break-words text-xs text-ink-3">{ev.sourceName} · {shortDay(ev.eventDate)}</span>
                   </span>
-                  <ChevronRight aria-hidden size={16} className="mt-0.5 shrink-0 text-ink-3" />
+                  <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
                 </button>
               </li>
-            ))}
-          </ul>
-        </Section>
+            );
+          })}
+        </ListCard>
       )}
 
       {finding.risks.length > 0 && (
-        <Section title="What could be wrong">
-          <ul className="divide-y divide-line">
-            {finding.risks.map((r) => (
-              <li key={r.id}>
-                <button
-                  type="button"
-                  onClick={() => onPush({ type: 'risk', id: r.id, title: r.label })}
-                  className="flex min-h-11 w-full items-start gap-2 py-2 text-left"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sub font-semibold text-ink">{r.label}</span>
-                    <span className="block text-xs leading-relaxed text-ink-3">{r.detail}</span>
-                  </span>
-                  <span className={`shrink-0 text-xs ${r.severity === 'high' ? 'text-negative' : r.severity === 'medium' ? 'text-accent' : 'text-ink-3'}`}>{r.severity}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Section>
+        <ListCard title="What could be wrong">
+          {finding.risks.map((r) => (
+            <li key={r.id} className="border-b border-line last:border-b-0">
+              <button
+                type="button"
+                onClick={() => onPush({ type: 'risk', id: r.id, title: r.label })}
+                className="flex min-h-11 w-full items-center gap-3 py-1.5 text-left"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-sm font-semibold text-ink">{r.label}</span>
+                  <span className="mt-0.5 block break-words text-xs text-ink-3">{r.detail}</span>
+                </span>
+                <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+              </button>
+            </li>
+          ))}
+        </ListCard>
       )}
 
-      <button
-        type="button"
-        onClick={() => onPush({ type: 'genui', id: finding.id, title: 'Generated view' })}
-        className="flex min-h-11 w-full flex-col items-start justify-center rounded-cell border border-line-strong bg-blue-tint/50 px-3 py-2 text-left transition hover:border-blue-deep/60"
-      >
-        <span className="text-sub text-blue-info">Want to see what this looks like? Generate a view</span>
-        <span className="text-xs text-ink-3">AI composes, Lyra owns the numbers</span>
-      </button>
+      <div className="space-y-2">
+        {mapLink && (
+          <Action quiet wide href="/graph">
+            See it on the connections map
+          </Action>
+        )}
+        {/* An example's ticker is made up, so there is no page to open. */}
+        {finding.symbol && !example && (
+          <Action wide href={`/tickers/${finding.symbol}`}>
+            Open {finding.symbol}
+          </Action>
+        )}
+      </div>
 
-      <ul className="border-t border-line">
-        {finding.timeline.length > 0 && (
+      {/* Not in the render: the rest of what Lyra holds about the finding, one tap deeper. */}
+      <ListCard label="More about this finding">
+        {finding.summary ? (
+          <OpeningRow name="In short">
+            <p className="text-sub leading-relaxed text-ink-2">{finding.summary}</p>
+          </OpeningRow>
+        ) : null}
+        {finding.whySurfaced.length > 0 ? (
+          <OpeningRow name="Why it surfaced">
+            <ol className="space-y-1">
+              {finding.whySurfaced.map((w, i) => (
+                <li key={i} className="text-sub leading-relaxed text-ink-2">
+                  <span className="text-blue-focus">{i + 1}.</span> {w}
+                </li>
+              ))}
+            </ol>
+          </OpeningRow>
+        ) : null}
+        <OpeningRow name="The scores">
+          <div className="grid grid-cols-3 gap-1.5">
+            {([['Total', s.total], ['Government', s.government], ['Technical', s.technical], ['Volume', s.volume], ['Theme fit', s.themeFit], ['Risk penalty', s.riskPenalty]] as [string, number | undefined][])
+              .filter(([, v]) => typeof v === 'number')
+              .map(([label, v]) => (
+                <div key={label} className="rounded-cell bg-well p-1.5">
+                  <p className="text-xs text-ink-3">{label}</p>
+                  <p className="numeric font-mono text-sm font-semibold tabular-nums text-ink">{label === 'Total' && v === 0 ? 'NR' : v}</p>
+                </div>
+              ))}
+          </div>
+        </OpeningRow>
+        {finding.timeline.length > 0 ? (
           <OpeningRow name="Timeline" second={`${finding.timeline.length} ${finding.timeline.length === 1 ? 'event' : 'events'}`}>
             <ol className="space-y-2 border-l border-line pl-3">
               {finding.timeline.map((t, i) => (
                 <li key={i} className="relative">
                   <span className="absolute -left-[15px] top-1 h-1.5 w-1.5 rounded-full bg-blue-focus" />
-                  <p className="text-xs text-ink-3">{t.date}</p>
+                  <p className="text-xs text-ink-3">{shortDay(t.date)}</p>
                   <p className={`text-sub ${t.stateChange ? 'text-positive' : 'text-ink-2'}`}>{t.label}</p>
                 </li>
               ))}
             </ol>
           </OpeningRow>
-        )}
+        ) : null}
         <OpeningRow name="Actions" second={enableLifecycle ? 'Set its status, or research it further' : 'Research it further'}>
           <div className="space-y-3">
             {enableLifecycle && <LifecycleControls finding={finding} onChange={onLifecycleChange} />}
@@ -293,23 +322,15 @@ function FindingBody({
                 )}
               </div>
             </div>
+            <div>
+              <Action quiet wide onClick={() => onPush({ type: 'genui', id: finding.id, title: 'Generated view' })}>
+                Generate a view
+              </Action>
+              <p className="mt-1 text-xs text-ink-3">AI composes, Lyra owns the numbers</p>
+            </div>
           </div>
         </OpeningRow>
-      </ul>
-
-      <div className="space-y-2">
-        {mapLink && (
-          <Action quiet wide href="/graph">
-            See it on the connections map
-          </Action>
-        )}
-        {/* An example's ticker is made up, so there is no page to open. */}
-        {finding.symbol && !example && (
-          <Action wide href={`/tickers/${finding.symbol}`}>
-            Open {finding.symbol}
-          </Action>
-        )}
-      </div>
+      </ListCard>
     </div>
   );
 }
