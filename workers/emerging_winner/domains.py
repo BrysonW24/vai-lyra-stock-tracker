@@ -247,7 +247,7 @@ def domain_theme(f: dict) -> DomainResult:
     ctx = _ctx(f, "theme_context")
     if not ctx:
         return DomainResult("theme", "Theme strength", None, "unavailable",
-                            "no theme-graph membership supplied (curated theme graph needs small-cap coverage)", [])
+                            "no theme recorded for this name", [])
     themes = ctx.get("themes") or []
     hot_hits = hot_theme_hits(themes)
     subs = [

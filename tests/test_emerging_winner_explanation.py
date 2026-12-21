@@ -117,5 +117,6 @@ def test_every_prediction_is_stamped_and_reads_in_plain_words():
     d = run_engine("NONE", {}, generated_at="2026-12-21T00:00:00+00:00").to_dict()
     assert d["explanation_version"] == 2 == m2.EXPLANATION_VERSION
     text = json.dumps([d["domains"], d["risk"], d["risks"], d["analogues"], d["outcome_distribution"], d["timing"]])
-    for internal in ("EDGAR", "13F", "pipeline", "reference-v1", "shadow", "cosine", "USAspending"):
+    for internal in ("EDGAR", "13F", "pipeline", "reference-v1", "shadow", "cosine", "USAspending",
+                     "theme-graph membership"):
         assert internal not in text, internal
