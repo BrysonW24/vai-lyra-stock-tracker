@@ -81,12 +81,16 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
     return answer;
   };
 
+  /** A post is on its way or may have gone up, so this box keeps its own words. */
+  const holdsWords = useRef(false);
+  holdsWords.current = busy || trouble?.why === 'unsure';
+
   useEffect(() => {
     if (!open) return;
     void askChannel();
-    // Empty while a post is on its way, and then the words are already here.
+    // No draft means the words were posted, perhaps from the other box on this page, so they go from here too.
     const draft = readDraft();
-    if (!draft.message) return;
+    if (!draft.message && holdsWords.current) return;
     setType(draft.type);
     setMessage(draft.message);
   }, [open]);
