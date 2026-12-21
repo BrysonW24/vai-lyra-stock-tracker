@@ -52,11 +52,23 @@ describe('the updates page', () => {
 });
 
 describe('the markets strip', () => {
-  it('names the crypto index as crypto and links the index it shows', () => {
+  it('shows the five figures revision 3 names, each linked to the index it shows, and no fear and greed index', () => {
     render(<MarketContextStrip data={{ ...demoMarketContext, source: 'live', fearGreedIndex: 5, fearGreedLabel: 'Extreme Fear' }} />);
-    const link = screen.getAllByText('Crypto Fear & Greed')[0]!.closest('a');
-    expect(link?.getAttribute('href')).toBe('https://alternative.me/crypto/fear-and-greed-index/');
-    expect(screen.queryByText('Fear & Greed')).toBeNull();
+    const still = screen.getByRole('list', { name: 'Markets figures' });
+    const names = [...still.querySelectorAll('li')].map((li) => li.querySelector('span')?.textContent);
+    expect(names).toEqual(['S&P 500', 'Nasdaq 100', 'Dow', 'ASX 200', 'Gold']);
+    const href = (name: string) => [...still.querySelectorAll('li')].find((li) => li.querySelector('span')?.textContent === name)?.querySelector('a')?.getAttribute('href');
+    expect(href('Nasdaq 100')).toBe('https://finance.yahoo.com/quote/%5ENDX/');
+    expect(href('ASX 200')).toBe('https://finance.yahoo.com/quote/%5EAXJO/');
+    expect(screen.queryByText(/Fear & Greed/)).toBeNull();
+  });
+
+  it('names the Composite "Nasdaq" on a snapshot taken before the Nasdaq 100 was read', () => {
+    render(<MarketContextStrip data={{ ...demoMarketContext, source: 'live', ndxPrice: undefined, ndxChangePct: undefined }} />);
+    const still = screen.getByRole('list', { name: 'Markets figures' });
+    const names = [...still.querySelectorAll('li')].map((li) => li.querySelector('span')?.textContent);
+    expect(names).toContain('Nasdaq');
+    expect(names).not.toContain('Nasdaq 100');
   });
 });
 
@@ -72,13 +84,21 @@ describe('the finding drawer', () => {
 describe('the Solo updates page (row 408)', () => {
   const read = { kind: 'market_read', session: '2026-12-04', factsHash: 'h', publishedAt: '2026-12-10T01:00:00.000Z', figures: [], prose: null, proseNote: null, writer: null } as never;
 
-  it('says a newer US session may have closed when the read is older than the last close', () => {
+  // Solo's own notice: it names the closed session it has no figures for, the one it shows, and why.
+  // The kit's notice keeps its last words together with no-break spaces.
+  const words = () => (document.body.textContent ?? '').replace(/\u00a0/g, ' ');
+
+  it('names the newer closed session it has no figures for when the read is older than the last close', () => {
     render(<SoloMarketReadView read={read} now={new Date('2026-12-10T03:25:00Z')} />);
-    expect(screen.getByText(/A newer US session may have closed since this one/)).toBeTruthy();
+    expect(words()).toContain('No figures for Wed 9 Dec yet.');
+    expect(words()).toContain('The figures below are from Fri 4 Dec.');
+    expect(words()).toContain("Yahoo Finance has not sent Wed 9 Dec's closes for enough of the names yet.");
+    expect(words()).toContain('Lyra asks again in a few minutes.');
   });
 
   it('says nothing when the read is the latest close', () => {
     render(<SoloMarketReadView read={{ ...(read as object), session: '2026-12-09' } as never} now={new Date('2026-12-10T03:25:00Z')} />);
-    expect(screen.queryByText(/A newer US session may have closed/)).toBeNull();
+    expect(words()).toContain('Wed 9 Dec');
+    expect(words()).not.toMatch(/No figures for|The figures below are from|has not sent|Lyra asks again|A newer US session may have closed/);
   });
 });

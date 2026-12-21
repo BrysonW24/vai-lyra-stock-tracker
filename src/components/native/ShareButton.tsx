@@ -1,12 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Share2 } from 'lucide-react';
+import { Check, Navigation, Share } from 'lucide-react';
+import { Action, ICON } from '@/components/ScreenKit';
 import { absoluteShareUrl, shareCapability, shareLink, type ShareLinkData } from '@/lib/native/share';
 
 interface ShareButtonProps extends ShareLinkData {
-  /** 'header' matches SaveButton's scale; 'toolbar' matches PineExportButton's. */
-  variant?: 'header' | 'toolbar';
+  /**
+   * Both are the kit's quiet button. 'header' sits beside Save, as ticker-more.html draws it; 'wide' is
+   * full width, as practice-track-record.html draws Share at the foot of a page.
+   */
+  variant?: 'header' | 'wide';
   /**
    * Also show where there is no share sheet but the link can be copied (most laptop browsers), and copy it:
    * More about draws Share on every screen (mockups/ticker-more.html).
@@ -34,9 +38,7 @@ export function ShareButton({ title, text, url, variant = 'header', copyWithoutS
 
   if (!supported) return null;
 
-  const onClick = async (event: React.MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
+  const share = async () => {
     const outcome = await shareLink({ title, text, url });
     if (outcome === 'copied') {
       setCopied(true);
@@ -46,25 +48,20 @@ export function ShareButton({ title, text, url, variant = 'header', copyWithoutS
     }
   };
 
-  const scale =
-    variant === 'header'
-      ? 'gap-1.5 rounded-md px-2 py-1 text-xs tracking-[0.1em]'
-      : 'gap-1 rounded px-1.5 py-1 text-xs font-semibold tracking-[0.08em]';
-  const iconSize = variant === 'header' ? 13 : 12;
+  if (variant === 'wide') {
+    return (
+      <Action quiet wide onClick={() => void share()}>
+        {copied ? <Check aria-hidden size={ICON.body} strokeWidth={ICON.stroke} /> : <Navigation aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />}
+        {copied ? 'Copied' : 'Share'}
+      </Action>
+    );
+  }
 
+  const Icon = copied ? Check : Share;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={`Share ${title}`}
-      className={`inline-flex min-h-[44px] items-center border font-mono uppercase transition ${scale} ${
-        copied
-          ? 'border-positive/50 bg-positive-tint text-positive'
-          : 'border-line-strong bg-panel text-ink-3 hover:border-line-hair hover:text-ink'
-      }`}
-    >
-      {copied ? <Check size={iconSize} /> : <Share2 size={iconSize} />}
+    <Action quiet onClick={() => void share()}>
+      <Icon aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
       {copied ? 'Copied' : 'Share'}
-    </button>
+    </Action>
   );
 }

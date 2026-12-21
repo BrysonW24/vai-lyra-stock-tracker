@@ -105,6 +105,9 @@ export interface EmergingWinnerResult {
   weakest_domains: string[];
   missing_domains: string[];
   contributions: EWContribution[];
+  /** How the contributions were worked out. 2 and up: signs are right and the parts sum to the score's distance from
+   *  the model's start. Absent (runs before 21 Dec 2026): directions could be backwards, so do not show them. */
+  explanation_version?: number;
   domains: EWDomain[];
   analogues: EWAnalogues;
   outcome_distribution: EWDistribution;
@@ -126,6 +129,8 @@ export interface EmergingWinnerResult {
     read_at: string | null;
     transactions: { date: string | null; side: 'buy' | 'sell'; shares: number; price_usd: number; value_usd: number }[];
   }[] | null;
+  /** Form 4 filings in the 90-day window the scan did not read: 0 = it read them all. Omitted in older predictions. */
+  insider_filings_not_read?: number | null;
 }
 
 export interface EmergingWinnerQueue {

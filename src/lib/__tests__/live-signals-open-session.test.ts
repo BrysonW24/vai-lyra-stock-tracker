@@ -76,7 +76,7 @@ describe('buildLiveSignal while the session is open', () => {
     vi.unstubAllGlobals();
   });
 
-  it('passes a month of completed closes from the same request used by the signal', async () => {
+  it('passes a year of completed closes from the same request used by the signal, without the bar still forming', async () => {
     vi.setSystemTime(new Date('2026-12-10T14:35:00Z'));
     stub(chart({ ...US, lastDay: '2026-12-10', partialLast: true }));
     const receive = vi.fn();
@@ -85,8 +85,10 @@ describe('buildLiveSignal while the session is open', () => {
     expect(receive).toHaveBeenCalledTimes(1);
     const series = receive.mock.calls[0][0];
     expect(series.currency).toBe('USD');
-    expect(series.points.at(0).date).toBe('2026-11-09');
+    // The fixture holds 260 daily bars from 26 Mar; all of them fall inside the year, and 10 Dec is still trading.
+    expect(series.points.at(0).date).toBe('2026-03-26');
     expect(series.points.at(-1).date).toBe('2026-12-09');
+    expect(series.points).toHaveLength(259);
   });
 
   it('scores a series with an in-progress last bar IDENTICALLY to the same series without it', async () => {

@@ -28,6 +28,8 @@ afterEach(cleanup);
 
 const live: EmergingWinnerQueue = { ...DEMO_QUEUE, demo: false, generated_at: '2026-12-01T20:00:00Z', engine_version: 'ew-test' };
 const first = live.queue[0]!;
+/** The same run from an engine that works each direction out in full (explanation version 2). */
+const worked: EmergingWinnerQueue = { ...live, queue: live.queue.map((r) => ({ ...r, explanation_version: 2 })) };
 /** What a reader reads: the kit keeps a sentence's last words together with a non-breaking space. */
 const wordsOf = (el: Element) => el.textContent!.replace(/\s+/g, ' ');
 const open = async (symbol: string) => render(await Page({ params: Promise.resolve({ symbol }) }));
@@ -43,7 +45,7 @@ describe('/emerging-winners/[symbol], a name opened', () => {
   });
 
   it.each(live.queue.map((r) => [r.symbol, r] as const))('leads %s with its likeness and the areas that drove it: how strong each is, and which way it moved the likeness', async (symbol, result) => {
-    q.value = live;
+    q.value = worked;
     await open(symbol);
     const head = screen.getByRole('region', { name: 'Likeness to past winners' });
     expect(head.textContent).toContain(String(Math.round(result.winner_similarity)));
@@ -56,6 +58,29 @@ describe('/emerging-winners/[symbol], a name opened', () => {
       expect(row.textContent).toContain(points === 0 ? 'Barely moves the likeness' : contribution > 0 ? `Adds ${points} to` : `Takes ${points} off`);
       expect(row.textContent).not.toMatch(/ \/ /);
     });
+  });
+
+  it.each(live.queue.map((r) => [r.symbol, r] as const))('shows no direction for %s from a run that could have them backwards, and says so', async (symbol, result) => {
+    q.value = live;
+    const { container } = await open(symbol);
+    const head = screen.getByRole('region', { name: 'Likeness to past winners' });
+    expect(within(head).getByText(String(Math.round(result.winner_similarity)))).toBeTruthy();
+    expect(within(head).getAllByRole('listitem')).toHaveLength(Math.min(4, result.contributions.length));
+    // Nowhere on the page, the full scorecard included.
+    expect(wordsOf(container)).not.toMatch(/adds \d|takes (?:off )?\d|moves the likeness/i);
+    expect(wordsOf(head)).toContain('This run cannot say which way each area moved the score.');
+    cleanup();
+    q.value = worked;
+    await open(symbol);
+    expect(document.body.textContent).not.toContain('This run cannot say');
+  });
+
+  it('gives how much data is in its direction but no strength: it is not one of the areas', async () => {
+    const contributions = [{ domain: 'data_coverage', label: 'How much data is in', contribution: -12.4 }, first.contributions[0]!];
+    q.value = { ...worked, queue: [{ ...worked.queue[0]!, contributions }] };
+    await open(first.symbol);
+    const row = screen.getByText('How much data is in').closest('li')!;
+    expect(wordsOf(row)).toBe('How much data is inTakes 12 off the likeness');
   });
 
   it.each(live.queue.map((r) => [r.symbol] as const))('says what the model lacks for %s in plain words, never the engine\'s label or its data pipelines', async (symbol) => {

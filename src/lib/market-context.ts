@@ -11,6 +11,12 @@ export interface MarketContextSnapshot {
   sp500ChangePct: number | null;
   nasdaqPrice: number | null;
   nasdaqChangePct: number | null;
+  /** The Nasdaq 100 (^NDX). nasdaq* above is the Composite (^IXIC). Absent from snapshots taken before it was read. */
+  ndxPrice?: number | null;
+  ndxChangePct?: number | null;
+  /** The ASX 200 (^AXJO), from the same hourly snapshot. */
+  axjoPrice?: number | null;
+  axjoChangePct?: number | null;
   dowPrice: number | null;
   dowChangePct: number | null;
   vixPrice: number | null;
@@ -42,6 +48,10 @@ export const demoMarketContext: MarketContextSnapshot = {
   sp500ChangePct: 0.45,
   nasdaqPrice: 17835.64,
   nasdaqChangePct: 0.82,
+  ndxPrice: 19612.4,
+  ndxChangePct: 0.91,
+  axjoPrice: 8120.5,
+  axjoChangePct: 0.41,
   dowPrice: 43891.45,
   dowChangePct: -0.12,
   vixPrice: 17.34,

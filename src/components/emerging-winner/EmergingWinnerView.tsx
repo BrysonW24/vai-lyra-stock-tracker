@@ -13,6 +13,7 @@ import type {
   EWGate,
 } from '@/lib/emerging-winner/types';
 import { championCautionLine } from '@/lib/models/champion';
+import { directionsKnown } from '@/lib/emerging-winner/explanation';
 import { runDay, runTime } from '@/lib/emerging-winner/run-time';
 import { areaWords, effectWords, isUnclassified, labelWords, missingAreas, nameLine, strengthWord } from '@/lib/emerging-winner/words';
 
@@ -188,6 +189,7 @@ const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
  */
 export function OpenedName({ result: d, demo }: { result: EmergingWinnerResult; demo: boolean }) {
   const dist = d.outcome_distribution;
+  const directed = directionsKnown(d);
   const drivers = d.contributions.slice(0, 4).map((c) => ({ c, domain: d.domains.find((dom) => dom.key === c.domain) }));
   const effect = new Map(d.contributions.map((c) => [c.domain, c.contribution]));
   const missing = missingAreas(d.missing_domains, d.domains);
@@ -213,13 +215,15 @@ export function OpenedName({ result: d, demo }: { result: EmergingWinnerResult; 
               <PlainRow
                 key={c.domain}
                 name={areaWords(c.domain, domain?.label ?? c.label)}
-                value={strengthWord(domain?.score)}
-                second={effectWords(c.contribution)}
+                // How much data is in moves the likeness too, but it is not one of the areas, so it has no strength of its own.
+                value={domain ? strengthWord(domain.score) : undefined}
+                second={directed ? effectWords(c.contribution) : undefined}
                 progress={domain?.score == null ? undefined : domain.score / 100}
               />
             ))}
           </ul>
         ) : null}
+        {drivers.length > 0 && !directed ? <p className="pb-[12px] pt-[6px] text-xs text-ink-3">This run cannot say which way each area moved the score.</p> : null}
       </section>
 
       {winners.length > 0 || failures.length > 0 ? (
@@ -260,7 +264,7 @@ export function OpenedName({ result: d, demo }: { result: EmergingWinnerResult; 
           </div>
           <Bar value={d.completeness * 100} />
           <div className="mt-2 divide-y divide-line">
-            {d.domains.map((dom) => <DomainRow key={dom.key} domain={dom} effect={effect.get(dom.key)} />)}
+            {d.domains.map((dom) => <DomainRow key={dom.key} domain={dom} effect={directed ? effect.get(dom.key) : undefined} />)}
           </div>
           <p className="mt-1 text-xs text-ink-3">Winner-to-failure likeness {d.analogues.winner_failure_ratio.toFixed(2)}; above 1 is closer to past winners.</p>
           {d.analogues.missing_vs_top_winner.length > 0 && (
@@ -314,8 +318,9 @@ function NameRow({ result: d, name, demo }: { result: EmergingWinnerResult; name
     <TickerRow
       symbol={d.symbol}
       company={nameLine(d.archetype, name)}
-      score={d.priority_score}
-      sub="priority"
+      // A held-back name is not ranked: the engine stores 0 for it, which would read as the worst score.
+      score={d.surfaced ? d.priority_score : undefined}
+      sub={d.surfaced ? 'priority' : 'Not ranked'}
       href={`/emerging-winners/${encodeURIComponent(d.symbol)}`}
       // Up to 200 rows, each a page that reads the whole run: nothing is fetched before the reader chooses.
       prefetch={false}

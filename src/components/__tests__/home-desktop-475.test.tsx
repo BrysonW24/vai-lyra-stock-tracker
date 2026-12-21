@@ -76,14 +76,14 @@ describe('the market strips can be read (V5B-028)', () => {
     expect(strip.hasAttribute('data-paused')).toBe(false);
   });
 
-  it('Australia: every figure once with its full sentence, no cut at the edge', async () => {
+  it('Australia: the cash rate and the dollar, each once, with the rest of the economy one tap away', async () => {
     const macro = await getMacroContext('AU');
     render(<MacroContextStrip data={macro} />);
     const still = screen.getByRole('list', { name: 'Australia figures' });
     expect(still.className).toContain('motion-reduce:flex');
     const labels = within(still).getAllByRole('listitem').map((li) => li.querySelector('span')?.textContent);
-    expect(new Set(labels).size).toBe(labels.length);
-    for (const indicator of macro.indicators) expect(labels).toContain(indicator.label);
+    expect(labels).toEqual(['Cash rate', 'AUD/USD']);
+    expect(screen.getByRole('link', { name: 'Australia' }).getAttribute('href')).toBe('/economy');
     const tape = still.parentElement?.querySelector('.macro-track')?.parentElement;
     expect(tape?.className).toContain('motion-reduce:hidden');
     fireEvent.click(screen.getByRole('button', { name: 'Pause the Australia tape' }));

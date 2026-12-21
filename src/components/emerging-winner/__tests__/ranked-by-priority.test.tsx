@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The list is in priority order, so the row's one number is the priority, named; likeness is the opened name's headline; an unassigned type is said once. */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import type { AnchorHTMLAttributes } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,5 +52,15 @@ describe('Rising names ranking', () => {
     expect(text).toContain(opening);
     expect(text.indexOf(opening)).toBeLessThan(text.indexOf('Ranked in this run'));
     expect(text).not.toMatch(/real predictions|Modelled outlook/);
+  });
+});
+
+describe('a held-back name', () => {
+  it('says it is not ranked, never the 0 the engine stores for it', () => {
+    const held = { ...row('HELD', 0, 52), surfaced: false };
+    render(<EmergingWinnerView queue={{ ...queue, queue: [...queue.queue, held] }} />);
+    const item = within(screen.getByRole('list', { name: 'Held back by the risk gates' })).getByText('HELD').closest('li')!;
+    expect(item.textContent).toContain('Not ranked');
+    expect(item.textContent).not.toMatch(/priority|\b0\b/);
   });
 });

@@ -35,13 +35,18 @@ export function readWords(stamp: string, zone: string = DEFAULT_DAY_ZONE): strin
   return time ? `${day}, ${time}` : day;
 }
 
+/** The address word that says a story was opened from its name's own page (?name=NVDA&from=ticker). */
+export const FROM_TICKER = 'ticker';
+
 /**
  * One story, opened on its own page. The name the feed was on rides along (?name=NVDA), so the story's back
- * arrow returns to that name's stories, and Show all (?names=all) keeps it.
+ * arrow returns to that name's stories, and Show all (?names=all) keeps it. Opened from the name's own page
+ * (`fromTicker`), the arrow returns there instead.
  */
-export function storyHref(id: string, name?: string | null, allNames = false): string {
+export function storyHref(id: string, name?: string | null, allNames = false, fromTicker = false): string {
   const query = new URLSearchParams();
   if (name) query.set('name', name);
+  if (name && fromTicker) query.set('from', FROM_TICKER);
   if (allNames) query.set('names', 'all');
   const rest = query.toString();
   return `/intelligence/${encodeURIComponent(id)}${rest ? `?${rest}` : ''}`;
