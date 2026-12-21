@@ -4,12 +4,14 @@ import { cuesOn, eventsFromBriefing } from '@/lib/circle/cues';
 import { z } from 'zod';
 import { sendAccountReads } from '@/lib/circle/account-reads';
 import { sendCircleRead } from '@/lib/circle/broadcast';
+import { shortReadsIo } from '@/lib/circle/short-reads';
 import { getDashboardData } from '@/lib/data';
 import { circleConfigFromEnv, circleIsOn } from '@/lib/circle/handle';
 import { CircleStore, CircleStoreUnavailable, circleStoreConfigured } from '@/lib/circle/store';
 import { record } from '@/lib/messaging/ledger';
 import { sendWeeklyLoopReport } from '@/lib/messaging/loop-report';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
+import { readSecFilings } from '@/lib/sec/filings-live';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { SIGNATURE_HEADER, publishSecret, verifySignature } from '@/lib/updates/publish-auth';
 import { describeHoldings, getWorldSnapshot } from '@/lib/world/fetch';
@@ -47,6 +49,10 @@ function appUrl(request: NextRequest): string {
 }
 
 const updatesUrl = (request: NextRequest): string => `${appUrl(request)}/updates`;
+
+/** The short reads for this firing, or nothing while SHORT_READS_ENABLED is off (src/lib/circle/short-reads.ts). */
+const shortReads = (request: NextRequest, client: ReturnType<typeof createSupabaseServiceClient>) =>
+  shortReadsIo({ client, app: appUrl(request), filings: async (ms) => (await readSecFilings({ nowMs: ms, budgetMs: 8_000 })).rows });
 
 /** The scanner's own latest prices. Never the sample book: without a live read there is nothing to screen. */
 async function scannedPrices() {
@@ -90,6 +96,7 @@ export async function POST(request: NextRequest) {
           holdings: (symbols) => describeHoldings(symbols),
           updatesUrl: updatesUrl(request),
           appUrl: appUrl(request),
+          short: shortReads(request, client),
         },
         { rehearsal: body.rehearsal ? body.kind : undefined },
       );
@@ -112,6 +119,7 @@ export async function POST(request: NextRequest) {
         circleOn: circleIsOn(config),
         groupChatId: config.groupChatId,
         updatesUrl: updatesUrl(request),
+        short: shortReads(request, createSupabaseServiceClient()),
         cues: cuesOn()
           ? {
               events: async () => eventsFromBriefing((await getBriefings(1)).briefings[0]),

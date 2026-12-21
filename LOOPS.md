@@ -502,6 +502,16 @@ Telegram account whose message time is due, once per chat, slot and date. A chat
 circle. What closes it: each send is kept in the person's message history and counted in the messaging
 ledger (`market_read`); a failed send is given back to the next ring; the off button is on every read.
 
+**The short reads for the circle and for connected accounts** (`src/lib/circle/short-reads.ts`; off until
+`SHORT_READS_ENABLED=1` on the app). Switched on, the two senders above put the composer of the three Sydney
+reads (`daily-read.ts`) in each person's message: the world pulse, what is new since their own last read,
+their names, and the Full read button. Who gets a read, when, how it is claimed and the buttons under it stay
+as they are. What closes it: a circle chat's kept message (`short:<chat>`, eight days) and an account's
+history row (`payload.editionKeys`) say what each read showed, so the next one does not show it again and
+counts "new since" from that read; the chat that already has the Sydney read for a slot gets no second copy;
+a person whose short read cannot be made gets the older read; the line about the new look is said to a chat
+once (`short-told`). Open: switching it on is the founder's call.
+
 **The three Sydney reads for a briefings-only account** (the Vercel cron `/api/notifications/briefings`,
 `src/lib/circle/send-edition.ts` -> `src/lib/circle/daily-read.ts`). The cron rings at 0 and 10 past 1, 2, 7,
 8, 21 and 22 UTC, which covers both halves of daylight saving. The app sends at 8:00am (morning), at 12:00pm

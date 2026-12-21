@@ -42,6 +42,7 @@ import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type Ci
 import { converse, liveConverseDeps, tickersAsked, type ConverseDeps } from './converse';
 import { learnFrom, noticedNames, noticingOn } from './learning';
 import { personalise, sydneyDate, type ComposedRead, namesBlocks } from './reads';
+import { EVERYONE, fullReadPage, shortReadsOn, withFullRead } from './short-reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
 import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, savedSizesNote, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard, unknownNames } from './ui';
 
@@ -232,6 +233,16 @@ async function readOut(kind: 'world' | 'read', member: CircleMember | null, chat
   const read = await io.store.lastRead<ComposedRead>();
   if (!read) {
     await io.send(chatId, `No read has gone out yet - the next arrives ${READ_TIMES}. /world shows every market right now.`, key);
+    return;
+  }
+  // With the short reads on, /read shows the read this chat last got, as it was sent; someone with none of their own gets the copy with nobody's names in it.
+  const short = shortReadsOn() ? ((member ? await io.store.shortRead(member.chatId).catch(() => null) : null) ?? (await io.store.shortRead(EVERYONE).catch(() => null))) : null;
+  if (short) {
+    // The same buttons the read went out with: the page behind it in place of the link to the app.
+    const page = fullReadPage(io.appUrl);
+    await io.send(chatId, short.html, key, member ? { parseMode: 'HTML', replyMarkup: page ? withFullRead(rateKeyboard(read.readId), page) : rateKeyboard(read.readId) } : { parseMode: 'HTML' });
+    // They have seen the look now, so their next read does not call it new.
+    if (member) await io.store.markShortTold(member.chatId).catch(() => undefined);
     return;
   }
   if (!member) {

@@ -89,6 +89,12 @@ export interface Inputs extends PulseInputs {
   mutedSymbols?: string[];
   mutedThemes?: string[];
   previous: Set<string>;
+  /**
+   * For a reader on two reads a day (the friends circle, a connected account): when their read before
+   * this one went out, or null when none is on record. Left out for the three Sydney reads, which follow
+   * each other on the clock.
+   */
+  lastRead?: number | null;
 }
 
 export const hour = 3_600_000;
