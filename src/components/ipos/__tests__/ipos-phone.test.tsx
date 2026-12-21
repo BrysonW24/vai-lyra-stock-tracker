@@ -57,7 +57,8 @@ const cutShort = (root: Element) =>
     .filter((el) => !hiddenOnPhone(el) && classesOf(el).some((cls) => cls === 'truncate' || /^line-clamp-\d$/.test(cls)))
     .map((el) => el.textContent);
 /** The table is the desktop view (`hidden md:block`); a phone gets the cards. */
-const phoneRows = (root: Element) => [...root.querySelectorAll('.md\\:hidden button')];
+// Each listing opens its own page, so a phone row is a link to it.
+const phoneRows = (root: Element) => [...root.querySelectorAll('.md\\:hidden a[href^="/ipos/"]')];
 
 describe('/ipos on a phone', () => {
   it.each(['sample', 'live'] as const)('%s: no text under 12px and nothing cut short', (source) => {
@@ -100,9 +101,7 @@ describe('/ipos on a phone', () => {
     expect(traded.length + notTraded.length).toBe(getIpos().length);
     fireEvent.click(screen.getByRole('radio', { name: 'Recent' }));
     showAll(traded.length);
-    fireEvent.click(phoneRows(container)[0]);
-    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy();
-    expect(textUnder12(document.body)).toEqual([]);
-    expect(cutShort(document.body)).toEqual([]);
+    // The open listing is its own page now: src/app/ipos/[symbol]/__tests__ reads it whole.
+    for (const row of phoneRows(container)) expect(row.getAttribute('href')).toMatch(/^\/ipos\/[^/]+$/);
   });
 });

@@ -192,7 +192,7 @@ def earlier_sessions(session: str, count: int = LOOKBACK_SESSIONS) -> list[str]:
 def owed_session(base_url: str, newest: Facts, *, fetch: Any) -> Facts | None:
     """The session to write: the newest the app has served that has no read, or None. Raises
     AppError when the app fails part-way through the look - nothing is written on a half answer."""
-    if not newest.published:
+    if not newest.published or newest.refresh:
         return newest
     for session in earlier_sessions(newest.session):
         try:
