@@ -145,26 +145,22 @@ export interface NameWithoutRow {
   symbol: string;
   /** Radar shows it the way the answer speaks of it. Solo's Radar lists the names it scored today, not every name in the read. */
   onRadar: boolean;
-  strong?: boolean;
 }
 
 /**
  * The names an answer gives that got no name row, said by code in plain words: every named stock has a
- * row or is covered here. `over` are scored names past the row limit and `unscored` those the scan has no
- * score for. `said` are the names the words on screen still give, which are never named a second time.
+ * row or is covered here. `over` are scored names past the row limit, in the rows' order, and `unscored` those the
+ * scan has no score for. `said` are the names the words on screen still give. A name that went with a dropped list
+ * is given here with its score, so asking for five gets five; one the words still give is never named a second time.
  */
-export function rowsNote({ over, unscored, said }: { over: NameWithoutRow[]; unscored: NameWithoutRow[]; said: ReadonlySet<string> }): string[] {
-  const list = (names: NameWithoutRow[]) => names.map(({ symbol }) => symbol).join(', ').replace(/, ([^,]+)$/, ' and $1');
-  if (!over.length) return unscored.length ? [`${list(unscored)} ${unscored.length === 1 ? 'has' : 'have'} no score from the scan yet.`] : [];
-  const others = [...over, ...unscored];
-  if (others.every((name) => name.onRadar)) return ['The rest are on Radar.'];
-  const unsaid = others.filter((name) => !said.has(name.symbol));
-  const strong = unsaid.filter((name) => name.strong);
-  const plain = unsaid.filter((name) => !name.strong);
+export function rowsNote({ over, unscored, said }: { over: Array<NameWithoutRow & { score: number }>; unscored: NameWithoutRow[]; said: ReadonlySet<string> }): string[] {
+  const list = (parts: string[]) => parts.join(', ').replace(/, ([^,]+)$/, ' and $1');
+  if (!over.length) return unscored.length ? [`${list(unscored.map(({ symbol }) => symbol))} ${unscored.length === 1 ? 'has' : 'have'} no score from the scan yet.`] : [];
+  const next = over.filter(({ symbol }) => !said.has(symbol));
+  const rest = [...over.filter(({ symbol }) => said.has(symbol)), ...unscored];
   return [
-    ...(strong.length ? [`${list(strong)} ${strong.length === 1 ? 'is also a strong setup' : 'are also strong setups'}.`] : []),
-    ...(plain.length ? [`${list(plain)} ${plain.length === 1 ? 'has' : 'have'} no row here.`] : []),
-    ...(others.length > unsaid.length ? ['The others have no row here.'] : []),
+    ...(next.length ? [`Then ${list(next.map(({ symbol, score }) => `${symbol} ${score}`))}.`] : []),
+    ...(rest.length ? [rest.every(({ onRadar }) => onRadar) ? 'The rest are on Radar.' : 'The others have no row here.'] : []),
   ];
 }
 

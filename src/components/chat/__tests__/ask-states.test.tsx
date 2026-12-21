@@ -197,12 +197,12 @@ describe('a confirm card', () => {
 describe('an answer', () => {
   it('gives each name once: the words, its row, then the rest and the 30-day line under them', async () => {
     const said = 'The strongest setups today are:\n- ADBE with a score of 95';
-    const asked = boot([{ ok: true, text: 'The strongest setups today are:', said, rows: [{ symbol: 'ADBE', company: 'Adobe', score: 95 }], note: ['The rest are on Radar.'], chart: { symbol: 'ADBE', scores: [62, 80, 95] } }]);
+    const asked = boot([{ ok: true, text: 'The strongest setups today are:', said, rows: [{ symbol: 'ADBE', company: 'Adobe', score: 95 }], note: ['Then NVDA 41.'], chart: { symbol: 'ADBE', scores: [62, 80, 95], lastDay: '2026-12-18' } }]);
     await ask('Which names are strongest today?');
     const words = await screen.findByText('The strongest setups today are:');
     const card = words.closest('[class*="terminal-panel"]')!;
     expect(card.textContent).not.toContain('with a score of');
-    const inOrder = [words, screen.getByText('Adobe'), screen.getByText('The rest are on Radar.'), screen.getByText('ADBE score, 30 days'), card.querySelector('svg[aria-label="ADBE score over 30 days, from 62 to 95"]')!, screen.getByText("Each day's close, scored by today's rules.")];
+    const inOrder = [words, screen.getByText('Adobe'), screen.getByText('Then NVDA 41.'), screen.getByText('ADBE score, 30 days'), card.querySelector('svg[aria-label="ADBE score over 30 days, from 62 to 95"]')!, screen.getByText("Each day's close to Fri 18 Dec, scored by today's rules.")];
     for (const [i, part] of inOrder.slice(1).entries()) {
       expect(card.contains(part)).toBe(true);
       expect(inOrder[i].compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -240,7 +240,9 @@ describe('the question the reader asked', () => {
     expect(save.getAttribute('aria-pressed')).toBe('true');
     expect(gradientControls()).toEqual([screen.getByLabelText('Send')]);
     fireEvent.click(screen.getByText('New chat', { selector: 'button' }));
-    expect(screen.queryByText('How is ADBE?')).toBeNull();
+    // The chat is empty again, and the question just saved waits in How it works.
+    expect(screen.queryByText('Noted.')).toBeNull();
+    expect(screen.getByText('More questions').closest('details')!.contains(screen.getByText('How is ADBE?'))).toBe(true);
     expect(screen.getByPlaceholderText('Ask a question')).toBeTruthy();
   });
 });

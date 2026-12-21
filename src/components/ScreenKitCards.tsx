@@ -314,7 +314,7 @@ export function WhoCard({
 /**
  * An answer from Lyra in Ask, as ask.html draws it: one card holding the words, then the names they are
  * about as `TickerRow`s (drawn by code from the scan, never typed by the model), then the answer chart.
- * `note` is code's line on the names that got no row ("The rest are on Radar."), quiet, straight under them.
+ * `note` is code's line on the names that got no row ("Then NVDA 41 and MU 35."), quiet, straight under them.
  * `sample` puts the Sample data tag first, for an answer read from the built-in sample scan. A plain
  * answer is the words alone. Row lines run to the card's edges, as drawn.
  */

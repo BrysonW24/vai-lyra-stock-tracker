@@ -138,9 +138,9 @@ function answerRows(
   const words = withoutListedNames(text, new Map(scored.map(({ symbol }) => [symbol, `${nameOf(symbol) ?? ''} ${groups[symbol] ?? ''}`])));
   // A name the text gives with no row is covered by code's own words: never a name with no row and no word.
   const note = rowsNote({
-    over: scored.slice(ROW_LIMIT).map(({ symbol, rank: at }) => ({
+    over: scored.slice(ROW_LIMIT).map(({ symbol, score, rank: at }) => ({
       symbol,
-      strong: at === 0,
+      score,
       // Radar lists the scan's own names; on Solo that is not every name in the read, and it can score one lower than the close did.
       onRadar: signals.has(symbol) && (at !== 0 || isStrongSetup(signals.get(symbol)?.status)),
     })),
@@ -165,7 +165,7 @@ const CHART_SPAN_MS = 23 * 86_400_000;
  * The small chart under an answer, as ask.html draws it: the first name's score at each close over 30 days, worked out by
  * the engine. No chart when it cannot be read in time, does not span the month, or does not end on the score in the row.
  */
-async function answerChart(row: { symbol: string; score: number } | undefined): Promise<{ chart?: { symbol: string; scores: number[] } }> {
+async function answerChart(row: { symbol: string; score: number } | undefined): Promise<{ chart?: { symbol: string; scores: number[]; lastDay: string } }> {
   if (!row) return {};
   let timer: ReturnType<typeof setTimeout> | undefined;
   const days = await Promise.race([
@@ -175,7 +175,7 @@ async function answerChart(row: { symbol: string; score: number } | undefined): 
   clearTimeout(timer);
   const [first, last] = [days[0], days.at(-1)];
   if (!first || !last || last.score !== Math.round(row.score) || Date.parse(last.day) - Date.parse(first.day) < CHART_SPAN_MS) return {};
-  return { chart: { symbol: row.symbol, scores: days.map((day) => day.score) } };
+  return { chart: { symbol: row.symbol, scores: days.map((day) => day.score), lastDay: last.day } };
 }
 
 /**

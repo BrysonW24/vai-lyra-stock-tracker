@@ -122,18 +122,17 @@ describe('an answer calling Lyra figures placeholder or made up becomes the plai
 
 describe('every name in the text has a row or a reason', () => {
   it('says in plain words which names have no row and where they are', () => {
-    const strong = (symbol: string, onRadar = true): NameWithoutRow => ({ symbol, onRadar, strong: true });
+    const over = (symbol: string, score: number, onRadar = true) => ({ symbol, score, onRadar });
     const other = (symbol: string, onRadar = true): NameWithoutRow => ({ symbol, onRadar });
-    const note = (over: NameWithoutRow[], unscored: NameWithoutRow[] = [], said: string[] = []) => rowsNote({ over, unscored, said: new Set(said) });
-    // On Radar: one line, and no name given again.
-    expect(note([strong('VRT'), strong('ADBE')])).toEqual(['The rest are on Radar.']);
-    expect(note([strong('VRT'), other('AMD')], [other('CRWV')], ['VRT', 'AMD', 'CRWV'])).toEqual(['The rest are on Radar.']);
+    const note = (past: ReturnType<typeof over>[], unscored: NameWithoutRow[] = [], said: string[] = []) => rowsNote({ over: past, unscored, said: new Set(said) });
+    // Asked for five: three rows, then the two whose list went, with their scores (Lyra-check-a, 21 Dec).
+    expect(note([over('NVDA', 41), over('MU', 35)])).toEqual(['Then NVDA 41 and MU 35.']);
+    expect(note([over('ENTG', 75, false), over('VRT', 75, false), over('ADBE', 72)])).toEqual(['Then ENTG 75, VRT 75 and ADBE 72.']);
+    // The words on screen still name them: one line, and no name given again.
+    expect(note([over('VRT', 75), over('AMD', 62)], [other('CRWV')], ['VRT', 'AMD', 'CRWV'])).toEqual(['The rest are on Radar.']);
     // Solo's Radar lists only the names it scored today: a name from the read that is not there is never sent to Radar.
-    // It is named here once, and only when the words on screen no longer name it.
-    expect(note([strong('VRT', false)])).toEqual(['VRT is also a strong setup.']);
-    expect(note([strong('ENTG', false), strong('VRT', false), strong('ADBE', false)])).toEqual(['ENTG, VRT and ADBE are also strong setups.']);
-    expect(note([strong('VRT', false)], [], ['VRT'])).toEqual(['The others have no row here.']);
-    expect(note([strong('VRT', false), other('AMD')], [other('CRWV', false)], ['CRWV'])).toEqual(['VRT is also a strong setup.', 'AMD has no row here.', 'The others have no row here.']);
+    expect(note([over('VRT', 75, false)], [], ['VRT'])).toEqual(['The others have no row here.']);
+    expect(note([over('VRT', 75), over('AMD', 62)], [other('CRWV', false)], ['AMD', 'CRWV'])).toEqual(['Then VRT 75.', 'The others have no row here.']);
     expect(note([], [other('ZZZ')], ['ZZZ'])).toEqual(['ZZZ has no score from the scan yet.']);
     expect(note([])).toEqual([]);
   });

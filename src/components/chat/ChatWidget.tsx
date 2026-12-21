@@ -133,7 +133,7 @@ interface ChatMessage {
   /** Code's lines on the names in the answer that got no row. */
   note?: string[];
   /** The first name's score at each close over 30 days, worked out by the engine. */
-  chart?: { symbol: string; scores: number[] };
+  chart?: { symbol: string; scores: number[]; lastDay: string };
   role: 'user' | 'assistant';
   content: string;
   /** The answer in full, when the rows took over part of it: sent back with the next question, never drawn. */
@@ -477,7 +477,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         link?: { href: string; label: string };
         rows?: AnswerRow[];
         note?: string[];
-        chart?: { symbol: string; scores: number[] };
+        chart?: { symbol: string; scores: number[]; lastDay: string };
         said?: string;
         action?: ProposedAction | null;
         figuresOnly?: boolean;
@@ -1060,6 +1060,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                       aria-expanded={openAsked === i}
                       className="ml-auto flex min-h-11 max-w-[85%] items-center justify-end text-left"
                     >
+                      {/* A next step can carry the same words, so a screen reader hears which one was the question. */}
+                      <span className="sr-only">You asked: </span>
                       <span className="block min-w-0 rounded-2xl rounded-br bg-[image:var(--lyra-brand-gradient)] px-3.5 py-2.5 text-base font-medium leading-snug text-[color:var(--lyra-on-brand)] [overflow-wrap:anywhere]">
                         {m.content}
                       </span>
@@ -1085,10 +1087,10 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                       chart={
                         m.chart && (
                           <>
-                            <GroupLabel>{m.chart.symbol} score, 30 days</GroupLabel>
+                            <GroupLabel>{`${m.chart.symbol} score, 30 days`}</GroupLabel>
                             <LineChart values={m.chart.scores} label={`${m.chart.symbol} score over 30 days, from ${m.chart.scores[0]} to ${m.chart.scores.at(-1)}`} />
                             {/* The line is worked out now, not kept from those days, so it says so where it is drawn. */}
-                            <p className="mt-[4px] text-xs text-ink-3">{"Each day's close, scored by today's rules."}</p>
+                            <p className="mt-[4px] text-xs text-ink-3">{`Each day's close to ${dayInWords(m.chart.lastDay)}, scored by today's rules.`}</p>
                           </>
                         )
                       }

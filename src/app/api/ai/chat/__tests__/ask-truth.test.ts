@@ -45,7 +45,7 @@ interface Reply {
   rows?: Array<{ symbol: string; score: number }>;
   note?: string[];
   said?: string;
-  chart?: { symbol: string; scores: number[] };
+  chart?: { symbol: string; scores: number[]; lastDay: string };
   suggestions?: string[];
 }
 
@@ -89,9 +89,9 @@ describe('Ask on Solo tells the truth about its figures, rows and next steps', (
     answers(full);
     const reply = await ask('Which names are strongest today?');
     expect(reply.rows?.map(({ symbol }) => symbol)).toEqual(['SWKS', 'TSM', 'ENTG']);
-    // Each name once: the sentence, its rows, and VRT in the line under them. The whole answer goes back with the next question.
+    // Each name once: the sentence, its rows, and VRT with its score in the line under them. The whole answer goes back with the next question.
     expect(reply.text).toBe('The strongest setups today are:');
-    expect(reply.note).toEqual(['VRT is also a strong setup.']);
+    expect(reply.note).toEqual(['Then VRT 75.']);
     expect(reply.said).toBe(full);
     expect(reply.suggestions).not.toContain('Which names are strong setups right now?');
     expect(reply.suggestions?.length).toBeGreaterThan(0);
@@ -128,7 +128,7 @@ describe('Ask on Solo tells the truth about its figures, rows and next steps', (
       answers('SWKS scores 95 and TSM 80.');
       const reply = await ask('Which names are strongest today?');
       expect(mocks.history).toHaveBeenCalledWith('SWKS');
-      expect(reply.chart).toEqual({ symbol: 'SWKS', scores: [62, 80, 88, 95] });
+      expect(reply.chart).toEqual({ symbol: 'SWKS', scores: [62, 80, 88, 95], lastDay: '2026-12-16' });
     });
 
     it.each([
