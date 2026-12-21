@@ -10,13 +10,14 @@ vi.mock('@/lib/ai/run-history', async (original) => ({ ...(await original<typeof
 // that keeps what the page handed it besides its children.
 const shellProps: Array<Record<string, unknown>> = [];
 const DASHBOARD = { the: 'dashboard data' };
+let dashboard: Record<string, unknown> = DASHBOARD;
 vi.mock('@/components/AppShell', () => ({
   AppShell: ({ children, ...rest }: { children: React.ReactNode }) => {
     shellProps.push(rest);
     return <div data-app-shell="">{children}</div>;
   },
 }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => DASHBOARD }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => dashboard }));
 
 import AiOpsPage from '@/app/ai-ops/page';
 
@@ -24,6 +25,7 @@ const render = async () => renderToStaticMarkup(await AiOpsPage());
 
 beforeEach(() => vi.stubEnv('FOUNDER_EMAILS', 'owner@example.com'));
 afterEach(() => {
+  dashboard = DASHBOARD;
   vi.unstubAllEnvs();
   loadRunHistory.mockClear();
 });
@@ -43,6 +45,17 @@ describe('/ai-ops', () => {
     const html = await render();
     expect(html).toContain('Sign in with the owner account to see it.');
     expect(html).toContain('href="/auth/login"');
+    expect(loadRunHistory).not.toHaveBeenCalled();
+  });
+
+  it('offers no sign in on Solo, which has no accounts, and says so', async () => {
+    dashboard = { mode: 'solo' };
+    getSessionUser.mockResolvedValue(null);
+    const html = await render();
+    expect(html).toContain('Only the owner can open this page.');
+    expect(html).toContain('Solo has no accounts, so it cannot be opened here.');
+    expect(html).not.toContain('Sign in');
+    expect(html).not.toContain('href="/auth/login"');
     expect(loadRunHistory).not.toHaveBeenCalled();
   });
 
