@@ -105,7 +105,7 @@ describe('Ask on Solo tells the truth about its figures, rows and next steps', (
     const [row] = demoDashboardData.signals;
     mocks.data = {
       ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [],
-      signals: Object.entries(scores).map(([symbol, score]) => ({ ...row, symbol, score, status: 'neutral', sample: false })),
+      signals: Object.entries(scores).map(([symbol, score]) => ({ ...row, symbol, score, status: 'no_signal' as const, sample: false })),
     } as DashboardData;
     mocks.closeSetups = null;
     answers(`${lead}\n${Object.entries(scores).map(([symbol, score]) => `- ${symbol}: ${score}`).join('\n')}`);
