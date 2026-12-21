@@ -4,6 +4,7 @@ import { TAP } from '@/lib/tap';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Lightbulb, Settings2 } from 'lucide-react';
+import { Tape } from '@/components/Tape';
 import { FINANCE_FACTS, type FactCategory } from '@/lib/finance-facts';
 
 type InsightMode = 'panel' | 'slider';
@@ -25,7 +26,7 @@ export const CATEGORY_LABEL: Record<FactCategory, string> = {
 /**
  * Insight - a rotating finance fact under the Intel banner, in two switchable views:
  *  - panel (default): calm, readable - one fact at a time, tap the body for another.
- *  - slider: a continuous marquee matching the Markets / Macro / Intel tapes.
+ *  - slider: the same moving tape as Home's, at the same speed, with the same button that holds it.
  * Tap the INSIGHT letters or the small cog (top-right) to switch; the choice persists.
  * Default + first paint is the panel (deterministic, so no hydration mismatch).
  */
@@ -69,28 +70,31 @@ export function Insight() {
   // --- Slider view -----------------------------------------------------------
   if (mode === 'slider') {
     return (
-      <div className="intel-marquee terminal-panel relative flex items-center overflow-hidden rounded-panel">
-        <div className="z-20 flex shrink-0 items-center gap-1.5 border-r border-line bg-chrome px-3 py-1.5">
-          <Lightbulb size={11} className="text-accent" />
-          <button type="button" onClick={toggle} title="Switch to panel" className="inline-flex min-h-[44px] items-center font-mono text-xs font-semibold uppercase tracking-[0.16em] text-pending transition hover:text-ink">
-            Insight
-          </button>
-          <button type="button" onClick={toggle} aria-label="Switch insight view" className={`inline-flex h-11 w-11 items-center justify-center text-ink-dim transition hover:text-ink-2 max-sm:min-w-[28px] ${TAP}`}>
-            <Settings2 size={11} />
-          </button>
-        </div>
-        <div className="relative min-w-0 flex-1 overflow-hidden py-1.5">
-          <div className="insight-track flex w-max items-center">
-            {[...TAPE_FACTS, ...TAPE_FACTS].map((f, i) => (
-              <span key={`${f.id}-${i}`} className="inline-flex shrink-0 items-baseline gap-1.5 whitespace-nowrap border-r border-line px-4">
-                <span className="font-mono text-xs font-semibold text-ink">{f.term}</span>
-                <span className="text-xs text-ink-2">{f.body}</span>
-              </span>
-            ))}
-          </div>
-          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-chrome to-transparent" />
-        </div>
-      </div>
+      <Tape
+        name="Insight"
+        kind="facts"
+        still="scroll"
+        lead={
+          <>
+            <Lightbulb aria-hidden size={11} className="text-accent" />
+            <button type="button" onClick={toggle} title="Switch to panel" className="inline-flex min-h-[44px] items-center text-xs font-semibold uppercase tracking-[0.08em] text-blue-info transition hover:text-ink">
+              Insight
+            </button>
+            <button type="button" onClick={toggle} aria-label="Switch insight view" className={`inline-flex h-11 w-11 items-center justify-center text-ink-dim transition hover:text-ink-2 max-sm:min-w-[28px] ${TAP}`}>
+              <Settings2 size={11} />
+            </button>
+          </>
+        }
+        items={TAPE_FACTS.map((f) => ({
+          key: f.id,
+          words: `${f.term} ${f.body}`,
+          draw: (copy) => (
+            <span aria-hidden={copy || undefined} className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap">
+              <b className="font-semibold text-ink">{f.term}</b> {f.body}
+            </span>
+          ),
+        }))}
+      />
     );
   }
 
