@@ -8,7 +8,7 @@ import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Action } from '@/components/ScreenKit';
 import { TextField } from '@/components/ScreenKitForms';
-import { outsideScan, SOLO_NOT_SCORED_SHORT } from '@/lib/solo-not-scored';
+import { outsideScan as outsideList, SOLO_NOT_SCORED_SHORT } from '@/lib/solo-not-scored';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
 import { addLocalWatchItem, loadLocalWatchlist, WATCHLIST_EDIT_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
@@ -25,8 +25,10 @@ export function quoteLine(symbol: string, price: number, quotedCurrency?: string
   return `${symbol} is ${currency === 'unknown' ? formatNumber(price, 2) : formatCurrency(price, currency)} now.`;
 }
 
-export function AddWatchRuleForm() {
+/** `scored` is Solo's own list of the names its scan scores. Without one, the form says nothing about scoring. */
+export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
   const router = useRouter();
+  const outsideScan = (symbol: string) => scored !== undefined && outsideList(symbol, scored);
   // The alert sheet has its own gradient button, so Add goes quiet behind it: one gradient on the screen.
   const alertSheetOpen = useAlertSheetOpen();
   const [formData, setFormData] = useState({

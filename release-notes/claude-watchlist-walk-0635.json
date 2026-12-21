@@ -1,0 +1,9 @@
+{
+  "title": "Watchlist: Solo says what is true, and an empty list steps aside while you add",
+  "highlights": [
+    "On Solo, the add line no longer says \"Not scored on Solo.\" of a name Lyra then shows with a score.",
+    "On Solo, \"Alerts need an account.\" stands alone, with no Sign in link to a page that has no accounts.",
+    "On Solo, a met rule reads \"Rule met\", because Solo sends no alerts.",
+    "With More open on an empty Watchlist, \"Not watching anything yet.\" no longer sits under the form."
+  ]
+}

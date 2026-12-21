@@ -44,12 +44,14 @@ describe('price beside the level field', () => {
   it.each([
     { symbol: 'COST', configured: false, notScored: true },
     { symbol: 'NVDA', configured: false, notScored: false },
+    // A name Solo scores that the type-ahead's starter list does not carry (Lyra-walk, 21 Dec).
+    { symbol: 'ADBE', configured: false, notScored: false },
     { symbol: 'COST', configured: true, notScored: false },
   ])('shows the Solo scoring limit in the quote only when it applies ($symbol, configured=$configured)', async ({ symbol, configured, notScored }) => {
     vi.useFakeTimers();
     isSupabaseConfigured.mockReturnValue(configured);
     lookup.mockResolvedValue({ json: async () => ({ valid: true, price: 100, currency: 'USD' }) });
-    const { container } = render(<AddWatchRuleForm />);
+    const { container } = render(<AddWatchRuleForm scored={['NVDA', 'ADBE']} />);
     await type(container, 'symbol', symbol);
     await settle();
     const note = container.querySelector('[data-price-note]')!.textContent!;

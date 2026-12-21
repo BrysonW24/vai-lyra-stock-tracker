@@ -19,14 +19,13 @@ import { loadLocalWatchlist, removeLocalWatchItem, WATCHLIST_CHANGED_EVENT, WATC
 import { tradeCurrency } from '@/lib/symbols';
 import { watchRuleReason } from '@/lib/watch-rule-reason';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
-import { outsideScan } from '@/lib/solo-not-scored';
 import { DEFAULT_TARGET_SIGNAL_SCORE, nearPriceLevel } from '@/lib/watchlist-rule';
 import { useSplitHistory } from '@/lib/use-split-history';
 import type { SignalRow, SignalStatus, WatchlistRow } from '@/types/scanner';
 import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import { FIXED_ACTION_CELL, FIXED_ACTION_HEAD, FIXED_KEY_CELL, FIXED_KEY_HEAD } from '@/components/tables/fit';
-import { WatchlistSource } from '@/components/watchlist/WatchlistIntro';
+import { useWatchFormMore, WatchlistSource } from '@/components/watchlist/WatchlistIntro';
 import { companyLine } from '@/lib/group-names';
 import { sharedCloseDay } from '@/lib/price-as-of';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
@@ -41,11 +40,16 @@ interface Props {
   groups?: Readonly<Record<string, string>>;
 }
 
-/** The card the list sits in, then the one line under it. */
-function Card({ children, closeDay, soloMode }: { children: ReactNode; closeDay: string | null; soloMode: boolean }) {
+/**
+ * The card the list sits in, then the one line under it. `awayWhileAdding` is for the empty list: while
+ * the add form's More is open the render's "Adding" frame draws the form and the line, with no
+ * "Not watching anything yet." between them.
+ */
+function Card({ children, closeDay, soloMode, awayWhileAdding = false }: { children: ReactNode; closeDay: string | null; soloMode: boolean; awayWhileAdding?: boolean }) {
+  const adding = useWatchFormMore();
   return (
     <>
-      <section className="overflow-hidden rounded-panel border border-line bg-panel">{children}</section>
+      {awayWhileAdding && adding ? null : <section className="overflow-hidden rounded-panel border border-line bg-panel">{children}</section>}
       <WatchlistSource closeDay={closeDay} soloMode={soloMode} />
     </>
   );
@@ -180,9 +184,12 @@ const moveTone = (pct: number): Fact['tone'] => (pct > 0 ? 'up' : pct < 0 ? 'dow
 
 const triggerWord = (item: Row) => (item.watchOnly ? '-' : item.levelUnchecked ? 'not checked' : item.triggerState.replaceAll('_', ' '));
 
-function mobileTriggerText(item: Row): string {
+/** A met rule in words. Solo sends no alerts, so there it is the reader's rule and never an alert rule. */
+const metWords = (soloMode: boolean) => (soloMode ? 'Rule met' : 'Alert rule met');
+
+function mobileTriggerText(item: Row, soloMode: boolean): string {
   if (item.levelUnchecked) return 'Level not checked';
-  const status = item.triggerState === 'triggered' ? 'Alert rule met' : triggerWord(item);
+  const status = item.triggerState === 'triggered' ? metWords(soloMode) : triggerWord(item);
   // Alone on its line it starts like a sentence; after "Price is below your level" it follows on.
   const alone = status.charAt(0).toUpperCase() + status.slice(1);
   if (item.targetBuyZone === null || !Number.isFinite(item.distanceToTarget)) return alone;
@@ -251,7 +258,7 @@ export function WatchTriggers(props: Props) {
 
   if (watchlist.length === 0) {
     return (
-      <Card closeDay={null} soloMode={props.soloMode}>
+      <Card closeDay={null} soloMode={props.soloMode} awayWhileAdding>
         <div data-watchlist-empty>
           <EmptyState line="Not watching anything yet." second="Add a ticker above." />
         </div>
@@ -369,7 +376,7 @@ export function WatchTriggers(props: Props) {
           const scanned = item.scanned !== false;
           const barReady = item.targetBuyZone !== null && !item.levelUnchecked && Number.isFinite(item.currentPrice) && Number.isFinite(item.distanceToTarget);
           const levelTag =
-            item.watchOnly || item.levelUnchecked ? null : item.triggerState === 'triggered' ? <Tag kind="good">Alert rule met</Tag> : nearPriceLevel(item) ? <Tag kind="caution">Near your level</Tag> : null;
+            item.watchOnly || item.levelUnchecked ? null : item.triggerState === 'triggered' ? <Tag kind="good">{metWords(props.soloMode)}</Tag> : nearPriceLevel(item) ? <Tag kind="caution">Near your level</Tag> : null;
           const facts: Fact[] = [
             Number.isFinite(item.currentPrice) ? { text: formatCurrency(item.currentPrice, currency), strong: true } : { text: 'Price unavailable', tone: 'muted' },
             item.dayChangePct == null ? { text: NO_DAY_CHANGE, tone: 'muted' } : { text: `${formatSignedPercent(item.dayChangePct)} today`, tone: moveTone(item.dayChangePct) },
@@ -418,10 +425,10 @@ export function WatchTriggers(props: Props) {
                   )}
                   {!item.watchOnly && <p className="text-xs text-ink-2">{ruleText(item)}</p>}
                   {!item.watchOnly && <p className="text-xs text-ink-2" data-level-gap>Level gap: {levelGapText(item)}</p>}
-                  {!item.watchOnly && !item.levelUnchecked && <p className="text-xs text-ink-2">{mobileTriggerText(item)}</p>}
+                  {!item.watchOnly && !item.levelUnchecked && <p className="text-xs text-ink-2">{mobileTriggerText(item, props.soloMode)}</p>}
                   {item.levelNote && <p className="text-xs leading-5 text-accent">{item.levelNote}</p>}
                   {!item.levelNote && <Reason item={item} />}
-                  {props.soloMode && outsideScan(item.symbol) && <p className="text-xs text-ink-3">priced, not scored</p>}
+                  {props.soloMode && item.scanned === false && <p className="text-xs text-ink-3">priced, not scored</p>}
                   {item.notes && !item.watchOnly && <p className="break-words text-xs leading-5 text-ink-3">{item.notes}</p>}
                   {actionsFor(item)}
                 </>
