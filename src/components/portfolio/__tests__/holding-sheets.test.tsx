@@ -132,7 +132,9 @@ describe('leaving an opened holding with a sheet up', () => {
   it('closes its alerts, whose Done is the one gradient while they are open', async () => {
     hoisted.account = true;
     render(<PortfolioView data={book} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Alerts for NVDA' }));
+    // The wide table draws a bell too; a phone sees the list's.
+    const list = document.querySelector('[data-view="list"]') as HTMLElement;
+    fireEvent.click(await within(list).findByRole('button', { name: 'Alerts for NVDA' }));
     expect(gradients()).toEqual(['Done']);
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(gradients()).toEqual(['Add holding']);
