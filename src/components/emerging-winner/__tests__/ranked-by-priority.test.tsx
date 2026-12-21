@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The list is in priority order, so the row's one number is the priority, named; likeness is the opened name's headline; an unassigned type is said once. */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { AnchorHTMLAttributes } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,5 +52,46 @@ describe('Rising names ranking', () => {
     expect(text).toContain(opening);
     expect(text.indexOf(opening)).toBeLessThan(text.indexOf('Ranked in this run'));
     expect(text).not.toMatch(/real predictions|Modelled outlook/);
+  });
+});
+
+describe('a held-back name', () => {
+  it('says it is not ranked, never the 0 the engine stores for it', () => {
+    const held = { ...row('HELD', 0, 52), surfaced: false };
+    render(<EmergingWinnerView queue={{ ...queue, queue: [...queue.queue, held] }} />);
+    const item = within(screen.getByRole('list', { name: 'Held back by the risk gates' })).getByText('HELD').closest('li')!;
+    expect(item.textContent).toContain('Not ranked');
+    expect(item.textContent).not.toMatch(/priority|\b0\b/);
+  });
+});
+
+describe('an opened name', () => {
+  const opened = (extra: Record<string, unknown> = {}) => {
+    render(<EmergingWinnerView queue={{ ...queue, queue: queue.queue.map((r) => ({ ...r, ...extra })) }} />);
+    const item = screen.getByText('PNFP').closest('li')!;
+    fireEvent.click(within(item).getAllByRole('button')[0]!);
+    return item;
+  };
+
+  it('leads with its own likeness to past winners, not its priority', () => {
+    const figure = within(opened()).getByText('Likeness to past winners, out of 100').parentElement!;
+    expect(within(figure).getByText('60')).toBeTruthy();
+    expect(figure.textContent).not.toContain('48');
+  });
+
+  it('shows no direction for a run that could have them backwards, and says so', () => {
+    const text = opened({ explanation_version: undefined }).textContent!;
+    expect(text).toContain('What drove the score');
+    expect(text).not.toMatch(/adds \d|takes off \d/);
+    expect(text).toContain('This run cannot say which way each area moved the score.');
+  });
+
+  it('shows each direction once the run works them out in full, and gives the data term no strength', () => {
+    const contributions = [{ domain: 'data_coverage', label: 'How much data is in', contribution: -12.4 }, { ...base!.contributions[0]!, contribution: 7.6 }];
+    const item = opened({ explanation_version: 2, contributions });
+    expect(item.textContent).toMatch(/How much data is in.*takes off 12/);
+    expect(item.textContent).toContain('adds 8');
+    expect(item.textContent).not.toContain('This run cannot say');
+    expect(within(item).getByText('How much data is in').closest('li')!.textContent).not.toContain('not yet assessed');
   });
 });

@@ -14,6 +14,7 @@ import type {
   EWGate,
 } from '@/lib/emerging-winner/types';
 import { championCautionLine } from '@/lib/models/champion';
+import { directionsKnown } from '@/lib/emerging-winner/explanation';
 import { runDay, runTime } from '@/lib/emerging-winner/run-time';
 
 
@@ -171,6 +172,7 @@ const closest = (matches: EmergingWinnerResult['analogues']['nearest_winners']) 
 /** A name opened: the score, what drove it, what it looks like, how far to trust it, then the rest behind rows. */
 function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boolean }) {
   const dist = d.outcome_distribution;
+  const directed = directionsKnown(d);
   const drivers = d.contributions.slice(0, 4).map((c) => ({ c, domain: d.domains.find((dom) => dom.key === c.domain) }));
   const missing = d.missing_domains.map((key) => d.domains.find((dom) => dom.key === key)?.label ?? key.replace(/_/g, ' '));
   const references = [...d.analogues.nearest_winners, ...d.analogues.nearest_failures].some((m) => /\(ref\)/.test(m.name));
@@ -192,11 +194,14 @@ function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boole
               <li key={c.domain} className="text-sub">
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="min-w-0 break-words text-ink-2">{c.label}</span>
-                  <span className={`shrink-0 font-mono text-xs tabular-nums ${c.contribution >= 0 ? 'text-positive' : 'text-negative-soft'}`}>
-                    {c.contribution >= 0 ? `adds ${Math.round(c.contribution)}` : `takes off ${Math.round(Math.abs(c.contribution))}`}
-                  </span>
+                  {directed ? (
+                    <span className={`shrink-0 font-mono text-xs tabular-nums ${c.contribution >= 0 ? 'text-positive' : 'text-negative-soft'}`}>
+                      {c.contribution >= 0 ? `adds ${Math.round(c.contribution)}` : `takes off ${Math.round(Math.abs(c.contribution))}`}
+                    </span>
+                  ) : null}
                 </span>
-                {domain && domain.score !== null ? (
+                {/* How much data is in moves the score too, but it is not one of the areas, so it has no strength of its own. */}
+                {!domain ? null : domain.score !== null ? (
                   <span className="mt-1 flex items-center gap-2">
                     <span className="flex-1"><Bar value={domain.score} /></span>
                     <span className="w-8 shrink-0 text-right font-mono text-xs tabular-nums text-ink-3">{Math.round(domain.score)}</span>
@@ -207,6 +212,7 @@ function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boole
               </li>
             ))}
           </ul>
+          {!directed ? <p className="mt-2 text-xs text-ink-3">This run cannot say which way each area moved the score.</p> : null}
         </div>
       )}
 
@@ -336,11 +342,16 @@ function NameRow({ result: d, name, demo, open, onToggle }: { result: EmergingWi
             ) : null}
           </span>
           {/* One figure, as explore-emerging-winners.html draws a row: the priority the list is in order of, named
-              under it. Likeness to past winners is the opened name's headline. */}
-          <span className="flex shrink-0 flex-col items-end gap-[2px]">
-            <ScoreChip score={d.priority_score} />
-            <span className="text-xs text-ink-3">priority</span>
-          </span>
+              under it. Likeness to past winners is the opened name's headline. A held-back name is not ranked: the
+              engine stores 0 for it, which would read as the worst score. */}
+          {d.surfaced ? (
+            <span className="flex shrink-0 flex-col items-end gap-[2px]">
+              <ScoreChip score={d.priority_score} />
+              <span className="text-xs text-ink-3">priority</span>
+            </span>
+          ) : (
+            <span className="shrink-0 text-xs text-ink-3">Not ranked</span>
+          )}
           <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
         {open && <Opened result={d} demo={demo} />}
