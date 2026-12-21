@@ -9,6 +9,8 @@ interface Position {
   name: string;
   weight_pct: number | null;
   action: string;
+  shares?: number | null;
+  prev_shares?: number | null;
   share_class?: string | null;
 }
 interface OptionLine {
@@ -37,6 +39,16 @@ export function edgarFilingUrl(cik: string | null | undefined, accession: string
 
 const ACTIONS: Record<string, InvestorAction> = { new: 'new', increase: 'increase', reduce: 'reduce', exit: 'exit', options_only: 'sold_options', hold: 'hold', unknown: 'listed' };
 
+/**
+ * How far a share count moved between two filings, in percent. A count that doubled or halved, or more, gives none:
+ * a share split does that too, the filing does not say which, and "+900%" would read as a purchase.
+ */
+export function shareChangePct(shares: number | null | undefined, before: number | null | undefined): number | null {
+  if (!shares || !before) return null;
+  const ratio = shares / before;
+  return ratio > 0.5 && ratio < 2 ? Math.round((ratio - 1) * 100) : null;
+}
+
 /** One manager's newest filing as the page's Investor shape. The roster supplies the words; the filing supplies every number and date. */
 export function investorFromFiling(roster: Investor, filing: FilingRow): Investor {
   const options = filing.options ?? [];
@@ -47,6 +59,7 @@ export function investorFromFiling(roster: Investor, filing: FilingRow): Investo
       .map((o) => `${o.kind} options over shares worth ${o.pct_of_shares_book!.toFixed(1)}% of its share book`);
     // A name with no shares left but options still reported is not "exited": the book holds calls or puts on it.
     const kinds = [...new Set(optionFor(p.cusip).map((o) => o.kind))];
+    const changePct = p.action === 'increase' || p.action === 'reduce' ? shareChangePct(p.shares, p.prev_shares) : null;
     const soldButOptions = p.action === 'options_only' || (p.action === 'exit' && kinds.length > 0);
     return {
       symbol: p.symbol ?? '',
@@ -55,6 +68,7 @@ export function investorFromFiling(roster: Investor, filing: FilingRow): Investo
       ...(soldButOptions && kinds.length ? { optionsHeld: kinds.map((k) => `${k}s`).join(' and ') } : {}),
       ...(p.share_class ? { shareClass: p.share_class } : {}),
       ...(p.weight_pct != null ? { weightPct: Math.round(p.weight_pct * 1000) / 1000 } : {}),
+      ...(changePct != null ? { changePct } : {}),
       ...(beside.length ? { note: `Also reports ${beside.join(' and ')}. That is the value of the shares the options cover, not what the options cost, and it is not counted in the weight.` } : {}),
     };
   });

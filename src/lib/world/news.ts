@@ -157,6 +157,12 @@ export async function marketHeadlines(nowMs: number = Date.now(), fetchImpl: typ
   return headlines;
 }
 
+/** One company's headlines of the last day, newest first. Null when the source was not read (no key, or no answer). */
+export async function companyHeadlines(symbol: string, nowMs: number = Date.now(), fetchImpl: typeof fetch = fetch): Promise<Headline[] | null> {
+  const json = await getJson('/company-news', { symbol, from: isoDay(nowMs - 86_400_000), to: isoDay(nowMs) }, fetchImpl);
+  return Array.isArray(json) ? parseHeadlines(json, nowMs, 24, 40) : null;
+}
+
 /**
  * The IPOs still to list, soonest first (empty without a key or an answer). The calendar is read
  * from three days ago to ten days ahead; the ones that already listed are left out unless

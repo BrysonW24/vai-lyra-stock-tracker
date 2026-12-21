@@ -22,7 +22,7 @@ export function AppearanceSettings({
   shortNav: boolean;
 }) {
   return (
-    <div className="max-w-xl space-y-[12px]">
+    <div className="mx-auto max-w-xl space-y-[12px]">
       <PageHeader backHref="/account" title="Appearance" />
       <section aria-labelledby="appearance-theme" className={card}>
         <h2 id="appearance-theme" className={cardTitle}>

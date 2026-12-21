@@ -25,8 +25,8 @@ const OWN: Record<string, number> = {
   'app/intelligence/[story]/page.tsx': 1,
   'components/TickerDetail.tsx': 1,
   'components/DailyBriefCard.tsx': 1,
-  // Lists the reader's own names first, under Your book.
-  'components/briefing/BriefingView.tsx': 1,
+  // Lists the reader's own names first, under Your book: an item's logo, and the opened item's other names.
+  'components/briefing/BriefingView.tsx': 2,
   'components/GoalCockpit.tsx': 2,
   'components/HoldingsMomentumBoard.tsx': 1,
   'components/NextBestActions.tsx': 1,

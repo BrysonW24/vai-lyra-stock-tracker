@@ -4,7 +4,7 @@
  * - The wire's live news and event rows open the stored article or event page; sample rows never get a link.
  * - The ticker page's price and its month chart open the symbol's Yahoo Finance pages, not just the name in words.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -50,23 +50,27 @@ describe('the wire carries each row\'s stored source', () => {
   });
 
   it('shows a live row\'s source as a link that opens the original in a new tab', () => {
-    render(<LiveWire items={buildLiveWire([], [NEWS], [EVENT], false, false)} intelligenceIsSample={false} />);
-    const reuters = screen.getByRole('link', { name: /Source: Reuters/ });
+    const { container } = render(<LiveWire items={buildLiveWire([], [NEWS], [EVENT], false, false)} newsReadAt={NEWS.sourceReadAt} zone="Australia/Sydney" todayIso="2026-12-12" />);
+    const reuters = screen.getByRole('link', { name: /Reuters/ });
     expect(reuters.getAttribute('href')).toBe('https://www.reuters.com/technology/nvidia-part');
     expect(reuters.getAttribute('target')).toBe('_blank');
-    expect(reuters.textContent).toMatch(/read/);
-    const finnhub = screen.getByRole('link', { name: /Source: Finnhub earnings calendar/ });
-    expect(finnhub.getAttribute('href')).toBe('https://finnhub.io/docs/api/earnings-calendar');
+    // When it was read is said once, at the foot of the wire.
+    expect(container.textContent).toContain('Headlines: Finnhub, read 8:05pm');
+    // An event opens its calendar entry, which links to the original.
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(EVENT.title) }));
+    // By its words: jsdom cannot work out roles inside the open drawer.
+    const finnhub = screen.getByText('Source: Finnhub earnings calendar').closest('a');
+    expect(finnhub?.getAttribute('href')).toBe('https://finnhub.io/docs/api/earnings-calendar');
   });
 
   it('says plainly when a live row has no stored address, and never links a sample row', () => {
     const bare = buildLiveWire([], [{ ...NEWS, sourceUrl: undefined, sourceReadAt: undefined } as IntelligenceItem], [], false, false);
-    render(<LiveWire items={bare} intelligenceIsSample={false} />);
-    expect(screen.getByText(/Source: Reuters/).textContent).toMatch(/no link stored/);
-    expect(screen.queryByRole('link', { name: /Source:/ })).toBeNull();
+    render(<LiveWire items={bare} />);
+    expect(screen.getByText(/Reuters/).textContent).toMatch(/no link stored/);
+    expect(screen.queryByRole('link', { name: /Reuters/ })).toBeNull();
     cleanup();
     render(<LiveWire items={buildLiveWire([], [NEWS], [], true, true)} />);
-    expect(screen.queryByRole('link', { name: /Source:/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Reuters/ })).toBeNull();
   });
 });
 

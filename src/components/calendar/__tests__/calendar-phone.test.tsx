@@ -20,6 +20,13 @@ const signals = [
   ...['ZZZZ', 'AAPL', 'MSFT', 'AMZN'].map((symbol) => ({ symbol, status: 'no_signal' })),
 ] as unknown as SignalRow[];
 const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+/** A company's row, found by its ticker: the whole row is one button, "NVDA ... Earnings". */
+const row = (ticker: string) => screen.queryByRole('button', { name: new RegExp(`^${ticker}.*Earnings`) });
+/** The month grid on a phone waits in the More sheet. */
+const openMonth = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Month view' }));
+};
 const view = () => render(<CalendarView signals={signals} events={events} source="live" todayIso="2026-12-10" />);
 
 afterEach(cleanup);
@@ -66,27 +73,33 @@ describe('calendar controls on a phone', () => {
     const mine = screen.getByRole('button', { name: 'My names' });
     // The words are not hidden under any width.
     for (const node of mine.querySelectorAll('*')) expect(classesOf(node)).not.toContain('hidden');
+    // The page opens on All, as explore-calendar.html draws it.
+    expect(mine.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
+    expect(row('ZZZZ')).toBeTruthy();
+    fireEvent.click(mine);
     expect(mine.getAttribute('aria-pressed')).toBe('true');
-    // The default keeps the reader's names and market-wide events.
-
-    expect(screen.queryByText('ZZZZ Earnings')).toBeNull();
-    expect(screen.getByText('NVDA Earnings')).toBeTruthy();
+    // My names keeps the reader's names and market-wide events.
+    expect(row('ZZZZ')).toBeNull();
+    expect(row('NVDA')).toBeTruthy();
     expect(screen.getByText('FOMC Interest Rate Decision')).toBeTruthy();
     fireEvent.click(mine);
-    expect(mine.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByText('ZZZZ Earnings')).toBeTruthy();
+    expect(row('ZZZZ')).toBeTruthy();
   });
 
   it('gives the view switch, the type filter and My names a 44px target', () => {
     view();
-    const controls = [screen.getByRole('button', { name: 'Month View' }), screen.getByRole('button', { name: 'More' }), screen.getByRole('button', { name: 'My names' })];
+    const controls = [screen.getByRole('button', { name: 'More' }), screen.getByRole('button', { name: 'My names' })];
     for (const control of controls) expect(classesOf(control)).toContain('max-md:min-h-11');
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(classesOf(screen.getByRole('button', { name: 'Month view' }))).toContain('min-h-11');
   });
 
   it('gives each agenda row and the month arrows a 44px target', () => {
     view();
-    expect(classesOf(screen.getByText('NVDA Earnings').closest('button') as HTMLElement)).toContain('min-h-11');
-    fireEvent.click(screen.getByRole('button', { name: 'Month View' }));
+    // 52px, the kit row's height, over the 44px floor.
+    expect(classesOf(row('NVDA')!)).toContain('min-h-[52px]');
+    openMonth();
     for (const name of ['Previous month', 'Next month']) {
       const arrow = screen.getByRole('button', { name });
       expect(classesOf(arrow)).toEqual(expect.arrayContaining(['h-11', 'w-11', 'md:h-7', 'md:w-7']));
@@ -99,7 +112,7 @@ describe('calendar text on a phone', () => {
     const live = view();
     expect(textUnder12(live.container)).toEqual([]);
     // The agenda does carry the small labels this is about, so an empty list is not an empty page.
-    expect(live.container.querySelectorAll('[class*="max-md:text-xs"]').length).toBeGreaterThan(0);
+    expect(live.container.querySelectorAll('[class*="text-xs"]').length).toBeGreaterThan(0);
     live.unmount();
 
     const sample = render(<CalendarView signals={signals} events={events} source="sample" todayIso="2026-12-10" />);
@@ -109,14 +122,14 @@ describe('calendar text on a phone', () => {
 
   it('has no text under 12px in the month grid or in an open event', () => {
     const { container } = render(<CalendarView signals={signals} events={[...events, ...busyDay]} source="sample" todayIso="2026-12-10" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Month View' }));
+    openMonth();
     expect(screen.getByRole('button', { name: '+2 more' })).toBeTruthy();
     expect(textUnder12(container)).toEqual([]);
 
     // The drawer for an event opens over the page: its labels and tags count too.
     fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: /NVDA/ }));
     expect(screen.getAllByText('Importance').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Earnings detail').length).toBeGreaterThan(0);
+    expect(document.querySelector('[aria-label="Earnings detail"]')).toBeTruthy();
     expect(textUnder12(document.body)).toEqual([]);
     // The drawer's own Close button is a 44px target on a phone.
     // (Found by its label: a role lookup trips jsdom on the open drawer's styles.)
@@ -128,7 +141,7 @@ describe('calendar text on a phone', () => {
 describe('a busy day in the month grid on a phone', () => {
   it('gives each event and "+2 more" a 44px target', () => {
     render(<CalendarView signals={signals} events={[...events, ...busyDay]} source="live" todayIso="2026-12-10" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Month View' }));
+    openMonth();
     const grid = within(screen.getByRole('table'));
     for (const button of grid.getAllByRole('button')) expect(classesOf(button), button.textContent ?? '').toContain('max-md:min-h-11');
     expect(classesOf(grid.getByRole('button', { name: '+2 more' }))).toContain('max-md:text-xs');
@@ -136,7 +149,7 @@ describe('a busy day in the month grid on a phone', () => {
 
   it('opens the rest of the day from "+2 more" and closes it again', () => {
     render(<CalendarView signals={signals} events={[...events, ...busyDay]} source="live" todayIso="2026-12-10" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Month View' }));
+    openMonth();
     const grid = within(screen.getByRole('table'));
     const shown = () => grid.getAllByRole('button').map((button) => button.textContent?.trim());
     expect(shown()).toEqual(expect.arrayContaining(['AAPL', 'MSFT', '+2 more']));
@@ -157,13 +170,13 @@ describe('the week strip and local announcement times', () => {
   it('filters a date, lets the reader clear it and switches to another type', () => {
     view();
     fireEvent.click(screen.getByRole('button', { name: 'Fri 11 Dec, events' }));
-    expect(screen.getByText('NVDA Earnings')).toBeTruthy();
-    expect(screen.queryByText('ZZZZ Earnings')).toBeNull();
+    expect(row('NVDA')).toBeTruthy();
+    expect(row('ZZZZ')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show all dates' }));
-    expect(screen.getByText('ZZZZ Earnings')).toBeTruthy();
+    expect(row('ZZZZ')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Economy' }));
     expect(screen.getByText('FOMC Interest Rate Decision')).toBeTruthy();
-    expect(screen.queryByText('NVDA Earnings')).toBeNull();
+    expect(row('NVDA')).toBeNull();
   });
 
   it('places the timed Fed announcement on the following Sydney day but keeps an untimed earnings date', () => {
@@ -176,7 +189,7 @@ describe('the week strip and local announcement times', () => {
     expect(screen.queryByText('Tue 15 Dec')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Wed 16 Dec, events' }));
     expect(screen.getByText('Fed decision')).toBeTruthy();
-    expect(screen.queryByText('NVDA Earnings')).toBeNull();
+    expect(row('NVDA')).toBeNull();
   });
 });
 
@@ -189,7 +202,11 @@ describe('the event types sheet', () => {
     }
     fireEvent.click(screen.getByLabelText('Earnings'));
     expect(screen.queryByText('FOMC Interest Rate Decision')).toBeNull();
-    expect(screen.getByText('NVDA Earnings')).toBeTruthy();
+    expect(row('NVDA')).toBeTruthy();
+    // Done closes it, with the choice kept.
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(row('NVDA')).toBeTruthy();
   });
 
   it('names the type when it has nothing but other types have events', () => {

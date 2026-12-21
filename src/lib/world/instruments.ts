@@ -79,7 +79,8 @@ const WORD_SYMBOLS: ReadonlySet<string> = new Set(['ANT', 'BE', 'MOD', 'MP', 'NE
 
 /** The instruments a reader means by a word they typed ("how is korea", "tsmc", "semis"). */
 export function instrumentsMentioned(text: string): WorldInstrument[] {
-  const lower = ` ${text.toLowerCase().replace(/[^a-z0-9&.\- ]+/g, ' ')} `;
+  // The Toronto index carries S&P's name: typed in full it is not the S&P 500.
+  const lower = ` ${text.toLowerCase().replace(/s&p\s*\/?\s*tsx/g, 'tsx').replace(/[^a-z0-9&.\- ]+/g, ' ')} `;
   // The theme names include words like Meta, Intel and Eaton, so they match whole words only.
   const words = lower.replace(/\.(?= )/g, ' ').replace(/ +/g, ' ');
   return WORLD_INSTRUMENTS.filter((instrument) =>
