@@ -2,7 +2,8 @@
 /**
  * From the walk of live 0.635.0 (Lyra-walk, 21 Dec):
  * - an empty list steps aside while the add form's More is open, as the render's "Adding" frame draws it;
- * - Solo sends no alerts, so a met rule there is "Rule met", never an alert rule;
+ * - a met rule has no tag on the row's face, as the render draws it (ruling, 21 Dec): an account's opened
+ *   row says which rule was met and at which scan, and Solo, which sends no alerts, says nothing;
  * - a Solo row the scan scores says nothing about scoring, whatever the type-ahead's starter list holds;
  * - "Alerts need an account." has a Sign in link only on a site with accounts to sign in to.
  */
@@ -21,8 +22,10 @@ import { SoloAlertsLine } from '@/components/watchlist/BookAlerts';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { addLocalWatchItem } from '@/lib/local-watchlist';
 import { demoDashboardData } from '@/lib/demo-data';
+import { scanTimeWords } from '@/lib/price-as-of';
 import { SCORE_BANDS_LINES } from '@/lib/score-bands';
 import { UNIVERSE_TICKERS } from '@/lib/universe';
+import type { WatchlistRow } from '@/types/scanner';
 
 afterEach(() => {
   cleanup();
@@ -84,15 +87,45 @@ describe('a Solo name the scan scores', () => {
 });
 
 describe('a met rule', () => {
-  it('is "Rule met" on Solo, which sends no alerts', async () => {
+  const met = (changes: Partial<WatchlistRow> = {}): WatchlistRow => ({
+    ...demoDashboardData.watchlist[0]!, symbol: 'MET', targetBuyZone: 100, distanceToTarget: -4, levelUnchecked: false, triggerState: 'triggered', scanned: true, signalScore: 73, targetSignalScore: 60, ...changes,
+  });
+  const phoneRow = (container: HTMLElement, symbol: string) => container.querySelector(`[data-watch-list] a[href="/tickers/${symbol}"]`)!.closest('li')!.textContent!;
+
+  it('puts a scan\'s time on its exchange\'s own clock, whatever clock the machine keeps', () => {
+    expect(scanTimeWords('2026-12-18T20:32:00Z', 'MET')).toBe('Fri 18 Dec, 15:32 New York');
+    expect(scanTimeWords('2026-12-18T20:32:00Z', 'BHP.AX')).toBe('Sat 19 Dec, 07:32 Sydney');
+    expect(scanTimeWords(null, 'MET')).toBeNull();
+    expect(scanTimeWords('not a time', 'MET')).toBeNull();
+  });
+
+  it('on an account has no tag on the row, and the opened row says which rule was met and at which scan', () => {
+    const { container } = render(<WatchTriggers rows={[met({ ruleReadAt: '2026-12-18T20:32:00Z' })]} signals={[]} soloMode={false} />);
+    const row = phoneRow(container, 'MET');
+    // Once, in the opened row: not also as a tag beside the price.
+    expect(row.match(/Alert rule met/g)).toHaveLength(1);
+    expect(row).toContain('Rule: a score of 60 or more, at or under your');
+    expect(row).toContain('Price is below your level · Alert rule met at the last scan, Fri 18 Dec, 15:32 New York');
+  });
+
+  it('on an account says it plainly when the scan\'s time is not known', () => {
+    const { container } = render(<WatchTriggers rows={[met()]} signals={[]} soloMode={false} />);
+    const row = phoneRow(container, 'MET');
+    expect(row.match(/Alert rule met/g)).toHaveLength(1);
+    expect(row).not.toContain('at the last scan');
+  });
+
+  it('on Solo, which sends no alerts, is not said at all', async () => {
     device();
     // Under its level and at its score: the rule is met.
     addLocalWatchItem({ symbol: 'ADBE', targetBuyPrice: adbe[0]!.close + 100, targetSignalScore: 60 });
     const { container } = render(<WatchTriggers rows={[]} signals={adbe} soloMode simple />);
-    await waitFor(() => expect(container.querySelector('[data-watch-list] > li')?.textContent).toContain('Rule met'));
-    expect(container.textContent).not.toMatch(/alert rule/i);
-    // What the rule is, one tap deeper.
-    expect(container.querySelector('[data-watch-list] > li')!.textContent).toContain('Rule: a score of 60 or more');
+    await waitFor(() => expect(container.querySelector('[data-watch-list] > li')?.textContent).toContain('Price is below your level'));
+    const row = container.querySelector('[data-watch-list] > li')!.textContent!;
+    expect(row).not.toMatch(/rule met/i);
+    expect(row).not.toContain('Price is below your level ·');
+    // The reader's own rule and where the price sits against it are still there.
+    expect(row).toContain('Rule: a score of 60 or more');
   });
 });
 

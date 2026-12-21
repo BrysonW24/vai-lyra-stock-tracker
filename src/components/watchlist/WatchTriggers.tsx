@@ -27,7 +27,7 @@ import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables
 import { FIXED_ACTION_CELL, FIXED_ACTION_HEAD, FIXED_KEY_CELL, FIXED_KEY_HEAD } from '@/components/tables/fit';
 import { useWatchFormMore, WatchlistSource } from '@/components/watchlist/WatchlistIntro';
 import { companyLine } from '@/lib/group-names';
-import { sharedCloseDay } from '@/lib/price-as-of';
+import { scanTimeWords, sharedCloseDay } from '@/lib/price-as-of';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
 interface Props {
@@ -184,18 +184,28 @@ const moveTone = (pct: number): Fact['tone'] => (pct > 0 ? 'up' : pct < 0 ? 'dow
 
 const triggerWord = (item: Row) => (item.watchOnly ? '-' : item.levelUnchecked ? 'not checked' : item.triggerState.replaceAll('_', ' '));
 
-/** A met rule in words. Solo sends no alerts, so there it is the reader's rule and never an alert rule. */
-const metWords = (soloMode: boolean) => (soloMode ? 'Rule met' : 'Alert rule met');
+/**
+ * A met alert rule, said in the opened row only: the render draws no tag for it on the row's face
+ * (ruling, 21 Dec). The rule itself is the line above it, and this says which scan found it met.
+ * Solo sends no alerts and has no alert rule, so there it says nothing.
+ */
+function metWords(item: Row, soloMode: boolean): string | null {
+  if (soloMode) return null;
+  const when = scanTimeWords(item.ruleReadAt, item.symbol);
+  return when ? `Alert rule met at the last scan, ${when}` : 'Alert rule met';
+}
 
-function mobileTriggerText(item: Row, soloMode: boolean): string {
+function mobileTriggerText(item: Row, soloMode: boolean): string | null {
   if (item.levelUnchecked) return 'Level not checked';
-  const status = item.triggerState === 'triggered' ? metWords(soloMode) : triggerWord(item);
+  const status = item.triggerState === 'triggered' ? metWords(item, soloMode) : triggerWord(item);
+  const where =
+    item.targetBuyZone === null || !Number.isFinite(item.distanceToTarget) ? null
+      : item.distanceToTarget === 0 ? 'Price is at your level'
+        : item.distanceToTarget < 0 ? 'Price is below your level'
+          : null;
+  if (!status) return where;
   // Alone on its line it starts like a sentence; after "Price is below your level" it follows on.
-  const alone = status.charAt(0).toUpperCase() + status.slice(1);
-  if (item.targetBuyZone === null || !Number.isFinite(item.distanceToTarget)) return alone;
-  if (item.distanceToTarget === 0) return `Price is at your level · ${status}`;
-  if (item.distanceToTarget < 0) return `Price is below your level · ${status}`;
-  return alone;
+  return where ? `${where} · ${status}` : status.charAt(0).toUpperCase() + status.slice(1);
 }
 
 function levelGapText(item: WatchlistRow): string {
@@ -375,8 +385,9 @@ export function WatchTriggers(props: Props) {
           const currency = tradeCurrency(item.symbol);
           const scanned = item.scanned !== false;
           const barReady = item.targetBuyZone !== null && !item.levelUnchecked && Number.isFinite(item.currentPrice) && Number.isFinite(item.distanceToTarget);
-          const levelTag =
-            item.watchOnly || item.levelUnchecked ? null : item.triggerState === 'triggered' ? <Tag kind="good">{metWords(props.soloMode)}</Tag> : nearPriceLevel(item) ? <Tag kind="caution">Near your level</Tag> : null;
+          // A met rule has no tag: the render draws none, and the opened row says it (see metWords).
+          const levelTag = item.watchOnly || item.levelUnchecked || !nearPriceLevel(item) ? null : <Tag kind="caution">Near your level</Tag>;
+          const ruleState = item.watchOnly || item.levelUnchecked ? null : mobileTriggerText(item, props.soloMode);
           const facts: Fact[] = [
             Number.isFinite(item.currentPrice) ? { text: formatCurrency(item.currentPrice, currency), strong: true } : { text: 'Price unavailable', tone: 'muted' },
             item.dayChangePct == null ? { text: NO_DAY_CHANGE, tone: 'muted' } : { text: `${formatSignedPercent(item.dayChangePct)} today`, tone: moveTone(item.dayChangePct) },
@@ -425,7 +436,7 @@ export function WatchTriggers(props: Props) {
                   )}
                   {!item.watchOnly && <p className="text-xs text-ink-2">{ruleText(item)}</p>}
                   {!item.watchOnly && <p className="text-xs text-ink-2" data-level-gap>Level gap: {levelGapText(item)}</p>}
-                  {!item.watchOnly && !item.levelUnchecked && <p className="text-xs text-ink-2">{mobileTriggerText(item, props.soloMode)}</p>}
+                  {ruleState && <p className="text-xs text-ink-2">{ruleState}</p>}
                   {item.levelNote && <p className="text-xs leading-5 text-accent">{item.levelNote}</p>}
                   {!item.levelNote && <Reason item={item} />}
                   {props.soloMode && item.scanned === false && <p className="text-xs text-ink-3">priced, not scored</p>}
