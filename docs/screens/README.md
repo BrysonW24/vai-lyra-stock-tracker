@@ -57,16 +57,18 @@ In Solo, open **Watchlist** to enter a ticker and a price level. In the Lyra dem
 
 ## Telegram updates
 
-<a href="telegram-three-reads.png"><img src="telegram-three-reads.png" width="100%" alt="Three sample Telegram reads side by side: the morning read (two messages), the new midday read and the evening read, each with its time and length, covering markets, tech, Asia, Australia, macro, a cross-market check, your names, setups and the news"></a>
+<a href="telegram-three-reads.png"><img src="telegram-three-reads.png" width="100%" alt="Three sample Telegram reads side by side, one short message each. Morning opens with a table of the main exchanges by continent, then what is new, small caps, themes and your names. Midday shows what is trading now and evening what closed, each with what is new since the read before"></a>
 
-The figures and company names are made up. This is the shape of the three daily reads: the morning, midday and evening reads each open with what is worth a look today, and a long morning read arrives as two messages. The morning read's cross-market check joins once the market indicator data is stored.
+The figures and company names are made up. An account set to briefings only gets three reads a day in Sydney time: 8am, 12pm on weekdays and 6pm. Each is one short message that opens with the world pulse, then only what is new since the read before. **Full read** opens the rest in Lyra, and **Explore themes** opens the themes.
 
-The Circle sends invited members a morning and evening market summary. These renders use [Lyra's message templates](../../src/lib/circle/reads.ts) with sample data. Times are approximate and follow Sydney local time.
+The morning and evening reads at full size, drawn from [the code that writes them](../../src/lib/circle/daily-read.ts) with sample data:
 
 <p align="center">
-  <a href="telegram-morning.png"><img src="telegram-morning.png" width="318" alt="Morning Telegram summary with overnight US markets and the Australian outlook"></a>
-  <a href="telegram-evening.png"><img src="telegram-evening.png" width="318" alt="Evening Telegram summary with the Asian and Australian close and US futures"></a>
+  <a href="telegram-morning.png"><img src="telegram-morning.png" width="318" alt="Sample 8am Telegram read: a table of the main exchanges by continent, new today, small caps, themes on the move and your names"></a>
+  <a href="telegram-evening.png"><img src="telegram-evening.png" width="318" alt="Sample 6pm Telegram read: the Australian and Asian markets today, one new story since midday, and when Wall Street opens"></a>
 </p>
+
+The Circle's invited members get their own market summary at these times, which are approximate and follow Sydney:
 
 - **8:45 am, Tuesday to Saturday** - Catch up on Wall Street and Europe after the overnight session.
 - **7:15 pm, Monday to Friday** - Review the close in Asia and Australia and see where US futures stand.

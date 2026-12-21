@@ -1,7 +1,0 @@
-{
-  "title": "Charts: the Markets tab says which close its scores are from",
-  "highlights": [
-    "The setups on the Markets tab now name the close their scores came from. Before, they showed when the prices were fetched, which could be a Monday for Friday's close.",
-    "The line saying nothing is drawn no longer sits under bars that are real."
-  ]
-}
