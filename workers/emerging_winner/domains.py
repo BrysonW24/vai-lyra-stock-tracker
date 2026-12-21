@@ -186,7 +186,7 @@ def domain_technical(f: dict) -> DomainResult:
         ),
     ]
     return _finish("technical", "Technical structure", subs, expected=5,
-                   reason_if_empty="no price/indicator snapshot supplied")
+                   reason_if_empty="no price data for this name")
 
 
 def domain_accumulation(f: dict) -> DomainResult:
@@ -215,7 +215,7 @@ def domain_accumulation(f: dict) -> DomainResult:
         SubSignal("volume_state", state, state_score),
     ]
     return _finish("accumulation", "Volume / accumulation", subs, expected=2,
-                   reason_if_empty="no volume snapshot supplied")
+                   reason_if_empty="no volume data for this name")
 
 
 def domain_liquidity(f: dict) -> DomainResult:
@@ -240,7 +240,7 @@ def domain_liquidity(f: dict) -> DomainResult:
     ]
     # float / dilution sub-signals are intentionally absent until the fundamentals pipeline exists.
     return _finish("liquidity", "Liquidity / tradability", subs, expected=3,
-                   reason_if_empty="no liquidity inputs (price/volume or market cap) supplied")
+                   reason_if_empty="no price, volume or company size data for this name")
 
 
 def domain_theme(f: dict) -> DomainResult:
@@ -258,28 +258,28 @@ def domain_theme(f: dict) -> DomainResult:
                   _scale(ctx.get("mention_velocity"), 0.0, 1.0)),
     ]
     return _finish("theme", "Theme strength", subs, expected=3,
-                   reason_if_empty="theme context present but empty")
+                   reason_if_empty="no theme figures for this name")
 
 
 def domain_business_quality(f: dict) -> DomainResult:
     ctx = _ctx(f, "fundamentals")
     if not ctx:
         return DomainResult("business_quality", "Business quality", None, "unavailable",
-                            "no SEC EDGAR fundamentals pipeline yet", [])
+                            "no company accounts read for this name yet", [])
     subs = [
         SubSignal("revenue_growth_yoy", ctx.get("revenue_growth_yoy"), _scale(ctx.get("revenue_growth_yoy"), 0.0, 100.0)),
         SubSignal("gross_margin_trend", ctx.get("gross_margin_trend"), _scale(ctx.get("gross_margin_trend"), -1.0, 1.0)),
         SubSignal("cash_burn_quality", ctx.get("cash_burn_quality"), _scale(ctx.get("cash_burn_quality"), 0.0, 1.0)),
     ]
     return _finish("business_quality", "Business quality", subs, expected=3,
-                   reason_if_empty="fundamentals context present but empty")
+                   reason_if_empty="no company account figures for this name")
 
 
 def domain_capital(f: dict) -> DomainResult:
     ctx = _ctx(f, "capital")
     if not ctx:
         return DomainResult("capital", "Capital / survivability", None, "unavailable",
-                            "no SEC EDGAR balance-sheet / dilution pipeline yet", [])
+                            "no balance sheet or share count read for this name yet", [])
     runway = ctx.get("cash_runway_quarters")
     dilution = ctx.get("share_count_growth_yoy")  # higher = worse
     dte = ctx.get("debt_to_equity")
@@ -289,45 +289,45 @@ def domain_capital(f: dict) -> DomainResult:
         SubSignal("balance_sheet_resilience", dte, None if dte is None else _scale(-dte, -3.0, 0.0)),
     ]
     return _finish("capital", "Capital / survivability", subs, expected=3,
-                   reason_if_empty="capital context present but empty")
+                   reason_if_empty="no balance sheet figures for this name")
 
 
 def domain_government(f: dict) -> DomainResult:
     ctx = _ctx(f, "government")
     if not ctx:
         return DomainResult("government", "Government / policy", None, "unavailable",
-                            "no USAspending / SAM.gov awards pipeline yet", [])
+                            "no government contract records for this name yet", [])
     subs = [
         SubSignal("award_count", ctx.get("award_count"), _scale(ctx.get("award_count"), 0, 5)),
         SubSignal("contract_value_usd", ctx.get("contract_value_usd"), _scale(ctx.get("contract_value_usd"), 0, 100_000_000)),
         SubSignal("policy_alignment", ctx.get("policy_alignment"), _scale(ctx.get("policy_alignment"), 0.0, 1.0)),
     ]
     return _finish("government", "Government / policy", subs, expected=2,
-                   reason_if_empty="government context present but empty")
+                   reason_if_empty="no government contract figures for this name")
 
 
 def domain_adoption(f: dict) -> DomainResult:
     ctx = _ctx(f, "adoption")
     if not ctx:
         return DomainResult("adoption", "Adoption / traction", None, "unavailable",
-                            "adoption/traction data not sourced (largely private/paywalled)", [])
+                            "no data on customer take-up (it is mostly private or paid)", [])
     subs = [SubSignal("traction_score", ctx.get("traction_score"), _scale(ctx.get("traction_score"), 0.0, 1.0))]
     return _finish("adoption", "Adoption / traction", subs, expected=1,
-                   reason_if_empty="adoption context present but empty")
+                   reason_if_empty="no customer take-up figures for this name")
 
 
 def domain_sponsorship(f: dict) -> DomainResult:
     ctx = _ctx(f, "sponsorship")
     if not ctx:
         return DomainResult("sponsorship", "Sponsorship / smart money", None, "unavailable",
-                            "no SEC EDGAR Form 4 / 13F pipeline yet", [])
+                            "no insider or large fund filings read for this name yet", [])
     subs = [
         SubSignal("insider_net_buy_usd", ctx.get("insider_net_buy_usd"), _scale(ctx.get("insider_net_buy_usd"), 0, 5_000_000)),
         SubSignal("institutional_ownership_change_pct", ctx.get("institutional_ownership_change_pct"),
                   _scale(ctx.get("institutional_ownership_change_pct"), -5.0, 15.0)),
     ]
     return _finish("sponsorship", "Sponsorship / smart money", subs, expected=2,
-                   reason_if_empty="sponsorship context present but empty")
+                   reason_if_empty="no insider or fund figures for this name")
 
 
 def domain_narrative(f: dict) -> DomainResult:
@@ -345,7 +345,7 @@ def domain_narrative(f: dict) -> DomainResult:
                   None if news is None else _clamp((1.0 - abs(news - 0.6) / 0.6) * 100.0, 0.0, 100.0)),
     ]
     return _finish("narrative", "Narrative timing / attention", subs, expected=2,
-                   reason_if_empty="no market-regime or news-attention inputs supplied")
+                   reason_if_empty="no market mood or news data for this name")
 
 
 # Ordered registry - the 10 domains in canonical order.

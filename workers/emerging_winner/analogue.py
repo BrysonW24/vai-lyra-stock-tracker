@@ -44,8 +44,8 @@ class AnalogueResult:
     present_that_winners_had: list[str]
     missing_vs_top_winner: list[str]
     provenance: str = (
-        "reference-v1 (shadow-live): cosine match over an illustrative reference seed, not a vector "
-        "index over real historical snapshots. Case-based context, not advice."
+        "Compared with a small set of made-up example profiles, not a library of real past companies. "
+        "Case-based context, not advice."
     )
 
     def to_dict(self) -> dict:

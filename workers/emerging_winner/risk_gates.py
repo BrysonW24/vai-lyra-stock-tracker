@@ -54,7 +54,7 @@ def _gate_survivability(f: dict) -> GateResult:
     cap = _ctx(f, "capital")
     if not cap:
         return GateResult("survivability", "Survivability", INSUFFICIENT, 20.0,
-                          ["No balance-sheet data (SEC EDGAR pipeline not built) - survivability unproven."])
+                          ["No balance sheet data for this name yet, so whether it can fund itself is unproven."])
     runway = cap.get("cash_runway_quarters")
     dte = cap.get("debt_to_equity")
     reasons, penalty, verdict = [], 0.0, PASS
