@@ -2,13 +2,15 @@ import { bookFor } from '@/lib/updates/book';
 import { AppShell } from '@/components/AppShell';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { LiveWire } from '@/components/LiveWire';
-import { DataUnavailable } from '@/components/DataUnavailable';
 import { getDashboardData } from '@/lib/data';
 import { buildLiveWire, type FeedKind } from '@/lib/feed';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { MarketEvents } from './MarketEvents';
 import { readMarketEvents } from './market-events';
+import { eventInZone } from '@/components/calendar/event-time';
+import { marketDays, namesItsCompany } from '@/lib/calendar';
+import { companyLine, knownGroupName } from '@/lib/group-names';
 import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
 import { savedZone } from '@/lib/local-day-server';
 
@@ -28,14 +30,19 @@ export default async function WirePage() {
   // stays as the second line of defence for the demo tour itself.
   const isDemoTour = data.mode === 'demo';
   const wireNews = intel.source === 'live' || isDemoTour ? intel.feed : [];
-  const companies = new Map((data.tickers ?? []).map((ticker) => [ticker.symbol.toUpperCase(), ticker.companyName]));
-  const wireEvents = (calendar.source === 'live' || isDemoTour ? calendar.events : []).map((event) => {
+  const now = new Date();
+  const today = localDayIso(now, zone);
+  const listed = new Map((data.tickers ?? []).map((ticker) => [ticker.symbol.toUpperCase(), ticker]));
+  const clocks = new Map<string, string | null>();
+  const wireEvents = (calendar.source === 'live' || isDemoTour ? calendar.events : []).map((stored) => {
+    const { event, time } = eventInZone(stored, zone ?? DEFAULT_DAY_ZONE);
+    clocks.set(event.id, time);
     const symbol = event.ticker?.toUpperCase();
     if (!symbol || event.title.toUpperCase() !== `${symbol} EARNINGS`) return event;
-    const company = companies.get(symbol)?.trim();
-    return company && company.toUpperCase() !== symbol ? { ...event, title: `Earnings for ${company}` } : event;
+    const company = listed.get(symbol)?.companyName?.trim();
+    return company && company.toUpperCase() !== symbol ? { ...event, title: `${company} earnings` } : event;
   });
-  const items = buildLiveWire(
+  const wire = buildLiveWire(
     data.signalChanges,
     wireNews,
     wireEvents,
@@ -43,10 +50,18 @@ export default async function WirePage() {
     calendar.source === 'sample',
     data.generatedFrom !== 'supabase',
     isDemoTour,
+    today,
   );
-  // Signal changes are live-derived on a supabase deploy (data.ts no longer substitutes
-  // demo rows); on demo/solo datasets the change rows come from the bundled sample book.
-  const hasLiveSignalChanges = data.generatedFrom === 'supabase' && data.signalChanges.length > 0;
+  const items = wire.map((item) => {
+    const ticker = item.ticker ? listed.get(item.ticker.toUpperCase()) : undefined;
+    return {
+      ...item,
+      ...(ticker && { who: companyLine(ticker.companyName === ticker.symbol ? null : ticker.companyName, knownGroupName(ticker.category)) }),
+      ...(item.event && { clock: clocks.get(item.event.id) }),
+    };
+  });
+  const dated = items.flatMap((item) => (item.event ? [item.event] : []));
+  const known = new Set(listed.keys());
 
   // A read that failed leaves the same empty list as a quiet day; the wire has to be told which.
   const unread: FeedKind[] = [
@@ -58,10 +73,21 @@ export default async function WirePage() {
   return (
     <AppShell data={data}>
       <div className="mb-3"><PageHeader title="Latest news" sub="Signal changes and headlines, newest first" /></div>
-      <div className="space-y-3 pb-28 xl:pb-6">
-        {intel.source === 'unavailable' && <DataUnavailable what="the news" />}
-        <LiveWire book={bookFor(data)} items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} solo={data.mode === 'solo'} unread={unread} zone={zone ?? DEFAULT_DAY_ZONE} todayIso={localDayIso(new Date(), zone)} />
-        <MarketEvents read={marketEvents} />
+      <div className="pb-28 xl:pb-6">
+        <LiveWire
+          book={bookFor(data)}
+          items={items}
+          solo={data.mode === 'solo'}
+          unread={unread}
+          unlisted={dated.flatMap((event) => (event.ticker && !namesItsCompany(event, known) ? [event.ticker] : []))}
+          signals={(data.signals ?? []).filter((signal) => dated.some((event) => event.ticker === signal.symbol))}
+          zone={zone ?? DEFAULT_DAY_ZONE}
+          todayIso={today}
+          marketToday={marketDays(now)}
+          newsReadAt={intel.updatedAt}
+        >
+          <MarketEvents read={marketEvents} />
+        </LiveWire>
       </div>
     </AppShell>
   );
