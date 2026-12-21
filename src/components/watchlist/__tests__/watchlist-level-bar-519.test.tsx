@@ -4,10 +4,11 @@
  * with where the price sits against the reader's level, drawn by the shared LevelBar and carrying the
  * engine's own gap. A score-only rule, an unchecked level or a missing price keeps the words.
  */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { demoDashboardData } from '@/lib/demo-data';
+import { formatNumber } from '@/lib/format';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
@@ -44,6 +45,10 @@ describe('the Simple watchlist row leads with the level bar (A5)', () => {
     const row = card({ ...sample, targetBuyZone: 100, distanceToTarget: 3, currentPrice: 103 });
     expect(row.textContent).toContain('MACD Histogram');
     expect(row.textContent).not.toMatch(/\| Hist /);
+    // One reading a line, its name then its figure, never three run together with pipes.
+    expect(row.textContent).not.toContain('|');
+    expect(within(row).getByText('MACD Histogram').parentElement!.textContent).toBe(`MACD Histogram${formatNumber(sample.macdHistogram, 2)}`);
+    expect(within(row).getByText('Volume vs normal').parentElement!.textContent).toBe(`Volume vs normal${formatNumber(sample.volumeRatio, 2)}x`);
     const score = [...row.querySelectorAll('span.sr-only')].find((n) => n.textContent === 'Score ')!.parentElement!;
     expect(score.className).toContain('text-sm');
     expect(score.className).not.toMatch(/text-\[\d+px\]/);
