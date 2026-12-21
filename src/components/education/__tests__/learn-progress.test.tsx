@@ -121,7 +121,7 @@ describe('what reads it', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Price and momentum'));
     expect(screen.getByRole('link', { name: "Start today's lesson" }).getAttribute('href')).toBe('/education/lesson/lyra-itself/2');
     // Where it sits in its track, under the one name: the journey says it in words.
-    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Lyra itself: one lesson done, lesson two is next, four to come');
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Lyra itself: one lesson done, lesson two, Price and momentum, is next, four to come');
     expect(screen.getByText('Lyra itself · lesson 2 of 6')).toBeTruthy();
   });
 

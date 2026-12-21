@@ -46,7 +46,7 @@ describe('Learn, as learn-home.html draws it', () => {
     expect(within(today).getByText(`Today · ${TRACKS[0]!.lessons[0]!.minutes} minutes`)).toBeTruthy();
     expect(within(today).getByRole('heading', { level: 2 }).textContent).toBe('What a share is');
     expect(within(today).getByText('Lyra itself · lesson 1 of 6')).toBeTruthy();
-    expect(within(today).getByRole('img').getAttribute('aria-label')).toBe('Lyra itself: lesson one is next, five to come');
+    expect(within(today).getByRole('img').getAttribute('aria-label')).toBe('Lyra itself: lesson one, What a share is, is next, five to come');
     const start = within(today).getByRole('link', { name: "Start today's lesson" });
     expect(start.getAttribute('href')).toBe('/education/lesson/lyra-itself/1');
     expect(start.className).toContain('min-h-11');
