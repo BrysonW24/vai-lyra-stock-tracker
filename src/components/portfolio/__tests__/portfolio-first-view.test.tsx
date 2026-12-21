@@ -38,14 +38,14 @@ describe('the portfolio first view', () => {
     const signals = [{ symbol: 'NVDA', priceChange1d: 20 }] as DashboardData['signals'];
     const { container, rerender } = render(<PortfolioView data={{ ...data, signals }} firstView />);
     const total = screen.getByRole('region', { name: 'Portfolio total' });
-    expect(total.textContent).toContain('+$200 (+20.0%) today');
+    expect(total.textContent).toContain('+$200 (+20.0%) last session');
     expect(total.textContent).toContain('+$200 (+20.0%) since you bought');
-    expect(container.querySelector('[data-view="list"]')?.textContent).toContain('+20.0% today');
+    expect(container.querySelector('[data-view="list"]')?.textContent).toContain('+20.0% last session');
     rerender(<PortfolioView data={{ ...data, signals, portfolio: [holding, { ...holding, symbol: 'AAPL' }] }} firstView />);
-    expect(total.textContent).not.toContain('today');
+    expect(total.textContent).not.toMatch(/today|last session/);
     rerender(<PortfolioView data={{ ...data, signals: signals.map((row) => ({ ...row, sample: true })) }} firstView />);
-    expect(total.textContent).not.toContain('today');
-    expect(container.querySelector('[data-view="list"]')?.textContent).not.toContain('today');
+    expect(total.textContent).not.toMatch(/today|last session/);
+    expect(container.querySelector('[data-view="list"]')?.textContent).not.toMatch(/today|last session/);
   });
 
   it('sorts raw gain percentages, leaves unknown cost last and describes each heading', () => {

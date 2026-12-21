@@ -1,5 +1,6 @@
 'use client';
 
+import { moveDayWords } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
@@ -401,10 +402,16 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     : totals.map((t) => ({ ...t, pct: bookTotals(holdings, t.currency).pnlPct }));
   // Take the same measured one-session change as Home, only for a complete, priced book.
   // A scan without two daily closes or an unread quote cannot stand for an unchanged name.
-  const moves = new Map((data.signals ?? []).filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal.priceChange1d]));
+  const moves = new Map((data.signals ?? []).filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
+  function moveSource(holding: PortfolioHolding) {
+    const scanned = moves.get(holding.symbol);
+    if (scanned && Number.isFinite(scanned.priceChange1d)) return scanned;
+    const quote = soloMode ? quotes[holding.symbol] : undefined;
+    return { symbol: holding.symbol, sessionDate: quote?.sessionDate, asOf: quote?.asOf };
+  }
   function sessionMove(holding: PortfolioHolding) {
     if (holding.retired || holding.splitCheck || holding.splitUnclear || !isPriced(holding)) return null;
-    const scanned = moves.get(holding.symbol);
+    const scanned = moves.get(holding.symbol)?.priceChange1d;
     const move = Number.isFinite(scanned) ? scanned : soloMode ? quotes[holding.symbol]?.changePercent : undefined;
     return typeof move === 'number' && Number.isFinite(move) && move > -100 ? move : null;
   }
@@ -455,7 +462,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   /** The opened page's two lines under Worth: today's move, left out when it was not read, then the move since buying. */
   function worthMoves(holding: PortfolioHolding, dayMove: number | null): FigureLine[] {
     const lines: FigureLine[] = [];
-    if (dayMove !== null) lines.push({ figure: `${signedMoney(holding, dayMoney(holding, dayMove))} (${formatSignedPercent(dayMove)})`, tone: mood(dayMove), words: 'today' });
+    if (dayMove !== null) lines.push({ figure: `${signedMoney(holding, dayMoney(holding, dayMove))} (${formatSignedPercent(dayMove)})`, tone: mood(dayMove), words: moveDayWords([moveSource(holding)]) });
     if (!hasCost(holding)) lines.push({ figure: NO_COST });
     else if (holding.splitCheck) lines.push({ figure: holding.splitCheck === 'pending' ? 'Checking splits' : 'Share count unclear' });
     else if (!holding.splitUnclear && Number.isFinite(holding.unrealisedPnl)) {
@@ -470,13 +477,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // It must not blank the change of every other holding: the change is of the holdings the total counts.
   const counted = holdings.filter((holding) => !splitUnresolved(holding));
   if (dayBasis && counted.length > 0 && counted.every((holding) => sessionMove(holding) !== null)) {
+    const dayWords = moveDayWords(counted.map(moveSource));
     const change = bookDayChange(data, counted, soloMode ? quotes : {}, dayBasis);
     if (change) {
       const sign = change.money < 0 ? '-' : '+';
       headline.push({
         figure: `${sign}${formatWholeCurrency(Math.abs(change.money), dayBasis.currency)} (${formatSignedPercent(change.pct)})`,
         tone: mood(change.money),
-        words: unresolvedNames.length ? `today, without ${unresolvedNames.join(', ')}` : 'today',
+        words: unresolvedNames.length ? `${dayWords}, without ${unresolvedNames.join(', ')}` : dayWords,
       });
     }
   }
@@ -870,7 +878,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       href={phone ? undefined : `/tickers/${holding.symbol}`}
                       prefetch={false}
                       value={priced ? formatWholeCurrency(holding.marketValue, currencyOf(holding)) : undefined}
-                      sub={dayMove === null ? undefined : `${formatSignedPercent(dayMove)} today`}
+                      sub={dayMove === null ? undefined : `${formatSignedPercent(dayMove)} ${moveDayWords([moveSource(holding)])}`}
                       subTone={dayMove === null ? undefined : mood(dayMove)}
                       // null, not left out: the row then keeps one layout with a bell and without.
                       bell={alerts.bell(holding.symbol) ?? null}

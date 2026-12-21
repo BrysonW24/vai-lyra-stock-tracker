@@ -136,7 +136,7 @@ it("keeps today's change for the rest of the book, and says a purchase date sett
   expect(within(note).getByRole('link', { name: 'Add purchase date for NVDA' }).getAttribute('href')).toBe('/holdings?date=NVDA');
   const headline = screen.getByRole('region', { name: 'Portfolio total' });
   // MSFT alone: 3 at $150 is $450, up 2% on the day, so $8.82 of it is today's.
-  await waitFor(() => expect(headline.textContent).toContain('today, without NVDA'));
+  await waitFor(() => expect(headline.textContent).toContain('on Thursday, without NVDA'));
   expect(headline.textContent).toContain(formatWholeCurrency(450, 'USD'));
   expect(headline.textContent).toContain('+$9 (+2.0%)');
 });

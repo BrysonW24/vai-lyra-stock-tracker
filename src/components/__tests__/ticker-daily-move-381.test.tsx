@@ -11,7 +11,8 @@ describe('ticker move matches its read cadence', () => {
     const html = renderToStaticMarkup(<TickerDetail signal={{ ...base, scoredOn: 'daily', priceChange1h: Number.NaN, priceChange1d: -4 }} intel={intel} />);
     expect(html).not.toContain('1H / 1D');
     expect(html).toContain('1D');
-    expect(html).toContain('(-4.0%) today');
+    // The word after the move is the session's day once it has closed (move-day-words.test.ts).
+    expect(html).toContain('(-4.0%) on Tuesday');
     expect(html).not.toContain('NaN');
   });
 

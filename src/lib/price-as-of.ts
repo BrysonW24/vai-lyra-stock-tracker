@@ -201,7 +201,10 @@ export function quoteWhen(quote: { symbol: string; asOf?: string | null; session
   const atClose = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hour12: false }).format(at)) >= 16;
   if (!read.label.startsWith('close, ') && !atClose) {
     const age = now.getTime() - at.getTime();
-    return age >= 0 && age < NOW_WINDOW_MS && !read.stale ? { live: true } : { live: false, at: read.label };
+    // After the exchange has shut for the day, its last price before the bell is not the price now,
+    // and it is not the closing price either (that comes from the closing auction): it says its time.
+    const shut = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hour12: false }).format(now)) >= 16;
+    return age >= 0 && age < NOW_WINDOW_MS && !read.stale && !shut ? { live: true } : { live: false, at: read.label };
   }
   if (read.stale && !read.label.startsWith('close, ')) return { live: false, at: read.label };
   if (read.stale) return { live: false, at: `the close on ${read.label.slice('close, '.length)}` };

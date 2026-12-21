@@ -1,5 +1,6 @@
 'use client';
 
+import { moveDayWords } from '@/lib/home-words';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import { TapTip } from '@/components/TapTip';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
@@ -245,6 +246,10 @@ function Detail({ label, title, children }: { label: string; title?: string; chi
 export function WatchTriggers(props: Props) {
   const bell = useBookBell();
   const { rows: watchlist, items, loading } = useTriggerRows(props);
+  const dayWords = (item: Row) => moveDayWords([{
+    symbol: item.symbol, priceDay: item.priceBarDay, priceFinal: item.priceFinal,
+    sessionDate: item.priceSessionDate, asOf: item.priceAsOf,
+  }]);
   /** The row's Edit level and Remove: a device name in Solo, an account row with an id. */
   function actionsFor(item: Row) {
     const local = items.find((saved) => saved.symbol === item.symbol);
@@ -398,7 +403,7 @@ export function WatchTriggers(props: Props) {
           const ruleState = item.watchOnly || item.levelUnchecked ? null : mobileTriggerText(item, props.soloMode);
           const facts: Fact[] = [
             Number.isFinite(item.currentPrice) ? { text: formatCurrency(item.currentPrice, currency), strong: true } : { text: 'Price unavailable', tone: 'muted' },
-            item.dayChangePct == null ? { text: NO_DAY_CHANGE, tone: 'muted' } : { text: `${formatSignedPercent(item.dayChangePct)} today`, tone: moveTone(item.dayChangePct) },
+            item.dayChangePct == null ? { text: NO_DAY_CHANGE, tone: 'muted' } : { text: `${formatSignedPercent(item.dayChangePct)} ${dayWords(item)}`, tone: moveTone(item.dayChangePct) },
           ];
           return (
             <TickerRow

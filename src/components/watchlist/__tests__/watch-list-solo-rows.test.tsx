@@ -62,7 +62,7 @@ describe('Solo names on the one list', () => {
     const row = container.querySelector('[data-watch-list] > li')!;
     expect(row.textContent).toContain('BHP Group');
     expect(row.textContent).toContain('A$56.10');
-    expect(row.textContent).toContain('+1.5% today');
+    expect(row.textContent).toContain('+1.5% on Friday');
     expect(row.textContent).toContain('as of');
     expect(row.querySelector('a')!.getAttribute('href')).toBe('/tickers/BHP.AX');
     fireEvent.click(edit);

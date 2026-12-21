@@ -43,8 +43,8 @@ describe('Your holdings in depth', () => {
     const rows = [...container.querySelectorAll('ul > li')].map((row) => row.textContent ?? '');
     expect(screen.getAllByRole('button', { name: / details$/ }).map((button) => button.textContent)).toEqual(['NVDA details', 'MSFT details', 'AVGO details']);
     expect(rows[0]).toContain('26% of book');
-    expect(rows[0]).toContain('+1.9% today');
-    expect(rows[1]).toContain('-0.4% today');
+    expect(rows[0]).toContain('+1.9% on Tuesday');
+    expect(rows[1]).toContain('-0.4% on Tuesday');
   });
 
   it('ranks a share only against its own currency, the book total\'s currency first, and says when a move was not read', () => {
@@ -59,7 +59,7 @@ describe('Your holdings in depth', () => {
     expect(rows[0]).toContain('58% of USD');
     expect(rows[2]).toContain('100% of AUD');
     expect(rows[2]).toContain('Move not read');
-    expect(rows[2]).not.toContain('today');
+    expect(rows[2]).not.toMatch(/today|on Tuesday|last session/);
   });
 
   it('opens a row in place to its money, score and risk, in the holding\'s own currency, and loads the chart only then', async () => {
