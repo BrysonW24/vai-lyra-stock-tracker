@@ -102,7 +102,8 @@ describe('a tape', () => {
   it('keeps its place when that changes the time of a loop, however long it has run', () => {
     render(tape(12));
     const before = seconds();
-    const moving = { currentTime: before * 1000 * 60.25 };
+    // 500 loops: hours on a tape this long. A hundredth of a second out each loop would show here.
+    const moving = { currentTime: before * 1000 * 500.25 };
     run()!.getAnimations = () => [moving as unknown as Animation];
     letter = 6.9;
     act(() => resized.forEach((callback) => callback()));

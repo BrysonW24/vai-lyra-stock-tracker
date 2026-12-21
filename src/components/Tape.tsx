@@ -94,7 +94,9 @@ export function Tape({ name, lead, items, kind, still = 'wrap' }: {
   const [touched, setTouched] = useState(false);
   const run = useRef<HTMLDivElement>(null);
   const stands = size !== null && tapeFits(size.loop, size.room);
-  const seconds = tapeSeconds(size?.loop ?? estimatedLoop(items.map((item) => item.words)));
+  // Rounded here, once, so the place kept below is worked out from the time the page really uses: a
+  // hundredth of a second out each loop is a jump once a tape has run for an hour.
+  const seconds = Math.round(tapeSeconds(size?.loop ?? estimatedLoop(items.map((item) => item.words))) * 100) / 100;
 
   // A new time for the loop would move a running tape to another place, further the longer it has run.
   // It stays where it is instead.
@@ -134,7 +136,7 @@ export function Tape({ name, lead, items, kind, still = 'wrap' }: {
         onPointerCancel={() => setTouched(false)}
         className={`no-scrollbar min-w-0 flex-1 overflow-hidden text-sub text-ink-2 ${stands ? '' : MOVING_FADE} ${paused ? 'hidden' : ''} ${wraps ? 'motion-reduce:hidden' : `motion-reduce:overflow-x-auto ${STILL_FADE_REDUCED}`}`}
       >
-        <div ref={run} className={`flex w-max ${stands ? '' : 'tape-run'}`} style={stands ? undefined : { animationDuration: `${seconds.toFixed(2)}s` }}>
+        <div ref={run} className={`flex w-max ${stands ? '' : 'tape-run'}`} style={stands ? undefined : { animationDuration: `${seconds}s` }}>
           {(stands ? [false] : [false, true]).map((copy) => (
             <div key={String(copy)} ref={copy ? undefined : loop} className={`flex shrink-0 items-center gap-x-[16px] pr-[16px] ${copy ? 'motion-reduce:hidden' : ''}`}>
               {items.map((item) => (
