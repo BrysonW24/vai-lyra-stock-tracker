@@ -83,6 +83,35 @@ export function MoverPair({ up, down, upLabel = 'Up', downLabel = 'Down' }: { up
   );
 }
 
+/** One tile in `StatTiles`: what it is, its figure as the caller formats it, and at most one small line under it. */
+export type StatTile = {
+  label: string;
+  figure: string;
+  second?: string;
+  /** Only for a figure that is a gain or a loss. */
+  tone?: 'up' | 'down';
+};
+
+/**
+ * Two or three figures side by side, each in its own small card, as the renders' `.stats` draw them: Paper Bot's
+ * Cash free, In positions and Open, and a simulation's target beside its stop. Equal widths while the figures fit.
+ * A figure never splits or shrinks: a long one takes the room it needs, and past that the last tile moves to a row of
+ * its own. For the one number a screen is about, use `HeadlineFigure`.
+ */
+export function StatTiles({ tiles }: { tiles: StatTile[] }) {
+  return (
+    <dl className="flex flex-wrap gap-[8px]">
+      {tiles.map(({ label, figure, second, tone }) => (
+        <div key={label} className="terminal-panel flex-1 rounded-card p-[12px]">
+          <dt className="text-small text-ink-3">{label}</dt>
+          <dd className={`mt-[2px] whitespace-nowrap font-mono text-title font-bold tracking-[-0.01em] tabular-nums ${tone ? MOVE_TONE[tone] : 'text-ink'}`}>{figure}</dd>
+          {second ? <dd className="text-small text-ink-3">{second}</dd> : null}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 type OfferAction = { label: string } & ({ href: string; onClick?: never } | { href?: never; onClick: () => void });
 
 /**
@@ -796,7 +825,8 @@ export function FactorMeters({ factors, label }: { factors: Factor[]; label?: st
           <li key={name}>
             <span className="flex items-baseline justify-between gap-[12px] text-sub">
               <span className="min-w-0 font-semibold text-ink">{name}</span>
-              <span className="shrink-0 text-right text-ink-2">
+              {/* A long reading wraps at 60% of the row. A shorter one never gives way: beside a long name, the name wraps. */}
+              <span className="max-w-[60%] shrink-0 break-words text-right text-ink-2">
                 {reading}
                 {shown === null ? null : <span className="sr-only">, {shown} of 100</span>}
               </span>

@@ -64,6 +64,8 @@ export interface CalendarEvent {
  * the deep treatment, nothing is guessed for arbitrary rows.
  */
 export interface MacroEventMeta {
+  /** Who announces it, for the row's second line: "Economy · Federal Reserve". */
+  who: string;
   timeLocal: string;
   sourceLabel: string;
   sourceUrl: string;
@@ -74,6 +76,7 @@ const MACRO_EVENT_META: Array<{ prefix: string; meta: MacroEventMeta }> = [
   {
     prefix: 'rba-decision-',
     meta: {
+      who: 'Reserve Bank',
       timeLocal: '2:30pm Sydney',
       sourceLabel: 'RBA media releases',
       sourceUrl: 'https://www.rba.gov.au/media-releases/',
@@ -84,6 +87,7 @@ const MACRO_EVENT_META: Array<{ prefix: string; meta: MacroEventMeta }> = [
   {
     prefix: 'rba-minutes-',
     meta: {
+      who: 'Reserve Bank',
       timeLocal: '11:30am Sydney',
       sourceLabel: 'RBA Board minutes',
       sourceUrl: 'https://www.rba.gov.au/monetary-policy/rba-board-minutes/',
@@ -94,6 +98,7 @@ const MACRO_EVENT_META: Array<{ prefix: string; meta: MacroEventMeta }> = [
   {
     prefix: 'rba-chart-pack-',
     meta: {
+      who: 'Reserve Bank',
       timeLocal: '11:30am Sydney',
       sourceLabel: 'RBA Chart Pack',
       sourceUrl: 'https://www.rba.gov.au/chart-pack/',
@@ -104,6 +109,7 @@ const MACRO_EVENT_META: Array<{ prefix: string; meta: MacroEventMeta }> = [
   {
     prefix: 'fomc-decision-',
     meta: {
+      who: 'Federal Reserve',
       timeLocal: '2:00pm ET',
       sourceLabel: 'Federal Reserve',
       sourceUrl: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm',
@@ -554,18 +560,6 @@ export function eventBadgeLabel(event: CalendarEvent): string {
     options_expiry: 'OPEX',
   };
   return codes[event.type];
-}
-
-/**
- * Get a tailwind colour class for importance badge.
- */
-export function importanceClass(importance: EventImportance): string {
-  const classes: Record<EventImportance, string> = {
-    high: 'border-negative/40 bg-negative/10 text-negative',
-    medium: 'border-accent/40 bg-accent/10 text-accent',
-    low: 'border-line-strong bg-panel-deep text-ink-3',
-  };
-  return classes[importance];
 }
 
 /**

@@ -4,6 +4,8 @@ export interface EducationModule {
   id: string;
   title: string;
   category: EducationCategory;
+  /** The topic's idea in one plain line, shown first on its page. Change it with the definition. */
+  plain: string;
   definition: string;
   whyItMatters: string;
   howConsoleUsesIt: string;
@@ -16,6 +18,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'rsi',
     title: 'RSI (Relative Strength Index)',
     category: 'Technical',
+    plain: 'Buying against selling, 0 to 100.',
     definition:
       'RSI measures the magnitude of recent price changes to evaluate overbought or oversold conditions. It ranges from 0 to 100: above 70 indicates overbought (potential pullback), below 30 indicates oversold (potential bounce).',
     whyItMatters:
@@ -29,6 +32,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'macd',
     title: 'MACD (Moving Average Convergence Divergence)',
     category: 'Technical',
+    plain: 'Compares a faster and a slower price average to show changing direction.',
     definition:
       'MACD is a momentum indicator that shows the relationship between two moving averages. The MACD line (12-day EMA minus 26-day EMA) oscillates around a signal line (9-day EMA of MACD).',
     whyItMatters:
@@ -42,6 +46,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'macd-histogram',
     title: 'MACD Histogram',
     category: 'Technical',
+    plain: 'Bars showing the gap between MACD and its own signal line.',
     definition:
       'The MACD Histogram is the difference between the MACD line and its signal line. Positive values indicate MACD above the signal line; negative values indicate below.',
     whyItMatters:
@@ -55,6 +60,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'moving-averages',
     title: 'Moving Averages (SMA 20/50/200)',
     category: 'Technical',
+    plain: 'The average price over recent days, which smooths out daily jumps.',
     definition:
       'Simple moving averages (SMAs) smooth price data over 20, 50, and 200 days. These act as support/resistance levels and trend filters: price above all three suggests uptrend; below all three suggests downtrend.',
     whyItMatters:
@@ -68,6 +74,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'volume-confirmation',
     title: 'Volume Confirmation',
     category: 'Technical',
+    plain: 'How busy trading is compared with a normal day.',
     definition:
       'Volume confirmation compares recent trading volume to its average. A volume ratio above 1.0x means higher-than-average trading; above 1.5x indicates strong conviction. High volume on recoveries validates the move.',
     whyItMatters:
@@ -81,6 +88,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'support-resistance',
     title: 'Support & Resistance',
     category: 'Technical',
+    plain: 'Prices where falls have tended to stop, and rises to stall.',
     definition:
       'Support is a price level where buying interest absorbs selling pressure, preventing further decline. Resistance is where selling pressure overcomes buying, preventing further rise. Both are derived from recent price extremes and moving average levels.',
     whyItMatters:
@@ -94,6 +102,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'momentum-recovery',
     title: 'Momentum Recovery Signal',
     category: 'Technical',
+    plain: 'A beaten-down share starting to turn up, with more trading than usual.',
     definition:
       'A momentum recovery signal fires when a stock is oversold (RSI < 40) with a negative but rising MACD histogram, near its 20-day moving average, and sees volume above average. This low-risk setup marks early stages of a bounce.',
     whyItMatters:
@@ -107,6 +116,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'overextension',
     title: 'Overextension Risk',
     category: 'Technical',
+    plain: 'A price that has run up fast without pausing to settle.',
     definition:
       'Overextension occurs when a stock has risen significantly without pulling back-RSI above 75 AND price well above the 20-day MA AND histogram positive but flattening. Extended setups lack safe entry points.',
     whyItMatters:
@@ -120,6 +130,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'distance-from-low',
     title: 'Distance from Low',
     category: 'Technical',
+    plain: 'How far the price has climbed from its recent lowest point.',
     definition:
       'Distance from low measures how far the current price has risen from the 52-week or recent low as a percentage. A stock 30% off its low has recovered significantly but still has room; one 80% off its low is extended.',
     whyItMatters:
@@ -133,6 +144,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'timeframes',
     title: 'Timeframes - which chart to read',
     category: 'Technical',
+    plain: 'Short charts jump about, while longer ones show the wider trend.',
     definition:
       'The candle interval you view changes what the chart tells you. Very short intervals (45s, 1m) are noisy and useful only for fine-tuning the exact moment of an entry or exit. Longer intervals filter the noise: 5m is a solid short-term default, 15m confirms whether a move is holding or just a spike, 1h shows whether a trend is meaningful beyond a quick pump, and the daily is the frame for any proper sell/hold decision.',
     whyItMatters:
@@ -146,6 +158,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'taking-profit',
     title: 'Trimming a sharp vertical move',
     category: 'Risk',
+    plain: 'Signs that a fast, steep rise may be running out of steam.',
     definition:
       'After a fast, near-vertical run, three signals appearing together often mark exhaustion: RSI still very high ("cooked"), price pinned at or outside the upper Bollinger Band, and the MACD just beginning to curl back down. No single one is decisive - together they suggest the easy part of the move is likely done.',
     whyItMatters:
@@ -161,6 +174,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'revenue-growth',
     title: 'Revenue Growth',
     category: 'Fundamental',
+    plain: 'How much more the company sold this year than last year.',
     definition:
       'Year-over-year percentage increase in total sales. High revenue growth (>20% YoY) suggests the company is expanding market share or entering new markets. Declining or flat revenue suggests competitive pressure or market saturation.',
     whyItMatters:
@@ -174,6 +188,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'ebitda',
     title: 'EBITDA (Earnings Before Interest, Tax, Depreciation, Amortisation)',
     category: 'Fundamental',
+    plain: 'Profit from daily operations, before interest, tax and some accounting costs.',
     definition:
       'EBITDA measures operating profitability before financing and accounting adjustments. A healthy EBITDA margin (>25% for SaaS, >10% for hardware) indicates a business can generate cash from operations.',
     whyItMatters:
@@ -187,6 +202,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'ev-ebitda',
     title: 'EV/EBITDA Multiple',
     category: 'Fundamental',
+    plain: "The whole business's price compared with its yearly operating profit.",
     definition:
       'Enterprise Value divided by EBITDA-the "valuation multiple" showing how many years of EBITDA the market will pay. Lower multiples (8-12x for stable tech) suggest undervaluation; higher multiples (>20x) suggest growth premium pricing.',
     whyItMatters:
@@ -200,6 +216,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'price-to-sales',
     title: 'Price-to-Sales Ratio (P/S)',
     category: 'Fundamental',
+    plain: "The share price compared with the company's yearly sales per share.",
     definition:
       'Stock price divided by annual revenue per share. P/S is useful for unprofitable companies (where P/E fails). A low P/S (<2x for SaaS, <0.5x for mature) suggests relative undervaluation.',
     whyItMatters:
@@ -213,6 +230,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'earnings-per-share',
     title: 'P/E Ratio (Price-to-Earnings)',
     category: 'Fundamental',
+    plain: 'How many dollars you pay for each dollar of yearly profit.',
     definition:
       'Stock price divided by annual earnings per share. A lower P/E (8-15x for value, 20-40x for growth) can indicate undervaluation; very high P/E (>50x) assumes significant future growth.',
     whyItMatters:
@@ -226,6 +244,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'free-cash-flow',
     title: 'Free Cash Flow (FCF)',
     category: 'Fundamental',
+    plain: 'Cash left over after running the business and buying equipment.',
     definition:
       'Operating cash flow minus capital expenditure-the cash a company generates and can deploy (dividends, buybacks, debt reduction, R&D). Positive, growing FCF is the ultimate sign of business health.',
     whyItMatters:
@@ -239,6 +258,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'market-cap',
     title: 'Market Capitalisation',
     category: 'Fundamental',
+    plain: "What all of a company's shares are worth, added together.",
     definition:
       'Total market value of all shares outstanding. Used to categorise stocks: micro-cap <$300M, small-cap $300M-$2B, mid-cap $2B-$10B, large-cap >$10B. Smaller caps have higher volatility and lower liquidity; large-caps offer stability.',
     whyItMatters:
@@ -254,6 +274,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'risk-reward',
     title: 'Risk/Reward Ratio',
     category: 'Risk',
+    plain: 'How much you could gain compared with how much you could lose.',
     definition:
       'The ratio of potential profit to potential loss on a trade. A 2:1 risk/reward means you risk $1 to make $2. Trades with >1.5:1 risk/reward are worth considering; <1:1 should be avoided.',
     whyItMatters:
@@ -267,6 +288,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'position-sizing',
     title: 'Position Sizing',
     category: 'Risk',
+    plain: 'Deciding how much of your money goes into any one share.',
     definition:
       'The dollar amount or number of shares to buy for each position, calibrated to portfolio size and risk tolerance. A common rule: risk no more than 1-2% of portfolio on any single trade. Smaller positions on untested setups, larger on high-conviction.',
     whyItMatters:
@@ -280,6 +302,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     id: 'candle-closes',
     title: 'Candle Closes & Timeframes',
     category: 'Technical',
+    plain: "A price bar isn't final until its time period has ended.",
     definition:
       'A candlestick represents price action over a specific timeframe (e.g., 1m, 5m, 1h). Each candle has an Open, High, Low, and Close. The "close" is the final price of the period, which is crucial because a candle can change shape entirely while still forming.',
     whyItMatters:

@@ -197,6 +197,32 @@ describe('CalculatorsView, what a wrong figure gets', () => {
     expect(answer()).toBe('Position size0.5shares$50, risking $1.');
   });
 
+  it('says when the size is more than the account can hold, and not when it is exactly the account', () => {
+    render(<CalculatorsView />);
+    open('Position size');
+    // 2% of $10,000 is $200 at risk; $1 a share between entry and stop is 200 shares, $20,000.
+    type('Account', '10000');
+    type('Risk % a trade', '2');
+    type('Stop price', '99');
+    expect(answer()).toBe('Position size200shares$20,000, risking $200.More than the $10,000 account can hold.');
+    expect(row('Most you could hold')).toBe('100 shares');
+    // 1% is $100 at risk: 100 shares, $10,000, the whole account and no more.
+    type('Risk % a trade', '1');
+    expect(answer()).toBe('Position size100shares$10,000, risking $100.');
+  });
+
+  it('checks the shares shown against the account: 3 whole shares fit where 3.4965 do not', () => {
+    render(<CalculatorsView />);
+    open('Position size');
+    // 1% of $1,000 is $10 at risk; $2.86 a share between entry and stop is 3.4965 shares.
+    type('Account', '1000');
+    type('Entry price', '300');
+    type('Stop price', '297.14');
+    expect(answer()).toBe('Position size3shares$900, risking $8.58.');
+    fireEvent.click(partShares());
+    expect(answer()).toBe('Position size3.4965shares$1,048.95, risking $10.More than the $1,000 account can hold.');
+  });
+
   it('says nothing about rounding when the figure is already whole', () => {
     render(<CalculatorsView />);
     open('Position size');

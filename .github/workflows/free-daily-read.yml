@@ -18,8 +18,9 @@ name: Free Daily Read
 # They fall on the session's own UTC day, so a Friday session never spills into Saturday. The rest
 # are retries: 09:05 UTC (20:05 Sydney in AEDT, the hour the paid read used to go out) and 15:05 UTC
 # (02:05 Sydney), every day, so a Friday's session has the whole weekend. A session that has its
-# read is left alone, so exactly one read is published per session whichever firing gets there
-# first; a firing with nothing owed stops at the check step and never starts the model.
+# read is left alone, so one read is published per session whichever firing gets there first, and
+# written once more if the final volume changes the facts (the first firing 11h or more after the
+# close, usually 09:05 UTC; nothing is sent); a firing with nothing owed stops at the check step.
 #
 # Catch-up. When the newest session has its read, the worker asks the app for the earlier weekdays
 # (`GET /api/updates/facts?session=`, at most five back) and writes the newest one the app served

@@ -161,6 +161,7 @@ describe('page help in the rendered Ask Lyra prompt', () => {
     ['/calendar', 'the Calendar', 'My names filters company events', 'keeping wider market events'],
     ['/themes', 'World Radar', 'Least crowded puts lower crowding first', 'neither live scan scores nor probabilities'],
     ['/economy', "Australia's economy", 'Reserve Bank of Australia', 'A missing figure is unknown'],
+    ['/economy/cpi', "Inflation, one figure of Australia's economy", 'when the next figures come', 'Never forecast the economy'],
     ['/awards', 'Gov Awards', 'USAspending', 'failed or partial search'],
     ['/plan', 'Plan a trade', 'Your limits', 'Copying a plan never places an order'],
     ['/trading', 'Live trading', 'Safety switches are display only', 'no broker execution'],
@@ -192,7 +193,7 @@ describe('page help in the rendered Ask Lyra prompt', () => {
   });
 
   it('never forwards private query data, unsupported subpaths or lookalike routes', () => {
-    for (const path of ['/trades?symbol=HIDDEN', '/calendar-private', '/holdings/secret', '/account/notifications/token', '/paper-bot__unsafe']) {
+    for (const path of ['/trades?symbol=HIDDEN', '/calendar-private', '/holdings/secret', '/account/notifications/token', '/paper-bot__unsafe', '/economy/secret', '/economy/constructor', '/economy/cpi/more']) {
       const system = ask(path);
       expect(system).not.toContain('opened Ask Lyra from');
       expect(system).not.toContain(path);

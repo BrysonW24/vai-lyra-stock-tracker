@@ -153,6 +153,12 @@ const MACD_SENTENCE: Record<string, string> = {
   Weakening: 'Momentum is fading.',
 };
 
+/** The same read under a row already named Momentum: "Improving but has not confirmed", "Just turned up". */
+export function momentumWords(macdState: string | null | undefined): string | undefined {
+  const words = macdState ? MACD_SENTENCE[macdState]?.replace(/^Momentum (is|has) /, '').replace(/\.$/, '') : undefined;
+  return words && words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** The score's band as the read's first sentence, the same bands as the score tag. */
 const BAND_SENTENCE: Record<SignalStatus, string> = {
   strong_setup: 'Beaten down and turning up.',
