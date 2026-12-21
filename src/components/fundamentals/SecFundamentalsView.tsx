@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { SourceLink } from '@/components/SourceLink';
 import { FALLBACK_ZONE, formatDay } from '@/components/LocalTime';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -30,6 +30,8 @@ export function usd(value: number | null): string {
 
 const percent = (value: number | null) => (value === null ? '-' : `${value.toFixed(1)}%`);
 const growth = (value: number | null) => (value === null ? '-' : formatSignedPercent(value, 1));
+/** Green for a rise and red for a fall, as figures are everywhere else. */
+const growthTone = (value: number | null) => ((value ?? 0) > 0 ? 'text-positive' : (value ?? 0) < 0 ? 'text-negative-soft' : 'text-ink-2');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "25 Jan 2026". Written out here: server and browser abbreviate months differently, which breaks hydration. */
 const date = (day: string) => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
@@ -61,18 +63,21 @@ const COLUMNS: ReadonlyArray<{ label: string; value: (row: Ok) => number | null;
 
 const filedLine = (row: Ok) => `Year to ${date(row.figures.periodEnd)} · ${row.figures.form} filed ${date(row.figures.filed)}`;
 
-/** Where the figures came from: the company's own filing list at SEC, found by ticker. */
-export const secFilingsUrl = (symbol: string) =>
-  `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(symbol)}&type=10-K&dateb=&owner=include&count=10`;
+/**
+ * Where the figures came from: the company's own filing list at SEC for the form it files, found by
+ * SEC's company number (the ticker only where no number is cached; SEC does not know every ticker).
+ */
+export const secFilingsUrl = (row: Pick<Ok, 'symbol' | 'cik' | 'figures'>) =>
+  `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(row.cik ?? row.symbol)}&type=${encodeURIComponent(row.figures.form.replace(/\/A$/, ''))}&dateb=&owner=include&count=10`;
 
 /** The shared Source link, on the row where the figure appears: SEC, the filing list, when it was read (row 579). */
-const sourceOf = (row: Ok, pageRead: string | null) => (
+const sourceOf = (row: Ok, pageRead: string | null, zone: string) => (
   <SourceLink
     name="SEC EDGAR"
-    href={secFilingsUrl(row.symbol)}
+    href={secFilingsUrl(row)}
     // The page says once when it read SEC; a row says its own read time only when that is another day.
-    // Days are compared in one fixed zone (Sydney, the first-paint zone), so server and browser always agree.
-    readAt={pageRead && formatDay(row.readAt, FALLBACK_ZONE) === formatDay(pageRead, FALLBACK_ZONE) ? null : row.readAt}
+    // Days are the reader's own, as the read times are (Sydney on the first paint, so server and browser agree).
+    readAt={pageRead && formatDay(row.readAt, zone) === formatDay(pageRead, zone) ? null : row.readAt}
     className="-ml-2 max-w-full flex-wrap !text-xs"
   />
 );
@@ -94,8 +99,15 @@ export function SecFundamentalsView({ rows, industries = {} }: { rows: Fundament
     const ok = new Set(rows.filter((row) => row.state === 'ok').map((row) => row.symbol));
     const pairs = SHARE_CLASSES.filter(([first, second]) => ok.has(first) && ok.has(second));
     const label: Record<string, string> = Object.fromEntries(pairs.map(([first, second]) => [first, `${first}, ${second}`]));
-    return [rows.filter((row) => !pairs.some(([, second]) => row.symbol === second)), label];
+    const joined = rows
+      .filter((row) => !pairs.some(([, second]) => row.symbol === second))
+      // The joined row is the company, not the one class: "Alphabet", never "Alphabet Class A".
+      .map((row) => (label[row.symbol] ? { ...row, name: row.name.replace(/ Class [A-Z]$/, '') } : row));
+    return [joined, label];
   }, [rows]);
+  // The first paint is Sydney time on server and browser; then the reader's own zone.
+  const [zone, setZone] = useState(FALLBACK_ZONE);
+  useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone || FALLBACK_ZONE), []);
   const tickersOf = (row: Ok) => tickers[row.symbol] ?? row.symbol;
   const sorted = useMemo(() => {
     const value = COLUMNS[sort.column]!.value;
@@ -112,7 +124,7 @@ export function SecFundamentalsView({ rows, industries = {} }: { rows: Fundament
   const leader = sorted.reduce<Ok | null>((best, row) =>
     row.figures.revenue !== null && (best === null || row.figures.revenue > (best.figures.revenue ?? -Infinity)) ? row : best, null);
   const oldestRead = sorted.map((row) => row.readAt).sort()[0] ?? null;
-  const oneReadDay = oldestRead !== null && sorted.every((row) => formatDay(row.readAt, FALLBACK_ZONE) === formatDay(oldestRead, FALLBACK_ZONE));
+  const oneReadDay = oldestRead !== null && sorted.every((row) => formatDay(row.readAt, zone) === formatDay(oldestRead, zone));
   const [none, failed, pending] = [names(shown, 'none'), names(shown, 'failed'), names(shown, 'pending')];
   const pick = (column: number) => setSort((current) => ({ column, down: current.column === column ? !current.down : true }));
 
@@ -131,7 +143,7 @@ export function SecFundamentalsView({ rows, industries = {} }: { rows: Fundament
       {sorted.length ? (
         <>
           {/* One row that scrolls sideways rather than wrapping. */}
-          <div className="overflow-x-auto md:hidden [&_[role=group]]:flex-nowrap [&_button]:shrink-0">
+          <div className="no-scrollbar flex overflow-x-auto md:hidden [&>div]:shrink-0 [&>div]:flex-nowrap">
             <Chips label="Rank companies by" value={String(sort.column)}
               options={[0, 1, 2, 8].map((index) => ({
                 value: String(index), label: index === 2 ? 'Margin' : COLUMNS[index]!.label,
@@ -160,10 +172,10 @@ export function SecFundamentalsView({ rows, industries = {} }: { rows: Fundament
                         {tickersOf(row)}
                       </span>
                       <span className="block text-xs text-ink-3">{filedLine(row)}</span>
-                      {sourceOf(row, oldestRead)}
+                      {sourceOf(row, oldestRead, zone)}
                     </th>
                     {COLUMNS.map((column) => (
-                      <td key={column.label} className="px-1 py-2 text-right tabular-nums text-ink-2 lg:px-2">
+                      <td key={column.label} className={`px-1 py-2 text-right tabular-nums lg:px-2 ${column.label === 'Growth' && (row.figures.revenueGrowth ?? 0) < 0 ? 'text-negative-soft' : 'text-ink-2'}`}>
                         {column.text(row)}
                       </td>
                     ))}
@@ -185,8 +197,14 @@ export function SecFundamentalsView({ rows, industries = {} }: { rows: Fundament
                       <span className="block text-xs text-ink-3">Year to {date(row.figures.periodEnd)}</span>
                     </span>
                     <span className="text-right tabular-nums">
-                      <span className="block text-body font-semibold text-ink">{metric.text(row)}</span>
-                      {sort.column === 0 && <span className={`block text-xs ${(row.figures.revenueGrowth ?? 0) > 0 ? 'text-positive' : 'text-ink-2'}`}>{growth(row.figures.revenueGrowth)}</span>}
+                      {sort.column === 0 && row.figures.revenue === null ? (
+                        <span className="block text-xs text-ink-2">No revenue reported</span>
+                      ) : (
+                        <>
+                          <span className={`block text-body font-semibold ${sort.column === 1 ? growthTone(row.figures.revenueGrowth) : 'text-ink'}`}>{metric.text(row)}</span>
+                          {sort.column === 0 && row.figures.revenueGrowth !== null && <span className={`block text-xs ${growthTone(row.figures.revenueGrowth)}`}>{growth(row.figures.revenueGrowth)}</span>}
+                        </>
+                      )}
                     </span>
                   </button>
                 </li>
@@ -224,7 +242,7 @@ export function SecFundamentalsView({ rows, industries = {} }: { rows: Fundament
 
       <SourceLine words={[
         'Figures: SEC EDGAR, in US dollars, as each company filed them',
-        oldestRead ? `read ${formatDay(oldestRead, FALLBACK_ZONE)}${oneReadDay ? '' : ' or later'}` : '',
+        oldestRead ? `read ${formatDay(oldestRead, zone)}${oneReadDay ? '' : ' or later'}` : '',
         'No share price, so no price ratios',
       ].filter(Boolean).join(' · ')} />
 
@@ -232,7 +250,14 @@ export function SecFundamentalsView({ rows, industries = {} }: { rows: Fundament
         {opened && (
           <div className="space-y-3">
             <p className="text-sub text-ink-3">{[opened.name, industries[opened.symbol]].filter(Boolean).join(' · ')}</p>
-            <HeadlineFigure label="Revenue" value={usd(opened.figures.revenue)} note={`${growth(opened.figures.revenueGrowth)} on the year · Year to ${date(opened.figures.periodEnd)}`} />
+            {opened.figures.revenue === null ? (
+              <p className="text-body font-semibold text-ink">No revenue reported · year to {date(opened.figures.periodEnd)}</p>
+            ) : (
+              <HeadlineFigure label="Revenue" value={usd(opened.figures.revenue)}
+                change={opened.figures.revenueGrowth === null ? undefined : `${growth(opened.figures.revenueGrowth)} on the year`}
+                tone={(opened.figures.revenueGrowth ?? 0) > 0 ? 'up' : (opened.figures.revenueGrowth ?? 0) < 0 ? 'down' : 'flat'}
+                note={`Year to ${date(opened.figures.periodEnd)}`} />
+            )}
             <dl className="space-y-1.5 text-sub">
               {COLUMNS.slice(2).map((column) => (
                 <div key={column.label} className="flex justify-between gap-2">
@@ -243,8 +268,8 @@ export function SecFundamentalsView({ rows, industries = {} }: { rows: Fundament
             </dl>
             <p className="text-xs text-ink-3">{filedLine(opened)}</p>
             {/* This sheet is the one place a row's source is read, so it always says when. */}
-            {sourceOf(opened, null)}
-            <Action quiet wide external href={secFilingsUrl(opened.symbol)}>{`Open the ${opened.figures.form}`}</Action>
+            {sourceOf(opened, null, zone)}
+            <Action quiet wide external href={secFilingsUrl(opened)}>{`Open the ${opened.figures.form}`}</Action>
           </div>
         )}
       </Sheet>
