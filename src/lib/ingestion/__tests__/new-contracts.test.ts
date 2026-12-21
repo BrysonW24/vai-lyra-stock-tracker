@@ -82,5 +82,18 @@ describe('store and read', () => {
     for (const name of ['select', 'eq', 'gte', 'order']) chain[name] = () => chain;
     chain.limit = async () => ({ data: null, error: { message: 'x' } });
     expect(await readNewContracts({ from: () => chain }, now)).toEqual({ status: 'unavailable' });
+    chain.limit = async () => ({ data: [], error: null });
+    expect(await readNewContracts({ from: () => chain }, now)).toEqual({ status: 'unavailable' });
+  });
+
+  it('stores the record\'s own words and tidies them on read, with a short coverage line', async () => {
+    const read = await fetchNewContracts(COMPANIES, { now, fetchImpl: reply([row()]) });
+    expect(read.ok && read.contracts[0]!.description).toBe('OVERHAUL OF GEARBOXES FOR USCG MH-60T AIRCRAFT');
+    const chain: Record<string, unknown> = {};
+    for (const name of ['select', 'eq', 'gte', 'order']) chain[name] = () => chain;
+    chain.limit = async () => ({ data: [{ id: 'new-1', amount_usd: 1, summary: 'SHIP REPAIR' }], error: null });
+    const list = await readNewContracts({ from: () => chain }, now);
+    expect(list.status === 'ok' && list.contracts[0]!.description).toBe('Ship repair');
+    expect(list.status === 'ok' && list.coverageShort.length).toBeLessThanOrEqual(65);
   });
 });

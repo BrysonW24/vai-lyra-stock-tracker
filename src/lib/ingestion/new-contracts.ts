@@ -16,7 +16,9 @@ import { formatUsd, isSameRecipient, NAMESAKE_UEIS, type FetchImpl } from '@/lib
 const ENDPOINT = 'https://api.usaspending.gov/api/v2/search/spending_by_award/';
 export const NEW_CONTRACT_KIND = 'new_contract';
 export const NEW_CONTRACTS_COVERAGE =
-  'Defense contracts are published about 90 days late, so this list is the other US federal departments only.';
+  'Defense contracts are published about 90 days late, so this list is mostly the other US federal departments.';
+/** For the Telegram message, where room is short (65 characters at most). */
+export const NEW_CONTRACTS_COVERAGE_SHORT = 'Defense contracts show about 90 days late, so few appear here.';
 
 const DAY_MS = 86_400_000;
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -54,10 +56,15 @@ const KEEP_CAPITALS = new Set(['US', 'USA', 'IT', 'NASA', 'USCG', 'VA', 'FEMA', 
 const EMPTY_WORDS = /^(see (the )?(statement of work|sow|attached)|express report\b)/i;
 const MAX_DESCRIPTION = 140;
 
+/** The record's own words: its product category when the text says nothing. Stored as written, tidied on read. */
+function ownWords(description: string | undefined, category: string | undefined): string {
+  const text = (description ?? '').replace(/\s+/g, ' ').trim();
+  return text && !EMPTY_WORDS.test(text) ? text : (category ?? '').replace(/\s+/g, ' ').trim();
+}
+
 /** The record's description as one plain line: its product category when the text says nothing. */
 export function plainDescription(description: string | undefined, category: string | undefined): string {
-  let text = (description ?? '').replace(/\s+/g, ' ').trim();
-  if (!text || EMPTY_WORDS.test(text)) text = (category ?? '').replace(/\s+/g, ' ').trim();
+  let text = ownWords(description, category);
   if (!text) return 'No description on the record';
   const letters = text.replace(/[^A-Za-z]/g, '');
   if (letters && letters.replace(/[^A-Z]/g, '').length / letters.length > 0.7) {
@@ -91,7 +98,7 @@ function normalise(row: Row, companies: Company[]): NewContract | null {
     recipient,
     amountUsd,
     awardedOn,
-    description: plainDescription(row.Description, row.PSC?.description),
+    description: ownWords(row.Description, row.PSC?.description),
     sourceUrl: `https://www.usaspending.gov/award/${encodeURIComponent(id)}`,
     tickers,
   };
@@ -159,10 +166,13 @@ export async function storeNewContracts(db: Db, contracts: NewContract[], readAt
 }
 
 export type NewContractList =
-  | { status: 'ok'; contracts: (NewContract & { amountText: string; readAt: string })[]; coverage: string }
+  | { status: 'ok'; contracts: (NewContract & { amountText: string; readAt: string })[]; coverage: string; coverageShort: string }
   | { status: 'unavailable' };
 
-/** For the reads: the largest contracts signed in the last seven days. An empty list is a real "none on file". */
+/**
+ * For the reads: the largest contracts signed in the last seven days. Nothing on file is `unavailable`: every week
+ * has thousands of new contracts, so an empty window means they were not fetched, not that none were signed.
+ */
 export async function readNewContracts(db: Db, now: Date = new Date(), limit = 5): Promise<NewContractList> {
   try {
     const { data, error } = await db
@@ -172,10 +182,11 @@ export async function readNewContracts(db: Db, now: Date = new Date(), limit = 5
       .gte('award_date', day(new Date(now.getTime() - 7 * DAY_MS)))
       .order('amount_usd', { ascending: false })
       .limit(limit);
-    if (error || !data) return { status: 'unavailable' };
+    if (error || !data?.length) return { status: 'unavailable' };
     return {
       status: 'ok',
       coverage: NEW_CONTRACTS_COVERAGE,
+      coverageShort: NEW_CONTRACTS_COVERAGE_SHORT,
       contracts: (data as any[]).map((r) => ({
         id: r.id,
         agency: r.agency,
@@ -183,7 +194,7 @@ export async function readNewContracts(db: Db, now: Date = new Date(), limit = 5
         amountUsd: Number(r.amount_usd),
         amountText: r.amount_text,
         awardedOn: r.award_date,
-        description: r.summary,
+        description: plainDescription(r.summary, undefined),
         sourceUrl: r.source_url,
         tickers: r.tickers ?? [],
         readAt: r.read_at,
