@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import TickerPage from './page';
 
-const mocks = vi.hoisted(() => ({ news: vi.fn(), refresh: vi.fn(), dashboard: vi.fn() }));
+const mocks = vi.hoisted(() => ({ news: vi.fn(), refresh: vi.fn(), dashboard: vi.fn(), detail: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
   redirect: (url: string) => { throw Object.assign(new Error('NEXT_REDIRECT'), { url }); },
@@ -19,10 +19,12 @@ vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: R
 vi.mock('@/components/twin/TwinCaptureBeacon', () => ({ TwinCaptureBeacon: () => null }));
 vi.mock('@/components/YourBookOnName', () => ({ YourBookOnName: () => null }));
 vi.mock('@/components/TickerDetail', async () => {
-  const { TickerInsightsPanel } = await import('@/components/tickers/TickerInsightsPanel');
-  type Props = React.ComponentProps<typeof TickerInsightsPanel>;
-  return { TickerDetail: ({ signal, intel }: { signal: Props['signal']; intel: Omit<Props, 'signal'> }) =>
-    <><h1>{signal.symbol}</h1><TickerInsightsPanel signal={signal} {...intel} /></> };
+  const { TickerNews } = await import('@/components/tickers/TickerNews');
+  type Props = React.ComponentProps<typeof TickerNews>;
+  return { TickerDetail: (props: { signal: Props['signal']; intel: Omit<Props, 'signal'> }) => {
+    mocks.detail(props);
+    return <><h1>{props.signal.symbol}</h1><TickerNews signal={props.signal} {...props.intel} /></>;
+  } };
 });
 
 beforeEach(() => vi.clearAllMocks());
@@ -36,7 +38,7 @@ it.each(['news'] as const)('keeps the ticker and other sections available when %
   render(await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) }));
   expect(screen.getByRole('heading', { name: symbol })).toBeTruthy();
   expect(mocks.dashboard).toHaveBeenCalledExactlyOnceWith({ symbol, receive: expect.any(Function) });
-  expect(screen.getByRole('alert').textContent).toContain('News unavailable');
+  expect(screen.getByRole('alert').textContent).toContain('News did not load.');
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(mocks.refresh).toHaveBeenCalled();
 });
@@ -47,4 +49,19 @@ it('sends an old full-setup link to More about, with the chart open', async () =
   const sent = await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({ view: 'setup' }) }).catch((error: unknown) => error as { url?: string });
   expect((sent as { url?: string }).url).toBe(`/tickers/${symbol}/more?view=setup`);
   expect(mocks.dashboard).not.toHaveBeenCalled();
+});
+
+it('hands the price card the year of closes from the same read that scores the name', async () => {
+  const { demoDashboardData } = await import('@/lib/demo-data');
+  const symbol = demoDashboardData.signals[0]!.symbol;
+  const series = { currency: 'USD', points: [{ date: '2026-12-10', value: 100 }, { date: '2026-12-11', value: 101 }] };
+  mocks.news.mockResolvedValue({ source: 'live', feed: [] });
+  mocks.dashboard.mockImplementationOnce(async (history: { receive: (s: typeof series) => void }) => {
+    history.receive(series);
+    return demoDashboardData;
+  });
+  render(await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) }));
+  expect(mocks.detail.mock.calls.at(-1)?.[0].series).toEqual(series);
+  // A live feed with nothing tagged for the name draws no News card (ruling 8).
+  expect(screen.queryByText('News')).toBeNull();
 });

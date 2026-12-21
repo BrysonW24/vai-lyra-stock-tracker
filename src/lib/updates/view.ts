@@ -68,3 +68,6 @@ export function readMayBeStale(session: string, now: Date): boolean {
 }
 
 export const STALE_READ_NOTE = 'A newer US session may have closed since this one. Its read is written after the close and appears here once it has been checked.';
+
+/** Solo works its read out again from Yahoo's closes: a short retry while a session's closes are still coming in. */
+export const SOLO_STALE_READ_NOTE = 'Lyra asks again in a few minutes.';

@@ -74,4 +74,13 @@ describe('AI layout', () => {
     window.location.hash = '';
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
+
+  it('on Solo with no model answering, starts with the own-key fold closed and at most one gradient button', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, hostedAvailable: false, freeAvailable: false, authenticated: false })));
+    await page();
+    const fold = document.getElementById('own-key') as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    fold.open = true;
+    expect([...document.querySelectorAll('a,button')].filter((el) => el.className.includes('lyra-brand-gradient')).map((el) => el.textContent)).toEqual(['Save AI settings']);
+  });
 });
