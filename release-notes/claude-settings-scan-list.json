@@ -1,0 +1,8 @@
+{
+  "title": "Scan list: a clearer page, and Advanced shows how many names it holds",
+  "highlights": [
+    "The Scan list page has its own title and a back arrow to Advanced, and on a phone the names come before the other settings. With an account, a line under the count says how many names were scored on the last scan.",
+    "Strategy rules is reached from Advanced, and its back arrow goes there.",
+    "Advanced shows how many names the Scan list holds, gives each row its own icon, and ends with \"Research only, not financial advice\" and a How Lyra works link."
+  ]
+}

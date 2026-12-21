@@ -28,6 +28,18 @@ it('draws the five groups of the render, and opens a dated detail with its verdi
   expect(tiles()).toHaveLength(11);
   expect(document.body.textContent).not.toContain('Contributions to GDP growth');
   expect(tile('Underemployment')).toBeUndefined();
+  // Hours worked and Income per person gave up their tiles: they stay in the living verdict's Related figures.
+  expect(tile('Hours worked')).toBeUndefined();
+  expect(tile('Income per person')).toBeUndefined();
+  const jobs = tile('Jobs growth');
+  expect(jobs.textContent).toContain('+0.7%');
+  expect(jobs.textContent).toContain('Hours worked +2.');
+  expect(jobs.textContent).toContain('Year to Nov 2026');
+  expect(tile('House prices').textContent).toContain('-0.07%');
+  expect(tile('House prices').textContent).toContain('Year to Sep qtr 2026');
+  const order = (title: string) => [...document.querySelector(`section:has(h2)`) ? document.querySelectorAll('section') : []].find((s) => s.querySelector('h2')?.textContent === title);
+  expect([...order('Jobs and pay')!.querySelectorAll('button')].map((b) => b.querySelector('span')?.textContent).slice(0, 2)).toEqual(['Unemployment', 'Jobs growth']);
+  expect([...order('Households')!.querySelectorAll('button')].map((b) => b.querySelector('span')?.textContent)).toEqual(['Household saving', 'House prices']);
   const cpi = tile('Inflation');
   expect(cpi.textContent).toContain('Trimmed mean 3.6%');
   expect(cpi.textContent).toContain('Year to Sep 2026');
@@ -109,7 +121,7 @@ it('draws the context tiles by group, each with its period and what it is, and o
   ];
   const read = { ...readEconomy(JUNE_2026), context };
   render(<EconomyReport read={read} today="2026-12-18" />);
-  expect(tiles()).toHaveLength(15);
+  expect(tiles()).toHaveLength(13);
   expect(tile('The dollar').getAttribute('aria-label')).toContain('US$0.64,');
   expect(tile('The dollar').textContent).not.toContain('US$0.6403');
   expect(tile('The dollar').textContent).toContain('17 Dec 2026');
@@ -183,5 +195,11 @@ it('opens the figure that carries a verdict from a Simple-mode link, and forgets
   cleanup();
   window.history.replaceState(null, '', '/economy#living');
   render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
-  expect(dialog('Income per person')).toBeTruthy();
+  // The living question's first figure that is on screen: Income per person has no tile now, so it is What pay buys.
+  const living = dialog('What pay buys');
+  expect(living).toBeTruthy();
+  expect(living.textContent).toContain('Related figures');
+  fireEvent.click(within(living).getByText('Related figures'));
+  expect(living.textContent).toContain('Real income per person');
+  expect(living.textContent).toContain('Hours worked');
 });

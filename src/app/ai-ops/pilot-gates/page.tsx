@@ -11,7 +11,10 @@ export const metadata = { title: 'Pilot gates' };
 /** Longer than this, a value no longer fits beside its name on a phone. */
 const LONG = 28;
 
-/** The pilot gates' current numbers (board row 316). Counts only. Founders only, and nothing is read for anyone else. */
+/**
+ * The pilot gates' current numbers (board row 316). Counts only. Founders only, and nothing of AI Ops is
+ * read for anyone else (the app frame still reads its own dashboard data).
+ */
 export default async function PilotGatesPage() {
   const user = await getSessionUser().catch(() => null);
   if (!user || !isFounder(user.email)) return ownerOnlyPage('Pilot gates', Boolean(user));

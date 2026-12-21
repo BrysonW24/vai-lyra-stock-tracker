@@ -114,8 +114,38 @@ interface HypeRow {
   computed_at?: string | null;
 }
 
+/** FNV-1a over the text, 32 bits written in base 36 (seven characters at most): the same on every run and machine. */
+function hashOf(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+/**
+ * A live story's id, which is also its address: the source and headline as words, cut short, then a short hash
+ * of the whole source and headline, so two stories from one source that open with the same words never share
+ * an id (and the second row never opens the first story). Same story, same id.
+ */
 export function slugId(headline: string, source: string): string {
-  return `live-${(source + '-' + headline).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 80)}`;
+  const words = `${source}-${headline}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 72);
+  return `live-${[words, hashOf(`${source}\n${headline}`)].filter(Boolean).join('-')}`;
+}
+
+/** How long a stored summary was when the news worker cut it at a fixed length, mid-word, with no mark. */
+const OLD_CUT = 200;
+
+/**
+ * A summary the news worker cut mid-word, shown up to its last whole word with an ellipsis. The worker
+ * now ends a long summary itself (`clip_summary`), so this is only for rows it stored before: exactly 200
+ * characters and no sentence end. Anything else is shown as stored.
+ */
+export function endCutSummary(summary: string): string {
+  if (Array.from(summary).length !== OLD_CUT || /[.!?\u2026]["')\]\u201d\u2019]*$/.test(summary)) return summary;
+  const whole = summary.replace(/\s+\S*$/, '').replace(/[\s,;:\-\u2013\u2014]+$/, '');
+  return `${whole || summary}\u2026`;
 }
 
 /** All intelligence for the feed. Rows with no ticker mapping are dropped (the feed is ticker-tagged). */
@@ -177,13 +207,18 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
     }
 
     const feed: IntelligenceItem[] = [];
+    // A source and headline seen twice in one read is the same story: list it once, so no two rows share an id.
+    const listed = new Set<string>();
     for (const row of newsRows) {
       if (!row.headline || !row.source || !row.published_at) continue;
+      const id = slugId(row.headline, row.source);
+      if (listed.has(id)) continue;
       const tickers = [...(tickersByKey.get(keyFor(row.headline, row.source)) ?? [])].sort();
       if (tickers.length === 0) continue; // ticker-tagged feed: skip unmapped rows
+      listed.add(id);
       const category = asCategory(row.category);
       feed.push({
-        id: slugId(row.headline, row.source),
+        id,
         tickers,
         sourceType: sourceTypeFor(category),
         sourceName: row.source,
@@ -192,7 +227,7 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
         sourceDomain: row.source_domain || `${row.source.toLowerCase().replace(/[^a-z0-9]+/g, '')}.com`,
         category,
         headline: row.headline,
-        summary: row.summary || row.headline,
+        summary: row.summary ? endCutSummary(row.summary) : row.headline,
         publishedAt: row.published_at,
         sentiment: asSentiment(row.sentiment),
         relevance: asRelevance(row.relevance),

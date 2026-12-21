@@ -53,6 +53,15 @@ export const BRIEFING_DESK_STYLE: Record<StandingDesk, { emoji: string; label: s
   small_cap: { emoji: '🔬', label: 'Small caps' },
 };
 
+/**
+ * What one item is called on its own: its theme, or, when the research gave it no theme, the standing
+ * desk that found it. A government-money item with no theme is not "Elsewhere in tech".
+ */
+export function itemStyle(item: Pick<BriefingItem, 'theme' | 'desk'>): { emoji: string; label: string } {
+  if (item.theme === 'other' && item.desk !== 'news') return BRIEFING_DESK_STYLE[item.desk];
+  return BRIEFING_THEME_STYLE[item.theme];
+}
+
 export const BRIEFING_THEMES = Object.keys(BRIEFING_THEME_STYLE) as BriefingTheme[];
 export const STANDING_DESKS = Object.keys(BRIEFING_DESK_STYLE) as StandingDesk[];
 export const DEFAULT_DESK_NOTE = 'Nothing new found tonight.';
@@ -286,7 +295,7 @@ export function briefingCard(briefing: Briefing, limit = 3): BriefingCard {
     items: briefing.items.slice(0, limit).map((item) => ({
       headline: item.headline,
       ticker: item.ticker,
-      label: BRIEFING_THEME_STYLE[item.theme]?.label ?? '',
+      label: itemStyle(item).label,
       source: item.sources[0]?.label ?? '',
     })),
   };

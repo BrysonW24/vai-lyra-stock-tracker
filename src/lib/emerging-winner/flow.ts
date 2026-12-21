@@ -13,9 +13,11 @@ const filing = z.object({
   url: z.string().regex(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d+\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*\.xml$/i),
   read_at: z.string().datetime({ offset: true }).nullable(),
   transactions: z.array(z.unknown()).min(1),
+  /** The issuer as SEC lists it. Filings stored before the scan kept it have none. */
+  company: z.string().trim().min(1).max(160).optional().catch(undefined),
 });
 
-type Trade = z.infer<typeof trade> & { symbol: string; filed: string; url: string; readAt: string | null };
+type Trade = z.infer<typeof trade> & { symbol: string; filed: string; url: string; readAt: string | null; company?: string };
 export type InsiderFeed =
   | { status: 'empty' | 'unavailable' }
   | { status: 'ready'; scanned: string; covered: number; candidates: number; partial: boolean; trades: Trade[] };
@@ -49,7 +51,7 @@ export function buildInsiderFeed(scanned: string, candidates: number, rows: {sym
           partial = true;
           continue;
         }
-        trades.push({ ...tx.data, symbol: row.symbol, filed: doc.filed, url: doc.url, readAt: doc.read_at });
+        trades.push({ ...tx.data, symbol: row.symbol, filed: doc.filed, url: doc.url, readAt: doc.read_at, ...(doc.company ? { company: doc.company } : {}) });
       }
     }
   }

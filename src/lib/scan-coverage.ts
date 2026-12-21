@@ -17,6 +17,17 @@ export function readScanCoverage(
   return { listed: listed as number, scored: scored as number, priceOnly: priceOnly as number };
 }
 
+/**
+ * The one line under the Scan list count for an account: "All 99 scored on the last scan", or "97 of 99
+ * scored on the last scan" when some were missed. Nothing when the counts are unavailable.
+ */
+export function scanCoverageLine(coverage: ScannerRun['coverage'] | null | undefined): string | null {
+  if (!coverage || coverage.listed === 0) return null;
+  return coverage.scored === coverage.listed
+    ? `All ${coverage.listed} scored on the last scan`
+    : `${coverage.scored} of ${coverage.listed} scored on the last scan`;
+}
+
 export function scanCoverageText(coverage: ScannerRun['coverage'] | null | undefined): string {
   return coverage
     ? `Scored on the last completed scan: ${coverage.scored} of ${coverage.listed} listed names. Prices only: ${coverage.priceOnly}.`

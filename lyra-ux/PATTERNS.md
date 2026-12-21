@@ -110,12 +110,15 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - Two or three choices are `Segmented`, chart ranges included. `Chips` are for filters and days.
 - Score: green from 75, amber from 60, grey below; blue is never a score. `ScoreChip word` adds
   "Strong" from 75 and "Watch" from 60, and no word below 60.
-- Source line: parts joined by a middle dot, no full stops, the link last. The words are fixed:
-  "Research, not advice" and "How it works". Every page with figures has one.
+- Source line: parts joined by a middle dot, no full stops, the link last. The words are "Research,
+  not advice" and "How it works", except where the screen's render names its own explainer
+  (`linkLabel`: "How alerts work", "AI system card") or puts its own words before the link (`words`,
+  which may end with a full stop). Every page with figures has one.
 - Sample data: one mark, the amber "Sample" tag beside the page title.
 - `EmptyState`: icon tile, one line, one button. No headline above it. With an icon it is the renders'
-  .empty with a tile: a 36px tile, the line at 16px semibold, an optional `second` at 12px ink-3
-  (raised to 14px on a phone by the reading floor, as the source line is), the button, an optional link.
+  .empty with a tile: a 36px tile, the line at 16px semibold, an optional `second` at 12px ink-3 and at
+  most 26ch wide (raised to 14px on a phone by the reading floor, as the source line is: ruled to stay,
+  20 Dec), the button, an optional link.
 - A right or wrong answer in a lesson is a notice: blue with "Right" first, amber with "Not quite"
   first, then the reason on its own line. Not green or red.
 - A bell, or add and remove, on a row is a quiet icon button at the row's right edge.
@@ -138,6 +141,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   the back arrow and the mark; `onBack` is a back button for a step inside one page. `TextField` is a
   48px box: a 1.5px blue border in a 4px blue-tint ring on focus, a 1.5px red border with an error.
   `Notice` sets its first line at 16px, the rest at 14px in ink-2 and dates at 12px, on card corners.
+  `Notice link` ends it with one place to go on its own 12px line (desk-plan.html's "Your money, in
+  setup"), blue and underlined like the source line's link, 44px to tap without moving the line.
   These use the kit's pixel sizes (`text-body`, `rounded-control`...), because the 15px root puts
   rem sizes a pixel or two under the renders.
 - Where the code differs from those renders on purpose: the error line under a box stays
@@ -160,7 +165,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   line by spaces as the Watchlist render does, and `factsTag` ends it with a tag; Saved keeps the
   middle dot, the default. A figure that moved is semibold, as the renders draw .up and .down.
   `OpeningRow icon` puts a tile before the name and `chevron="right"` draws Portfolio's right mark,
-  turned down while open; Updates keeps the down mark. `TextField compact` is the 44px add-row box
+  turned down while open; Updates keeps the down mark. Rows given the same `openGroup` open one at a
+  time (the details element's own `name`, so no script runs), as a list of questions does. `TextField compact` is the 44px add-row box
   with what is typed in semibold, `hideLabel` keeps the label for screen readers only, `below`
   anchors a suggestion list under the box, and `input` passes the list's keys and ARIA through.
 - The token pass (15 Dec, against all 100 renders): `rounded-panel` and `rounded-cell` are the

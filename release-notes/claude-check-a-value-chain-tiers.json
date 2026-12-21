@@ -1,0 +1,7 @@
+{
+  "title": "One way to count a supply chain's links",
+  "highlights": [
+    "Behind the scenes, every part of Lyra now counts a supply chain's links the same way: Tier 1 is the end nearest demand. Nothing on a screen changes."
+  ],
+  "bump": "patch"
+}

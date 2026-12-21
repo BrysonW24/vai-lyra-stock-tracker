@@ -17,6 +17,8 @@ export type SmallCapRow = {
   name: string;
   theme: string;
   score: number;
+  /** What it does in its theme, after the company on its row: the same words its opened name uses. */
+  sub: string;
   /** Two or more independent kinds of signal land on this name (the Signal intelligence rule). */
   several: boolean;
 };
@@ -88,6 +90,7 @@ export function buildSmallCapsView(signals: SignalRow[], fundMoves: StoredFundMo
       name: company.name,
       theme: company.theme,
       score: company.score.total,
+      sub: stepWords(company),
       several: several.has(company.symbol),
     })),
     themes: getThemes().map((theme) => ({ slug: theme.slug, label: themeChipLabel(theme.slug, theme.name) })),
@@ -125,6 +128,17 @@ function backingDate(iso: string | undefined): string | undefined {
   return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
 }
 
+/** Where the company sits in its theme's value chain, or the theme itself when the chain does not place it. */
+function chainPosition(company: ScoredCompany) {
+  const positions = companyChainPosition(company.symbol)?.positions ?? [];
+  return positions.find((entry) => entry.themeSlug === company.theme) ?? positions[0];
+}
+
+/** What a company does, in a few words: its own words from the research, else its value-chain step, else the theme's plain name. */
+function stepWords(company: ScoredCompany): string {
+  return company.whatItDoes ?? chainPosition(company)?.node.name ?? plainThemeName(getTheme(company.theme)?.name ?? company.theme);
+}
+
 /**
  * The opened name. `scanFailed` is a failed read of today's scan: the price momentum part then says
  * so, rather than "Not measured", which is for a name the scan does not cover.
@@ -138,8 +152,7 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
   const themeName = plainThemeName(theme?.name ?? company.theme);
   const nodes = company.nodes.map(getNode).filter((node): node is SupplyChainNode => Boolean(node));
   const pinch = nodes.reduce<SupplyChainNode | undefined>((best, node) => (!best || node.bottleneck > best.bottleneck ? node : best), undefined);
-  const positions = companyChainPosition(company.symbol)?.positions ?? [];
-  const position = positions.find((entry) => entry.themeSlug === company.theme) ?? positions[0];
+  const position = chainPosition(company);
   const tiers = traceThemeChain(company.theme)?.tiers ?? [];
   const step = position ? tiers.findIndex((tier) => tier.nodes.some((entry) => entry.node.id === position.node.id)) : -1;
   const life = buildLifecycleCandidates(momentum, fundMoves).find((candidate) => candidate.symbol === company.symbol);
@@ -167,7 +180,7 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
   return {
     symbol: company.symbol,
     name: company.name,
-    sub: `${company.name} · ${position?.node.name ?? themeName}`,
+    sub: `${company.name} · ${stepWords(company)}`,
     themeSlug: company.theme,
     score: score.total,
     parts: [

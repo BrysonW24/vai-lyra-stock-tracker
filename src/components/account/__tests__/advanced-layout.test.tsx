@@ -20,7 +20,7 @@ afterEach(() => cleanup());
 
 async function page() {
   const { AccountSettings } = await import('@/components/AccountSettings');
-  render(<AccountSettings section="advanced" />);
+  render(<AccountSettings section="advanced" scanCount={62} />);
 }
 
 describe('Advanced layout', () => {
@@ -29,7 +29,11 @@ describe('Advanced layout', () => {
     const lock = screen.getByRole('button', { name: 'Device lock' });
     const described = (lock.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
     expect(described).toEqual(['Off', 'A light lock for this browser only.']);
-    expect(screen.getByRole('link', { name: 'Scan list' }).getAttribute('href')).toBe('/settings');
+    expect(screen.getByRole('link', { name: /^Scan list/ }).getAttribute('href')).toBe('/settings');
+    expect(screen.getByRole('link', { name: /^Scan list/ }).textContent).toContain('62 names');
+    expect(screen.getByText('Research only, not financial advice.')).toBeTruthy();
+    // The Help row and the foot link both go there.
+    expect(screen.getAllByRole('link', { name: 'How Lyra works' }).map((link) => link.getAttribute('href'))).toEqual(['/account/how-it-works', '/account/how-it-works']);
     expect(screen.getByRole('link', { name: 'Strategy rules' }).getAttribute('href')).toBe('/settings/rules');
     const help = screen.getByRole('region', { name: 'Help' });
     expect(within(help).getByRole('link', { name: 'How Lyra works' }).getAttribute('href')).toBe('/account/how-it-works');
