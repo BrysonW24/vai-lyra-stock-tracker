@@ -67,6 +67,44 @@ describe('a row that opens on a tap (K1)', () => {
   });
 });
 
+describe('a row that opens its own view, with a bell', () => {
+  const holding = (onOpen: () => void, onBell: () => void, openLabel?: string) =>
+    render(
+      <ul>
+        <TickerRow symbol="NVDA" company="Nvidia" value="$2,551" onOpen={onOpen} openLabel={openLabel} bell={<AlertBell on label="Alerts on for NVDA" onClick={onBell} />} />
+      </ul>,
+    );
+
+  it('opens from anywhere on the row, and the bell keeps its own tap', () => {
+    const open = vi.fn();
+    const bell = vi.fn();
+    const { container } = holding(open, bell);
+    const row = screen.getByRole('button', { name: 'NVDA details' });
+    expect(row.className).toContain('absolute inset-0');
+    expect(row.closest('li')?.className).toContain('relative');
+    // It opens a view of its own, so it does not say it is open or shut.
+    expect(row.hasAttribute('aria-expanded')).toBe(false);
+    expect(container.querySelector('a')).toBeNull();
+    fireEvent.click(row);
+    expect(open).toHaveBeenCalledOnce();
+    expect(bell).not.toHaveBeenCalled();
+    const alerts = screen.getByRole('button', { name: 'Alerts on for NVDA' });
+    expect(row.contains(alerts)).toBe(false);
+    expect(alerts.parentElement?.className).toContain('z-10');
+    fireEvent.click(alerts);
+    expect(bell).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('is the same button a row that opens in place has', () => {
+    holding(() => undefined, () => undefined, 'Open Nvidia');
+    const own = screen.getByRole('button', { name: 'Open Nvidia' }).className;
+    cleanup();
+    watchRow();
+    expect(screen.getByRole('button', { name: 'MSFT details' }).className).toBe(own);
+  });
+});
+
 describe('the score drawn top right but read last (K2)', () => {
   it('reads the figures and the level before the score, with the chip placed in the head', () => {
     const { container } = watchRow();
