@@ -48,6 +48,7 @@ beforeEach(() => {
       writes.push({ url, method: init?.method ?? 'GET', body: JSON.parse(String(init?.body ?? '{}')) });
       return Response.json({ ok: true, data: { id: url === '/api/watchlist' ? 'w1' : 'p1' } });
     }
+    if (url === '/api/ticker-lookup') return Response.json({ valid: true, symbol: 'ADBE', price: 300 });
     if (String(url).startsWith('/api/ai')) return Response.json(replies.shift() ?? { ok: true, text: 'Noted.' });
     return Response.json({ ok: true, results: [] });
   }));

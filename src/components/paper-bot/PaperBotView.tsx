@@ -1,5 +1,6 @@
 'use client';
 
+import { quoteWhen, quoteWhenWords } from '@/lib/price-as-of';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, Terminal } from 'lucide-react';
 import { Action, ListCard, Notice } from '@/components/ScreenKit';
@@ -230,7 +231,8 @@ export function PaperBotView({ isTour, guest = false }: {
             onSymbolChange={setSymbol} onQuantityChange={setQuantityInput} onQuoteResolved={setLiveQuote} />
         </fieldset>
         {!tour && liveQuote && <p className="text-sub text-ink-2">{liveQuote.symbol} · {liveQuote.name} · {liveQuote.currency} {liveQuote.price ?? 'Price unavailable'}
-          {liveQuote.changePercent != null && ` (${liveQuote.changePercent.toFixed(2)}%)`}</p>}
+          {liveQuote.changePercent != null && ` (${liveQuote.changePercent.toFixed(2)}%)`}
+          {liveQuote.price != null && ` ${quoteWhenWords(quoteWhen({ symbol: liveQuote.symbol, asOf: liveQuote.asOf, sessionDate: liveQuote.sessionDate }))}`}</p>}
         {!tour && estimate !== null && <p className="text-sub">About {cashText(estimate)}. {free !== null && (!liveQuote?.currency || liveQuote.currency === 'USD') &&
           (estimate > free ? 'More than your cash.' : `Cash after: ${cashText(free - estimate)} before fees.`)}</p>}
         <Action block disabled={!!busy || !quantity || !symbol.trim()} onClick={propose}>{busy ? 'Checking…' : 'Review paper trade'}</Action>
