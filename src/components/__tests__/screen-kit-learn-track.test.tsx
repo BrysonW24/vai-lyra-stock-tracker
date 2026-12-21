@@ -3,7 +3,7 @@
  * learn-home.html's open track: the track's bar on its LessonCard, and the topics card of link chips.
  */
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kitChipClass, kitLabelClass } from '@/components/ScreenKit';
 import { LessonCard } from '@/components/ScreenKitCards';
 import { ChipLinks } from '@/components/ScreenKitForms';
@@ -73,6 +73,14 @@ describe('ChipLinks, a card of link chips', () => {
     const inset = screen.getByRole('list', { name: 'Topics in this track' }).parentElement!;
     expect(classes(inset)).toEqual(expect.arrayContaining(['mt-[8px]', 'mx-[16px]', 'mb-[12px]']));
     expect(classes(screen.getByRole('heading', { name: 'Topics in this track' }))).toEqual(expect.arrayContaining(['px-[16px]', 'pt-[12px]']));
+  });
+
+  it('draws two topics that open the same page as two chips', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<ChipLinks title="Topics in this track" items={[{ label: 'Position sizing', href: '/education' }, { label: 'Overextension risk', href: '/education' }]} />);
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Position sizing', 'Overextension risk']);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it('draws nothing for no links', () => {

@@ -112,7 +112,7 @@ export function VisualShowcase() {
         </ul></ListCard>
       </div>)}
       {frame('Pages outside the app: the bar and Back', <div className="grid gap-3"><BrandBar /><PageHeader title="Example page" sub="Example line" backFallback="/welcome" /></div>)}
-      {frame('A card of link chips', <ChipLinks title="Example topics" items={[{ label: 'Example topic', href: '/education' }, { label: 'Example longer topic', href: '/education' }, { label: 'Example third', href: '/education' }]} />)}
+      {frame('A card of link chips', <ChipLinks title="Example topics" items={[{ label: 'Example topic', href: '/education?track=beginner' }, { label: 'Example longer topic', href: '/education' }, { label: 'Example third', href: '/welcome' }]} />)}
       {frame('A quiet toggle, link chips and the tall row', <div className="grid gap-3"><div className="flex flex-wrap gap-2"><Action quiet pressed={kept} onClick={() => setKept((k) => !k)}>Example: keep for research</Action><Action quiet>Example quiet</Action></div><LinkChips label="Example names" items={[{ label: 'AMD', href: '/tickers/AMD' }, { label: 'CRM', href: '/tickers/CRM' }, { label: 'ADBE', href: '/tickers/ADBE' }]} /><ListCard label="Example rows"><PlainRow tall name="Example row" second="Example second line" tag={{ label: 'Not met', kind: 'muted' }} /><PlainRow name="Example dense row" second="Example second line" /></ListCard></div>)}
       {frame('Learn progress: this week', <WeekDots days={[
         { day: 'Monday', learned: true }, { day: 'Tuesday', learned: false }, { day: 'Wednesday', learned: true },
