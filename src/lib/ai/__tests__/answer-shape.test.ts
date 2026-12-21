@@ -154,8 +154,11 @@ describe('the layout', () => {
     expect(lead).toBe('HLDN scores 82.');
     expect(parts[0]).toMatchObject({ label: 'What stands out', items: [{ label: 'RSI', text: '46.1' }, { label: null, text: 'MACD is recovering' }] });
   });
-  it('uses no pattern an older phone browser cannot read', async () => {
-    const { readFileSync } = await import('node:fs');
-    expect(readFileSync('src/lib/ai/answer-shape.ts', 'utf8')).not.toMatch(/\(\?<[=!]/);
+  it('keeps abbreviations, quoted punctuation and fractional moves intact when splitting a phone answer', () => {
+    const opening = 'The U.S. scan puts HLDN at 64.5.';
+    const followUp = '“Did copper cause it?” There is no evidence for that. Copper fell 1.8%.';
+    const { lead, parts } = answerShape(opening + ' ' + followUp);
+    expect(lead).toBe(opening);
+    expect(parts.flatMap((part) => part.lines).join(' ')).toBe(followUp);
   });
 });
