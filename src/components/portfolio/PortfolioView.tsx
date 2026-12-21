@@ -14,10 +14,11 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
 import { HoldingPlans } from '@/components/portfolio/HoldingPlans';
-import { planStatus, planTag, type PlanRead } from '@/lib/holding-plans';
+import { planRowWords, planStatus, planTag, type PlanRead } from '@/lib/holding-plans';
+import { HoldingPage, OpenHoldingButton, useOpenedHolding, usePhone, type HoldingFigure } from '@/components/portfolio/HoldingPage';
 import { companyLine, groupsBySymbol } from '@/lib/group-names';
 import { howItWorks } from '@/lib/how-it-works-links';
-import { lastCloseWords, sharedCloseDay } from '@/lib/price-as-of';
+import { barPriceAsOf, closeDayOf, lastCloseWords, sharedCloseDay, type PriceStamp } from '@/lib/price-as-of';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
@@ -109,6 +110,9 @@ const formatQuantity = formatShares;
  */
 /** How long a removal can be undone. */
 export const UNDO_MS = 8000;
+const keyOf = (holding: PortfolioHolding) => holding.id ?? holding.symbol;
+const priceStampOf = (holding: PortfolioHolding): PriceStamp =>
+  ({ stamp: holding.priceAsOf, symbol: holding.symbol, sessionDate: holding.priceSessionDate, priceDay: holding.priceBarDay, priceFinal: holding.priceFinal });
 const sameHolding = (a: PortfolioHolding, b: PortfolioHolding) => (a.id && b.id ? a.id === b.id : a.symbol === b.symbol);
 
 /**
@@ -174,6 +178,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     setImportOpen(true);
     window.requestAnimationFrame(() => document.getElementById('add-holding')?.scrollIntoView?.({ block: 'nearest' }));
   }
+  // On a phone a tapped holding opens as a page of its own; on a wider screen it opens under its row.
+  const phone = usePhone();
+  const { openedKey, openHolding, closeHolding } = useOpenedHolding();
   const [lastTrade, setLastTrade] = useState('-');
   const [removing, setRemoving] = useState<string | null>(null);
   // The add form waits behind the one Add holding button; a link to #add-holding opens it.
@@ -237,13 +244,13 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const [logSaving, setLogSaving] = useState(false);
   const [loggedIn, setLoggedIn] = useState<string | null>(null);
   // Each row's second line: the company, then its industry group where the worker has one; never a guess.
-  const { nameLines, companies } = useMemo(() => {
+  const { nameLines, companies, groups } = useMemo(() => {
     const groups = groupsBySymbol(data.tickers ?? []);
     const companies = new Map<string, string>();
     for (const row of [...(data.signals ?? []), ...(data.tickers ?? [])]) {
       if (row.companyName && row.companyName !== row.symbol && !companies.has(row.symbol)) companies.set(row.symbol, row.companyName);
     }
-    return { companies, nameLines: (symbol: string) => companyLine(companies.get(symbol), groups[symbol]) };
+    return { companies, groups, nameLines: (symbol: string) => companyLine(companies.get(symbol), groups[symbol]) };
   }, [data.signals, data.tickers]);
   const watched = new Map((data.watchlist ?? []).map((row) => [row.symbol, row]));
   const alerts = useBookAlerts({
@@ -390,6 +397,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     return typeof move === 'number' && Number.isFinite(move) && move > -100 ? move : null;
   }
   const mood = (amount: number) => amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat';
+  const signedMoney = (holding: PortfolioHolding, money: number) => `${money < 0 ? '-' : '+'}${formatWholeCurrency(Math.abs(money), currencyOf(holding))}`;
+  /** Today's move in money, from the value now and the day's percent. */
+  const dayMoney = (holding: PortfolioHolding, dayMove: number) => holding.marketValue - holding.marketValue / (1 + dayMove / 100);
   /**
    * The opened holding's figures the row head does not carry, in the render's order: today's and the
    * since-bought move in money only (the head already shows both percents), then the shares, the
@@ -397,10 +407,10 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
    */
   function openedWorth(holding: PortfolioHolding, dayMove: number | null): [string, string][] {
     const unclear = Boolean(holding.splitCheck || holding.splitUnclear);
-    const signed = (money: number) => `${money < 0 ? '-' : '+'}${formatWholeCurrency(Math.abs(money), currencyOf(holding))}`;
+    const signed = (money: number) => signedMoney(holding, money);
     const today = unclear ? 'Share count unclear'
       : dayMove === null || !Number.isFinite(holding.marketValue) ? 'Not priced yet'
-      : signed(holding.marketValue - holding.marketValue / (1 + dayMove / 100));
+      : signed(dayMoney(holding, dayMove));
     const since = !hasCost(holding) ? NO_COST
       : unclear ? 'Share count unclear'
       : Number.isFinite(holding.unrealisedPnl) ? signed(holding.unrealisedPnl) : 'Not worked out yet';
@@ -430,6 +440,18 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     // shares typed in or imported, change it. So the line names no number.
     return buys > 1 ? 'The average covers every share you hold.' : null;
   }
+  /** The opened page's two lines under Worth: today's move, left out when it was not read, then the move since buying. */
+  function worthMoves(holding: PortfolioHolding, dayMove: number | null): FigureLine[] {
+    const lines: FigureLine[] = [];
+    if (dayMove !== null) lines.push({ figure: `${signedMoney(holding, dayMoney(holding, dayMove))} (${formatSignedPercent(dayMove)})`, tone: mood(dayMove), words: 'today' });
+    if (!hasCost(holding)) lines.push({ figure: NO_COST });
+    else if (holding.splitCheck) lines.push({ figure: holding.splitCheck === 'pending' ? 'Checking splits' : 'Share count unclear' });
+    else if (!holding.splitUnclear && Number.isFinite(holding.unrealisedPnl)) {
+      lines.push({ figure: `${signedMoney(holding, holding.unrealisedPnl)} (${formatSignedPercent(holding.unrealisedPnlPercent)})`, tone: mood(holding.unrealisedPnl), words: 'since you bought' });
+    }
+    return lines;
+  }
+  const isFlagged = (holding: PortfolioHolding) => holding.scanned !== false && !holding.retired && ['elevated_risk', 'invalidated', 'overextended'].includes(holding.riskState);
   const headline: FigureLine[] = [];
   const dayBasis = totals.length === 1 ? totals[0] : convertedTotal;
   if (dayBasis && holdings.every((holding) => sessionMove(holding) !== null)) {
@@ -469,7 +491,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // before tax. An empty book says nothing is saved until a holding is added.
   const closeDay = pricesPending
     ? null
-    : sharedCloseDay(holdings.filter((holding) => Number.isFinite(holding.currentPrice)).map((holding) => ({ stamp: holding.priceAsOf, symbol: holding.symbol, sessionDate: holding.priceSessionDate, priceDay: holding.priceBarDay, priceFinal: holding.priceFinal })));
+    : sharedCloseDay(holdings.filter((holding) => Number.isFinite(holding.currentPrice)).map(priceStampOf));
   const sourceWords = empty ? 'Nothing is saved until you add it' : closeDay ? `${lastCloseWords(closeDay)}. Gain is before tax` : 'Gain is before tax';
   const readingPrices = (
     <span aria-busy className="flex items-center gap-2 font-sans text-sm font-normal text-ink-3">
@@ -477,6 +499,72 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       Reading prices
     </span>
   );
+
+  const opened = phone && !adding && openedKey ? holdings.find((holding) => keyOf(holding) === openedKey) : undefined;
+  /** What the opened page says about one holding, worked out here from the same figures as its row. */
+  function openedPage(holding: PortfolioHolding) {
+    const { symbol } = holding;
+    const dayMove = sessionMove(holding);
+    const saved = planRead.state === 'ready' ? planRead.plans.get(symbol) : undefined;
+    const status = statusFor(holding);
+    const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
+    const [, , ...held] = openedWorth(holding, dayMove);
+    const figures: HoldingFigure[] = held.map(([label, value]) => ({ label, value, second: label === 'Average price' ? lotWords(holding) : null }));
+    if (holding.splitCheck || Number.isFinite(holding.currencyWeight ?? Number.NaN) || Number.isFinite(holding.portfolioWeight)) {
+      figures.push({ label: 'Share of your book', value: rowWeightText(holding).replace(/ of book$/, '') });
+    }
+    const note = holding.explanation.riskNotes[0];
+    return (
+      <HoldingPage
+        key={keyOf(holding)}
+        holding={holding}
+        company={companies.get(symbol)}
+        group={groups[symbol]}
+        bell={alerts.bell(symbol)}
+        worth={{
+          value: splitUnresolved(holding) ? '-' : formatWholeCurrency(holding.marketValue, currencyOf(holding)),
+          sub: holding.retired ? 'No longer covered, not priced' : splitUnresolved(holding) ? 'Share count unclear' : isPriced(holding) ? undefined : 'Not priced yet',
+          lines: worthMoves(holding, dayMove),
+          reading: waitingFor(holding) ? <div><p className={kitLabelClass}>Worth</p><div className="mt-1 min-h-10">{readingPrices}</div></div> : undefined,
+        }}
+        // What a split did to the figures comes before the scan's state, which the list still tags.
+        notice={
+          holding.splitNote ? { headline: holding.splitUnclear ? 'Share count unclear' : 'Split after you bought', lines: [holding.splitNote], split: true }
+            : isFlagged(holding) ? { headline: RISK_READ[holding.riskState], lines: note ? [note] : [] }
+            : null
+        }
+        figures={figures}
+        plan={{
+          label: saved ? 'Edit plan' : 'Add plan',
+          second: saved ? planRowWords(saved, status) : planRead.state === 'ready' ? null : status.text,
+          due: Boolean(saved) && status.due,
+          onOpen: planRead.state === 'ready' ? () => openPlan(symbol) : undefined,
+        }}
+        trades={tradeRead}
+        tradesNote={cgt ? cgtWords(cgt) : null}
+        account={data.mode === 'supabase'}
+        quiet={planFor !== null || logFor !== null}
+        onBack={closeHolding}
+        onLog={soloMode ? () => setLogFor(symbol) : undefined}
+        onRemove={() => {
+          closeHolding();
+          handleRemove(holding);
+        }}
+        removing={removing === symbol}
+      />
+    );
+  }
+  /** The opened page's last line: when its price is from, then what the gain leaves out. */
+  function openedSource(holding: PortfolioHolding): string {
+    const day = closeDayOf(priceStampOf(holding));
+    const read = Number.isFinite(holding.currentPrice) ? barPriceAsOf(priceStampOf(holding)) : null;
+    const feed = holding.priceSessionDate && holding.priceSource ? `, ${holding.priceSource}` : '';
+    const price = !Number.isFinite(holding.currentPrice) ? null
+      : day ? `Price at the last close, ${day}${feed}.`
+      : read ? `Price as of ${read.label}${read.stale ? ' - stale' : ''}.` : null;
+    const unscored = !holding.retired && holding.scanned === false ? 'Priced, not scored.' : null;
+    return [price, unscored, 'Gain is before tax.'].filter(Boolean).join(' ');
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:max-w-none xl:pb-6">
@@ -496,9 +584,11 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       </div>
     )}
 
-      <div tabIndex={-1} data-portfolio-start>
-        <PageHeader title={adding ? 'Add holding' : 'Portfolio'} onBack={adding ? () => closeAdd() : undefined} />
-      </div>
+      {opened ? openedPage(opened) : (
+        <div tabIndex={-1} data-portfolio-start>
+          <PageHeader title={adding ? 'Add holding' : 'Portfolio'} onBack={adding ? () => closeAdd() : undefined} />
+        </div>
+      )}
       {added && <p role="status" className="text-sub text-positive">{added}</p>}
       {!adding && !bookRead && (
         <section className="terminal-panel rounded-cell p-3" aria-busy aria-label="Portfolio total">
@@ -521,7 +611,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           />
         </div>
       )}
-      {bookRead && !empty && !adding && (
+      {bookRead && !empty && !adding && !opened && (
       <div className="space-y-2">
         <section className="px-1" aria-label="Portfolio total">
           {pricesPending ? (
@@ -564,8 +654,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       )}
 
       {/* The holdings take the full width; the forms sit in a row underneath, reached by Add holding. */}
-      <section className="grid gap-[12px]">
-        {bookRead && !empty && !adding && (
+      <section className={opened ? 'hidden' : 'grid gap-[12px]'}>
+        {bookRead && !empty && !adding && !opened && (
         <div className="overflow-hidden rounded-panel border border-line bg-panel">
           <div className={`flex flex-wrap items-start justify-between gap-3 border-b border-line px-3 py-3 ${simple ? 'hidden' : 'max-md:hidden'}`}>
             <div className="min-w-0 flex-1 basis-64">
@@ -626,7 +716,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                   </thead>
                   <tbody className="divide-y divide-line">
                     {tableHoldings.map((holding) => (
-                      <tr className="font-mono text-ink-title hover:bg-line/30" key={holding.id ?? holding.symbol}>
+                      <tr className="font-mono text-ink-title hover:bg-line/30" key={keyOf(holding)}>
                         <td className={`px-3 py-2 font-semibold text-ink ${FIXED_KEY_CELL}`}>
                           <Link prefetch={false} href={`/tickers/${holding.symbol}`} className="inline-flex min-h-7 items-center gap-1.5 [@media(pointer:coarse)]:min-h-11">
                             <TickerLogo symbol={holding.symbol} size={16} />
@@ -728,7 +818,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                   const plan = statusFor(holding);
                   const tag = planTag(planRead, holding.symbol, currencyOf(holding), todayIso, splitHistory(holding.symbol));
                   const hasPlan = planRead.state === 'ready' && planRead.plans.has(holding.symbol);
-                  const flagged = holding.scanned !== false && !holding.retired && ['elevated_risk', 'invalidated', 'overextended'].includes(holding.riskState);
+                  const flagged = isFlagged(holding);
                   const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
                   const words = cgt ? cgtWords(cgt) : null;
                   const priced = !waitingFor(holding) && !splitUnresolved(holding);
@@ -753,18 +843,20 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                   }
                   return (
                     <TickerRow
-                      key={holding.id ?? holding.symbol}
+                      key={keyOf(holding)}
                       symbol={holding.symbol}
                       company={nameLines(holding.symbol)}
-                      href={`/tickers/${holding.symbol}`}
+                      href={phone ? undefined : `/tickers/${holding.symbol}`}
                       prefetch={false}
                       value={priced ? formatWholeCurrency(holding.marketValue, currencyOf(holding)) : undefined}
                       sub={dayMove === null ? undefined : `${formatSignedPercent(dayMove)} today`}
                       subTone={dayMove === null ? undefined : mood(dayMove)}
-                      bell={alerts.bell(holding.symbol)}
+                      // null, not left out: the row then keeps one layout with a bell and without.
+                      bell={alerts.bell(holding.symbol) ?? null}
                       facts={facts}
                       below={
                         <>
+                          {phone && <OpenHoldingButton symbol={holding.symbol} holdingKey={keyOf(holding)} onOpen={openHolding} />}
                           {(tag || flagged) && (
                             <div className="mt-[6px] flex flex-wrap items-center gap-2">
                               {tag && <Tag kind={tag.kind}>{tag.text}</Tag>}
@@ -774,7 +866,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                           {holding.splitNote && !holding.splitUnclear && <p className="mt-1 text-sm leading-5 text-ink-3" data-split-short>Split after you bought</p>}
                         </>
                       }
-                      opened={
+                      opened={phone ? undefined : (
                         <>
                           {worthLines.map(([label, value]) => <KeyValueLine key={label} label={label} value={value} />)}
                           {lotWords(holding) && <p className="text-ink-3" data-lot-words>{lotWords(holding)}</p>}
@@ -796,7 +888,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                             <TextAction label="Remove" ariaLabel={`Remove ${holding.symbol}`} danger disabled={removing === holding.symbol} onClick={() => handleRemove(holding)} />
                           </RowActions>
                         </>
-                      }
+                      )}
                     />
                   );
                 })}
@@ -806,7 +898,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         </div>
         )}
 
-        {bookRead && !empty && !adding && <Action wide onClick={() => setAdding(true)}>Add holding</Action>}
+        {bookRead && !empty && !adding && !opened && <Action wide onClick={() => setAdding(true)}>Add holding</Action>}
         <section id="add-holding" className={`scroll-mt-24 ${adding ? '' : 'hidden'}`}>
           <fieldset disabled={importSaving} className="min-w-0">
             <AddHoldingForm onAdded={closeAdd} quiet={importOpen} />
@@ -853,12 +945,21 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       )}
       {/* The plans are read here for every row's tag, and shown only for the holding a row asks about. */}
       {bookRead && holdings.length > 0 && (
-        <div data-card="plans" hidden={!planFor || adding} className="space-y-2">
-          <HoldingPlans only={planFor} openRequest={planRequest} splitHistory={splitHistory} holdings={holdings} solo={soloMode} todayIso={todayIso} onRead={setPlanRead} />
-          <Action quiet onClick={closePlan}>Done</Action>
+        <div data-card="plans" hidden={!opened && (!planFor || adding)} className="space-y-2 empty:hidden">
+          <HoldingPlans
+            only={planFor}
+            sheet={opened ? { symbol: opened.symbol, title: `Your plan for ${companies.get(opened.symbol) ?? opened.symbol}`, onClose: closePlan } : null}
+            openRequest={planRequest}
+            splitHistory={splitHistory}
+            holdings={holdings}
+            solo={soloMode}
+            todayIso={todayIso}
+            onRead={setPlanRead}
+          />
+          {!opened && <Action quiet onClick={closePlan}>Done</Action>}
         </div>
       )}
-      {bookRead && holdings.length > 0 && !adding && (
+      {bookRead && holdings.length > 0 && !adding && !opened && (
         <ul className="terminal-panel rounded-card px-4">
           {/* The whole-book view counts only priced holdings, so it waits for the prices too. The book's
               counts, cost and scan timeframe are one tap deeper here (they were a row of their own). */}
@@ -884,7 +985,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         </ul>
       )}
       <div className="px-1" data-portfolio-source>
-        <SourceLine words={adding ? 'Fees, date and a note are behind More.' : `${sourceWords}.`} href={howItWorks('watchlistPortfolio')} />
+        <SourceLine words={adding ? 'Fees, date and a note are behind More.' : opened ? openedSource(opened) : `${sourceWords}.`} href={howItWorks('watchlistPortfolio')} />
       </div>
       {alerts.sheet}
     </div>

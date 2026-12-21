@@ -1,0 +1,229 @@
+'use client';
+
+/**
+ * One holding, opened, on a phone (portfolio-holding.html): "‹ Portfolio", the name and its bell, what
+ * it is worth, its state, the figures behind it, then its plan, dividends and trades. It is a view of
+ * /portfolio with no address of its own. On a wider screen a holding still opens in place under its row.
+ */
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Clock, SlidersHorizontal } from 'lucide-react';
+import { HoldingDividends } from '@/components/portfolio/DividendsPanel';
+import { HoldingTradesRow } from '@/components/portfolio/HoldingTrades';
+import { Action, HeadlineFigure, IconTile, Notice, TextAction, type FigureLine } from '@/components/ScreenKit';
+import { BackRow } from '@/components/ScreenKitForms';
+import { TickerLogo } from '@/components/TickerLogo';
+import type { TradeLogRead } from '@/components/trades/useTradeLogs';
+import type { PortfolioHolding } from '@/types/scanner';
+
+const PHONE = '(max-width: 639px)';
+const watchPhone = (changed: () => void) => {
+  const query = window.matchMedia?.(PHONE);
+  query?.addEventListener('change', changed);
+  return () => query?.removeEventListener('change', changed);
+};
+
+/** A phone-width screen. The server, and a browser without matchMedia, read as a wide one. */
+export function usePhone(): boolean {
+  return useSyncExternalStore(watchPhone, () => Boolean(window.matchMedia?.(PHONE).matches), () => false);
+}
+
+const VIEW = 'holdingView';
+const viewIn = (state: unknown): string | null => {
+  const asked = (state as Record<string, unknown> | null)?.[VIEW];
+  return typeof asked === 'string' ? asked : null;
+};
+/** Moves the page itself. A test DOM without scrolling skips it. */
+const scrollPage = (top: number) => document.documentElement.scrollTo?.({ top, behavior: 'instant' });
+
+/**
+ * Which holding is open. It opens at the same address as a history entry, as Model lab's sub-pages do,
+ * so Back (the row or the phone's own gesture) returns to the list instead of leaving /portfolio.
+ */
+export function useOpenedHolding(): { openedKey: string | null; openHolding: (key: string) => void; closeHolding: () => void } {
+  const [openedKey, setOpenedKey] = useState<string | null>(null);
+  const shown = useRef<string | null>(null);
+  const listTop = useRef(0);
+  useEffect(() => {
+    // A reload opens on the list, but the entry it reloaded may still name a holding: clear it (keeping
+    // Next's own state), or Back from the next one would land on the old one.
+    const state = window.history.state as Record<string, unknown> | null;
+    if (viewIn(state)) {
+      const { [VIEW]: _stale, ...rest } = state ?? {};
+      window.history.replaceState(rest, '', window.location.href);
+    }
+    const onPop = (event: PopStateEvent) => setOpenedKey(viewIn(event.state));
+    // A page restored from the back/forward cache shows what its entry names.
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setOpenedKey(viewIn(window.history.state));
+    };
+    // The bar's Portfolio tab leads to this same page, so nothing remounts: it means the list.
+    const onClick = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('a[href="/portfolio"]')) setOpenedKey(null);
+    };
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('pageshow', onShow);
+    document.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('pageshow', onShow);
+      document.removeEventListener('click', onClick);
+    };
+  }, []);
+  // Back on the list: the same place in it, with the keyboard on the row that was opened.
+  useEffect(() => {
+    const before = shown.current;
+    shown.current = openedKey;
+    if (openedKey || !before) return;
+    scrollPage(listTop.current);
+    [...document.querySelectorAll<HTMLElement>('[data-open-holding]')].find((row) => row.dataset.openHolding === before)?.focus({ preventScroll: true });
+  }, [openedKey]);
+  const openHolding = useCallback((key: string) => {
+    listTop.current = document.documentElement.scrollTop;
+    const state = window.history.state as Record<string, unknown> | null;
+    window.history.pushState({ ...(state ?? {}), [VIEW]: key }, '', window.location.href);
+    setOpenedKey(key);
+  }, []);
+  const closeHolding = useCallback(() => {
+    if (viewIn(window.history.state)) window.history.back();
+    else setOpenedKey(null);
+  }, []);
+  return { openedKey, openHolding, closeHolding };
+}
+
+/** The button over a list row that opens its holding as this page. The row shows no word for it. */
+export function OpenHoldingButton({ symbol, holdingKey, onOpen }: { symbol: string; holdingKey: string; onOpen: (key: string) => void }) {
+  return (
+    <button
+      type="button"
+      data-open-holding={holdingKey}
+      onClick={() => onOpen(holdingKey)}
+      className="absolute inset-0 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-focus"
+    >
+      <span className="sr-only">{symbol} details</span>
+    </button>
+  );
+}
+
+const CARD = 'terminal-panel rounded-card px-[16px]';
+const ROW = 'flex min-h-[52px] items-center gap-[12px] border-b border-line last:border-b-0';
+
+export interface HoldingFigure {
+  label: string;
+  value: string;
+  /** What the figure covers, in one muted line under its name. */
+  second?: string | null;
+}
+
+export function HoldingPage({
+  holding,
+  company,
+  group,
+  bell,
+  worth,
+  notice,
+  figures,
+  plan,
+  trades,
+  tradesNote,
+  account,
+  quiet,
+  onBack,
+  onLog,
+  onRemove,
+  removing,
+}: {
+  holding: PortfolioHolding;
+  company?: string;
+  group?: string;
+  bell?: ReactNode;
+  /** `sub` says in words why there is no figure. `reading` stands in while the price is read. */
+  worth: { value: string; lines: FigureLine[]; sub?: string; reading?: ReactNode };
+  /** The holding's state, or what a share split did to it: one amber notice. */
+  notice: { headline: string; lines: string[]; split?: boolean } | null;
+  figures: HoldingFigure[];
+  /** `onOpen` is left out while the plans are read, or when they could not be. */
+  plan: { label: string; second?: string | null; due: boolean; onOpen?: () => void };
+  trades: TradeLogRead;
+  /** The capital gains tax date, inside Trades. */
+  tradesNote?: string | null;
+  account: boolean;
+  /** Hands the one gradient to an open sheet's own button. */
+  quiet: boolean;
+  onBack: () => void;
+  onLog?: () => void;
+  onRemove: () => void;
+  removing: boolean;
+}) {
+  const { symbol } = holding;
+  const heading = useRef<HTMLHeadingElement>(null);
+  // A new view starts at its top, with a screen reader on its name.
+  useEffect(() => {
+    scrollPage(0);
+    heading.current?.focus({ preventScroll: true });
+  }, []);
+  const under = [company ? symbol : null, group].filter(Boolean).join(' · ');
+  const button = '!px-[8px]';
+  return (
+    <div className="grid min-w-0 gap-[12px]" data-holding-page={symbol}>
+      <BackRow label="Portfolio" onBack={onBack} />
+      <div className="flex min-w-0 items-center gap-[12px]">
+        <TickerLogo symbol={symbol} companyName={company} size={36} drawn />
+        <div className="min-w-0 flex-1">
+          <h1 ref={heading} tabIndex={-1} className="break-words text-title font-bold text-ink outline-none">{company ?? symbol}</h1>
+          {under ? <p className="truncate text-xs text-ink-3">{under}</p> : null}
+        </div>
+        {bell ? <span className="-my-[4px] -ml-[4px] -mr-[12px] flex">{bell}</span> : null}
+      </div>
+
+      {worth.reading ?? <HeadlineFigure label="Worth" value={worth.value} sub={worth.sub} lines={worth.lines} />}
+
+      {notice ? (
+        <div data-testid={notice.split ? 'split-note' : 'state-notice'}>
+          <Notice kind="caution" headline={notice.headline} lines={notice.lines} />
+        </div>
+      ) : null}
+
+      <ul className={CARD} aria-label="What you hold">
+        {figures.map(({ label, value, second }) => (
+          <li key={label} className={ROW}>
+            <span className="min-w-0 flex-1 text-body font-medium text-ink">
+              {label}
+              {second ? <span className="block text-xs font-normal text-ink-3" data-lot-words>{second}</span> : null}
+            </span>
+            <b className="shrink-0 text-right text-body font-bold tabular-nums text-ink">{value}</b>
+          </li>
+        ))}
+      </ul>
+
+      <ul className={CARD} aria-label={`Plan, dividends and trades for ${symbol}`}>
+        <li className={ROW}>
+          <IconTile icon={SlidersHorizontal} />
+          <span className="min-w-0 flex-1 py-[8px] text-body font-semibold text-ink">
+            Your plan
+            {plan.second ? <span className={`block text-xs font-normal ${plan.due ? 'text-accent' : 'text-ink-3'}`}>{plan.second}</span> : null}
+          </span>
+          {plan.onOpen ? <TextAction label={plan.label} ariaLabel={`${plan.label} for ${symbol}`} onClick={plan.onOpen} /> : null}
+        </li>
+        <HoldingDividends holding={holding} account={account} />
+        <HoldingTradesRow symbol={symbol} read={trades} icon={Clock} note={tradesNote} />
+      </ul>
+
+      <Action wide quiet={quiet} href={`/tickers/${symbol}`}>Open {symbol}</Action>
+      {/* Three across, as drawn. Under 360px "Log a trade" takes the width it needs. */}
+      <div className={`grid gap-[8px] ${onLog ? 'grid-cols-3 max-[359px]:grid-cols-[auto_1fr_1fr]' : 'grid-cols-2'}`}>
+        {onLog ? (
+          <Action wide quiet className={button} onClick={onLog}>
+            {/* The space sits outside the hidden words: one inside them is dropped from the spoken name. */}
+            <span>Log a trade <span className="sr-only">in {symbol}</span></span>
+          </Action>
+        ) : null}
+        <Action wide quiet className={button} href="/holdings">
+          <span>Edit <span className="sr-only">{symbol}</span></span>
+        </Action>
+        <Action wide quiet className={`${button} !text-negative`} disabled={removing} onClick={onRemove}>
+          <span>Remove <span className="sr-only">{symbol}</span></span>
+        </Action>
+      </div>
+    </div>
+  );
+}
