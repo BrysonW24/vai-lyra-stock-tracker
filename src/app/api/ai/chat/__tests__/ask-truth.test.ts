@@ -97,6 +97,24 @@ describe('Ask on Solo tells the truth about its figures, rows and next steps', (
     expect(reply.suggestions?.length).toBeGreaterThan(0);
   });
 
+  it.each([
+    ['asked about', 'What do NVDA, AMD, TSM, MU and AVGO score?', 'They score:'],
+    ['held', 'How are my holdings scoring?', 'Your holdings score:'],
+  ])('never drops a name the reader %s: three rows, then the rest with their scores', async (_, question, lead) => {
+    const scores = { TSM: 80, AVGO: 66, AMD: 58, NVDA: 41, MU: 35 };
+    const [row] = demoDashboardData.signals;
+    mocks.data = {
+      ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [],
+      signals: Object.entries(scores).map(([symbol, score]) => ({ ...row, symbol, score, status: 'neutral', sample: false })),
+    } as DashboardData;
+    mocks.closeSetups = null;
+    answers(`${lead}\n${Object.entries(scores).map(([symbol, score]) => `- ${symbol}: ${score}`).join('\n')}`);
+    const reply = await ask(question);
+    expect(reply.text).toBe(lead);
+    expect(reply.rows?.map(({ symbol, score }) => `${symbol} ${score}`)).toEqual(['TSM 80', 'AVGO 66', 'AMD 58']);
+    expect(reply.note).toEqual(['Then NVDA 41 and MU 35.']);
+  });
+
   it('the walk of 18 Dec: strong setups first by score, one plain line for the rest, and no step asking for what was listed', async () => {
     mocks.data = { ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [], signals: RADAR } as DashboardData;
     mocks.closeSetups = { session: '2026-12-16', strong: STRONG, covered: [...STRONG.map((row) => row.symbol), 'AMD', 'CRWV', 'MSFT', 'NVDA'], figures: FIGURES };
