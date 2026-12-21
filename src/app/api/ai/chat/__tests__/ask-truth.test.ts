@@ -97,6 +97,15 @@ describe('Ask on Solo tells the truth about its figures, rows and next steps', (
     expect(reply.suggestions?.length).toBeGreaterThan(0);
   });
 
+  it('keeps a list whose figures are not the scores in its rows, so a score is never read as the days', async () => {
+    const days = 'Days until each reports:\n- SWKS 12\n- TSM 30';
+    answers(days);
+    const reply = await ask('How many days until SWKS and TSM report?');
+    expect(reply.text).toBe(days);
+    expect(reply.rows?.map(({ symbol, score }) => `${symbol} ${score}`)).toEqual(['SWKS 95', 'TSM 80']);
+    expect(reply.said).toBeUndefined();
+  });
+
   it.each([
     ['asked about', 'What do NVDA, AMD, TSM, MU and AVGO score?', 'They score:'],
     ['held', 'How are my holdings scoring?', 'Your holdings score:'],
