@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowUpRight, ChevronRight, Search, User, type LucideIcon } from 'lucide-react';
 import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
-import { RowOpener } from '@/components/ScreenKitOpen';
+import { RowButton, RowOpener } from '@/components/ScreenKitOpen';
 import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
 
@@ -484,9 +484,11 @@ export function KeyValueLine({ label, value }: { label: string; value: string })
 /**
  * The opened area's actions on one line, 20px apart, as the renders draw Add plan, Edit and Remove.
  * The render draws each 28px high; each keeps a 44px target, with 8px of it reaching past the line.
+ * When they wrap, 16px between the lines keeps those targets apart: without it a tap low on Open
+ * landed on the Remove under it (tests/e2e/row-actions-wrap.e2e.ts).
  */
 export function RowActions({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-x-[20px] [&>*]:-my-[8px]">{children}</div>;
+  return <div className="flex flex-wrap items-center gap-x-[20px] gap-y-[16px] [&>*]:-my-[8px]">{children}</div>;
 }
 
 /** The renders' bell, drawn as they draw it: filled when on, and the clapper stays a line. */
@@ -566,6 +568,76 @@ export function AlertsLine({ line, action, onOpen }: { line: string; action?: Te
  * edge, outside the link. A score chip is drawn top right but read after the second line and
  * `below` (the level), so a screen reader meets the figures first.
  */
+type TickerRowBase = {
+  symbol: string;
+  company?: string;
+  value?: string;
+  sub?: string;
+  tone?: keyof typeof TONE;
+  /**
+   * Tones the line under the value instead of the value, as the Portfolio render draws a holding:
+   * the value in ink at 16px over "+0.6% today" in green or red at 14px.
+   */
+  subTone?: keyof typeof TONE;
+  /** Shown in place of the value. */
+  score?: number | null;
+  /** "Strong" or "Watch" beside the score chip, or `'inside'` it, as the Watchlist render draws "68 Watch". */
+  word?: boolean | 'inside';
+  /** A short mark under the company name, such as the session being open. */
+  note?: ReactNode;
+  /**
+   * The row's second line, under the logo and name, across the full width: price, move, level and
+   * score, in that order, joined by a middle dot. The caller formats every figure.
+   */
+  facts?: Fact[];
+  /** How the second line joins its figures: a middle dot, or spaces as the Watchlist render draws it. */
+  factsJoin?: FactJoin;
+  /** A tag at the end of the second line, such as "Near your level". */
+  factsTag?: ReactNode;
+  /**
+   * Anything after the second line: a level bar, a tag, a More. Sits outside the row's link. In a row
+   * that opens, it brings its own space above, as the renders do: `LevelBar short` has its 10px, and
+   * a tag line under a holding takes `mt-[6px]`.
+   */
+  below?: ReactNode;
+};
+
+type TickerRowProps = TickerRowBase &
+  (
+    | {
+        href?: string;
+        /** False for a link built from the reader's own names, so nothing is sent before they choose. */
+        prefetch?: boolean;
+        /** The alert bell (`AlertBell`) at the head's right edge, outside the ticker link. */
+        bell?: ReactNode;
+        /**
+         * What opens under the row on a tap, in the renders' ground-coloured box: `KeyValueLine`s, a line of
+         * words, `RowActions`. With it, only the ticker is a link to `href`, and anything interactive in
+         * `below` must sit above the row's button (`relative z-10`).
+         */
+        opened?: ReactNode;
+        /** Names the row's open button for a screen reader. Defaults to "SYMBOL details". */
+        openLabel?: string;
+        onOpen?: never;
+      }
+    | {
+        /**
+         * The row opens its own view on a tap (a sheet or a panel with why it scored), as the Discover
+         * renders draw an opened name: the whole row is one button, the ticker is not a separate link and
+         * nothing opens in place. Nothing is fetched ahead of the tap, where a link would prefetch, so
+         * it suits a list of the reader's own names. Not with `href` or `opened`.
+         */
+        onOpen: () => void;
+        /** The alert bell at the head's right edge, with its own tap: the rest of the row still opens. */
+        bell?: ReactNode;
+        /** With `bell`, names the row's button for a screen reader. Defaults to "SYMBOL details". */
+        openLabel?: string;
+        href?: never;
+        prefetch?: never;
+        opened?: never;
+      }
+  );
+
 export function TickerRow({
   symbol,
   company,
@@ -585,52 +657,8 @@ export function TickerRow({
   bell,
   opened,
   openLabel,
-}: {
-  symbol: string;
-  company?: string;
-  value?: string;
-  sub?: string;
-  tone?: keyof typeof TONE;
-  /**
-   * Tones the line under the value instead of the value, as the Portfolio render draws a holding:
-   * the value in ink at 16px over "+0.6% today" in green or red at 14px.
-   */
-  subTone?: keyof typeof TONE;
-  /** Shown in place of the value. */
-  score?: number | null;
-  /** "Strong" or "Watch" beside the score chip, or `'inside'` it, as the Watchlist render draws "68 Watch". */
-  word?: boolean | 'inside';
-  /** A short mark under the company name, such as the session being open. */
-  note?: ReactNode;
-  href?: string;
-  /** False for a link built from the reader's own names, so nothing is sent before they choose. */
-  prefetch?: boolean;
-  /**
-   * The row's second line, under the logo and name, across the full width: price, move, level and
-   * score, in that order, joined by a middle dot. The caller formats every figure.
-   */
-  facts?: Fact[];
-  /** How the second line joins its figures: a middle dot, or spaces as the Watchlist render draws it. */
-  factsJoin?: FactJoin;
-  /** A tag at the end of the second line, such as "Near your level". */
-  factsTag?: ReactNode;
-  /**
-   * Anything after the second line: a level bar, a tag, a More. Sits outside the row's link. In a row
-   * that opens, it brings its own space above, as the renders do: `LevelBar short` has its 10px, and
-   * a tag line under a holding takes `mt-[6px]`.
-   */
-  below?: ReactNode;
-  /** The alert bell (`AlertBell`) at the head's right edge, outside the ticker link. */
-  bell?: ReactNode;
-  /**
-   * What opens under the row on a tap, in the renders' ground-coloured box: `KeyValueLine`s, a line of
-   * words, `RowActions`. With it, only the ticker is a link to `href`, and anything interactive in
-   * `below` must sit above the row's button (`relative z-10`).
-   */
-  opened?: ReactNode;
-  /** Names the row's open button for a screen reader. Defaults to "SYMBOL details". */
-  openLabel?: string;
-}) {
+  onOpen,
+}: TickerRowProps) {
   const figure =
     score !== undefined ? (
       sub ? (
@@ -687,6 +715,8 @@ export function TickerRow({
           <RowOpener label={openLabel ?? `${symbol} details`} className="col-span-full row-start-4 min-w-0">
             {opened}
           </RowOpener>
+        ) : onOpen ? (
+          <RowButton label={openLabel ?? `${symbol} details`} onClick={onOpen} />
         ) : null}
       </li>
     );
@@ -705,7 +735,11 @@ export function TickerRow({
   // Truthy, not `!= null`: `below={open && <More />}` passes false when shut, and must keep the one-line row.
   const extra = Boolean(facts?.length) || Boolean(factsTag) || Boolean(below);
   const look = 'flex min-h-[52px] min-w-0 items-center gap-[12px] py-1.5';
-  const head = href ? (
+  const head = onOpen ? (
+    <button type="button" onClick={onOpen} className={`${look} w-full text-left transition hover:bg-panel`}>
+      {inside}
+    </button>
+  ) : href ? (
     <Link href={href} prefetch={prefetch} className={`${look} transition hover:bg-panel`}>
       {inside}
     </Link>
@@ -843,7 +877,7 @@ export function Notice({
         <>
           {' '}
           <span className="mt-1 block text-xs">
-            <Link href={link.href} className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
+            <Link href={link.href} className="inline-block min-w-11 py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
               {link.label}
             </Link>
           </span>

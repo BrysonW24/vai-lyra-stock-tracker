@@ -11,7 +11,7 @@ import { NumberField } from '@/components/onboarding/StrategyPicker';
 import { PRESET_STRATEGIES, getStrategyById, matchStrategy, rsiRange, ruleRow, withRsiRange } from '@/lib/strategy';
 import { formatNumber, toneClass } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
-import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
+import { BackRow, OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { Action, EmptyState, IconTile, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 import { RsiHandles } from '@/components/strategy/RsiHandles';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -162,8 +162,9 @@ export function StrategyLab({ signals, industries = {} }: StrategyLabProps) {
         <div className={`min-w-0 space-y-3 ${chosen ? '' : 'max-lg:hidden'}`}>
           {/* One box for both, so the hidden one leaves no gap over the other. */}
           <div>
-            <div className="lg:hidden">
-              <PageHeader title={selectedStrategy.name} sub={selectedStrategy.about} onBack={backToList} />
+            <div className="space-y-3 lg:hidden">
+              <BackRow label="Test a rule" onBack={backToList} />
+              <PageHeader title={selectedStrategy.name} sub={selectedStrategy.about} />
             </div>
             <div className="max-lg:hidden">
               <h2 className="text-title font-bold leading-tight tracking-[-0.01em] text-ink">{selectedStrategy.name}</h2>
