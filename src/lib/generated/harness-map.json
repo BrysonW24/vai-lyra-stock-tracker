@@ -474,6 +474,7 @@
     {
       "section": "Market-intel data libs",
       "paths": [
+        "src/lib/backing-checks.ts",
         "src/lib/calendar.ts",
         "src/lib/calendar-live.ts",
         "src/lib/calendar-public.ts",
