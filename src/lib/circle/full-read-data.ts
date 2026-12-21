@@ -8,6 +8,7 @@ import type { SupabaseLike } from '@/lib/subscribe-store';
 import { getWorldSnapshot } from '@/lib/world/fetch';
 import { marketHeadlines } from '@/lib/world/news';
 import { marketSections, ownSections, type Award, type FullSection, type MarketInputs } from './full-read';
+import { livePulse } from './pulse-live';
 import { companyInputs, marketInputs, optional, ownNames, scanInputs, type LiveSources } from './read-sources';
 
 /** As long as the world board is kept. */
@@ -35,6 +36,8 @@ const live = (client: SupabaseLike | null): LiveSources => ({
   world: (ms) => getWorldSnapshot(ms),
   headlines: (ms) => marketHeadlines(ms),
   filings: async (ms) => (await readSecFilings({ nowMs: ms, budgetMs: 4_000 })).rows,
+  // A page waits less than a scheduled read does: past eight seconds it goes without the company moves.
+  pulse: livePulse(client, { deadlineMs: 8_000 }),
 });
 
 let inFlight: Promise<MarketRead> | null = null;
