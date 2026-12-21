@@ -59,6 +59,18 @@ begin
   if exists (select 1 from public.stock_signals s join prune_stock_signals p on p.id = s.id where s.symbol = 'ZZPB') then
     raise exception 'a symbol''s newest rows were selected';
   end if;
+  -- thinning (only rows with reasons or readings count): none yet; then every old row outside the newest 8.
+  if exists (select 1 from thin_stock_signals) then
+    raise exception 'rows with nothing to empty were selected';
+  end if;
+  update public.stock_signals set explanation = '{}' where symbol like 'ZZP%';
+  select array_agg(s.symbol || ':' || s.signal_status order by s.symbol, s.signal_status)
+    into picked
+    from public.stock_signals s join thin_stock_signals t on t.id = s.id
+   where s.symbol like 'ZZP%';
+  if picked is distinct from array['ZZPA:no_signal', 'ZZPA:strong_setup', 'ZZPA:watchlist_setup', 'ZZPC:strong_setup'] then
+    raise exception 'thinning selected %', picked;
+  end if;
   if not exists (select 1 from public.stock_signals s join unmeasured_setups u on u.id = s.id where s.symbol = 'ZZPC') then
     raise exception 'the unmeasured setup was not caught by the block';
   end if;
