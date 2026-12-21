@@ -1,7 +1,7 @@
 'use client';
 
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Smartphone } from 'lucide-react';
 import { Action, AlertBell, AlertsLine, GroupLabel, TextAction } from '@/components/ScreenKit';
 import { Sheet, StaticChips, SwitchRow } from '@/components/ScreenKitForms';
@@ -75,6 +75,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const [open, setOpen] = useState<{ symbol?: string } | null>(null);
+  const close = useCallback(() => setOpen(null), []);
   const phone = usePhonePush(delivery ?? {}, !!delivery?.push && !!open && account);
   useEffect(() => {
     if (!account) return;
@@ -91,9 +92,9 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   }, [account]);
 
   const noBell = () => undefined;
-  if (solo || delivery === null) return { bell: noBell, line: <SoloAlertsLine /> };
-  if (readFailed) return { bell: noBell, line: <AlertsLine line="Alerts unavailable." action={{ label: 'Settings', href: settings }} /> };
-  if (!prefs || !delivery || !account) return { bell: noBell, line: null };
+  if (solo || delivery === null) return { bell: noBell, line: <SoloAlertsLine />, sheetOpen: false, closeSheet: close };
+  if (readFailed) return { bell: noBell, line: <AlertsLine line="Alerts unavailable." action={{ label: 'Settings', href: settings }} />, sheetOpen: false, closeSheet: close };
+  if (!prefs || !delivery || !account) return { bell: noBell, line: null, sheetOpen: false, closeSheet: close };
 
   // A PATCH replaces the whole muted-symbol list. Merge the requested edit into a fresh account
   // read, including names outside this book. The route caps its list at 100 names.
@@ -163,7 +164,6 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     return parts.join(' · ') || name.symbol;
   }
   const clearMutes = () => setEnabled(unique.map(({ symbol }) => symbol), true);
-  const close = () => setOpen(null);
   const levelAction = selected?.id ? {
     label: level ? 'Edit' : 'Set level',
     onClick: () => {
@@ -259,12 +259,12 @@ export function useBookAlerts({ kind, names, solo }: Book) {
       </div>
     </Sheet>
   );
-  return { bell, line, sheet, sheetOpen: !!open };
+  return { bell, line, sheet, sheetOpen: !!open, closeSheet: close };
 }
 
 /** Watchlist's count and list are siblings in the server-rendered page. */
 export function WatchlistAlerts({ names, children }: { names: Name[]; children: ReactNode }) {
-  const { bell, line, sheet, sheetOpen = false } = useBookAlerts({ kind: 'watchlist', names, solo: false });
+  const { bell, line, sheet, sheetOpen } = useBookAlerts({ kind: 'watchlist', names, solo: false });
   return (
     <BellContext.Provider value={bell}>
       {names.length > 0 && line}
