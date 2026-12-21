@@ -71,6 +71,17 @@ describe('what the notice says is left out', () => {
     expect(currencyNotSetLines([aud, usd])).toEqual(['Your cash is left out until then.', 'Each currency in your book keeps its own total, and none is added to another.']);
   });
 
+  it('keeps the setup link for separate totals without warning about cash the reader never entered', () => {
+    const { rerender, container } = render(<CurrencyNotSet holdings={[aud, usd]} hasCash={false} />);
+    expect(screen.getByText(/keeps its own total/)).toBeTruthy();
+    expect(screen.queryByText(/cash is left out/i)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Set it in Your money' }).getAttribute('href')).toBe(CURRENCY_SETUP_HREF);
+    rerender(<CurrencyNotSet holdings={[usd]} hasCash={false} />);
+    expect(container.textContent).toBe('');
+    rerender(<CurrencyNotSet holdings={[usd]} hasCash />);
+    expect(screen.getByText('Your cash is left out until then.')).toBeTruthy();
+  });
+
   it('draws each line on its own, and a screen with its own words keeps them', () => {
     render(<CurrencyNotSet holdings={[aud, usd]} />);
     expect(screen.getByText('Your cash is left out until then.')).toBeTruthy();

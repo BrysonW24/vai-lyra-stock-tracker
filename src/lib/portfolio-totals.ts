@@ -95,13 +95,9 @@ export function totalsByCurrency(holdings: PortfolioHolding[]): CurrencyTotal[] 
   });
 }
 
-/**
- * What a reader with no saved currency is told is left out. Their cash always is. The book total is
- * not: it is drawn in the currency their holdings are in. Only a book in more than one currency
- * needs a second line, because then each currency keeps its own total and none is added to another.
- */
-export function currencyNotSetLines(holdings: PortfolioHolding[]): string[] {
-  const lines = ['Your cash is left out until then.'];
+/** On Home, explain only the amounts we actually had to leave out or keep separate. */
+export function currencyNotSetLines(holdings: PortfolioHolding[], hasCash = true): string[] {
+  const lines = hasCash ? ['Your cash is left out until then.'] : [];
   if (totalsByCurrency(holdings).length > 1) lines.push('Each currency in your book keeps its own total, and none is added to another.');
   return lines;
 }

@@ -12,10 +12,12 @@ export const CURRENCY_SETUP_HREF = '/onboarding?beat=capital&only=1';
  * the total really does (see `currencyNotSetLines`). Prices of companies stay in the currency the
  * company trades in. A screen with its own words passes `leftOut`.
  */
-export function CurrencyNotSet({ leftOut, holdings = [] }: { leftOut?: string; holdings?: PortfolioHolding[] }) {
+export function CurrencyNotSet({ leftOut, holdings = [], hasCash }: { leftOut?: string; holdings?: PortfolioHolding[]; hasCash?: boolean }) {
+  const lines = leftOut ? [leftOut] : currencyNotSetLines(holdings, hasCash);
+  if (!lines.length) return null;
   return (
     <div className="space-y-2">
-      <Notice kind="caution" headline="Your currency isn't set." lines={leftOut ? [leftOut] : currencyNotSetLines(holdings)} />
+      <Notice kind="caution" headline="Your currency isn't set." lines={lines} />
       <Link href={CURRENCY_SETUP_HREF} className="inline-block py-[calc((44px-1lh)/2)] text-sub text-blue-info underline underline-offset-2 hover:text-ink">
         Set it in Your money
       </Link>
