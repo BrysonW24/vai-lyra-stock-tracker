@@ -184,8 +184,12 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
     setCustomPrimaries(null);
   };
 
-  const exploreActive = !primaryItems.some((item) => isActive(item.href));
-  const phoneExploreActive = !phoneItems.some((item) => isActive(item.href));
+  // Explore is lit only on a page its menu lists (a sub-page counts: /themes/power-grid), never on
+  // a page reached another way: Account and its pages from the profile button, /settings, a ticker
+  // (walk 20 Dec: Explore was lit on every /account page).
+  const onMenuPage = menuItems.some((item) => isActive(item.href));
+  const exploreActive = onMenuPage && !primaryItems.some((item) => isActive(item.href));
+  const phoneExploreActive = onMenuPage && !phoneItems.some((item) => isActive(item.href));
   useEffect(() => {
     closeExplore();
   }, [pathname]);
@@ -529,7 +533,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
         <OfflineBanner />
 
-        <main id="main" tabIndex={-1} className="min-h-[calc(100dvh-64px)] px-[16px] py-[12px] outline-none md:px-5 md:py-4">
+        {/* One page width for every page (walk 20 Dec: at 1280 the column sat at x 19, 58, 276, 366...):
+            the laptop frames' column, 1120px centred with 24px inside, so pages start where Home does. */}
+        <main id="main" tabIndex={-1} className="mx-auto min-h-[calc(100dvh-64px)] w-full max-w-[1120px] px-[16px] py-[12px] outline-none md:px-[24px] md:py-4">
           <DemoConversionCta />
           {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>

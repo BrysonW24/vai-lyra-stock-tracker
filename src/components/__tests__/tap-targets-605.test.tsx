@@ -84,6 +84,8 @@ describe('the rest reach 44px on touch', () => {
   });
 
   it('the /comparison remove chips', () => {
+    // The page chooses nothing for a reader with no holdings, so this one holds two names.
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify(demoDashboardData.signals.slice(0, 2).map((s) => ({ symbol: s.symbol, quantity: 1, averageBuyPrice: 10 }))));
     const { container } = render(<ComparisonLab data={demoDashboardData} />);
     const chips = [...container.querySelectorAll('button[title="Remove"]')];
     expect(chips.length).toBeGreaterThan(0);
