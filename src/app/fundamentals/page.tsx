@@ -15,5 +15,10 @@ export default async function FundamentalsPage() {
   if (board.pending) after(() => readSecFundamentals({ budgetMs: 40_000 }));
   const nothing = board.rows.every((row) => row.state === 'failed');
 
-  return <AppShell data={data}>{nothing ? <><PageHeader title="Company figures" sub="Latest annual figures, as filed" /><DataUnavailable what="company fundamentals" /></> : <SecFundamentalsView rows={board.rows} />}</AppShell>;
+  // The industry is the scan list's; a name with none stored shows none.
+  const industries = Object.fromEntries(
+    (data.tickers ?? []).flatMap((ticker) => (ticker.industry && ticker.industry.trim().toLowerCase() !== 'unknown' ? [[ticker.symbol, ticker.industry.trim()]] : [])),
+  );
+
+  return <AppShell data={data}>{nothing ? <><PageHeader title="Company figures" sub="Latest annual figures, as filed" /><DataUnavailable what="company fundamentals" /></> : <SecFundamentalsView rows={board.rows} industries={industries} />}</AppShell>;
 }

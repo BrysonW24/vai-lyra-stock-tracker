@@ -72,8 +72,8 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
     return [...new Set(holdings.map((holding) => holding.symbol.toUpperCase()).filter((symbol) => bySymbol.has(symbol)))].slice(0, 6);
   };
   const [portfolioMissing, setPortfolioMissing] = useState(false);
-  const defaults = useMemo(() => scanned.slice(0, 3).map((s) => s.symbol), [scanned]);
-  const [selected, setSelected] = useState<string[]>(defaults);
+  // Nothing is chosen for the reader: their own names, or the render's "Pick two names to compare".
+  const [selected, setSelected] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<Sort>({ measure: 'Score', direction: 'descending' });
   const [full, setFull] = useState(false);

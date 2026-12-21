@@ -127,6 +127,24 @@ describe('HoldingsEditor', () => {
     expect(screen.getByRole('button', { name: 'Remove AMD' })).toBeTruthy();
   });
 
+  it('writes the day a holding was bought in words, on the opened row and in the name of each of several buys', () => {
+    saveLocalHoldings([{ symbol: 'NVDA', quantity: 10, averageBuyPrice: 100, purchaseDate: '2025-03-10' }]);
+    const { container, unmount } = render(<HoldingsEditor data={solo} />);
+    press('NVDA details');
+    expect(screen.getByText('Bought 10 Mar 2025')).toBeTruthy();
+    expect(container.textContent).not.toContain('2025-03-10');
+    // The edit form's date box still gets the day in the form it needs.
+    press('Edit NVDA');
+    press('More');
+    expect((screen.getByLabelText('Purchase date') as HTMLInputElement).value).toBe('2025-03-10');
+    unmount();
+    // An account row can carry a time after the day.
+    const lot = (id: string, purchaseDate: string) => ({ id, symbol: 'AMD', quantity: 5, averagePrice: 90, purchaseDate });
+    render(<HoldingsEditor data={account([lot('a', '2025-03-10T00:00:00+00:00'), lot('b', '2026-01-02')])} />);
+    expect(screen.getByRole('button', { name: 'AMD details, 5 shares on 10 Mar 2025' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'AMD details, 5 shares on 2 Jan 2026' })).toBeTruthy();
+  });
+
   it('keeps invalid quantities and costs editable, then records an unknown cost without fees', async () => {
     hoisted.account = false;
     render(<HoldingsEditor data={solo} />);

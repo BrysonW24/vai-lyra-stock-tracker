@@ -1,0 +1,12 @@
+{
+  "title": "What-if tests leads with what the trade makes and loses",
+  "highlights": [
+    "Four boxes come first: Ticker, Cash, Stop loss % and Target %, with Entry price and Trade amount first behind More.",
+    "A new ticker brings its own last price, or asks you for one; before, the last ticker's price stayed.",
+    "If the price or the amount is missing, the page opens More at that box.",
+    "What the trade makes at its target and loses at its stop are the two largest figures, in whole dollars with their share of your cash.",
+    "Three outcomes are three rows, Bull, Base and Bear, each with the price it ends at and where that sits against your stop or target, such as \"-$300 if held past the stop\".",
+    "Position size, Win rate needed and Compounding over months open in place, and Compounding shows its chart, where you start and where you end.",
+    "\"Larger than your cash\" is now one line, after the rows."
+  ]
+}
