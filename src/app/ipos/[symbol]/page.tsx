@@ -9,6 +9,7 @@ import { ListingSourceLine } from '@/components/ipos/ListingSourceLine';
 import { getDashboardData } from '@/lib/data';
 import { getIpoBySymbolLive } from '@/lib/ipos-live';
 import { closeDayOf } from '@/lib/price-as-of';
+import { isRetired } from '@/lib/retired-symbols';
 import {
   aboutWords,
   companyNameKey,
@@ -46,7 +47,7 @@ function askedTicker(raw: string): string | null {
 
 /**
  * A listing opened, as explore-ipos.html draws it: the ticker and the company, the return since listing,
- * the listing's own rows, the way on to the ticker and the source. The rest of what Lyra holds about the
+ * the listing's own rows, the way on to the ticker when Lyra covers it, and the source. The rest of what Lyra holds about the
  * company waits one tap deeper, a row each, and only where there is something to show.
  */
 export default async function IpoDetailPage({ params }: { params: Promise<{ symbol: string }> }) {
@@ -74,6 +75,15 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
   const est = ipo.modelEstimate;
   // Listed means trading: a priced or upcoming deal has an expected day, not a listing day.
   const shownStatus = effectiveIpoStatus(ipo, new Date());
+  // The ticker page's own test for a name it can show: the scan carries the ticker and it is not retired. Any
+  // other name lands on "We don't cover X yet", so the button is drawn only when that page has something to open.
+  const ticker = ipo.symbol.toUpperCase();
+  const covered =
+    data.signals.some((signal) => signal.symbol.toUpperCase() === ticker) &&
+    !(data.retiredSymbols?.includes(ticker) ?? false) &&
+    !(await isRetired(ticker));
+  // A scan that could not be read cannot say either way.
+  const scanRead = data.unavailable !== true;
   // The close Lyra already holds for a company in its scan set, with that close's date. Shown as stored, never turned into a return here.
   // Matched on the ticker AND the company (its exchange, or failing that its name): a reused ticker must never show another company's price.
   const held = data.signals.find((signal) => {
@@ -147,9 +157,16 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
           </ListCard>
         ) : null}
 
-        <Action wide href={`/tickers/${encodeURIComponent(ipo.symbol)}`}>
-          Open {ipo.symbol}
-        </Action>
+        {/* A button must lead somewhere: the ticker page only for a name the scan carries. */}
+        {covered ? (
+          <Action wide href={`/tickers/${encodeURIComponent(ipo.symbol)}`}>
+            Open {ipo.symbol}
+          </Action>
+        ) : scanRead ? (
+          <p className="text-sub text-ink-2">Lyra does not cover {ipo.symbol} yet, so it has no score or chart to open.</p>
+        ) : (
+          <p className="text-sub text-ink-2">Data unavailable: Lyra could not read its scan, so it cannot say whether it covers {ipo.symbol}.</p>
+        )}
 
         {/* Not in the render: what the company is, its own figures, the modelled band and the rest, one tap deeper. */}
         {more ? (
