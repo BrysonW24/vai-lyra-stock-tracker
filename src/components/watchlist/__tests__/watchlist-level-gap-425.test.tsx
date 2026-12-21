@@ -42,6 +42,7 @@ it('explains phone price and alert state separately and labels the setup change'
   const { container } = render(<WatchTriggers rows={[
     row('MET', { targetBuyZone: 100, distanceToTarget: -4, levelUnchecked: false, triggerState: 'triggered', scanned: true, signalScore: 73, scoreDelta: 5, alertScanScore: 88 }),
     row('WAIT', { targetBuyZone: 100, distanceToTarget: -4, levelUnchecked: false, triggerState: 'not_ready' }),
+    row('OVER', { targetBuyZone: 100, distanceToTarget: 9, levelUnchecked: false, triggerState: 'not_ready' }),
     row('SCORE', { targetBuyZone: null, levelUnchecked: false, triggerState: 'triggered' }),
     row('UNCHECKED', { targetBuyZone: 100, distanceToTarget: -4, levelUnchecked: true, triggerState: 'triggered' }),
   ]} signals={[]} soloMode={false} />);
@@ -51,6 +52,9 @@ it('explains phone price and alert state separately and labels the setup change'
   expect(phone('MET')).toContain('Alert scan 88');
   expect(phone('MET')).toContain('Level gap: -4.0% below');
   expect(phone('WAIT')).toContain('Price is below your level · not ready');
+  // On a line of its own the state starts like a sentence.
+  expect(phone('OVER')).toContain('Not ready');
+  expect(phone('OVER')).not.toContain('not ready');
   expect(phone('SCORE')).toContain('Alert rule met');
   expect(phone('SCORE')).not.toContain('Price is');
   expect(phone('UNCHECKED')).toContain('Level not checked');

@@ -5,7 +5,7 @@ import { TapTip } from '@/components/TapTip';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { EmptyState, RowActions as OpenActions, TextAction, Tag, TickerRow, type Fact } from '@/components/ScreenKit';
+import { EmptyState, KeyValueLine, RowActions as OpenActions, TextAction, Tag, TickerRow, type Fact } from '@/components/ScreenKit';
 import { useBookBell } from '@/components/watchlist/BookAlerts';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -183,10 +183,12 @@ const triggerWord = (item: Row) => (item.watchOnly ? '-' : item.levelUnchecked ?
 function mobileTriggerText(item: Row): string {
   if (item.levelUnchecked) return 'Level not checked';
   const status = item.triggerState === 'triggered' ? 'Alert rule met' : triggerWord(item);
-  if (item.targetBuyZone === null || !Number.isFinite(item.distanceToTarget)) return status;
+  // Alone on its line it starts like a sentence; after "Price is below your level" it follows on.
+  const alone = status.charAt(0).toUpperCase() + status.slice(1);
+  if (item.targetBuyZone === null || !Number.isFinite(item.distanceToTarget)) return alone;
   if (item.distanceToTarget === 0) return `Price is at your level · ${status}`;
   if (item.distanceToTarget < 0) return `Price is below your level · ${status}`;
-  return status;
+  return alone;
 }
 
 function levelGapText(item: WatchlistRow): string {
@@ -199,6 +201,9 @@ function levelGapText(item: WatchlistRow): string {
   if (Math.abs(gap) < 0.05) return `<0.1% ${direction}`;
   return `${gap > 0 ? '+' : '-'}${formatPercent(Math.abs(gap))} ${direction}`;
 }
+
+/** Volume against its usual level, "2.64x"; a missing reading is a dash with no unit. */
+const volumeText = (ratio: number) => (Number.isFinite(ratio) ? `${formatNumber(ratio, 2)}x` : '-');
 
 /** Below xl the cells sit 8px apart, so the table fits 721px at 768. */
 const cell = 'px-2 py-2 xl:px-3';
@@ -342,7 +347,7 @@ export function WatchTriggers(props: Props) {
                         <Detail label="Category">{item.category}</Detail>
                         <Detail label="RSI (0-100)" title="Relative strength index. Under 30 is oversold, over 70 is overbought.">{formatNumber(item.rsi)}</Detail>
                         <Detail label="MACD trend" title="The MACD histogram. Above 0 the short-term trend is rising, below 0 it is falling.">{formatNumber(item.macdHistogram, 2)}</Detail>
-                        <Detail label="Volume vs normal, x" title="Volume against its usual level. 1.0x is a normal day.">{formatNumber(item.volumeRatio, 2)}x</Detail>
+                        <Detail label="Volume vs normal, x" title="Volume against its usual level. 1.0x is a normal day.">{volumeText(item.volumeRatio)}</Detail>
                       </dl>
                       {item.levelNote && <p className="mt-2 whitespace-normal font-sans text-xs leading-5 text-accent">{item.levelNote}</p>}
                       {!item.levelNote && <div className="mt-2"><Reason item={item} /></div>}
@@ -358,7 +363,7 @@ export function WatchTriggers(props: Props) {
         </table>
       </div>
 
-      <ul data-watch-list className={props.simple ? 'px-4' : 'px-4 md:hidden'}>
+      <ul data-watch-list className={props.simple ? 'px-[16px]' : 'px-[16px] md:hidden'}>
         {watchlist.map((item) => {
           const currency = tradeCurrency(item.symbol);
           const scanned = item.scanned !== false;
@@ -401,6 +406,9 @@ export function WatchTriggers(props: Props) {
               opened={
                 <>
                   {closeDay && asOf(item, 'block')}
+                  <KeyValueLine label="RSI" value={formatNumber(item.rsi)} />
+                  <KeyValueLine label="MACD Histogram" value={formatNumber(item.macdHistogram, 2)} />
+                  <KeyValueLine label="Volume vs normal" value={volumeText(item.volumeRatio)} />
                   {scanned && (
                     <p className="font-mono text-xs text-ink-2">
                       <span className={toneClass(item.scoreDelta)}>{isKnown(item.signalScore) && isKnown(item.scoreDelta) ? `Score change ${changeText(item.scoreDelta, item.signalScore)}` : `Score: ${changeText(item.scoreDelta, item.signalScore)}`}</span>
@@ -408,9 +416,6 @@ export function WatchTriggers(props: Props) {
                       {(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}
                     </p>
                   )}
-                  <p className="font-mono text-xs text-ink-2">
-                    RSI {formatNumber(item.rsi)} | MACD Histogram {formatNumber(item.macdHistogram, 2)} | Vol {formatNumber(item.volumeRatio, 2)}x
-                  </p>
                   {!item.watchOnly && <p className="text-xs text-ink-2">{ruleText(item)}</p>}
                   {!item.watchOnly && <p className="text-xs text-ink-2" data-level-gap>Level gap: {levelGapText(item)}</p>}
                   {!item.watchOnly && !item.levelUnchecked && <p className="text-xs text-ink-2">{mobileTriggerText(item)}</p>}
