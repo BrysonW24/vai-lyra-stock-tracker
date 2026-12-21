@@ -5,8 +5,8 @@ import { storyHref } from '@/components/intelligence/story-words';
 import type { TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
 import { relativeTime } from '@/lib/format';
 
-/** At most this many stories for the name, newest first: as many as the page has always shown. */
-const MOST = 3;
+/** At most this many stories for the name, newest first, as the render draws. Older ones are on the news page. */
+const MOST = 2;
 
 /**
  * News on the ticker page, as mockups/ticker.html draws it: each story's headline, its source and age, and the

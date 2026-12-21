@@ -20,7 +20,8 @@ export function MoreRow({
 }: {
   id: MorePanel;
   name: string;
-  line: string;
+  /** What the row holds. A node when the words arrive after the page. */
+  line: ReactNode;
   symbol: string;
   open: readonly MorePanel[];
   view?: string;

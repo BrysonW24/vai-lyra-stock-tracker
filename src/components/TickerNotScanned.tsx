@@ -1,21 +1,33 @@
-import { TickerQuickSearch } from '@/components/TickerQuickSearch';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { Radar, SearchX } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 import { TickerLogo } from '@/components/TickerLogo';
+import { LocalTime } from '@/components/LocalTime';
+import { SourceLink } from '@/components/SourceLink';
+import { HeadlineFigure, ICON, ListCard, PlainRow, SourceLine, kitLabelClass } from '@/components/ScreenKit';
 import { dayInWords } from '@/lib/local-day';
 import { formatCurrency } from '@/lib/format';
 import type { MarketQuote } from '@/lib/market/quote';
-import type { AsxFundamentals } from '@/lib/market/eodhd-asx';
 import { OwnedNotScored, type OwnedLine } from '@/components/OwnedNotScored';
 import { NotScannedPrice, type Lookup } from '@/components/NotScannedPrice';
 import { scoredOfListed } from '@/lib/scan-coverage';
 
+/** The price card's figure when the server read one: the exchange's own quote, never a score. */
+interface KnownPrice {
+  figure: string;
+  when: ReactNode;
+  source: string;
+  /** The original quote page (row 525); absent for a source with no public page. */
+  href: string | null;
+}
+
 /**
- * Honest destination for a ticker Lyra has not scanned - shown instead of a bare 404 when a
- * user types a symbol (via the header quick-search) that is not in the latest run's signal set
- * (the 2026-07-27 audit V3 fix: the autocomplete used to dead-end on notFound()). It tells the
- * truth - Lyra scans a focused universe, this name is not in it yet - and offers the covered
- * names as the next step rather than a blind alley.
+ * The ticker page for a name with no score, in the same cards as a scored one (mockups/ticker.html, "Not
+ * scored"): who, the price when there is one, then the score card with "-" and the plain reason, the reader's
+ * holding and the source line. It never shows a figure Lyra has not read. The who row opens More about, which
+ * holds the ASX company basics and the names Lyra scores now (Lyra-comms ruling 9). A name with no price, which
+ * may be a typing slip, also gets the search and those names here, so it is never a dead end.
  */
 export function TickerNotScanned({
   symbol,
@@ -26,7 +38,7 @@ export function TickerNotScanned({
   retired = false,
   accountLots = [],
   asxClose,
-  asxFundamentals,
+  coverage,
 }: {
   symbol: string;
   scannedCount?: number | null;
@@ -40,87 +52,105 @@ export function TickerNotScanned({
   /** The signed-in reader's own lots of this name; Solo readers' are read from the browser. */
   accountLots?: OwnedLine[];
   asxClose?: MarketQuote | null;
-  asxFundamentals?: AsxFundamentals | null;
+  /** How much the scan covered: a footnote above the source line, which ends the page. */
+  coverage?: ReactNode;
 }) {
   const clean = symbol.trim().toUpperCase();
-  const priced = priceRead?.valid && typeof priceRead.price === 'number' && priceRead.price > 0;
+  const priced = Boolean(asxClose) || Boolean(priceRead?.valid && typeof priceRead.price === 'number' && priceRead.price > 0);
+  const known = retired ? null : knownPrice(clean, asxClose, priceRead);
+  const company = retired ? null : asxClose?.name ?? (priced ? priceRead?.name : null) ?? null;
+  const heading = retired ? `Lyra no longer covers ${clean}` : priced ? null : `We don't cover ${clean} yet`;
   return (
-    <div className="mx-auto max-w-2xl px-3 py-10">
-      <div className="terminal-panel rounded-panel p-6 text-center">
-        <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full border border-line-strong bg-panel">
-          <SearchX size={22} className="text-accent" />
-        </div>
-        <h1 className="font-mono text-lg font-semibold text-ink">
-          {retired ? `Lyra no longer covers ${clean}` : asxClose ? (asxClose.name ?? clean) : priced ? (priceRead.name ? `${priceRead.name} (${clean})` : clean) : `We don't cover ${clean} yet`}
-        </h1>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-2">
-          {retired ? (
-            <>
-              The company this symbol stood for is no longer tracked under it, so no price, score or
-              history is shown. A holding or watch you have under {clean} is kept.
-            </>
-          ) : asxClose ? (
-            <>ASX · {clean} · AUD. Lyra has no score, RSI or chart for this listing.</>
-          ) : priced ? (
-            <>Price only for {clean}. Lyra has no score, RSI or chart for this listing.</>
-          ) : (
-            <>
-              We don&apos;t cover {clean} yet. {scannedCount == null ? 'Coverage counts are unavailable for the last completed scan.' : listedCount && listedCount >= scannedCount ? scoredOfListed(scannedCount, listedCount) : `Lyra only shows a score for the ${scannedCount} name${scannedCount === 1 ? '' : 's'} it follows.`} It will not make a score up for a name it has not measured. Search for another name below.
-            </>
-          )}
-        </p>
-
-        {asxClose && asxClose.price !== null && asxClose.sessionDate && (
-          <div className="mt-4 space-y-2 rounded-cell border border-line-strong bg-panel p-3">
-            <p className="text-lg font-semibold text-ink">{formatCurrency(asxClose.price, 'AUD')}</p>
-            <p className="text-xs text-ink-2">ASX close, {dayInWords(asxClose.sessionDate)} · {asxClose.source}</p>
-            {asxFundamentals && (
-              <dl aria-label={`EODHD fundamentals read ${dayInWords(asxFundamentals.readAt.slice(0, 10))}`} className="flex flex-wrap justify-center gap-3 text-xs text-ink-2">
-                {asxFundamentals.sector && <div><dt>Sector</dt><dd>{asxFundamentals.sector}</dd></div>}
-                {asxFundamentals.industry && <div><dt>Industry</dt><dd>{asxFundamentals.industry}</dd></div>}
-                {asxFundamentals.trailingPE !== null && <div><dt>Trailing P/E</dt><dd>{asxFundamentals.trailingPE.toFixed(2)}</dd></div>}
-              </dl>
-            )}
+    <div
+      className="grid gap-[12px] pb-28 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-x-[16px] xl:pb-6"
+      data-testid="ticker-not-scored"
+    >
+      <div className="grid min-w-0 gap-[12px]">
+        <Link href={`/tickers/${encodeURIComponent(clean)}/more`} prefetch={false} className="flex min-h-11 items-center gap-[12px]" data-testid="ticker-who">
+          <TickerLogo symbol={clean} companyName={company ?? clean} size={44} />
+          <div className="min-w-0 flex-1">
+            <h1 className="break-words text-[20px] font-bold leading-[1.15] tracking-[-0.01em] text-ink">{clean}</h1>
+            {company ? <p className="break-words text-[14px] text-ink-3">{company}</p> : null}
           </div>
-        )}
-        {!retired && <OwnedNotScored symbol={clean} accountLots={accountLots} />}
-        {!retired && <NotScannedPrice symbol={clean} accountLots={accountLots} initial={priceRead} />}
-        {!retired && (
-          <div className="mx-auto mt-5 max-w-sm">
-            <TickerQuickSearch />
-          </div>
-        )}
-
-        {examples.length > 0 && (
-          <div className="mt-6 text-left">
-            <p className="text-xs uppercase tracking-[0.14em] text-ink-3">
-              Names Lyra is scanning now
-            </p>
-            <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-              {examples.map((t) => (
-                <Link
-                  key={t.symbol}
-                  href={`/tickers/${t.symbol}`}
-                  className="flex min-h-11 items-center gap-2 rounded-cell border border-line bg-panel px-2.5 py-1.5 transition-colors md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 hover:border-line-strong hover:bg-line/30"
-                >
-                  <TickerLogo symbol={t.symbol} companyName={t.companyName} size={18} />
-                  <span className="truncate font-mono text-[12px] font-semibold text-ink-title">
-                    {t.symbol}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <Link
-          href="/radar"
-          className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-cell border border-line-strong bg-panel px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition-colors hover:bg-line/30"
-        >
-          <Radar size={14} />
-          See the full radar
+          <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
         </Link>
+        {known ? (
+          <section aria-label="Price" data-testid="ticker-price" className="terminal-panel rounded-panel p-[16px]">
+            <HeadlineFigure label="Price" value={known.figure} />
+            <p className="mt-1 text-xs text-ink-3">{known.when}</p>
+            {known.href ? <SourceLink name={known.source} href={known.href} /> : null}
+          </section>
+        ) : null}
+        {!known && !retired ? <NotScannedPrice symbol={clean} accountLots={accountLots} initial={priceRead} /> : null}
+      </div>
+
+      <div className="grid min-w-0 gap-[12px]">
+        <section aria-label="Score" data-testid="ticker-score" className="terminal-panel rounded-panel p-[16px]">
+          <p className={kitLabelClass}>Score</p>
+          <p className="mt-[2px] font-mono text-[34px] font-bold leading-none tracking-[-0.02em] text-ink">-</p>
+          {heading ? <h2 className="mt-[12px] text-sub font-semibold text-ink">{heading}</h2> : null}
+          <p className={`${heading ? 'mt-1' : 'mt-[12px]'} text-sub leading-relaxed text-ink-2`}>
+            {retired ? (
+              <>
+                The company this symbol stood for is no longer tracked under it, so no price, score or
+                history is shown. A holding or watch you have under {clean} is kept.
+              </>
+            ) : priced ? (
+              <>Price only for {clean}. Lyra has no score, RSI or chart for this listing.</>
+            ) : (
+              <>
+                {scannedCount == null ? 'Coverage counts are unavailable for the last completed scan.' : listedCount && listedCount >= scannedCount ? scoredOfListed(scannedCount, listedCount) : `Lyra only shows a score for the ${scannedCount} name${scannedCount === 1 ? '' : 's'} it follows.`} It will not make a score up for a name it has not measured.
+              </>
+            )}
+          </p>
+        </section>
+        {!retired && <OwnedNotScored symbol={clean} accountLots={accountLots} />}
+      </div>
+
+      {!priced ? (
+        <div className="grid min-w-0 gap-[12px]">
+          {!retired ? <TickerQuickSearch /> : null}
+          {examples.length > 0 ? (
+            <ListCard title="Names Lyra scores now" titleLook="label">
+              <li className="grid grid-cols-2 gap-1.5 border-b border-line pb-[12px] sm:grid-cols-3">
+                {examples.map((t) => (
+                  <Link
+                    key={t.symbol}
+                    href={`/tickers/${t.symbol}`}
+                    prefetch={false}
+                    className="flex min-h-11 items-center gap-2 rounded-cell border border-line bg-panel px-2.5 py-1.5 transition-colors md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 hover:border-line-strong hover:bg-line/30"
+                  >
+                    <TickerLogo symbol={t.symbol} companyName={t.companyName} size={18} />
+                    <span className="truncate font-mono text-[12px] font-semibold text-ink-title">{t.symbol}</span>
+                  </Link>
+                ))}
+              </li>
+              <PlainRow tall name="See the full radar" href="/radar" chevron />
+            </ListCard>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="grid min-w-0 gap-[12px] lg:col-start-2" data-testid="ticker-source">
+        {coverage}
+        <SourceLine source={known ? `Prices: ${known.source}` : undefined} />
       </div>
     </div>
   );
+}
+
+/** The price the server read, dated by its exchange day or its quote time; null when it read none it can name a currency for. */
+function knownPrice(symbol: string, asxClose: MarketQuote | null | undefined, read: Lookup | null): KnownPrice | null {
+  if (asxClose) {
+    if (asxClose.price === null || !asxClose.sessionDate) return null;
+    return { figure: formatCurrency(asxClose.price, 'AUD'), when: `ASX close, ${dayInWords(asxClose.sessionDate)}`, source: asxClose.source ?? 'EODHD', href: null };
+  }
+  if (!read?.valid || typeof read.price !== 'number' || read.price <= 0 || !read.currency) return null;
+  const source = read.source ?? 'Yahoo Finance';
+  return {
+    figure: formatCurrency(read.price, read.currency),
+    when: read.sessionDate ? `Exchange close, ${dayInWords(read.sessionDate)}` : read.asOf ? <>Market price read, quote timestamp <LocalTime iso={read.asOf} /></> : 'Price date unavailable',
+    source,
+    href: source === 'EODHD' ? null : `https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}`,
+  };
 }
