@@ -44,21 +44,6 @@ describe('a TickerRow that opens its own view (S5)', () => {
     expect(screen.getByRole('link').getAttribute('href')).toBe('/tickers/CRWD');
     expect(screen.queryByRole('button')).toBeNull();
   });
-
-  it('marks the name open beside the list as current, in the blue tint, and only that one', () => {
-    render(
-      <ListCard label="Holdings">
-        <TickerRow symbol="NVDA" onOpen={() => {}} current />
-        <TickerRow symbol="AMD" onOpen={() => {}} />
-      </ListCard>,
-    );
-    const [open, other] = screen.getAllByRole('button');
-    expect(open.getAttribute('aria-current')).toBe('true');
-    expect(classes(open)).toContain('bg-blue-tint');
-    expect(classes(open)).not.toContain('hover:bg-panel');
-    expect(other.hasAttribute('aria-current')).toBe(false);
-    expect(classes(other)).toContain('hover:bg-panel');
-  });
 });
 
 describe('a back row with its word (portfolio-holding.html)', () => {
@@ -126,6 +111,13 @@ describe('factor meters (S2)', () => {
     render(<FactorMeters factors={factors} />);
     const item = screen.getByText('Price momentum').closest('li')!;
     expect(item.textContent).toBe('Price momentumNot measured');
+    expect(item.querySelector('[aria-hidden]')!.children).toHaveLength(0);
+  });
+
+  it('counts a share that is not a number as not measured (ruled 21 Dec)', () => {
+    render(<FactorMeters factors={[{ name: 'Volume', reading: '0 of 0 days', share: 0 / 0 }]} />);
+    const item = screen.getByRole('listitem');
+    expect(item.textContent).toBe('Volume0 of 0 days');
     expect(item.querySelector('[aria-hidden]')!.children).toHaveLength(0);
   });
 

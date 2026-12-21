@@ -599,7 +599,6 @@ type TickerRowProps = TickerRowBase &
         /** Names the row's open button for a screen reader. Defaults to "SYMBOL details". */
         openLabel?: string;
         onOpen?: never;
-        current?: never;
       }
     | {
         /**
@@ -609,11 +608,6 @@ type TickerRowProps = TickerRowBase &
          * it suits a list of the reader's own names. Not with `href`, `opened` or `bell`.
          */
         onOpen: () => void;
-        /**
-         * The name open beside the list, where the list stays in place (from md up): the row reads as
-         * the current one, in the blue tint, and a screen reader hears it as current.
-         */
-        current?: boolean;
         href?: never;
         prefetch?: never;
         bell?: never;
@@ -642,7 +636,6 @@ export function TickerRow({
   opened,
   openLabel,
   onOpen,
-  current = false,
 }: TickerRowProps) {
   const figure =
     score !== undefined ? (
@@ -719,7 +712,7 @@ export function TickerRow({
   const extra = Boolean(facts?.length) || Boolean(factsTag) || Boolean(below);
   const look = 'flex min-h-[52px] min-w-0 items-center gap-[12px] py-1.5';
   const head = onOpen ? (
-    <button type="button" onClick={onOpen} aria-current={current ? 'true' : undefined} className={`${look} w-full text-left transition ${current ? 'bg-blue-tint' : 'hover:bg-panel'}`}>
+    <button type="button" onClick={onOpen} className={`${look} w-full text-left transition hover:bg-panel`}>
       {inside}
     </button>
   ) : href ? (

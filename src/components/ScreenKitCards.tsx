@@ -701,7 +701,7 @@ export type Factor = {
   /**
    * How full the bar is, 0 to 1. The screen sets it, so a reading that runs the other way (Crowding:
    * low is good) is simply a short bar; every bar is blue, with no score colour. Leave out, or null,
-   * for a reading not measured: the bar is drawn empty and is not read out.
+   * for a reading not measured: the bar is drawn empty and is not read out. NaN counts as not measured.
    */
   share?: number | null;
 };
@@ -715,7 +715,8 @@ export function FactorMeters({ factors, label }: { factors: Factor[]; label?: st
   return (
     <ul aria-label={label} className="grid gap-[12px] px-[16px] pb-[16px] pt-[12px]">
       {factors.map(({ name, reading, share }) => {
-        const shown = share === undefined || share === null ? null : Math.round(Math.min(1, Math.max(0, share)) * 100);
+        // A share that is not a number (0 of 0, say) was not measured either.
+        const shown = typeof share === 'number' && Number.isFinite(share) ? Math.round(Math.min(1, Math.max(0, share)) * 100) : null;
         return (
           <li key={name}>
             <span className="flex items-baseline justify-between gap-[12px] text-sub">
