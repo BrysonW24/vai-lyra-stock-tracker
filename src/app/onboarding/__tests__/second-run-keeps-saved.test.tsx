@@ -48,6 +48,8 @@ let heldOnAccount: string[] = [];
 let bookReadable = true;
 /** The account's saved currency (profiles.base_currency), written as the endpoint writes it: only when one is sent. */
 let accountCurrency: string | null = null;
+/** False when the endpoint could not read that currency: it leaves the key out of its answer. */
+let currencyReadable = true;
 
 const SAVED: OnboardingSummary = {
   onboarded: true,
@@ -76,6 +78,7 @@ beforeEach(() => {
   heldOnAccount = [];
   bookReadable = true;
   accountCurrency = null;
+  currencyReadable = true;
   writes.length = 0;
   updateUser.mockClear();
   document.cookie = 'lyra_onboarded=; path=/; max-age=0';
@@ -88,7 +91,7 @@ beforeEach(() => {
       const sent = (JSON.parse(String(init?.body ?? '{}')).capital ?? {}) as { baseCurrency?: string };
       if (sent.baseCurrency) accountCurrency = sent.baseCurrency;
     }
-    if (method === 'GET' && url === '/api/onboarding') return { ok: true, status: 200, json: async () => ({ ok: true, profile: savedProfile }) };
+    if (method === 'GET' && url === '/api/onboarding') return { ok: true, status: 200, json: async () => ({ ok: true, profile: savedProfile, ...(currencyReadable ? { baseCurrency: accountCurrency } : {}) }) };
     if (method === 'GET' && url === '/api/portfolio') {
       return { ok: bookReadable, status: bookReadable ? 200 : 500, json: async () => (bookReadable ? { ok: true, held: heldOnAccount } : { ok: false }) };
     }
@@ -395,9 +398,38 @@ describe('a second run of setup on an account', () => {
   });
 });
 
-describe('the currency on a second run on an account', () => {
-  // Money opens on the form's own AUD, whatever the account holds. Typing a figure used to send that
-  // AUD with it, and the endpoint wrote it over the saved currency (profiles.base_currency).
+/** Opens the whole questionnaire on its Money step, with `typed` as what this run has entered so far. */
+async function openMoney(typed: Partial<OnboardingState> = {}) {
+  saveOnboardingProgress({
+    state: { ...createInitialOnboardingState('full_setup'), completedSteps: [1, 2, 3, 4, 5, 6], ...typed },
+    currentStep: 7,
+    phase: 'questionnaire',
+    savedAt: '2026-12-10T00:00:00Z',
+  });
+  return resume();
+}
+/** Opens the questionnaire where it was left, on Money, and gives its currency box. */
+async function resume() {
+  window.history.replaceState(null, '', '/onboarding');
+  render(<OnboardingPage />);
+  return currencyBox();
+}
+const currencyBox = async () => (await screen.findByRole('combobox', { name: /Account currency/ })) as HTMLSelectElement;
+const typeCash = (amount: string) => fireEvent.change(screen.getByLabelText(/^Cash available/), { target: { value: amount } });
+const pressContinue = () => fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+/** Money's Continue, then Continue on Alerts, the last question on an account, which saves and finishes. */
+async function finishFromMoney() {
+  pressContinue();
+  // Alerts is drawn as Money goes; press its Continue once Money has gone, so there is one to press.
+  await waitFor(() => expect(screen.queryByRole('combobox', { name: /Account currency/ })).toBeNull());
+  fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+  await finishedOnAccount();
+}
+const moneySent = () => to('/api/onboarding')[0]?.body.capital as Record<string, unknown> | undefined;
+
+describe('an amount is saved in the currency on screen: a second run on an account', () => {
+  // Money used to open on the form's own AUD, whatever the account holds: a figure typed beside AUD
+  // was then kept in the saved currency, or wrote that AUD over it.
   beforeEach(() => {
     configured = true;
     accountOnboarded = true;
@@ -405,59 +437,109 @@ describe('the currency on a second run on an account', () => {
     accountCurrency = 'NZD';
   });
 
-  /** Opens the questionnaire on the Money step of a resumed second run. */
-  async function openMoney() {
-    saveOnboardingProgress({
-      state: { ...createInitialOnboardingState('full_setup'), completedSteps: [1, 2, 3, 4, 5, 6] },
-      currentStep: 7,
-      phase: 'questionnaire',
-      savedAt: '2026-12-10T00:00:00Z',
-    });
-    window.history.replaceState(null, '', '/onboarding');
-    render(<OnboardingPage />);
-    return (await screen.findByRole('combobox', { name: /Account currency/ })) as HTMLSelectElement;
-  }
-  /** Money's Continue, then Continue on Alerts, the last question, which saves and finishes. */
-  async function finishFromMoney() {
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    // Alerts is drawn as Money goes; press its Continue once Money has gone, so there is one to press.
-    await waitFor(() => expect(screen.queryByRole('combobox', { name: /Account currency/ })).toBeNull());
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
-    await finishedOnAccount();
-  }
-
-  it('cash typed with the AUD the form fills in by itself: the cash is sent with no currency, so the saved NZD survives', async () => {
-    const currency = await openMoney();
-    expect(currency.value).toBe('AUD');
-    fireEvent.change(screen.getByLabelText(/^Cash available/), { target: { value: '30000' } });
+  it('Money opens on the saved NZD; cash typed alone is sent with no currency, so it is kept in NZD', async () => {
+    expect((await openMoney()).value).toBe('NZD');
+    typeCash('30000');
     await finishFromMoney();
-    const sent = to('/api/onboarding')[0].body.capital as Record<string, unknown>;
-    expect(sent.cashAvailable).toBe(30000);
-    expect('baseCurrency' in sent).toBe(false);
+    expect(moneySent()?.cashAvailable).toBe(30000);
+    expect(moneySent()).not.toHaveProperty('baseCurrency');
     expect(accountCurrency).toBe('NZD');
   });
 
-  it('a currency picked in the Money step is sent, with the cash', async () => {
-    const currency = await openMoney();
-    fireEvent.change(currency, { target: { value: 'USD' } });
-    fireEvent.change(screen.getByLabelText(/^Cash available/), { target: { value: '30000' } });
+  it('a saved currency outside the six on offer is shown as it is, never as AUD', async () => {
+    accountCurrency = 'JPY';
+    expect((await openMoney()).value).toBe('JPY');
+  });
+
+  it('nothing typed: opening on NZD is not an answer, so nothing is sent', async () => {
+    await openMoney();
     await finishFromMoney();
-    expect(to('/api/onboarding')[0].body.capital).toMatchObject({ baseCurrency: 'USD', cashAvailable: 30000 });
-    expect(accountCurrency).toBe('USD');
+    expect(to('/api/onboarding')).toEqual([]);
   });
 
-  it('a currency picked before the run was resumed is still sent', async () => {
-    await finishRun({ capital: { baseCurrency: 'EUR', cashAvailable: 30000 } });
-    await finishedOnAccount();
-    expect(to('/api/onboarding')[0].body.capital).toEqual({ baseCurrency: 'EUR', cashAvailable: 30000 });
-    expect(accountCurrency).toBe('EUR');
+  it('AUD picked over the saved NZD is sent with the cash', async () => {
+    fireEvent.change(await openMoney(), { target: { value: 'AUD' } });
+    typeCash('30000');
+    await finishFromMoney();
+    expect(moneySent()).toMatchObject({ baseCurrency: 'AUD', cashAvailable: 30000 });
+    expect(accountCurrency).toBe('AUD');
   });
 
-  it('a resumed run with only cash and the AUD sends the cash alone', async () => {
+  it('AUD picked, left and resumed: AUD is still shown, and is sent', async () => {
+    fireEvent.change(await openMoney(), { target: { value: 'AUD' } });
+    cleanup();
+    expect((await resume()).value).toBe('AUD');
+    await finishFromMoney();
+    expect(moneySent()).toMatchObject({ baseCurrency: 'AUD' });
+    expect(accountCurrency).toBe('AUD');
+  });
+
+  it('Money skipped, then opened again: it is back on the saved NZD', async () => {
+    await openMoney();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: /Account currency/ })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+    expect((await currencyBox()).value).toBe('NZD');
+  });
+
+  it('a resumed run that carries an amount and a currency keeps both together', async () => {
     await finishRun({ capital: { baseCurrency: 'AUD', cashAvailable: 30000 } });
     await finishedOnAccount();
-    expect(to('/api/onboarding')[0].body.capital).toEqual({ cashAvailable: 30000 });
+    expect(moneySent()).toEqual({ baseCurrency: 'AUD', cashAvailable: 30000 });
+    expect(accountCurrency).toBe('AUD');
+  });
+
+  it('a run saved before this, holding only the AUD the form filled in by itself, sends no currency', async () => {
+    await finishRun({ capital: { baseCurrency: 'AUD', maxPositionSizePct: 10 } });
+    await finishedOnAccount();
+    expect(moneySent()).toEqual({ maxPositionSizePct: 10 });
     expect(accountCurrency).toBe('NZD');
+  });
+
+  it('a saved currency that cannot be read: no AUD is shown, and an amount is not saved until one is picked', async () => {
+    currencyReadable = false;
+    const currency = await openMoney();
+    expect(currency.value).toBe('');
+    expect(screen.queryByText(/AUD \$/)).toBeNull();
+    expect(screen.getByText(/^Your saved currency could not be read/).getAttribute('role')).toBeNull();
+    typeCash('30000');
+    pressContinue();
+    expect((await screen.findByRole('alert')).textContent).toBe('Your saved currency could not be read, so choose the one your amounts are in.');
+    expect(document.activeElement).toBe(currency);
+    expect(writes.filter((write) => write.url === '/api/onboarding')).toEqual([]);
+
+    fireEvent.change(currency, { target: { value: 'NZD' } });
+    expect(screen.queryByText(/^Your saved currency could not be read/)).toBeNull();
+    await finishFromMoney();
+    expect(moneySent()).toMatchObject({ baseCurrency: 'NZD', cashAvailable: 30000 });
+  });
+
+  it('a saved currency that cannot be read, and no amount typed: Continue goes on and no currency is sent', async () => {
+    currencyReadable = false;
+    await openMoney();
+    await finishFromMoney();
+    expect(to('/api/onboarding')).toEqual([]);
+    expect(accountCurrency).toBe('NZD');
+  });
+
+  it('a run that reaches the end with an amount and no currency goes back to Money instead of saving it', async () => {
+    currencyReadable = false;
+    await finishRun({ capital: { cashAvailable: 30000 } });
+    expect((await currencyBox()).value).toBe('');
+    expect(screen.getByText('Choose the currency your amounts are in.')).toBeTruthy();
+    expect(to('/api/onboarding')).toEqual([]);
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('an amount is saved in the currency on screen: a second run on a device', () => {
+  it('Money opens on the saved NZD, and cash typed alone is kept in it', async () => {
+    saveOnboardingSummary(SAVED);
+    expect((await openMoney()).value).toBe('NZD');
+    typeCash('30000');
+    pressContinue();
+    await finishedOnDevice();
+    expect(loadOnboardingSummary()?.capital).toMatchObject({ baseCurrency: 'NZD', cashAvailable: 30000 });
   });
 });
 
@@ -472,5 +554,16 @@ describe('a first run on an account', () => {
     expect(body.alerts).toBeTruthy();
     expect(body.strategy).toBeTruthy();
     expect(typeof body.completionPct).toBe('number');
+  });
+
+  it('Money opens on AUD, not the currency a new account starts with, and sends the AUD it shows', async () => {
+    configured = true;
+    // Every new account row holds the column's own default (migration 002), which nobody chose.
+    accountCurrency = 'USD';
+    expect((await openMoney()).value).toBe('AUD');
+    typeCash('5000');
+    await finishFromMoney();
+    expect(moneySent()).toMatchObject({ baseCurrency: 'AUD', cashAvailable: 5000 });
+    expect(accountCurrency).toBe('AUD');
   });
 });
