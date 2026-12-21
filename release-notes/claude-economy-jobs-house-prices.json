@@ -1,8 +1,0 @@
-{
-  "title": "The economy page now has Jobs growth and House prices",
-  "highlights": [
-    "The economy page now has Jobs growth and House prices, both read live from the ABS like the other figures, and shown as \"not available\" if the ABS cannot be reached.",
-    "They sit beside the other figures as context and do not change the economy read's verdict."
-  ],
-  "bump": "patch"
-}

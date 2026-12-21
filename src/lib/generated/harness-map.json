@@ -506,6 +506,7 @@
         "src/lib/smart-money-live.ts",
         "src/lib/transcripts.ts",
         "src/lib/value-chain.ts",
+        "src/lib/chain-tier.ts",
         "src/lib/world-radar.ts",
         "src/lib/sec/",
         "src/lib/holding-splits.ts",

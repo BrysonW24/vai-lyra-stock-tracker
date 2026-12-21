@@ -1,7 +1,0 @@
-{
-  "title": "A price after a market holiday is no longer called stale",
-  "highlights": [
-    "After Christmas, New Year and other market holidays, a price from the last close is no longer marked stale, because the stale mark now counts trading days by the US and ASX holiday calendars instead of every weekday."
-  ],
-  "bump": "patch"
-}
