@@ -135,7 +135,7 @@ describe('Updates on a phone', () => {
         ],
       },
     })!;
-    render(<BriefingPreview briefing={briefing} book={{ mode: 'none', symbols: [] }} companies={{ NBIS: { name: 'Nebius Group', industry: 'Cloud' } }} />);
+    render(<BriefingPreview briefing={briefing} book={{ mode: 'none' }} companies={{ NBIS: { name: 'Nebius Group', industry: 'Cloud' } }} />);
     const [followed, unknown] = screen.getAllByRole('listitem');
     expect(within(followed).getByText('Nebius lines up a $3.5 billion Citi facility')).toBeTruthy();
     expect(within(followed).getByText('NBIS · Nebius Group · Cloud · Company release')).toBeTruthy();
