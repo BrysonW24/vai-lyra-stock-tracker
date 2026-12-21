@@ -103,7 +103,7 @@ export function notCleared(figures: MoneyFigure[], saved: CapitalContext): strin
     return `${FIGURE_WORDS[key]} is still ${key === 'maxPositionSizePct' ? `${value}%` : formatCurrency(value, saved.baseCurrency ?? '').replace(/\.00$/, '')}`;
   });
   const list = said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0];
-  return `That did not save, so ${list} - check your connection and try again.`;
+  return `That did not save, so ${list} - check your connection and tap Done again.`;
 }
 
 /**

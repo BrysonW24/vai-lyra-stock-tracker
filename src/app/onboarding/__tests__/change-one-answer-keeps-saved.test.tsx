@@ -384,20 +384,19 @@ describe.each(['an account', 'a device'])('a saved figure blanked on %s', (where
     expect(savedNow()).toEqual({ baseCurrency: 'AUD', cashAvailable: 25000, monthlyContribution: 500, simulationEnabled: false });
   });
 
-  it('when it does not save, the figure goes back in its box and the message says it is still saved', async () => {
+  it('when it does not save, the message says the figure is still saved, and a second Done clears it', async () => {
     open('capital');
     await blankCash();
     fails = 'all';
     toLimits();
     done();
-    expect((await screen.findByRole('alert')).textContent).toBe('That did not save, so cash available is still A$25,000 - check your connection and try again.');
-    expect((await cashBox()).value).toBe('A$25,000');
+    expect((await screen.findByRole('alert')).textContent).toBe('That did not save, so cash available is still A$25,000 - check your connection and tap Done again.');
     expect(savedNow()).toEqual(SAVED);
     expect(replace).not.toHaveBeenCalled();
 
-    // Blanked again once saving works: cleared.
+    // The reader is on the second screen, where the cash box is not shown. Done again, once saving
+    // works, sends the clear again: nothing is typed in between.
     fails = 'no';
-    await blankCash();
     done();
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     expect(savedNow()).not.toHaveProperty('cashAvailable');

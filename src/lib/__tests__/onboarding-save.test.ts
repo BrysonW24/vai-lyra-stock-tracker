@@ -179,9 +179,9 @@ describe('money figures blanked on a visit', () => {
   });
 
   it('are named with the figure still saved, in the currency it is saved in', () => {
-    expect(notCleared(['cashAvailable'], opened)).toBe('That did not save, so cash available is still NZ$25,000.50 - check your connection and try again.');
+    expect(notCleared(['cashAvailable'], opened)).toBe('That did not save, so cash available is still NZ$25,000.50 - check your connection and tap Done again.');
     expect(notCleared(['cashAvailable', 'monthlyContribution', 'maxPositionSizePct'], opened)).toBe(
-      'That did not save, so cash available is still NZ$25,000.50, the amount added each month is still NZ$500 and maximum position size is still 10% - check your connection and try again.',
+      'That did not save, so cash available is still NZ$25,000.50, the amount added each month is still NZ$500 and maximum position size is still 10% - check your connection and tap Done again.',
     );
   });
 });

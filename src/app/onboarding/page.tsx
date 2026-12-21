@@ -684,13 +684,12 @@ export default function OnboardingPage() {
       openedAlerts: was?.alerts,
     });
     if (shouldBlockCompletion(failed)) {
-      // A blank box over a figure that is still saved would say it had gone, so that figure goes back in
-      // its box. Asked again first: an account clears its figures before it saves the currency.
+      // A figure that is still saved is named, with what is saved, so a blank box never says it has gone.
+      // The box stays blank: it is on the screen before this one, so a second Done sends the clear again.
+      // Asked again first: an account clears its figures before it saves the currency.
       const after = cleared.length > 0 ? (await loadSavedSetup(demoTour)).capital : null;
       const still = after?.state === 'none' ? [] : cleared.filter((figure) => after?.state !== 'saved' || after.value[figure] != null);
       if (was?.capital && still.length > 0) {
-        const back = Object.fromEntries(still.map((figure) => [figure, was.capital?.[figure]]));
-        setState((now) => now && { ...now, capital: { ...now.capital, ...back } });
         setSaveError(notCleared(still, was.capital));
         return;
       }
