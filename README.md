@@ -322,6 +322,49 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.722.0  2026-12-21  Links follow the repository's new name
+0.721.0  2026-12-21  Ask Lyra puts a score in context
+0.720.0  2026-12-21  A move names the day it is from
+0.719.0  2026-12-21  Groundwork for the RSI topic
+0.718.0  2026-12-21  Gov Awards: shorter words, and an opened award reads in sentence case
+0.717.1  2026-12-21  Ask Lyra's answers are easier to read
+0.717.0  2026-12-21  Ask can send your feedback
+0.716.1  2026-12-21  Back closes a holding and its plan together
+0.716.0  2026-12-21  Buttons to a ticker page wait for your tap
+0.715.1  2026-12-21  No currency warning on an empty Home
+0.715.0  2026-12-21  Home opens the setup steps for someone with nothing added
+0.714.1  2026-12-21  Ask Lyra's answers are tested on one set of questions
+0.714.0  2026-12-21  Track Record: every signal row shows the company, not the ticker alone
+0.713.0  2026-12-21  Practice account: told before a paper fill that will not be saved
+0.712.0  2026-12-21  How you trade: clearer when there is no profile to show
+0.711.0  2026-12-21  Telegram reads: company moves, government contracts and theme places
+0.710.0  2026-12-21  The short reads, ready for friends and connected accounts
+0.709.0  2026-12-21  Telegram reads: every move says its day
+0.708.0  2026-12-21  The stock page ends where its drawing ends
+0.707.0  2026-12-21  An opened small company offers its ticker page only when Lyra scans the name
+0.706.0  2026-12-21  Watchlist and Practice account: three small fixes
+0.705.0  2026-12-21  Updates leads each briefing row with its news
+0.704.2  2026-12-21  Ask Lyra keeps the answers it got right
+0.704.1  2026-12-21  Ask Lyra knows the score of the name you ask about
+0.704.0  2026-12-21  Ask Lyra says each name once and shows its month
+0.703.0  2026-12-21  Feedback side by side on a laptop
+0.702.0  2026-12-21  Remove a post from Your feedback
+0.701.0  2026-12-21  Ask for a change in one screen, and follow it
+0.700.0  2026-12-21  One unclear holding no longer blanks your book's change
+0.699.0  2026-12-21  Home cards say one thing each
+0.698.0  2026-12-21  Sign-in pages without the dead end
+0.697.0  2026-12-21  Lyra remembers which feedback is yours
+0.696.1  2026-12-21  A daily summary of the feedback readers raise
+0.696.0  2026-12-21  A listing offers its ticker page only when Lyra covers the name
+0.695.1  2026-12-21  Solo Updates figures catch up with final volume
+0.695.0  2026-12-21  A new landing page that shows how Lyra works
+0.694.0  2026-12-21  A second action on a row in the visual library
+0.693.0  2026-12-21  Room for two columns in a sheet
+0.692.1  2026-12-21  Small companies show only backing that has been checked
+0.692.0  2026-12-21  Saved never calls an old price Now
+0.691.0  2026-12-21  Pieces for the new feedback screens
+0.690.2  2026-12-21  Ask Lyra adds a name to your watchlist straight away
+0.690.1  2026-12-21  A tap on a finding or a name on the Connections map always opens it
 0.690.0  2026-12-21  See exactly what your feedback posts, and get its link
 0.689.1  2026-12-21  A daily limit on public feedback posts
 0.689.0  2026-12-21  A name on Today's scan opens on its own page
@@ -1271,7 +1314,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(948 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(991 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

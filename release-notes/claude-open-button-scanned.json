@@ -1,8 +1,0 @@
-{
-  "title": "An opened small company offers its ticker page only when Lyra scans the name",
-  "highlights": [
-    "An opened small company shows Open and the ticker only when the scan carries that name, as an opened listing does.",
-    "Where Lyra does not scan the name, both pages now say so and promise only what is known: there is no score to open.",
-    "When the scan could not be read, the page says the data is unavailable and claims neither."
-  ]
-}
