@@ -72,10 +72,12 @@ describe('the calendar warns only about names it can list (row 509)', () => {
   const view = (ownSymbols: string[]) => render(<CalendarView signals={signals} events={events} source="live" todayIso="2026-12-13" ownSymbols={ownSymbols} />);
   it('is silent about a name the "My names" filter hides', () => {
     view(['AAPL']);
+    fireEvent.click(screen.getByRole('button', { name: 'My names' }));
     expect(screen.queryByText(/Event Risk Alert/)).toBeNull();
   });
   it('warns when the name is the reader\'s', () => {
     view(['ORCL']);
+    fireEvent.click(screen.getByRole('button', { name: 'My names' }));
     expect(screen.getByText(/Event Risk Alert/)).toBeTruthy();
   });
 });

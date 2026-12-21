@@ -67,9 +67,9 @@ describe('BriefingBody', () => {
     expect(screen.getByText('Cerebras files to list')).toBeTruthy();
   });
 
-  it('names the open model that wrote it, the pages Lyra opened, and the fun fact with its source', () => {
+  it('says an open-source model wrote it, the pages Lyra opened, and the fun fact with its source', () => {
     render(<BriefingBody briefing={freeBriefing()} />);
-    expect(screen.getByText("3 items, each checked against the source it was taken from (2 removed by those checks). Written by gemma-4-e4b-qat, an open-source model running on Lyra's own machine, from 9 pages Lyra opened itself.")).toBeTruthy();
+    expect(screen.getByText("3 items, each checked against the source it was taken from (2 removed by those checks). Written by an open-source model running on Lyra's own machine, from 9 pages Lyra opened itself.")).toBeTruthy();
     expect(screen.getByText(/The first stock exchange opened in Amsterdam in 1602\./)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Example' }).getAttribute('href')).toBe('https://facts.example/1602');
   });

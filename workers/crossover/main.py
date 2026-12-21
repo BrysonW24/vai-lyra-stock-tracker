@@ -88,7 +88,9 @@ def load_readings(client: Any, today: date, theme_of: dict[str, str]) -> tuple[l
         if source and day > window_start:
             sources[(family, symbol)].append(source)
 
-    for row in read("gov_awards", "id,tickers,award_date,source_name,source_url,read_at", "award_date"):
+    for row in read("gov_awards", "id,kind,tickers,award_date,source_name,source_url,read_at", "award_date"):
+        if row.get("kind") == "new_contract":
+            continue  # the same contract can also be held as a named company's award: counting both doubles it
         day = _day(row.get("award_date"))
         for symbol in row.get("tickers") or []:
             add("awards", symbol, day, Source(row.get("source_name") or "Federal award", row["source_url"], str(row.get("read_at") or "")) if row.get("source_url") else None)

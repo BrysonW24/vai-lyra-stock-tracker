@@ -39,11 +39,26 @@ describe('Stored data as tabs and rows', () => {
     expect(screen.getByText('3.14')).toBeTruthy();
     unmount();
     render(<StoredDataView tables={tables} zone="UTC" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Valuation figures' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Valuations' }));
     fireEvent.click(screen.getByRole('button', { name: /NVDA/ }));
     expect(screen.getByText('30.12')).toBeTruthy();
     expect(screen.getByText('12.99')).toBeTruthy();
     expect(screen.getByText('61.56')).toBeTruthy();
+  });
+
+  it('names a scanned company and its industry under its ticker, and still says a fall from a high is one', () => {
+    configured = true;
+    const tables = live(0);
+    tables[0] = { spec: events, rows: [
+      move(0, { subject: 'TER', kind: 'name_move', move_pct: -19.97 }),
+      move(1, { subject: 'MSFT', kind: 'drawdown', move_pct: -15.84 }),
+    ], readAt: '2026-12-12T00:00:00Z', unavailable: false };
+    tables[2] = { spec: fundamentals, rows: [{ symbol: 'AAPL', company_name: 'Apple', market_cap: 4777.16, snapshot_date: '2026-12-11' }], readAt: null, unavailable: false };
+    render(<StoredDataView tables={tables} names={{ TER: { company: 'Teradyne', industry: 'Chip test equipment' }, MSFT: { company: 'Microsoft', industry: 'Software' } }} />);
+    expect(screen.getByText('Teradyne · Chip test equipment')).toBeTruthy();
+    expect(screen.getByText(/Microsoft · Software · Below \d+-session high/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Fundamentals' }));
+    expect(screen.getByText('US$4,777.16 bn')).toBeTruthy();
   });
 
   it('says what each market-event figure measures, and opens to words not codes', () => {
@@ -68,11 +83,11 @@ describe('Stored data as tabs and rows', () => {
     tables[3] = { spec: valuation, rows: [{ symbol: 'NVDA', pe_ratio: 30, valuation_flag: 'fair', computed_at: '2026-12-10T22:30:00Z' }], readAt: '2026-12-10T22:30:00Z', unavailable: false };
     const view = (zone: string) => <StoredDataView tables={tables} zone={zone} />;
     const { unmount } = render(view('Australia/Sydney'));
-    fireEvent.click(screen.getByRole('button', { name: 'Valuation figures' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Valuations' }));
     expect(screen.getByRole('heading', { name: 'Friday 11 Dec' })).toBeTruthy();
     unmount();
     render(view('UTC'));
-    fireEvent.click(screen.getByRole('button', { name: 'Valuation figures' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Valuations' }));
     expect(screen.getByRole('heading', { name: 'Thursday 10 Dec' })).toBeTruthy();
   });
 

@@ -90,6 +90,7 @@ class EmergingWinnerResult:
             "weakest_domains": self.weakest_domains,
             "missing_domains": self.missing_domains,
             "contributions": self.contributions,
+            "explanation_version": m2.EXPLANATION_VERSION,
             "domains": self.domains,
             "analogues": self.analogues,
             "outcome_distribution": self.outcome_distribution,
@@ -165,7 +166,7 @@ def run_engine(symbol: str, features: dict, *, generated_at: str | None = None) 
             f"(failure similarity {analogues.failure_similarity:.0f} vs winner {analogues.winner_similarity:.0f})."
         )
     if dist.p_ruin >= 0.3:
-        risks.append(f"Modelled P(-80% / delisting) ~{dist.p_ruin*100:.0f}% - material ruin risk.")
+        risks.append(f"Estimated chance of an 80% fall or delisting is about {dist.p_ruin*100:.0f}%, a material risk.")
     if tn.timing_state == m6.CROWDED:
         risks.append("Timing read: attention is ahead of evidence - the crowd likely arrived first.")
     if risk.blocked:

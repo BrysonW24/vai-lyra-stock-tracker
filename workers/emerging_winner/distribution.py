@@ -30,8 +30,8 @@ class OutcomeDistribution:
     expected_time_to_catalyst_months: int
     expected_max_drawdown_pct: float
     provenance: str = (
-        "reference-v1 (shadow-live): coarse distribution derived from the classifier probability and "
-        "risk penalty; not a trained competing-risk model. Modelled estimate, not a promise."
+        "A rough estimate worked out from the score and the risk checks, not a model trained on real outcomes. "
+        "An estimate, not a promise."
     )
 
     def to_dict(self) -> dict:
