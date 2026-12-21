@@ -163,18 +163,18 @@ describe('later reads', () => {
     }
   });
 
-  it('counts a story as new when Lyra stored it after the read before, though it was published earlier', () => {
-    const base = { ...mondayNoon().headlines[1]!, headline: 'A chip maker wins a supply deal while Sydney slept', url: 'https://news.example.test/asleep' };
+  it('counts a story as new when Lyra stored it after the read before, though it was published just before it', () => {
+    const base = { ...mondayNoon().headlines[1]!, headline: 'A chip maker wins a supply deal before the open', url: 'https://news.example.test/early' };
     const at = (hours: number) => new Date(MON + hours * HOUR).toISOString();
     const noon = (published: number, stored?: number) =>
       text(MON + 4 * HOUR, { ...mondayNoon(), headlines: [{ ...base, at: at(published), storedAt: stored === undefined ? undefined : at(stored) }] });
-    // Published at 5am and stored at 10:40am: the 8am read could not have shown it.
-    expect(noon(-3, 2.67)).toContain('New since this morning\n• A chip maker wins a supply deal while Sydney slept');
+    // Published at 7am, after the news run for the 8am read, and stored at 10:40am: the 8am read could not have shown it.
+    expect(noon(-1, 2.67)).toContain('New since this morning\n• A chip maker wins a supply deal before the open');
     // Stored before 8am, or read from a live feed with no stored time: it was the morning's to show.
-    expect(noon(-3, -1)).toContain('Nothing new since this morning.');
-    expect(noon(-3)).toContain('Nothing new since this morning.');
-    // Stored late, but more than half a day old: no longer news.
-    expect(noon(-9, 2.67)).toContain('Nothing new since this morning.');
+    expect(noon(-1, -0.5)).toContain('Nothing new since this morning.');
+    expect(noon(-1)).toContain('Nothing new since this morning.');
+    // Stored late, but published at 3am: not new since this morning.
+    expect(noon(-5, 2.67)).toContain('Nothing new since this morning.');
   });
 
   it('gives what is new its first lines before the folded list of the other exchanges', () => {

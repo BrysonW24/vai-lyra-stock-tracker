@@ -523,11 +523,11 @@ on Monday to Friday (midday) and at 6:00pm (evening) Sydney, within the first 15
   one notification_events row (the claim, keys shown) -> one Telegram message -> one delivery row
 ```
 
-What closes it: the next read reads the delivery rows back. Only a read marked `sent` counts as shown, so
-what a failed read held (a listing, a contract, a story) is still new to the reader. A story is new when it
-reached Lyra after the read before: `news_items.created_at` when the news worker stored it late, else when it
-was published. A headline that names a company which moved is introduced as "In the news", never as the
-reason for the move.
+What closes it: the next read reads the delivery rows back. Only a read marked `sent` counts as shown, so what
+a failed read held (a listing, a contract, a story) is still new to the reader. A story is new when it reached
+Lyra after the read before: `news_items.created_at` when the news worker stored it late (and it was published
+no more than two hours before that read), else when it was published. A headline that names a company which
+moved is introduced as "In the news", never as the reason for the move.
 
 The Full read button opens `/updates/read` (`src/lib/circle/full-read-data.ts` -> `full-read.ts`): the world
 board and everything the message has no room for (every headline, big moves, how Australia compares, SEC

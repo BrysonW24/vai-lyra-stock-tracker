@@ -29,8 +29,8 @@ const OWN = 'Your names';
 const FOOTER = '<i>Times in Sydney · Research, not advice</i>';
 /** Room for a headline that explains itself without taking over the message. */
 const HEADLINE_CHARS = 110;
-/** How old a story may be and still be new when it reached Lyra late. */
-const LATE_STORY = 12 * hour;
+/** How long before the read before a story may have been published and still be new, when it reached Lyra after that read. */
+const LATE_STORY = 2 * hour;
 
 /** The characters Telegram counts: the text left once the tags are read, in UTF-16 units. */
 export function visibleLength(html: string): number {
@@ -107,8 +107,9 @@ function newLines(c: Context, told: Line[]): Line[] {
   const toldKeys = new Set(told.flatMap((l) => l.keys));
   const toldNames = new Set(told.flatMap((l) => l.symbol ?? []));
   const fresh = (at: string | undefined) => !!at && Date.parse(at) > c.since && Date.parse(at) <= c.ms;
-  // The news worker runs 80 minutes before each read. A story published in that gap is stored by the run after, so it can be new to the reader though it is older than the last read.
-  const reached = (s: Story) => fresh(s.at) || (fresh(s.arrived) && inPast(s.at, c.ms, LATE_STORY));
+  // The news worker runs 80 minutes before each read. A story published in that gap is stored by the run after: new to the reader, though a little older than the last read.
+  // One published hours earlier is not shown as new, however late it was stored.
+  const reached = (s: Story) => fresh(s.at) || (fresh(s.arrived) && Date.parse(s.at) > c.since - LATE_STORY);
   const yours = new Set([...c.holdings, ...c.watched.map((w) => w.symbol)]);
   const items: Array<Line & { kind: string; rank: number }> = [];
   const add = (kind: string, rank: number, html: string, ...keys: string[]) => {
