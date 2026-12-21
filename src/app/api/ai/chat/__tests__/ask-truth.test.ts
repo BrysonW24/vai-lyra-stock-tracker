@@ -98,6 +98,8 @@ describe('Ask on Solo tells the truth about its figures, rows and next steps', (
   });
 
   it('keeps a list whose figures are not the scores in its rows, so a score is never read as the days', async () => {
+    // The days are in the read, so the answer may give them.
+    mocks.closeSetups = { session: '2026-12-16', strong: STRONG, covered: STRONG.map((row) => row.symbol), figures: [{ title: 'Reporting soon', lines: ['SWKS reports in 12 days.', 'TSM reports in 30 days.'] }] };
     const days = 'Days until each reports:\n- SWKS 12\n- TSM 30';
     answers(days);
     const reply = await ask('How many days until SWKS and TSM report?');
