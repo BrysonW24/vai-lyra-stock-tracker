@@ -749,7 +749,15 @@ export default function OnboardingPage() {
       // Solo never asked the Alerts question. Keep any earlier device preference untouched.
       const keepAlerts = !isSupabaseConfigured() || (returning && !alertsAnswered(state.alerts, { granted: pushGranted, changed: pushChanged.current })) || skipped.has('alerts');
       const profileToSave = keepProfile ? undefined : returning ? answeredProfile(state.profile) : state.profile;
-      const capitalToSave = keepCapital ? undefined : state.capital;
+      // Money opens on the form's own AUD on a second run, whatever currency the account holds. So the
+      // currency goes only when the reader chose one: picked on this visit, or other than AUD (a pick
+      // carried in a resumed run). A saved NZD is never written over by an AUD nobody chose.
+      const currencyChosen = currencyPicked.current || (state.capital?.baseCurrency ?? 'AUD') !== 'AUD';
+      const capitalToSave = keepCapital
+        ? undefined
+        : returning && state.capital && !currencyChosen
+          ? { ...state.capital, baseCurrency: undefined }
+          : state.capital;
       // On a browser that has not granted Push the step shows it off by itself. A second run sends the
       // other choices without it, so that "off" is never written over a saved "on".
       const alertsToSave = keepAlerts
@@ -1132,7 +1140,8 @@ export default function OnboardingPage() {
             deviceOnly={!isSupabaseConfigured() || onDemoTour()}
             capital={state.capital || {}}
             onChange={(capital) => {
-              if (capital.baseCurrency !== state.capital?.baseCurrency) currencyPicked.current = true;
+              // The AUD the form fills in by itself, where none is shown yet, is not a pick.
+              if (state.capital?.baseCurrency && capital.baseCurrency !== state.capital.baseCurrency) currencyPicked.current = true;
               setState({ ...state, capital });
             }}
             onNext={handleNext}
