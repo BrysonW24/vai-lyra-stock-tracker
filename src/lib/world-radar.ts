@@ -140,6 +140,8 @@ export interface InvestorMove {
   /** For 'sold_options': what is still held, in words ("calls", "puts", "calls and puts"). */
   optionsHeld?: string;
   weightPct?: number;
+  /** How far the share count moved since the filing before, in percent. Absent when there is nothing to compare, or when it could be a share split. */
+  changePct?: number;
   note?: string;
   /** Set when the ticker is the issuer's but the line is not its common share: what OpenFIGI calls it ("a bond or note", "Preferred"). */
   shareClass?: string;
@@ -149,6 +151,8 @@ export interface Investor {
   id: string;
   name: string;
   firm: string;
+  /** How it invests, in a word or two: "Value". */
+  style?: string;
   strategy: string;
   /** Theme slugs this manager is known for. */
   themes: string[];
