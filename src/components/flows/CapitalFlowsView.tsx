@@ -69,9 +69,9 @@ export function CapitalFlowsView({
         <>
           <div className="terminal-panel rounded-panel p-[16px]">
             <HeadlineFigure
-              label="Insider trades in 30 days"
+              label="Insider trades reported in 30 days"
               value={String(feed.trades.length)}
-              note={`Filings read for ${feed.covered} of the ${feed.candidates} names Lyra scanned`}
+              note={`Filings read for ${feed.covered} of the ${feed.candidates} companies in the Rising names scan`}
             />
           </div>
           {feed.partial && <p className="text-xs text-ink-2">Records with incomplete details are excluded.</p>}

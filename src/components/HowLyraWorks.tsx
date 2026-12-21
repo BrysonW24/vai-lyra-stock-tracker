@@ -358,6 +358,7 @@ export function HowLyraWorks() {
 
         <Section id={HOW_IT_WORKS_ANCHOR.insiders} icon={Building2} title="Insider trades" second="What each SEC filing shows">
           <p>Lyra checks up to six recent Form 4 filings per company in the Rising names scan.</p>
+          <p>Solo has no insider records.</p>
           <p>Each row is one reported purchase or sale.</p>
           <p>The 30 days are counted by filing date and end on the scan date.</p>
           <p>Records with incomplete details are left out.</p>

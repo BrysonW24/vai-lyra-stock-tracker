@@ -38,7 +38,9 @@ const doc = {
 it('filters the actual transactions and separates the trade date from the SEC filing date', () => {
   const feed = buildInsiderFeed(scanned, 2, [{ symbol: 'EXA', filings: [doc] }, { symbol: 'EXB', filings: null }]);
   render(<CapitalFlowsView feed={feed} companies={{ EXA: 'Example Aerospace' }} industries={{ EXA: 'Space' }} read="12:00pm, 16 Dec" />);
-  expect(screen.getByText('Filings read for 1 of the 2 names Lyra scanned')).toBeTruthy();
+  expect(screen.getByText('Filings read for 1 of the 2 companies in the Rising names scan')).toBeTruthy();
+  // Counted by filing date: a trade reported in the 30 days can have been made before them.
+  expect(screen.getByText('Insider trades reported in 30 days')).toBeTruthy();
   // The figures name their source and when it was scanned, and the link opens this page's own section.
   expect(source().parentElement!.textContent).toContain('Insider trades: SEC Form 4, scanned 12:00pm, 16 Dec · US dollars');
   expect(source().getAttribute('href')).toBe('/account/how-it-works#insider-trades');
@@ -111,6 +113,8 @@ it('keeps how the trades are read, and the two other SEC pages, in How it works'
   const { container } = render(<HowLyraWorks />);
   const section = container.querySelector('#insider-trades')!;
   expect(section.textContent).toContain('Lyra checks up to six recent Form 4 filings per company');
+  // Solo's page says the records are not connected, so its explainer says the same.
+  expect(section.textContent).toContain('Solo has no insider records.');
   expect(section.textContent).toContain('counted by filing date');
   expect(section.textContent).toContain('cannot tell you why someone traded');
   expect([...section.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/filings', '/investors']);
