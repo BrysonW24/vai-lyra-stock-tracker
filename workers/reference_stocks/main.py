@@ -31,9 +31,9 @@ LOGGER = get_logger("reference_stocks")
 # code for the ASX is "AX".
 ASX_EXCHANGE = "AX"
 EXCHANGES = {"US": "", ASX_EXCHANGE: ".AX"}
-# Profile calls per run (about 54 a minute): 2,400 is about 45 minutes.
 # Kept list of large US companies: profiled first, so ticker search finds them.
 LARGE_US_COMPANIES = Path(__file__).resolve().parents[2] / "content" / "large-us-companies.json"
+# Profile calls per run (about 54 a minute): 2,400 is about 45 minutes.
 BATCH = int(os.environ.get("REFERENCE_STOCKS_BATCH", "2400"))
 COMMON = "Common Stock"
 # The ASX's own listed-companies file is a fallback for names Finnhub will not list. OFF until the founder

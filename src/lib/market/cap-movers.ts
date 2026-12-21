@@ -35,7 +35,13 @@ export const LARGE_COMPANIES: Company[] = largeList.companies;
 /** Words for small names whose shortened form is an everyday phrase. */
 const SMALL_WORDS: Record<string, string[]> = {
   QUBT: ['Quantum Computing Inc', 'QUBT'],
-  UUUU: ['Energy Fuels Inc', 'UUUU'],
+  UUUU: ['Energy Fuels', 'UUUU'],
+  NB: ['NioCorp'],
+  RGTI: ['Rigetti', 'RGTI'],
+  NVTS: ['Navitas', 'NVTS'],
+  EOSE: ['Eos Energy', 'EOSE'],
+  PPTA: ['Perpetua', 'PPTA'],
+  LEU: ['Centrus'],
 };
 
 export interface CapMover extends Company {
@@ -78,7 +84,8 @@ const ORDINARY_PHRASES = [
 
 /**
  * The headline names the company. As the news tagger does (`mentions_company`): everyday phrases are taken out,
- * then a name counts only when written as a name, starting with a capital. A ticker counts written as one.
+ * then a name counts only as written or in all capitals (so "enCore" counts and "Energy fuels" does not).
+ * A ticker counts written as one.
  */
 export function namesCompany(headline: string, company: Company): boolean {
   const text = ORDINARY_PHRASES.reduce((out, phrase) => out.replace(phrase, ' '), headline);
@@ -89,7 +96,7 @@ export function namesCompany(headline: string, company: Company): boolean {
   return (company.words ?? [shortName(company.name)]).some((word) => {
     if (word.length < 3) return false;
     const found = text.matchAll(new RegExp(`(?<![A-Za-z0-9])${escape(word)}(?![A-Za-z0-9])`, 'gi'));
-    return [...found].some((match) => /^[A-Z0-9]/.test(match[0]));
+    return [...found].some((match) => match[0] === word || match[0] === word.toUpperCase());
   });
 }
 

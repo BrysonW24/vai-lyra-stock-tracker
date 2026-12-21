@@ -94,4 +94,9 @@ describe('names', () => {
   ])('still finds %s in: %s', (symbol, headline) => {
     expect(namesCompany(headline, large(symbol))).toBe(true);
   });
+  it('takes a small name as written: enCore with its small e, never "Energy fuels" the phrase', () => {
+    const small = (symbol: string, name: string, words?: string[]) => ({ symbol, name, words });
+    expect(namesCompany('enCore Energy reports record uranium extraction', small('EU', 'enCore Energy'))).toBe(true);
+    expect(namesCompany('Energy fuels growth across Asia', small('UUUU', 'Energy Fuels', ['Energy Fuels', 'UUUU']))).toBe(false);
+  });
 });
