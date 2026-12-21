@@ -39,6 +39,8 @@ const OWN: Record<string, number> = {
   'components/charts/ChartsView.tsx': 1,
   // A finding is about a name Lyra scans, which can be the reader's own.
   'components/findings/InvestigationDrawerStack.tsx': 1,
+  // Open on a holding's own page.
+  'components/portfolio/HoldingPage.tsx': 1,
   // Two rows, and Open on an opened holding.
   'components/portfolio/PortfolioView.tsx': 3,
   // Today's scan has Your list and Portfolio chips, so the same row also lists the reader's own names.
