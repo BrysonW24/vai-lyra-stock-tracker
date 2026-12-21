@@ -58,13 +58,13 @@ interface ProposedAction {
   estPriceSource?: string;
 }
 
-/** Said when an account undo's reply is missing or unreadable: the server may have done it, so nothing is claimed. */
 /**
  * A link inside a 12px line, as the kit's SourceLine draws it: blue and underlined (WCAG 1.4.1), 44px to
  * tap by padding with the same margin taken back, so the line keeps its height.
  */
 const INLINE_LINK = 'inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink';
 
+/** Said when an account undo's reply is missing or unreadable: the server may have done it, so nothing is claimed. */
 const UNDO_UNCONFIRMED = ["Lyra couldn't confirm the undo.", 'Check your trade log.'].join(' ');
 
 const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
@@ -305,6 +305,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const runningActions = useRef(new Set<number>());
   /** Undos running now, by message index: a second tap must not replace the first one's message. */
   const runningUndos = useRef(new Set<number>());
+  // The dock under the conversation, whose folds (How it works, More questions) close when the box takes focus.
+  const dockRef = useRef<HTMLDivElement>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   // The Do and Go steps code built for the newest answer (never the model's): see codeSteps in the chat route.
   const [codeNext, setCodeNext] = useState<CodeNext>({});
@@ -727,6 +729,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       <textarea
         value={input}
         onChange={(e) => setInput(e.target.value)}
+        // Typing wants the room: an open fold in the dock gives it back (walk 21 Dec, a short screen).
+        onFocus={() => dockRef.current?.querySelectorAll('details[open]').forEach((fold) => fold.removeAttribute('open'))}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
@@ -739,6 +743,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         placeholder={limitReached ? `Back at ${backAt}` : empty ? 'Ask a question' : 'Ask a follow-up'}
         className="max-h-28 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-body leading-snug text-ink outline-none placeholder:text-body placeholder:text-ink-3 disabled:cursor-not-allowed"
       />
+      {/* In the gradient as ask.html, this screen's own render, draws it (ruled 21 Dec), unless a confirm card holds it. */}
       <button
         type="button"
         onClick={() => send(input)}
@@ -776,14 +781,17 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     );
   };
 
-  // One tap deeper: the reader's saved questions, then the rest of the questions under their topics.
+  // ask.html draws neither the rest of the questions nor what else Lyra can do, so both sit one tap
+  // deeper, behind one quiet row under the dock's source line (ruled 21 Dec): the reader's saved
+  // questions, the rest of the questions under their topics, then what Lyra can do and its Telegram
+  // commands. The list scrolls inside the dock, as the free model's explanation above it does.
   const moreQuestions = (
-    <details className={`${panelClass} group overflow-hidden`}>
-      <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 px-4 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1 text-base font-semibold text-ink">More questions</span>
+    <details className="group">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sub font-medium text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">More questions</span>
         <ChevronDown aria-hidden size={ICON.small} className="shrink-0 text-ink-3 transition group-open:rotate-180" />
       </summary>
-      <div className="space-y-3 border-t border-line px-4 pb-2 pt-3">
+      <div className="max-h-[40vh] space-y-3 overflow-y-auto border-t border-line pb-2 pt-3">
         {saved.length > 0 && (
           <div>
             <p className={kitLabelClass}>Saved</p>
@@ -796,6 +804,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             <ul>{topic.questions.map(questionRow)}</ul>
           </div>
         ))}
+        <div className="text-sm leading-relaxed text-ink-2">
+          <p className={kitLabelClass}>What can I do?</p>
+          <p className="mt-1">Explore signals, understand a score or check upcoming events.</p>
+          <p className="mt-2">On Telegram, read market updates, connect alerts or join a friend’s private circle.</p>
+          {commandGuide}
+        </div>
       </div>
     </details>
   );
@@ -1004,18 +1018,11 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           </div>
         ) : (
           <>
-            <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px]">
+            <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="min-h-[96px] flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px]">
               {empty && (
                 <div className="space-y-3">
+                  {/* What ask.html draws, and nothing more: the box, three questions, the sign-in line. */}
                   {composer}
-                  <details className="group rounded-control border border-line bg-panel px-3 text-sm leading-relaxed text-ink-2">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink [&::-webkit-details-marker]:hidden">
-                      What can I do? <ChevronDown aria-hidden size={ICON.small} className="group-open:rotate-180" />
-                    </summary>
-                    <p>Explore signals, understand a score or check upcoming events.</p>
-                    <p className="mt-2">On Telegram, read market updates, connect alerts or join a friend’s private circle.</p>
-                    {commandGuide}
-                  </details>
                   <GroupLabel>Try one</GroupLabel>
                   <ul className={`${panelClass} overflow-hidden`}>
                     {starters.map(({ q, icon, group }) => (
@@ -1038,7 +1045,6 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                     </p>
                   )}
                   {bookChoice && <ListCard label="Your book">{bookSwitch}</ListCard>}
-                  {moreQuestions}
                 </div>
               )}
 
@@ -1131,8 +1137,10 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
               )}
             </div>
 
-            {/* Dock: once a conversation starts the box sits beside the newest answer. */}
-            <div className={`space-y-2 px-[16px] py-[12px] ${empty ? '' : 'border-t border-line'}`}>
+            {/* Dock: once a conversation starts the box sits beside the newest answer. On a short screen
+                (a phone on its side, a browser shrunk for the keyboard) the conversation keeps a floor that
+                holds the question box (96px), and the dock shrinks and scrolls instead (walk 21 Dec). */}
+            <div ref={dockRef} className={`min-h-0 space-y-2 overflow-y-auto px-[16px] py-[12px] ${empty ? '' : 'border-t border-line'}`}>
               {figuresAvailable && <p className="text-xs text-ink-3">Lyra can answer with figures from the scan.</p>}
               {bookChoice && !empty && <ul>{bookSwitch}</ul>}
               {!empty && composer}
@@ -1162,6 +1170,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                   </Link>
                 </p>
               )}
+              {empty && moreQuestions}
             </div>
           </>
         )}

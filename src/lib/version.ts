@@ -23,6 +23,731 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.613.0',
+    date: '2026-12-21',
+    title: 'Scan list: Sort is one button, names are no longer cut off, and Solo says what it scores in two short lines',
+    highlights: [
+      'Sort is a button that opens the choices, instead of a drop-down.',
+      'A name\'s sector, industry and exchange wrap on a narrow phone instead of being cut off.',
+      'On Solo the count has one line under it (for example "53 more listed, not scored") and the page ends with "Solo scores the names it has daily prices for."',
+      'A screen reader now hears the count once.',
+    ],
+  },
+  {
+    version: '0.612.1',
+    date: '2026-12-21',
+    title: 'One way to count a supply chain\'s links',
+    highlights: [
+      'Behind the scenes, every part of Lyra now counts a supply chain\'s links the same way: Tier 1 is the end nearest demand. Nothing on a screen changes.',
+    ],
+  },
+  {
+    version: '0.612.0',
+    date: '2026-12-21',
+    title: 'Crypto Fear and Greed joins World markets on Updates',
+    highlights: [
+      'Crypto Fear and Greed sits with the rates, currencies and commodities on World markets, linked to its source and dated.',
+      'On a day with no session, Lyra\'s read row shows its whole first sentence, never cut short.',
+      'Not now and Done share the width on the What would be useful card.',
+    ],
+  },
+  {
+    version: '0.611.0',
+    date: '2026-12-21',
+    title: 'How past signals did matches its drawing',
+    highlights: [
+      'How past signals did leads with one figure: how many Strong setups were above costs after 20 days, how many signals that rests on, and since when.',
+      '"Measured since" is the day of the first Strong setup the figure counts, not the first signal of any kind.',
+      'Each holding period is one row under "Strong setups by how long you wait", with its win rate, its count and a bar.',
+      'Results by score band, with the average and middle return, open one tap deeper.',
+      'How a win is counted is now in How it works, under Why trust the ranking, measured from the price at the close of the hour the signal fired.',
+      'Share is a full-width button at the foot of the page.',
+    ],
+  },
+  {
+    version: '0.610.0',
+    date: '2026-12-21',
+    title: 'AI page: on a device without an account, your own key stays folded until you open it',
+    highlights: [
+      'The page opens with the own-key section closed; tap Advanced to add a key.',
+      'How suggested actions work opens like the other rows on the app.',
+    ],
+  },
+  {
+    version: '0.609.1',
+    date: '2026-12-21',
+    title: 'Solo\'s Updates says why its figures are a day behind',
+    highlights: [
+      'When Yahoo Finance has not yet sent the newest session\'s closes for enough names, Solo\'s Updates names the missing day and the day it shows, and says Lyra asks again in a few minutes.',
+      'It no longer says a read is waiting to be checked, because Solo works its figures out itself.',
+    ],
+  },
+  {
+    version: '0.609.0',
+    date: '2026-12-21',
+    title: 'Groundwork for the ticker\'s More about page and the trading pages',
+    highlights: [
+      'Building blocks for coming updates: a taller list row with a larger name, a Save button that stays highlighted while it is on, and names shown as tappable pills. No screen changes yet.',
+    ],
+  },
+  {
+    version: '0.608.0',
+    date: '2026-12-21',
+    title: 'A stock\'s page, closer to its design',
+    highlights: [
+      'The price card now has its chart, with 1W, 1M, 3M and 1Y under it. It opens on a month, and your own watch level shows as a dashed line. When a range has too few closes to draw, it says so, and when the closes start later than the range, it names the day they start.',
+      'News sits where the design draws it, above the sources line: each story\'s headline, where it is from and how long ago, with a link to the story.',
+      'On a laptop, what moves the score and the news sit under the price, and the score card, your book and the sources line stack close together beside it, with no empty space under either column.',
+      'The momentum box lower down is gone, since each of its figures is already on the page. The setup read, why the setup triggered, what is missing and the risk notes now sit one tap deeper, in More detail, and the line counting the scan\'s names now sits on Updates and Settings only.',
+    ],
+  },
+  {
+    version: '0.607.0',
+    date: '2026-12-21',
+    title: 'What Lyra knows is one short list, with the edit links on it and the detail one tap away',
+    highlights: [
+      'Each thing Lyra holds about you is one row with a few words (for example Not answered yet or Nothing yet). Its edit links sit on the row: Answer, Holdings, Watchlist, Trades, Message times, Alerts and Change. Tap the row for the facts and the clear buttons.',
+      'Your name and currency, and the facts you told Lyra, are rows in the same list.',
+      'Download or delete opens Data and privacy, where both are. The foot line says where everything is kept.',
+    ],
+  },
+  {
+    version: '0.606.1',
+    date: '2026-12-21',
+    title: 'The coaching follow-up counts a win the same way as the track record',
+    highlights: [
+      'The coaching follow-up\'s win rate now counts only returns above 0.3% as wins, the same rule the track record page uses, so a break-even or a 0.1% gain no longer counts.',
+    ],
+  },
+  {
+    version: '0.606.0',
+    date: '2026-12-21',
+    title: 'A second setup keeps the money figures you did not change',
+    highlights: [
+      'Running setup again on this device now changes only the money answers you give, and keeps every figure you leave alone, as an account already did.',
+      'The AUD the form fills in by itself no longer replaces a currency you saved on this device.',
+      'The guest tour does the same, so the setup it carries to a new account keeps the figures you did not change.',
+    ],
+  },
+  {
+    version: '0.605.0',
+    date: '2026-12-21',
+    title: 'Company filings, laid out as one clear list',
+    highlights: [
+      'Company filings now has a back arrow, and the count of filings from the last 30 days sits in its own card.',
+      'Each filing has a short plain title that says what it reports, such as Results or New debt agreement, with its form in a small tag beside it.',
+      'Under the title you see the company and its group, such as AMAT · Applied Materials · Semiconductors.',
+      'A tap on a filing opens it: its checked summary in Lyra where there is one, otherwise the filing itself on SEC EDGAR.',
+      'The four chips (All, Results, Annual, Your names) are the only filter now, and the line at the bottom says when the list was read.',
+      'If SEC EDGAR cannot be read, the page says it did not load and offers Try again, rather than showing anything out of date.',
+    ],
+  },
+  {
+    version: '0.604.0',
+    date: '2026-12-21',
+    title: 'Pages named as they title themselves, and a calmer Ask',
+    highlights: [
+      'Explore lists Smart Money and Scan list by the names their pages show, and the page-not-found screen offers Today\'s scan by the name its tab uses.',
+      'Ask opens on the question box and three questions to tap. The rest of the questions, your saved ones and what Lyra can do sit under More questions at the bottom, and the question box stays in view on a short screen.',
+    ],
+  },
+  {
+    version: '0.603.0',
+    date: '2026-12-21',
+    title: 'Account list: Notifications has one name everywhere, and AI names your provider only if you added your own key',
+    highlights: [
+      'On a device without an account, the row and its page are both called Notifications, and the row says Off.',
+      'The AI row shows Anthropic, your key (or another provider) when you use a key of your own, and nothing otherwise.',
+    ],
+  },
+  {
+    version: '0.602.0',
+    date: '2026-12-21',
+    title: 'Plan a trade looks as drawn, and sizes against your whole account',
+    highlights: [
+      'Account size is your whole account: your cash plus what you hold.',
+      'The plan only spends the cash, so your book is never more than 100% invested.',
+      'When your cash is what limits the size, the plan says "Held to your cash", and "Your cash buys less than one share" when it buys none.',
+      'Part shares round down, so a plan never spends more than your cash.',
+      'Signed in, the plan counts your own holdings, not the practice account\'s.',
+      'With no cash saved, or $0, the plan uses an example amount, says so, and counts only this plan.',
+      'If a holding cannot be valued, the account box says your holdings are left out.',
+      'The page follows its drawing: the price\'s day in the source line, a notice when no stop is set, the cost row opening to three, and your limits on switches.',
+      'Other names Lyra scans open as their own list, and the sums are explained in How it works under Plan a trade.',
+    ],
+  },
+  {
+    version: '0.601.2',
+    date: '2026-12-21',
+    title: 'Updates no longer says a newer US session may have closed after a market holiday',
+    highlights: [
+      'After Christmas, New Year and other US market holidays, the Updates page no longer says a newer US session may have closed, because the latest closed session now skips the days the US market is shut.',
+    ],
+  },
+  {
+    version: '0.601.1',
+    date: '2026-12-21',
+    title: 'A company\'s row says what it does in its own words',
+    highlights: [
+      'A company row can now say what the company does in the words of its research, so Voyager reads "Commercial space station (Starlab) and defence technology" and Serve Robotics reads "Sidewalk delivery robots for Uber Eats" instead of a supply-chain step that does not fit.',
+      'Voyager is back on the Defence payloads step of the space chain.',
+    ],
+  },
+  {
+    version: '0.601.0',
+    date: '2026-12-21',
+    title: 'An opened finding reads like its design',
+    highlights: [
+      'An opened finding heads with a back arrow, what was found and the company it is about.',
+      'Its status and score come first, then the evidence with each source and day in words, then what could be wrong.',
+      'The six-part score, why it surfaced, the timeline and the actions wait one tap deeper under More about this finding.',
+    ],
+  },
+  {
+    version: '0.600.1',
+    date: '2026-12-21',
+    title: 'Money a company raised reads as raised, and each government loan is listed once',
+    highlights: [
+      'The Figure AI, PsiQuantum and Quantinuum rounds and Rubrik\'s listing now read "raised" beside the amount, not as if the company invested it.',
+      'The Lithium Americas and Novonix government loans are each listed once, under the borrower\'s name.',
+    ],
+  },
+  {
+    version: '0.600.0',
+    date: '2026-12-21',
+    title: 'High score, flat momentum says one line everywhere',
+    highlights: [
+      'High score, flat momentum now reads "Scores well, but momentum is flat" in setup, on its own match and in Strategy Lab, where each screen said it differently before.',
+      'Its figures (a score of 70 or more, a watchlist setup, RSI moving less than 5 points either way) are in its rules, which Strategy Lab lists under the line.',
+    ],
+  },
+  {
+    version: '0.599.0',
+    date: '2026-12-21',
+    title: 'How Lyra\'s AI works, in plain words',
+    highlights: [
+      'How Lyra\'s AI works opens on two checks, Safety and Quality, then three plain lines for what the AI may do and three for what it never does.',
+      'All six measures has its own page, with what each number means and its score to two places; a failing score rounds down, so it never shows as the line it missed.',
+      'What each helper can use has its own page too, with each tool in plain words and what no helper is ever given.',
+      'How it works at the foot of the card goes to Support, and from its two inner pages back to the card.',
+      'Every rule in full, the doctrine and the limits are in The full text.',
+    ],
+  },
+  {
+    version: '0.598.1',
+    date: '2026-12-21',
+    title: 'News that matters matches its design',
+    highlights: [
+      'A story now opens on its own page: the whole headline, its summary, the names it mentions with their company and industry, and one button to read it at its source.',
+      'The names talked about most show their company and industry, and a tap lists only their stories.',
+      'A story opened from one company\'s stories keeps that company: its back arrow, Show all and Try again return to its stories.',
+      'The line at the foot names the news feed and when it was read. The time a story came out is on its own page.',
+      'When the news cannot be read, the page shows one red notice and a Try again button, never older news.',
+    ],
+  },
+  {
+    version: '0.598.0',
+    date: '2026-12-21',
+    title: 'Updates matches its design',
+    highlights: [
+      'Lyra\'s read opens one sentence a line. Which model wrote it is under How it works at the foot of the page.',
+      'World markets says how many tech names rose or fell at their last close, as each region\'s card does.',
+      'The rates, currencies and commodities card leads with the Australian dollar.',
+      'Connect Telegram stays the page\'s one coloured button on a weekend too.',
+    ],
+  },
+  {
+    version: '0.597.0',
+    date: '2026-12-21',
+    title: 'Live trading\'s checks say what they found',
+    highlights: [
+      'On Live trading\'s example order, a ticker that can trade now reads "Ticker not halted".',
+      'The trading mode check names the mode it passed on, such as "Paper trading only", instead of "Trading is enabled".',
+    ],
+  },
+  {
+    version: '0.596.0',
+    date: '2026-12-21',
+    title: 'Your money, as its design draws it',
+    highlights: [
+      'The second money question, "The most in one holding?", now has the line "Lyra flags a holding that grows past this."',
+      'The first says "Optional." and "Used for what-if sums only.", one sentence to a line.',
+      'An empty money box shows only its example, and a figure you have given reads with its currency\'s sign, such as A$5,000.',
+      'While a box needs fixing, Continue turns quiet, so the one bright button waits for an answer it can use.',
+      'What you want most keeps its six answers, now with the icons their design draws.',
+      'Clearing what you want most now clears it when saved, on an account or on this device, where the saved answer used to come back.',
+      'The line under Continue reads "Saved to your account" or "Saved on this device", and sits on the first screen only.',
+    ],
+  },
+  {
+    version: '0.595.0',
+    date: '2026-12-21',
+    title: 'Groundwork for Learn\'s journey picture',
+    highlights: [
+      'Groundwork for the Learn journey picture: the next lesson\'s name stays clear of the other lessons on a longer track, a finished track shows every lesson ticked, and a screen reader hears the next lesson by name. Nothing on screen changes yet.',
+    ],
+  },
+  {
+    version: '0.594.0',
+    date: '2026-12-21',
+    title: 'Every company at a supply chain link',
+    highlights: [
+      'An opened supply chain link now lists every company the research puts there, from any theme, so Foundries shows TSMC and Chip designers shows NVIDIA.',
+      'A company from another theme is marked by how it is exposed to that theme, and the theme is named beside it.',
+    ],
+  },
+  {
+    version: '0.593.0',
+    date: '2026-12-21',
+    title: 'Who supplies whom, drawn as one chain you can open link by link',
+    highlights: [
+      'The page is now called Who supplies whom, as in the menu, with the theme you are on named under it and a note that this is written research from June 2026.',
+      'All eleven themes sit in one row of chips that scrolls sideways.',
+      'The chain is one card: a bar for each link from demand down to the bottleneck, with the tightest link in amber, and any link tied with it in amber too.',
+      'A tap on a link opens it as its own screen: how tight it is, the companies at it and how each is exposed, and what would break it.',
+      'How it works, at the foot of the page, says what demand, tiers, tightness and exposure mean, and gives the theme\'s thesis.',
+    ],
+  },
+  {
+    version: '0.592.1',
+    date: '2026-12-21',
+    title: 'A price after a market holiday is no longer called stale',
+    highlights: [
+      'After Christmas, New Year and other market holidays, a price from the last close is no longer marked stale, because the stale mark now counts trading days by the US and ASX holiday calendars instead of every weekday.',
+    ],
+  },
+  {
+    version: '0.592.0',
+    date: '2026-12-21',
+    title: 'Plan a trade: the price day, the invested warning and reward to risk agree with the page',
+    highlights: [
+      'A price read at the weekend is dated by the close it comes from, so on Sunday the plan reads "close, Fri 18 Dec", never "close, Sun 20 Dec".',
+      'The warning about an over-invested account now says it counts what you hold, so it no longer seems to contradict a plan that is a small share of the account.',
+      'Reward to risk names only the part it still needs: "Add a target" once a stop is set, "Add a stop" once a target is set, and both when neither is.',
+    ],
+  },
+  {
+    version: '0.591.0',
+    date: '2026-12-21',
+    title: 'Groundwork for Support and Plan a trade',
+    highlights: [
+      'Groundwork for coming updates: a list of questions can open one answer at a time, and a notice can end with one place to go, such as Your money, in setup. Nothing on screen changes yet.',
+    ],
+  },
+  {
+    version: '0.590.0',
+    date: '2026-12-21',
+    title: 'Support, as its design draws it',
+    highlights: [
+      'Support opens on the plain Lyra bar, with Back taking you to the page you came from.',
+      'Under the title it says "We aim to reply within two business days", and the date line is gone.',
+      'One bright button, Email support, opens your own mail, and the address shows under it at every width to read or copy.',
+      '"Tell us" lists what helps us fix a problem, in short rows with their icons.',
+      'The common questions open in place, one at a time, and each answer is a few short lines.',
+      'The last card holds Delete your data, then the privacy policy, terms of service and disclaimer.',
+      'Every word about deleting your data is kept under Delete your data, which now also points to Account, Data and privacy, where you can delete it yourself when signed in.',
+    ],
+  },
+  {
+    version: '0.589.0',
+    date: '2026-12-21',
+    title: 'Today\'s scan follows its design more closely',
+    highlights: [
+      'The chips are the design\'s five (All, Strong, Forming, Your list and Portfolio), and Prime setups is its own on/off in Filter and sort that stacks with every Show only choice and with those chips.',
+      'Home\'s See all on Prime setups still opens those names, with a line saying where they came from and a tap back to every name.',
+      'Sort by is a list with a check on the order you chose.',
+      'Filter and sort and Show all sit side by side, and the source line reads as designed: Prices: Yahoo Finance, scanned with the time, then How it works.',
+      'The sample, nothing-matches and failed-read notices carry their icons, and Try again has its refresh icon.',
+    ],
+  },
+  {
+    version: '0.588.1',
+    date: '2026-12-21',
+    title: 'Corrections on four screens',
+    highlights: [
+      'Intelligence: a news summary that runs long now ends at a whole word with an ellipsis, instead of stopping mid-word.',
+      'Filings: the count of filings in the last 30 days is worked out as the page opens, so it no longer changes between loads while the same companies are checked.',
+      'Insiders: from the next nightly scan, each trade is listed under the company\'s own ticker with its name as SEC lists it, not under one of its warrants, preferred shares or notes.',
+      'Briefing: an item with no theme is named by the desk that found it, so a government money item is no longer called Elsewhere in tech.',
+    ],
+  },
+  {
+    version: '0.588.0',
+    date: '2026-12-21',
+    title: 'Scan list: a clearer page, and Advanced shows how many names it holds',
+    highlights: [
+      'The Scan list page has its own title and a back arrow to Advanced, and on a phone the names come before the other settings. With an account, a line under the count says how many names were scored on the last scan.',
+      'Strategy rules is reached from Advanced, and its back arrow goes there.',
+      'Advanced shows how many names the Scan list holds, gives each row its own icon, and ends with "Research only, not financial advice" and a How Lyra works link.',
+    ],
+  },
+  {
+    version: '0.587.0',
+    date: '2026-12-21',
+    title: 'The AI page says less: a short switch line, and the details one tap away',
+    highlights: [
+      'The subtitle under the page title is gone.',
+      'The actions switch reads Let Lyra suggest actions, You confirm each one. What it does, including that Lyra never trades and what you can undo, is under How suggested actions work.',
+      'The page ends with Lyra explains. It never decides or trades.',
+    ],
+  },
+  {
+    version: '0.586.0',
+    date: '2026-12-21',
+    title: 'Small companies rows say what each company does',
+    highlights: [
+      'Each row now names the company and what it does in its theme, such as its step in the value chain, the same words its own page uses.',
+      'Six names now sit where they belong: Applied Digital and Redwire under data centres and satellites, Lithium Americas and NioCorp under exploration and development, and Serve Robotics and Voyager under their theme\'s own name.',
+      'The source line reads as designed: Lyra research, written June 2026, then How it works.',
+      'The research, nothing-found and failed-read notices carry their icons, and Try again has its refresh icon.',
+    ],
+  },
+  {
+    version: '0.585.0',
+    date: '2026-12-21',
+    title: 'Setup\'s first questions, as their design draws them',
+    highlights: [
+      'How much risk? now says what the answer sets, and every answer shows its levels, as in "an 8% fall", until you pick one; then only yours stays.',
+      'Experimental says it uses the same levels as Balanced.',
+      'Each answer has the icon its design gives it, and the muted line sits only on the first question and on holdings.',
+      'Company sizes and holdings use the design\'s words, and an empty watch list says so in a notice.',
+      'Solo\'s last screen lists what an account adds under its own label, in lines that are true today.',
+      'On Solo, Skip setup is one tap deeper: Back leads to the welcome page, whose Look around first leaves setup.',
+    ],
+  },
+  {
+    version: '0.584.1',
+    date: '2026-12-21',
+    title: 'The new listings table fits the one page width on a computer',
+    highlights: [
+      'On a computer screen the new listings table now fits the page column with all eleven columns, so company names no longer squeeze into narrow lines.',
+    ],
+  },
+  {
+    version: '0.584.0',
+    date: '2026-12-21',
+    title: 'How you pick a name, as its design draws it',
+    highlights: [
+      'Three questions, not four: risk is asked once, in setup, and that answer feeds the match.',
+      'Slow and steady says what it means: add a little, often.',
+      'Each answer and each of the seven sets has the icon its design gives it.',
+      'The match shows who the set fits, its track record and the way to all seven.',
+      'In All seven, a tap uses that set, and each set has a short line.',
+      'High Hype, Low Confirmation is written with a comma, here and in Test a rule.',
+    ],
+  },
+  {
+    version: '0.583.0',
+    date: '2026-12-21',
+    title: 'Model Lab, as its design draws it',
+    highlights: [
+      'The page is called Model Lab again, in its heading and its tab, and the question is headed by a small label.',
+      'The outcome reads Winner resemblance, and Run is the standard button size.',
+      'While the engine is off, the notice is two lines: the rest of what is true then sits under How it works.',
+      'Data sources shows a second line only where one helps, and Not connected in grey; which sources a model reads, and which are limited, is under "Why this model?"',
+    ],
+  },
+  {
+    version: '0.582.0',
+    date: '2026-12-21',
+    title: 'Message times only says summaries still arrive when you have an account and are signed in',
+    highlights: [
+      'In Solo, and when you are signed out, the quiet hours box no longer says scheduled summaries still arrive in those hours, because nothing is sent to you there.',
+      'Signed out, the page says once that nothing is saved, not twice.',
+    ],
+  },
+  {
+    version: '0.581.0',
+    date: '2026-12-21',
+    title: 'Profile is shorter and clearer, and Messages, Strategy rules and Usage lose a few extra words',
+    highlights: [
+      'Profile: the fields are named Name, Currency and Save, Change icon opens the emoji picker when you tap it, and one muted line says where your profile is saved.',
+      'Messages says No messages yet when there is nothing to show.',
+      'Strategy rules links to How the score works, and Usage no longer repeats the active days under Sessions.',
+      'The account menu names the AI page AI.',
+    ],
+  },
+  {
+    version: '0.580.0',
+    date: '2026-12-21',
+    title: 'Legal pages match their design',
+    highlights: [
+      'On Privacy, Terms and Disclaimer, "On this page" is now the list\'s title, in the same type as other card titles.',
+      'Its rows, and the links to the other pages at the foot, are taller and in larger type.',
+      'Every legal word is unchanged.',
+    ],
+  },
+  {
+    version: '0.579.0',
+    date: '2026-12-21',
+    title: 'The Account list ends with "Research only, not financial advice" and a link to How Lyra works',
+    highlights: [
+      'The line at the foot of the Account list now reads "Research only, not financial advice", with a How Lyra works link.',
+    ],
+  },
+  {
+    version: '0.578.0',
+    date: '2026-12-21',
+    title: 'Five Discover faults from the 20 Dec walk',
+    highlights: [
+      'Rising names: the source line says "Emerging Winner model, test run 19 Dec", not the engine\'s internal id.',
+      'Well-known investors: with a manager opened on a phone, company names keep a real column and no longer break mid-word.',
+      'Latest news: an opened signal change is titled with its ticker, as its row reads.',
+      'Calendar: an earnings row Lyra cannot name ("AIMUF Earnings", no company, no time) is left out. Names the scan carries, your own names and market-wide dates stay.',
+      'Smart Money: general world headlines no longer fill the page. When none is about backing, it says the backing events could not be worked out, with the time of the read, and lists nothing (Nothing found is only for a summary step that ran).',
+    ],
+  },
+  {
+    version: '0.577.0',
+    date: '2026-12-21',
+    title: 'An opened theme, as the design draws it',
+    highlights: [
+      'An opened theme now heads with how many companies it holds, then the idea, how it scores, the bottlenecks and the top five companies, with the rest behind Show all.',
+      'Crowding and News read as words, such as Medium and Rising, and the bar still shows the level.',
+      'Each company row shows its logo, ticker, what it does in the theme and its score, and a tap opens the action word, why it matters, the evidence and the full breakdown.',
+      'Why now, what would prove the theme wrong, the supply chain, capital news, investors, the risks and the places to read each wait one tap deeper in a row that opens.',
+      'Capital news writes each day in words and names who put the money in once.',
+      'Confidence and the years the research covers now sit under More about the idea.',
+    ],
+  },
+  {
+    version: '0.576.0',
+    date: '2026-12-21',
+    title: 'Groundwork for Learn on small phones',
+    highlights: [
+      'Groundwork for the Learn journey picture, empty pages and Back on pages opened from a link: on a 320-wide phone the picture\'s numbers and the next lesson\'s name stay readable, an empty page\'s second line wraps at the width drawn, and Back stays in Lyra after a step of setup. Nothing on screen changes yet.',
+    ],
+  },
+  {
+    version: '0.575.1',
+    date: '2026-12-21',
+    title: 'The economy page now has Jobs growth and House prices',
+    highlights: [
+      'The economy page now has Jobs growth and House prices, both read live from the ABS like the other figures, and shown as "not available" if the ABS cannot be reached.',
+      'They sit beside the other figures as context and do not change the economy read\'s verdict.',
+    ],
+  },
+  {
+    version: '0.575.0',
+    date: '2026-12-21',
+    title: 'What Lyra found follows its design more closely',
+    highlights: [
+      'Each finding is one row: what was found, the name it is about, and its status at the end.',
+      'The findings sit in one list; the chips above pick a group.',
+      'The summary and the score are one tap deeper, in the opened finding.',
+      'A source line closes the page: your own findings are built from your alerts, and the examples are written by hand.',
+    ],
+  },
+  {
+    version: '0.574.0',
+    date: '2026-12-21',
+    title: 'A figure\'s meaning under it, and a muted tag',
+    highlights: [
+      'A big figure can say what it means right under it at 16px, as "0 of 7 gates met" does under Live trading\'s Off.',
+      'A quiet grey tag for states like Not met, Inactive and Sample, as the renders draw them.',
+    ],
+  },
+  {
+    version: '0.573.0',
+    date: '2026-12-21',
+    title: 'Small and body text at their drawn sizes',
+    highlights: [
+      'Some small text is now 14px and body text 16px, the sizes the designs draw; before they came out a little smaller. The smallest text stays 12px, and line spacing is unchanged.',
+      'The Get Lyra on Telegram card spaces its title and line as drawn.',
+    ],
+  },
+  {
+    version: '0.572.0',
+    date: '2026-12-21',
+    title: 'Notifications offers Telegram as a card before you sign in',
+    highlights: [
+      'Signed out, Notifications shows the Get Lyra on Telegram card with its Connect Telegram button, and Sign in is the quieter button.',
+    ],
+  },
+  {
+    version: '0.571.0',
+    date: '2026-12-21',
+    title: 'New listings follows its design more closely on a phone',
+    highlights: [
+      'The page opens on its title and the line Recent and coming listings, with no method paragraph over the list.',
+      'Sort and Show all sit side by side under the list, with the Summary row and the source line after them.',
+      'The order the list runs in, and a note that returns since listing are not tracked yet, now sit in the Sort sheet.',
+      'Listings the calendar never confirmed wait behind one Not confirmed row that opens.',
+    ],
+  },
+  {
+    version: '0.570.0',
+    date: '2026-12-21',
+    title: 'AI, What Lyra knows and Advanced use the words of their renders',
+    highlights: [
+      'The AI page is titled AI, and What Lyra knows drops its second heading line.',
+      'Advanced drops its subtitle and lists Scan list and Strategy rules as two rows, each going to its own page.',
+    ],
+  },
+  {
+    version: '0.569.0',
+    date: '2026-12-21',
+    title: 'Ask\'s Sign in is easier to tap, and the offline words match the design',
+    highlights: [
+      'In Ask, the Sign in link is now a full-size tap target, and How it works ends the source line instead of sitting on its own line.',
+      'Offline, the banner reads "Prices and scores will not update until you are back.", and the iPhone app\'s offline page says Lyra needs a connection to load, with Try again.',
+    ],
+  },
+  {
+    version: '0.568.0',
+    date: '2026-12-21',
+    title: 'Empty pages drawn at their designed sizes',
+    highlights: [
+      'When Your activity, your trading profile or Home has nothing to show yet, its picture and line are now the sizes the design draws.',
+      'Groundwork for coming updates: a page\'s source line can point at its own explainer, such as the AI system card.',
+    ],
+  },
+  {
+    version: '0.567.0',
+    date: '2026-12-21',
+    title: 'World Radar follows its design more closely',
+    highlights: [
+      'The theme list opens with its count in words and the dated research notice as designed: not a live feed, and theme scores are research scores.',
+      'What each score means now sits by How it scores on an opened theme, where all six readings are shown.',
+      'Each capital news row says what happened, then the theme and who put the money in, then the day, with the full story and its source one tap away.',
+      'Theme names spell out "and" instead of "&", and the source line and the failed-read notice use the design\'s words and icons.',
+    ],
+  },
+  {
+    version: '0.566.0',
+    date: '2026-12-21',
+    title: 'A new Account page cannot ship without a way back',
+    highlights: [
+      'A check now lists every page under Account and fails if one has no back arrow, and the Account list itself has none.',
+    ],
+  },
+  {
+    version: '0.565.1',
+    date: '2026-12-21',
+    title: 'Solo\'s Updates reads the same session as its other screens',
+    highlights: [
+      'After a quiet stretch, such as a weekend, the first Solo read of the latest session could be handed old prices and show the session before the latest close, while the ticker page and radar showed the right one. Solo\'s Updates figures and the check that names the latest session now ask again when a cached price is more than 15 minutes old, so they read the same session as the other screens.',
+      'Only those two reads change. The first reader of Solo\'s Updates after a long gap may wait a few seconds longer; every other page and the chat read prices as before.',
+    ],
+  },
+  {
+    version: '0.565.0',
+    date: '2026-12-21',
+    title: 'Australia\'s economy matches its design',
+    highlights: [
+      'The page opens with one finding: whether the economy grew, and how much of that reached each person, with the period it covers.',
+      'Each figure says what moved since the reading before in plain words, such as Up 0.1 pts, coloured green or red only where one way is better for households.',
+      'A figure that did not load says Not available and when Lyra tried it, and the page counts how many are missing.',
+      'This month\'s Chart Pack card opens Lyra\'s own reading of it or the RBA\'s PDF, and the list of what changed is written as sentences.',
+      'Each verdict now sits with the figure it reads: open a figure for its verdict, what would change it and what it cannot tell you.',
+      'How to read these figures, and the rules behind each verdict, have their own page, linked under the figures.',
+    ],
+  },
+  {
+    version: '0.564.0',
+    date: '2026-12-21',
+    title: 'Learn home pieces and a plain bar for pages outside the app',
+    highlights: [
+      'Kit rows can show a track\'s progress bar, end in a Done or Next tag, or start with a lesson\'s number in a round tile, as the Learn home render draws them.',
+      'A journey picture for Learn\'s Today card: lessons along a line, the done ones ticked and the next one pulsing and named; it stays still when your phone asks for less motion, and reads out in words.',
+      'Pages outside the app get a plain Lyra bar with no second gradient, and a Back that returns to your last Lyra page or, opened from a link, to a sensible page.',
+    ],
+  },
+  {
+    version: '0.563.0',
+    date: '2026-12-21',
+    title: 'More about a stock, with what each part holds at a glance',
+    highlights: [
+      'Company figures now shows the market cap and P/E on the closed row itself, and Insider trades counts the purchases and sales of the last 90 days when they are already known.',
+      'Share now shows on a laptop too: where there is no share sheet, it copies the page\'s link.',
+      'On a laptop the page uses two columns, as designed: what is coming up and the company on the left, Save, Share and the history on the right.',
+      'The line counting the scan\'s names has left this page; it stays on Updates and Settings.',
+    ],
+  },
+  {
+    version: '0.562.0',
+    date: '2026-12-21',
+    title: 'Account pages: the way back is an arrow on the title row',
+    highlights: [
+      'Every page under Account now has a back arrow on the same row as its title, as the designs draw it, in place of a separate Account button above it.',
+    ],
+  },
+  {
+    version: '0.561.0',
+    date: '2026-12-21',
+    title: 'Two wording faults: Solo\'s Telegram page and the Daily brief reminder',
+    highlights: [
+      'Telegram in Solo no longer says setup needs a Lyra account; the page says once that no account is needed, and Continue on Lyra opens the same page.',
+      'The Daily brief reminder now says a setup is a reading of the data, not a call to act.',
+    ],
+  },
+  {
+    version: '0.560.0',
+    date: '2026-12-21',
+    title: 'The footer\'s Disclaimer and Support links clear the tab bar on a phone',
+    highlights: [
+      'On a phone the links at the foot of every page sat behind the tab bar, even scrolled to the end. The page now keeps room for the bar, so Disclaimer and Support can be tapped.',
+    ],
+  },
+  {
+    version: '0.559.0',
+    date: '2026-12-21',
+    title: 'AI Ops, for anyone but the owner, as its design draws it',
+    highlights: [
+      'AI Ops and Pilot gates now show the app\'s own frame and a lock for anyone but the owner.',
+      'Sign in is a quiet button there, and the last line links straight to the AI system card.',
+    ],
+  },
+  {
+    version: '0.558.0',
+    date: '2026-12-21',
+    title: 'What\'s New matches its design',
+    highlights: [
+      'What\'s New has a back arrow to Learn.',
+      'Each release is one row with its title, version and date, and a tap opens its notes.',
+      'The newest opens on its notes, one line to a note.',
+      'Show older says how many more there are.',
+      'Searching older updates comes with them, one tap in.',
+    ],
+  },
+  {
+    version: '0.557.0',
+    date: '2026-12-21',
+    title: 'Groundwork for the connected Telegram card on Home',
+    highlights: [
+      'Groundwork for the connected Telegram card on Home. Nothing on screen changes yet.',
+    ],
+  },
+  {
+    version: '0.556.0',
+    date: '2026-12-21',
+    title: 'The Live trading page matches its design, and trading stays off',
+    highlights: [
+      'On Live trading, the gates sit under a small heading, and Open the Paper Bot is a quiet button.',
+      'The safety switches say in a few words what each one stops.',
+      'The example order lists its checks one plain line each, such as Trading is disabled, with an amber Block tag.',
+    ],
+  },
+  {
+    version: '0.555.0',
+    date: '2026-12-21',
+    title: 'One read of each stock, whichever prices it came from',
+    highlights: [
+      'The three lines under a stock\'s score are now written by Lyra\'s engine, by one fixed rule for every score, so the same facts always read the same way.',
+      'What moves the score now names the trend in one word, such as Weak or Recovering, instead of only saying which side of the 200-day average the price sits.',
+      'Scores from the scan now keep their trend, so the page reads it rather than working it out.',
+    ],
+  },
+  {
+    version: '0.554.1',
+    date: '2026-12-21',
+    title: 'A daily read of the market charts, checked line by line',
+    highlights: [
+      'After the weekday compile, an open model writes a few plain sentences about what the 100 market charts did, from that day\'s summary only. Each sentence says which facts it uses, and code drops any sentence with a name, number or direction not in those facts, or with a forecast, advice or a target.',
+      'The last line is always written by Lyra\'s code. On a day with fewer than 90 current charts, or when no model\'s read passes the checks, code says there is no read today. The read stays switched off until every market domain meets Lyra\'s coverage standard, and nothing changes on screen yet.',
+    ],
+  },
+  {
     version: '0.554.0',
     date: '2026-12-20',
     title: 'Sign in and Create account match their design',

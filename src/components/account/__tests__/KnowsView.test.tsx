@@ -32,11 +32,17 @@ describe('what Lyra knows, in Solo', () => {
       JSON.stringify({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, riskComfort: 'balanced' }),
     );
     render(<KnowsView />);
+    // One row a thing Lyra holds, each saying a few words; the detail is one tap deeper.
+    expect(await screen.findByText('None saved')).toBeTruthy();
+    // The facts are one row; its sheet says why there are none.
+    fireEvent.click(screen.getByRole('button', { name: /Facts you told Lyra/ }));
+    expect(await screen.findByText(/Memory needs an account/)).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByText('balanced')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Setup answers/ }));
     expect(await screen.findByText('balanced')).toBeTruthy();
-    expect(screen.getByText('No AI key of your own is saved.')).toBeTruthy();
-    expect(screen.getByText(/Memory needs an account/)).toBeTruthy();
     // Wiping happens on the data screen, not on the account list.
-    expect(screen.getByRole('link', { name: 'Wipe this device' }).getAttribute('href')).toBe('/account/data');
+    expect(screen.getByRole('link', { name: /^Wipe this device/ }).getAttribute('href')).toBe('/account/data');
     fireEvent.click(screen.getByRole('button', { name: 'Clear my answers' }));
     expect(screen.getByText('balanced')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
@@ -52,10 +58,12 @@ describe('what Lyra knows, signed out on the account site', () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false }), { status: 401 }));
     const { container } = render(<KnowsView />);
+    fireEvent.click(await screen.findByRole('button', { name: /Facts you told Lyra/ }));
     expect(await screen.findByText('Sign in to see the facts you told Lyra.')).toBeTruthy();
     expect(screen.getByText('Sign in to download what your account holds, or to delete it.')).toBeTruthy();
     expect(container.textContent).not.toContain('Solo');
     expect(container.querySelector('a[href="/api/account/export"]')).toBeNull();
+    expect(container.textContent).toContain('Kept on this device only.');
     vi.unstubAllGlobals();
   });
 });

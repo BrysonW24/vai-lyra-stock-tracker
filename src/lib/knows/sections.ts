@@ -75,7 +75,7 @@ export interface SetupAnswers {
 export function setupSection(answers: SetupAnswers | null, home: Home): KnowsSection {
   const base = {
     id: 'setup' as const,
-    title: 'Your setup answers',
+    title: 'Setup answers',
     home,
     empty: 'You have not answered any setup questions.',
     links: [
@@ -137,7 +137,7 @@ export interface BookCounts {
 export function bookSection(counts: BookCounts | null, home: Home): KnowsSection {
   const base = {
     id: 'book' as const,
-    title: 'Your holdings and watchlist',
+    title: 'Holdings and watchlist',
     home,
     empty: 'No holdings, watched names or logged trades.',
     links: [
@@ -316,7 +316,7 @@ export function recordsSection(kept: Array<{ group: KeptGroup; count: number }> 
 export function aiSection(hasKey: boolean, provider: string): KnowsSection {
   return {
     id: 'ai',
-    title: 'Your AI key',
+    title: 'AI key',
     home: 'device',
     state: 'ok',
     facts: hasKey ? [{ label: 'Your own key', value: `saved for ${provider}, never shown here` }] : [],

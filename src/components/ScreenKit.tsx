@@ -15,6 +15,13 @@ import { TickerLogo } from '@/components/TickerLogo';
 const BUTTON = 'items-center justify-center gap-[6px] rounded-control px-[16px] py-[6px] text-center text-body leading-tight transition disabled:opacity-60';
 const PRIMARY = 'bg-[image:var(--lyra-brand-gradient)] font-semibold text-[color:var(--lyra-on-brand)] hover:brightness-105';
 const QUIET = 'border border-line-strong bg-panel font-medium text-ink hover:bg-well';
+/**
+ * The renders' chip (.chips span) and its pressed look (.chips .on), shared so a chip, a link chip and a
+ * pressed toggle cannot drift apart: a pill on the panel with the strong line, ink-2; pressed, the blue
+ * tint with blue words, semibold, and the line kept clear so nothing moves.
+ */
+export const kitChipClass = 'border border-line-strong bg-panel text-ink-2';
+export const kitChipOnClass = 'border border-transparent bg-blue-tint font-semibold text-blue-info';
 /** A button that waits: muted, the not-allowed cursor, and no hover lift. Tied to aria-disabled so it outranks the hover. */
 const WAITING = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:brightness-100';
 
@@ -28,13 +35,21 @@ type ActionProps = {
   className?: string;
 } & (
   /** `external`: another site, opened in a new tab so the app (and the iOS shell) stays where it was. */
-  | { href: string; external?: boolean; onClick?: never; type?: never; disabled?: never; waits?: never }
+  | { href: string; external?: boolean; onClick?: never; type?: never; disabled?: never; waits?: never; pressed?: never }
   | {
       href?: never;
       external?: never;
       onClick?: () => void;
       type?: 'button' | 'submit';
       disabled?: boolean;
+      /**
+       * Makes the button a toggle that stays quiet: off it is the quiet button, on it takes the pressed
+       * chip's look (the renders draw no other "on" for a control), and aria-pressed says which. For
+       * "Save for research" on More about. A toggle keeps its words: aria-pressed already says it is on.
+       * Where a render draws the word changing instead ("Save" to "Saved"), that caller follows the render
+       * and leaves this out, so nothing is said twice. Leave out for a button that does not stay on.
+       */
+      pressed?: boolean;
       /**
        * The id of the line that says why this button waits. While it is set the button stays in the
        * tab order (aria-disabled, not disabled), looks muted, is described by that line, and a tap
@@ -45,9 +60,11 @@ type ActionProps = {
 );
 
 /** The one button style: a screen has one primary (the Lyra gradient) at most, and anything else is quiet. */
-export function Action({ children, quiet = false, wide = false, block = false, className = '', href, external = false, onClick, type = 'button', disabled, waits }: ActionProps) {
+export function Action({ children, quiet = false, wide = false, block = false, className = '', href, external = false, onClick, type = 'button', disabled, waits, pressed }: ActionProps) {
   const size = block ? 'flex w-full min-h-[52px]' : wide ? 'inline-flex w-full min-h-11' : 'inline-flex min-h-11';
-  const look = `${BUTTON} ${size} ${quiet ? QUIET : PRIMARY}${waits ? ` ${WAITING}` : ''} ${className}`;
+  // A toggle is always quiet: never a second gradient on the screen.
+  const tone = pressed === undefined ? (quiet ? QUIET : PRIMARY) : pressed ? kitChipOnClass : QUIET;
+  const look = `${BUTTON} ${size} ${tone}${waits ? ` ${WAITING}` : ''} ${className}`;
   if (href && external) {
     return (
       <a href={href} target="_blank" rel="noreferrer" className={look}>
@@ -66,6 +83,7 @@ export function Action({ children, quiet = false, wide = false, block = false, c
       disabled={disabled}
       aria-disabled={waits ? true : undefined}
       aria-describedby={waits}
+      aria-pressed={pressed}
       className={look}
     >
       {children}
@@ -160,6 +178,7 @@ export function PlainRow({
   number,
   tag,
   progress,
+  tall = false,
 }: {
   name: string;
   /** Leave out for a menu row, which names a place and has no value. */
@@ -190,13 +209,19 @@ export function PlainRow({
    * read out.
    */
   progress?: number;
+  /**
+   * The renders' plain row with no tile: 52px high with a 16px name (.rows li, .nm b), as /trading,
+   * /transparency and More about draw it. Without it a row with no tile is the denser 44px list row.
+   */
+  tall?: boolean;
 }) {
   const tiled = Boolean(icon) || number !== undefined;
+  const big = tiled || tall;
   const text = (
     <>
       <span className="flex items-baseline justify-between gap-3">
         {/* 16px by pixels: on the 15px root, `text-base` paints 15px. */}
-        <span className={`min-w-0 break-words font-semibold text-ink ${tiled ? 'text-[16px] leading-6' : 'text-sm'}`}>{name}</span>
+        <span className={`min-w-0 break-words font-semibold text-ink ${big ? 'text-[16px] leading-6' : 'text-sm'}`}>{name}</span>
         {value ? <span className={`shrink-0 font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span> : null}
       </span>
       {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
@@ -223,7 +248,7 @@ export function PlainRow({
   ) : (
     text
   );
-  const look = `flex ${tiled ? 'min-h-[52px]' : 'min-h-11'} py-1.5 ${rowish ? 'items-center gap-3' : 'flex-col justify-center'}`;
+  const look = `flex ${big ? 'min-h-[52px]' : 'min-h-11'} py-1.5 ${rowish ? 'items-center gap-3' : 'flex-col justify-center'}`;
   return (
     <li className="border-b border-line last:border-b-0">
       {href ? (
@@ -884,8 +909,9 @@ export function GroupLabel({ children, id }: { children: string; id?: string }) 
  * A headline in a list, as ticker.html draws its news: up to two lines at 16px, its source and age
  * small below, and a chevron when it opens the story. The line under a row sits on the row itself.
  * `icon` puts a 36px tile before the headline in place of a logo, as explore-intelligence.html draws a story.
+ * `tag` sits before the arrow, as explore-filings.html ends a filing with its form ("10-K").
  */
-export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', external = false }: { title: string; meta?: ReactNode; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean }) {
+export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', external = false, tag }: { title: string; meta?: ReactNode; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind } }) {
   const inside = (
     <>
       {icon ? <IconTile icon={icon} group={group} row /> : symbol ? <TickerLogo symbol={symbol} size={36} drawn /> : null}
@@ -893,6 +919,11 @@ export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', e
         <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{title}</span>
         {meta ? <span className="block truncate text-xs text-ink-3">{meta}</span> : null}
       </span>
+      {tag ? (
+        <span className="shrink-0 whitespace-nowrap">
+          <Tag kind={tag.kind}>{tag.label}</Tag>
+        </span>
+      ) : null}
       {href ? (external ? <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />) : null}
     </>
   );

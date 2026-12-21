@@ -78,6 +78,22 @@ describe('aggregateTrackRecord', () => {
   });
 });
 
+describe('a band\'s dates', () => {
+  it('gives each band its own oldest and newest signal day', () => {
+    const at = (status: string, time: string | null): OutcomeRow => ({ signal_type: 'oversold_recovery', signal_status: status, return_1d: 1, return_5d: 1, return_20d: 1, return_60d: null, signal_candle_time: time });
+    const record = aggregateTrackRecord([
+      at('strong_setup', '2026-07-01T15:00:00Z'),
+      at('strong_setup', '2026-09-30T15:00:00Z'),
+      at('strong_setup', null),
+      at('watchlist_setup', '2026-06-03T15:00:00Z'),
+    ]);
+    const band = (status: string) => record.groups.find((group) => group.signalStatus === status);
+    expect([band('strong_setup')?.oldest, band('strong_setup')?.newest]).toEqual(['2026-07-01', '2026-09-30']);
+    expect([band('watchlist_setup')?.oldest, band('watchlist_setup')?.newest]).toEqual(['2026-06-03', '2026-06-03']);
+    expect(aggregateTrackRecord([at('strong_setup', null)]).groups[0].oldest).toBeNull();
+  });
+});
+
 describe('formatPct', () => {
   it('shows a + on positive, keeps the sign on negative, and n/a on null', () => {
     expect(formatPct(1.324)).toBe('+1.3%');

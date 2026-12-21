@@ -11,6 +11,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAlertPrefs, saveAlertPrefsOnDevice } from '@/lib/alert-prefs';
+import { loadDemoCarryover, saveDemoCarryover } from '@/lib/demo-carryover';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
 import { createInitialOnboardingState, DEFAULT_ALERTS, type OnboardingState } from '@/lib/onboarding';
@@ -99,6 +100,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  document.cookie = 'lyra_demo=; path=/; max-age=0';
   vi.unstubAllGlobals();
   delete (navigator as unknown as Record<string, unknown>).serviceWorker;
   window.history.replaceState(null, '', '/');
@@ -217,6 +219,50 @@ describe('a second run of setup on a device (Solo)', () => {
     await finishedOnDevice();
     expect(loadOnboardingSummary()?.profile).toEqual({ tradedBefore: 'yes', experienceLevel: 'advanced', riskComfort: 'aggressive' });
     expect(loadOnboardingSummary()?.capital).toEqual(SAVED.capital);
+  });
+
+  it('one money figure answered this run replaces its saved value, and the figures it did not touch survive', async () => {
+    const savedMoney = { baseCurrency: 'NZD', cashAvailable: 25000, monthlyContribution: 500, maxPositionSizePct: 10, simulationEnabled: true, defaultTradeAmount: 1000, primaryOutcome: 'portfolio_growth' };
+    saveOnboardingSummary({ ...SAVED, capital: savedMoney });
+    // The form fills in AUD by itself as the step opens; only the cash figure is this run's answer.
+    await finishRun({ capital: { baseCurrency: 'AUD', cashAvailable: 30000 } });
+    await finishedOnDevice();
+    expect(loadOnboardingSummary()?.capital).toEqual({ ...savedMoney, cashAvailable: 30000 });
+  });
+
+  it('a currency picked this run replaces the saved one, with the saved figures kept', async () => {
+    await finishRun({ capital: { baseCurrency: 'USD', monthlyContribution: 800 } });
+    await finishedOnDevice();
+    expect(loadOnboardingSummary()?.capital).toEqual({ baseCurrency: 'USD', cashAvailable: 25000, monthlyContribution: 800 });
+  });
+});
+
+describe('a second run on the guest tour (lyra_demo=1 on a deploy with accounts)', () => {
+  // The tour keeps its setup on the device and carries it to sign-up, which loads it into the new
+  // account. Money reopens on the carried answer, so a second run must add to it, never replace it.
+  const carriedMoney = { baseCurrency: 'NZD', cashAvailable: 25000, monthlyContribution: 500, maxPositionSizePct: 10, simulationEnabled: true, defaultTradeAmount: 1000, primaryOutcome: 'portfolio_growth' };
+  const onTheTour = () => {
+    configured = true;
+    document.cookie = 'lyra_demo=1; path=/';
+    saveOnboardingSummary({ ...SAVED, capital: carriedMoney });
+    saveDemoCarryover({ ...createInitialOnboardingState('full_setup'), capital: carriedMoney } as OnboardingState, '2026-12-11T00:00:00Z');
+  };
+
+  it('one money figure answered this run replaces its carried value, and the carried figures and currency survive', async () => {
+    onTheTour();
+    // The form fills in AUD by itself as the step opens; only the cash figure is this run's answer.
+    await finishRun({ capital: { baseCurrency: 'AUD', cashAvailable: 30000 } });
+    await finishedOnDevice();
+    expect(loadDemoCarryover()?.capital).toEqual({ ...carriedMoney, cashAvailable: 30000 });
+    // Nothing reaches an account on the tour.
+    expect(to('/api/onboarding')).toEqual([]);
+  });
+
+  it('a currency picked this run replaces the carried one, with the carried figures kept', async () => {
+    onTheTour();
+    await finishRun({ capital: { baseCurrency: 'USD', monthlyContribution: 800 } });
+    await finishedOnDevice();
+    expect(loadDemoCarryover()?.capital).toEqual({ ...carriedMoney, baseCurrency: 'USD', monthlyContribution: 800 });
   });
 });
 
