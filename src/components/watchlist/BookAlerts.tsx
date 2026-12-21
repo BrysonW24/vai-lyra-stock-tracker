@@ -9,6 +9,7 @@ import { PhoneRow, TelegramConnect, usePhonePush, verifiedDestination, type Noti
 import { TickerLogo } from '@/components/TickerLogo';
 import { Toggle } from '@/components/Toggle';
 import { accountSave } from '@/lib/account-save';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
 import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
 import { STRONG_SCORE } from '@/lib/score-bands';
@@ -55,8 +56,12 @@ export function useAlertSheetOpen(): boolean {
   return useContext(SheetOpenContext);
 }
 
+/**
+ * "Alerts need an account.": with Sign in for a guest on a site that has accounts, and the sentence
+ * alone on Solo, where the sign-in page can only say there are none (Lyra-walk, 21 Dec).
+ */
 export function SoloAlertsLine() {
-  return <AlertsLine line="Alerts need an account." action={{ label: 'Sign in', href: '/auth/login' }} />;
+  return <AlertsLine line="Alerts need an account." action={isSupabaseConfigured() ? { label: 'Sign in', href: '/auth/login' } : undefined} />;
 }
 
 /** Share one account read between the headline, the bells and the sheet. Solo keeps its names on device. */

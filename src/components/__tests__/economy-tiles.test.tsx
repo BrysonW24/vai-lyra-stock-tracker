@@ -1,17 +1,42 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+
 import { EconomyReport } from '@/components/economy/EconomyReport';
 import { CHART_PACK, CHART_PACK_PDF } from '@/lib/economy/chart-pack-map';
 import { JUNE_2026, indicator } from '@/lib/economy/__tests__/fixtures';
 import { readEconomy } from '@/lib/economy/read';
+
+/** The page at a width: from 1280 a figure opens in the right panel, under it as its own page (explore-economy.html). */
+function at(width: number) {
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('min-width: 1280px') && width >= 1280,
+    media: query,
+    onchange: null,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  // Most of these read the opened figure, which the panel shows from 1280.
+  at(1280);
+});
 
 afterEach(() => {
   cleanup();
   window.history.replaceState(null, '', '/');
 });
 
-const tiles = () => [...document.querySelectorAll('button[aria-haspopup="dialog"]')];
+/** The tiles: each figure's link, named by its reading. Related figures inside the panel carry no such name. */
+const tiles = () => [...document.querySelectorAll<HTMLAnchorElement>('a[href^="/economy/"][aria-label]')].filter((a) => !a.closest('[role=dialog]'));
 const tile = (name: string) => tiles().find((b) => b.getAttribute('aria-label')?.startsWith(`${name} `))!;
 /** The opened detail. Read the named dialog directly: the drawer's safe-area padding breaks jsdom's style walker. */
 const dialog = (name: string) => screen.getByLabelText(name, { selector: '[role=dialog]' });
@@ -38,16 +63,17 @@ it('draws the five groups of the render, and opens a dated detail with its verdi
   expect(tile('House prices').textContent).toContain('-0.07%');
   expect(tile('House prices').textContent).toContain('Year to Sep qtr 2026');
   const order = (title: string) => [...document.querySelector(`section:has(h2)`) ? document.querySelectorAll('section') : []].find((s) => s.querySelector('h2')?.textContent === title);
-  expect([...order('Jobs and pay')!.querySelectorAll('button')].map((b) => b.querySelector('span')?.textContent).slice(0, 2)).toEqual(['Unemployment', 'Jobs growth']);
-  expect([...order('Households')!.querySelectorAll('button')].map((b) => b.querySelector('span')?.textContent)).toEqual(['Household saving', 'House prices']);
+  expect([...order('Jobs and pay')!.querySelectorAll('a')].map((b) => b.querySelector('span')?.textContent).slice(0, 2)).toEqual(['Unemployment', 'Jobs growth']);
+  expect([...order('Households')!.querySelectorAll('a')].map((b) => b.querySelector('span')?.textContent)).toEqual(['Household saving', 'House prices']);
   const cpi = tile('Inflation');
   expect(cpi.textContent).toContain('Trimmed mean 3.6%');
   expect(cpi.textContent).toContain('Year to Sep 2026');
   fireEvent.click(cpi);
   const detail = within(dialog('Inflation'));
-  expect(dialog('Inflation').querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2025');
-  fireEvent.click(detail.getByText('3 years', { selector: 'button' }));
+  // Frame 3 draws the chart at 3 years.
   expect(dialog('Inflation').querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2023');
+  fireEvent.click(detail.getByText('1 year', { selector: 'button' }));
+  expect(dialog('Inflation').querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2025');
   expect(detail.queryByText('10 years')).toBeNull();
   // The verdict that sat in "What these figures mean" is in the detail of the figure it reads.
   const prices = read.questions.find((q) => q.id === 'prices')!;
@@ -55,7 +81,9 @@ it('draws the five groups of the render, and opens a dated detail with its verdi
   expect(dialog('Inflation').textContent).toContain('What this cannot tell you');
   const section = CHART_PACK.find((s) => s.slug === 'australian-inflation')!;
   const drawn = section.charts.filter((c) => c.drawn.length > 0).length;
-  const pack = detail.getByText(`In the Chart Pack · ${drawn} charts`, { selector: 'a' });
+  // Read the panel directly: a role query walks its styles, which jsdom cannot read.
+  const pack = dialog('Inflation').querySelector<HTMLAnchorElement>('section[aria-label="About this figure"] a[href^="/economy/chart-pack"]')!;
+  expect(pack.textContent).toContain(`${drawn} charts`);
   expect(pack.getAttribute('href')).toBe('/economy/chart-pack?section=australian-inflation');
 });
 
@@ -74,7 +102,7 @@ it('opens the growth detail with the contributions to growth, and the jobs detai
 it('shows missing figures without substituting zero, says when they were tried, and retires expired edition metadata', () => {
   const read = readEconomy(JUNE_2026.map((i) => i.id === 'cashRate' ? indicator('cashRate', { provenance: 'unavailable' }) : i));
   render(<EconomyReport read={read} today="2027-02-11" />);
-  const cash = screen.getByRole('button', { name: /Cash rate Not available/ });
+  const cash = screen.getByRole('link', { name: /Cash rate Not available/ });
   expect(cash.textContent).toContain('Not available');
   expect(cash.textContent).toContain('RBA figure did not load. Tried 11 Feb.');
   expect(cash.textContent).not.toContain('%');
@@ -90,25 +118,30 @@ it('shows missing figures without substituting zero, says when they were tried, 
 it('names the next figures on the cash rate tile and in its opened detail, and an ABS tile with its own date, none before the calendar was read', () => {
   const read = readEconomy(JUNE_2026);
   render(<EconomyReport read={read} today="2026-12-18" />);
-  expect([...tile('Cash rate').querySelectorAll('span')].map((span) => span.textContent)).toContain('Next decision 9 Feb');
+  expect([...tile('Average cash rate').querySelectorAll('span')].map((span) => span.textContent)).toContain('Next decision 9 Feb');
   // The reading's month moves up beside its change, so the tile still dates its figure.
-  expect(tile('Cash rate').textContent).toContain('Up 0.24 pts, Oct 2026');
+  // It is the month's average, which can sit off the RBA's target, and its name says so.
+  expect(tile('Average cash rate').textContent).toContain('Up 0.24 pts, Oct 2026');
   expect(tiles().filter((b) => b.textContent?.includes('Next decision'))).toHaveLength(1);
-  fireEvent.click(tile('Cash rate'));
-  const next = [...document.querySelector('[role=dialog]')!.querySelectorAll('p')].find((p) => p.textContent?.startsWith('Next figures'));
-  expect(next?.textContent).toContain('RBA · 9 Feb 2027');
-  expect(next?.querySelector('a')?.getAttribute('href')).toBe('https://www.rba.gov.au/schedules-events/board-meeting-schedules.html');
+  fireEvent.click(tile('Average cash rate'));
+  // Frame 3's parts card names the next figures; the calendar they come from sits under What this measures.
+  // Read the panel directly: a role query walks its styles, which jsdom cannot read.
+  const opened = () => document.querySelector('[role=dialog]')!;
+  const parts = () => opened().querySelector('section[aria-label="The parts"]')!;
+  const calendar = (words: string) => [...opened().querySelectorAll('a')].find((a) => a.textContent?.includes(words));
+  expect(parts().textContent).toContain('Next figures');
+  expect(parts().textContent).toContain('RBA · 9 Feb 2027');
+  expect(calendar('RBA schedule')?.getAttribute('href')).toBe('https://www.rba.gov.au/schedules-events/board-meeting-schedules.html');
   cleanup();
   render(<EconomyReport read={read} today="2026-12-18" />);
   fireEvent.click(tile('Inflation'));
-  const abs = [...document.querySelector('[role=dialog]')!.querySelectorAll('p')].find((p) => p.textContent?.startsWith('Next figures'));
-  expect(abs?.textContent).toContain('ABS · 6 Jan 2027');
-  expect(abs?.querySelector('a')?.getAttribute('href')).toBe('https://www.abs.gov.au/release-calendar/future-releases');
-  expect(abs?.querySelector('a')?.textContent).toContain('ABS calendar');
+  expect(parts().textContent).toContain('ABS · 6 Jan 2027');
+  expect(calendar('ABS calendar')?.getAttribute('href')).toBe('https://www.abs.gov.au/release-calendar/future-releases');
   cleanup();
   render(<EconomyReport read={read} today="2026-12-17" />);
   fireEvent.click(tile('Inflation'));
   expect(document.querySelector('[role=dialog]')?.textContent).not.toContain('Next figures');
+  expect(calendar('ABS calendar')).toBeUndefined();
 });
 
 it('draws the context tiles by group, each with its period and what it is, and opens one without a verdict', () => {
@@ -199,7 +232,84 @@ it('opens the figure that carries a verdict from a Simple-mode link, and forgets
   const living = dialog('What pay buys');
   expect(living).toBeTruthy();
   expect(living.textContent).toContain('Related figures');
-  fireEvent.click(within(living).getByText('Related figures'));
+  fireEvent.click(within(living).getByText('What this means'));
   expect(living.textContent).toContain('Real income per person');
   expect(living.textContent).toContain('Hours worked');
+});
+
+it('opens each verdict\'s figure from a Simple-mode link: in the panel from 1280, as its own page under it', () => {
+  const read = readEconomy(JUNE_2026);
+  for (const [hash, name] of [['growth', 'GDP growth'], ['prices', 'Inflation'], ['jobs', 'Unemployment'], ['living', 'What pay buys']] as const) {
+    at(1280);
+    window.history.replaceState(null, '', `/economy#${hash}`);
+    render(<EconomyReport read={read} today="2026-12-15" />);
+    expect(dialog(name)).toBeTruthy();
+    const href = tile(name).getAttribute('href');
+    expect(href).toMatch(/^\/economy\/[A-Za-z0-9]+$/);
+    cleanup();
+    // Under 1280 the address is replaced by the figure's page, so Back returns to where the reader came from.
+    at(375);
+    window.history.replaceState(null, '', `/economy#${hash}`);
+    render(<EconomyReport read={read} today="2026-12-15" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.replace).toHaveBeenLastCalledWith(href);
+    cleanup();
+  }
+  expect(router.push).not.toHaveBeenCalled();
+});
+
+it('makes every tile a link to its figure\'s page, which opens the right panel only from 1280 and only on a plain click', () => {
+  at(375);
+  render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
+  expect(tile('Inflation').getAttribute('href')).toBe('/economy/cpi');
+  expect(tiles().map((a) => a.getAttribute('href')).every((href) => /^\/economy\/[A-Za-z0-9]+$/.test(href ?? ''))).toBe(true);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  cleanup();
+  at(1280);
+  render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
+  // A click with a key held opens the page in a new tab, as the browser does: the panel stays shut.
+  fireEvent.click(tile('Inflation'), { ctrlKey: true });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(tile('Inflation'));
+  expect(dialog('Inflation')).toBeTruthy();
+});
+
+it('opens a related figure from the panel in its place, and links each one to its own page', () => {
+  render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
+  fireEvent.click(tile('Unemployment'));
+  const fold = within(dialog('Unemployment')).getByText('What this means').closest('details')!;
+  const rows = [...fold.querySelectorAll<HTMLAnchorElement>('a[href^="/economy/"]')];
+  expect(rows.length).toBeGreaterThan(0);
+  // The figure whose detail this is stays a plain row.
+  expect(rows.map((a) => a.getAttribute('href'))).not.toContain('/economy/unemployment');
+  const underemployment = rows.find((a) => a.textContent?.includes('Underemployment'))!;
+  expect(underemployment.getAttribute('href')).toBe('/economy/underemployment');
+  fireEvent.click(underemployment);
+  expect(dialog('Underemployment')).toBeTruthy();
+  expect(screen.queryByLabelText('Unemployment', { selector: '[role=dialog]' })).toBeNull();
+});
+
+it('starts a related figure afresh in the panel: its own chart range, rows folded, at the top, on Close', () => {
+  const history = Array.from({ length: 37 }, (_, n) => ({
+    period: new Date(Date.UTC(2023, 8 + n, 1)).toISOString().slice(0, 7),
+    value: 4 + n / 100,
+  }));
+  const long = new Set(['unemployment', 'underemployment']);
+  render(<EconomyReport read={readEconomy(JUNE_2026.map((i) => long.has(i.id) ? { ...i, history: history.slice(-8), chartHistory: history } : i))} today="2026-12-15" />);
+  fireEvent.click(tile('Unemployment'));
+  const first = dialog('Unemployment');
+  fireEvent.click(within(first).getByText('1 year'));
+  expect(first.querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2025');
+  const fold = within(first).getByText('What this means').closest('details')!;
+  fireEvent.click(within(first).getByText('What this means'));
+  expect(fold.open).toBe(true);
+  first.scrollTop = 600;
+  fireEvent.click([...fold.querySelectorAll('a')].find((a) => a.textContent?.includes('Underemployment'))!);
+  const next = dialog('Underemployment');
+  // The panel itself stays: it is not closed and opened again.
+  expect(next).toBe(first);
+  expect(next.querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2023');
+  expect([...next.querySelectorAll('details')].some((d) => d.open)).toBe(false);
+  expect(next.scrollTop).toBe(0);
+  expect(document.activeElement).toBe(within(next).getByLabelText('Close'));
 });

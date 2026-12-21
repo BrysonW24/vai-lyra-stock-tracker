@@ -10,6 +10,8 @@ import { createSupabaseServiceClient } from '@/lib/supabase/server';
 // resolveGovAwards, so this route is cheap even under frequent polling.
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// The new-contract read runs after the reply and can take over 20 seconds.
+export const maxDuration = 60;
 
 /**
  * Live government-award ingestion endpoint - the continuous-fetch proof. GET returns the flagship

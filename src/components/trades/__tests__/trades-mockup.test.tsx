@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * The Trade log mockup's two words a reader sees first: the Solo empty state (one line, one more line,
- * one button) and the reason prompt in an opened trade ("Why did you buy it?"). Undo's confirm and the
- * Log a trade sheet are covered in trade-log-undo-648.
+ * The Trade log mockup: the Solo empty state (one line, one more line, one button), each trade's cash,
+ * company and day, and the reason prompt in an opened trade ("Why did you buy it?"). Undo's confirm and
+ * the Log a trade sheet are covered in trade-log-undo-648.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,6 +43,52 @@ describe('the Trade log, as drawn', () => {
     expect(screen.getByText('Log a buy or a sell to keep your record.')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Log a trade' })).toHaveLength(1);
     expect(document.body.textContent).not.toMatch(/Use the form above|tell Lyra/);
+  });
+
+  describe('each trade', () => {
+    const trade = (extra: object) => ({
+      id: 'local-1', symbol: 'NVDA', side: 'buy', notional_value: 2404, quantity_delta: 20, fill_price: 120.2, cash_delta: -2404,
+      status: 'applied', source: 'form', created_at: '2026-12-08T03:00:00Z', undone_at: null, currency: 'USD', ...extra,
+    });
+    const show = (...logs: object[]) => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T01:00:00Z') });
+      window.localStorage.setItem('lyra.trades.logs', JSON.stringify(logs));
+      return render(<TradeLogView solo names={{ NVDA: 'NVIDIA · Semiconductors' }} />);
+    };
+    afterEach(() => vi.useRealTimers());
+
+    it('writes whole cash without cents, and keeps the cents a fee adds', () => {
+      show(trade({ id: 'local-1' }), trade({ id: 'local-2', cash_delta: -2413.5 }));
+      expect(screen.getByText('$2,404')).toBeTruthy();
+      expect(screen.getByText('$2,413.50')).toBeTruthy();
+      expect(screen.getAllByText('$120.20')).toHaveLength(2);
+    });
+
+    it('says the company and the day, with the year only for an older trade', () => {
+      const { container } = show(trade({ id: 'local-1' }), trade({ id: 'local-2', traded_on: '2025-03-10' }));
+      expect(container.textContent).toContain('NVIDIA · Semiconductors · Tue 8 Dec');
+      expect(container.textContent).toContain('NVIDIA · Semiconductors · 10 Mar 2025');
+    });
+
+    it('names the day in the Undo sheet, and the time it was logged in the opened row', async () => {
+      show(trade({}));
+      fireEvent.click(screen.getByRole('button', { name: /^BUY NVDA/ }));
+      expect(await screen.findByText(/^Logged on 8 Dec at \d{1,2}:\d{2} [ap]m\.$/)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      // The sheet joins a sentence's last two words with a no-break space (keepLastWords); read here as a plain one.
+      const sheet = (screen.getByRole('dialog', { name: 'Undo this trade?' }).textContent ?? '').replace(/\s+/g, ' ');
+      expect(sheet).toContain('Bought 20 NVDA at $120.20 on Tue 8 Dec.');
+    });
+  });
+
+  it('keeps one gradient button: Log a trade turns quiet while its sheet is open', () => {
+    const { container } = render(<TradeLogView solo />);
+    const open = screen.getByRole('button', { name: 'Log a trade' });
+    expect(open.className).toContain('--lyra-brand-gradient');
+    fireEvent.click(open);
+    const behind = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Log a trade')!;
+    expect(screen.getByRole('button', { name: 'Log trade' }).className).toContain('--lyra-brand-gradient');
+    expect(behind.className).not.toContain('--lyra-brand-gradient');
   });
 
   it('asks "Why did you buy it?" in an opened bought trade', async () => {

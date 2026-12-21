@@ -29,7 +29,7 @@ describe('a device trade names its currency (row 401)', () => {
     store.set('lyra.trades.logs', JSON.stringify([{ id: 'local-1', symbol: 'CBA.AX', side: 'buy', notional_value: 340, quantity_delta: 2, fill_price: 170, cash_delta: -340, status: 'applied', source: 'form', created_at: '2026-12-11T02:00:00Z', undone_at: null }]));
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ demo: true }) })));
     render(<TradeLogView />);
-    expect((await screen.findByText('A$340.00')).textContent).toBe('A$340.00');
+    expect((await screen.findByText('A$340')).textContent).toBe('A$340');
     expect(screen.getByText('A$170.00')).toBeTruthy();
   });
 });

@@ -234,6 +234,7 @@ export function HowLyraWorks() {
                 never asked to trust the weights - you are shown whether they predicted reality.
               </p>
               <p>One stock can give several signals as its score is re-read, so the counts overlap and are not that many separate trades.</p>
+              <p>The list of every signal keeps the first one of each trading day for a name in a band, so it is shorter than the counts.</p>
               <p>A day is seven hourly bars, about one US trading day.</p>
             </>
           }
@@ -335,6 +336,8 @@ export function HowLyraWorks() {
           <p>
             {"Cost basis, average price and gain use each holding's shares and price as the note on its row says: counted in today's shares, used as saved, or left out when Lyra cannot tell."}
           </p>
+          <p>Saving a name keeps its score and price at that moment, on this device only.</p>
+          <p>A saved name says its price is not checked when Lyra could not read its share splits, because a split can look like a fall.</p>
           <p>On Solo, your watchlist and holdings are saved in this browser.</p>
           <p>Solo sends no alerts.</p>
           <p>On Solo, scores are recomputed from daily prices.</p>
