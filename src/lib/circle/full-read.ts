@@ -17,7 +17,7 @@ import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel } from '@/lib/world/text';
 import { getInvestors } from '@/lib/world-radar';
 import { addDays, articles, companyReports, day, dollars, finite, https, inPast, nameDays, ordinal, signed, valid, type Inputs, type NameDay } from './briefing-edition';
-import type { CapMove } from './pulse-inputs';
+import { usSession, type CapMove } from './pulse-inputs';
 
 type Tone = 'up' | 'down' | 'flat';
 export type FullRow =
@@ -56,8 +56,9 @@ const change = (n: number) => ({ value: signed(n), tone: tone(n) });
 function capRows(moves: CapMove[] | null | undefined, ms: number): FullRow[] {
   return (moves ?? []).flatMap((m): FullRow[] => {
     if (!valid(m.symbol) || !Number.isFinite(m.changePct) || !inPast(m.session, ms, 5 * day)) return [];
-    const why = m.reason && inPast(m.reason.at, ms, day) ? `${m.reason.text} (${m.reason.source})` : m.newsRead === false ? 'News could not be read' : 'No news found';
-    return [{ kind: 'company', symbol: m.symbol, company: m.name, ...change(m.changePct), note: words(why, sessionLabel(m.session)) }];
+    // The headline names the company. Whether it moved the share is not known, so the row does not say it did.
+    const news = m.news && inPast(m.news.at, ms, day) ? `In the news: ${m.news.text} (${m.news.source})` : m.newsRead === false ? 'News could not be read' : 'No news found';
+    return [{ kind: 'company', symbol: m.symbol, company: m.name, ...change(m.changePct), note: words(news, m.trading ? 'Trading now' : sessionLabel(m.session)) }];
   });
 }
 
@@ -92,10 +93,12 @@ function themes(input: MarketInputs): FullSection {
     (input.world?.themes ?? [])
       .flatMap((t) => (t.avg5d === null ? [] : [{ label: t.label, avg5d: t.avg5d, count: t.count, down5d: t.down5d, rankWeekAgo: null as number | null }]))
       .sort((a, b) => b.avg5d - a.avg5d);
+  const us = input.themesTo ?? usSession(input.world);
   return {
     id: 'themes',
     title: 'Themes over five sessions',
     rows: list.filter((t) => t.count >= 3).map((t) => ({ kind: 'line', name: t.label, ...change(t.avg5d), second: words(`${t.down5d} of ${t.count} fell`, t.rankWeekAgo !== null && `${ordinal(t.rankWeekAgo)} a week ago`) })),
+    ...(us && { foot: [`US figures are from ${sessionLabel(us)}.`] }),
     more: { label: 'Explore themes', href: '/themes' },
   };
 }

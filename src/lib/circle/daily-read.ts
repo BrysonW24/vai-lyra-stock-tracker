@@ -4,8 +4,9 @@
  *
  * The world pulse is the health check and comes first; what is new comes next. New means not sent
  * before, so a later read never repeats an earlier one, and a section with nothing to say is left out.
- * A company is named only for something Lyra holds about it from the last 24 hours, else its move says
- * "no news found". Everything that does not fit is on the Full read page. It describes and never advises.
+ * A company's move comes with what Lyra holds about it from the last 24 hours, else "no news found". A
+ * matched headline is often about something else the company did, so it is introduced as "In the news"
+ * and never as the reason for the move. Everything that does not fit is on the Full read page. It describes and never advises.
  */
 import { escapeHtml as esc, visibleText } from '@/lib/notifications/telegram-templates';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
@@ -16,7 +17,7 @@ import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel } from '@/lib/world/text';
 import { addDays, articles, companyReports, day, dollars, finite, hour, https, inPast, link, nameDays, ordinal, signed, themeOf, valid, type Edition, type Inputs, type NameDay, type Window } from './briefing-edition';
 import { pulse, pulseSentence, type Pulse } from './pulse';
-import type { CapMove, ThemeRank } from './pulse-inputs';
+import { usSession, type CapMove, type ThemeRank } from './pulse-inputs';
 
 /** The most a reader sees in each read. Telegram allows 4,096; these are about what a person reads. */
 export const READ_CHARS: Record<Edition, number> = { morning: 1_500, noon: 600, evening: 700 };
@@ -84,12 +85,15 @@ interface Context {
 
 const sent = (c: Context, item: { keys: string[] }) => item.keys.some((key) => c.input.previous.has(key));
 
-/** Why a company moved: the newest thing on file about it from the last 24 hours, or that there is none. */
-function reason(c: Context, symbol: string): Line {
+/** A headline that names a company which moved. That it caused the move is not known, so it is not said. */
+const inTheNews = (story: string) => ` · In the news: ${story}`;
+
+/** What follows a company's move: the newest thing on file about it from the last 24 hours, or that there is none. */
+function onFile(c: Context, symbol: string): Line {
   const story = c.stories.filter((s) => s.symbols.includes(symbol) && inPast(s.at, c.ms, day)).sort((a, b) => b.at.localeCompare(a.at))[0];
-  if (story) return line(story.html, ...story.keys);
+  if (story) return line(inTheNews(story.html), ...story.keys);
   const filing = companyReports({ reports: c.input.reports, previous: new Set() }, c.ms).find((r) => r.symbols.includes(symbol) && inPast(r.at, c.ms, 2 * day));
-  return filing ? line(filing.short, filing.key) : line('no news found');
+  return filing ? line(` · ${filing.short}`, filing.key) : line(': no news found');
 }
 
 /** What came in since the last read. `told` is what the other sections of this one already say. */
@@ -130,9 +134,9 @@ function newLines(c: Context, told: Line[]): Line[] {
       // An index is in the pulse already.
       continue;
     } else if (valid(e.subject)) {
-      const why = reason(c, e.subject);
-      if (sent(c, why)) continue;
-      add('move', (why.keys.length ? 48 : 30) + size / 2, `${c.ticker(e.subject, board?.label)} ${change}${run}: ${why.html}`, `event/${e.id}`, ...why.keys);
+      const news = onFile(c, e.subject);
+      if (sent(c, news)) continue;
+      add('move', (news.keys.length ? 48 : 30) + size / 2, `${c.ticker(e.subject, board?.label)} ${change}${run}${news.html}`, `event/${e.id}`, ...news.keys);
     }
   }
   for (const r of companyReports(c.input, c.ms)) {
@@ -151,19 +155,21 @@ function newLines(c: Context, told: Line[]): Line[] {
   return [...turn.filter((t) => !t.late), ...turn.filter((t) => t.late)].map(({ item }) => line(`• ${item.html}`, ...item.keys));
 }
 
-/** Company moves with why, the explained ones first. `session` is the day the read is about: a move from another day says so. */
+/** Company moves, the ones in the news first. `session` is the day the read is about: a move from another day says so. */
 function capLines(c: Context, moves: CapMove[] | null | undefined): Line[] {
   const lines = (moves ?? []).flatMap((m) => {
     if (!valid(m.symbol) || !Number.isFinite(m.changePct) || !inPast(m.session, c.ms, 5 * day)) return [];
     const key = `cap/${m.symbol}/${m.session}`;
-    const why = m.reason && inPast(m.reason.at, c.ms, day) && !detectInjectionAttempt(m.reason.text) ? m.reason : null;
-    const url = why?.url ? https(why.url) : null;
-    const own = why ? null : reason(c, m.symbol);
+    const news = m.news && inPast(m.news.at, c.ms, day) && !detectInjectionAttempt(m.news.text) ? m.news : null;
+    const url = news?.url ? https(news.url) : null;
+    const own = news ? null : onFile(c, m.symbol);
     const told = own ? own.keys : url ? [url.origin + url.pathname + url.search] : [];
-    const text = why ? `${url ? link(url.href, shorten(why.text)) : esc(shorten(why.text))} (${esc(why.source.slice(0, 48))})` : own!.keys.length || m.newsRead !== false ? own!.html : 'news could not be read';
+    const text = news
+      ? inTheNews(`${url ? link(url.href, shorten(news.text)) : esc(shorten(news.text))} (${esc(news.source.slice(0, 48))})`)
+      : own!.keys.length || m.newsRead !== false ? own!.html : ': news could not be read';
     const when = c.pulse?.session && m.session !== c.pulse.session ? ` on ${weekday(m.session)}` : '';
     const lead = `• ${c.ticker(m.symbol, m.name)} ${signed(m.changePct)}${when}`;
-    return c.input.previous.has(key) ? [] : [{ html: `${lead}: ${text}`, keys: [key, ...told], symbol: m.symbol, lead }];
+    return c.input.previous.has(key) ? [] : [{ html: `${lead}${text}`, keys: [key, ...told], symbol: m.symbol, lead }];
   });
   return [...lines.filter((l) => l.keys.length > 1), ...lines.filter((l) => l.keys.length === 1)];
 }
@@ -183,7 +189,10 @@ function governmentLines(c: Context): Line[] {
   });
 }
 
-/** The themes by five-session average. Without ranks from a week ago, nothing is called new. */
+/**
+ * The themes by five-session average, at most three in one line, since most of them share companies.
+ * A place in the order changes most days, so it is never news by itself: the average is always beside it.
+ */
 function themeLines(c: Context): Line[] {
   const ranks: ThemeRank[] =
     c.input.themeRanks ??
@@ -198,12 +207,14 @@ function themeLines(c: Context): Line[] {
     const notes = [arrival(t) ? `was ${ordinal(t.rankWeekAgo!)} a week ago` : '', t.avg5d > 0 && t.down5d > t.count / 2 ? `${t.down5d} of ${t.count} fell` : ''].filter(Boolean);
     return `${esc(t.label)} ${signed(t.avg5d)}${notes.length ? ` (${notes.join(', ')})` : ''}`;
   };
-  const up = list.filter((t) => t.avg5d > 0).slice(0, 3);
-  const down = list.filter((t) => t.avg5d < 0).at(-1);
-  const arrived = list.filter((t) => arrival(t) && !up.includes(t));
+  const rose = (list[0]?.avg5d ?? 0) > 0;
+  const top = list.filter((t) => !rose || t.avg5d > 0).slice(0, 3);
+  const down = list.filter((t) => t.avg5d < 0 && !top.includes(t)).at(-1);
+  // The pulse is dated by the day most markets last traded; US shares can be a day behind it.
+  const us = c.input.themesTo ?? usSession(c.world);
+  const to = us && us !== c.pulse?.session ? ` (US shares to ${weekday(us)})` : '';
   return [
-    ...(up.length ? [line(`Up most over five sessions: ${up.map(chip).join(', ')}`)] : []),
-    ...(arrived.length ? [line(`Also new in the top five: ${arrived.map(chip).join(', ')}`)] : []),
+    ...(top.length ? [line(`${rose ? 'Up most' : 'Fell least'} over five sessions${to}: ${top.map(chip).join(', ')}`)] : []),
     ...(down ? [line(`Down most: ${chip(down)}`)] : []),
   ];
 }
@@ -217,9 +228,9 @@ function yourLines(c: Context): Line[] {
     if (due) items.push({ rank: 90, symbol, line: line(`• ${c.ticker(symbol)} reports ${due === c.date ? 'today' : `on ${esc(sessionLabel(due))}`}`) });
     const change = c.days.get(symbol)?.change ?? c.world?.moves.find((m) => m.symbol === symbol)?.change1d ?? null;
     if (change !== null && Math.abs(change) >= 3) {
-      const why = reason(c, symbol);
+      const news = onFile(c, symbol);
       const lead = `• ${c.ticker(symbol)} ${signed(change)}`;
-      items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`${lead}: ${why.html}`, ...why.keys), symbol, lead } });
+      items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`${lead}${news.html}`, ...news.keys), symbol, lead } });
     }
   }
   for (const w of c.watched) {

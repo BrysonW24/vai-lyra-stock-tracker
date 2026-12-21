@@ -39,7 +39,7 @@ describe('every read', () => {
   it('keeps its limit with far more of everything than fits', () => {
     const input = monday();
     const stories = Array.from({ length: 60 }, (_, i) => ({ ...input.headlines[1]!, headline: `Story number ${i} about a supplier of chips and the AI companies it sells to`, url: `https://news.example.test/${i}` }));
-    const caps = Array.from({ length: 10 }, (_, i) => ({ symbol: `CAP${i}`, name: 'A company with a very long registered name indeed', changePct: 20 - i, session: '2026-12-18', reason: null }));
+    const caps = Array.from({ length: 10 }, (_, i) => ({ symbol: `CAP${i}`, name: 'A company with a very long registered name indeed', changePct: 20 - i, session: '2026-12-18', news: null }));
     const { html } = read(MON, { ...input, headlines: stories, smallCaps: caps, largeCaps: caps })!;
     expect(visibleLength(html)).toBeLessThanOrEqual(READ_CHARS.morning);
     // The sections at the end still get their first line.
@@ -71,10 +71,10 @@ describe('the morning read', () => {
     expect(table(html).join('\n')).not.toMatch(/Fri|Dec/);
   });
 
-  it('says why a company moved, or that no news was found', () => {
+  it('introduces a headline as in the news, never as why the share moved, or says that none was found', () => {
     const words = visibleText(html);
-    expect(words).toContain('Pennyworth Labs +14.2%: Pennyworth Labs wins approval');
-    expect(words).toContain('Orrin Devices +6.1%: Orrin Devices to buy a sensor business');
+    expect(words).toContain('Pennyworth Labs +14.2% · In the news: Pennyworth Labs wins approval');
+    expect(words).toContain('Orrin Devices +6.1% · In the news: Orrin Devices to buy a sensor business');
     const all = read(MON, { ...monday(), headlines: [] })!;
     expect(visibleText(all.html)).toContain('Orrin Devices +6.1%: no news found');
     // A news source that did not answer is not the same as no news.
@@ -88,7 +88,7 @@ describe('the morning read', () => {
     expect(own).toContain('Brightwater Cloud reports on Wed, 23 Dec');
   });
 
-  it('says a thing once: a story that explains a move is not repeated under New today', () => {
+  it('says a thing once: a story beside a move is not repeated under New today', () => {
     expect(html.match(/news\.example\.test\/orrin/g)).toHaveLength(1);
     expect(html.match(/news\.example\.test\/kestrel/g)).toHaveLength(1);
   });
@@ -107,15 +107,28 @@ describe('the morning read', () => {
     expect(shared.match(/news\.example\.test\/penny/g)).toHaveLength(1);
     // Large caps gets its first line before Small caps gets its second, so the story sits under the later one.
     expect(visibleText(shared)).toContain('Pennyworth Labs +14.2%: news below');
-    expect(visibleText(shared)).toContain('Orrin Devices +6.1%: Pennyworth Labs wins approval');
+    expect(visibleText(shared)).toContain('Orrin Devices +6.1% · In the news: Pennyworth Labs wins approval');
   });
 
-  it('says which departments the contracts cover, and what is new in the top five themes', () => {
+  it('says which departments the contracts cover, and prints each theme with its average', () => {
     const words = visibleText(html);
     expect(words).toContain('US$148M to Harrow Grid Services, Department of Energy, Thu, 17 Dec: Grid control software');
     expect(words).toContain('Defense is left out: its contracts appear about 90 days late.');
     // An average pulled up by a few names says that most of them fell.
     expect(words).toContain('Up most over five sessions: Robotics +5.2% (was 8th a week ago, 3 of 5 fell), Semiconductors +3.9%');
+  });
+
+  it('says the themes fell least when none rose, and names at most three together', () => {
+    const themeRanks = monday().themeRanks!.map((t, i) => ({ ...t, avg5d: [-0.4, -1.2, -2.9, -7.4][i]!, rankWeekAgo: 9 }));
+    const words = visibleText(read(MON, { ...monday(), smallCaps: null, largeCaps: null, govContracts: null, themeRanks })!.html);
+    expect(words).toContain('Fell least over five sessions: Robotics -0.4%, Semiconductors -1.2%, Uranium -2.9%\nDown most: Software -7.4%');
+    expect(words).not.toMatch(/Up most|a week ago|top five/);
+  });
+
+  it('names the day of the US figures when it is not the day the read is dated by', () => {
+    const themes = (themesTo: string) => /over five sessions[^:]*/.exec(visibleText(read(MON, { ...monday(), themesTo })!.html))![0];
+    expect(themes('2026-12-18')).toBe('over five sessions');
+    expect(themes('2026-12-17')).toBe('over five sessions (US shares to Thursday)');
   });
 
   it('leaves a section out when its data could not be read, and keeps the rest', () => {

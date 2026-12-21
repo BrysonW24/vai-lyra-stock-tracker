@@ -1,7 +1,8 @@
-/** Why a company moved: something Lyra holds, dated. Never written by a model. */
-export interface MoveReason {
-  kind: 'headline' | 'results' | 'award' | 'listing' | 'filing';
-  /** The headline or a plain fact, at most 140 characters, not HTML-escaped. */
+import type { WorldSnapshot } from '@/lib/world/compute';
+
+/** A headline that names a company which moved. It is not said to be why it moved. Never written by a model. */
+export interface MoveNews {
+  /** As published, not HTML-escaped. */
   text: string;
   source: string;
   url: string | null;
@@ -17,9 +18,11 @@ export interface CapMove {
   changePct: number;
   /** The session the move belongs to, YYYY-MM-DD in the exchange's own time zone. */
   session: string;
-  /** The newest reason on file, or null: the read then says "no news found". */
-  reason: MoveReason | null;
-  /** False when no news source answered, so a missing reason is not "no news found". */
+  /** The session is still open, so the figure is still moving. */
+  trading?: boolean;
+  /** The newest headline on file, or null: the read then says "no news found". */
+  news: MoveNews | null;
+  /** False when no news source answered, so a missing headline is not "no news found". */
   newsRead?: boolean;
 }
 
@@ -65,4 +68,12 @@ export interface PulseInputs {
   largeCaps?: CapMove[] | null;
   govContracts?: GovContracts | null;
   themeRanks?: ThemeRank[] | null;
+  /** The last US session those ranks were worked from, YYYY-MM-DD. Other markets can be a day ahead of it. */
+  themesTo?: string | null;
 }
+
+/** The newest session of the US shares on the board, which the themes' figures run to. */
+export const usSession = (world: WorldSnapshot | null | undefined): string | null =>
+  (world?.moves ?? []).filter((m) => m.region === 'us' && m.kind === 'stock').map((m) => m.session).sort().at(-1) ??
+  world?.moves.find((m) => m.symbol === '^GSPC')?.session ??
+  null;

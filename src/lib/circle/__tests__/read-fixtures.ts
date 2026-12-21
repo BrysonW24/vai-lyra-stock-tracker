@@ -104,12 +104,12 @@ export function monday(): Inputs {
     ipos: [{ symbol: 'QRYL', company_name: 'Quarry Labs', ipo_date: '2026-12-18', exchange: 'NYSE', status: 'priced', offer_price: '18' }],
     reports: [],
     smallCaps: [
-      { symbol: 'PNNY', name: 'Pennyworth Labs', changePct: 14.2, session: '2026-12-18', reason: { kind: 'headline', text: 'Pennyworth Labs wins approval for its home blood test', source: 'Example Wire', url: 'https://news.example.test/penny', at: '2026-12-20T14:00:00Z' } },
-      { symbol: 'TLWS', name: 'Tallow Systems', changePct: -11.6, session: '2026-12-18', reason: null },
+      { symbol: 'PNNY', name: 'Pennyworth Labs', changePct: 14.2, session: '2026-12-18', news: { text: 'Pennyworth Labs wins approval for its home blood test', source: 'Example Wire', url: 'https://news.example.test/penny', at: '2026-12-20T14:00:00Z' } },
+      { symbol: 'TLWS', name: 'Tallow Systems', changePct: -11.6, session: '2026-12-18', news: null },
     ],
     largeCaps: [
-      { symbol: 'ORDV', name: 'Orrin Devices', changePct: 6.1, session: '2026-12-18', reason: null },
-      { symbol: 'LMNA', name: 'Lumen Arc', changePct: -4.4, session: '2026-12-18', reason: null },
+      { symbol: 'ORDV', name: 'Orrin Devices', changePct: 6.1, session: '2026-12-18', news: null },
+      { symbol: 'LMNA', name: 'Lumen Arc', changePct: -4.4, session: '2026-12-18', news: null },
     ],
     govContracts: {
       covers: 'Defense is left out: its contracts appear about 90 days late.',

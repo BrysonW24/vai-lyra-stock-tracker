@@ -30,10 +30,10 @@ describe('the market part of the Full read', () => {
     expect(byId(market({ headlines }), 'new')).toBeUndefined();
   });
 
-  it('says why a company moved, or that no news was found, or that the news was not read', () => {
+  it('shows a headline as in the news, or that none was found, or that the news was not read', () => {
     const [helped, none] = monday().smallCaps!;
     const rows = said(byId(market({ smallCaps: [helped!, none!, { ...none!, symbol: 'QLMM', newsRead: false }] }), 'small-caps'));
-    expect(rows.find((r) => r.startsWith('PNNY'))).toContain('wins approval for its home blood test (Example Wire)');
+    expect(rows.find((r) => r.startsWith('PNNY'))).toContain('In the news: Pennyworth Labs wins approval for its home blood test (Example Wire)');
     expect(rows.find((r) => r.startsWith('TLWS'))).toContain('No news found');
     expect(rows.find((r) => r.startsWith('QLMM'))).toContain('News could not be read');
   });
@@ -60,6 +60,14 @@ describe('the market part of the Full read', () => {
     const section = byId(market({ funds }), 'filings')!;
     expect(said(section)).toEqual(['Coatue Management added to TSM | At 30 Sep · 7.9% of its reported shares']);
     expect(section.foot![0]).toContain('may have changed them since');
+  });
+
+  it('prints each theme with its average, and the day its US figures are from', () => {
+    const themes = (more: Partial<MarketInputs>) => byId(market(more), 'themes')!;
+    expect(said(themes({ themesTo: '2026-12-17' }))[0]).toBe('Robotics +5.2% | 3 of 5 fell · 8th a week ago');
+    expect(themes({ themesTo: '2026-12-17' }).foot).toEqual([expect.stringMatching(/^US figures are from Thu,? 17 Dec\.$/)]);
+    // With no ranks the board has the figures, so the day is the board's.
+    expect(themes({ themeRanks: null }).foot).toEqual([expect.stringMatching(/^US figures are from Fri,? 18 Dec\.$/)]);
   });
 
   it('has no empty section on a day with nothing on file', () => {
