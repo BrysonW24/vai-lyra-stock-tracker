@@ -1,0 +1,8 @@
+{
+  "title": "A daily limit on public feedback posts",
+  "highlights": [
+    "Lyra posts at most 60 pieces of feedback to GitHub a day, from everyone together, so no one can flood the page.",
+    "At the limit your words stay in the box and Lyra says to try again tomorrow."
+  ],
+  "bump": "patch"
+}

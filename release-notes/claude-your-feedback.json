@@ -3,6 +3,6 @@
   "highlights": [
     "When you post feedback to GitHub, Lyra now keeps its number and link: on your account if you are signed in, otherwise on this device.",
     "The page that lists them, with what is open and what is closed, comes next.",
-    "Public posts now have one daily limit for everyone together, so no one can flood the page."
+    "Guests together can post 40 of the 60 public posts a day, so a guest can never stop someone with an account."
   ]
 }

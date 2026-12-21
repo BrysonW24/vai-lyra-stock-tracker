@@ -16,8 +16,9 @@ import { clientIp } from '@/lib/api/ai-guard';
  * anything is sent. POST files that issue only when the request says they saw it (`agreedPublic`).
  *
  * A guest may file: Solo has no sign-in at all, so asking for an account would lose every report from it.
- * What nobody can do is fill a public page. Everyone on both sites shares one daily ceiling, and guests may
- * use only part of it, so changing address buys a guest nothing and never stops a signed-in reader.
+ * But anyone on the internet can say they saw the notice and change address, and every issue goes up from the
+ * account that runs Lyra. So everyone on both sites shares one daily ceiling, and guests may use only part of
+ * it: changing address buys a guest nothing and never stops a signed-in reader.
  */
 
 export const dynamic = 'force-dynamic';

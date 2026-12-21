@@ -123,3 +123,27 @@ describe('POST /api/feedback', () => {
     expect(github).not.toHaveBeenCalled();
   });
 });
+
+describe('guests together', () => {
+  const from = (n: number) => ({ 'Content-Type': 'application/json', 'x-forwarded-for': `10.1.${Math.floor(n / 200)}.${n % 200}` });
+
+  it('open forty public issues a day and no more, whatever address they come from', async () => {
+    switchOn();
+    for (let n = 1; n <= 40; n += 1) expect((await post({ message: `idea ${n}`, agreedPublic: true }, from(n))).status).toBe(200);
+    expect(github).toHaveBeenCalledTimes(40);
+    expect(await post({ message: 'one more', agreedPublic: true }, from(41))).toEqual({
+      status: 429,
+      body: { ok: false, error: 'Lyra has posted as many as it can today, so please try again tomorrow.' },
+    });
+    expect(github).toHaveBeenCalledTimes(40);
+    // What is not posted publicly is not counted, and still arrives.
+    expect((await post({ message: 'Rated 5 stars' }, from(62))).status).toBe(200);
+    expect(github).toHaveBeenCalledTimes(40);
+  });
+
+  it('counts nothing while issues are off', async () => {
+    for (let n = 1; n <= 41; n += 1) await post({ message: `note ${n}`, agreedPublic: true }, from(n));
+    switchOn();
+    expect((await post({ message: 'the first public one', agreedPublic: true }, from(70))).status).toBe(200);
+  });
+});

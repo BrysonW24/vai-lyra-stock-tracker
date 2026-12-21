@@ -135,11 +135,16 @@ describe('after posting', () => {
     expect(deviceRaised()).toEqual([]);
   });
 
-  it('at the limit says which limit', async () => {
-    reply = async () => ({ status: 429, body: { ok: false, error: 'Daily feedback limit reached - thank you, please try again tomorrow.' } });
+  it.each([
+    'Daily feedback limit reached - thank you, please try again tomorrow.',
+    'Lyra has posted as many as it can today, so please try again tomorrow.',
+  ])('at the limit says which limit, and keeps the words: %s', async (error) => {
+    reply = async () => ({ status: 429, body: { ok: false, error } });
     await review();
     press('Post on GitHub');
-    expect(await screen.findByText(/Daily feedback limit reached/)).toBeTruthy();
+    expect(await screen.findByText(new RegExp(error.slice(0, 30)))).toBeTruthy();
+    press('Change it');
+    expect(box().value).toBe('The radar chart is blank');
   });
 
   it('sends the reader to look first when the connection dropped', async () => {
