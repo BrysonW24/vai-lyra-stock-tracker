@@ -4,7 +4,10 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SmartMoneyCard } from '@/components/SmartMoneyCard';
-import { SMART_MONEY } from '@/lib/smart-money';
+import { SMART_MONEY as ALL_ROWS, isExampleRow } from '@/lib/smart-money';
+
+// The card's sample mode shows the unchecked rows only: a checked row is not an example.
+const SMART_MONEY = ALL_ROWS.filter(isExampleRow);
 
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,

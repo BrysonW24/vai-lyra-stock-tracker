@@ -35,16 +35,18 @@ Lyra helps you check whether selling has eased, momentum has shifted and trading
 
 ## Inside the running apps
 
+**Why did Microsoft score 95?** In this scan, MSFT earned full points on four of five measures. Its long-term trend earned 10 out of 15.
+
 <p align="center">
-  <a href="docs/screens/solo-radar.png"><img src="docs/screens/solo-radar.png" width="318" alt="Solo Signal Radar showing the daily price source, filters and ranked list"></a>
-  <a href="docs/screens/lyra-ticker.png"><img src="docs/screens/lyra-ticker.png" width="318" alt="Nvidia in the read-only demo with the price, daily change, score and time of the price"></a>
+  <a href="docs/screens/solo-radar.png"><img src="docs/screens/solo-radar.png" width="318" alt="Today’s scan in Solo with Microsoft at 95 and Adobe at 85, plus filters for strong and forming setups"></a>
+  <a href="docs/screens/lyra-msft.png"><img src="docs/screens/lyra-msft.png" width="318" alt="Microsoft in the Lyra demo with a one-month price chart, a daily gain of 2.9% and a recovery score of 95"></a>
 </p>
 
-*Solo’s Signal Radar and a ticker in Lyra’s read-only demo. Captured on 14 December 2026 at 390px wide, both on v0.310.0. Prices and scores are snapshots.*
+*Solo and Lyra on 21 December 2026 · v0.635.0 · 390 × 844. Prices and scores are snapshots.*
 
-To try it, choose **Look around first** in Solo or **Try the read-only demo** in Lyra. Open **Explore**, find **Signal Radar** and tap a company. Check the date beside the price before comparing it with an alert. The page can use daily prices while the alert used an intraday scan.
+Choose **Look around first** on either site. Finish or skip the quick tour, then open **Explore → Discover → Today’s scan**. Tap a **score** to see how the points add up, or tap a **ticker** to open its chart.
 
-[See both welcome screens and compare the two scans](docs/screens/README.md#running-apps)
+[See how Microsoft scored 95](docs/screens/README.md#where-the-points-came-from) · [Walk through both apps](docs/screens/README.md#running-apps)
 
 ## Telegram updates
 
@@ -67,7 +69,7 @@ These previews use Lyra’s Telegram templates with sample figures.
 
 ## Design preview
 
-*The following mockups use sample data and show the proposed mobile interface. Tap a screen to enlarge it.*
+*These design mockups use sample data. For the current interface, see [the running apps](#inside-the-running-apps). Tap any image to enlarge it.*
 
 <p align="center">
   <a href="docs/screens/radar.png"><img src="docs/screens/radar.png" width="318" alt="Signal Radar ranks sample stocks by score, with filters for your watchlist and holdings"></a>
@@ -150,7 +152,7 @@ A research queue with supporting evidence and gaps. The models do not issue trad
 </picture>
 </p>
 
-As of **14 December 2026**, work is underway on the phone layouts for Radar and portfolios. Next come checks on figures and alerts across both sites, followed by wider model testing. Those steps have no fixed release dates.
+The December redesign is visible in [the running apps](#inside-the-running-apps). The release history tracks changes since this roadmap was drawn.
 
 [Open the 16:9 slide (PDF)](docs/screens/lyra-roadmap.pdf) · [Phone version](docs/screens/roadmap-mobile.png) · [Release history](CHANGELOG.md)
 
@@ -166,7 +168,7 @@ npm run dev -- -p 3042
 ```
 
 1. Wait for **Ready**. Open [localhost:3042](http://localhost:3042) and choose **Look around first**.
-2. Open [Signal Radar](http://localhost:3042/radar). Tap a ticker and look for a score out of 100.
+2. Open [Today’s scan](http://localhost:3042/radar). Tap a ticker and look for a score out of 100.
 3. Open [the health check](http://localhost:3042/api/health). In a fresh checkout you should see `"ok":true` and `"mode":"demo"`. Run `npm run doctor` in a second terminal if the mode differs.
 
 Use **Control-C** to stop the server. The [illustrated setup guide](docs/walkthroughs/README.md) shows the first screens. See [Architecture](#architecture) for the path from market data to your phone.
@@ -294,6 +296,12 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.690.0  2026-12-21  See exactly what your feedback posts, and get its link
+0.689.1  2026-12-21  A daily limit on public feedback posts
+0.689.0  2026-12-21  A name on Today's scan opens on its own page
+0.688.0  2026-12-21  An opened SPAC unit says what it is
+0.687.0  2026-12-21  Prices say when and where they are from in more places
+0.686.2  2026-12-21  Follow a stock from the scan to its chart
 0.686.1  2026-12-21  Groundwork: trimming old signal notes
 0.686.0  2026-12-21  Ask Lyra and the Several signals chip count real backing only
 0.685.0  2026-12-21  Watchlist: Solo says what is true, and an empty list steps aside while you add
@@ -1237,7 +1245,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(942 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(948 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

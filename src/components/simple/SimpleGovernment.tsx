@@ -69,7 +69,7 @@ export function SimpleGovernment({
   backed,
   leaders,
 }: {
-  /** Small companies with a government body named in a dated event of the written research. */
+  /** Small companies with a government backer on record (`governmentBackedCount`). */
   backed: number;
   /** The themes with the highest research score: one, or more when they tie. */
   leaders: readonly string[];

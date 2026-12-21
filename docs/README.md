@@ -1,17 +1,17 @@
 # Lyra documentation
 
-> **Purpose** Guide to Lyra's setup, architecture and operations | **Audience** Readers and contributors | **Status** Active | **Owner** Bryson Walter | **Last updated** 2026-12-14
+> **Purpose** Guide to Lyra's setup, architecture and operations | **Audience** Readers and contributors | **Status** Active | **Owner** Bryson Walter | **Last updated** 2026-12-21
 
 [Open Lyra](https://lyra.vivacityai.com.au) · [Try Solo](https://solo.lyra.vivacityai.com.au) · [Screen gallery](screens/README.md) · [Setup guide](walkthroughs/README.md)
 
 ## Start with a phone
 
 <p align="center">
-  <a href="screens/solo-radar.png"><img src="screens/solo-radar.png" width="318" alt="Signal Radar in the running Solo app"></a>
-  <a href="screens/lyra-ticker.png"><img src="screens/lyra-ticker.png" width="318" alt="Price and score in the Lyra read-only demo"></a>
+  <a href="screens/solo-radar.png"><img src="screens/solo-radar.png" width="318" alt="Today’s scan in Solo with Microsoft at 95 and Adobe at 85, plus filters for strong and forming setups"></a>
+  <a href="screens/lyra-msft.png"><img src="screens/lyra-msft.png" width="318" alt="Microsoft in the Lyra demo with a one-month price chart, a daily gain of 2.9% and a recovery score of 95"></a>
 </p>
 
-These are the running Solo and Lyra apps on 14 December 2026. [Follow the first scan](walkthroughs/README.md#find-the-reason-for-a-score) or [start a local copy](walkthroughs/02-run-it-yourself.md). The [gallery](screens/README.md#design-previews) also shows the proposed interface with sample data.
+Solo’s ranked scan and Microsoft’s chart in the Lyra demo, captured on 21 December 2026. [Follow the first scan](walkthroughs/README.md#find-the-reason-for-a-score), [browse the running apps](screens/README.md#running-apps) or [start a local copy](walkthroughs/02-run-it-yourself.md).
 
 ## Choose a technical guide
 

@@ -63,7 +63,7 @@ function Flags({ actions }: { actions: PortfolioAction[] }) {
   const { shown, folded } = goalFlags(actions);
   if (shown.length === 0 && folded.length === 0) return null;
   return (
-    <div className="border-t border-line pt-2">
+    <div className="mt-2 border-t border-line pt-2">
       <p className={kitLabelClass}>Flagged on your book</p>
       <ul>
         {shown.map((flag) => (

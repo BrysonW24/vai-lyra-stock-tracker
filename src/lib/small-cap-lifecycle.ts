@@ -27,7 +27,7 @@ import {
   type CapitalEvent,
 } from '@/lib/world-radar';
 import { GOV_AWARDS, GOV_AWARDS_SAMPLE } from '@/lib/gov-awards';
-import { SMART_MONEY, SMART_MONEY_IS_SAMPLE } from '@/lib/smart-money';
+import { SMART_MONEY, isExampleRow } from '@/lib/smart-money';
 
 const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 
@@ -67,6 +67,10 @@ export interface BackingSource {
    * the written research and on stored filings. A screen must never show one as disclosed backing.
    */
   example?: true;
+  /** Where a checked row was read, whose page it is, and the day it was checked. */
+  url?: string;
+  sourceName?: string;
+  checkedOn?: string;
 }
 
 export interface BackingProfile {
@@ -147,12 +151,12 @@ const GOVERNMENT_ACTORS =
   /\bnasa\b|department of defense|\bdod\b|department of energy|\bdoe\b|\bdarpa\b|space development agency|space force|\bus army\b|\bus navy\b|air force|department of commerce|\bchips\b|\barpa\b|national reconnaissance|\bnro\b|arena|austender|grantconnect|government|ministry|defence/i;
 
 /**
- * How many small companies have a government body named in a dated event of the written research. The
- * example award and smart-money rows that `backingFor` also reads are not counted: they are samples.
+ * How many small companies have a government backer: one named in a dated event of the written research, or
+ * in a row checked against its source. The same rule as each company's own page (`backingFor`), so an
+ * example row is never counted.
  */
 export function governmentBackedCount(events: CapitalEvent[] = CAPITAL_EVENTS): number {
-  const named = new Set(events.filter((event) => event.symbol && GOVERNMENT_ACTORS.test(event.actor)).map((event) => event.symbol!.toUpperCase()));
-  return getSmallCapCompanies().filter((company) => named.has(company.symbol.toUpperCase())).length;
+  return getSmallCapCompanies().filter((company) => backingFor(company.symbol, events).government).length;
 }
 
 /**
@@ -166,20 +170,17 @@ export function governmentBackedCount(events: CapitalEvent[] = CAPITAL_EVENTS): 
  * Capital events with a government actor connect here as GOVERNMENT backing - the single most
  * important "early + backed" signal the flagship exists to surface.
  */
-// The mark goes when the live feed replaces the example rows and its flag is turned off.
+// The mark goes when the live feed replaces the example rows and its flag is turned off. A smart-money row
+// that has been checked against its source carries no mark.
 const AWARD_EXAMPLE: Pick<BackingSource, 'example'> = GOV_AWARDS_SAMPLE ? { example: true } : {};
-const SMART_MONEY_EXAMPLE: Pick<BackingSource, 'example'> = SMART_MONEY_IS_SAMPLE ? { example: true } : {};
 
 /** Which rows count as backing. */
 export interface BackingOptions {
-  /**
-   * Count the example award and smart-money rows. On unless turned off, so every score, stage and order a
-   * page shows stays as it is. Off for a reader that must never state an example as fact.
-   */
+  /** Count the example award and smart-money rows. Off unless turned on: an example is not backing. */
   examples?: boolean;
 }
 
-/** Real backing only: the written research and stored filings, never an example row. Ask Lyra's small company list and the Several signals chip read this. */
+/** Real backing only, the default, said out loud: the research, stored filings and checked rows. */
 export const REAL_BACKING_ONLY: BackingOptions = { examples: false };
 
 export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVENTS, fundMoves: StoredFundMove[] = [], options: BackingOptions = {}): BackingProfile {
@@ -194,12 +195,10 @@ export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVEN
 
   for (const sm of SMART_MONEY) {
     if (sm.ticker.toUpperCase() !== sym) continue;
-    if (sm.backer === 'government') {
-      sources.push({ kind: 'government', name: sm.backerName, detail: sm.catalyst, date: sm.date, ...SMART_MONEY_EXAMPLE });
-    } else {
-      // 'big-tech' | 'big-ai'
-      sources.push({ kind: 'big-tech', name: sm.backerName, detail: sm.catalyst, date: sm.date, ...SMART_MONEY_EXAMPLE });
-    }
+    // 'big-tech' | 'big-ai' both count as big tech.
+    const kind = sm.backer === 'government' ? 'government' : 'big-tech';
+    const mark = isExampleRow(sm) ? { example: true as const } : { url: sm.url, sourceName: sm.source, checkedOn: sm.checkedOn };
+    sources.push({ kind, name: sm.backerName, detail: sm.catalyst, date: sm.date, ...mark });
   }
 
   for (const ev of events) {
@@ -230,8 +229,8 @@ export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVEN
     });
   }
 
-  // An example row counts unless the reader asked for real backing only.
-  const counted = options.examples === false ? sources.filter((s) => !s.example) : sources;
+  // An example row counts only when a reader asks for examples.
+  const counted = options.examples === true ? sources : sources.filter((s) => !s.example);
   const government = counted.some((s) => s.kind === 'government');
   const bigTech = counted.some((s) => s.kind === 'big-tech');
   const smartMoney = counted.some((s) => s.kind === 'smart-money');

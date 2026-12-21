@@ -57,7 +57,7 @@ export function HomeFootLink({ data }: { data?: DashboardData }) {
 
 export interface SimpleHomeProps {
   data: DashboardData;
-  /** Small companies with a government body named in the written research (`governmentBackedCount`). */
+  /** Small companies with a government backer on record (`governmentBackedCount`). */
   governmentBacked: number;
   /** The themes with the highest research score (`leadingThemes`). */
   leadingThemes: string[];

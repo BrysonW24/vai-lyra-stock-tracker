@@ -15,14 +15,15 @@ afterEach(() => {
 
 describe('feedback sheet', () => {
   it('has no trading bot box and sends only the words written', async () => {
-    const fetchSpy = vi.fn(async (_url: string, _init: RequestInit) => ({ ok: true, json: async () => ({ ok: true, filed: true }) }));
+    const fetchSpy = vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, json: async () => ({ ok: true, filed: true }) }));
     vi.stubGlobal('fetch', fetchSpy);
     render(<FeedbackWidget open onClose={() => {}} />);
     expect(screen.queryByText(/trading bot/i)).toBeNull();
     expect(document.querySelector('input[type="checkbox"]')).toBeNull();
     fireEvent.change(document.querySelector('textarea') as HTMLTextAreaElement, { target: { value: 'a bug' } });
     fireEvent.click(screen.getByText('Send feedback', { selector: 'button' }));
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
-    expect(JSON.parse(String(fetchSpy.mock.calls[0][1].body)).message).toBe('a bug');
+    const posts = () => fetchSpy.mock.calls.filter(([, init]) => init?.method === 'POST');
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(String(posts()[0][1]?.body)).message).toBe('a bug');
   });
 });

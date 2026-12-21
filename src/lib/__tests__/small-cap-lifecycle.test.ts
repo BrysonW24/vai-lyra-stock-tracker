@@ -13,6 +13,8 @@ import {
   REAL_BACKING_ONLY,
   type LifecycleStage,
 } from '@/lib/small-cap-lifecycle';
+import { BACKING_CHECKS } from '@/lib/backing-checks';
+import { SMART_MONEY, isExampleRow } from '@/lib/smart-money';
 import { getCapitalEvents, getSmallCapCompanies, type CapitalEvent, type ThemeCompany } from '@/lib/world-radar';
 import { buildEmergenceGrounding } from '@/lib/ai/chat-context';
 
@@ -128,14 +130,18 @@ describe('buildLifecycleCandidates + shortlist', () => {
     expect(target?.emergence.momentum).toBe(95);
   });
 
-  it('EVERY small cap connects to at least one backing source (no dangling signal)', () => {
-    // The flagship's whole premise (find them early AND backed) breaks if a name has no backing
-    // data. This pins the founder's "no data gaps" mandate - a new small cap without connected
-    // government / big-tech / smart-money backing fails here until its backing is wired in.
-    const unbacked = buildLifecycleCandidates({})
-      .filter((c) => c.backing.strength === 0)
+  it('every small cap has a checked backer on record, or a dated entry saying none was found', () => {
+    // The mandate in its honest form: no silent gap, and never an invented row. A new small cap fails here
+    // until it has a backer someone checked, or a dated note of the search in backing-checks.ts.
+    const silent = buildLifecycleCandidates({})
+      .filter((c) => c.backing.strength === 0 && !BACKING_CHECKS[c.symbol])
       .map((c) => c.symbol);
-    expect(unbacked, `unbacked small caps: ${unbacked.join(', ')}`).toEqual([]);
+    expect(silent, `no backer and no dated search: ${silent.join(', ')}`).toEqual([]);
+    for (const [symbol, check] of Object.entries(BACKING_CHECKS)) {
+      expect(backingFor(symbol).strength, `${symbol} has a backer, so it needs no none-found entry`).toBe(0);
+      expect(check.checkedOn, symbol).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      for (const note of check.notes) expect(`${note.date} ${note.url}`, symbol).toMatch(/^\d{4}-\d{2}-\d{2} https:/);
+    }
   });
 });
 
@@ -186,79 +192,60 @@ describe('AI grounding (flagship signals are first-class to the AI)', () => {
 });
 
 describe('governmentBackedCount', () => {
-  const [first, second] = getSmallCapCompanies();
+  const small = getSmallCapCompanies().map((company) => company.symbol);
   const event = (symbol: string, actor: string) => ({ ...getCapitalEvents()[0], symbol, actor }) as CapitalEvent;
+  // Backed by a row checked against its source, with no written research read.
+  const checked = small.filter((symbol) => SMART_MONEY.some((row) => row.ticker === symbol && row.backer === 'government' && !isExampleRow(row)));
+  const [first, second] = small.filter((symbol) => !SMART_MONEY.some((row) => row.ticker === symbol));
 
-  it('counts a small company once, only when a government body is named in a dated event', () => {
-    expect(governmentBackedCount([event(first.symbol, 'NASA'), event(first.symbol, 'US Army'), event(second.symbol, 'Microsoft')])).toBe(1);
-    expect(governmentBackedCount([event('NOTSMALL', 'NASA')])).toBe(0);
-    expect(governmentBackedCount([])).toBe(0);
+  it('counts a small company once, only when a government body backs it', () => {
+    const before = governmentBackedCount([]);
+    expect(governmentBackedCount([event(first, 'NASA'), event(first, 'US Army'), event(second, 'Microsoft')])).toBe(before + 1);
+    expect(governmentBackedCount([event('NOTSMALL', 'NASA')])).toBe(before);
   });
 
-  it('leaves out names backed only by the example award and smart-money rows', () => {
-    const withExamples = getSmallCapCompanies().filter((company) => backingFor(company.symbol).government).length;
-    const counted = governmentBackedCount();
-    expect(counted).toBeGreaterThan(0);
-    expect(counted).toBeLessThan(withExamples);
+  it('with no written research, counts the rows checked against a source and nothing else', () => {
+    expect(checked.length).toBeGreaterThan(0);
+    expect(governmentBackedCount([])).toBe(checked.length);
+  });
+
+  it('is the names whose own page lists a government backer', () => {
+    expect(governmentBackedCount()).toBe(small.filter((symbol) => backingFor(symbol).sources.some((source) => source.kind === 'government')).length);
   });
 });
 
-describe('real backing only (the example rows left out)', () => {
-  const small = getSmallCapCompanies().map((c) => c.symbol);
-  // The names whose every listed backer is an example row.
-  const exampleOnly = small.filter((symbol) => {
-    const { sources } = backingFor(symbol);
-    return sources.length > 0 && sources.every((s) => s.example);
+describe('example rows are not backing', () => {
+  it('counts none of them unless a reader asks', () => {
+    expect(buildLifecycleCandidates({})).toEqual(buildLifecycleCandidates({}, [], REAL_BACKING_ONLY));
+    for (const { symbol } of getSmallCapCompanies()) expect(backingFor(symbol).sources.filter((s) => s.example), symbol).toEqual([]);
+    // IonQ's only row has not been checked against a source.
+    expect(backingFor('IONQ').sources.filter((s) => s.example)).toEqual([]);
+    expect(backingFor('IONQ', undefined, [], { examples: true }).sources.some((s) => s.example)).toBe(true);
   });
 
-  it('counts the example rows unless told otherwise, so nothing a page scores has moved', () => {
-    expect(exampleOnly.length).toBeGreaterThan(0);
-    for (const symbol of exampleOnly) expect(backingFor(symbol).strength, symbol).toBeGreaterThan(0);
-    expect(buildLifecycleCandidates({}, [], { examples: true })).toEqual(buildLifecycleCandidates({}));
-    expect(buildEmergenceShortlist({}, 8, [], {})).toEqual(buildEmergenceShortlist({}, 8));
-  });
-
-  it('gives a name backed only by an example no backing at all', () => {
-    for (const symbol of exampleOnly) {
-      const real = backingFor(symbol, undefined, [], REAL_BACKING_ONLY);
-      expect(real, symbol).toMatchObject({ government: false, bigTech: false, smartMoney: false, strength: 0, sources: [] });
+  it('every checked row has a link and a check date, and counts for its company', () => {
+    const checked = SMART_MONEY.filter((row) => !isExampleRow(row));
+    expect(checked.map((row) => row.ticker).sort()).toEqual(['BKSY', 'LUNR', 'NB', 'ONDS', 'RGTI']);
+    for (const row of checked) {
+      expect(row.url, row.ticker).toMatch(/^https:/);
+      expect(row.checkedOn, row.ticker).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(backingFor(row.ticker).sources).toContainEqual({ kind: 'government', name: row.backerName, detail: row.catalyst, date: row.date, url: row.url, sourceName: row.source, checkedOn: row.checkedOn });
     }
   });
 
-  it('never lists or counts an example row, and keeps every kind the research itself names', () => {
-    for (const symbol of small) {
-      const all = backingFor(symbol);
-      const real = backingFor(symbol, undefined, [], REAL_BACKING_ONLY);
-      expect(real.sources.filter((s) => s.example), symbol).toEqual([]);
-      expect(real.strength, symbol).toBeLessThanOrEqual(all.strength);
-      if (real.government) expect(all.government, symbol).toBe(true);
-      if (real.bigTech) expect(all.bigTech, symbol).toBe(true);
-      if (all.sources.some((s) => !s.example && s.kind === 'government')) expect(real.government, symbol).toBe(true);
-      if (all.sources.some((s) => !s.example && s.kind === 'big-tech')) expect(real.bigTech, symbol).toBe(true);
-    }
+  it('counts a customer or partner as nothing, and stages Serve Robotics Concept', () => {
+    for (const symbol of ['APLD', 'HSAI']) expect(backingFor(symbol), symbol).toMatchObject({ strength: 0, sources: [] });
+    expect(buildLifecycleCandidates({}).find((c) => c.symbol === 'SERV')?.stage).toBe('concept');
   });
 
-  it('stages a name Funded only on real money, and moves no other stage', () => {
-    const before = new Map(buildLifecycleCandidates({}).map((c) => [c.symbol, c]));
-    const moved = buildLifecycleCandidates({}, [], REAL_BACKING_ONLY).filter((c) => c.stage !== before.get(c.symbol)?.stage);
-    expect(moved.length).toBeGreaterThan(0);
-    for (const c of moved) {
-      expect(before.get(c.symbol)?.stage, c.symbol).toBe('funded');
-      expect(c.stage, c.symbol).toBe('concept');
-      expect(c.backing.government || c.backing.bigTech, c.symbol).toBe(false);
-    }
-  });
-
-  it("builds Ask Lyra's small company list from real backing only", () => {
-    const block = buildEmergenceGrounding({});
-    const real = new Map(buildLifecycleCandidates({}, [], REAL_BACKING_ONLY).map((c) => [c.symbol, c]));
-    const lines = block.split('\n').filter((line) => line.startsWith('- '));
+  it("builds Ask Lyra's small company list from backed names only", () => {
+    const candidates = new Map(buildLifecycleCandidates({}).map((c) => [c.symbol, c]));
+    const lines = buildEmergenceGrounding({}).split('\n').filter((line) => line.startsWith('- '));
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) {
-      const c = real.get(line.slice(2).split(' ')[0] ?? '');
+      const c = candidates.get(line.slice(2).split(' ')[0] ?? '');
       expect(c, line).toBeDefined();
       if (!c) continue;
-      // What the line says backs the name, up to the next clause.
       const backers = /backed by ([^;]*)/.exec(line)?.[1] ?? '';
       expect(backers.includes('government'), line).toBe(c.backing.government);
       expect(backers.includes('big-tech'), line).toBe(c.backing.bigTech);
@@ -266,7 +253,5 @@ describe('real backing only (the example rows left out)', () => {
       expect(line).toContain(`emergence ${c.emergence.total}/100`);
       expect(c.backing.strength, line).toBeGreaterThan(0);
     }
-    // A name backed only by an example is not on a list headed "early + backed".
-    for (const symbol of exampleOnly) expect(block).not.toContain(`- ${symbol} (`);
   });
 });
