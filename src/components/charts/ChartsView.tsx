@@ -194,7 +194,7 @@ export function ChartsView({ data, economy }: { data: DashboardData; economy?: E
               </div>
             )}
             <div>
-              <p className={`mb-[8px] ${kitLabelClass}`}>Composition</p>
+              <span className={`mb-[8px] block ${kitLabelClass}`}>Composition</span>
               <PortfolioDonut slices={donutSlices} />
             </div>
           </section>

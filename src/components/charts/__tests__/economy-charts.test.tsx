@@ -26,7 +26,7 @@ describe('the Economy tab on Production and Solo', () => {
     const card = screen.getByRole('region', { name: 'Growth over the year' });
     expect(card.textContent).toContain('+1.9%');
     // The number is a year's growth and the stored series is each quarter's: a reader must not take one for the other.
-    expect(card.textContent).toContain('September quarter 2026 \u00b7 line is each quarter\u2019s growth');
+    expect(card.textContent).toContain('September quarter 2026 \u00b7 line is quarterly growth');
     expect(within(card).getByRole('link').getAttribute('href')).toBe('/economy/gdp');
     expect(document.body.textContent).not.toMatch(/example|sample|illustrative/i);
     expect(document.body.textContent).toContain('Figures: ABS and RBA');

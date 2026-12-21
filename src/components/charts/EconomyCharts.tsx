@@ -54,7 +54,7 @@ function LeadChart({ indicator: i }: { indicator: EconomyIndicator }) {
   const quarters = i.unit === 'percentChange';
   const label = i.id !== 'gdp' ? labelOf(i) : yearly ? 'Growth over the year' : 'Growth in the quarter';
   const period = i.id === 'gdp' ? periodLabel(i.period) : when(i);
-  const note = quarters && yearly && shown.length > 1 ? `${period} · line is each quarter’s growth` : period;
+  const note = quarters && yearly && shown.length > 1 ? `${period} · line is quarterly growth` : period;
 
   return (
     <section className="terminal-panel rounded-panel p-[16px]" aria-label={label}>
