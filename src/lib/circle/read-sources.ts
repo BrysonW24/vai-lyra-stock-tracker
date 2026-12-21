@@ -1,0 +1,176 @@
+/**
+ * What the three Telegram reads and the Full read page are made from: the board and the news from their
+ * own readers, the scan and the calendars from the database. Any part that cannot be read is empty, and
+ * the sections built from it are left out.
+ *
+ * A copy with no database (Solo, or no keys) has a null client: it gets the board, the news and the
+ * filings, and nothing else.
+ */
+import { SYDNEY } from '@/lib/notifications/briefing-mode';
+import type { LiveFiling } from '@/lib/sec/filings-live';
+import type { SupabaseLike } from '@/lib/subscribe-store';
+import type { WorldSnapshot } from '@/lib/world/compute';
+import type { Headline } from '@/lib/world/news';
+import type { Inputs, Scan } from './briefing-edition';
+import type { PulseInputs } from './pulse-inputs';
+
+export interface LiveSources {
+  client: SupabaseLike | null;
+  headlines: (ms: number) => Promise<Headline[]>;
+  world: (ms: number) => Promise<WorldSnapshot>;
+  filings: (ms: number) => Promise<LiveFiling[]>;
+  /** Company moves, government contracts and theme ranks. A read without them leaves those sections out. */
+  pulse?: (ms: number) => Promise<PulseInputs>;
+}
+
+type Answer<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
+
+export async function rows<T>(query: Answer<T>): Promise<T[]> {
+  const { data, error } = await query;
+  if (error || !Array.isArray(data)) throw new Error('unreadable');
+  return data;
+}
+
+/** The rows, or none when there is no database or the read failed. */
+export async function optional<T>(client: SupabaseLike | null, query: (db: SupabaseLike) => Answer<T>): Promise<T[]> {
+  try {
+    return client ? await rows<T>(query(client)) : [];
+  } catch {
+    return [];
+  }
+}
+
+const sydneyDate = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: SYDNEY });
+const plusDays = (ms: number, n: number) => sydneyDate(ms + n * 86_400_000);
+
+/** Every scanned name at one hourly bar: the newest before `before`. */
+async function scanAt(client: SupabaseLike, before: number): Promise<Scan[]> {
+  const [bar] = await rows<{ candle_time: string }>(
+    client
+      .from('stock_signals')
+      .select('candle_time')
+      .eq('timeframe', '1h')
+      .lt('candle_time', new Date(before).toISOString())
+      .order('candle_time', { ascending: false })
+      .limit(1),
+  );
+  if (!bar) return [];
+  return rows<Scan>(
+    client
+      .from('stock_signals')
+      .select('symbol,candle_time,signal_status,signal_score,raw_payload')
+      .eq('timeframe', '1h')
+      .eq('candle_time', bar.candle_time)
+      .limit(500),
+  );
+}
+
+/**
+ * The latest bar, and the last bar of the session before it: a US session's hourly bars span six and a
+ * half hours, so the newest bar at least twelve hours older is the previous session's close.
+ */
+async function recentScan(client: SupabaseLike, ms: number): Promise<{ scans: Scan[]; prior: Scan[] }> {
+  const scans = await scanAt(client, ms);
+  const last = scans[0]?.candle_time;
+  const prior = last ? await scanAt(client, Date.parse(last) - 12 * 3_600_000) : [];
+  return { scans, prior };
+}
+
+export const scanInputs = (client: SupabaseLike, ms: number) => recentScan(client, ms).catch(() => ({ scans: [] as Scan[], prior: [] as Scan[] }));
+
+/** The companies' names and when they report. */
+export async function companyInputs(client: SupabaseLike | null, ms: number): Promise<Required<Pick<Inputs, 'companies' | 'earnings'>>> {
+  const [companies, earnings] = await Promise.all([
+    optional<NonNullable<Inputs['companies']>[number]>(client, (db) => db.from('stock_tickers').select('symbol,company_name,industry').eq('is_active', true).limit(500)),
+    optional<{ symbol: string | null; ticker: string | null; event_date: string | null; source_name: string | null }>(client, (db) =>
+      db
+        .from('company_events')
+        .select('symbol,ticker,event_date,source_name')
+        .eq('event_type', 'earnings')
+        .gte('event_date', sydneyDate(ms))
+        .lte('event_date', plusDays(ms, 14))
+        .limit(500),
+    ),
+  ]);
+  return {
+    companies,
+    earnings: earnings.flatMap((r) => {
+      const symbol = (r.symbol || r.ticker || '').toUpperCase();
+      return symbol && r.event_date ? [{ symbol, date: r.event_date.slice(0, 10), source: r.source_name }] : [];
+    }),
+  };
+}
+
+/** The reader's own names: symbols and the level they set, nothing about their size. */
+export async function ownNames(client: SupabaseLike | null, user: string): Promise<Required<Pick<Inputs, 'holdings' | 'watched'>>> {
+  const [holdings, watched] = await Promise.all([
+    optional<{ symbol: string }>(client, (db) => db.from('portfolio_positions').select('symbol').eq('user_id', user).eq('is_active', true).limit(50)),
+    optional<{ symbol: string; target_price: number | null }>(client, (db) => db.from('watchlist_items').select('symbol,target_price').eq('user_id', user).eq('is_active', true).limit(50)),
+  ]);
+  return {
+    holdings: holdings.flatMap((r) => (r.symbol ? [r.symbol.toUpperCase()] : [])),
+    watched: watched.flatMap((r) => (r.symbol ? [{ symbol: r.symbol.toUpperCase(), target_price: r.target_price }] : [])),
+  };
+}
+
+/** The board, the news and the calendars: the same for every reader. */
+export async function marketInputs(io: LiveSources, ms: number): Promise<Omit<Inputs, 'previous' | 'scans'>> {
+  const { client } = io;
+  const [pulse, world, headlines, stored, tagged, reports, events, calendar, ipos] = await Promise.all([
+    io.pulse ? io.pulse(ms).catch(() => ({})) : {},
+    io.world(ms).catch(() => null),
+    io.headlines(ms).catch(() => []),
+    optional<{ title: string; source: string; url: string; published_at: string }>(client, (db) =>
+      db
+        .from('news_items')
+        .select('title,source,url,published_at')
+        .gte('published_at', new Date(ms - 30 * 3_600_000).toISOString())
+        .order('published_at', { ascending: false })
+        .limit(100),
+    ),
+    // The same stories with the companies named in them, as the news worker tagged them.
+    optional<{ articles: Array<{ headline?: string; source?: string; url?: string; published_at?: string; tickers?: string[] }> | null }>(client, (db) =>
+      db.from('news_tag_snapshot').select('articles').limit(1),
+    ),
+    io.filings(ms).catch(() => []),
+    optional<NonNullable<Inputs['events']>[number]>(client, (db) =>
+      db
+        .from('market_events')
+        .select('id,kind,subject,session_date,direction,move_pct,thread_day,detected_at')
+        .gte('detected_at', new Date(ms - 36 * 3_600_000).toISOString())
+        .limit(100),
+    ),
+    optional<NonNullable<Inputs['calendar']>[number]>(client, (db) =>
+      db
+        .from('market_calendar_events')
+        .select('event_date,title,importance,source_name')
+        .gte('event_date', sydneyDate(ms))
+        .lte('event_date', plusDays(ms, 15))
+        .limit(100),
+    ),
+    optional<NonNullable<Inputs['ipos']>[number]>(client, (db) =>
+      db
+        .from('ipos')
+        .select('symbol,company_name,ipo_date,exchange,status,offer_price')
+        .gte('ipo_date', plusDays(ms, -7))
+        .lte('ipo_date', plusDays(ms, 14))
+        .limit(40),
+    ),
+  ]);
+  return {
+    world,
+    reports,
+    events,
+    calendar,
+    ipos,
+    ...pulse,
+    // A story seen twice keeps its first copy, so the tagged ones come first.
+    headlines: [
+      ...(tagged[0]?.articles ?? []).flatMap((a) =>
+        a.headline && a.source && a.url && a.published_at ? [{ headline: a.headline, source: a.source, url: a.url, at: a.published_at, symbols: a.tickers ?? [] }] : [],
+      ),
+      ...headlines,
+      ...stored.map((r) => ({ headline: r.title, source: r.source, url: r.url, at: r.published_at })),
+    ],
+  };
+}

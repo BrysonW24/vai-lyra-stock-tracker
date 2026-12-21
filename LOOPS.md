@@ -522,6 +522,12 @@ on Monday to Friday (midday) and at 6:00pm (evening) Sydney, within the first 15
   one notification_events row (the claim, keys shown) -> one Telegram message -> one delivery row
 ```
 
+The Full read button opens `/updates/read` (`src/lib/circle/full-read-data.ts` -> `full-read.ts`): the world
+board and everything the message has no room for (every headline, big moves, how Australia compares, SEC
+filings and 13F positions, new listings, coming up). It reads the same stored inputs through
+`read-sources.ts`. The market part is the same for everyone and is kept for ten minutes; the reader's own
+names, the day's setups and the names under US$5 are read for each signed-in visit and never cached.
+
 What closes it: the event's `editionKeys` are read back for seven days, so a later read does not repeat an
 article, filing, listing or event. The message history shows the read. A read that fails keeps its claim, so
 nothing is sent twice, and the delivery row's `error_message` says why. Open: the company moves in small and

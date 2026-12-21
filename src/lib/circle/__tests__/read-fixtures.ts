@@ -102,10 +102,7 @@ export function monday(): Inputs {
     events: [],
     calendar: [],
     ipos: [{ symbol: 'QRYL', company_name: 'Quarry Labs', ipo_date: '2026-12-18', exchange: 'NYSE', status: 'priced', offer_price: '18' }],
-    awards: [],
-    filings: [],
     reports: [],
-    asx: [],
     smallCaps: [
       { symbol: 'PNNY', name: 'Pennyworth Labs', changePct: 14.2, session: '2026-12-18', reason: { kind: 'headline', text: 'Pennyworth Labs wins approval for its home blood test', source: 'Example Wire', url: 'https://news.example.test/penny', at: '2026-12-20T14:00:00Z' } },
       { symbol: 'TLWS', name: 'Tallow Systems', changePct: -11.6, session: '2026-12-18', reason: null },
@@ -132,7 +129,7 @@ export function monday(): Inputs {
 }
 
 /** Nothing on file but the exchanges. */
-export const quiet = (world: WorldSnapshot | null): Inputs => ({ world, headlines: [], scans: [], awards: [], filings: [], reports: [], asx: [], previous: new Set() });
+export const quiet = (world: WorldSnapshot | null): Inputs => ({ world, headlines: [], scans: [], reports: [], previous: new Set() });
 
 export const read = (ms: number, input: Inputs) => composeRead(currentEdition(ms)!, ms, input, APP);
 

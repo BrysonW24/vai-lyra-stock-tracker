@@ -129,17 +129,6 @@ const data = (): Inputs => ({
     { symbol: 'FHRB', company_name: 'Fernhill Robotics', ipo_date: '2026-12-22', exchange: 'NASDAQ', status: 'unconfirmed', offer_price: null },
     { symbol: 'QRYL', company_name: 'Quarry Labs', ipo_date: '2026-12-11', exchange: 'NYSE', status: 'recent', offer_price: '18' },
   ],
-  mood: { fear_greed: 34, label: 'fear' },
-  awards: [
-    {
-      award_date: '2026-08-27',
-      source_url: 'https://www.usaspending.gov/award/TEST',
-      agency: 'Agency',
-      recipient: 'A & B',
-      tickers: ['ABC'],
-      amount_text: '$6K',
-    },
-  ],
   reports: [
     {
       form: '8-K',
@@ -149,19 +138,6 @@ const data = (): Inputs => ({
       name: 'Acme',
       url: 'https://www.sec.gov/Archives/edgar/data/1/doc.htm',
       covers: 'Current report: material agreement',
-    },
-  ],
-  asx: [],
-  filings: [
-    {
-      manager_id: 'coatue-management',
-      period_end: '2026-09-30',
-      filing_date: '2026-11-16',
-      form: '13F-HR',
-      cik: '123',
-      accession: '0001234567-26-123456',
-      options: [],
-      positions: [{ symbol: 'TSM', action: 'increase', weight_pct: 7.9, name: 'TSM', cusip: '1234' }],
     },
   ],
 });
@@ -230,7 +206,6 @@ function setup() {
     app,
     send: vi.fn().mockResolvedValue({ status: 'sent' }),
     filings: vi.fn().mockResolvedValue([]),
-    asx: vi.fn().mockResolvedValue([]),
     world: vi.fn().mockResolvedValue(world()),
     headlines: vi.fn().mockResolvedValue([headline]),
   };
@@ -271,7 +246,6 @@ describe('private delivery', () => {
       expect(await sendEdition(io)).toBe('already_claimed');
     }
     expect(new Set(io.send.mock.calls.map((args) => args[0]))).toEqual(new Set(['41']));
-    expect(io.asx).toHaveBeenCalledTimes(2);
     expect(tables.notification_deliveries).toHaveLength(3);
     expect((await loadAccountReaders(io.client, noon, 'morning')).some((r) => r.userId === 'only')).toBe(false);
   });

@@ -14,7 +14,7 @@ import { isTradingDayOn } from '@/lib/market-calendar';
 import type { WorldSnapshot } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel } from '@/lib/world/text';
-import { articles, companyReports, day, hour, https, inPast, link, signed, themeOf, valid, type Edition, type Inputs, type Scan, type Window } from './briefing-edition';
+import { addDays, articles, companyReports, day, dollars, finite, hour, https, inPast, link, nameDays, ordinal, signed, themeOf, valid, type Edition, type Inputs, type NameDay, type Window } from './briefing-edition';
 import { pulse, pulseSentence, type Pulse } from './pulse';
 import type { CapMove, ThemeRank } from './pulse-inputs';
 
@@ -32,13 +32,6 @@ export function visibleLength(html: string): number {
   return visibleText(html).length;
 }
 
-const finite = (value: unknown): number | null => {
-  const n = typeof value === 'string' ? Number(value) : value;
-  return typeof n === 'number' && Number.isFinite(n) ? n : null;
-};
-const usDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * day).toISOString().slice(0, 10);
-const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
 const weekday = (session: string) => new Date(`${session}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
 /** Whole words of a long headline, marked as cut. */
 const shorten = (text: string) => (text.length <= HEADLINE_CHARS ? text : `${text.slice(0, HEADLINE_CHARS - 3).replace(/\s+\S*$/, '').replace(/[\s,;:-]+$/, '')}...`);
@@ -58,13 +51,6 @@ interface Section {
   note?: string;
 }
 const line = (html: string, ...keys: string[]): Line => ({ html, keys });
-
-/** One scanned name's last session: its close against the close of the session before. */
-interface NameDay {
-  symbol: string;
-  close: number | null;
-  change: number | null;
-}
 
 interface Story {
   html: string;
@@ -92,19 +78,6 @@ interface Context {
   /** Every headline of the last 30 hours, sent before or not. */
   stories: Story[];
   ticker: (symbol: string, name?: string) => string;
-}
-
-function nameDays(scans: Scan[], prior: Scan[]): { days: Map<string, NameDay>; session: string | null } {
-  const last = scans.map((s) => s.candle_time).sort().at(-1);
-  const before = new Map(prior.map((s) => [s.symbol, s]));
-  const days = new Map<string, NameDay>();
-  for (const s of scans) {
-    if (s.candle_time !== last || !valid(s.symbol) || days.has(s.symbol)) continue;
-    const close = finite(s.raw_payload?.close);
-    const priorClose = finite(before.get(s.symbol)?.raw_payload?.close);
-    days.set(s.symbol, { symbol: s.symbol, close, change: close !== null && priorClose !== null && priorClose > 0 ? 100 * (close / priorClose - 1) : null });
-  }
-  return { days, session: last ? usDay(last) : null };
 }
 
 const sent = (c: Context, item: { keys: string[] }) => item.keys.some((key) => c.input.previous.has(key));
@@ -197,9 +170,6 @@ function smallCapLines(c: Context): Line[] {
   const index = rut && rut.change1d !== null ? [line(`Russell 2000 ${signed(rut.change1d)}${rut.change5d !== null ? `, week ${signed(rut.change5d)}` : ''}`)] : [];
   return [...index, ...capLines(c, c.input.smallCaps)];
 }
-
-const dollars = (n: number) =>
-  n >= 1e9 ? `US$${(n / 1e9).toFixed(1).replace(/\.0$/, '')}B` : n >= 1e6 ? `US$${Math.round(n / 1e6)}M` : `US$${Math.round(n / 1e3)}K`;
 
 function governmentLines(c: Context): Line[] {
   return (c.input.govContracts?.items ?? []).flatMap((g) => {
