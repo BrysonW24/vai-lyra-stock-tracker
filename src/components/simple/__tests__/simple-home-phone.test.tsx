@@ -218,7 +218,9 @@ describe('nothing is stated before it is known (V4-127)', () => {
     quotes.current = { 'BHP.AX': { price: 77.3, currency: 'AUD', splitsRead: 'ok' } };
     rerender(<SimpleBook data={solo} />);
     expect(container.querySelector('[data-skeleton]')).toBeNull();
-    expect(container.textContent).toContain('A$773');
+    // Whole dollars, as revision 3 draws the total. The figure shows no label, and a screen reader still hears its name.
+    expect(screen.getByText('A$773')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Your book' }).textContent).toContain('A$773');
     // One total: the holdings themselves are on Portfolio.
     expect(container.querySelector('li')).toBeNull();
   });
@@ -300,7 +302,7 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
     rerender(<SimpleBook data={solo} />);
 
     const text = drawn();
-    expect(text).toContain('A$773');
+    expect(text).toMatch(/A\$773(?![\d.])/);
     expect(text).not.toMatch(/not priced|not in (this|the) total|\$0\.00/i);
   });
 

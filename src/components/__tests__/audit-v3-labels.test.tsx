@@ -52,11 +52,23 @@ describe('the updates page', () => {
 });
 
 describe('the markets strip', () => {
-  it('names the crypto index as crypto and links the index it shows', () => {
+  it('shows the five figures revision 3 names, each linked to the index it shows, and no fear and greed index', () => {
     render(<MarketContextStrip data={{ ...demoMarketContext, source: 'live', fearGreedIndex: 5, fearGreedLabel: 'Extreme Fear' }} />);
-    const link = screen.getAllByText('Crypto Fear & Greed')[0]!.closest('a');
-    expect(link?.getAttribute('href')).toBe('https://alternative.me/crypto/fear-and-greed-index/');
-    expect(screen.queryByText('Fear & Greed')).toBeNull();
+    const still = screen.getByRole('list', { name: 'Markets figures' });
+    const names = [...still.querySelectorAll('li')].map((li) => li.querySelector('span')?.textContent);
+    expect(names).toEqual(['S&P 500', 'Nasdaq 100', 'Dow', 'ASX 200', 'Gold']);
+    const href = (name: string) => [...still.querySelectorAll('li')].find((li) => li.querySelector('span')?.textContent === name)?.querySelector('a')?.getAttribute('href');
+    expect(href('Nasdaq 100')).toBe('https://finance.yahoo.com/quote/%5ENDX/');
+    expect(href('ASX 200')).toBe('https://finance.yahoo.com/quote/%5EAXJO/');
+    expect(screen.queryByText(/Fear & Greed/)).toBeNull();
+  });
+
+  it('names the Composite "Nasdaq" on a snapshot taken before the Nasdaq 100 was read', () => {
+    render(<MarketContextStrip data={{ ...demoMarketContext, source: 'live', ndxPrice: undefined, ndxChangePct: undefined }} />);
+    const still = screen.getByRole('list', { name: 'Markets figures' });
+    const names = [...still.querySelectorAll('li')].map((li) => li.querySelector('span')?.textContent);
+    expect(names).toContain('Nasdaq');
+    expect(names).not.toContain('Nasdaq 100');
   });
 });
 

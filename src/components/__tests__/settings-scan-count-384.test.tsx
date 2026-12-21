@@ -13,9 +13,8 @@ describe('the scanned-name count', () => {
   it('leaves out names that are on file but not scanned, and says how many', () => {
     const tickers = demoDashboardData.tickers.map((ticker, i) => ({ ...ticker, isActive: true, scanEnabled: i >= 4 }));
     const { container } = render(<SettingsPanel data={{ ...demoDashboardData, mode: 'supabase', tickers }} />);
-    expect(container.querySelector('[data-scan-summary]')?.textContent).toBe(
-      `Lyra scans ${tickers.length - 4} names. 4 other names are on file but not scanned.`,
-    );
+    expect(container.querySelector('[aria-label="Scan list"]')?.textContent).toContain(`${tickers.length - 4}names`);
+    expect(container.querySelector('[data-scan-summary]')?.textContent).toBe('4 on file, not scanned');
     fireEvent.click(screen.getByRole('button', { name: `All ${tickers.length}` }));
     fireEvent.click(screen.getByRole('button', { name: `Show all ${tickers.length}` }));
     const cells = [...container.querySelectorAll('[data-status]')].map((cell) => cell.textContent);

@@ -65,7 +65,7 @@ export function DailyBriefCard({ data, market }: DailyBriefCardProps) {
     >
       <p className="py-2.5 text-base leading-snug text-ink-title">{brief.headline}</p>
       {/* AI narration appears here when enabled in Account; otherwise nothing renders. */}
-      <div className="-mx-4 border-t border-line empty:hidden [&>div]:border-b-0">
+      <div className="-mx-[16px] border-t border-line empty:hidden [&>div]:border-b-0">
         <BriefAiNarration brief={brief} marketBrief={marketBrief} />
       </div>
       <ul className="border-t border-line">
@@ -73,7 +73,7 @@ export function DailyBriefCard({ data, market }: DailyBriefCardProps) {
           <BriefRow key={`${line.label}-${line.text}`} line={line} />
         ))}
       </ul>
-      <p className="-mx-4 border-t border-line px-4 py-2 text-xs text-ink-3">
+      <p className="-mx-[16px] border-t border-line px-[16px] py-2 text-xs text-ink-3">
         Auto-generated from the latest scan. Enable AI in Account to have it written for you.
       </p>
     </SimpleSection>

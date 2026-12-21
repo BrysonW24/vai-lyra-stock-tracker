@@ -74,14 +74,14 @@ describe('row 474', () => {
   it('V5B-027: each seeded figure says it is sample, and live ones do not', () => {
     const data: MacroSnapshot = {
       country: 'Australia', countryCode: 'AU', stance: 'hold', stanceLabel: 'RBA hold', asOf: '2026-06-06',
-      indicators: [{ label: 'Cash rate', value: '4.83%' }, { label: 'ASX 200', value: '8,120' }],
-      chartPackUrl: 'https://rba.gov.au', chartPackLabel: 'Chart pack', isDemo: true, liveOverlay: ['ASX 200'],
+      indicators: [{ label: 'Cash rate', value: '4.83%' }, { label: 'AUD/USD', value: '0.6526', changePct: 0.5 }],
+      chartPackUrl: 'https://rba.gov.au', chartPackLabel: 'Chart pack', isDemo: true, liveOverlay: ['AUD/USD'],
     } as MacroSnapshot;
     const { container } = render(<MacroContextStrip data={data} />);
     const cash = [...container.querySelectorAll('span')].filter((n) => n.textContent === 'Cash rate')[0].parentElement!;
-    const asx = [...container.querySelectorAll('span')].filter((n) => n.textContent === 'ASX 200')[0].parentElement!;
+    const aud = [...container.querySelectorAll('span')].filter((n) => n.textContent === 'AUD/USD')[0].parentElement!;
     expect(cash.querySelector('[data-mark="sample"]')?.textContent).toBe('Sample');
-    expect(asx.querySelector('[data-mark]')).toBeNull();
+    expect(aud.querySelector('[data-mark]')).toBeNull();
     expect(screen.queryByText('Partial')).toBeNull();
   });
 });
