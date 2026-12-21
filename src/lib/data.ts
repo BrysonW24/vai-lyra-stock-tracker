@@ -282,7 +282,8 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
       distanceFromLow: numberFromPayload(record.raw_payload, 'distance_from_60_period_low'),
       priceVsSma20: numberFromPayload(record.raw_payload, 'price_vs_sma_20'),
       priceVsSma50: numberFromPayload(record.raw_payload, 'price_vs_sma_50'),
-      priceVsSma200: numberFromPayload(record.raw_payload, 'price_vs_sma_200'),
+      // A name too new for a 200-day average has none. NaN (renders '-'), as Solo's rows carry it: a 0 here read as "above".
+      priceVsSma200: nullableNumberFromPayload(record.raw_payload, 'price_vs_sma_200') ?? Number.NaN,
       // The worker's trend state for the scored bar, where it was stored; null for older rows, never worked out here.
       trendState: isTrendState(storedTrend) ? storedTrend : null,
       lastAlert: null,

@@ -3,7 +3,7 @@
 import { WhyItScored, type StatusRecord } from '@/components/radar/WhyItScored';
 import { scannedWords } from '@/components/radar/words';
 import type { TrackRecordGroup } from '@/lib/track-record';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CircleAlert, FlaskConical, RotateCw, Search, SlidersHorizontal } from 'lucide-react';
 import { Action, GroupLabel, HeadlineFigure, ICON, ListCard, Notice, SourceLine, TickerRow } from '@/components/ScreenKit';
@@ -24,7 +24,7 @@ import type { CapTier } from '@/lib/preferences/profile';
 import { useCompanyTiers } from '@/lib/use-company-tiers';
 import type { SignalRow } from '@/types/scanner';
 import { byChangeDesc, byScoreDesc, isKnown, NO_SCORE_YET } from '@/lib/score-words';
-import { scoreBandEdge, scoreBandOf, type BandEdges, type ScoreBand } from '@/lib/score-bands';
+import { parseScoreBand, scoreBandEdge, scoreBandOf, type BandEdges, type ScoreBand } from '@/lib/score-bands';
 
 /**
  * Today's scan (/radar), drawn to its render (mockups/explore-radar.html): every scanned name by score,
@@ -87,10 +87,35 @@ const KEEPS: Record<Only, (signal: SignalRow) => boolean> = {
 /** What the first screen shows before Show all. */
 const TOP = 6;
 
-/** The name a history entry of this page's own opened, or null for the list. */
-function nameIn(state: unknown): string | null {
-  const asked = (state as { radarName?: unknown } | null)?.radarName;
-  return typeof asked === 'string' ? asked : null;
+/** The opened name is in the address (/radar?name=NVDA), so a link to the list itself, the menu's included, closes it. */
+const NAME = 'name';
+const nameInAddress = (): string | null => new URLSearchParams(window.location.search).get(NAME);
+
+/** True for a history entry this page pushed when a row was opened: Back from it lands on the list. */
+function pushedHere(state: unknown): boolean {
+  return typeof (state as { radarName?: unknown } | null)?.radarName === 'string';
+}
+
+/** The list's choices as they stood when a name was opened. They are kept on that name's history entry. */
+interface Choices {
+  show: Show;
+  only: Only;
+  prime: boolean;
+  setupsFromHome: boolean;
+  sort: Sort;
+  band: ScoreBand | null;
+  all: boolean;
+}
+
+/** The choices a history entry carries, or null when it carries none that this list offers. */
+function choicesIn(state: unknown): Choices | null {
+  const kept = (state as { radarList?: Partial<Record<keyof Choices, unknown>> | null } | null)?.radarList;
+  if (!kept || typeof kept !== 'object') return null;
+  const show = SHOW.find((choice) => choice.value === kept.show)?.value;
+  const only = ONLY.find((choice) => choice.value === kept.only)?.value;
+  const sort = [...SORT, SORT_MINE].find((choice) => choice.value === kept.sort)?.value;
+  if (!show || !only || !sort) return null;
+  return { show, only, sort, prime: kept.prime === true, setupsFromHome: kept.setupsFromHome === true, band: parseScoreBand(kept.band), all: kept.all === true };
 }
 
 /** A test DOM without scrolling skips it. */
@@ -212,27 +237,45 @@ export function RadarList({
       })
       .catch(() => setRecord({ kind: 'error' }));
   }, [record, solo]);
-  // A name opens as a history entry at the same address, so Back (the button or the phone's own) returns to the
-  // list as it was: its choices, its place on the page and the row that was opened.
-  const [opened, setOpened] = useState<string | null>(null);
+  // A name opens as a history entry of its own, with the name in the address. Back (the button or the phone's own)
+  // returns to the list as it was, and a link to the list itself, as the menu's is, leaves the name.
+  const params = useSearchParams();
+  const [opened, setOpened] = useState<string | null>(() => params.get(NAME));
   const from = useRef<{ row: number; top: number } | null>(null);
   const view = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    // Back from the ticker page, or a reload, lands on the entry that named the opened name.
-    setOpened(nameIn(window.history.state));
-    const onPop = (event: PopStateEvent) => setOpened(nameIn(event.state));
-    // A page restored from the back/forward cache shows what its entry names.
+    // The address says which name is open. It moves when a row opens one, on Back, on a reload, and when a link
+    // leads to this page again; every one of those lands here.
+    const read = () => setOpened(nameInAddress());
+    read();
+    // A page restored from the back/forward cache shows what its address names.
     const onShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setOpened(nameIn(window.history.state));
+      if (event.persisted) read();
     };
-    window.addEventListener('popstate', onPop);
+    window.addEventListener('popstate', read);
     window.addEventListener('pageshow', onShow);
     return () => {
-      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('popstate', read);
       window.removeEventListener('pageshow', onShow);
     };
-  }, []);
+  }, [params]);
+  // Back from the ticker page draws this list afresh. The entry it lands on still carries the choices the reader
+  // had made, so the list under the opened name is the one they left.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const kept = choicesIn(window.history.state);
+    if (!kept) return;
+    setShow(kept.show);
+    setOnly(kept.only);
+    setPrime(kept.prime);
+    setSetupsFromHome(kept.setupsFromHome);
+    setSort(kept.sort);
+    setBand(bandEdges ? kept.band : null);
+    setAll(kept.all);
+  }, [bandEdges]);
   useEffect(() => {
     if (opened) readRecord();
   }, [opened, readRecord]);
@@ -249,12 +292,23 @@ export function RadarList({
   }, [opened]);
   const openName = (symbol: string, row: number) => {
     from.current = { row, top: document.documentElement.scrollTop };
-    window.history.pushState({ ...((window.history.state as Record<string, unknown> | null) ?? {}), radarName: symbol }, '', window.location.href);
+    const address = new URL(window.location.href);
+    address.searchParams.set(NAME, symbol);
+    const choices: Choices = { show, only, prime, setupsFromHome, sort, band, all };
+    window.history.pushState({ radarName: symbol, radarList: choices }, '', address);
     setOpened(symbol);
   };
   const backToList = () => {
-    if (nameIn(window.history.state)) window.history.back();
-    else setOpened(null);
+    // A name this page opened goes back to the entry it came from.
+    if (pushedHere(window.history.state)) {
+      window.history.back();
+      return;
+    }
+    // A name reached by its address has no such entry, so the list takes this entry's place.
+    const address = new URL(window.location.href);
+    address.searchParams.delete(NAME);
+    window.history.replaceState(null, '', address);
+    setOpened(null);
   };
   const { held, saved } = useOwnNames(solo, portfolioSymbols, watchlistSymbols);
   // The sizes ticked at setup, kept on this device. Someone who ticked penny sees shares under US$5 first.

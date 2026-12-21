@@ -614,10 +614,13 @@ export function RadarDetail({ s }: { s: SignalRow }) {
           <span>{s.distanceFromLow.toFixed(1)}% off 60-low</span>
           <span>vol {s.volumeRatio.toFixed(2)}x</span>
           <span>{s.macdState}</span>
-          <span>
-            vs SMA200 {s.priceVsSma200 >= 0 ? '+' : ''}
-            {s.priceVsSma200.toFixed(1)}%
-          </span>
+          {/* A name with no 200-day average yet has nothing to compare against. */}
+          {Number.isFinite(s.priceVsSma200) && (
+            <span>
+              vs SMA200 {s.priceVsSma200 >= 0 ? '+' : ''}
+              {s.priceVsSma200.toFixed(1)}%
+            </span>
+          )}
         </div>
       </Section>
 

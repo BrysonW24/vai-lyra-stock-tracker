@@ -101,6 +101,15 @@ describe('a name opened on the radar', () => {
     expect(partLines()[3]).toBe('Volume against usualNot measured');
   });
 
+  it('says the long-term trend was not measured for a name with no 200-day average, never above or below', () => {
+    render(<WhyItScored signal={{ ...signal, priceVsSma200: Number.NaN }} record={null} />);
+    expect(partLines()[4]).toBe('Long-term trendNot measured');
+    cleanup();
+    // Level with the average is a reading, and it is not below.
+    render(<WhyItScored signal={{ ...signal, priceVsSma200: 0 }} record={null} />);
+    expect(partLines()[4]!.replace(/, \d+ of 100$/, '')).toBe('Long-term trendAbove 200-day');
+  });
+
   it('dates a daily score by its close, and says when prices were read', () => {
     render(<WhyItScored signal={{ ...signal, scoredOn: 'daily', scoredDay: '2026-12-11' }} record={null} />);
     expect(words(screen.getByRole('link', { name: 'How it works' }).closest('p'))).toBe('Scored at the Fri 11 Dec close, prices read 9:05am, 14 Dec · How it works');
@@ -160,10 +169,67 @@ describe('a name opened on the radar', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Today's scan"));
   });
 
-  it('comes back to the opened name from its ticker page', async () => {
-    window.history.replaceState({ radarName: 'NVDA' }, '', '/radar');
-    render(<RadarList signals={[signal]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
+  // Drawn anew each time, as a page is: the same element given twice would not be drawn again.
+  const twoNames = () => <RadarList signals={[signal, { ...signal, symbol: 'AMD', score: 64 }]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />;
+  const chip = (name: string) => within(screen.getByRole('group', { name: 'Which names' })).getByRole('button', { name });
+
+  it('puts the opened name in the address, and keeps the list\'s choices on that history entry', () => {
+    render(twoNames());
+    fireEvent.click(chip('Strong'));
+    fireEvent.click(rowOf('NVDA'));
+    expect(new URLSearchParams(window.location.search).get('name')).toBe('NVDA');
+    expect(window.history.state).toMatchObject({ radarName: 'NVDA', radarList: { show: 'strong', only: 'any', sort: 'score' } });
+  });
+
+  it('comes back to the opened name from its ticker page, with the list under it as the reader left it', async () => {
+    // Back from /tickers/NVDA draws the page afresh on the entry the opened name pushed.
+    window.history.replaceState(null, '', '/radar');
+    window.history.pushState({ radarName: 'NVDA', radarList: { show: 'strong', only: 'any', prime: false, setupsFromHome: false, sort: 'score', band: null, all: false } }, '', '/radar?name=NVDA');
+    render(twoNames());
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NVDA'));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Today's scan"));
+    expect(chip('Strong').getAttribute('aria-pressed')).toBe('true');
+    expect(chip('All').getAttribute('aria-pressed')).toBe('false');
+    expect(window.location.search).toBe('');
+  });
+
+  it('ignores choices on a history entry that this list does not offer', async () => {
+    window.history.replaceState({ radarName: 'NVDA', radarList: { show: 'everything', only: 'any', sort: 'score' } }, '', '/radar?name=NVDA');
+    render(twoNames());
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NVDA'));
+    window.history.replaceState(null, '', '/radar');
+    fireEvent(window, new PopStateEvent('popstate'));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Today's scan"));
+    expect(chip('All').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it("leaves the opened name when a link leads to the list itself, as the menu's Today's scan does", async () => {
+    const { rerender } = render(twoNames());
+    fireEvent.click(rowOf('NVDA'));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NVDA');
+    // The link moves the address to /radar with no Back involved, and the page is drawn again with it.
+    window.history.pushState(null, '', '/radar');
+    rerender(twoNames());
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Today's scan"));
+    expect(screen.getByRole('group', { name: 'Which names' })).toBeTruthy();
+  });
+
+  it('puts the list in the place of a name reached by its address alone', async () => {
+    // A shared or reloaded address: no entry of this page's own to go back to.
+    window.history.replaceState(null, '', '/radar?name=NVDA');
+    render(twoNames());
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NVDA'));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Today's scan"));
+    expect(window.location.pathname + window.location.search).toBe('/radar');
+  });
+
+  it('shows the list for a name in the address that the scan does not carry', async () => {
+    window.history.replaceState(null, '', '/radar?name=NOSUCH');
+    render(twoNames());
+    await waitFor(() => expect(rowOf('NVDA')).toBeTruthy());
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Today's scan");
   });
 
   it('keeps every line at 12px or more', () => {

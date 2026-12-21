@@ -103,3 +103,24 @@ test('/radar a name opens as its own view that fits 320px, and Back returns to t
   await expect(main.getByRole('heading', { level: 1, name: "Today's scan" })).toBeVisible();
   await expect(main.locator('li > button').nth(3)).toBeFocused();
 });
+
+test("/radar with a name open, the menu's Today's scan leads back to the list", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await asReturningVisitor(page);
+  await page.goto('/radar');
+  const main = page.getByRole('main');
+  const row = main.locator('li > button').first();
+  const symbol = (await row.locator('span.truncate').textContent())!;
+  await row.click();
+  await expect(main.getByRole('heading', { level: 1, name: symbol, exact: true })).toBeVisible();
+  // The opened name is in the address, so a link to this page is a move and not a tap that does nothing.
+  await expect.poll(() => new URL(page.url()).searchParams.get('name')).toBe(symbol);
+
+  await page.locator('button[aria-haspopup="dialog"][aria-expanded]:visible').first().click();
+  const menu = page.getByRole('dialog', { name: /Explore|Research/ });
+  await menu.getByPlaceholder('Search pages').fill("Today's scan");
+  await menu.getByRole('link', { name: /Today's scan/ }).first().click();
+
+  await expect(main.getByRole('heading', { level: 1, name: "Today's scan" })).toBeVisible();
+  await expect.poll(() => new URL(page.url()).searchParams.get('name')).toBeNull();
+});
