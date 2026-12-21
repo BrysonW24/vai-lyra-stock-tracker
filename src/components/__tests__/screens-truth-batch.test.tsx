@@ -36,7 +36,7 @@ describe('a device trade names its currency (row 401)', () => {
 
 describe('a paste a number box cannot read is refused out loud (row 515)', () => {
   const paste = (text: string) => {
-    render(<AmountField id="x" label="Start Value" value={100} onChange={() => {}} min={1} max={1000} step={1} slider={false} />);
+    render(<AmountField id="x" label="Start Value" value={100} onChange={() => {}} />);
     return fireEvent.paste(screen.getByLabelText('Start Value'), { clipboardData: { getData: () => text } });
   };
   it('says why "1e" did not go in', () => {

@@ -65,7 +65,6 @@ export default async function PlanPage({ searchParams }: Props) {
   const symbols: PlanSymbolContext[] = data.signals
     // A sample close is not a price to size a trade from.
     .filter((s) => !s.sample)
-    .slice(0, 80)
     .map((s) => {
       const company = companies.find((c) => c.symbol.toUpperCase() === s.symbol.toUpperCase());
       const lifecycleStage = company ? stageFor(company, backingFor(company.symbol, undefined, fundMoves), s.score ?? 50) : undefined;
