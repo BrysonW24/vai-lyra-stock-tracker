@@ -106,6 +106,13 @@ describe('Your feedback', () => {
     expect(screen.queryByText(/number|GitHub|How it works/)).toBeNull();
   });
 
+  it('says how many are on this device only when the account has the rest', async () => {
+    keepOnDevice(DARK);
+    answer = says([BLANK], {});
+    render(<YourFeedbackView issuesOn />);
+    expect(await screen.findByText(/^1 kept on this device only, all read from GitHub, /)).toBeTruthy();
+  });
+
   it('adds an issue the reader has just posted', async () => {
     render(<YourFeedbackView issuesOn />);
     await screen.findByText('What should Lyra do next?');
@@ -163,7 +170,8 @@ describe('Remove from this list', () => {
     expect(screen.getByText('1 here, 0 open')).toBeTruthy();
     expect(rows()).toEqual(['The chart is blankClosed · #9 · 9 Jan']);
     expect(screen.getByText('#12 is still on GitHub.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open #12' }).getAttribute('href')).toBe(DARK.url);
+    const open = screen.getByRole('link', { name: 'Open #12' });
+    expect([open.getAttribute('href'), open.getAttribute('target')]).toEqual([DARK.url, '_blank']);
     expect(document.activeElement?.contains(screen.getByText('Removed from this list.'))).toBe(true);
   });
 

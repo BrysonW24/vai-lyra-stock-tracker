@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { GitHubMark } from '@/components/GitHubMark';
-import { IconTile, TextAction } from '@/components/ScreenKit';
+import { TextAction } from '@/components/ScreenKit';
 import { FlowSteps, OfferCard } from '@/components/ScreenKitCards';
 import { useTourOpen } from '@/components/useTourOpen';
 import { FEEDBACK_IN_FOUR } from '@/components/feedback/steps';
@@ -29,7 +28,6 @@ export function FeedbackCard() {
   if (!due || tourOpen) return null;
   return (
     <OfferCard
-      icon={<IconTile icon={GitHubMark} row />}
       title="Lyra is in beta: what should change?"
       line="Ask for a feature or a change, or report a bug."
       preview={<FlowSteps short label="How feedback works" steps={FEEDBACK_IN_FOUR} />}

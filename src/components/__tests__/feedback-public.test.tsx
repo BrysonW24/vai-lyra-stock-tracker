@@ -3,7 +3,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackWidget } from '@/components/FeedbackWidget';
+import { SendFeedback } from '@/components/feedback/SendFeedback';
 import { deviceRaised } from '@/lib/feedback/device';
+import { forgetDraft, readDraft } from '@/lib/feedback/draft';
 import { gitHubIssueBody } from '@/lib/feedback/issue';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }));
@@ -18,6 +20,7 @@ beforeEach(() => {
   channel = { ok: true, publicRepo: 'owner/repo', privateContact: false };
   reply = async () => ({ body: { ok: true, filed: true, issue, keep: { ...issue, kind: 'bug', title: 'The radar chart is blank' } } });
   window.localStorage.clear();
+  forgetDraft();
   posts.length = 0;
   vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
     if (init?.method !== 'POST') return { ok: true, status: 200, json: async () => channel };
@@ -76,6 +79,126 @@ describe('before it is posted', () => {
     type('a'.repeat(4000));
     expect(note()).toBe('The box is full at 4,000 characters, and anything past that is left out.');
     expect(box().maxLength).toBe(4000);
+  });
+
+  it.each(['Escape', 'a tap outside'])('keeps the draft and its kind when %s closes the sheet', async (how) => {
+    render(<SendFeedback />);
+    const start = () => fireEvent.click(screen.getByRole('button', { name: 'Send feedback' }));
+    start();
+    fireEvent.click(screen.getByRole('radio', { name: 'Bug' }));
+    type('The radar chart is blank');
+    // The first Close is the page behind the sheet, the second the X.
+    if (how === 'Escape') fireEvent.keyDown(box(), { key: 'Escape' });
+    else fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    start();
+    expect(box().value).toBe('The radar chart is blank');
+    expect(screen.getByRole('radio', { name: 'Bug' }).getAttribute('aria-checked')).toBe('true');
+    expect(posts).toHaveLength(0);
+  });
+
+  it('keeps the draft on the way to another page, whose sheet is its own, and lets it go once it is posted', async () => {
+    const page = await write();
+    page.unmount();
+    const next = render(sheet(true));
+    expect(box().value).toBe('The radar chart is blank');
+    fireEvent.click(await screen.findByRole('button', { name: 'Post it on GitHub' }));
+    await screen.findByText('#12');
+    expect(posts).toMatchObject([{ type: 'bug', message: 'The radar chart is blank' }]);
+    next.unmount();
+    render(sheet(true));
+    expect(box().value).toBe('');
+  });
+
+  // Your feedback has its own Send feedback, and the menu has another: two boxes on one page.
+  const two = (first: boolean, second: boolean) => (
+    <>
+      <FeedbackWidget open={first} onClose={() => {}} />
+      <FeedbackWidget open={second} onClose={() => {}} />
+    </>
+  );
+
+  async function postFromTheSecond() {
+    const page = render(two(true, false));
+    fireEvent.click(screen.getByRole('radio', { name: 'Bug' }));
+    type('The radar chart is blank');
+    page.rerender(two(false, false));
+    page.rerender(two(false, true));
+    expect(box().value).toBe('The radar chart is blank');
+    fireEvent.click(await screen.findByRole('button', { name: 'Post it on GitHub' }));
+    return page;
+  }
+
+  it('empties the first box on a page once its words are posted from the second', async () => {
+    const page = await postFromTheSecond();
+    await screen.findByText('#12');
+    page.rerender(two(false, false));
+    page.rerender(two(true, false));
+    expect(box().value).toBe('');
+    press('Post it on GitHub');
+    expect(posts).toHaveLength(1);
+  });
+
+  it('keeps the words of a post that may be up in the box that sent it, and offers them in no other', async () => {
+    reply = async () => { throw new Error('offline'); };
+    const page = await postFromTheSecond();
+    await screen.findByText('GitHub did not answer.');
+    page.rerender(two(false, false));
+    page.rerender(two(true, false));
+    expect(box().value).toBe('');
+    page.rerender(two(false, false));
+    page.rerender(two(false, true));
+    expect(box().value).toBe('The radar chart is blank');
+    expect(screen.getByText('GitHub did not answer.')).toBeTruthy();
+    expect(posts).toHaveLength(1);
+  });
+
+  it.each([
+    ['GitHub did not take it.', { status: 502, body: { ok: false, issue: null } }],
+    ['GitHub did not answer.', { status: 502, body: { ok: false, issue: null, unsure: true } }],
+    ['That is 20 today.', { status: 429, body: { ok: false, limit: 'day' } }],
+  ] as Array<[string, Reply]>)('puts focus on the warning after a post fails: %s', async (headline, says) => {
+    reply = async () => says;
+    await write();
+    screen.getByRole('button', { name: 'Post it on GitHub' }).focus();
+    press('Post it on GitHub');
+    const warning = await screen.findByText(headline);
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.contains(warning)).toBe(true);
+    expect(document.activeElement?.querySelector('button, textarea')).toBeNull();
+  });
+
+  it('offers another page the same words only once GitHub has said no, never while a post may be going up', async () => {
+    let answer: (value: Reply) => void = () => {};
+    reply = () => new Promise((resolve) => { answer = resolve; });
+    await write();
+    press('Post it on GitHub');
+    await screen.findByText('This can take ten seconds.');
+    cleanup();
+    const next = render(sheet(true));
+    expect(box().value).toBe('');
+    next.unmount();
+    answer({ status: 502, body: { ok: false, issue: null } });
+    await waitFor(() => expect(readDraft()).toEqual({ type: 'bug', message: 'The radar chart is blank' }));
+    render(sheet(true));
+    expect(box().value).toBe('The radar chart is blank');
+  });
+
+  it('is a wide sheet only while there is a post to draw beside the words, and the box being typed in never changes', async () => {
+    reply = async () => ({ status: 502, body: { ok: false, issue: null } });
+    render(sheet(true));
+    const wide = () => screen.getByRole('dialog', { name: 'Send feedback' }).innerHTML.includes('md:grid-cols-2');
+    const same = box();
+    expect(wide()).toBe(false);
+    type('The chart is blank');
+    await screen.findByRole('button', { name: 'Post it on GitHub' });
+    expect(wide()).toBe(true);
+    press('Post it on GitHub');
+    await screen.findByText('GitHub did not take it.');
+    expect(wide()).toBe(false);
+    type('The chart is red');
+    expect(wide()).toBe(true);
+    expect(box()).toBe(same);
   });
 
   it('shows the post first even when Send is pressed before Lyra knows where feedback goes', async () => {
@@ -168,15 +291,21 @@ describe('after posting', () => {
     const page = await write();
     press('Post it on GitHub');
     expect(await screen.findByText('GitHub did not answer.')).toBeTruthy();
+    // Focus is on the warning, which is what scrolls it into view above "Post it again".
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.contains(screen.getByText('GitHub did not answer.'))).toBe(true);
     expect(screen.getByRole('link', { name: 'See the list on GitHub' }).getAttribute('href')).toBe('https://github.com/owner/repo/issues');
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
     page.rerender(sheet(false));
     page.rerender(sheet(true));
     expect(screen.getByText('GitHub did not answer.')).toBeTruthy();
     // Changed words are shown as they would be posted before they can be.
+    box().focus();
     type('The radar chart is red');
     expect(card().textContent).toContain('Bug: The radar chart is red');
     expect(screen.getByText('GitHub did not answer.')).toBeTruthy();
+    // Typing is never interrupted by it.
+    expect(document.activeElement).toBe(box());
   });
 
   it('holds the words while it posts, so closing and opening the sheet can neither lose new ones nor post twice', async () => {
