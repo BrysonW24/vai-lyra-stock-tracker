@@ -12,11 +12,17 @@ import { clientIp } from '@/lib/api/ai-guard';
  *
  * GET says where feedback goes on this copy, so the box can show the reader the public issue before
  * anything is sent. POST files that issue only when the request says they saw it (`agreedPublic`).
+ *
+ * Anyone on the internet can say that and change address, and every issue goes up from the account that runs
+ * Lyra. So public issues have one daily ceiling for everyone together, on both sites.
  */
 
 export const dynamic = 'force-dynamic';
 // Longer than every wait below it put together: GitHub, one look after no answer, then Slack.
 export const maxDuration = 30;
+
+const DAY_MS = 86_400_000;
+const PUBLIC_A_DAY = 60;
 
 export function GET() {
   return NextResponse.json({ ok: true, ...feedbackChannel() }, { headers: { 'Cache-Control': 'no-store' } });
@@ -32,7 +38,7 @@ export async function POST(request: NextRequest) {
     );
   }
   // And a daily ceiling: at 5 a minute one address could still open 7,200 issues a day.
-  const daily = await rateLimitShared(`ip:${clientIp(request)}`, { scope: 'feedback_day', capacity: 20, windowMs: 86_400_000 });
+  const daily = await rateLimitShared(`ip:${clientIp(request)}`, { scope: 'feedback_day', capacity: 20, windowMs: DAY_MS });
   if (!daily.allowed) {
     return NextResponse.json(
       { ok: false, error: 'Daily feedback limit reached - thank you, please try again tomorrow.' },
@@ -60,6 +66,16 @@ export async function POST(request: NextRequest) {
   // this route never says yes. So nothing public is filed from a page that is not Lyra's.
   const json = request.headers.get('content-type')?.toLowerCase().startsWith('application/json') ?? false;
   const agreedPublic = body.agreedPublic === true && json;
+
+  if (agreedPublic && feedbackChannel().publicRepo !== null) {
+    const everyone = await rateLimitShared('everyone', { scope: 'feedback_public_day', capacity: PUBLIC_A_DAY, windowMs: DAY_MS });
+    if (!everyone.allowed) {
+      return NextResponse.json(
+        { ok: false, error: 'Lyra has posted as many as it can today, so please try again tomorrow.' },
+        { status: 429, headers: { 'Retry-After': String(everyone.retryAfterSec) } },
+      );
+    }
+  }
 
   const { filed, issue, unsure } = await deliverFeedback({ type, message, email, agreedPublic });
   if (agreedPublic && !issue) {
