@@ -193,7 +193,7 @@ Parsing lives in `parseMessage` in the webhook route. Commands map to the closed
 | Send timeout (8s for each try) | `failed` DeliveryRecord, request aborted | `sendTelegramMessage` |
 | Formatted text over 4,096 visible characters | `failed` DeliveryRecord before anything is sent; formatted text is never cut | `sendTelegramMessage` |
 | Telegram refuses the formatting | Sent once more as plain text with the tags taken out, on its own 8s timer | `sendTelegramMessage` |
-| A daily read's part fails | The rest is not sent; `notification_deliveries.error_message` says which part and why | `sendEdition` |
+| A daily read fails | It is not sent again, in case it arrived; `notification_deliveries.error_message` says why | `sendEdition` |
 | Duplicate idempotency key | `suppressed` DeliveryRecord, no second send | `sendTelegramMessage` |
 
 The sender never throws - callers branch on `DeliveryRecord.status` (`src/lib/notifications/types.ts`).
