@@ -1,4 +1,5 @@
-import { LIFECYCLE_LABEL, REAL_BACKING_ONLY, buildLifecycleCandidates, type BackerKind } from '@/lib/small-cap-lifecycle';
+import { BACKING_CHECKS } from '@/lib/backing-checks';
+import { LIFECYCLE_LABEL, REAL_BACKING_ONLY, buildLifecycleCandidates } from '@/lib/small-cap-lifecycle';
 import { fundStatusWords, quarterEnded, type FundFilingsStatus, type StoredFundMove } from '@/lib/world-radar';
 import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
 import { companyChainPosition, traceThemeChain } from '@/lib/value-chain';
@@ -27,8 +28,8 @@ export type SmallCapTheme = { slug: string; label: string };
 
 export type SmallCapsView = { rows: SmallCapRow[]; themes: SmallCapTheme[] };
 
-/** One line of the opened name: a name, at most one muted line under it, and a value. */
-export type SmallCapLine = { name: string; second?: string; value?: string };
+/** One line of the opened name: a name, at most one muted line under it, a value, and the source it opens. */
+export type SmallCapLine = { name: string; second?: string; value?: string; href?: string };
 
 /** One part of the research score: what it reads, in words, and how full its bar is. No share is a part not measured. */
 export type SmallCapPart = { name: string; reading: string; share: number | null };
@@ -43,8 +44,6 @@ export type SmallCapDetail = {
   parts: SmallCapPart[];
   why: string;
   evidence: SmallCapLine[];
-  /** Backers from the example rows, which nobody has checked against a source: shown apart, under the Example label, never as evidence. */
-  examples: SmallCapLine[];
 };
 
 const SIZES = new Set(['small', 'micro']);
@@ -134,9 +133,6 @@ function backingDate(iso: string | undefined): string | undefined {
   return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
 }
 
-/** Under a stage that only an example backer supports. */
-export const STAGE_ON_EXAMPLE = 'Counted from an example backer, not a disclosed one.';
-
 /** Where the company sits in its theme's value chain, or the theme itself when the chain does not place it. */
 function chainPosition(company: ScoredCompany) {
   const positions = companyChainPosition(company.symbol)?.positions ?? [];
@@ -174,24 +170,21 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
   const score = company.score;
 
   const evidence: SmallCapLine[] = [];
-  const examples: SmallCapLine[] = [];
   if (life) {
-    // "Disclosed" is what the written research and stored filings name. An example row is not that.
-    const disclosed = life.backing.sources.filter((source) => !source.example);
-    const names = (kind: BackerKind) => disclosed.some((source) => source.kind === kind);
-    evidence.push({ name: 'Disclosed backing', second: backingLine({ ...life.backing, government: names('government'), bigTech: names('big-tech'), sources: disclosed }, fundStatus) });
+    const disclosed = life.backing.sources;
+    const check = BACKING_CHECKS[company.symbol];
+    const none = backingLine(life.backing, fundStatus);
+    // A search that found nothing says so with its day; a filing or research backer found since wins.
+    const searched = check && !disclosed.length && none.startsWith('None on record');
+    evidence.push({ name: 'Disclosed backing', second: searched ? none.replace('None on record', `No disclosed backer found, checked ${backingDate(check.checkedOn)}`) : none });
     // Each government backer in full: who, what the money is for, and when. Home shows only the first
     // sentence of the note, so this is where the whole of it is read.
     for (const source of disclosed) {
       if (source.kind !== 'government' || !source.detail.trim()) continue;
-      evidence.push({ name: source.name, second: source.detail.trim(), value: backingDate(source.date) });
+      evidence.push({ name: source.name, second: source.detail.trim(), value: backingDate(source.date), href: source.url });
     }
-    for (const source of life.backing.sources) {
-      if (source.example) examples.push({ name: source.name, second: source.detail.trim() || undefined, value: backingDate(source.date) });
-    }
-    // The engine calls a name Funded when a government or big tech backer is behind it. Where only an example row says so, the page says that.
-    const onExample = life.stage === 'funded' && !names('government') && !names('big-tech');
-    evidence.push({ name: 'Stage', second: onExample ? STAGE_ON_EXAMPLE : undefined, value: LIFECYCLE_LABEL[life.stage] });
+    for (const note of check?.notes ?? []) evidence.push({ name: note.name, second: note.text, value: backingDate(note.date), href: note.url });
+    evidence.push({ name: 'Stage', value: LIFECYCLE_LABEL[life.stage] });
   }
   if (position && step >= 0) {
     evidence.push({ name: 'Value chain', second: `${position.node.name} · step ${step + 1} of ${tiers.length}` });
@@ -217,6 +210,5 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
     ],
     why: company.whyItMatters,
     evidence,
-    examples,
   };
 }

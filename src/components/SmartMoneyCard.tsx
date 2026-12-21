@@ -11,7 +11,7 @@ import { Newspaper } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { DetailDrawer } from '@/components/DetailDrawer';
 import { safeSourceUrl } from '@/components/SourceLink';
-import { SMART_MONEY, eventDay, type Backer, type SmartMoneyItem } from '@/lib/smart-money';
+import { SMART_MONEY, eventDay, isExampleRow, type Backer, type SmartMoneyItem } from '@/lib/smart-money';
 
 const BACKER_KIND: Record<Backer, string> = { government: 'Government', 'big-tech': 'Big tech', 'big-ai': 'Big AI' };
 
@@ -44,7 +44,7 @@ function tidy(items: SmartMoneyItem[]): SmartMoneyItem[] {
   return once.sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || 0);
 }
 
-export function SmartMoneyCard({ items: given = SMART_MONEY, live = false, book, groups: industries = {}, scores = {}, readClock }: {
+export function SmartMoneyCard({ items: given = SMART_MONEY.filter(isExampleRow), live = false, book, groups: industries = {}, scores = {}, readClock }: {
   items?: SmartMoneyItem[];
   live?: boolean;
   book?: BriefingBook;
