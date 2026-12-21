@@ -26,10 +26,11 @@ em dashes, a release note on every shippable change).
    - **Taking one down.** A reader's words are in up to four places, and the founder does each step himself:
      1. GitHub: he deletes the issue. The digest holds its number only, so nothing is left there.
      2. Lyra's own list keeps the post's first words. He runs this one line in Production's Supabase SQL editor,
-        with the issue's own number: `delete from public.feedback_issues where issue_number = 12;`
+        with the issue's own number: `delete from public.feedback_issues where issue_number = 12;` The reader can
+        do the same for themselves with "Remove from this list" in Your feedback.
      3. Slack, where it is wired, has its own copy of the message: he deletes that message.
      4. The reader's own browser keeps the same first words if they posted signed out or on Solo. Only they can
-        clear it, and today only with everything else Lyra keeps there (Account, "Clear everything").
+        clear it, with "Remove from this list" in Your feedback.
      Skip step 2 and Your feedback goes on showing the title, marked "Not found on GitHub".
 2. **Slack** - feedback also lands in the feedback channel when `SLACK_FEEDBACK_WEBHOOK_URL`
    (or `SLACK_FEEDBACK_BOT_TOKEN` + `SLACK_FEEDBACK_CHANNEL`) is set. If you have Slack

@@ -50,8 +50,8 @@ page at `/privacy`.
 - **Feedback you post to GitHub, if you choose to.** Where that is switched on, the feedback box shows you the exact
   title, words and labels before anything is sent. They become a public issue in Lyra's code repository on GitHub,
   where anyone can read them. Nothing else about you is posted. Lyra keeps a list of the issues you posted so you can
-  find them again: on your account if you are signed in, otherwise on this device. Deleting your account deletes that
-  list. The issue itself stays on GitHub; email us to have it removed.
+  find them again: on your account if you are signed in, otherwise on this device. You can remove any of them from that
+  list, and deleting your account deletes all of it. The issue itself stays on GitHub; email us to have it removed.
 - **Community board participation, if you use it:** ideas you post are public by design
   (title and description only - never your identity). Voting without an account stores a
   random participant key (issued by the server, kept in your browser) purely to count
