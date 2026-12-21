@@ -4,7 +4,7 @@
  * today's moving bar, and a read of "the session" must never be written from it.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildLiveSession, newYorkDay } from '@/lib/live-signals';
+import { buildLiveSession, buildScoreHistory, newYorkDay } from '@/lib/live-signals';
 
 const OPEN_UTC_SECONDS = (13 * 60 + 30) * 60; // 09:30 New York in summer
 
@@ -100,5 +100,38 @@ describe('newYorkDay', () => {
     expect(newYorkDay(Date.parse('2026-11-05T20:00:00Z') / 1000)).toBe('2026-11-05'); // 15:00 New York
     expect(newYorkDay(Date.parse('2026-11-06T02:30:00Z') / 1000)).toBe('2026-11-05'); // 21:30 New York
     expect(newYorkDay(Date.parse('2026-11-06T05:30:00Z') / 1000)).toBe('2026-11-06'); // 00:30 New York
+  });
+});
+
+describe('buildScoreHistory', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // The market has closed on 5 Nov; the same bars read while it is still open stop at 4 Nov.
+  const CLOSED = Date.parse('2026-11-05T21:30:00Z');
+  const OPEN = Date.parse('2026-11-05T15:00:00Z');
+
+  it("gives each finished session of the month the engine's own score, oldest first", async () => {
+    stubYahoo(yahooChart('2026-11-05', { periodDay: '2026-11-05' }));
+    const history = await buildScoreHistory('NVDA', 30, CLOSED);
+    const live = (await buildLiveSession('NVDA', CLOSED))!;
+    expect(history[0].day).toBe('2026-10-06');
+    expect(history.at(-1)).toEqual({ day: '2026-11-05', score: Math.round(live.session.score) });
+    expect(history.at(-2)).toEqual({ day: '2026-11-04', score: Math.round(live.prior.score) });
+    expect(history.map(({ day }) => day)).toEqual([...history.map(({ day }) => day)].sort());
+    expect(new Set(history.map(({ score }) => score)).size).toBeGreaterThan(1);
+  });
+
+  it('leaves out the bar still trading', async () => {
+    stubYahoo(yahooChart('2026-11-05', { periodDay: '2026-11-05' }));
+    expect((await buildScoreHistory('NVDA', 30, OPEN)).at(-1)?.day).toBe('2026-11-04');
+  });
+
+  it('is empty when prices cannot be read or the bars carry no dates', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })));
+    expect(await buildScoreHistory('NVDA', 30, CLOSED)).toEqual([]);
+    const noStamps = yahooChart('2026-11-05');
+    noStamps.chart.result[0].timestamp = [];
+    stubYahoo(noStamps);
+    expect(await buildScoreHistory('NVDA', 30, CLOSED)).toEqual([]);
   });
 });
