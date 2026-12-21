@@ -1,15 +1,14 @@
 import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
 import { FactorCard } from '@/components/ScreenKitCards';
 import { PageHeader } from '@/components/ScreenKitForms';
-import { DataMark } from '@/components/phone/DataLabel';
+import { SourceLink } from '@/components/SourceLink';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import type { SmallCapDetail } from '@/lib/small-caps-view';
 
 /**
  * One small company opened from Small Caps (mockups/explore-small-caps.html, "A name opened"): its
  * research score over the six parts behind it, each in words with a bar, why it matters, the evidence,
- * then its value chain and its ticker page. Backers from the example rows are not evidence: they sit in
- * their own card, titled Backing and marked Example, under it.
+ * then its value chain and its ticker page. The pages the backing was read from are linked under the evidence.
  */
 export function SmallCapName({ detail }: { detail: SmallCapDetail }) {
   return (
@@ -27,19 +26,12 @@ export function SmallCapName({ detail }: { detail: SmallCapDetail }) {
           ))}
         </ListCard>
       ) : null}
-      {detail.examples.length ? (
-        <section aria-labelledby="example-backing" className="terminal-panel rounded-panel px-4">
-          <h2 id="example-backing" className="-mx-4 flex flex-wrap items-center gap-2 px-[16px] pb-[4px] pt-[12px] text-body font-[650] text-ink">
-            Backing
-            <DataMark kind="example" />
-          </h2>
-          <ul>
-            {detail.examples.map((line) => (
-              <PlainRow key={`${line.name}|${line.second ?? ''}`} name={line.name} second={line.second} value={line.value} />
-            ))}
-          </ul>
-          <p className="pb-[12px] pt-[6px] text-small leading-[1.4] text-ink-3">Not checked against a source.</p>
-        </section>
+      {detail.sources.length ? (
+        <div className="flex flex-wrap gap-2">
+          {detail.sources.map((source) => (
+            <SourceLink key={source.href} name={source.name} href={source.href} readAt={source.checkedOn} readDay />
+          ))}
+        </div>
       ) : null}
       <Action quiet wide href={`/supply-chain?theme=${detail.themeSlug}`}>
         See its value chain
