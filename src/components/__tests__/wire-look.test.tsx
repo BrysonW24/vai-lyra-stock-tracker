@@ -148,6 +148,41 @@ describe('an event opened from the wire', () => {
     expect(screen.getByText(/Today in New York/)).toBeTruthy();
     expect(screen.queryByText(/1d ago/)).toBeNull();
   });
+
+  // AAA reported on the Saturday; the reader opens it on the Sunday.
+  const openedEvent = (props: Partial<Parameters<typeof LiveWire>[0]>) => {
+    const items = buildLiveWire([], [], [event('AAA', '2026-12-12')], false, false, false, false, TODAY.todayIso);
+    render(<LiveWire items={items} {...TODAY} {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /AAA Earnings/ }));
+    return words(document.querySelector('[role="dialog"]')!);
+  };
+  afterEach(() => window.localStorage.clear());
+
+  const inAccount: Array<[string, string[], string[], RegExp]> = [
+    ['held and watched', ['AAA'], ['aaa'], /In your bookHeld, on your watchlist/],
+    ['held', ['AAA'], [], /In your bookHeld(?!,)/],
+    ['watched', [], ['AAA'], /In your bookOn your watchlist/],
+  ];
+  it.each(inAccount)('says where the name sits in an account\'s book, as /calendar does: %s', (_what, held, watched, said) => {
+    expect(openedEvent({ book: { mode: 'account', symbols: ['AAA'] }, held, watched })).toMatch(said);
+  });
+
+  it('reads the two lists of a book kept on this device', () => {
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'AAA', quantity: 1, averageBuyPrice: 10 }]));
+    window.localStorage.setItem('lyra.watchlist.items', JSON.stringify([{ symbol: 'ZZZ' }]));
+    expect(openedEvent({ book: { mode: 'device' } })).toMatch(/In your bookHeld(?!,)/);
+  });
+
+  it('says nothing about a book for a name that is not in it, or for a reader with no book of their own', () => {
+    expect(openedEvent({ book: { mode: 'account', symbols: ['ZZZ'] }, held: ['ZZZ'], watched: [] })).not.toContain('In your book');
+    cleanup();
+    // A sample book is nobody's: without a book that is the reader's own, the lists are not read.
+    expect(openedEvent({ held: ['AAA'], watched: ['AAA'] })).not.toContain('In your book');
+  });
+
+  it('carries the company and its group under the title, as /calendar does', () => {
+    expect(openedEvent({ companies: { AAA: { company: 'Alpha Corp', group: 'Software' } } })).toContain('AAA · Alpha Corp · Software');
+  });
 });
 
 describe('My names', () => {

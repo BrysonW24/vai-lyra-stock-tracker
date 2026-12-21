@@ -1,8 +1,14 @@
-/** The one place the AI reads listings and dated events from: the stored tables, the way /ipos and /calendar read them. Server only. */
+/**
+ * The one place the AI reads listings, dated events and economy figures from, the way /ipos, /calendar and
+ * /economy read them. Server only.
+ */
+import { economyPage } from '@/lib/ai/prompts/economy-facts';
 import { getCalendarEventsLive, type CalendarDataset } from '@/lib/calendar-live';
+import { getEconomyRead } from '@/lib/economy/live';
+import type { EconomyRead } from '@/lib/economy/types';
 import { getIposLive, type IpoDataset } from '@/lib/ipos-live';
 
-/** A listings read that cannot wait: the chat does not hold an answer for a slow table. */
+/** A read that cannot wait: the chat does not hold an answer for a slow table or a slow agency. */
 const READ_MS = 3000;
 
 /** The dataset the AI reads, or "unavailable" if it took too long. */
@@ -20,5 +26,17 @@ export async function readCalendarForAi(now: Date = new Date()): Promise<Calenda
   return Promise.race([
     getCalendarEventsLive(now).catch(() => gone),
     new Promise<CalendarDataset>((resolve) => setTimeout(() => resolve(gone), READ_MS)),
+  ]);
+}
+
+/**
+ * The figures of the economy page the reader is on, from that page's own cached reader. Undefined on any other
+ * page, where nothing is read; null if it took too long or failed.
+ */
+export async function readEconomyForAi(screen: string | null): Promise<EconomyRead | null | undefined> {
+  if (!economyPage(screen)) return undefined;
+  return Promise.race([
+    getEconomyRead({ charts: true }).catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), READ_MS)),
   ]);
 }

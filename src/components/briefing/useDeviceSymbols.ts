@@ -34,6 +34,39 @@ export function useDeviceSymbols(enabled = true): string[] {
   return symbols;
 }
 
+/** A book's two lists apart: what is held and what is watched. */
+export interface HeldAndWatched {
+  held: string[];
+  watched: string[];
+}
+
+const NO_BOOK: HeldAndWatched = { held: [], watched: [] };
+
+/**
+ * This device's holdings and watchlist apart, upper case, kept current the same way. For a page that
+ * says which of the two a name is in. Empty on the server and on the first render.
+ */
+export function useDeviceBook(enabled = true): HeldAndWatched {
+  const [book, setBook] = useState<HeldAndWatched>(NO_BOOK);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const sync = () => setBook({
+      held: loadLocalHoldings().map((holding) => holding.symbol.toUpperCase()),
+      watched: loadLocalWatchlist().map((item) => item.symbol.toUpperCase()),
+    });
+    sync();
+    window.addEventListener(PORTFOLIO_CHANGED_EVENT, sync);
+    window.addEventListener(WATCHLIST_CHANGED_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(PORTFOLIO_CHANGED_EVENT, sync);
+      window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, [enabled]);
+  return book;
+}
+
 /** The symbols to order by for this reader. Empty when there is no book. */
 export function useBookSymbols(book: BriefingBook = { mode: 'none' }): string[] {
   const device = useDeviceSymbols(book.mode === 'device');

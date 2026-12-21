@@ -1,7 +1,0 @@
-{
-  "title": "The Track Record keeps reading as the record grows",
-  "highlights": [
-    "The Track Record totals and the signal list now read past 50,000 signals instead of failing to load once the record reaches that size."
-  ],
-  "bump": "patch"
-}
