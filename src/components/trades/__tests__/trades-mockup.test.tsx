@@ -75,7 +75,7 @@ describe('the Trade log, as drawn', () => {
       fireEvent.click(screen.getByRole('button', { name: /^BUY NVDA/ }));
       expect(await screen.findByText(/^Logged on 8 Dec at \d{1,2}:\d{2} [ap]m\.$/)).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-      // The sheet keeps a date together with no-break spaces; read here as plain ones.
+      // The sheet joins a sentence's last two words with a no-break space (keepLastWords); read here as a plain one.
       const sheet = (screen.getByRole('dialog', { name: 'Undo this trade?' }).textContent ?? '').replace(/\s+/g, ' ');
       expect(sheet).toContain('Bought 20 NVDA at $120.20 on Tue 8 Dec.');
     });
