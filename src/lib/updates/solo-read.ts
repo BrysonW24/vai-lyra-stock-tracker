@@ -5,15 +5,16 @@
  * that one. What Solo can know is public daily prices, so it works out the figures itself: the same
  * session facts and the same engine, put into words by code. No model, no commentary.
  *
- * Worked out once per session and kept in this copy's own cache (`lyra:demo:` - see storePrefix).
+ * Worked out once per session, once more when its volume has settled, and kept in this copy's own cache
+ * (`lyra:demo:` - see storePrefix).
  */
+import { after } from 'next/server';
 import { isStrongSetup, strongSetups } from '@/lib/strong-setups';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { closeOn } from '@/lib/market-story/load';
-import { computeSessionFacts, currentSession, type SessionFacts, type SessionRow } from '@/lib/updates/facts';
+import { computeSessionFacts, currentSession, SETTLE_MS, type SessionFacts, type SessionRow } from '@/lib/updates/facts';
 import { pricesOfListed } from '@/lib/scan-coverage';
 import { describeMove, formatMove, moveSide } from '@/lib/updates/flat-band';
-import { SETTLE_MS } from '@/lib/updates/refresh';
 import { sessionView, type SessionView } from '@/lib/updates/session-view';
 import type { FigureBlock, PublishedRead } from '@/lib/updates/store';
 
@@ -144,16 +145,47 @@ function closeOf(facts: SessionFacts): number {
   return Math.max(...facts.rows.map((row) => Date.parse(row.stock_candles[0]!.candle_time)).filter(Number.isFinite));
 }
 
+/** How long a caller waits on the rework before it is given the kept read. Under soloCloseSetups' own wait. */
+const REWORK_WAIT_MS = 500;
+let reworking: { key: string; done: Promise<SoloRead> } | null = null;
+
 /**
  * A read pinned soon after the close is worked out once more when the volume has settled, as the published
  * read is (refresh.ts): Yahoo revises the last day's volume, which can move a score across a band. The new
- * read is not marked `early`, so it is done once. A thinner answer keeps the read that is there.
+ * read is not marked `early`, so it is done once. A thinner answer, or one holding prices read before the volume
+ * settled, keeps the read that is there. A slow rework never holds a caller: the kept read answers meanwhile.
  */
 async function withFinalVolume(kept: SoloRead, key: string): Promise<SoloRead> {
   const now = Date.now();
   if (!kept.early || now < closeOn(kept.session).getTime() + SETTLE_MS || now < (kept.retryAt ?? 0)) return kept;
+  if (reworking?.key !== key) {
+    const done = rework(kept, key, now)
+      .catch(() => kept)
+      .finally(() => {
+        if (reworking?.done === done) reworking = null;
+      });
+    reworking = { key, done };
+    try {
+      // Keeps the server alive until the rework is stored, after the reply has gone.
+      after(done);
+    } catch {
+      // Outside a request there is nothing to keep alive.
+    }
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const meanwhile = new Promise<SoloRead>((resolve) => {
+    timer = setTimeout(() => resolve(kept), REWORK_WAIT_MS);
+  });
+  try {
+    return await Promise.race([reworking.done, meanwhile]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function rework(kept: SoloRead, key: string, now: number): Promise<SoloRead> {
   const result = await computeSessionFacts().catch(() => null);
-  if (!result?.ok || result.facts.session !== kept.session || result.facts.rows.length < (kept.closeSetups?.covered.length ?? 0)) {
+  if (!result?.ok || result.early?.length || result.facts.session !== kept.session || result.facts.rows.length < (kept.closeSetups?.covered.length ?? 0)) {
     await cacheSet(key, { ...kept, retryAt: now + RETRY_AFTER * 1000 }, TTL);
     return kept;
   }
@@ -184,7 +216,7 @@ async function work(): Promise<SoloRead | null> {
   // because Yahoo had briefly served old bars for most names. A read the names did not agree on the
   // newest session for is shown (its date is on it) but asked again in minutes, never pinned.
   const current = read !== null && read.session === session;
-  // A closed session's figures never change. While the newest session's closes are still coming in, a
+  // A session's figures change once at most, when its volume settles (withFinalVolume). While the newest session's closes are still coming in, a
   // read worked out again for the session before counts only the names not yet on the newer one: on 18 Dec
   // Wed 16 Dec read 62 names and 4 strong setups at 03:08, then 51 names and 3 at 09:28, SWKS gone, as
   // Thursday's closes landed name by name. The read kept for that session when it was the newest is shown.

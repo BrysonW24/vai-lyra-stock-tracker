@@ -555,6 +555,8 @@ export interface LiveSession {
   /** The newest session that has CLOSED, and the one before it. */
   session: LiveSessionBar;
   prior: LiveSessionBar;
+  /** When the prices behind it were read from the source: an old cached answer keeps its old time. */
+  readAt?: string;
 }
 
 /**
@@ -651,6 +653,7 @@ export async function buildLiveSession(symbol: string, nowMs: number = Date.now(
   const stamp = (i: number) => new Date((time[i] + SESSION_SECONDS) * 1000).toISOString();
   return {
     symbol,
+    readAt: ohlcv.readAt,
     session: { time: stamp(k), close: now.close, score, status: statusFor(score, priorScore), volumeRatio: now.volumeRatio },
     prior: { time: stamp(k - 1), close: before.close, score: priorScore, status: statusFor(priorScore, scoreAt(k - 2)), volumeRatio: before.volumeRatio },
   };

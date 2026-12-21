@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetCacheForTests } from '@/lib/cache';
 import * as facts from '@/lib/updates/facts';
-import { loadSoloRead } from '@/lib/updates/solo-read';
+import { loadSoloRead, soloCloseSetups } from '@/lib/updates/solo-read';
 
 const SESSION = '2026-12-18';
 const at = (day: string) => `${day}T14:30:00Z`;
@@ -75,6 +75,29 @@ describe("Solo's read after the volume has settled", () => {
     expect(await strong()).toEqual([]);
     expect(await strong()).toEqual([]);
     expect(compute).toHaveBeenCalledTimes(2);
+    vi.setSystemTime(new Date('2026-12-19T09:06:00Z'));
+    compute.mockResolvedValue({ ok: true, facts: worked(80, '2026-12-19T09:06:00Z') });
+    expect(await strong()).toEqual([80]);
+  });
+
+  it('answers from the kept read while a slow rework runs, and takes the new one when it lands', async () => {
+    const compute = await pinnedSoonAfterTheClose();
+    vi.setSystemTime(new Date('2026-12-19T09:00:00Z'));
+    let land!: (result: facts.SessionFactsResult) => void;
+    compute.mockReturnValue(new Promise((resolve) => (land = resolve)));
+    expect((await soloCloseSetups())?.covered).toEqual(['GTLB']);
+    expect(await strong()).toEqual([]);
+    expect(compute).toHaveBeenCalledTimes(2);
+    land({ ok: true, facts: worked(80, '2026-12-19T09:00:00Z') });
+    await vi.waitFor(async () => expect(await strong()).toEqual([80]));
+    expect(compute).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the read when a name still has prices from before the volume settled', async () => {
+    const compute = await pinnedSoonAfterTheClose();
+    vi.setSystemTime(new Date('2026-12-19T09:00:00Z'));
+    compute.mockResolvedValue({ ok: true, facts: worked(75, '2026-12-19T09:00:00Z'), early: ['GTLB'] });
+    expect(await strong()).toEqual([]);
     vi.setSystemTime(new Date('2026-12-19T09:06:00Z'));
     compute.mockResolvedValue({ ok: true, facts: worked(80, '2026-12-19T09:06:00Z') });
     expect(await strong()).toEqual([80]);
