@@ -9,7 +9,7 @@ import { getDashboardData } from '@/lib/data';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { isRetired } from '@/lib/retired-symbols';
-import { EODHD_ASX_SOURCE, readAsxFundamentals } from '@/lib/market/eodhd-asx';
+import { EODHD_ASX_SOURCE } from '@/lib/market/eodhd-asx';
 import { lookupMarketQuote } from '@/lib/market/quote';
 
 interface TickerPageProps {
@@ -46,7 +46,6 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   if (!signal || retired) {
     const quote = retired ? null : await lookupMarketQuote(symbol).catch(() => null);
     const asxClose = quote?.valid && quote.source === EODHD_ASX_SOURCE ? quote : null;
-    const asxFundamentals = asxClose ? await readAsxFundamentals(asxClose.symbol) : null;
     const priceRead = quote?.valid && quote.price != null && !asxClose
       ? { valid: true, price: quote.price, currency: quote.currency, name: quote.name, asOf: quote.asOf, sessionDate: quote.sessionDate, source: quote.source }
       : { valid: false };
@@ -56,15 +55,13 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           symbol={symbol}
           retired={retired}
           asxClose={asxClose}
-          asxFundamentals={asxFundamentals}
           accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
           scannedCount={data.latestRun?.coverage?.scored}
           listedCount={data.latestRun?.coverage?.listed}
           priceRead={priceRead}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
+          coverage={<ScanCoverageLine data={data} />}
         />
-        {/* How much the scan covered: a footnote under the page, never a line above the name. */}
-        <ScanCoverageLine data={data} className="mx-auto max-w-2xl px-3 pb-3" />
       </AppShell>
     );
   }

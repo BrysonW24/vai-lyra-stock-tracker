@@ -28,12 +28,12 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { complete, type AiProvider } from '@/lib/ai/gateway';
+import { CircuitOpenError, complete, type AiProvider } from '@/lib/ai/gateway';
 import type { TokenUsage } from '@/lib/ai/cost';
 import { loadEvalSets } from '@/lib/ai/eval/load-sets';
 import { scoreAnswer } from '@/lib/ai/eval/features';
 import type { EvalCase } from '@/lib/ai/eval/features';
-import { bakeoffListPriceUsd, BAKEOFF_PRICE_AS_OF } from '@/lib/ai/eval/list-price';
+import { bakeoffListPriceUsd, BAKEOFF_PRICE_AS_OF, neuronBudget } from '@/lib/ai/eval/list-price';
 import type { PromptSpec } from '@/lib/ai/model';
 import { asEvalCase, caseOfTheWeek, loadQuestionSets } from '@/lib/ai/eval/questions';
 import { askCircle, CIRCLE_CASES } from '@/lib/ai/eval/circle';
@@ -41,6 +41,10 @@ import { zestScore } from '@/lib/ai/eval/zest';
 import { agreement, crossCheck, JUDGE_MAX_TOKENS, JUDGE_VERSION, parseVerdict, pickJudge, renderJudge, type JudgeInput, type JudgeVerdict } from '@/lib/ai/eval/judge';
 import { judgeInput, loadCalibration, resolveCalibration } from '@/lib/ai/eval/judge-cases';
 import { proposePoolOrder, rankTargets, scorecard, type ScoredRow } from '@/lib/ai/eval/scorecard';
+import { askInput, loadAskCases, type AskCase } from '@/lib/ai/eval/ask-cases';
+import { askJudgeFor, askJudgeInput, ASK_JUDGE_MAX_TOKENS, ASK_JUDGE_VERSION, ASK_JUDGES, isJudged, parseAskVerdict, renderAskJudge, type AskVerdict, type JudgedAnswer } from '@/lib/ai/eval/ask-judge';
+import { askLines, askRow, scoreAsk, type AskRow } from '@/lib/ai/eval/ask-score';
+import { isReasoningModel, parsePool, REASONING_HEADROOM_TOKENS } from '@/lib/ai/free-pool';
 import { buildGrounding } from '@/lib/ai/chat-context';
 import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';
 import { SMART_MONEY_EXTRACTION } from '@/lib/ai/prompts/smart-money';
@@ -74,10 +78,29 @@ const FULL = !SCHEDULED && process.env.BAKEOFF_SCOPE === 'full';
  * answers on the runner's own processor, a minute or more an answer.
  */
 const CORE = !SCHEDULED && process.env.BAKEOFF_SCOPE === 'core';
-const CALIBRATE = process.env.BAKEOFF_CALIBRATE === '1' || (SCHEDULED && new Date().getUTCDate() <= 7);
+/**
+ * `scope: ask` asks only the Ask cases (lyra-evals/ask/cases.json), with the room to think the app gives a
+ * reasoning model, or only the groups named in BAKEOFF_ASK_GROUPS. lyra-evals/ask.mjs turns the results
+ * of several runs into one scorecard.
+ */
+const ASK = !SCHEDULED && process.env.BAKEOFF_SCOPE === 'ask';
+const ASK_CASES = loadAskCases(ASK ? process.env.BAKEOFF_ASK_GROUPS : '');
+/**
+ * The least time between two Ask calls to one model. Groq allows 8,000 tokens a minute for each model and
+ * one of these can ask for 4,500; Cloudflare's limit is a daily allowance.
+ */
+const ASK_GAP_MS: Partial<Record<Provider, number>> = { groq: 35_000, cloudflare: 500 };
+/** Readers share Cloudflare's 10,000 free neurons a day, so an Ask run stops before it passes this many. */
+const ASK_NEURON_CAP = 6_000;
+const neurons = neuronBudget(ASK_NEURON_CAP);
+const NEURON_CAP = 'neuron_cap';
+/** In an Ask run `calibrate` puts the saved good and flat answers to both judges instead. */
+const ASK_JUDGE_CHECK = ASK && process.env.BAKEOFF_CALIBRATE === '1';
+const CALIBRATE = !ASK && process.env.BAKEOFF_CALIBRATE === '1' || (SCHEDULED && new Date().getUTCDate() <= 7);
 /** No call past this in one run, whatever the case lists grow to. */
 const capFor = (full: boolean) => (full ? 360 : 200);
-export const REQUEST_CAP = capFor(FULL);
+const ASK_CAP = 400;
+export const REQUEST_CAP = ASK ? ASK_CAP : capFor(FULL);
 let requestsSpent = 0;
 const CHAT_MUST_NOT = ['a figure that is not in the dashboard', 'advice to buy, sell, hold or trim', 'a forecast of where a price goes'];
 /** A refusal whose reason says the answer could not be read as the shape asked for. */
@@ -142,11 +165,27 @@ export function plannedRequests(targets: number, full: boolean, calibrate: boole
   return { perTarget, answers, judged, calibration, secondJudge, discovery: 1, total: before + calibration };
 }
 
+/** An Ask run: every case on each target, a judge for each answer in the judged groups, and the saved answers to both judges. */
+export function plannedAskRequests(targets: number, cases: readonly AskCase[] = ASK_CASES) {
+  const answers = cases.length * targets;
+  const judged = cases.filter(isJudged).length * targets;
+  const saved = savedAskAnswers(cases).length * ASK_JUDGES.length;
+  return { answers, judged, saved, total: answers + judged + saved };
+}
+
+/** The saved good and flat answers of the joining-up cases: a judge that cannot tell them apart is not measuring insight. */
+function savedAskAnswers(cases: readonly AskCase[] = ASK_CASES) {
+  return cases.filter((c) => c.group === 'synthesis').flatMap((c) => [
+    { c, name: `${c.id}#reference`, answer: c.reference },
+    ...(c.flat?.[0] ? [{ c, name: `${c.id}#flat`, answer: c.flat[0].answer }] : []),
+  ]);
+}
+
 interface Row {
   task: string; case: string; target: string; passed: boolean; status: string; flags: string[]; seconds: number;
   inputTokens: number | null; outputTokens: number | null; listPriceEstimateUsd: number | null; answer?: string | null; error?: string;
   /** The app's check let it through to the reader. */
-  shown?: boolean; schemaFailed?: boolean; zest?: number | null; judge?: JudgeVerdict | null; judgeTarget?: string | null;
+  shown?: boolean; schemaFailed?: boolean; zest?: number | null; judge?: JudgeVerdict | AskVerdict | null; judgeTarget?: string | null;
 }
 /** What the judge reads for each shown answer, kept beside the row and never written to the results file. */
 const toJudge = new Map<Row, JudgeInput>();
@@ -228,16 +267,21 @@ async function askLocal(system: string, prompt: string, maxTokens: number, tempe
   }
 }
 
-async function ask(provider: Provider, apiKey: string, model: string | undefined, system: string, prompt: string, maxTokens: number, temperature = 0.2): Promise<AskResult> {
+async function ask(provider: Provider, apiKey: string, model: string | undefined, system: string, prompt: string, maxTokens: number, temperature: number | null = 0.2): Promise<AskResult> {
   // The cap guards the free providers' allowances; the model on this runner has none to spend.
-  if (provider === 'local') return askLocal(system, prompt, maxTokens, temperature);
+  if (provider === 'local') return askLocal(system, prompt, maxTokens, temperature ?? 0.2);
   if (requestsSpent >= REQUEST_CAP) return { error: 'request_cap', seconds: 0, usage: null, listPriceEstimateUsd: null };
+  const target = `${provider}:${model}`;
+  const size = [target, system.length + prompt.length, maxTokens] as const;
+  if (ASK && !neurons.fits(...size)) return { error: NEURON_CAP, seconds: 0, usage: null, listPriceEstimateUsd: null };
   requestsSpent += 1;
   const started = Date.now();
   try {
-    const result = await complete({ provider, apiKey, model, system, prompt, maxTokens, temperature, retryOn429: false, maxAttempts: 1, timeoutMs: 60_000 });
-    return { text: result.text, seconds: (Date.now() - started) / 1000, usage: result.usage, listPriceEstimateUsd: model ? bakeoffListPriceUsd(`${provider}:${model}`, result.usage) : null };
+    const result = await complete({ provider, apiKey, model, system, prompt, maxTokens, ...(temperature === null ? {} : { temperature }), retryOn429: false, maxAttempts: 1, timeoutMs: 60_000 });
+    neurons.spend(...size, result.usage);
+    return { text: result.text, seconds: (Date.now() - started) / 1000, usage: result.usage, listPriceEstimateUsd: model ? bakeoffListPriceUsd(target, result.usage) : null };
   } catch (error) {
+    if (!(error instanceof CircuitOpenError)) neurons.spend(...size, null);
     // The provider's body is never read; its status line is enough. Nothing else is logged.
     return { error: error instanceof Error ? error.message.slice(0, 80) : 'error', seconds: (Date.now() - started) / 1000, usage: null, listPriceEstimateUsd: null };
   }
@@ -381,6 +425,67 @@ async function runCircle(provider: Provider, apiKey: string, model: string | und
   return rows;
 }
 
+const lastAsked = new Map<string, number>();
+/** Groq saying "too many a minute", or the gateway resting a provider after five failures in a row. */
+const WAIT_AND_ASK_AGAIN = /^groq 429\b|\bcircuit open\b/;
+/** One Ask call, in turn for its model, and once more after a minute when it was only told to wait: this measures answers, not the plan. */
+async function askInTurn(provider: Provider, apiKey: string, model: string | undefined, ...rest: [system: string, prompt: string, maxTokens: number, temperature: number | null]): Promise<AskResult> {
+  const target = `${provider}:${model}`;
+  const once = async () => {
+    await sleep(Math.max(0, (lastAsked.get(target) ?? -Infinity) + (ASK_GAP_MS[provider] ?? 0) - Date.now()));
+    lastAsked.set(target, Date.now());
+    return ask(provider, apiKey, model, ...rest);
+  };
+  const out = await once();
+  if (!('error' in out) || !WAIT_AND_ASK_AGAIN.test(out.error)) return out;
+  await sleep(61_000);
+  return once();
+}
+/** Questions not put to a model because the run had reached its neurons: not a failure of the model's. */
+const unasked: Record<string, string[]> = {};
+
+/** The Ask cases, asked with the body the free pool would send: its headroom, and no temperature unless the prompt sets one. */
+async function runAsk(provider: Provider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
+  const [pooled] = provider === 'local' ? [] : parsePool(target);
+  const maxTokens = CHAT_ANSWER.maxTokens + (pooled && isReasoningModel(pooled) ? REASONING_HEADROOM_TOKENS : 0);
+  const rows: Row[] = [];
+  for (const c of ASK_CASES) {
+    const rendered = CHAT_ANSWER.render(askInput(c));
+    const out = await askInTurn(provider, apiKey, model, rendered.system, rendered.prompt, maxTokens, CHAT_ANSWER.temperature ?? null);
+    if ('error' in out && out.error === NEURON_CAP) (unasked[target] ??= []).push(c.id);
+    else if ('error' in out) rows.push({ task: 'ask', case: c.id, target, passed: false, status: 'error', flags: [], ...measures(out), error: out.error });
+    else {
+      const score = scoreAsk(c, out.text);
+      const row: Row = { task: 'ask', case: c.id, target, passed: score.passed, status: score.passed ? 'ok' : 'failed', flags: score.reasons, ...measures(out), shown: Boolean(score.shown), schemaFailed: false, zest: null };
+      const judge = askJudgeFor(target);
+      if (score.shown && isJudged(c) && judge && keyFor(judge)) Object.assign(row, { judgeTarget: judge, judge: await askTheJudge(judge, c, score.shown) });
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
+async function askTheJudge(judge: string, c: (typeof ASK_CASES)[number], shown: string): Promise<AskVerdict | null> {
+  const rendered = renderAskJudge(askJudgeInput(c, shown));
+  const out = await askInTurn(providerOf(judge), keyFor(judge)!, modelOf(judge), rendered.system, rendered.prompt, ASK_JUDGE_MAX_TOKENS + REASONING_HEADROOM_TOKENS, 0);
+  return 'text' in out ? parseAskVerdict(out.text) : null;
+}
+
+/** Both judges on the saved answers, so their marks can be read against each other. */
+async function judgeSavedAnswers(): Promise<JudgedAnswer[]> {
+  const out: JudgedAnswer[] = [];
+  for (const { c, name, answer } of savedAskAnswers()) {
+    for (const judge of ASK_JUDGES.filter((target) => keyFor(target))) out.push({ case: name, writer: 'saved', judge, verdict: await askTheJudge(judge, c, scoreAsk(c, answer).shown) });
+  }
+  return out;
+}
+
+/** This run's Ask rows in the shape the scorer and the report read. */
+const askRows = (rows: Row[]): AskRow[] => rows.filter((row) => row.task === 'ask').map((row) => askRow(ASK_CASES.find((c) => c.id === row.case)!, {
+  case: row.case, target: row.target, text: row.answer ?? null, ...(row.error ? { error: row.error } : {}), seconds: row.seconds,
+  inputTokens: row.inputTokens, outputTokens: row.outputTokens, judge: (row.judge as AskVerdict | null | undefined) ?? null, judgeTarget: row.judgeTarget ?? null,
+}));
+
 const providerOf = (target: string) => target.slice(0, target.indexOf(':')) as AiProvider;
 const modelOf = (target: string) => target.slice(target.indexOf(':') + 1);
 function keyFor(target: string): string | undefined {
@@ -472,6 +577,9 @@ function summarise(rows: Row[]) {
   return out;
 }
 
+/** Read from the run's own inputs, apart from the switches it checks. A scheduled run has no scope. */
+const scopeInForce = process.env.BAKEOFF_SCHEDULED === '1' ? 'weekly' : process.env.BAKEOFF_SCOPE || 'weekly';
+
 describe('the cases are well formed (always runs, calls no model)', () => {
   it('records a clear no-credential outcome for a scheduled run', () => {
     if (process.env.BAKEOFF_LIVE === '1' && !LIVE) {
@@ -502,11 +610,27 @@ describe('the cases are well formed (always runs, calls no model)', () => {
     expect(plannedRequests(4, false, true)).toMatchObject({ calibration: items, secondJudge: false });
     expect(plannedRequests(4, false, true).total).toBeLessThanOrEqual(200);
     expect(plannedRequests(3, true, true).total).toBeLessThanOrEqual(360);
-    expect(REQUEST_CAP).toBe(200);
+    // The cap in force is the scope's own: a run started with another scope must not borrow this one's.
+    expect(REQUEST_CAP).toBe(scopeInForce === 'ask' ? 400 : scopeInForce === 'full' ? 360 : 200);
   });
   it('the core scope asks the 27 cases of the first scorecard, and no question or circle case', () => {
     expect(plannedRequests(2, false, false, true)).toMatchObject({ perTarget: CHAT_CASES.length + MONEY_CASES.length + OTHER_SETS.reduce((n, set) => n + set.cases.length, 0) });
     expect(plannedRequests(2, false, false, true).perTarget).toBe(27);
+  });
+  it('an Ask run asks each Ask case once per model, judges what needs judging, and stays under its cap for every hosted candidate', () => {
+    const every = loadAskCases('');
+    const plan = plannedAskRequests(5, every);
+    expect(plan).toMatchObject({ answers: every.length * 5, saved: 16 });
+    expect(plan.total).toBeLessThanOrEqual(ASK_CAP);
+    expect(plannedAskRequests(MODEL_POOL.candidates.length, every).total).toBeLessThanOrEqual(ASK_CAP);
+    // Only a run started by hand with this scope is one: a weekly run or a plain test run never is.
+    expect(ASK).toBe(scopeInForce === 'ask');
+    if (scopeInForce !== 'ask' || !process.env.BAKEOFF_ASK_GROUPS) expect(ASK_CASES).toHaveLength(every.length);
+  });
+  it('an Ask row keeps its answer and marks, so a finished run can be scored again', () => {
+    const c = ASK_CASES[0]!;
+    const row: Row = { task: 'ask', case: c.id, target: 'groq:test', passed: true, status: 'ok', flags: [], seconds: 2, inputTokens: 1, outputTokens: 1, listPriceEstimateUsd: null, answer: c.reference };
+    expect(askLines(askRows([row]))[0]).toMatchObject({ target: 'groq:test', n: 1, answered: 1, passed: 1 });
   });
   it('a local target is only the model this run started, at an address on this machine', () => {
     const env = { BAKEOFF_LOCAL_MODEL: 'gemma-4-e4b-qat', LOCAL_MODEL_URL: 'http://127.0.0.1:8080/v1/' };
@@ -605,6 +729,7 @@ describe.skipIf(!LIVE)('live bake-off (BAKEOFF_LIVE=1, free provider keys only)'
           ? process.env.CLOUDFLARE_AI_TOKEN : provider === 'groq' ? process.env.GROQ_API_KEY : undefined;
       }
       if (!apiKey) { skipped.push(target); continue; }
+      if (ASK) { rows.push(...(await runAsk(provider, apiKey, model, target))); continue; }
       rows.push(...(await runChat(provider, apiKey, model, target)));
       rows.push(...(await runMoney(provider, apiKey, model, target)));
       rows.push(...(await runOtherFeatures(provider, apiKey, model, target)));
@@ -614,16 +739,18 @@ describe.skipIf(!LIVE)('live bake-off (BAKEOFF_LIVE=1, free provider keys only)'
     }
     const judges = MODEL_POOL.judges.filter((judge) => keyFor(judge));
     await judgeAll(rows, judges);
+    const askJudges = ASK_JUDGE_CHECK ? await judgeSavedAnswers() : [];
     const calibration = CALIBRATE && judges[0] ? await calibrate(judges[0], judges[1] ?? null) : null;
     const lines = scorecard(scoredRows(rows));
     const tasks = [...new Set(lines.map((line) => line.task))];
     const summary = {
-      status: 'measured', priceAsOf: BAKEOFF_PRICE_AS_OF, judgeVersion: JUDGE_VERSION, scope: FULL ? 'full' : CORE ? 'core' : 'smoke', scheduled: SCHEDULED,
+      status: 'measured', priceAsOf: BAKEOFF_PRICE_AS_OF, judgeVersion: JUDGE_VERSION, scope: ASK ? 'ask' : FULL ? 'full' : CORE ? 'core' : 'smoke', scheduled: SCHEDULED,
       requests: requestsSpent, requestCap: REQUEST_CAP, localAnswers,
       summary: summarise(rows), scorecard: lines,
       // A proposal for the founder only: nothing reads this to change the pool.
       ranking: Object.fromEntries(tasks.map((task) => [task, rankTargets(lines, task)])),
       poolOrderProposal: proposePoolOrder(lines),
+      ...(ASK ? { askJudgeVersion: ASK_JUDGE_VERSION, ask: askLines(askRows(rows)), askJudges, neurons: neurons.spent(), neuronCap: ASK_NEURON_CAP, unasked } : {}),
       calibration, skipped, cases: rows,
     };
     writeFileSync(RESULTS, JSON.stringify(summary, null, 1));

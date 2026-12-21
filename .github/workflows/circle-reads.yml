@@ -42,6 +42,10 @@ on:
         description: Rehearse - send it to the owners only, marked as a rehearsal
         type: boolean
         default: true
+      short:
+        description: With Rehearse - show the owners the short read (switched off for everyone else until SHORT_READS_ENABLED=1)
+        type: boolean
+        default: false
       force:
         description: Send again even if today's read already went out
         type: boolean
@@ -74,8 +78,9 @@ jobs:
           # A scheduled run picks its read from the hour it fired in; a manual run from the inputs.
           KIND: ${{ inputs.kind || (contains(fromJSON('["15 8 * * 1-5","45 8 * * 1-5","15 9 * * 1-5","45 9 * * 1-5"]'), github.event.schedule) && 'evening' || 'morning') }}
           REHEARSAL: ${{ inputs.rehearsal && '--rehearsal' || '' }}
+          SHORT: ${{ inputs.short && '--short' || '' }}
           FORCE: ${{ inputs.force && '--force' || '' }}
-        run: node scripts/circle-read.mjs "$KIND" $REHEARSAL $FORCE
+        run: node scripts/circle-read.mjs "$KIND" $REHEARSAL $SHORT $FORCE
 
       - name: Keepalive (reset the 60-day cron auto-disable clock)
         if: always()

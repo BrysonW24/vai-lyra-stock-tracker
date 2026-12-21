@@ -187,7 +187,8 @@ const triggerWord = (item: Row) => (item.watchOnly ? '-' : item.levelUnchecked ?
 
 /**
  * A met alert rule, said in the opened row only: the render draws no tag for it on the row's face
- * (ruling, 21 Dec). The rule itself is the line above it, and this says which scan found it met.
+ * (ruling, 21 Dec). The rule itself is the line above it, and this says which scan last found it met,
+ * by that scan's own time. A row the scan wrote before it kept its time says it with no time.
  * Solo sends no alerts and has no alert rule, so there it says nothing.
  */
 function metWords(item: Row, soloMode: boolean): string | null {
@@ -195,6 +196,13 @@ function metWords(item: Row, soloMode: boolean): string | null {
   const when = scanTimeWords(item.ruleReadAt, item.symbol);
   return when ? `Alert rule met at the last scan, ${when}` : 'Alert rule met';
 }
+
+/**
+ * The wide table's rule word. On an account the column stays, "triggered" and all: a table column is not
+ * a tag on the row's face. Solo sends no alerts, so a met rule is not said there either, as on the row.
+ */
+const tableTriggerWord = (item: Row, soloMode: boolean) =>
+  soloMode && !item.watchOnly && !item.levelUnchecked && item.triggerState === 'triggered' ? '' : triggerWord(item);
 
 function mobileTriggerText(item: Row, soloMode: boolean): string | null {
   if (item.levelUnchecked) return 'Level not checked';
@@ -238,7 +246,10 @@ function Detail({ label, title, children }: { label: string; title?: string; chi
 export function WatchTriggers(props: Props) {
   const bell = useBookBell();
   const { rows: watchlist, items, loading } = useTriggerRows(props);
-  const dayWords = moveDayWords(props.signals);
+  const dayWords = (item: Row) => moveDayWords([{
+    symbol: item.symbol, priceDay: item.priceBarDay, priceFinal: item.priceFinal,
+    sessionDate: item.priceSessionDate, asOf: item.priceAsOf,
+  }]);
   /** The row's Edit level and Remove: a device name in Solo, an account row with an id. */
   function actionsFor(item: Row) {
     const local = items.find((saved) => saved.symbol === item.symbol);
@@ -346,7 +357,7 @@ export function WatchTriggers(props: Props) {
                     <td className={cell}>
                       {item.scanned === false ? <span className="text-ink-3">Not scored yet</span> : <StatusBadge status={item.signalStatus} />}
                     </td>
-                    <td className={`${cell} text-accent`}>{triggerWord(item)}</td>
+                    <td className={`${cell} text-accent`}>{tableTriggerWord(item, props.soloMode)}</td>
                     <td className={`${cell} text-right ${FIXED_ACTION_CELL}`}>
                       <button
                         type="button"
@@ -392,7 +403,7 @@ export function WatchTriggers(props: Props) {
           const ruleState = item.watchOnly || item.levelUnchecked ? null : mobileTriggerText(item, props.soloMode);
           const facts: Fact[] = [
             Number.isFinite(item.currentPrice) ? { text: formatCurrency(item.currentPrice, currency), strong: true } : { text: 'Price unavailable', tone: 'muted' },
-            item.dayChangePct == null ? { text: NO_DAY_CHANGE, tone: 'muted' } : { text: `${formatSignedPercent(item.dayChangePct)} ${dayWords}`, tone: moveTone(item.dayChangePct) },
+            item.dayChangePct == null ? { text: NO_DAY_CHANGE, tone: 'muted' } : { text: `${formatSignedPercent(item.dayChangePct)} ${dayWords(item)}`, tone: moveTone(item.dayChangePct) },
           ];
           return (
             <TickerRow

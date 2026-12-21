@@ -29,11 +29,8 @@ afterEach(() => {
 
 const props: SimpleHomeProps = {
   data: { ...demoDashboardData, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] },
-  awards: [],
-  awardsSource: 'mixed',
-  govBackedCaps: [],
-  themes: [],
-  themeCount: 0,
+  governmentBacked: 0,
+  leadingThemes: [],
   setupStatus: { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false },
   economySlot: <section data-testid="economy">economy</section>,
 };
@@ -66,23 +63,22 @@ describe('the lower modules are off the first home until added (V5-027, V5-045)'
     }
   });
 
-  it('keeps the market story, the economy, government money and themes off Home, one tap away in Customise', () => {
+  it('keeps the market story, the economy, and government money and themes off Home, one tap away in Customise', () => {
     const { container } = view();
     expect(screen.queryByTestId('story')).toBeNull();
     expect(screen.queryByTestId('economy')).toBeNull();
-    expect(container.textContent).not.toContain('Where government money went');
-    expect(container.textContent).not.toContain('What is running right now');
+    expect(container.textContent).not.toContain('Government money and themes');
 
     fireEvent.click(screen.getByRole('button', { name: /Customise/ }));
     const group = customiseSheet().querySelector('[data-widget-group="markets"]') as HTMLElement;
     expect(group.querySelector('h3')?.textContent).toBe('Markets and news');
-    for (const name of ["Today's market story", "Australia's economy", 'Where government money went', 'Themes running now']) {
+    for (const name of ["Today's market story", "Australia's economy", 'Government money and themes']) {
       const add = sheetButton(`Add ${name}`, group);
       expect(add.className).toContain('h-11');
       expect(add.className).toContain('w-11');
     }
-    fireEvent.click(sheetButton('Add Where government money went', group));
-    expect(container.querySelector('[data-widget="awards"]')?.textContent).toContain('Where government money went');
+    fireEvent.click(sheetButton('Add Government money and themes', group));
+    expect(container.querySelector('[data-widget="government"]')?.textContent).toContain('Where government money went');
     fireEvent.click(sheetButton("Add Today's market story"));
     expect(screen.getByTestId('story')).toBeTruthy();
   });

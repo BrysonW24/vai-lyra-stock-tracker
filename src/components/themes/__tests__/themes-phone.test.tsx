@@ -172,6 +172,15 @@ describe('labels and names that must fit on a phone', () => {
     fireEvent.click(view.getByRole('button', { name: 'What the World Radar scores mean' }));
     expect(document.body.textContent).toContain(`These research scores run from 0 to 100 and were written up to ${RESEARCH_AS_OF}.`);
   });
+
+  it('says what every stage means in the same help, now that Home gives the leading theme only', () => {
+    const view = dossier(slugs[0]);
+    fireEvent.click(view.getByRole('button', { name: 'What the World Radar scores mean' }));
+    for (const what of [
+      'The theme is taking shape and evidence is still limited.', 'The first signs of adoption or investment are visible.', 'Evidence of adoption and investment is building.',
+      'Many investors already favour the theme, leaving it more exposed if sentiment turns.', 'Expectations may have run ahead of the evidence.', 'Interest and investment are slowing.',
+    ]) expect(document.body.textContent).toContain(what);
+  });
 });
 
 it('ranks six themes by the selected reading and keeps the order when expanded', () => {

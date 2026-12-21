@@ -557,9 +557,12 @@ export function Sheet({ open, title, onClose, children, wide }: {
   /**
    * 'side': from 768px up, a 420px panel down the right edge with the page left in view beside it, for
    * a sheet whose changes show on the page as they are made (Customise Home). The same bottom sheet
-   * below 768px. Without it every Sheet is unchanged.
+   * below 768px.
+   * 'columns': the usual centred sheet, up to 760px across from 768px up, for one whose body sits in two
+   * columns there (feedback.html: the form beside what will be posted). The caller lays out the columns.
+   * Without either every Sheet is unchanged.
    */
-  wide?: 'side';
+  wide?: 'side' | 'columns';
 }) {
   const id = useId();
   const container = useRef<HTMLDivElement>(null);
@@ -574,11 +577,11 @@ export function Sheet({ open, title, onClose, children, wide }: {
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        data-sheet={side ? 'side' : undefined}
+        data-sheet={wide}
         className={
           side
             ? 'relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:max-h-none md:w-[420px] md:rounded-none md:border-y-0 md:border-r-0 md:pt-[max(1rem,env(safe-area-inset-top))] md:shadow-2xl'
-            : 'relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-panel'
+            : `relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-panel${wide === 'columns' ? ' md:max-w-[min(760px,calc(100%-32px))]' : ''}`
         }
       >
         <span aria-hidden className={side ? 'mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong md:hidden' : 'mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong sm:hidden'} />

@@ -21,6 +21,17 @@ describe("the word after a day's move", () => {
     expect(moveDayWords([row({ sample: true, priceDay: '2026-12-18' })])).toBe('last session');
   });
 
+  it('keeps a Sydney quote separate from a US scan and requires identical dates for a book', () => {
+    const us = row({ priceDay: '2026-12-18', priceFinal: true });
+    const asx = { symbol: 'BHP.AX', asOf: '2026-12-20T23:30:00Z' };
+    expect(moveDayWords([asx])).toBe('on Monday');
+    expect(moveDayWords([us, asx])).toBe('last session');
+    expect(moveDayWords([us, { ...asx, sessionDate: '2026-12-11' }])).toBe('last session');
+    expect(moveDayWords([us, { ...asx, sessionDate: '2026-12-18' }])).toBe('on Friday');
+    expect(moveDayWords([us, { symbol: 'BHP.AX' }])).toBe('last session');
+    expect(moveDayWords([{ ...asx, sessionDate: '2026-02-31' }])).toBe('last session');
+  });
+
   it('the ticker page puts that word after its move', () => {
     expect(dayChangeLine(row({ priceDay: '2026-12-18', priceFinal: true }), 'supabase').text).toBe('+$3.44 (+2.5%) on Friday');
     expect(dayChangeLine(row({ priceDay: '2026-12-21', priceFinal: false }), 'supabase').text).toBe('+$3.44 (+2.5%) today');

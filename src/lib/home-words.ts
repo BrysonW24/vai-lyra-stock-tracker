@@ -1,3 +1,5 @@
+import { listingOf } from '@/lib/price-as-of';
+import { localDayIso } from '@/lib/local-day';
 import { knownGroupName } from '@/lib/group-names';
 import { newYorkDay } from '@/lib/live-signals';
 import type { DashboardData } from '@/types/scanner';
@@ -20,14 +22,33 @@ export function latestSession(data: Pick<DashboardData, 'signals' | 'unavailable
   return { open: false, day: new Date(`${last}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' }) };
 }
 
-/**
- * The word after a day's move: 'today' while its session is open, else the day it is from
- * ('on Friday'), so Friday's move is never called today's on a Monday. Read from the rows the move
- * came from. 'last session' when no row carries a date.
- */
-export function moveDayWords(signals: DashboardData['signals']): string {
-  const session = latestSession({ signals, unavailable: false });
-  return session ? (session.open ? 'today' : `on ${session.day}`) : 'last session';
+type MoveSource = {
+  symbol: string;
+  sample?: boolean;
+  priceDay?: string | null;
+  priceFinal?: boolean;
+  lastUpdated?: string | null;
+  sessionDate?: string | null;
+  asOf?: string | null;
+};
+
+/** Date the move on its own exchange. A provider's session date takes priority over the fetch time. */
+function moveSession(source: MoveSource) {
+  const supplied = source.sessionDate ?? source.priceDay;
+  const stamp = source.asOf ?? source.lastUpdated;
+  const day = supplied ?? (stamp && Number.isFinite(Date.parse(stamp)) ? localDayIso(new Date(stamp), listingOf(source.symbol).zone) : null);
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const noon = new Date(day + 'T12:00:00Z');
+  if (!Number.isFinite(noon.getTime()) || noon.toISOString().slice(0, 10) !== day) return null;
+  return { day, open: source.priceFinal === false, noon };
+}
+
+/** A book headline may name a day only when every included price agrees, including the year and week. */
+export function moveDayWords(sources: readonly MoveSource[]): string {
+  const sessions = sources.filter((source) => !source.sample).map(moveSession);
+  const first = sessions[0];
+  if (!first || !sessions.every((session) => session?.day === first.day && session.open === first.open)) return 'last session';
+  return first.open ? 'today' : 'on ' + first.noon.toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
 }
 
 /** The name's group as the worker files it, or undefined when it is not one of the worker's groups. */

@@ -110,8 +110,21 @@ describe('the calendar block', () => {
     // 1am Saturday 19 December in Sydney is still Friday the 18th in UTC.
     const late = new Date('2026-12-18T14:00:00Z');
     const friday = live([event({ ticker: 'AAPL', date: '2026-12-18', title: 'Apple results' })]);
-    expect(ground(friday, late, 'Australia/Sydney')).toMatch(/^CALENDAR: Lyra's stored calendar was read just now and has nothing dated from today through Fri 1 Jan/);
+    expect(ground(friday, late, 'Australia/Sydney')).toMatch(/^CALENDAR: Lyra's stored calendar was read just now and has nothing dated from today through Fri 1 Jan 2027 for/);
     expect(ground(friday, late, 'UTC')).toContain('Apple results on Fri 18 Dec (today; your name;');
+  });
+
+  it('names the new year when the two weeks cross into it, so an answer that writes the year is not refused', () => {
+    // 21 Dec 2026: gpt-oss-120b wrote "up to 1 January 2027", which was right, and the answer was refused.
+    const now = new Date('2026-12-19T01:00:00Z');
+    const dashboard = buildGrounding(SIGNED_IN, now, undefined, { timeZone: 'Australia/Sydney', calendarRead: live([]) });
+    expect(dashboard).toContain('today through Fri 1 Jan 2027');
+    const input = { conversation: [{ role: 'user' as const, content: 'When does NVDA report next?' }], actionsEnabled: false, tone: '', limits: '', dashboard, card: '', deviceBook: '', history: '', docs: '' };
+    const checked = CHAT_ANSWER.check("Lyra's calendar has no report date for NVDA up to 1 January 2027.\nFOLLOW_UPS: What does the score mean?", input, CHAT_ANSWER.render(input));
+    expect(checked.status).toBe('ok');
+    expect(checked.value?.text).toContain('1 January 2027');
+    // Two weeks inside one year carry no year.
+    expect(ground(live([]))).toContain('today through Thu 31 Dec for');
   });
 
   it('reaches the chat grounding ahead of the hand-kept catalyst list', () => {

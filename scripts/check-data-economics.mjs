@@ -82,6 +82,9 @@ const MONITORED = [
   // Adds a reader confirmed in Ask (migration 118, applied by hand): a handful a reader a month, ~150
   // bytes a row, and every row goes with the account. Kept: no retention rule is needed at this size.
   { table: 'confirmed_changes', ageColumn: 'created_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'Changes Lyra made (/account/changes)' },
+  // The public issues a signed-in reader posted (migration 123, applied by hand): at most 20 a reader a day,
+  // ~250 bytes a row, and every row goes with the account.
+  { table: 'feedback_issues', ageColumn: 'created_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'Your feedback (/api/feedback/mine)' },
   { table: 'call_records', ageColumn: 'called_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the owner-only record of exit, trim and wait calls on the AI Ops page' },
   // Binding reader: yearly portfolio review baseline (first_close_at_or_after Jan 1 + 5 grace
   // days ~ 371d; review_job.py). gte+asc+limit-1 returns a LATER surviving bar if pruned tighter

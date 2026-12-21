@@ -356,6 +356,7 @@ export function IconTile({
   small = false,
   row = false,
   round = false,
+  glyph = small ? ICON.small : ICON.body,
 }: {
   icon: LucideIcon;
   group?: keyof typeof GROUP;
@@ -365,11 +366,13 @@ export function IconTile({
   row?: boolean;
   /** A step in `FlowSteps`: a 44px circle. */
   round?: boolean;
+  /** The icon's own size, where a render draws it larger than the tile's usual. */
+  glyph?: number;
 }) {
   const box = round ? 'h-[44px] w-[44px] rounded-full' : `rounded-cell ${small ? 'h-7 w-7' : row ? 'h-[36px] w-[36px]' : 'h-9 w-9'}`;
   return (
     <span aria-hidden className={`grid shrink-0 place-items-center ${box} ${Icon === GitHubMark ? 'bg-ink text-panel' : GROUP[group]}`}>
-      <Icon size={small ? ICON.small : ICON.body} strokeWidth={ICON.stroke} />
+      <Icon size={glyph} strokeWidth={ICON.stroke} />
     </span>
   );
 }
@@ -856,6 +859,7 @@ export function ListCard({
 }
 
 const NOTICE = { info: 'bg-blue-tint', good: 'bg-positive-tint', caution: 'bg-accent-tint', trouble: 'bg-negative-tint' } as const;
+const NOTICE_LINK = 'inline-block min-w-11 py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink';
 
 /**
  * A notice: one sentence to a line, the first bold, dates small below. Trouble is announced at once.
@@ -881,7 +885,7 @@ export function Notice({
    * One place to go, as the notice's last line at 12px (desk-plan.html: "Your money, in setup"). Blue
    * and underlined, as the source line's link is, and 44px to tap without moving the line.
    */
-  link?: { label: string; href: string };
+  link?: { label: string; href: string; /** Another site, such as the post on GitHub: a new tab, with the arrow out. */ external?: boolean };
 }) {
   const role = kind === 'trouble' ? 'alert' : 'status';
   const words = (
@@ -891,9 +895,16 @@ export function Notice({
         <>
           {' '}
           <span className="mt-1 block text-xs">
-            <Link href={link.href} className="inline-block min-w-11 py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
-              {link.label}
-            </Link>
+            {link.external ? (
+              <a href={link.href} target="_blank" rel="noopener noreferrer" className={NOTICE_LINK}>
+                {link.label}
+                <ArrowUpRight aria-hidden size={12} strokeWidth={ICON.stroke} className="ml-[2px] inline align-[-1px]" />
+              </a>
+            ) : (
+              <Link href={link.href} className={NOTICE_LINK}>
+                {link.label}
+              </Link>
+            )}
           </span>
         </>
       ) : null}
@@ -974,8 +985,10 @@ export function GroupLabel({ children, id }: { children: string; id?: string }) 
  * small below, and a chevron when it opens the story. The line under a row sits on the row itself.
  * `icon` puts a 36px tile before the headline in place of a logo, as explore-intelligence.html draws a story.
  * `tag` sits before the arrow, as explore-filings.html ends a filing with its form ("10-K").
+ * `under` is a quiet second action below the words, outside the row's link and 44px tall, as feedback.html
+ * draws "Remove from this list".
  */
-export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', external = false, tag }: { title: string; meta?: ReactNode; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind } }) {
+export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', external = false, tag, under }: { title: string; meta?: ReactNode; href?: string; symbol?: string; /** A tile before the headline, coloured by its Explore group, in place of a logo. */ icon?: LucideIcon; group?: TileGroup; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean; /** A short kit tag before the arrow. */ tag?: { label: string; kind?: TagKind }; /** `ariaLabel` starts with the label and names this row ("Remove from this list: Add a dark mode"), since every row says the same words. */ under?: { label: string; ariaLabel: string; onClick: () => void } }) {
   const inside = (
     <>
       {icon ? <IconTile icon={icon} group={group} row /> : symbol ? <TickerLogo symbol={symbol} size={36} drawn /> : null}
@@ -992,7 +1005,7 @@ export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', e
     </>
   );
   // The render's two-line row: 8px above and below; a one-line row keeps the 52px floor.
-  const look = 'flex min-h-[52px] items-center gap-[12px] py-[8px]';
+  const look = `flex min-h-[52px] items-center gap-[12px] ${under ? 'pt-[8px]' : 'py-[8px]'}`;
   return (
     <li className="border-b border-line last:border-b-0">
       {href && external ? (
@@ -1006,6 +1019,11 @@ export function HeadlineRow({ title, meta, href, symbol, icon, group = 'desk', e
       ) : (
         <div className={look}>{inside}</div>
       )}
+      {under ? (
+        <button type="button" aria-label={under.ariaLabel} onClick={under.onClick} className={`flex min-h-[44px] items-center text-left text-sub text-ink-2 transition hover:text-ink ${icon || symbol ? 'ml-[48px]' : ''}`}>
+          {under.label}
+        </button>
+      ) : null}
     </li>
   );
 }

@@ -14,6 +14,7 @@ export function SimpleSection({
   group = 'desk',
   sub,
   href,
+  onOpen,
   linkLabel,
   chip,
   label,
@@ -30,6 +31,8 @@ export function SimpleSection({
   sub?: string;
   /** Where the arrow goes. Omit for a block with no deeper surface. */
   href?: string;
+  /** For a widget that opens something on this page (Ask): the whole header row is the button. */
+  onOpen?: () => void;
   linkLabel?: string;
   /** Status chip beside the title (Live). */
   chip?: ReactNode;
@@ -56,16 +59,22 @@ export function SimpleSection({
       </div>
     </>
   );
-  const arrow = href && (
-    <Link
-      href={href}
-      title={linkLabel ?? 'See all'}
-      className={`grid min-h-11 min-w-11 shrink-0 place-items-center text-ink-3 transition hover:text-ink ${expandable ? 'absolute right-[2px] top-1' : chip ? '' : 'after:absolute after:inset-0'}`}
-    >
+  const arrowClass = `grid min-h-11 min-w-11 shrink-0 place-items-center text-ink-3 transition hover:text-ink ${expandable ? 'absolute right-[2px] top-1' : chip ? '' : 'after:absolute after:inset-0'}`;
+  const mark = (
+    <>
       <ChevronRight size={ICON.small} strokeWidth={ICON.stroke} aria-hidden />
       <span className="sr-only">{linkLabel ?? 'See all'}</span>
-    </Link>
+    </>
   );
+  const arrow = href ? (
+    <Link href={href} title={linkLabel ?? 'See all'} className={arrowClass}>
+      {mark}
+    </Link>
+  ) : onOpen ? (
+    <button type="button" onClick={onOpen} className={arrowClass}>
+      {mark}
+    </button>
+  ) : null;
   const body = bare ? children : (children || label) && (
     <div className={rows ? 'px-[16px] [&>ul]:-mx-[16px] [&>ul>li]:px-[16px]' : 'px-[16px] py-2'}>
       {label}

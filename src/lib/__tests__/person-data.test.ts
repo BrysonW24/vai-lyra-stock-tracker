@@ -167,6 +167,17 @@ describe('a channel on the account is not a confirmed detail', () => {
     expect(JSON.stringify(deleted)).not.toMatch(/111|999|reader_ref|s3/);
   });
 
+  it('includes the last short read kept for the chat, and nobody else’s', async () => {
+    const { redis } = circleRedis();
+    const store = new CircleStore(redis, null);
+    await store.saveShortRead('111', { html: '<b>mine</b>', shown: [{ at: 1, readId: 'm20261204', keys: ['a'] }] });
+    await store.saveShortRead('222', { html: '<b>theirs</b>', shown: [] });
+    const confirmed = { ...rows, telegram_chat_proofs: [{ chat_id: '111', user_id: 'me' }] };
+    const result = await exportPerson(fakeAdmin(confirmed, []), me, { redis, sharedStore: true });
+    expect(result.circle).toEqual([expect.objectContaining({ chatId: '111', lastRead: { html: '<b>mine</b>', shown: [{ at: 1, readId: 'm20261204', keys: ['a'] }] } })]);
+    expect(JSON.stringify(result.circle)).not.toContain('theirs');
+  });
+
   it("gives the reader's own thumbs on circle reads and nobody else's", async () => {
     const { redis, commands } = circleRedis();
     const store = new CircleStore(redis, null);

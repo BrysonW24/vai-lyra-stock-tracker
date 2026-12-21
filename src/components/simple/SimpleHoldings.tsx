@@ -237,7 +237,7 @@ export function SimpleHoldings({
               symbol={holding.symbol}
               company={signal?.companyName || undefined}
               value={rowWeightText(holding)}
-              sub={moved ? `${formatSignedPercent(move)} ${moveDayWords(signals)}` : 'Move not read'}
+              sub={moved ? `${formatSignedPercent(move)} ${moveDayWords(signal ? [signal] : [])}` : 'Move not read'}
               subTone={moved ? (move > 0 ? 'up' : move < 0 ? 'down' : 'flat') : 'flat'}
               href={`/tickers/${holding.symbol}`}
               prefetch={false}

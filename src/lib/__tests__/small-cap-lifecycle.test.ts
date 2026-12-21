@@ -6,6 +6,7 @@ import {
   computeUpside,
   buildLifecycleCandidates,
   buildEmergenceShortlist,
+  governmentBackedCount,
   stageDistribution,
   LIFECYCLE_LABEL,
   LIFECYCLE_ORDER,
@@ -14,7 +15,7 @@ import {
 } from '@/lib/small-cap-lifecycle';
 import { BACKING_CHECKS } from '@/lib/backing-checks';
 import { SMART_MONEY, isExampleRow } from '@/lib/smart-money';
-import { getSmallCapCompanies, type ThemeCompany } from '@/lib/world-radar';
+import { getCapitalEvents, getSmallCapCompanies, type CapitalEvent, type ThemeCompany } from '@/lib/world-radar';
 import { buildEmergenceGrounding } from '@/lib/ai/chat-context';
 
 const mk = (over: Partial<ThemeCompany>): ThemeCompany => ({
@@ -187,6 +188,29 @@ describe('AI grounding (flagship signals are first-class to the AI)', () => {
     expect(block).toMatch(/backed by/);
     // At least one shortlisted name should carry a disclosed backer (not "none disclosed" for all).
     expect(block).not.toMatch(/backed by none disclosed[\s\S]*backed by none disclosed[\s\S]*backed by none disclosed/);
+  });
+});
+
+describe('governmentBackedCount', () => {
+  const small = getSmallCapCompanies().map((company) => company.symbol);
+  const event = (symbol: string, actor: string) => ({ ...getCapitalEvents()[0], symbol, actor }) as CapitalEvent;
+  // Backed by a row checked against its source, with no written research read.
+  const checked = small.filter((symbol) => SMART_MONEY.some((row) => row.ticker === symbol && row.backer === 'government' && !isExampleRow(row)));
+  const [first, second] = small.filter((symbol) => !SMART_MONEY.some((row) => row.ticker === symbol));
+
+  it('counts a small company once, only when a government body backs it', () => {
+    const before = governmentBackedCount([]);
+    expect(governmentBackedCount([event(first, 'NASA'), event(first, 'US Army'), event(second, 'Microsoft')])).toBe(before + 1);
+    expect(governmentBackedCount([event('NOTSMALL', 'NASA')])).toBe(before);
+  });
+
+  it('with no written research, counts the rows checked against a source and nothing else', () => {
+    expect(checked.length).toBeGreaterThan(0);
+    expect(governmentBackedCount([])).toBe(checked.length);
+  });
+
+  it('is the names whose own page lists a government backer', () => {
+    expect(governmentBackedCount()).toBe(small.filter((symbol) => backingFor(symbol).sources.some((source) => source.kind === 'government')).length);
   });
 });
 

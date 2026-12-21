@@ -6,7 +6,9 @@ import { HOW_IT_WORKS_ANCHOR } from '@/lib/how-it-works-links';
 import { SCORE_BANDS_SENTENCE, STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 import { MAX_PORTFOLIO_HEAT_PCT } from '@/lib/edge/trade-plan';
-import { Action, ICON, IconTile, kitLabelClass, Tag } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, kitLabelClass, PlainRow, Tag } from '@/components/ScreenKit';
+import { GitHubMark } from '@/components/GitHubMark';
+import { HowFeedbackWorks } from '@/components/feedback/HowFeedbackWorks';
 import { HowItWorksHashOpener } from '@/components/HowItWorksHashOpener';
 import { Briefcase, Building2, Calculator, ChevronDown, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target, type LucideIcon } from 'lucide-react';
 
@@ -88,7 +90,7 @@ function Section({
   );
 }
 
-export function HowLyraWorks() {
+export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitHub issue here, so the page says how that works, first. */ feedback?: boolean } = {}) {
   return (
     <div className="space-y-[12px]">
       <HowItWorksHashOpener group={GROUP_NAME} />
@@ -99,6 +101,14 @@ export function HowLyraWorks() {
       </section>
 
       <section aria-label="Sections" className="terminal-panel rounded-panel px-4">
+        {feedback ? (
+          <Section id={HOW_IT_WORKS_ANCHOR.feedback} icon={GitHubMark} title="How feedback works" second="Write it, see it, post it">
+            <HowFeedbackWorks />
+            <ul>
+              <PlainRow icon={GitHubMark} name="Your feedback" second="Open or closed, with the link" href="/feedback" chevron />
+            </ul>
+          </Section>
+        ) : null}
         <Section
           id={HOW_IT_WORKS_ANCHOR.pipeline}
           icon={Cpu}

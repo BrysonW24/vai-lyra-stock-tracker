@@ -13,6 +13,11 @@
  *
  * Once per chat, slot and date: claimed right before the send, given back if the send fails. A board
  * that cannot be read sends nothing and claims nothing, so a later firing tries again.
+ *
+ * The short reads (short-reads.ts, off unless SHORT_READS_ENABLED=1): when `io.short` is handed in,
+ * each person's message is the short composer's, and everything above stays as it is. What a read
+ * showed is kept on its history row, so the next one does not show it again. A person whose short
+ * read cannot be made gets the older read.
  */
 import { BRIEFINGS_ONLY } from '@/lib/notifications/briefing-mode';
 import { randomUUID } from 'node:crypto';
@@ -29,6 +34,8 @@ import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import type { Headline, IpoListing } from '@/lib/world/news';
 import { NOT_ADVICE } from './ui';
 import { budgetedWriter } from './personal-budget';
+import { delivered as reached, recentReads } from './send-edition';
+import { NEW_LOOK, withFullRead, type ShortReads, type ShortReadsIo } from './short-reads';
 import { composeRead, hasOwnNote, namesBlocks, noteInputs, ownNoteWriter, personalise, poolNoteWriter, writeOwnNote, type ComposedRead, type NoteWriter } from './reads';
 import type { CircleStore } from './store';
 
@@ -48,6 +55,9 @@ export interface AccountReader {
   /** Held first, then watched, without the muted ones. */
   names: string[];
   held: string[];
+  /** What they asked to hear nothing about, for the market part of a short read. */
+  mutedSymbols: string[];
+  mutedThemes: string[];
 }
 
 export interface AccountReadsIo {
@@ -65,6 +75,8 @@ export interface AccountReadsIo {
   /** The app's address, for the link to Settings. */
   appUrl: string;
   count?: (metric: 'accepted' | 'failed' | 'switched_off') => Promise<unknown>;
+  /** The short reads, when they are switched on. Absent = today's read for everyone. */
+  short?: ShortReadsIo;
 }
 
 export interface AccountReadsResult {
@@ -77,6 +89,8 @@ export interface AccountReadsResult {
   skipped: number;
   announced: number;
   ownNotes: number;
+  /** How many of the delivered reads were the short read (0 while it is switched off). */
+  short: number;
   /** Still due when the route ran out of time: a later firing sends them. */
   waiting: number;
 }
@@ -140,7 +154,8 @@ export async function loadAccountReaders(client: SupabaseLike, nowMs: number, fo
     const muted = new Set((Array.isArray(pref.muted_symbols) ? pref.muted_symbols : []).map(String));
     const symbols = (list: Row[]) => byUser(list, userId).map((row) => text(row.symbol).toUpperCase()).filter((symbol) => symbol && !muted.has(symbol));
     const held = [...new Set(symbols(positions))];
-    readers.push({ userId, chatId: chat, slots, told: reads.toldAt !== null, held, names: [...new Set([...held, ...symbols(watched)])].slice(0, MAX_NAMES) });
+    const themes = (Array.isArray(pref.muted_themes) ? pref.muted_themes : []).map(String);
+    readers.push({ userId, chatId: chat, slots, told: reads.toldAt !== null, held, names: [...new Set([...held, ...symbols(watched)])].slice(0, MAX_NAMES), mutedSymbols: [...muted], mutedThemes: themes });
   }
   return readers;
 }
@@ -154,7 +169,7 @@ function accountFooter(updatesUrl: string | null): string {
 const plain = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
 /** Kept for the message history (/account/messages). Only ever written after the message arrived. */
-async function keep(client: SupabaseLike, reader: AccountReader, slot: Due, html: string, url: string | null, nowMs: number): Promise<void> {
+async function keep(client: SupabaseLike, reader: AccountReader, slot: Due, html: string, url: string | null, nowMs: number, shown?: string[]): Promise<void> {
   const key = `market_read:${slot.slot}:${slot.date}:${reader.userId}`;
   const { data, error } = (await client
     .from('notification_events')
@@ -168,7 +183,8 @@ async function keep(client: SupabaseLike, reader: AccountReader, slot: Due, html
       evidence_refs: [],
       relevance_score: 100,
       url,
-      payload: {},
+      // What a short read showed, so the next one does not show it again.
+      payload: shown ? { editionKeys: shown } : {},
       dedupe_key: key,
       idempotency_key: randomUUID(),
       created_at: new Date(nowMs).toISOString(),
@@ -190,7 +206,7 @@ async function hadGuide(client: SupabaseLike, userId: string, nowMs: number): Pr
 
 export async function sendAccountReads(nowMs: number, io: AccountReadsIo, options: { rehearsal?: Slot } = {}): Promise<AccountReadsResult> {
   const rehearsal = options.rehearsal;
-  const result: AccountReadsResult = { status: 'off', rehearsal: Boolean(rehearsal), recipients: 0, delivered: 0, failed: 0, blocked: 0, skipped: 0, announced: 0, ownNotes: 0, waiting: 0 };
+  const result: AccountReadsResult = { status: 'off', rehearsal: Boolean(rehearsal), recipients: 0, delivered: 0, failed: 0, blocked: 0, skipped: 0, announced: 0, ownNotes: 0, short: 0, waiting: 0 };
   // A rehearsal works with the switch off: it is how the owners see the read before anyone else does.
   if (!rehearsal && !accountReadsOn()) return result;
 
@@ -205,7 +221,7 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
   const clock = io.clock ?? Date.now;
   const startedAt = clock();
   const stopRow = readsStopRow();
-  const composed = new Map<Slot, { read: ComposedRead; snapshot: WorldSnapshot; headlines: Headline[]; ipos: IpoListing[] } | null>();
+  const composed = new Map<Slot, { read: ComposedRead; snapshot: WorldSnapshot; headlines: Headline[]; ipos: IpoListing[]; short: ShortReads | null } | null>();
   const compose = async (kind: Slot) => {
     if (!composed.has(kind)) {
       const snapshot = await io.snapshot();
@@ -213,7 +229,9 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
       else {
         const [headlines, ipos] = await Promise.all([io.headlines().catch(() => [] as Headline[]), kind === 'morning' ? io.ipos().catch(() => [] as IpoListing[]) : Promise.resolve([] as IpoListing[])]);
         const read = await composeRead({ kind, nowMs, snapshot, headlines, ipos, updatesUrl: io.updatesUrl }, io.writer ?? poolNoteWriter);
-        composed.set(kind, { read: { ...read, footer: accountFooter(io.updatesUrl) }, snapshot, headlines, ipos });
+        // The short reads, when switched on: read what everyone shares, once. A failure here means today's read.
+        const short = io.short ? await io.short.prepare(kind, nowMs, { snapshot, headlines }).catch(() => null) : null;
+        composed.set(kind, { read: { ...read, footer: accountFooter(io.updatesUrl) }, snapshot, headlines, ipos, short });
       }
     }
     return composed.get(kind) ?? null;
@@ -275,14 +293,28 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
         const move = moveOf.get(symbol);
         return move ? [{ symbol, move }] : [];
       });
+      // Their short read, from what their reads of the past week showed and when the last one went.
+      const past = ready.short ? await recentReads(io.client, reader.userId, nowMs).catch(() => []) : [];
+      const before = ready.short ? (await reached(io.client, past)).filter((read) => Date.parse(read.created_at ?? '') < nowMs) : [];
+      const mine =
+        ready.short?.for({
+          holdings: reader.held,
+          watched: reader.names.filter((symbol) => !reader.held.includes(symbol)),
+          mutedSymbols: reader.mutedSymbols,
+          mutedThemes: reader.mutedThemes,
+          previous: new Set(before.flatMap((read) => read.payload?.editionKeys ?? [])),
+          lastRead: before.length ? Date.parse(before[0]!.created_at!) : null,
+        }) ?? null;
       let note: string | null = null;
-      if (hasOwnNote({ topics: [], holdings }) && clock() - startedAt <= PERSONAL_NOTES_WITHIN_MS) {
+      if (!mine && hasOwnNote({ topics: [], holdings }) && clock() - startedAt <= PERSONAL_NOTES_WITHIN_MS) {
         note = (await writeOwnNote(slot.slot, noteInputs(ready.snapshot, ready.headlines, ready.ipos), { topics: [], holdings }, own).catch(() => null))?.text ?? null;
       }
       if (note) result.ownNotes += 1;
       const label = rehearsal ? '🧪 <b>Rehearsal</b> - only owners see this.\n\n' : '';
-      const html = label + personalise(note ? { ...ready.read, note } : ready.read, { topics: [] }, names);
-      const keyboard = actionKeyboard(io.updatesUrl);
+      // Said once, to a person whose earlier reads were the older ones.
+      const first = mine && before.length && !before.some((read) => read.payload?.editionKeys) ? `${NEW_LOOK}\n\n` : '';
+      const html = label + (mine ? first + mine.html : personalise(note ? { ...ready.read, note } : ready.read, { topics: [] }, names));
+      const keyboard = mine && ready.short ? withFullRead(actionKeyboard(null), ready.short.fullReadUrl) : actionKeyboard(io.updatesUrl);
       const sent = await io.send(reader.chatId, html, `account-read:${slot.slot}:${slot.date}:${reader.userId}${keySuffix}`, {
         userId: reader.userId,
         parseMode: 'HTML',
@@ -290,9 +322,10 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
       });
       if (sent.status === 'sent' || sent.status === 'demo_logged') {
         result.delivered += 1;
+        if (mine) result.short += 1;
         if (!rehearsal) {
           await io.count?.('accepted');
-          await keep(io.client, reader, slot, html, io.updatesUrl, nowMs);
+          await keep(io.client, reader, slot, html, mine && ready.short ? ready.short.fullReadUrl : io.updatesUrl, nowMs, mine?.keys);
         }
       } else if (sent.status === 'suppressed') {
         result.skipped += 1;

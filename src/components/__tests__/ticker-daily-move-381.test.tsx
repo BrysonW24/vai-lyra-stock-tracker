@@ -12,7 +12,7 @@ describe('ticker move matches its read cadence', () => {
     expect(html).not.toContain('1H / 1D');
     expect(html).toContain('1D');
     // The word after the move is the session's day once it has closed (move-day-words.test.ts).
-    expect(html).toMatch(/\(-4\.0%\) (today|on \w+day|last session)/);
+    expect(html).toContain('(-4.0%) on Tuesday');
     expect(html).not.toContain('NaN');
   });
 

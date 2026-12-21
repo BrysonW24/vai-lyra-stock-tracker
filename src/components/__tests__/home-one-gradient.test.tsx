@@ -2,10 +2,10 @@
 /**
  * Home draws one gradient button (revision 3). On a new account's first day the open setup row
  * holds it ("Add what you own") and Connect Telegram turns quiet beside it; otherwise Connect holds
- * it, and "Ask Lyra" and the goal editor turn quiet beside either. With neither, an open goal
- * editor's Save holds it and "Add your own key" goes quiet, so Home never shows two (Lyra-comms, 21 Dec).
+ * it, and the goal editor turns quiet beside either. With neither, an open goal editor's Save holds
+ * it. "Ask Lyra" is a row that opens Ask and never holds it, so Home never shows two.
  */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
 import { HomeGradientProvider, useGradientTaken } from '@/components/GradientTaken';
@@ -92,23 +92,6 @@ describe('Home passes the holder to the widgets', () => {
 });
 
 describe('the widgets that turn quiet', () => {
-  const NONE = { ok: true, hostedAvailable: false, freeAvailable: false, authenticated: false, answersFrom: 'none' };
-
-  it('"Add your own key" is quiet beside the gradient, and keeps it alone', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => NONE })));
-    const { unmount } = render(
-      <HomeGradientProvider taken>
-        <SimpleAsk />
-      </HomeGradientProvider>,
-    );
-    await act(async () => {});
-    expect(isGradient(screen.getByRole('link', { name: 'Add your own key' }))).toBe(false);
-    unmount();
-    render(<SimpleAsk />);
-    await act(async () => {});
-    expect(isGradient(screen.getByRole('link', { name: 'Add your own key' }))).toBe(true);
-  });
-
   it("the goal editor's Save is quiet beside the gradient, and keeps it alone", () => {
     const goal = computeGoalProgress({ equity: 51_610, investedBasis: 40_000, currency: 'USD', cashAvailable: 3_400, targetAmount: null });
     const card = <SimpleGoal goal={goal} actions={[]} currency="USD" bookValue={48_210} cash={0} canSetTarget editing />;
@@ -119,25 +102,19 @@ describe('the widgets that turn quiet', () => {
     expect(isGradient(screen.getByRole('button', { name: 'Save' }))).toBe(true);
   });
 
-  it('with nothing above holding it, an open goal editor holds it and "Add your own key" goes quiet', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => NONE })));
+  it('with nothing above holding it, an open goal editor holds it alone, beside Ask Lyra', () => {
     const goal = computeGoalProgress({ equity: 51_610, investedBasis: 40_000, currency: 'USD', cashAvailable: 3_400, targetAmount: null });
-    const home = (editing: boolean) => (
+    const { container } = render(
       <HomeGradientProvider taken={false}>
         <SimpleAsk />
-        <SimpleGoal goal={goal} actions={[]} currency="USD" bookValue={48_210} cash={0} canSetTarget editing={editing} />
-      </HomeGradientProvider>
+        <SimpleGoal goal={goal} actions={[]} currency="USD" bookValue={48_210} cash={0} canSetTarget editing />
+      </HomeGradientProvider>,
     );
-    const { unmount } = render(home(true));
-    await act(async () => {});
-    expect(isGradient(screen.getByRole('button', { name: 'Save' }))).toBe(true);
-    expect(isGradient(screen.getByRole('link', { name: 'Add your own key' }))).toBe(false);
-    // Cancel closes the editor, and the key button takes the gradient back.
+    const gradients = () => [...container.querySelectorAll('a, button')].filter(isGradient).map((element) => element.textContent);
+    expect(gradients()).toEqual(['Save']);
+    expect(screen.getByRole('button', { name: 'Ask Lyra' })).toBeTruthy();
+    // Cancel closes the editor, and nothing on Home takes the gradient in its place.
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(isGradient(screen.getByRole('link', { name: 'Add your own key' }))).toBe(true);
-    unmount();
-    render(home(false));
-    await act(async () => {});
-    expect(isGradient(screen.getByRole('link', { name: 'Add your own key' }))).toBe(true);
+    expect(gradients()).toEqual([]);
   });
 });

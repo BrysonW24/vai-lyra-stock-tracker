@@ -71,7 +71,7 @@ export function SimpleEvents({
 
   const read = homeEvents({ now, events, names, scanned: data.signals.map((signal) => signal.symbol) });
   const sample = source === 'sample';
-  if (read.shown.length === 0) return frame('Nothing on the calendar this week', undefined, sample);
+  if (read.shown.length === 0) return frame('None this week', undefined, sample);
 
   const companies = new Map(data.signals.map((signal) => [signal.symbol, signal.companyName]));
   const age = read.listAgeShown ? `The hand-kept list was last updated ${writtenDay(read.curatedOn)}, ${read.curatedDaysAgo} days ago.` : null;

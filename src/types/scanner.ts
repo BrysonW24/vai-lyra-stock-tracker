@@ -251,7 +251,10 @@ export interface WatchlistRow {
   scoredThrough?: string | null;
   signalStatus: SignalStatus;
   triggerState: 'not_ready' | 'approaching' | 'triggered' | 'missed' | 'invalidated';
-  /** When the scan that set triggerState read this name. An account's rows only: Solo works its state out on the page. */
+  /**
+   * When the scan that last wrote triggerState ran: its own time, which the worker keeps with the row.
+   * Absent on a row written before the worker kept it. An account's rows only: Solo works its state out on the page.
+   */
   ruleReadAt?: string | null;
   targetSignalScore: number;
   /** False when the symbol has no overlay row and no fetched signal - the numeric

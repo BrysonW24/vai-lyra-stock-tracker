@@ -20,6 +20,20 @@ import { runErrorText, type Account, type Action as PaperAction, type BotRun, ty
  * No live trading buttons exist. AI explains; the user approves; deterministic code fills on paper.
  * A "how it works" explainer makes the pipeline legible; a paper-account panel makes it analysable.
  */
+/**
+ * What a reader who is not signed in is told before a paper fill, on a site with accounts. A fill is
+ * saved to an account, so theirs is saved nowhere and the account reads as it did. Said before the
+ * tap that approves it, not found out afterwards from an account that is still empty.
+ */
+const NOT_SAVED = {
+  headline: 'You are not signed in.',
+  lines: ['A paper fill is saved to an account.', 'A fill made now is not saved, and the practice account does not change.'],
+  link: { label: 'Sign in', href: '/auth/login' },
+};
+
+/** The same, where a fill is typed and not tapped. */
+const CLI_NOT_SAVED = 'You are not signed in, so a fill made here is not saved.';
+
 export function PaperBotView({ isTour, guest = false }: {
   isTour?: boolean;
   /** Nobody is signed in on a site with accounts: position alerts are kept per account, so they are not asked for. */
@@ -48,6 +62,13 @@ export function PaperBotView({ isTour, guest = false }: {
   const [busy, setBusy] = useState<PaperAction | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [showHow, setShowHow] = useState(false);
+  // The sheet offers the command line until the account has a trade. A fill typed there gives it its
+  // first, and the row used to leave the sheet with the reply in it. Once a command has been run in the
+  // sheet its row stays until the sheet is closed, and the page holds its own back so there is one.
+  const [typedInSheet, setTypedInSheet] = useState(false);
+  useEffect(() => {
+    if (!showHow) setTypedInSheet(false);
+  }, [showHow]);
   const [flags, setFlags] = useState<Flag[]>([]);
   const [channels, setChannels] = useState<string[]>([]);
   const [cliLog, setCliLog] = useState<CliEntry[]>([]);
@@ -133,6 +154,7 @@ export function PaperBotView({ isTour, guest = false }: {
   async function runCli(line: string) {
     const cmd = line.trim();
     if (!cmd || cliBusy) return;
+    if (showHow) setTypedInSheet(true);
     setCliBusy(true);
     setCliInput('');
     try {
@@ -214,6 +236,8 @@ export function PaperBotView({ isTour, guest = false }: {
     }
   }
 
+  // The page knows at first paint (guest); the account reading says it too, in case the page could not tell.
+  const unsaved = !tour && (guest || account?.signedOut === true);
   const estimate = liveQuote?.price && quantity ? liveQuote.price * quantity : null;
   const free = account ? account.equity - account.marketValue : null;
   const filled = run?.status === 'paper_executed' && !!run.fill;
@@ -225,6 +249,7 @@ export function PaperBotView({ isTour, guest = false }: {
     <PageHeader title={form ? 'Paper trade' : 'Practice account'} onBack={form ? exit : undefined} />
     {form ? <>
       {tour && <Notice headline="Practice tour." lines={["The price and checks are examples.", "No fill is saved."]} />}
+      {unsaved && <Notice kind="caution" headline={NOT_SAVED.headline} lines={NOT_SAVED.lines} link={NOT_SAVED.link} />}
       {!run && <section className="terminal-panel space-y-3 rounded-panel p-4">
         <fieldset disabled={!!busy}>
           <PaperTickerInput symbol={symbol} quantity={quantity} quantityInput={quantityInput} quantityError={quantityError}
@@ -244,6 +269,7 @@ export function PaperBotView({ isTour, guest = false }: {
           <p>{run.fill.side} {run.fill.quantity} {run.fill.symbol} at ${run.fill.fillPrice}</p>
           <p className="text-sub text-ink-3">Fee ${run.fill.simulatedFee} · Slippage ${run.fill.simulatedSlippage}</p>
           {tour && <p>This fill is only a walkthrough. Your paper account has not changed.</p>}
+          {unsaved && <p>This fill was not saved, and the practice account has not changed.</p>}
         </section>}
         {run && !error && !filled && <>
           <section className="terminal-panel rounded-panel p-4">
@@ -264,7 +290,8 @@ export function PaperBotView({ isTour, guest = false }: {
               <p>The server checks the order again before a paper fill.</p>
             </OpeningRow>
             <li className="py-3"><strong>4 · {canApprove ? 'You approve' : 'Blocked'}</strong>
-              <p className="text-sub text-ink-3">{canApprove ? 'Nothing fills without your tap.' : gate?.blocking?.[0]?.detail ?? verdict?.missingEvidence?.[0] ?? 'No eligible paper order to approve.'}</p></li>
+              <p className="text-sub text-ink-3">{canApprove ? 'Nothing fills without your tap.' : gate?.blocking?.[0]?.detail ?? verdict?.missingEvidence?.[0] ?? 'No eligible paper order to approve.'}</p>
+              {canApprove && unsaved && <p className="text-sub text-ink-2">This fill will not be saved: you are not signed in.</p>}</li>
           </ListCard>
         </>}
       </div>
@@ -278,9 +305,11 @@ export function PaperBotView({ isTour, guest = false }: {
         <OpeningRow name="Position alerts" icon={Bell} group="practice" second={alertsOn ? 'On' : 'Off'}>
           <FlagsPanel flags={flags} channels={channels} alertsOn={alertsOn} onToggleAlerts={() => setAlertsOn(a => !a)} />
         </OpeningRow>
+        {!typedInSheet && (
         <OpeningRow name="Command line" icon={Terminal} group="practice" second="For people who type commands">
-          <CliPanel log={cliLog} input={cliInput} onInputChange={setCliInput} busy={cliBusy} onRun={runCli} endRef={cliEndRef} />
+          <CliPanel log={cliLog} input={cliInput} onInputChange={setCliInput} busy={cliBusy} onRun={runCli} endRef={cliEndRef} note={unsaved ? CLI_NOT_SAVED : undefined} />
         </OpeningRow>
+        )}
       </PaperAccountPanel>
     </>}
     <p className="text-center text-xs text-ink-3">Fake money, real prices. No broker, no real orders.{' '}
@@ -290,9 +319,9 @@ export function PaperBotView({ isTour, guest = false }: {
         <HowItWorksPanel open={details} onToggle={() => setDetails(v => !v)} />
         {!form && <Action block quiet onClick={() => { setShowHow(false); setTour(true); setSymbol('AAPL');setQuantityInput('10');setForm(true); }}>Restart tour</Action>}
         {/* The page draws the command line only once there are trades. Before that it is here, one tap deeper. */}
-        {!form && !hasPaperTrades(account) && <ListCard label="More ways in">
+        {!form && (!hasPaperTrades(account) || typedInSheet) && <ListCard label="More ways in">
           <OpeningRow name="Command line" icon={Terminal} group="practice" second="For people who type commands">
-            <CliPanel log={cliLog} input={cliInput} onInputChange={setCliInput} busy={cliBusy} onRun={runCli} endRef={cliEndRef} />
+            <CliPanel log={cliLog} input={cliInput} onInputChange={setCliInput} busy={cliBusy} onRun={runCli} endRef={cliEndRef} note={unsaved ? CLI_NOT_SAVED : undefined} />
           </OpeningRow>
         </ListCard>}
         <Insight />

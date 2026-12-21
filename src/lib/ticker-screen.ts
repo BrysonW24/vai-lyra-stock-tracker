@@ -41,7 +41,7 @@ export function dayChangeLine(signal: Pick<SignalRow, 'symbol' | 'close' | 'pric
   if (!figuresShown(signal, mode) || !Number.isFinite(pct) || !Number.isFinite(signal.close) || pct <= -100) return { text: '-', tone: 'flat' };
   const move = signal.close - signal.close / (1 + pct / 100);
   const money = formatCurrency(Math.abs(move), tradeCurrency(signal.symbol));
-  return { text: `${move < 0 ? '-' : '+'}${money} (${formatSignedPercent(pct)}) ${moveDayWords([{ ...signal, sample: false } as SignalRow])}`, tone: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat' };
+  return { text: `${move < 0 ? '-' : '+'}${money} (${formatSignedPercent(pct)}) ${moveDayWords([{ ...signal, sample: false }])}`, tone: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat' };
 }
 
 /**

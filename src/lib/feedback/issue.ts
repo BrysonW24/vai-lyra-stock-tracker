@@ -33,6 +33,8 @@ export interface IssueText {
 export interface FiledIssue {
   number: number;
   url: string;
+  /** When GitHub opened it, by GitHub's clock (ISO). */
+  at: string;
 }
 
 export function coerceFeedbackType(raw: unknown): FeedbackType {
@@ -56,18 +58,35 @@ export function plainWords(message: string): string {
     .trim();
 }
 
-/** The issue as it reads on GitHub. */
+/** Where the first sentence ends: a new line, or `.`, `!` or `?` before a space, but not "U.S. " or "e.g. ". */
+const FIRST_END = /\n|(?:[!?]|(?<!(?:^|[\s.])\p{L})\.)(?=\s)/u;
+
+/**
+ * A first sentence of 60 characters or fewer is the title, and the rest is the body, so nothing is said
+ * twice. A longer one is cut for the title and kept whole in the body. GitHub draws `this` as code in a
+ * title and has no way to escape it, so a title shows an apostrophe and the body keeps what was typed.
+ */
+function titleAndRest(message: string): { first: string; rest: string } {
+  const words = plainWords(message);
+  const end = FIRST_END.exec(words);
+  const sentence = end ? words.slice(0, end.index + (/[!?]/.test(end[0]) ? 1 : 0)) : words.replace(/\.$/, '');
+  if (Array.from(sentence).length <= TITLE_WORDS && !sentence.includes('`')) {
+    return { first: sentence, rest: end ? words.slice(end.index + 1).trim() : '' };
+  }
+  const line = Array.from(words.replace(/\s+/g, ' ').replace(/`/g, "'"));
+  return { first: `${line.slice(0, TITLE_WORDS).join('').trimEnd()}${line.length > TITLE_WORDS ? '…' : ''}`, rest: words };
+}
+
+/** The title without its kind, as "Your feedback" shows it. */
+export function firstWords(message: string): string {
+  return titleAndRest(message).first;
+}
+
+/** The issue as it reads on GitHub. `words` is empty when the title says it all. */
 export function issueText(type: FeedbackType, message: string): IssueText {
   const { tag, label } = KINDS[type];
-  const words = plainWords(message);
-  // GitHub draws `this` as code in a title and has no way to escape it, so the title shows an apostrophe.
-  const line = Array.from(words.replace(/\s+/g, ' ').replace(/`/g, "'"));
-  return {
-    title: `${tag}: ${line.slice(0, TITLE_WORDS).join('').trimEnd()}${line.length > TITLE_WORDS ? '…' : ''}`,
-    words,
-    footer: 'Sent from the feedback box in the Lyra app.',
-    labels: [label, BETA_LABEL],
-  };
+  const { first, rest } = titleAndRest(message);
+  return { title: `${tag}: ${first}`, words: rest, footer: 'Sent from the feedback box in the Lyra app.', labels: [label, BETA_LABEL] };
 }
 
 const JOINER = '\u200d';
@@ -103,5 +122,5 @@ export function forGitHubIssue(text: string): string {
 /** What the server sends GitHub for that text. */
 export function gitHubIssueBody(type: FeedbackType, message: string): { title: string; body: string; labels: string[] } {
   const { title, words, footer, labels } = issueText(type, message);
-  return { title: leftAlone(title), body: `${forGitHubIssue(words)}\n\n---\n_${footer}_`, labels };
+  return { title: leftAlone(title), body: `${words ? `${forGitHubIssue(words)}\n\n---\n` : ''}_${footer}_`, labels };
 }

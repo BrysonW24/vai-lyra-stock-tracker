@@ -87,7 +87,7 @@ export function StackSection({ soloMode = false }: { soloMode?: boolean }) {
       <p className="mt-4 text-[12px] text-[#5A6B82]">
         Full pricing with free-tier limits and gotchas:{' '}
         <a
-          href="https://github.com/BrysonW24/vai-lyra-stock-tracker/blob/main/COSTS.md"
+          href="https://github.com/BrysonW24/lyra-stock-intelligence/blob/main/COSTS.md"
           target="_blank"
           rel="noreferrer"
           className={`font-medium text-[#1E63FF] hover:underline ${TAP_INLINE}`}

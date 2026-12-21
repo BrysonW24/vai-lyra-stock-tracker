@@ -5,9 +5,9 @@ import { SimpleSection } from '@/components/simple/SimpleSection';
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronRight, Newspaper, RotateCw, Sparkles } from 'lucide-react';
-import { composeStory } from '@/lib/market-story/compose';
-import { formatInZone, formatSessionDay } from '@/lib/market-story/zone';
-import type { StoryPayload } from '@/lib/market-story/load';
+import { composeStory, noteText } from '@/lib/market-story/compose';
+import { formatInZone } from '@/lib/market-story/zone';
+import { sessionLine, storyDay, storySession, type StoryPayload } from '@/lib/market-story/load';
 import type { Beat, Fact, FactSource, Story } from '@/lib/market-story/types';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist } from '@/lib/local-watchlist';
@@ -121,10 +121,9 @@ function BeatCard({ beat, story }: { beat: Story['beats'][number]; story: Story 
 /** Lines of the story on Home: the first in the story's own order, the rest on /story. */
 export const STORY_LINES_ON_HOME = 2;
 
-/** The day the newest fact on Home was read, in the reader's zone: the card never passes old words as today's. */
-function readOn(facts: Fact[], timeZone: string): string {
-  const newest = facts.map((fact) => fact.source.readAt ?? fact.observedAt).sort().at(-1);
-  return newest ? `Read ${formatSessionDay(newest, timeZone)}` : '';
+/** The session the story tells: its date once it has closed, and that it is still open until then. */
+function toldDay(now: Date): string {
+  return storySession(now).closed ? storyDay(now) : sessionLine(now);
 }
 
 type Loaded = { state: 'loading' } | { state: 'error' } | { state: 'ready'; payload: StoryPayload; timeZone: string; held: string[]; watched: string[] };
@@ -264,42 +263,41 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
     );
   }
 
-  // Home, as home-widgets-markets.html draws it: two sourced lines and the arrow to the full story.
-  // Every beat, empty-beat note, the explanation and the time zone are on /story.
+  // Home, as home-widgets-markets.html draws it: the session's date, two sentences and the arrow to the full
+  // story. Each line's source and read time, every beat, how many headlines were read and the explanation are
+  // on /story. News that could not be read stays said here: without it two lines would pass as the whole day.
   const retry = () => {
     setLoaded({ state: 'loading' });
     setAttempt((value) => value + 1);
   };
   const lines = story && story.enough ? story.beats.flatMap((beat) => beat.facts).slice(0, STORY_LINES_ON_HOME) : [];
+  const gaps = loaded.state === 'ready' ? (loaded.payload.newsNotes ?? []).filter((note) => note.kind !== 'cut').map((note) => noteText(note, loaded.timeZone)) : [];
   const sub =
     loaded.state === 'loading'
       ? 'Reading what Lyra has stored'
       : loaded.state === 'error'
         ? 'The story could not be read just now'
         : story && !story.enough
-          ? 'Not enough stored yet to tell the day'
-          : story
-            ? readOn(lines, story.timeZone)
+          ? 'No story yet today'
+          : loaded.state === 'ready'
+            ? toldDay(new Date(loaded.payload.now))
             : undefined;
   return (
-    <SimpleSection title="Today's market story" icon={Newspaper} group="discover" sub={sub} href="/story" linkLabel="Open the full story" rows>
+    <SimpleSection title="Today's market story" icon={Newspaper} group="discover" sub={sub} href="/story" linkLabel="Open the full story">
       {loaded.state === 'error' ? (
-        <div role="status" className="py-[6px]">
+        <div role="status">
           <TextAction label="Try again" onClick={retry} />
         </div>
-      ) : null}
-      {lines.length > 0 && story ? (
-        <ul>
+      ) : lines.length > 0 || gaps.length > 0 ? (
+        <>
           {lines.map((fact) => (
-            <FactRow key={fact.id} fact={fact} timeZone={story.timeZone} />
+            <p key={fact.id} data-story-line className="text-body leading-snug text-ink">{fact.text}</p>
           ))}
-        </ul>
+          {[...new Set(gaps)].map((note) => (
+            <p key={note} className="mt-[4px] text-xs text-ink-2">{note}</p>
+          ))}
+        </>
       ) : null}
-      {story?.notes.map((note) => (
-        <p key={note} className="py-[10px] text-xs text-ink-2">
-          {note}
-        </p>
-      ))}
     </SimpleSection>
   );
 }

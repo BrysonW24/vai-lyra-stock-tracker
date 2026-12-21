@@ -42,6 +42,7 @@ import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type Ci
 import { converse, liveConverseDeps, tickersAsked, type ConverseDeps } from './converse';
 import { learnFrom, noticedNames, noticingOn } from './learning';
 import { personalise, sydneyDate, type ComposedRead, namesBlocks } from './reads';
+import { EVERYONE, fullReadPage, shortReadsOn, withFullRead } from './short-reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
 import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, savedSizesNote, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard, unknownNames } from './ui';
 
@@ -222,6 +223,9 @@ function runLater(io: CircleIo, chatId: string, updateId: number, event: string,
 }
 
 /** /world or /read, for a member (their order, their names, the rating buttons) or for the group (nobody's names, no buttons). */
+/** Whether the member's reads are the short ones now: "Why?" must not promise an order of markets the short read does not have. */
+const onShortReads = async (member: CircleMember, io: Pick<CircleIo, 'store'>): Promise<boolean> => shortReadsOn() && Boolean((await io.store.shortRead(member.chatId).catch(() => null))?.shown.length);
+
 async function readOut(kind: 'world' | 'read', member: CircleMember | null, chatId: string, key: string, io: CircleIo): Promise<void> {
   if (kind === 'world') {
     if (member) await io.typing(chatId);
@@ -232,6 +236,16 @@ async function readOut(kind: 'world' | 'read', member: CircleMember | null, chat
   const read = await io.store.lastRead<ComposedRead>();
   if (!read) {
     await io.send(chatId, `No read has gone out yet - the next arrives ${READ_TIMES}. /world shows every market right now.`, key);
+    return;
+  }
+  // With the short reads on, /read shows the read this chat last got, as it was sent; someone with none of their own gets the copy with nobody's names in it.
+  const short = shortReadsOn() ? ((member ? await io.store.shortRead(member.chatId).catch(() => null) : null) ?? (await io.store.shortRead(EVERYONE).catch(() => null))) : null;
+  if (short) {
+    // The same buttons the read went out with: the page behind it in place of the link to the app.
+    const page = fullReadPage(io.appUrl);
+    await io.send(chatId, short.html, key, member ? { parseMode: 'HTML', replyMarkup: page ? withFullRead(rateKeyboard(read.readId), page) : rateKeyboard(read.readId) } : { parseMode: 'HTML' });
+    // They have seen the look now, so their next read does not call it new.
+    if (member) await io.store.markShortTold(member.chatId).catch(() => undefined);
     return;
   }
   if (!member) {
@@ -399,7 +413,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       } : undefined);
       return;
     case 'why':
-      await reply(whyThisText(member));
+      await reply(whyThisText(member, await onShortReads(member, io)));
       return;
     case 'when':
       await reply(`Reads arrive ${READ_TIMES}${member.paused ? ' - yours are paused until /resume' : ''}.`);
@@ -905,7 +919,7 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
       case 'why_this':
         await io.count?.(parsed.readId, 'asked_why');
         await io.answerTap(tap.id);
-        await io.send(member.chatId, whyThisText(member), `circle:why-this:${tap.id}`);
+        await io.send(member.chatId, whyThisText(member, await onShortReads(member, io)), `circle:why-this:${tap.id}`);
         return true;
       case 'mute_menu': {
         const open = member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol));

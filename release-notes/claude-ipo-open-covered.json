@@ -1,0 +1,8 @@
+{
+  "title": "A listing offers its ticker page only when Lyra covers the name",
+  "highlights": [
+    "An opened listing shows Open and the ticker only when the scan carries that name, so the button never leads to a page that says Lyra does not cover it.",
+    "A listing Lyra does not cover says so in the button's place.",
+    "When the scan could not be read, the listing says the data is unavailable and claims neither."
+  ]
+}

@@ -128,9 +128,14 @@ describe('a new session is pinned only once its closes have stopped arriving', (
     vi.spyOn(facts, 'currentSession').mockResolvedValue('2026-12-17');
     const compute = vi.spyOn(facts, 'computeSessionFacts').mockResolvedValue({ ok: true, facts: thursdayOf(['AMD', 'SWKS', 'TSM']), waiting: ['NVDA'] });
     await loadSoloRead();
-    vi.setSystemTime(new Date('2026-12-18T09:00:00Z'));
+    vi.setSystemTime(new Date('2026-12-18T07:00:00Z'));
     expect((await loadSoloRead())?.closeSetups?.covered).toEqual(['AMD', 'SWKS', 'TSM']);
     expect(compute).toHaveBeenCalledTimes(1);
+    // 12h after the close the volume has settled: worked out once more (solo-read-final-volume.test.ts), and no more.
+    vi.setSystemTime(new Date('2026-12-18T09:00:00Z'));
+    await loadSoloRead();
+    expect((await loadSoloRead())?.closeSetups?.covered).toEqual(['AMD', 'SWKS', 'TSM']);
+    expect(compute).toHaveBeenCalledTimes(2);
   });
 
   it('names the names still on the session before, and never the ones already past it', () => {

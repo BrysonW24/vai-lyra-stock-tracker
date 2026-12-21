@@ -384,7 +384,8 @@ export async function getPaperAccountSummaryAuthAware(): Promise<PaperAccountSum
     } else if (supabaseConfigured) {
       // Configured deploy, no session: the shared in-memory store holds other operators' fills,
       // so return an empty account rather than leak them. Only demo mode reads the in-memory store.
-      return emptyPaperAccountSummary();
+      // It says nobody is signed in, so the page can say a fill made now is not saved.
+      return { ...emptyPaperAccountSummary(), signedOut: true };
     }
   } catch {
     // In a configured deploy an auth/read failure must not fall back to the shared store.

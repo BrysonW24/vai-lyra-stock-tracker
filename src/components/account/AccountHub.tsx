@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell, Clock, Eye, History, Mail, ShieldCheck, SlidersHorizontal, Sparkles, Sun, User, type LucideIcon } from 'lucide-react';
+import { GitHubMark } from '@/components/GitHubMark';
 import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { WhoCard } from '@/components/ScreenKitCards';
 import { PageHeader } from '@/components/ScreenKitForms';
@@ -51,7 +52,7 @@ const PROVIDER_WORD: Record<string, string> = { openai: 'OpenAI', anthropic: 'An
 /** What the Profile row says for an account's currency, as the Profile page says it. */
 const CURRENCY_WORD = { reading: 'Reading...', none: 'Not set', unreadable: 'Could not be read' } as const;
 
-export function AccountHub() {
+export function AccountHub({ yourFeedback = false }: { /** Feedback becomes a GitHub issue here, so there is a list of the reader's own. */ yourFeedback?: boolean } = {}) {
   const router = useRouter();
   const soloMode = !isSupabaseConfigured();
   const [profile, setProfile] = useState<{ name: string; avatar: string; currency: string }>({ name: '', avatar: '🦎', currency: '' });
@@ -143,6 +144,7 @@ export function AccountHub() {
           { name: 'What Lyra knows', href: '/account/knows', icon: Eye },
           { name: 'Changes Lyra made', href: '/account/changes', icon: History },
           { name: 'Messages', href: '/account/messages', icon: Mail },
+          ...(yourFeedback ? [{ name: 'Your feedback', href: '/feedback', icon: GitHubMark }] : []),
         ]}
       />
       <Card

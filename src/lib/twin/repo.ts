@@ -2,7 +2,8 @@
  * Twin repo - the ONLY place the twin touches the database. Reads the signed-in user's own
  * behavioural rows (RLS-enforced, owner-only), maps them onto the pure model's inputs, and returns
  * the deterministic reflection. Keeping all IO here means model.ts / reconcile.ts / reflect.ts stay
- * pure and fully unit-tested. Every read is best-effort: any failure degrades to the empty twin.
+ * pure and fully unit-tested. A failed read of the trades or the watchlist gives no profile at all, so
+ * the page says it could not load; only the attention read degrades to none.
  */
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getUserConstraints } from '@/lib/ai/user-context';
@@ -94,6 +95,11 @@ async function loadTwinContext(): Promise<{
       getUserConstraints(),
     ]);
 
+    // Supabase answers a failed read with { error } and does not throw, so a failed read of the trades
+    // or the watchlist arrived here as no rows: an empty history. The page then told a reader with
+    // history that Lyra is still learning how they trade. A history that could not be read is no profile.
+    if (tradesRes.error || watchRes.error) return null;
+
     const trades: TwinTradeEvent[] = (tradesRes.data ?? []).map((row) => {
       const snap = asRecord((row as { signal_snapshot?: unknown }).signal_snapshot);
       const symbol = String((row as { symbol?: unknown }).symbol ?? '');
@@ -158,7 +164,7 @@ async function loadTwinContext(): Promise<{
 
 /**
  * The signed-in user's trading-twin reflection, or null when unsigned / unconfigured (the caller
- * renders the demo/empty state).
+ * renders the demo/empty state) or when their trades or watchlist could not be read.
  */
 export async function loadTwinReflection(nowMs: number = Date.now()): Promise<TwinReflection | null> {
   const ctx = await loadTwinContext();

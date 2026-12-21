@@ -39,6 +39,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 10 | Data economics | nightly 22:05 UTC | the gate report itself | founder (ratifies pruning) | `check:data-economics` tripwires |
 | 11 | Release | every push | `release-notes/`, then `version.ts` RELEASES, CHANGELOG | `/whats-new`, deploy smoke, announce | version-guard + monotonicity + CI + smoke |
 | 12 | Agent learning | every incident / verifier kill | `harness-incidents.jsonl`, `.claude/content-rules.jsonl` | next session, next draft workflow | `check:ledgers` |
+| 12b | Reader feedback (GitHub issues; the digest is OFF until `ENABLE_FEEDBACK_DIGEST`) | a reader posts from the feedback box; `feedback-digest.yml` at 21:23 UTC every day | GitHub issues labelled `beta`; one comment a day on the pinned "Feedback digest" issue, none on a day with nothing | `/feedback-loop`, which starts from the digest and closes each issue with the version that fixes it; the reader, on the issue itself | `feedback-digest.test.mjs`, the workflow's failure pager |
 | 13 | Emerging Winner model lifecycle (shadow-live) | nightly 22:05 UTC (score + monitor); manual/periodic retrain | `emerging_winner_runs`, `emerging_winner_predictions`, `emerging_winner_outcomes`, frozen `emerging-winner-model.json` | `classify()` inference, `monitor.py` (drift-guard + live calibration), `assemble_training_rows` retrain, Emerging Winners surface | worker-failures reporter, append-only ledger trigger, drift guard (frozen == served), shadow gate, `check:data-economics` |
 | 14 | Indicators (deterministic facts for 100 market charts and 60 funds, and a checked daily read) | `indicators.yml` at 21:10 UTC Mon-Fri | `indicator_days` (one row per chart per new bar, kept 35 days), `indicator_summaries` (the day's compiled summary and its read, kept 400 days), `stock_scanner_runs` rows with `job_name = indicators` (current count, rows written, charts not current or not read) | the next run (each chart's last stored session, so a change is reported once); the read step (the summary, once a day); no screen or message reads `read_text` yet | `test_indicator_facts.py`, `test_indicator_registry.py`, `test_indicator_job.py`, `test_indicator_read.py`, `check:data-economics` (both budgets), the workflow's failure pager |
 
@@ -502,6 +503,17 @@ Telegram account whose message time is due, once per chat, slot and date. A chat
 circle. What closes it: each send is kept in the person's message history and counted in the messaging
 ledger (`market_read`); a failed send is given back to the next ring; the off button is on every read.
 
+**The short reads for the circle and for connected accounts** (`src/lib/circle/short-reads.ts`; off until
+`SHORT_READS_ENABLED=1` on the app). Switched on, the two senders above put the composer of the three Sydney
+reads (`daily-read.ts`) in each person's message: the world pulse, what is new since their own last read,
+their names, and the Full read button. Who gets a read, when, how it is claimed and the buttons under it stay
+as they are. What closes it: a circle chat's kept message (`short:<chat>`, eight days) and an account's
+history row (`payload.editionKeys`) say what each read showed, so the next one does not show it again and
+counts "new since" from that read; the chat that already has the Sydney read for a slot gets no second copy;
+a person whose short read cannot be made gets the older read; the line about the new look is said to a chat
+once (`short-told`). While it is off, an owners' rehearsal can ask for it (the `short` tick on a manual run of
+either job), which sends to the owners only and keeps nothing. Open: switching it on is the founder's call.
+
 **The three Sydney reads for a briefings-only account** (the Vercel cron `/api/notifications/briefings`,
 `src/lib/circle/send-edition.ts` -> `src/lib/circle/daily-read.ts`). The cron rings at 0 and 10 past 1, 2, 7,
 8, 21 and 22 UTC, which covers both halves of daylight saving. The app sends at 8:00am (morning), at 12:00pm
@@ -511,6 +523,9 @@ on Monday to Friday (midday) and at 6:00pm (evening) Sydney, within the first 15
   world board + scan (latest bar and the previous session's last bar) + the reader's holdings
   and watchlist + market_events + company_events + market_calendar_events + ipos + 8-K filings
   + news_tag_snapshot (stories with the companies they name) + news_items + RBA and ABS dates in code
+  + pulse-live.ts: the companies that moved most (cap-movers.ts), the week's largest contracts
+  (gov_awards, kind new_contract) and each theme's place a week ago (theme-ranks.ts); each drops out alone,
+  and ranks from an older close than the board's US shares are left out (read-sources.ts freshRanks)
         |
         v
   composeRead (code only, no model): one message, at most 1,500 visible characters in the morning,
@@ -522,7 +537,8 @@ on Monday to Friday (midday) and at 6:00pm (evening) Sydney, within the first 15
         |   a section with nothing to say is left out; what does not fit is behind the Full read button
         |   every section's first line comes before the folded list of the other exchanges
         |   when the world board could not be read, the first line says which parts are missing
-        |   a move in the reader's own names says which day it is from
+        |   a move says which day it is from, unless the heading above it already gave that day
+        |   a market the board's copy calls open counts as shut once its closing bell has rung
         v
   one notification_events row (the claim, keys shown) -> one Telegram message -> one delivery row
 ```
@@ -1038,10 +1054,11 @@ means no code reads it back. A pull request opened before this check is covered 
 | `daily-read.yml` | 3b | runs only when src/lib/ai/ai-components.json sets daily_read to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `free-daily-read.yml` | 3f |  |
 | `model-bakeoff.yml` | 3f, 8 | hand-started; its scorecards are read by a person. Its free-evals suite scores the free chain (guard pass rate, figures right, sentences cut, zest, seconds and tokens per model, `free_evals.py`) |
-| `model-bakeoff-ts.yml` | 3f, 8 | weekly (Sunday 8:19am Sydney) and hand-started; the app half of the bake-off (chat, Smart Money, the other app prompts), free Groq key only. A second free model judges each answer a reader would see; the first run of a month also calibrates the judge against hand labels, and the second judge (which grades the first judge's own answers) against the same labels when the request cap leaves room. Its results file and run summary are read by a person; nothing changes the pool by itself |
+| `model-bakeoff-ts.yml` | 3f, 8 | weekly (Sunday 8:19am Sydney) and hand-started; the app half of the bake-off (chat, Smart Money, the other app prompts), free Groq key only. A second free model judges each answer a reader would see; the first run of a month also calibrates the judge against hand labels, and the second judge (which grades the first judge's own answers) against the same labels when the request cap leaves room. Started by hand with `scope: ask` it asks the 37 Ask Lyra cases instead (lyra-evals/ask/). Its results file and run summary are read by a person; nothing changes the pool by itself |
 | `morning-guide.yml` | 3e |  |
 | `reader-guide.yml` | 3i | skipped until the repository variable ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES is true |
 | `delivery-canary.yml` | 3j | skipped until the repository variable ENABLE_DELIVERY_CANARY is true |
+| `feedback-digest.yml` | 12b | skipped until the repository variable ENABLE_FEEDBACK_DIGEST is true; a manual run rehearses unless told not to |
 | `rba-decision-alert.yml` | 6 |  |
 | `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |
 | `filing-summaries.yml` | 7 | nightly; summarises at most 12 new SEC filings from the scanned companies on open models, each line checked against its passage; does nothing until migration 117 is applied |
@@ -1182,6 +1199,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `user_trade_logs` | none | reader state: the app writes and reads it |
 | `trade_reasons` | none | the person's own note on a trade: written and read back by the Trade Log |
 | `confirmed_changes` | none | reader state: a watchlist or portfolio add the reader confirmed on an Ask card, written by /api/watchlist and /api/portfolio and read back by Changes Lyra made (/account/changes), which undoes it; trades confirmed in Ask are read from user_trade_logs instead (migration 118, hand-applied; kept with no time limit, and every row goes with the account) |
+| `feedback_issues` | none | reader state: which public GitHub issues an account raised, written by /api/feedback after GitHub opens one and read back by /api/feedback/mine for Your feedback, where a reader can also remove a row of their own (the post stays on GitHub); open or closed is read from GitHub, never stored (migration 123, hand-applied; kept with no time limit, and every row goes with the account) |
 | `indicator_days` | 14 | one row per chart per new bar (100 charts, 44 funds); the job keeps 35 days (migration 120, hand-applied) |
 | `indicator_summaries` | 14 | the day's compiled summary and its checked read; the job keeps 400 days (migration 120, hand-applied) |
 <!-- loops-tables:end -->

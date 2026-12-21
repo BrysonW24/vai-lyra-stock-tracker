@@ -15,7 +15,7 @@ test('Solo saved rule shows dated price context and opens its level for editing'
   // One list: the row carries the price context, the name link and the edit button.
   const row = page.locator('[data-watch-list] > li', { hasText: 'BHP.AX' });
   await expect(row).toContainText('A$56.10');
-  await expect(row).toContainText('+1.5% today');
+  await expect(row).toContainText('+1.5% on Friday');
   await expect(row).toContainText('as of');
   await expect(row.getByRole('link', { name: /BHP\.AX/ })).toHaveAttribute('href', '/tickers/BHP.AX');
   await row.getByRole('button', { name: 'BHP.AX details', exact: true }).click();

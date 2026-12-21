@@ -224,13 +224,15 @@ export function muteKeyboard(readId: string, symbols: readonly string[]): { inli
 }
 
 /** Why this read, in this order, for this person - from their own record, nothing guessed. */
-export function whyThisText(member: CircleMember): string {
+export function whyThisText(member: CircleMember, short = false): string {
   const shown = member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol));
+  // The short read (short-reads.ts) has one order of markets for everyone, so it promises no order of the member's own.
+  const order = short ? 'It is the short read, with the markets in the same order for everyone.' : member.topics.length ? `Markets you follow (${topicsLine(member.topics)}) come first.` : 'You have not chosen topics, so markets are in the usual order.';
   return [
     "You get this because you are in Lyra's circle with the scheduled reads on.",
-    member.topics.length ? `Markets you follow (${topicsLine(member.topics)}) come first.` : 'You have not chosen topics, so markets are in the usual order.',
+    order,
     shown.length ? `Your names priced in it: ${shown.join(', ')}.` : 'It carries none of your names.',
-    'Change it with /topics, /hold or /pause.',
+    short ? 'Change it with /hold or /pause.' : 'Change it with /topics, /hold or /pause.',
   ].join('\n');
 }
 

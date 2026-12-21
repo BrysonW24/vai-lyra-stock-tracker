@@ -35,6 +35,13 @@ import { circleDb, type CircleDb } from '@/lib/circle/members-db';
 import { SIZE_TICKS, type CapTier } from '@/lib/preferences/profile';
 import type { FeedbackKind, StoredRequest } from '@/lib/preferences/requests';
 
+/** One chat's last short read: the message as sent, and what each read of the past week showed. */
+export interface ShortReadRecord {
+  html: string;
+  /** Oldest first. `readId` is the read it was (commands.ts readIdFor), so a second copy of one read is not taken for an earlier read. */
+  shown: Array<{ at: number; readId: string; keys: string[] }>;
+}
+
 export class CircleStoreUnavailable extends Error {
   constructor() {
     super('circle store: no shared store is configured');
@@ -139,6 +146,8 @@ const FEEDBACK_KEPT = 500;
 const FEEDBACK_CHARS = 1_000;
 const RATING_TTL = 90 * 86_400;
 const LAST_READ_TTL = 3 * 86_400;
+/** A day longer than the week a short read looks back over, so nothing is repeated within it. */
+const SHORT_READ_TTL = 8 * 86_400;
 const PREFIX = 'lyra:circle:';
 const copyingToDb = () => process.env.CIRCLE_STORE === 'copy' || process.env.CIRCLE_STORE === 'postgres';
 
@@ -273,6 +282,7 @@ export class CircleStore {
     // still there for a second /leave to finish the job.
     await this.redis(['SREM', `${PREFIX}owners`, chatId]);
     await this.redis(['SREM', `${PREFIX}members`, chatId]);
+    await this.redis(['SREM', `${PREFIX}short-told`, chatId]);
     await this.bumpEpoch(chatId);
     const rated = asStrings(await this.redis(['SMEMBERS', `${PREFIX}rated:${chatId}`]));
     for (const readId of rated) await this.redis(['HDEL', `${PREFIX}ratings:${readId}`, chatId]);
@@ -283,7 +293,7 @@ export class CircleStore {
     // Marked, and read from here rather than the row, which still says what it said before.
     if (kept) await this.redis(['SET', key, JSON.stringify({ ...kept, role: 'member', paused: true, pausedBy: null, removing: true, dbBehind: true })]);
     const record = failed ? [] : [key];
-    await this.redis(['DEL', ...record, `${PREFIX}turns:${chatId}`, `${PREFIX}rated:${chatId}`, `${PREFIX}requests:${chatId}`]);
+    await this.redis(['DEL', ...record, `${PREFIX}turns:${chatId}`, `${PREFIX}rated:${chatId}`, `${PREFIX}requests:${chatId}`, `${PREFIX}short:${chatId}`]);
     if (!copying) await this.db?.remove(chatId);
     return !failed;
   }
@@ -404,6 +414,28 @@ export class CircleStore {
 
   async lastRead<T>(): Promise<T | null> {
     return parseJson<T>(await this.redis(['GET', `${PREFIX}last-read`]));
+  }
+
+  // --- the short read each chat last had (src/lib/circle/short-reads.ts) --------------------------
+
+  /** What the short reads last showed one chat, or null: none yet, or none in the last eight days. */
+  async shortRead(chatId: string): Promise<ShortReadRecord | null> {
+    const record = parseJson<ShortReadRecord>(await this.redis(['GET', `${PREFIX}short:${chatId}`]));
+    return record && typeof record.html === 'string' && Array.isArray(record.shown) ? record : null;
+  }
+
+  /** Kept with the member's own record and deleted with it (removeMember): the message holds their names. */
+  async saveShortRead(chatId: string, record: ShortReadRecord): Promise<void> {
+    await this.redis(['SET', `${PREFIX}short:${chatId}`, JSON.stringify(record), 'EX', SHORT_READ_TTL]);
+  }
+
+  /** The chats that have had a short read. It outlives the kept message, so the line about the new look is said to a chat once. */
+  async shortTold(): Promise<Set<string>> {
+    return new Set(asStrings(await this.redis(['SMEMBERS', `${PREFIX}short-told`])));
+  }
+
+  async markShortTold(chatId: string): Promise<void> {
+    await this.redis(['SADD', `${PREFIX}short-told`, chatId]);
   }
 
   // --- once markers -----------------------------------------------------------------------------

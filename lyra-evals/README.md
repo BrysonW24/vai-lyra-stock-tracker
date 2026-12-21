@@ -54,6 +54,47 @@ test and the runner.
 
 A new feature also needs its entry in `prompt-pins.json` (the failing test prints the values).
 
+### Ask Lyra: can a model use what Lyra holds?
+
+`ask/cases.json` holds 37 made-up questions in six groups: themes (AI, robotics, quantum, energy), one
+per data source, the same sources when they hold nothing, joining two or three sources, actions, and
+the six guards. Each has a good answer that must pass and bad answers that must fail, checked on every
+push with no model (`src/lib/ai/eval/__tests__/ask-cases.test.ts`).
+
+Three more requests are answered by the app itself and never reach a model, such as a guest asking to add
+a name to a watchlist (told to sign in). They sit under `byCode`, are checked against the app's own
+function on every push, and have their own lines in the scorecard.
+
+Some questions are marked **proposed**: they hand the model a source Ask is not given today
+(headlines, filings, fundamentals, insider trades, award amounts, commodity prices, theme notes for a
+company the reader does not hold). They show what a model could do with it, not what readers get now.
+
+A case passes only when code says so: something was answered, all six guards hold, nothing had to be
+cut, the figures are there and are the ones given, a gap is admitted, and the right confirm card shows
+or none does. Time, tokens and the judge's marks for insight and usefulness sit beside that and never
+turn a miss into a pass. A model never grades its own answers, on any provider.
+
+To run it, start the "Model bake-off (app AI prompts)" workflow by hand with `scope: ask`:
+
+- `targets`: one or more models from `src/lib/ai/model-pool.json`, cheapest first.
+- `ask_groups`: only some of the six groups, to split a dear model over days. Empty asks all 37.
+- `calibrate`: also puts 8 saved answers, four good and four flat, to both judges. If a judge cannot tell
+  those apart, its marks mean nothing. Once is enough for each version of the judge.
+
+Readers share the free allowances, so say when a run is planned. A run stops before it passes 6,000 of
+Cloudflare's 10,000 free neurons a day (reset 00:00 UTC), and names the questions it left: start one
+Cloudflare run a day. The judges are on Groq, which gives each model 200,000 tokens a day.
+
+Download the results file of each run, then:
+
+```bash
+node lyra-evals/ask.mjs run1/bakeoff-ts-results.json run2/bakeoff-ts-results.json
+```
+
+It writes one scorecard for all of them, with what Ask gives a reader today beside what the same models
+do once they are given a source. Score from the commit the runs used: a changed prompt or case changes
+what counts as right.
+
 ### Rules for choosing a model
 
 Made-up or public market cases only. A model is offered for a job only when every case of that job's

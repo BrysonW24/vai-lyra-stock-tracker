@@ -138,8 +138,8 @@ export function OfferCard({
   large = false,
   preview,
 }: {
-  /** The brand's own mark, 36px, such as <TelegramLogo size={36} />, or an `IconTile row`. */
-  icon: ReactNode;
+  /** The brand's own mark, 36px, such as <TelegramLogo size={36} />, or an `IconTile row`. Leave it out where the preview is the picture. */
+  icon?: ReactNode;
   title: string;
   line: string;
   action?: OfferAction;
@@ -153,9 +153,7 @@ export function OfferCard({
   return (
     <section aria-label={title} className="terminal-panel grid gap-[12px] rounded-card p-[16px]">
       <div className={`flex gap-[12px] ${large ? 'items-center' : 'items-start'}`}>
-        <span aria-hidden className="inline-flex shrink-0">
-          {icon}
-        </span>
+        {icon ? <span aria-hidden className="inline-flex shrink-0">{icon}</span> : null}
         <div className="min-w-0 flex-1">
           <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] leading-[1.4] text-ink'}>{title}</p>
           <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : 'leading-[1.4]'}`}>{line}</p>
@@ -243,7 +241,7 @@ export function FlowSteps({ label, steps, short = false }: { /** What the steps 
         {steps.map(({ title, icon, group, says, picture }, i) => (
           <li key={title} className="relative grid grid-cols-[44px_minmax(0,1fr)] content-start gap-[12px] [@container_(min-width:35rem)]:grid-cols-1 [@container_(min-width:35rem)]:gap-[8px]">
             {i < steps.length - 1 ? <span aria-hidden className="absolute -bottom-[12px] left-[21px] top-[48px] w-[2px] bg-line-strong [@container_(min-width:35rem)]:-right-[8px] [@container_(min-width:35rem)]:bottom-auto [@container_(min-width:35rem)]:left-[52px] [@container_(min-width:35rem)]:top-[21px] [@container_(min-width:35rem)]:h-[2px] [@container_(min-width:35rem)]:w-auto" /> : null}
-            <IconTile icon={icon} group={group} round />
+            <IconTile icon={icon} group={group} round glyph={icon === GitHubMark ? ICON.large : undefined} />
             <div className="grid min-w-0 content-start justify-items-start gap-[8px]">
               <p className="pt-[2px] text-body font-semibold leading-[1.3] text-ink">{title}</p>
               {says ? <p className="max-w-full rounded-[14px] rounded-bl-[4px] bg-blue-tint px-[12px] py-[8px] text-sub leading-[1.4] text-blue-info [overflow-wrap:anywhere]">{says}</p> : null}
@@ -283,7 +281,7 @@ export function IssueCard({
   compact?: boolean;
 }) {
   return (
-    <div role="group" aria-label={label} className="grid w-full min-w-0 gap-[6px] rounded-control border border-line-strong bg-panel p-[12px] text-sub leading-[1.4] text-ink">
+    <div role="group" aria-label={label} className="grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line-strong bg-panel p-[12px] text-sub leading-[1.4] text-ink">
       <p className={`flex items-start gap-[8px] [overflow-wrap:anywhere] ${title ? `font-semibold ${compact ? '' : 'text-body leading-[1.3]'}` : 'text-ink-3'}`}>
         <GitHubMark size={compact ? 18 : 20} className="shrink-0" />
         <span className="min-w-0">{title || empty}</span>
@@ -440,13 +438,14 @@ export function WhoCard({
 /**
  * An answer from Lyra in Ask, as ask.html draws it: one card holding the words, then the names they are
  * about as `TickerRow`s (drawn by code from the scan, never typed by the model), then the answer chart.
+ * `note` is code's line on the names that got no row ("Then NVDA 41 and MU 35."), quiet, straight under them.
  * `sample` puts the Sample data tag first, for an answer read from the built-in sample scan. A plain
  * answer is the words alone. Row lines run to the card's edges, as drawn.
  */
-export function AnswerCard({ sample = false, children, rows, chart }: { sample?: boolean; children: ReactNode; rows?: ReactNode; chart?: ReactNode }) {
+export function AnswerCard({ sample = false, children, rows, note, chart }: { sample?: boolean; children: ReactNode; rows?: ReactNode; note?: ReactNode; chart?: ReactNode }) {
   return (
     <div className="terminal-panel rounded-card">
-      <div className={`grid gap-[12px] p-[16px] text-body ${rows || chart ? 'pb-[8px]' : ''}`}>
+      <div className={`grid gap-[12px] p-[16px] text-body ${rows || note || chart ? 'pb-[8px]' : ''}`}>
         {sample ? (
           <span>
             <Tag kind="caution">Sample data</Tag>
@@ -455,6 +454,7 @@ export function AnswerCard({ sample = false, children, rows, chart }: { sample?:
         {children}
       </div>
       {rows ? <ul className="[&>li]:px-[16px]">{rows}</ul> : null}
+      {note ? <div className={`px-[16px] text-sub text-ink-3 ${rows ? 'pt-[8px]' : ''} ${chart ? 'pb-[4px]' : 'pb-[16px]'}`}>{note}</div> : null}
       {chart ? <div className="p-[16px] pt-[8px]">{chart}</div> : null}
     </div>
   );

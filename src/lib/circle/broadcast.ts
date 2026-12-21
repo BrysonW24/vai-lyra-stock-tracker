@@ -16,6 +16,11 @@
  *
  * Holdings are priced once for everyone (the union of every member's tickers) - each member's
  * "Your names" line is then cut from that one set of prices.
+ *
+ * The short reads (short-reads.ts, off unless SHORT_READS_ENABLED=1): when `io.short` is handed in,
+ * each member's message is the short composer's, with their own names in it, and everything else
+ * above stays as it is. A member whose short read cannot be made gets the older read. The chat that
+ * already has today's Sydney read for the slot is left out, so nobody gets a morning twice.
  */
 import { FEWER_CUES_KEYBOARD, planCues, type CueEvent } from './cues';
 import { checkInDue, checkInOn } from '@/lib/preferences/check-in';
@@ -28,6 +33,7 @@ import { readIdFor } from './commands';
 import { composeRead, personalise, namesBlocks, pennyHtml, poolNoteWriter, hasOwnNote, noteInputs, ownNoteWriter, writeOwnNote, sydneyDate, type ComposedRead, type NoteWriter, type ScannedPrice } from './reads';
 import { noticedNames } from './learning';
 import { budgetedWriter } from './personal-budget';
+import { EVERYONE, fromRecord, NEW_LOOK, nextRecord, sydneyDay, withFullRead, type ShortReadsIo } from './short-reads';
 import type { CircleMember, CircleStore, ReadKind } from './store';
 import { rateKeyboard } from './ui';
 
@@ -54,6 +60,8 @@ export interface BroadcastIo {
   updatesUrl: string | null;
   /** Count one send in the messaging ledger - counts only, never who. */
   count?: (kind: ReadKind, metric: 'accepted' | 'failed' | 'switched_off') => Promise<unknown>;
+  /** The short reads, when they are switched on. Absent = today's read for everyone. */
+  short?: ShortReadsIo;
 }
 
 export interface BroadcastResult {
@@ -71,6 +79,8 @@ export interface BroadcastResult {
   note: boolean;
   /** How many copies carried a note written for that member. */
   ownNotes: number;
+  /** How many copies were the short read (0 while it is switched off). */
+  short: number;
   missing: number;
   /** Minutes past the read's Sydney send time: a failure on the retry firing (30+) is worth a page. */
   lateBy: number;
@@ -83,6 +93,7 @@ const PERSONAL_NOTES_WITHIN_MS = 30_000;
 const MIN_BOARD = 15;
 /** The read's Sydney time, in minutes after midnight: the schedule's earlier firing in each season comes before it. */
 const SEND_AT: Record<ReadKind, number> = { morning: 8 * 60 + 40, evening: 19 * 60 + 10 };
+const DAY_MS = 86_400_000;
 
 function wants(member: CircleMember, kind: ReadKind): boolean {
   return !member.paused && member.reads[kind];
@@ -111,7 +122,7 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   const force = options.force === true;
   const readId = readIdFor(kind, sydneyDate(nowMs));
   const lateBy = sydneyMinutes(nowMs) - SEND_AT[kind];
-  const empty = { readId, rehearsal, recipients: 0, delivered: 0, failed: 0, blocked: 0, skipped: 0, note: false, ownNotes: 0, missing: 0, lateBy };
+  const empty = { readId, rehearsal, recipients: 0, delivered: 0, failed: 0, blocked: 0, skipped: 0, note: false, ownNotes: 0, short: 0, missing: 0, lateBy };
 
   if (!io.circleOn) return { ...empty, status: 'circle_off' };
   const scheduled = !rehearsal && !force;
@@ -131,6 +142,17 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   const [headlines, ipos] = await Promise.all([io.headlines().catch(() => [] as Headline[]), kind === 'morning' ? io.ipos().catch(() => [] as IpoListing[]) : Promise.resolve([] as IpoListing[])]);
   const read: ComposedRead = await composeRead({ kind, nowMs, snapshot, headlines, ipos, updatesUrl: io.updatesUrl }, io.writer ?? poolNoteWriter);
   if (!rehearsal) await io.store.saveLastRead(read);
+  // The short reads, when switched on: read what every member shares, once. Any failure here means today's read for everyone.
+  const short = io.short ? await io.short.prepare(kind, nowMs, { snapshot, headlines }).catch(() => null) : null;
+  const hasSydneyRead = short && io.short && !rehearsal ? await io.short.gone(kind, sydneyDay(nowMs), nowMs).catch(() => null) : null;
+  const shortRecord = async (chatId: string) => (short ? await io.store.shortRead(chatId).catch(() => null) : null);
+  // Who has had a short read before. Unreadable = nobody is told the look is new, so the line is never said twice.
+  const told = short ? await io.store.shortTold().catch(() => null) : null;
+  const sayNew = (chatId: string) => told !== null && !told.has(chatId);
+  const nowTold = async (chatId: string) => {
+    if (!rehearsal && sayNew(chatId)) await io.store.markShortTold(chatId).catch(() => undefined);
+  };
+  let shortSent = 0;
   const symbols = [...new Set(recipients.flatMap((member) => [...member.holdings, ...noticedNames(member, nowMs)]))];
   const prices = symbols.length ? await io.holdings(symbols).catch(() => symbols.map(() => null)) : [];
   // Read once, and only when somebody asked for it.
@@ -187,19 +209,42 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   const label = rehearsal ? '🧪 <b>Rehearsal</b> - only owners see this.\n\n' : '';
   const events = io.cues && !rehearsal ? await io.cues.events().catch(() => []) : [];
   for (let member of recipients) {
+    // They have this morning's or this evening's read already, from the three Sydney reads: no second copy. What follows a read still follows.
+    const already = hasSydneyRead !== null && member.chatId === hasSydneyRead;
     const held = member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol));
-    const names = namesBlocks(held, noticedNames(member, nowMs), (symbol) => priceOf.get(symbol) ?? null);
+    const noticed = noticedNames(member, nowMs);
+    const names = namesBlocks(held, noticed, (symbol) => priceOf.get(symbol) ?? null);
     const penny = io.scannedPrices && wantsPenny(member) ? pennyHtml(scanned, audUsd) : '';
+    const record = await shortRecord(member.chatId);
+    const mine = short?.for({ holdings: held, watched: noticed.filter((symbol) => !held.includes(symbol)), mutedSymbols: member.muted ?? [], ...fromRecord(record, nowMs, readId) }) ?? null;
     // Written only once the copy is claimed, so a retry never pays for a read already sent.
-    const result = await sendOnce(`read:${readId}:${member.chatId}`, async () => {
+    const copy = async () => {
+      const key = `circle:${rehearsal ? 'rehearsal' : 'read'}:${readId}:${member.chatId}${keySuffix}`;
+      if (short && mine) {
+        // Said once to a member who has had the older read. Someone who joined today never saw it.
+        const first = sayNew(member.chatId) && nowMs - Date.parse(member.joinedAt) > DAY_MS ? `${NEW_LOOK}\n\n` : '';
+        // The names under US$5 stay for the members who ticked them.
+        const html = `${label}${first}${mine.html}${penny ? `\n\n${penny}` : ''}`;
+        return io.send(member.chatId, html, key, { parseMode: 'HTML', replyMarkup: withFullRead(rateKeyboard(readId), short.fullReadUrl) });
+      }
       const note = await noteFor(member, held);
       if (note) ownNotes += 1;
       const html = label + personalise(note ? { ...read, note } : read, member, names, penny);
-      return io.send(member.chatId, html, `circle:${rehearsal ? 'rehearsal' : 'read'}:${readId}:${member.chatId}${keySuffix}`, { parseMode: 'HTML', replyMarkup: rateKeyboard(readId, io.updatesUrl) });
-    });
+      return io.send(member.chatId, html, key, { parseMode: 'HTML', replyMarkup: rateKeyboard(readId, io.updatesUrl) });
+    };
+    const result = already ? null : await sendOnce(`read:${readId}:${member.chatId}`, copy);
+    if (already) skipped += 1;
+    const got = already || Boolean(result && delivered(result));
+    if (mine && result && delivered(result)) {
+      shortSent += 1;
+      // What it showed, so their next read does not show it again, and so /read can show this one. A rehearsal leaves no trace.
+      if (!rehearsal) await io.store.saveShortRead(member.chatId, nextRecord(record, mine, nowMs, readId)).catch(() => undefined);
+    }
+    // The Sydney reads have this look, so that chat has seen it too.
+    if ((mine && result && delivered(result)) || already) await nowTold(member.chatId);
     if (result && refused(result) && !rehearsal) await io.store.saveMember({ ...member, paused: true, pausedBy: 'blocked' });
     // A "take a look" cue follows the read, when something new touches a name they hold.
-    const cue = result && delivered(result) && !rehearsal && io.cues && io.updatesUrl ? planCues(member, events, sydneyDate(nowMs), io.updatesUrl.replace(/\/updates$/, '')) : null;
+    const cue = got && !rehearsal && io.cues && io.updatesUrl ? planCues(member, events, sydneyDate(nowMs), io.updatesUrl.replace(/\/updates$/, '')) : null;
     if (cue) {
       // Saved first: a send that half fails must not repeat the cue.
       member = { ...member, cuesSent: cue.sent };
@@ -208,15 +253,24 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
       if (told.status === 'sent' || told.status === 'failed') await io.cues!.count?.(told.status === 'sent' ? 'accepted' : 'failed');
     }
     // After the first week, the check-in follows one read. Once, whether or not they answer.
-    if (checkInOn() && result && delivered(result) && !rehearsal && checkInDue({ asked: Boolean(member.checkIn), since: member.joinedAt }, nowMs)) {
+    if (checkInOn() && got && !rehearsal && checkInDue({ asked: Boolean(member.checkIn), since: member.joinedAt }, nowMs)) {
       await io.store.saveMember({ ...member, checkIn: { at: new Date(nowMs).toISOString(), ticks: [] } });
       await io.send(member.chatId, CHECK_IN_TEXT, `circle:checkin:${member.chatId}`, { replyMarkup: checkInKeyboard([]) });
     }
   }
+  // The same read with nobody's names in it: the group's copy, and what /read shows someone with no read of their own yet.
+  const everyoneRecord = await shortRecord(EVERYONE);
+  const plain = short?.for({ holdings: [], watched: [], ...fromRecord(everyoneRecord, nowMs, readId) }) ?? null;
+  if (plain && !rehearsal) await io.store.saveShortRead(EVERYONE, nextRecord(everyoneRecord, plain, nowMs, readId)).catch(() => undefined);
   if (toGroup && io.groupChatId) {
     const group = io.groupChatId;
     // No buttons in the group: one person's tap would rewrite them for everyone.
-    await sendOnce(`read:${readId}:group`, () => io.send(group, personalise(read, null), `circle:group:${readId}${keySuffix}`, { parseMode: 'HTML' }));
+    const first = plain && sayNew(group) ? `${NEW_LOOK}\n\n` : '';
+    const groupCopy = await sendOnce(`read:${readId}:group`, () => io.send(group, plain ? first + plain.html : personalise(read, null), `circle:group:${readId}${keySuffix}`, { parseMode: 'HTML' }));
+    if (plain && groupCopy && delivered(groupCopy)) {
+      shortSent += 1;
+      await nowTold(group);
+    }
   }
   if (!rehearsal && failed === 0) await io.store.claimOnce(`read-done:${readId}`, ONCE_TTL);
   return {
@@ -230,6 +284,7 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
     skipped,
     note: read.note !== null,
     ownNotes,
+    short: shortSent,
     missing: snapshot.missing.length,
     lateBy,
   };

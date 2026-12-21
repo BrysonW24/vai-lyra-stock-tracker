@@ -95,7 +95,7 @@ describe("How Lyra works", () => {
     "opens the row #%s points at, on arrival",
     (id) => {
       window.history.replaceState(null, "", `/account/how-it-works#${id}`);
-      const { container } = render(<HowLyraWorks />);
+      const { container } = render(<HowLyraWorks feedback />);
       const open = sections(container).filter((row) => row.open);
       expect(open).toHaveLength(1);
       expect(open[0].querySelector(`#${id}`)).toBeTruthy();
@@ -139,10 +139,11 @@ describe("How Lyra works", () => {
   });
 
   it("keeps the places other screens link to, with the full text one tap further", () => {
-    const { container } = render(<HowLyraWorks />);
+    // With feedback on: its section is first, and drawn only where feedback becomes a GitHub issue.
+    const { container } = render(<HowLyraWorks feedback />);
     for (const id of Object.values(HOW_IT_WORKS_ANCHOR))
       expect(container.querySelector(`#${id}`)).toBeTruthy();
-    const sent = sections(container)[2];
+    const sent = sections(container)[3];
     expect(within(sent).getByText("More detail")).toBeTruthy();
     expect(sent.textContent).toContain("held, never lost");
   });

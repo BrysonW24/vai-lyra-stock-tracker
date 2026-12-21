@@ -1,0 +1,9 @@
+{
+  "title": "How you trade: clearer when there is no profile to show",
+  "highlights": [
+    "Signed out, the page now asks you to sign in, where it used to say your profile was unavailable.",
+    "Each signal you act on shows how many times it came up.",
+    "The summary of the gap sits under Why Lyra says so, and opening that row shows the reasons.",
+    "A trading profile that could not be read now says so, instead of \"Lyra is still learning how you trade\"."
+  ]
+}

@@ -10,9 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PRICE_WAIT_MS, SimpleBook } from '@/components/simple/SimpleBook';
 import { AllWidgets, HomeFrame, customiseSheet, sheetButton, type SimpleHomeProps } from './home-widgets';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
-import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
+import { awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
 import { demoDashboardData } from '@/lib/demo-data';
-import type { GovAward } from '@/lib/gov-awards';
 import type { LocalQuotes } from '@/lib/local-dashboard';
 import type { DashboardData } from '@/types/scanner';
 import { PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
@@ -33,28 +32,10 @@ vi.mock('@/components/SourceFavicon', () => ({ SourceFavicon: () => null }));
 const status = { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false };
 const solo: DashboardData = { ...demoDashboardData, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] };
 
-const award: GovAward = {
-  id: 'a1',
-  region: 'US',
-  kind: 'contract',
-  agency: 'Department of Defense',
-  recipient: 'UNUSUAL MACHINES INC',
-  tickers: ['UMAC'],
-  theme: 'drones',
-  amount: '$6K',
-  date: '2026-09-03',
-  summary: 'SUAS BUILD COMPONENTS SUPPORTING TRAINING. INCLUDES FPV GOGGLES AND MORE.',
-  why: 'x',
-  source: { name: 'USAspending', domain: 'usaspending.gov', url: 'https://www.usaspending.gov/' },
-};
-
 const props: SimpleHomeProps = {
   data: solo,
-  awards: [award],
-  awardsSource: 'mixed',
-  govBackedCaps: [],
-  themes: [],
-  themeCount: 0,
+  governmentBacked: 0,
+  leadingThemes: [],
   setupStatus: status,
 };
 
@@ -83,7 +64,7 @@ describe('Simple home leads with the reader’s names', () => {
     const headings = [...container.querySelectorAll('h2')].map((h) => h.textContent);
     expect(headings.slice(0, 4)).toEqual(['Your book', 'Names you watch', 'Setups turning up', 'Coming up']);
     // Broader discovery and the setup list are off Home until the reader adds them in Customise.
-    expect(container.textContent).not.toContain('Where government money went');
+    expect(container.textContent).not.toContain('Government money and themes');
     expect(container.textContent).not.toContain('Finish setting up');
     const customise = within(container).getByRole('button', { name: /Customise/ });
     expect(customise.className).toContain('min-h-11');
@@ -131,23 +112,12 @@ describe('the page has one main heading (V4-154)', () => {
   });
 });
 
-describe('awards read as sentences, with a date and whose dollars', () => {
-  it('renders the recipient and summary in sentence case, the amount as US$, and one plain label', () => {
-    render(<AllWidgets {...props} />);
-    expect(screen.getByText('Unusual Machines Inc')).toBeTruthy();
-    expect(screen.getByText('SUAS build components supporting training. Includes FPV goggles and more.')).toBeTruthy();
-    expect(screen.getByText('US$6K')).toBeTruthy();
-    expect(screen.getByText(/^3 Sept? 2026$/)).toBeTruthy();
-    expect(screen.getByText('Some of this is example data')).toBeTruthy();
-    expect(screen.queryByText(/part sample/i)).toBeNull();
-  });
-
-  it('leaves mixed-case text and non-US amounts alone', () => {
+describe('award words, as the awards page writes them', () => {
+  it('leaves mixed-case text alone, keeps codes in capitals and gives no date for one it cannot read', () => {
     expect(sentenceCase('Thin-film chips for NASA')).toBe('Thin-film chips for NASA');
     expect(sentenceCase('OU77-25-NEW-001 - THIN-FILM LITHIUM NIOBATE (TFLN) PHOTONIC CHIPS')).toBe('OU77-25-NEW-001 - thin-film lithium niobate (TFLN) photonic chips');
     expect(sentenceCase('HTS MOTOR PHASE I, II & III')).toBe('HTS motor phase I, II & III');
     expect(nameCase('INTUITIVE MACHINES, LLC')).toBe('Intuitive Machines, LLC');
-    expect(awardAmount({ amount: 'A$4.6B', region: 'AU' })).toBe('A$4.6B');
     expect(awardDate('not a date')).toBeNull();
   });
 });

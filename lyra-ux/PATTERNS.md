@@ -57,14 +57,16 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   to go back; on a laptop it opens in place under its row (`opened`). The types forbid `onOpen` and
   `opened` on one row, so a screen that does either by width chooses in code which one to pass (a
   width hook), not with a CSS breakpoint.
-- `Notice`: `Sentences` in a tinted box: information, caution or trouble.
+- `Notice`: `Sentences` in a tinted box: information, caution or trouble. A `link` to another site takes
+  `external`, which opens a new tab and shows the arrow out.
 - `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label. Its kinds are the
   renders' tags: `info` blue, `good` (.tag.ok), `caution` (.tag.amb, .warn, .gold) and `muted` (.tag.mut, the
   well in ink-2: Not met, Inactive, Sample).
 - `IconTile`: an icon in a soft tile, coloured by group.
 - `AppHeader`: the Lyra mark, search ticker, profile. Nothing else; settings live in Account.
-- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `GroupLabel`: a
-  day or section name above a card.
+- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `under` adds a quiet
+  action below the words, outside the row's link (feedback.html's "Remove from this list").
+  `GroupLabel`: a day or section name above a card.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
   The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
@@ -96,7 +98,8 @@ Controls and page furniture (`src/components/ScreenKitForms.tsx`):
   `kitChipOnClass`; the muted `Tag` stays a small status at 12px that offers no tap.
 - `OpeningRow` (in a `ul`): a row that opens to show one or two lines. `value` stands in for the chevron,
   muted at 14px (a holding's Dividends, "$0.80 a year").
-- `Sheet`: a panel from the bottom on a phone, centred on a wide screen.
+- `Sheet`: a panel from the bottom on a phone, centred on a wide screen. `wide="columns"` lets it reach
+  760px from a 768px screen up, for a body in two columns (feedback.html); lay the columns out with `md:`.
 - `ConfirmSheet`: asking before something is removed for good.
 
 **Removing something.** The row that starts it and both buttons are in ink, never red: red is kept
@@ -233,16 +236,22 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   approved render paints: its `.av` asks for 28px, but its `.who span` rule wins.
 - Ask's answers (15 Dec, from ask.html, ai-next-step-chips.html, ai-confirm-card.html): `AnswerCard`
   holds the words, then the names as `TickerRow`s (from the scan, never typed by the model), then the
-  chart: a `GroupLabel` caption over a `LineChart`. `sample` puts the Sample data tag first. Row lines
-  run to the card's edges, as drawn. `NextSteps` tints by kind: Ask blue with a spark, Do amber with
-  the icon of where it goes (it opens the confirm card), Go green with that page's icon (a link).
-  The caller picks at most three, in the order Ask, Ask or Do, Go. `TickerHead` heads the confirm card:
-  logo, symbol, company · industry, the score with its word inside, no link.
+  chart: a `GroupLabel` caption over a `LineChart`, and under it a 12px line on how it was worked out
+  ("Each day's close to Fri 18 Dec, scored by today's rules."): it is not a record of what Lyra said then.
+  `note` is code's quiet line under the rows on the names that got none, with their scores ("Then NVDA
+  41 and MU 35."). A name is said once: a list in the words that only repeats the rows is left out,
+  and goes back whole with the next question. `sample` puts the Sample data tag first. Row lines run
+  to the card's edges, as drawn. The question stands alone above it: a tap on it opens Save question
+  and New chat. `NextSteps` tints by kind: Ask blue with a spark, Do amber with the icon of where it
+  goes (it opens the confirm card), Go green with that page's icon (a link). The caller picks at most
+  three, in the order Ask, Ask or Do, Go. `TickerHead` heads the confirm card: logo, symbol, company ·
+  industry, the score with its word inside, no link.
 - `LineChart` is the renders' bare line, no axes: 96px, blue and 2.5px for Ask; `height={120}
   tone="range"` for the ticker page's price card, green when the range ends up and red when down,
   2px, with a dashed line-strong line at `level`. Its `label` is the words a screen reader hears,
   built by the caller from the same numbers. The line keeps its width however wide the card is.
-- `StatTiles` (21 Dec, practice-paper-bot.html, practice-simulation.html, economy-chart-pack.html) puts
+- For figures side by side use `StatTiles`, not the older `phone/StatTile`, which only the gallery draws.
+  It (21 Dec, practice-paper-bot.html, practice-simulation.html, economy-chart-pack.html) puts
   two or three figures side by side, each in its own card: a 12px label, the figure at 20px, at most
   one 12px line under it. Green and red only for a gain or a loss. Widths are equal while the figures
   fit; a figure never splits or shrinks, so past that the last tile takes a row of its own.
@@ -254,7 +263,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - `IssueCard` is the exact post before it goes to GitHub: pass the text the server will post. Words show
   as typed, stop at 240px and scroll inside. It makes no claim about how GitHub styles them.
 - `GitHubMark` goes wherever the kit takes an icon. It is never tinted: `IconTile` gives it a tile in
-  the text colour, whatever the group.
+  the text colour, whatever the group. It takes the colour of the words around it, so keep it out of a
+  coloured link or chip.
 - `TextArea` is `TextField` for more than one line: at least 96px, growing with the words to 240px.
 - A plain `TickerRow` (no second line) carries the line between rows on its `li`. Until 15 Dec it sat
   on the row's only child, where `last:` always matched, so Updates and Home lists drew no lines.
@@ -309,7 +319,7 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   telegram-connect.html's head (20px bold, icon centred, line 2px lower, X in ink-3). `preview` sits
   between the words and the button; for the drawn sample pass `MessagePreview` (the well, a white
   bubble, 14px words that keep the line breaks given, read as "Example message"). Leave out `action` for a card that
-  only says something ("Telegram is unavailable here").
+  only says something ("Telegram is unavailable here"), and `icon` where the preview is the picture.
 - `StatusCard` says what is on, in the two drawings the offer card has. By default it is home.html's
   "Telegram, connected": the icon at the top, a 16px title at 650, a 14px line, a line under the
   head, rows with their value ("On"), and Manage as the last row (16px at 600 and an arrow). `large`

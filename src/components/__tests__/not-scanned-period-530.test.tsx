@@ -34,7 +34,9 @@ it('names the priced company without a contradictory unsupported heading', () =>
     valid: true, name: 'BHP Group', price: 45.2, currency: 'AUD',
     sessionDate: '2026-12-10', source: 'Yahoo Finance',
   }} />);
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('BHP Group (BHP.AX)');
+  // The who row, as on a scored name: the symbol is the heading and the company is under it.
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('BHP.AX');
+  expect(screen.getByRole('heading', { level: 1 }).parentElement!.textContent).toBe('BHP.AXBHP Group');
   expect(screen.getByText(/Price only for BHP.AX/)).toBeTruthy();
   expect(screen.queryByText(/We don't cover BHP.AX yet/)).toBeNull();
 });

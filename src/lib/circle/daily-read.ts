@@ -14,12 +14,13 @@ import { escapeHtml as esc, visibleText } from '@/lib/notifications/telegram-tem
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { nextAbsRelease, nextRbaDecision } from '@/lib/economy/release-dates';
 import { isTradingDayOn } from '@/lib/market-calendar';
-import type { WorldSnapshot } from '@/lib/world/compute';
+import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel } from '@/lib/world/text';
 import { addDays, articles, companyReports, day, dollars, finite, hour, https, inPast, link, nameDays, ordinal, signed, themeOf, valid, type Edition, type Inputs, type NameDay, type Window } from './briefing-edition';
 import { pulse, pulseSentence, type Pulse } from './pulse';
 import { usSession, type CapMove, type ThemeRank } from './pulse-inputs';
+import contract from '../../../contracts/world/instruments.json';
 
 /** The most a reader sees in each read. Telegram allows 4,096; these are about what a person reads. */
 export const READ_CHARS: Record<Edition, number> = { morning: 1_500, noon: 600, evening: 700 };
@@ -40,6 +41,38 @@ export function visibleLength(html: string): number {
 const weekday = (session: string) => new Date(`${session}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
 /** "Friday" for a session in the last six days, else its date: a bare weekday a week old would be read as this week's. */
 const dayOf = (session: string, ms: number) => (ms - Date.parse(`${session}T12:00:00Z`) <= 6 * day ? weekday(session) : sessionLabel(session));
+/** When a move is from. Nothing when the line above already gave that day, and "so far" only while its market is open. */
+const moveDay = (session: string, ms: number, date: string, trading: boolean, said: string | null) =>
+  trading ? (session === date ? ' so far today' : ` so far on ${esc(dayOf(session, ms))}`) : session === said ? '' : ` on ${esc(dayOf(session, ms))}`;
+
+const BELLS = contract.markets as Record<string, { timezone: string; close: string }>;
+const EXCHANGE = new Map(WORLD_INSTRUMENTS.map((i) => [i.symbol, i.exchange]));
+/**
+ * The closing bell of the move's exchange has rung on its session day. The board's copy can be ten
+ * minutes old and a market can shut in that time, so a move the copy calls open is checked against the clock.
+ */
+function bellRung(move: Pick<InstrumentMove, 'symbol' | 'session'>, ms: number): boolean {
+  const market = BELLS[EXCHANGE.get(move.symbol) ?? ''];
+  if (!market) return false;
+  const part = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone: market.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(ms))
+      .map((p) => [p.type, p.value]),
+  );
+  const local = `${part.year}-${part.month}-${part.day}`;
+  return local > move.session || (local === move.session && `${part.hour}:${part.minute}` >= market.close);
+}
+/** How far back a read looks for stories (briefing-edition.ts articles). "New since" never names a time before that. */
+const LOOK_BACK = 30 * hour;
+/** The read before this one, as its reader would call it: "this morning", "midday", "yesterday evening". Always within LOOK_BACK, so today or yesterday. */
+function readBefore(last: number, date: string): string {
+  const at = new Date(last);
+  const on = at.toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+  const hourOf = Number(new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: '2-digit', hourCycle: 'h23' }).formatToParts(at).find((p) => p.type === 'hour')?.value ?? 0);
+  const part = hourOf < 11 ? 'morning' : hourOf < 15 ? 'midday' : 'evening';
+  if (on !== date) return `yesterday ${part}`;
+  return part === 'morning' ? 'this morning' : part === 'midday' ? 'midday' : 'earlier this evening';
+}
 /** Whole words of a long headline, marked as cut. */
 const shorten = (text: string) => (text.length <= HEADLINE_CHARS ? text : `${text.slice(0, HEADLINE_CHARS - 3).replace(/\s+\S*$/, '').replace(/[\s,;:-]+$/, '')}...`);
 
@@ -49,8 +82,10 @@ interface Line {
   keys: string[];
   /** The company the line is about, when it is about one. */
   symbol?: string;
-  /** The line up to its story, for when another line of the message already shows that story. */
+  /** The line up to its story, for when another line of the message already shows that story, or the whole line does not fit. */
   lead?: string;
+  /** The keys that are the line's own and not its story's: what it keeps when it is cut to its lead. */
+  own?: string[];
 }
 interface Section {
   head: string;
@@ -178,9 +213,10 @@ function capLines(c: Context, moves: CapMove[] | null | undefined): Line[] {
     const text = news
       ? inTheNews(`${url ? link(url.href, shorten(news.text)) : esc(shorten(news.text))} (${esc(news.source.slice(0, 48))})`)
       : own!.keys.length || m.newsRead !== false ? own!.html : ': news could not be read';
-    const when = c.pulse?.session && m.session !== c.pulse.session ? ` on ${weekday(m.session)}` : '';
+    // The pulse's heading gives the day of its figures. A move from another day says its own, and so does every move when there is no pulse.
+    const when = moveDay(m.session, c.ms, c.date, false, c.pulse?.session ?? null);
     const lead = `• ${c.ticker(m.symbol, m.name)} ${signed(m.changePct)}${when}`;
-    return c.input.previous.has(key) ? [] : [{ html: `${lead}${text}`, keys: [key, ...told], symbol: m.symbol, lead }];
+    return c.input.previous.has(key) ? [] : [{ html: `${lead}${text}`, keys: [key, ...told], symbol: m.symbol, lead, own: [key] }];
   });
   return [...lines.filter((l) => l.keys.length > 1), ...lines.filter((l) => l.keys.length === 1)];
 }
@@ -245,11 +281,14 @@ function yourLines(c: Context): Line[] {
     const change = scanned ?? listed?.change1d ?? null;
     if (change !== null && Math.abs(change) >= 3) {
       // A move carries its day: the last close is shown again on a weekend morning, and must not read as today's.
-      const on = scanned !== null ? c.session : listed?.trading ? null : (listed?.session ?? null);
-      const when = on === null ? (listed?.trading ? ' so far today' : '') : on === said ? '' : ` on ${esc(dayOf(on, c.ms))}`;
+      const on = scanned !== null ? c.session : (listed?.session ?? null);
+      const open = scanned === null && Boolean(listed?.trading);
+      const when = on === null ? '' : moveDay(on, c.ms, c.date, open, said);
       const news = onFile(c, symbol);
-      const lead = `• ${c.ticker(symbol)} ${signed(change)}${when}`;
-      items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`${lead}${news.html}`, ...news.keys), symbol, lead } });
+      const start = `• ${c.ticker(symbol)} ${signed(change)}`;
+      // The lead stands in for the line when room is short, and the first line can be dropped while it is kept: it always says its own day.
+      const lead = `${start}${on === null ? '' : moveDay(on, c.ms, c.date, open, null)}`;
+      items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`${start}${when}${news.html}`, ...news.keys), symbol, lead } });
     }
   }
   for (const w of c.watched) {
@@ -308,6 +347,7 @@ const render = (section: Section, count: number) => [`<b>${section.head}</b>`, .
  * The sections cut to fit: one line each in reading order, two for what is new and for the reader's own
  * names, then another round while there is room. A section whose first line does not fit is left out whole.
  * A story is written out once: a second line about it points to the first, or is dropped.
+ * A company's line that does not fit is cut to the move alone before it is dropped.
  *
  * The folded list of the other exchanges comes after every section's first turn and before anyone's
  * second: on a busy day what is new is not crowded out by it. It is shown whole or not at all.
@@ -331,8 +371,16 @@ function fit(head: string, board: Pulse | null, sections: Section[], limit: numb
         }
         if (told >= 0) section.lines[taken[i]!] = { ...candidate, html: `${candidate.lead}: news ${told <= i ? 'above' : 'below'}` };
         const next = taken.map((n, at) => (at === i ? n + 1 : n));
-        if (visibleLength(compose(next)) <= limit) taken[i] = next[i]!;
-        // Too long for the room left: the next line of the section may be shorter.
+        if (visibleLength(compose(next)) <= limit) {
+          taken[i] = next[i]!;
+          continue;
+        }
+        const long = section.lines[taken[i]!]!;
+        // Too long for the room left. A line with a lead (a company's move and, where no heading gives
+        // it, its day) is tried once more as that lead alone, keeping only its own keys, so it is not
+        // passed over for a later, shorter line of its section. Cut, it has no lead left, and a second
+        // miss drops it. A line with no lead is dropped at once: the next may be shorter.
+        if (long.lead && long.html !== long.lead) section.lines[taken[i]!] = { ...long, html: long.lead, keys: long.own ?? [], lead: undefined };
         else section.lines.splice(taken[i]!, 1);
       }
     });
@@ -353,7 +401,8 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
   const muted = new Set(raw.mutedSymbols ?? []);
   const topics = new Set((raw.mutedThemes ?? []).map((t) => t.toLowerCase()));
   const allowed = (symbol: string) => !muted.has(symbol) && !themeOf(symbol).some((id) => topics.has(id));
-  const world = raw.world ? { ...raw.world, moves: raw.world.moves.filter((m) => allowed(m.symbol)) } : null;
+  // A market the board's copy calls open has shut once its bell has rung: its figures are then that day's.
+  const world = raw.world ? { ...raw.world, moves: raw.world.moves.filter((m) => allowed(m.symbol)).map((m) => (m.trading && bellRung(m, ms) ? { ...m, trading: false } : m)) } : null;
   const input: Inputs = {
     ...raw,
     world,
@@ -370,13 +419,16 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
   const holdings = [...new Set((input.holdings ?? []).filter((s) => valid(s) && allowed(s)))];
   const watched = (input.watched ?? []).filter((w) => valid(w.symbol) && allowed(w.symbol)).map((w) => ({ symbol: w.symbol, level: finite(w.target_price) }));
   const board = pulse(world?.moves ?? [], slot, date, ms);
-  // The midday read runs on weekdays only, so a weekend evening follows the morning.
-  const since = slot === 'evening' && ![0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay()) ? 'midday' : 'morning';
+  // The three Sydney reads follow each other on the clock: the midday one runs on weekdays only, so a weekend evening follows the morning.
+  // A reader on two reads a day has no midday read, and their evening follows whichever read they last had.
+  // A last read from before the stories it looks through (a Monday evening, after no read since Saturday) is not counted from: the read then says "this morning", which is what it checked.
+  const last = slot === 'evening' && typeof input.lastRead === 'number' && input.lastRead < ms && ms - input.lastRead <= LOOK_BACK ? input.lastRead : null;
+  const since = input.lastRead === undefined && slot === 'evening' && ![0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay()) ? 'midday' : 'morning';
   const c: Context = {
     slot,
     date,
     ms,
-    since: ms - (slot === 'morning' ? 30 : slot === 'noon' ? 4 : since === 'midday' ? 6 : 10) * hour,
+    since: last ?? ms - (slot === 'morning' ? 30 : slot === 'noon' ? 4 : since === 'midday' ? 6 : 10) * hour,
     app,
     input,
     world,
@@ -391,7 +443,7 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
     ticker: (symbol, name) => link(`${app}/tickers/${symbol}`, (companies.get(symbol)?.company_name ?? name ?? symbol).slice(0, 40)),
   };
 
-  const after = since === 'midday' ? 'midday' : 'this morning';
+  const after = last !== null ? readBefore(last, date) : since === 'midday' ? 'midday' : 'this morning';
   // The first lines of the sections under it: "New today" does not say the same thing twice.
   const small = smallCapLines(c);
   const large = capLines(c, input.largeCaps);
