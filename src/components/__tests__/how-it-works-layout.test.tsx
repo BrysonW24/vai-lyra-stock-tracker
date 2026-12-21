@@ -29,6 +29,7 @@ const TITLES = [
   "Your goal",
   "Your watchlist and portfolio",
   "Plan a trade",
+  "Insider trades",
   "Small company research",
 ];
 
