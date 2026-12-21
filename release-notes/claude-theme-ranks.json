@@ -1,0 +1,5 @@
+{
+  "title": "Themes now show where they ranked last week",
+  "highlights": ["Lyra can now tell which themes are new in the top five this week, comparing the same companies over the last five sessions and the five before."],
+  "bump": "patch"
+}
