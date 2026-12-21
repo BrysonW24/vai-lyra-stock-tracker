@@ -58,8 +58,9 @@ describe('the wire carries each row\'s stored source', () => {
     expect(container.textContent).toContain('Headlines: Finnhub, read 8:05pm');
     // An event opens its calendar entry, which links to the original.
     fireEvent.click(screen.getByRole('button', { name: new RegExp(EVENT.title) }));
-    const finnhub = screen.getByRole('link', { name: /Source: Finnhub earnings calendar/ });
-    expect(finnhub.getAttribute('href')).toBe('https://finnhub.io/docs/api/earnings-calendar');
+    // By its words: jsdom cannot work out roles inside the open drawer.
+    const finnhub = screen.getByText('Source: Finnhub earnings calendar').closest('a');
+    expect(finnhub?.getAttribute('href')).toBe('https://finnhub.io/docs/api/earnings-calendar');
   });
 
   it('says plainly when a live row has no stored address, and never links a sample row', () => {

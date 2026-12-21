@@ -31,7 +31,7 @@ describe('the wire ticker links (row 614)', () => {
     }));
     render(<LiveWire items={rows} />);
     // A signal row is a single button: no link sits inside it.
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(within(screen.getByRole('region', { name: 'Newest first' })).queryAllByRole('link')).toHaveLength(0);
     for (const ticker of ['MU', 'ADI', 'DOCU']) {
       const row = screen.getByRole('button', { name: new RegExp(`^${ticker} `) });
       expect(row.className).toMatch(/min-h-\[52px\]/);

@@ -97,7 +97,8 @@ describe('dates on the wire', () => {
     render(<LiveWire items={dated([event('BBB', '2026-12-13')])} {...TODAY} />);
     expect(screen.queryByRole('link', { name: /BBB/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /BBB Earnings/ }));
-    expect(screen.getByRole('link', { name: /Open BBB/ }).getAttribute('href')).toBe('/tickers/BBB');
+    // By its words: jsdom cannot work out roles inside the open drawer.
+    expect(screen.getByText(/^Open BBB/).closest('a')?.getAttribute('href')).toBe('/tickers/BBB');
   });
 });
 

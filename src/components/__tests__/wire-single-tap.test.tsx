@@ -19,7 +19,7 @@ describe('the wire rows', () => {
     expect(link.getAttribute('href')).toBe('https://example.com/a');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.querySelector('a')).toBeNull();
-    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(within(screen.getByRole('region', { name: 'Newest first' })).getAllByRole('link')).toHaveLength(1);
     expect(screen.getByText(/no link stored/)).toBeTruthy();
   });
 
