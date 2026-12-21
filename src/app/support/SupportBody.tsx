@@ -16,10 +16,10 @@ const ADDRESS = <p className="-mt-[4px] text-center text-sub text-ink-3">{SUPPOR
  * Support in its two drawings. Built, and wherever feedback goes nowhere public, it is support.html: email
  * first. Where feedback becomes a GitHub issue it is feedback.html, 2: how that works first, then the
  * reader's own list and email. The page is built ahead (App Review opens it, and it must not need a
- * server), so it asks where feedback goes once it is open, as the feedback box does.
+ * server), so it starts from the build's answer and asks again once it is open, as the feedback box does.
  */
-export function SupportBody({ questions, yourData }: { questions: ReactNode; yourData: ReactNode }) {
-  const issuesOn = useIssuesOn();
+export function SupportBody({ issuesOnAtBuild, questions, yourData }: { issuesOnAtBuild: boolean; questions: ReactNode; yourData: ReactNode }) {
+  const issuesOn = useIssuesOn(issuesOnAtBuild);
   if (!issuesOn) {
     return (
       <div className="mx-auto grid max-w-xl gap-[12px] px-[16px] pb-[max(24px,env(safe-area-inset-bottom))] pt-[12px]">

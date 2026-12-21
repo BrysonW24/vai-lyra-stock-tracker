@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { BrandBar, ICON, ListCard } from '@/components/ScreenKit';
 import { BRAND_NAME } from '@/lib/brand';
+import { issuesAreOn } from '@/lib/feedback';
 import { ARROW, ROW } from './rows';
 import { SupportBody } from './SupportBody';
 import { YourDataCard } from './YourDataCard';
@@ -58,6 +59,7 @@ export default function SupportPage() {
       <BrandBar />
       {/* The page as it is built. Where feedback becomes a GitHub issue, SupportBody puts how that works first. */}
       <SupportBody
+        issuesOnAtBuild={issuesAreOn()}
         questions={
           <ListCard title="Common questions">
             {/* What an account adds, as the screens that need one say it: "Alerts need an account."

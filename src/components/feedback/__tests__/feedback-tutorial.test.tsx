@@ -111,6 +111,21 @@ describe('where a reader looks for help', () => {
     expect(await screen.findByRole('button', { name: 'Post it on GitHub' })).toBeTruthy();
   });
 
+  it('Support opens in its new layout where the build knew, keeps it when the answer cannot be read, and drops it when feedback is off', async () => {
+    vi.stubEnv('GITHUB_FEEDBACK_REPO', 'owner/repo');
+    vi.stubEnv('GITHUB_FEEDBACK_TOKEN', 'test-token');
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    const page = render(<SupportPage />);
+    expect(screen.getByRole('heading', { name: 'How feedback works' })).toBeTruthy();
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByRole('heading', { name: 'How feedback works' })).toBeTruthy();
+    page.unmount();
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, publicRepo: null, privateContact: false }) })));
+    render(<SupportPage />);
+    await waitFor(() => expect(screen.queryByText('How feedback works')).toBeNull());
+    vi.unstubAllEnvs();
+  });
+
   it('How Lyra works has the same steps first, with the list one tap away', () => {
     render(<HowLyraWorks feedback />);
     const sections = screen.getByRole('region', { name: 'Sections' });

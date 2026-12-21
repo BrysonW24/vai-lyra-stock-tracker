@@ -15,14 +15,15 @@ export async function readChannel(): Promise<Channel> {
 
 /**
  * Whether feedback becomes a GitHub issue here, for a page that is built ahead and so cannot ask the
- * server as it draws (Support). False until the answer is in: nothing promises a link before it is known.
+ * server as it draws (Support). It starts from what the build knew, so the page does not change its layout
+ * as it opens, and the live answer corrects it. An answer that cannot be read changes nothing.
  */
-export function useIssuesOn(): boolean {
-  const [on, setOn] = useState(false);
+export function useIssuesOn(atBuild: boolean): boolean {
+  const [on, setOn] = useState(atBuild);
   useEffect(() => {
     let live = true;
     void readChannel().then((channel) => {
-      if (live) setOn(Boolean(channel?.publicRepo));
+      if (live && channel) setOn(Boolean(channel.publicRepo));
     });
     return () => {
       live = false;
