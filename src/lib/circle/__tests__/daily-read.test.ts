@@ -13,6 +13,9 @@ const heads = (html: string) => [...html.matchAll(/(?:^|\n\n)<b>([^<]+)<\/b>/g)]
 /** Words that tell a reader what to do. */
 const ADVICE = /\b(buy|sell|should|must|opportunity|target price|recommend\w*)\b/i;
 
+/** What Lyra says itself: a linked headline is its publisher's words, and may well say that one company is to buy another. */
+const lyrasOwnWords = (html: string) => visibleText(html.replace(/<a href="https:\/\/news\.[^>]*>[^<]*<\/a>/g, ''));
+
 const EVERY: Array<[string, number, Inputs]> = [
   ['Monday morning', MON, monday()],
   ['Monday midday', MON + 4 * HOUR, mondayNoon()],
@@ -28,7 +31,7 @@ describe('every read', () => {
     const { html } = read(ms, input)!;
     expect(visibleLength(html)).toBeLessThanOrEqual(READ_CHARS[currentEdition(ms)!.slot]);
     for (const row of table(html)) expect(row.length).toBeLessThanOrEqual(30);
-    expect(visibleText(html)).not.toMatch(ADVICE);
+    expect(lyrasOwnWords(html)).not.toMatch(ADVICE);
     expect(visibleText(html)).not.toMatch(/[\u2013\u2014]|\p{Extended_Pictographic}/u);
     expect(html).not.toMatch(/undefined|NaN|null/);
   });

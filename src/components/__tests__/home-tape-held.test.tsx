@@ -5,6 +5,7 @@ import { MarketContextStrip } from '@/components/MarketContextStrip';
 import { demoMarketContext } from '@/lib/market-context';
 import { IntelligenceTicker } from '@/components/IntelligenceTicker';
 import { demoIntelligenceFeed } from '@/lib/intelligence';
+import { NEWS_ON_TAPE } from '@/lib/tape';
 
 afterEach(cleanup);
 
@@ -17,7 +18,7 @@ describe('a held Home tape', () => {
   it('turns into a still row from S&P 500: one line, scrolled by hand, every figure a tab stop, faded at the right only', () => {
     render(<MarketContextStrip data={{ ...demoMarketContext, source: 'live' }} />);
     const still = screen.getByRole('list', { name: 'Markets figures' });
-    const track = still.parentElement!.querySelector('.context-track')!.parentElement!;
+    const track = still.parentElement!.querySelector('.tape-run')!.parentElement!;
     expect(tokens(still)).toContain('hidden');
     expect(tokens(track)).toContain(LEFT_FADE);
 
@@ -41,7 +42,7 @@ describe('a held Home tape', () => {
     render(<MarketContextStrip data={{ ...demoMarketContext, source: 'live' }} />);
     const still = screen.getByRole('list', { name: 'Markets figures' });
     expect(tokens(still)).toContain('text-sub');
-    expect(tokens(still.parentElement!.querySelector('.context-track')!.parentElement)).toContain('text-sub');
+    expect(tokens(still.parentElement!.querySelector('.tape-run')!.parentElement)).toContain('text-sub');
     const dow = within(still).getAllByRole('listitem').find((figure) => figure.textContent?.startsWith('Dow'))!;
     const fall = [...dow.querySelectorAll('span')].find((span) => span.textContent?.startsWith('-'))!;
     expect(tokens(fall)).toContain('text-negative');
@@ -53,16 +54,16 @@ describe('a held Home tape', () => {
     expect(screen.queryByRole('list', { name: 'News headlines' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Pause the News tape' }));
     const still = screen.getByRole('list', { name: 'News headlines' });
-    expect(within(still).getAllByRole('listitem')).toHaveLength(demoIntelligenceFeed.length);
+    expect(within(still).getAllByRole('listitem')).toHaveLength(NEWS_ON_TAPE);
     expect(tokens(still)).toEqual(expect.arrayContaining(['flex', 'overflow-x-auto', RIGHT_FADE]));
-    expect(tokens(still.parentElement!.querySelector('.intel-track')!.parentElement)).toContain('hidden');
+    expect(tokens(still.parentElement!.querySelector('.tape-run')!.parentElement)).toContain('hidden');
   });
 
   it('hides the loop copy of each headline under reduced motion, so each shows once', () => {
     const { container } = render(<IntelligenceTicker feed={demoIntelligenceFeed} source="sample" pageMode="demo" />);
-    const links = [...container.querySelectorAll('.intel-track a')];
+    const links = [...container.querySelectorAll('.tape-run a')];
     const copies = links.filter((link) => link.getAttribute('aria-hidden') === 'true');
-    expect(copies).toHaveLength(demoIntelligenceFeed.length);
+    expect(copies).toHaveLength(NEWS_ON_TAPE);
     for (const copy of copies) expect(tokens(copy)).toContain('motion-reduce:hidden');
     for (const link of links.filter((item) => !copies.includes(item))) expect(tokens(link)).not.toContain('motion-reduce:hidden');
   });
