@@ -26,7 +26,7 @@ vi.mock('@/lib/use-split-history', () => {
 const DAY = 86_400_000;
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY).toISOString().slice(0, 10);
 const paid = (...days: number[]) => days.map((day) => ({ exDate: daysAgo(day), amount: 0.01 }));
-const nvdaActions = { currency: 'USD', splits: [], dividends: paid(330, 240, 150, 60), readAt: '2026-12-10T01:00:00Z' };
+const nvdaActions = { currency: 'USD', splits: [], closes: [], dividends: paid(330, 240, 150, 60), readAt: '2026-12-10T01:00:00Z' };
 
 const holding = {
   id: 'lot-nvda', symbol: 'NVDA', quantity: 20, averagePrice: 100, currentPrice: 120, marketValue: 2400, unrealisedPnl: 400,

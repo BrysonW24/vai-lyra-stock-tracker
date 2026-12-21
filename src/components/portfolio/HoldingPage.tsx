@@ -84,8 +84,9 @@ export function useOpenedHolding(): { openedKey: string | null; openHolding: (ke
     setOpenedKey(key);
   }, []);
   const closeHolding = useCallback(() => {
+    // Closed now, not when the browser has stepped back: a quick Undo after Remove would reopen the page.
+    setOpenedKey(null);
     if (viewIn(window.history.state)) window.history.back();
-    else setOpenedKey(null);
   }, []);
   return { openedKey, openHolding, closeHolding };
 }
