@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 import os
 from datetime import datetime, timedelta, timezone
+from itertools import zip_longest
 from typing import Any
 
 from postgrest.types import ReturnMethod
@@ -32,6 +33,8 @@ from workers.stock_scanner.supabase_repo import SupabaseRepository, every_row
 logger = logging.getLogger(__name__)
 
 MAX_ITEMS_PER_RUN = 400
+# Stories younger than this are placed before any older one (fair_share).
+RECENT_HOURS = 48
 # Clustering reads a trailing window of unmapped items - the accumulating drumbeat.
 WINDOW_DAYS = 14
 # Sized ~3x current volume (~110 unmapped/night x 14 days). If a read ever fills it,
@@ -40,6 +43,27 @@ WINDOW_LIMIT = 5000
 # scout_items is the drumbeat accumulator, not an archive: rows far beyond the clustering
 # window are dead weight (~2k rows/week unbounded), so the nightly run prunes them.
 RETENTION_DAYS = 90
+
+
+def fair_share(items: list[ScoutItem], limit: int, now: datetime | None = None) -> list[ScoutItem]:
+    """At most `limit` items: the last 48 hours' stories first, one per feed in turn and newest first, then older
+    ones the same way. A cut in feed order left the last feeds with nothing, and not every feed lists its newest
+    story first. An item with no date shares the second round with the older ones."""
+    now = now or datetime.now(timezone.utc)
+
+    def published(item: ScoutItem) -> datetime:
+        stamp = item.published_at
+        return datetime.min.replace(tzinfo=timezone.utc) if stamp is None else stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
+
+    feeds: dict[str, list[ScoutItem]] = {}
+    for item in sorted(items, key=published, reverse=True):
+        feeds.setdefault(item.source_id, []).append(item)
+    cutoff = now - timedelta(hours=RECENT_HOURS)
+    kept: list[ScoutItem] = []
+    for recent in (True, False):
+        turns = zip_longest(*([i for i in feed if (published(i) >= cutoff) is recent] for feed in feeds.values()))
+        kept.extend(item for turn in turns for item in turn if item is not None)
+    return kept[:limit]
 
 
 def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only: bool = False) -> dict[str, Any]:
@@ -85,7 +109,7 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
         seen: dict[str, ScoutItem] = {}
         for item in items:
             seen.setdefault(item.id, item)
-        items = list(seen.values())[:MAX_ITEMS_PER_RUN]
+        items = fair_share(list(seen.values()), MAX_ITEMS_PER_RUN)
         summary["items_fetched"] = len(items)
 
         # Attach each item to the vertical map (deterministic). Accumulated maintainer

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Bell, Briefcase } from 'lucide-react';
 import { TickerRow } from '@/components/ScreenKit';
-import { AnswerCard, LessonCard, LessonDots, LineChart, MessagePreview, MoverPair, NextSteps, OfferCard, StatusCard, TickerHead, WhoCard, WinCard, type Mover } from '@/components/ScreenKitCards';
+import { AnswerCard, LessonCard, LessonDots, LineChart, MessagePreview, MoverPair, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard, type Mover } from '@/components/ScreenKitCards';
 
 afterEach(cleanup);
 
@@ -388,5 +388,18 @@ describe('the beginner walkthrough pieces (7, 8, 10), as learn-lesson.html draws
     unmount();
     render(<StatusCard large icon={<span>T</span>} title="Telegram is on" line="Alerts" link={{ label: 'Manage', href: '/account/notifications', row: true }} />);
     expect(screen.getByRole('link', { name: 'Manage' }).closest('li')).toBeTruthy();
+  });
+});
+
+describe('StatTiles', () => {
+  it('names each figure, and colours only a gain or a loss', () => {
+    render(<StatTiles tiles={[{ label: 'If it hits the target', figure: '+$400', second: '4.0% of cash', tone: 'up' }, { label: 'If it hits the stop', figure: '-$160', tone: 'down' }, { label: 'Open', figure: '2' }]} />);
+    const tile = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement!;
+    // Read in this order: what it is, the figure, then the small line where there is one.
+    expect([...tile('If it hits the target').children].map((part) => part.textContent)).toEqual(['If it hits the target', '+$400', '4.0% of cash']);
+    expect([...tile('Open').children].map((part) => part.textContent)).toEqual(['Open', '2']);
+    expect(screen.getByText('+$400').className).toContain('text-positive');
+    expect(screen.getByText('-$160').className).toContain('text-negative-soft');
+    expect(screen.getByText('2').className).not.toMatch(/positive|negative/);
   });
 });

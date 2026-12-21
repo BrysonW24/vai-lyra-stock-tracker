@@ -53,7 +53,7 @@ describe('Ask Lyra', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask Lyra' }));
     window.removeEventListener(OPEN_LAUNCHER_EVENT, heard);
     expect(heard).toHaveBeenCalledTimes(1);
-    expect((heard.mock.calls[0]?.[0] as CustomEvent).detail).toBe('chat');
+    expect((heard.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({ slot: 'chat' });
   });
 });
 

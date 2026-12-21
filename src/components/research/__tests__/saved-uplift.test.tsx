@@ -82,6 +82,19 @@ describe('Saved uplift', () => {
     expect(loadLocalWatchlist().map((item) => item.symbol)).toEqual(['AAA']);
   });
 
+  it('keeps a keyboard\'s place and says the add aloud, when the button becomes a link', async () => {
+    save.mockImplementation(() => answer({ ok: false, demo: true }));
+    keep('AAA');
+    render(<ResearchQueueView current={now} watchlist={[]} mode="solo" />);
+    open('AAA');
+    const button = screen.getByRole('button', { name: 'Add to Watchlist' });
+    button.focus();
+    fireEvent.click(button);
+    const link = await screen.findByRole('link', { name: 'On Watchlist' });
+    await waitFor(() => expect(document.activeElement).toBe(link));
+    expect(screen.getByRole('status').textContent).toBe('AAA is on your watchlist.');
+  });
+
   it('on an account, offers no second add for a name already on the list', () => {
     keep('AAA');
     render(<ResearchQueueView current={now} watchlist={['AAA']} mode="supabase" />);

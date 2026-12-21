@@ -9,7 +9,7 @@ import { loadDemoCarryover, saveDemoCarryover } from '@/lib/demo-carryover';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
 import type { AlertPreferences, OnboardingState } from '@/lib/onboarding';
-import { classifySaveResponse, heldOnDevice, holdingsToSave, noCountFailure } from '@/lib/onboarding-save';
+import { classifySaveResponse, heldOnDevice, holdingsToSave, noCountFailure, type MoneyFigure } from '@/lib/onboarding-save';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { saveDeviceProfile } from '@/lib/preferences/device';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
@@ -38,6 +38,11 @@ interface SaveBeatOptions {
    * could not be read): nothing is written, so Continue cannot put blanks or defaults over it.
    */
   untouched?: boolean;
+  /**
+   * Money figures blanked on this visit. An account is told to clear them: left out, it keeps the saved
+   * ones. A device needs no telling, since its whole money answer is replaced.
+   */
+  cleared?: MoneyFigure[];
   /** The alert choices as the question opened, to tell whether this visit moved the alert mode. */
   openedAlerts?: AlertPreferences;
   /** Told the saved status word when the account kept a muted, quiet, custom or briefs-only choice: no mode is sent to the account then. */
@@ -56,10 +61,10 @@ async function post(url: string, body: unknown, duplicatePattern?: RegExp): Prom
   }
 }
 
-async function saveToAccount(beat: Beat, state: OnboardingState, added: Set<string>, onKept?: (status: string) => void): Promise<string[]> {
+async function saveToAccount(beat: Beat, state: OnboardingState, { added, cleared = [] }: SaveBeatOptions, onKept?: (status: string) => void): Promise<string[]> {
   if (beat === 'profile' || beat === 'capital' || beat === 'alerts' || beat === 'strategy') {
     const result = await syncOperatorProfile(beat === 'profile' ? state.profile : undefined, undefined, {
-      capital: beat === 'capital' ? (state.capital ?? {}) : undefined,
+      capital: beat === 'capital' ? { ...state.capital, ...Object.fromEntries(cleared.map((figure) => [figure, null])) } : undefined,
       alerts: beat === 'alerts' ? state.alerts : undefined,
       strategy: beat === 'strategy' ? state.strategy : undefined,
     });
@@ -208,7 +213,7 @@ function saveToDevice(beat: Beat, state: OnboardingState, demoTour: boolean): st
 export async function saveOnboardingBeat(beat: Beat, state: OnboardingState, options: SaveBeatOptions): Promise<string[]> {
   if (options.untouched && (beat === 'capital' || beat === 'alerts')) return [];
   let kept = false;
-  const failed = options.demoTour ? [] : await saveToAccount(beat, state, options.added, (status) => {
+  const failed = options.demoTour ? [] : await saveToAccount(beat, state, options, (status) => {
     kept = true;
     options.onKeptAlertChoice?.(status);
   });
