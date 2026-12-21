@@ -33,6 +33,8 @@ from workers.stock_scanner.supabase_repo import SupabaseRepository, every_row
 logger = logging.getLogger(__name__)
 
 MAX_ITEMS_PER_RUN = 400
+# Stories younger than this are placed before any older one (fair_share).
+RECENT_HOURS = 48
 # Clustering reads a trailing window of unmapped items - the accumulating drumbeat.
 WINDOW_DAYS = 14
 # Sized ~3x current volume (~110 unmapped/night x 14 days). If a read ever fills it,
@@ -43,13 +45,25 @@ WINDOW_LIMIT = 5000
 RETENTION_DAYS = 90
 
 
-def fair_share(items: list[ScoutItem], limit: int) -> list[ScoutItem]:
-    """At most `limit` items, one per feed in turn: a cut in feed order left the last feeds with nothing."""
+def fair_share(items: list[ScoutItem], limit: int, now: datetime | None = None) -> list[ScoutItem]:
+    """At most `limit` items: the last 48 hours' stories first, one per feed in turn and newest first, then older
+    ones the same way. A cut in feed order left the last feeds with nothing, and not every feed lists its newest
+    story first. An item with no date counts as new, so an undated feed still gets its turns."""
+    now = now or datetime.now(timezone.utc)
+
+    def published(item: ScoutItem) -> datetime:
+        stamp = item.published_at
+        return now if stamp is None else stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
+
     feeds: dict[str, list[ScoutItem]] = {}
-    for item in items:
+    for item in sorted(items, key=published, reverse=True):
         feeds.setdefault(item.source_id, []).append(item)
-    turns = zip_longest(*feeds.values())
-    return [item for turn in turns for item in turn if item is not None][:limit]
+    cutoff = now - timedelta(hours=RECENT_HOURS)
+    kept: list[ScoutItem] = []
+    for recent in (True, False):
+        turns = zip_longest(*([i for i in feed if (published(i) >= cutoff) is recent] for feed in feeds.values()))
+        kept.extend(item for turn in turns for item in turn if item is not None)
+    return kept[:limit]
 
 
 def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only: bool = False) -> dict[str, Any]:

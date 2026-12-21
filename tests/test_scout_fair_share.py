@@ -1,4 +1,6 @@
 """The per-run limit is shared between feeds, so a feed late in the list still gets in."""
+from datetime import datetime, timedelta, timezone
+
 from workers.scout.main import fair_share
 from workers.scout.providers import ScoutItem
 
@@ -18,3 +20,22 @@ def test_a_late_feed_gets_in_when_the_early_ones_fill_the_limit():
 def test_under_the_limit_nothing_is_dropped():
     items = feed("a", 2) + feed("b", 1)
     assert sorted(i.id for i in fair_share(items, 400)) == ["a-0", "a-1", "b-0"]
+
+
+NOW = datetime(2026, 12, 21, 3, 0, tzinfo=timezone.utc)
+
+
+def dated(name: str, ages_in_hours: list[int]) -> list[ScoutItem]:
+    return [ScoutItem(f"{name}-{n}", name, "rss", None, f"{name} {n}", "", NOW - timedelta(hours=age)) for n, age in enumerate(ages_in_hours)]
+
+
+def test_a_feeds_newest_story_gets_in_from_far_down_its_list():
+    items = dated("oldest-first", [900] * 27 + [1] + [900] * 12) + dated("other", [2] * 5)
+    kept = fair_share(items, 8, now=NOW)
+    assert "oldest-first-27" in [i.id for i in kept]
+
+
+def test_new_stories_from_one_busy_feed_come_before_old_ones_from_others():
+    items = dated("busy", [1] * 30) + dated("quiet", [500] * 30)
+    kept = fair_share(items, 30, now=NOW)
+    assert {i.source_id for i in kept} == {"busy"}
