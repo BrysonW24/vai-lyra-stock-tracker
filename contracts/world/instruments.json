@@ -285,9 +285,9 @@
     {"symbol": "PONY", "label": "Pony AI", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["robotics"]},
     {"symbol": "ROK", "label": "Rockwell Automation", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["robotics"]},
     {"symbol": "SYK", "label": "Stryker", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["robotics"]},
-    {"symbol": "^GSPTSE", "label": "S&P/TSX", "region": "us", "market": "Canada", "kind": "index", "continent": "americas", "offBoard": true, "exchange": "CA"},
-    {"symbol": "^BVSP", "label": "Bovespa", "region": "us", "market": "Brazil", "kind": "index", "continent": "americas", "offBoard": true, "exchange": "BR"},
-    {"symbol": "^MXX", "label": "IPC Mexico", "region": "us", "market": "Mexico", "kind": "index", "continent": "americas", "offBoard": true, "exchange": "MX"},
-    {"symbol": "^NZ50", "label": "NZX 50", "region": "australia", "market": "New Zealand", "kind": "index", "continent": "australia", "featured": true, "offBoard": true, "exchange": "NZ"}
+    {"symbol": "^GSPTSE", "label": "S&P/TSX", "region": "us", "market": "Canada", "kind": "index", "continent": "americas", "offBoard": true, "aliases": ["tsx", "s&p/tsx", "canada", "toronto"], "exchange": "CA"},
+    {"symbol": "^BVSP", "label": "Bovespa", "region": "us", "market": "Brazil", "kind": "index", "continent": "americas", "offBoard": true, "aliases": ["bovespa", "ibovespa", "brazil"], "exchange": "BR"},
+    {"symbol": "^MXX", "label": "IPC Mexico", "region": "us", "market": "Mexico", "kind": "index", "continent": "americas", "offBoard": true, "aliases": ["ipc mexico", "mexico"], "exchange": "MX"},
+    {"symbol": "^NZ50", "label": "NZX 50", "region": "australia", "market": "New Zealand", "kind": "index", "continent": "australia", "featured": true, "offBoard": true, "aliases": ["nzx", "nzx 50", "new zealand"], "exchange": "NZ"}
   ]
 }

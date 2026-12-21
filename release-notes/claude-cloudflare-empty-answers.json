@@ -1,0 +1,9 @@
+{
+  "title": "Ask answers sooner again",
+  "highlights": [
+    "The free model Lyra asks first was thinking until it ran out of room and answering nothing, so every answer waited on it before another model wrote it.",
+    "It now answers directly.",
+    "If a free model ever comes back empty, the next readers skip it for five minutes instead of waiting on it too."
+  ],
+  "bump": "patch"
+}

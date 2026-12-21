@@ -136,13 +136,12 @@ describe('bare text links on a phone', () => {
     for (const link of links) expect(link.classList.contains('min-h-11')).toBe(true);
   });
 
-  it('the "Updates" link in the briefing notice is given height on a phone', () => {
+  it('the way to Updates under the briefing notice is the kit\'s button, 44px on a phone', () => {
     const book = { signedIn: false, symbols: [] } as unknown as Parameters<typeof BriefingView>[0]['book'];
     const { container } = render(<BriefingView briefings={[]} source="none" book={book} />);
     const link = container.querySelector('a[href="/updates"]');
     expect(link).not.toBeNull();
-    // Height by padding with the same margin taken back: a flex box here broke the sentence in two.
-    expect(link!.classList.contains('max-md:py-[calc((44px-1lh)/2)]')).toBe(true);
-    expect(link!.classList.contains('max-md:-my-[calc((44px-1lh)/2)]')).toBe(true);
+    expect(link!.textContent).toBe('Read Updates instead');
+    expect(link!.classList.contains('min-h-11')).toBe(true);
   });
 });

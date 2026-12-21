@@ -48,6 +48,8 @@ export interface SignalRow {
   /** null = nothing to compare with (a first scan, or no score): say "first scan", never "+0" or "flat". */
   scoreDelta: number | null;
   status: SignalStatus;
+  /** The status of the bar before, from the same recompute. Absent on a stored row, which keeps only its lifecycle word. */
+  previousStatus?: SignalStatus | null;
   actionState: ActionState;
   lifecycleState: LifecycleState;
   signalType: string;
@@ -275,6 +277,23 @@ export interface SignalChange {
   label: string;
   status: 'improving' | 'weakening' | 'neutral';
   at: string;
+  /** The figures behind the change, for the wire's row and its opened view. Absent on the authored examples. */
+  read?: SignalChangeRead;
+}
+
+export interface SignalChangeRead {
+  score: number;
+  /** The score before the change. */
+  was: number;
+  /** What `was` is measured against: a daily recompute's day before, or a stored row's scan before. */
+  basis: 'daily' | 'scan';
+  /** A daily score only: the exchange's day (YYYY-MM-DD) whose close it was read from. Null when the read does not know it. */
+  day?: string | null;
+  status: SignalStatus;
+  /** Null when the row does not hold it: say nothing, never "no change". */
+  wasStatus: SignalStatus | null;
+  /** The engine's momentum state in plain words ("Improving but has not confirmed"). */
+  momentum?: string;
 }
 
 export interface DashboardData {

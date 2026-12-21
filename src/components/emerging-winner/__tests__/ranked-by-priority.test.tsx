@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-/** The list is in priority order, so the row's main number is the priority; likeness is named beside it; an unassigned type is said once. */
-import { cleanup, render, screen } from '@testing-library/react';
+/** The list is in priority order, so the row's one number is the priority, named; likeness is the opened name's headline; an unassigned type is said once. */
+import { cleanup, render, screen, within } from '@testing-library/react';
 import type { AnchorHTMLAttributes } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,12 +24,13 @@ const queue: EmergingWinnerQueue = {
 };
 
 describe('Rising names ranking', () => {
-  it('shows the priority it is ranked by as the main number, with likeness named beside it, in the order given', () => {
+  it('shows the priority it is ranked by as the one number, named, in the order given, with likeness left to the opened name', () => {
     const { container } = render(<EmergingWinnerView queue={queue} />);
     const text = container.textContent ?? '';
     expect(text.indexOf('PNFP')).toBeLessThan(text.indexOf('QNT'));
-    expect(text).toMatch(/PNFP[\s\S]*?48[\s\S]*?priority[\s\S]*?likeness 60/);
-    expect(text).toMatch(/MAIR[\s\S]*?36[\s\S]*?priority[\s\S]*?likeness 35/);
+    expect(text).toMatch(/PNFP[\s\S]*?48[\s\S]*?priority/);
+    expect(text).toMatch(/MAIR[\s\S]*?36[\s\S]*?priority/);
+    expect(text).not.toMatch(/likeness/);
     expect(screen.getByText('Ranked by how close the name is to past winners, how sure the model is and its risk checks.')).toBeTruthy();
   });
   it('says an unassigned type once, not on every row', () => {
@@ -51,5 +52,15 @@ describe('Rising names ranking', () => {
     expect(text).toContain(opening);
     expect(text.indexOf(opening)).toBeLessThan(text.indexOf('Ranked in this run'));
     expect(text).not.toMatch(/real predictions|Modelled outlook/);
+  });
+});
+
+describe('a held-back name', () => {
+  it('says it is held back, never the 0 the engine stores for it', () => {
+    const held = { ...row('HELD', 0, 52), surfaced: false };
+    render(<EmergingWinnerView queue={{ ...queue, queue: [...queue.queue, held] }} />);
+    const item = within(screen.getByRole('list', { name: 'Held back by the risk gates' })).getByText('HELD').closest('li')!;
+    expect(item.textContent).toContain('Held back');
+    expect(item.textContent).not.toMatch(/priority|not ranked|\b0\b/i);
   });
 });
