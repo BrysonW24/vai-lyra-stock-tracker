@@ -71,10 +71,12 @@ describe('links that the global hit area skips get their own (row 614)', () => {
     expect(reaches44OnTouch(screen.getByRole('link', { name: /Nebius release/ }))).toBe(true);
   });
 
-  it('the briefing "Updates" link', () => {
+  it('the briefing\'s way to Updates, the kit\'s wide button: 44px at every width', () => {
     const book = { signedIn: false, symbols: [] } as unknown as Parameters<typeof BriefingView>[0]['book'];
     const { container } = render(<BriefingView briefings={[]} source="none" book={book} />);
-    expect(reaches44OnTouch(container.querySelector('a[href="/updates"]'))).toBe(true);
+    const classes = Array.from(container.querySelector('a[href="/updates"]')!.classList);
+    expect(classes).toEqual(expect.arrayContaining(['inline-flex', 'min-h-11']));
+    expect(classes.filter((c) => /:min-h-/.test(c))).toEqual([]);
   });
 
   it('"Open the calendar" on a stock page', () => {

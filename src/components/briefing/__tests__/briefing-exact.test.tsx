@@ -30,14 +30,16 @@ const item = (headline: string, extra: Record<string, unknown> = {}) => ({
 });
 const edition = (date: string, items: unknown[], extra: Record<string, unknown> = {}) => briefingFromRow({ payload: { date, items, ...extra } })!;
 const none = { mode: 'none' } as never;
+/** A notice's words: a line's last words are kept together with a no-break space. */
+const words = (el: HTMLElement) => (el.textContent ?? '').replace(/\u00a0/g, ' ');
 const companies = { NBIS: { name: 'Nebius Group', industry: 'AI cloud' } };
 
 describe('an edition', () => {
   it('says first how old an edition is when it is not tonight\'s, and keeps the count to what it counts', () => {
     render(<BriefingView briefings={[edition('2026-10-24', [item('Nebius lines up a $3.5 billion Citi loan')])]} source="live" book={none} />);
     const notice = screen.getByRole('status');
-    expect(notice.textContent).toContain('Last briefing: Sat 24 Oct.');
-    expect(notice.textContent).toContain('50 days old.');
+    expect(words(notice)).toContain('Last briefing: Sat 24 Oct.');
+    expect(words(notice)).toContain('50 days old.');
     expect(screen.getByText('Sat 24 Oct · evening edition')).toBeTruthy();
     const count = screen.getByRole('region', { name: 'Items in this edition' });
     expect(count.textContent).toContain('From public pages');
@@ -47,7 +49,7 @@ describe('an edition', () => {
     cleanup();
     render(<BriefingView briefings={[edition('2026-12-12', [item('Nebius lines up a $3.5 billion Citi loan')])]} source="live" book={none} />);
     const usual = screen.getByRole('status');
-    expect(usual.textContent).toContain('From yesterday.');
+    expect(words(usual)).toContain('From yesterday.');
     expect(usual.className).not.toBe(stoppedLook);
     cleanup();
     render(<BriefingView briefings={[edition('2026-12-13', [item('Nebius lines up a $3.5 billion Citi loan')])]} source="live" book={none} />);
@@ -134,7 +136,7 @@ describe('no edition', () => {
   it('says the page did not load when a source did not answer, with Try again and nothing stale', () => {
     render(<BriefingView briefings={[]} source="none" failed book={none} />);
     expect(screen.getByText('Could not load')).toBeTruthy();
-    expect(screen.getByRole('alert').textContent).toContain('This page did not load.');
+    expect(words(screen.getByRole('alert'))).toContain('This page did not load. Nothing is shown rather than something out of date.');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.queryByText('No briefing yet.')).toBeNull();
   });
