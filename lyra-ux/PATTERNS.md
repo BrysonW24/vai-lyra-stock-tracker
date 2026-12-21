@@ -48,7 +48,8 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 - `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
   `onOpen` makes the whole row one button that opens the name's own view (a sheet or a panel), as
   Discover draws an opened name on /radar and /emerging-winners: no link, nothing opened in place,
-  nothing fetched ahead of the tap. Not with `href`, `opened` or `bell`. A holding opens as
+  nothing fetched ahead of the tap. Not with `href` or `opened`. With `bell`, the bell keeps its own tap
+  and the rest of the row opens. A holding opens as
   portfolio-holding.html draws it: on a phone it takes the list's place, with `BackRow` ("Portfolio")
   to go back; on a laptop it opens in place under its row (`opened`). The types forbid `onOpen` and
   `opened` on one row, so a screen that does either by width chooses in code which one to pass (a
@@ -90,7 +91,8 @@ Controls and page furniture (`src/components/ScreenKitForms.tsx`):
   `LinkChips`: chips that each open a page, in the unpressed chip look, none pressed (More about's
   "Names Lyra scores now"). A chip, a link chip and a pressed toggle share `kitChipClass` and
   `kitChipOnClass`; the muted `Tag` stays a small status at 12px that offers no tap.
-- `OpeningRow` (in a `ul`): a row that opens to show one or two lines.
+- `OpeningRow` (in a `ul`): a row that opens to show one or two lines. `value` stands in for the chevron,
+  muted at 14px (a holding's Dividends, "$0.80 a year").
 - `Sheet`: a panel from the bottom on a phone, centred on a wide screen.
 - `ConfirmSheet`: asking before something is removed for good.
 

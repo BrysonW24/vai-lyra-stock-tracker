@@ -427,7 +427,8 @@ export function Chips<T extends string>({
 /**
  * A row that opens to show one or two more lines. `icon` puts a tile before the name (the Portfolio
  * render's "How your book is split"); `chevron="right"` draws its right-pointing mark, turned down
- * while open. The default points down, as the Updates render draws it.
+ * while open. The default points down, as the Updates render draws it. `value` takes the mark's place,
+ * as portfolio-holding.html draws a holding's Dividends ("$0.80 a year").
  */
 export function OpeningRow({
   name,
@@ -438,6 +439,7 @@ export function OpeningRow({
   icon,
   group = 'desk',
   chevron = 'down',
+  value,
   openGroup,
   secondWraps = false,
 }: {
@@ -458,6 +460,8 @@ export function OpeningRow({
   icon?: LucideIcon;
   group?: TileGroup;
   chevron?: 'down' | 'right';
+  /** What the row comes to, muted at the right end in place of the chevron. Without one the chevron stays. */
+  value?: string;
 }) {
   const Mark = chevron === 'right' ? ChevronRight : ChevronDown;
   const turn = chevron === 'right' ? 'group-open/open:rotate-90' : 'group-open/open:rotate-180';
@@ -482,7 +486,11 @@ export function OpeningRow({
           ) : (
             title
           )}
-          <Mark aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${turn}`} />
+          {value ? (
+            <span className="min-w-0 break-words text-right text-sub font-normal text-ink-3">{value}</span>
+          ) : (
+            <Mark aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${turn}`} />
+          )}
         </summary>
         <div className="pb-3 text-sm text-ink-2">{children}</div>
       </details>
