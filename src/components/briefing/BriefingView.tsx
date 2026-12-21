@@ -308,7 +308,8 @@ function ItemRow({ item, free, companies, nested, open, onToggle }: {
     <li className={nested ? 'border-b border-line last:border-b-0' : 'terminal-panel rounded-panel px-4'}>
       <div className="flex items-center gap-3">
         {first ? (
-          <Link prefetch={false} href={`/tickers/${first}`} aria-label={`${first} page`} className="flex min-h-11 min-w-11 shrink-0 items-center">
+          // A 44px tap round a 36px logo: the 8px over comes out of the gap, so its words line up with a tile's.
+          <Link prefetch={false} href={`/tickers/${first}`} aria-label={`${first} page`} className="-mr-2 flex min-h-11 min-w-11 shrink-0 items-center">
             <TickerLogo symbol={first} companyName={companies[first]?.name} size={36} drawn />
           </Link>
         ) : (
