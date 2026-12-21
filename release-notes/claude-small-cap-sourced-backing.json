@@ -1,0 +1,9 @@
+{
+  "title": "Small companies show only backing that has been checked",
+  "highlights": [
+    "Intuitive Machines, BlackSky, Rigetti, Ondas and NioCorp now show their government money with its date and a link to the source.",
+    "Unchecked example rows no longer count. Where no backer was found, the page says so with the date it looked.",
+    "A customer or partner is listed as such and is not counted as backing."
+  ],
+  "bump": "patch"
+}

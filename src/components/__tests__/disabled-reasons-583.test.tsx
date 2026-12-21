@@ -71,6 +71,7 @@ describe('buttons that wait on the reader say why (row 583)', () => {
     render(<FeedbackWidget open onClose={() => {}} />);
     const send = screen.getByText('Send feedback', { selector: 'button' }) as HTMLButtonElement;
     expectWaiting(send, 'Write your feedback above to send it.');
+    fetchSpy.mockClear(); // opening the box asks where feedback goes; the tap must send nothing
     fireEvent.click(send);
     expect(fetchSpy).not.toHaveBeenCalled();
     fireEvent.change(document.querySelector('textarea') as HTMLTextAreaElement, { target: { value: 'a bug' } });
