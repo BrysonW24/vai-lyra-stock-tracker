@@ -3,12 +3,16 @@
  * Row 429 (audit V4-039, V4-040, V4-042): the plan page for someone new to it. Any ticker can be
  * planned, with a note when Lyra does not score it; the result says it is an example from the
  * reader's own numbers and works one through; a missing stop is a visible prompt with a starting
- * point. (V4-041, the unmeasured expected return, is "Not enough history yet": plan-phone.test.tsx.)
+ * point. (V4-041, the unmeasured expected return, is "Not measured yet": plan-phone.test.tsx.) Laid out
+ * as mockups/desk-plan.html: a typed ticker says so in its row, and the worked example sits behind
+ * How it works.
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TradePlanCard, type PlanSymbolContext } from '@/components/plan/TradePlanCard';
+import { HowLyraWorks } from '@/components/HowLyraWorks';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+import { dayInWords } from '@/lib/local-day';
 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
 
@@ -35,10 +39,11 @@ describe('any ticker can be planned (V4-039)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Plan it' }));
     expect(screen.getByRole('button', { name: 'Change ticker, currently BHP.AX' })).toBeTruthy();
     expect(entryBox().value).toBe('');
-    expect(document.querySelector('[data-unscored]')?.textContent).toContain('Lyra does not score BHP.AX');
+    expect(document.querySelector('[data-unscored]')?.textContent).toBe("Typed by you · not in Lyra's scan");
+    expect(screen.getByText('Lyra has no price for this name.')).toBeTruthy();
     fireEvent.change(entryBox(), { target: { value: '40' } });
     expect(screen.getByRole('region', { name: 'Plan for BHP.AX' })).toBeTruthy();
-    expect(screen.getByText('Size')).toBeTruthy();
+    expect(screen.getByText('Example size')).toBeTruthy();
   });
 
   it('a typed ticker Lyra does scan opens at its scanned price, with no unscored note', () => {
@@ -63,18 +68,27 @@ describe('the result explains itself (V4-040, V4-042)', () => {
     card();
     chooseAmd();
     expect(screen.getByText('Example size')).toBeTruthy();
-    fireEvent.click(screen.getByText('More'));
-    expect(document.querySelector('[data-worked-example]')?.textContent).toBe('With $10,000.00 and risk at 1%, the risk budget is $100.00 before costs.');
+    // The figure is a share of the reader's own account, and its limits row names the numbers used.
+    expect(screen.getByText(/ of your \$10,000$/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Your limits/ }).textContent).toContain('$10,000 account · 1% at risk · 20% in one name');
+    // The risk worked through sits behind How it works, where the plan's link opens.
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works#plan');
+    cleanup();
+    render(<HowLyraWorks />);
+    expect(document.getElementById('plan')?.textContent).toContain('With a $10,000 account and 1% at risk, the risk budget is $100 before costs.');
   });
 
-  it('a missing stop is a visible prompt, and the example stop fills the box and shows the worst case', () => {
+  it('a missing stop is a visible prompt, and a typed stop clears it and shows the worst case', () => {
     card();
     chooseAmd();
-    expect(screen.getByRole('note').textContent).toContain('No stop set. Nothing here limits the loss.');
-    fireEvent.click(screen.getByRole('button', { name: 'Use an example stop, 10% below entry' }));
-    expect((screen.getByLabelText(/^Get out at/) as HTMLInputElement).value).toBe('144');
-    expect(screen.queryByText('No stop set. Nothing here limits the loss.')).toBeNull();
-    expect(screen.getByText('If the stop is hit').parentElement?.lastElementChild?.textContent).toMatch(/^-\$[\d,.]+$/);
+    expect(screen.getByText('No stop set.').closest('[role="status"]')?.textContent?.replace(/\s+/g, ' ')).toContain('Nothing here limits the loss.');
+    expect(screen.getByText('If the stop is hit').parentElement?.lastElementChild?.textContent).toBe('Add a stop');
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '144' } });
+    expect(screen.queryByText('No stop set.')).toBeNull();
+    // The loss, and under it, as drawn, its share of the account.
+    const value = screen.getByText('If the stop is hit').parentElement?.lastElementChild;
+    expect(value?.firstElementChild?.textContent).toMatch(/^-\$[\d,.]+$/);
+    expect(value?.lastElementChild?.textContent).toMatch(/^\d+\.\d% of the account$/);
   });
 });
 
@@ -83,8 +97,8 @@ it('starts an AUD plan with a blank entry until a dated rate arrives', () => {
   render(<TradePlanCard symbols={names} defaultAccountSize={10000} baseCurrency="AUD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
   chooseAmd();
   expect(entryBox().value).toBe('');
-  expect(screen.getByText(/No current exchange rate was available/).textContent)
-    .toMatch(/has not converted the close/);
+  expect(screen.getByText('Enter a buy price in AUD: no exchange rate was available.')).toBeTruthy();
+  expect(screen.queryByText('Shown in AUD.')).toBeNull();
 });
 
 it('prefills an editable AUD entry from the dated USD close and leaves a manual edit alone', async () => {
@@ -95,7 +109,10 @@ it('prefills an editable AUD entry from the dated USD close and leaves a manual 
   const session = new Date().toISOString().slice(0, 10);
   answer(new Response(JSON.stringify({ audPerUsd: 1.5, rateSession: session })));
   await waitFor(() => expect(entryBox().value).toBe('240'));
-  expect(screen.getByText(/USD closes use 1.5 AUD per USD/).textContent).toContain(`Yahoo Finance, ${session}`);
+  const shown = (screen.getByText('Shown in AUD.').closest('[role="status"]')?.textContent ?? '').replace(/\s+/g, ' ');
+  expect(shown).toContain('US closes use 1.5 AUD per USD.');
+  expect(shown).toContain(`Yahoo Finance, ${dayInWords(session).split(' ')[0]} close.`);
+  expect(shown).toContain('The buy price can be changed.');
   fireEvent.change(entryBox(), { target: { value: '250' } });
   fireEvent.click(screen.getByRole('button', { name: /Change ticker/ }));
   fireEvent.click(screen.getByRole('button', { name: /^NVDA/ }));
