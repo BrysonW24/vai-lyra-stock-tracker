@@ -304,7 +304,7 @@ const inSentence = (name: string) => (/^[A-Z][a-z]/.test(name) ? name.charAt(0).
 const nextName = (i: EconomyIndicator) => (i.id === 'cashRate' ? 'Next cash rate decision' : `Next ${inSentence(labelOf(i))} figures`);
 
 /** The same, with "the" where English wants it: "the cash rate", but "inflation". */
-const TAKES_THE: ReadonlySet<string> = new Set(['cashRate', 'participation', 'bondYield10', 'homeLoanRate', 'termsOfTrade', 'currentAccount']);
+const TAKES_THE: ReadonlySet<string> = new Set(['cashRate', 'cpiTrimmed', 'participation', 'bondYield10', 'homeLoanRate', 'termsOfTrade', 'currentAccount']);
 const asked = (i: EconomyIndicator) => `${TAKES_THE.has(i.id) ? 'the ' : ''}${inSentence(labelOf(i))}`;
 
 /** The question Ask starts from, which the reader sends or changes. It asks for the figure only: Lyra holds nothing on why one moved. */

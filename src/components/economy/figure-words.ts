@@ -77,7 +77,7 @@ const NAMED: Record<string, string> = {
 
 /** What Ask is told the figure is, where its name alone would mislead: the tile's own words, and which cash rate it is. */
 export function whatItIs(i: EconomyIndicator) {
-  return i.id === 'cashRate' ? "The month's average, not the RBA's target" : NAMED[i.id] ?? '';
+  return i.id === 'cashRate' ? "The RBA's target averaged over the month, not today's target" : NAMED[i.id] ?? '';
 }
 
 /** Tiles whose second line is another series: trimmed mean under inflation, population under GDP per person, hours worked under jobs growth. */
