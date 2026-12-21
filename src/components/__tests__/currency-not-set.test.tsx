@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CURRENCY_SETUP_HREF, CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { SimulationLab } from '@/components/simulation/SimulationLab';
 import { formatCurrency } from '@/lib/format';
-import { bookTotals, bookOf, currencyLeavesOut, currencyNotSetLines } from '@/lib/portfolio-totals';
+import { bookTotals, bookOf, currencyNotSetLines } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
 
 afterEach(cleanup);
@@ -65,14 +65,6 @@ describe('what the notice says is left out', () => {
   it('is only the cash for an empty book or one currency', () => {
     expect(currencyNotSetLines([])).toEqual(['Your cash is left out until then.']);
     expect(currencyNotSetLines([aud, aud])).toEqual(['Your cash is left out until then.']);
-  });
-
-  it('is nothing at all for a reader with no holding and no cash saved', () => {
-    expect(currencyLeavesOut([], null)).toBe(false);
-    expect(currencyLeavesOut([], undefined)).toBe(false);
-    expect(currencyLeavesOut([], 0)).toBe(false);
-    expect(currencyLeavesOut([], 500)).toBe(true);
-    expect(currencyLeavesOut([aud], null)).toBe(true);
   });
 
   it('adds the separate-totals line for a book in two currencies', () => {

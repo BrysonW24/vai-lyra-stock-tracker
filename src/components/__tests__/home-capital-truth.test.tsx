@@ -100,9 +100,13 @@ describe('the currency notice on Solo Home', () => {
     expect(text).not.toContain(NOTICE);
   });
 
-  it('is there once a holding or cash is saved with no currency', async () => {
-    expect(await home(() => addLocalHolding({ symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 }))).toContain(NOTICE);
-    cleanup();
+  it('says nothing about cash to a reader who has holdings and no cash', async () => {
+    const text = await home(() => addLocalHolding({ symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 }));
+    expect(text).toContain('Your goal and cash');
+    expect(text).not.toContain(NOTICE);
+  });
+
+  it('is there once cash is saved with no currency', async () => {
     expect(await home(() => void saveOnboardingSummary({ onboarded: true, tradedBefore: 'no', portfolioCount: 0, watchlistCount: 0, capital: { cashAvailable: 500 } } as unknown as OnboardingSummary))).toContain(NOTICE);
   });
 });

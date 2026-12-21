@@ -106,11 +106,6 @@ export function currencyNotSetLines(holdings: PortfolioHolding[]): string[] {
   return lines;
 }
 
-/** Whether a missing currency leaves anything out. A reader with no holding and no cash saved has nothing to warn about. */
-export function currencyLeavesOut(holdings: PortfolioHolding[], savedCash: number | null | undefined): boolean {
-  return holdings.length > 0 || (savedCash ?? 0) > 0;
-}
-
 /** The one sentence every screen says about a holding whose share count cannot be told across a split, or null. */
 export function splitUnclearNote(holdings: PortfolioHolding[]): string | null {
   const names = holdings.filter((holding) => holding.splitUnclear).map((holding) => holding.symbol);
