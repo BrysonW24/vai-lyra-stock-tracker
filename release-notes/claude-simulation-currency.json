@@ -1,0 +1,8 @@
+{
+  "title": "What-if tests open in your own currency",
+  "highlights": [
+    "If your account is not in US dollars, What-if tests no longer opens with AMD's US price as if it were in your currency.",
+    "The price is left empty with one line that says what to enter, and nothing is worked out until you do.",
+    "If you hold a name priced in your own currency, the page opens on that name."
+  ]
+}
