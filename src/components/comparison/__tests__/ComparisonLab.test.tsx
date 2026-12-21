@@ -13,7 +13,13 @@ import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
-beforeEach(installMemoryStorage);
+/** The reader's own book on this phone, which the page starts from. */
+const holds = (...symbols: string[]) =>
+  window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify(symbols.map((symbol) => ({ symbol, quantity: 1, averageBuyPrice: 10 }))));
+beforeEach(() => {
+  installMemoryStorage();
+  holds('AAA', 'BBB', 'CCC');
+});
 afterEach(cleanup);
 
 const signal = (symbol: string, score: number, rsi: number, extra: Partial<SignalRow> = {}): SignalRow => ({
@@ -37,7 +43,7 @@ const columns = () => within(screen.getByRole('table')).getAllByRole('columnhead
 const chosen = () => within(screen.getByRole('region', { name: 'Chosen names' })).getAllByRole('listitem').map((row) => row.textContent);
 
 describe('Compare names', () => {
-  it('starts with the first three scanned names, across the table high score first, with every figure a row', () => {
+  it('starts with the reader\'s names, across the table high score first, with every figure a row', () => {
     render(<ComparisonLab data={data} />);
     expect(columns()).toEqual(['BBB', 'CCC', 'AAA']);
     expect(within(screen.getByRole('table')).getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual([
@@ -73,6 +79,14 @@ describe('Compare names', () => {
     render(<ComparisonLab data={data} />);
     expect(chosen()).toHaveLength(1);
     expect(screen.getByText('Pick one more name to compare.')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('chooses nothing for a reader who holds none of the scan, and says to pick two', () => {
+    window.localStorage.clear();
+    render(<ComparisonLab data={data} />);
+    expect(screen.getByText('Pick two names to compare.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Chosen names' })).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
   });
 
