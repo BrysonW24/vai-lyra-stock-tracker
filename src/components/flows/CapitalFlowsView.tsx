@@ -2,11 +2,11 @@
 
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
-import { Action, GroupLabel, HeadlineFigure } from '@/components/ScreenKit';
+import { Action, GroupLabel, HeadlineFigure, Notice, SourceLine } from '@/components/ScreenKit';
 import { Chips } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SourceLink } from '@/components/SourceLink';
-import { LocalTime } from '@/components/LocalTime';
+import { howItWorks } from '@/lib/how-it-works-links';
 import { formatCompactCurrency, formatCurrency, formatShares } from '@/lib/format';
 import type { InsiderFeed } from '@/lib/emerging-winner/flow';
 
@@ -26,8 +26,6 @@ const filters = [
   { value: 'expansion', label: 'Expansion' },
 ];
 const pageSize = 12;
-/** The kit notice's look, for the two states that are not a feed. */
-const BOX = 'rounded-card px-[16px] py-[12px] text-sub text-ink-2';
 
 type Trade = Extract<InsiderFeed, { status: 'ready' }>['trades'][number];
 
@@ -42,12 +40,15 @@ export function CapitalFlowsView({
   feed = { status: 'empty' },
   companies = {},
   industries = {},
+  read = '',
 }: {
   feed?: InsiderFeed;
   /** Company name by ticker, from the scan, for the row's second line. */
   companies?: Record<string, string>;
   /** Industry by ticker, from the scan list. */
   industries?: Record<string, string>;
+  /** When the filings were scanned, in the reader's zone: "5:35pm, 13 Dec". */
+  read?: string;
 }) {
   const [filter, setFilter] = useState('all');
   const [limit, setLimit] = useState(pageSize);
@@ -70,13 +71,13 @@ export function CapitalFlowsView({
             <HeadlineFigure
               label="Insider trades reported in 30 days"
               value={String(feed.trades.length)}
-              note={`Form 4 coverage · ${feed.covered} of ${feed.candidates} companies in this scan`}
+              note={`Filings read for ${feed.covered} of the ${feed.candidates} companies in the Rising names scan`}
             />
           </div>
           {feed.partial && <p className="text-xs text-ink-2">Records with incomplete details are excluded.</p>}
           <Chips label="Filter activity" value={filter} options={filters} onChange={(next) => { setFilter(next); setLimit(pageSize); }} />
           {filter === 'expansion' ? (
-            <p className={`${BOX} bg-blue-tint`}>Company expansion reports are not connected yet.</p>
+            <Notice headline="No data yet." lines={['Company expansion records are not connected.']} />
           ) : rows.length === 0 ? (
             <p role="status" className="text-sub text-ink-2">No matching trades in the filings Lyra read.</p>
           ) : (
@@ -122,43 +123,22 @@ export function CapitalFlowsView({
               )}
             </>
           )}
-          <p className="text-xs leading-relaxed text-ink-3">
-            Insider trades: SEC Form 4, scanned <LocalTime iso={feed.scanned} /> · US dollars
-          </p>
-          <details className="text-sub text-ink-2">
-            <summary className="min-h-11 cursor-pointer py-3 font-semibold text-blue-info">How it works</summary>
-            <p>Lyra checks up to six recent Form 4 filings per company in the Rising names scan.</p>
-            <p>Each row is one reported purchase or sale.</p>
-            <p>Lyra uses the filing date to count the 30 days ending on the scan date.</p>
-            <p>The filing alone cannot tell you why someone traded.</p>
-            <p>Company expansion reports are not connected yet.</p>
-          </details>
+          <SourceLine words={`Insider trades: SEC Form 4${read ? `, scanned ${read}` : ''} · US dollars`} href={howItWorks('insiders')} />
         </>
       )}
       {feed.status === 'unavailable' && (
         <>
-          <div role="alert" className={`${BOX} bg-negative-tint`}>
-            <h2 className="text-body font-semibold text-ink">Insider records did not load</h2>
-            <p className="mt-0.5">Lyra could not load the insider records for this scan.</p>
-            <p className="mt-0.5">Nothing is shown rather than something out of date.</p>
-          </div>
+          <Notice kind="trouble" headline="This page did not load." lines={['Nothing is shown rather than something out of date.']} />
           <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>
+          <SourceLine words="Insider trades: SEC Form 4, no earlier read kept" href={howItWorks('insiders')} />
         </>
       )}
       {feed.status === 'empty' && (
         <>
-          <div role="note" className={`${BOX} bg-blue-tint`}>
-            <h2 className="text-body font-semibold text-ink">No data yet</h2>
-            <p className="mt-0.5">Insider and expansion records are not connected.</p>
-          </div>
-          <p className="text-xs text-ink-3">Nothing is shown here until it is real.</p>
+          <Notice headline="No data yet." lines={['Insider and expansion records are not connected.']} />
+          <SourceLine words="Nothing is shown here until it is real" href={howItWorks('insiders')} />
         </>
       )}
-      <section className="terminal-panel space-y-3 rounded-panel p-4">
-        <h2 className="text-body font-semibold text-ink">More from the SEC</h2>
-        <Action href="/filings" quiet wide>Company filings</Action>
-        <Action href="/investors" quiet wide>Fund managers</Action>
-      </section>
     </div>
   );
 }

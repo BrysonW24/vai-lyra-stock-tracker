@@ -1,0 +1,8 @@
+{
+  "title": "Large US companies are looked up first",
+  "highlights": [
+    "Ticker search picks up large US companies such as Visa and Walmart at the next weekly refresh.",
+    "Groundwork for showing the day's biggest company moves with their news. Nothing shows them yet."
+  ],
+  "bump": "patch"
+}

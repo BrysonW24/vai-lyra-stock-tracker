@@ -484,9 +484,11 @@ export function KeyValueLine({ label, value }: { label: string; value: string })
 /**
  * The opened area's actions on one line, 20px apart, as the renders draw Add plan, Edit and Remove.
  * The render draws each 28px high; each keeps a 44px target, with 8px of it reaching past the line.
+ * When they wrap, 16px between the lines keeps those targets apart: without it a tap low on Open
+ * landed on the Remove under it (tests/e2e/row-actions-wrap.e2e.ts).
  */
 export function RowActions({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-x-[20px] [&>*]:-my-[8px]">{children}</div>;
+  return <div className="flex flex-wrap items-center gap-x-[20px] gap-y-[16px] [&>*]:-my-[8px]">{children}</div>;
 }
 
 /** The renders' bell, drawn as they draw it: filled when on, and the clapper stays a line. */
@@ -560,6 +562,9 @@ export function AlertsLine({ line, action, onOpen }: { line: string; action?: Te
 
 /**
  * A company in a list: logo, symbol, company name, then one value or a score chip.
+ *
+ * A row that opens something (`href` or `onOpen`) and has neither figure nor chip ends in the arrow,
+ * as the renders draw it. The caller passes nothing for it.
  *
  * With `opened` or `bell` it is the Watchlist and Portfolio renders' row: a tap anywhere on it opens
  * `opened` underneath, only the ticker stays a link to `href`, and `bell` sits at the head's right
@@ -727,7 +732,11 @@ export function TickerRow({
         {company ? <span className="block break-words text-xs text-ink-3">{company}</span> : null}
         {note}
       </span>
-      {figure}
+      {(onOpen || href) && !value && !sub && score === undefined ? (
+        <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+      ) : (
+        figure
+      )}
     </>
   );
   // Truthy, not `!= null`: `below={open && <More />}` passes false when shut, and must keep the one-line row.

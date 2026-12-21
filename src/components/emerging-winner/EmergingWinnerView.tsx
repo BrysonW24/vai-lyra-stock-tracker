@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Action, GroupLabel, HeadlineFigure, ICON, Notice, SourceLine, Tag } from '@/components/ScreenKit';
+import { useSearchParams } from 'next/navigation';
+import { Action, HeadlineFigure, KeyValueLine, ListCard, Notice, PlainRow, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
-import { TickerLogo } from '@/components/TickerLogo';
 import { DataMark } from '@/components/phone/DataLabel';
-import { ChevronDown, Info, FlaskConical, ArrowRight } from 'lucide-react';
+import { Info, FlaskConical, ArrowRight } from 'lucide-react';
 import type {
   EmergingWinnerQueue,
   EmergingWinnerResult,
@@ -14,7 +14,9 @@ import type {
   EWGate,
 } from '@/lib/emerging-winner/types';
 import { championCautionLine } from '@/lib/models/champion';
+import { directionsKnown } from '@/lib/emerging-winner/explanation';
 import { runDay, runTime } from '@/lib/emerging-winner/run-time';
+import { areaWords, effectWords, isUnclassified, labelWords, missingAreas, nameLine, strengthWord } from '@/lib/emerging-winner/words';
 
 
 /**
@@ -59,7 +61,7 @@ function pct(n: number): string {
 function resemblanceWord(sim: number): string {
   if (sim >= 60) return 'Strong resemblance to past winners';
   if (sim >= 40) return 'Moderate resemblance to past winners';
-  return 'Weak resemblance - closer to past failures';
+  return 'Weak resemblance to past winners';
 }
 
 /** Compact value formatter for the inspectable sub-signal table. */
@@ -113,11 +115,18 @@ const COVERAGE_STYLE: Record<string, string> = {
   unavailable: 'text-ink-dim',
 };
 
-function DomainRow({ domain }: { domain: EWDomain }) {
+function DomainRow({ domain, effect }: { domain: EWDomain; effect?: number }) {
   return (
     <div className="py-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-sub text-ink-2">{domain.label}</span>
+        <span className="text-sub text-ink-2">
+          {areaWords(domain.key, domain.label)}
+          {effect !== undefined ? (
+            <span className={`ml-1.5 font-mono text-xs tabular-nums ${effect >= 0 ? 'text-positive' : 'text-negative-soft'}`}>
+              {effect >= 0 ? `adds ${Math.round(effect)}` : `takes off ${Math.round(Math.abs(effect))}`}
+            </span>
+          ) : null}
+        </span>
         <span className="text-sub tabular-nums text-ink-title">
           {domain.score === null ? (
             <span className="text-ink-3">not yet assessed</span>
@@ -164,80 +173,86 @@ function GateRow({ gate }: { gate: EWGate }) {
   );
 }
 
-/** "AST SpaceMobile (ref) 71, ..." - the names an opened result is closest to, with how close. */
+/** The names an opened result is closest to, three at most. */
 const closest = (matches: EmergingWinnerResult['analogues']['nearest_winners']) =>
-  matches.slice(0, 3).map((m) => `${m.name} (${Math.round(m.similarity)})`).join(', ');
+  matches.slice(0, 3).map((m) => m.name).join(', ');
 
-/** A name opened: the score, what drove it, what it looks like, how far to trust it, then the rest behind rows. */
-function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boolean }) {
+/** How alike the closest of them is, out of 100. */
+const alike = (matches: EmergingWinnerResult['analogues']['nearest_winners']) => Math.round(matches[0]?.similarity ?? 0);
+
+/** "Closest winners": three names and "77 alike". When even the closest rounds to 0, no name is a match, so none is given. */
+function ClosestRow({ name, matches }: { name: string; matches: EmergingWinnerResult['analogues']['nearest_winners'] }) {
+  if (matches.length === 0) return null;
+  return alike(matches) > 0 ? <PlainRow name={name} second={closest(matches)} value={`${alike(matches)} alike`} /> : <PlainRow name={name} value="None alike" />;
+}
+
+/** The model's confidence as a word to start a value: "Medium". */
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
+/**
+ * A name opened, as explore-emerging-winners.html draws it: likeness to past winners with the areas that
+ * drove it, what it looks like, how far to trust it, then Open. The risks, the full scorecard and the
+ * rough scenarios wait one tap deeper, a closed row each.
+ */
+export function OpenedName({ result: d, demo }: { result: EmergingWinnerResult; demo: boolean }) {
   const dist = d.outcome_distribution;
+  const directed = directionsKnown(d);
   const drivers = d.contributions.slice(0, 4).map((c) => ({ c, domain: d.domains.find((dom) => dom.key === c.domain) }));
-  const missing = d.missing_domains.map((key) => d.domains.find((dom) => dom.key === key)?.label ?? key.replace(/_/g, ' '));
-  const references = [...d.analogues.nearest_winners, ...d.analogues.nearest_failures].some((m) => /\(ref\)/.test(m.name));
+  const effect = new Map(d.contributions.map((c) => [c.domain, c.contribution]));
+  const missing = missingAreas(d.missing_domains, d.domains);
+  const { nearest_winners: winners, nearest_failures: failures } = d.analogues;
+  // Only the names the page prints: with none alike there is no name to explain.
+  const references = [winners, failures].some((matches) => alike(matches) > 0 && /\(ref\)/.test(closest(matches)));
   const riskWord = RISK_WORD[d.risk.verdict] ?? d.risk.verdict;
+  const gate = d.surfaced ? null : firstFailedGate(d);
   return (
-    <div className="mb-[12px] space-y-[16px] rounded-control bg-ground p-[12px]">
-      <HeadlineFigure
-        label="Likeness to past winners, out of 100"
-        value={String(Math.round(d.winner_similarity))}
-        tags={demo ? <DataMark kind="sample" /> : <Tag kind="info">Test run</Tag>}
-        note={`${resemblanceWord(d.winner_similarity)}. ${d.stage_label}, confidence ${d.confidence}.`}
-      />
-
-      {drivers.length > 0 && (
-        <div>
-          <GroupLabel>What drove the score</GroupLabel>
-          <ul className="mt-1 space-y-[10px]">
+    <div className="space-y-[16px]">
+      {/* The list says this beside the name; on its own page it has to be said first, not only in a closed row. */}
+      {!d.surfaced ? <Notice kind="caution" headline="Held back by the risk gates" lines={gate ? [`It failed the ${gate.label} gate.`] : []} /> : null}
+      <section aria-label="Likeness to past winners" className="terminal-panel rounded-panel px-4 pt-[16px]">
+        <HeadlineFigure
+          label="Likeness to past winners, out of 100"
+          value={String(Math.round(d.winner_similarity))}
+          tags={demo ? <DataMark kind="sample" /> : <Tag kind="info">Test run</Tag>}
+          note={resemblanceWord(d.winner_similarity)}
+        />
+        {/* The areas that moved the likeness most: how strong each scored, and which way it moved the likeness. */}
+        {drivers.length > 0 ? (
+          <ul aria-label="What drove the score" className="mt-[8px]">
             {drivers.map(({ c, domain }) => (
-              <li key={c.domain} className="text-sub">
-                <span className="flex items-baseline justify-between gap-2">
-                  <span className="min-w-0 break-words text-ink-2">{c.label}</span>
-                  <span className={`shrink-0 font-mono text-xs tabular-nums ${c.contribution >= 0 ? 'text-positive' : 'text-negative-soft'}`}>
-                    {c.contribution >= 0 ? `adds ${Math.round(c.contribution)}` : `takes off ${Math.round(Math.abs(c.contribution))}`}
-                  </span>
-                </span>
-                {domain && domain.score !== null ? (
-                  <span className="mt-1 flex items-center gap-2">
-                    <span className="flex-1"><Bar value={domain.score} /></span>
-                    <span className="w-8 shrink-0 text-right font-mono text-xs tabular-nums text-ink-3">{Math.round(domain.score)}</span>
-                  </span>
-                ) : (
-                  <span className="block text-xs text-ink-3">not yet assessed</span>
-                )}
-              </li>
+              <PlainRow
+                key={c.domain}
+                name={areaWords(c.domain, domain?.label ?? c.label)}
+                // How much data is in moves the likeness too, but it is not one of the areas, so it has no strength of its own.
+                value={domain ? strengthWord(domain.score) : undefined}
+                second={directed ? effectWords(c.contribution) : undefined}
+                progress={domain?.score == null ? undefined : domain.score / 100}
+              />
             ))}
           </ul>
-        </div>
-      )}
+        ) : null}
+        {drivers.length > 0 && !directed ? <p className="pb-[12px] pt-[6px] text-xs text-ink-3">This run cannot say which way each area moved the score.</p> : null}
+      </section>
 
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <GroupLabel>Looks like</GroupLabel>
-          {references ? <Tag kind="caution">Reference profiles</Tag> : null}
-        </div>
-        <dl className="mt-1 space-y-1 text-sub">
-          {d.analogues.nearest_winners.length > 0 && (
-            <div><dt className="inline font-semibold text-ink">Closest winners: </dt><dd className="inline text-ink-2">{closest(d.analogues.nearest_winners)}</dd></div>
-          )}
-          {d.analogues.nearest_failures.length > 0 && (
-            <div><dt className="inline font-semibold text-ink">Closest failures: </dt><dd className="inline text-ink-2">{closest(d.analogues.nearest_failures)}</dd></div>
-          )}
-        </dl>
-        <p className="mt-1 text-xs text-ink-3">Winner-to-failure likeness {d.analogues.winner_failure_ratio.toFixed(2)}; above 1 is closer to past winners.</p>
-        {d.analogues.missing_vs_top_winner.length > 0 && (
-          <p className="text-xs text-ink-3">The closest winner had what this lacks: {d.analogues.missing_vs_top_winner.join(', ')}.</p>
-        )}
-      </div>
+      {winners.length > 0 || failures.length > 0 ? (
+        <ListCard title="Looks like" foot={['This compares strong and weak areas with each profile, separately from the likeness score.', ...(references ? ['Names marked (ref) are reference profiles, not real companies.'] : [])]}>
+          <ClosestRow name="Closest winners" matches={winners} />
+          <ClosestRow name="Closest failures" matches={failures} />
+        </ListCard>
+      ) : null}
 
-      <div>
-        <GroupLabel>How far to trust it</GroupLabel>
-        <p className="mt-1 text-sub text-ink-2">How names like this did later is not measured yet.</p>
-        <p className="text-sub text-ink-2">{Math.round(d.completeness * 100)}% of the data the model reads is in for {d.symbol}.</p>
-        {missing.length > 0 && <p className="text-sub text-ink-2">Not in the model yet: {missing.join(', ')}.</p>}
-      </div>
+      <ListCard title="How far to trust it">
+        <PlainRow name="Names like this, later" value="Not measured yet" />
+        <PlainRow name="How sure the model is" value={capital(d.confidence)} />
+        <PlainRow name="Data the model reads" value={`${Math.round(d.completeness * 100)}% in`} />
+        {missing.length > 0 ? <PlainRow name="No data yet for this name" second={missing.join(', ')} /> : null}
+      </ListCard>
 
-      <ul className="border-t border-line">
-        <OpeningRow name="Risks and the risk gates" second={`Risk ${riskWord}`} chevron="down">
+      <Action wide href={`/tickers/${d.symbol}`}>Open {d.symbol}</Action>
+
+      {/* Not in the render: the rest of what the model holds about the name, one tap deeper. */}
+      <ListCard label="More about this name">
+        <OpeningRow name="Risks and the risk gates" second={`Risk ${riskWord}`}>
           {d.risks.length > 0 && (
             <ul className="space-y-0.5 text-xs text-ink-2">
               {d.risks.slice(0, 5).map((r, i) => <li key={i}>· {r}</li>)}
@@ -248,7 +263,8 @@ function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boole
           </div>
         </OpeningRow>
         <OpeningRow name="Full scorecard" second={`${d.domains.length} areas · ${ACTION_LABEL[d.action] ?? d.action}`}>
-          <div className="mb-1 text-xs text-ink-3">
+          <KeyValueLine label="Stage" value={capital(d.stage_label)} />
+          <div className="mb-1 mt-2 text-xs text-ink-3">
             <Explain label="Data completeness">
               How many of the 10 winner domains have real data behind them. A domain with no
               pipeline yet reads &quot;not yet assessed&quot; and is never counted as a weakness.
@@ -256,8 +272,13 @@ function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boole
           </div>
           <Bar value={d.completeness * 100} />
           <div className="mt-2 divide-y divide-line">
-            {d.domains.map((dom) => <DomainRow key={dom.key} domain={dom} />)}
+            {d.domains.map((dom) => <DomainRow key={dom.key} domain={dom} effect={directed ? effect.get(dom.key) : undefined} />)}
           </div>
+          {/* Likeness to winners over likeness to failures, so it means nothing with no failure alike. */}
+          {alike(failures) > 0 ? <p className="mt-1 text-xs text-ink-3">Winner-to-failure likeness {d.analogues.winner_failure_ratio.toFixed(2)}; above 1 is closer to past winners.</p> : null}
+          {alike(winners) > 0 && d.analogues.missing_vs_top_winner.length > 0 && (
+            <p className="text-xs text-ink-3">The closest winner had what this lacks: {d.analogues.missing_vs_top_winner.map((label) => labelWords(label, d.domains)).join(', ')}.</p>
+          )}
         </OpeningRow>
         <OpeningRow name="Rough scenarios" second="Worked out from the score, not a forecast">
           <p className="mb-2 text-xs text-ink-3">
@@ -276,9 +297,7 @@ function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boole
           </p>
           <p className="mt-1 text-xs text-ink-3">{d.analogues.provenance}</p>
         </OpeningRow>
-      </ul>
-
-      <Action quiet wide href={`/tickers/${d.symbol}`}>Open {d.symbol}</Action>
+      </ListCard>
     </div>
   );
 }
@@ -287,11 +306,6 @@ function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boole
 export function firstFailedGate(d: EmergingWinnerResult): EWGate | null {
   const gates = d.risk?.gates ?? [];
   return gates.find((g) => g.verdict === 'block') ?? gates.find((g) => g.verdict !== 'pass') ?? null;
-}
-
-/** The model's own words for a name it has not typed yet; shown once for the list, never on each row. */
-function isUnclassified(archetype: string): boolean {
-  return archetype.startsWith('Unclassified');
 }
 
 /** What the ranking takes into account, named from the signals the run actually had: one that is "unavailable" is not used, so it is not claimed. */
@@ -306,46 +320,32 @@ export function rankedByWords(rows: EmergingWinnerResult[]): string {
 }
 const UNTYPED_WORDS = "Where no type is shown, Lyra's rules didn't find one.";
 
-/** One ranked name: a compact row that opens in place. A name the risk gates held back keeps a dashed edge and says the first gate it failed. */
-function NameRow({ result: d, name, demo, open, onToggle }: { result: EmergingWinnerResult; name?: string; demo: boolean; open: boolean; onToggle: () => void }) {
+/** One ranked name, as the render draws it: a kit row that opens the name's own page, ending on its priority. */
+function NameRow({ result: d, name, demo }: { result: EmergingWinnerResult; name?: string; demo: boolean }) {
+  const gate = d.surfaced ? null : firstFailedGate(d);
   return (
-    <li className="border-b border-line last:border-b-0">
-      <article
-        data-surfaced={d.surfaced ? 'yes' : 'no'}
-        className={d.surfaced ? '' : 'border-l-2 !border-dashed border-line-strong pl-[10px]'}
-      >
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={onToggle}
-          className="flex min-h-[60px] w-full items-center gap-[12px] py-2 text-left"
-        >
-          <TickerLogo symbol={d.symbol} companyName={name} size={36} drawn />
-          <span className="min-w-0 flex-1">
-            <span className="block text-body font-semibold text-ink">{d.symbol}</span>
-            {/* An unassigned type is said once above the list, not on every row. */}
-            {name ?? (isUnclassified(d.archetype) ? null : d.archetype) ? <span className="block break-words text-xs text-ink-3">{name ?? d.archetype}</span> : null}
-            {!d.surfaced && firstFailedGate(d) ? (
-              <span className="block break-words text-xs text-ink-2">Failed the {firstFailedGate(d)?.label} gate</span>
-            ) : null}
-            {!d.surfaced || demo ? (
-              <span className="mt-1 flex flex-wrap gap-1">
-                {!d.surfaced ? <Tag kind="caution">Held back</Tag> : null}
-                {demo ? <DataMark kind="sample" /> : null}
-              </span>
-            ) : null}
-          </span>
-          <span className="shrink-0 text-right">
-            {/* The list is in priority order, so the big number is the priority; likeness to past winners is the named second figure. */}
-            <span className="block font-mono text-title font-bold tabular-nums text-ink">{Math.round(d.priority_score)}</span>
-            <span className="block text-xs text-ink-3">priority</span>
-            <span className="block font-mono text-xs tabular-nums text-ink-3">likeness {Math.round(d.winner_similarity)}</span>
-          </span>
-          <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
-        </button>
-        {open && <Opened result={d} demo={demo} />}
-      </article>
-    </li>
+    <TickerRow
+      symbol={d.symbol}
+      company={nameLine(d.archetype, name)}
+      // A held-back name shows no figure: the engine stores 0 for it, which would read as the worst score, and its
+      // row already says Held back.
+      score={d.surfaced ? d.priority_score : undefined}
+      sub={d.surfaced ? 'priority' : undefined}
+      href={`/emerging-winners/${encodeURIComponent(d.symbol)}`}
+      // Up to 200 rows, each a page that reads the whole run: nothing is fetched before the reader chooses.
+      prefetch={false}
+      note={
+        !d.surfaced || demo ? (
+          <>
+            {gate ? <span className="block break-words text-xs text-ink-2">Failed the {gate.label} gate</span> : null}
+            <span className="mt-1 flex flex-wrap gap-1">
+              {!d.surfaced ? <Tag kind="caution">Held back</Tag> : null}
+              {demo ? <DataMark kind="sample" /> : null}
+            </span>
+          </>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -359,60 +359,45 @@ function OutlookStat({ title, sub, value, danger }: { title: string; sub: string
   );
 }
 
-/** The honest "what is this trained on?" panel. Collapsed by default; the truth, plainly. */
-export function TrainedOnPanel({ demo }: { demo: boolean }) {
-  const [open, setOpen] = useState(false);
+/** What the model is trained on, its tested evidence and what is still illustrative: the truth, plainly. */
+export function TrainedOnWords({ demo }: { demo: boolean }) {
   return (
-    <div className="mb-5 terminal-panel-soft rounded-panel">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
-      >
-        <span className="flex items-center gap-2 text-sm font-medium text-ink-title">
-          <FlaskConical size={15} className="text-accent/80" /> What is this model trained on?
-        </span>
-        <ChevronDown size={16} className={`text-ink-dim transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div className="space-y-3 border-t border-line px-4 py-3 text-[12.5px] leading-relaxed text-ink-2">
-          <p>
-            <span className="font-semibold text-ink">Today: real historical outcomes, with a known
-            bias.</span>{' '}
-            The winner classifier (champion emerging-winner-classifier-real-v1) is a calibrated logistic
-            trained on a point-in-time backtest corpus: 991 US symbols, 27,420 quarterly rows (2016-2025),
-            matured 12-month first-touch labels, and EDGAR facts as-of entry dates. The corpus is
-            survivor-biased - delisted names are absent - so precision is an optimistic bound, and curated
-            names were quarantined from training. Every card still shows which domains drove the call:
-            same inputs, same output, no black box.
-          </p>
-          <p>
-            <span className="font-semibold text-ink">The backtest evidence, exactly.</span>{' '}
-            The current exam is generation 3 (3 Aug 2026), on an untouched one-shot holdout: 1.69x lift at top-5% (90%
-            range 1.39 to 2.10) and calibration error 0.084. Read it with three things: picking by volatility alone
-            scores 1.40x; the sample leaves out delisted companies; and a challenger that scored 2.13x was refused
-            because its lead over the champion was not clear of chance.
-          </p>
-          <p>
-            <span className="font-semibold text-ink">What is still illustrative or missing.</span>{' '}
-            The analogue library is unchanged: names marked &quot;(ref)&quot; are illustrative reference
-            archetypes, not real tickers, until the real point-in-time snapshot store lands. The deep
-            domains (government contracts, insider flow and sponsorship, adoption) are still unwired, so
-            coverage is partial and reads &quot;not yet assessed&quot; rather than a guessed value. And
-            nothing is promoted: the worst quarterly cohort precision is still weak and the
-            live-calibration gate has no matured ledger pairs yet, so nothing here is surfaced as truth,
-            advice, or a price target.
-          </p>
-          <p className="text-ink-3">
-            {demo
-              ? 'You are viewing illustrative output: the engine is built, not switched on. Every card is sample data generated by the real engine.'
-              : 'You are viewing beta output: real scores logged to an immutable ledger, not surfaced as truth until they earn it.'}
-          </p>
-          <Link href="/models" className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center gap-1 text-sm text-blue-info hover:text-blue-focus">
-            See the full six-model stack and each model&apos;s stage <ArrowRight size={13} />
-          </Link>
-        </div>
-      )}
+    <div className="space-y-3 text-[12.5px] leading-relaxed text-ink-2">
+      <p>
+        <span className="font-semibold text-ink">Today: real historical outcomes, with a known
+        bias.</span>{' '}
+        The winner classifier (champion emerging-winner-classifier-real-v1) is a calibrated logistic
+        trained on a point-in-time backtest corpus: 991 US symbols, 27,420 quarterly rows (2016-2025),
+        matured 12-month first-touch labels, and EDGAR facts as-of entry dates. The corpus is
+        survivor-biased - delisted names are absent - so precision is an optimistic bound, and curated
+        names were quarantined from training. Every card still shows which domains drove the call:
+        same inputs, same output, no black box.
+      </p>
+      <p>
+        <span className="font-semibold text-ink">The backtest evidence, exactly.</span>{' '}
+        The current exam is generation 3 (3 Aug 2026), on an untouched one-shot holdout: 1.69x lift at top-5% (90%
+        range 1.39 to 2.10) and calibration error 0.084. Read it with three things: picking by volatility alone
+        scores 1.40x; the sample leaves out delisted companies; and a challenger that scored 2.13x was refused
+        because its lead over the champion was not clear of chance.
+      </p>
+      <p>
+        <span className="font-semibold text-ink">What is still illustrative or missing.</span>{' '}
+        The analogue library is unchanged: names marked &quot;(ref)&quot; are illustrative reference
+        archetypes, not real tickers, until the real point-in-time snapshot store lands. The deep
+        domains (government contracts, insider flow and sponsorship, adoption) are still unwired, so
+        coverage is partial and reads &quot;not yet assessed&quot; rather than a guessed value. And
+        nothing is promoted: the worst quarterly cohort precision is still weak and the
+        live-calibration gate has no matured ledger pairs yet, so nothing here is surfaced as truth,
+        advice, or a price target.
+      </p>
+      <p className="text-ink-3">
+        {demo
+          ? 'You are viewing illustrative output: the engine is built, not switched on. Every card is sample data generated by the real engine.'
+          : 'You are viewing beta output: real scores logged to an immutable ledger, not surfaced as truth until they earn it.'}
+      </p>
+      <Link href="/models" className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center gap-1 text-sm text-blue-info hover:text-blue-focus">
+        See the full six-model stack and each model&apos;s stage <ArrowRight size={13} />
+      </Link>
     </div>
   );
 }
@@ -422,8 +407,12 @@ const TOP = 6;
 
 export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinnerQueue; names?: Record<string, string> }) {
   const ranked = [...queue.queue.filter((r) => r.surfaced), ...queue.queue.filter((r) => !r.surfaced)];
-  const [all, setAll] = useState(false);
-  const [opened, setOpened] = useState<string | null>(null);
+  // Kept in the address, so Back from a name's page returns to the whole list, not to its first six.
+  const [all, setAll] = useState(useSearchParams()?.get('all') === '1');
+  const showAll = () => {
+    setAll(true);
+    window.history.replaceState(null, '', '/emerging-winners?all=1');
+  };
   // The names the risk gates held back come after every ranked name, so they show only when the whole list does:
   // the heading then counts all of them, never just the few that fit.
   const passed = ranked.filter((r) => r.surfaced).length;
@@ -433,16 +422,7 @@ export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinne
   const surfaced = shown.filter((r) => r.surfaced);
   const blocked = shown.filter((r) => !r.surfaced);
   const when = queue.generated_at ? runTime(queue.generated_at) : null;
-  const row = (r: EmergingWinnerResult) => (
-    <NameRow
-      key={r.symbol}
-      result={r}
-      name={names[r.symbol]}
-      demo={queue.demo}
-      open={opened === r.symbol}
-      onToggle={() => setOpened((now) => (now === r.symbol ? null : r.symbol))}
-    />
-  );
+  const row = (r: EmergingWinnerResult) => <NameRow key={r.symbol} result={r} name={names[r.symbol]} demo={queue.demo} />;
 
   return (
     <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:pb-6">
@@ -464,12 +444,11 @@ export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinne
             ...(queue.passedOver
               ? [`A newer run, started ${runTime(queue.passedOver.runAt)}, has no complete result yet.`, 'This is the one before it.']
               : []),
+            // Read from the model's own file, so it changes when the model does. Above the ranking, in sight.
+            ...(ranked.length > 0 ? [championCautionLine()] : []),
           ]}
         />
       )}
-
-      {/* Read from the model's own file, so it changes when the model does. Above the ranking, in sight. */}
-      {ranked.length > 0 && !queue.demo && <Notice kind="caution" headline="How far to trust this list" lines={[championCautionLine()]} />}
 
       {ranked.length > 0 && (
         <section className="terminal-panel rounded-panel p-[16px]">
@@ -479,13 +458,6 @@ export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinne
             note={passed === ranked.length ? 'All past the risk gates' : `${passed} past the risk gates, ${ranked.length - passed} held back`}
           />
         </section>
-      )}
-
-      {ranked.length > 0 && (
-        <div className="space-y-1 text-sub text-ink-2">
-          <p>{rankedByWords(ranked)}</p>
-          {ranked.some((r) => isUnclassified(r.archetype)) ? <p>{UNTYPED_WORDS}</p> : null}
-        </div>
       )}
 
       {ranked.length === 0 && <p className="text-sub text-ink-2">No candidates in the current run.</p>}
@@ -501,17 +473,30 @@ export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinne
       {blocked.length > 0 && (
         <>
           <h2 className="pt-2 text-sub font-semibold text-ink-2">Filtered out by the risk gates ({blocked.length})</h2>
-          <ul className="terminal-panel rounded-panel px-4" aria-label="Held back by the risk gates">{blocked.map(row)}</ul>
+          <ul className="terminal-panel rounded-panel !border-dashed border-line-strong px-4" aria-label="Held back by the risk gates">{blocked.map(row)}</ul>
         </>
       )}
 
       {!fits && (
-        <Action quiet wide onClick={() => setAll(true)}>
+        <Action quiet wide onClick={showAll}>
           Show all {ranked.length}
         </Action>
       )}
 
-      <TrainedOnPanel demo={queue.demo} />
+      {/* Not in the render: how the list is ranked and what the model learned from, one tap deeper. */}
+      <ListCard label="More about this list">
+        {ranked.length > 0 ? (
+          <OpeningRow name="How the list is ranked">
+            <div className="space-y-1 text-sub text-ink-2">
+              <p>{rankedByWords(ranked)}</p>
+              {ranked.some((r) => isUnclassified(r.archetype)) ? <p>{UNTYPED_WORDS}</p> : null}
+            </div>
+          </OpeningRow>
+        ) : null}
+        <OpeningRow name="What the model is trained on">
+          <TrainedOnWords demo={queue.demo} />
+        </OpeningRow>
+      </ListCard>
 
       {/* Plain words only: the engine's version id ("emerging-winner-engine-v1-shadow-live") is for the run log, not the page. */}
       {queue.engine_version && (

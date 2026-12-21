@@ -7,7 +7,7 @@ import { formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
 import { MIN_SAMPLE_FOR_CONFIDENCE, WIN_THRESHOLD_PCT, dateWithAge, type TrackRecordGroup } from '@/lib/track-record';
 import type { ScoreBreakdown, SignalRow, SignalStatus } from '@/types/scanner';
-import { FIRST_SCAN, isKnown, NO_CHANGE } from '@/lib/score-words';
+import { FIRST_SCAN, isKnown, NO_CHANGE, STATUS_WORD } from '@/lib/score-words';
 import { sinceRead } from '@/components/tickers/ScanDeltaPanel';
 
 /** The track record as the opened name needs it: read once, on the first name opened. */
@@ -15,15 +15,6 @@ export type StatusRecord =
   | { kind: 'loading' }
   | { kind: 'error' }
   | { kind: 'ready'; measured: boolean; groups: TrackRecordGroup[]; to: string | null };
-
-const STATUS_WORD: Record<SignalStatus, string> = {
-  strong_setup: 'Strong',
-  watchlist_setup: 'Forming',
-  weakening: 'Weakening',
-  overextended: 'Overextended',
-  invalidated: 'Invalidated',
-  no_signal: 'No setup',
-};
 
 /** The same status in a sentence: "strong setups", "forming setups". */
 const STATUS_PLURAL: Record<SignalStatus, string> = {

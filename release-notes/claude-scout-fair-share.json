@@ -1,0 +1,5 @@
+{
+  "title": "Every news source now gets a turn",
+  "highlights": ["The idea scout was filling its limit from the first sources in its list, so later ones such as TechCrunch and SpaceNews stored nothing. The newest stories from every source are now taken first, turn by turn."],
+  "bump": "patch"
+}

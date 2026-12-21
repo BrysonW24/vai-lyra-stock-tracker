@@ -93,7 +93,7 @@ export function SoloNotificationLimits() {
     <section className="terminal-panel space-y-3 rounded-panel p-4">
       <h2 className="text-body font-semibold text-ink">No notification delivery in Solo</h2>
       <p className="text-sub text-ink-2">Solo shows changes while Lyra is open.</p>
-      <Action block href={communitySignupHref('solo-settings')}><span aria-hidden>Create a free account</span><span className="sr-only">Create a free Community account</span></Action>
+      <Action quiet block href={communitySignupHref('solo-settings')}><span aria-hidden>Create a free account</span><span className="sr-only">Create a free Community account</span></Action>
     </section>
   );
 }

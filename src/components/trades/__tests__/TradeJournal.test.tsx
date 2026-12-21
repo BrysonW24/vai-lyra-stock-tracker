@@ -30,8 +30,23 @@ describe('the journal on a device', () => {
     fireEvent.click(screen.getByText('Save'));
     expect(await screen.findByText('Pullback to my level')).toBeTruthy();
     expect(screen.getByText('Engine when you wrote it: score 64, watchlist setup.')).toBeTruthy();
-    expect(screen.getByText('30 days on: not there yet. 90 days on: not there yet.')).toBeTruthy();
-    expect(screen.getByText(/Saved on this device only\./)).toBeTruthy();
+    // Nothing to report before 30 days, and Solo's page says where the log is kept.
+    expect(screen.queryByText(/days on:/)).toBeNull();
+    expect(screen.queryByText(/Saved on this device only/)).toBeNull();
+  });
+
+  it('shows how the price moved once 30 days have passed', async () => {
+    const old = new Date(Date.now() - 40 * 86_400_000).toISOString();
+    render(<TradeJournal trades={[{ id: 'local-old', symbol: 'NVDA', created_at: old }]} />);
+    fireEvent.change(await screen.findByLabelText('Your reason for the NVDA trade'), { target: { value: 'Pullback to my level' } });
+    fireEvent.click(screen.getByText('Save'));
+    expect(await screen.findByText(/^30 days on: .*90 days on: not there yet\.$/)).toBeTruthy();
+  });
+
+  it('tells a signed-in reader when a reason stays on the device', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, account: false, owner: 'reader-1', reasons: [] })));
+    render(<TradeJournal trades={[{ id: 'local-1', symbol: 'NVDA', created_at: new Date().toISOString() }]} />);
+    expect(await screen.findByText('Saved on this device only.')).toBeTruthy();
   });
 });
 

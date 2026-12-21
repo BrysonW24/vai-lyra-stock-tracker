@@ -104,11 +104,10 @@ export function TopicView({ module, example, sample = false }: { module: Educati
   return (
     <div className="space-y-3">
       <PageHeader title={short} sub={long ? `${module.category} · ${long}` : module.category} onBack={back} />
-      <p className="text-body font-semibold leading-snug text-ink">{firstSentence(module.definition)}</p>
+      <p className="text-body font-semibold leading-snug text-ink">{module.plain}</p>
 
       <ListCard label="About this topic">
-        {/* The headline is the definition's first sentence, so this row shows no preview of it. */}
-        <OpeningRow name="Definition">
+        <OpeningRow name="Definition" second={firstSentence(module.definition)}>
           <p className="text-sub leading-relaxed text-ink">{module.definition}</p>
         </OpeningRow>
         <OpeningRow name="Why it matters" second={firstSentence(module.whyItMatters)}>

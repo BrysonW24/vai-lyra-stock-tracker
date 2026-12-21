@@ -6,7 +6,7 @@ import type { SetupStatus } from '@/lib/setup-status';
  *   Connect Telegram turns quiet beside it (the First day frame);
  * - `telegram`: otherwise, Connect Telegram while it is offered;
  * - null: neither, so a widget the reader switched on keeps its own.
- * "About asking Lyra" and the goal widget turn quiet beside whichever holds it (Lyra-comms, 21 Dec).
+ * "Ask Lyra" and the goal widget turn quiet beside whichever holds it (Lyra-comms, 21 Dec).
  */
 export type GradientHolder = 'setup' | 'telegram' | null;
 

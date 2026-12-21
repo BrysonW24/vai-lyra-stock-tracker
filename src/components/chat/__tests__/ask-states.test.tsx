@@ -304,6 +304,40 @@ describe('the source line', () => {
     render(<ChatWidget open onClose={() => {}} />);
     expect(await screen.findByText("Answers come from today's scan")).toBeTruthy();
   });
+
+  it("names an economy page's figures when they loaded, and keeps today's line when they did not or on any other page", async () => {
+    const line = async (pageFigures: boolean | undefined, authenticated: boolean) => {
+      cleanup();
+      boot([], { authenticated });
+      render(<ChatWidget open pageFigures={pageFigures} onClose={() => {}} />);
+      return (await screen.findByText(/^Answers come from/)).textContent;
+    };
+    expect(await line(true, false)).toBe("Answers come from today's scan and this page's figures");
+    expect(await line(false, false)).toBe("Answers come from today's scan");
+    expect(await line(undefined, false)).toBe("Answers come from today's scan");
+    // A signed-in reader's book still goes, so it is still named.
+    boot([], { authenticated: true });
+    cleanup();
+    render(<ChatWidget open pageFigures onClose={() => {}} />);
+    expect(await screen.findByText("Answers come from today's scan, your book and this page's figures")).toBeTruthy();
+  });
+
+  it("goes by the answer once there is one: Ask's own read can miss figures the page got", async () => {
+    boot([{ ok: true, text: 'Those figures did not load.', pageFigures: false }, { ok: true, text: 'Inflation was 4.3%.', pageFigures: true }], { authenticated: false });
+    render(<ChatWidget open pageFigures onClose={() => {}} />);
+    const send = (words: string) => {
+      const box = screen.getByLabelText('Message to Lyra');
+      fireEvent.change(box, { target: { value: words } });
+      fireEvent.keyDown(box, { key: 'Enter' });
+    };
+    expect(await screen.findByText("Answers come from today's scan and this page's figures")).toBeTruthy();
+    send('What is inflation?');
+    await screen.findByText('Those figures did not load.');
+    expect(screen.getByText("Answers come from today's scan")).toBeTruthy();
+    send('And now?');
+    await screen.findByText('Inflation was 4.3%.');
+    expect(screen.getByText("Answers come from today's scan and this page's figures")).toBeTruthy();
+  });
 });
 
 describe('Ask closes itself', () => {

@@ -142,9 +142,8 @@ export function SecFundamentalsView({ rows, industries = {} }: { rows: Fundament
 
       {sorted.length ? (
         <>
-          {/* One row that scrolls sideways rather than wrapping. */}
-          <div className="no-scrollbar flex overflow-x-auto md:hidden [&>div]:shrink-0 [&>div]:flex-nowrap">
-            <Chips label="Rank companies by" value={String(sort.column)}
+          <div className="md:hidden">
+            <Chips oneRow label="Rank companies by" value={String(sort.column)}
               options={[0, 1, 2, 8].map((index) => ({
                 value: String(index), label: index === 2 ? 'Margin' : COLUMNS[index]!.label,
               }))}
