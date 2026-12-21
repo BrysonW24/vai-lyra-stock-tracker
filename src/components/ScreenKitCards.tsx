@@ -138,8 +138,8 @@ export function OfferCard({
   large = false,
   preview,
 }: {
-  /** The brand's own mark, 36px, such as <TelegramLogo size={36} />, or an `IconTile row`. */
-  icon: ReactNode;
+  /** The brand's own mark, 36px, such as <TelegramLogo size={36} />, or an `IconTile row`. Leave it out where the preview is the picture. */
+  icon?: ReactNode;
   title: string;
   line: string;
   action?: OfferAction;
@@ -153,9 +153,7 @@ export function OfferCard({
   return (
     <section aria-label={title} className="terminal-panel grid gap-[12px] rounded-card p-[16px]">
       <div className={`flex gap-[12px] ${large ? 'items-center' : 'items-start'}`}>
-        <span aria-hidden className="inline-flex shrink-0">
-          {icon}
-        </span>
+        {icon ? <span aria-hidden className="inline-flex shrink-0">{icon}</span> : null}
         <div className="min-w-0 flex-1">
           <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] leading-[1.4] text-ink'}>{title}</p>
           <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : 'leading-[1.4]'}`}>{line}</p>

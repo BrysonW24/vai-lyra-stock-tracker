@@ -96,7 +96,8 @@ Controls and page furniture (`src/components/ScreenKitForms.tsx`):
   `kitChipOnClass`; the muted `Tag` stays a small status at 12px that offers no tap.
 - `OpeningRow` (in a `ul`): a row that opens to show one or two lines. `value` stands in for the chevron,
   muted at 14px (a holding's Dividends, "$0.80 a year").
-- `Sheet`: a panel from the bottom on a phone, centred on a wide screen.
+- `Sheet`: a panel from the bottom on a phone, centred on a wide screen. `wide="columns"` lets it reach
+  760px from a 768px screen up, for a body in two columns (feedback.html); lay the columns out with `md:`.
 - `ConfirmSheet`: asking before something is removed for good.
 
 **Removing something.** The row that starts it and both buttons are in ink, never red: red is kept
@@ -309,7 +310,7 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   telegram-connect.html's head (20px bold, icon centred, line 2px lower, X in ink-3). `preview` sits
   between the words and the button; for the drawn sample pass `MessagePreview` (the well, a white
   bubble, 14px words that keep the line breaks given, read as "Example message"). Leave out `action` for a card that
-  only says something ("Telegram is unavailable here").
+  only says something ("Telegram is unavailable here"), and `icon` where the preview is the picture.
 - `StatusCard` says what is on, in the two drawings the offer card has. By default it is home.html's
   "Telegram, connected": the icon at the top, a 16px title at 650, a 14px line, a line under the
   head, rows with their value ("On"), and Manage as the last row (16px at 600 and an arrow). `large`

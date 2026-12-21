@@ -74,6 +74,13 @@ describe('OfferCard', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('starts with its words when it is given no icon, with no empty space held for one', () => {
+    render(<OfferCard title="Tell us what to change" line="A feature, a change or a bug" />);
+    const head = screen.getByRole('region', { name: 'Tell us what to change' }).firstElementChild as HTMLElement;
+    expect(head.children).toHaveLength(1);
+    expect(head.textContent).toBe('Tell us what to changeA feature, a change or a bug');
+  });
+
   it('closes on a 44px X, and goes quiet where the screen already has its gradient', () => {
     const close = vi.fn();
     const run = vi.fn();
