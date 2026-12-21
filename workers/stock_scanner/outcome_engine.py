@@ -6,6 +6,10 @@ from typing import Any
 
 from workers.stock_scanner.models import Candle
 
+# A move smaller than round-trip friction is not a win. Mirrors WIN_THRESHOLD_PCT in src/lib/track-record.ts, so the
+# coaching follow-up and the track record page agree on what "win" means (a return must be ABOVE this, in percent).
+WIN_THRESHOLD_PCT = 0.3
+
 
 @dataclass(frozen=True)
 class OutcomeResult:
@@ -232,11 +236,11 @@ def aggregate_outcomes(
                 return (sorted_vals[mid - 1] + sorted_vals[mid]) / 2.0
             return float(sorted_vals[mid])
 
-        # Compute win rates (% with positive return)
+        # Compute win rates (% with a return above the 0.3% floor; break-evens and tiny gains are not wins)
         def win_rate(values: list[float]) -> float:
             if not values:
                 return 0.0
-            wins = sum(1 for v in values if v >= 0)
+            wins = sum(1 for v in values if v > WIN_THRESHOLD_PCT)
             return (wins / len(values)) * 100
 
         distributions[key] = OutcomeDistribution(
