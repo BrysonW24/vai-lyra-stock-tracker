@@ -1,0 +1,9 @@
+{
+  "title": "Scan list: Sort is one button, names are no longer cut off, and Solo says what it scores in two short lines",
+  "highlights": [
+    "Sort is a button that opens the choices, instead of a drop-down.",
+    "A name's sector, industry and exchange wrap on a narrow phone instead of being cut off.",
+    "On Solo the count has one line under it (for example \"53 more listed, not scored\") and the page ends with \"Solo scores the names it has daily prices for.\"",
+    "A screen reader now hears the count once."
+  ]
+}
