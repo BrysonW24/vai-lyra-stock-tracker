@@ -210,11 +210,58 @@ describe('a name opened on the radar', () => {
     expect(chip('All').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it("leaves the opened name when a link leads to the list itself, as the menu's Today's scan does", async () => {
+  /** The list beside two links of the kind the menu holds: one to the list itself, one to another page. */
+  const withLinks = () => (
+    <>
+      <a href="/radar">Today&apos;s scan</a>
+      <a href="/wire">Updates</a>
+      {twoNames()}
+    </>
+  );
+
+  it("leaves the opened name when a link to the list itself is tapped, as the menu's Today's scan is, with no page drawn again", async () => {
+    render(withLinks());
+    fireEvent.click(rowOf('NVDA'));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NVDA');
+    const entries = window.history.length;
+    // fireEvent says false when the tap was taken: the router is not asked, so nothing waits on the server.
+    expect(fireEvent.click(screen.getByRole('link', { name: "Today's scan" }))).toBe(false);
+    expect(window.location.pathname + window.location.search).toBe('/radar');
+    expect(window.history.length).toBe(entries + 1);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Today's scan"));
+    expect(screen.getByRole('group', { name: 'Which names' })).toBeTruthy();
+  });
+
+  it('leaves every other link to the router: another page, a new tab, and the list link when no name is open', () => {
+    render(withLinks());
+    // The test itself ends each tap it expects to be left alone, so the test page goes nowhere.
+    const left: boolean[] = [];
+    const end = (event: MouseEvent) => {
+      left.push(!event.defaultPrevented);
+      event.preventDefault();
+    };
+    document.addEventListener('click', end);
+    try {
+      // No name open: the link to the list is an ordinary link.
+      fireEvent.click(screen.getByRole('link', { name: "Today's scan" }));
+      fireEvent.click(rowOf('NVDA'));
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NVDA');
+      fireEvent.click(screen.getByRole('link', { name: 'Updates' }));
+      fireEvent.click(screen.getByRole('link', { name: "Today's scan" }), { metaKey: true });
+      expect(window.location.pathname + window.location.search).toBe('/radar?name=NVDA');
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NVDA');
+    } finally {
+      document.removeEventListener('click', end);
+    }
+    // Four taps reached the page untouched: the list link with no name open, the row, Updates, and the new-tab tap.
+    expect(left).toEqual([true, true, true, true]);
+  });
+
+  it('leaves the opened name when the page is drawn again at the list address, as a router move does', async () => {
     const { rerender } = render(twoNames());
     fireEvent.click(rowOf('NVDA'));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NVDA');
-    // The link moves the address to /radar with no Back involved, and the page is drawn again with it.
+    // The address moves to /radar with no Back involved, and the page is drawn again with it.
     window.history.pushState(null, '', '/radar');
     rerender(twoNames());
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Today's scan"));

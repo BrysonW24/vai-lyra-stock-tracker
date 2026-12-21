@@ -335,6 +335,27 @@ export function RadarList({
     window.history.replaceState(null, '', address);
     setOpened(null);
   };
+  // A link to this list with a name open, as the menu's Today's scan is, is a move to the page already drawn. The
+  // router asks the server for the page again before it changes the address, and when that answer does not come
+  // the tap does nothing (seen in the browser tests, 21 Dec 2026). The list is already here, and a drawn list
+  // takes nothing the server reads from the address, so the address changes in the browser instead, as the
+  // graph's does (findings/stack.ts). The link's own tap handler still runs, so the menu closes.
+  useEffect(() => {
+    if (!opened) return;
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+      const to = new URL(link.href, window.location.href);
+      // Only this page, with no name and no place on it: any other link is the router's.
+      if (to.origin !== window.location.origin || to.pathname !== window.location.pathname || to.searchParams.has(NAME) || to.hash) return;
+      event.preventDefault();
+      window.history.pushState(null, '', to);
+      setOpened(null);
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [opened]);
   const { held, saved } = useOwnNames(solo, portfolioSymbols, watchlistSymbols);
   // The sizes ticked at setup, kept on this device. Someone who ticked penny sees shares under US$5 first.
   const [chosenSizes, setChosenSizes] = useState<CapTier[]>([]);
