@@ -24,3 +24,13 @@ export function parseStack(raw: string | null | undefined): DrawerStackItem[] {
     })
     .filter((x): x is DrawerStackItem => Boolean(x));
 }
+
+/**
+ * Puts what is open in the address without asking the server for the page again: no page reads `inv` there.
+ * A router move to the page it is already on waits for that second copy before the address changes, and in
+ * the browser tests it sometimes never came, so the tap did nothing (21 Dec 2026). Next follows pushState,
+ * so useSearchParams and the phone's Back work as they do for a router move.
+ */
+export function openInAddress(pathname: string, stack: DrawerStackItem[]): void {
+  window.history.pushState(null, '', stack.length ? `${pathname}?inv=${encodeURIComponent(encodeStack(stack))}` : pathname);
+}

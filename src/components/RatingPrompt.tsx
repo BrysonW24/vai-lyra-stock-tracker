@@ -9,8 +9,9 @@ import { ctaGradientClass } from '@/lib/ui';
  * Shows once a user has had the app for ~2 weeks (the window where there is enough lived experience
  * to answer honestly), never on day one. State lives in localStorage so it is per-device and needs no
  * table: first_seen is stamped on first mount, "Maybe later" snoozes a week, a submitted rating (or
- * dismiss) retires it for good. The rating is sent through the existing /api/feedback intake (lands as
- * a GitHub issue), so there is no new backend. Preview any time with ?rate=now in the URL.
+ * dismiss) retires it for good. The rating is sent through the existing /api/feedback intake, so there
+ * is no new backend. This card never says "public", so it never asks for a GitHub issue: a rating goes
+ * to the private channel or the log. Preview any time with ?rate=now in the URL.
  */
 
 const KEY_FIRST_SEEN = 'lyra_first_seen';
