@@ -26,17 +26,19 @@ export function savedCurrencyOf(saved: SavedSetup): SavedAnswer<string> {
 }
 
 /**
- * The run with its Money answer on the right currency. One the reader chose stays, and so does the one
+ * The run with its Money answer on the right currency. One the reader picked stays, and so does the one
  * beside an amount they typed; otherwise it is the saved currency, or none when that could not be read.
  * With no currency saved the run is left as it is, and the form's own AUD stands.
  *
- * `openedCurrency` is how a choice is told from the currency Money opened on, on a later visit too. A
- * run saved before it was kept can hold an AUD the form filled in by itself, which is not a choice.
+ * `openedCurrency` says Money really opened on what was saved, and on which currency, so a pick is told
+ * from it on a later visit too. Without it (Money never opened, or a run left before this was kept) an
+ * AUD can be the form's own, so it never stands in for a saved currency; any other code was picked.
  */
 export function openMoneyOn(run: OnboardingState, saved: SavedAnswer<string>): OnboardingState {
   if (saved.state === 'none') return run;
   const carried = run.capital?.baseCurrency;
-  const chosen = Boolean(carried) && (hasNewAmount(run.capital) || carried !== (run.openedCurrency ?? 'AUD'));
+  const opened = run.openedCurrency !== undefined;
+  const chosen = Boolean(carried) && (carried !== (opened ? run.openedCurrency : 'AUD') || (opened && hasNewAmount(run.capital)));
   const opensOn = saved.state === 'saved' ? saved.value : undefined;
   return { ...run, openedCurrency: opensOn ?? '', capital: { ...run.capital, baseCurrency: chosen ? carried : opensOn } };
 }

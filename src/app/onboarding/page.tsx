@@ -1028,7 +1028,7 @@ export default function OnboardingPage() {
         profile: profileNow,
         // Money as the profile above: this run's answers over the saved answer, so a figure the reader
         // did not touch survives a second run (it used to be replaced by this run's blanks).
-        capital: keepCapital && kept ? kept.capital : kept ? mergeCapital(kept.capital, state.capital) : state.capital,
+        capital: keepCapital && kept ? kept.capital : kept ? mergeCapital(kept.capital, state.capital, savedCurrency.state === 'saved') : state.capital,
         // Still to answer: skipped now, or skipped before and not answered on this run.
         skipped: Array.from(
           new Set([
@@ -1062,7 +1062,7 @@ export default function OnboardingPage() {
                   profile: { ...carried.profile, ...answeredProfile(state.profile) },
                   // As on a device: this run's answered money fields go over the carried answer, so
                   // the figures and currency left alone survive (Money reopens on them; sign-up loads them).
-                  capital: keepCapital ? carried.capital : mergeCapital(carried.capital, state.capital),
+                  capital: keepCapital ? carried.capital : mergeCapital(carried.capital, state.capital, savedCurrency.state === 'saved'),
                   alerts: keepAlerts ? carried.alerts : state.alerts,
                   strategy: strategyAnswered(state.strategy) ? state.strategy : carried.strategy,
                   portfolio: merged(carried.portfolio, state.portfolio),
