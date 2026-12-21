@@ -155,6 +155,12 @@ describe('a second run\'s money answer over the saved one (Lyra-comms, 21 Dec)',
     expect(mergeCapital(SAVED, { baseCurrency: 'USD', cashAvailable: 1 })?.baseCurrency).toBe('USD');
   });
 
+  it('a currency settled against the saved one is the one on screen, so an AUD in it does replace NZD', () => {
+    expect(mergeCapital(SAVED, { baseCurrency: 'AUD', cashAvailable: 5000 }, true)).toEqual({ ...SAVED, baseCurrency: 'AUD', cashAvailable: 5000 });
+    expect(mergeCapital(SAVED, { baseCurrency: 'NZD', cashAvailable: 5000 }, true)?.baseCurrency).toBe('NZD');
+    expect(mergeCapital(SAVED, { cashAvailable: 5000 }, true)?.baseCurrency).toBe('NZD');
+  });
+
   it('with nothing saved, this run\'s answer is taken as it is', () => {
     expect(mergeCapital(undefined, { baseCurrency: 'AUD', cashAvailable: 5000 })).toEqual({ baseCurrency: 'AUD', cashAvailable: 5000 });
   });

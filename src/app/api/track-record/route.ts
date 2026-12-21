@@ -3,7 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { aggregateTrackRecord, type OutcomeRow, type TrackRecord } from '@/lib/track-record';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
-import { fetchAllRows } from '@/lib/supabase/paging';
+import { SIGNAL_OUTCOMES_MAX_PAGES, fetchAllRows } from '@/lib/supabase/paging';
 import { cacheGet, cacheSet } from '@/lib/cache';
 
 /**
@@ -20,6 +20,8 @@ import { cacheGet, cacheSet } from '@/lib/cache';
  */
 
 export const dynamic = 'force-dynamic';
+// An uncached read of the whole table took 4 seconds at 20,000 rows; 60 leaves room for it to grow.
+export const maxDuration = 60;
 
 // Every signal list reads this on load and the record only moves when outcomes are labelled, so a
 // few minutes of the same answer beats reading the whole table each time.
@@ -71,6 +73,7 @@ export async function GET(request: NextRequest) {
         .order('signal_candle_time', { ascending: false })
         .order('id', { ascending: true })
         .range(from, to),
+      { maxPages: SIGNAL_OUTCOMES_MAX_PAGES },
     );
 
     // Part of the history is not the history: never publish a partial aggregate as the record.

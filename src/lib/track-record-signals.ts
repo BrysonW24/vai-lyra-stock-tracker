@@ -11,7 +11,6 @@
  *   resolved yet is "not yet", never a zero.
  */
 import { exchangeOf } from '@/lib/market-calendar';
-import { localDayIso } from '@/lib/local-day';
 import { HORIZONS, WIN_THRESHOLD_PCT, type Horizon } from '@/lib/track-record';
 
 export interface SignalOutcomeDbRow {
@@ -60,6 +59,11 @@ const RETURN_FIELD: Record<Horizon, 'return_1d' | 'return_5d' | 'return_20d' | '
 };
 
 const zoneOf = (symbol: string) => (exchangeOf(symbol) === 'ASX' ? 'Australia/Sydney' : 'America/New_York');
+// One formatter per zone: building one for each of tens of thousands of rows is what makes a rebuild slow.
+const DAY_IN = {
+  'Australia/Sydney': new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }),
+  'America/New_York': new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }),
+} as const;
 const placeOf = (symbol: string) => (exchangeOf(symbol) === 'ASX' ? 'Sydney' : 'New York');
 
 /** The signal's instant in its exchange's zone, in words. */
@@ -79,7 +83,7 @@ export function firstPerNameDay(rows: readonly SignalOutcomeDbRow[]): SignalOutc
   for (const row of rows) {
     const at = new Date(row.signal_candle_time);
     if (!Number.isFinite(at.getTime())) continue;
-    const key = `${row.symbol}|${row.signal_status}|${localDayIso(at, zoneOf(row.symbol))}`;
+    const key = `${row.symbol}|${row.signal_status}|${DAY_IN[zoneOf(row.symbol)].format(at)}`;
     const kept = first.get(key);
     if (!kept || row.signal_candle_time < kept.signal_candle_time || (row.signal_candle_time === kept.signal_candle_time && row.id < kept.id)) first.set(key, row);
   }

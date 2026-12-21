@@ -328,6 +328,8 @@ export function HowLyraWorks() {
           <p>Each list says when its prices were read: under the list when they share one close, and on each row when they do not.</p>
           <p>On your watchlist, a rule is met when the score reaches your threshold and, if you set a price level, the price is at or under it.</p>
           <p>On an account, alerts go out at {STRONG_SCORE} or more.</p>
+          <p>Your plan level on a holding is the price where you would look at it again.</p>
+          <p>With a range, Lyra says whether the price is above it, below it or inside it.</p>
           <p>Gain is on what you paid, as if sold today, before tax.</p>
           <p>Prices only, no dividends.</p>
           <p>
