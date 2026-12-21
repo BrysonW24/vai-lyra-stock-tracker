@@ -522,7 +522,8 @@ on Monday to Friday (midday) and at 6:00pm (evening) Sydney, within the first 15
         |   a section with nothing to say is left out; what does not fit is behind the Full read button
         |   every section's first line comes before the folded list of the other exchanges
         |   when the world board could not be read, the first line says which parts are missing
-        |   a move in the reader's own names says which day it is from
+        |   a move says which day it is from, unless the heading above it already gave that day
+        |   a market the board's copy calls open counts as shut once its closing bell has rung
         v
   one notification_events row (the claim, keys shown) -> one Telegram message -> one delivery row
 ```

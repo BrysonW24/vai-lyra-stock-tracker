@@ -14,12 +14,13 @@ import { escapeHtml as esc, visibleText } from '@/lib/notifications/telegram-tem
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { nextAbsRelease, nextRbaDecision } from '@/lib/economy/release-dates';
 import { isTradingDayOn } from '@/lib/market-calendar';
-import type { WorldSnapshot } from '@/lib/world/compute';
+import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel } from '@/lib/world/text';
 import { addDays, articles, companyReports, day, dollars, finite, hour, https, inPast, link, nameDays, ordinal, signed, themeOf, valid, type Edition, type Inputs, type NameDay, type Window } from './briefing-edition';
 import { pulse, pulseSentence, type Pulse } from './pulse';
 import { usSession, type CapMove, type ThemeRank } from './pulse-inputs';
+import contract from '../../../contracts/world/instruments.json';
 
 /** The most a reader sees in each read. Telegram allows 4,096; these are about what a person reads. */
 export const READ_CHARS: Record<Edition, number> = { morning: 1_500, noon: 600, evening: 700 };
@@ -40,6 +41,27 @@ export function visibleLength(html: string): number {
 const weekday = (session: string) => new Date(`${session}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
 /** "Friday" for a session in the last six days, else its date: a bare weekday a week old would be read as this week's. */
 const dayOf = (session: string, ms: number) => (ms - Date.parse(`${session}T12:00:00Z`) <= 6 * day ? weekday(session) : sessionLabel(session));
+/** When a move is from. Nothing when the line above already gave that day, and "so far" only while its market is open. */
+const moveDay = (session: string, ms: number, date: string, trading: boolean, said: string | null) =>
+  trading ? (session === date ? ' so far today' : ` so far on ${esc(dayOf(session, ms))}`) : session === said ? '' : ` on ${esc(dayOf(session, ms))}`;
+
+const BELLS = contract.markets as Record<string, { timezone: string; close: string }>;
+const EXCHANGE = new Map(WORLD_INSTRUMENTS.map((i) => [i.symbol, i.exchange]));
+/**
+ * The closing bell of the move's exchange has rung on its session day. The board's copy can be ten
+ * minutes old and a market can shut in that time, so a move the copy calls open is checked against the clock.
+ */
+function bellRung(move: Pick<InstrumentMove, 'symbol' | 'session'>, ms: number): boolean {
+  const market = BELLS[EXCHANGE.get(move.symbol) ?? ''];
+  if (!market) return false;
+  const part = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone: market.timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(ms))
+      .map((p) => [p.type, p.value]),
+  );
+  const local = `${part.year}-${part.month}-${part.day}`;
+  return local > move.session || (local === move.session && `${part.hour}:${part.minute}` >= market.close);
+}
 /** Whole words of a long headline, marked as cut. */
 const shorten = (text: string) => (text.length <= HEADLINE_CHARS ? text : `${text.slice(0, HEADLINE_CHARS - 3).replace(/\s+\S*$/, '').replace(/[\s,;:-]+$/, '')}...`);
 
@@ -178,7 +200,8 @@ function capLines(c: Context, moves: CapMove[] | null | undefined): Line[] {
     const text = news
       ? inTheNews(`${url ? link(url.href, shorten(news.text)) : esc(shorten(news.text))} (${esc(news.source.slice(0, 48))})`)
       : own!.keys.length || m.newsRead !== false ? own!.html : ': news could not be read';
-    const when = c.pulse?.session && m.session !== c.pulse.session ? ` on ${weekday(m.session)}` : '';
+    // The pulse's heading gives the day of its figures. A move from another day says its own, and so does every move when there is no pulse.
+    const when = moveDay(m.session, c.ms, c.date, false, c.pulse?.session ?? null);
     const lead = `• ${c.ticker(m.symbol, m.name)} ${signed(m.changePct)}${when}`;
     return c.input.previous.has(key) ? [] : [{ html: `${lead}${text}`, keys: [key, ...told], symbol: m.symbol, lead }];
   });
@@ -245,8 +268,8 @@ function yourLines(c: Context): Line[] {
     const change = scanned ?? listed?.change1d ?? null;
     if (change !== null && Math.abs(change) >= 3) {
       // A move carries its day: the last close is shown again on a weekend morning, and must not read as today's.
-      const on = scanned !== null ? c.session : listed?.trading ? null : (listed?.session ?? null);
-      const when = on === null ? (listed?.trading ? ' so far today' : '') : on === said ? '' : ` on ${esc(dayOf(on, c.ms))}`;
+      const on = scanned !== null ? c.session : (listed?.session ?? null);
+      const when = on === null ? '' : moveDay(on, c.ms, c.date, scanned === null && Boolean(listed?.trading), said);
       const news = onFile(c, symbol);
       const lead = `• ${c.ticker(symbol)} ${signed(change)}${when}`;
       items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`${lead}${news.html}`, ...news.keys), symbol, lead } });
@@ -353,7 +376,8 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
   const muted = new Set(raw.mutedSymbols ?? []);
   const topics = new Set((raw.mutedThemes ?? []).map((t) => t.toLowerCase()));
   const allowed = (symbol: string) => !muted.has(symbol) && !themeOf(symbol).some((id) => topics.has(id));
-  const world = raw.world ? { ...raw.world, moves: raw.world.moves.filter((m) => allowed(m.symbol)) } : null;
+  // A market the board's copy calls open has shut once its bell has rung: its figures are then that day's.
+  const world = raw.world ? { ...raw.world, moves: raw.world.moves.filter((m) => allowed(m.symbol)).map((m) => (m.trading && bellRung(m, ms) ? { ...m, trading: false } : m)) } : null;
   const input: Inputs = {
     ...raw,
     world,
