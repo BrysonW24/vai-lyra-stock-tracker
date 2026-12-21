@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { clientIp } from '@/lib/api/ai-guard';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { computeSessionFacts, currentSession } from '@/lib/updates/facts';
+import { refreshedFacts } from '@/lib/updates/refresh';
 import { SESSION_RE, StoreUnavailableError, loadFacts, loadRead, saveFacts, tryLock, updatesAvailable } from '@/lib/updates/store';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,8 @@ export const maxDuration = 60;
  * what makes the facts STABLE. A published read quotes their hash, and the app only accepts a read
  * written from the facts it served.
  *
- * `published` tells the writer whether this session already has its read.
+ * `published` tells the writer whether this session already has its read. `refresh` asks it to write that
+ * read again, once, from the rows sent with it: the final day's volume was revised (src/lib/updates/refresh.ts).
  *
  * `?session=YYYY-MM-DD` asks for an EARLIER session the app already served, so a writer that missed
  * one (a failed run, a held deployment) can catch it up. It answers from the stored facts only and
@@ -64,7 +66,9 @@ export async function GET(request: NextRequest) {
       if (facts === computed.facts) await saveFacts(facts);
     }
     const published = (await loadRead(facts.session)) !== null;
-    return NextResponse.json({ ok: true, published, ...facts });
+    // A recompute that fails leaves the facts as served.
+    const final = published ? await refreshedFacts(facts).catch(() => null) : null;
+    return NextResponse.json({ ok: true, published, ...(final ?? facts), ...(final ? { refresh: true } : {}) });
   } catch (error) {
     if (error instanceof StoreUnavailableError) return NextResponse.json({ ok: false, reason: 'not_configured' }, { status: 503 });
     return NextResponse.json({ ok: false, reason: 'error' }, { status: 500 });

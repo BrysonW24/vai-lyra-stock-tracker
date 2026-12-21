@@ -4,9 +4,9 @@ import type { Entity, Finding, Relationship } from '../types';
 
 /**
  * Behavioral pin for the deterministic investigation-graph builder (2026-07-27 audit V10 P2: graph.ts
- * owned dedup/degree/deterministic layout unpinned). Invariants: entities dedup by id, directed edges
+ * owned dedup and degree unpinned; the layout is pinned in map-layout.test.ts). Invariants: entities dedup by id, directed edges
  * dedup by from|to|type (merging evidence, keeping the strongest confidence), edges to a missing
- * entity are dropped, degree counts incident edges, and layout is byte-for-byte reproducible.
+ * entity are dropped, and degree counts incident edges.
  */
 function mkFinding(id: string, entities: Entity[], relationships: Relationship[] = []): Finding {
   return {
@@ -69,15 +69,6 @@ describe('buildInvestigationGraph', () => {
     const theme = g.nodes.find((n) => n.id === 'theme:ai')!;
     expect(nvda.degree).toBe(1);
     expect(theme.degree).toBe(1);
-  });
-
-  it('produces a byte-for-byte reproducible layout for the same input', () => {
-    const findings = [mkFinding('a', [NVDA, THEME]), mkFinding('b', [{ id: 'AMD', type: 'company', name: 'AMD' }, THEME])];
-    const a = buildInvestigationGraph(findings);
-    const b = buildInvestigationGraph(findings);
-    expect(a.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, tier: n.tier }))).toEqual(
-      b.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, tier: n.tier })),
-    );
   });
 
   it('merges every entity + unique evidence into the synthetic merged finding', () => {
