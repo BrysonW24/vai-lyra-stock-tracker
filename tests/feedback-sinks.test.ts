@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { coerceFeedbackType, deliverFeedback } from '@/lib/feedback';
+import { gitHubIssueBody } from '@/lib/feedback/issue';
 
 const ENV_KEYS = [
   'GITHUB_FEEDBACK_TOKEN',
@@ -9,7 +10,7 @@ const ENV_KEYS = [
   'SLACK_FEEDBACK_CHANNEL',
 ] as const;
 
-const item = { type: 'bug' as const, message: 'The radar chart is blank on Safari', email: 'a@b.co' };
+const item = { type: 'bug' as const, message: 'The radar chart is blank on Safari', email: 'a@b.co', agreedPublic: true };
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -39,7 +40,7 @@ describe('coerceFeedbackType', () => {
 describe('deliverFeedback', () => {
   it('log-only when no sink is configured - never throws, never fetches', async () => {
     const result = await deliverFeedback(item);
-    expect(result).toEqual({ filed: false, url: null });
+    expect(result).toEqual({ filed: false, issue: null, unsure: false });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -47,16 +48,16 @@ describe('deliverFeedback', () => {
     process.env.GITHUB_FEEDBACK_TOKEN = 't';
     process.env.GITHUB_FEEDBACK_REPO = 'owner/repo';
     fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ html_url: 'https://github.com/owner/repo/issues/1' }), { status: 201 })
+      new Response(JSON.stringify({ number: 1, html_url: 'https://github.com/owner/repo/issues/1' }), { status: 201 })
     );
 
     const result = await deliverFeedback(item);
-    expect(result).toEqual({ filed: true, url: 'https://github.com/owner/repo/issues/1' });
+    expect(result).toEqual({ filed: true, issue: { number: 1, url: 'https://github.com/owner/repo/issues/1' }, unsure: false });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://api.github.com/repos/owner/repo/issues');
     const body = JSON.parse((init as RequestInit).body as string);
-    expect(body.labels).toEqual(['bug']);
+    expect(body.labels).toEqual(['bug', 'beta']);
     expect(body.title).toContain('Bug');
   });
 
@@ -66,7 +67,7 @@ describe('deliverFeedback', () => {
     process.env.SLACK_FEEDBACK_WEBHOOK_URL = 'https://hooks.slack.com/services/x/y/z';
     fetchMock
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ html_url: 'https://github.com/owner/repo/issues/2' }), { status: 201 })
+        new Response(JSON.stringify({ number: 2, html_url: 'https://github.com/owner/repo/issues/2' }), { status: 201 })
       )
       .mockResolvedValueOnce(new Response('ok', { status: 200 }));
 
@@ -90,7 +91,7 @@ describe('deliverFeedback', () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
 
     const result = await deliverFeedback(item);
-    expect(result).toEqual({ filed: true, url: null });
+    expect(result).toEqual({ filed: true, issue: null, unsure: false });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://slack.com/api/chat.postMessage');
     const body = JSON.parse((init as RequestInit).body as string);
@@ -107,7 +108,7 @@ describe('deliverFeedback', () => {
       .mockResolvedValueOnce(new Response('ok', { status: 200 }));
 
     const result = await deliverFeedback(item);
-    expect(result).toEqual({ filed: true, url: null });
+    expect(result).toEqual({ filed: true, issue: null, unsure: false });
   });
 
   it('reports filed=false when every configured sink errors', async () => {
@@ -115,6 +116,37 @@ describe('deliverFeedback', () => {
     fetchMock.mockRejectedValueOnce(new Error('network down'));
 
     const result = await deliverFeedback(item);
-    expect(result).toEqual({ filed: false, url: null });
+    expect(result).toEqual({ filed: false, issue: null, unsure: false });
+  });
+
+  describe('when GitHub gives no answer', () => {
+    beforeEach(() => {
+      process.env.GITHUB_FEEDBACK_TOKEN = 't';
+      process.env.GITHUB_FEEDBACK_REPO = 'owner/repo';
+    });
+    const list = (rows: object[]) => new Response(JSON.stringify(rows), { status: 200 });
+    const same = () => ({ number: 9, html_url: 'https://github.com/owner/repo/issues/9', ...gitHubIssueBody(item.type, item.message) });
+
+    it('looks, and finds the issue it had opened', async () => {
+      fetchMock.mockRejectedValueOnce(new Error('timed out')).mockResolvedValueOnce(list([{ ...same(), created_at: new Date().toISOString() }]));
+      expect(await deliverFeedback(item)).toEqual({ filed: true, issue: { number: 9, url: 'https://github.com/owner/repo/issues/9' }, unsure: false });
+      expect(fetchMock.mock.calls.filter(([, init]) => (init as RequestInit).method === 'POST')).toHaveLength(1);
+    });
+
+    it('does not take an old issue with the same words for it', async () => {
+      fetchMock.mockRejectedValueOnce(new Error('timed out')).mockResolvedValueOnce(list([{ ...same(), created_at: '2026-01-01T00:00:00Z' }]));
+      expect(await deliverFeedback(item)).toEqual({ filed: false, issue: null, unsure: false });
+    });
+
+    it('says it cannot tell when it cannot look either', async () => {
+      fetchMock.mockRejectedValue(new Error('network down'));
+      expect(await deliverFeedback(item)).toEqual({ filed: false, issue: null, unsure: true });
+    });
+
+    it('does not look after a plain refusal: nothing was opened', async () => {
+      fetchMock.mockResolvedValueOnce(new Response('Bad credentials', { status: 401 }));
+      expect(await deliverFeedback(item)).toEqual({ filed: false, issue: null, unsure: false });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
   });
 });
