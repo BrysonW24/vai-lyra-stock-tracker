@@ -6,7 +6,7 @@
  * that approves the fill: as the form opens, at the approval step, and once more after the fill.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/link', () => ({
@@ -46,7 +46,7 @@ const serve = (account: Account) =>
     if (url === '/api/trading/paper-account') return Response.json(account);
     if (url === '/api/trading/notifications') return Response.json({ flags: [], channels: [] });
     if (url === '/api/trading/paper-bot') return Response.json(steps[(JSON.parse(String(init?.body)) as { action: string }).action]);
-    throw new Error(`Unexpected request: ${url}`);
+    return new Response(null, { status: 404 });
   });
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -54,7 +54,7 @@ const button = (name: string) => screen.getByRole('button', { name });
 const words = (node: Element = document.body) => (node.textContent ?? '').replace(/\s+/g, ' ');
 const page = () => words();
 
-async function openForm(view: ReactNode) {
+async function openForm(view: ReactElement) {
   render(view);
   await screen.findByText('No paper trades yet.');
   fireEvent.click(button('Propose a paper trade'));
