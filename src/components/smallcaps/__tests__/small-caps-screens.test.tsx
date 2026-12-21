@@ -22,7 +22,9 @@ import { SupplyChainGraph } from '@/components/supply-chain/SupplyChainGraph';
 import { getDashboardData } from '@/lib/data';
 import { demoDashboardData } from '@/lib/demo-data';
 import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
-import { buildSmallCapDetail, buildSmallCapsView, plainThemeName, type SmallCapRow } from '@/lib/small-caps-view';
+import { buildLifecycleCandidates } from '@/lib/small-cap-lifecycle';
+import { SMART_MONEY } from '@/lib/smart-money';
+import { STAGE_ON_EXAMPLE, buildSmallCapDetail, buildSmallCapsView, plainThemeName, type SmallCapRow } from '@/lib/small-caps-view';
 import { THEME_COMPANIES, getTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
 import type { SignalRow } from '@/types/scanner';
 
@@ -210,10 +212,15 @@ describe('/small-caps/<symbol>', () => {
     expect(screen.getByText('Why it matters')).toBeTruthy();
     expect(screen.getByText(detail.why)).toBeTruthy();
     const evidence = within(screen.getByRole('region', { name: 'Evidence' }));
-    expect(evidence.getByText('Disclosed backing')).toBeTruthy();
-    expect(evidence.getByText('Big tech: Hyperscaler data-centre capex')).toBeTruthy();
+    // The research names no backer for Powell: its one backer is an example row, so it is not "disclosed".
+    expect(evidence.getByText('Disclosed backing').closest('li')!.textContent).toBe('Disclosed backingNone on record');
+    expect(evidence.queryByText(/Hyperscaler/)).toBeNull();
     expect(evidence.getByText('Stage')).toBeTruthy();
     expect(evidence.getByText(/step \d+ of \d+$/)).toBeTruthy();
+    const example = screen.getByRole('region', { name: /^Backing/ });
+    expect(example.querySelector('[data-mark="example"]')).toBeTruthy();
+    expect(within(example).getByText('Hyperscaler data-centre capex')).toBeTruthy();
+    expect(within(example).getByText('Not checked against a source.')).toBeTruthy();
 
     expect(screen.getByRole('link', { name: 'See its value chain' }).getAttribute('href')).toBe('/supply-chain?theme=agi-infrastructure');
     const open = screen.getByRole('link', { name: 'Open POWL' });
@@ -221,6 +228,54 @@ describe('/small-caps/<symbol>', () => {
     const gradients = document.querySelectorAll('[class*="lyra-brand-gradient"]');
     expect(gradients).toHaveLength(1);
     expect(gradients[0]).toBe(open);
+  });
+
+  it('never lists an example backer as disclosed backing, on any small company', () => {
+    const candidates = buildLifecycleCandidates({});
+    const withExample = candidates.filter((candidate) => candidate.backing.sources.some((source) => source.example));
+    expect(withExample.length).toBeGreaterThan(0);
+    for (const candidate of candidates) {
+      const detail = buildSmallCapDetail(candidate.symbol, [])!;
+      const fromExamples = candidate.backing.sources.filter((source) => source.example);
+      const disclosed = candidate.backing.sources.filter((source) => !source.example);
+      // Every example backer is in the Example card, and its name is nowhere in the evidence.
+      expect(detail.examples.map((line) => line.name), candidate.symbol).toEqual(fromExamples.map((source) => source.name));
+      const evidenceWords = detail.evidence.map((line) => `${line.name} ${line.second ?? ''}`).join(' | ');
+      for (const source of fromExamples) {
+        if (!disclosed.some((real) => real.name === source.name)) expect(evidenceWords, `${candidate.symbol}: ${source.name}`).not.toContain(source.name);
+      }
+      // What the research does name is still there.
+      const backing = detail.evidence.find((line) => line.name === 'Disclosed backing')!.second!;
+      for (const source of disclosed) expect(backing, `${candidate.symbol}: ${source.name}`).toContain(source.name);
+      if (disclosed.length === 0) expect(backing, candidate.symbol).toBe('None on record');
+    }
+  });
+
+  it('marks every row of the example smart-money file, so none can pass as research', () => {
+    for (const item of SMART_MONEY) {
+      const candidate = buildLifecycleCandidates({}).find((entry) => entry.symbol === item.ticker.toUpperCase());
+      if (!candidate) continue;
+      const source = candidate.backing.sources.find((entry) => entry.name === item.backerName && entry.detail === item.catalyst);
+      if (source) expect(source.example, item.ticker).toBe(true);
+    }
+  });
+
+  it('says so under a stage that only an example backer supports, and nowhere else', () => {
+    const candidates = buildLifecycleCandidates({});
+    const real = (candidate: (typeof candidates)[number]) => candidate.backing.sources.some((source) => !source.example && (source.kind === 'government' || source.kind === 'big-tech'));
+    const onExample = candidates.filter((candidate) => candidate.stage === 'funded' && !real(candidate));
+    expect(onExample.length).toBeGreaterThan(0);
+    for (const candidate of candidates) {
+      const stage = buildSmallCapDetail(candidate.symbol, [])!.evidence.find((line) => line.name === 'Stage')!;
+      expect(stage.second, candidate.symbol).toBe(onExample.includes(candidate) ? STAGE_ON_EXAMPLE : undefined);
+    }
+  });
+
+  it('draws no Example card for a name the example rows do not touch', () => {
+    const plain = buildLifecycleCandidates({}).find((candidate) => !candidate.backing.sources.some((source) => source.example))!;
+    render(<SmallCapName detail={buildSmallCapDetail(plain.symbol, [])!} />);
+    expect(screen.queryByRole('region', { name: /^Backing/ })).toBeNull();
+    expect(document.querySelector('[data-mark="example"]')).toBeNull();
   });
 
   it('is a page only for a small company in the research', async () => {
