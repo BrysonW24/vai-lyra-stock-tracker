@@ -23,6 +23,66 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.690.0',
+    date: '2026-12-21',
+    title: 'See exactly what your feedback posts, and get its link',
+    highlights: [
+      'Where Lyra sends feedback to GitHub, the feedback box now shows you the exact post and says it is public before anything is sent.',
+      'After posting you get your issue number and a link that opens it.',
+      'If GitHub does not take it, Lyra says so and keeps your words so you can post them again.',
+      'Only your words are posted: no email, account, holdings, watchlist or device.',
+      'The two-week star rating is never posted publicly.',
+    ],
+  },
+  {
+    version: '0.689.1',
+    date: '2026-12-21',
+    title: 'A daily limit on public feedback posts',
+    highlights: [
+      'Lyra posts at most 60 pieces of feedback to GitHub a day, from everyone together, so no one can flood the page.',
+      'At the limit your words stay in the box and Lyra says to try again tomorrow.',
+    ],
+  },
+  {
+    version: '0.689.0',
+    date: '2026-12-21',
+    title: 'A name on Today\'s scan opens on its own page',
+    highlights: [
+      'Tap a name on Today\'s scan to see why it scored: five parts, each with its reading and a bar.',
+      'How setups like it did before is one line, with how it is counted under it.',
+      'Back returns to the list as you left it, also after a look at the name\'s own page.',
+      'A name too new for a 200-day average or a 60-day low says that reading was not measured, never above or near.',
+      'The foot says which close the score is from and when prices were read.',
+    ],
+  },
+  {
+    version: '0.688.0',
+    date: '2026-12-21',
+    title: 'An opened SPAC unit says what it is',
+    highlights: [
+      'An opened IPO listing that is a SPAC unit now says it is a blank-check shell, as its row in the list does.',
+    ],
+  },
+  {
+    version: '0.687.0',
+    date: '2026-12-21',
+    title: 'Prices say when and where they are from in more places',
+    highlights: [
+      'Practice trading\'s order preview now says when its price is from, such as Friday\'s close.',
+      'A price for a name listed in London, Toronto or another market is read on that market\'s own clock, not New York\'s.',
+      'Practice trading\'s comparison lines against the NASDAQ and the ASX 200 can no longer show a reading that is days old.',
+    ],
+  },
+  {
+    version: '0.686.2',
+    date: '2026-12-21',
+    title: 'Follow a stock from the scan to its chart',
+    highlights: [
+      'The phone guide shows how to find Today’s scan in Explore, tap a score to see its five parts and open a company chart.',
+      'Ten screenshots from Solo and Lyra show the screens you can try without signing in.',
+    ],
+  },
+  {
     version: '0.686.1',
     date: '2026-12-21',
     title: 'Groundwork: trimming old signal notes',

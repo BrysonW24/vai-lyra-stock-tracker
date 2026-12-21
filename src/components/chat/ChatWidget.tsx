@@ -16,7 +16,7 @@ import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/lo
 import { addLocalTradeLog, undoLocalTradeLog, LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
 import { markLocalChangeUndone, noteLocalChange } from '@/lib/local-changes';
 import { tradeCurrency } from '@/lib/symbols';
-import { NOT_COVERED } from '@/lib/request-quote';
+import { listingProblem, NOT_COVERED } from '@/lib/request-quote';
 import { panelClass } from '@/lib/ui';
 import { Sentences } from '@/components/Sentences';
 import { AnswerCard, LineChart, NextSteps, type NextStep } from '@/components/ScreenKitCards';
@@ -502,8 +502,11 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
         goStep?: CodeNext['goStep'];
       };
       if (data.ok && data.text) {
+        // A watchlist kept on this device is often not sent, so the server cannot see the name is on it.
+        // Adding it again would replace its row, and the price level with it: say so, and offer no card.
+        const watched = soloMode && data.action?.type === 'add_watchlist' && loadLocalWatchlist().some((item) => item.symbol === data.action?.symbol) ? data.action.symbol : null;
         const action =
-          data.action && (data.action.type === 'add_watchlist' || data.action.type === 'add_portfolio' || data.action.type === 'log_trade')
+          !watched && data.action && (data.action.type === 'add_watchlist' || data.action.type === 'add_portfolio' || data.action.type === 'log_trade')
             ? data.action
             : undefined;
         // A trade the reader stated arrives with their figures already in the card's boxes; an edit there wins.
@@ -514,7 +517,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
           ...m,
           {
             role: 'assistant',
-            content: data.text as string,
+            content: watched ? `${watched} is already on your watchlist.` : (data.text as string),
             commandGuide: data.guide === 'telegram',
             rows: Array.isArray(data.rows) ? data.rows.slice(0, 3) : undefined,
             note: Array.isArray(data.note) ? data.note : undefined,
@@ -599,7 +602,11 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
         // point at accounts that do not exist. Save to the browser-local twins instead; the
         // local- undo ids route undoAction to the same stores.
         if (type === 'add_watchlist') {
-          outcome = addLocalWatchItem({ symbol })
+          // The device list checks only how a ticker is spelt, so a made-up name is stopped here, as the Watchlist's own form does.
+          const refused = await listingProblem(symbol);
+          outcome = refused
+            ? { actionStatus: 'failed', actionError: refused }
+            : addLocalWatchItem({ symbol })
             ? { actionStatus: 'done', undoId: `${LOCAL_TRADE_ID_PREFIX}${symbol}` }
             : { actionStatus: 'failed' };
           if (outcome.actionStatus === 'done') noteLocalChange({ kind: type, symbol });

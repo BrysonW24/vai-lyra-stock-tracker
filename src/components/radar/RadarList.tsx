@@ -1,9 +1,10 @@
 'use client';
 
 import { WhyItScored, type StatusRecord } from '@/components/radar/WhyItScored';
+import { scannedWords } from '@/components/radar/words';
 import type { TrackRecordGroup } from '@/lib/track-record';
-import { useRouter } from 'next/navigation';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CircleAlert, FlaskConical, RotateCw, Search, SlidersHorizontal } from 'lucide-react';
 import { Action, GroupLabel, HeadlineFigure, ICON, ListCard, Notice, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { ChoiceList, Chips, PageHeader, Sheet, SwitchRow } from '@/components/ScreenKitForms';
@@ -23,13 +24,13 @@ import type { CapTier } from '@/lib/preferences/profile';
 import { useCompanyTiers } from '@/lib/use-company-tiers';
 import type { SignalRow } from '@/types/scanner';
 import { byChangeDesc, byScoreDesc, isKnown, NO_SCORE_YET } from '@/lib/score-words';
-import { scoreBandEdge, scoreBandOf, type BandEdges, type ScoreBand } from '@/lib/score-bands';
+import { parseScoreBand, scoreBandEdge, scoreBandOf, type BandEdges, type ScoreBand } from '@/lib/score-bands';
 
 /**
  * Today's scan (/radar), drawn to its render (mockups/explore-radar.html): every scanned name by score,
  * the render's five chips, the indicator filters and the sort in one sheet, and the top rows first. A
- * row opens why it scored; its ticker opens the ticker page. The engine decides every score and status;
- * this list only filters and orders them.
+ * row opens why it scored as its own view, and Open there goes to the ticker page. The engine decides
+ * every score and status; this list only filters and orders them.
  */
 
 type Show = 'all' | 'strong' | 'forming' | 'your_list' | 'portfolio';
@@ -71,7 +72,8 @@ const SORT_MINE: { value: Sort; label: string } = { value: 'mine', label: 'My si
 /**
  * The engine's own bands: an RSI inside the 35-50 reset band (both ends count, as signal_engine.py
  * scores it), the MACD histogram up since the last scan, within 10% of the 60-period low, and a
- * score up 8 or more (8 counts).
+ * score up 8 or more (8 counts). A reading the scan does not have (NaN: a name too new for a 60-bar
+ * low or a 200-bar average) passes no test here, so the name is left out of that choice.
  */
 const KEEPS: Record<Only, (signal: SignalRow) => boolean> = {
   any: () => true,
@@ -86,14 +88,55 @@ const KEEPS: Record<Only, (signal: SignalRow) => boolean> = {
 /** What the first screen shows before Show all. */
 const TOP = 6;
 
-/** "9:05am, 13 Dec" in the given zone. */
-function scannedWords(iso: string, timeZone: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '';
-  const parts = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true, day: 'numeric', month: 'short', timeZone }).formatToParts(at);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((piece) => piece.type === type)?.value ?? '';
-  return `${part('hour')}:${part('minute')}${part('dayPeriod').toLowerCase()}, ${part('day')} ${part('month')}`;
+/** The opened name is in the address (/radar?name=NVDA), so a link to the list itself, the menu's included, closes it. */
+const NAME = 'name';
+const nameInAddress = (): string | null => new URLSearchParams(window.location.search).get(NAME);
+
+/** True for a history entry this page pushed when a row was opened: Back from it lands on the list. */
+function pushedHere(state: unknown): boolean {
+  return typeof (state as { radarName?: unknown } | null)?.radarName === 'string';
 }
+
+/** The list's choices as they stood when a name was opened. They are kept on that name's history entry. */
+interface Choices {
+  show: Show;
+  only: Only;
+  prime: boolean;
+  setupsFromHome: boolean;
+  sort: Sort;
+  band: ScoreBand | null;
+  all: boolean;
+}
+
+/** The choices a history entry carries, or null when it carries none that this list offers. */
+function choicesIn(state: unknown): Choices | null {
+  const kept = (state as { radarList?: Partial<Record<keyof Choices, unknown>> | null } | null)?.radarList;
+  if (!kept || typeof kept !== 'object') return null;
+  const show = SHOW.find((choice) => choice.value === kept.show)?.value;
+  const only = ONLY.find((choice) => choice.value === kept.only)?.value;
+  const sort = [...SORT, SORT_MINE].find((choice) => choice.value === kept.sort)?.value;
+  if (!show || !only || !sort) return null;
+  return { show, only, sort, prime: kept.prime === true, setupsFromHome: kept.setupsFromHome === true, band: parseScoreBand(kept.band), all: kept.all === true };
+}
+
+/** Where on the list a name was opened from: its row and how far the page was scrolled. Kept on the name's history entry too. */
+interface Place {
+  row: number;
+  top: number;
+}
+
+function placeIn(state: unknown): Place | null {
+  const kept = (state as { radarFrom?: Partial<Record<keyof Place, unknown>> | null } | null)?.radarFrom;
+  if (!kept || typeof kept !== 'object') return null;
+  const { row, top } = kept;
+  return typeof row === 'number' && Number.isInteger(row) && row >= 0 && typeof top === 'number' && Number.isFinite(top) && top >= 0 ? { row, top } : null;
+}
+
+/** Smallest first. A figure the scan does not have goes after every one it has. */
+const knownFirst = (a: number, b: number) => (isKnown(a) && isKnown(b) ? a - b : isKnown(a) ? -1 : isKnown(b) ? 1 : 0);
+
+/** A test DOM without scrolling skips it. */
+const scrollPage = (top: number) => document.documentElement.scrollTo?.({ top, behavior: 'instant' });
 
 /** The reader's held and saved names: the account's lists, or this device's in Solo. */
 function useOwnNames(solo: boolean, portfolioSymbols: string[], watchlistSymbols: string[]) {
@@ -199,7 +242,7 @@ export function RadarList({
   const [sheetOpen, setSheetOpen] = useState(false);
   // How names with the same status did before: read once, when the first name is opened, never on load.
   const [record, setRecord] = useState<StatusRecord | null>(null);
-  const readRecord = (again = false) => {
+  const readRecord = useCallback((again = false) => {
     // Solo keeps no outcomes, so there is nothing to read; a retry reads again after a failed read.
     if (solo || (record && !(again && record.kind === 'error'))) return;
     setRecord({ kind: 'loading' });
@@ -210,7 +253,109 @@ export function RadarList({
         setRecord({ kind: 'ready', measured: json.provenance === 'measured' && !json.demo, groups: json.groups, to: json.window?.to ?? null });
       })
       .catch(() => setRecord({ kind: 'error' }));
+  }, [record, solo]);
+  // A name opens as a history entry of its own, with the name in the address. Back (the button or the phone's own)
+  // returns to the list as it was, and a link to the list itself, as the menu's is, leaves the name.
+  const params = useSearchParams();
+  const [opened, setOpened] = useState<string | null>(() => params.get(NAME));
+  const from = useRef<Place | null>(null);
+  const view = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The address says which name is open. It moves when a row opens one, on Back, on a reload, and when a link
+    // leads to this page again; every one of those lands here.
+    const read = () => setOpened(nameInAddress());
+    read();
+    // A page restored from the back/forward cache shows what its address names.
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) read();
+    };
+    // Forward to a name opened earlier brings its place on the list with it, for the Back that follows.
+    const onPop = (event: PopStateEvent) => {
+      from.current = placeIn(event.state) ?? from.current;
+      read();
+    };
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('pageshow', onShow);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('pageshow', onShow);
+    };
+  }, [params]);
+  useEffect(() => {
+    if (opened) readRecord();
+  }, [opened, readRecord]);
+  useEffect(() => {
+    if (opened) {
+      scrollPage(0);
+      view.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (!from.current) return;
+    scrollPage(from.current.top);
+    list.current?.querySelectorAll<HTMLButtonElement>('li > button')[from.current.row]?.focus({ preventScroll: true });
+    from.current = null;
+  }, [opened]);
+  // Back from the ticker page draws this list afresh. The entry it lands on still carries the choices the reader
+  // had made and the row they opened, so the next Back returns to the list as they left it. This runs after the
+  // effect above, which would otherwise spend the place before the name is drawn.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    if (!from.current) from.current = placeIn(window.history.state);
+    const kept = choicesIn(window.history.state);
+    if (!kept) return;
+    setShow(kept.show);
+    setOnly(kept.only);
+    setPrime(kept.prime);
+    setSetupsFromHome(kept.setupsFromHome);
+    setSort(kept.sort);
+    setBand(bandEdges ? kept.band : null);
+    setAll(kept.all);
+  }, [bandEdges]);
+  const openName = (symbol: string, row: number) => {
+    const place: Place = { row, top: document.documentElement.scrollTop };
+    from.current = place;
+    const address = new URL(window.location.href);
+    address.searchParams.set(NAME, symbol);
+    const choices: Choices = { show, only, prime, setupsFromHome, sort, band, all };
+    window.history.pushState({ radarName: symbol, radarList: choices, radarFrom: place }, '', address);
+    setOpened(symbol);
   };
+  const backToList = () => {
+    // A name this page opened goes back to the entry it came from.
+    if (pushedHere(window.history.state)) {
+      window.history.back();
+      return;
+    }
+    // A name reached by its address has no such entry, so the list takes this entry's place.
+    const address = new URL(window.location.href);
+    address.searchParams.delete(NAME);
+    window.history.replaceState(null, '', address);
+    setOpened(null);
+  };
+  // A link to this list with a name open, as the menu's Today's scan is, is a move to the page already drawn. The
+  // router asks the server for the page again before it changes the address, and when that answer does not come
+  // the tap does nothing (seen in the browser tests, 21 Dec 2026). The list is already here, and a drawn list
+  // takes nothing the server reads from the address, so the address changes in the browser instead, as the
+  // graph's does (findings/stack.ts). The link's own tap handler still runs, so the menu closes.
+  useEffect(() => {
+    if (!opened) return;
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+      const to = new URL(link.href, window.location.href);
+      // Only this page, with no name and no place on it: any other link is the router's.
+      if (to.origin !== window.location.origin || to.pathname !== window.location.pathname || to.searchParams.has(NAME) || to.hash) return;
+      event.preventDefault();
+      window.history.pushState(null, '', to);
+      setOpened(null);
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [opened]);
   const { held, saved } = useOwnNames(solo, portfolioSymbols, watchlistSymbols);
   // The sizes ticked at setup, kept on this device. Someone who ticked penny sees shares under US$5 first.
   const [chosenSizes, setChosenSizes] = useState<CapTier[]>([]);
@@ -239,7 +384,7 @@ export function RadarList({
       // Biggest rise first; a first scan has no change, so it goes last.
       if (sort === 'change') return byChangeDesc(a, b);
       if (sort === 'ticker') return a.symbol.localeCompare(b.symbol);
-      if (sort === 'low') return a.distanceFromLow - b.distanceFromLow;
+      if (sort === 'low') return knownFirst(a.distanceFromLow, b.distanceFromLow);
       if (sort === 'volume') return b.volumeRatio - a.volumeRatio;
       if (sort === 'size') return (tiers.get(b.symbol)?.marketCapUsdM ?? -1) - (tiers.get(a.symbol)?.marketCapUsdM ?? -1) || byScoreDesc(a, b);
       return byScoreDesc(a, b);
@@ -263,6 +408,23 @@ export function RadarList({
   }
 
   const examples = signals.length > 0 && signals.every((signal) => signal.sample);
+  const openedSignal = opened ? signals.find((signal) => signal.symbol === opened) : undefined;
+  if (openedSignal) {
+    return (
+      <div ref={view} tabIndex={-1} role="group" aria-label={`Why ${openedSignal.symbol} ${isKnown(openedSignal.score) ? `scored ${Math.round(openedSignal.score)}` : `has ${NO_SCORE_YET}`}`} className="mx-auto max-w-3xl space-y-3 pb-28 outline-none xl:pb-6">
+        <WhyItScored
+          signal={openedSignal}
+          group={groups[openedSignal.symbol]}
+          record={record}
+          solo={solo}
+          example={examples || openedSignal.sample === true}
+          zone={zone}
+          onRetry={() => readRecord(true)}
+          onBack={backToList}
+        />
+      </div>
+    );
+  }
   const strong = signals.filter((signal) => signal.status === 'strong_setup').length;
   const forming = signals.filter((signal) => signal.status === 'watchlist_setup').length;
   const visible = all ? rows : rows.slice(0, TOP);
@@ -318,20 +480,15 @@ export function RadarList({
             </>
           ) : (
             <>
-              {/* A tap on a row's opener asks for the track record once; nothing is read before. */}
-              <div onClickCapture={(event) => (event.target as HTMLElement).closest('button[aria-expanded]') && readRecord()}>
+              <div ref={list}>
                 <ListCard>
-                  {visible.map((signal) => (
+                  {visible.map((signal, row) => (
                     <TickerRow
                       key={signal.symbol}
                       symbol={signal.symbol}
                       company={groups[signal.symbol] ? `${signal.companyName} · ${groups[signal.symbol]}` : signal.companyName}
                       score={signal.score}
-                      href={`/tickers/${signal.symbol}`}
-                      // Not prefetched: a name from the reader's own lists stays off the network until they open it.
-                      prefetch={false}
-                      opened={<WhyItScored signal={signal} record={record} solo={solo} example={examples || signal.sample === true} onRetry={() => readRecord(true)} />}
-                      openLabel={isKnown(signal.score) ? `Why ${signal.symbol} scored ${signal.score}` : `Why ${signal.symbol} has ${NO_SCORE_YET}`}
+                      onOpen={() => openName(signal.symbol, row)}
                       note={
                         <>
                           {!examples && signal.sample ? <DataMark kind="sample" /> : isStoredRead(signal, solo) ? <HourlyBarsMark /> : null}
