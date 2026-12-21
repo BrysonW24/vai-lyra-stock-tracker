@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { SCANNED_NAMES } from '@/lib/sec/names';
 import type { FundamentalsRow } from '@/lib/sec/read';
 import { SecFundamentalsView, usd } from '../SecFundamentalsView';
 
@@ -112,10 +113,36 @@ describe('the phone list is capped', () => {
 describe('the render\'s rows', () => {
   const ok = ROWS[0] as Extract<FundamentalsRow, { state: 'ok' }>;
 
-  it('gives Alphabet one row naming both tickers', () => {
-    const { container } = render(<SecFundamentalsView rows={[{ ...ok, symbol: 'GOOGL', name: 'Alphabet' }, { ...ok, symbol: 'GOOG', name: 'Alphabet' }]} />);
+  const named = (symbol: string): FundamentalsRow => ({ ...ok, symbol, name: SCANNED_NAMES.find(([s]) => s === symbol)![1] });
+
+  it('gives Alphabet one row naming both tickers and no share class', () => {
+    const { container } = render(<SecFundamentalsView rows={[named('GOOGL'), named('GOOG')]} />);
     expect(companyRows(container)).toHaveLength(1);
     expect(companyRows(container)[0]!.textContent).toContain('GOOGL, GOOG');
+    fireEvent.click(companyRows(container)[0]!);
+    expect(container.textContent).not.toContain('Class');
+    expect(screen.getByRole('dialog').textContent).not.toContain('Class');
+  });
+
+  it("opens ARM's own filing list: SEC's company number and the form it files", () => {
+    const { container } = render(<SecFundamentalsView rows={[{ ...ok, symbol: 'ARM', name: 'Arm Holdings', cik: 1973239, figures: { ...ok.figures, form: '20-F/A' } }]} />);
+    fireEvent.click(companyRows(container)[0]!);
+    const href = within(screen.getByRole('dialog')).getByRole('link', { name: 'Open the 20-F/A' }).getAttribute('href')!;
+    expect(href).toContain('CIK=1973239');
+    expect(href).toContain('type=20-F&');
+  });
+
+  it('says no revenue was reported, and shows a fall in red', () => {
+    const fallen = { ...ok, symbol: 'AMD', figures: { ...ok.figures, revenueGrowth: -0.1 } };
+    const none = { ...ok, symbol: 'LUNR', figures: { ...ok.figures, revenue: null, revenueGrowth: null } };
+    const { container } = render(<SecFundamentalsView rows={[fallen, none]} />);
+    const [down, empty] = companyRows(container);
+    expect(down!.querySelector('.text-negative-soft')?.textContent).toContain('-');
+    expect(empty!.textContent).toContain('No revenue reported');
+    fireEvent.click(empty!);
+    const sheet = screen.getByRole('dialog').textContent!;
+    expect(sheet).toContain('No revenue reported');
+    expect(sheet).not.toContain('on the year');
   });
 
   it('shows the industry only when one is stored, and each row keeps its year end', () => {
