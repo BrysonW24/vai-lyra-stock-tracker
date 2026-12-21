@@ -721,7 +721,10 @@
         "src/lib/community-contract.ts",
         "src/lib/community-key.ts",
         "src/app/api/feedback/",
-        "src/app/api/community/"
+        "src/app/api/community/",
+        "scripts/feedback-digest.mjs",
+        "scripts/lib/feedback-digest.mjs",
+        ".github/workflows/feedback-digest.yml"
       ],
       "chains": [
         "feedback-loop"
