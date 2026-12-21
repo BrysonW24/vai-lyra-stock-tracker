@@ -1,14 +1,31 @@
 'use client';
 
-import Link from 'next/link';
 import { Sentences } from '@/components/Sentences';
+import type { AlertStatusWord } from '@/lib/alert-status';
 import type { HomeAccount } from '@/lib/home-account';
 import { useEffect, useState, type ReactNode } from 'react';
-import { OfferCard } from '@/components/ScreenKitCards';
+import { OfferCard, StatusCard } from '@/components/ScreenKitCards';
 import { TelegramLogo } from '@/components/TelegramLogo';
 
 /** Set on this device when the reader closes the card. Home and Updates both honour it. */
 export const TELEGRAM_OFFER_KEY = 'lyra.telegramOffer.dismissed';
+
+/**
+ * When the two summaries arrive, for a reader in Sydney: nightly-maintenance.yml sends them at 22:05 UTC,
+ * Monday to Friday, and the weekly one on Friday. No clock time, because it moves with daylight saving
+ * (Lyra-comms, 21 Dec). If reader guides are turned on (ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES),
+ * each reader's own days and times apply and these lines need to change.
+ */
+const DAILY_WHEN = 'Tuesday to Saturday mornings';
+const WEEKLY_WHEN = 'Saturday morning';
+
+/** The word the header and Notifications give for the same settings, less the "Alerts" the row's name already says. */
+const ALERTS_VALUE: Record<AlertStatusWord, string> = {
+  'Alerts on': 'On',
+  'Alerts off': 'Off',
+  'Briefs only': 'Briefs only',
+  'Not set': 'Not set',
+};
 
 /**
  * "Get Lyra on Telegram" on Home. Connect opens the alert settings, where the one-tap Telegram link
@@ -32,31 +49,19 @@ export function TelegramOffer({ connected, preview, primary = true, summary }: {
   if (connected === null || hidden !== false) return null;
   if (connected) {
     if (!summary) return null;
-    // The alerts row says what the header and Notifications say for the same settings.
-    const rows = [
-      ['Alerts', summary.alerts ?? (summary.instant ? 'On' : 'Off')],
-      ['Daily summary', summary.daily ? 'On' : 'Off'],
-      ['Weekly review', summary.weekly ? 'On' : 'Off'],
-    ] as const;
+    const alerts = summary.alerts ?? (summary.instant ? 'Alerts on' : 'Alerts off');
     return (
-      <section className="terminal-panel overflow-hidden rounded-panel">
-        <div className="flex items-center gap-3 p-4">
-          <TelegramLogo size={36} />
-          <div>
-            <h2 className="text-body font-semibold text-ink">Telegram is on</h2>
-            <p className="text-sub text-ink-2">{summary.muted ? 'Messages are muted' : 'Connected to your account'}</p>
-          </div>
-        </div>
-        <dl>
-          {rows.map(([label, value]) => (
-            <div key={label} className="flex min-h-[52px] items-center justify-between gap-3 border-t border-line px-4">
-              <dt className="text-body font-semibold text-ink">{label}</dt>
-              <dd className="text-body text-ink-2">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <Link href="/account/notifications" className="flex min-h-11 items-center border-t border-line px-4 text-sub font-medium text-blue-info">Manage</Link>
-      </section>
+      <StatusCard
+        icon={<TelegramLogo size={36} />}
+        title="Telegram is on"
+        line={summary.muted ? 'Messages are muted' : 'Connected to your account'}
+        rows={[
+          { name: 'Alerts on your names', second: 'Your levels and holdings', value: ALERTS_VALUE[alerts] },
+          { name: 'Daily summary', second: DAILY_WHEN, value: summary.daily ? 'On' : 'Off' },
+          { name: 'Weekly review', second: WEEKLY_WHEN, value: summary.weekly ? 'On' : 'Off' },
+        ]}
+        link={{ label: 'Manage', href: '/account/notifications' }}
+      />
     );
   }
   const dismiss = () => {

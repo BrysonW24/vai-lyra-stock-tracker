@@ -29,7 +29,10 @@ describe('the heading (V4-022)', () => {
     act(() => {
       window.dispatchEvent(new CustomEvent(WATCH_FORM_MORE_EVENT, { detail: { open: true } }));
     });
-    expect(container.textContent).toContain(SCORE_BANDS_SENTENCE.replace(/\.$/, ''));
+    expect([...container.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
+      '60 or more is worth watching.',
+      '75 or more is a strong setup. How it works',
+    ]);
     expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works#score');
     // The page it links to explains the score once, with the bands, and says how often it updates.
     const page = render(<HowLyraWorks />).container;

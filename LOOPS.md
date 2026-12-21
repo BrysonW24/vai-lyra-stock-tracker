@@ -30,6 +30,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 4 | Notification delivery | every event + nightly sweep | `notification_deliveries`, `notification_engagements` | sweep, relevance tuning | `/notification-health` chain |
 | 4b | Messaging loop report | every send, rating, stop, pause and trade logged within a day; Friday evening's circle read call | Redis `lyra:msg:<day>` (counts by type and channel only, 120 days) | the circle's owners on Friday evening, only when `LOOP_REPORT_ENABLED=1` (`loop-report.ts` names the type doing worst); a person changes that message | `src/lib/messaging/__tests__` |
 | 5 | Scout (notice-create-learn) | nightly 22:05 UTC | `scout_items`, `scout_runs`, ideas, source scores, stoplist | Scout-tab proposals, next night's clustering | zero-writes guards, saturation flags |
+| 5b | Daily news (ahead of the 8am, 12pm and 6pm reads) | `daily-news.yml` at 19:40, 23:40 and 05:40 UTC, every day | `news_items`, `ticker_news_map`, `hype_scores`, `scout_items` (items only: no ledger row or idea cards) | the Telegram reads and the news surfaces; the nightly scout's drumbeat window | a failed run pages ops; the nightly's `check:data-economics` watches the two tables |
 | 6 | Macro + calendar | hourly snap + seasonal crons | `market_context_snapshots`, calendar events | dashboard strips, loop 3 baselines | RBA no-number degradation |
 | 7 | Horizon-2 workers | nightly 22:05 UTC | events, IPOs, fundamentals, news, hype | calendar, radar, detail pages | worker-failures reporter |
 | 8 | AI copilot | user chat | `chat_turns`, `ai_runs`, the pool's daily tally (Redis) | twin memory, gap-miner, `/ai-ops` (last 30 days of `ai_runs`, last 7 of the tally), the ops chat | budgets, injection fence, `model-door.test.ts`, eval sets, `/ai-quality` |
@@ -1006,6 +1007,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `free-briefing.yml` | 3h | scheduled runs are off until the variable FREE_BRIEFING_ENABLED is 1; with FREE_BRIEFING_SHADOW at 1 the 09:20 UTC firing runs a shadow instead (nothing published or sent, the guard's counts in the run summary) |
 | `hourly-stock-scanner.yml` | 1 |  |
 | `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 |  |
+| `daily-news.yml` | 5b | every day; free feeds and Finnhub's free tier only, no model call |
 | `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |
 | `ai-briefing.yml` | 3c | runs only when src/lib/ai/ai-components.json sets evening_briefing to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `circle-reads.yml` | 3g |  |
