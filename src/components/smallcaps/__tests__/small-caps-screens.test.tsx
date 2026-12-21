@@ -22,7 +22,7 @@ import { SupplyChainGraph } from '@/components/supply-chain/SupplyChainGraph';
 import { getDashboardData } from '@/lib/data';
 import { demoDashboardData } from '@/lib/demo-data';
 import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
-import { buildLifecycleCandidates } from '@/lib/small-cap-lifecycle';
+import { REAL_BACKING_ONLY, buildLifecycleCandidates } from '@/lib/small-cap-lifecycle';
 import { SMART_MONEY } from '@/lib/smart-money';
 import { STAGE_ON_EXAMPLE, buildSmallCapDetail, buildSmallCapsView, plainThemeName, type SmallCapRow } from '@/lib/small-caps-view';
 import { THEME_COMPANIES, getTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
@@ -63,8 +63,19 @@ describe('the small company research, picked out for the screens', () => {
     expect(view.rows.some((row) => row.symbol === 'NVDA')).toBe(false);
     expect(view.themes.map((theme) => theme.slug)).toEqual(getThemes().map((theme) => theme.slug));
     expect(view.themes.find((theme) => theme.slug === 'nuclear-uranium')?.label).toBe('Nuclear');
-    const several = new Set(topConvergence(buildSignalIntelligence({}), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
+    // The chip marks the names the engine finds two or more real kinds of signal on.
+    const several = new Set(topConvergence(buildSignalIntelligence({}, undefined, [], REAL_BACKING_ONLY), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
     expect(view.rows.filter((row) => row.several).map((row) => row.symbol)).toEqual(view.rows.filter((row) => several.has(row.symbol)).map((row) => row.symbol));
+  });
+
+  it('marks several signals from real signals only: an example backer is never one of the two', () => {
+    const marked = buildSmallCapsView([]).rows.filter((row) => row.several).map((row) => row.symbol);
+    const withExamples = new Set(topConvergence(buildSignalIntelligence({}), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
+    expect(marked.length).toBeGreaterThan(0);
+    for (const symbol of marked) expect(withExamples.has(symbol), symbol).toBe(true);
+    // Powell's only backer is an example row. With it the engine counts two kinds, without it one.
+    expect(withExamples.has('POWL')).toBe(true);
+    expect(marked).not.toContain('POWL');
   });
 
   it.each([true, false])('counts a scan score as price momentum only when the scan row is real (sample=%s)', (sample) => {

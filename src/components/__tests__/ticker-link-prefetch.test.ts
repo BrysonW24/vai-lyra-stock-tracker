@@ -47,6 +47,8 @@ const OWN: Record<string, number> = {
   'components/simple/SimpleSetups.tsx': 1,
   'components/simple/SimpleSignals.tsx': 1,
   'components/simple/SimpleWatching.tsx': 1,
+  // The Full read lists the reader's own holdings and watchlist names when they are signed in.
+  'components/updates/FullReadView.tsx': 1,
   'components/watchlist/WatchTriggers.tsx': 2,
 };
 

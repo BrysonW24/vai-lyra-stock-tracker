@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
 import { requestTickerLookup } from '@/lib/request-quote';
 import { tradeCurrency } from '@/lib/symbols';
-import { dayInWords } from '@/lib/local-day';
+import { quoteWhen } from '@/lib/price-as-of';
 import { formatCurrency, formatShares } from '@/lib/format';
 
 /** What the reader holds of this name: the account's rows (from the server) or this browser's own book. */
@@ -28,6 +28,7 @@ interface Lookup {
   currency?: string | null;
   name?: string | null;
   sessionDate?: string;
+  asOf?: string | null;
   source?: string;
 }
 
@@ -70,6 +71,7 @@ export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; a
   const price = quote?.valid && typeof quote.price === 'number' && quote.price > 0 ? quote.price : null;
   const currency = tradeCurrency(symbol, quote?.currency);
   const value = price === null ? null : price * owned.quantity;
+  const when = quoteWhen({ symbol, asOf: quote?.asOf, sessionDate: quote?.sessionDate });
   const gainPct = price !== null && owned.averagePrice > 0 ? (price / owned.averagePrice - 1) * 100 : null;
   return (
     <div className="mt-4 rounded-cell border border-line-strong bg-panel p-3 text-left" data-testid="owned-not-scored">
@@ -78,7 +80,7 @@ export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; a
         {formatShares(owned.quantity)} shares at an average of {formatCurrency(owned.averagePrice, currency)}.
         {price !== null && value !== null ? (
           <>
-            {' '}{quote?.sessionDate ? `At the close on ${dayInWords(quote.sessionDate)}` : 'Now'} {formatCurrency(price, currency)} - worth {formatCurrency(value, currency)}
+            {' '}{when.live ? 'Now' : `At ${when.at}`} {formatCurrency(price, currency)} - worth {formatCurrency(value, currency)}
             {gainPct !== null ? `, ${gainPct >= 0 ? '+' : ''}${gainPct.toFixed(1)}% on your cost` : ''}.
           </>
         ) : quote === null ? (
