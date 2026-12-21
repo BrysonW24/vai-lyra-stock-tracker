@@ -502,6 +502,20 @@ export function KeyValueLine({ label, value }: { label: string; value: string })
 }
 
 /**
+ * The two ends of a scale in words, as learn-topic.html draws RSI: "Below 30 oversold" at the left and
+ * "Above 70 overbought" at the right, both bold ink at 14px, with no bar. Where the two do not fit side
+ * by side (in a card at 320), the right one drops to its own line, still at the right, and neither is cut.
+ */
+export function EndsLine({ left, right }: { left: string; right: string }) {
+  return (
+    <p className="flex flex-wrap items-baseline justify-between gap-x-[12px] gap-y-[4px] text-sub text-ink">
+      <b>{left}</b>
+      <b className="ml-auto text-right">{right}</b>
+    </p>
+  );
+}
+
+/**
  * The opened area's actions on one line, 20px apart, as the renders draw Add plan, Edit and Remove.
  * The render draws each 28px high; each keeps a 44px target, with 8px of it reaching past the line.
  * When they wrap, 16px between the lines keeps those targets apart: without it a tap low on Open

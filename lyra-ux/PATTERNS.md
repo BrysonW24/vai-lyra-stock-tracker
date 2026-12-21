@@ -227,6 +227,9 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   (`TextAction`s 20px apart, drawn 28px high with 44px targets; lines that wrap stand 16px apart, so
   no two targets overlap). Remove is `danger`, in
   `negative-soft`: the drawn `#dc2626` is 4.4:1 on the ground colour at 14px.
+- `EndsLine`: the two ends of a scale in words, as learn-topic.html draws RSI ("Below 30 oversold" left,
+  "Above 70 overbought" right), both bold ink at 14px, no bar. It brings no padding: under an idea in a
+  card it takes `px-[16px] pb-[12px] pt-[4px]`. A label and its value is `KeyValueLine`, not this.
 - The alert bell opens the screen's alert sheet, so it is a button with `aria-haspopup="dialog"` and a
   label that carries the state ("Alerts on for NVDA"): filled blue when on, a grey outline when off,
   drawn with the renders' own bell. `AlertsLine` is the line under a list's headline ("Alerts on for
