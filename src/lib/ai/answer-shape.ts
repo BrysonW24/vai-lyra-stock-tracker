@@ -107,8 +107,8 @@ function splitNames(sentence: string): [string, string | null] {
 /** Stray markdown a model writes although it is asked for plain text. */
 const plain = (line: string): string => line.replace(/\*\*|__|`/g, '').replace(/^\s*#{1,6}\s*/, '').trim();
 
-/** A full stop inside a name does not end a sentence: "Quantum Computing Inc. is", "U.S. shares". */
-const SHORT_FORM = /(?:^|\s|\()(?:U\.S|U\.K|Inc|Ltd|Corp|Co|vs|approx|No|St|e\.g|i\.e)\.$/i;
+/** A full stop inside a name does not end a sentence: "Quantum Computing Inc. is", "Colette M. Kress", "6:00 a.m. Sydney". */
+const SHORT_FORM = /(?:^|\s|\()(?:U\.S|U\.K|Inc|Ltd|Corp|Co|vs|approx|No|St|e\.g|i\.e|[ap]\.m|Mr|Mrs|Ms|Dr|Prof|Jr|Sr|[A-Z])\.$|^\d{1,2}[.)]$/i;
 function sentences(paragraph: string): string[] {
   const out: string[] = [];
   // No lookbehind: a phone browser without it would fail to load the page, not only this line.
@@ -124,9 +124,14 @@ function sentences(paragraph: string): string[] {
   return out.map((s) => s.trim()).filter(Boolean);
 }
 
-const BULLET = /^(?:[-*\u2022]|\d{1,2}[.)])\s+(.*)$/;
+/** A numbered line keeps its number, so it stays a line. "78. That is strong" is not a list either. */
+const BULLET = /^[-*\u2022]\s+(.*)$/;
 /** A sentence that only says when the figures were read. */
 const AS_OF = /^(?:these|those|the|this|all|last|figures|data|read|scores?|as of)\b[^.]{0,60}\b(?:read|scanned|scan|captured|updated|as of)\b[^.]{0,50}\b\d{1,2}(?::\d{2})? ?[ap]m\b[^.]{0,40}\.?$/i;
+
+const WHEN = /\b\d{1,2}(?::\d{2})? ?[ap]m\b|\b\d{1,2} [A-Z][a-z]{2,8}\.?(?:,? \d{4})?\b/g;
+/** One that also gives a figure, or what follows from the time, is part of the answer and stays where it is. */
+const onlyWhen = (sentence: string): boolean => AS_OF.test(sentence) && !/\d|\b(?:so|but|and|not|which|scor\w*)\b/i.test(sentence.replace(WHEN, ''));
 
 function item(text: string): AnswerItem {
   const labelled = /^([A-Za-z0-9][^:.!?]{0,30}):\s+(\S.*)$/.exec(text);
@@ -156,6 +161,8 @@ export function answerShape(text: string): AnswerShape {
     parts.push(open);
     return open;
   };
+  /** Words written after a list stay after it. */
+  const openForWords = (): AnswerPart => (open && open.items.length === 0 ? open : start(null));
 
   lines.forEach((raw, i) => {
     if (!raw) {
@@ -186,9 +193,9 @@ export function answerShape(text: string): AnswerShape {
       return;
     }
     for (const sentence of sentencesIn) {
-      if (AS_OF.test(sentence)) asOf.push(sentence);
+      if (onlyWhen(sentence)) asOf.push(sentence);
       else if (opensList && sentence === sentencesIn.at(-1)) start(null).lines.push(sentence);
-      else (open ?? start(null)).lines.push(sentence);
+      else openForWords().lines.push(sentence);
     }
     // The list after the lead is its own part.
     if (opensList && open === null) start(null);

@@ -4,6 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { answerShape } from '@/lib/ai/answer-shape';
+import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
+import { demoDashboardData } from '@/lib/demo-data';
 
 const THEME = `Nuclear and uranium are in an accelerating stage driven by data centre power demand.
 
@@ -62,6 +64,37 @@ describe('the words of an answer are never changed by its layout', () => {
     expect(answerShape(`${MARKET}\n\nMy analysis is based on public prices, last read at 8:10 am. HLDN reports on Wed 23 Dec.`).asOf).toEqual([]);
   });
   it('nothing in, nothing out', () => expect(answerShape(' \n ')).toEqual({ lead: null, parts: [], asOf: [] }));
+});
+
+/** Everything on the card, top to bottom. */
+const drawn = (text: string) => {
+  const { lead, parts, asOf } = answerShape(text);
+  return [lead, ...parts.flatMap((p) => [...p.lines, ...p.items.map((x) => (x.label ? `${x.label}: ${x.text}` : x.text))]), ...asOf].filter(Boolean);
+};
+
+describe('an answer reads in the order it was written', () => {
+  it("keeps the figures-only answer's last line under its figures", () => {
+    const text = figuresOnlyAnswer('How are NVDA and AMD scoring?', { ...demoDashboardData, signals: demoDashboardData.signals.map((row) => ({ ...row, sample: false })) }, null, [], 'unavailable');
+    const last = text.split('\n').at(-1)!;
+    expect(text.split('\n').at(-2)).toMatch(/^- /);
+    expect(drawn(text).at(-1)).toBe(last);
+  });
+  it('keeps words that follow a list with no blank line after it', () => {
+    expect(drawn('The strongest are:\n- HLDN: score 82\n- CNDL: score 78\nNone of these is a recommendation.').at(-1)).toBe('None of these is a recommendation.');
+  });
+  it.each(['The last scan at 8:10 am gave it a score of 82.', "These prices were read at 6:00 am, so today's 9% fall is not in them."])('never sets a real answer in small print: %s', (line) => {
+    const { asOf } = answerShape(`HLDN moved.\n\n${line}\n\n- RSI: 44\n- MACD: up`);
+    expect(asOf).toEqual([]);
+  });
+  it('keeps every number a line opens with', () => {
+    expect(drawn('78. That is a strong score for NVDA.')).toEqual(['78. That is a strong score for NVDA.']);
+    expect(drawn('Four stand out:\n1. HLDN: 82\n2. CNDL: 78\n3. ARMT: 71\n4. HRWU: 64')).toEqual(['Four stand out:', '1. HLDN: 82', '2. CNDL: 78', '3. ARMT: 71', '4. HRWU: 64']);
+  });
+  it('does not cut the main point at an initial or at a.m.', () => {
+    const rest = ' It was planned.\n- RSI: 44\n- MACD: up';
+    expect(answerShape(`Colette M. Kress sold 5,000 shares on Monday.${rest}`).lead).toBe('Colette M. Kress sold 5,000 shares on Monday.');
+    expect(answerShape(`Prices were read at 6:00 a.m. Sydney time.${rest}`).lead).toBe('Prices were read at 6:00 a.m. Sydney time.');
+  });
 });
 
 describe('the layout', () => {
