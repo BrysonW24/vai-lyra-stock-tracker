@@ -263,6 +263,14 @@ describe('private delivery', () => {
     expect(body.length).toBeLessThanOrEqual(READ_CHARS.morning);
   });
 
+  it('never reads this week’s whole-of-government contracts into the message', async () => {
+    const { io, tables } = setup();
+    tables.gov_awards = [{ kind: 'new_contract', agency: 'NASA', recipient: 'Mozzarella Makers', tickers: [], award_date: '2026-12-31', amount_text: '$42M', source_url: 'https://www.usaspending.gov/award/ONE' }];
+    io.now = () => morning;
+    expect(await sendEdition(io)).toBe('sent');
+    expect(io.send.mock.calls.map((args) => String(args[1])).join('\n')).not.toContain('Mozzarella');
+  });
+
   it('asks for company moves and contracts in the morning only, and goes without them when they fail', async () => {
     const { io } = setup();
     const pulse = vi.fn().mockRejectedValue(new Error('not read'));
