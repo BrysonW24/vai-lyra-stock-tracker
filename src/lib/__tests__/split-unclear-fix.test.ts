@@ -17,7 +17,7 @@ describe('what settles a share count that is unclear after a split', () => {
   it('does not ask for a date that is already saved', () => {
     const fix = splitUnclearFix([holding('AAPL', { purchaseDate: '2019-03-01' })]);
     expect(fix.needDate).toEqual([]);
-    expect(fix.lines).toEqual(["The price saved for AAPL fits neither side of the split. Save it again in today's shares and price."]);
+    expect(fix.lines).toEqual(['The price saved for AAPL fits neither side of the split.', "Save it again in today's shares and price."]);
   });
 
   it('says nothing for a book with no unclear holding', () => {

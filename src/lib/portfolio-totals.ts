@@ -120,7 +120,7 @@ export function splitUnclearFix(holdings: PortfolioHolding[]): { lines: string[]
   const dated = unclear.filter((holding) => holding.purchaseDate).map((holding) => holding.symbol);
   const lines: string[] = [];
   if (needDate.length) lines.push(`Add the date you bought ${needDate.join(', ')} so Lyra can check the split.`);
-  if (dated.length) lines.push(`The price saved for ${dated.join(', ')} fits neither side of the split. Save it again in today's shares and price.`);
+  if (dated.length) lines.push(`The price saved for ${dated.join(', ')} fits neither side of the split.`, "Save it again in today's shares and price.");
   return { lines, needDate };
 }
 
