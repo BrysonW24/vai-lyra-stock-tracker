@@ -71,7 +71,7 @@ const radar = (band?: 'strong' | 'watch' | 'below') =>
     />,
   );
 const tickers = (container: HTMLElement) =>
-  [...container.querySelectorAll('a[href^="/tickers/"]')].filter((link) => !link.closest('[hidden]')).map((link) => link.getAttribute('href')!.slice(9));
+  [...container.querySelectorAll('li > button')].map((button) => button.querySelector('.truncate')!.textContent!);
 
 describe('Scores at a glance opens the radar on a band', () => {
   it('each band row links to the radar filtered to that band', () => {

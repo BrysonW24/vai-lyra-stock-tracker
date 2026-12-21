@@ -1,4 +1,4 @@
-> **Purpose** Choose a setup path and verify it | **Audience** New users and builders | **Status** Active | **Owner** Lyra | **Last updated** 2026-12-14
+> **Purpose** Choose a setup path and verify it | **Audience** New users and builders | **Status** Active | **Owner** Lyra | **Last updated** 2026-12-21
 
 [Lyra](../../README.md) · [Screens](../screens/README.md) · [Local setup](#run-the-demo-on-your-computer) · [Live data](#add-live-data)
 
@@ -6,28 +6,30 @@
 
 ## Start on your phone
 
-Choose the version that fits what you want to try. You can open either without registering.
+Open [Solo](https://solo.lyra.vivacityai.com.au) or [Lyra](https://lyra.vivacityai.com.au) and tap **Look around first**. Neither requires an account to explore.
 
 <p align="center">
-  <a href="../screens/solo-welcome.png"><img src="../screens/solo-welcome.png" width="318" alt="Solo welcome page with Set up Lyra and Look around first"></a>
-  <a href="../screens/lyra-welcome.png"><img src="../screens/lyra-welcome.png" width="318" alt="Lyra welcome page with Create account, Try the read-only demo and Sign in"></a>
+  <a href="../screens/solo-welcome.png"><img src="../screens/solo-welcome.png" width="318" alt="Solo welcome screen with Set up Lyra and Look around first"></a>
+  <a href="../screens/lyra-welcome.png"><img src="../screens/lyra-welcome.png" width="318" alt="Lyra welcome screen with Create account, Look around first and Sign in"></a>
 </p>
 
-- **[Solo](https://solo.lyra.vivacityai.com.au)**. Tap **Look around first** to explore. Open Watchlist to see the empty list on a fresh device. Anything you add there stays in that browser.
-- **[Lyra](https://lyra.vivacityai.com.au)**. Tap **Try the read-only demo**. Look for **You are looking around** at the top of the screen. Use an account later if you want sync and background alerts.
+- **Solo** saves your watchlist in this browser.
+- **Lyra** opens a read-only demo. An account lets you sync across devices and set up background alerts.
 
-These are screenshots of the two hosted apps on 14 December 2026. The [full gallery](../screens/README.md) keeps the running apps and design previews separate.
+[See all ten phone screenshots](../screens/README.md#running-apps) from 21 December 2026.
 
 ## Find the reason for a score
 
-Open **Explore** and find **Signal Radar**. Pick a company and compare its price change with its score. Check the price date and source. A stock can rise today while its recovery score remains low.
+1. Finish the quick tour or tap **Skip**. On Home, tap **Explore** in the bottom bar.
+2. Expand **Discover** and choose **Today’s scan**. Tap a score to see which factors earned points.
+3. Tap a ticker to open the company page. Compare the daily change with the recovery score and check the date under the price.
 
 <p align="center">
-  <a href="../screens/lyra-radar.png"><img src="../screens/lyra-radar.png" width="318" alt="Read-only demo of Signal Radar showing the completed scan and daily price source"></a>
-  <a href="../screens/lyra-ticker.png"><img src="../screens/lyra-ticker.png" width="318" alt="Nvidia in the read-only demo with the price, daily change, score and time of the price"></a>
+  <a href="../screens/lyra-radar.png"><img src="../screens/lyra-radar.png" width="318" alt="Today’s scan in the Lyra demo with 99 stocks, 17 strong setups and 39 forming"></a>
+  <a href="../screens/lyra-ticker.png"><img src="../screens/lyra-ticker.png" width="318" alt="Nvidia in the Lyra demo with a daily gain of 2.5% and a score of 57, below the strong setup threshold of 75"></a>
 </p>
 
-In this read-only example, Nvidia gained 1.6% for the day and scored 55 out of 100. Those figures answer different questions. [See how the score works](05-understand-the-score.md).
+In the demo, Nvidia gained **2.5%** at the 18 December close. Its score of **57** was still below the strong setup threshold of **75**. [See how the score works](05-understand-the-score.md).
 
 ## Run the demo on your computer
 
