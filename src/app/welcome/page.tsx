@@ -196,7 +196,7 @@ export default async function WelcomePage() {
           </div>
           <p>Lyra never trades for you.</p>
           <p>Logos belong to their owners.</p>
-          <p>They are shown here as sources.</p>
+          <p>They name the sources Lyra reads and the services it works with.</p>
           <VersionBadge variant="light" showDate />
         </footer>
       </div>

@@ -98,6 +98,17 @@ describe('the models', () => {
     expect(sheet.querySelector('figcaption')?.textContent).toContain('three closest past winners');
   });
 
+  it('says the big-winner model did not clearly beat volatility alone, and makes no absolute claim about numbers', () => {
+    const { container } = render(<TheModels run="ran" />);
+    const card = Array.from(container.querySelectorAll('button')).find((b) => /doubl|winner/i.test(b.textContent ?? ''))!;
+    fireEvent.click(card);
+    const sheet = screen.getByRole('dialog').textContent ?? '';
+    expect(sheet).toContain('Picking the most volatile stocks alone scored 1.40 times.');
+    expect(sheet).toContain('The model did not clearly beat that.');
+    const facts = JSON.stringify([levels({ soloMode: false, run: 'ran' }), levels({ soloMode: true, run: 'ran' }), inCharge(false), inCharge(true)]);
+    expect(facts).not.toMatch(/never makes one up|did not come from them/);
+  });
+
   it('keeps the slides off the page until a part is opened', () => {
     const { container } = render(<TheModels run="ran" />);
     expect(container.querySelector('img[src*="/landing/model-"]')).toBeNull();
@@ -116,7 +127,7 @@ describe('Ask Lyra', () => {
     expect(Array.from(chain.children).map((item) => item.querySelector('b')?.textContent)).toEqual(['Gemma 4', 'GPT-OSS 120B', 'Qwen 3.8', 'GPT-OSS 20B']);
     for (const words of ['No invented numbers', 'No advice', 'No hidden instructions', 'No secrets', 'No personal data', 'Safe content']) expect(text()).toContain(words);
     const counts = Array.from(document.querySelectorAll('dl > div')).map((row) => row.textContent);
-    expect(counts).toEqual([`${STOCK_OPS_GUARDS.length}checks on every answer`, `${GOLDEN_CASES.length}safety tests on every change`, `${MODEL_POOL.candidates.length}open models compared`]);
+    expect(counts).toEqual([`${STOCK_OPS_GUARDS.length}checks on every answer`, `${GOLDEN_CASES.length}safety tests on every change`, `${MODEL_POOL.candidates.length}open models on the candidate list`]);
     expect(text()).toContain('Never places a trade.');
   });
 

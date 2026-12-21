@@ -174,7 +174,7 @@ export function AskLyra({ free, ownKey, checks, safetyTests, modelsCompared, sol
               {[
                 [checks.length, 'checks on every answer'],
                 [safetyTests, 'safety tests on every change'],
-                [modelsCompared, 'open models compared'],
+                [modelsCompared, 'open models on the candidate list'],
               ].map(([figure, words]) => (
                 <div key={words} className="grid">
                   <dd className={`text-[20px] font-bold tracking-[-0.02em] lg:text-[24px] ${INK}`}>{figure}</dd>

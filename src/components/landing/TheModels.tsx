@@ -139,6 +139,7 @@ export function TheModels({ run }: { run: EngineRunState }) {
                   `That is ${WINNER_TEST.lift.toFixed(2)} times as often, with a likely range of ${WINNER_TEST.low.toFixed(2)} to ${WINNER_TEST.high.toFixed(2)}.`,
                   `The data covers ${WINNER_TEST.companies} US companies, and the 2024 and 2025 results were kept back from the model while it learned.`,
                   `Picking the most volatile stocks alone scored ${WINNER_TEST.volatilityLift.toFixed(2)} times.`,
+                  'The model did not clearly beat that.',
                   'The data leaves out companies that were delisted, so the real figure is likely lower.',
                   passTest,
                   'Past results do not show what a stock will do.',

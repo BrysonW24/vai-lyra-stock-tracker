@@ -201,7 +201,7 @@ export function levels({ soloMode, run }: { soloMode: boolean; run: EngineRunSta
       id: 'explains',
       name: 'Explains',
       state: 'on',
-      words: ['Ask why a score moved and Lyra answers in plain English.', 'The answer uses the numbers the scan worked out, and Lyra never makes one up.', 'It explains, and it never gives advice.'],
+      words: ['Ask why a score moved and Lyra answers in plain English.', 'The answer uses the numbers the scan worked out.', 'A check tests each number in the answer against them.', 'It explains, and it never gives advice.'],
     },
     {
       id: 'messages',
@@ -509,7 +509,7 @@ export function inCharge(soloMode: boolean): InChargeCard[] {
     { id: 'trades', name: 'Never trades', words: ['Lyra never places a trade for you.', 'Every decision stays with you.'] },
     { id: 'advice', name: 'Not advice', words: ['Lyra is research, not financial advice.', 'A check on every AI answer stops wording that tells you what to buy or sell.'] },
     { id: 'working', name: 'Shows its working', words: ['Every score opens into the five checks that add up to it.', 'The models page shows how each model tested, weak results included.', 'The code is open on GitHub.'] },
-    { id: 'maths', name: 'Code does the maths', words: ['Scores and figures come from fixed code, not from an AI.', 'The AI explains those figures, and a check stops any number that did not come from them.'] },
+    { id: 'maths', name: 'Code does the maths', words: ['Scores and figures come from fixed code, not from an AI.', 'The AI explains those figures.', 'A check tests whether each number in an answer is in that data.'] },
     {
       id: 'book',
       name: 'Your book stays yours',

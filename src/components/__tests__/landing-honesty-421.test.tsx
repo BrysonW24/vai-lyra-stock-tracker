@@ -52,6 +52,9 @@ describe('the landing page', () => {
     const { container } = render(await WelcomePage());
     expect((container.textContent ?? '').match(/Example/g)?.length).toBeGreaterThanOrEqual(3);
     expect(container.textContent).toContain('Logos belong to their owners.');
+    // The AI makers and Telegram are not sources, so the footer does not call every logo one.
+    expect(container.textContent).toContain('They name the sources Lyra reads and the services it works with.');
+    expect(container.textContent).not.toContain('shown here as sources');
     const links = Array.from(container.querySelectorAll('a')).map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
     expect(links).toContainEqual(['Disclaimer', '/disclaimer']);
     expect(links.find(([text]) => text === 'Support')?.[1]).toMatch(/^mailto:/);
