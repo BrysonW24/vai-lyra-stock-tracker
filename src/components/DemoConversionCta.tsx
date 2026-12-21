@@ -65,7 +65,10 @@ export function DemoConversionCta() {
         <Sentences headline="You are looking around." headlineClassName="font-medium text-ink"
           lines={[<span key="why" className="max-sm:hidden">{showDemo ? 'A free account keeps your setup.' : 'Set up Lyra on this device.'}</span>]} />
       </div>
-      <Action quiet={pathname.startsWith('/tickers/')} href={showDemo ? '/auth/signup' : '/onboarding'}
+      {/* Quiet on every page, as it already was on the ticker page: a page's own primary is the
+          screen's one gradient (walk 20 Dec: profile, AI, notifications, a small company and a listing
+          showed two). */}
+      <Action quiet href={showDemo ? '/auth/signup' : '/onboarding'}
         className="min-h-[44px] shrink-0 max-sm:min-h-11">
         {showDemo ? 'Create account' : 'Set up'}
       </Action>
