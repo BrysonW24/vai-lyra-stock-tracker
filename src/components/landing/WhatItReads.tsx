@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { User } from 'lucide-react';
+import { Smartphone, User } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { OpensSheet } from './OpensSheet';
@@ -207,10 +207,17 @@ export function WhatItReads({ cards, wall, soloMode }: { cards: SourceCard[]; wa
             <b className={OUT_NAME}>Score</b>
           </li>
           <li className={OUT}>
-            <span className="grid h-[58px] w-[58px] place-items-center lg:h-[72px] lg:w-[72px]">
-              <ChannelLogo channel="telegram" size={46} />
-            </span>
-            <b className={OUT_NAME}>Message</b>
+            {/* Solo cannot send a message, so there the change is shown in the app, with no Telegram mark. */}
+            {soloMode ? (
+              <span aria-hidden className="grid h-[58px] w-[58px] place-items-center text-[#1E63FF] lg:h-[72px] lg:w-[72px]">
+                <Smartphone size={40} strokeWidth={1.8} />
+              </span>
+            ) : (
+              <span className="grid h-[58px] w-[58px] place-items-center lg:h-[72px] lg:w-[72px]">
+                <ChannelLogo channel="telegram" size={46} />
+              </span>
+            )}
+            <b className={OUT_NAME}>{soloMode ? 'In the app' : 'Message'}</b>
           </li>
           <li className={OUT}>
             <span aria-hidden className="grid h-[58px] w-[58px] place-items-center text-[#1E63FF] lg:h-[72px] lg:w-[72px]">

@@ -67,6 +67,8 @@ describe('what it reads', () => {
     const cards = sourceCards({ finnhub: true, asxFeed: false, worldEvents: false });
     const { unmount } = render(<WhatItReads cards={cards} wall={feedWall()} soloMode={false} />);
     expect(screen.getByRole('list', { name: 'News and industry feeds Lyra reads' }).children.length).toBe(feedWall().length);
+    expect(text()).toContain('Message');
+    expect(document.querySelector('img[src="/logos/telegram.svg"]')).not.toBeNull();
     fireEvent.click(screen.getByText('Economy').closest('button')!);
     const sheet = screen.getByRole('dialog').textContent ?? '';
     for (const source of ['Reserve Bank of Australia', 'Australian Bureau of Statistics', 'US Treasury', 'Federal Reserve']) expect(sheet).toContain(source);
@@ -75,6 +77,10 @@ describe('what it reads', () => {
     render(<WhatItReads cards={cards} wall={[]} soloMode />);
     expect(screen.queryByRole('list', { name: 'News and industry feeds Lyra reads' })).toBeNull();
     expect(text()).toContain('Sample in Solo');
+    // Solo cannot send a message: no Telegram mark, and the change shows in the app.
+    expect(document.querySelector('img[src="/logos/telegram.svg"]')).toBeNull();
+    expect(text()).not.toContain('Message');
+    expect(text()).toContain('In the app');
   });
 });
 
