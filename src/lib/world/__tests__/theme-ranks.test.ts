@@ -26,7 +26,7 @@ describe('rankThemes', () => {
     const read = rankThemes(stored(), companies);
     if (read.status !== 'ok') throw new Error('expected ranks');
     expect(read.asOf).toBe('2026-12-18');
-    expect(read.themes[0]).toMatchObject({ theme: ids[5], rankNow: 1, rankWeekAgo: 6, newInTopFive: true, avg5d: 20, count: 3 });
+    expect(read.themes[0]).toMatchObject({ theme: ids[5], rankNow: 1, rankWeekAgo: 6, newInTopFive: true, avg5d: 20, count: 3, down5d: 0 });
     expect(read.themes.filter((t) => t.newInTopFive)).toHaveLength(1);
     expect(read.themes.find((t) => t.theme === ids[4])).toMatchObject({ rankNow: 6, rankWeekAgo: 5, newInTopFive: false });
   });

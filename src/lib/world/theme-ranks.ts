@@ -25,6 +25,8 @@ export interface ThemeRank {
   avg5d: number;
   /** Companies counted. */
   count: number;
+  /** Of those, how many are lower than five sessions ago. */
+  down5d: number;
 }
 
 export type ThemeRanks = { status: 'ok'; asOf: string; themes: ThemeRank[] } | { status: 'unavailable' };
@@ -49,7 +51,7 @@ export function rankThemes(
   });
   const themes = Object.entries(WORLD_THEMES).flatMap(([theme, label]) => {
     const names = changes.filter((c) => c.themes.includes(theme));
-    return names.length < MIN_NAMES ? [] : [{ theme, label, count: names.length, now: mean(names.map((n) => n.now)), before: mean(names.map((n) => n.before)) }];
+    return names.length < MIN_NAMES ? [] : [{ theme, label, count: names.length, down: names.filter((n) => n.now < 0).length, now: mean(names.map((n) => n.now)), before: mean(names.map((n) => n.before)) }];
   });
   if (!themes.length) return { status: 'unavailable' };
   const rank = (by: 'now' | 'before') => new Map([...themes].sort((a, b) => b[by] - a[by] || a.theme.localeCompare(b.theme)).map((t, i) => [t.theme, i + 1]));
@@ -67,6 +69,7 @@ export function rankThemes(
         newInTopFive: now.get(t.theme)! <= TOP_THEMES && before.get(t.theme)! > TOP_THEMES,
         avg5d: Math.round(t.now * 10) / 10,
         count: t.count,
+        down5d: t.down,
       }))
       .sort((a, b) => a.rankNow - b.rankNow),
   };
