@@ -84,9 +84,11 @@ function AwardDetail({ award, title, theme, who, described, readAt, close }: { a
         <a href={url} target="_blank" rel="noopener noreferrer" data-source-link="link"
           className="flex min-h-[52px] flex-col items-center justify-center rounded-control bg-[image:var(--lyra-brand-gradient)] p-2 text-center text-body font-semibold text-[color:var(--lyra-on-brand)]">
           <span className="inline-flex items-center gap-1">Open on {award.source.name} <ArrowUpRight aria-hidden size={16} /></span>
+          {/* Keep the date in the link name for people navigating by links. The visible source line follows. */}
+          {readAt && <span className="sr-only">, read <LocalTime iso={readAt} /></span>}
         </a>
       ) : <p className="text-sub text-ink-3">No source link was recorded.</p>}
-      <p className="text-xs leading-relaxed text-ink-3">{award.source.name}{readAt && <>, read <LocalTime iso={readAt} /></>} ·{' '}
+      <p className="text-xs leading-relaxed text-ink-3"><span aria-hidden={url && readAt ? true : undefined}>{award.source.name}{readAt && <>, read <LocalTime iso={readAt} /></>}</span> ·{' '}
         <Link href="/account/how-it-works" className="inline-block -my-[calc((44px-1lh)/2)] py-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">How it works</Link>
       </p>
     </DetailDrawer>

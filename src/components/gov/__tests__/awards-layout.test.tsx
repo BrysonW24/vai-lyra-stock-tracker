@@ -51,6 +51,9 @@ describe('Gov Awards', () => {
     const drawer = screen.getByRole('dialog');
     // Found by address: jsdom throws resolving styles for a role lookup inside this drawer.
     expect(drawer.querySelector('a[href="/account/how-it-works"]')?.textContent).toBe('How it works');
+    const source = drawer.querySelector('a[data-source-link="link"]');
+    expect(source?.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-10T00:00:00Z');
+    expect(drawer.querySelector('p time')?.getAttribute('datetime')).toBe('2026-12-10T00:00:00Z');
     expect(drawer.textContent).toContain('USAspending, read');
     expect(drawer.textContent).not.toContain('Record read');
   });
