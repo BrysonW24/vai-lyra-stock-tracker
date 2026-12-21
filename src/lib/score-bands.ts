@@ -8,6 +8,9 @@ export const STRONG_SCORE = 75;
 /** "60 or more is worth watching, 75 or more is a strong setup." - the same sentence on every screen. */
 export const SCORE_BANDS_SENTENCE = `${WATCH_SCORE} or more is worth watching, ${STRONG_SCORE} or more is a strong setup.`;
 
+/** The same two lines as their own sentences, for a place that gives each a line (watchlist.html, "Adding"). */
+export const SCORE_BANDS_LINES = [`${WATCH_SCORE} or more is worth watching.`, `${STRONG_SCORE} or more is a strong setup.`] as const;
+
 /** The band sentence, plus the account-only alert note when alerts really are sent. */
 export function scoreBandsText(alertsSent: boolean): string {
   return alertsSent ? `${SCORE_BANDS_SENTENCE} Alerts go out at ${STRONG_SCORE} or more.` : SCORE_BANDS_SENTENCE;
