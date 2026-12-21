@@ -1,7 +1,7 @@
 name: Feedback Digest
 
-# Once a day: what readers and lanes raised, changed and closed on GitHub, as one comment on the pinned
-# "Feedback digest" issue (scripts/feedback-digest.mjs). Fixed code, no model. A day with nothing writes
+# Once a day: which issues readers raised from the app, changed and closed, as one comment on the pinned
+# "Feedback digest" issue (scripts/feedback-digest.mjs). Numbers and links, never a reader's words. No model. A day with nothing writes
 # nothing. It makes the labels, the issue and its pin itself the first time.
 #
 # OFF until the repository variable ENABLE_FEEDBACK_DIGEST is 'true'. A manual run defaults to a rehearsal,
@@ -17,11 +17,9 @@ on:
         type: boolean
         default: true
 
-# Least privilege. `actions: write` is only for the keepalive step (see its action for why).
 permissions:
   contents: read
   issues: write
-  actions: write
 
 concurrency:
   group: feedback-digest
@@ -44,12 +42,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/feedback-digest.mjs ${{ inputs.rehearsal && '--rehearsal' || '' }}
-
-      - name: Keepalive (reset the 60-day cron auto-disable clock)
-        if: always()
-        uses: ./.github/actions/keepalive
-        with:
-          token: ${{ github.token }}
 
       - name: Notify on failure
         if: failure()

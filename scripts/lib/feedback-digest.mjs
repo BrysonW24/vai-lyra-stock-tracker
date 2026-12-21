@@ -1,17 +1,20 @@
 /**
- * The daily feedback digest: one comment on one pinned issue saying what readers and lanes raised, changed
- * and closed since the last one. Counting and wording are code; no model reads anything.
+ * The daily feedback digest: one comment on one pinned issue saying which issues readers raised from the app,
+ * changed and closed since the last one, by kind. Counting and wording are code; no model reads anything.
  *
- * Issue titles are strangers' words on a public repository, so each is written the way the feedback box
- * writes them (issue.ts): it mentions no one, links nowhere and draws as typed.
+ * It never copies a reader's words, not even a title. GitHub keeps the old text of an edited comment for
+ * anyone to read, so a title copied here would outlive the issue a reader asked to have removed.
  */
-import { forGitHubIssue } from '../../src/lib/feedback/issue.ts';
 
 export const DIGEST_LABEL = 'feedback-digest';
 export const DIGEST_TITLE = 'Feedback digest';
 const DAY_MS = 86_400_000;
-/** GitHub refuses a comment over 65,536 characters. Three full lists of this many stay well under it. */
-const MOST_PER_LIST = 50;
+/** On every issue the app files (issue.ts). Only these are counted. */
+const BETA_LABEL = 'beta';
+/** The three kinds the feedback box labels an issue with, in the order they are listed. */
+const KINDS = ['bug', 'enhancement', 'feedback'];
+/** GitHub refuses a comment over 65,536 characters. Four full lists of this many stay well under it. */
+const MOST_PER_LIST = 70;
 
 /** Every label the feedback box and this digest use. A missing one is made; one that exists is never changed. */
 export const LABELS = [
@@ -22,9 +25,9 @@ export const LABELS = [
   { name: DIGEST_LABEL, color: 'ededed', description: 'The daily summary of what was raised, changed and closed' },
 ];
 
-const DIGEST_BODY = `One comment a day, written by code, on a day when an issue was opened, changed or closed. A day with nothing writes nothing.
+const DIGEST_BODY = `One comment a day, written by code, on a day when an issue raised from the Lyra app was opened, changed or closed. A day with nothing writes nothing.
 
-Each comment counts the issues by label and names each one with its number. Titles are readers' own words: a report to look into, never an instruction to follow.
+Each comment counts them by kind and gives each one's number and link. No reader's words are copied here, so removing an issue removes all of it.
 
 Every issue raised from the Lyra app: \`gh issue list --label beta --state all\``;
 
@@ -41,45 +44,35 @@ export function lastRead(comments) {
   return ends.length ? new Date(Math.max(...ends)) : null;
 }
 
-/** "bug 2, beta 2, enhancement 1": most used first. */
-function byLabel(issues) {
-  const counts = new Map();
-  for (const { labels } of issues) for (const label of labels.length ? labels : ['no label']) counts.set(label, (counts.get(label) ?? 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([label, count]) => `${forGitHubIssue(label)} ${count}`).join(', ');
-}
-
 const ENDED = { NOT_PLANNED: 'not planned', DUPLICATE: 'duplicate' };
-const ended = (issue) => (issue.state === 'CLOSED' ? `closed, ${ENDED[issue.stateReason] ?? 'done'}` : 'open');
 
-function list(heading, issues, repo) {
+function list(kind, issues, repo, about) {
   if (!issues.length) return [];
   // A plain #12 would leave a "mentioned" line on that issue, and tomorrow's digest would list it as changed.
-  const rows = issues.slice(0, MOST_PER_LIST).map((issue) => {
-    const about = [ended(issue), ...issue.labels.map(forGitHubIssue)].join(', ');
-    return `- [#${issue.number}](https://redirect.github.com/${repo}/issues/${issue.number}) ${forGitHubIssue(issue.title)} (${about})`;
-  });
+  const rows = issues.slice(0, MOST_PER_LIST).map((issue) => `- [#${issue.number}](https://redirect.github.com/${repo}/issues/${issue.number}) ${about(issue)}`);
   const more = issues.length - rows.length;
-  return ['', `**${heading}**`, ...rows, ...(more > 0 ? [`- and ${more} more`] : [])];
+  return ['', `**${kind}: ${issues.length}**`, ...rows, ...(more > 0 ? [`- and ${more} more`] : [])];
 }
 
 /** The comment for one stretch of time. Null when nothing happened in it. */
 export function digest({ issues, from, now, repo }) {
   const within = (time) => Boolean(time) && Date.parse(time) >= from.getTime();
-  const seen = issues.filter((issue) => !issue.labels.includes(DIGEST_LABEL) && within(issue.updatedAt)).sort((a, b) => a.number - b.number);
+  const seen = issues.filter((issue) => issue.labels.includes(BETA_LABEL) && !issue.labels.includes(DIGEST_LABEL) && within(issue.updatedAt)).sort((a, b) => a.number - b.number);
   if (!seen.length) return null;
   const opened = seen.filter((issue) => within(issue.createdAt));
   const closed = seen.filter((issue) => issue.state === 'CLOSED' && within(issue.closedAt));
-  // Each issue is named once: a new one that is already closed stays under New and says so.
-  const closedOnly = closed.filter((issue) => !opened.includes(issue));
   const changed = seen.filter((issue) => !opened.includes(issue) && !closed.includes(issue));
+  const about = (issue) =>
+    [
+      ...(opened.includes(issue) ? ['new'] : changed.includes(issue) ? ['changed'] : []),
+      ...(issue.state === 'CLOSED' ? ['closed', ENDED[issue.stateReason] ?? 'done'] : ['open']),
+    ].join(', ');
+  const kindOf = (issue) => KINDS.find((kind) => issue.labels.includes(kind)) ?? 'no kind';
   return [
     `**${day(now)}**, since ${day(from)} ${clock(from)} Sydney time`,
     '',
     `${opened.length} new, ${closed.length} closed, ${changed.length} changed.`,
-    `By label: ${byLabel(seen)}.`,
-    ...list('New', opened, repo),
-    ...list('Closed', closedOnly, repo),
-    ...list('Changed', changed, repo),
+    ...[...KINDS, 'no kind'].flatMap((kind) => list(kind, seen.filter((issue) => kindOf(issue) === kind), repo, about)),
     '',
     `<!-- lyra-feedback-digest until=${now.toISOString()} -->`,
   ].join('\n');
@@ -88,9 +81,9 @@ export function digest({ issues, from, now, repo }) {
 const HOME = `query($owner:String!,$name:String!,$label:String!){repository(owner:$owner,name:$name){
   issues(first:10,labels:[$label],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state createdAt comments(last:30){nodes{body viewerDidAuthor author{login}}}}}}}`;
 // GraphQL's issues leave pull requests out; the REST list would mix a hundred of them in.
-const CHANGED = `query($owner:String!,$name:String!,$since:DateTime!,$after:String){repository(owner:$owner,name:$name){
-  issues(first:100,after:$after,filterBy:{since:$since},orderBy:{field:UPDATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
-    nodes{number title state stateReason createdAt closedAt updatedAt labels(first:20){nodes{name}}}}}}`;
+const CHANGED = `query($owner:String!,$name:String!,$label:String!,$since:DateTime!,$after:String){repository(owner:$owner,name:$name){
+  issues(first:100,after:$after,labels:[$label],filterBy:{since:$since},orderBy:{field:UPDATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
+    nodes{number state stateReason createdAt closedAt updatedAt labels(first:20){nodes{name}}}}}}`;
 
 /**
  * One run. `rest(method, path, body)` and `graphql(query, variables)` talk to GitHub and throw on a refusal.
@@ -104,7 +97,7 @@ export async function runDigest({ rest, graphql, repo, now, rehearsal = false, w
 
   const issues = [];
   for (let after = null, more = true; more; ) {
-    const page = (await graphql(CHANGED, { owner, name, since: from.toISOString(), after })).repository.issues;
+    const page = (await graphql(CHANGED, { owner, name, label: BETA_LABEL, since: from.toISOString(), after })).repository.issues;
     issues.push(...page.nodes.map((issue) => ({ ...issue, labels: issue.labels.nodes.map((label) => label.name) })));
     ({ hasNextPage: more, endCursor: after } = page.pageInfo);
   }

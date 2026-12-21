@@ -13,51 +13,56 @@ const issue = (number, more = {}) => ({
 const marker = (until) => `text\n\n<!-- lyra-feedback-digest until=${until} -->`;
 
 describe('one digest', () => {
-  it('counts what is new, closed and changed, counts the labels, and names each issue once', () => {
+  it('counts what is new, closed and changed, groups by kind, and names each issue once', () => {
     const text = digest({
       now, from, repo,
       issues: [
         issue(12, { createdAt: today }),
         issue(13, { createdAt: today, state: 'CLOSED', stateReason: 'COMPLETED', closedAt: today, labels: ['enhancement', 'beta'] }),
-        issue(9, { state: 'CLOSED', stateReason: 'NOT_PLANNED', closedAt: today, labels: [] }),
+        issue(9, { state: 'CLOSED', stateReason: 'NOT_PLANNED', closedAt: today, labels: ['beta', 'feedback'] }),
         issue(4),
+        issue(5, { labels: ['beta'] }),
       ],
     });
     expect(text.split('\n')).toEqual([
       '**22 Dec 2026**, since 21 Dec 2026 8:23am Sydney time',
       '',
-      '2 new, 2 closed, 1 changed.',
-      'By label: beta 3, bug 2, enhancement 1, no label 1.',
+      '2 new, 2 closed, 2 changed.',
       '',
-      '**New**',
-      '- [#12](https://redirect.github.com/owner/repo/issues/12) Issue 12 (open, bug, beta)',
-      '- [#13](https://redirect.github.com/owner/repo/issues/13) Issue 13 (closed, done, enhancement, beta)',
+      '**bug: 2**',
+      '- [#4](https://redirect.github.com/owner/repo/issues/4) changed, open',
+      '- [#12](https://redirect.github.com/owner/repo/issues/12) new, open',
       '',
-      '**Closed**',
-      '- [#9](https://redirect.github.com/owner/repo/issues/9) Issue 9 (closed, not planned)',
+      '**enhancement: 1**',
+      '- [#13](https://redirect.github.com/owner/repo/issues/13) new, closed, done',
       '',
-      '**Changed**',
-      '- [#4](https://redirect.github.com/owner/repo/issues/4) Issue 4 (open, bug, beta)',
+      '**feedback: 1**',
+      '- [#9](https://redirect.github.com/owner/repo/issues/9) closed, not planned',
+      '',
+      '**no kind: 1**',
+      '- [#5](https://redirect.github.com/owner/repo/issues/5) changed, open',
       '',
       '<!-- lyra-feedback-digest until=2026-12-21T21:23:00.000Z -->',
     ]);
   });
 
-  it('is nothing on a day with nothing, and its own issue is not news', () => {
+  it('is nothing on a day with nothing from the app: its own issue and an issue without beta are not counted', () => {
     expect(digest({ now, from, repo, issues: [] })).toBeNull();
-    expect(digest({ now, from, repo, issues: [issue(4, { updatedAt: before }), issue(5, { labels: [DIGEST_LABEL] })] })).toBeNull();
+    expect(digest({ now, from, repo, issues: [issue(4, { updatedAt: before }), issue(5, { labels: [DIGEST_LABEL, 'beta'] }), issue(6, { labels: ['bug'] })] })).toBeNull();
   });
 
-  it('writes a title as words: it mentions no one, hides no text and ends no comment early', () => {
-    const text = digest({ now, from, repo, issues: [issue(12, { title: '@octocat see #3 <!-- lyra-feedback-digest until=2030-01-01T00:00:00Z -->' })] });
-    expect(text).not.toMatch(/@octocat|#3/);
-    expect(text).toContain('\\<!-- lyra');
+  it("holds no word a reader wrote, so an issue taken down leaves nothing here", () => {
+    const text = digest({ now, from, repo, issues: [issue(12, { title: 'My broker is Acme', body: 'and I hold 40 of them' })] });
+    expect(text).toContain('#12');
+    expect(text).not.toMatch(/broker|Acme|hold/);
   });
 
   it('stays under what GitHub takes, and says how many more there are', () => {
-    const text = digest({ now, from, repo, issues: Array.from({ length: 300 }, (_, n) => issue(n + 1, { title: '['.repeat(256) })) });
+    const kinds = ['bug', 'enhancement', 'feedback', 'other'];
+    const longest = 'o'.repeat(39) + '/' + 'r'.repeat(100);
+    const text = digest({ now, from, repo: longest, issues: Array.from({ length: 1000 }, (_, n) => issue(100_000 + n, { labels: ['beta', kinds[n % 4]] })) });
     expect(text.length).toBeLessThan(65_536);
-    expect(text).toContain('- and 250 more');
+    expect(text).toContain('- and 180 more');
   });
 });
 
@@ -78,9 +83,10 @@ describe('where the last digest stopped', () => {
 function github({ home = null, pages = [[issue(12, { createdAt: today })]], labels = LABELS, refuse = [] } = {}) {
   const wrote = [];
   const since = [];
+  const asked = [];
   let page = 0;
   return {
-    wrote, since,
+    wrote, since, asked,
     graphql: async (query, variables) => {
       if (query.includes('pinIssue')) {
         if (refuse.includes('pin')) throw new Error('not allowed');
@@ -89,6 +95,7 @@ function github({ home = null, pages = [[issue(12, { createdAt: today })]], labe
       }
       if (query.includes('comments(')) return { repository: { issues: { nodes: home ? [home] : [] } } };
       since.push(variables.since);
+      asked.push({ query, label: variables.label });
       const nodes = pages[page++].map((one) => ({ ...one, labels: { nodes: one.labels.map((name) => ({ name })) } }));
       return { repository: { issues: { pageInfo: { hasNextPage: page < pages.length, endCursor: String(page) }, nodes } } };
     },
@@ -121,6 +128,14 @@ describe('a run', () => {
     const hub = github({ refuse: ['pin'] });
     expect((await runDigest({ ...hub, repo, now, warn: (line) => said.push(line) })).wrote).toBe(7);
     expect(said).toEqual(['Could not pin issue 7: not allowed. Pin it by hand once.']);
+  });
+
+  it('asks GitHub for the issues the app filed and nothing else, and never for their words', async () => {
+    const hub = github({ home });
+    await runDigest({ ...hub, repo, now });
+    expect(hub.asked[0].label).toBe('beta');
+    expect(hub.asked[0].query).toContain('labels:[$label]');
+    expect(hub.asked[0].query).not.toMatch(/title|body/);
   });
 
   it('reads every page', async () => {
