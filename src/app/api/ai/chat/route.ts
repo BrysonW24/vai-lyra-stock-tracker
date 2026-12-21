@@ -6,8 +6,9 @@ import { type AiProvider } from '@/lib/ai/gateway';
 import { cleanScreen, removeRealTimeClaims, scanBasisSentence } from '@/lib/ai/scan-basis';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
+import { economyPage, holdsEconomyFigures } from '@/lib/ai/prompts/economy-facts';
 import { finishChatReply } from '@/lib/ai/chat-reply';
-import { readCalendarForAi, readIposForAi } from '@/lib/ai/ipo-read';
+import { readCalendarForAi, readEconomyForAi, readIposForAi } from '@/lib/ai/ipo-read';
 import { cardOwnsBook, DEFAULT_ZONE, loadReaderCard, renderContextCard, withoutSplitDoubt } from '@/lib/ai/card-grounding';
 import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, readerSymbols, type ChatTurn } from '@/lib/ai/prompts/chat';
@@ -19,6 +20,7 @@ import { readerInterests } from '@/lib/ai/reader-interests';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
 import { explicitlyAsked, isOfferable, offerText } from '@/lib/ai/action-offer';
+import { addReply, addRequest } from '@/lib/ai/add-request';
 import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
@@ -39,6 +41,7 @@ import { parseTradeLogIntent, detectSellLogIntent, detectPriceWithoutAmount } fr
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { loadRecentChatTurns, appendChatTurns } from '@/lib/twin/chat-memory';
 import { soloCloseSetups } from '@/lib/updates/solo-read';
+import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { CHAT_READ_MS, getFundMovesRead } from '@/lib/investor-filings';
 
 type ChatMessage = ChatTurn;
@@ -254,6 +257,30 @@ export async function POST(request: NextRequest) {
         ok: true,
         text: 'Solo shows changes while Lyra is open and cannot send notifications or connect Telegram.\n\nFor delivery, choose “Create a free account” or sign in on the main Lyra site and open Account → Notifications.',
       });
+    }
+
+    // "Add ADBE to my watchlist" needs no model: a signed-out reader is told to sign in, and anyone who
+    // can save it gets the confirm card. Their own plain request is not a suggestion of Lyra's, so the
+    // card does not wait on "Let Lyra suggest actions", as a trade they type does not.
+    const adding = last?.role === 'user' ? addRequest(last.content) : null;
+    if (adding) {
+      const data = await getDashboardData().catch(() => null);
+      const reply = addReply(adding, {
+        guest: !authenticated && !soloMode,
+        names: [...(data?.tickers ?? []).map((row) => ({ symbol: row.symbol, name: row.companyName })), ...UNIVERSE_TICKERS],
+        // Signed out, the dataset's watchlist is a sample, never the reader's.
+        watching: new Set([...(authenticated && data && data.mode !== 'demo' && !data.unavailable ? data.watchlist : []), ...(soloContext?.watchlist ?? [])].map((row) => row.symbol)),
+      });
+      if (reply) {
+        if (authenticated) recordQuestionSignal(last.content);
+        return NextResponse.json({
+          ok: true,
+          text: reply.text,
+          suggestions: reply.symbol ? [`How does the scan read ${reply.symbol}?`] : [],
+          ...(reply.link ? { link: reply.link } : {}),
+          ...(reply.offer ? { action: { ...reply.offer, ...(data ? await cardName(reply.offer.symbol, data) : { score: null }) } } : {}),
+        });
+      }
     }
 
     const guide = last?.role === 'user' ? asksForGuide(last.content) : null;
@@ -478,7 +505,8 @@ export async function POST(request: NextRequest) {
     const { moves: fundMoves, status: fundStatus } = await getFundMovesRead(CHAT_READ_MS);
     // Listings the AI may mention come only from the stored table (never the sample file); a failed read is said, not read as "none".
     // Dated events come only from the stored calendar; a failed read is said, and an empty one is never "nothing is coming".
-    const [ipoRead, calendarRead] = await Promise.all([readIposForAi(), readCalendarForAi()]);
+    // On an economy page, that page's ABS and RBA figures too; a slow or failed read is said there as "did not load".
+    const [ipoRead, calendarRead, economyRead] = await Promise.all([readIposForAi(), readCalendarForAi(), readEconomyForAi(screen)]);
     const completion = await askModel(
       CHAT_ANSWER,
       {
@@ -486,7 +514,7 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, deviceNames: deviceBookNames(soloContext) }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, economyRead, deviceNames: deviceBookNames(soloContext) }),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,
@@ -557,6 +585,8 @@ export async function POST(request: NextRequest) {
       ...codeSteps(named.rows, watching, Boolean(agentActions) && !action),
       action: action ? { ...action, ...(await cardName(action.symbol, data)) } : action,
       answeredBy: completion.via,
+      // Whether this answer had the economy page's figures, for Ask's source line.
+      ...(economyPage(screen) ? { pageFigures: holdsEconomyFigures(screen, economyRead) } : {}),
     });
   } catch (error) {
     console.error(

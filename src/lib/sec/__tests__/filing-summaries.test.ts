@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { accessionFromUrl, isAccession, summaryState } from '@/lib/sec/filing-accession';
-import { checkWords, modelName, readMinutes, summaryFromRow } from '@/lib/sec/filing-summaries';
+import { checkWords, readMinutes, summaryFromRow } from '@/lib/sec/filing-summaries';
 
 const ROW = {
   accession: '0000006951-26-000012',
@@ -52,13 +52,17 @@ describe('summaryFromRow', () => {
 describe('the words around the summary', () => {
   it('names a second model only when there was one', () => {
     const independent = checkWords(summaryFromRow(ROW)!);
-    expect(independent.join(' ')).toContain('second model (gemma-4-26b-a4b-it)');
+    expect(independent).toEqual(['AI summary, written from the filing itself by a free open-source model.', 'Each line was checked against its passage by a second model.']);
     const same = checkWords(summaryFromRow({ ...ROW, judge_independent: false })!);
     expect(same.join(' ')).toContain('No second model checked it.');
-    expect(same.join(' ')).not.toContain('second model (');
+    expect(same.join(' ')).not.toContain('by a second model');
   });
-  it('gives the model its short name and a read time of at least a minute', () => {
-    expect(modelName('groq:openai/gpt-oss-120b')).toBe('gpt-oss-120b');
+  it('never prints a model id, and says when the writer ran on Lyra\'s own machine', () => {
+    const local = checkWords(summaryFromRow({ ...ROW, writer_model: 'local:gemma-4-12b' })!);
+    expect(local[0]).toBe("AI summary, written from the filing itself by an open-source model running on Lyra's own machine.");
+    for (const words of [...local, ...checkWords(summaryFromRow(ROW)!)]) expect(words).not.toMatch(/gpt-oss|gemma|groq|cloudflare/i);
+  });
+  it('gives a read time of at least a minute', () => {
     expect(readMinutes(summaryFromRow(ROW)!)).toBe(1);
   });
 });

@@ -168,7 +168,7 @@ export function SchedulePicker() {
   const failed = Boolean(saved && (saved.failed || saved.deviceOk === false));
 
   return (
-    <div className="max-w-xl space-y-[12px]">
+    <div className="mx-auto max-w-xl space-y-[12px]">
       <PageHeader
         backHref="/account"
         title="Message times"
@@ -294,8 +294,9 @@ export function SchedulePicker() {
             </section>
           )}
 
-          {/* Where a save goes. Once one has worked, the line under Save says so, and this would repeat it. */}
-          {saved && !failed ? null : (
+          {/* Where a save goes. Once one has worked, the line under Save says so, and this would repeat it.
+              Signed out nothing is saved, as the notice at the top says. */}
+          {(saved && !failed) || loaded.signedOut ? null : (
             <div className="space-y-[4px]">
               {loaded.storedZone && loaded.storedZone !== zone ? (
                 <p

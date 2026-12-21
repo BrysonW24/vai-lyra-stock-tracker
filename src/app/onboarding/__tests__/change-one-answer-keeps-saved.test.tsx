@@ -205,16 +205,50 @@ describe('Money to invest, opened from "Change my setup"', () => {
     expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'USD', cashAvailable: 5000 });
   });
 
-  it('when the currency cannot be read, a changed figure is saved with no currency at all', async () => {
+  it('when the currency cannot be read, none is shown, and a changed figure waits for the reader to pick one', async () => {
     configured = true;
     // Money figures read, the currency key left out: the currency read failed.
     account = { ok: true, profile: null, capital: { cashAvailable: 80000, simulationEnabled: false }, alerts: null };
     open('capital');
-    fireEvent.change(await cashBox(), { target: { value: '90000' } });
+    const cash = await cashBox();
+    // The saved figure is shown with no sign of its own: whose dollars they are is not known.
+    expect(cash.value).toBe('80,000');
+    expect(currency()).toBeUndefined();
+    fireEvent.change(cash, { target: { value: '90000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByRole('alert').textContent).toBe('Your saved currency could not be read, so choose the one your amounts are in.');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'AUD' }));
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
 
+    fireEvent.click(screen.getByRole('button', { name: 'USD' }));
     await finishMoney();
     expect(setupWrites()).toHaveLength(1);
-    expect(setupWrites()[0].body.capital).toEqual({ cashAvailable: 90000, simulationEnabled: false });
+    expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'USD', cashAvailable: 90000, simulationEnabled: false });
+  });
+
+  it('when the currency cannot be read, a trade amount typed on the second screen goes back to ask for one', async () => {
+    configured = true;
+    account = { ok: true, profile: null, capital: { cashAvailable: 80000, simulationEnabled: true }, alerts: null };
+    open('capital');
+    await cashBox();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.change(screen.getByLabelText('Default trade amount'), { target: { value: '200' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('alert').textContent).toContain('choose the one your amounts are in');
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+    expect(setupWrites()).toEqual([]);
+  });
+
+  it('when the currency cannot be read, an answer that is not an amount is saved without one', async () => {
+    configured = true;
+    account = { ok: true, profile: null, capital: { cashAvailable: 80000, simulationEnabled: false }, alerts: null };
+    open('capital');
+    await cashBox();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: '10%' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(setupWrites()[0].body.capital).toEqual({ cashAvailable: 80000, maxPositionSizePct: 10, simulationEnabled: false });
   });
 
   it('when the currency cannot be read, one the reader picks is saved', async () => {
@@ -230,7 +264,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'NZD', cashAvailable: 80000, simulationEnabled: false });
   });
 
-  it('can explicitly select the displayed AUD after an unread currency without editing cash', async () => {
+  it('can pick AUD after an unread currency without editing cash', async () => {
     configured = true;
     account = { ok: true, profile: null, capital: { cashAvailable: 80000, simulationEnabled: false }, alerts: null };
     open('capital');
@@ -278,6 +312,120 @@ describe('Money to invest, opened from "Change my setup"', () => {
     expect(setupWrites()).toHaveLength(1);
     expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'AUD' });
   });
+});
+
+/**
+ * A blanked figure used to come back on an account: a blank is dropped from what is sent, and the endpoint
+ * keeps a figure it is not sent. The endpoint below keeps that rule, and clears a figure sent as null.
+ */
+describe.each(['an account', 'a device'])('a saved figure blanked on %s', (where) => {
+  const SAVED = { baseCurrency: 'AUD', cashAvailable: 25000, monthlyContribution: 500, maxPositionSizePct: 10, simulationEnabled: false };
+  /** `all`: nothing is saved. `currency`: the figures are saved, then the currency is not (an account only). */
+  let fails: 'no' | 'all' | 'currency' = 'no';
+  const onAccount = where === 'an account';
+  const savedNow = () => (onAccount ? account.capital : loadOnboardingSummary()?.capital);
+
+  beforeEach(() => {
+    fails = 'no';
+    if (!onAccount) {
+      saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: SAVED });
+      const store = window.localStorage;
+      Object.defineProperty(window, 'localStorage', {
+        configurable: true,
+        value: {
+          getItem: (key: string) => store.getItem(key),
+          removeItem: (key: string) => store.removeItem(key),
+          setItem: (key: string, value: string) => {
+            if (fails === 'all') throw new Error('storage is full');
+            store.setItem(key, value);
+          },
+        },
+      });
+      return;
+    }
+    configured = true;
+    account = { ok: true, profile: null, capital: SAVED, alerts: null, baseCurrency: 'AUD' };
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const answer = (status: number, body: object) => ({ ok: status === 200, status, json: async () => body });
+      if (url !== '/api/onboarding') return answer(200, { ok: true });
+      if (init?.method !== 'POST') return answer(200, account);
+      const body = JSON.parse(String(init.body)) as { capital: Record<string, unknown> };
+      writes.push({ method: 'POST', url, body });
+      if (fails === 'all') return answer(500, { ok: false, error: 'down' });
+      const after = Object.entries({ ...(account.capital as object), ...body.capital }).filter(([, value]) => value !== null);
+      account = { ...account, capital: Object.fromEntries(after) };
+      return fails === 'currency' ? answer(400, { ok: false, error: 'Could not save your currency.' }) : answer(200, { ok: true });
+    });
+  });
+
+  const blankCash = async () => fireEvent.change(await cashBox(), { target: { value: '' } });
+  const toLimits = () => fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  const done = () => fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+  it('cash blanked is cleared and stays cleared, and the other figures are left as they were', async () => {
+    open('capital');
+    await blankCash();
+    await finish();
+    expect(savedNow()).toEqual({ baseCurrency: 'AUD', monthlyContribution: 500, maxPositionSizePct: 10, simulationEnabled: false });
+
+    cleanup();
+    open('capital');
+    expect((await cashBox()).value).toBe('');
+    expect((screen.getByLabelText('Added each month') as HTMLInputElement).value).toBe('A$500');
+  });
+
+  it('the maximum position size turned off is cleared, and the money figures are left as they were', async () => {
+    open('capital');
+    await cashBox();
+    toLimits();
+    fireEvent.click(screen.getByRole('button', { name: '10%' }));
+    done();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(savedNow()).toEqual({ baseCurrency: 'AUD', cashAvailable: 25000, monthlyContribution: 500, simulationEnabled: false });
+  });
+
+  it('when it does not save, the message says the figure is still saved, and a second Done clears it', async () => {
+    open('capital');
+    await blankCash();
+    fails = 'all';
+    toLimits();
+    done();
+    expect((await screen.findByRole('alert')).textContent).toBe('That did not save, so cash available is still A$25,000 - check your connection and tap Done again.');
+    expect(savedNow()).toEqual(SAVED);
+    expect(replace).not.toHaveBeenCalled();
+
+    // The reader is on the second screen, where the cash box is not shown. Done again, once saving
+    // works, sends the clear again: nothing is typed in between.
+    fails = 'no';
+    done();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(savedNow()).not.toHaveProperty('cashAvailable');
+  });
+
+  it.runIf(onAccount)('when only the currency does not save, the cleared figure is not said to be saved', async () => {
+    open('capital');
+    await blankCash();
+    fails = 'currency';
+    toLimits();
+    done();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^We could not save your capital\./);
+    expect((await cashBox()).value).toBe('');
+  });
+
+  it.runIf(onAccount)('only the blanked figure is sent as cleared', async () => {
+    open('capital');
+    await blankCash();
+    await finish();
+    expect(setupWrites()).toHaveLength(1);
+    expect(setupWrites()[0].body.capital).toEqual({ ...SAVED, cashAvailable: null });
+  });
+
+  /** Continue, then Done, on either store. */
+  const finish = async () => {
+    toLimits();
+    done();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+  };
 });
 
 describe('Alerts, opened from "Change my setup"', () => {

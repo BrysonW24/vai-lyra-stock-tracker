@@ -45,8 +45,8 @@ describe('Solo chat trade: card to stored trade', () => {
     // And the Trade log says what was stored: the fee is in "Cash out" and the day is the one typed, not today.
     cleanup();
     render(<TradeLogView />);
-    expect(await screen.findByText('$365.00')).toBeTruthy();
-    expect(screen.queryByText('$360.00')).toBeNull();
-    expect(screen.getAllByText(/Wed 2 Dec/).length).toBeGreaterThan(0);
+    expect(await screen.findByText('$365')).toBeTruthy();
+    expect(screen.queryByText('$360')).toBeNull();
+    expect(screen.getAllByText(/\b2 Dec\b/).length).toBeGreaterThan(0);
   });
 });

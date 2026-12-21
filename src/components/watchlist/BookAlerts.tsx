@@ -9,6 +9,7 @@ import { PhoneRow, TelegramConnect, usePhonePush, verifiedDestination, type Noti
 import { TickerLogo } from '@/components/TickerLogo';
 import { Toggle } from '@/components/Toggle';
 import { accountSave } from '@/lib/account-save';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
 import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
 import { STRONG_SCORE } from '@/lib/score-bands';
@@ -44,13 +45,23 @@ async function readAlerts(signal?: AbortSignal) {
 }
 
 const BellContext = createContext<(symbol: string) => ReactNode>(() => undefined);
+const SheetOpenContext = createContext(false);
 
 export function useBookBell() {
   return useContext(BellContext);
 }
 
+/** True while the alert sheet is over the page, so the page's own gradient button can go quiet behind it. */
+export function useAlertSheetOpen(): boolean {
+  return useContext(SheetOpenContext);
+}
+
+/**
+ * "Alerts need an account.": with Sign in for a guest on a site that has accounts, and the sentence
+ * alone on Solo, where the sign-in page can only say there are none (Lyra-walk, 21 Dec).
+ */
 export function SoloAlertsLine() {
-  return <AlertsLine line="Alerts need an account." action={{ label: 'Sign in', href: '/auth/login' }} />;
+  return <AlertsLine line="Alerts need an account." action={isSupabaseConfigured() ? { label: 'Sign in', href: '/auth/login' } : undefined} />;
 }
 
 /** Share one account read between the headline, the bells and the sheet. Solo keeps its names on device. */
@@ -241,20 +252,23 @@ export function useBookAlerts({ kind, names, solo }: Book) {
         </ul>
         {saveError}
         <Action block onClick={close}>Done</Action>
-        <p className="text-center text-xs text-ink-3">{selected ? 'Lyra reports the move without telling you what to do.' : 'Tap a name to change its alerts.'} <TextAction href={settings} label="How alerts work" /></p>
+        <div className="text-center text-xs text-ink-3">
+          {selected && <p>Lyra reports the move.</p>}
+          <p>{selected ? 'It never says what to do.' : 'Tap a name to change its alerts.'} <TextAction href={settings} label="How alerts work" /></p>
+        </div>
       </div>
     </Sheet>
   );
-  return { bell, line, sheet };
+  return { bell, line, sheet, sheetOpen: !!open };
 }
 
 /** Watchlist's count and list are siblings in the server-rendered page. */
 export function WatchlistAlerts({ names, children }: { names: Name[]; children: ReactNode }) {
-  const { bell, line, sheet } = useBookAlerts({ kind: 'watchlist', names, solo: false });
+  const { bell, line, sheet, sheetOpen = false } = useBookAlerts({ kind: 'watchlist', names, solo: false });
   return (
     <BellContext.Provider value={bell}>
       {names.length > 0 && line}
-      {children}
+      <SheetOpenContext.Provider value={sheetOpen}>{children}</SheetOpenContext.Provider>
       {sheet}
     </BellContext.Provider>
   );

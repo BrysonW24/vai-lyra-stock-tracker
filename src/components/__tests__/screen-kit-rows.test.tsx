@@ -6,6 +6,7 @@
  * (K12), with the pieces that fill the opened area.
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AlertBell, AlertsLine, KeyValueLine, RowActions, ScoreChip, Tag, TextAction, TickerRow } from '@/components/ScreenKit';
 import { LevelBar } from '@/components/visual/SharedVisuals';
@@ -64,6 +65,70 @@ describe('a row that opens on a tap (K1)', () => {
     render(<ul><TickerRow symbol="AMD" href="/tickers/AMD" value="$420.28" /></ul>);
     expect(screen.getByRole('link').textContent).toContain('$420.28');
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('the arrow on a row that opens something', () => {
+  const arrow = (row: ReactElement) => render(<ul>{row}</ul>).container.querySelector('svg.lucide-chevron-right');
+
+  it('ends a row with nothing at its right end, whether it is a link or a button', () => {
+    for (const row of [
+      <TickerRow key="link" symbol="VRT" company="Vertiv" href="/tickers/VRT" />,
+      <TickerRow key="button" symbol="BKSY" company="BlackSky Technology" onOpen={() => undefined} />,
+    ]) {
+      const mark = arrow(row);
+      expect(mark?.getAttribute('aria-hidden')).toBe('true');
+      expect(mark?.getAttribute('width')).toBe('16');
+      expect(mark?.closest('a, button')?.lastElementChild).toBe(mark);
+    }
+  });
+
+  it('is left off beside a value or a score, on a row that opens nothing, and beside the bell', () => {
+    for (const row of [
+      <TickerRow key="value" symbol="NVDA" value="$127.53" href="/tickers/NVDA" />,
+      <TickerRow key="score" symbol="NVDA" score={88} onOpen={() => undefined} />,
+      <TickerRow key="no score" symbol="NVDA" score={null} href="/tickers/NVDA" />,
+      <TickerRow key="still" symbol="NVDA" company="Nvidia" />,
+      <TickerRow key="bell" symbol="NVDA" onOpen={() => undefined} bell={<AlertBell on label="Alerts on for NVDA" onClick={() => undefined} />} />,
+    ]) expect(arrow(row), String(row.key)).toBeNull();
+  });
+});
+
+describe('a row that opens its own view, with a bell', () => {
+  const holding = (onOpen: () => void, onBell: () => void, openLabel?: string) =>
+    render(
+      <ul>
+        <TickerRow symbol="NVDA" company="Nvidia" value="$2,551" onOpen={onOpen} openLabel={openLabel} bell={<AlertBell on label="Alerts on for NVDA" onClick={onBell} />} />
+      </ul>,
+    );
+
+  it('opens from anywhere on the row, and the bell keeps its own tap', () => {
+    const open = vi.fn();
+    const bell = vi.fn();
+    const { container } = holding(open, bell);
+    const row = screen.getByRole('button', { name: 'NVDA details' });
+    expect(row.className).toContain('absolute inset-0');
+    expect(row.closest('li')?.className).toContain('relative');
+    // It opens a view of its own, so it does not say it is open or shut.
+    expect(row.hasAttribute('aria-expanded')).toBe(false);
+    expect(container.querySelector('a')).toBeNull();
+    fireEvent.click(row);
+    expect(open).toHaveBeenCalledOnce();
+    expect(bell).not.toHaveBeenCalled();
+    const alerts = screen.getByRole('button', { name: 'Alerts on for NVDA' });
+    expect(row.contains(alerts)).toBe(false);
+    expect(alerts.parentElement?.className).toContain('z-10');
+    fireEvent.click(alerts);
+    expect(bell).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('is the same button a row that opens in place has', () => {
+    holding(() => undefined, () => undefined, 'Open Nvidia');
+    const own = screen.getByRole('button', { name: 'Open Nvidia' }).className;
+    cleanup();
+    watchRow();
+    expect(screen.getByRole('button', { name: 'MSFT details' }).className).toBe(own);
   });
 });
 

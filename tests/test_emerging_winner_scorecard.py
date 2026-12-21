@@ -78,7 +78,7 @@ def test_unavailable_is_not_a_weak_trait():
     bq = next(d for d in card.domains if d.key == "business_quality")
     assert bq.score is None
     assert bq.coverage == "unavailable"
-    assert "EDGAR" in bq.reason  # names the pipeline to build
+    assert "company accounts" in bq.reason  # says what is missing, in plain words
     assert bq.available is False
     assert bq.is_present_trait is False
     assert "Business quality" not in card.present_traits

@@ -128,6 +128,16 @@ export function planTag(
 }
 
 /**
+ * A saved plan in one line on its opened holding ("Review 15 Jan · Below your level of $110.00"): the
+ * review date while it is still ahead, then `status` (planStatus) for the level or a review that is due.
+ */
+export function planRowWords(plan: HoldingPlan, status: { text: string; due: boolean }): string {
+  const review = plan.reviewDate && !status.due ? `Review ${shortDay(plan.reviewDate)}` : null;
+  const stands = plan.level !== null || status.due ? status.text : null;
+  return [review, stands].filter(Boolean).join(' · ') || 'Plan saved';
+}
+
+/**
  * Where a holding stands against the reader's own plan, review first. It reports the two things the
  * plan holds - a date and one price level - and never says what to do about either.
  */

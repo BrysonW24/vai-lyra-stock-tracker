@@ -143,6 +143,15 @@ describe('a Solo book on first open', () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, demo: true })));
     render(<PortfolioView data={solo} />);
     fireEvent.click(screen.getByRole('button', { name: 'Import from a broker' }));
+    // The add form opens with the import already open under its link, and the link holds the focus.
+    const link = screen.getByRole('button', { name: 'Import from a broker' });
+    expect(link.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(link);
+    const card = document.getElementById(link.getAttribute('aria-controls')!)!;
+    fireEvent.click(link);
+    expect(card.hidden).toBe(true);
+    fireEvent.click(link);
+    expect(card.hidden).toBe(false);
     const file = 'Symbol,Quantity,Price,Fees\nBHP.AX,10,40,5\nNVDA,1,100,0';
     fireEvent.change(screen.getByLabelText(/choose csv file/i), {
       target: { files: [{ name: 'lots.csv', size: file.length, text: async () => file }] },
@@ -160,6 +169,22 @@ describe('a Solo book on first open', () => {
     await waitFor(() => expect(total.textContent).toContain('A$773'));
     fireEvent.click(screen.getByRole('button', { name: 'Add holding' }));
     expect(screen.queryByText('Saved 1 name.')).toBeNull();
+  });
+
+  it('takes #add-holding off the address so that no later refresh puts it back', () => {
+    // Next's patched replaceState skips an entry that carries its own state, and keeps the old address.
+    window.history.replaceState({ __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: ['tree'] }, '', '/portfolio#add-holding');
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    try {
+      render(<PortfolioView data={solo} />);
+      expect(screen.getByRole('heading', { name: 'Add holding' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(window.location.hash).toBe('');
+      expect(replaceState).toHaveBeenLastCalledWith(null, '', '/portfolio');
+    } finally {
+      replaceState.mockRestore();
+      window.history.replaceState(null, '', '/');
+    }
   });
 
   it('says it is reading prices until the read ends, never $0.00 or "not priced"', async () => {

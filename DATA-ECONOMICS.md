@@ -295,6 +295,10 @@ growth rate.
 - **At that rate (no holidays allowed for):** 300 MiB after the 18 Dec scan; 400 MiB about 12 Jan 2027;
   500 MiB about 3 Feb 2027. With the indicator layer's 4 MiB: about 11 Jan and 2 Feb.
 - **`stock_signal_scores` writes 693 rows a scan day**, not ~69: section 4's row was ten times low.
+- **21 Dec 2026: news and scout now also run three times a day, weekends included** (`daily-news.yml`).
+  Rows are deduplicated, so only items new since the last run are added. Not yet measured; allow up to
+  double these two tables' rate (about +0.7 MiB a scan day at worst). `news_items` stays bounded by its
+  10 days. `scout_items` keeps 90 days against a 40 MB budget, so it is the one to watch.
 - **Two audited trims, on their own switch** (`PRUNE_SCORES_NEWS`, separate from the held
   `PRUNE_OLD_ROWS`): `stock_signal_scores` at 30 days and `ticker_news_map` at 10 days on
   `published_at` (section 6). Together they free about 58 MiB once the news backfill ages out. A delete
@@ -383,3 +387,18 @@ its five paid briefings are all from October or earlier (the newest 24 Oct). Tod
 migrations-from-zero database in CI. It shows an old measured setup and an old `no_signal` row selected,
 a newer setup, a fresh row, a symbol's newest rows and a 5-day `weakening` row kept, the unmeasured setup
 caught by the block, and only the old news story selected.
+
+## 13. Old signal text, 21 Dec 2026 - empty two columns, delete nothing
+
+`stock_signals` passed its 40 MB budget (44 MB, 18,771 rows from 16 June, read-only query 21 Dec). The
+founder said yes on 21 Dec to emptying `explanation` and `raw_payload` on rows that are both older than 8
+days and outside their symbol's newest 8 per timeframe: 15,289 rows, about 23 MB in those two columns.
+Switch: the repository variable `THIN_OLD_SIGNALS` (`dry-run` counts, `on` empties); **off until set**.
+
+- Kept on every row: symbol, timeframe, candle time, type, status, score, previous score, delta, states.
+- Lost for good: the reasons and indicator readings of older setups.
+- The space shows as smaller only after one `VACUUM (FULL) public.stock_signals`, run by hand at a quiet
+  hour after the first night.
+- It buys time, not a guarantee: setups are still kept 125 days, so the table can pass 40 MB again.
+  The budget is unchanged.
+

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Briefcase, GraduationCap, Send, Smartphone } from 'lucide-react';
 import { kitChipOnClass } from '@/components/ScreenKit';
-import { ChoiceList, Chips, ConfirmSheet, LessonAnswers, OpeningRow, PageHeader, Segmented, SelectField, Sheet, StaticChips, StepHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { ChoiceList, Chips, ConfirmSheet, LessonAnswers, OpeningRow, PageHeader, Segmented, SelectField, Sheet, StaticChips, StepHeader, SwitchRow, TextArea, TextField } from '@/components/ScreenKitForms';
 
 afterEach(cleanup);
 
@@ -158,6 +158,20 @@ describe('the Watchlist and Portfolio pieces (K7, K8)', () => {
   it('keeps the down mark by default', () => {
     const { container } = render(<ul><OpeningRow name="Lyra's read">Example</OpeningRow></ul>);
     expect(container.querySelector('summary svg.lucide-chevron-down')).not.toBeNull();
+  });
+
+  it('shows a value, muted at the right end, in place of the mark', () => {
+    const { container } = render(<ul><OpeningRow name="Dividends" icon={Briefcase} value="$0.80 a year">Paid in March</OpeningRow></ul>);
+    const summary = container.querySelector('summary') as HTMLElement;
+    expect(summary.querySelector('svg[class*="lucide-chevron"]')).toBeNull();
+    const value = screen.getByText('$0.80 a year');
+    expect(summary.lastElementChild).toBe(value);
+    expect(value.className.split(' ')).toEqual(expect.arrayContaining(['text-sub', 'font-normal', 'text-ink-3']));
+    expect(container.querySelector('details')?.textContent).toContain('Paid in March');
+    cleanup();
+    // A holding with no figure yet keeps its mark, so the row still looks like one that opens.
+    const { container: without } = render(<ul><OpeningRow name="Dividends" value={undefined}>None yet</OpeningRow></ul>);
+    expect(without.querySelector('summary svg.lucide-chevron-down')).not.toBeNull();
   });
 
   it('draws a compact add-row box: 44px, label for screen readers only, handlers and a list under it', () => {
@@ -396,5 +410,25 @@ describe('StepHeader, setup (Lyra-walk E)', () => {
     render(<StepHeader step={8} of={8} />);
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('TextArea', () => {
+  it('is named by its label, reports what is typed, and is described by its hint until something is wrong', () => {
+    const change = vi.fn();
+    const box = (error?: string) => <TextArea label="What should change?" value={'Two\nlines'} onChange={change} hint="Up to 4,000 characters." error={error} input={{ maxLength: 4000 }} />;
+    const { rerender } = render(box());
+    const area = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'What should change?' });
+    expect(area.value).toBe('Two\nlines');
+    expect(area.maxLength).toBe(4000);
+    expect(document.getElementById(area.getAttribute('aria-describedby')!)?.textContent).toBe('Up to 4,000 characters.');
+    fireEvent.change(area, { target: { value: 'Three\nnew\nlines' } });
+    expect(change).toHaveBeenCalledWith('Three\nnew\nlines');
+
+    rerender(box('Write something to post it.'));
+    expect(area.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toBe('Write something to post it.');
+    expect(area.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id);
+    expect(screen.queryByText('Up to 4,000 characters.')).toBeNull();
   });
 });

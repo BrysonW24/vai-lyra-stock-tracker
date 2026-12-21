@@ -2,24 +2,18 @@
 
 import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 import { Chips } from '@/components/ScreenKitForms';
-import { Action, HeadlineFigure, Notice } from '@/components/ScreenKit';
+import { Action, HeadlineFigure, HeadlineRow, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import type { BriefingBook } from '@/lib/updates/book';
 import { DataMark } from '@/components/phone/DataLabel';
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
+import { Newspaper } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { DetailDrawer } from '@/components/DetailDrawer';
-import { useRelativeTime } from '@/lib/use-relative-time';
-import { SMART_MONEY, type Backer, type SmartMoneyItem } from '@/lib/smart-money';
+import { safeSourceUrl } from '@/components/SourceLink';
+import { SMART_MONEY, eventDay, isExampleRow, type Backer, type SmartMoneyItem } from '@/lib/smart-money';
 
-const BACKER_STYLE: Record<Backer, string> = {
-  government: 'border-blue-info/40 bg-blue-tint text-pending',
-  'big-tech': 'border-pending/40 bg-pending/10 text-pending',
-  'big-ai': 'border-positive/40 bg-positive-tint text-positive',
-};
-const BACKER_KIND: Record<Backer, string> = { government: 'Gov', 'big-tech': 'Big tech', 'big-ai': 'Big AI' };
+const BACKER_KIND: Record<Backer, string> = { government: 'Government', 'big-tech': 'Big tech', 'big-ai': 'Big AI' };
 
 /**
  * Smart Money - small caps catching government / big-tech / big-AI money. News-driven, so
@@ -50,16 +44,32 @@ function tidy(items: SmartMoneyItem[]): SmartMoneyItem[] {
   return once.sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || 0);
 }
 
-export function SmartMoneyCard({ items: given = SMART_MONEY, live = false, book }: { items?: SmartMoneyItem[]; live?: boolean; book?: BriefingBook }) {
+/** Only the unchecked rows are drawn as examples; a checked row is not one. */
+const EXAMPLE_ROWS = SMART_MONEY.filter(isExampleRow);
+
+export function SmartMoneyCard({ items: given = EXAMPLE_ROWS, live = false, book, groups: industries = {}, scores = {}, readClock }: {
+  items?: SmartMoneyItem[];
+  live?: boolean;
+  book?: BriefingBook;
+  /** The industry group of each name the scan list knows: "Semiconductors". */
+  groups?: Record<string, string>;
+  /** The score at the last scan, for the names Lyra scores. */
+  scores?: Record<string, number>;
+  /** When the headlines were read, in Sydney: "5:34pm". */
+  readClock?: string;
+}) {
   const items = useMemo(() => tidy(given), [given]);
-  const ago = useRelativeTime();
+  const about = (item: SmartMoneyItem) => [item.ticker, item.company, industries[item.ticker]].filter(Boolean).join(' · ');
   const [selected, setSelected] = useState<SmartMoneyItem | null>(null);
+  // Only a real web address is linked, and only for an event read from the feed.
+  const link = live ? safeSourceUrl(selected?.url) : null;
+  const score = selected ? scores[selected.ticker] : undefined;
 
   const names = useBookSymbols(book);
   const [choice, setChoice] = useState('all');
   const [limit, setLimit] = useState(PAGE);
   const groups = (Object.keys(BACKER_KIND) as Backer[]).map((value) => ({
-    value, label: value === 'government' ? 'Government' : BACKER_KIND[value],
+    value, label: BACKER_KIND[value],
     count: items.filter((item) => item.backer === value).length,
   })).filter((group) => group.count);
   const filters = [
@@ -72,31 +82,38 @@ export function SmartMoneyCard({ items: given = SMART_MONEY, live = false, book 
 
   return (
     <section className="space-y-3">
-      <HeadlineFigure label="Backing events" value={String(items.length)}
-        tags={live ? <span className="text-xs text-ink-3">From the latest headlines</span> : <DataMark kind="sample" />}
-        note={groups.map((g) => `${g.count} ${g.label}`).join(' · ')} />
+      <div className="terminal-panel rounded-panel p-[16px]">
+        <HeadlineFigure label="Backing events" value={String(items.length)}
+          tags={live ? <span className="text-xs text-ink-3">From the latest headlines</span> : <DataMark kind="sample" />}
+          note={groups.map((g) => `${g.count} ${g.label.charAt(0).toLowerCase()}${g.label.slice(1)}`).join(' · ')} />
+      </div>
       {filters.length > 2 && <Chips label="Backing" value={active} onChange={setChoice} options={filters} />}
       {!!items.length && !visible.length && <p role="status" className="py-3 text-sub text-ink-2">No backing events for your names in this read.</p>}
-      {items.length === 0 && <Notice headline="Nothing found" lines={['Lyra read the latest headlines and found no small-cap backing events.']} />}
+      {items.length === 0 && <Notice headline="Nothing found" lines={[`Lyra read the latest headlines${readClock ? ` at ${readClock} Sydney time` : ''} and found no small-cap backing events.`]} />}
       {visible.length > 0 && (
-        <div className="terminal-panel divide-y divide-line rounded-panel px-4">
+        <ul aria-label="Backing events" className="terminal-panel divide-y divide-line rounded-panel px-4">
           {visible.slice(0, limit).map((item) => (
-            <button
-              type="button"
-              key={`${item.ticker}-${item.backerName}-${item.date}-${item.catalyst}`}
-              onClick={() => setSelected(item)}
-              className="flex min-h-11 w-full items-center gap-3 py-3 text-left hover:bg-well"
-            >
-              <TickerLogo symbol={item.ticker} companyName={item.company} size={32} />
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                <span className="block text-body font-semibold leading-snug text-ink">{item.catalyst}</span>
-                <span className="mt-1 block text-sub text-ink-2">{item.ticker} · {item.company}</span>
-                <span className="block text-xs text-ink-3">{item.backerName}{live ? ` · ${ago(item.date)}` : ''}</span>
-                {!live && <ExampleChip />}
-              </span>
-            </button>
+            <li key={`${item.ticker}-${item.backerName}-${item.date}-${item.catalyst}`}>
+              <button
+                type="button"
+                onClick={() => setSelected(item)}
+                className="flex min-h-[60px] w-full items-center gap-[12px] py-[8px] text-left transition hover:bg-well"
+              >
+                <TickerLogo symbol={item.ticker} companyName={item.company} size={36} drawn />
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <span className="block text-body font-semibold leading-[1.3] text-ink">{item.catalyst}</span>
+                  <span className="block text-xs text-ink-3">{about(item)}</span>
+                  {!live && <ExampleChip />}
+                </span>
+                {/* Who backs it, with the feed's day under it: a made-up event has no day to show. */}
+                <span className="max-w-[35%] shrink-0 text-right text-sub text-ink [overflow-wrap:anywhere]">
+                  {item.backerName}
+                  {live ? <span className="block text-xs text-ink-3">{eventDay(item.date)}</span> : null}
+                </span>
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
       {visible.length > limit && (
         <Action quiet wide onClick={() => setLimit((n) => n + PAGE)}>
@@ -104,7 +121,7 @@ export function SmartMoneyCard({ items: given = SMART_MONEY, live = false, book 
         </Action>
       )}
       {visible.length > 0 && (
-        <p className="border-t border-line px-3 py-1.5 font-mono text-xs text-ink-3">
+        <p className="text-xs text-ink-3">
           {live
             ? 'Open a row to check the Finnhub source behind each AI summary.'
             : 'These rows are examples, not live news: the company names are real but the catalysts and dates are made up to show the layout.'}
@@ -114,47 +131,25 @@ export function SmartMoneyCard({ items: given = SMART_MONEY, live = false, book 
       <DetailDrawer
         open={!!selected}
         onClose={() => setSelected(null)}
-        title={selected ? `${selected.ticker} · ${selected.company}` : ''}
-        subtitle={selected ? `Backed by ${selected.backerName}` : ''}
-        badge={
-          selected ? (
-            <span className={`mb-1 inline-block rounded border px-2 py-0.5 font-mono text-xs uppercase tracking-[0.12em] ${BACKER_STYLE[selected.backer]}`}>
-              {BACKER_KIND[selected.backer]} money
-            </span>
-          ) : undefined
-        }
+        title={selected?.catalyst ?? ''}
+        subtitle={selected ? about(selected) : ''}
+        badge={selected && !live ? <ExampleChip /> : undefined}
       >
         {selected && (
           <>
-            <p className="text-xs leading-snug text-ink-2">
-              A small cap drawing attention because {selected.backerName} ({BACKER_KIND[selected.backer]}) money or programs are flowing toward it. News-driven, not a price signal - context for your own research.
-            </p>
-            <div className="rounded-cell border border-line-strong bg-panel p-3">
-              <p className="text-sub font-semibold text-ink">Catalyst</p>
-              <p className="mt-1 text-[12px] leading-snug text-ink-title">{selected.catalyst}</p>
-            </div>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-xs">
-              <span className="text-ink-3">Backer</span>
-              <span className="text-right text-ink-title">{selected.backerName}</span>
-              <span className="text-ink-3">Type</span>
-              <span className="text-right text-ink-title">{BACKER_KIND[selected.backer]}</span>
-              <span className="text-ink-3">Surfaced</span>
-              <span className="text-right text-ink-title">{live ? ago(selected.date) : 'Example, no real date'}</span>
-              <span className="text-ink-3">Source</span>
-              {!live ? (
-                <span className="text-right text-ink-title">Example</span>
-              ) : selected.url ? (
-                <a href={selected.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center justify-end justify-self-end text-right text-accent underline">{selected.source}</a>
-              ) : (
-                <span className="text-right text-ink-title">{selected.source}</span>
-              )}
-            </div>
-            <Link
-              href={`/tickers/${selected.ticker}`}
-              className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center gap-1 rounded border border-line-strong bg-panel px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-2 transition hover:text-ink"
-            >
-              Open {selected.ticker} <ArrowUpRight size={12} />
-            </Link>
+            <ListCard label="About this event">
+              <PlainRow tall name="Backer" second={selected.backerName} value={BACKER_KIND[selected.backer]} />
+              <PlainRow tall name="Surfaced" value={live ? eventDay(selected.date) : 'Example, no real date'} />
+              {score !== undefined ? <PlainRow tall name="Score at last scan" value={String(Math.round(score))} /> : null}
+              {!live ? <PlainRow tall name="Source" value="Example" /> : null}
+            </ListCard>
+            {live ? (
+              <ListCard title="Source headline" foot={['The title above is an AI summary of this headline.', 'It is news, not a price signal.']}>
+                <HeadlineRow icon={Newspaper} group="research" title={selected.headline ?? selected.source} meta={`${selected.source} · ${eventDay(selected.date)}`} href={link ?? undefined} external />
+              </ListCard>
+            ) : null}
+            {link ? <Action wide external href={link}>Open the headline</Action> : null}
+            <Action quiet={Boolean(link)} wide href={`/tickers/${selected.ticker}`}>Open {selected.ticker}</Action>
             <p className="text-xs leading-4 text-ink-3">
               {live ? '' : 'Example row: the catalyst is made up and is not a real backing event. '}Research only, not financial advice.
             </p>

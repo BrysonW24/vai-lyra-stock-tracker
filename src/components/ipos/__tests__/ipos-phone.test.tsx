@@ -4,7 +4,7 @@
  * tile labels, the card names and the drawer figures ended in an ellipsis. This reads the rendered
  * screen: no text under 12px, nothing cut short, tiles two across, every row a 44px target.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/ipos' }));
@@ -57,7 +57,8 @@ const cutShort = (root: Element) =>
     .filter((el) => !hiddenOnPhone(el) && classesOf(el).some((cls) => cls === 'truncate' || /^line-clamp-\d$/.test(cls)))
     .map((el) => el.textContent);
 /** The table is the desktop view (`hidden md:block`); a phone gets the cards. */
-const phoneRows = (root: Element) => [...root.querySelectorAll('.md\\:hidden button')];
+// Each listing opens its own page, so a phone row is a link to it.
+const phoneRows = (root: Element) => [...root.querySelectorAll('.md\\:hidden a[href^="/ipos/"]')];
 
 describe('/ipos on a phone', () => {
   it.each(['sample', 'live'] as const)('%s: no text under 12px and nothing cut short', (source) => {
@@ -66,14 +67,15 @@ describe('/ipos on a phone', () => {
     expect(cutShort(container)).toEqual([]);
   });
 
-  it('shows the stat tiles two across, each as tall as its tallest face', () => {
+  it('shows the stat tiles two across, standing still with every figure in them', () => {
     const { container } = render(<IpoExplorer ipos={getIpos()} source="live" updatedAt="2026-12-09T00:00:00Z" />);
     const tiles = container.querySelector('section.grid');
     expect(classesOf(tiles as Element)).toEqual(expect.arrayContaining(['grid-cols-2', 'md:grid-cols-4']));
     expect(classesOf(tiles as Element)).not.toContain('grid-cols-3');
-    // fitTallest: the faces share one grid cell, so a face that wraps to two lines is not clipped.
-    const faces = tiles?.querySelector('.terminal-panel > .relative');
-    expect(classesOf(faces as Element)).toContain('grid');
+    // Each tile rolled through its figures every 5 seconds, and a phone had no hover to hold one.
+    for (const label of ['Tracked IPOs', 'Priced', 'Top 5 value', 'Upcoming', 'Next up', 'Biggest ahead']) {
+      expect(within(tiles as HTMLElement).getByText(label).closest('[aria-hidden="true"], .invisible, .opacity-0'), label).toBeNull();
+    }
   });
 
   it('makes every listing a 44px row, and the open listing reads whole', () => {
@@ -99,9 +101,7 @@ describe('/ipos on a phone', () => {
     expect(traded.length + notTraded.length).toBe(getIpos().length);
     fireEvent.click(screen.getByRole('radio', { name: 'Recent' }));
     showAll(traded.length);
-    fireEvent.click(phoneRows(container)[0]);
-    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy();
-    expect(textUnder12(document.body)).toEqual([]);
-    expect(cutShort(document.body)).toEqual([]);
+    // The open listing is its own page now: src/app/ipos/[symbol]/__tests__ reads it whole.
+    for (const row of phoneRows(container)) expect(row.getAttribute('href')).toMatch(/^\/ipos\/[^/]+$/);
   });
 });

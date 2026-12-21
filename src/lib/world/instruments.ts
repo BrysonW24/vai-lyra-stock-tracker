@@ -18,6 +18,8 @@ export type WorldRegion = 'asia' | 'europe' | 'us' | 'australia' | 'macro';
 
 export type InstrumentKind = 'index' | 'stock' | 'fund' | 'future' | 'rate' | 'fx' | 'commodity' | 'crypto' | 'volatility';
 
+export type Continent = 'australia' | 'americas' | 'europe' | 'asia';
+
 export interface WorldInstrument {
   /** Yahoo symbol. */
   symbol: string;
@@ -27,6 +29,10 @@ export interface WorldInstrument {
   /** The country or market it trades for, for the read's wording. */
   market: string;
   kind: InstrumentKind;
+  /** On every index: where it sits in a table split by continent. */
+  continent?: Continent;
+  /** One of the (at most two) indices a short table shows for its continent. */
+  featured?: boolean;
   /** A technology bellwether or technology index - counted in its region's tech pulse. */
   tech?: boolean;
   /** Small companies - the small-cap line of the read. */
@@ -39,12 +45,17 @@ export interface WorldInstrument {
   themes?: readonly string[];
   /** Counted in its theme and answered about, but not on the regional board or in the tech pulse. */
   themeOnly?: boolean;
+  /** An index kept for the continent table: read and recorded, off the regional board, in no theme. */
+  offBoard?: boolean;
 }
+
+/** Recorded and answered about, but not on the regional board: theme names and table-only indices. */
+export const isOffBoard = (instrument: WorldInstrument): boolean => Boolean(instrument.themeOnly || instrument.offBoard);
 
 export const WORLD_INSTRUMENTS: readonly WorldInstrument[] = contract.instruments as WorldInstrument[];
 
-/** The regional board: every instrument that is not there only for a theme. */
-export const BOARD_INSTRUMENTS: readonly WorldInstrument[] = WORLD_INSTRUMENTS.filter((instrument) => !instrument.themeOnly);
+/** The regional board: every instrument that is not there only for a theme or the continent table. */
+export const BOARD_INSTRUMENTS: readonly WorldInstrument[] = WORLD_INSTRUMENTS.filter((instrument) => !isOffBoard(instrument));
 
 /** Theme id -> the name a reader sees, in the order they are listed. */
 export const WORLD_THEMES: Readonly<Record<string, string>> = contract.themes;
@@ -68,7 +79,8 @@ const WORD_SYMBOLS: ReadonlySet<string> = new Set(['ANT', 'BE', 'MOD', 'MP', 'NE
 
 /** The instruments a reader means by a word they typed ("how is korea", "tsmc", "semis"). */
 export function instrumentsMentioned(text: string): WorldInstrument[] {
-  const lower = ` ${text.toLowerCase().replace(/[^a-z0-9&.\- ]+/g, ' ')} `;
+  // The Toronto index carries S&P's name: typed in full it is not the S&P 500.
+  const lower = ` ${text.toLowerCase().replace(/s&p\s*\/?\s*tsx/g, 'tsx').replace(/[^a-z0-9&.\- ]+/g, ' ')} `;
   // The theme names include words like Meta, Intel and Eaton, so they match whole words only.
   const words = lower.replace(/\.(?= )/g, ' ').replace(/ +/g, ' ');
   return WORLD_INSTRUMENTS.filter((instrument) =>

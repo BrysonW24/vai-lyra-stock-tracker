@@ -7,6 +7,8 @@
 import { currencyOf, isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes } from '@/lib/portfolio-totals';
 import { ipoGrounding } from '@/lib/ai/ipo-facts';
 import { calendarGrounding } from '@/lib/ai/calendar-facts';
+import { economyGrounding } from '@/lib/ai/prompts/economy-facts';
+import type { EconomyRead } from '@/lib/economy/types';
 import type { CalendarDataset } from '@/lib/calendar-live';
 import type { IpoDataset } from '@/lib/ipos-live';
 import { tradingCurrency } from '@/lib/fx';
@@ -22,7 +24,7 @@ import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { NEAR_LOW_PCT, RSI_BAND, VOLUME_CONFIRMS, rsiBandWord } from '@/lib/reading-words';
 import { formatCurrency, formatNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { THEME_COMPANIES, getTheme, getNodesForTheme, quarterEnded, fundStatusWords, type FundFilingsStatus, type StoredFundMove } from '@/lib/world-radar';
-import { buildEmergenceShortlist, LIFECYCLE_LABEL } from '@/lib/small-cap-lifecycle';
+import { buildEmergenceShortlist, LIFECYCLE_LABEL, REAL_BACKING_ONLY } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
 import { buildSignalIntelligence, topConvergence, type SignalConvergence } from '@/lib/signal-intelligence';
 import { byScoreDesc, isKnown, knownScores, scorePhrase, scoreText } from '@/lib/score-words';
@@ -74,7 +76,9 @@ function buildThematicContext(symbols: string[]): string {
  * Compact by design: the shortlist plus each name's stage, backing kinds, and upstream raw materials.
  */
 export function buildEmergenceGrounding(momentumBySymbol: Record<string, number> = {}, fundMoves: StoredFundMove[] = [], fundStatus: FundFilingsStatus = 'read'): string {
-  const shortlist = buildEmergenceShortlist(momentumBySymbol, 8, fundMoves);
+  // Real backing only. An answer must never state an example row as a fact, so which names are listed, their order,
+  // their stage and their emergence figure all come from the research and stored filings alone.
+  const shortlist = buildEmergenceShortlist(momentumBySymbol, 8, fundMoves, REAL_BACKING_ONLY);
   if (shortlist.length === 0) return '';
   const lines: string[] = ['SMALL-CAP EMERGENCE SHORTLIST (early + backed, deterministic - research only, never advice):'];
   const noFunds = fundStatusWords(fundStatus);
@@ -351,6 +355,7 @@ export function buildGrounding(
     fundStatus = 'read',
     ipoRead = null,
     calendarRead = null,
+    economyRead = null,
     deviceNames = [],
   }: {
     cardOwnsBook?: boolean;
@@ -364,6 +369,8 @@ export function buildGrounding(
     ipoRead?: IpoDataset | null;
     /** The stored calendar, read the way /calendar reads it. Null or the sample set says nothing: sample dates never reach the AI. */
     calendarRead?: CalendarDataset | null;
+    /** The figures of the economy page Ask was opened from. Null there means they did not load, and Ask says so; no other page uses it. */
+    economyRead?: EconomyRead | null;
     /** A no-account reader's own held and watched names, from the device book they sent with the question. */
     deviceNames?: string[];
     /** Positions from stored SEC filings. Without them the grounding makes no claim about fund backing. */
@@ -402,6 +409,8 @@ export function buildGrounding(
   lines.push(scanBasisLine(data.latestRun?.finishedAt, now, timeZone));
   const where = screenLine(screen, soloMode);
   if (where) lines.push(where);
+  const economy = economyGrounding(screen, economyRead);
+  if (economy) lines.push(economy);
 
   if (data.portfolio.length > 0) {
     const book = totalsByCurrency(data.portfolio)

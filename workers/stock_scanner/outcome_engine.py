@@ -58,7 +58,7 @@ class OutcomeDistribution:
     return_5d_median: float | None
     return_20d_median: float | None
     return_60d_median: float | None
-    return_1d_win_rate: float  # % positive at horizon
+    return_1d_win_rate: float  # % above the 0.3% floor
     return_5d_win_rate: float
     return_20d_win_rate: float
     return_60d_win_rate: float

@@ -1,8 +1,11 @@
 'use client';
 
 import { refusedPaste } from '@/lib/pasted-number';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Action, SourceLine } from '@/components/ScreenKit';
+import { Sheet, compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
 import { formatCurrency } from '@/lib/format';
+import { howItWorks } from '@/lib/how-it-works-links';
 import { readLevel, type SplitHistory } from '@/lib/level-splits';
 import { isBlank, loadDevicePlans, normalisePlan, PLAN_REASON_MAX, datedLevel, saveDevicePlan, type HoldingPlan, type PlanRead } from '@/lib/holding-plans';
 
@@ -22,8 +25,8 @@ interface Draft {
   reviewDate: string;
 }
 
-// 16px on a phone so iOS does not zoom the page when a box takes focus.
-const field = 'mt-1 min-h-11 w-full rounded-cell border border-line bg-chrome px-2 py-2 text-base text-ink md:min-h-7 md:py-1.5 md:text-xs md:[@media(pointer:coarse)]:min-h-11';
+// The kit's box, 16px so iOS does not zoom the page when it takes focus. What is typed reads at the body weight.
+const field = `${compactFieldClass} !font-normal`;
 const fieldError = 'mt-1 text-xs text-negative';
 
 type FieldErrors = Partial<Record<'reason' | 'level' | 'levelTo' | 'reviewDate', string>>;
@@ -60,6 +63,7 @@ export function HoldingPlans({
   splitHistory,
   openRequest,
   only,
+  sheet,
 }: {
   holdings: Held[];
   solo: boolean;
@@ -70,6 +74,11 @@ export function HoldingPlans({
   openRequest?: { symbol: string; n: number } | null;
   /** Show the one holding a row asked about, not every holding (the Portfolio row's Add plan). */
   only?: string | null;
+  /**
+   * Draws the editor as a sheet over the opened holding (portfolio-holding.html) and nothing on the page
+   * but the line that says it saved. `onClose` runs when the reader saves or leaves.
+   */
+  sheet?: { symbol: string; title: string; onClose: () => void } | null;
 }) {
   const [plans, setPlans] = useState<Map<string, Stored>>(new Map());
   const [owner, setOwner] = useState<string | null>(null);
@@ -101,6 +110,7 @@ export function HoldingPlans({
   function close(symbol: string) {
     returnTo.current = symbol;
     setDraft(null);
+    sheet?.onClose();
   }
 
   // Opening puts the keyboard in the first box; closing hands it back to the button that opened it.
@@ -149,7 +159,8 @@ export function HoldingPlans({
     };
   }, [solo]);
 
-  useEffect(() => {
+  // Before the browser draws: a saved plan is on its row the moment the sheet closes, never a moment later.
+  useLayoutEffect(() => {
     onRead?.({ state, plans });
   }, [state, plans, onRead]);
 
@@ -194,8 +205,155 @@ export function HoldingPlans({
     }
   }
 
+  /** The four boxes. In the sheet Save plan is the screen's gradient; in the panel Add holding keeps it. */
+  const form = (draft: Draft, currency?: string) => {
+    const { symbol } = draft;
+    const money = currency ? <span className="sr-only"> ({currency})</span> : null;
+    return (
+      <form
+        noValidate
+        className="grid min-w-0 gap-[12px]"
+        aria-label={`Plan for ${symbol}`}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return;
+          event.stopPropagation();
+          close(symbol);
+        }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save(draft);
+        }}
+      >
+        <div>
+          <label htmlFor={`plan-reason-${symbol}`} className={fieldLabelClass}>
+            Why you own it
+          </label>
+          <textarea
+            id={`plan-reason-${symbol}`}
+            ref={firstField}
+            className={`${field} block !h-auto min-h-11 py-[9px]`}
+            // One line, as drawn, until there is more to read.
+            rows={draft.reason.length > 34 || draft.reason.includes('\n') ? 3 : 1}
+            maxLength={PLAN_REASON_MAX}
+            aria-invalid={fieldErrors.reason ? true : undefined}
+            aria-describedby={fieldErrors.reason ? `plan-reason-${symbol}-error` : undefined}
+            value={draft.reason}
+            onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
+          />
+          {fieldErrors.reason && (
+            <p id={`plan-reason-${symbol}-error`} role="alert" className={fieldError}>
+              {fieldErrors.reason}
+            </p>
+          )}
+        </div>
+        <div className="grid grid-cols-2 items-start gap-[8px]">
+          <div className="min-w-0">
+            <label htmlFor={`plan-level-${symbol}`} className={fieldLabelClass}>
+              Your level{money}
+            </label>
+            <input
+              id={`plan-level-${symbol}`}
+              className={field}
+              type="number"
+              inputMode="decimal"
+              step="any"
+              aria-invalid={fieldErrors.level ? true : undefined}
+              aria-describedby={fieldErrors.level ? `plan-level-${symbol}-error` : undefined}
+              value={draft.level}
+              onPaste={(e) => {
+                const note = refusedPaste(e);
+                if (note) setFieldErrors((prev) => ({ ...prev, level: note }));
+              }}
+              onChange={(e) => {
+                levelHalfTyped.current = e.target.validity?.badInput === true;
+                setFieldErrors((prev) => ({ ...prev, level: undefined }));
+                setDraft({ ...draft, level: e.target.value });
+              }}
+            />
+            {fieldErrors.level && (
+              <p id={`plan-level-${symbol}-error`} role="alert" className={fieldError}>
+                {fieldErrors.level}
+              </p>
+            )}
+          </div>
+          <div className="min-w-0">
+            <label htmlFor={`plan-levelto-${symbol}`} className={fieldLabelClass}>
+              Range to{money}
+            </label>
+            <input
+              id={`plan-levelto-${symbol}`}
+              className={field}
+              type="number"
+              inputMode="decimal"
+              step="any"
+              placeholder="Optional"
+              aria-invalid={fieldErrors.levelTo ? true : undefined}
+              aria-describedby={fieldErrors.levelTo ? `plan-levelto-${symbol}-error` : undefined}
+              value={draft.levelTo}
+              onPaste={(e) => {
+                const note = refusedPaste(e);
+                if (note) setFieldErrors((prev) => ({ ...prev, levelTo: note }));
+              }}
+              onChange={(e) => {
+                levelToHalfTyped.current = e.target.validity?.badInput === true;
+                setFieldErrors((prev) => ({ ...prev, levelTo: undefined }));
+                setDraft({ ...draft, levelTo: e.target.value });
+              }}
+            />
+            {fieldErrors.levelTo && (
+              <p id={`plan-levelto-${symbol}-error`} role="alert" className={fieldError}>
+                {fieldErrors.levelTo}
+              </p>
+            )}
+          </div>
+        </div>
+        <div>
+          <label htmlFor={`plan-review-${symbol}`} className={fieldLabelClass}>
+            Review date
+          </label>
+          <input
+            id={`plan-review-${symbol}`}
+            className={field}
+            type="date"
+            min={todayIso || undefined}
+            aria-invalid={fieldErrors.reviewDate ? true : undefined}
+            aria-describedby={fieldErrors.reviewDate ? `plan-review-${symbol}-error` : undefined}
+            value={draft.reviewDate}
+            onChange={(e) => setDraft({ ...draft, reviewDate: e.target.value })}
+          />
+          {fieldErrors.reviewDate && (
+            <p id={`plan-review-${symbol}-error`} role="alert" className={fieldError}>
+              {fieldErrors.reviewDate}
+            </p>
+          )}
+        </div>
+        {error && (
+          <p role="alert" className="text-xs text-negative">
+            {error}
+          </p>
+        )}
+        <Action wide type="submit" quiet={!sheet} disabled={saving}>Save plan</Action>
+        <Action wide quiet onClick={() => close(symbol)}>Cancel</Action>
+      </form>
+    );
+  };
+
   const held = [...new Map(holdings.map((h) => [h.symbol, h])).values()].filter((h) => !only || h.symbol === only);
   const title = only ? `Your plan for ${only}` : 'Your plan for each holding';
+
+  if (sheet) {
+    return (
+      <>
+        {!draft && saved?.symbol === sheet.symbol && <p role="status" className="px-1 text-sm text-ink-2">{saved.text}</p>}
+        <Sheet open={draft !== null} title={sheet.title} onClose={() => draft && close(draft.symbol)}>
+          {draft && form(draft, holdings.find((h) => h.symbol === draft.symbol)?.currency)}
+          <div className="mt-[12px] text-center">
+            <SourceLine words={deviceOnly ? 'Saved on this device only.' : 'Saved to your account.'} href={howItWorks('watchlistPortfolio')} />
+          </div>
+        </Sheet>
+      </>
+    );
+  }
 
   return (
     <section ref={panel} className="terminal-panel scroll-mt-24 rounded-panel p-3" aria-label={title}>
@@ -258,140 +416,7 @@ export function HoldingPlans({
                     {saved.text}
                   </p>
                 )}
-                {editing && draft && (
-                  <form
-                    noValidate
-                    className="mt-2 space-y-3"
-                    aria-label={`Plan for ${symbol}`}
-                    onKeyDown={(event) => {
-                      if (event.key !== 'Escape') return;
-                      event.stopPropagation();
-                      close(symbol);
-                    }}
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void save(draft);
-                    }}
-                  >
-                    <div>
-                      <label htmlFor={`plan-reason-${symbol}`} className="block text-xs text-ink-2">
-                        Why you own it
-                      </label>
-                      <textarea
-                        id={`plan-reason-${symbol}`}
-                        ref={firstField}
-                        className={field}
-                        rows={3}
-                        maxLength={PLAN_REASON_MAX}
-                        aria-invalid={fieldErrors.reason ? true : undefined}
-                        aria-describedby={fieldErrors.reason ? `plan-reason-${symbol}-error` : undefined}
-                        value={draft.reason}
-                        onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
-                      />
-                      {fieldErrors.reason && (
-                        <p id={`plan-reason-${symbol}-error`} role="alert" className={fieldError}>
-                          {fieldErrors.reason}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label htmlFor={`plan-level-${symbol}`} className="block text-xs text-ink-2">
-                        Your level{currency ? ` (${currency})` : ''}
-                      </label>
-                      <input
-                        id={`plan-level-${symbol}`}
-                        className={field}
-                        type="number"
-                        inputMode="decimal"
-                        step="any"
-                        aria-invalid={fieldErrors.level ? true : undefined}
-                        aria-describedby={`plan-level-${symbol}-${fieldErrors.level ? 'error' : 'hint'}`}
-                        value={draft.level}
-                        onPaste={(e) => {
-                          const note = refusedPaste(e);
-                          if (note) setFieldErrors((prev) => ({ ...prev, level: note }));
-                        }}
-                        onChange={(e) => {
-                          levelHalfTyped.current = e.target.validity?.badInput === true;
-                          setFieldErrors((prev) => ({ ...prev, level: undefined }));
-                          setDraft({ ...draft, level: e.target.value });
-                        }}
-                      />
-                      {fieldErrors.level ? (
-                        <p id={`plan-level-${symbol}-error`} role="alert" className={fieldError}>
-                          {fieldErrors.level}
-                        </p>
-                      ) : (
-                        <p id={`plan-level-${symbol}-hint`} className="mt-1 text-xs text-ink-3">
-                          The price where you would look at it again.
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label htmlFor={`plan-levelto-${symbol}`} className="block text-xs text-ink-2">
-                        Other end of your range{currency ? ` (${currency})` : ''} (optional)
-                      </label>
-                      <input
-                        id={`plan-levelto-${symbol}`}
-                        className={field}
-                        type="number"
-                        inputMode="decimal"
-                        step="any"
-                        aria-invalid={fieldErrors.levelTo ? true : undefined}
-                        value={draft.levelTo}
-                        onPaste={(e) => {
-                          const note = refusedPaste(e);
-                          if (note) setFieldErrors((prev) => ({ ...prev, levelTo: note }));
-                        }}
-                        onChange={(e) => {
-                          levelToHalfTyped.current = e.target.validity?.badInput === true;
-                          setFieldErrors((prev) => ({ ...prev, levelTo: undefined }));
-                          setDraft({ ...draft, levelTo: e.target.value });
-                        }}
-                      />
-                      {fieldErrors.levelTo ? (
-                        <p role="alert" className={fieldError}>
-                          {fieldErrors.levelTo}
-                        </p>
-                      ) : (
-                        <p className="mt-1 text-xs text-ink-3">Leave empty for a single level. With both, the card says if the price is inside the range.</p>
-                      )}
-                    </div>
-                    <div>
-                      <label htmlFor={`plan-review-${symbol}`} className="block text-xs text-ink-2">
-                        Review date
-                      </label>
-                      <input
-                        id={`plan-review-${symbol}`}
-                        className={field}
-                        type="date"
-                        min={todayIso || undefined}
-                        aria-invalid={fieldErrors.reviewDate ? true : undefined}
-                        aria-describedby={fieldErrors.reviewDate ? `plan-review-${symbol}-error` : undefined}
-                        value={draft.reviewDate}
-                        onChange={(e) => setDraft({ ...draft, reviewDate: e.target.value })}
-                      />
-                      {fieldErrors.reviewDate && (
-                        <p id={`plan-review-${symbol}-error`} role="alert" className={fieldError}>
-                          {fieldErrors.reviewDate}
-                        </p>
-                      )}
-                    </div>
-                    {error && (
-                      <p role="alert" className="text-xs text-negative">
-                        {error}
-                      </p>
-                    )}
-                    <div className="flex items-center gap-2">
-                      <button type="submit" disabled={saving} className="min-h-11 rounded-cell border border-line-strong bg-panel px-4 text-sm font-semibold text-ink-title transition hover:border-accent hover:text-accent disabled:opacity-40 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 md:text-xs">
-                        Save plan
-                      </button>
-                      <button type="button" className="min-h-11 rounded-cell px-3 text-sm text-ink-2 underline-offset-2 hover:underline md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 md:text-xs" onClick={() => close(symbol)}>
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                )}
+                {editing && draft && <div className="mt-2">{form(draft, currency)}</div>}
               </div>
             );
           })}

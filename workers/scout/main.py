@@ -15,7 +15,9 @@ the loop always has shape with zero keys.
 from __future__ import annotations
 
 import logging
+import os
 from datetime import datetime, timedelta, timezone
+from itertools import zip_longest
 from typing import Any
 
 from postgrest.types import ReturnMethod
@@ -31,6 +33,8 @@ from workers.stock_scanner.supabase_repo import SupabaseRepository, every_row
 logger = logging.getLogger(__name__)
 
 MAX_ITEMS_PER_RUN = 400
+# Stories younger than this are placed before any older one (fair_share).
+RECENT_HOURS = 48
 # Clustering reads a trailing window of unmapped items - the accumulating drumbeat.
 WINDOW_DAYS = 14
 # Sized ~3x current volume (~110 unmapped/night x 14 days). If a read ever fills it,
@@ -41,7 +45,30 @@ WINDOW_LIMIT = 5000
 RETENTION_DAYS = 90
 
 
-def run_scout_worker(settings: Settings, repo: SupabaseRepository) -> dict[str, Any]:
+def fair_share(items: list[ScoutItem], limit: int, now: datetime | None = None) -> list[ScoutItem]:
+    """At most `limit` items: the last 48 hours' stories first, one per feed in turn and newest first, then older
+    ones the same way. A cut in feed order left the last feeds with nothing, and not every feed lists its newest
+    story first. An item with no date shares the second round with the older ones."""
+    now = now or datetime.now(timezone.utc)
+
+    def published(item: ScoutItem) -> datetime:
+        stamp = item.published_at
+        return datetime.min.replace(tzinfo=timezone.utc) if stamp is None else stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
+
+    feeds: dict[str, list[ScoutItem]] = {}
+    for item in sorted(items, key=published, reverse=True):
+        feeds.setdefault(item.source_id, []).append(item)
+    cutoff = now - timedelta(hours=RECENT_HOURS)
+    kept: list[ScoutItem] = []
+    for recent in (True, False):
+        turns = zip_longest(*([i for i in feed if (published(i) >= cutoff) is recent] for feed in feeds.values()))
+        kept.extend(item for turn in turns for item in turn if item is not None)
+    return kept[:limit]
+
+
+def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only: bool = False) -> dict[str, Any]:
+    """One scout pass. `items_only` (the daytime runs, daily-news.yml) stores what the feeds say and stops: no
+    learning, pruning, clustering, idea cards or ledger row, which stay with the one nightly pass."""
     summary: dict[str, Any] = {
         "status": "running",
         "sources_active": 0,
@@ -82,7 +109,7 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository) -> dict[str, 
         seen: dict[str, ScoutItem] = {}
         for item in items:
             seen.setdefault(item.id, item)
-        items = list(seen.values())[:MAX_ITEMS_PER_RUN]
+        items = fair_share(list(seen.values()), MAX_ITEMS_PER_RUN)
         summary["items_fetched"] = len(items)
 
         # Attach each item to the vertical map (deterministic). Accumulated maintainer
@@ -92,6 +119,17 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository) -> dict[str, 
         attachments = {item.id: attach(item.title, item.summary, exceptions=exceptions) for item in items}
         unmapped = [i for i in items if attachments[i.id].unmapped]
         summary["items_unmapped"] = len(unmapped)
+
+        if items_only:
+            # Every feed down, or nothing stored, is a failed run here: there is no other output to show for it.
+            if used_demo_fallback:
+                raise RuntimeError("no live source produced an item")
+            if repo.client:
+                summary["items_persisted"] = _persist_items(repo, items, attachments)
+                if not summary["items_persisted"]:
+                    raise RuntimeError(f"fetched {len(items)} items but persisted 0")
+            summary["status"] = "ok"
+            return summary
 
         # ONE pipeline for live and demo - mode only changes the window and the sinks.
         # This function once held two cluster paths, and a refactor of the live one left
@@ -335,7 +373,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     settings = load_settings()
     repo = SupabaseRepository(settings)
-    summary = run_scout_worker(settings, repo)
+    items_only = os.environ.get("SCOUT_ITEMS_ONLY", "").strip().lower() == "true"
+    summary = run_scout_worker(settings, repo, items_only=items_only)
     logger.info("scout summary: %s", summary)
     if summary.get("status") == "failed":
         raise SystemExit("scout worker failed: " + str(summary.get("error")))

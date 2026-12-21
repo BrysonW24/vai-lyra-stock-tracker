@@ -48,7 +48,7 @@ describe('wire score rows', () => {
       false,
       false,
     );
-    render(<LiveWire items={items} intelligenceIsSample={false} hasLiveSignalChanges />);
+    render(<LiveWire items={items} />);
     const row = screen.getByRole('button', { name: /^MU score rose to 55/ });
     expect(row.textContent).toContain('score rose to 55 since the previous trading day - not yet a setup (+42)');
     fireEvent.click(row);

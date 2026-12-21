@@ -371,6 +371,7 @@
         "src/lib/onboarding-progress.ts",
         "src/lib/onboarding-summary.ts",
         "src/lib/saved-profile.ts",
+        "src/lib/money-currency.ts",
         "src/lib/solo-currency.ts",
         "src/lib/sync-onboarding.ts",
         "src/lib/setup-status.ts",
@@ -473,6 +474,7 @@
     {
       "section": "Market-intel data libs",
       "paths": [
+        "src/lib/backing-checks.ts",
         "src/lib/calendar.ts",
         "src/lib/calendar-live.ts",
         "src/lib/calendar-public.ts",
@@ -720,7 +722,10 @@
         "src/lib/community-contract.ts",
         "src/lib/community-key.ts",
         "src/app/api/feedback/",
-        "src/app/api/community/"
+        "src/app/api/community/",
+        "scripts/feedback-digest.mjs",
+        "scripts/lib/feedback-digest.mjs",
+        ".github/workflows/feedback-digest.yml"
       ],
       "chains": [
         "feedback-loop"
@@ -832,8 +837,10 @@
         "src/lib/price-as-of.ts",
         "src/lib/price-range.ts",
         "src/lib/market-calendar.ts",
+        "src/lib/tape.ts",
         "src/lib/pasted-number.ts",
         "src/lib/use-device-currency.ts",
+        "src/lib/use-watchlist-add.ts",
         "src/lib/chunk-reload.ts",
         "src/lib/calculators.ts",
         "src/lib/chart-pack.ts",
@@ -853,6 +860,7 @@
         "src/lib/money-named.ts",
         "src/lib/gradient.ts",
         "src/lib/nav-prefs.ts",
+        "src/lib/nav-pages.ts",
         "src/lib/research-queue.ts",
         "src/lib/saved-price-since.ts",
         "src/lib/scan-freshness.ts",

@@ -41,7 +41,10 @@ describe('/settings on Solo', () => {
     const { container } = render(<SettingsPanel data={data} />);
     // A screen reader hears the count once: the heading does not repeat it.
     expect(screen.getByRole('heading', { level: 2, name: 'Scan list' })).toBeTruthy();
-    expect(container.querySelector('[data-scan-summary]')?.textContent).toBe(`${rest} more listed, not scored`);
+    expect(container.querySelector('[data-scan-summary]')?.textContent).toBe(`${rest} more listed, scored on their own pages`);
+    // Solo scores every listed name, so nothing on the page may say one is not (walk, 21 Dec: five of the 53 had scores).
+    expect(container.textContent).not.toMatch(/not scored/i);
+    expect(screen.getByRole('button', { name: 'Every day' })).toBeTruthy();
     expect(container.textContent).toContain('Solo scores the names it has daily prices for.');
     expect(container.textContent).not.toContain('Without a database');
     expect(container.querySelector('table')).toBeNull();
@@ -79,7 +82,7 @@ describe('/settings on Solo', () => {
     expect(container.querySelector('[data-scan-summary]')).toBeNull();
   });
 
-  it('finds a name by symbol or company, across the names not scored too', () => {
+  it('finds a name by symbol or company, across the names scored on their own pages too', () => {
     const { container } = render(<SettingsPanel data={data} />);
     const other = data.tickers.find((ticker) => !scoredSymbols(data).has(ticker.symbol))!;
     fireEvent.change(screen.getByLabelText('Find a name'), { target: { value: other.symbol.toLowerCase() } });
@@ -88,13 +91,13 @@ describe('/settings on Solo', () => {
     expect(found.some((row) => row.getAttribute('data-name') === other.symbol)).toBe(true);
   });
 
-  it('keeps the names that are not scored one chip away, and none is lost', () => {
+  it('keeps the names scored on their own pages one chip away, and none is lost', () => {
     const { container } = render(<SettingsPanel data={data} />);
     fireEvent.click(screen.getByRole('button', { name: `All ${data.tickers.length}` }));
     fireEvent.click(screen.getByRole('button', { name: `Show all ${data.tickers.length}` }));
     const rows = rowsOf(container);
     expect(rows).toHaveLength(data.tickers.length);
-    expect(rows.filter((row) => row.textContent?.includes('Not scored'))).toHaveLength(rest);
+    expect(rows.filter((row) => row.querySelector('[data-status]')?.textContent === 'On its page')).toHaveLength(rest);
   });
 
   it('says where your data lives in plain words, and links to the other settings page', () => {

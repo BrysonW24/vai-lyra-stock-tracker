@@ -46,32 +46,60 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   `tall` is the renders' plain row with no tile (.rows li): 52px with a 16px name, as /trading,
   /transparency and More about draw it. Without it, a row with no tile is the denser 44px row.
 - `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
-- `Notice`: `Sentences` in a tinted box: information, caution or trouble.
+  A row that opens something (`href` or `onOpen`) and has neither ends in a 16px arrow in ink-3, drawn by
+  the kit, as explore-graph.html and explore-supply-chain.html draw it. No arrow beside a value, a score
+  or the bell. Do not draw one on the screen.
+  `onOpen` makes the whole row one button that opens the name's own view (a sheet or a panel), as
+  Discover draws an opened name on /radar and /emerging-winners: no link, nothing opened in place,
+  nothing fetched ahead of the tap. Not with `href` or `opened`. With `bell`, the bell keeps its own tap
+  and the rest of the row opens. A holding opens as
+  portfolio-holding.html draws it: on a phone it takes the list's place, with `BackRow` ("Portfolio")
+  to go back; on a laptop it opens in place under its row (`opened`). The types forbid `onOpen` and
+  `opened` on one row, so a screen that does either by width chooses in code which one to pass (a
+  width hook), not with a CSS breakpoint.
+- `Notice`: `Sentences` in a tinted box: information, caution or trouble. A `link` to another site takes
+  `external`, which opens a new tab and shows the arrow out.
 - `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label. Its kinds are the
   renders' tags: `info` blue, `good` (.tag.ok), `caution` (.tag.amb, .warn, .gold) and `muted` (.tag.mut, the
   well in ink-2: Not met, Inactive, Sample).
 - `IconTile`: an icon in a soft tile, coloured by group.
 - `AppHeader`: the Lyra mark, search ticker, profile. Nothing else; settings live in Account.
-- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `GroupLabel`: a
-  day or section name above a card.
+- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `under` adds a quiet
+  action below the words, outside the row's link (feedback.html's "Remove from this list").
+  `GroupLabel`: a day or section name above a card.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
   The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
   ("How alerts work", "How the score works", "AI system card" to /transparency).
+- `ScoreHead` (`ScreenKitCards.tsx`): an opened name's score at 34px bold, one 14px ink-3 line beside it
+  on its baseline (.scorehead: "88 Strong · up 6 since yesterday", "82 Research score · June 2026").
+- `FactorMeters` and `FactorCard`: why a name or a theme scored (.fac). Each reading's name left (14px,
+  semibold), what it reads right (ink-2, regular), an 8px bar under them (the well, a blue fill), 12px
+  between. A long reading wraps at 60% of the row; a short one stays on one line. Every bar is blue, with
+  no score colour, so a reading that runs the other way (Crowding: low is good) is just a short bar.
+  A reading not measured has an empty bar and the words "Not measured". A screen reader hears the bar as
+  "78 of 100". `FactorCard` puts them in one card under a title ("How it scores") or a `ScoreHead`.
 
 Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 
 - `PageHeader`: back, the page's name as its `h1`, one muted line.
+- `BackRow`: back with its word, on its own row above a view's title (portfolio-holding.html's
+  "‹ Portfolio"): the chevron in ink-2, the word at 14px in ink-3, one 44px control heard as "Back to
+  Portfolio". `onBack` for a view inside one page, `href` for another page.
   `backPrefetch={false}` keeps a Back to a ticker page from loading ahead of a tap (More about's Back:
   the ticker may be the reader's own, ticker-link-prefetch.test.ts).
 - `SwitchRow` (in a `ul`): a setting that is on or off.
 - `TextField`, `SelectField`: label above, one control, at most one hint.
 - `Segmented`: two or three choices, one always chosen. `Chips`: filters and days, one row.
+  `oneRow` keeps a long set on one line that scrolls sideways (the 13 themes on /small-caps), with no
+  scrollbar and the last chip cut at the edge; the chosen chip is drawn first, and Tab reaches every chip.
   `LinkChips`: chips that each open a page, in the unpressed chip look, none pressed (More about's
   "Names Lyra scores now"). A chip, a link chip and a pressed toggle share `kitChipClass` and
   `kitChipOnClass`; the muted `Tag` stays a small status at 12px that offers no tap.
-- `OpeningRow` (in a `ul`): a row that opens to show one or two lines.
-- `Sheet`: a panel from the bottom on a phone, centred on a wide screen.
+- `OpeningRow` (in a `ul`): a row that opens to show one or two lines. `value` stands in for the chevron,
+  muted at 14px (a holding's Dividends, "$0.80 a year").
+- `Sheet`: a panel from the bottom on a phone, centred on a wide screen. `wide="columns"` lets it reach
+  760px from a 768px screen up, for a body in two columns (feedback.html); lay the columns out with `md:`.
 - `ConfirmSheet`: asking before something is removed for good.
 
 **Removing something.** The row that starts it and both buttons are in ink, never red: red is kept
@@ -167,7 +195,9 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   middle dot, the default. A figure that moved is semibold, as the renders draw .up and .down.
   `OpeningRow icon` puts a tile before the name and `chevron="right"` draws Portfolio's right mark,
   turned down while open; Updates keeps the down mark. Rows given the same `openGroup` open one at a
-  time (the details element's own `name`, so no script runs), as a list of questions does. `TextField compact` is the 44px add-row box
+  time (the details element's own `name`, so no script runs), as a list of questions does. The closed
+  second line is cut at two lines; `secondWraps` shows all of it, only for Lyra's read on Updates,
+  where the line is the read itself. `TextField compact` is the 44px add-row box
   with what is typed in semibold, `hideLabel` keeps the label for screen readers only, `below`
   anchors a suggestion list under the box, and `input` passes the list's keys and ARIA through.
 - The token pass (15 Dec, against all 100 renders): `rounded-panel` and `rounded-cell` are the
@@ -188,7 +218,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   A score chip is drawn top right but read after the second line and the level. The `below` slot
   brings its own space: `LevelBar short` has the render's 10px, a tag line under a holding `mt-[6px]`.
   Fill the opened box with `KeyValueLine` (label muted, value bold), a line of words and `RowActions`
-  (`TextAction`s 20px apart, drawn 28px high with 44px targets). Remove is `danger`, in
+  (`TextAction`s 20px apart, drawn 28px high with 44px targets; lines that wrap stand 16px apart, so
+  no two targets overlap). Remove is `danger`, in
   `negative-soft`: the drawn `#dc2626` is 4.4:1 on the ground colour at 14px.
 - The alert bell opens the screen's alert sheet, so it is a button with `aria-haspopup="dialog"` and a
   label that carries the state ("Alerts on for NVDA"): filled blue when on, a grey outline when off,
@@ -214,6 +245,21 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   tone="range"` for the ticker page's price card, green when the range ends up and red when down,
   2px, with a dashed line-strong line at `level`. Its `label` is the words a screen reader hears,
   built by the caller from the same numbers. The line keeps its width however wide the card is.
+- `StatTiles` (21 Dec, practice-paper-bot.html, practice-simulation.html, economy-chart-pack.html) puts
+  two or three figures side by side, each in its own card: a 12px label, the figure at 20px, at most
+  one 12px line under it. Green and red only for a gain or a loss. Widths are equal while the figures
+  fit; a figure never splits or shrinks, so past that the last tile takes a row of its own.
+- Feedback (21 Dec, feedback.html): `FlowSteps` shows how something works as pictures. Each step is a
+  44px round icon, a few words, and the reader's words in a bubble (`says`) or a `picture`. It runs down
+  the card, or across it once the card itself is 35rem wide (525px), so a sheet on a laptop keeps it down.
+  `short` is a row of three or four icons with 12px words, for a small card. A step that is not true
+  yet is left out.
+- `IssueCard` is the exact post before it goes to GitHub: pass the text the server will post. Words show
+  as typed, stop at 240px and scroll inside. It makes no claim about how GitHub styles them.
+- `GitHubMark` goes wherever the kit takes an icon. It is never tinted: `IconTile` gives it a tile in
+  the text colour, whatever the group. It takes the colour of the words around it, so keep it out of a
+  coloured link or chip.
+- `TextArea` is `TextField` for more than one line: at least 96px, growing with the words to 240px.
 - A plain `TickerRow` (no second line) carries the line between rows on its `li`. Until 15 Dec it sat
   on the row's only child, where `last:` always matched, so Updates and Home lists drew no lines.
 - `ChoiceList` is one choice from a short list, on the browser's own radio buttons (checkboxes with
@@ -267,7 +313,7 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   telegram-connect.html's head (20px bold, icon centred, line 2px lower, X in ink-3). `preview` sits
   between the words and the button; for the drawn sample pass `MessagePreview` (the well, a white
   bubble, 14px words that keep the line breaks given, read as "Example message"). Leave out `action` for a card that
-  only says something ("Telegram is unavailable here").
+  only says something ("Telegram is unavailable here"), and `icon` where the preview is the picture.
 - `StatusCard` says what is on, in the two drawings the offer card has. By default it is home.html's
   "Telegram, connected": the icon at the top, a 16px title at 650, a 14px line, a line under the
   head, rows with their value ("On"), and Manage as the last row (16px at 600 and an arrow). `large`
@@ -317,6 +363,18 @@ counts them, with its own shrinking list (`tests/builder-talk.json`).
   (warning icon + severity in `accent`); action rows per Actions above.
 - **Empty/insufficient states**: say "not enough evidence" / "no data yet" in `text-ink-3` -
   never a fake number, never a bare blank. Loading = skeleton blocks, not spinners.
+
+## Moving tapes (`src/components/Tape.tsx`)
+
+- `Tape` is the only moving strip: Home's Markets, News and Australia (`HomeTape`) and Insight's strip.
+- One speed for all of them, `TAPE_SPEED` in `src/lib/tape.ts`: 45 pixels a second. A loop's time comes from
+  its measured width, so more content takes longer and never goes faster. Never give a tape its own time.
+- A tape whose entries fit its row stands still, with no hold button. A wider one draws two copies, which
+  always fill the row, so there is no gap and no jump.
+- It waits under a finger or a mouse, off the screen and in a hidden tab. The 44px button holds it as one
+  still line, scrolled by hand. Under reduced motion nothing moves.
+- News carries the newest 12 headlines of 110 characters or fewer. A longer one is left out, never cut.
+- Figures in a tile do not roll or flip: show them all, standing still.
 
 ## Honesty rules (design-level, non-negotiable)
 

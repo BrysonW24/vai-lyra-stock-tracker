@@ -190,7 +190,10 @@ Parsing lives in `parseMessage` in the webhook route. Commands map to the closed
 | Rate limit exceeded | 200, dropped, `rate_limited` log, no reply | route |
 | `TELEGRAM_BOT_TOKEN` unset | Replies become `demo_logged` no-op DeliveryRecords | `sendTelegramMessage` |
 | Telegram API error / non-ok | `failed` DeliveryRecord with token-redacted error, never thrown | `sendTelegramMessage` |
-| Send timeout (8s) | `failed` DeliveryRecord, request aborted | `sendTelegramMessage` |
+| Send timeout (8s for each try) | `failed` DeliveryRecord, request aborted | `sendTelegramMessage` |
+| Formatted text over 4,096 visible characters | `failed` DeliveryRecord before anything is sent; formatted text is never cut | `sendTelegramMessage` |
+| Telegram refuses the formatting | Sent once more as plain text with the tags taken out, on its own 8s timer | `sendTelegramMessage` |
+| A daily read fails | It is not sent again, in case it arrived; `notification_deliveries.error_message` says why | `sendEdition` |
 | Duplicate idempotency key | `suppressed` DeliveryRecord, no second send | `sendTelegramMessage` |
 
 The sender never throws - callers branch on `DeliveryRecord.status` (`src/lib/notifications/types.ts`).

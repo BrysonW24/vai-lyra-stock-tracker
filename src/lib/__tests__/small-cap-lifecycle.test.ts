@@ -7,9 +7,13 @@ import {
   buildLifecycleCandidates,
   buildEmergenceShortlist,
   stageDistribution,
+  LIFECYCLE_LABEL,
   LIFECYCLE_ORDER,
+  REAL_BACKING_ONLY,
   type LifecycleStage,
 } from '@/lib/small-cap-lifecycle';
+import { BACKING_CHECKS } from '@/lib/backing-checks';
+import { SMART_MONEY, isExampleRow } from '@/lib/smart-money';
 import { getSmallCapCompanies, type ThemeCompany } from '@/lib/world-radar';
 import { buildEmergenceGrounding } from '@/lib/ai/chat-context';
 
@@ -125,14 +129,18 @@ describe('buildLifecycleCandidates + shortlist', () => {
     expect(target?.emergence.momentum).toBe(95);
   });
 
-  it('EVERY small cap connects to at least one backing source (no dangling signal)', () => {
-    // The flagship's whole premise (find them early AND backed) breaks if a name has no backing
-    // data. This pins the founder's "no data gaps" mandate - a new small cap without connected
-    // government / big-tech / smart-money backing fails here until its backing is wired in.
-    const unbacked = buildLifecycleCandidates({})
-      .filter((c) => c.backing.strength === 0)
+  it('every small cap has a checked backer on record, or a dated entry saying none was found', () => {
+    // The mandate in its honest form: no silent gap, and never an invented row. A new small cap fails here
+    // until it has a backer someone checked, or a dated note of the search in backing-checks.ts.
+    const silent = buildLifecycleCandidates({})
+      .filter((c) => c.backing.strength === 0 && !BACKING_CHECKS[c.symbol])
       .map((c) => c.symbol);
-    expect(unbacked, `unbacked small caps: ${unbacked.join(', ')}`).toEqual([]);
+    expect(silent, `no backer and no dated search: ${silent.join(', ')}`).toEqual([]);
+    for (const [symbol, check] of Object.entries(BACKING_CHECKS)) {
+      expect(backingFor(symbol).strength, `${symbol} has a backer, so it needs no none-found entry`).toBe(0);
+      expect(check.checkedOn, symbol).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      for (const note of check.notes) expect(`${note.date} ${note.url}`, symbol).toMatch(/^\d{4}-\d{2}-\d{2} https:/);
+    }
   });
 });
 
@@ -179,5 +187,47 @@ describe('AI grounding (flagship signals are first-class to the AI)', () => {
     expect(block).toMatch(/backed by/);
     // At least one shortlisted name should carry a disclosed backer (not "none disclosed" for all).
     expect(block).not.toMatch(/backed by none disclosed[\s\S]*backed by none disclosed[\s\S]*backed by none disclosed/);
+  });
+});
+
+describe('example rows are not backing', () => {
+  it('counts none of them unless a reader asks', () => {
+    expect(buildLifecycleCandidates({})).toEqual(buildLifecycleCandidates({}, [], REAL_BACKING_ONLY));
+    for (const { symbol } of getSmallCapCompanies()) expect(backingFor(symbol).sources.filter((s) => s.example), symbol).toEqual([]);
+    // IonQ's only row has not been checked against a source.
+    expect(backingFor('IONQ').sources.filter((s) => s.example)).toEqual([]);
+    expect(backingFor('IONQ', undefined, [], { examples: true }).sources.some((s) => s.example)).toBe(true);
+  });
+
+  it('every checked row has a link and a check date, and counts for its company', () => {
+    const checked = SMART_MONEY.filter((row) => !isExampleRow(row));
+    expect(checked.map((row) => row.ticker).sort()).toEqual(['BKSY', 'LUNR', 'NB', 'ONDS', 'RGTI']);
+    for (const row of checked) {
+      expect(row.url, row.ticker).toMatch(/^https:/);
+      expect(row.checkedOn, row.ticker).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(backingFor(row.ticker).sources).toContainEqual({ kind: 'government', name: row.backerName, detail: row.catalyst, date: row.date, url: row.url, sourceName: row.source, checkedOn: row.checkedOn });
+    }
+  });
+
+  it('counts a customer or partner as nothing, and stages Serve Robotics Concept', () => {
+    for (const symbol of ['APLD', 'HSAI']) expect(backingFor(symbol), symbol).toMatchObject({ strength: 0, sources: [] });
+    expect(buildLifecycleCandidates({}).find((c) => c.symbol === 'SERV')?.stage).toBe('concept');
+  });
+
+  it("builds Ask Lyra's small company list from backed names only", () => {
+    const candidates = new Map(buildLifecycleCandidates({}).map((c) => [c.symbol, c]));
+    const lines = buildEmergenceGrounding({}).split('\n').filter((line) => line.startsWith('- '));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      const c = candidates.get(line.slice(2).split(' ')[0] ?? '');
+      expect(c, line).toBeDefined();
+      if (!c) continue;
+      const backers = /backed by ([^;]*)/.exec(line)?.[1] ?? '';
+      expect(backers.includes('government'), line).toBe(c.backing.government);
+      expect(backers.includes('big-tech'), line).toBe(c.backing.bigTech);
+      expect(line).toContain(`${LIFECYCLE_LABEL[c.stage]} stage`);
+      expect(line).toContain(`emergence ${c.emergence.total}/100`);
+      expect(c.backing.strength, line).toBeGreaterThan(0);
+    }
   });
 });

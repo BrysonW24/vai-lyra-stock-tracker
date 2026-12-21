@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 /** The card must say whether its rows are examples or extracted from news. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SmartMoneyCard } from '@/components/SmartMoneyCard';
-import { SMART_MONEY } from '@/lib/smart-money';
+import { SMART_MONEY as ALL_ROWS, isExampleRow } from '@/lib/smart-money';
+
+// The card's sample mode shows the unchecked rows only: a checked row is not an example.
+const SMART_MONEY = ALL_ROWS.filter(isExampleRow);
 
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
@@ -57,7 +60,7 @@ describe('SmartMoneyCard', () => {
     if (older) fireEvent.click(older);
     fireEvent.click(screen.getByRole('button', { name: new RegExp(item.company) }));
     // Text queries: jsdom throws computing styles for a role query once the drawer is open.
-    expect(await screen.findByText('Example', { selector: 'span.text-right' })).toBeTruthy();
+    expect((await screen.findByText('Source')).closest('li')!.textContent).toBe('SourceExample');
     expect(screen.getByText(`Open ${item.ticker}`).closest('a')?.getAttribute('href')).toBe(`/tickers/${item.ticker}`);
   });
 });
@@ -117,5 +120,70 @@ describe('SmartMoneyCard - page length and the empty read', () => {
     expect(order[0]).toContain('Fresh deal');
     expect(order[1]).toContain('Older deal');
     expect(order).toHaveLength(2);
+  });
+});
+
+describe('SmartMoneyCard as explore-smart-money.html draws it', () => {
+  const event = {
+    ...SMART_MONEY[0]!, ticker: 'RKLB', company: 'Rocket Lab', backer: 'government' as const, backerName: 'NASA', catalyst: 'Launch contract, 10 missions',
+    date: '2026-12-10T20:00:00Z', source: 'Example Newswire', url: 'https://example.com/rklb', headline: 'Rocket Lab wins NASA launch award',
+  };
+  /** What a reader reads: the kit keeps a sentence's last words together with a non-breaking space. */
+  const wordsOf = (el: Element) => el.textContent!.replace(/\s+/g, ' ');
+  const openEvent = (props: Partial<Parameters<typeof SmartMoneyCard>[0]> = {}) => {
+    render(<SmartMoneyCard items={[event]} live {...props} />);
+    fireEvent.click(within(document.querySelector('ul[aria-label="Backing events"]') as HTMLElement).getByText(event.catalyst));
+    return document.querySelector('[role="dialog"]') as HTMLElement;
+  };
+
+  it('ends each live row on its backer and the day in Sydney, with the company and its group under the event', () => {
+    render(<SmartMoneyCard items={[event]} live groups={{ RKLB: 'Semiconductors' }} />);
+    const row = document.querySelector('ul[aria-label="Backing events"] > li')!;
+    expect(row.textContent).toContain('RKLB · Rocket Lab · Semiconductors');
+    // 8pm on 10 Dec in UTC is 7am on 11 Dec in Sydney.
+    expect(row.textContent).toMatch(/NASA11 Dec$/);
+  });
+
+  it('opens an event on the event itself, then its backer, day, score and the headline it came from', () => {
+    const sheet = openEvent({ scores: { RKLB: 82.4 } });
+    const text = wordsOf(sheet);
+    const order = [event.catalyst, 'RKLB · Rocket Lab', 'Backer', 'Surfaced', 'Score at last scan', 'Source headline', event.headline, 'Open the headline', 'Open RKLB'].map((part) => text.indexOf(part));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(text).toContain('NASA');
+    expect(text).toContain('Score at last scan82');
+    expect(text).toContain('The title above is an AI summary of this headline.');
+  });
+
+  it('puts no ticker address on the page until an event is opened, so none is sent ahead of a tap', () => {
+    render(<SmartMoneyCard items={[event, { ...event, ticker: 'IONQ', company: 'IonQ', catalyst: 'Cloud partnership' }]} live />);
+    const tickerLinks = () => [...document.querySelectorAll('a[href^="/tickers/"]')].map((a) => a.getAttribute('href'));
+    expect(tickerLinks()).toEqual([]);
+    fireEvent.click(screen.getByText(event.catalyst));
+    expect(tickerLinks()).toEqual(['/tickers/RKLB']);
+  });
+
+  it('leaves the score out when Lyra does not score the name, never a 0', () => {
+    expect(openEvent().textContent).not.toContain('Score at last scan');
+  });
+
+  it('makes the headline the one gradient button, out to the source', () => {
+    const sheet = openEvent();
+    const gradients = sheet.querySelectorAll('[class*="lyra-brand-gradient"]');
+    expect(gradients).toHaveLength(1);
+    expect(gradients[0]!.textContent).toBe('Open the headline');
+    expect(gradients[0]!.getAttribute('href')).toBe(event.url);
+    expect(gradients[0]!.getAttribute('target')).toBe('_blank');
+  });
+
+  it('never links a stored address that is not a web address, and Open leads instead', () => {
+    const sheet = openEvent({ items: [{ ...event, url: 'javascript:alert(1)' }] });
+    expect([...sheet.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/tickers/RKLB']);
+    expect(sheet.textContent).not.toContain('Open the headline');
+  });
+
+  it('says when it read the headlines, if nothing was found', () => {
+    render(<SmartMoneyCard items={[]} live readClock="5:34pm" />);
+    expect(wordsOf(screen.getByRole('status'))).toContain('Lyra read the latest headlines at 5:34pm Sydney time and found no small-cap backing events.');
   });
 });

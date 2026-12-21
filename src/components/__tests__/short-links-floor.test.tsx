@@ -33,7 +33,7 @@ const TOUCH_44 = ['min-h-11', 'md:min-h-7', 'md:[@media(pointer:coarse)]:min-h-1
 const classes = (el: Element) => String(el.getAttribute('class')).split(/\s+/);
 
 describe('/smart-money', () => {
-  it('an opened row: its source link and Open link are 44px on touch, 28px with a mouse', () => {
+  it('an opened row: its source links and Open link are at least 44px at every pointer', () => {
     const item = { ...SMART_MONEY[0]!, url: 'https://example.com/story' };
     const { container } = render(<SmartMoneyCard items={[item]} live />);
     fireEvent.click(container.querySelector('button.w-full')!);
@@ -41,12 +41,14 @@ describe('/smart-money', () => {
     // without getByRole: its accessible-name walk asks jsdom for computed styles, which crash on this
     // row (resolveLengthInPixels).
     const links = Array.from(document.body.querySelectorAll<HTMLAnchorElement>('a[href]'));
-    const source = links.find((a) => a.getAttribute('href') === item.url);
-    expect(source?.textContent).toContain(item.source);
-    expect(classes(source!)).toEqual(expect.arrayContaining(TOUCH_44));
+    // 44px or 52px with no smaller height from 768px up.
+    const tall = (a: Element) => classes(a).some((c) => c === 'min-h-11' || c === 'min-h-[52px]') && !classes(a).some((c) => /^(?:sm|md|lg|xl):min-h-/.test(c));
+    const sources = links.filter((a) => a.getAttribute('href') === item.url);
+    expect(sources.map((a) => a.textContent).join(' ')).toContain(item.source);
+    for (const source of sources) expect(tall(source), source.textContent ?? '').toBe(true);
     const open = links.find((a) => new RegExp(`Open ${item.ticker}`).test(a.textContent ?? ''));
     expect(open).toBeTruthy();
-    expect(classes(open!)).toEqual(expect.arrayContaining(TOUCH_44));
+    expect(tall(open!)).toBe(true);
   });
 });
 

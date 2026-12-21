@@ -1,12 +1,13 @@
 'use client';
 
-import { ChartPie, Clock } from 'lucide-react';
+import { ChartPie, Clock, List } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Action, EmptyState, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { DataMark } from '@/components/phone/DataLabel';
 import { ShareButton } from '@/components/native/ShareButton';
 import { howItWorks } from '@/lib/how-it-works-links';
+import { SignalList } from './SignalList';
 import {
   type TrackRecord,
   type HorizonStat,
@@ -213,6 +214,12 @@ export function TrackRecordView() {
                 ) : null}
               </div>
             </OpeningRow>
+            {/* Not drawn from a sample: the list is only the signals Lyra has measured. */}
+            {!data.demo && (
+              <OpeningRow name="Every signal and what happened" icon={List} chevron="right">
+                <SignalList recorded={data.totalOutcomes} bandName={statusLabel} />
+              </OpeningRow>
+            )}
           </ListCard>
 
           {/* Drawn on every screen: where there is no share sheet, it copies the link. */}

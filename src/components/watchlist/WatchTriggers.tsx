@@ -5,7 +5,7 @@ import { TapTip } from '@/components/TapTip';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { EmptyState, RowActions as OpenActions, TextAction, Tag, TickerRow, type Fact } from '@/components/ScreenKit';
+import { EmptyState, KeyValueLine, RowActions as OpenActions, TextAction, Tag, TickerRow, type Fact } from '@/components/ScreenKit';
 import { useBookBell } from '@/components/watchlist/BookAlerts';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -19,16 +19,15 @@ import { loadLocalWatchlist, removeLocalWatchItem, WATCHLIST_CHANGED_EVENT, WATC
 import { tradeCurrency } from '@/lib/symbols';
 import { watchRuleReason } from '@/lib/watch-rule-reason';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
-import { outsideScan } from '@/lib/solo-not-scored';
 import { DEFAULT_TARGET_SIGNAL_SCORE, nearPriceLevel } from '@/lib/watchlist-rule';
 import { useSplitHistory } from '@/lib/use-split-history';
 import type { SignalRow, SignalStatus, WatchlistRow } from '@/types/scanner';
 import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import { FIXED_ACTION_CELL, FIXED_ACTION_HEAD, FIXED_KEY_CELL, FIXED_KEY_HEAD } from '@/components/tables/fit';
-import { WatchlistSource } from '@/components/watchlist/WatchlistIntro';
+import { useWatchFormMore, WatchlistSource } from '@/components/watchlist/WatchlistIntro';
 import { companyLine } from '@/lib/group-names';
-import { sharedCloseDay } from '@/lib/price-as-of';
+import { scanTimeWords, sharedCloseDay } from '@/lib/price-as-of';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
 interface Props {
@@ -41,11 +40,16 @@ interface Props {
   groups?: Readonly<Record<string, string>>;
 }
 
-/** The card the list sits in, then the one line under it. */
-function Card({ children, closeDay, soloMode }: { children: ReactNode; closeDay: string | null; soloMode: boolean }) {
+/**
+ * The card the list sits in, then the one line under it. `awayWhileAdding` is for the empty list: while
+ * the add form's More is open the render's "Adding" frame draws the form and the line, with no
+ * "Not watching anything yet." between them.
+ */
+function Card({ children, closeDay, soloMode, awayWhileAdding = false }: { children: ReactNode; closeDay: string | null; soloMode: boolean; awayWhileAdding?: boolean }) {
+  const adding = useWatchFormMore();
   return (
     <>
-      <section className="overflow-hidden rounded-panel border border-line bg-panel">{children}</section>
+      {awayWhileAdding && adding ? null : <section className="overflow-hidden rounded-panel border border-line bg-panel">{children}</section>}
       <WatchlistSource closeDay={closeDay} soloMode={soloMode} />
     </>
   );
@@ -180,13 +184,28 @@ const moveTone = (pct: number): Fact['tone'] => (pct > 0 ? 'up' : pct < 0 ? 'dow
 
 const triggerWord = (item: Row) => (item.watchOnly ? '-' : item.levelUnchecked ? 'not checked' : item.triggerState.replaceAll('_', ' '));
 
-function mobileTriggerText(item: Row): string {
+/**
+ * A met alert rule, said in the opened row only: the render draws no tag for it on the row's face
+ * (ruling, 21 Dec). The rule itself is the line above it, and this says which scan found it met.
+ * Solo sends no alerts and has no alert rule, so there it says nothing.
+ */
+function metWords(item: Row, soloMode: boolean): string | null {
+  if (soloMode) return null;
+  const when = scanTimeWords(item.ruleReadAt, item.symbol);
+  return when ? `Alert rule met at the last scan, ${when}` : 'Alert rule met';
+}
+
+function mobileTriggerText(item: Row, soloMode: boolean): string | null {
   if (item.levelUnchecked) return 'Level not checked';
-  const status = item.triggerState === 'triggered' ? 'Alert rule met' : triggerWord(item);
-  if (item.targetBuyZone === null || !Number.isFinite(item.distanceToTarget)) return status;
-  if (item.distanceToTarget === 0) return `Price is at your level · ${status}`;
-  if (item.distanceToTarget < 0) return `Price is below your level · ${status}`;
-  return status;
+  const status = item.triggerState === 'triggered' ? metWords(item, soloMode) : triggerWord(item);
+  const where =
+    item.targetBuyZone === null || !Number.isFinite(item.distanceToTarget) ? null
+      : item.distanceToTarget === 0 ? 'Price is at your level'
+        : item.distanceToTarget < 0 ? 'Price is below your level'
+          : null;
+  if (!status) return where;
+  // Alone on its line it starts like a sentence; after "Price is below your level" it follows on.
+  return where ? `${where} · ${status}` : status.charAt(0).toUpperCase() + status.slice(1);
 }
 
 function levelGapText(item: WatchlistRow): string {
@@ -199,6 +218,9 @@ function levelGapText(item: WatchlistRow): string {
   if (Math.abs(gap) < 0.05) return `<0.1% ${direction}`;
   return `${gap > 0 ? '+' : '-'}${formatPercent(Math.abs(gap))} ${direction}`;
 }
+
+/** Volume against its usual level, "2.64x"; a missing reading is a dash with no unit. */
+const volumeText = (ratio: number) => (Number.isFinite(ratio) ? `${formatNumber(ratio, 2)}x` : '-');
 
 /** Below xl the cells sit 8px apart, so the table fits 721px at 768. */
 const cell = 'px-2 py-2 xl:px-3';
@@ -246,7 +268,7 @@ export function WatchTriggers(props: Props) {
 
   if (watchlist.length === 0) {
     return (
-      <Card closeDay={null} soloMode={props.soloMode}>
+      <Card closeDay={null} soloMode={props.soloMode} awayWhileAdding>
         <div data-watchlist-empty>
           <EmptyState line="Not watching anything yet." second="Add a ticker above." />
         </div>
@@ -342,7 +364,7 @@ export function WatchTriggers(props: Props) {
                         <Detail label="Category">{item.category}</Detail>
                         <Detail label="RSI (0-100)" title="Relative strength index. Under 30 is oversold, over 70 is overbought.">{formatNumber(item.rsi)}</Detail>
                         <Detail label="MACD trend" title="The MACD histogram. Above 0 the short-term trend is rising, below 0 it is falling.">{formatNumber(item.macdHistogram, 2)}</Detail>
-                        <Detail label="Volume vs normal, x" title="Volume against its usual level. 1.0x is a normal day.">{formatNumber(item.volumeRatio, 2)}x</Detail>
+                        <Detail label="Volume vs normal, x" title="Volume against its usual level. 1.0x is a normal day.">{volumeText(item.volumeRatio)}</Detail>
                       </dl>
                       {item.levelNote && <p className="mt-2 whitespace-normal font-sans text-xs leading-5 text-accent">{item.levelNote}</p>}
                       {!item.levelNote && <div className="mt-2"><Reason item={item} /></div>}
@@ -358,13 +380,14 @@ export function WatchTriggers(props: Props) {
         </table>
       </div>
 
-      <ul data-watch-list className={props.simple ? 'px-4' : 'px-4 md:hidden'}>
+      <ul data-watch-list className={props.simple ? 'px-[16px]' : 'px-[16px] md:hidden'}>
         {watchlist.map((item) => {
           const currency = tradeCurrency(item.symbol);
           const scanned = item.scanned !== false;
           const barReady = item.targetBuyZone !== null && !item.levelUnchecked && Number.isFinite(item.currentPrice) && Number.isFinite(item.distanceToTarget);
-          const levelTag =
-            item.watchOnly || item.levelUnchecked ? null : item.triggerState === 'triggered' ? <Tag kind="good">Alert rule met</Tag> : nearPriceLevel(item) ? <Tag kind="caution">Near your level</Tag> : null;
+          // A met rule has no tag: the render draws none, and the opened row says it (see metWords).
+          const levelTag = item.watchOnly || item.levelUnchecked || !nearPriceLevel(item) ? null : <Tag kind="caution">Near your level</Tag>;
+          const ruleState = item.watchOnly || item.levelUnchecked ? null : mobileTriggerText(item, props.soloMode);
           const facts: Fact[] = [
             Number.isFinite(item.currentPrice) ? { text: formatCurrency(item.currentPrice, currency), strong: true } : { text: 'Price unavailable', tone: 'muted' },
             item.dayChangePct == null ? { text: NO_DAY_CHANGE, tone: 'muted' } : { text: `${formatSignedPercent(item.dayChangePct)} today`, tone: moveTone(item.dayChangePct) },
@@ -401,6 +424,9 @@ export function WatchTriggers(props: Props) {
               opened={
                 <>
                   {closeDay && asOf(item, 'block')}
+                  <KeyValueLine label="RSI" value={formatNumber(item.rsi)} />
+                  <KeyValueLine label="MACD Histogram" value={formatNumber(item.macdHistogram, 2)} />
+                  <KeyValueLine label="Volume vs normal" value={volumeText(item.volumeRatio)} />
                   {scanned && (
                     <p className="font-mono text-xs text-ink-2">
                       <span className={toneClass(item.scoreDelta)}>{isKnown(item.signalScore) && isKnown(item.scoreDelta) ? `Score change ${changeText(item.scoreDelta, item.signalScore)}` : `Score: ${changeText(item.scoreDelta, item.signalScore)}`}</span>
@@ -408,15 +434,12 @@ export function WatchTriggers(props: Props) {
                       {(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}
                     </p>
                   )}
-                  <p className="font-mono text-xs text-ink-2">
-                    RSI {formatNumber(item.rsi)} | MACD Histogram {formatNumber(item.macdHistogram, 2)} | Vol {formatNumber(item.volumeRatio, 2)}x
-                  </p>
                   {!item.watchOnly && <p className="text-xs text-ink-2">{ruleText(item)}</p>}
                   {!item.watchOnly && <p className="text-xs text-ink-2" data-level-gap>Level gap: {levelGapText(item)}</p>}
-                  {!item.watchOnly && !item.levelUnchecked && <p className="text-xs text-ink-2">{mobileTriggerText(item)}</p>}
+                  {ruleState && <p className="text-xs text-ink-2">{ruleState}</p>}
                   {item.levelNote && <p className="text-xs leading-5 text-accent">{item.levelNote}</p>}
                   {!item.levelNote && <Reason item={item} />}
-                  {props.soloMode && outsideScan(item.symbol) && <p className="text-xs text-ink-3">priced, not scored</p>}
+                  {props.soloMode && item.scanned === false && <p className="text-xs text-ink-3">priced, not scored</p>}
                   {item.notes && !item.watchOnly && <p className="break-words text-xs leading-5 text-ink-3">{item.notes}</p>}
                   {actionsFor(item)}
                 </>

@@ -29,14 +29,14 @@ describe('a device trade names its currency (row 401)', () => {
     store.set('lyra.trades.logs', JSON.stringify([{ id: 'local-1', symbol: 'CBA.AX', side: 'buy', notional_value: 340, quantity_delta: 2, fill_price: 170, cash_delta: -340, status: 'applied', source: 'form', created_at: '2026-12-11T02:00:00Z', undone_at: null }]));
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ demo: true }) })));
     render(<TradeLogView />);
-    expect((await screen.findByText('A$340.00')).textContent).toBe('A$340.00');
+    expect((await screen.findByText('A$340')).textContent).toBe('A$340');
     expect(screen.getByText('A$170.00')).toBeTruthy();
   });
 });
 
 describe('a paste a number box cannot read is refused out loud (row 515)', () => {
   const paste = (text: string) => {
-    render(<AmountField id="x" label="Start Value" value={100} onChange={() => {}} min={1} max={1000} step={1} slider={false} />);
+    render(<AmountField id="x" label="Start Value" value={100} onChange={() => {}} />);
     return fireEvent.paste(screen.getByLabelText('Start Value'), { clipboardData: { getData: () => text } });
   };
   it('says why "1e" did not go in', () => {
@@ -72,10 +72,12 @@ describe('the calendar warns only about names it can list (row 509)', () => {
   const view = (ownSymbols: string[]) => render(<CalendarView signals={signals} events={events} source="live" todayIso="2026-12-13" ownSymbols={ownSymbols} />);
   it('is silent about a name the "My names" filter hides', () => {
     view(['AAPL']);
+    fireEvent.click(screen.getByRole('button', { name: 'My names' }));
     expect(screen.queryByText(/Event Risk Alert/)).toBeNull();
   });
   it('warns when the name is the reader\'s', () => {
     view(['ORCL']);
+    fireEvent.click(screen.getByRole('button', { name: 'My names' }));
     expect(screen.getByText(/Event Risk Alert/)).toBeTruthy();
   });
 });
