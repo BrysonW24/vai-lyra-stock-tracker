@@ -5,8 +5,8 @@
  * file only does the read.
  *
  * Fallback contract: unconfigured, empty, or any error degrades to `source: 'none'` and an empty list,
- * never a sample dressed as tonight's research. When nothing was found and a source did not answer,
- * `failed` says so, and the page says it did not load rather than that there is no briefing.
+ * never a sample dressed as tonight's research. When either source did not answer, `failed` says so: with
+ * nothing found the page says it did not load, and with an edition found it says a newer one may be missing.
  */
 import { briefingFromRow, type Briefing, type BriefingRunRow } from '@/lib/briefing';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -16,7 +16,7 @@ export interface BriefingDataset {
   briefings: Briefing[];
   /** 'live' = rows from the worker; 'none' = nothing stored yet (or unreachable). */
   source: 'live' | 'none';
-  /** Nothing was found and a source did not answer: "could not look", never "there is none". */
+  /** A source did not answer, so what was found may not be all there is, or the newest. */
   failed?: boolean;
 }
 
@@ -26,13 +26,13 @@ export interface BriefingDataset {
  * that needs no database). A date with both keeps the paid one (it researched the web).
  */
 export async function getBriefings(limit = 7): Promise<BriefingDataset> {
-  // Either source failing leaves the other.
+  // Either source failing leaves the other, and is said: the one that answered can hold only old editions.
   const [paidRead, freeRead] = await Promise.allSettled([paidBriefingsOrThrow(limit), freeBriefingsOrThrow(limit)]);
   const paid = paidRead.status === 'fulfilled' ? paidRead.value : [];
   const free = freeRead.status === 'fulfilled' ? freeRead.value : [];
   const seen = new Set(paid.map((briefing) => briefing.date));
   const briefings = [...paid, ...free.filter((briefing) => !seen.has(briefing.date))].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, limit);
-  const failed = briefings.length === 0 && (paidRead.status === 'rejected' || freeRead.status === 'rejected');
+  const failed = paidRead.status === 'rejected' || freeRead.status === 'rejected';
   return { briefings, source: briefings.length > 0 ? 'live' : 'none', failed };
 }
 

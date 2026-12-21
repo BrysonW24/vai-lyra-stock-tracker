@@ -71,7 +71,7 @@ describe('an edition', () => {
     expect(screen.getByRole('region', { name: 'IPOs and filings' })).toBeTruthy();
   });
 
-  it('heads a researched item with its headline and the company as the reader\'s list names it, the logo opening its page', () => {
+  it('heads an item with no takeaway with its headline, and the company as the reader\'s list names it, the logo opening its page', () => {
     render(<BriefingView briefings={[edition('2026-12-13', [item('Nebius lines up a $3.5 billion Citi loan')], { model: 'claude-opus-5-5', searches: 16, fetches: 6 })]}
       source="live" companies={companies} book={none} />);
     const row = screen.getByRole('button', { name: /Nebius lines up a \$3.5 billion Citi loan/ });
@@ -86,6 +86,45 @@ describe('an edition', () => {
     render(<BriefingView briefings={[edition('2026-12-13', [item('Nebius lines up a $3.5 billion Citi loan')], { model: 'claude-next-9', searches: 1, fetches: 1 })]} source="live" companies={companies} book={none} />);
     expect(document.body.textContent).toContain('Researched by Claude · 1 search, 1 page opened');
     expect(document.body.textContent).not.toContain('claude-next-9');
+  });
+
+  it('leads a researched item with its takeaway too, with the name its headline gives on the line under it', () => {
+    // As the researched writer stores them: the headline is the company or subject, the lead is the sentence.
+    render(<BriefingView briefings={[edition('2026-12-13', [
+      item('TTM Technologies (Nasdaq: TTMI)', { lead: 'TTM adds a plant for AI server boards.', lyra_symbols: [], ticker: 'TTMI', exchange: 'Nasdaq' }),
+      item('Flapping Airplanes', { lead: 'Flapping Airplanes raises money to train models on less data.', lyra_symbols: [], listed: false }),
+      item('Nebius Group (Nasdaq: NBIS)', { lead: 'Nebius lines up a $3.5 billion Citi loan.' }),
+    ], { model: 'claude-opus-5-5', searches: 16, fetches: 6 })]} source="live" companies={companies} book={none} />);
+    expect(screen.getByRole('button', { name: /^TTM adds a plant for AI server boards\./ }).textContent).toContain('TTMI · TTM Technologies · AI labs and infrastructure');
+    expect(screen.getByRole('button', { name: /^Flapping Airplanes raises money/ }).textContent).toContain('data.Flapping Airplanes · AI labs and infrastructure');
+    // A company Lyra follows keeps the list's name, said once.
+    expect(screen.getByRole('button', { name: /^Nebius lines up/ }).textContent).toBe('Nebius lines up a $3.5 billion Citi loan.NBIS · Nebius Group · AI cloud');
+  });
+
+  it('puts the name in front of a takeaway that starts mid-sentence, and leaves a name that starts small alone', () => {
+    render(<BriefingView briefings={[edition('2026-12-13', [
+      item('Micron', { lead: 'breaks ground on $100 billion AI megafab in upstate New York', lyra_symbols: [], ticker: 'MU' }),
+      item('Constellation (Nasdaq: CEG)', { lead: 'signs a 20-year power deal with Google.', lyra_symbols: [], ticker: 'CEG' }),
+      item('xAI', { lead: 'xAI\'s new data centre opens in Memphis.', lyra_symbols: [], listed: false }),
+    ], { provider: 'groq', model: 'openai/gpt-oss-120b' })]} source="live" book={none} />);
+    expect(screen.getByText('Micron breaks ground on $100 billion AI megafab in upstate New York')).toBeTruthy();
+    expect(screen.getByText('Constellation signs a 20-year power deal with Google.')).toBeTruthy();
+    expect(screen.getByText('xAI\'s new data centre opens in Memphis.')).toBeTruthy();
+  });
+
+  it('keeps a headline\'s own subject on the line when neither the company nor the takeaway says it', () => {
+    render(<BriefingView briefings={[edition('2026-12-13', [item('Finland data centre', { lead: 'Nebius triples its power there by 2027.' })])]} source="live" companies={companies} book={none} />);
+    expect(screen.getByRole('button', { name: /^Nebius triples/ }).textContent).toContain('NBIS · Nebius Group · Finland data centre · AI cloud');
+  });
+
+  it('opens only the item that was tapped when two are on one company', () => {
+    render(<BriefingView briefings={[edition('2026-12-13', [
+      item('Microsoft (Nasdaq: MSFT)', { lead: 'Microsoft signs a chip deal.', lyra_symbols: ['MSFT'], what_happened: 'The first story.' }),
+      item('Microsoft (Nasdaq: MSFT)', { lead: 'Microsoft opens a data centre.', lyra_symbols: ['MSFT'], what_happened: 'The second story.' }),
+    ])]} source="live" book={none} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Microsoft signs a chip deal/ }));
+    expect(screen.getByText('The first story.')).toBeTruthy();
+    expect(screen.queryByText('The second story.')).toBeNull();
   });
 
   it('heads a free item with its takeaway, since its headline is only the company\'s name', () => {
@@ -135,6 +174,27 @@ describe('an edition', () => {
     cleanup();
     render(<BriefingView briefings={[edition('2026-12-13', [item('Nebius lines up a $3.5 billion Citi loan')])]} source="live" book={none} />);
     expect(screen.queryByText('Fun fact')).toBeNull();
+  });
+});
+
+describe('an edition found while a source did not answer', () => {
+  const old = edition('2026-10-24', [item('Nebius lines up a $3.5 billion Citi loan')]);
+
+  it('says a newer one may be missing, with Try again, in place of its age', () => {
+    render(<BriefingView briefings={[old]} source="live" failed book={none} />);
+    const notice = words(screen.getByRole('status'));
+    expect(notice).toContain('A newer briefing may be missing.');
+    expect(notice).toContain('The newest one that did is Sat 24 Oct.');
+    expect(document.body.textContent).not.toMatch(/Last briefing|days old/);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    // The edition it did find still shows.
+    expect(screen.getByRole('button', { name: /Nebius lines up/ })).toBeTruthy();
+  });
+
+  it('says nothing is missing when tonight\'s was found', () => {
+    render(<BriefingView briefings={[edition('2026-12-13', [item('Nebius lines up a $3.5 billion Citi loan')])]} source="live" failed book={none} />);
+    expect(screen.queryByText(/may be missing/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });
 

@@ -25,7 +25,7 @@ export type BriefingCompany = { name: string; industry: string };
 interface BriefingViewProps {
   briefings: Briefing[];
   source: 'live' | 'none';
-  /** Nothing was found and a source did not answer. */
+  /** A source did not answer: what was found, if anything, may not be the newest. */
   failed?: boolean;
   /** The companies Lyra follows among the editions' names, by symbol. */
   companies?: Record<string, BriefingCompany>;
@@ -268,26 +268,41 @@ function editionGroups(briefing: Briefing, symbols: string[], capTiers: CapTier[
 /** A section's chip: a two-part name keeps its first part, as the render's "AI labs" and "IPOs" do. */
 export const chipLabel = (label: string) => label.replace(/ and .+$/, '');
 
+const symbolOf = (item: BriefingItem) => item.lyraSymbols[0] ?? item.ticker;
+
+/** The headline's name without the listing its line already gives: "TTM Technologies (Nasdaq: TTMI)" is "TTM Technologies". */
+const nameOf = (item: BriefingItem) =>
+  item.headline.replace(/\s*\([^():]+:\s*([^()\s]+)\)/g, (listing: string, ticker: string) => (ticker === symbolOf(item) ? '' : listing)).trim() || item.headline;
+
+/** A text's first word, small, without a possessive: "xAI's" is "xai". */
+const firstWord = (text: string) => text.trim().split(/[\s'\u2019]/)[0].toLowerCase();
+
 /**
- * A row's bold line. The free briefing's headline is only the company or the subject, so its row leads
- * with the takeaway, which names the company. The researched briefing's headline is a headline.
+ * A row's bold line. Both writers are told the headline is only the company or the subject and the lead is
+ * the sentence, so the row leads with that takeaway; an item stored before there was one keeps its headline.
+ * A takeaway that starts mid-sentence ("breaks ground on ...") gets the name in front, unless the small
+ * letter is the name's own ("xAI raises ...").
  */
-export function rowTitle(item: BriefingItem, free: boolean): string {
-  return free && item.lead ? item.lead : item.headline;
+export function rowTitle(item: BriefingItem): string {
+  if (!item.lead) return item.headline;
+  const name = nameOf(item);
+  return /^\p{Ll}/u.test(item.lead) && firstWord(item.lead) !== firstWord(name) ? `${name} ${item.lead}` : item.lead;
 }
 
 /**
  * The line under it, as the render's "NBIS · Nebius Group · AI cloud": the ticker, the company as the
- * reader's list names it, and what it does. A company Lyra does not follow keeps its theme or desk.
+ * reader's list names it, and what it does. A company Lyra does not follow keeps the headline's name, and
+ * its theme or desk.
  */
-export function rowLine(item: BriefingItem, free: boolean, companies: Record<string, BriefingCompany>): string {
-  const symbol = item.lyraSymbols[0] ?? item.ticker;
+export function rowLine(item: BriefingItem, companies: Record<string, BriefingCompany>): string {
+  const symbol = symbolOf(item);
   const company = item.lyraSymbols[0] ? companies[item.lyraSymbols[0]] : undefined;
   const style = itemStyle(item);
-  const parts = company
-    ? [symbol, company.name, company.industry || style.label]
-    // The free briefing's headline is the company's name; it is the line's name when the takeaway leads.
-    : [symbol, free && item.lead && item.headline !== symbol ? item.headline : '', style.label];
+  // The headline's name comes down here when the takeaway leads; without one the headline is the bold line.
+  const name = item.lead && nameOf(item) !== symbol ? nameOf(item) : '';
+  // Beside a company from the list it is said only when it is something else that the bold line does not name.
+  const other = name && ![company?.name ?? '', rowTitle(item)].some((words) => words.toLowerCase().includes(firstWord(name))) ? name : '';
+  const parts = company ? [symbol, company.name, other, company.industry || style.label] : [symbol, name, style.label];
   return [...parts, item.catchUp ? 'catch-up' : ''].filter(Boolean).join(' · ');
 }
 
@@ -297,9 +312,8 @@ export function rowLine(item: BriefingItem, free: boolean, companies: Record<str
  * sentence to a line, then what was not disclosed and where it came from. The risks keep their name, as
  * what was not disclosed does: a bare "Heavy spending on data centres" would read as a plain fact.
  */
-function ItemRow({ item, free, companies, nested, open, onToggle }: {
+function ItemRow({ item, companies, nested, open, onToggle }: {
   item: BriefingItem;
-  free: boolean;
   companies: Record<string, BriefingCompany>;
   nested: boolean;
   open: boolean;
@@ -321,8 +335,8 @@ function ItemRow({ item, free, companies, nested, open, onToggle }: {
         <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 py-2 text-left">
           <span className="min-w-0 flex-1">
             {/* Two lines closed, as drawn; the whole of it once open. */}
-            <span className={`${open ? 'block' : 'line-clamp-2'} text-body font-semibold leading-[1.3] text-ink`}>{rowTitle(item, free)}</span>
-            <span className="block break-words text-xs text-ink-3">{rowLine(item, free, companies)}</span>
+            <span className={`${open ? 'block' : 'line-clamp-2'} text-body font-semibold leading-[1.3] text-ink`}>{rowTitle(item)}</span>
+            <span className="block break-words text-xs text-ink-3">{rowLine(item, companies)}</span>
           </span>
           {open ? <ChevronUp aria-hidden size={16} className="shrink-0 text-ink-3" /> : <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3" />}
         </button>
@@ -367,8 +381,6 @@ function EditionRows({ briefing, symbols, capTiers, companies, only, nested = fa
   const [openKey, setOpenKey] = useState<string | null>(null);
   const groups = editionGroups(briefing, symbols, capTiers, sizeOf).filter((group) => only === 'all' || group.key === only);
   const personal = personalise(briefing.items, { holdings: symbols, topics: [], capTiers, sizeOf });
-  // The free briefing names its writer and the host it ran on; the researched one has no provider.
-  const free = Boolean(briefing.provider);
   return (
     <>
       {(symbols.length > 0 || personal.sizeMatched > 0) && <p className="text-xs text-ink-soft">{personal.note}</p>}
@@ -377,8 +389,9 @@ function EditionRows({ briefing, symbols, capTiers, companies, only, nested = fa
           <GroupLabel>{group.label}</GroupLabel>
           <ul className={nested ? undefined : 'space-y-2'}>
             {group.items.map((item) => {
-              const key = `${briefing.date}:${group.key}:${item.headline}`;
-              return <ItemRow key={key} item={item} free={free} companies={companies} nested={nested} open={openKey === key} onToggle={() => setOpenKey(openKey === key ? null : key)} />;
+              // Its place in the edition: two items can be on one company, under the same headline.
+              const key = `${briefing.date}:${group.key}:${briefing.items.indexOf(item)}`;
+              return <ItemRow key={key} item={item} companies={companies} nested={nested} open={openKey === key} onToggle={() => setOpenKey(openKey === key ? null : key)} />;
             })}
           </ul>
         </section>
@@ -442,8 +455,16 @@ export function BriefingView({ briefings, source, failed = false, companies = {}
       ) : (
         <>
           {/* The age of an edition that is not tonight's comes first, as drawn: amber once it has stopped, blue
-              for the usual gap (it runs Tuesday to Saturday, in the evening). */}
-          {age && <Notice kind={age.stopped ? 'caution' : 'info'} headline={`Last briefing: ${briefingDayLabel(latest.date)}.`} lines={[age.words]} />}
+              for the usual gap (it runs Tuesday to Saturday, in the evening). When a source did not answer, this
+              may not be the last one at all, so its age is not given as if it were. */}
+          {age && (failed ? (
+            <>
+              <Notice kind="caution" headline="A newer briefing may be missing." lines={['Part of this page did not load.', `The newest one that did is ${briefingDayLabel(latest.date)}.`]} />
+              <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>
+            </>
+          ) : (
+            <Notice kind={age.stopped ? 'caution' : 'info'} headline={`Last briefing: ${briefingDayLabel(latest.date)}.`} lines={[age.words]} />
+          ))}
           <section className="terminal-panel rounded-panel p-4" aria-label="Items in this edition">
             <HeadlineFigure
               label="Items, each checked against its source"
