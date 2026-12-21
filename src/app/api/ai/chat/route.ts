@@ -26,6 +26,8 @@ import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
 import { buildScoreHistory, type ScoreDay } from '@/lib/live-signals';
 import { getMarketContextLive } from '@/lib/market-context-live';
+import { researchFor, researchText } from '@/lib/ai/company-research';
+import { addStoredResearch } from '@/lib/ai/company-research-live';
 import { askedNames } from '@/lib/ai/asked-names';
 import {
   buildGrounding,
@@ -348,10 +350,12 @@ export async function POST(request: NextRequest) {
         usedUp ? 'used_up' : creds.source === 'none' ? 'not_configured' : 'unavailable',
       );
       const named = answerRows(text, data);
+      const research = researchFor(data, askedNames(data.signals, question, null)).filter((entry) => entry.lines.length);
       const watching = new Set([...data.watchlist.map((row) => row.symbol), ...(soloContext?.watchlist ?? []).map((row) => row.symbol)]);
       return NextResponse.json({
         ok: true,
         ...named,
+        ...(research.length ? { research } : {}),
         ...(await answerChart(named.rows?.[0])),
         ...(await stepsAfter(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol), { general: false, answered: text })),
         // The same Do and Go as a model's reply: a figures-only answer names stocks too.
@@ -540,9 +544,16 @@ export async function POST(request: NextRequest) {
     // Listings the AI may mention come only from the stored table (never the sample file); a failed read is said, not read as "none".
     // Dated events come only from the stored calendar; a failed read is said, and an empty one is never "nothing is coming".
     // On an economy page, that page's ABS and RBA figures too; a slow or failed read is said there as "did not load".
-    const [ipoRead, calendarRead, economyRead] = await Promise.all([readIposForAi(), readCalendarForAi(), readEconomyForAi(screen)]);
-    // This question and the one before it, so "and what would lift it?" keeps its name.
-    const lately = screenedTurns.filter((turn) => turn.role === 'user').slice(-2).map((turn) => turn.content).join('\n');
+    const questions = screenedTurns.filter((turn) => turn.role === 'user').slice(-2).map((turn) => turn.content);
+    const asked = askedNames(data.signals, questions.join('\n'), screen);
+    // Prefer a typed name even when a different ticker is open. The previous question is useful for a follow-up.
+    const current = askedNames(data.signals, questions.at(-1) ?? '', null);
+    const entries = researchFor(data, current.length ? current : asked);
+    const [ipoRead, calendarRead, economyRead, evidence] = await Promise.all([
+      readIposForAi(), readCalendarForAi(), readEconomyForAi(screen),
+      data.generatedFrom === 'supabase' ? addStoredResearch(entries, new Date()).catch(() => entries) : entries,
+    ]);
+    const research = evidence.filter((entry) => entry.lines.length);
     const completion = await askModel(
       CHAT_ANSWER,
       {
@@ -550,7 +561,8 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, economyRead, deviceNames: deviceBookNames(soloContext), asked: askedNames(data.signals, lately, screen) }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, economyRead, deviceNames: deviceBookNames(soloContext), asked }),
+        research: researchText(research),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,
@@ -621,6 +633,7 @@ export async function POST(request: NextRequest) {
       ...(named.note ? { note: named.note } : {}),
       ...(named.said && !action ? { said: named.said } : {}),
       ...(action ? {} : await answerChart(rows?.[0])),
+      ...(!action && research.length ? { research } : {}),
       ...next,
       // No Do step beside a card already on screen: one change offered at a time.
       ...codeSteps(named.rows, watching, Boolean(agentActions) && !action),

@@ -1,5 +1,7 @@
 'use client';
 
+import type { CompanyResearch } from '@/lib/ai/company-research';
+import { ResearchNotes } from './ResearchNotes';
 import { dayInWords } from '@/lib/local-day';
 import { deviceTimezone, nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -130,6 +132,7 @@ interface CodeNext {
 interface ChatMessage {
   commandGuide?: boolean;
   rows?: AnswerRow[];
+  research?: CompanyResearch[];
   /** Code's lines on the names in the answer that got no row. */
   note?: string[];
   /** The first name's score at each close over 30 days, worked out by the engine. */
@@ -490,6 +493,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
         suggestions?: string[];
         link?: { href: string; label: string };
         rows?: AnswerRow[];
+        research?: CompanyResearch[];
         note?: string[];
         chart?: { symbol: string; scores: number[]; lastDay: string };
         said?: string;
@@ -521,6 +525,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
             commandGuide: data.guide === 'telegram',
             rows: Array.isArray(data.rows) ? data.rows.slice(0, 3) : undefined,
             note: Array.isArray(data.note) ? data.note : undefined,
+            research: data.research,
             chart: data.chart && Array.isArray(data.chart.scores) && data.chart.scores.length > 1 ? data.chart : undefined,
             said: data.said,
             action,
@@ -1123,6 +1128,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
                       }
                     >
                       <div className="min-w-0 leading-relaxed text-ink [overflow-wrap:anywhere]"><RichText text={m.content} /></div>
+                      {m.research?.map((entry) => <ResearchNotes key={entry.symbol} entry={entry} />)}
                       {m.commandGuide && commandGuide}
                       {m.figuresOnly && <p className="mt-1.5 text-xs text-ink-dim">Figures only - no model wrote this reply.</p>}
                       {m.freeStandIn && (

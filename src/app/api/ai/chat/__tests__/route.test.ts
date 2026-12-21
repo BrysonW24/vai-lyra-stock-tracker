@@ -123,7 +123,10 @@ describe('POST /api/ai/chat with the free pool', () => {
     mocks.data = { ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [], signals: [...higher, nvda] } as DashboardData;
     const row = /NAMES ASKED ABOUT[^\n]*\n- NVDA: score 57/;
 
-    await ask('Why does NVDA score 57, and what would lift it?', { screen: '/tickers/NVDA' });
+    const answer = await ask('Why does NVDA score 57, and what would lift it?', { screen: '/tickers/NVDA' });
+    expect(answer).toMatchObject({ research: [{ symbol: 'NVDA', lines: expect.any(Array) }] });
+    expect(shown()).toContain('What could weaken the theme');
+    expect(shown()).toContain('<<<EXTERNAL_UNTRUSTED_DATA_START>>>');
     expect(shown()).toMatch(row);
     await ask('Why this score?', { screen: '/tickers/NVDA' });
     expect(shown()).toMatch(row);
