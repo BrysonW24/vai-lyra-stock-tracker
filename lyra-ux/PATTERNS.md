@@ -77,11 +77,15 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 
 - `PageHeader`: back, the page's name as its `h1`, one muted line.
+  `backPrefetch={false}` keeps a Back to a ticker page from loading ahead of a tap (More about's Back:
+  the ticker may be the reader's own, ticker-link-prefetch.test.ts).
 - `BackRow`: back with its word, on its own row above a view's title (portfolio-holding.html's
   "‹ Portfolio"): the chevron in ink-2, the word at 14px in ink-3, one 44px control heard as "Back to
   Portfolio". `onBack` for a view inside one page, `href` for another page.
-  `backPrefetch={false}` keeps a Back to a ticker page from loading ahead of a tap (More about's Back:
-  the ticker may be the reader's own, ticker-link-prefetch.test.ts).
+- `SheetHead`: the head of one item opened over its list, in a drawer: Back, the item's name at 20px as
+  an `h2`, and what it is under it at 14px. `DetailDrawer back` draws it in place of the small title and
+  Close, on the page's ground with 12px between blocks (an event on the calendar, a backing event). A
+  sheet of choices (Sort, Show) and an explainer keep a title and Close.
 - `SwitchRow` (in a `ul`): a setting that is on or off.
 - `TextField`, `SelectField`: label above, one control, at most one hint.
 - `Segmented`: two or three choices, one always chosen. `Chips`: filters and days, one row.
@@ -92,6 +96,8 @@ Controls and page furniture (`src/components/ScreenKitForms.tsx`):
   `kitChipOnClass`; the muted `Tag` stays a small status at 12px that offers no tap.
 - `OpeningRow` (in a `ul`): a row that opens to show one or two lines.
 - `Sheet`: a panel from the bottom on a phone, centred on a wide screen.
+- `Action` and `TextAction` never load a ticker page ahead of a tap: the name may be the reader's own.
+  `prefetch` sets it by hand for any address.
 - `ConfirmSheet`: asking before something is removed for good.
 
 **Removing something.** The row that starts it and both buttons are in ink, never red: red is kept

@@ -35,10 +35,11 @@ type ActionProps = {
   className?: string;
 } & (
   /** `external`: another site, opened in a new tab so the app (and the iOS shell) stays where it was. */
-  | { href: string; external?: boolean; onClick?: never; type?: never; disabled?: never; waits?: never; pressed?: never }
+  | { href: string; external?: boolean; prefetch?: boolean; onClick?: never; type?: never; disabled?: never; waits?: never; pressed?: never }
   | {
       href?: never;
       external?: never;
+      prefetch?: never;
       onClick?: () => void;
       type?: 'button' | 'submit';
       disabled?: boolean;
@@ -59,8 +60,15 @@ type ActionProps = {
     }
 );
 
+/**
+ * What Action and TextAction hand next/link. A ticker page waits for the tap: loading it ahead sends the
+ * ticker in a web address before anyone chooses it, and the name may be one the reader holds or watches
+ * (ticker-link-prefetch.test.ts). Any other page keeps next/link's own default, and `prefetch` says otherwise.
+ */
+const loadsAhead = (href: string, prefetch?: boolean) => prefetch ?? (href.startsWith('/tickers/') ? false : undefined);
+
 /** The one button style: a screen has one primary (the Lyra gradient) at most, and anything else is quiet. */
-export function Action({ children, quiet = false, wide = false, block = false, className = '', href, external = false, onClick, type = 'button', disabled, waits, pressed }: ActionProps) {
+export function Action({ children, quiet = false, wide = false, block = false, className = '', href, external = false, prefetch, onClick, type = 'button', disabled, waits, pressed }: ActionProps) {
   const size = block ? 'flex w-full min-h-[52px]' : wide ? 'inline-flex w-full min-h-11' : 'inline-flex min-h-11';
   // A toggle is always quiet: never a second gradient on the screen.
   const tone = pressed === undefined ? (quiet ? QUIET : PRIMARY) : pressed ? kitChipOnClass : QUIET;
@@ -73,7 +81,7 @@ export function Action({ children, quiet = false, wide = false, block = false, c
     );
   }
   return href ? (
-    <Link href={href} className={look}>
+    <Link href={href} prefetch={loadsAhead(href, prefetch)} className={look}>
       {children}
     </Link>
   ) : (
@@ -454,14 +462,16 @@ type TextActionProps = {
   ariaLabel?: string;
   danger?: boolean;
   href?: string;
+  /** Only with `href`. A ticker page is never loaded ahead of a tap unless this says so, as Action's. */
+  prefetch?: boolean;
   onClick?: () => void;
   disabled?: boolean;
 };
 
-export function TextAction({ label, ariaLabel, href, onClick, danger = false, disabled }: TextActionProps) {
+export function TextAction({ label, ariaLabel, href, prefetch, onClick, danger = false, disabled }: TextActionProps) {
   const look = `${TEXT_ACTION} ${danger ? 'text-negative-soft' : 'text-blue-info'}`;
   return href && !disabled ? (
-    <Link href={href} aria-label={ariaLabel} className={look}>
+    <Link href={href} prefetch={loadsAhead(href, prefetch)} aria-label={ariaLabel} className={look}>
       {label}
     </Link>
   ) : (

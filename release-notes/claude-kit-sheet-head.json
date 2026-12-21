@@ -1,0 +1,7 @@
+{
+  "title": "Buttons to a ticker page wait for your tap",
+  "highlights": [
+    "A button that opens a ticker page, such as Open on one of your holdings, now waits for your tap before it starts loading that page.",
+    "Groundwork for opened events and names: Back and a full-size title at the top, ready for each screen to use."
+  ]
+}

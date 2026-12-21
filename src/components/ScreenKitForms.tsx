@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { Action, ICON, IconTile, Notice, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { useModalDialog } from '@/components/useModalDialog';
 import { Toggle } from '@/components/Toggle';
@@ -488,6 +488,27 @@ export function OpeningRow({
       </details>
       {preview ? <div className="pb-[12px] text-sub text-ink-2 peer-open:hidden">{preview}</div> : null}
     </li>
+  );
+}
+
+/**
+ * The head of one item opened over its list, in a drawer: Back to the list, the item's name at the page
+ * title's 20px, and what it is under it ("Adobe earnings" over "ADBE · Adobe · Software"), as the renders'
+ * .head draws an opened event, name or finding. It looks like PageHeader, but the name is an h2: the page
+ * behind keeps its h1. `backRef` lets the drawer put the focus on Back when it opens. A sheet of choices
+ * (Sort, Show) keeps its title and Close, as `Sheet` draws them.
+ */
+export function SheetHead({ title, sub, onBack, backRef }: { title: string; sub?: string; onBack: () => void; backRef?: Ref<HTMLButtonElement> }) {
+  return (
+    <div className="flex items-center gap-[8px]">
+      <button ref={backRef} type="button" onClick={onBack} aria-label="Back" className={BACK}>
+        <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+      </button>
+      <div className="min-w-0">
+        <h2 className="break-words text-title font-bold leading-tight tracking-[-0.01em] text-ink">{title}</h2>
+        {sub ? <p className="break-words text-sub text-ink-3">{sub}</p> : null}
+      </div>
+    </div>
   );
 }
 
