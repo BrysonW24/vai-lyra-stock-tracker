@@ -32,6 +32,7 @@ describe('row 562: times and ids the reader sees', () => {
     const view = render(
       <TradingReadiness
         report={report}
+        tradingMode="disabled"
         killSwitches={[]}
         demoIntent={{ symbol: 'NVDA', side: 'buy', orderType: 'limit', quantity: 10, notionalValue: 1850, strategyId: 'momentum_recovery', reasonCode: 'momentum_recovery_entry' }}
       />,

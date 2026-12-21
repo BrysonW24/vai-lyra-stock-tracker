@@ -62,12 +62,13 @@ export function profileAnswered(profile: OperatorProfile | undefined): boolean {
 
 /**
  * Whether this run gave a money answer. The form fills in AUD by itself and the simulations switch
- * starts off, so neither of those alone is an answer.
+ * starts off, so neither of those alone is an answer. A cleared outcome (null) is one: it clears the
+ * saved outcome, on an account and on a device.
  */
 export function capitalAnswered(capital: CapitalContext | undefined): boolean {
   if (!capital) return false;
   const typed = [capital.cashAvailable, capital.monthlyContribution, capital.maxPositionSizePct, capital.defaultTradeAmount, capital.primaryOutcome];
-  return typed.some(given) || capital.simulationEnabled === true || (capital.baseCurrency ?? 'AUD') !== 'AUD';
+  return typed.some(given) || capital.primaryOutcome === null || capital.simulationEnabled === true || (capital.baseCurrency ?? 'AUD') !== 'AUD';
 }
 
 /** Whether this run picked a strategy: another one than the step opens on, or a setting changed on it. */

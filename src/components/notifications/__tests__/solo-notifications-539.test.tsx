@@ -27,7 +27,7 @@ describe('/account/notifications on Solo (V6-017)', () => {
     const { container } = render(<AccountSettings section="notifications" />);
     expect(container.querySelectorAll('a[href="/account"]')).toHaveLength(1);
     expect(await screen.findByText('No notification delivery in Solo')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Notification limits');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Notifications');
     // None of the account controls: no settings group, no channel pills, no push or Telegram buttons.
     expect(container.querySelector('fieldset[aria-label="Notification settings"]')).toBeNull();
     expect(container.querySelector('[data-pills]')).toBeNull();

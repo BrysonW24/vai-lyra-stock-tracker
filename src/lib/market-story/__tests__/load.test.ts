@@ -46,7 +46,7 @@ describe('half-days, holiday Mondays and the end of the calendar', () => {
   });
   it('goes red only inside the last 90 days of the list, so someone has to extend it', () => {
     const end = Date.parse(`${US_MARKET_CALENDAR_END}T00:00:00Z`);
-    expect(Date.now(), 'extend US_MARKET_HOLIDAYS and US_MARKET_HALF_DAYS in market-story/load.ts from the NYSE page, then US_MARKET_CALENDAR_END').toBeLessThan(end - 90 * 86_400_000);
+    expect(Date.now(), 'extend US_MARKET_HOLIDAYS in market-calendar.ts and US_MARKET_HALF_DAYS in market-story/load.ts from the NYSE page, then US_MARKET_CALENDAR_END in market-calendar.ts').toBeLessThan(end - 90 * 86_400_000);
   });
 });
 
