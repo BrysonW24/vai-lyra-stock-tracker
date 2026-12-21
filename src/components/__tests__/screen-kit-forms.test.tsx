@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Briefcase, GraduationCap, Send, Smartphone } from 'lucide-react';
 import { kitChipOnClass } from '@/components/ScreenKit';
-import { ChoiceList, Chips, ConfirmSheet, LessonAnswers, OpeningRow, PageHeader, Segmented, SelectField, Sheet, StaticChips, StepHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { ChoiceList, Chips, ConfirmSheet, LessonAnswers, OpeningRow, PageHeader, Segmented, SelectField, Sheet, StaticChips, StepHeader, SwitchRow, TextArea, TextField } from '@/components/ScreenKitForms';
 
 afterEach(cleanup);
 
@@ -410,5 +410,25 @@ describe('StepHeader, setup (Lyra-walk E)', () => {
     render(<StepHeader step={8} of={8} />);
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('TextArea', () => {
+  it('is named by its label, reports what is typed, and is described by its hint until something is wrong', () => {
+    const change = vi.fn();
+    const box = (error?: string) => <TextArea label="What should change?" value={'Two\nlines'} onChange={change} hint="Up to 4,000 characters." error={error} input={{ maxLength: 4000 }} />;
+    const { rerender } = render(box());
+    const area = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'What should change?' });
+    expect(area.value).toBe('Two\nlines');
+    expect(area.maxLength).toBe(4000);
+    expect(document.getElementById(area.getAttribute('aria-describedby')!)?.textContent).toBe('Up to 4,000 characters.');
+    fireEvent.change(area, { target: { value: 'Three\nnew\nlines' } });
+    expect(change).toHaveBeenCalledWith('Three\nnew\nlines');
+
+    rerender(box('Write something to post it.'));
+    expect(area.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toBe('Write something to post it.');
+    expect(area.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id);
+    expect(screen.queryByText('Up to 4,000 characters.')).toBeNull();
   });
 });
