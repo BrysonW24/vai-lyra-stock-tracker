@@ -4,6 +4,7 @@
     "When the newest edition is not tonight's, the AI Briefing now says first how old it is.",
     "Each item is its own card, led by its headline, with the company's ticker, name and line of work under it. Its logo opens the company's page.",
     "An opened item reads one sentence to a line, then what was not disclosed, its theme and where it came from.",
+    "The evening's fun fact is a row you open, under the earlier editions.",
     "Section chips use short names, and the page says plainly when there is no edition yet, or when it could not load, with a way to try again."
   ]
 }

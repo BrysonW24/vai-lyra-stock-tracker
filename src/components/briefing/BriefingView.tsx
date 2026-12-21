@@ -11,7 +11,7 @@ import { useCompanySizes } from '@/lib/updates/use-company-sizes';
 import { loadDeviceProfile } from '@/lib/preferences/device';
 import { normaliseProfile, type CapTier } from '@/lib/preferences/profile';
 import { writtenBy } from '@/lib/updates/view';
-import { Chips, PageHeader } from '@/components/ScreenKitForms';
+import { Chips, OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { Action, GroupLabel, HeadlineFigure, IconTile, ListCard, Notice, SourceLine } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -481,6 +481,18 @@ export function BriefingView({ briefings, source, failed = false, companies = {}
               </ListCard>
               {earlier.length > earlierShown && <Action quiet wide onClick={() => setEarlierShown((n) => n + EARLIER_STEP)}>Show older</Action>}
             </>
+          )}
+          {/* The render does not draw the evening's fact; it is one tap deeper here, the only page that has it. */}
+          {latest.funFact && (
+            <ListCard>
+              <OpeningRow name="Fun fact">
+                <p>{latest.funFact.text}</p>
+                <a href={latest.funFact.url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 text-blue-info underline underline-offset-2 ${linkTarget}`}>
+                  {latest.funFact.source}
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              </OpeningRow>
+            </ListCard>
           )}
           <SourceLine source={researchLine(latest)} />
         </>

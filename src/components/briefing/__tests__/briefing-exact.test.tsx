@@ -115,11 +115,18 @@ describe('an edition', () => {
     expect(screen.getByRole('button', { name: /Last night's loan/ }).closest('li')?.className).not.toContain('terminal-panel');
   });
 
-  it('leaves the fun fact to the evening message', () => {
-    render(<BriefingView briefings={[edition('2026-12-13', [item('Nebius lines up a $3.5 billion Citi loan')], {
-      fun_fact: { text: 'The first share was traded in 1602.', source: 'A museum', url: 'https://museum.example/fact' },
-    })]} source="live" book={none} />);
-    expect(document.body.textContent).not.toContain('Fun fact');
+  it('keeps the fun fact, with its source, in a closed row under Earlier, and draws none when the edition has none', () => {
+    const fact = { fun_fact: { text: 'The first share was traded in 1602.', source: 'A museum', url: 'https://museum.example/fact' } };
+    render(<BriefingView briefings={[edition('2026-12-13', [item('Nebius lines up a $3.5 billion Citi loan')], fact), edition('2026-12-12', [item('Last night\'s loan')])]} source="live" book={none} />);
+    const row = screen.getByText('Fun fact').closest('details')!;
+    expect(row.open).toBe(false);
+    expect(row.textContent).toContain('The first share was traded in 1602.');
+    expect(row.querySelector('a')?.getAttribute('href')).toBe('https://museum.example/fact');
+    const earlier = screen.getByRole('region', { name: 'Earlier editions' });
+    expect(earlier.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    render(<BriefingView briefings={[edition('2026-12-13', [item('Nebius lines up a $3.5 billion Citi loan')])]} source="live" book={none} />);
+    expect(screen.queryByText('Fun fact')).toBeNull();
   });
 });
 
