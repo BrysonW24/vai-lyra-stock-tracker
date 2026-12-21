@@ -8,7 +8,7 @@ import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms'
 import { companyLine } from '@/lib/group-names';
 import { tradeCurrency } from '@/lib/symbols';
 import { priceSinceSaved, splitSinceSaved } from '@/lib/saved-price-since';
-import { sharedCloseDay } from '@/lib/price-as-of';
+import { sharedCloseDay, sourceTimeWords } from '@/lib/price-as-of';
 import type { Split } from '@/lib/holding-splits';
 import type { DashboardData } from '@/types/scanner';
 import { formatCurrency, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
@@ -173,12 +173,19 @@ export function ResearchQueueView({ current, watchlist, mode }: { current: Recor
 /** Saved is kept on the device whether or not the reader is signed in. */
 const ON_THIS_DEVICE = 'Saved on this device.';
 
-/** "Now". Its close is named under the list when every name shares it, and here when they do not. */
+/**
+ * "Now". Its close is named under the list when every name shares it, and here when they do not.
+ * A price that is not at a recent close is never called Now: a name whose scan has stopped keeps an
+ * old price, and it says its own time ("Fri 4 Dec close"), as a session still open does ("15:42 New York").
+ */
 function nowLabel(symbol: string, cur: CurrentSnapshot | undefined, listDay: string | null): string {
-  if (listDay || !cur?.closeAt) return 'Now';
+  // No time came with the figures, so nothing says they are today's.
+  if (!cur?.closeAt) return 'Latest';
+  const price = { stamp: cur.closeAt, symbol, priceDay: cur.priceDay, priceFinal: cur.priceFinal };
   // One name's close by the same rule as the line under the list (a single price shares its own day).
-  const day = sharedCloseDay([{ stamp: cur.closeAt, symbol, priceDay: cur.priceDay, priceFinal: cur.priceFinal }]);
-  return day ? `Now, ${day}` : 'Now';
+  const day = sharedCloseDay([price]);
+  if (!day) return sourceTimeWords(price) ?? 'Latest';
+  return listDay ? 'Now' : `Now, ${day}`;
 }
 
 /** Open, Add to Watchlist and Remove. A name already on the list links to it instead. */
