@@ -1,10 +1,11 @@
 'use client';
 
+import { quoteWhen, quoteWhenWords } from '@/lib/price-as-of';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, Terminal } from 'lucide-react';
 import { Action, ListCard, Notice } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
-import { PaperAccountPanel, cashText } from './PaperAccountPanel';
+import { PaperAccountPanel, cashText, hasPaperTrades } from './PaperAccountPanel';
 import { loadAi } from '@/lib/account';
 import { PaperTickerInput } from './PaperTickerInput';
 import { Insight } from '@/components/Insight';
@@ -19,7 +20,11 @@ import { runErrorText, type Account, type Action as PaperAction, type BotRun, ty
  * No live trading buttons exist. AI explains; the user approves; deterministic code fills on paper.
  * A "how it works" explainer makes the pipeline legible; a paper-account panel makes it analysable.
  */
-export function PaperBotView({ isTour }: { isTour?: boolean }) {
+export function PaperBotView({ isTour, guest = false }: {
+  isTour?: boolean;
+  /** Nobody is signed in on a site with accounts: position alerts are kept per account, so they are not asked for. */
+  guest?: boolean;
+}) {
   const [symbol, setSymbol] = useState('NVDA');
   const [quantityInput, setQuantityInput] = useState('10');
   // The paper intent builder executes whole shares.
@@ -62,9 +67,13 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
     }
   }, []);
 
+  // Set once the alerts read says nobody is signed in, so the page stops asking.
+  const noAlerts = useRef(guest);
   const loadNotifications = useCallback(async () => {
+    if (noAlerts.current) return;
     try {
       const res = await fetch('/api/trading/notifications');
+      if (res.status === 401) noAlerts.current = true;
       if (res.ok) {
         const d = (await res.json()) as { flags: Flag[]; channels: string[] };
         setFlags(d.flags ?? []);
@@ -213,7 +222,7 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
   const gate = run?.report;
 
   return <div className="mx-auto max-w-xl space-y-3 pb-8">
-    <PageHeader title={form ? 'Paper trade' : 'Paper Bot'} backHref={form ? undefined : '/'} onBack={form ? exit : undefined} />
+    <PageHeader title={form ? 'Paper trade' : 'Practice account'} onBack={form ? exit : undefined} />
     {form ? <>
       {tour && <Notice headline="Practice tour." lines={["The price and checks are examples.", "No fill is saved."]} />}
       {!run && <section className="terminal-panel space-y-3 rounded-panel p-4">
@@ -222,7 +231,8 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
             onSymbolChange={setSymbol} onQuantityChange={setQuantityInput} onQuoteResolved={setLiveQuote} />
         </fieldset>
         {!tour && liveQuote && <p className="text-sub text-ink-2">{liveQuote.symbol} · {liveQuote.name} · {liveQuote.currency} {liveQuote.price ?? 'Price unavailable'}
-          {liveQuote.changePercent != null && ` (${liveQuote.changePercent.toFixed(2)}%)`}</p>}
+          {liveQuote.changePercent != null && ` (${liveQuote.changePercent.toFixed(2)}%)`}
+          {liveQuote.price != null && ` ${quoteWhenWords(quoteWhen({ symbol: liveQuote.symbol, asOf: liveQuote.asOf, sessionDate: liveQuote.sessionDate }))}`}</p>}
         {!tour && estimate !== null && <p className="text-sub">About {cashText(estimate)}. {free !== null && (!liveQuote?.currency || liveQuote.currency === 'USD') &&
           (estimate > free ? 'More than your cash.' : `Cash after: ${cashText(free - estimate)} before fees.`)}</p>}
         <Action block disabled={!!busy || !quantity || !symbol.trim()} onClick={propose}>{busy ? 'Checking…' : 'Review paper trade'}</Action>
@@ -279,6 +289,12 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
       <div className="space-y-3">
         <HowItWorksPanel open={details} onToggle={() => setDetails(v => !v)} />
         {!form && <Action block quiet onClick={() => { setShowHow(false); setTour(true); setSymbol('AAPL');setQuantityInput('10');setForm(true); }}>Restart tour</Action>}
+        {/* The page draws the command line only once there are trades. Before that it is here, one tap deeper. */}
+        {!form && !hasPaperTrades(account) && <ListCard label="More ways in">
+          <OpeningRow name="Command line" icon={Terminal} group="practice" second="For people who type commands">
+            <CliPanel log={cliLog} input={cliInput} onInputChange={setCliInput} busy={cliBusy} onRun={runCli} endRef={cliEndRef} />
+          </OpeningRow>
+        </ListCard>}
         <Insight />
       </div>
     </Sheet>

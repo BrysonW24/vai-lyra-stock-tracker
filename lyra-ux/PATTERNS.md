@@ -242,6 +242,10 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   tone="range"` for the ticker page's price card, green when the range ends up and red when down,
   2px, with a dashed line-strong line at `level`. Its `label` is the words a screen reader hears,
   built by the caller from the same numbers. The line keeps its width however wide the card is.
+- `StatTiles` (21 Dec, practice-paper-bot.html, practice-simulation.html, economy-chart-pack.html) puts
+  two or three figures side by side, each in its own card: a 12px label, the figure at 20px, at most
+  one 12px line under it. Green and red only for a gain or a loss. Widths are equal while the figures
+  fit; a figure never splits or shrinks, so past that the last tile takes a row of its own.
 - A plain `TickerRow` (no second line) carries the line between rows on its `li`. Until 15 Dec it sat
   on the row's only child, where `last:` always matched, so Updates and Home lists drew no lines.
 - `ChoiceList` is one choice from a short list, on the browser's own radio buttons (checkboxes with

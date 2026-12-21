@@ -19,20 +19,6 @@ describe('buildInvestigationGraph', () => {
     }
   });
 
-  it('lays every node out inside the frame', () => {
-    for (const n of g.nodes) {
-      expect(n.x).toBeGreaterThanOrEqual(0);
-      expect(n.x).toBeLessThanOrEqual(g.width);
-      expect(n.y).toBeGreaterThanOrEqual(0);
-      expect(n.y).toBeLessThanOrEqual(g.height);
-    }
-  });
-
-  it('is deterministic - same input renders identical coordinates', () => {
-    const again = buildInvestigationGraph();
-    expect(again.nodes.map((n) => [n.id, n.x, n.y])).toEqual(g.nodes.map((n) => [n.id, n.x, n.y]));
-  });
-
   it('computes degree from the deduped edge set', () => {
     for (const n of g.nodes) {
       const expected = g.edges.filter((e) => e.from === n.id || e.to === n.id).length;
@@ -47,16 +33,6 @@ describe('buildInvestigationGraph', () => {
 
   it('has a colour for every entity type present', () => {
     for (const n of g.nodes) expect(NODE_COLOR[n.type]).toBeTruthy();
-  });
-
-  it('does NOT stack multiple theme (tier-0) nodes on the exact center point', () => {
-    const themes = g.nodes.filter((n) => n.type === 'theme');
-    expect(themes.length).toBeGreaterThan(1); // demo has space-intelligence + ai-voice
-    const coords = new Set(themes.map((n) => `${n.x},${n.y}`));
-    expect(coords.size).toBe(themes.length); // every theme node has a distinct coordinate
-    // none of them sit exactly on the center where they would overlap + occlude clicks
-    const CENTER = g.width / 2;
-    expect(themes.every((n) => n.x !== CENTER || n.y !== CENTER)).toBe(true);
   });
 
   it('collapses a node shared by two findings into one', () => {

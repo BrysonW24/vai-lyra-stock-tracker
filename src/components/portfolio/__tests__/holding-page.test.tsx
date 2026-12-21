@@ -199,6 +199,23 @@ describe('the plan of an opened holding', () => {
     expect(gradients()).toEqual(['Open NVDA']);
   });
 
+  it('is on its row the moment the sheet closes, with no moment where the row still offers to add one', async () => {
+    render(<PortfolioView data={book()} />);
+    fireEvent.click(await within(tapRow()).findByRole('button', { name: 'Add plan for NVDA' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Your plan for NVIDIA' });
+    fireEvent.change(within(sheet).getByLabelText(/^Your level/), { target: { value: '110' } });
+    const late: string[] = [];
+    const watch = new MutationObserver(() => {
+      const words = plain(page());
+      if (!screen.queryByRole('dialog') && !words.includes('Above your level of $110.00')) late.push(words);
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save plan' }));
+    await within(page()).findByText('Above your level of $110.00');
+    watch.disconnect();
+    expect(late).toEqual([]);
+  });
+
   it('saves nothing on Cancel', async () => {
     render(<PortfolioView data={book()} />);
     fireEvent.click(await within(tapRow()).findByRole('button', { name: 'Add plan for NVDA' }));
