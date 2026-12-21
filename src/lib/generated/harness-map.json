@@ -121,12 +121,14 @@
       "section": "Signal + scoring libs",
       "paths": [
         "src/lib/live-signals.ts",
+        "src/lib/engine-read.ts",
         "src/lib/outcomes.ts",
         "src/lib/prime-setups.ts",
         "src/lib/strong-setups.ts",
         "src/lib/score-breakdown.ts",
         "src/lib/score-model.ts",
         "src/lib/track-record.ts",
+        "src/lib/track-record-signals.ts",
         "src/lib/signal-events.ts",
         "src/lib/signal-intelligence.ts",
         "src/lib/simulation.ts",
@@ -504,6 +506,7 @@
         "src/lib/smart-money-live.ts",
         "src/lib/transcripts.ts",
         "src/lib/value-chain.ts",
+        "src/lib/chain-tier.ts",
         "src/lib/world-radar.ts",
         "src/lib/sec/",
         "src/lib/holding-splits.ts",
@@ -586,7 +589,7 @@
       ]
     },
     {
-      "section": "Indicator layer (100 market charts and 60 funds as daily facts: the chart registry, the pure functions, the weekday job that compiles, stores and prunes them - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule; no prose, no weights, no market score)",
+      "section": "Indicator layer (100 market charts and 60 funds as daily facts: the chart registry, the pure functions, the weekday job that compiles, stores and prunes them, and the daily read written from the summary by open models and held to it by a code guard - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule; no prose, no weights, no market score)",
       "paths": [
         "workers/indicators/",
         "lyra-harness/indicators.json",
@@ -595,7 +598,8 @@
       ],
       "chains": [
         "data-integrity",
-        "signal-quality"
+        "signal-quality",
+        "ai-quality"
       ]
     },
     {
@@ -826,6 +830,8 @@
         "src/lib/action-state-facts.ts",
         "src/lib/brand.ts",
         "src/lib/price-as-of.ts",
+        "src/lib/price-range.ts",
+        "src/lib/market-calendar.ts",
         "src/lib/pasted-number.ts",
         "src/lib/use-device-currency.ts",
         "src/lib/chunk-reload.ts",

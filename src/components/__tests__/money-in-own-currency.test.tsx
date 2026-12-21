@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/onboarding-summary', async (orig) => ({ ...(await orig<object>()), loadOnboardingSummary: () => null }));
 
 import { TradePlanCard } from '@/components/plan/TradePlanCard';
+import { dayInWords } from '@/lib/local-day';
 import { TradeLogView } from '@/components/trades/TradeLogView';
 
 afterEach(() => {
@@ -26,7 +27,7 @@ describe('trade plan for a signed-in reader', () => {
     plan('AUD');
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
     expect((screen.getByRole('textbox', { name: /^Price you would buy at/ }) as HTMLInputElement).value).toBe('');
-    expect(screen.getByText(/No current exchange rate was available/)).toBeTruthy();
+    expect(screen.getByText('Enter a buy price in AUD: no exchange rate was available.')).toBeTruthy();
   });
 
   it('converts the USD close with a dated rate before sizing in AUD', async () => {
@@ -34,7 +35,9 @@ describe('trade plan for a signed-in reader', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: 1.5, rateSession: session }))));
     plan('AUD');
     await waitFor(() => expect((screen.getByRole('textbox', { name: /^Price you would buy at/ }) as HTMLInputElement).value).toBe('199.23'));
-    expect(screen.getByText(/USD closes use 1.5 AUD per USD/).textContent).toContain(`Yahoo Finance, ${session}`);
+    const shown = (screen.getByText('Shown in AUD.').closest('[role="status"]')?.textContent ?? '').replace(/\s+/g, ' ');
+    expect(shown).toContain('US closes use 1.5 AUD per USD.');
+    expect(shown).toContain(`Yahoo Finance, ${dayInWords(session).split(' ')[0]} close.`);
   });
 
   it('still starts a USD reader on the close', () => {

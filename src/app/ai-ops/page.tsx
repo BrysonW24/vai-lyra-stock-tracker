@@ -10,7 +10,7 @@ import { loadAiUsage } from '@/lib/ai/usage';
 import { examLines } from '@/lib/messaging/exam-sittings';
 import { RECOVERY_MODEL_META } from '@/lib/ml/recovery-probability';
 import { AiOpsDashboard, type AiOpsData } from './AiOpsDashboard';
-import { OwnerOnly } from './OwnerOnly';
+import { ownerOnlyPage } from './OwnerOnly';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'AI Ops' };
@@ -20,11 +20,11 @@ export const metadata = { title: 'AI Ops' };
  * table, which every server instance and worker writes to, plus the shared call rollup, the free pool's
  * counts, this instance's circuit breakers, the owner's call record, the messaging exam and the
  * recovery model card. No secrets and no prompts (the audit stores hashes only). Founders only, and
- * nothing is read for anyone else.
+ * nothing of AI Ops is read for anyone else (the app frame still reads its own dashboard data).
  */
 export default async function AiOpsPage() {
   const user = await getSessionUser().catch(() => null);
-  if (!user || !isFounder(user.email)) return <OwnerOnly title="AI Ops" signedIn={Boolean(user)} />;
+  if (!user || !isFounder(user.email)) return ownerOnlyPage('AI Ops', Boolean(user));
 
   const history = await loadRunHistory();
   const [pool, usage, calls] = await Promise.all([

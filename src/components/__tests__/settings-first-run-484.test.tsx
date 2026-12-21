@@ -39,8 +39,11 @@ describe('/settings on Solo', () => {
     expect(scored.length).toBeGreaterThan(0);
     expect(rest).toBeGreaterThan(0);
     const { container } = render(<SettingsPanel data={data} />);
-    expect(screen.getByRole('heading', { level: 2, name: `${scored.length} names scored daily` })).toBeTruthy();
-    expect(container.textContent).toContain(`The other ${rest} are in the list, but are not scored here.`);
+    // A screen reader hears the count once: the heading does not repeat it.
+    expect(screen.getByRole('heading', { level: 2, name: 'Scan list' })).toBeTruthy();
+    expect(container.querySelector('[data-scan-summary]')?.textContent).toBe(`${rest} more listed, not scored`);
+    expect(container.textContent).toContain('Solo scores the names it has daily prices for.');
+    expect(container.textContent).not.toContain('Without a database');
     expect(container.querySelector('table')).toBeNull();
     const first = rowsOf(container);
     expect(first.map((row) => row.getAttribute('data-name'))).toEqual(scored.slice(0, 5).map((ticker) => ticker.symbol));
@@ -52,8 +55,28 @@ describe('/settings on Solo', () => {
     fireEvent.click(screen.getByRole('button', { name: `Show all ${scored.length}` }));
     const symbols = () => rowsOf(container).map((row) => row.getAttribute('data-name'));
     expect(symbols()).toEqual(scored.map((ticker) => ticker.symbol));
-    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'companyName:ascending' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sort: default' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Company, A to Z' }));
     expect(symbols()).toEqual([...scored].sort((a, b) => a.companyName.localeCompare(b.companyName, undefined, { numeric: true })).map((ticker) => ticker.symbol));
+  });
+
+  it('says the whole sort choice, both directions, and cuts off no name', () => {
+    const { container } = render(<SettingsPanel data={data} />);
+    for (const direction of ['A to Z', 'Z to A']) {
+      fireEvent.click(screen.getByRole('button', { name: /^Sort:/ }));
+      fireEvent.click(screen.getByRole('button', { name: `Company, ${direction}` }));
+      expect(screen.getByRole('button', { name: `Sort: company, ${direction}` })).toBeTruthy();
+    }
+    for (const row of rowsOf(container)) expect(row.querySelector('.truncate')).toBeNull();
+  });
+
+  it('says the list did not load when nothing was scored, with another go, and no empty search', () => {
+    const { container } = render(<SettingsPanel data={{ ...data, signals: [] }} />);
+    expect(screen.getByText('The list did not load')).toBeTruthy();
+    expect(container.textContent?.replace(/\s+/g, ' ')).toContain('Your holdings and watchlist are not affected.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByLabelText('Find a name')).toBeNull();
+    expect(container.querySelector('[data-scan-summary]')).toBeNull();
   });
 
   it('finds a name by symbol or company, across the names not scored too', () => {
@@ -99,7 +122,7 @@ describe('/settings on an account', () => {
   it('says how many names are scanned, then lists every name as a row', () => {
     const data: DashboardData = { ...demoDashboardData, mode: 'supabase' };
     const { container } = render(<SettingsPanel data={data} />);
-    expect(screen.getByRole('heading', { level: 2, name: 'What Lyra scans' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Scan list' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: `Show all ${data.tickers.length}` }));
     expect(container.querySelectorAll('table')).toHaveLength(0);
     expect(rowsOf(container)).toHaveLength(data.tickers.length);
@@ -110,9 +133,9 @@ describe('/settings on an account', () => {
 describe('/account/profile hints', () => {
   it('suggests a neutral name and does not say "Tap"', async () => {
     render(<AccountSettings section="profile" />);
-    const name = (await screen.findByLabelText('Display name')) as HTMLInputElement;
+    const name = (await screen.findByLabelText('Name')) as HTMLInputElement;
     expect(name.placeholder).toBe('e.g. Sam');
-    expect(screen.getByText('Select the circle to pick any emoji from your keyboard.')).toBeTruthy();
+    expect(screen.getByText('Change icon')).toBeTruthy();
     expect(screen.getByLabelText('Pick an emoji from your keyboard')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Bryson|Tap the circle/);
   });

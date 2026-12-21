@@ -6,7 +6,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountHub } from '@/components/account/AccountHub';
-import { BackToAccount } from '@/components/account/BackToAccount';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 let pathname = '/account';
@@ -123,6 +122,34 @@ describe('the Account list', () => {
     expect(again.container.querySelector('a[href="/account/profile"]')?.textContent).toContain('AUD');
   });
 
+  it('names the notifications row the same everywhere, and says Off on Solo without a call', () => {
+    configured = false;
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    const { container } = render(<AccountHub />);
+    const row = container.querySelector('a[href="/account/notifications"]')?.textContent ?? '';
+    expect(row).toContain('Notifications');
+    expect(row).toContain('Off');
+    expect(row).not.toContain('limits');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('names the AI provider only when the reader uses a key of their own', () => {
+    configured = false;
+    const row = (container: HTMLElement) => container.querySelector('a[href="/account/ai"]')?.textContent ?? '';
+    const { container, unmount } = render(<AccountHub />);
+    expect(row(container)).toBe('AI');
+    unmount();
+    window.localStorage.setItem('lyra.account.ai', JSON.stringify({ provider: 'anthropic', apiKey: 'sk-ant-test', model: '', mode: 'byo' }));
+    const again = render(<AccountHub />);
+    expect(row(again.container)).toContain('Anthropic, your key');
+    again.unmount();
+    // A key kept while the hosted model answers is not "your key" on the list.
+    window.localStorage.setItem('lyra.account.ai', JSON.stringify({ provider: 'openai', apiKey: 'sk-test', model: '', mode: 'hosted' }));
+    const hosted = render(<AccountHub />);
+    expect(row(hosted.container)).toBe('AI');
+  });
+
   it('puts This device under the name a Solo reader saved', () => {
     configured = false;
     window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam' }));
@@ -163,17 +190,10 @@ describe('the Account list', () => {
     expect(within(screen.getByRole('link', { name: /Appearance/ })).getByText('Light')).toBeTruthy();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
-});
 
-describe('the way back', () => {
-  it.each(SCREENS.filter((href) => href.startsWith('/account/')))('is one link to the list on %s', (path) => {
-    pathname = path;
-    render(<BackToAccount />);
-    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/account']);
-  });
-
-  it('is not drawn on the list itself', () => {
-    const { container } = render(<BackToAccount />);
-    expect(container.innerHTML).toBe('');
+  it('ends with its foot line and a How Lyra works link', () => {
+    render(<AccountHub />);
+    expect(screen.getByText(/Research only, not financial advice\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'How Lyra works' }).getAttribute('href')).toBe('/account/how-it-works');
   });
 });

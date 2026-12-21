@@ -36,25 +36,40 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 
 - `Action`: the one button style. One primary per screen at most, in the Lyra gradient
   (`--lyra-brand-gradient`, the landing page's own); everything else is `quiet`. No outlined-colour
-  or text-link actions beside them.
-- `HeadlineFigure`: label, big number, change, one muted line.
+  or text-link actions beside them. `pressed` makes a quiet toggle ("Save for research"): off it is the
+  quiet button, on it is the pressed chip's look (blue tint, blue words, semibold), and aria-pressed
+  says which. A toggle keeps its words, since aria-pressed says it is on; where a render draws a
+  changing word ("Save" to "Saved"), that caller follows the render and leaves `pressed` out. A toggle
+  is never the gradient.
+- `HeadlineFigure`: label, big number, `sub` (what it means, 16px at 600 in ink-2, as `.hero .sub`), change, one muted line.
 - `PlainRow` (in a `ul`): name left, value or state right, at most one muted line. Movers, what changed.
+  `tall` is the renders' plain row with no tile (.rows li): 52px with a 16px name, as /trading,
+  /transparency and More about draw it. Without it, a row with no tile is the denser 44px row.
 - `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
 - `Notice`: `Sentences` in a tinted box: information, caution or trouble.
-- `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label.
+- `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label. Its kinds are the
+  renders' tags: `info` blue, `good` (.tag.ok), `caution` (.tag.amb, .warn, .gold) and `muted` (.tag.mut, the
+  well in ink-2: Not met, Inactive, Sample).
 - `IconTile`: an icon in a soft tile, coloured by group.
 - `AppHeader`: the Lyra mark, search ticker, profile. Nothing else; settings live in Account.
 - `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `GroupLabel`: a
   day or section name above a card.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
+  The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
+  ("How alerts work", "How the score works", "AI system card" to /transparency).
 
 Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 
 - `PageHeader`: back, the page's name as its `h1`, one muted line.
+  `backPrefetch={false}` keeps a Back to a ticker page from loading ahead of a tap (More about's Back:
+  the ticker may be the reader's own, ticker-link-prefetch.test.ts).
 - `SwitchRow` (in a `ul`): a setting that is on or off.
 - `TextField`, `SelectField`: label above, one control, at most one hint.
 - `Segmented`: two or three choices, one always chosen. `Chips`: filters and days, one row.
+  `LinkChips`: chips that each open a page, in the unpressed chip look, none pressed (More about's
+  "Names Lyra scores now"). A chip, a link chip and a pressed toggle share `kitChipClass` and
+  `kitChipOnClass`; the muted `Tag` stays a small status at 12px that offers no tap.
 - `OpeningRow` (in a `ul`): a row that opens to show one or two lines.
 - `Sheet`: a panel from the bottom on a phone, centred on a wide screen.
 - `ConfirmSheet`: asking before something is removed for good.
@@ -95,10 +110,15 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - Two or three choices are `Segmented`, chart ranges included. `Chips` are for filters and days.
 - Score: green from 75, amber from 60, grey below; blue is never a score. `ScoreChip word` adds
   "Strong" from 75 and "Watch" from 60, and no word below 60.
-- Source line: parts joined by a middle dot, no full stops, the link last. The words are fixed:
-  "Research, not advice" and "How it works". Every page with figures has one.
+- Source line: parts joined by a middle dot, no full stops, the link last. The words are "Research,
+  not advice" and "How it works", except where the screen's render names its own explainer
+  (`linkLabel`: "How alerts work", "AI system card") or puts its own words before the link (`words`,
+  which may end with a full stop). Every page with figures has one.
 - Sample data: one mark, the amber "Sample" tag beside the page title.
-- `EmptyState`: icon tile, one line, one button. No headline above it.
+- `EmptyState`: icon tile, one line, one button. No headline above it. With an icon it is the renders'
+  .empty with a tile: a 36px tile, the line at 16px semibold, an optional `second` at 12px ink-3 and at
+  most 26ch wide (raised to 14px on a phone by the reading floor, as the source line is: ruled to stay,
+  20 Dec), the button, an optional link.
 - A right or wrong answer in a lesson is a notice: blue with "Right" first, amber with "Not quite"
   first, then the reason on its own line. Not green or red.
 - A bell, or add and remove, on a row is a quiet icon button at the row's right edge.
@@ -109,7 +129,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - Added from the screen builds (14 Dec): `TickerRow facts` is the row's second line (price, move,
   level, score, joined by a middle dot) and `below` holds a level bar or More outside the row's link;
   `ListCard` is the white card a list of rows sits in; `PlainRow icon` and `chevron` make a menu row,
-  with no value; `Notice kind="good"` is for something that worked; labels are `kitLabelClass`,
+  with no value (`onClick` in place of `href` makes it a row that runs something, a button with the
+  same look, as explore-economy.html's "Ask Lyra about inflation" opens Ask); `Notice kind="good"` is for something that worked; labels are `kitLabelClass`,
   12px (`statLabelClass` is 11px and stays only for screens not yet moved). Already in from the
   builds: `TextField` error, input, suffix, password and a ReactNode label, `PageHeader mark`,
   `TickerRow word`, `note` and `prefetch`.
@@ -121,6 +142,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   the back arrow and the mark; `onBack` is a back button for a step inside one page. `TextField` is a
   48px box: a 1.5px blue border in a 4px blue-tint ring on focus, a 1.5px red border with an error.
   `Notice` sets its first line at 16px, the rest at 14px in ink-2 and dates at 12px, on card corners.
+  `Notice link` ends it with one place to go on its own 12px line (desk-plan.html's "Your money, in
+  setup"), blue and underlined like the source line's link, 44px to tap without moving the line.
   These use the kit's pixel sizes (`text-body`, `rounded-control`...), because the 15px root puts
   rem sizes a pixel or two under the renders.
 - Where the code differs from those renders on purpose: the error line under a box stays
@@ -143,7 +166,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   line by spaces as the Watchlist render does, and `factsTag` ends it with a tag; Saved keeps the
   middle dot, the default. A figure that moved is semibold, as the renders draw .up and .down.
   `OpeningRow icon` puts a tile before the name and `chevron="right"` draws Portfolio's right mark,
-  turned down while open; Updates keeps the down mark. `TextField compact` is the 44px add-row box
+  turned down while open; Updates keeps the down mark. Rows given the same `openGroup` open one at a
+  time (the details element's own `name`, so no script runs), as a list of questions does. `TextField compact` is the 44px add-row box
   with what is typed in semibold, `hideLabel` keeps the label for screen readers only, `below`
   anchors a suggestion list under the box, and `input` passes the list's keys and ARIA through.
 - The token pass (15 Dec, against all 100 renders): `rounded-panel` and `rounded-cell` are the
@@ -205,6 +229,26 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   buttons; a tap shows that answer's why and tags the right one "Yes", even after a wrong tap; no
   score). `WinCard` ends a lesson: an 84px green medal that pops in once (still under reduced
   motion), "Lesson done", one line, then the track ("Managing emotions · 3 of 5") over its bar.
+- Learn home and a track (20 Dec, learn-home.html): `PlainRow progress` draws the share done (0 to 1)
+  as an 8px round bar in the well under the second line, which says it in words ("2 of 5 lessons"),
+  so the bar is not read out. `PlainRow tag` ends a row in a `Tag` in place of the arrow ("Done"
+  `good`, "Next" `info`). `PlainRow number` puts a lesson's number in a 36px round tile, bold 14px,
+  in place of the icon tile (the row is then 52px with a 16px name). `LessonJourney` is the Today
+  card's picture: one node per lesson along a drawn line, a green tick for done, the next lesson blue
+  with its number and a gentle pulse and named beside it, the rest white with their number. It moves
+  only under `motion-safe`, so reduced motion shows the still frame, and it reads as words ("two
+  lessons done, lesson three is next, two to come").
+- One track open (21 Dec, learn-home.html): `LessonCard progress` (0 to 1) draws the track's bar 10px
+  under the line, 8px and round, the well with the blue fill, inside the card's 16px; the label says
+  the count in words ("Track · 2 of 5 done"), so the bar is not read. `ChipLinks` is the "Topics in
+  this track" card: the title in the label look, then `LinkChips` 8px under it, 16px in from the
+  sides and 12px off the foot, each chip a link that does not prefetch.
+- Pages outside the app shell (legal-page.html, support.html, transparency, onboarding): `BrandBar`
+  is the 32px mark and a plain "Lyra" at 16px bold in ink, 10px by 16px inside, a line under it.
+  Not `BrandLogo showWordmark`: its gradient word is a second gradient on the screen. Pass
+  `href={null}` where leaving would lose the reader's place. `PageHeader backFallback="/welcome"`
+  goes back when the page before is a Lyra page and to the given page when it is not (opened from a
+  message, another site or a new tab); `useBackOr` is the same for a Back outside the header.
 - Setup's `StepHeader` (onboarding.html): back, a 6px bar with "1 of 8" under it, a quiet Skip. The
   page gives it its 10px 16px space. Setup's answers are `ChoiceList mark="pick"` in a card.
 - `ListCard title="Your book"` draws a card's own title inside it, 16px at weight 650, 12px above and
@@ -224,8 +268,11 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   between the words and the button; for the drawn sample pass `MessagePreview` (the well, a white
   bubble, 14px words that keep the line breaks given, read as "Example message"). Leave out `action` for a card that
   only says something ("Telegram is unavailable here").
-- `StatusCard` is telegram-connect.html's "Telegram is on" / "This phone is on": icon, 20px title,
-  one line, rows with their value ("On"), lines between rows only, one link at the foot ("Manage").
+- `StatusCard` says what is on, in the two drawings the offer card has. By default it is home.html's
+  "Telegram, connected": the icon at the top, a 16px title at 650, a 14px line, a line under the
+  head, rows with their value ("On"), and Manage as the last row (16px at 600 and an arrow). `large`
+  is telegram-connect.html's "Telegram is on" / "This phone is on": the icon centred, a 20px title, no
+  line under the head, and Manage as a blue link at the foot. `link.row` moves Manage either way.
 - The source link is blue, as drawn, and keeps its underline: the blue and the grey line around it
   are the same lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
 - A class passed to `Action` that fights the kit's own (`px-3` against its `px-[16px]`) has no

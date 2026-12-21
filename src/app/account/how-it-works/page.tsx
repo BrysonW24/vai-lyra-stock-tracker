@@ -7,7 +7,7 @@ export const metadata = { title: "How Lyra works" };
 export default function HowItWorksPage() {
   return (
     <>
-      <PageHeader title="How Lyra works" />
+      <PageHeader backHref="/account" title="How Lyra works" />
       <HowLyraWorks />
     </>
   );

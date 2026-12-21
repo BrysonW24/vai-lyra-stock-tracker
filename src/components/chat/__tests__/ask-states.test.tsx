@@ -202,10 +202,85 @@ describe('the empty screen', () => {
     const starters = screen.getByText('What does the score mean?').closest('ul')!;
     const more = screen.getByText('More questions').closest('details')!;
     expect(starters.nextElementSibling).toBe(signIn);
-    expect(signIn.nextElementSibling).toBe(more);
+    expect(signIn.nextElementSibling).toBeNull();
     expect(more.textContent).toContain('Which signals improved the most this scan?');
     expect(more.querySelectorAll('[aria-label="Unsave prompt"]').length).toBeGreaterThan(0);
     expect(more.querySelector('[aria-pressed]')).toBeNull();
+  });
+
+  it('draws what ask.html draws, with More questions and What can I do one tap deeper under the source line', async () => {
+    boot([], { authenticated: true });
+    render(<ChatWidget open onClose={() => {}} />);
+    const log = await screen.findByRole('log');
+    await screen.findByText("Answers come from today's scan and your book");
+    expect(log.textContent).not.toMatch(/More questions|What can I do\?/);
+    const more = screen.getByText('More questions').closest('details')!;
+    expect(log.contains(more)).toBe(false);
+    expect(more.open).toBe(false);
+    // Under the dock's source line, the last thing on the sheet.
+    const source = screen.getByText("Answers come from today's scan and your book").closest('details, p')!;
+    expect(source.nextElementSibling).toBe(more);
+    expect(more.nextElementSibling).toBeNull();
+    // What can I do comes along, with its Telegram commands.
+    expect(more.textContent).toContain('What can I do?');
+    expect(more.querySelector('a[href="/telegram#commands"]')?.textContent).toContain('Browse Telegram commands');
+    // The send button keeps the gradient, as ask.html draws it (ruled 21 Dec), and is the only one.
+    expect(gradientControls()).toEqual([screen.getByLabelText('Send')]);
+  });
+
+  it('keeps the question box in view with both folds open, and closes them when the box takes focus (walk 21 Dec)', async () => {
+    boot([], { authenticated: true });
+    render(<ChatWidget open onClose={() => {}} />);
+    const log = await screen.findByRole('log');
+    await screen.findByText("Answers come from today's scan and your book");
+    const how = screen.getByText('How it works').closest('details')!;
+    const more = screen.getByText('More questions').closest('details')!;
+    how.open = true;
+    more.open = true;
+    // The conversation keeps a floor that holds the box; the dock shrinks and scrolls instead.
+    expect(log.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-h-[96px]', 'flex-1', 'overflow-y-auto']));
+    const dock = more.parentElement!;
+    expect(dock.contains(how)).toBe(true);
+    expect(dock.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-h-0', 'overflow-y-auto']));
+    const box = screen.getByLabelText('Message to Lyra');
+    expect(log.contains(box)).toBe(true);
+    fireEvent.focus(box);
+    expect(how.open).toBe(false);
+    expect(more.open).toBe(false);
+  });
+
+  it('makes Sign in 44px to tap without moving the line (walk 20 Dec: 14px)', async () => {
+    boot([], { authenticated: false });
+    render(<ChatWidget open onClose={() => {}} />);
+    const line = await screen.findByText('Sign in to ask about your own holdings.', { exact: false });
+    const link = line.querySelector('a')!;
+    expect(link.textContent).toBe('Sign in');
+    expect(link.className).toContain('py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)]');
+    expect(link.className).toContain('inline-block');
+  });
+
+  it('ends the source line with How it works, on the same line, as ask.html draws it', async () => {
+    boot([], { authenticated: false });
+    render(<ChatWidget open onClose={() => {}} />);
+    const link = (await screen.findAllByText('How it works')).pop()!;
+    const line = link.parentElement!;
+    expect(line.textContent).toMatch(/^Answers come from today's scan(?: and your book)?\. Research, not advice\. How it works$/);
+    expect(link.className).toContain('py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)]');
+  });
+
+  it('ends the source line with a How it works link when the reader answers with their own key', async () => {
+    boot([], {
+      authenticated: false,
+      store: { 'lyra.account.ai': JSON.stringify({ mode: 'byo', provider: 'openai', apiKey: 'test-key', model: 'test-model' }) },
+    });
+    render(<ChatWidget open onClose={() => {}} />);
+    const link = (await screen.findByText('How it works')).closest('a')!;
+    expect(link.getAttribute('href')).toBe('/account/how-it-works');
+    const line = link.parentElement!;
+    expect(line.tagName).toBe('P');
+    expect(line.textContent).toBe("Answers come from today's scan. Research, not advice. How it works");
+    expect(link.className).toContain('py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)]');
+    expect(screen.queryByText(/A free open-source model answers/)).toBeNull();
   });
 
   it('gives Include my book its own row under the starters, off to begin with', async () => {

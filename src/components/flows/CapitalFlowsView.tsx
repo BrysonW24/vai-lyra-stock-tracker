@@ -58,7 +58,9 @@ export function CapitalFlowsView({
     { label: 'This week', trades: shown.filter((tx) => tx.filed >= since) },
     { label: 'Earlier', trades: shown.filter((tx) => tx.filed < since) },
   ].filter((group) => group.trades.length);
-  const who = (tx: Trade) => [tx.symbol, companies[tx.symbol], industries[tx.symbol]].filter(Boolean).join(' · ');
+  // Lyra's own name for a scanned company, else the issuer's name as SEC lists it on the filing.
+  const nameOf = (tx: Trade) => companies[tx.symbol] ?? tx.company;
+  const who = (tx: Trade) => [tx.symbol, nameOf(tx), industries[tx.symbol]].filter(Boolean).join(' · ');
 
   return (
     <div className="space-y-[12px]">
@@ -87,7 +89,7 @@ export function CapitalFlowsView({
                       <li key={`${filter}-${tx.url}-${i}`} className="border-b border-line last:border-b-0">
                         <details className="group">
                           <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-[12px] py-[8px] [&::-webkit-details-marker]:hidden">
-                            <TickerLogo symbol={tx.symbol} companyName={companies[tx.symbol]} size={36} drawn />
+                            <TickerLogo symbol={tx.symbol} companyName={nameOf(tx)} size={36} drawn />
                             <span className="min-w-0 flex-1">
                               <span className="block text-body font-semibold text-ink">{tx.side === 'buy' ? 'Insider bought' : 'Insider sold'}</span>
                               <span className="block break-words text-xs text-ink-3">{who(tx)}</span>

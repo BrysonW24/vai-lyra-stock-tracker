@@ -59,6 +59,21 @@ describe('What moved without headlines (row 519, A2), up beside down', () => {
     expect(list.textContent).toContain('-6.5%');
   });
 
+  it("names each mover's group in the worker's own words, and gives the company alone when no group is known", () => {
+    view({
+      ...solo,
+      tickers: [
+        { ...demoDashboardData.tickers[0], symbol: 'DDD', category: 'semiconductor' },
+        { ...demoDashboardData.tickers[0], symbol: 'BBB', category: 'not_a_group' },
+      ],
+    });
+    const list = document.querySelector('[data-movers]') as HTMLElement;
+    const line = (symbol: string) => (list.querySelector(`a[href="/tickers/${symbol}"]`) as HTMLElement).textContent ?? '';
+    expect(line('DDD')).toContain('DDD Inc · Semiconductors');
+    expect(line('BBB')).toContain('BBB Inc');
+    expect(line('BBB')).not.toContain('·');
+  });
+
   it('never counts a sample row or a name that did not move', () => {
     const { up, down } = topMovers(solo);
     const symbols = [...up, ...down].map((signal) => signal.symbol);

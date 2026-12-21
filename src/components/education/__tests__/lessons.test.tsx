@@ -233,7 +233,6 @@ describe('the lesson pages', () => {
     const markets = within(tracks).getByRole('link', { name: /How markets fit together/ });
     expect(markets.getAttribute('href')).toBe('/education/tracks/how-markets-fit-together');
     expect(markets.textContent).toContain('8 lessons');
-    expect(await screen.findByRole('link', { name: 'Start the first lesson' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Start the first lesson' }).getAttribute('href')).toBe('/education/lesson/lyra-itself/1');
+    expect((await screen.findByRole('link', { name: "Start today's lesson" })).getAttribute('href')).toBe('/education/lesson/lyra-itself/1');
   });
 });

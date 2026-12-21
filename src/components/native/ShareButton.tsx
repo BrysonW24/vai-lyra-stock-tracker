@@ -1,16 +1,25 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Share2 } from 'lucide-react';
+import { Check, Navigation, Share2 } from 'lucide-react';
+import { Action, ICON } from '@/components/ScreenKit';
 import { absoluteShareUrl, shareCapability, shareLink, type ShareLinkData } from '@/lib/native/share';
 
 interface ShareButtonProps extends ShareLinkData {
-  /** 'header' matches SaveButton's scale; 'toolbar' matches PineExportButton's. */
-  variant?: 'header' | 'toolbar';
+  /**
+   * 'header' matches SaveButton's scale; 'toolbar' matches PineExportButton's; 'wide' is the kit's quiet
+   * full-width button, as practice-track-record.html draws Share at the foot of a page.
+   */
+  variant?: 'header' | 'toolbar' | 'wide';
+  /**
+   * Also show where there is no share sheet but the link can be copied (most laptop browsers), and copy it:
+   * More about draws Share on every screen (mockups/ticker-more.html).
+   */
+  copyWithoutSheet?: boolean;
 }
 
 /**
- * Share a page via the system share sheet. Renders ONLY where navigator.share
+ * Share a page via the system share sheet. Unless `copyWithoutSheet`, renders ONLY where navigator.share
  * exists (iOS Safari, the native shell, Android Chrome, desktop Safari/Chrome/
  * Edge) - hidden everywhere else per the brief, so clipboard-only browsers see
  * no new affordance. Detection happens client-side after mount, so server and
@@ -18,19 +27,18 @@ interface ShareButtonProps extends ShareLinkData {
  * to clipboard ('Copied' beat, same as PineExportButton) and, failing even
  * that, a copyable prompt - never a silent no-op.
  */
-export function ShareButton({ title, text, url, variant = 'header' }: ShareButtonProps) {
+export function ShareButton({ title, text, url, variant = 'header', copyWithoutSheet = false }: ShareButtonProps) {
   const [supported, setSupported] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (shareCapability() === 'share') setSupported(true);
-  }, []);
+    const can = shareCapability();
+    if (can === 'share' || (copyWithoutSheet && can === 'clipboard')) setSupported(true);
+  }, [copyWithoutSheet]);
 
   if (!supported) return null;
 
-  const onClick = async (event: React.MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
+  const share = async () => {
     const outcome = await shareLink({ title, text, url });
     if (outcome === 'copied') {
       setCopied(true);
@@ -39,6 +47,21 @@ export function ShareButton({ title, text, url, variant = 'header' }: ShareButto
       window.prompt('Copy the link:', absoluteShareUrl(url));
     }
   };
+  // Inside a row that is itself a link, a tap shares and goes nowhere else.
+  const onClick = (event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void share();
+  };
+
+  if (variant === 'wide') {
+    return (
+      <Action quiet wide onClick={() => void share()}>
+        {copied ? <Check aria-hidden size={ICON.body} strokeWidth={ICON.stroke} /> : <Navigation aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />}
+        {copied ? 'Copied' : 'Share'}
+      </Action>
+    );
+  }
 
   const scale =
     variant === 'header'

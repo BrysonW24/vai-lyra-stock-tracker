@@ -15,6 +15,7 @@ import nodesData from '@/lib/generated/supply-chain-nodes.json';
 import companiesData from '@/lib/generated/theme-companies.json';
 import eventsData from '@/lib/generated/capital-events.json';
 import investorsData from '@/lib/generated/investors.json';
+import { writtenDay } from '@/lib/local-day';
 
 /* ------------------------------------------------------------------ types */
 
@@ -91,6 +92,8 @@ export interface ThemeCompany {
   sizeBucket: SizeBucket;
   exposure: ExposureType;
   whyItMatters: string;
+  /** A few words on what the company does, taken from its own research text (the row's second line). Absent: the row falls back to the supply-chain link it sits on first. */
+  whatItDoes?: string;
   /** 0-100: real contracts / revenue / capacity / government support on record. */
   evidence: number;
   evidenceSummary: string;
@@ -505,6 +508,59 @@ export function bucketSmallCaps(scored: ScoredCompany[]): SmallCapBucket[] {
 }
 
 /* ------------------------------------------------------------- ui helpers */
+
+/** A capital event's kind in plain words, with the word that joins it to the company the money went to. */
+const EVENT_WORDS: Record<string, [string, string?]> = {
+  capex: ['capital spending'],
+  contract: ['contract', 'with'],
+  grant: ['grant', 'to'],
+  ppa: ['power purchase agreement', 'with'],
+  offtake: ['supply deal', 'with'],
+  ma: ['acquisition', 'of'],
+  investment: ['investment', 'in'],
+  // A company raising money from others (a funding round or an IPO): the row reads "US$1B raised", never as if it invested it.
+  raise: ['raised'],
+  expansion: ['expansion'],
+  partnership: ['partnership', 'with'],
+  funding: ['funding', 'for'],
+  'government-program': ['government programme', 'for'],
+};
+
+/**
+ * What happened, in a few plain words, as a news row's title: "contract with Redwire". Who put the money
+ * in is the row's second line, so a company spending on itself is not named twice. The amount, when the
+ * event has one, goes before these words.
+ */
+/**
+ * Crowding and News in words, as the opened theme draws them ("Low", "Rising"). The cut points are the
+ * ones the company scoring already uses for crowding: 40 and under is low, 70 and over is crowded.
+ */
+export function crowdingWord(score: number): string {
+  return score >= 70 ? 'High' : score <= 40 ? 'Low' : 'Medium';
+}
+export function newsWord(score: number): string {
+  return score >= 70 ? 'Rising' : score <= 40 ? 'Quiet' : 'Steady';
+}
+
+export function capitalEventWords(event: CapitalEvent): string {
+  const [word, joiner] = EVENT_WORDS[event.type] ?? [event.type.replace(/-/g, ' ')];
+  const to = event.beneficiary && event.beneficiary !== event.actor ? event.beneficiary : undefined;
+  return joiner && to ? `${word} ${joiner} ${to}` : word;
+}
+
+// Set both precision bounds so Node and browsers agree on whole amounts.
+const CAPITAL_AMOUNT = new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: 'USD', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1,
+});
+/** An event's money as the theme list and an opened theme both write it: "US$350M", "US$1.2B". */
+export function capitalAmount(amountUsdM: number | undefined): string | null {
+  return typeof amountUsdM === 'number' ? `US${CAPITAL_AMOUNT.format(amountUsdM * 1_000_000)}` : null;
+}
+
+/** Where an event was read, with a date inside it written as a day ("press release (15 Jun 2026)"), not 2026-06-15. */
+export function capitalEventSource(event: CapitalEvent): string {
+  return event.sourceName.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (iso) => writtenDay(iso));
+}
 
 export const MATURITY_TONE: Record<ThemeMaturity, string> = {
   early: 'border-[#2a4a7a] bg-[#0f1a2c] text-[#7fb0ff]',

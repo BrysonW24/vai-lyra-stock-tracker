@@ -1,6 +1,6 @@
 'use client';
 
-import { Action, IconTile, ListCard, PlainRow } from '@/components/ScreenKit';
+import { Action, IconTile, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { Toggle } from '@/components/Toggle';
 import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -30,7 +30,7 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 import { syncAccountProfile } from '@/lib/sync-onboarding';
 import { ClearLocalDataSheet, DownloadCopyButton } from '@/components/account/ClearLocalDataSheet';
 import { NotificationsSetup } from '@/components/NotificationsSetup';
-import { PageHeader } from '@/components/ScreenKitForms';
+import { PageHeader, OpeningRow } from '@/components/ScreenKitForms';
 import { SoloNotificationLimits } from '@/components/notifications/PushNotificationSetup';
 import { aiHostingCopy } from '@/lib/ai/hosted-copy';
 import { OWN_KEY_ID, whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
@@ -75,7 +75,7 @@ export type SettingsSection = 'profile' | 'data' | 'advanced' | 'ai' | 'notifica
 const SECTION_HEADERS: Record<Exclude<SettingsSection, 'notifications'>, { title: string; subtitle: string }> = {
   profile: {
     title: 'Profile',
-    subtitle: 'Saved on this device, and synced to your account when you sign in.',
+    subtitle: '',
   },
   data: {
     title: 'Data and privacy',
@@ -86,18 +86,18 @@ const SECTION_HEADERS: Record<Exclude<SettingsSection, 'notifications'>, { title
     subtitle: 'A lock for this browser, and the less used settings.',
   },
   ai: {
-    title: 'AI Settings',
+    title: 'AI',
     subtitle: 'Choose the model that powers Lyra explanations - the hosted beta by default, or bring your own key.',
   },
 };
 
-export function AccountSettings({ section }: { section: SettingsSection }) {
-  if (section === 'advanced') return <AdvancedSettings />;
+export function AccountSettings({ section, scanCount }: { section: SettingsSection; scanCount?: number }) {
+  if (section === 'advanced') return <AdvancedSettings scanCount={scanCount} />;
   if (section !== 'notifications') return <PersonalSettings section={section} />;
   const solo = !isSupabaseConfigured();
   return (
     <div id="notifications" className="mx-auto max-w-xl space-y-3">
-      <PageHeader title={solo ? 'Notification limits' : 'Notifications'} />
+      <PageHeader backHref="/account" title="Notifications" />
       {solo ? <SoloNotificationLimits /> : <NotificationsSetup />}
     </div>
   );
@@ -125,12 +125,9 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   const aiHosting = aiHostingCopy(effectiveHosted, freeAnswers);
   const sectionHeader =
     section === 'ai'
-      ? { title: 'AI Settings', subtitle: aiHosting.headerSubtitle }
+      ? { title: 'AI', subtitle: aiHosting.headerSubtitle }
       : section === 'profile' && soloMode
-        ? {
-            title: 'Profile',
-            subtitle: 'Saved in this browser only. There is no account or cloud sync in Solo.',
-          }
+        ? { title: 'Profile', subtitle: '' }
       : SECTION_HEADERS[section];
   const [profile, setProfile] = useState<AccountProfile>(DEFAULT_PROFILE);
 
@@ -372,24 +369,23 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   return (
     // Data and privacy, AI and the Profile form take the Account hub's centred column.
     <div className={section === 'data' || section === 'ai' || section === 'profile' ? 'mx-auto max-w-xl space-y-2.5' : 'space-y-2.5'}>
-      <PageHeader title={sectionHeader.title}
-        sub={section !== 'ai' || (statusSettled && canChangeAiSettings) ? sectionHeader.subtitle : undefined} />
+      <PageHeader backHref="/account" title={sectionHeader.title}
+        sub={section === 'ai' ? undefined : sectionHeader.subtitle} />
 
       <div className="space-y-2.5">
         {section === 'profile' && (
         // account-profile.html: the form alone in one card, the page title above it, one primary button.
         <section aria-label="Profile" className="terminal-panel rounded-panel p-4">
-          <p className="mb-3 text-sub text-ink-2">Choose how you appear in Lyra.</p>
           <div className="space-y-2.5">
             <div>
-              <label className={labelClass}>Your icon</label>
-              <div className="mt-1 flex flex-col items-center gap-1.5 text-center">
+              <div className="flex flex-col items-center gap-1.5 text-center">
                 {/* The circle IS the picker: a <label> wraps a real (transparent) input so a tap
                     natively focuses it and opens the device keyboard - no text box to type into.
                     A <label> is the most reliable keyboard trigger on iOS. */}
                 <label className="relative grid h-16 w-16 shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-panel text-3xl">
                   <span aria-hidden>{profile.avatarEmoji || '🦎'}</span>
                   <input
+                    id="acct-emoji"
                     ref={emojiInputRef}
                     value={profile.avatarEmoji}
                     onChange={(event) => pickEmoji(event.target.value)}
@@ -397,11 +393,11 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     className="absolute inset-0 h-full w-full cursor-pointer rounded-full bg-transparent text-transparent caret-transparent opacity-0"
                   />
                 </label>
-                <p className="text-xs leading-snug text-ink-3">Select the circle to pick any emoji from your keyboard.</p>
+                <label htmlFor="acct-emoji" className="inline-flex min-h-11 cursor-pointer items-center text-sub font-medium text-blue-info">Change icon</label>
               </div>
             </div>
             <div>
-              <label className={labelClass} htmlFor="acct-name">Display name</label>
+              <label className={labelClass} htmlFor="acct-name">Name</label>
               <input
                 id="acct-name"
                 className={profileProblems.name ? `${profileInputClass} ${FIELD_INVALID_CLASS}` : profileInputClass}
@@ -438,7 +434,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelClass} htmlFor="acct-currency">Base currency</label>
+                <label className={labelClass} htmlFor="acct-currency">Currency</label>
                 <select
                   id="acct-currency"
                   className={inputClass}
@@ -472,10 +468,12 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
               </div>
             </div>
             <div className="grid gap-1 pt-1">
-              <Action block onClick={commitProfile}>Save profile</Action>
+              <Action block onClick={commitProfile}>Save</Action>
               <SavedTick show={profileSaved} />
             </div>
             {profileSaveError && <p role="alert" className="text-xs text-negative-soft">{profileSaveError}</p>}
+            {/* Until the sign-in check answers, nothing is said about where it is saved: the line would change under the reader. */}
+            {(deviceOnly || signedIn !== null) && <SourceLine words={signedIn === true ? 'Saved to your account.' : 'Saved on this device.'} />}
           </div>
         </section>
         )}
@@ -519,7 +517,14 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             {/* The kit's switch row, with two muted lines where SwitchRow keeps one. */}
             <li className="flex min-h-[52px] items-center gap-3 border-b border-line py-2">
               <div className="min-w-0 flex-1 text-xs leading-snug text-ink-3">
-                <p className="text-body font-medium text-ink">AI actions (confirm-to-act)</p>
+                <p className="text-body font-medium text-ink">Let Lyra suggest actions</p>
+                <p>You confirm each one</p>
+              </div>
+              <Toggle checked={agentActions} onChange={toggleAgentActions} label="Let Lyra suggest actions" largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+            </li>
+            {/* What the switch does, one tap deeper: the three sentences it used to carry under it. */}
+            <OpeningRow name="How suggested actions work">
+              <div className="space-y-1 pb-3 text-xs leading-snug text-ink-3">
                 <p>
                   When on, Lyra can <span className="text-ink-2">propose</span> reversible actions in chat - like adding a stock to your watchlist, portfolio, or trade log - and you confirm each one.
                 </p>
@@ -527,11 +532,10 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 <p>Lyra never changes your data on its own, and never trades.</p>
                 <p>{"You can undo what you confirm, unless you've since changed that holding too much to put it back."}</p>
               </div>
-              <Toggle checked={agentActions} onChange={toggleAgentActions} label="AI actions (confirm-to-act)" largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
-            </li>
+            </OpeningRow>
 
             <li>
-              <details id={OWN_KEY_ID} className="group" open={!effectiveHosted || linkedOpen || undefined}>
+              <details id={OWN_KEY_ID} className="group" open={(!effectiveHosted && !soloMode) || linkedOpen || undefined}>
                 <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-2 [&::-webkit-details-marker]:hidden">
                   <IconTile icon={KeyRound} group="desk" row />
                   <span className="min-w-0 flex-1">
@@ -656,6 +660,9 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             {/* The practice account already exists, so this row goes to it (Lyra-comms, 17 Dec). */}
             <PlainRow name="Practice account" href="/paper-bot" icon={Bot} group="practice" chevron />
           </ListCard>
+          <div className="mt-3">
+            <SourceLine words={['Lyra explains.', 'It never decides or trades.'].join(' ')} />
+          </div>
         </div>
         )}
 

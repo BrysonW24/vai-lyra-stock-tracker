@@ -42,7 +42,7 @@ describe('Track record age', () => {
   it('says nothing when the record is recent', async () => {
     recordEnding(2);
     render(<TrackRecordView />);
-    expect(await screen.findByText(/2026-01-01 to/)).toBeTruthy();
+    expect(await screen.findByText(/1 Jan 2026 to/)).toBeTruthy();
     expect(screen.queryByText(/It is not current/)).toBeNull();
   });
 });

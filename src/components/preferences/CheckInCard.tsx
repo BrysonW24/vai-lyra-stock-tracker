@@ -62,9 +62,11 @@ export function CheckInCard() {
         ))}
       </div>
       <p className="text-xs leading-snug text-ink-3">Asked once. Your ticks decide what Lyra reports on, never what to buy or sell.</p>
-      <div className="flex gap-2">
-        <Action onClick={() => finish(ticks)}>Done</Action>
+      {/* Side by side, sharing the width (revision 3). */}
+      <div className="grid grid-cols-2 gap-[8px]">
+        {/* Both quiet, Not now first, as revision 3 draws them: on Updates the Telegram card keeps the one gradient button. */}
         <Action quiet onClick={() => finish([])}>Not now</Action>
+        <Action quiet className="font-semibold" onClick={() => finish(ticks)}>Done</Action>
       </div>
     </section>
   );

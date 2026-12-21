@@ -2,13 +2,14 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { KeyRound, Search, X } from 'lucide-react';
+import { Check, KeyRound, Search, X } from 'lucide-react';
 import type { DashboardData, TickerSetting } from '@/types/scanner';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { TickerLogo } from '@/components/TickerLogo';
 import { sortedTableRows, type TableSort } from '@/components/tables/heading';
-import { Action, HeadlineFigure } from '@/components/ScreenKit';
-import { Chips } from '@/components/ScreenKitForms';
+import { Action, HeadlineFigure, ICON, Notice, SourceLine } from '@/components/ScreenKit';
+import { scanCoverageLine } from '@/lib/scan-coverage';
+import { Chips, Sheet } from '@/components/ScreenKitForms';
 
 interface SettingsPanelProps {
   data: DashboardData;
@@ -48,10 +49,11 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
         enabled={enabled}
         paused={paused}
         unscanned={unscanned}
+        coverage={scanCoverageLine(data.latestRun?.coverage)}
       />}
 
-      {/* Row 438: on a phone the way to Appearance comes first, so "Settings" does not open on a ticker list. */}
-      <aside className="space-y-3 max-lg:order-first">
+      {/* account-scan-list.html: the count and the names first, then the rows to the other settings. */}
+      <aside className="space-y-3">
         {navigation}
 
         <div className="terminal-panel rounded-panel p-4">
@@ -73,6 +75,13 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
           </p>
         </div>
       </aside>
+
+      {/* Solo's foot comes last on a phone, under both columns. */}
+      {solo && (
+        <div className="lg:col-span-2">
+          <SourceLine words="Solo scores the names it has daily prices for." />
+        </div>
+      )}
     </section>
   );
 }
@@ -82,18 +91,21 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
  * rows. Nothing the old sortable table did is gone: every name is a row, the sort is one menu, and the
  * state of each name (scored daily or not, scanned, paused, not scanned) is on its row.
  */
-function ScanList({ solo, rows, scored, enabled, paused, unscanned }: {
+function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: {
   solo: boolean;
   rows: TickerSetting[];
   scored: Set<string>;
   enabled: number;
   paused: number;
   unscanned: number;
+  /** "All 99 scored on the last scan", for an account; null when the counts are unavailable. */
+  coverage: string | null;
 }) {
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'in' | 'all'>('in');
   const [sortId, setSortId] = useState('default');
   const [openAll, setOpenAll] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
 
   const isIn = (ticker: TickerSetting) => (solo ? scored.has(ticker.symbol) : ticker.isActive && ticker.scanEnabled !== false);
   const inRows = rows.filter(isIn);
@@ -114,30 +126,42 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned }: {
   const visible = needle || openAll ? shown : shown.slice(0, FIRST);
 
   const inWord = solo ? 'Scored' : 'Scanned';
-  const mute = solo
-    ? `Without a database this build scores the names it has daily prices for.${outside > 0 ? ` The other ${outside} are in the list, but are not scored here.` : ''}`
-    : null;
+  // Solo scores the names it has daily prices for, so scoring none means they did not arrive.
+  const notLoaded = solo && inRows.length === 0;
+  const sortOptions = SORTS.filter((item) => manySectors || !item.value.startsWith('sector:'));
+  // The button says the whole choice, so A to Z and Z to A read differently: "company, Z to A".
+  const chosen = sort ? SORTS.find((item) => item.value === sortId)?.label : undefined;
+  const sortWord = chosen ? chosen.charAt(0).toLowerCase() + chosen.slice(1) : 'default';
 
   return (
     <div className="space-y-3">
       <section className="terminal-panel rounded-panel p-4" aria-label="Scan list">
-        <h2 className="sr-only">{solo ? `${inRows.length} names scored daily` : 'What Lyra scans'}</h2>
+        {/* The figure below says the count; a screen reader hears it once, here and not twice. */}
+        <h2 className="sr-only">Scan list</h2>
         <HeadlineFigure
           label={solo ? 'Scored every day' : 'What Lyra scans'}
           value={String(solo ? inRows.length : enabled)}
           unit={(solo ? inRows.length : enabled) === 1 ? 'name' : 'names'}
         />
         {solo ? (
-          <p className="mt-2 text-xs leading-5 text-ink-3">{mute}</p>
+          outside > 0 && inRows.length > 0 && <p className="mt-2 text-xs leading-5 text-ink-3" data-scan-summary>{`${outside} more listed, not scored`}</p>
         ) : (
-          <p className="mt-2 text-xs leading-5 text-ink-3" data-scan-summary>
-            Lyra scans {enabled} {enabled === 1 ? 'name' : 'names'}
-            {paused > 0 ? `, and ${paused} ${paused === 1 ? 'is' : 'are'} paused.` : '.'}
-            {unscanned > 0 && ` ${unscanned} other ${unscanned === 1 ? 'name is' : 'names are'} on file but not scanned.`}
-          </p>
+          // The figure above says the count; this says only what it does not.
+          (paused > 0 || unscanned > 0) && (
+            <p className="mt-2 text-xs leading-5 text-ink-3" data-scan-summary>
+              {[paused > 0 ? `${paused} paused` : '', unscanned > 0 ? `${unscanned} on file, not scanned` : ''].filter(Boolean).join(' · ')}
+            </p>
+          )
         )}
+        {!solo && coverage && <p className="mt-1 text-xs leading-5 text-ink-3" data-scan-scored>{coverage}</p>}
       </section>
 
+      {notLoaded ? (
+        <div className="space-y-2">
+          <Notice kind="trouble" headline="The list did not load" lines={['No names to show right now.', 'Your holdings and watchlist are not affected.']} />
+          <Action quiet onClick={() => window.location.reload()}>Try again</Action>
+        </div>
+      ) : (<>
       <div className="flex min-h-11 items-center gap-2 rounded border border-line-strong bg-panel px-2">
         <Search size={14} className="text-ink-3" aria-hidden />
         <input
@@ -164,16 +188,26 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned }: {
         />
       )}
 
-      <label className="flex items-center gap-2 text-xs text-ink-3">
-        <span>Sort by</span>
-        <select
-          value={sortId}
-          onChange={(event) => setSortId(event.target.value)}
-          className="min-h-11 rounded border border-line-strong bg-panel px-2 text-sub text-ink lg:min-h-8"
-        >
-          {SORTS.filter((item) => manySectors || !item.value.startsWith('sector:')).map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-        </select>
-      </label>
+      <div>
+        <Action quiet onClick={() => setSortOpen(true)}>{`Sort: ${sortWord}`}</Action>
+      </div>
+      <Sheet open={sortOpen} title="Sort" onClose={() => setSortOpen(false)}>
+        <ul>
+          {sortOptions.map((item) => (
+            <li key={item.value} className="border-b border-line last:border-b-0">
+              <button
+                type="button"
+                aria-pressed={item.value === sortId}
+                onClick={() => { setSortId(item.value); setSortOpen(false); }}
+                className={`flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-body ${item.value === sortId ? 'font-semibold text-blue-info' : 'text-ink'}`}
+              >
+                {item.label}
+                {item.value === sortId ? <Check aria-hidden size={ICON.body} strokeWidth={ICON.stroke} className="shrink-0 text-blue-info" /> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
 
       {shown.length === 0 ? (
         <p className="px-1 py-4 text-center text-sub text-ink-3">{needle ? `No names match "${query.trim()}".` : 'No names to show right now.'}</p>
@@ -189,8 +223,8 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned }: {
                   <TickerLogo symbol={ticker.symbol} companyName={ticker.companyName} size={32} />
                   <span className="min-w-0 flex-1">
                     <span className="block text-body font-semibold text-ink">{ticker.symbol}</span>
-                    <span className="block truncate text-xs text-ink-3">{ticker.companyName}</span>
-                    {facts.length > 0 && <span className="block truncate text-xs text-ink-3">{facts.join(' · ')}</span>}
+                    <span className="block text-xs text-ink-3 [overflow-wrap:anywhere]">{ticker.companyName}</span>
+                    {facts.length > 0 && <span className="block text-xs text-ink-3 [overflow-wrap:anywhere]">{facts.join(' · ')}</span>}
                   </span>
                   <span className={`shrink-0 text-sub ${isIn(ticker) ? 'text-positive' : 'text-ink-3'}`} data-status>{state}</span>
                 </li>
@@ -200,6 +234,7 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned }: {
         </section>
       )}
       {!needle && !openAll && shown.length > FIRST && <Action quiet wide onClick={() => setOpenAll(true)}>{`Show all ${shown.length}`}</Action>}
+      </>)}
     </div>
   );
 }

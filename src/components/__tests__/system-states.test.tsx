@@ -30,7 +30,8 @@ describe('page not found', () => {
     expect(screen.getByRole('heading', { name: 'That page does not exist' })).toBeTruthy();
     expect(screen.getByText('The link may be old.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to Home' }).getAttribute('href')).toBe('/');
-    expect(screen.getByRole('link', { name: 'Open Signal Radar' }).getAttribute('href')).toBe('/radar');
+    // The scan by the name its tab and heading use (ruled 21 Dec), not the render's older Signal Radar.
+    expect(screen.getByRole('link', { name: "Open Today's scan" }).getAttribute('href')).toBe('/radar');
     expect(screen.getByLabelText('Search a ticker')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(BUILDER_WORDS);
   });
@@ -85,7 +86,7 @@ describe('offline', () => {
     const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     render(<OfflineBanner />);
     expect(screen.getByText('You are offline.')).toBeTruthy();
-    expect(screen.getByText('Prices and scores on screen will not update until you are back.')).toBeTruthy();
+    expect(screen.getByText('Prices and scores will not update until you are back.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     online.mockReturnValue(true);
     act(() => void window.dispatchEvent(new Event('online')));

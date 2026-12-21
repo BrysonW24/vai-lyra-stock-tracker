@@ -16,7 +16,7 @@ beforeEach(() => installMemoryStorage());
 afterEach(cleanup);
 
 describe("What's new (V4-077)", () => {
-  it('shows each release title in the open and its notes folded under Details', () => {
+  it('shows each release title in the open and its notes folded under it', () => {
     const { container } = render(<ProductUpdatesTimeline />);
     const first = container.querySelector('ol > li') as HTMLElement;
     expect(within(first).getByText(RELEASES[0]!.title)).toBeTruthy();
@@ -26,9 +26,13 @@ describe("What's new (V4-077)", () => {
     const others = Array.from(container.querySelectorAll('ol > li [data-release-details]')).slice(1) as HTMLDetailsElement[];
     expect(others.length).toBeGreaterThan(0);
     others.forEach((other) => expect(other.open).toBe(false));
-    expect(details.querySelector('summary')?.textContent).toBe(`Details (${RELEASES[0]!.highlights.length})`);
-    // The title is not inside the fold.
-    expect(details.textContent).not.toContain(RELEASES[0]!.title);
+    // Since the render's rows (20 Dec) the row itself opens: the title is on the row, which shows
+    // while folded, and the notes are under it, not on the row.
+    const row = details.querySelector('summary') as HTMLElement;
+    expect(row.textContent).toContain(RELEASES[0]!.title);
+    const notes = details.querySelector(':scope > div') as HTMLElement;
+    expect(notes.textContent).not.toContain(RELEASES[0]!.title);
+    expect(notes.querySelectorAll('p').length).toBe(RELEASES[0]!.highlights.length);
   });
 });
 
