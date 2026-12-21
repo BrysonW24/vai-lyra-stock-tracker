@@ -57,14 +57,16 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   to go back; on a laptop it opens in place under its row (`opened`). The types forbid `onOpen` and
   `opened` on one row, so a screen that does either by width chooses in code which one to pass (a
   width hook), not with a CSS breakpoint.
-- `Notice`: `Sentences` in a tinted box: information, caution or trouble.
+- `Notice`: `Sentences` in a tinted box: information, caution or trouble. A `link` to another site takes
+  `external`, which opens a new tab and shows the arrow out.
 - `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label. Its kinds are the
   renders' tags: `info` blue, `good` (.tag.ok), `caution` (.tag.amb, .warn, .gold) and `muted` (.tag.mut, the
   well in ink-2: Not met, Inactive, Sample).
 - `IconTile`: an icon in a soft tile, coloured by group.
 - `AppHeader`: the Lyra mark, search ticker, profile. Nothing else; settings live in Account.
-- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `GroupLabel`: a
-  day or section name above a card.
+- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `under` adds a quiet
+  action below the words, outside the row's link (feedback.html's "Remove from this list").
+  `GroupLabel`: a day or section name above a card.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
   The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
