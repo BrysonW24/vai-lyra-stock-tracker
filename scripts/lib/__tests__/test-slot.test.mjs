@@ -84,6 +84,15 @@ describe('test-slot', () => {
     expect(tryAcquire(lock, {}, { ...live, now: later + CONFIRM_MIN_MS }).acquired).toBe(true); // second look: cleared
   });
 
+  it('a silent holder is cleared by a run that looks every 3 seconds, as a waiting run does', () => {
+    const lock = lockPath();
+    tryAcquire(lock, {}, { now: 1000 });
+    const later = Date.now() + 60 * 60 * 1000;
+    const live = { alive: () => true, seen: new Map() };
+    const looks = [0, 3000, 6000].map((after) => tryAcquire(lock, {}, { ...live, now: later + after }).acquired);
+    expect(looks).toEqual([false, false, true]);
+  });
+
   it('after a sleep (a long gap between looks) the first look no longer counts, so a woken holder keeps its slot', () => {
     const lock = lockPath();
     tryAcquire(lock, {}, { now: 1000 });
