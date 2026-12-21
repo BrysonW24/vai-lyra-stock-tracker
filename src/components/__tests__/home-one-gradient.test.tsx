@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Home draws one gradient button (revision 3). On a new account's first day the open setup row
+ * Home draws one gradient button (revision 3). On a reader's first day, with an account or without, the open setup row
  * holds it ("Add what you own") and Connect Telegram turns quiet beside it; otherwise Connect holds
  * it, and the goal editor turns quiet beside either. With neither, an open goal editor's Save holds
  * it. "Ask Lyra" is a row that opens Ask and never holds it, so Home never shows two.
@@ -13,7 +13,7 @@ import { SimpleAsk } from '@/components/simple/SimpleAsk';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { computeGoalProgress } from '@/lib/goal';
-import { gradientTaken, homeGradientHolder } from '@/lib/home-gradient';
+import { gradientTaken, homeGradientHolder, isFirstDay } from '@/lib/home-gradient';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
@@ -44,6 +44,17 @@ describe('which part of Home holds the gradient', () => {
     expect(homeGradientHolder({ ...firstDay, signedIn: false }, false)).toBeNull();
   });
 
+  it('asks the account when signed in, and the book in this browser when not', () => {
+    const lookingAround = { ...firstDay, signedIn: false };
+    expect(isFirstDay(firstDay, { holdings: 1, watch: 1 })).toBe(true);
+    expect(isFirstDay(returning, { holdings: 0, watch: 0 })).toBe(false);
+    expect(isFirstDay(lookingAround, { holdings: 0, watch: 0 })).toBe(true);
+    expect(isFirstDay(lookingAround, { holdings: 1, watch: 0 })).toBe(false);
+    expect(isFirstDay(lookingAround, { holdings: 0, watch: 1 })).toBe(false);
+    // The server cannot see this browser's book.
+    expect(isFirstDay(lookingAround)).toBe(false);
+  });
+
   it('counts a widget only while the reader has it on, and the setup row always', () => {
     expect(gradientTaken('setup', [])).toBe(true);
     expect(gradientTaken('telegram', ['book', 'telegram'])).toBe(true);
@@ -67,6 +78,20 @@ describe('the setup row on a first day', () => {
   it('has no gradient for a returning reader, whose row is closed and whose steps are plain rows', () => {
     const { container } = render(<SimpleSetup status={returning} />);
     expect([...container.querySelectorAll('a, button')].some(isGradient)).toBe(false);
+  });
+
+  it('opens for someone looking around with nothing added, and stays closed once this browser has a name', () => {
+    const lookingAround = { ...firstDay, signedIn: false };
+    const { container, unmount } = render(<SimpleSetup status={lookingAround} visitor />);
+    expect(container.querySelector('details')?.open).toBe(true);
+    const button = screen.getByRole('link', { name: 'Add what you own' });
+    expect(isGradient(button)).toBe(true);
+    expect(button.getAttribute('href')).toBe('/onboarding?beat=holdings&only=1');
+    unmount();
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'NVDA', quantity: 10, averageBuyPrice: 100 }]));
+    const added = render(<SimpleSetup status={lookingAround} visitor />).container;
+    expect(added.querySelector('details')?.open).toBe(false);
+    expect([...added.querySelectorAll('a, button')].some(isGradient)).toBe(false);
   });
 });
 
@@ -92,6 +117,24 @@ describe('Home passes the holder to the widgets', () => {
 });
 
 describe('the widgets that turn quiet', () => {
+  it("gives the guest's setup button priority over Save and keeps Ask a plain row", () => {
+    const goal = computeGoalProgress({ equity: 51_610, investedBasis: 40_000, currency: 'USD', cashAvailable: 3_400, targetAmount: null });
+    const home = (showSetup: boolean) => (
+      <HomeGradientProvider taken={false}>
+        {showSetup && <SimpleSetup status={{ ...firstDay, signedIn: false }} visitor />}
+        <SimpleAsk />
+        <SimpleGoal goal={goal} actions={[]} currency="USD" bookValue={48_210} cash={0} canSetTarget editing />
+      </HomeGradientProvider>
+    );
+    const { container, rerender } = render(home(true));
+    const gradients = () => [...container.querySelectorAll('a, button')].filter(isGradient);
+    expect(gradients()).toEqual([screen.getByRole('link', { name: 'Add what you own' })]);
+    expect(isGradient(screen.getByRole('button', { name: 'Ask Lyra' }))).toBe(false);
+    expect(isGradient(screen.getByRole('button', { name: 'Save' }))).toBe(false);
+    rerender(home(false));
+    expect(gradients()).toEqual([screen.getByRole('button', { name: 'Save' })]);
+  });
+
   it("the goal editor's Save is quiet beside the gradient, and keeps it alone", () => {
     const goal = computeGoalProgress({ equity: 51_610, investedBasis: 40_000, currency: 'USD', cashAvailable: 3_400, targetAmount: null });
     const card = <SimpleGoal goal={goal} actions={[]} currency="USD" bookValue={48_210} cash={0} canSetTarget editing />;

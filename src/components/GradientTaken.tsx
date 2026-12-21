@@ -1,20 +1,26 @@
 'use client';
 
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-/** The setup row or Connect Telegram holds Home's one gradient button (`src/lib/home-gradient.ts`). */
-const HomeGradientContext = createContext(false);
+// Only the browser knows whether a guest has added anything on this device.
+const HomeGradientContext = createContext({ taken: false, setSetupHolds: (_holds: boolean) => {} });
 
-/**
- * Home never shows two gradient buttons. The setup row or Connect Telegram holds it first (`taken`);
- * with neither, an open goal editor's Save holds it. Ask Lyra is a row and never holds one. Outside
- * Home there is no provider: nothing is taken and each button keeps its own.
- */
+/** Setup or Connect Telegram takes priority over Save in the goal editor. Ask is always a plain row. */
 export function HomeGradientProvider({ taken, children }: { taken: boolean; children: ReactNode }) {
-  return <HomeGradientContext.Provider value={taken}>{children}</HomeGradientContext.Provider>;
+  const [setupHolds, setSetupHolds] = useState(false);
+  const value = useMemo(() => ({ taken: taken || setupHolds, setSetupHolds }), [taken, setupHolds]);
+  return <HomeGradientContext.Provider value={value}>{children}</HomeGradientContext.Provider>;
 }
 
-/** For the goal editor's Save: the setup row or Connect Telegram already holds the gradient. */
 export function useGradientTaken(): boolean {
-  return useContext(HomeGradientContext);
+  return useContext(HomeGradientContext).taken;
+}
+
+/** Release the gradient when the reader finishes setup or the row leaves Home. */
+export function useSetupHoldsGradient(holds: boolean): void {
+  const { setSetupHolds } = useContext(HomeGradientContext);
+  useEffect(() => {
+    setSetupHolds(holds);
+    return () => setSetupHolds(false);
+  }, [holds, setSetupHolds]);
 }
