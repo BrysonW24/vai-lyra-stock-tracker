@@ -295,6 +295,10 @@ growth rate.
 - **At that rate (no holidays allowed for):** 300 MiB after the 18 Dec scan; 400 MiB about 12 Jan 2027;
   500 MiB about 3 Feb 2027. With the indicator layer's 4 MiB: about 11 Jan and 2 Feb.
 - **`stock_signal_scores` writes 693 rows a scan day**, not ~69: section 4's row was ten times low.
+- **21 Dec 2026: news and scout now also run three times a day, weekends included** (`daily-news.yml`).
+  Rows are deduplicated, so only items new since the last run are added. Not yet measured; allow up to
+  double these two tables' rate (about +0.7 MiB a scan day at worst). `news_items` stays bounded by its
+  10 days. `scout_items` keeps 90 days against a 40 MB budget, so it is the one to watch.
 - **Two audited trims, on their own switch** (`PRUNE_SCORES_NEWS`, separate from the held
   `PRUNE_OLD_ROWS`): `stock_signal_scores` at 30 days and `ticker_news_map` at 10 days on
   `published_at` (section 6). Together they free about 58 MiB once the news backfill ages out. A delete
