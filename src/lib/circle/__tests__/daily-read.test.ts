@@ -330,6 +330,33 @@ describe('a company move with no world pulse above it', () => {
   });
 });
 
+describe('a company line the room cannot take', () => {
+  // A contract's purpose at its full 100 characters, as a real one often is, leaves the morning short of room.
+  const base = monday();
+  const purpose = 'Engineering, installation and ten years of support for the control software that balances supply...';
+  const tight: Inputs = { ...base, govContracts: { ...base.govContracts!, items: base.govContracts!.items.map((g, i) => (i === 0 ? { ...g, purpose } : g)) } };
+
+  it('is cut to the move alone, so the larger move is not passed over for a smaller one', () => {
+    const out = read(MON, tight)!;
+    const lines = visibleText(out.html).split('\n');
+    expect(visibleLength(out.html)).toBeLessThanOrEqual(READ_CHARS.morning);
+    // With room, the same line carries its headline (the morning read's own test above).
+    expect(lines).toContain('• Pennyworth Labs +14.2%');
+    const smaller = lines.findIndex((l) => l.includes('Tallow Systems'));
+    if (smaller >= 0) expect(smaller).toBeGreaterThan(lines.indexOf('• Pennyworth Labs +14.2%'));
+    // The move was shown, so a later read does not repeat it. Its story was not, so it can still be told.
+    expect(out.keys).toContain('cap/PNNY/2026-12-18');
+    expect(out.keys.some((k) => k.includes('news.example.test/penny'))).toBe(false);
+    const evening = read(MON + 10 * HOUR, { ...tight, previous: new Set(out.keys) })!;
+    expect(visibleText(evening.html)).not.toContain('Pennyworth Labs +14.2%');
+  });
+
+  it('says nothing about news it did not show', () => {
+    const words = visibleText(read(MON, tight)!.html);
+    expect(words).not.toMatch(/Pennyworth Labs \+14\.2%(:| ·)/);
+  });
+});
+
 describe('a market that shut after the board was copied', () => {
   // 8:00am in Sydney on Tuesday 22 December is 4:00pm on Monday in New York: the bell has just rung, and the copy is minutes older.
   const TUE = eightAm('2026-12-22');

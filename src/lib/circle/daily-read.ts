@@ -82,8 +82,10 @@ interface Line {
   keys: string[];
   /** The company the line is about, when it is about one. */
   symbol?: string;
-  /** The line up to its story, for when another line of the message already shows that story. */
+  /** The line up to its story, for when another line of the message already shows that story, or the whole line does not fit. */
   lead?: string;
+  /** The keys that are the line's own and not its story's: what it keeps when it is cut to its lead. */
+  own?: string[];
 }
 interface Section {
   head: string;
@@ -214,7 +216,7 @@ function capLines(c: Context, moves: CapMove[] | null | undefined): Line[] {
     // The pulse's heading gives the day of its figures. A move from another day says its own, and so does every move when there is no pulse.
     const when = moveDay(m.session, c.ms, c.date, false, c.pulse?.session ?? null);
     const lead = `• ${c.ticker(m.symbol, m.name)} ${signed(m.changePct)}${when}`;
-    return c.input.previous.has(key) ? [] : [{ html: `${lead}${text}`, keys: [key, ...told], symbol: m.symbol, lead }];
+    return c.input.previous.has(key) ? [] : [{ html: `${lead}${text}`, keys: [key, ...told], symbol: m.symbol, lead, own: [key] }];
   });
   return [...lines.filter((l) => l.keys.length > 1), ...lines.filter((l) => l.keys.length === 1)];
 }
@@ -342,6 +344,7 @@ const render = (section: Section, count: number) => [`<b>${section.head}</b>`, .
  * The sections cut to fit: one line each in reading order, two for what is new and for the reader's own
  * names, then another round while there is room. A section whose first line does not fit is left out whole.
  * A story is written out once: a second line about it points to the first, or is dropped.
+ * A company's line that does not fit is cut to the move alone before it is dropped.
  *
  * The folded list of the other exchanges comes after every section's first turn and before anyone's
  * second: on a busy day what is new is not crowded out by it. It is shown whole or not at all.
@@ -365,8 +368,15 @@ function fit(head: string, board: Pulse | null, sections: Section[], limit: numb
         }
         if (told >= 0) section.lines[taken[i]!] = { ...candidate, html: `${candidate.lead}: news ${told <= i ? 'above' : 'below'}` };
         const next = taken.map((n, at) => (at === i ? n + 1 : n));
-        if (visibleLength(compose(next)) <= limit) taken[i] = next[i]!;
-        // Too long for the room left: the next line of the section may be shorter.
+        if (visibleLength(compose(next)) <= limit) {
+          taken[i] = next[i]!;
+          continue;
+        }
+        const long = section.lines[taken[i]!]!;
+        // Too long for the room left. A company's line is tried once more as the move alone, so a
+        // larger move is not passed over for a smaller one. Cut, it has no lead left to be cut to again.
+        // Any other line goes: the next may be shorter.
+        if (long.lead && long.html !== long.lead) section.lines[taken[i]!] = { ...long, html: long.lead, keys: long.own ?? [], lead: undefined };
         else section.lines.splice(taken[i]!, 1);
       }
     });
