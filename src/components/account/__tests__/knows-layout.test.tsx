@@ -40,11 +40,21 @@ describe('What Lyra knows layout', () => {
   it('shows the real name and currency as a row with its Edit link', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
-    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam', baseCurrency: 'USD', baseCurrencyChosen: true }));
+    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam', baseCurrency: 'AUD', baseCurrencyChosen: true }));
     render(<KnowsView />);
     const rows = await screen.findByRole('region', { name: 'What Lyra holds' });
-    await vi.waitFor(() => expect(rows.textContent).toContain('Sam, USD'));
+    await vi.waitFor(() => expect(rows.textContent).toContain('Sam, AUD'));
     expect(within(rows).getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('/account/profile');
+  });
+
+  it('does not show an AUD nobody chose as the currency', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam', baseCurrency: 'AUD' }));
+    render(<KnowsView />);
+    const rows = await screen.findByRole('region', { name: 'What Lyra holds' });
+    await vi.waitFor(() => expect(rows.textContent).toContain('Sam'));
+    expect(rows.textContent).not.toContain('Sam, AUD');
   });
 
   it('keeps the facts Lyra holds as one row with a count, and opens them in a sheet', async () => {
