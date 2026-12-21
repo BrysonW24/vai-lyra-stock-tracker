@@ -171,6 +171,11 @@ export interface PaperAccountSummary {
   expectancy: number;
   // 'persisted' = durable per-user Supabase data; 'demo' = in-memory session (no auth / not configured).
   dataSource: 'persisted' | 'demo';
+  /**
+   * Set when a site with accounts reads the account for nobody. The empty account is then nobody's,
+   * and a fill made now is saved nowhere: the page says so before the reader approves one.
+   */
+  signedOut?: true;
 }
 
 /** Mark the open positions to the latest scan price and roll up the account analytics. */
