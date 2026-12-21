@@ -9,6 +9,7 @@ import { MarketContextStrip } from '@/components/MarketContextStrip';
 import { demoIntelligenceFeed } from '@/lib/intelligence';
 import { getMacroContext } from '@/lib/macro-context';
 import { demoMarketContext } from '@/lib/market-context';
+import { NEWS_ON_TAPE } from '@/lib/tape';
 
 afterEach(() => {
   cleanup();
@@ -42,8 +43,8 @@ describe('the news strip', () => {
   it('lets a screen reader and the Tab key reach each headline once', () => {
     const { container } = render(<IntelligenceTicker feed={demoIntelligenceFeed} source="sample" pageMode="demo" />);
     const links = container.querySelectorAll('a');
-    expect(links).toHaveLength(demoIntelligenceFeed.length * 2);
-    expect(readable(container, 'a')).toHaveLength(demoIntelligenceFeed.length);
+    expect(links).toHaveLength(NEWS_ON_TAPE * 2);
+    expect(readable(container, 'a')).toHaveLength(NEWS_ON_TAPE);
     const copies = [...links].filter((a) => a.getAttribute('aria-hidden') === 'true');
     expect(copies.every((a) => a.tabIndex === -1)).toBe(true);
   });
@@ -52,16 +53,16 @@ describe('the news strip', () => {
 describe('the moving market strips on a phone', () => {
   it('hide the loop copy of the markets tape', () => {
     const { container } = render(<MarketContextStrip data={demoMarketContext} />);
-    const tape = container.querySelector('.context-track') as HTMLElement;
+    const tape = container.querySelector('.tape-run') as HTMLElement;
     const all = tape.querySelectorAll('a');
     expect(readable(tape, 'a')).toHaveLength(all.length / 2);
   });
 
   it('hide the loop copy of the Australian figures', async () => {
     const { container } = render(<MacroContextStrip data={await getMacroContext()} />);
-    const tape = container.querySelector('.macro-track') as HTMLElement;
-    const all = tape.querySelectorAll(':scope > a, :scope > span');
+    const tape = container.querySelector('.tape-run') as HTMLElement;
+    const all = tape.querySelectorAll('a');
     expect(all.length).toBeGreaterThan(0);
-    expect(readable(tape, ':scope > a, :scope > span')).toHaveLength(all.length / 2);
+    expect(readable(tape, 'a')).toHaveLength(all.length / 2);
   });
 });
