@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { cacheGet, cacheSet } from '@/lib/cache';
 
 /**
  * Fetches 30-day daily closing prices for NASDAQ (^IXIC) and ASX200 (^AXJO)
@@ -12,12 +13,22 @@ interface YahooResult {
   indicators: { quote: [{ close: (number | null)[] }] };
 }
 
-async function fetchIndexed(symbol: string): Promise<{ label: string; symbol: string; points: number[] } | null> {
+type Indexed = { label: string; symbol: string; points: number[]; fetchedAt: string };
+
+/** A month of daily closes changes once a day, so an answer is kept an hour: by its own clock, then asked again. */
+const KEEP_SECONDS = 3600;
+
+async function fetchIndexed(symbol: string): Promise<Indexed | null> {
+  const key = `benchmarks:${symbol}`;
+  const kept = await cacheGet<Indexed>(key);
+  if (kept) return kept;
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1mo&interval=1d`;
     const res = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
-      next: { revalidate: 3600 }, // Cache for 1 hour
+      // Never Next's saved answer: after its window Next serves the old one once more, however old.
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8_000),
     });
     if (!res.ok) return null;
     const json = (await res.json()) as { chart?: { result?: YahooResult[] } };
@@ -34,7 +45,10 @@ async function fetchIndexed(symbol: string): Promise<{ label: string; symbol: st
     const indexed = clean.map(c => parseFloat(((c / base) * 100).toFixed(3)));
 
     const label = symbol === '^IXIC' ? 'NASDAQ' : symbol === '^AXJO' ? 'ASX 200' : symbol;
-    return { label, symbol, points: indexed };
+    const answer: Indexed = { label, symbol, points: indexed, fetchedAt: new Date().toISOString() };
+    // Only a real answer is kept: a failed read must not be pinned for an hour.
+    await cacheSet(key, answer, KEEP_SECONDS);
+    return answer;
   } catch {
     return null;
   }
@@ -48,8 +62,8 @@ export async function GET(_req: NextRequest) {
     fetchIndexed('^AXJO'),
   ]);
 
-  return NextResponse.json({
-    benchmarks: [nasdaq, asx].filter(Boolean),
-    generatedAt: new Date().toISOString(),
-  });
+  const benchmarks = [nasdaq, asx].filter((b): b is Indexed => Boolean(b));
+  // When the oldest series shown was read from the source, not when this reply was written.
+  const generatedAt = benchmarks.map((b) => b.fetchedAt).sort()[0] ?? new Date().toISOString();
+  return NextResponse.json({ benchmarks: benchmarks.map(({ label, symbol, points }) => ({ label, symbol, points })), generatedAt });
 }
