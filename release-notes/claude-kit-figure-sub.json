@@ -1,7 +1,0 @@
-{
-  "title": "A figure's meaning under it, and a muted tag",
-  "highlights": [
-    "A big figure can say what it means right under it at 16px, as \"0 of 7 gates met\" does under Live trading's Off.",
-    "A quiet grey tag for states like Not met, Inactive and Sample, as the renders draw them."
-  ]
-}

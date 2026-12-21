@@ -40,6 +40,10 @@ const unavailableSnapshot = (): MarketContextSnapshot => ({
   sp500ChangePct: null,
   nasdaqPrice: null,
   nasdaqChangePct: null,
+  ndxPrice: null,
+  ndxChangePct: null,
+  axjoPrice: null,
+  axjoChangePct: null,
   dowPrice: null,
   dowChangePct: null,
   vixPrice: null,
@@ -82,6 +86,10 @@ export async function getMarketContextLive(): Promise<MarketContextSnapshot> {
       sp500ChangePct: num(payload, 'sp500_change_pct'),
       nasdaqPrice: num(payload, 'nasdaq_price'),
       nasdaqChangePct: num(payload, 'nasdaq_change_pct'),
+      ndxPrice: num(payload, 'ndx_price'),
+      ndxChangePct: num(payload, 'ndx_change_pct'),
+      axjoPrice: num(payload, 'axjo_price'),
+      axjoChangePct: num(payload, 'axjo_change_pct'),
       dowPrice: num(payload, 'dow_price'),
       dowChangePct: num(payload, 'dow_change_pct'),
       vixPrice: num(payload, 'vix_price'),
@@ -313,6 +321,7 @@ export async function getMacroContextLive(
           ...indicator,
           value: price.toFixed(4),
           change: change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}${PERCENT_SINCE_CLOSE}` : undefined,
+          changePct: change ?? undefined,
           direction: change === null ? undefined : change > 0 ? ('up' as const) : change < 0 ? ('down' as const) : ('flat' as const),
         };
       }
@@ -326,6 +335,7 @@ export async function getMacroContextLive(
           ...indicator,
           value: price.toLocaleString('en-AU', { maximumFractionDigits: 1 }),
           change: change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}${PERCENT_SINCE_CLOSE}` : undefined,
+          changePct: change ?? undefined,
           direction: change === null ? undefined : change > 0 ? ('up' as const) : change < 0 ? ('down' as const) : ('flat' as const),
         };
       }

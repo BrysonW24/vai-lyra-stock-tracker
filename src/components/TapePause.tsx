@@ -20,7 +20,7 @@ export function TapePause({ name, paused, onToggle }: { name: string; paused: bo
       onClick={onToggle}
       aria-pressed={paused}
       aria-label={paused ? `Play the ${name} tape` : `Pause the ${name} tape`}
-      className="z-20 grid h-11 w-11 shrink-0 place-items-center border-l border-line bg-chrome text-ink-2 transition hover:text-ink motion-reduce:hidden"
+      className="grid h-11 w-11 shrink-0 place-items-center border-l border-line text-ink-3 transition hover:text-ink motion-reduce:hidden"
     >
       {paused ? <Play size={14} aria-hidden /> : <Pause size={14} aria-hidden />}
     </button>

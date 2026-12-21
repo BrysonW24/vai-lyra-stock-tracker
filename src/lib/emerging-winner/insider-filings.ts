@@ -10,7 +10,7 @@ export type InsiderFilingsRead =
       predictedAt: string;
       /** Where the read came from: the emerging-winners scan, or SEC EDGAR read for this page (row 634). */
       origin?: 'scan' | 'sec';
-      /** Filings in the 90-day window that were not read; only known for a SEC read. */
+      /** Filings in the 90-day window that were not read; left out for a scan stored before it kept the count. */
       notRead?: number;
     }
   | { status: 'not-us' }
@@ -30,7 +30,14 @@ async function storedRead(symbol: string): Promise<InsiderFilingsRead | null> {
     if (error || !data?.[0]) return null;
     const row = data[0] as { predicted_at: string; payload: EmergingWinnerResult };
     if (!Array.isArray(row.payload.insider_filings)) return null;
-    return { status: 'available', filings: row.payload.insider_filings, predictedAt: row.predicted_at, origin: 'scan' };
+    const notRead = row.payload.insider_filings_not_read;
+    return {
+      status: 'available',
+      filings: row.payload.insider_filings,
+      predictedAt: row.predicted_at,
+      origin: 'scan',
+      ...(typeof notRead === 'number' ? { notRead } : {}),
+    };
   } catch {
     return null;
   }

@@ -237,3 +237,25 @@ class TestSessionChange:
         only_today = self._result({"regularMarketPrice": 10.0, "gmtoffset": 0}, [("2026-10-05T13:30", 10.0)])
         assert _session_change(only_today)["change_pct"] is None
         assert _session_change(only_today)["session_date"] == "2026-10-05"
+
+
+def test_the_snapshot_carries_the_nasdaq_100_beside_the_composite(monkeypatch):
+    """Home's Markets tape names the Nasdaq 100, so the snapshot reads ^NDX itself; the Composite
+    (^IXIC) stays, and the regime still reads it."""
+    from workers.stock_scanner import market_context
+
+    reads = {"^IXIC": (20000.0, 0.5), "^NDX": (22000.0, 0.7)}
+    asked: list[str] = []
+
+    def fake_yahoo(symbol: str) -> dict:
+        asked.append(symbol)
+        price, change = reads.get(symbol, (100.0, 0.1))
+        return {"price": price, "change_pct": change}
+
+    monkeypatch.setattr(market_context, "_fetch_yahoo", fake_yahoo)
+    monkeypatch.setattr(market_context, "_fetch_crypto_btc", lambda: {})
+    monkeypatch.setattr(market_context, "_fetch_fear_greed", lambda: (None, None))
+    payload = market_context.build_market_context().to_dict()
+    assert "^NDX" in asked
+    assert payload["ndx_price"] == 22000.0 and payload["ndx_change_pct"] == 0.7
+    assert payload["nasdaq_price"] == 20000.0 and payload["nasdaq_change_pct"] == 0.5

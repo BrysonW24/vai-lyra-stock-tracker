@@ -22,7 +22,11 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock('@/lib/supabase/client', () => ({ createSupabaseBrowserClient: () => ({ auth: { signUp: vi.fn(), signInWithPassword: vi.fn() } }) }));
+// A build with accounts, signed out, so /support draws its "Signed out?" notice and that link is measured too.
+vi.mock('@/lib/supabase/client', () => ({
+  isSupabaseConfigured: () => true,
+  createSupabaseBrowserClient: () => ({ auth: { signUp: vi.fn(), signInWithPassword: vi.fn(), getSession: async () => ({ data: { session: null } }) } }),
+}));
 
 afterEach(cleanup);
 
@@ -37,7 +41,14 @@ function reaches44OnTouch(el: Element | null): boolean {
     classes.includes('min-h-[52px]') &&
     classes.some((c) => ['flex', 'inline-flex', 'block', 'inline-block', 'grid'].includes(c)) &&
     classes.every((c) => c === 'min-h-[52px]' || !/(^|:)min-h-/.test(c));
+  // The kit's own link inside a line (Notice, SourceLine) carries TAP_INLINE's padding at every width, as
+  // an inline-block with no other vertical padding that could undo it.
+  const kitLink =
+    classes.includes('inline-block') &&
+    classes.includes('py-[calc((44px-1lh)/2)]') &&
+    classes.every((c) => c === 'py-[calc((44px-1lh)/2)]' || !/(^|:)p[ytb]?-/.test(c));
   return (
+    kitLink ||
     classes.includes('[@media(pointer:coarse)]:min-h-11') ||
     classes.includes('[@media(pointer:coarse)]:py-[calc((44px-1lh)/2)]') ||
     row52
