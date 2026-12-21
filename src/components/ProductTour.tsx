@@ -165,7 +165,7 @@ export function ProductTour({ feedback = false }: { /** Feedback becomes a GitHu
           </div>
         ) : null}
         {/* Stays at the foot of the card, so a phone on its side shows Next and Done whole while the rest scrolls. */}
-        <div className="sticky bottom-0 -mx-[16px] -mb-[16px] flex items-center justify-between gap-3 bg-panel p-[16px]">
+        <div className="sticky -bottom-[16px] -mx-[16px] -mb-[16px] flex items-center justify-between gap-3 bg-panel p-[16px]">
           <div aria-hidden className="flex gap-[6px]">
             {steps.map(({ title }, i) => (
               <span key={title} className={`h-[8px] rounded-full ${i === index ? 'w-[22px] bg-blue' : 'w-[8px] bg-well'}`} />
