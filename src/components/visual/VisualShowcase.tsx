@@ -10,6 +10,9 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { AnswerCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { TelegramLogo } from '@/components/TelegramLogo';
 import { DataMark } from '@/components/phone/DataLabel';
+import { HomeTape } from '@/components/HomeTape';
+import { IntelligenceTicker } from '@/components/IntelligenceTicker';
+import { demoIntelligenceFeed } from '@/lib/intelligence';
 import {
   ChangeList, DateRow, EvidenceDrawer, FigureTile, LevelBar, PartOfWholeBar,
   PriceLine, ScoreBar, StateFrame, StatusLine, type VisualState,
@@ -128,6 +131,10 @@ export function VisualShowcase() {
       ]} />)}
       {frame('Card titles, news with chevrons, score meter', <div className="grid gap-3"><ListCard title="Example card title"><PlainRow name="Example row" value="41" /><PlainRow name="Example second row" value="+6.2%" /></ListCard><ListCard title="Example section" titleLook="label"><PlainRow name="Example setting" value="On" /></ListCard><ListCard title="Example news"><HeadlineRow title="Example: a headline long enough to run onto a second line in a phone frame" meta="Example source · 2 hours ago" href="/welcome" /><HeadlineRow title="Example: a short headline" meta="Example source · yesterday" href="/welcome" /></ListCard><div className="terminal-panel rounded-card p-[16px]"><ScoreMeter score={61} /><p className="text-xs text-ink-3">Example: strong setups start at 75</p></div></div>)}
       {frame('Empty state as drawn, own source words', <div className="grid gap-3"><EmptyState line="Example: no holdings yet." second="Add one to see what it is worth." action={<Action wide>Add holding</Action>} link={{ label: 'Import from a broker', href: '/visual-library' }} /><SourceLine words="Example prices at the last close, Fri 11 Dec." /></div>)}
+      <div className="md:col-span-2">{frame('Moving tapes: one speed, still when they fit', <div className="grid gap-3">
+        <HomeTape name="Two" entries={[{ kind: 'figure', figure: { key: 'a', name: 'Example rate', value: '4.35%', href: '/visual-library' } }, { kind: 'figure', figure: { key: 'b', name: 'Example pair', value: '0.668', move: 0.2, href: '/visual-library' } }]} />
+        <IntelligenceTicker feed={demoIntelligenceFeed} source="sample" pageMode="demo" />
+      </div>)}</div>
       {frame('State mark', <p className="text-sm text-ink-2">The mark sits in the top right of every component and describes its current state.</p>)}
     </div>
   </main>;
