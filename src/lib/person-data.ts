@@ -42,6 +42,8 @@ export const PERSON_TABLES: readonly PersonTable[] = [
     'holding_plans', 'trade_reasons', 'person_facts', 'send_queue', 'message_log', 'message_events',
     // Migration 118 (Changes Lyra made), applied by hand; a missing table is skipped.
     'confirmed_changes',
+    // Migration 123 (Your feedback), applied by hand; a missing table is skipped.
+    'feedback_issues',
   ),
   // Migration 069, not applied yet; a missing table is skipped.
   { table: 'people', column: 'auth_user_id', erase: 'cascade' },

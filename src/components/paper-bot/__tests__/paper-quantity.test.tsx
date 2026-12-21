@@ -4,11 +4,14 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { PaperBotView } from '../PaperBotView';
 
 vi.mock('@/lib/use-universe-search', () => ({ useUniverseSearch: () => [] }));
-vi.mock('@/lib/request-quote', () => ({ requestTickerLookup: vi.fn() }));
+const lookup = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/request-quote', () => ({ requestTickerLookup: lookup }));
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
+  lookup.mockReset();
 });
 
 it('keeps invalid share text, blocks proposals, and sends the corrected whole quantity', async () => {
@@ -37,4 +40,15 @@ it('keeps invalid share text, blocks proposals, and sends the corrected whole qu
   fireEvent.click(propose);
   await waitFor(() => expect(proposals()).toHaveLength(1));
   expect(JSON.parse(String(proposals()[0]?.[1]?.body))).toMatchObject({ action: 'propose', quantity: 3 });
+});
+
+it('dates the looked-up price in the order preview, never a bare price', async () => {
+  // Monday 21 Dec, 1:50pm Sydney: the newest price is Friday's close.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-21T02:50:00Z'));
+  lookup.mockResolvedValue({ json: async () => ({ valid: true, symbol: 'NVDA', name: 'NVIDIA', price: 141.22, currency: 'USD', changePercent: null, asOf: '2026-12-18T21:00:00Z' }) });
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
+  render(<PaperBotView />);
+  fireEvent.click(screen.getByRole('button', { name: 'Propose a paper trade' }));
+  await waitFor(() => expect(screen.getByText(/NVDA · NVIDIA · USD 141\.22/).textContent).toContain("at Friday's close"), { timeout: 3000 });
 });

@@ -22,9 +22,8 @@ import { SupplyChainGraph } from '@/components/supply-chain/SupplyChainGraph';
 import { getDashboardData } from '@/lib/data';
 import { demoDashboardData } from '@/lib/demo-data';
 import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
-import { buildLifecycleCandidates } from '@/lib/small-cap-lifecycle';
-import { SMART_MONEY } from '@/lib/smart-money';
-import { STAGE_ON_EXAMPLE, buildSmallCapDetail, buildSmallCapsView, plainThemeName, type SmallCapRow } from '@/lib/small-caps-view';
+import { REAL_BACKING_ONLY, buildLifecycleCandidates } from '@/lib/small-cap-lifecycle';
+import { buildSmallCapDetail, buildSmallCapsView, plainThemeName, type SmallCapRow } from '@/lib/small-caps-view';
 import { THEME_COMPANIES, getTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
 import type { SignalRow } from '@/types/scanner';
 
@@ -63,8 +62,16 @@ describe('the small company research, picked out for the screens', () => {
     expect(view.rows.some((row) => row.symbol === 'NVDA')).toBe(false);
     expect(view.themes.map((theme) => theme.slug)).toEqual(getThemes().map((theme) => theme.slug));
     expect(view.themes.find((theme) => theme.slug === 'nuclear-uranium')?.label).toBe('Nuclear');
-    const several = new Set(topConvergence(buildSignalIntelligence({}), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
+    // The chip marks the names the engine finds two or more real kinds of signal on.
+    const several = new Set(topConvergence(buildSignalIntelligence({}, undefined, [], REAL_BACKING_ONLY), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
     expect(view.rows.filter((row) => row.several).map((row) => row.symbol)).toEqual(view.rows.filter((row) => several.has(row.symbol)).map((row) => row.symbol));
+  });
+
+  it('marks several signals from real signals only: a removed or unchecked row is never one of the two', () => {
+    const marked = buildSmallCapsView([]).rows.filter((row) => row.several).map((row) => row.symbol);
+    // The checked rows count again; Powell has no disclosed backer and one kind of signal.
+    expect(marked).toEqual(expect.arrayContaining(['LUNR', 'BKSY', 'RGTI', 'ONDS', 'NB']));
+    expect(marked).not.toContain('POWL');
   });
 
   it.each([true, false])('counts a scan score as price momentum only when the scan row is real (sample=%s)', (sample) => {
@@ -212,15 +219,12 @@ describe('/small-caps/<symbol>', () => {
     expect(screen.getByText('Why it matters')).toBeTruthy();
     expect(screen.getByText(detail.why)).toBeTruthy();
     const evidence = within(screen.getByRole('region', { name: 'Evidence' }));
-    // The research names no backer for Powell: its one backer is an example row, so it is not "disclosed".
-    expect(evidence.getByText('Disclosed backing').closest('li')!.textContent).toBe('Disclosed backingNone on record');
+    // No backer was found for Powell, and the page says when it was looked for.
+    expect(evidence.getByText('Disclosed backing').closest('li')!.textContent).toBe('Disclosed backingNo disclosed backer found, checked 21 Dec 2026');
     expect(evidence.queryByText(/Hyperscaler/)).toBeNull();
     expect(evidence.getByText('Stage')).toBeTruthy();
     expect(evidence.getByText(/step \d+ of \d+$/)).toBeTruthy();
-    const example = screen.getByRole('region', { name: /^Backing/ });
-    expect(example.querySelector('[data-mark="example"]')).toBeTruthy();
-    expect(within(example).getByText('Hyperscaler data-centre capex')).toBeTruthy();
-    expect(within(example).getByText('Not checked against a source.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: /^Backing/ })).toBeNull();
 
     expect(screen.getByRole('link', { name: 'See its value chain' }).getAttribute('href')).toBe('/supply-chain?theme=agi-infrastructure');
     const open = screen.getByRole('link', { name: 'Open POWL' });
@@ -230,52 +234,23 @@ describe('/small-caps/<symbol>', () => {
     expect(gradients[0]).toBe(open);
   });
 
-  it('never lists an example backer as disclosed backing, on any small company', () => {
-    const candidates = buildLifecycleCandidates({});
-    const withExample = candidates.filter((candidate) => candidate.backing.sources.some((source) => source.example));
-    expect(withExample.length).toBeGreaterThan(0);
-    for (const candidate of candidates) {
+  it('says who backs every small company, or when nobody was found', () => {
+    for (const candidate of buildLifecycleCandidates({})) {
       const detail = buildSmallCapDetail(candidate.symbol, [])!;
-      const fromExamples = candidate.backing.sources.filter((source) => source.example);
-      const disclosed = candidate.backing.sources.filter((source) => !source.example);
-      // Every example backer is in the Example card, and its name is nowhere in the evidence.
-      expect(detail.examples.map((line) => line.name), candidate.symbol).toEqual(fromExamples.map((source) => source.name));
-      const evidenceWords = detail.evidence.map((line) => `${line.name} ${line.second ?? ''}`).join(' | ');
-      for (const source of fromExamples) {
-        if (!disclosed.some((real) => real.name === source.name)) expect(evidenceWords, `${candidate.symbol}: ${source.name}`).not.toContain(source.name);
-      }
-      // What the research does name is still there.
       const backing = detail.evidence.find((line) => line.name === 'Disclosed backing')!.second!;
-      for (const source of disclosed) expect(backing, `${candidate.symbol}: ${source.name}`).toContain(source.name);
-      if (disclosed.length === 0) expect(backing, candidate.symbol).toBe('None on record');
+      for (const source of candidate.backing.sources) expect(backing, `${candidate.symbol}: ${source.name}`).toContain(source.name);
+      if (!candidate.backing.sources.length) expect(backing, candidate.symbol).toBe('No disclosed backer found, checked 21 Dec 2026');
     }
   });
 
-  it('marks every row of the example smart-money file, so none can pass as research', () => {
-    for (const item of SMART_MONEY) {
-      const candidate = buildLifecycleCandidates({}).find((entry) => entry.symbol === item.ticker.toUpperCase());
-      if (!candidate) continue;
-      const source = candidate.backing.sources.find((entry) => entry.name === item.backerName && entry.detail === item.catalyst);
-      if (source) expect(source.example, item.ticker).toBe(true);
+  it('opens the source of a checked row, and of a relationship that is not counted', () => {
+    for (const [symbol, host] of [['RGTI', 'www.sec.gov'], ['APLD', 'ir.applieddigital.com']] as const) {
+      render(<SmallCapName detail={buildSmallCapDetail(symbol, [])!} />);
+      const link = screen.getAllByRole('link', { name: /^Source: / }).find((a) => a.getAttribute('href')?.includes(host));
+      // Outside pages open in a new tab, so the reader never leaves the app.
+      expect(link?.getAttribute('target'), symbol).toBe('_blank');
+      cleanup();
     }
-  });
-
-  it('says so under a stage that only an example backer supports, and nowhere else', () => {
-    const candidates = buildLifecycleCandidates({});
-    const real = (candidate: (typeof candidates)[number]) => candidate.backing.sources.some((source) => !source.example && (source.kind === 'government' || source.kind === 'big-tech'));
-    const onExample = candidates.filter((candidate) => candidate.stage === 'funded' && !real(candidate));
-    expect(onExample.length).toBeGreaterThan(0);
-    for (const candidate of candidates) {
-      const stage = buildSmallCapDetail(candidate.symbol, [])!.evidence.find((line) => line.name === 'Stage')!;
-      expect(stage.second, candidate.symbol).toBe(onExample.includes(candidate) ? STAGE_ON_EXAMPLE : undefined);
-    }
-  });
-
-  it('draws no Example card for a name the example rows do not touch', () => {
-    const plain = buildLifecycleCandidates({}).find((candidate) => !candidate.backing.sources.some((source) => source.example))!;
-    render(<SmallCapName detail={buildSmallCapDetail(plain.symbol, [])!} />);
-    expect(screen.queryByRole('region', { name: /^Backing/ })).toBeNull();
-    expect(document.querySelector('[data-mark="example"]')).toBeNull();
   });
 
   it('is a page only for a small company in the research', async () => {

@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -14,7 +15,17 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
  * Nothing is skipped or lost: each beat still deep-links back into the real onboarding,
  * saves to the account, and ticks off when the underlying data actually exists.
  */
-export function ExploreFirstLink({ className }: { className?: string }) {
+export function ExploreFirstLink({
+  className,
+  label = 'Look around first',
+  children,
+}: {
+  className?: string;
+  /** The landing page draws it as "Look around". */
+  label?: string;
+  /** A drawn door (picture, name and sub line) in place of the plain label. */
+  children?: ReactNode;
+}) {
   const router = useRouter();
   // The cookie is read only by the unconfigured (Solo/demo) middleware branch. On a configured site it
   // does nothing and the visitor is sent straight back to /welcome, so the door is not drawn there:
@@ -32,7 +43,7 @@ export function ExploreFirstLink({ className }: { className?: string }) {
         'inline-flex min-h-[44px] items-center justify-center rounded-control border border-line-strong bg-panel px-[16px] text-body font-medium text-ink'
       }
     >
-      Look around first
+      {children ?? label}
     </button>
   );
 }

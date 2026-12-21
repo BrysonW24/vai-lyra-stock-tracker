@@ -1,29 +1,20 @@
-// @vitest-environment jsdom
-import type { ReactNode } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IpoDrawer } from '@/components/ipos/IpoDrawer';
-import { getIpos, type IpoCompany } from '@/lib/ipos';
+import { describe, expect, it } from 'vitest';
+import { getIpos, listingRows, type IpoCompany } from '@/lib/ipos';
 
-vi.mock('@/components/SourceFavicon', () => ({ SourceFavicon: () => null }));
-vi.mock('@/components/DetailDrawer', () => ({ DetailDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+/**
+ * Row 637: a company with no profit figures is not "Not yet" profitable. The listing sheet this was
+ * written for is gone; a listing opens on its own page, whose rows these are.
+ */
+describe('an opened listing\'s profit', () => {
+  const profit = (over: Partial<IpoCompany>) =>
+    listingRows({ ...getIpos()[0], profitable: false, netIncomeUsdM: undefined, ...over }, { status: 'recent', figure: false }).find(([name]) => name === 'Profit')?.[1] ?? null;
 
-afterEach(cleanup);
-
-/** Row 637: a company with no profit figures is not "Not yet" profitable. */
-describe('IPO drawer profit', () => {
-  const read = (over: Partial<IpoCompany>) => {
-    render(<IpoDrawer ipo={{ ...getIpos()[0], profitable: false, netIncomeUsdM: undefined, ...over }} source="live" onClose={() => {}} />);
-    return screen.getByText('Profitable').nextElementSibling?.textContent;
-  };
-
-  it('says n/a when there is no figure', () => {
-    expect(read({})).toBe('n/a');
+  it('leaves profit out when there is no figure', () => {
+    expect(profit({})).toBeNull();
   });
 
-  it('says Not yet for a known loss and Yes for a known profit', () => {
-    expect(read({ netIncomeUsdM: -12 })).toBe('Not yet');
-    cleanup();
-    expect(read({ netIncomeUsdM: 12 })).toBe('Yes');
+  it('says Not yet for a known loss and Profitable for a known profit', () => {
+    expect(profit({ netIncomeUsdM: -12 })).toBe('Not yet');
+    expect(profit({ netIncomeUsdM: 12 })).toBe('Profitable');
   });
 });

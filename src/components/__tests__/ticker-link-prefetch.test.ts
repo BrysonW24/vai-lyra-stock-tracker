@@ -37,8 +37,6 @@ const OWN: Record<string, number> = {
   'components/WatchlistTriggerBoard.tsx': 1,
   'components/charts/ChartsView.tsx': 1,
   'components/portfolio/PortfolioView.tsx': 2,
-  // Today's scan has Your list and Portfolio chips, so the same row also lists the reader's own names.
-  'components/radar/RadarList.tsx': 1,
   'components/research/ResearchQueueView.tsx': 1,
   // Rank and list the reader's own holdings and watchlist names on Home.
   'components/simple/SimpleCheckNext.tsx': 1,
@@ -49,6 +47,8 @@ const OWN: Record<string, number> = {
   'components/simple/SimpleSetups.tsx': 1,
   'components/simple/SimpleSignals.tsx': 1,
   'components/simple/SimpleWatching.tsx': 1,
+  // The Full read lists the reader's own holdings and watchlist names when they are signed in.
+  'components/updates/FullReadView.tsx': 1,
   'components/watchlist/WatchTriggers.tsx': 2,
 };
 

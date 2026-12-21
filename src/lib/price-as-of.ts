@@ -15,22 +15,68 @@ export interface PriceAsOf {
   stale: boolean;
 }
 
-const isSydney = (symbol: string) => symbol.toUpperCase().endsWith('.AX');
-const zoneOf = (symbol: string) => (isSydney(symbol) ? 'Australia/Sydney' : 'America/New_York');
-const placeOf = (symbol: string) => (isSydney(symbol) ? 'Sydney' : 'New York');
+/** Where a listing trades, by its suffix. A suffix not listed here is not guessed to be New York. */
+const LISTINGS: Record<string, { zone: string; place: string }> = {
+  AX: { zone: 'Australia/Sydney', place: 'Sydney' },
+  L: { zone: 'Europe/London', place: 'London' },
+  TO: { zone: 'America/Toronto', place: 'Toronto' },
+  V: { zone: 'America/Toronto', place: 'Toronto' },
+  NE: { zone: 'America/Toronto', place: 'Toronto' },
+  HK: { zone: 'Asia/Hong_Kong', place: 'Hong Kong' },
+  T: { zone: 'Asia/Tokyo', place: 'Tokyo' },
+  NZ: { zone: 'Pacific/Auckland', place: 'Auckland' },
+  SI: { zone: 'Asia/Singapore', place: 'Singapore' },
+  KS: { zone: 'Asia/Seoul', place: 'Seoul' },
+  DE: { zone: 'Europe/Berlin', place: 'Frankfurt' },
+  F: { zone: 'Europe/Berlin', place: 'Frankfurt' },
+  PA: { zone: 'Europe/Paris', place: 'Paris' },
+  AS: { zone: 'Europe/Amsterdam', place: 'Amsterdam' },
+  SW: { zone: 'Europe/Zurich', place: 'Zurich' },
+};
+const NEW_YORK = { zone: 'America/New_York', place: 'New York' };
+const UNPLACED = { zone: 'UTC', place: 'UTC' };
+
+/**
+ * The clock a listing's prices are read on. A plain symbol, or one with a share class (BRK.B, BRK-B),
+ * is a US listing. A suffix Lyra does not know is read on UTC and says so, never as New York.
+ */
+export function listingOf(symbol: string): { zone: string; place: string; sessions: 'US' | 'ASX' | null } {
+  const upper = symbol.toUpperCase();
+  const suffix = upper.includes('.') ? upper.slice(upper.lastIndexOf('.') + 1) : '';
+  if (!suffix || /^[A-C]$/.test(suffix)) return { ...NEW_YORK, sessions: 'US' };
+  if (suffix === 'AX') return { ...LISTINGS.AX, sessions: 'ASX' };
+  return { ...(LISTINGS[suffix] ?? UNPLACED), sessions: null };
+}
+
+const zoneOf = (symbol: string) => listingOf(symbol).zone;
+const placeOf = (symbol: string) => listingOf(symbol).place;
+
+/** Weekdays from `from` to `to`, counting `to` and not `from`: for an exchange whose holidays Lyra does not hold. */
+function weekdaysBetween(from: string, to: string): number {
+  let count = 0;
+  const cursor = new Date(`${from}T00:00:00Z`);
+  const end = new Date(`${to}T00:00:00Z`);
+  while (cursor < end) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    if (cursor.getUTCDay() !== 0 && cursor.getUTCDay() !== 6) count += 1;
+  }
+  return count;
+}
 
 const dayIn = (at: Date, zone: string): string => localDayIso(at, zone);
 
 export function priceAsOf(stamp: string | null | undefined, symbol: string, now: Date = new Date()): PriceAsOf | null {
   const at = stamp ? new Date(stamp) : null;
   if (!at || !Number.isFinite(at.getTime())) return null;
-  const zone = zoneOf(symbol);
+  const { zone, sessions } = listingOf(symbol);
   const barDay = dayIn(at, zone);
   const today = dayIn(now, zone);
   // Trading days by the exchange's own calendar: a holiday is not a day the price should have moved (Christmas, New Year).
-  const stale = tradingDaysBetween(barDay, today, exchangeOf(symbol)) > 1;
+  // For an exchange whose calendar Lyra does not hold, weekdays.
+  const stale = (sessions ? tradingDaysBetween(barDay, today, exchangeOf(symbol)) : weekdaysBetween(barDay, today)) > 1;
   const today_ = barDay === today;
-  const inSession = today_ && sessionDay(at.toISOString(), symbol) === barDay;
+  // The session's opening time is known for New York and Sydney; elsewhere the same local day is as far as it goes.
+  const inSession = today_ && (!sessions || sessionDay(at.toISOString(), symbol) === barDay);
   if (inSession && now.getTime() - at.getTime() < 6 * 3_600_000 && now.getTime() >= at.getTime()) {
     const time = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false }).format(at);
     return { label: `${time} ${placeOf(symbol)}`, stale };
@@ -125,3 +171,48 @@ export function sourceTimeWords(price: PriceStamp, now: Date = new Date()): stri
 
 /** The source line's words for prices that share one close. */
 export const lastCloseWords = (day: string) => `Prices at the last close, ${day}`;
+
+/** When a looked-up price is from, for a sentence about it. */
+export type QuoteWhen = { live: true } | { live: false; at: string };
+
+/** A price this fresh, from a session still open, is the price "now". Yahoo's own delay is under this. */
+const NOW_WINDOW_MS = 30 * 60_000;
+
+/**
+ * Whether a looked-up price may be called the price "now", and when it is from if not. "Now" needs a
+ * stamp from the exchange's open session in the last half hour. Anything else is named: "Friday's
+ * close" (a stamp at or after 4pm exchange time, or any earlier day), "the close on Fri 11 Dec" for one more than a trading day old, or "15:42 New York" for an
+ * older price in a session still open. A price with no stamp and no session day is never "now".
+ */
+export function quoteWhen(quote: { symbol: string; asOf?: string | null; sessionDate?: string | null }, now: Date = new Date()): QuoteWhen {
+  if (quote.sessionDate && /^\d{4}-\d{2}-\d{2}$/.test(quote.sessionDate)) return { live: false, at: `the close on ${dayInWords(quote.sessionDate)}` };
+  const read = priceAsOf(quote.asOf, quote.symbol, now);
+  if (!read) return { live: false, at: 'its last close' };
+  const at = new Date(quote.asOf!);
+  const { zone, sessions } = listingOf(quote.symbol);
+  // Lyra knows the session hours of New York and Sydney only, so a price from anywhere else is never
+  // called the price now: it is given with its own time and place.
+  if (!sessions) {
+    if (!read.label.startsWith('close, ')) return { live: false, at: read.label };
+    const place = placeOf(quote.symbol);
+    return { live: false, at: `the close on ${read.label.slice('close, '.length)} (${place})` };
+  }
+  // A stamp at or after 4pm on the exchange's own clock is the day's closing price, not one still moving.
+  const atClose = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hour12: false }).format(at)) >= 16;
+  if (!read.label.startsWith('close, ') && !atClose) {
+    const age = now.getTime() - at.getTime();
+    return age >= 0 && age < NOW_WINDOW_MS && !read.stale ? { live: true } : { live: false, at: read.label };
+  }
+  if (read.stale && !read.label.startsWith('close, ')) return { live: false, at: read.label };
+  if (read.stale) return { live: false, at: `the close on ${read.label.slice('close, '.length)}` };
+  const weekday = new Intl.DateTimeFormat('en-AU', { timeZone: zone, weekday: 'long' }).format(at);
+  return { live: false, at: `${weekday}'s close` };
+}
+
+/** "NVDA is $127.53 now." or "NVDA was $141.22 at Friday's close.": the one sentence for a looked-up price. */
+export function quotedPriceLine(symbol: string, money: string, when: QuoteWhen): string {
+  return when.live ? `${symbol} is ${money} now.` : `${symbol} was ${money} at ${when.at}.`;
+}
+
+/** "now" or "at Friday's close": the tail of a line that has already given the price. */
+export const quoteWhenWords = (when: QuoteWhen): string => (when.live ? 'now' : `at ${when.at}`);

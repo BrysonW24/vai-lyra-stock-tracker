@@ -1,29 +1,31 @@
-import Link from 'next/link';
+import { CircleAlert } from 'lucide-react';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { SourceFavicon } from '@/components/SourceFavicon';
-import { Action, HeadlineFigure, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { Action, HeadlineFigure, KeyValueLine, ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
+import { SourceLink } from '@/components/SourceLink';
+import { TryAgain } from '@/components/TryAgain';
+import { ListingSourceLine } from '@/components/ipos/ListingSourceLine';
 import { getDashboardData } from '@/lib/data';
 import { getIpoBySymbolLive } from '@/lib/ipos-live';
 import { closeDayOf } from '@/lib/price-as-of';
-import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, ipoStatusLabel, offerPriceLabel, noScenarioWords, SCENARIO_BAND_WORDS, usdMillionsWords } from '@/lib/ipos';
-import { formatCurrency, formatPercent, formatSignedPercent, formatNumber, toneClass } from '@/lib/format';
+import { isRetired } from '@/lib/retired-symbols';
+import {
+  aboutWords,
+  companyNameKey,
+  effectiveIpoStatus,
+  ipoCategoryLabel,
+  isSpacUnit,
+  listingDayWords,
+  listingFinancials,
+  listingPrice,
+  listingRows,
+  offerPriceLabel,
+  SCENARIO_BAND_WORDS,
+} from '@/lib/ipos';
+import { formatNumber, formatSignedPercent } from '@/lib/format';
 
 export const revalidate = 3600;
-
-function billions(usdM: number): string {
-  if (!Number.isFinite(usdM)) return '-';
-  return `$${(usdM / 1000).toFixed(1)}B`;
-}
-
-/** "31 Jul 2026": the day written out, never 2026-07-31. Anything that is not a plain date is left as written. */
-function dayWritten(iso: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!m) return iso;
-  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1];
-  return month ? `${Number(m[3])} ${month} ${m[1]}` : iso;
-}
 
 /** The tab is named for the listing: "HELX IPO · Lyra". */
 export async function generateMetadata({ params }: { params: Promise<{ symbol: string }> }) {
@@ -31,28 +33,65 @@ export async function generateMetadata({ params }: { params: Promise<{ symbol: s
   return { title: `${decodeURIComponent(symbol).toUpperCase()} IPO` };
 }
 
+/** The ticker in the address, only when it reads as one: a failed read cannot confirm what was asked for. */
+function askedTicker(raw: string): string | null {
+  let text = raw;
+  try {
+    text = decodeURIComponent(raw);
+  } catch {
+    // A broken escape in the address: read it as typed.
+  }
+  const symbol = text.toUpperCase();
+  return /^[A-Z0-9.-]{1,12}$/.test(symbol) ? symbol : null;
+}
+
+/**
+ * A listing opened, as explore-ipos.html draws it: the ticker and the company, the return since listing,
+ * the listing's own rows, the way on to the ticker when Lyra covers it, and the source. The rest of what Lyra holds about the
+ * company waits one tap deeper, a row each, and only where there is something to show.
+ */
 export default async function IpoDetailPage({ params }: { params: Promise<{ symbol: string }> }) {
   const { symbol } = await params;
   const lookup = await getIpoBySymbolLive(symbol);
+  // Not found only when the read worked and the calendar has no such listing.
   if (!lookup) {
     notFound();
   }
+  const data = await getDashboardData();
+  // A failed read is not a missing listing: the render's failed-read frame, and nothing in the listing's place.
+  if (lookup.source === 'unavailable') {
+    return (
+      <AppShell data={data}>
+        <div className="space-y-3 pb-28 xl:pb-6">
+          <PageHeader title={askedTicker(symbol) ?? 'New listings'} backFallback="/ipos" />
+          <Notice kind="trouble" icon={CircleAlert} headline="Data unavailable" lines={['Lyra could not read the IPO calendar.', 'Nothing is shown in its place.']} />
+          <TryAgain />
+        </div>
+      </AppShell>
+    );
+  }
 
   const { ipo, source } = lookup;
-  const data = await getDashboardData();
   const est = ipo.modelEstimate;
   // Listed means trading: a priced or upcoming deal has an expected day, not a listing day.
   const shownStatus = effectiveIpoStatus(ipo, new Date());
-  const listed = shownStatus === 'recent';
+  // The ticker page's own test for a name it can show: the scan carries the ticker and it is not retired. Any
+  // other name lands on "We don't cover X yet", so the button is drawn only when that page has something to open.
+  const ticker = ipo.symbol.toUpperCase();
+  const covered =
+    data.signals.some((signal) => signal.symbol.toUpperCase() === ticker) &&
+    !(data.retiredSymbols?.includes(ticker) ?? false) &&
+    !(await isRetired(ticker));
+  // A scan that could not be read cannot say either way.
+  const scanRead = data.unavailable !== true;
   // The close Lyra already holds for a company in its scan set, with that close's date. Shown as stored, never turned into a return here.
   // Matched on the ticker AND the company (its exchange, or failing that its name): a reused ticker must never show another company's price.
-  const norm = (name: string) => name.toLowerCase().replace(/\b(inc|corp|corporation|ltd|limited|plc|co|holdings|class [a-z])\b\.?/g, '').replace(/[^a-z0-9]/g, '');
   const held = data.signals.find((signal) => {
     if (signal.symbol !== ipo.symbol) return false;
     const setting = data.tickers.find((t) => t.symbol === signal.symbol);
     const sameExchange = Boolean(setting?.exchange) && ipo.exchange !== '-' && setting?.exchange.toLowerCase() === ipo.exchange.toLowerCase();
-    const a = norm(signal.companyName ?? '');
-    const b = norm(ipo.companyName);
+    const a = companyNameKey(signal.companyName ?? '');
+    const b = companyNameKey(ipo.companyName);
     return sameExchange || (a.length > 2 && a === b);
   });
   // The close's own day, only once that session has closed, with the currency it is quoted in.
@@ -68,61 +107,49 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
         ? 'AUD'
         : US_EXCHANGES.includes(ipo.exchange.toUpperCase()) ? 'USD' : null;
   const heldCurrency = currencyCode ? ({ USD: 'US$', AUD: 'A$' } as Record<string, string>)[currencyCode] ?? `${currencyCode} ` : null;
-  const profitKnown = ipo.profitable === true || Number.isFinite(ipo.netIncomeUsdM ?? Number.NaN);
-  const known = (n: number | undefined) => n !== undefined && Number.isFinite(n);
-  const rows: [string, string][] = [];
-  if (known(ipo.proceedsUsdM)) rows.push(['Raised', billions(ipo.proceedsUsdM)]);
-  if (known(ipo.valuationUsdM)) rows.push([listed ? 'Value at listing' : 'Expected value', billions(ipo.valuationUsdM)]);
-  if (known(ipo.offerPrice)) rows.push(['Offer price', offerPriceLabel(ipo, formatCurrency)]);
-  if (known(ipo.currentPrice)) rows.push(['Current price', formatCurrency(ipo.currentPrice as number)]);
-  else if (held && closeDay && held.priceFinal === true && heldCurrency && Number.isFinite(held.close)) rows.push([`Last close, ${closeDay}`, `${heldCurrency}${formatNumber(held.close, 2)}`]);
-  if (known(ipo.sharesOfferedM) && ipo.sharesOfferedM > 0) rows.push(['Shares offered', `${formatNumber(ipo.sharesOfferedM, 1)}M`]);
-  if (known(ipo.firstDayClosePct)) rows.push(['First-day close', formatSignedPercent(ipo.firstDayClosePct as number)]);
-  if (known(ipo.revenueGrowthPct)) rows.push(['Revenue growth', `${formatPercent(ipo.revenueGrowthPct as number)} a year`]);
-  if (profitKnown) rows.push(['Profit', ipo.profitable || (ipo.netIncomeUsdM ?? 0) > 0 ? 'Profitable' : 'Not yet']);
-  if (ipo.exchange && ipo.exchange !== '-') rows.push(['Exchange', ipo.exchange]);
+  const lastClose: [string, string] | undefined = held && closeDay && held.priceFinal === true && heldCurrency && Number.isFinite(held.close)
+    ? [`Last close, ${closeDay}`, `${heldCurrency}${formatNumber(held.close, 2)}`]
+    : undefined;
+
+  // The render leads with the return since listing. With no return held, the day it listed (or is expected) leads instead.
+  const figure = ipo.returnSinceIpoPct !== undefined && Number.isFinite(ipo.returnSinceIpoPct);
+  const day = listingDayWords(ipo, shownStatus);
+  const rows = listingRows(ipo, { status: shownStatus, figure, lastClose });
+  const financials = listingFinancials(ipo);
+  const sector = ipo.category === 'uncategorised' ? null : ipoCategoryLabel(ipo.category);
+  // One tap deeper, a row each, and only where there is something to show. The calendar's own rows store the company name as the description.
+  const about = aboutWords(ipo);
+  const record = source !== 'sample' && ipo.source ? ipo.source : null;
+  const more = Boolean(about) || financials.length > 0 || Boolean(est) || ipo.products.length > 0 || ipo.notableProjects.length > 0 || ipo.keyPeople.length > 0 || Boolean(record);
 
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
-        <Link href="/ipos" className="inline-flex min-h-11 items-center gap-2 text-sub font-semibold text-blue-info transition hover:text-ink">
-          <ArrowLeft size={12} /> IPO radar
-        </Link>
+        <PageHeader title={ipo.symbol} sub={[ipo.companyName, sector].filter(Boolean).join(' · ')} backFallback="/ipos" />
 
+        {/* Sample records carry real company names beside made-up figures, so they say so before anything else. */}
         {source === 'sample' ? (
-          <div className="rounded-control border border-accent-border/60 bg-accent-tint px-3 py-2 text-xs leading-snug text-accent">
-            Sample record - editorial research content, not a live listing. Dates, terms and figures are
-            illustrative until the live IPO sync covers this name.
-          </div>
+          <Notice kind="caution" headline="These are example figures, not a real listing." lines={['The dates, prices and valuations are made up to show how this page works.']} />
         ) : null}
 
-        <section className="terminal-panel rounded-panel p-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
-            <div className="min-w-0">
-              <h1 className="text-2xl font-bold tracking-tight text-ink">{ipo.companyName}</h1>
-              <p className="font-mono text-xs text-ink-3">{[ipo.symbol, ipo.exchange !== '-' ? ipo.exchange : '', (shownStatus === 'unconfirmed' ? `Expected ${dayWritten(ipo.ipoDate)}, not confirmed` : `${listed ? 'Listed' : 'Expected'} ${dayWritten(ipo.ipoDate)}`)].filter(Boolean).join(' · ')}</p>
-            </div>
-            <div className="ml-auto flex flex-wrap gap-2">
-              <span className={`rounded border px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] ${ipoStatusClass(shownStatus)}`}>{ipoStatusLabel(shownStatus)}</span>
-              <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-2">{ipoCategoryLabel(ipo.category)}</span>
-            </div>
-          </div>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-ink-2">{ipo.description}</p>
-        </section>
+        {/* The list tags a SPAC unit beside its name. Opened, the page says it too, since it has no company figures to show. */}
+        {isSpacUnit(ipo) ? (
+          <p className="text-sub text-ink-2">This is a SPAC unit, a blank-check shell that raised money to buy a company later.</p>
+        ) : null}
 
-        {/* The mockup's opened listing (explore-ipos.html). With no return to lead with, the listing's own facts lead instead. */}
-        {ipo.returnSinceIpoPct !== undefined && Number.isFinite(ipo.returnSinceIpoPct) ? (
+        {figure ? (
           <section className="terminal-panel rounded-panel p-4" aria-label="Since listing">
             <HeadlineFigure
               label="Since listing"
-              value={formatSignedPercent(ipo.returnSinceIpoPct)}
-              tone={ipo.returnSinceIpoPct > 0 ? 'up' : ipo.returnSinceIpoPct < 0 ? 'down' : 'flat'}
-              change={ipo.currentPrice ? `${formatCurrency(ipo.currentPrice)} now` : undefined}
-              note={`Listed ${dayWritten(ipo.ipoDate)}${Number.isFinite(ipo.offerPrice) ? ` at ${offerPriceLabel(ipo, formatCurrency)}` : ''}`}
+              value={formatSignedPercent(ipo.returnSinceIpoPct as number)}
+              tone={(ipo.returnSinceIpoPct as number) > 0 ? 'up' : (ipo.returnSinceIpoPct as number) < 0 ? 'down' : 'flat'}
+              change={ipo.currentPrice ? `${listingPrice(ipo.currentPrice)} now` : undefined}
+              note={`${day}${Number.isFinite(ipo.offerPrice) ? ` at ${offerPriceLabel(ipo, listingPrice)}` : ''}`}
             />
           </section>
-        ) : null}
+        ) : (
+          <p className="text-sub text-ink-2">{day}</p>
+        )}
 
         {rows.length > 0 ? (
           <ListCard title="The listing">
@@ -130,89 +157,82 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
           </ListCard>
         ) : null}
 
-        <Action wide href={`/tickers/${encodeURIComponent(ipo.symbol)}`}>
-          Open {ipo.symbol}
-        </Action>
-        <SourceLine source={source === 'sample' ? 'Finnhub IPO calendar · Figures are examples' : 'Finnhub IPO calendar'} />
+        {/* A button must lead somewhere: the ticker page only for a name the scan carries. */}
+        {covered ? (
+          <Action wide href={`/tickers/${encodeURIComponent(ipo.symbol)}`}>
+            Open {ipo.symbol}
+          </Action>
+        ) : scanRead ? (
+          <p className="text-sub text-ink-2">Lyra does not cover {ipo.symbol} yet, so it has no score or chart to open.</p>
+        ) : (
+          <p className="text-sub text-ink-2">Data unavailable: Lyra could not read its scan, so it cannot say whether it covers {ipo.symbol}.</p>
+        )}
 
-
-        <section className="grid gap-3 xl:grid-cols-[1fr_1fr]">
-          <div className="terminal-panel rounded-panel p-4">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Financials (TTM)</h2>
-            <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-sm">
-              <span className="text-ink-3">Revenue</span>
-              <span className="text-right text-ink-title">{ipo.revenueTtmUsdM ? billions(ipo.revenueTtmUsdM) : 'n/a'}</span>
-              <span className="text-ink-3">Revenue growth</span>
-              <span className={`text-right ${toneClass(ipo.revenueGrowthPct ?? 0)}`}>{ipo.revenueGrowthPct !== undefined ? formatSignedPercent(ipo.revenueGrowthPct) : 'n/a'}</span>
-              <span className="text-ink-3">Gross margin</span>
-              <span className="text-right text-ink-title">{ipo.grossMarginPct !== undefined ? formatPercent(ipo.grossMarginPct) : 'n/a'}</span>
-              <span className="text-ink-3">Net income</span>
-              <span className={`text-right ${toneClass(ipo.netIncomeUsdM ?? 0)}`}>{ipo.netIncomeUsdM !== undefined ? usdMillionsWords(ipo.netIncomeUsdM) : 'n/a'}</span>
-              <span className="text-ink-3">Profitable</span>
-              <span className={`text-right ${!profitKnown ? 'text-ink-title' : ipo.profitable || (ipo.netIncomeUsdM ?? 0) > 0 ? 'text-positive' : 'text-accent'}`}>{!profitKnown ? 'not tracked' : ipo.profitable || (ipo.netIncomeUsdM ?? 0) > 0 ? 'Yes' : 'Not yet'}</span>
-              <span className="text-ink-3">Employees</span>
-              <span className="text-right text-ink-title">{ipo.employees ? formatNumber(ipo.employees, 0) : 'n/a'}</span>
-              {ipo.returnSinceIpoPct !== undefined && (<>
-                <span className="text-ink-3">Return since IPO</span>
-                <span className={`text-right ${toneClass(ipo.returnSinceIpoPct)}`}>{formatSignedPercent(ipo.returnSinceIpoPct)}</span>
-              </>)}
-            </div>
-          </div>
-
+        {/* Not in the render: what the company is, its own figures, the modelled band and the rest, one tap deeper. */}
+        {more ? (
+        <ListCard label="More about the listing">
+          {about ? (
+            <OpeningRow name="About the company">
+              <p className="text-sub text-ink-2">{about}</p>
+            </OpeningRow>
+          ) : null}
+          {financials.length > 0 ? (
+            <OpeningRow name="Financials, last 12 months">
+              <div className="space-y-1 text-sub">
+                {financials.map(([label, value]) => <KeyValueLine key={label} label={label} value={value} />)}
+              </div>
+            </OpeningRow>
+          ) : null}
+          {/* Shown only with a band to show: a listing with no price or no figures has no row saying so. */}
           {est ? (
-            <div className="terminal-panel rounded-panel border border-pending/40 bg-pending/10 p-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-pending">Price band</h2>
-                <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">confidence: {est.confidence}</span>
+            <OpeningRow name="Price band">
+              <div className="space-y-2">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <p><span className="block text-xs text-ink-3">Bear</span><span className="font-mono text-sub text-negative">{listingPrice(est.bearPrice)}</span></p>
+                  <p><span className="block text-xs text-ink-3">Base</span><span className="font-mono text-sub text-ink">{listingPrice(est.basePrice)}</span></p>
+                  <p><span className="block text-xs text-ink-3">Bull</span><span className="font-mono text-sub text-positive">{listingPrice(est.bullPrice)}</span></p>
+                </div>
+                <p data-testid="band-words" className="text-xs leading-5 text-ink-2">{SCENARIO_BAND_WORDS}</p>
+                <p className="text-xs leading-5 text-ink-3">Confidence: {est.confidence}</p>
+                <ul className="space-y-1">
+                  {est.rationale.map((r, i) => (
+                    <li key={i} className="text-xs leading-5 text-ink-2">• {r}</li>
+                  ))}
+                </ul>
+                <p className="text-xs leading-4 text-ink-3">
+                  This is a deterministic research range, not a forecast, price target, or recommendation. Vivacity is not a financial adviser.
+                </p>
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-2 text-center font-mono">
-                <div><p className="text-xs uppercase text-ink-3">Bear</p><p className="text-base text-negative">{formatCurrency(est.bearPrice)}</p></div>
-                <div><p className="text-xs uppercase text-ink-3">Base</p><p className="text-base text-ink-title">{formatCurrency(est.basePrice)}</p></div>
-                <div><p className="text-xs uppercase text-ink-3">Bull</p><p className="text-base text-positive">{formatCurrency(est.bullPrice)}</p></div>
-              </div>
-              <p data-testid="band-words" className="mt-3 text-xs leading-5 text-ink-2">{SCENARIO_BAND_WORDS}</p>
-              <ul className="mt-3 space-y-1">
-                {est.rationale.map((r, i) => (
-                  <li key={i} className="text-xs leading-5 text-ink-2">• {r}</li>
-                ))}
+            </OpeningRow>
+          ) : null}
+          {ipo.products.length > 0 ? (
+            <OpeningRow name="Products">
+              <ul className="space-y-1">{ipo.products.map((p) => <li key={p} className="text-sub text-ink-2">{p}</li>)}</ul>
+            </OpeningRow>
+          ) : null}
+          {ipo.notableProjects.length > 0 ? (
+            <OpeningRow name="Notable projects">
+              <ul className="space-y-1">{ipo.notableProjects.map((p) => <li key={p} className="text-sub text-ink-2">{p}</li>)}</ul>
+            </OpeningRow>
+          ) : null}
+          {ipo.keyPeople.length > 0 ? (
+            <OpeningRow name="Key people">
+              <ul className="space-y-1">
+                {ipo.keyPeople.map((kp) => <li key={kp.name} className="text-sub text-ink-2"><span className="font-semibold text-ink">{kp.name}</span>, {kp.role}</li>)}
               </ul>
-              <p className="mt-3 rounded border border-pending/40 bg-well px-2 py-1 text-xs leading-4 text-ink-3">
-                This is a deterministic research range, not a forecast, price target, or recommendation. Vivacity is not a financial adviser.
-              </p>
-            </div>
-          ) : (
-            <div className="terminal-panel rounded-panel p-4">
-              {/* No reference price -> no modelled range: never a $0.00 scenario (2026-08-14). */}
-              <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Model scenario</h2>
-              <p className="mt-2 text-xs leading-5 text-ink-3">
-                {noScenarioWords(ipo)} The range appears once the live sync carries what it needs.
-              </p>
-            </div>
-          )}
-        </section>
+            </OpeningRow>
+          ) : null}
+          {/* Row 579: a live listing links the record it was read from, and when. One tap deeper, so the page ends on one source line. */}
+          {record ? (
+            <OpeningRow name="Source record">
+              <SourceLink name={record.name} href={record.url} readAt={record.readAt} />
+            </OpeningRow>
+          ) : null}
+        </ListCard>
+        ) : null}
 
-        <section className="grid gap-3 md:grid-cols-3">
-          <div className="terminal-panel rounded-panel p-4">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Products</h2>
-            <ul className="mt-3 space-y-1 font-mono text-xs text-ink-title">
-              {ipo.products.map((p) => <li key={p}>• {p}</li>)}
-            </ul>
-          </div>
-          <div className="terminal-panel rounded-panel p-4">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Notable projects</h2>
-            <ul className="mt-3 space-y-1 font-mono text-xs text-ink-2">
-              {ipo.notableProjects.map((p) => <li key={p}>• {p}</li>)}
-            </ul>
-          </div>
-          <div className="terminal-panel rounded-panel p-4">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Key people</h2>
-            <ul className="mt-3 space-y-1 font-mono text-xs text-ink-title">
-              {ipo.keyPeople.map((kp) => (
-                <li key={kp.name} className="flex justify-between"><span>{kp.name}</span><span className="text-ink-3">{kp.role}</span></li>
-              ))}
-            </ul>
-          </div>
-        </section>
+        {/* One source line. A live listing's reads as the list's does, with the day it was read. */}
+        {source === 'sample' ? <SourceLine words="Finnhub IPO calendar · Figures are examples" /> : <ListingSourceLine readAt={ipo.source?.readAt ?? null} />}
       </div>
     </AppShell>
   );
