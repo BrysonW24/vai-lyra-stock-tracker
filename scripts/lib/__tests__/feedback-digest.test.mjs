@@ -109,11 +109,11 @@ describe('a run', () => {
     expect(hub.wrote).toEqual(['POST /issues/7/comments']);
   });
 
-  it('the first time makes what is missing: the labels, the issue, its lock and its pin', async () => {
+  it('the first time makes what is missing: the labels, the issue and its pin', async () => {
     const hub = github({ labels: [{ name: 'Bug' }, { name: 'enhancement' }, { name: 'feedback' }] });
     await runDigest({ ...hub, repo, now });
     expect(hub.since).toEqual([from.toISOString()]);
-    expect(hub.wrote).toEqual(['POST /labels beta', 'POST /labels feedback-digest', 'POST /issues', 'PUT /issues/7/lock', 'pin', 'POST /issues/7/comments']);
+    expect(hub.wrote).toEqual(['POST /labels beta', 'POST /labels feedback-digest', 'POST /issues', 'pin', 'POST /issues/7/comments']);
   });
 
   it('still writes when it may not pin, and says so', async () => {

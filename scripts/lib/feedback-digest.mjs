@@ -119,8 +119,6 @@ export async function runDigest({ rest, graphql, repo, now, rehearsal = false, w
   if (!number) {
     const made = await rest('POST', `/repos/${repo}/issues`, { title: DIGEST_TITLE, body: DIGEST_BODY, labels: [DIGEST_LABEL] });
     number = made.number;
-    // Locked so only this workflow and maintainers write on the page a lane works from.
-    await rest('PUT', `/repos/${repo}/issues/${number}/lock`).catch((error) => warn(`Could not lock issue ${number}: ${error.message}`));
     await graphql('mutation($id:ID!){pinIssue(input:{issueId:$id}){issue{number}}}', { id: made.node_id }).catch((error) => warn(`Could not pin issue ${number}: ${error.message}. Pin it by hand once.`));
   }
   await rest('POST', `/repos/${repo}/issues/${number}/comments`, { body: text });

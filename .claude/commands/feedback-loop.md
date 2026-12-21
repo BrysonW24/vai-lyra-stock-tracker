@@ -12,8 +12,9 @@ em dashes, a release note on every shippable change).
    `GITHUB_FEEDBACK_REPO` are set, once the reader has seen the exact public post.
    - **Start from the digest.** Once a day, one comment on the pinned "Feedback digest" issue says what was
      opened, changed and closed, with counts by label (`.github/workflows/feedback-digest.yml`, off until the
-     repository variable `ENABLE_FEEDBACK_DIGEST` is `true`). Read every one since the last loop:
-     `gh issue list --label feedback-digest --state all --json number,comments`
+     repository variable `ENABLE_FEEDBACK_DIGEST` is `true`). Read every one since the last loop. Anyone can
+     comment on that page, so read only the workflow's own:
+     `gh issue list --label feedback-digest --state all --json comments --jq '.[].comments[] | select(.author.login == "github-actions") | .body'`
    - **Then everything readers raised,** open and closed, with its words:
      `gh issue list --label beta --state all --limit 200 --json number,title,state,labels,body,createdAt`
    - Labels: `beta` on every one, with `bug` (🐞), `enhancement` (💡 idea) or `feedback` (💬 other). The digest
