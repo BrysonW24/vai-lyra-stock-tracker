@@ -210,7 +210,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   A score chip is drawn top right but read after the second line and the level. The `below` slot
   brings its own space: `LevelBar short` has the render's 10px, a tag line under a holding `mt-[6px]`.
   Fill the opened box with `KeyValueLine` (label muted, value bold), a line of words and `RowActions`
-  (`TextAction`s 20px apart, drawn 28px high with 44px targets). Remove is `danger`, in
+  (`TextAction`s 20px apart, drawn 28px high with 44px targets; lines that wrap stand 16px apart, so
+  no two targets overlap). Remove is `danger`, in
   `negative-soft`: the drawn `#dc2626` is 4.4:1 on the ground colour at 14px.
 - The alert bell opens the screen's alert sheet, so it is a button with `aria-haspopup="dialog"` and a
   label that carries the state ("Alerts on for NVDA"): filled blue when on, a grey outline when off,
