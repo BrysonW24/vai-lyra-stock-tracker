@@ -13,7 +13,7 @@ let db: FakeDb | null;
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => db?.client ?? null }));
 
 import { POST } from '@/app/api/feedback/route';
-import { GET } from '../route';
+import { DELETE, GET } from '../route';
 
 let nextNumber: number;
 let issues: Record<string, { state: string; stateReason?: string; createdAt: string } | null>;
@@ -54,6 +54,7 @@ const post = async (message: string, address = '10.0.0.1') => {
   }));
   return { status: res.status, ...((await res.json()) as { error?: string; keep?: RaisedIssue | null }) };
 };
+const remove = async (body: unknown) => (await DELETE(new NextRequest('https://lyra.test/api/feedback/mine', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }))).status;
 const mine = async (query = '') => {
   const res = await GET(new NextRequest(`https://lyra.test/api/feedback/mine${query}`));
   return { status: res.status, ...((await res.json()) as MineAnswer) };
@@ -132,5 +133,33 @@ describe('where each issue stands', () => {
     vi.stubEnv('GITHUB_FEEDBACK_TOKEN', '');
     expect(await mine('?numbers=12')).toMatchObject({ states: {}, readAt: null });
     expect(asked).toHaveLength(0);
+  });
+});
+
+describe('Remove from this list', () => {
+  const row = (user: string, number: number) => ({ user_id: user, issue_number: number, url: `https://github.com/owner/repo/issues/${number}`, kind: 'bug', title: `Post ${number}`, created_at: '2026-12-21T04:00:00Z' });
+  const url = row('u1', 12).url;
+  beforeEach(() => {
+    db!.tables.feedback_issues = [row('u1', 12), row('u1', 13), row('u2', 12)];
+  });
+
+  it("takes that one row off the reader's own list, leaves everyone else's, and asks GitHub nothing", async () => {
+    expect(await remove({ url })).toBe(200);
+    expect(db!.tables.feedback_issues).toEqual([row('u1', 13), row('u2', 12)]);
+    expect(fetch).not.toHaveBeenCalled();
+    // Asked twice (a lost answer, another tab): it has gone, which is what was asked for.
+    expect(await remove({ url })).toBe(200);
+  });
+
+  it('says it failed when the database keeps the row without an error, as a refused delete does', async () => {
+    db!.undeletable.add('feedback_issues');
+    expect(await remove({ url })).toBe(500);
+    expect(db!.tables.feedback_issues).toHaveLength(3);
+  });
+
+  it('refuses a guest, and anything that is not a link to one issue', async () => {
+    for (const body of [null, {}, { url: 12 }, { url: 'https://github.com/owner/repo' }, { url: `${url}/../13` }]) expect(await remove(body)).toBe(400);
+    db = null;
+    expect(await remove({ url })).toBe(401);
   });
 });

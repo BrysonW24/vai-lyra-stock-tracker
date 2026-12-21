@@ -39,6 +39,22 @@ export function putFeedbackCardAway(): void {
   }
 }
 
+/** Take one issue off this device's list. False when the browser would not store the change, so it is still there. */
+export function takeOffDevice(url: string): boolean {
+  const kept = deviceRaised();
+  const left = kept.filter((issue) => issue.url !== url);
+  if (left.length === kept.length) return true;
+  try {
+    if (left.length) window.localStorage.setItem(RAISED_KEY, JSON.stringify(left));
+    else window.localStorage.removeItem(RAISED_KEY);
+  } catch {
+    return false;
+  }
+  // They have sent something, so Home's card does not come back with an empty list.
+  putFeedbackCardAway();
+  return true;
+}
+
 /** Never throws: the issue is already on GitHub, so a full or blocked browser must not read as a failed post. */
 export function keepOnDevice(issue: RaisedIssue): void {
   try {

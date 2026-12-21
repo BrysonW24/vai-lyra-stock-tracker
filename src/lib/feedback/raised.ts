@@ -17,8 +17,8 @@ export interface RaisedIssue {
 }
 
 /**
- * Where an issue stands. `not_planned` is closed without being done. `missing` is not on GitHub any more, so
- * its link opens nothing. `unread` means its state is not known just now: it must be shown as no state at
+ * Where an issue stands. `not_planned` is closed without being done. `missing` means GitHub has no issue at
+ * that number: it was deleted, or it moved and its link still works. `unread` means its state is not known just now: it must be shown as no state at
  * all, never as open or closed.
  */
 export type IssueState = 'open' | 'closed' | 'not_planned' | 'missing' | 'unread';
@@ -47,6 +47,9 @@ export interface MineAnswer {
 export const RAISED_LIMIT = 50;
 
 const URL_RE = /^https:\/\/github\.com\/[\w.-]{1,60}\/[\w.-]{1,100}\/issues\/(\d{1,9})$/;
+
+/** A link to one GitHub issue, and nothing else. */
+export const isIssueUrl = (url: unknown): url is string => typeof url === 'string' && URL_RE.test(url);
 
 /** A kept row, checked before it is shown as a link. Null when it is not one of ours. */
 export function asRaised(input: unknown): RaisedIssue | null {

@@ -59,6 +59,23 @@ export async function accountRaised({ supabase, userId }: Reader): Promise<Raise
     .filter((issue): issue is RaisedIssue => issue !== null);
 }
 
+/**
+ * Take one issue off the account's own list. GitHub is not touched. False when it is still on the list: a
+ * delete that row security refuses comes back with no error, so the list is looked at afterwards.
+ */
+export async function takeOffAccount({ supabase, userId }: Reader, url: string): Promise<boolean> {
+  try {
+    const { error } = await supabase.from('feedback_issues').delete().eq('user_id', userId).eq('url', url);
+    if (error && isMissingTable(error)) return true;
+    const left = error ? null : await supabase.from('feedback_issues').select('url').eq('user_id', userId).eq('url', url).limit(1);
+    if (left && !left.error && left.data?.length === 0) return true;
+    console.warn('[feedback] issue not taken off the account:', (error ?? left?.error)?.message ?? 'the row is still there');
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 type GitHubIssue = { state?: unknown; stateReason?: unknown; createdAt?: unknown } | null | undefined;
 
 function asState(issue: GitHubIssue): StateRead {
