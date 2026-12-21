@@ -6,6 +6,7 @@ import {
   resolveRawMaterial,
 } from '@/lib/value-chain';
 import { getThemes, getSmallCapCompanies, getNodesForTheme } from '@/lib/world-radar';
+import { chainOf } from '@/components/supply-chain/chain';
 
 describe('resolveRawMaterial', () => {
   it('enriches a tradeable commodity with source countries + AI flag', () => {
@@ -23,15 +24,21 @@ describe('resolveRawMaterial', () => {
 });
 
 describe('traceThemeChain', () => {
-  it('builds tiers demand-first down to the bottleneck for every theme', () => {
+  it('builds tiers from the end nearest demand for every theme, each in the words Supply Chain uses', () => {
     for (const theme of getThemes()) {
       const nodes = getNodesForTheme(theme.slug);
       if (nodes.length === 0) continue;
       const chain = traceThemeChain(theme.slug);
       expect(chain).not.toBeNull();
       expect(chain!.tiers.length).toBeGreaterThan(0);
-      expect(chain!.tiers[0].label).toBe('Demand');
-      // Layers strictly ascend across tiers (demand=lowest layer number first).
+      // "Tier N" throughout: no first tier called Demand (Foundries, Launch providers), no last one called
+      // the bottleneck. Supply Chain's own list says the same words for the same links.
+      expect(chain!.tiers.map((t) => t.label)).toEqual(chain!.tiers.map((_, i) => `Tier ${i + 1}`));
+      const supplyChain = new Map(chainOf(theme.slug).map((link) => [link.node.id, link.tier]));
+      for (const tier of chain!.tiers) {
+        for (const { node } of tier.nodes) expect(supplyChain.get(node.id)).toBe(tier.label);
+      }
+      // Layers strictly ascend across tiers (the end nearest demand has the lowest layer number).
       const layers = chain!.tiers.map((t) => t.layer);
       for (let i = 1; i < layers.length; i++) expect(layers[i]).toBeGreaterThan(layers[i - 1]);
     }
@@ -67,6 +74,7 @@ describe('companyChainPosition', () => {
     const pos = companyChainPosition(sample.symbol);
     expect(pos).not.toBeNull();
     expect(pos!.positions.length).toBe(sample.nodes.length);
+    for (const position of pos!.positions) expect(position.tierLabel).toMatch(/^Tier \d+$/);
     // Every position references a real node id from the company.
     for (const p of pos!.positions) {
       expect(sample.nodes).toContain(p.node.id);

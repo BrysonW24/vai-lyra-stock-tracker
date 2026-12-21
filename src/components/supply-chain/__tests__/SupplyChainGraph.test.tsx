@@ -15,7 +15,8 @@ vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: R
 
 import { SupplyChainGraph, SupplyChainLink } from '@/components/supply-chain/SupplyChainGraph';
 import { SupplyChainReading } from '@/components/supply-chain/SupplyChainReading';
-import { asSentence, chainOf, companiesAt, tierWord } from '@/components/supply-chain/chain';
+import { asSentence, chainOf, companiesAt } from '@/components/supply-chain/chain';
+import { tierWord } from '@/lib/chain-tier';
 import { plainThemeName, themeChipLabel } from '@/lib/small-caps-view';
 import { getNodesForTheme, getTheme, getThemeCompanies, getThemes, type ThemeCompany } from '@/lib/world-radar';
 
