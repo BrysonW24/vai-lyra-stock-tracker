@@ -39,13 +39,13 @@ describe('decimal keyboard on number boxes', () => {
   it('simulation lab', () => {
     render(<SimulationLab portfolio={[]} signals={[]} />);
     for (const label of [
-      'Available cash', 'Trade amount (USD)', 'Entry price (USD)', 'Stop loss (%)',
-      'Target profit (%)', 'Bull move (%)', 'Bear move (%)', 'Monthly target (%)',
-      'Assumed win rate (%)',
+      'Cash', 'Trade amount', 'Entry price', 'Stop loss %',
+      'Target %', 'Bull move %', 'Bear move %', 'Monthly target %',
+      'Win rate %',
     ]) {
       expect(screen.getByLabelText(label).getAttribute('inputmode')).toBe('decimal');
     }
-    for (const label of ['Holding period (days)', 'Number of months']) {
+    for (const label of ['Holding days', 'Months']) {
       expect(screen.getByLabelText(label).getAttribute('inputmode')).toBe('numeric');
     }
   });
