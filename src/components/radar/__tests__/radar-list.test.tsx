@@ -65,9 +65,9 @@ const draw = (props: Partial<Parameters<typeof RadarList>[0]> = {}) =>
     />,
   );
 
-// The rows' ticker links in order. A closed row's opened view (with its own Open link) is hidden, so it is not counted.
+// The names in order, by the ticker page each one's Open goes to. A row is one button that opens the name.
 const tickers = (container: HTMLElement) =>
-  [...container.querySelectorAll('a[href^="/tickers/"]')].filter((link) => !link.closest('[hidden]')).map((link) => link.getAttribute('href'));
+  [...container.querySelectorAll('li > button')].map((button) => `/tickers/${button.querySelector('.truncate')!.textContent}`);
 const gradients = () => document.querySelectorAll('[class*="lyra-brand-gradient"]').length;
 
 describe('the sizes ticked at setup', () => {
@@ -90,7 +90,7 @@ describe('the sizes ticked at setup', () => {
 });
 
 describe("Today's scan, drawn to its render", () => {
-  it('opens on the six best scores, each row going to its ticker page, and Show all lists the rest', () => {
+  it('opens on the six best scores, each row opening its name, and Show all lists the rest', () => {
     const { container } = draw();
     expect(screen.getByRole('heading', { level: 1, name: "Today's scan" })).toBeTruthy();
     expect(screen.getByText('Every scanned name, by score')).toBeTruthy();

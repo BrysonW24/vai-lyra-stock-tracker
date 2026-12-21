@@ -1,9 +1,10 @@
 'use client';
 
 import { WhyItScored, type StatusRecord } from '@/components/radar/WhyItScored';
+import { scannedWords } from '@/components/radar/words';
 import type { TrackRecordGroup } from '@/lib/track-record';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CircleAlert, FlaskConical, RotateCw, Search, SlidersHorizontal } from 'lucide-react';
 import { Action, GroupLabel, HeadlineFigure, ICON, ListCard, Notice, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { ChoiceList, Chips, PageHeader, Sheet, SwitchRow } from '@/components/ScreenKitForms';
@@ -28,8 +29,8 @@ import { scoreBandEdge, scoreBandOf, type BandEdges, type ScoreBand } from '@/li
 /**
  * Today's scan (/radar), drawn to its render (mockups/explore-radar.html): every scanned name by score,
  * the render's five chips, the indicator filters and the sort in one sheet, and the top rows first. A
- * row opens why it scored; its ticker opens the ticker page. The engine decides every score and status;
- * this list only filters and orders them.
+ * row opens why it scored as its own view, and Open there goes to the ticker page. The engine decides
+ * every score and status; this list only filters and orders them.
  */
 
 type Show = 'all' | 'strong' | 'forming' | 'your_list' | 'portfolio';
@@ -86,14 +87,14 @@ const KEEPS: Record<Only, (signal: SignalRow) => boolean> = {
 /** What the first screen shows before Show all. */
 const TOP = 6;
 
-/** "9:05am, 13 Dec" in the given zone. */
-function scannedWords(iso: string, timeZone: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '';
-  const parts = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true, day: 'numeric', month: 'short', timeZone }).formatToParts(at);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((piece) => piece.type === type)?.value ?? '';
-  return `${part('hour')}:${part('minute')}${part('dayPeriod').toLowerCase()}, ${part('day')} ${part('month')}`;
+/** The name a history entry of this page's own opened, or null for the list. */
+function nameIn(state: unknown): string | null {
+  const asked = (state as { radarName?: unknown } | null)?.radarName;
+  return typeof asked === 'string' ? asked : null;
 }
+
+/** A test DOM without scrolling skips it. */
+const scrollPage = (top: number) => document.documentElement.scrollTo?.({ top, behavior: 'instant' });
 
 /** The reader's held and saved names: the account's lists, or this device's in Solo. */
 function useOwnNames(solo: boolean, portfolioSymbols: string[], watchlistSymbols: string[]) {
@@ -199,7 +200,7 @@ export function RadarList({
   const [sheetOpen, setSheetOpen] = useState(false);
   // How names with the same status did before: read once, when the first name is opened, never on load.
   const [record, setRecord] = useState<StatusRecord | null>(null);
-  const readRecord = (again = false) => {
+  const readRecord = useCallback((again = false) => {
     // Solo keeps no outcomes, so there is nothing to read; a retry reads again after a failed read.
     if (solo || (record && !(again && record.kind === 'error'))) return;
     setRecord({ kind: 'loading' });
@@ -210,6 +211,50 @@ export function RadarList({
         setRecord({ kind: 'ready', measured: json.provenance === 'measured' && !json.demo, groups: json.groups, to: json.window?.to ?? null });
       })
       .catch(() => setRecord({ kind: 'error' }));
+  }, [record, solo]);
+  // A name opens as a history entry at the same address, so Back (the button or the phone's own) returns to the
+  // list as it was: its choices, its place on the page and the row that was opened.
+  const [opened, setOpened] = useState<string | null>(null);
+  const from = useRef<{ row: number; top: number } | null>(null);
+  const view = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Back from the ticker page, or a reload, lands on the entry that named the opened name.
+    setOpened(nameIn(window.history.state));
+    const onPop = (event: PopStateEvent) => setOpened(nameIn(event.state));
+    // A page restored from the back/forward cache shows what its entry names.
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setOpened(nameIn(window.history.state));
+    };
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('pageshow', onShow);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('pageshow', onShow);
+    };
+  }, []);
+  useEffect(() => {
+    if (opened) readRecord();
+  }, [opened, readRecord]);
+  useEffect(() => {
+    if (opened) {
+      scrollPage(0);
+      view.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (!from.current) return;
+    scrollPage(from.current.top);
+    list.current?.querySelectorAll<HTMLButtonElement>('li > button')[from.current.row]?.focus({ preventScroll: true });
+    from.current = null;
+  }, [opened]);
+  const openName = (symbol: string, row: number) => {
+    from.current = { row, top: document.documentElement.scrollTop };
+    window.history.pushState({ ...((window.history.state as Record<string, unknown> | null) ?? {}), radarName: symbol }, '', window.location.href);
+    setOpened(symbol);
+  };
+  const backToList = () => {
+    if (nameIn(window.history.state)) window.history.back();
+    else setOpened(null);
   };
   const { held, saved } = useOwnNames(solo, portfolioSymbols, watchlistSymbols);
   // The sizes ticked at setup, kept on this device. Someone who ticked penny sees shares under US$5 first.
@@ -263,6 +308,23 @@ export function RadarList({
   }
 
   const examples = signals.length > 0 && signals.every((signal) => signal.sample);
+  const openedSignal = opened ? signals.find((signal) => signal.symbol === opened) : undefined;
+  if (openedSignal) {
+    return (
+      <div ref={view} tabIndex={-1} role="group" aria-label={`Why ${openedSignal.symbol} ${isKnown(openedSignal.score) ? `scored ${Math.round(openedSignal.score)}` : `has ${NO_SCORE_YET}`}`} className="mx-auto max-w-3xl space-y-3 pb-28 outline-none xl:pb-6">
+        <WhyItScored
+          signal={openedSignal}
+          group={groups[openedSignal.symbol]}
+          record={record}
+          solo={solo}
+          example={examples || openedSignal.sample === true}
+          zone={zone}
+          onRetry={() => readRecord(true)}
+          onBack={backToList}
+        />
+      </div>
+    );
+  }
   const strong = signals.filter((signal) => signal.status === 'strong_setup').length;
   const forming = signals.filter((signal) => signal.status === 'watchlist_setup').length;
   const visible = all ? rows : rows.slice(0, TOP);
@@ -318,20 +380,15 @@ export function RadarList({
             </>
           ) : (
             <>
-              {/* A tap on a row's opener asks for the track record once; nothing is read before. */}
-              <div onClickCapture={(event) => (event.target as HTMLElement).closest('button[aria-expanded]') && readRecord()}>
+              <div ref={list}>
                 <ListCard>
-                  {visible.map((signal) => (
+                  {visible.map((signal, row) => (
                     <TickerRow
                       key={signal.symbol}
                       symbol={signal.symbol}
                       company={groups[signal.symbol] ? `${signal.companyName} · ${groups[signal.symbol]}` : signal.companyName}
                       score={signal.score}
-                      href={`/tickers/${signal.symbol}`}
-                      // Not prefetched: a name from the reader's own lists stays off the network until they open it.
-                      prefetch={false}
-                      opened={<WhyItScored signal={signal} record={record} solo={solo} example={examples || signal.sample === true} onRetry={() => readRecord(true)} />}
-                      openLabel={isKnown(signal.score) ? `Why ${signal.symbol} scored ${signal.score}` : `Why ${signal.symbol} has ${NO_SCORE_YET}`}
+                      onOpen={() => openName(signal.symbol, row)}
                       note={
                         <>
                           {!examples && signal.sample ? <DataMark kind="sample" /> : isStoredRead(signal, solo) ? <HourlyBarsMark /> : null}

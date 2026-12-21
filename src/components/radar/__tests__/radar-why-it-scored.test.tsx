@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
- * The Explore: Signal Radar mockup's opened name, "why it scored": a row opens in place to the score and
- * its status, the engine's five parts with the reading behind each, how setups with the same status did
- * over 20 trading days (from the track record, read once on the first opening and never on load), and
- * Open. The ticker itself stays a link to its page.
+ * explore-radar.html's opened name, "why it scored": a row opens its own view with the score and its
+ * status, the engine's five parts with the reading behind each, how setups with the same status did over
+ * 20 trading days (from the track record, read once on the first opening and never on load), and Open,
+ * which goes to the ticker page. Back returns to the list as it was.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { AnchorHTMLAttributes } from 'react';
@@ -35,6 +35,7 @@ const signal: SignalRow = {
   scoreBreakdown: { rsiScore: 22, macdScore: 27, priceLocationScore: 14, trendScore: 12, volumeScore: 13 },
   rsi: 44.2,
   macdState: 'Rising',
+  histDelta: 0.2,
   distanceFromLow: 4,
   priceVsSma200: 3.2,
   volumeRatio: 1.6,
@@ -44,12 +45,19 @@ const signal: SignalRow = {
 
 const month = (n: number, winRatePct: number | null): HorizonStat => ({ horizon: '20d', n, winRatePct, avgReturnPct: 1, medianReturnPct: 1, bestPct: 5, worstPct: -5 });
 const group = (n: number, winRatePct: number | null): TrackRecordGroup => ({ signalStatus: 'strong_setup', totalRows: n, newest: '2026-12-10', horizons: [month(n, winRatePct)] });
+const words = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+/** The line under the opened name's score. */
+const scoreLine = () => words(screen.getByRole('region', { name: 'Why it scored' }).querySelector('p'));
+const partLines = () => [...screen.getByRole('region', { name: 'Why it scored' }).querySelectorAll('li')].map(words);
+/** A row on the list, which is one button. */
+const rowOf = (symbol: string) => screen.getAllByRole('button').find((button) => button.closest('li') && button.textContent?.includes(symbol))!;
 const ready = (groups: TrackRecordGroup[], measured = true): StatusRecord => ({ kind: 'ready', measured, groups, to: '2026-12-10' });
 
 let calls: string[] = [];
 beforeEach(() => {
   installMemoryStorage();
   calls = [];
+  window.history.replaceState(null, '', '/radar');
   vi.stubGlobal('fetch', async (url: string) => {
     calls.push(url);
     return new Response(JSON.stringify({ ok: true, provenance: 'measured', groups: [group(100, 61)], window: { from: '2026-01-02', to: '2026-12-10' } }));
@@ -62,24 +70,50 @@ afterEach(() => {
 
 describe('a name opened on the radar', () => {
   it('shows the score with its status and change, and the five engine parts in order with their readings', () => {
-    render(<WhyItScored signal={signal} record={null} />);
-    expect(screen.getByText('Score, out of 100')).toBeTruthy();
-    expect(screen.getByText('Strong · up 6 since the last scan')).toBeTruthy();
-    const parts = screen.getByText('What it scored on').nextElementSibling!;
-    expect([...parts.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-      'Selling pressure22 of 25RSI 44',
-      'Momentum27 of 30MACD rising',
-      'Against its 60-day low14 of 154.0% above',
-      'Long-term trend12 of 15+3.2% against its 200-day average',
-      'Volume against usual13 of 151.60x',
+    render(<WhyItScored signal={signal} group="Semiconductors" record={ready([group(100, 61)])} />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NVDA');
+    expect(screen.getByText('Nvidia · Semiconductors')).toBeTruthy();
+    expect(scoreLine()).toBe('88Strong · up 6 since the last scan');
+    // Each bar is the part's own points out of its maximum, said to a screen reader.
+    expect(partLines()).toEqual([
+      'Selling has easedRSI 44, 88 of 100',
+      'Momentum turning upMACD rising, 90 of 100',
+      'Near its 60-day low4% above, 93 of 100',
+      'Volume against usual1.6 times, 87 of 100',
+      'Long-term trendAbove 200-day, 80 of 100',
     ]);
+    // The score it is measured against is this one less its change.
+    expect(words(screen.getByText('The scan before').closest('li'))).toBe('The scan before82');
     expect(screen.getByRole('link', { name: 'Open NVDA' }).getAttribute('href')).toBe('/tickers/NVDA');
-    expect(screen.getByRole('link', { name: 'See the track record' }).getAttribute('href')).toBe('/track-record');
+    expect([...document.querySelectorAll('[class*="lyra-brand-gradient"]')].map(words)).toEqual(['Open NVDA']);
+    expect(screen.getByText('See the track record').closest('a')?.getAttribute('href')).toBe('/track-record');
+  });
+
+  it('claims a turn only where the reading shows one, and says when a part was not measured', () => {
+    render(<WhyItScored signal={{ ...signal, rsi: 72, histDelta: -0.2, distanceFromLow: 31, priceVsSma200: -4, volumeRatio: Number.NaN }} record={null} />);
+    expect(partLines().map((line) => line.replace(/, \d+ of 100$/, ''))).toEqual([
+      'Selling pressureRSI 72',
+      'MomentumMACD falling',
+      'Against its 60-day low31% above',
+      'Volume against usualNot measured',
+      'Long-term trendBelow 200-day',
+    ]);
+    expect(partLines()[3]).toBe('Volume against usualNot measured');
+  });
+
+  it('dates a daily score by its close, and says when prices were read', () => {
+    render(<WhyItScored signal={{ ...signal, scoredOn: 'daily', scoredDay: '2026-12-11' }} record={null} />);
+    expect(words(screen.getByRole('link', { name: 'How it works' }).closest('p'))).toBe('Scored at the Fri 11 Dec close, prices read 9:05am, 14 Dec · How it works');
+    expect(screen.getByText('The trading day before')).toBeTruthy();
+    cleanup();
+    render(<WhyItScored signal={signal} record={null} />);
+    expect(words(screen.getByRole('link', { name: 'How it works' }).closest('p'))).toBe('Scanned 9:05am, 14 Dec · How it works');
   });
 
   it('says how setups with the same status did over 20 trading days, with the count and the date', () => {
-    render(<WhyItScored signal={signal} record={ready([group(100, 61)])} />);
-    expect(screen.getByText('61% of 100 strong setups rose more than 0.3% within 20 trading days.')).toBeTruthy();
+    render(<WhyItScored signal={signal} record={ready([group(6558, 61)])} />);
+    expect(words(screen.getByText('Setups like this before').closest('li'))).toBe('Setups like this before61 of 100 roseOver 20 days · 6,558 in Track Record');
+    expect(screen.getByText('61% of 6,558 strong setups rose more than 0.3% within 20 trading days.')).toBeTruthy();
     expect(screen.getByText('One stock can signal more than once, so the count overlaps.')).toBeTruthy();
     expect(screen.getByText(/^Signals to 10 Dec 2026/)).toBeTruthy();
   });
@@ -87,8 +121,8 @@ describe('a name opened on the radar', () => {
   it('shows the count and no rate under 20 results, and says so when there are none', () => {
     const few = render(<WhyItScored signal={signal} record={ready([group(12, 75)])} />);
     expect(screen.getByText('Only 12 strong setups have a 20-day result so far.')).toBeTruthy();
-    expect(screen.getByText('That is too few to judge.')).toBeTruthy();
-    expect(screen.queryByText(/75%/)).toBeNull();
+    expect(screen.getByText('Too few to judge')).toBeTruthy();
+    expect(screen.queryByText(/75/)).toBeNull();
     few.unmount();
     render(<WhyItScored signal={signal} record={ready([], false)} />);
     expect(screen.getByText('No strong setups have a 20-day result yet.')).toBeTruthy();
@@ -99,20 +133,36 @@ describe('a name opened on the radar', () => {
     expect(screen.getByText('Lyra could not read the track record.')).toBeTruthy();
   });
 
-  it('opens in place on the radar, keeps the ticker a link, and reads the track record once, only when opened', async () => {
-    const { container } = render(
+  it('opens its own view, Back returns to the list as it was, and the track record is read once, only when opened', async () => {
+    render(
       <RadarList signals={[signal, { ...signal, symbol: 'AMD', score: 64 }]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />,
     );
     expect(calls).toEqual([]);
-    const nvda = container.querySelector('li')!;
-    expect(within(nvda).getAllByRole('link', { hidden: false })[0]!.getAttribute('href')).toBe('/tickers/NVDA');
-    const opener = within(nvda).getByRole('button', { name: 'Why NVDA scored 88' });
-    expect(opener.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(opener);
-    expect(opener.getAttribute('aria-expanded')).toBe('true');
-    await waitFor(() => expect(within(nvda).getByText('61% of 100 strong setups rose more than 0.3% within 20 trading days.')).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: 'Why AMD scored 64' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Which names' })).getByRole('button', { name: 'Strong' }));
+    fireEvent.click(rowOf('NVDA'));
+    // The list is gone and the reader is at the opened name, by keyboard too.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NVDA');
+    expect(screen.queryByRole('group', { name: 'Which names' })).toBeNull();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Why NVDA scored 88');
+    await waitFor(() => expect(screen.getByText('61 of 100 rose')).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Today's scan"));
+    expect(within(screen.getByRole('group', { name: 'Which names' })).getByRole('button', { name: 'Strong' }).getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(rowOf('NVDA'));
+
+    fireEvent.click(rowOf('AMD'));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('AMD');
     expect(calls).toEqual(['/api/track-record']);
+    // The phone's own Back does the same as the button.
+    window.history.back();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Today's scan"));
+  });
+
+  it('comes back to the opened name from its ticker page', async () => {
+    window.history.replaceState({ radarName: 'NVDA' }, '', '/radar');
+    render(<RadarList signals={[signal]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NVDA'));
   });
 
   it('keeps every line at 12px or more', () => {
@@ -123,34 +173,33 @@ describe('a name opened on the radar', () => {
 });
 
 describe('guards on the opened name (#1107)', () => {
-  const lis = (container: HTMLElement) => container.querySelectorAll('li').length;
-
   it('shows "No score yet" with no bars for a missing score, never a 0', () => {
     const { container } = render(<WhyItScored signal={{ ...signal, score: null, scoreDelta: null }} record={null} />);
-    expect(screen.getByText('No score yet')).toBeTruthy();
-    expect(screen.queryByText('What it scored on')).toBeNull();
-    expect(lis(container)).toBe(0);
-    expect(container.textContent).not.toMatch(/\b0 of 25|since the last scan/);
+    expect(scoreLine()).toBe('-No score yet');
+    expect(partLines()).toEqual([]);
+    expect(container.textContent).not.toMatch(/\b0 of 100|since the last scan|The scan before/);
   });
 
-  it('names a missing score on the row, not "scored 0"', () => {
+  it('names a missing score on the row and the opened name, not "scored 0"', () => {
     render(<RadarList signals={[{ ...signal, score: null, scoreDelta: null }]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
-    expect(screen.getByRole('button', { name: 'Why NVDA has no score yet' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /scored 0/ })).toBeNull();
+    expect(words(rowOf('NVDA'))).toMatch(/Score -$/);
+    fireEvent.click(rowOf('NVDA'));
+    expect(screen.getByRole('group', { name: 'Why NVDA has no score yet' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: /scored 0/ })).toBeNull();
   });
 
   it('shows the parts only when they add up to the score', () => {
     const off = render(<WhyItScored signal={{ ...signal, score: 70 }} record={null} />);
     expect(screen.getByText('The breakdown of this score is not available.')).toBeTruthy();
-    expect(lis(off.container)).toBe(0);
+    expect(partLines()).toEqual([]);
     off.unmount();
     const missing = render(<WhyItScored signal={{ ...signal, scoreBreakdown: { ...signal.scoreBreakdown, volumeScore: null } }} record={null} />);
     expect(screen.getByText('The breakdown of this score is not available.')).toBeTruthy();
-    expect(lis(missing.container)).toBe(0);
+    expect(partLines()).toEqual([]);
     missing.unmount();
     // Parts of 110 capped at 100 are the engine's own sum.
-    const capped = render(<WhyItScored signal={{ ...signal, score: 100, scoreBreakdown: { rsiScore: 25, macdScore: 30, priceLocationScore: 15, trendScore: 15, volumeScore: 25 } }} record={null} />);
-    expect(lis(capped.container)).toBe(5);
+    render(<WhyItScored signal={{ ...signal, score: 100, scoreBreakdown: { rsiScore: 25, macdScore: 30, priceLocationScore: 15, trendScore: 15, volumeScore: 25 } }} record={null} />);
+    expect(partLines()).toHaveLength(5);
     expect(screen.queryByText('The breakdown of this score is not available.')).toBeNull();
   });
 
@@ -164,9 +213,9 @@ describe('guards on the opened name (#1107)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
     // Sort by is one choice of six, radio lines with a check as the render draws it.
     fireEvent.click(within(screen.getByRole('group', { name: 'Sort by' })).getByRole('radio', { name: 'Biggest score change' }));
-    const up = screen.getByRole('button', { name: 'Why UPUP scored 40' });
-    const down = screen.getByRole('button', { name: 'Why DOWN scored 50' });
-    const first = screen.getByRole('button', { name: 'Why FRST scored 90' });
+    const up = rowOf('UPUP');
+    const down = rowOf('DOWN');
+    const first = rowOf('FRST');
     // Each one comes before the next in the list.
     expect(up.compareDocumentPosition(down) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(down.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -185,20 +234,20 @@ describe('guards on the opened name (#1107)', () => {
     const { container } = render(<WhyItScored signal={signal} record={ready([group(100, 61)])} example />);
     expect(container.querySelector('[data-label="example"]')?.textContent).toContain("Made-up figures, not today's scan.");
     expect(container.querySelector('[data-mark="example"]')?.textContent).toBe('Example');
-    expect(screen.queryByText(/61%/)).toBeNull();
+    expect(container.textContent).not.toMatch(/61% of|61 of 100 rose/);
     expect(screen.getByText('Past results are not shown beside example scores.')).toBeTruthy();
   });
 
   it('marks a sample row on the radar when it is opened', () => {
     const { container } = render(<RadarList signals={[{ ...signal, sample: true }, { ...signal, symbol: 'AMD' }]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
-    fireEvent.click(screen.getByRole('button', { name: 'Why NVDA scored 88' }));
-    const nvda = container.querySelector('li')!;
-    expect(nvda.querySelector('[data-label="example"]')).toBeTruthy();
+    fireEvent.click(rowOf('NVDA'));
+    expect(container.querySelector('[data-label="example"]')).toBeTruthy();
   });
 
   it('on Solo says the change is since the previous trading day, since Solo reads daily prices and keeps no scan', () => {
     render(<WhyItScored signal={{ ...signal, scoreDelta: 37 }} record={null} solo />);
     expect(screen.getByText('Strong · up 37 since the previous trading day')).toBeTruthy();
+    expect(screen.queryByText('The scan before')).toBeNull();
     expect(screen.queryByText(/since the last scan/)).toBeNull();
   });
 
@@ -206,11 +255,12 @@ describe('guards on the opened name (#1107)', () => {
     render(<WhyItScored signal={{ ...signal, sample: true }} record={null} example />);
     expect(screen.getByText('Strong')).toBeTruthy();
     expect(screen.queryByText(/up 6/)).toBeNull();
+    expect(screen.queryByText('The scan before')).toBeNull();
   });
 
   it('says Solo keeps no results, and reads nothing', () => {
     render(<RadarList signals={[signal]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo readAt="2026-12-13T22:05:00Z" readToday />);
-    fireEvent.click(screen.getByRole('button', { name: 'Why NVDA scored 88' }));
+    fireEvent.click(rowOf('NVDA'));
     expect(screen.getByText('Solo keeps no results.')).toBeTruthy();
     expect(calls).toEqual([]);
   });
@@ -231,12 +281,12 @@ describe('guards on the opened name (#1107)', () => {
       return new Response(JSON.stringify({ ok: true, provenance: 'measured', groups: [group(100, 61)], window: { from: '2026-01-02', to: '2026-12-10' } }));
     });
     render(<RadarList signals={[signal]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
-    fireEvent.click(screen.getByRole('button', { name: 'Why NVDA scored 88' }));
+    fireEvent.click(rowOf('NVDA'));
     const again = await screen.findByRole('button', { name: 'Try again' });
     expect(screen.getByText('Lyra could not read the track record.')).toBeTruthy();
     fail = false;
     fireEvent.click(again);
-    await screen.findByText('61% of 100 strong setups rose more than 0.3% within 20 trading days.');
+    await screen.findByText('61 of 100 rose');
     expect(calls).toEqual(['/api/track-record', '/api/track-record']);
   });
 });
