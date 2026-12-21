@@ -149,7 +149,8 @@ describe('a name opened on the radar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Today's scan"));
     expect(within(screen.getByRole('group', { name: 'Which names' })).getByRole('button', { name: 'Strong' }).getAttribute('aria-pressed')).toBe('true');
-    expect(document.activeElement).toBe(rowOf('NVDA'));
+    // Focus goes back to the row once the list is drawn again.
+    await waitFor(() => expect(document.activeElement).toBe(rowOf('NVDA')));
 
     fireEvent.click(rowOf('AMD'));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('AMD');
