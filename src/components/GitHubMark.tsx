@@ -3,9 +3,9 @@ import type { LucideIcon } from 'lucide-react';
 
 /**
  * GitHub's own mark (the 16px one from its Octicons set), inline so it needs no network. It takes the
- * place of a Lucide icon anywhere the kit asks for one (`icon={GitHubMark}`). Always the colour of the
- * words around it, never tinted: `IconTile` gives it a plain tile of its own. Decoration unless it is
- * given a label, because the words beside it say GitHub.
+ * place of a Lucide icon anywhere the kit asks for one (`icon={GitHubMark}`). It takes the colour of the
+ * words around it and is never tinted, so keep it out of a coloured link or chip; `IconTile` gives it a
+ * plain tile of its own. Decoration unless it is given a label, because the words beside it say GitHub.
  */
 export const GitHubMark: LucideIcon = forwardRef(function GitHubMark({ size = 20, className, 'aria-label': label }, ref) {
   return (

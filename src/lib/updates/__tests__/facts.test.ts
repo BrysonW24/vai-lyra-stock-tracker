@@ -52,6 +52,12 @@ describe('assembleFacts', () => {
     expect(shuffled.ok && shuffled.facts.hash).toBe(result.facts.hash);
   });
 
+  it('names the prices read before the volume settled: an old cached answer standing in for a fresh one', () => {
+    const readAt = (name: string) => (name === 'T1' ? '2026-11-05T22:00:00.000Z' : '2026-11-06T09:00:00.000Z');
+    const computed = names(3).map((name) => ({ name, live: { ...live(name.symbol), readAt: readAt(name.symbol) } }));
+    expect(assembleFacts(computed, '2026-11-06T09:05:00.000Z')).toMatchObject({ ok: true, early: ['T1'] });
+  });
+
   it('refuses a session too few names are on', () => {
     const computed = names(10).map((name, i) => ({ name, live: i < 5 ? live(name.symbol) : null }));
     expect(assembleFacts(computed, '2026-11-06T09:05:00.000Z')).toEqual({ ok: false, reason: 'thin', covered: 5, listed: 10 });
