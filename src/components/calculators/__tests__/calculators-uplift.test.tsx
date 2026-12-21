@@ -40,7 +40,9 @@ describe('Calculators uplift', () => {
     for (const row of rows) {
       expect(row.className).toContain('min-h-[52px]');
       // A tile before the name and the arrow after it, both decoration.
-      expect(row.querySelectorAll('svg[aria-hidden="true"]').length).toBe(2);
+      const icons = [...row.querySelectorAll('svg')];
+      expect(icons.length).toBe(2);
+      for (const icon of icons) expect(icon.closest('[aria-hidden="true"]')).toBeTruthy();
     }
     expect(document.querySelectorAll('input').length).toBe(0);
     expect(screen.getByText(/Estimates from what you type\./)).toBeTruthy();
