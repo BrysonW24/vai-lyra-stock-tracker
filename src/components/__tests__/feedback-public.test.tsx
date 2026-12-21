@@ -67,6 +67,17 @@ describe('before it is posted', () => {
     expect(posts).toHaveLength(0);
   });
 
+  it('says when the box is full, because a longer paste is cut', async () => {
+    render(sheet(true));
+    await screen.findByRole('button', { name: 'Post it on GitHub' });
+    const note = () => document.getElementById(box().getAttribute('aria-describedby') ?? '')?.textContent ?? null;
+    type('a'.repeat(3999));
+    expect(note()).toBeNull();
+    type('a'.repeat(4000));
+    expect(note()).toBe('The box is full at 4,000 characters, and anything past that is left out.');
+    expect(box().maxLength).toBe(4000);
+  });
+
   it('shows the post first even when Send is pressed before Lyra knows where feedback goes', async () => {
     let answer: (value: object) => void = () => {};
     vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => {

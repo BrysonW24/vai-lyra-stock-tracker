@@ -210,6 +210,8 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
             placeholder={ASK[type].placeholder}
             value={message}
             onChange={(next) => edit(() => setMessage(next))}
+            // The browser cuts a longer paste without a word, so the box says it is full.
+            hint={message.length >= MOST_CHARACTERS ? `The box is full at ${MOST_CHARACTERS.toLocaleString('en-AU')} characters, and anything past that is left out.` : undefined}
             input={{ maxLength: MOST_CHARACTERS, readOnly: busy }}
           />
           {/* With issues on and no private channel, an address typed here would reach nobody. */}
