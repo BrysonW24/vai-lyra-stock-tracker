@@ -6,6 +6,7 @@ import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
+import type { DailyPriceSeries } from '@/lib/live-signals';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE, readAsxFundamentals } from '@/lib/market/eodhd-asx';
@@ -29,8 +30,10 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const { view } = await searchParams;
   // The full setup (chart with every study on) now lives on More about; an old link lands there, open.
   if (view === 'setup') redirect(`/tickers/${encodeURIComponent(decodeURIComponent(symbol))}/more?view=setup`);
+  // The engine's own year of daily closes for this name, from the same read that scores it: the price card's chart.
+  const history: { series?: DailyPriceSeries } = {};
   const [data, intel] = await Promise.all([
-    getDashboardData({ symbol: symbol.toUpperCase(), receive: () => {} }),
+    getDashboardData({ symbol: symbol.toUpperCase(), receive: (series) => { history.series = series; } }),
     getIntelligenceLive().catch(() => null),
   ]);
   const signal = data.signals.find((candidate) => candidate.symbol.toLowerCase() === symbol.toLowerCase());
@@ -75,6 +78,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
         <TickerDetail
           signal={signal}
           watching={Boolean(watch)}
+          series={history.series}
+          accountLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
           book={
             <YourBookOnName
               symbol={signal.symbol}
@@ -89,8 +94,6 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             pageMode: data.mode,
           }}
         />
-        {/* How much the scan covered: a footnote under the page, never a line above the name. */}
-        <ScanCoverageLine data={data} />
       </div>
     </AppShell>
   );

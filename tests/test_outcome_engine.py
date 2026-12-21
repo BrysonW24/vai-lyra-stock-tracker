@@ -368,7 +368,7 @@ def test_aggregate_outcomes_mixed_groups(base_time):
     watchlist = distributions["momentum_recovery_v1|watchlist_setup"]
     assert watchlist.sample_size == 2
     assert watchlist.return_1d_median == pytest.approx(-0.15, abs=0.1)  # median(-0.5, 0.2)
-    assert watchlist.return_1d_win_rate == pytest.approx(50.0, abs=1)  # 1 positive, 1 negative
+    assert watchlist.return_1d_win_rate == pytest.approx(0.0, abs=1)  # -0.5 and +0.2: the 0.2% gain is under the 0.3% floor
 
 
 def test_aggregate_outcomes_win_rate_calculation(base_time):
@@ -436,8 +436,8 @@ def test_aggregate_outcomes_win_rate_calculation(base_time):
     dist = distributions["momentum_recovery_v1|strong_setup"]
 
     assert dist.sample_size == 4
-    # 1d: 2.0, -1.5, 0.0, 1.2 -> wins: 3 out of 4 (0.0 counts as non-negative) = 75%
-    assert dist.return_1d_win_rate == pytest.approx(75.0, abs=1)
+    # 1d: 2.0, -1.5, 0.0, 1.2 -> wins: 2 out of 4 (0.0 is a break-even, not a win) = 50%
+    assert dist.return_1d_win_rate == pytest.approx(50.0, abs=1)
     # 5d: all positive -> wins: 4 out of 4 = 100%
     assert dist.return_5d_win_rate == 100.0
 
@@ -508,3 +508,22 @@ def test_a_young_setup_has_no_20_or_60_day_return(base_time):
     assert result.return_5d is None
     assert result.return_20d is None
     assert result.return_60d is None
+
+
+def test_a_point_one_percent_return_is_not_a_win(base_time):
+    """The 0.3% rule the track record page uses: +0.1% is under round-trip friction, so it is not a win; +0.4% is."""
+    def outcome(symbol, ret):
+        return OutcomeResult(
+            symbol=symbol, signal_candle_time=base_time, signal_type="momentum_recovery_v1",
+            signal_status="strong_setup", signal_score=80.0,
+            return_1d=ret, return_5d=ret, return_20d=ret, return_60d=ret,
+            max_upside_pct=1.0, max_drawdown_pct=0.0,
+            sample_horizon_bars={"1d": 7, "5d": 35, "20d": 140, "60d": 420},
+        )
+
+    dist = aggregate_outcomes([outcome("A", 0.1)])["momentum_recovery_v1|strong_setup"]
+    assert dist.return_1d_win_rate == 0.0
+    assert dist.return_60d_win_rate == 0.0
+    # Exactly 0.3% is not above the floor either (the page counts only returns above it); 0.4% is.
+    assert aggregate_outcomes([outcome("B", 0.3)])["momentum_recovery_v1|strong_setup"].return_5d_win_rate == 0.0
+    assert aggregate_outcomes([outcome("C", 0.4)])["momentum_recovery_v1|strong_setup"].return_5d_win_rate == 100.0

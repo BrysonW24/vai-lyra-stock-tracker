@@ -3,10 +3,13 @@ export const HOW_IT_WORKS_PAGE = '/account/how-it-works';
 
 export const HOW_IT_WORKS_ANCHOR = {
   pipeline: 'pipeline',
+  /** The Track Record's rules: what counts as a win, the days counted and the date it starts from. */
+  trackRecord: 'track-record',
   score: 'score',
   watchlistPortfolio: 'watchlist-portfolio',
+  plan: 'plan',
   sent: 'what-gets-sent',
 } as const;
 
-/** A link to one section of How it works: how often scores update, how the score is built, your lists, or what gets sent. */
+/** A link to one section of How it works: how often scores update, how the score is built, your lists, planning a trade, or what gets sent. */
 export const howItWorks = (section: keyof typeof HOW_IT_WORKS_ANCHOR) => `${HOW_IT_WORKS_PAGE}#${HOW_IT_WORKS_ANCHOR[section]}`;

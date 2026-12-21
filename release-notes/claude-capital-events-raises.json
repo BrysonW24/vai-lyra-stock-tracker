@@ -1,7 +1,8 @@
 {
-  "title": "Funding rounds read as raises, and each DOE loan is listed once",
+  "title": "Money a company raised reads as raised, and each government loan is listed once",
   "highlights": [
-    "Figure AI, Rubrik, PsiQuantum and Quantinuum rounds now read \"raised\" beside the amount instead of as if the company invested it, and the Lithium Americas and Novonix government loans are each listed once, under the borrower's name."
+    "The Figure AI, PsiQuantum and Quantinuum rounds and Rubrik's listing now read \"raised\" beside the amount, not as if the company invested it.",
+    "The Lithium Americas and Novonix government loans are each listed once, under the borrower's name."
   ],
   "bump": "patch"
 }

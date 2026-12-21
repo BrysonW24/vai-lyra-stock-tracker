@@ -28,6 +28,7 @@ const TITLES = [
   "What AI may do",
   "Your goal",
   "Your watchlist and portfolio",
+  "Plan a trade",
   "Small company research",
 ];
 

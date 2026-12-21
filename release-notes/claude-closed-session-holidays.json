@@ -1,0 +1,7 @@
+{
+  "title": "Updates no longer says a newer US session may have closed after a market holiday",
+  "highlights": [
+    "After Christmas, New Year and other US market holidays, the Updates page no longer says a newer US session may have closed, because the latest closed session now skips the days the US market is shut."
+  ],
+  "bump": "patch"
+}

@@ -6,14 +6,18 @@ import { memoryLine, readMemory, writeMemory, type Memory } from '@/lib/knows/me
 const button = 'inline-flex min-h-11 items-center justify-center rounded-cell border px-3 text-sm font-semibold disabled:opacity-40';
 
 /** Facts the reader told Lyra, each of which can be forgotten. */
-export function MemoryPanel({ signedIn, solo }: { signedIn: boolean; solo: boolean }) {
+export function MemoryPanel({ signedIn, solo, bare = false, onLoaded }: { signedIn: boolean; solo: boolean; /** Inside a sheet that already carries the title. */ bare?: boolean; onLoaded?: (memory: Memory) => void }) {
   const [memory, setMemory] = useState<Memory | null>(null);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [asking, setAsking] = useState(false);
 
-  const load = useCallback(async () => setMemory(await readMemory()), []);
+  const load = useCallback(async () => {
+    const next = await readMemory();
+    setMemory(next);
+    onLoaded?.(next);
+  }, [onLoaded]);
 
   useEffect(() => {
     if (signedIn) void load();
@@ -30,10 +34,12 @@ export function MemoryPanel({ signedIn, solo }: { signedIn: boolean; solo: boole
   };
 
   return (
-    <section className="terminal-panel space-y-2 rounded-panel px-4 pb-3 pt-3" aria-labelledby="knows-memory">
-      <h2 id="knows-memory" className="text-body font-[650] text-ink">
-        Facts you told Lyra
-      </h2>
+    <section className={bare ? 'space-y-2' : 'terminal-panel space-y-2 rounded-panel px-4 pb-3 pt-3'} aria-labelledby={bare ? undefined : 'knows-memory'} aria-label={bare ? 'Facts you told Lyra' : undefined}>
+      {bare ? null : (
+        <h2 id="knows-memory" className="text-body font-[650] text-ink">
+          Facts you told Lyra
+        </h2>
+      )}
 
       {!signedIn ? (
         <p className="text-sm text-ink-2">{solo ? 'Memory needs an account. Solo keeps no facts about you.' : 'Sign in to see the facts you told Lyra.'}</p>

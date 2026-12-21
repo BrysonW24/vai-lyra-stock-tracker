@@ -6,7 +6,7 @@ import { Bell, Clock, Eye, History, Mail, ShieldCheck, SlidersHorizontal, Sparkl
 import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { WhoCard } from '@/components/ScreenKitCards';
 import { PageHeader } from '@/components/ScreenKitForms';
-import { loadProfile } from '@/lib/account';
+import { loadAi, loadProfile } from '@/lib/account';
 import { loadDeviceProfile } from '@/lib/preferences/device';
 import type { Schedule } from '@/lib/preferences/schedule';
 import { getStoredTheme } from '@/lib/theme';
@@ -41,9 +41,13 @@ function Card({ label, group, rows }: { label: string; group: 'desk' | 'discover
 
 /**
  * The one list behind the account button. Each row opens one short screen. A row carries a value only
- * when this device already knows it: the hub asks the server for nothing but the session. So AI,
- * Notifications and Messages show no value here; their own screens read them.
+ * when this device already knows it. The list asks for the session and, signed in, /api/account for the
+ * currency, and nothing else: Notifications and Messages show no value here (their own screens read them),
+ * and AI shows one only for a key of the reader's own that this device holds.
  */
+/** The provider as the AI row names it, beside "your key". */
+const PROVIDER_WORD: Record<string, string> = { openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google', openrouter: 'OpenRouter', xai: 'xAI' };
+
 /** What the Profile row says for an account's currency, as the Profile page says it. */
 const CURRENCY_WORD = { reading: 'Reading...', none: 'Not set', unreadable: 'Could not be read' } as const;
 
@@ -55,6 +59,7 @@ export function AccountHub() {
   // on the server, and the list makes no request for them.
   const [theme, setTheme] = useState('');
   const [times, setTimes] = useState('');
+  const [aiKey, setAiKey] = useState('');
   // 'unknown' until the read lands, so nobody is told "Not signed in" before it is known.
   const [session, setSession] = useState<'unknown' | 'in' | 'out'>('unknown');
 
@@ -64,6 +69,8 @@ export function AccountHub() {
       // An account's currency is the one saved on the server (read below); this device's copy is only a default there.
       setProfile((now) => ({ name: saved.displayName, avatar: saved.avatarEmoji || '🦎', currency: isSupabaseConfigured() ? now.currency : saved.baseCurrency }));
       setTheme(getStoredTheme() === 'dark' ? 'Dark' : 'Light');
+      const ai = loadAi();
+      setAiKey(ai.mode === 'byo' && ai.apiKey.trim() ? `${PROVIDER_WORD[ai.provider] ?? ai.provider}, your key` : '');
       if (!isSupabaseConfigured()) setTimes(messageTimes(loadDeviceProfile().schedule));
     };
     read();
@@ -123,8 +130,8 @@ export function AccountHub() {
         group="desk"
         rows={[
           { name: 'Profile', href: '/account/profile', icon: User, value: profile.currency },
-          { name: 'AI', href: '/account/ai', icon: Sparkles },
-          { name: soloMode ? 'Notification limits' : 'Notifications', href: '/account/notifications', icon: Bell },
+          { name: 'AI', href: '/account/ai', icon: Sparkles, value: aiKey },
+          { name: 'Notifications', href: '/account/notifications', icon: Bell, value: soloMode ? 'Off' : undefined },
           { name: 'Message times', href: '/account/schedule', icon: Clock, value: times },
         ]}
       />
