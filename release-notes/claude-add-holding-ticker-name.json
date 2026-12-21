@@ -1,0 +1,7 @@
+{
+  "title": "Add holding: the ticker box shows the company",
+  "highlights": [
+    "Once you pick a name or leave the box, it reads \"MSFT · Microsoft\", as drawn.",
+    "While you type, the box holds the ticker alone, and only the ticker is saved."
+  ]
+}
