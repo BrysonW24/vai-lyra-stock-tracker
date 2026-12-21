@@ -38,6 +38,7 @@ const CONTRACTS: NewContractList = {
 const THEMES: ThemeRanks = {
   status: 'ok',
   asOf: '2026-12-21',
+  usAsOf: '2026-12-18',
   themes: [
     { theme: 'robotics', label: 'Robotics', rankNow: 1, rankWeekAgo: 8, newInTopFive: true, avg5d: 5.2, count: 5, down5d: 3 },
     { theme: 'chips', label: 'Semiconductors', rankNow: 2, rankWeekAgo: 1, newInTopFive: false, avg5d: 3.9, count: 6, down5d: 1 },
@@ -76,8 +77,8 @@ describe('the live figures behind the reads', () => {
     ]);
     // The day the themes run to is the read's to say, from the US shares on its own board.
     expect(pulse.themesTo).toBeUndefined();
-    // How old the ranks are goes with them.
-    expect(pulse.themesAsOf).toBe('2026-12-21');
+    // How old the ranks' US figures are goes with them: the newest US close, not the newest close anywhere.
+    expect(pulse.themesAsOf).toBe('2026-12-18');
   });
 
   it('passes the read’s own clock and time limit to the company moves', async () => {
@@ -112,7 +113,7 @@ describe('the live figures behind the reads', () => {
     expect(bare).toMatchObject({ govContracts: null, themeRanks: null, themesAsOf: null });
     expect(bare.smallCaps).toHaveLength(2);
     // Read, and nothing in it: no empty section.
-    const empty = await livePulse(null, {}, readers({ movers: async () => ({ small: { ...SMALL, movers: [] }, large: LARGE }), themes: async () => ({ status: 'ok', asOf: '2026-12-21', themes: [] }) }))(MS);
+    const empty = await livePulse(null, {}, readers({ movers: async () => ({ small: { ...SMALL, movers: [] }, large: LARGE }), themes: async () => ({ status: 'ok', asOf: '2026-12-21', usAsOf: '2026-12-18', themes: [] }) }))(MS);
     expect(empty).toMatchObject({ smallCaps: null, themeRanks: null });
   });
 
@@ -160,32 +161,42 @@ describe('the live figures behind the reads', () => {
   });
 });
 
-describe('theme ranks older than the board', () => {
-  // The board's US shares run to Fri 18 Dec. The recorded closes the ranks come from can stop while the board goes on.
-  const sources = (asOf: string, world: LiveSources['world'] = async () => board('2026-12-18')): LiveSources => ({
+describe('theme ranks whose US figures are older than the board', () => {
+  // The recorded closes the ranks come from can run behind the board, for half an hour after the bell or for good.
+  const sources = (usAsOf: string | null, world: LiveSources['world'] = async () => board('2026-12-18')): LiveSources => ({
     client: null,
     world,
     headlines: async () => [],
     filings: async () => [],
-    pulse: livePulse(null, {}, readers({ themes: async () => ({ ...THEMES, asOf }) })),
+    pulse: livePulse(null, {}, readers({ themes: async () => ({ ...THEMES, usAsOf }) })),
   });
-  const themesLine = async (asOf: string) => {
-    const inputs = await marketInputs(sources(asOf), MS);
-    const words = visibleText(read(MS, { ...inputs, scans: [], previous: new Set() })!.html);
+  const themesLine = async (io: LiveSources, ms = MS) => {
+    const inputs = await marketInputs(io, ms);
+    const words = visibleText(read(ms, { ...inputs, scans: [], previous: new Set() })!.html);
     return { ranks: inputs.themeRanks, line: words.split('\n').find((l) => l.includes('over five sessions')) ?? '' };
   };
 
-  it('are left out, and the board’s own averages stand', async () => {
-    const stale = await themesLine('2026-12-11');
+  it('are left out at the New York close itself, before the US close is recorded', async () => {
+    // 8:00am Sydney on Tue 22 Dec is 21:00 UTC on Monday, the bell. The board's US shares run to Monday.
+    // Australia and Asia are already recorded for Monday, so the newest close anywhere is Monday too,
+    // while the ranks' US names still run to Friday.
+    const atTheBell = await themesLine(sources('2026-12-18', async () => board('2026-12-21')), eightAm('2026-12-22'));
+    expect(THEMES.status === 'ok' && THEMES.asOf).toBe('2026-12-21');
+    expect(atTheBell.ranks).toBeNull();
+    // Still a themes line, from the board, with no place a week ago: nothing from Friday is printed as Monday's.
+    expect(atTheBell.line).toContain('Robotics +5.2%');
+    expect(atTheBell.line).not.toContain('a week ago');
+  });
+
+  it('are left out when the recording has stopped', async () => {
+    const stale = await themesLine(sources('2026-12-11'));
     expect(stale.ranks).toBeNull();
-    // Still a themes line, from the board, with no place a week ago: nothing a week old is printed under Friday's date.
-    expect(stale.line).toContain('Robotics +5.2%');
     expect(stale.line).not.toContain('a week ago');
   });
 
-  it('are kept when they run to the board’s day or past it', async () => {
-    for (const asOf of ['2026-12-18', '2026-12-21']) {
-      const fresh = await themesLine(asOf);
+  it('are kept when their US figures run to the board’s day or past it', async () => {
+    for (const usAsOf of ['2026-12-18', '2026-12-21']) {
+      const fresh = await themesLine(sources(usAsOf));
       expect(fresh.ranks).toHaveLength(2);
       expect(fresh.line).toContain('was 8th a week ago');
     }
@@ -196,5 +207,10 @@ describe('theme ranks older than the board', () => {
     // 8:00am Sydney on Mon 21 Dec: Friday's close is three days old, the Friday before is ten.
     expect((await marketInputs(sources('2026-12-18', unread), MS)).themeRanks).toHaveLength(2);
     expect((await marketInputs(sources('2026-12-11', unread), MS)).themeRanks).toBeNull();
+  });
+
+  it('are not sent at all when no US close is recorded', async () => {
+    const pulse = await livePulse(null, {}, readers({ themes: async () => ({ ...THEMES, usAsOf: null }) }))(MS);
+    expect(pulse).toMatchObject({ themeRanks: null, themesAsOf: null });
   });
 });

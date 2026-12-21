@@ -84,8 +84,9 @@ export function themeRanks(ranks: ThemeRanks): ThemeRank[] | null {
  *
  * The day the themes run to is left to the read, which takes it from the US shares on its own board
  * (pulse-inputs.ts usSession): the ranks' own date is the newest close in any market, which can be a
- * day ahead of the US figures. That date is handed over as `themesAsOf`, so the read can leave out
- * ranks older than its board (read-sources.ts freshRanks).
+ * day ahead of the US figures. So the newest US close among them is what is handed over as
+ * `themesAsOf`, and the read leaves out ranks whose US figures are older than its board
+ * (read-sources.ts freshRanks).
  */
 export function livePulse(client: SupabaseLike | null, options: { deadlineMs?: number } = {}, readers: PulseReaders = READERS): (ms: number) => Promise<PulseInputs> {
   const db: Db = client ?? NO_DB;
@@ -95,12 +96,14 @@ export function livePulse(client: SupabaseLike | null, options: { deadlineMs?: n
       readers.contracts(db, new Date(ms)).catch(() => null),
       readers.themes(ms).catch(() => null),
     ]);
+    const usClose = themes?.status === 'ok' ? themes.usAsOf : null;
     return {
       smallCaps: movers ? capMoves(movers.small) : null,
       largeCaps: movers ? capMoves(movers.large) : null,
       govContracts: contracts ? govContracts(contracts) : null,
-      themeRanks: themes ? themeRanks(themes) : null,
-      themesAsOf: themes?.status === 'ok' ? themes.asOf : null,
+      // Ranks with no recorded US close have no day the read could check them against: they are not sent.
+      themeRanks: themes && usClose ? themeRanks(themes) : null,
+      themesAsOf: usClose,
     };
   };
 }

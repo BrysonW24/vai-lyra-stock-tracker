@@ -70,7 +70,7 @@ export interface PulseInputs {
   themeRanks?: ThemeRank[] | null;
   /** The last US session those ranks were worked from, YYYY-MM-DD. Other markets can be a day ahead of it. */
   themesTo?: string | null;
-  /** The newest recorded close the ranks were worked from, in any market, YYYY-MM-DD. Says how old they are, not which day to print. */
+  /** The newest recorded US close the ranks were worked from, YYYY-MM-DD. Says how old their US figures are, not which day to print. */
   themesAsOf?: string | null;
 }
 

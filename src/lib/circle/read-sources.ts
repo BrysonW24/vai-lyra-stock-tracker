@@ -117,9 +117,11 @@ export async function ownNames(client: SupabaseLike | null, user: string): Promi
 const RANKS_KEPT_MS = 5 * 86_400_000;
 
 /**
- * Theme ranks are worked from recorded closes, and the recording can stop while the board goes on.
- * The reads date the themes by the US shares on the board, so ranks from an older close than those are
- * left out and the board's own averages stand. With no board, ranks older than five days are left out.
+ * Theme ranks are worked from recorded closes. The US close is recorded about half an hour after the
+ * bell, later than the markets that shut earlier in the day, and the recording can stop altogether
+ * while the board goes on. The reads date the themes by the US shares on the board, so ranks whose US
+ * figures run to an older close than those are left out and the board's own averages stand. With no
+ * board, ranks older than five days are left out.
  */
 export function freshRanks(pulse: PulseInputs, world: WorldSnapshot | null, ms: number): PulseInputs {
   const asOf = pulse.themesAsOf;
