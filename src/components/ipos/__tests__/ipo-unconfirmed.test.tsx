@@ -8,7 +8,6 @@ import { getIpos, type IpoCompany } from '@/lib/ipos';
 
 vi.mock('@/components/SourceFavicon', () => ({ SourceFavicon: () => null }));
 vi.mock('@/components/RotatingFaces', () => ({ RotatingFaces: ({ faces }: { faces: ReactNode[] }) => <div>{faces}</div> }));
-vi.mock('@/components/ipos/IpoDrawer', () => ({ IpoDrawer: () => null }));
 
 afterEach(cleanup);
 

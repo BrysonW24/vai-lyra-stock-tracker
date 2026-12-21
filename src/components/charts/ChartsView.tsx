@@ -1,7 +1,7 @@
 'use client';
 
 import { DataLabel } from '@/components/phone/DataLabel';
-import { Action, Notice } from '@/components/ScreenKit';
+import { Action, GroupLabel, HeadlineFigure, kitLabelClass, ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import type { DashboardData, SignalRow } from '@/types/scanner';
@@ -26,6 +26,8 @@ import {
 } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
+import { howItWorks } from '@/lib/how-it-works-links';
+import { lastCloseWords, sharedCloseDay } from '@/lib/price-as-of';
 import { bookOf } from '@/lib/portfolio-totals';
 import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
 import type { EconomyIndicator } from '@/lib/economy/types';
@@ -135,7 +137,7 @@ export function ChartsView({ data, economy }: { data: DashboardData; economy?: E
 
   // TRUE book return from cost basis, one currency, priced holdings only (see bookTotals).
   const book = bookOf(activeData);
-  const pnlTone = book.holdings.some((h) => h.splitCheck) || !Number.isFinite(book.pnl) ? 'text-ink-3' : book.pnl >= 0 ? 'text-positive' : 'text-negative';
+  const pnlTone = book.holdings.some((h) => h.splitCheck) || !Number.isFinite(book.pnl) || book.pnl === 0 ? 'flat' : book.pnl > 0 ? 'up' : 'down';
 
   // Shares of the whole total: every holding in it, in the book's currency, so a book in two currencies
   // never reads "NVDA 100%" with a second holding beside it (audit V5-055).
@@ -158,93 +160,83 @@ export function ChartsView({ data, economy }: { data: DashboardData; economy?: E
     ? localWatchlist.length
     : activeData.watchlist.length;
 
-  // No holdings: one honest card in place of two empty panels and a blank stretch below them.
+  // No holdings: one notice in place of two empty panels and a blank stretch below them.
   const noBook = activeData.portfolio.length === 0;
   const emptyBook = (
-    <section className="terminal-panel space-y-2 rounded-panel p-4" data-testid="charts-empty-book">
-      <h2 className="text-sm font-semibold text-ink-title">Your portfolio charts will appear here</h2>
-      <p className="text-sm text-ink-2">
-        Once you add a holding, this tab shows how your money is split across companies and sectors, and the score factors behind each name.
-      </p>
-      <Link href="/holdings" className="inline-flex min-h-11 items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-semibold text-accent">
-        Add your first holding
-      </Link>
-    </section>
+    <div className="space-y-[12px]" data-testid="charts-empty-book">
+      <Notice
+        headline="Your portfolio charts will appear here."
+        lines={['Add a holding to see how your money is split across companies and sectors.', 'Each name also shows what its score is made of.']}
+      />
+      <Action quiet wide href="/holdings">Add your first holding</Action>
+    </div>
   );
+  // One close behind every price is named, as Portfolio's source line names it.
+  const closeDay = sharedCloseDay(activeData.portfolio.filter((h) => Number.isFinite(h.currentPrice)).map((h) => ({ stamp: h.priceAsOf, symbol: h.symbol, sessionDate: h.priceSessionDate, priceDay: h.priceBarDay, priceFinal: h.priceFinal })));
 
-  const portfolio = noBook && watchSignals.length === 0 ? emptyBook : (
-    <div className="space-y-3">
+  const portfolio = (
+    <div className="space-y-[12px]">
       {noBook && emptyBook}
-      {!noBook && <section className="terminal-panel space-y-3 rounded-panel p-3">
-        {data.mode === 'demo' && <DataLabel kind="example" phrase="A made-up book, to show what these charts draw" />}
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Your picture</p>
-          <p className="font-mono text-xs text-ink-3">
-            Book <span className="text-ink">{formatCurrency(book.value, book.currency)}</span> ·{' '}
-            <span className={pnlTone}>{Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : book.noGain}</span> · {activeData.portfolio.length} holdings · {watchedCount} watched
-            {book.note && <span className="block text-accent">{book.note}</span>}
-            {book.gainNote && <span className="block text-accent">{book.gainNote}</span>}
-          </p>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Composition</p>
-            <PortfolioDonut slices={donutSlices} />
-          </div>
-          <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Sector exposure</p>
-            {sectors.length > 0 ? (
-              <div className="space-y-1.5">
-                {sectors.map((s) => (
-                  <div key={s.label}>
-                    <div className="flex justify-between font-mono text-xs">
-                      <span className="truncate text-ink-2">{s.label}</span>
-                      <span className="text-ink-3">{Math.round((s.value / sectorTotal) * 100)}%</span>
-                    </div>
-                    <div className="mt-0.5 h-1.5 overflow-hidden rounded-sm bg-line">
-                      <div className="h-full rounded-sm bg-gradient-to-r from-blue-deep to-positive" style={{ width: `${(s.value / sectorTotal) * 100}%` }} />
-                    </div>
-                  </div>
-                ))}
+      {!noBook && (
+        <>
+          <section className="terminal-panel space-y-[16px] rounded-panel p-[16px]" aria-label="Your book">
+            {data.mode === 'demo' && <DataLabel kind="example" phrase="A made-up book, to show what these charts draw" />}
+            <HeadlineFigure
+              label="Your book"
+              value={formatCurrency(book.value, book.currency)}
+              lines={[Number.isFinite(book.pnl) ? { figure: `${formatCurrency(book.pnl, book.currency)} (${formatSignedPercent(book.pnlPct)})`, tone: pnlTone, words: 'since you bought' } : { figure: book.noGain }]}
+              note={`${activeData.portfolio.length} ${activeData.portfolio.length === 1 ? 'holding' : 'holdings'} · ${watchedCount} watched`}
+            />
+            {(book.note || book.gainNote) && (
+              <div className="space-y-1 text-xs text-accent">
+                {book.note && <p>{book.note}</p>}
+                {book.gainNote && <p>{book.gainNote}</p>}
               </div>
-            ) : (
-              <p className="text-xs text-ink-3">Add holdings to see your sector mix.</p>
             )}
-          </div>
-        </div>
-      </section>}
+            <div>
+              <span className={`mb-[8px] block ${kitLabelClass}`}>Composition</span>
+              <PortfolioDonut slices={donutSlices} />
+            </div>
+          </section>
 
-      {holdingSignals.length > 0 && (
-        <section className="terminal-panel rounded-panel p-3">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Holdings - score factors</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-            {holdingSignals.map((s) => (
+          {sectors.length > 0 && (
+            <>
+              <GroupLabel>By sector</GroupLabel>
+              <ListCard label="By sector">
+                {sectors.map((s) => (
+                  <PlainRow key={s.label} name={s.label} value={`${Math.round((s.value / sectorTotal) * 100)}%`} progress={s.value / sectorTotal} />
+                ))}
+              </ListCard>
+            </>
+          )}
+        </>
+      )}
+
+      {[{ title: 'Holdings: what makes up each score', signals: holdingSignals }, { title: 'Watchlist: what makes up each score', signals: watchSignals }].map(({ title, signals }) => signals.length > 0 && (
+        <section key={title} aria-label={title} className="space-y-[8px]">
+          <GroupLabel>{title}</GroupLabel>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            {signals.map((s) => (
               <FactorCard key={s.symbol} signal={s} solo={soloMode} />
             ))}
           </div>
         </section>
-      )}
+      ))}
 
-      {watchSignals.length > 0 && (
-        <section className="terminal-panel rounded-panel p-3">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Watchlist - score factors</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-            {watchSignals.map((s) => (
-              <FactorCard key={s.symbol} signal={s} solo={soloMode} />
-            ))}
-          </div>
-        </section>
-      )}
+      {/* The demo tour's book is marked as an example at its top. */}
+      {data.mode !== 'demo' && (noBook
+        ? watchSignals.length > 0 ? <SourceLine /> : <SourceLine words="Nothing is drawn here until it is real data" />
+        : <SourceLine words={closeDay ? `${lastCloseWords(closeDay)}. Gain is before tax.` : 'Gain is before tax.'} href={howItWorks('watchlistPortfolio')} />)}
     </div>
   );
 
   // A failed read shows one red notice and nothing stale, with a way to try again.
   if (data.unavailable && data.mode === 'supabase') {
     return (
-      <div className="space-y-3">
+      <div className="space-y-[12px]">
         <Notice kind="trouble" headline="This page did not load." lines={['Nothing is shown rather than something out of date.']} />
         <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>
+        <SourceLine />
       </div>
     );
   }

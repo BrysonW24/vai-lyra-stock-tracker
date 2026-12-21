@@ -48,6 +48,7 @@ class Facts:
     hash: str
     listed: int
     published: bool  # the app already holds a read for this session
+    refresh: bool = False  # ...and asks for it to be written again from these rows (final volume), once
 
 
 class AppError(RuntimeError):
@@ -91,6 +92,7 @@ def fetch_facts(base_url: str, *, session: str | None = None, get: Any = request
             hash=str(payload.get("hash") or ""),
             listed=int(payload.get("listed") or 0),
             published=bool(payload.get("published")),
+            refresh=session is None and bool(payload.get("refresh")),
         )
 
 

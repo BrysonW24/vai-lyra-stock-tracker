@@ -1,3 +1,6 @@
+import { figureName } from '@/components/economy/figure-words';
+import { economyPage } from '@/lib/ai/prompts/economy-facts';
+
 /**
  * Give the model only the active page's verified controls. A pathname never tells us which rows,
  * filters, account settings or draft inputs are on screen. Solo is resolved by the server.
@@ -54,7 +57,14 @@ export function pageGuide(path: string, solo: boolean): [label: string, facts: s
         solo ? 'Solo saves on this device. An unknown cost is left out along with fees.' : 'Only confirmed rows go to the account. The file itself stays on the device.',
         'Do not ask for a broker statement or infer a position from a draft.',
       ].join(' ')];
-    default:
-      return null;
+    default: {
+      const figure = economyPage(path);
+      if (!figure) return null;
+      return [`${figureName(figure)}, one figure of Australia's economy`, [
+        'One official figure from the Australian Bureau of Statistics (ABS) or the Reserve Bank of Australia (RBA), on its own page: the figure and its change, a chart and The parts, which also shows when the next figures come when an official date is held.',
+        'What this measures opens the definition and the release. What this means, on a figure that feeds a verdict, opens the answer, its related figures and their sources.',
+        'Read each figure at its own date. A missing figure is unknown. Never forecast the economy or RBA decisions.',
+      ].join(' ')];
+    }
   }
 }

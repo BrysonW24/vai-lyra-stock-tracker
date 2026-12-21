@@ -16,6 +16,19 @@ export function WatchlistHeading() {
 /** The add form says whether its More is open, so the line under the list can name the score bands. */
 export const WATCH_FORM_MORE_EVENT = 'lyra:watch-form-more';
 
+/** Whether the add form's More is open, as the form last said. */
+export function useWatchFormMore(): boolean {
+  const [formMore, setFormMore] = useState(false);
+  useEffect(() => {
+    // The list can appear after the form's More was opened (Solo reads its list first): start from the toggle.
+    setFormMore(document.querySelector('[aria-controls="watch-rule-more"]')?.getAttribute('aria-expanded') === 'true');
+    const read = (event: Event) => setFormMore(Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open));
+    window.addEventListener(WATCH_FORM_MORE_EVENT, read);
+    return () => window.removeEventListener(WATCH_FORM_MORE_EVENT, read);
+  }, []);
+  return formMore;
+}
+
 /** What the line under the list says, and which part of How it works explains it. */
 export function watchlistSource({ closeDay, formMore, soloMode }: { closeDay: string | null; formMore: boolean; soloMode: boolean }): { lines: readonly string[]; href: string } {
   if (formMore) return { lines: SCORE_BANDS_LINES, href: howItWorks('score') };
@@ -29,14 +42,7 @@ export function watchlistSource({ closeDay, formMore, soloMode }: { closeDay: st
  * How the score is built, how often it updates and where Solo keeps the list are on How it works.
  */
 export function WatchlistSource({ closeDay, soloMode }: { closeDay: string | null; soloMode: boolean }) {
-  const [formMore, setFormMore] = useState(false);
-  useEffect(() => {
-    // The list can appear after the form's More was opened (Solo reads its list first): start from the toggle.
-    setFormMore(document.querySelector('[aria-controls="watch-rule-more"]')?.getAttribute('aria-expanded') === 'true');
-    const read = (event: Event) => setFormMore(Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open));
-    window.addEventListener(WATCH_FORM_MORE_EVENT, read);
-    return () => window.removeEventListener(WATCH_FORM_MORE_EVENT, read);
-  }, []);
+  const formMore = useWatchFormMore();
   const { lines, href } = watchlistSource({ closeDay, formMore, soloMode });
   return (
     <div className="px-1" data-watchlist-source>

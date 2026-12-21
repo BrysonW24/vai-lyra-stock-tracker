@@ -101,7 +101,8 @@ describe('44px targets on a phone', () => {
 
   it('Economy: the tiles, the Chart Pack buttons and the source link, with figures or with none', () => {
     const full = render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
-    expect(full.container.querySelectorAll('button[aria-haspopup="dialog"]').length).toBeGreaterThanOrEqual(11);
+    // Each tile is a link to its figure's own page.
+    expect(full.container.querySelectorAll('a[href^="/economy/"][aria-label]').length).toBeGreaterThanOrEqual(11);
     expect(full.container.querySelectorAll('a[href]').length).toBeGreaterThanOrEqual(3);
     // The kit's How it works link reaches 44px by padding, with the same margin taken back, as on Comparison.
     expect(smallTargets(full.container)).toEqual(['How it works']);
