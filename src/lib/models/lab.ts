@@ -544,7 +544,8 @@ function buildRadarRun(config: LabConfig, data: RunData): RunResult {
     group: sectorBySymbol.get(s.symbol.toUpperCase()) || 'Uncategorised',
     strongest: topDrivers(s),
     primaryRisk: s.explanation.riskNotes[0] || 'No risk note flagged',
-    evidence: `${s.rsi.toFixed(0)} RSI · ${s.distanceFromLow.toFixed(1)}% off low · ${s.volumeRatio.toFixed(2)}x vol`,
+    // A name too new for a 60-bar low has no distance to give.
+    evidence: [`${s.rsi.toFixed(0)} RSI`, Number.isFinite(s.distanceFromLow) ? `${s.distanceFromLow.toFixed(1)}% off low` : null, `${s.volumeRatio.toFixed(2)}x vol`].filter(Boolean).join(' · '),
     radar: s,
   }));
 

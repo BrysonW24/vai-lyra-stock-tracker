@@ -30,6 +30,8 @@ vi.mock('@/lib/updates/store', async () => {
       return store.facts.get(session) ?? null;
     },
     loadRead: async (session: string) => store.reads.get(session) ?? null,
+    loadFinalFacts: async () => null,
+    loadRefreshed: async () => null,
     saveRead: async (read: PublishedRead) => {
       store.reads.set(read.session, read);
     },

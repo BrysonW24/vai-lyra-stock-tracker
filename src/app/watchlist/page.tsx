@@ -9,6 +9,7 @@ import { getDashboardData } from '@/lib/data';
 import { groupsBySymbol } from '@/lib/group-names';
 import { WatchlistAlerts } from '@/components/watchlist/BookAlerts';
 import { WatchlistHeading } from '@/components/watchlist/WatchlistIntro';
+import { scoredNames } from '@/lib/solo-not-scored';
 
 export const metadata = { title: 'Watchlist' };
 
@@ -36,7 +37,7 @@ export default async function WatchlistPage() {
 
         <WatchlistAlerts names={watchlist}>
           <section id="watch-rule" className="scroll-mt-20 rounded-panel border border-line bg-panel px-[12px] pb-[2px] pt-[12px]">
-            <AddWatchRuleForm />
+            <AddWatchRuleForm scored={soloMode ? scoredNames(data.signals) : undefined} />
           </section>
 
           <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} simple={simple} groups={groupsBySymbol(data.tickers ?? [])} />

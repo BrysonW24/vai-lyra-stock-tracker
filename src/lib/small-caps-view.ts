@@ -1,8 +1,9 @@
-import { LIFECYCLE_LABEL, buildLifecycleCandidates } from '@/lib/small-cap-lifecycle';
+import { BACKING_CHECKS } from '@/lib/backing-checks';
+import { LIFECYCLE_LABEL, REAL_BACKING_ONLY, buildLifecycleCandidates } from '@/lib/small-cap-lifecycle';
 import { fundStatusWords, quarterEnded, type FundFilingsStatus, type StoredFundMove } from '@/lib/world-radar';
 import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
 import { companyChainPosition, traceThemeChain } from '@/lib/value-chain';
-import { getNode, getTheme, getThemes, scoreThemeCompanies, type ScoredCompany, type SupplyChainNode } from '@/lib/world-radar';
+import { crowdingWord, getNode, getTheme, getThemes, scoreThemeCompanies, type ScoredCompany, type SupplyChainNode } from '@/lib/world-radar';
 import type { SignalRow } from '@/types/scanner';
 import { knownScores } from '@/lib/score-words';
 
@@ -30,6 +31,12 @@ export type SmallCapsView = { rows: SmallCapRow[]; themes: SmallCapTheme[] };
 /** One line of the opened name: a name, at most one muted line under it, and a value. */
 export type SmallCapLine = { name: string; second?: string; value?: string };
 
+/** An outside page behind the evidence: whose it is, its address and the day it was checked. */
+export type SmallCapSource = { name: string; href: string; checkedOn: string };
+
+/** One part of the research score: what it reads, in words, and how full its bar is. No share is a part not measured. */
+export type SmallCapPart = { name: string; reading: string; share: number | null };
+
 export type SmallCapDetail = {
   symbol: string;
   name: string;
@@ -37,9 +44,10 @@ export type SmallCapDetail = {
   sub: string;
   themeSlug: string;
   score: number;
-  parts: SmallCapLine[];
+  parts: SmallCapPart[];
   why: string;
   evidence: SmallCapLine[];
+  sources: SmallCapSource[];
 };
 
 const SIZES = new Set(['small', 'micro']);
@@ -83,7 +91,8 @@ function smallCompanies(momentum: Record<string, number>): ScoredCompany[] {
 
 export function buildSmallCapsView(signals: SignalRow[], fundMoves: StoredFundMove[] = []): SmallCapsView {
   const momentum = marketMomentum(signals);
-  const several = new Set(topConvergence(buildSignalIntelligence(momentum, undefined, fundMoves), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
+  // Several signals counts real signals only: an example award or backer is never one of the two.
+  const several = new Set(topConvergence(buildSignalIntelligence(momentum, undefined, fundMoves, REAL_BACKING_ONLY), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
   return {
     rows: smallCompanies(momentum).map((company) => ({
       symbol: company.symbol,
@@ -140,6 +149,12 @@ function stepWords(company: ScoredCompany): string {
 }
 
 /**
+ * One part with its figure in words: its own where the research holds some (the theme, the step), else High, Medium
+ * or Low by the cut points an opened theme uses. The bar carries the figure.
+ */
+const part = (name: string, score: number, words?: string): SmallCapPart => ({ name, reading: words ?? crowdingWord(score), share: score / 100 });
+
+/**
  * The opened name. `scanFailed` is a failed read of today's scan: the price momentum part then says
  * so, rather than "Not measured", which is for a name the scan does not cover.
  */
@@ -159,13 +174,24 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
   const score = company.score;
 
   const evidence: SmallCapLine[] = [];
+  const sources: SmallCapSource[] = [];
   if (life) {
-    evidence.push({ name: 'Disclosed backing', second: backingLine(life.backing, fundStatus) });
+    const disclosed = life.backing.sources;
+    const check = BACKING_CHECKS[company.symbol];
+    const none = backingLine(life.backing, fundStatus);
+    // A search that found nothing says so with its day; a filing or research backer found since wins.
+    const searched = check && !disclosed.length && none.startsWith('None on record');
+    evidence.push({ name: 'Disclosed backing', second: searched ? none.replace('None on record', `No disclosed backer found, checked ${backingDate(check.checkedOn)}`) : none });
     // Each government backer in full: who, what the money is for, and when. Home shows only the first
     // sentence of the note, so this is where the whole of it is read.
-    for (const source of life.backing.sources) {
+    for (const source of disclosed) {
+      if (source.url && source.checkedOn) sources.push({ name: source.sourceName ?? source.name, href: source.url, checkedOn: source.checkedOn });
       if (source.kind !== 'government' || !source.detail.trim()) continue;
       evidence.push({ name: source.name, second: source.detail.trim(), value: backingDate(source.date) });
+    }
+    for (const note of check?.notes ?? []) {
+      evidence.push({ name: note.name, second: note.text, value: backingDate(note.date) });
+      sources.push({ name: note.source, href: note.url, checkedOn: check!.checkedOn });
     }
     evidence.push({ name: 'Stage', value: LIFECYCLE_LABEL[life.stage] });
   }
@@ -184,14 +210,15 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
     themeSlug: company.theme,
     score: score.total,
     parts: [
-      { name: 'Fits the theme', second: themeName, value: String(score.themeFit) },
-      { name: 'Sits at a bottleneck', second: pinch?.name, value: String(score.bottleneck) },
-      { name: 'Evidence', value: String(score.evidence) },
-      { name: 'Price momentum', value: score.momentumMeasured ? String(score.momentum) : scanFailed ? 'Data unavailable' : 'Not measured' },
-      { name: 'Quality', value: String(score.financialQuality) },
-      { name: 'Easy to trade', value: String(score.liquidity) },
+      part('Fits the theme', score.themeFit, themeName),
+      part('Sits at a bottleneck', score.bottleneck, pinch?.name),
+      part('Evidence', score.evidence),
+      score.momentumMeasured ? part('Price momentum', score.momentum) : { name: 'Price momentum', reading: scanFailed ? 'Data unavailable' : 'Not measured', share: null },
+      part('Quality', score.financialQuality),
+      part('Easy to trade', score.liquidity),
     ],
     why: company.whyItMatters,
     evidence,
+    sources,
   };
 }

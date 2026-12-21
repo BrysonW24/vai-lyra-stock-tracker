@@ -22,6 +22,8 @@ from workers.scout.providers import ScoutItem
 # not carry. A real emerging theme always has a multi-word name somewhere in its coverage.
 _PHRASE = re.compile(r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})\b")
 
+# A feed's own name printed in its stories is not an idea.
+_FEED_NAMES = {"semiconductor engineering"}
 # Generic leading/trailing words that make a phrase junk ("The Company", "Last Week").
 _JUNK_WORDS = {
     "the", "a", "an", "this", "that", "last", "next", "new", "big", "top",
@@ -55,7 +57,7 @@ def _entities(text: str) -> set[str]:
     for m in _PHRASE.finditer(text):
         phrase = m.group(1)
         words = phrase.lower().split()
-        if words[0] in _JUNK_WORDS or words[-1] in _JUNK_WORDS:
+        if words[0] in _JUNK_WORDS or words[-1] in _JUNK_WORDS or phrase.lower() in _FEED_NAMES:
             continue
         out.add(phrase)
     return out

@@ -1,6 +1,24 @@
-/** Row 576: /graph node rings and tickers are a theme token, and each light value reads on the light chrome. */
+/**
+ * /graph's rings: the drawing's colours, each readable on the card the map is drawn on. A colour is worked out
+ * from the token a kind is given and the stylesheet that gives the token its value, in both themes.
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { NODE_COLOR, NODE_PALETTE } from '@/lib/findings/graph';
+import { NODE_COLOR } from '@/lib/findings/graph';
+
+const css = readFileSync(path.resolve(__dirname, '../../../styles/lyra-tokens.css'), 'utf8');
+const lightAt = css.indexOf(":root[data-theme='light'] {");
+const block = { dark: css.slice(0, lightAt), light: css.slice(lightAt) };
+type Theme = keyof typeof block;
+
+/** The hex a theme paints for `var(--lyra-…)`. */
+const painted = (color: string, theme: Theme): string => {
+  const token = /^var\((--lyra-[\w-]+)\)$/.exec(color)?.[1];
+  const value = token && new RegExp(`${token}: (#[0-9a-f]{6});`).exec(block[theme])?.[1];
+  if (!value) throw new Error(`${color} has no ${theme} value`);
+  return value;
+};
 
 const lum = (hex: string) => {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
@@ -11,19 +29,18 @@ const contrast = (a: string, b: string) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-describe('graph node colours', () => {
-  it('are theme tokens, not one fixed hex for both themes', () => {
-    for (const value of Object.values(NODE_COLOR)) expect(value).toMatch(/^var\(--lyra-node-/);
+describe.each<[Theme, number]>([['dark', 3], ['light', 4.5]])('graph node colours in the %s theme', (theme, least) => {
+  const rings = [...new Set(Object.values(NODE_COLOR))].map((color) => painted(color, theme));
+
+  it("draw a company blue, a theme violet, a bottleneck amber and an agency green, in the kit's own values", () => {
+    const drawn = [NODE_COLOR.company, NODE_COLOR.theme, NODE_COLOR.supply_chain_node, NODE_COLOR.government_agency];
+    const kit = ['blue', 'pending', 'accent', 'positive'].map((name) => `var(--lyra-${name})`);
+    expect(drawn.map((color) => painted(color, theme))).toEqual(kit.map((color) => painted(color, theme)));
   });
 
-  it('every light value is at least 4.5:1 on the light chrome', () => {
-    const chrome = '#eef2f7';
-    const values = Object.values(NODE_PALETTE.light);
-    expect(values.length).toBe(7);
-    for (const v of values) expect(contrast(v, chrome)).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('the light and dark sets name the same seven kinds', () => {
-    expect(Object.keys(NODE_PALETTE.light)).toEqual(Object.keys(NODE_PALETTE.dark));
+  it('are seven, no two alike, and each reads on the card', () => {
+    expect(new Set(rings).size).toBe(7);
+    const card = painted('var(--lyra-panel)', theme);
+    for (const ring of rings) expect(contrast(ring, card), ring).toBeGreaterThanOrEqual(least);
   });
 });
