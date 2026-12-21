@@ -57,7 +57,7 @@ describe('Calculators uplift', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Position size');
     expect(screen.queryByRole('list', { name: 'The six calculators' })).toBeNull();
     expect(screen.getByText(/^An estimate from what you typed, not advice\./)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Calculators' }));
     await waitFor(() => expect(screen.getByRole('list', { name: 'The six calculators' })).toBeTruthy());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Calculators');
   });
@@ -65,7 +65,7 @@ describe('Calculators uplift', () => {
   it('draws no subtitle, panel heading or "Estimates only" line on any calculator', () => {
     render(<CalculatorsView />);
     for (const [name] of SIX) {
-      if (screen.queryByRole('button', { name: 'Back' })) fireEvent.popState(window, { state: null });
+      if (screen.queryByRole('button', { name: 'Back to Calculators' })) fireEvent.popState(window, { state: null });
       open(name);
       const text = document.body.textContent ?? '';
       for (const gone of ['Estimates only', 'Projection', 'Position Details', 'DCA Summary', 'Trade Analysis', 'Project investment growth', 'Risk-based position calculator']) {
@@ -91,7 +91,7 @@ describe('Calculators uplift', () => {
   it('says once under every answer that it is an estimate and not advice, with the link to How it works', () => {
     render(<CalculatorsView />);
     for (const [name] of SIX) {
-      if (screen.queryByRole('button', { name: 'Back' })) fireEvent.popState(window, { state: null });
+      if (screen.queryByRole('button', { name: 'Back to Calculators' })) fireEvent.popState(window, { state: null });
       open(name);
       const lines = screen.getAllByText(/^An estimate from what you typed, not advice\./);
       expect(lines, name).toHaveLength(1);

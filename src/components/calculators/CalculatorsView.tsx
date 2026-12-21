@@ -14,7 +14,7 @@ import {
 } from '@/lib/calculators';
 import { AmountField, amountProblem, type AmountRange } from '@/components/forms/AmountField';
 import { formatCurrency, formatPercent, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
-import { Chips, OpeningRow, PageHeader, SwitchRow } from '@/components/ScreenKitForms';
+import { BackRow, Chips, OpeningRow, PageHeader, SwitchRow } from '@/components/ScreenKitForms';
 import { Action, EmptyState, HeadlineFigure, PlainRow, SourceLine, type TileGroup } from '@/components/ScreenKit';
 
 type Tab = 'compound' | 'dividends' | 'position' | 'cagr' | 'dca' | 'profit';
@@ -268,7 +268,8 @@ export function CalculatorsView() {
 
   return (
     <div className="space-y-3 pb-20 md:pb-0">
-      <PageHeader title={activeTab ? CALCULATORS[activeTab].name : 'Calculators'} onBack={activeTab ? backToList : undefined} />
+      {activeTab && <BackRow label="Calculators" onBack={backToList} />}
+      <PageHeader title={activeTab ? CALCULATORS[activeTab].name : 'Calculators'} />
 
       {!activeTab && (
         <>

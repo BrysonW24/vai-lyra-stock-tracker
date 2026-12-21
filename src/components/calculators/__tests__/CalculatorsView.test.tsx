@@ -26,7 +26,7 @@ const partShares = () => screen.getByRole('switch', { name: 'Show part shares' }
 // The list of six comes first and a calculator opens on its own step: go back to the list, then open one.
 const open = (tab: string) => {
   // A browser Back lands as a popstate on the list's entry (the Back button itself is tested in calculators-uplift).
-  if (screen.queryByRole('button', { name: 'Back' })) fireEvent.popState(window, { state: null });
+  if (screen.queryByRole('button', { name: 'Back to Calculators' })) fireEvent.popState(window, { state: null });
   fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${tab.replace(/ /g, '\\s')}`) }));
 };
 
