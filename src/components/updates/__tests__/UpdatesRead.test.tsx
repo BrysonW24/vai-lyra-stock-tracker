@@ -119,4 +119,29 @@ describe('Updates on a phone', () => {
     expect(screen.getAllByRole('listitem').map((node) => node.textContent?.slice(0, 3))).toEqual(['CCC', 'AAA']);
     expect(screen.getByText('Earlier briefings').closest('a')?.getAttribute('href')).toBe('/briefing');
   });
+
+  it('leads each briefing row with the news, then the company and the source, as the full briefing does', () => {
+    const story = {
+      what_happened: 'Signed a facility', why_it_matters: 'It funds growth', risks: 'Heavy debt', theme: 'semiconductors',
+      sources: [{ label: 'Company release', url: 'https://example.org/report' }],
+    };
+    const briefing = briefingFromRow({
+      payload: {
+        date: '2026-12-11',
+        items: [
+          { ...story, ticker: 'NBIS', lyra_symbols: ['NBIS'], headline: 'Nebius (Nasdaq: NBIS)', lead: 'Nebius lines up a $3.5 billion Citi facility' },
+          // The writer sometimes starts mid-sentence, and leaves the ticker out.
+          { ...story, headline: 'Micron', lead: 'breaks ground on a $100 billion plant' },
+        ],
+      },
+    })!;
+    render(<BriefingPreview briefing={briefing} book={{ mode: 'none', symbols: [] }} companies={{ NBIS: { name: 'Nebius Group', industry: 'Cloud' } }} />);
+    const [followed, unknown] = screen.getAllByRole('listitem');
+    expect(within(followed).getByText('Nebius lines up a $3.5 billion Citi facility')).toBeTruthy();
+    expect(within(followed).getByText('NBIS · Nebius Group · Cloud · Company release')).toBeTruthy();
+    expect(within(unknown).getByText('Micron breaks ground on a $100 billion plant')).toBeTruthy();
+    expect(within(unknown).getByText('Micron · Semiconductors · Company release')).toBeTruthy();
+    // With no company to draw a logo for, the row still starts in line with the others.
+    expect(unknown.querySelector('svg.lucide-newspaper')).toBeTruthy();
+  });
 });
