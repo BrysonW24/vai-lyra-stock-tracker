@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
   const rl = await rateLimitShared(`ip:${clientIp(request)}`, { scope: 'feedback', capacity: 5, windowMs: 60_000 });
   if (!rl.allowed) {
     return NextResponse.json(
-      { ok: false, error: 'Too many submissions - wait a minute and try again.' },
+      { ok: false, limit: 'minute', error: 'Too many submissions - wait a minute and try again.' },
       { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } },
     );
   }
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
   const daily = await rateLimitShared(`ip:${clientIp(request)}`, { scope: 'feedback_day', capacity: PER_READER_A_DAY, windowMs: DAY_MS });
   if (!daily.allowed) {
     return NextResponse.json(
-      { ok: false, error: 'Daily feedback limit reached - thank you, please try again tomorrow.' },
+      { ok: false, limit: 'day', error: 'Daily feedback limit reached - thank you, please try again tomorrow.' },
       { status: 429, headers: { 'Retry-After': String(daily.retryAfterSec) } },
     );
   }
@@ -82,10 +82,9 @@ export async function POST(request: NextRequest) {
     // Only a post that passed its own limit counts here, so a blocked one uses up nobody else's share.
     const all = own.allowed ? await rateLimitShared('everyone', { scope: 'feedback_public_day', capacity: EVERYONE_A_DAY, windowMs: DAY_MS }) : own;
     if (!all.allowed) {
-      const error = reader && !own.allowed
-        ? 'Daily feedback limit reached - thank you, please try again tomorrow.'
-        : 'Lyra has posted as many as it can today, so please try again tomorrow.';
-      return NextResponse.json({ ok: false, error }, { status: 429, headers: { 'Retry-After': String(all.retryAfterSec) } });
+      const theirs = reader && !own.allowed;
+      const error = theirs ? 'Daily feedback limit reached - thank you, please try again tomorrow.' : 'Lyra has posted as many as it can today, so please try again tomorrow.';
+      return NextResponse.json({ ok: false, limit: theirs ? 'day' : 'everyone', error }, { status: 429, headers: { 'Retry-After': String(all.retryAfterSec) } });
     }
   }
 

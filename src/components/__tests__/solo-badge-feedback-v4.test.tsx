@@ -31,9 +31,8 @@ describe('Solo badge', () => {
 
 describe('Feedback form', () => {
   it('labels the message and email fields, types the email, keeps fields 16px on a phone, and has no trading bot box', () => {
-    render(<FeedbackWidget />);
-    fireEvent.click(screen.getAllByRole('button', { name: /send feedback/i })[0]);
-    const message = screen.getByLabelText(/your feedback/i) as HTMLTextAreaElement;
+    render(<FeedbackWidget open onClose={() => {}} />);
+    const message = screen.getByLabelText('What should change?') as HTMLTextAreaElement;
     const email = screen.getByLabelText(/email, only if you want a reply/i) as HTMLInputElement;
     expect(message.tagName).toBe('TEXTAREA');
     expect(email.type).toBe('email');
