@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { ArrowUpRight, ChevronRight, PieChart } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, PieChart, Sparkles } from 'lucide-react';
 import { DetailDrawer } from '@/components/DetailDrawer';
 import { Action, GroupLabel, HeadlineFigure, IconTile, ListCard, Notice, PlainRow, SourceLine, kitLabelClass } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
@@ -359,7 +359,7 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
         </ListCard>
       )}
       {question && <VerdictChip verdict={question.verdict} prefix={QUESTION_SHORT[question.id]} />}
-      {/* Frame 3's card: the figure's Chart Pack section and what it measures, each a kit row. What it
+      {/* Frame 3's card: the figure's Chart Pack section, Ask and what it measures, each a kit row. What it
           means, which the render does not draw, is one more row: the verdict's answer, its related
           figures and its sources, one tap deeper. One row opens at a time. */}
       <ListCard label="About this figure">
@@ -373,6 +373,7 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
             chevron
           />
         )}
+        <PlainRow icon={Sparkles} group="research" name={`Ask Lyra about ${inSentence(labelOf(i))}`} onClick={() => ask(askAbout(i))} chevron />
         <OpeningRow name="What this measures" openGroup={`economy-${i.id}`}>
           <p className="text-sub text-ink-2">{i.measures}</p>
           <div className="flex flex-wrap gap-x-4">
@@ -395,8 +396,6 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
           </OpeningRow>
         )}
       </ListCard>
-      {/* The render draws Ask as a row in the card; the kit's row that runs an action is coming. */}
-      <Action quiet wide onClick={() => ask(askAbout(i))}>{`Ask Lyra about ${inSentence(labelOf(i))}`}</Action>
     </>
   );
 }

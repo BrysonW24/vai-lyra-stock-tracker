@@ -66,10 +66,11 @@ it('opens its Chart Pack section and what it measures from one card of kit rows,
   expect(measures.open).toBe(false);
   expect(measures.textContent).toContain('ABS release');
   expect(measures.querySelector('a[href="https://www.abs.gov.au/release-calendar/future-releases"]')?.getAttribute('target')).toBe('_blank');
-  // Ask starts from a question about this figure, which the reader sends.
+  // Ask is the card's middle row, as drawn, and starts from a question about this figure, which the reader sends.
+  expect(within(card).getAllByRole('listitem').slice(0, 2).map((row) => row.textContent)).toEqual([expect.stringContaining('In the Chart Pack'), 'Ask Lyra about inflation']);
   const heard = vi.fn();
   window.addEventListener(OPEN_LAUNCHER_EVENT, heard);
-  fireEvent.click(screen.getByRole('button', { name: 'Ask Lyra about inflation' }));
+  fireEvent.click(within(card).getByRole('button', { name: 'Ask Lyra about inflation' }));
   window.removeEventListener(OPEN_LAUNCHER_EVENT, heard);
   expect((heard.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({ slot: 'chat', question: 'What is the latest on inflation in Australia?' });
 });
