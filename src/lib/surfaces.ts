@@ -51,6 +51,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   '/onboarding': 'Setup',
   '/welcome': 'Welcome',
   '/account': 'Account',
+  '/feedback': 'Your feedback',
 };
 
 /** Collapse a pathname to its top-level surface key: '/' or '/<first-segment>'. */

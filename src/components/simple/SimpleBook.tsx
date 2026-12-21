@@ -8,7 +8,8 @@ import { WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
-import { bookOf, isPriced, splitUnclearNote } from '@/lib/portfolio-totals';
+import Link from 'next/link';
+import { addPurchaseDateHref, bookOf, isPriced, splitUnclearFix, splitUnclearNote, splitUnresolved } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { HeadlineFigure, Notice } from '@/components/ScreenKit';
 import { SKELETON } from '@/components/phone/Figure';
@@ -192,8 +193,12 @@ export function SimpleBook({ data }: { data: DashboardData }) {
 
   if (holdings.length === 0) return <BookCard sub="Nothing added yet" />;
 
-  const unpriced = holdings.filter((h) => !isPriced(h));
-  if (unpriced.length > 0) {
+  // A holding whose share count is unclear after a split has no value. It is left out and named, and
+  // the rest of the book keeps its total and its change: one unclear holding does not blank them.
+  const unresolved = holdings.filter(splitUnresolved);
+  const counted = holdings.filter((h) => !splitUnresolved(h));
+  const unpriced = counted.filter((h) => !isPriced(h));
+  if (unpriced.length > 0 || counted.length === 0) {
     const reading = unpriced.filter((h) => soloMode && !h.retired && !visibleQuotes[h.symbol]);
     const retired = unpriced.filter((h) => h.retired);
     const failed = unpriced.filter((h) => !h.retired && !h.splitUnclear && !reading.includes(h));
@@ -206,18 +211,26 @@ export function SimpleBook({ data }: { data: DashboardData }) {
           {failed.length > 0 && <p>Could not read {priceOf(failed)} just now.</p>}
           {retired.length > 0 && <p>No longer covered, so not priced: {retired.map((h) => h.symbol).join(', ')}.</p>}
           {unclear && <p>{unclear}.</p>}
+          {splitUnclearFix(unresolved, holdings).lines.map((line) => <p key={line}>{line}</p>)}
+          {splitUnclearFix(unresolved, holdings).needDate.map((symbol) => (
+            <Link key={symbol} href={addPurchaseDateHref(symbol)} aria-label={`Add purchase date for ${symbol}`} className="inline-flex min-h-11 items-center font-semibold text-blue-info">
+              Add purchase date for {symbol}
+            </Link>
+          ))}
           <PriorPrices rows={priorRows.filter((row) => !visibleQuotes[row.symbol]?.price)} refreshing={refreshing} />
         </div>
       </BookCard>
     );
   }
 
-  const book = bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, holdings);
-  const change = bookDayChange(data, holdings, soloMode ? visibleQuotes : {}, book);
+  const book = bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, counted);
+  const change = bookDayChange(data, counted, soloMode ? visibleQuotes : {}, book);
+  const unclearNote = unresolved.length ? splitUnclearNote(unresolved) : null;
+  const unclearFix = splitUnclearFix(unresolved, holdings);
   const session = latestSession(data);
   const when = session ? (session.open ? 'today' : `on ${session.day}`) : 'over the last session';
   const sign = change && change.money < 0 ? '-' : '+';
-  const doubted = holdings.some((h) => h.splitCheck);
+  const doubted = counted.some((h) => h.splitCheck);
 
   return (
     <BookCard>
@@ -229,6 +242,17 @@ export function SimpleBook({ data }: { data: DashboardData }) {
           tone={!change || doubted ? 'flat' : change.money > 0 ? 'up' : change.money < 0 ? 'down' : 'flat'}
         />
         {book.note && <p className="text-xs text-ink-3">{book.note}</p>}
+        {unclearNote && (
+          <div className="text-xs text-accent" data-testid="book-split-unclear">
+            <p>{unclearNote}.</p>
+            {unclearFix.lines.map((line) => <p key={line}>{line}</p>)}
+            {unclearFix.needDate.map((symbol) => (
+              <Link key={symbol} href={addPurchaseDateHref(symbol)} aria-label={`Add purchase date for ${symbol}`} className="inline-flex min-h-11 items-center font-semibold text-blue-info">
+                {unclearFix.needDate.length > 1 ? `Add purchase date for ${symbol}` : 'Add purchase date'}
+              </Link>
+            ))}
+          </div>
+        )}
         {doubted && <p className="text-xs text-accent">Portfolio names the holding whose share split is not checked.</p>}
       </div>
     </BookCard>

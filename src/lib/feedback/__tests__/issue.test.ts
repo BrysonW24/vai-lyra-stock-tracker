@@ -20,9 +20,11 @@ describe('the issue a reader is shown', () => {
       const shown = issueText(type, message);
       const sent = gitHubIssueBody(type, message);
       expect(asDrawn(sent.title)).toBe(shown.title);
-      expect(asDrawn(sent.body)).toBe(`${shown.words}\n\n---\n_${shown.footer}_`);
+      expect(asDrawn(sent.body)).toBe(shown.words ? `${shown.words}\n\n---\n_${shown.footer}_` : `_${shown.footer}_`);
       expect(sent.labels).toEqual(shown.labels);
-      expect(shown.words).toBe(plainWords(message));
+      // Nothing typed is lost: it is in the title, the body or both.
+      const shownWords = `${shown.title} ${shown.words}`;
+      for (const word of plainWords(message).split(/\s+/)) expect(shownWords).toContain(word.replace(/\.$/, ''));
     }
   });
 
@@ -30,6 +32,21 @@ describe('the issue a reader is shown', () => {
     expect(issueText('bug', 'a').labels).toEqual(['bug', 'beta']);
     expect(issueText('idea', 'a').labels).toEqual(['enhancement', 'beta']);
     expect(issueText('other', 'a').labels).toEqual(['feedback', 'beta']);
+  });
+
+  it.each([
+    ["Show the price before the market opens. At 8am it still says Friday's close.", 'Show the price before the market opens', "At 8am it still says Friday's close."],
+    ['Why is this red? It rose', 'Why is this red?', 'It rose'],
+    ['The chart is blank\nI tapped 1M.\nThen 1Y.', 'The chart is blank', 'I tapped 1M.\nThen 1Y.'],
+    ['Add dark mode.', 'Add dark mode', ''],
+    ['Add U.S. banks, e.g. JPM, at $1.50 a share', 'Add U.S. banks, e.g. JPM, at $1.50 a share', ''],
+  ])('says a short first sentence once, as the title: %s', (message, title, words) => {
+    expect(issueText('idea', message)).toMatchObject({ title: `💡 Idea: ${title}`, words });
+  });
+
+  it('keeps a long first sentence whole in the body', () => {
+    const message = `${'very '.repeat(20)}long. Then more.`;
+    expect(issueText('bug', message)).toMatchObject({ title: `🐞 Bug: ${'very '.repeat(12).trim()}…`, words: message });
   });
 
   it('cuts a long title without splitting a character', () => {

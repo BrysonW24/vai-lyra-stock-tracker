@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Globe } from 'lucide-react';
 import { PlainRow, TextAction } from '@/components/ScreenKit';
 import { SimpleEmpty, SimpleSection } from '@/components/simple/SimpleSection';
-import { sydneyReadTime, worldRowLine, type RecordedWorldCard, type WorldCard, type WorldCardRow } from '@/lib/world/text';
+import { closeDayWords, sharedCloseDay, worldRowLine, type RecordedWorldCard, type WorldCard, type WorldCardRow } from '@/lib/world/text';
 
 /**
  * The states the card tells apart: still asking, nothing stored or recorded, could not read, the board
@@ -81,8 +81,6 @@ export function HomeWorld() {
   );
 }
 
-const FOOT = '-mx-[16px] border-t border-line px-[16px] py-2 text-xs text-ink-3';
-
 function Rows({ rows, line }: { rows: WorldCardRow[]; line: (row: WorldCardRow) => string }) {
   return rows.length === 0 ? (
     <SimpleEmpty>The stored board has no market regions.</SimpleEmpty>
@@ -95,23 +93,29 @@ function Rows({ rows, line }: { rows: WorldCardRow[]; line: (row: WorldCardRow) 
   );
 }
 
+/**
+ * "World markets" on Home (home-widgets-markets.html): one index per region, under the day their closes
+ * are from. A row from another day, or a market that was trading, says so itself. When the board was
+ * read and where the closes come from are on Updates, which the arrow opens.
+ */
 export function SimpleWorld({ read, onRetry, nowMs }: { read: WorldRead; onRetry?: () => void; nowMs?: number }) {
   const stored = read.status === 'stored' ? read.card : null;
   const recorded = read.status === 'recorded' ? read.card : null;
   const loading = read.status === 'loading';
   const now = nowMs ?? Date.now();
+  const shared = sharedCloseDay((stored ?? recorded)?.rows ?? []);
   return (
     <SimpleSection
       title="World markets"
       icon={Globe}
       group="discover"
-      sub="Daily closes from Yahoo"
+      sub={read.status === 'empty' ? 'No closes read yet' : shared ? closeDayWords(shared, now) : undefined}
       href="/updates"
       linkLabel="Open Updates"
       rows={stored !== null || recorded !== null || loading}
     >
       {loading ? (
-        // The same rows and foot as the board, blank, so Home does not jump when it arrives.
+        // The same rows as the board, blank, so Home does not jump when it arrives.
         <>
           <span className="sr-only">Reading the stored world board.</span>
           <ul aria-hidden data-world-placeholder>
@@ -128,28 +132,17 @@ export function SimpleWorld({ read, onRetry, nowMs }: { read: WorldRead; onRetry
               </li>
             ))}
           </ul>
-          <p aria-hidden className={FOOT}>{' '}</p>
         </>
-      ) : read.status === 'empty' ? (
-        <SimpleEmpty>No closes stored or recorded yet.</SimpleEmpty>
       ) : read.status === 'failed' ? (
         <div className="space-y-1">
           <SimpleEmpty>Could not read the stored world board.</SimpleEmpty>
           {onRetry ? <TextAction label="Try again" onClick={onRetry} /> : null}
         </div>
       ) : recorded ? (
-        // Finished sessions only: each row says its own close day, and there is no read time to give.
-        <>
-          <Rows rows={recorded.rows} line={(row) => (row.index ? `${row.index} · ${row.day}` : row.day)} />
-          <p className={FOOT}>Recorded closes, each on its own day.</p>
-        </>
+        // Finished sessions only, so nothing here can be trading.
+        <Rows rows={recorded.rows} line={(row) => worldRowLine({ ...row, trading: false }, '', now, shared)} />
       ) : stored ? (
-        <>
-          <Rows rows={stored.rows} line={(row) => worldRowLine(row, stored.freshUntil, now)} />
-          <p className={FOOT}>
-            Board read <time dateTime={stored.asOf}>{sydneyReadTime(stored.asOf, now)}</time> Sydney time.
-          </p>
-        </>
+        <Rows rows={stored.rows} line={(row) => worldRowLine(row, stored.freshUntil, now, shared)} />
       ) : null}
     </SimpleSection>
   );

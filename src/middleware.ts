@@ -32,7 +32,8 @@ import { rememberDestination, resumeDestination } from '@/lib/auth/return-to';
 // land there too.
 // /updates is public on purpose: it is where Lyra's free market read is published (v0.142.0), the same
 // read for everyone, written with no account anywhere in the loop - a link to it must simply work.
-const PUBLIC_PREFIXES = ['/auth', '/api/auth', '/welcome', '/privacy', '/disclaimer', '/support', '/subscribe', '/terms', '/transparency', '/updates', '/whats-new'];
+// /feedback is public on purpose: feedback needs no account, and someone with none sees the list their own browser kept.
+const PUBLIC_PREFIXES = ['/auth', '/api/auth', '/welcome', '/privacy', '/disclaimer', '/feedback', '/support', '/subscribe', '/terms', '/transparency', '/updates', '/whats-new'];
 // Browser-install assets must never be caught by the first-run gate. A redirect here makes the
 // manifest invalid and prevents service-worker registration for the exact fresh visitor who needs
 // the install flow.

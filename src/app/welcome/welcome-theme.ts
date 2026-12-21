@@ -44,4 +44,22 @@ export const WELCOME_DARK_CSS = `
 :root[data-theme='light'] .welcome-page .text-\\[\\#8A6420\\] { color: #6E4F14; }
 /* Brand blue reads 4.1:1 on the light tinted panels; this shade is 5.5:1 or better on all of them. */
 :root[data-theme='light'] .welcome-page .text-\\[\\#1E63FF\\] { color: #1650D0; }
+/* welcome.html, 21 Dec: the frosted cards, whose shadow is set here for both themes; in dark the card darkens and its edge quietens. */
+.welcome-page .w-glass { box-shadow: 0 22px 48px -26px rgba(14, 30, 58, 0.42), inset 0 1px 0 #fff; }
+:root:not([data-theme='light']) .welcome-page .w-glass { background-color: rgba(24, 32, 44, 0.55); border-color: rgba(255, 255, 255, 0.11); box-shadow: 0 22px 48px -26px #000, inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+:root:not([data-theme='light']) .welcome-page .text-\\[\\#4a5a72\\] { color: rgb(var(--lyra-ink-2-rgb) / 1); }
+/* The "+ more" tile beside the news marks, and the ring round a part's status dot. */
+.welcome-page .w-more { background: #fff; color: #1650D0; }
+:root:not([data-theme='light']) .welcome-page .w-more { background: #22314a; color: #9fc0ff; }
+:root:not([data-theme='light']) .welcome-page .w-dot { border-color: #10151b; }
+/* Tinted icon tiles and chips: blue for what Lyra knows, green for what it may do, purple for its checks. */
+.welcome-page .w-tint { color: #1650D0; background: rgba(47, 107, 255, 0.12); }
+.welcome-page .w-tint-ok { color: #17885A; background: rgba(31, 157, 102, 0.14); }
+.welcome-page .w-tint-gd { color: #5B4BD6; background: rgba(110, 90, 220, 0.14); }
+:root:not([data-theme='light']) .welcome-page .w-tint { color: #8FB4FF; background: rgba(90, 140, 255, 0.16); }
+:root:not([data-theme='light']) .welcome-page .w-tint-ok { color: #5FD6A0; background: rgba(60, 200, 140, 0.16); }
+:root:not([data-theme='light']) .welcome-page .w-tint-gd { color: #B3A6FF; background: rgba(140, 120, 255, 0.18); }
+/* The ring that lifts a step of the day off its line, in the card's own colour. */
+.welcome-page .w-ring { box-shadow: 0 0 0 5px #F4F6FA, 0 10px 18px -10px rgba(20, 60, 160, 0.7); }
+:root:not([data-theme='light']) .welcome-page .w-ring { box-shadow: 0 0 0 5px #111A28, 0 10px 18px -10px rgba(0, 0, 0, 0.8); }
 `;

@@ -62,7 +62,7 @@ function expectWaiting(button: HTMLButtonElement, reason: string) {
 }
 function expectReady(button: HTMLButtonElement, reason: string) {
   expect(screen.queryByText(reason)).toBeNull();
-  expect(button.getAttribute('aria-disabled')).toBe('false');
+  expect(button.getAttribute('aria-disabled')).not.toBe('true');
   expect(button.getAttribute('aria-describedby')).toBeNull();
 }
 

@@ -1,0 +1,100 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { askedNames } from '@/lib/ai/asked-names';
+import { buildGrounding } from '@/lib/ai/chat-context';
+import { demoDashboardData } from '@/lib/demo-data';
+import { UNIVERSE_TICKERS } from '@/lib/universe';
+import type { StoredFundMove } from '@/lib/world-radar';
+
+const NOW = new Date('2026-12-21T05:25:00Z');
+const base = demoDashboardData.signals[0]!;
+const parts = { rsiScore: 20, macdScore: 20, priceLocationScore: 0, trendScore: 12, volumeScore: 5 };
+const nvda = { ...base, symbol: 'NVDA', companyName: 'NVIDIA Corporation', status: 'no_signal' as const, score: 57, scoreDelta: 2, scoreBreakdown: parts };
+const dell = { ...nvda, symbol: 'DELL', companyName: 'Dell Technologies', score: 44 };
+const bhp = { ...nvda, symbol: 'BHP.AX', companyName: 'BHP Group Limited', score: 41 };
+/** Nine names above NVDA, so it is outside TOP SIGNALS, as it was on Production on 21 December. */
+const higher = Array.from({ length: 9 }, (_, i) => ({ ...base, symbol: `TOP${i}`, companyName: `Higher ${i}`, score: 90 - i }));
+const data = { ...demoDashboardData, portfolio: [], watchlist: [], signals: [...higher, nvda, dell, bhp] };
+const filing = { symbol: 'NVDA', fund: 'A fund', firm: 'A firm', action: 'increase', form: '13F-HR', periodEnd: '2026-09-30', filingDate: '2026-11-14', comparedWith: '2026-06-30' } as StoredFundMove;
+
+const given = (question: string, screen: string | null = null) =>
+  buildGrounding(data, NOW, undefined, { screen, fundMoves: [filing], asked: askedNames(data.signals, question, screen) });
+
+/** Every name the scan is set up with, from its own set-up file: far more than the built-in list. */
+const SCAN = [...readFileSync('sql/_apply_all_scanner_schema.sql', 'utf8').matchAll(/^ *\('([A-Z0-9.]{1,8})', *'[A-Z0-9.]{1,8}', *'([^']+)'/gm)].map((m) => ({ symbol: m[1]!, companyName: m[2]! }));
+const inScan = (question: string, screen: string | null = null) => askedNames(SCAN, question, screen);
+
+describe('the score of a name outside the top eight', () => {
+  it('reaches Ask when the reader names it, with the points behind it', () => {
+    const text = given('Why does NVDA score 57, and what would lift it?', '/tickers/NVDA');
+    expect(text).toContain('NAMES ASKED ABOUT');
+    expect(text).toMatch(/- NVDA: score 57 .*Points: RSI 20 of 25, MACD 20 of 30, Price location 0 of 15, Trend 12 of 15, Volume 5 of 15/);
+  });
+
+  it('reaches Ask for a name the scan covers and the built-in list does not', () => {
+    expect(UNIVERSE_TICKERS.some((t) => t.symbol === 'DELL')).toBe(false);
+    expect(given('Why does DELL score 44?')).toMatch(/- DELL: score 44/);
+  });
+
+  it('was missing before: with no name asked about, the only figure out of 100 on its own line is not its score', () => {
+    const text = buildGrounding(data, NOW, undefined, { fundMoves: [filing] });
+    expect(text).not.toContain('NAMES ASKED ABOUT');
+    expect(text).not.toMatch(/NVDA[^\n]*score 57/);
+    expect(text).toMatch(/- NVDA \(NVIDIA[^\n]*conviction \d+\/100 \(this is not its score\)/);
+  });
+
+  it('counts no example award in that other figure', () => {
+    expect(given('NVDA?')).not.toMatch(/- NVDA \(NVIDIA[^\n]*gov-award/);
+  });
+
+  it('gives a name with no score its row and no points', () => {
+    const none = { ...data, signals: [{ ...nvda, score: null, scoreDelta: null }] };
+    const text = buildGrounding(none, NOW, undefined, { asked: ['NVDA'] });
+    expect(text).toMatch(/NAMES ASKED ABOUT[^\n]*\n- NVDA: no score yet/);
+    expect(text).not.toContain('Points:');
+  });
+});
+
+describe('finding the names a question is about', () => {
+  it('finds every scanned name by its ticker in capitals, and only that name', () => {
+    expect(SCAN.length).toBeGreaterThan(90);
+    // C3.ai's ticker is AI, which in a question is the subject. It is found as "$AI", as "C3.ai" and from its page.
+    for (const { symbol } of SCAN.filter((row) => row.symbol !== 'AI')) expect(inScan(`Why does ${symbol} score this?`), symbol).toEqual([symbol]);
+    expect(inScan('Why does $AI score this?')).toEqual(['AI']);
+    expect(inScan('Why does C3.ai score this?')).toEqual(['AI']);
+    expect(inScan('Why this score?', '/tickers/AI')).toEqual(['AI']);
+  });
+
+  it('finds every scanned name by its company name', () => {
+    for (const { symbol, companyName } of SCAN) expect(inScan(`Why does ${companyName} score this?`), companyName).toContain(symbol);
+  });
+
+  it.each([
+    ['Compare INTC and CSCO', ['CSCO', 'INTC']],
+    ['why does nvda score 57', ['NVDA']],
+    ['is mu oversold?', ['MU']],
+    ['amd/dell, which is stronger?', ['AMD', 'DELL']],
+    ['WHY DOES DELL SCORE 57', ['DELL']],
+    ['What about Micron, Cisco and Zoom?', ['CSCO', 'MU', 'ZM']],
+    ['What about Nvidia\u2019s score, or palantir\u2019s?', ['NVDA', 'PLTR']],
+    ['Is Palo Alto weaker than Super Micro?', ['PANW', 'SMCI']],
+    ['What does Block score?', ['XYZ']],
+  ])('finds the names in "%s"', (question, names) => {
+    expect(inScan(question).sort()).toEqual(names);
+  });
+
+  it.each([
+    'How does this app work?', 'Which AI names are strong?', 'which ai names look oversold?', 'Should I block time for this?', 'What is an oracle?',
+    'Which names are strong setups?', 'What is on the path now?', 'Is the S&P 500 up?', 'What is a P/E ratio?', "What's the net score?", 'WHAT IS THIS APP ON MY PHONE',
+    "WHAT'S GOING ON NOW, TEAM", 'What does RSI mean?', 'How do we do it in the US?', 'What is a micro cap?', 'Is digital advertising up?', 'What did he say at the open?',
+  ])('finds none in "%s"', (question) => {
+    expect(inScan(question)).toEqual([]);
+  });
+
+  it('puts the open page first, so names in the question never push it out', () => {
+    expect(inScan('Compare INTC, CSCO, IBM, ADBE, ORCL and NFLX', '/tickers/NVDA')).toHaveLength(6);
+    expect(inScan('Compare INTC, CSCO, IBM, ADBE, ORCL and NFLX', '/tickers/NVDA')[0]).toBe('NVDA');
+    expect(askedNames(data.signals, 'Is BHP a strong setup?', '/tickers/NVDA')).toEqual(['NVDA', 'BHP.AX']);
+    expect(inScan('Why this score?', '/tickers/ZZZZ')).toEqual([]);
+  });
+});

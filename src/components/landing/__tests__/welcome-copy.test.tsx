@@ -7,7 +7,9 @@ describe('welcome page copy is true (row 623)', () => {
   it('labels the illustrated score without a live claim', () => {
     const html = renderToStaticMarkup(<BrandHeroGlass />);
     expect(html).not.toContain('scored live');
-    expect(html).toContain('Example score based on momentum');
+    expect(html).toContain('Example score from five checks');
+    expect(html).toContain('Recovery score');
+    expect(html.toLowerCase()).not.toContain('momentum');
     expect(html).not.toContain('+6 today');
   });
 

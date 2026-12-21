@@ -4,6 +4,7 @@ import {
   scoreThemeCompanies,
   bucketSmallCaps,
   getThemes,
+  leadingThemes,
   getNodesForTheme,
   getNode,
   getThemeCompanies,
@@ -165,5 +166,20 @@ describe('an opened theme in words', () => {
   it('writes an amount the same way on the theme list and an opened theme', () => {
     expect([350, 350.5, 1500, 2000].map(capitalAmount)).toEqual(['US$350M', 'US$350.5M', 'US$1.5B', 'US$2B']);
     expect(capitalAmount(undefined)).toBeNull();
+  });
+});
+
+describe('leadingThemes', () => {
+  const [base] = getThemes();
+  const theme = (name: string, confidence: number) => ({ ...base, name, confidence });
+
+  it('is the theme World Radar opens on, by its Highest score', () => {
+    const top = [...getThemes()].sort((a, b) => b.confidence - a.confidence)[0];
+    expect(leadingThemes()[0]).toBe(top.name.replace(' & ', ' and '));
+  });
+
+  it('gives every theme that shares the top score, and none for an empty list', () => {
+    expect(leadingThemes([theme('Power Grid', 85), theme('Cybersecurity', 82), theme('Defence & Drones', 85)])).toEqual(['Power Grid', 'Defence and Drones']);
+    expect(leadingThemes([])).toEqual([]);
   });
 });

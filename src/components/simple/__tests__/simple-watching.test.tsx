@@ -124,11 +124,8 @@ describe('Simple home', () => {
   it('lists the names you watch straight after your book', () => {
     const props: SimpleHomeProps = {
       data: solo,
-      awards: [],
-      awardsSource: 'live',
-      govBackedCaps: [],
-      themes: [],
-      themeCount: 0,
+      governmentBacked: 0,
+      leadingThemes: [],
       setupStatus: { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false } as SimpleHomeProps['setupStatus'],
     };
     store([{ symbol: 'NVDA' }]);

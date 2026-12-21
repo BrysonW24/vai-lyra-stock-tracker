@@ -34,6 +34,5 @@ export function whoAnswers(status: AiStatusFacts | null | undefined, provider: s
   return status.freeAvailable === true ? 'free' : 'none';
 }
 
-/** The Advanced fold on /account/ai that holds the key box; Home's Ask card links to it as #own-key. */
+/** The Advanced fold on /account/ai that holds the key box: /account/ai#own-key opens it. */
 export const OWN_KEY_ID = 'own-key';
-export const OWN_KEY_HREF = `/account/ai#${OWN_KEY_ID}`;

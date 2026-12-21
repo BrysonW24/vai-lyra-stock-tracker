@@ -47,11 +47,14 @@ const RECHECK_TIMEOUT_MS = 4_000;
 /** An issue with the same words opened this recently is the one this request just asked for. */
 const JUST_FILED_MS = 2 * 60_000;
 
-function gitHubSink(): { repo: string; token: string } | null {
+export function gitHubSink(): { repo: string; token: string } | null {
   const token = process.env.GITHUB_FEEDBACK_TOKEN?.trim();
   const repo = process.env.GITHUB_FEEDBACK_REPO?.trim(); // "owner/repo"
   return token && repo && /^[\w.-]+\/[\w.-]+$/.test(repo) ? { repo, token } : null;
 }
+
+/** Whether feedback becomes a GitHub issue here. Until it does, no page says GitHub or shows how feedback works. */
+export const issuesAreOn = (): boolean => gitHubSink() !== null;
 
 /** Where feedback goes on this copy, for the box to tell the reader. Never the token. */
 export function feedbackChannel(): { publicRepo: string | null; privateContact: boolean } {
@@ -67,7 +70,8 @@ export function forSlack(text: string): string {
 type IssueRow = { number?: unknown; html_url?: unknown; title?: unknown; body?: unknown; created_at?: unknown };
 
 function filedIssue(row: IssueRow): FiledIssue | null {
-  return typeof row.number === 'number' && typeof row.html_url === 'string' ? { number: row.number, url: row.html_url } : null;
+  if (typeof row.number !== 'number' || typeof row.html_url !== 'string') return null;
+  return { number: row.number, url: row.html_url, at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString() };
 }
 
 /**

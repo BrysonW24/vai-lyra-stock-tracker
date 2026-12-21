@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * Home's World markets card (off by default). It asks for the stored world board only while the
- * reader has it on, tells loading, nothing stored, could not read and the board apart, and never
- * calls an old board today's.
+ * reader has it on, tells loading, nothing stored, could not read and the board apart, says the day
+ * its closes are from once, and never calls an old board today's.
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,10 +18,10 @@ const CARD: WorldCard = {
   asOf: '2026-12-17T21:05:00.000Z',
   freshUntil: '2026-12-17T21:15:00.000Z',
   rows: [
-    { region: 'asia', label: 'Asia', index: 'Nikkei 225', change: '-3.8%', tone: 'down', trading: false, day: 'Thu 17 Dec close', since: null },
-    { region: 'europe', label: 'Europe', index: 'STOXX 600', change: '-0.6%', tone: 'down', trading: false, day: 'Thu 17 Dec close', since: null },
-    { region: 'us', label: 'United States', index: 'S&P 500', change: '+0.3%', tone: 'up', trading: false, day: 'Thu 17 Dec close', since: null },
-    { region: 'australia', label: 'Australia', index: 'ASX 200', change: '-2.4%', tone: 'down', trading: true, day: 'Fri 18 Dec session', since: null },
+    { region: 'asia', label: 'Asia', index: 'Nikkei 225', change: '-3.8%', tone: 'down', trading: false, day: 'Thu 17 Dec close', session: '2026-12-17', since: null },
+    { region: 'europe', label: 'Europe', index: 'STOXX 600', change: '-0.6%', tone: 'down', trading: false, day: 'Thu 17 Dec close', session: '2026-12-17', since: null },
+    { region: 'us', label: 'United States', index: 'S&P 500', change: '+0.3%', tone: 'up', trading: false, day: 'Thu 17 Dec close', session: '2026-12-17', since: null },
+    { region: 'australia', label: 'Australia', index: 'ASX 200', change: '-2.4%', tone: 'down', trading: true, day: 'Fri 18 Dec session', session: '2026-12-18', since: null },
   ],
 };
 
@@ -29,6 +29,9 @@ const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body
 let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
+  // Sun 20 Dec 2026, 4pm in Sydney. Only the clock is held; timers run.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-20T05:00:00Z'));
   installMemoryStorage();
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'America/New_York' } as Intl.ResolvedDateTimeFormatOptions);
   fetchMock = vi.fn();
@@ -36,6 +39,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -62,7 +66,8 @@ describe('World markets on Home', () => {
     await settle();
     expect(worldCalls()).toHaveLength(1);
     const card = document.querySelector('[data-widget="world"]') as HTMLElement;
-    expect(card.textContent).toContain('Nikkei 225 · Thu 17 Dec close');
+    expect(card.textContent).toContain("Thursday's close");
+    expect(card.textContent).toContain('Nikkei 225');
     expect(card.textContent).toContain('-3.8%');
   });
 
@@ -72,7 +77,7 @@ describe('World markets on Home', () => {
     render(<HomeWorld />);
     await settle();
     expect(document.body.textContent).toContain('Could not read the stored world board.');
-    expect(document.body.textContent).not.toContain('No closes stored or recorded yet');
+    expect(document.body.textContent).not.toContain('No closes read yet');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await settle();
     expect(worldCalls()).toHaveLength(2);
@@ -86,41 +91,41 @@ describe('World markets on Home', () => {
     expect(document.body.textContent).toContain('Could not read the stored world board.');
   });
 
-  it('says plainly when nothing is stored or recorded', async () => {
+  it('says plainly when nothing is stored or recorded, in the header alone', async () => {
     fetchMock.mockResolvedValue(answer({ ok: true, status: 'empty' }));
     render(<HomeWorld />);
     await settle();
-    expect(document.body.textContent).toContain('No closes stored or recorded yet.');
+    expect(screen.getByText('No closes read yet')).toBeTruthy();
     expect(document.body.textContent).not.toContain('Could not read');
+    expect(document.querySelectorAll('li')).toHaveLength(0);
   });
 
-  it('with no board stored, shows each region\'s recorded close on its own day, never trading and with no read time', async () => {
+  it('with no board stored, shows each region\'s recorded close under the day most share, and an older one with its own day, never trading', async () => {
     const recorded = {
       rows: [
-        { region: 'asia', label: 'Asia', index: 'Nikkei 225', change: '-3.8%', tone: 'down', trading: false, day: 'Fri 18 Dec close', since: null },
-        { region: 'europe', label: 'Europe', index: null, change: null, tone: 'flat', trading: false, day: 'No index close recorded', since: null },
-        { region: 'us', label: 'United States', index: 'S&P 500', change: '+0.3%', tone: 'up', trading: false, day: 'Thu 17 Dec close', since: null },
+        { region: 'asia', label: 'Asia', index: 'Nikkei 225', change: '-3.8%', tone: 'down', trading: false, day: 'Fri 18 Dec close', session: '2026-12-18', since: null },
+        { region: 'europe', label: 'Europe', index: null, change: null, tone: 'flat', trading: false, day: 'No index close recorded', session: null, since: null },
+        { region: 'us', label: 'United States', index: 'S&P 500', change: '+0.3%', tone: 'up', trading: false, day: 'Thu 17 Dec close', session: '2026-12-17', since: null },
       ],
     };
     fetchMock.mockResolvedValue(answer({ ok: true, status: 'recorded', card: recorded }));
     render(<HomeWorld />);
     await settle();
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Nikkei 225 · Fri 18 Dec close');
+    // Two days tie here, so the header takes the newer and the older row still says its own.
+    expect(screen.getByText("Friday's close")).toBeTruthy();
+    expect(screen.getByText('Nikkei 225')).toBeTruthy();
     expect(text).toContain('S&P 500 · Thu 17 Dec close');
     expect(text).toContain('No index close recorded');
-    expect(text).toContain('Recorded closes, each on its own day.');
-    expect(text).not.toMatch(/Trading now|Was trading|Board read|No closes stored/);
+    expect(text).not.toMatch(/Trading now|Was trading|No closes read/);
     expect(worldCalls()).toHaveLength(1);
   });
 
-  it('holds the board shape while it loads: the same rows and foot, blank', () => {
+  it('holds the board shape while it loads: the same rows, blank', () => {
     const { container, rerender } = render(<SimpleWorld read={{ status: 'loading' }} />);
     expect(container.querySelectorAll('[data-world-placeholder] > li')).toHaveLength(CARD.rows.length);
-    const placeholderFoot = container.querySelector('[data-world-placeholder] + p')?.className;
     rerender(<SimpleWorld read={{ status: 'stored', card: CARD }} nowMs={Date.parse('2026-12-18T01:00:00Z')} />);
     expect(container.querySelectorAll('ul > li')).toHaveLength(CARD.rows.length);
-    expect(container.querySelector('ul + p')?.className).toBe(placeholderFoot);
   });
 
   it('says a market is trading now only while the board is fresh, and as of the read after that', () => {
@@ -134,12 +139,30 @@ describe('World markets on Home', () => {
     expect(document.body.textContent).not.toContain('Trading now');
   });
 
-  it('gives the read time in Sydney, with its date once that day has passed, and never calls it today', () => {
-    // Read at 8:05am Sydney on Fri 18 Dec.
+  it('says the shared close once, by its weekday for a week and by its date after that, never as today', () => {
+    const row = (region: string) => [...document.querySelectorAll('li')].find((li) => li.textContent?.startsWith(region))?.textContent ?? '';
     const { container, rerender } = render(<SimpleWorld read={{ status: 'stored', card: CARD }} nowMs={Date.parse('2026-12-18T05:00:00Z')} />);
-    expect(container.textContent).toContain('Board read 8:05 am Sydney time.');
-    rerender(<SimpleWorld read={{ status: 'stored', card: CARD }} nowMs={Date.parse('2026-12-20T05:00:00Z')} />);
-    expect(container.textContent).toContain('Board read Fri 18 Dec, 8:05 am Sydney time.');
+    expect(screen.getByText("Thursday's close")).toBeTruthy();
+    expect(row('Asia')).not.toContain('close');
+    expect(row('Europe')).not.toContain('close');
+    rerender(<SimpleWorld read={{ status: 'stored', card: CARD }} nowMs={Date.parse('2026-12-24T05:00:00Z')} />);
+    expect(screen.getByText('Thu 17 Dec close')).toBeTruthy();
+    expect(container.textContent).not.toContain("Thursday's");
     expect(container.textContent?.toLowerCase()).not.toContain('today');
+  });
+
+  it('a market that closed on another day says its own day beside the others', () => {
+    const [asia, ...others] = CARD.rows;
+    const card = { ...CARD, rows: [{ ...asia!, day: 'Wed 16 Dec close', session: '2026-12-16' }, ...others] };
+    render(<SimpleWorld read={{ status: 'stored', card }} nowMs={Date.parse('2026-12-18T05:00:00Z')} />);
+    expect(screen.getByText("Thursday's close")).toBeTruthy();
+    expect(screen.getByText('Nikkei 225 · Wed 16 Dec close')).toBeTruthy();
+  });
+
+  it('writes a day with no comma, though the board it is sent may carry one', () => {
+    const [asia, ...others] = CARD.rows;
+    const card = { ...CARD, rows: [{ ...asia!, day: 'Wed, 16 Dec close', session: '2026-12-16', since: 'Mon, 14 Dec' }, ...others] };
+    render(<SimpleWorld read={{ status: 'stored', card }} nowMs={Date.parse('2026-12-18T05:00:00Z')} />);
+    expect(screen.getByText('Nikkei 225 · Wed 16 Dec close, change since Mon 14 Dec')).toBeTruthy();
   });
 });

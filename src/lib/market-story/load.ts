@@ -80,10 +80,15 @@ export function storySession(now: Date): { date: string; closed: boolean } {
 
 /** The session the story tells, by its New York date: "Wed 16 Dec, at the US close", or "..., US session open" while it runs. */
 export function sessionLine(now: Date): string {
-  const { date, closed } = storySession(now);
+  const { closed } = storySession(now);
+  return `${storyDay(now)}, ${closed ? 'at the US close' : 'US session open'}`;
+}
+
+/** The same session by its date alone: "Fri 11 Dec". */
+export function storyDay(now: Date): string {
+  const { date } = storySession(now);
   const [y, m, d] = date.split('-').map(Number);
-  const day = new Intl.DateTimeFormat('en-AU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(Date.UTC(y, m - 1, d))).replace(',', '');
-  return `${day}, ${closed ? 'at the US close' : 'US session open'}`;
+  return new Intl.DateTimeFormat('en-AU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(Date.UTC(y, m - 1, d))).replace(',', '');
 }
 
 /** Where the news query starts: the cutoff, less a margin for a clock that is a little off. Not a fixed number of hours. */

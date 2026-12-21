@@ -266,15 +266,33 @@ export function briefingHasStopped(date: string, nowMs: number): boolean {
   return briefingDays(date, nowMs) > 4;
 }
 
+/**
+ * When a briefing was published, in Sydney: "Mon 14 Dec, 8pm", or "8:40pm" off the hour. A stamp that
+ * cannot be read gives '' and the caller names the briefing's own date.
+ */
+export function briefingStamp(iso: string | null): string {
+  const at = iso ? new Date(iso) : null;
+  if (!at || Number.isNaN(at.getTime())) return '';
+  const zone = { timeZone: 'Australia/Sydney' } as const;
+  const day = at.toLocaleDateString('en-CA', { ...zone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const [hour, minute] = at.toLocaleTimeString('en-GB', { ...zone, hour: '2-digit', minute: '2-digit' }).split(':').map(Number);
+  const clock = `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''}${hour < 12 ? 'am' : 'pm'}`;
+  return `${briefingDayLabel(day)}, ${clock}`;
+}
+
+/** Headlines on Home's card, as home-widgets-markets.html draws it; the rest are on /briefing. */
+export const BRIEFING_CARD_ITEMS = 2;
+
 /** One headline on Home's Evening briefing card. */
 export interface BriefingCardItem {
+  /** The takeaway sentence, or the stored headline for an item written before takeaways. */
   headline: string;
+  /** The company or subject the item is about, '' when the headline already is the item's own title. */
+  company: string;
   /** '' for an item about no listed company. */
   ticker: string;
   /** The item's theme in words ("Chips"). */
   label: string;
-  /** The first source's name, '' when it has none. */
-  source: string;
 }
 
 /** What Home's Evening briefing card shows: the stored briefing cut down, nothing about any reader. */
@@ -286,17 +304,30 @@ export interface BriefingCard {
   items: BriefingCardItem[];
 }
 
+/**
+ * The writer names an item by its company ("Constellation (Nasdaq: CEG)") and says the news in the
+ * takeaway. The card's title is the news; the company goes on the second line without its exchange.
+ * A takeaway that starts mid-sentence ("breaks ground on ...") gets the company in front instead, as on
+ * /briefing (rowTitle), unless the small letter is the name's own ("xAI raises ...").
+ */
+function cardWords(item: Pick<BriefingItem, 'headline' | 'lead' | 'ticker'>): Pick<BriefingCardItem, 'headline' | 'company'> {
+  if (!item.lead) return { headline: item.headline, company: '' };
+  const company = item.headline.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  const firstWord = (text: string) => text.split(/[\s'\u2019]/)[0].toLowerCase();
+  if (/^\p{Ll}/u.test(item.lead) && firstWord(item.lead) !== firstWord(company)) return { headline: `${company} ${item.lead}`, company: '' };
+  return { headline: item.lead, company: company === item.ticker ? '' : company };
+}
+
 /** The briefing's first items in their stored order (the full page orders them by the reader's book). */
-export function briefingCard(briefing: Briefing, limit = 3): BriefingCard {
+export function briefingCard(briefing: Briefing, limit = BRIEFING_CARD_ITEMS): BriefingCard {
   return {
     date: briefing.date,
     generatedAt: briefing.generatedAt,
     count: briefing.items.length,
     items: briefing.items.slice(0, limit).map((item) => ({
-      headline: item.headline,
+      ...cardWords(item),
       ticker: item.ticker,
       label: itemStyle(item).label,
-      source: item.sources[0]?.label ?? '',
     })),
   };
 }

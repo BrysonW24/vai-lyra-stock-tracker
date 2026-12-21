@@ -12,6 +12,9 @@ vi.mock('next/navigation', () => ({
   },
 }));
 vi.mock('@/lib/data', () => ({ getDashboardData: vi.fn() }));
+// The names retired by hand, which the ticker page asks about too.
+const retiredByHand: string[] = [];
+vi.mock('@/lib/retired-symbols', () => ({ isRetired: async (symbol: string) => retiredByHand.includes(symbol.toUpperCase()) }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <>{children}</> }));
 
 import SmallCapsPage from '@/app/small-caps/page';
@@ -202,7 +205,8 @@ describe('/small-caps', () => {
 describe('/small-caps/<symbol>', () => {
   it('shows the score, its six parts, why it matters and the evidence, with one gradient on Open', () => {
     const detail = buildSmallCapDetail('POWL', [])!;
-    render(<SmallCapName detail={detail} />);
+    // Open is drawn only for a name the scan carries, so the page is told Powell is one.
+    render(<SmallCapName detail={detail} tickerPage="scanned" />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('POWL');
     expect(screen.getByText(detail.sub)).toBeTruthy();
     expect(detail.sub.startsWith('Powell Industries · ')).toBe(true);
@@ -245,12 +249,55 @@ describe('/small-caps/<symbol>', () => {
 
   it('opens the source of a checked row, and of a relationship that is not counted', () => {
     for (const [symbol, host] of [['RGTI', 'www.sec.gov'], ['APLD', 'ir.applieddigital.com']] as const) {
-      render(<SmallCapName detail={buildSmallCapDetail(symbol, [])!} />);
+      render(<SmallCapName detail={buildSmallCapDetail(symbol, [])!} tickerPage="not-scanned" />);
       const link = screen.getAllByRole('link', { name: /^Source: / }).find((a) => a.getAttribute('href')?.includes(host));
       // Outside pages open in a new tab, so the reader never leaves the app.
       expect(link?.getAttribute('target'), symbol).toBe('_blank');
       cleanup();
     }
+  });
+
+  const NOT_SCANNED = 'Lyra does not scan POWL yet, so it has no score to open.';
+  const UNREAD = 'Data unavailable: Lyra could not read its scan, so it cannot say whether it scans POWL.';
+  const openPowl = async (data: Partial<Awaited<ReturnType<typeof getDashboardData>>>) => {
+    vi.mocked(getDashboardData).mockResolvedValue({ ...demoDashboardData, mode: 'solo', ...data });
+    render(await SmallCapNamePage({ params: Promise.resolve({ symbol: 'POWL' }) }));
+  };
+
+  it('offers the ticker page only for a company the scan carries', async () => {
+    await openPowl({ signals: [scan('POWL', 61, false)] });
+    expect(screen.getByRole('link', { name: 'Open POWL' }).getAttribute('href')).toBe('/tickers/POWL');
+    expect(document.body.textContent).not.toMatch(/does not scan|cannot say/);
+    cleanup();
+    // Another name is in the scan; Powell is not.
+    await openPowl({ signals: [scan('NVDA', 61, false)] });
+    expect(screen.queryByRole('link', { name: 'Open POWL' })).toBeNull();
+    expect(document.body.querySelector('a[href^="/tickers/"]')).toBeNull();
+    expect(screen.getByText(NOT_SCANNED)).toBeTruthy();
+    // With no Open, no button on the page is the gradient one.
+    expect(document.querySelectorAll('[class*="lyra-brand-gradient"]')).toHaveLength(0);
+  });
+
+  it('offers no ticker page for a retired ticker, by the scan read or by hand', async () => {
+    await openPowl({ signals: [scan('POWL', 61, false)], retiredSymbols: ['POWL'] });
+    expect(screen.queryByRole('link', { name: 'Open POWL' })).toBeNull();
+    expect(screen.getByText(NOT_SCANNED)).toBeTruthy();
+    cleanup();
+    retiredByHand.push('POWL');
+    try {
+      await openPowl({ signals: [scan('POWL', 61, false)] });
+      expect(screen.queryByRole('link', { name: 'Open POWL' })).toBeNull();
+      expect(screen.getByText(NOT_SCANNED)).toBeTruthy();
+    } finally {
+      retiredByHand.length = 0;
+    }
+  });
+
+  it('claims neither when the scan could not be read', async () => {
+    await openPowl({ signals: [], unavailable: true });
+    expect(screen.queryByRole('link', { name: 'Open POWL' })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/does not scan/);
+    expect(screen.getByText(UNREAD)).toBeTruthy();
   });
 
   it('is a page only for a small company in the research', async () => {

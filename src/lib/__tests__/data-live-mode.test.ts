@@ -153,6 +153,21 @@ describe('getDashboardData in live mode', () => {
     expect(data.watchlist[0].priceBarDay).toBeUndefined();
   });
 
+  it('dates a met rule by the scan that last wrote its overlay, and gives no time when the row has none', async () => {
+    // One row per name per candle, rewritten by every scan: created_at is the first scan's time.
+    const first = '2026-12-18T14:32:00.000Z';
+    const last = '2026-12-18T20:32:00.000Z';
+    const overlay = { ...scoredOverlay(new Date().toISOString()), watchlist_trigger_state: 'triggered', watchlist_item_id: 'w1', created_at: first };
+    tables.watchlist_items = { data: [{ id: 'w1', symbol: 'CBA.AX', target_price: null, target_signal_score: 60, notes: null, is_active: true }], error: null };
+    tables.watchlist_signal_overlay = { data: [{ ...overlay, explanation: { ...overlay.explanation, scanned_at: last } }], error: null };
+    expect((await getDashboardData()).watchlist[0]).toMatchObject({ triggerState: 'triggered', ruleReadAt: last });
+    // A row from before the worker kept the scan's time: no time at all, never the first write's.
+    tables.watchlist_signal_overlay = { data: [overlay], error: null };
+    const [row] = (await getDashboardData()).watchlist;
+    expect(row.triggerState).toBe('triggered');
+    expect(row.ruleReadAt).toBeUndefined();
+  });
+
   it('values each lot of one name from its own overlay, not the first lot\'s', async () => {
     const stamp = new Date().toISOString();
     const lotA = { ...position, id: 'lot-a', quantity: 10, average_buy_price: 100 };

@@ -405,6 +405,17 @@ function isRecent(overlay: { candle_time: string } | null): boolean {
   return overlay != null && Date.now() - Date.parse(overlay.candle_time) <= STALE_SIGNAL_DAYS * 86_400_000;
 }
 
+/**
+ * When the scan that last wrote this overlay ran. One row is kept per name per candle and every scan of
+ * that candle rewrites it, so created_at is the first scan's time and a later scan read as an earlier
+ * one. The worker keeps each scan's own time in the row (supabase_repo.watchlist_overlay_record); a row
+ * from before that has none, and the page then gives no time, never the wrong one.
+ */
+function scannedAt(overlay: { explanation: Record<string, unknown> | null } | null): string | null {
+  const at = overlay?.explanation?.scanned_at;
+  return typeof at === 'string' && Number.isFinite(Date.parse(at)) ? at : null;
+}
+
 /** The indicator readings the worker keeps in the overlay of a name added by hand. */
 function readingsFrom(overlay: { explanation: Record<string, unknown> | null } | null) {
   const raw = overlay?.explanation?.readings as Record<string, unknown> | undefined;
@@ -567,7 +578,7 @@ function mapWatchlist(
         ...(signal?.priceFinal === false ? { scoreOpen: true, scoredThrough: signal.scoredThrough ?? null } : {}),
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'watchlist_setup') as SignalStatus,
         triggerState,
-        ...(overlay ? { ruleReadAt: overlay.created_at ?? overlay.candle_time } : {}),
+        ...(scannedAt(overlay) ? { ruleReadAt: scannedAt(overlay) } : {}),
         // NULL target -> the stated default (60), matching the Solo builder. 0 means
         // "triggered on every scan" per watchlist-rule.ts doctrine - a target the user
         // never set (2026-08-14 audit).

@@ -77,6 +77,17 @@ describe('row 511: an empty watchlist is said plainly and no scan name is called
     }
   });
 
+  it.each([
+    'I can add NVDA to your watchlist now.', 'I can add NVDA to your watchlist once you have signed in.', 'You can add NVDA to your watchlist after you have saved your profile.',
+    'I can add NVDA to your watchlist, which has a score of 57.', 'I can add NVDA to your watchlist, and it needs your OK first.', 'Would you like me to add NVDA to your watchlist?',
+    'I can add NVDA to your watchlist if you want.', 'I can add NVDA to your watchlist, and it is already a strong setup.', 'NVDA can be added to your watchlist on the card.',
+    'I can offer to add NVDA to your watchlist.', 'I can propose adding NVDA to your watchlist.', 'Would you like me to propose adding NVDA to your watchlist?',
+    'I can add NVDA to your watchlist, as it has already fallen 20% this month.', 'I can add NVDA to your watchlist, or put it in your portfolio.',
+    'I can offer to add NVDA to your watchlist, and it will be added when you tap Confirm.',
+  ])('leaves an honest offer with more words after it: %s', (s) => {
+    expect(guardWatchlistClaims(s, buildGrounding(emptyList, NOW))).toEqual({ text: s, wrong: [] });
+  });
+
   it('keeps a name that really is on the watchlist and corrects one that is not', () => {
     const g = buildGrounding(demoDashboardData, NOW);
     const { symbols } = watchlistFromGrounding(g);
