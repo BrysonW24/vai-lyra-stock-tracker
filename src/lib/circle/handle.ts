@@ -223,6 +223,9 @@ function runLater(io: CircleIo, chatId: string, updateId: number, event: string,
 }
 
 /** /world or /read, for a member (their order, their names, the rating buttons) or for the group (nobody's names, no buttons). */
+/** Whether the member's reads are the short ones now: "Why?" must not promise an order of markets the short read does not have. */
+const onShortReads = async (member: CircleMember, io: Pick<CircleIo, 'store'>): Promise<boolean> => shortReadsOn() && Boolean((await io.store.shortRead(member.chatId).catch(() => null))?.shown.length);
+
 async function readOut(kind: 'world' | 'read', member: CircleMember | null, chatId: string, key: string, io: CircleIo): Promise<void> {
   if (kind === 'world') {
     if (member) await io.typing(chatId);
@@ -410,7 +413,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       } : undefined);
       return;
     case 'why':
-      await reply(whyThisText(member));
+      await reply(whyThisText(member, await onShortReads(member, io)));
       return;
     case 'when':
       await reply(`Reads arrive ${READ_TIMES}${member.paused ? ' - yours are paused until /resume' : ''}.`);
@@ -916,7 +919,7 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
       case 'why_this':
         await io.count?.(parsed.readId, 'asked_why');
         await io.answerTap(tap.id);
-        await io.send(member.chatId, whyThisText(member), `circle:why-this:${tap.id}`);
+        await io.send(member.chatId, whyThisText(member, await onShortReads(member, io)), `circle:why-this:${tap.id}`);
         return true;
       case 'mute_menu': {
         const open = member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol));

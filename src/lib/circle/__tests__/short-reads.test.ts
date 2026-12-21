@@ -408,6 +408,13 @@ describe('the friends read, switched on', () => {
     expect(words(again[0]!)).toContain('Your names\n1 up and 0 down on Monday\n• Kestrel Micro +6.5%: no news found');
     expect(labels(again[0]!)).toEqual(['👍 Useful', 'Why?', 'Mute a name', 'Less like this', 'Full read']);
     expect(buttons(again[0]!).at(-1)!.url).toBe(`${APP}/updates/read`);
+    // "Why?" does not promise this member's markets first: the short read has one order for everyone.
+    await h.store.saveMember({ ...(await h.store.getMember('1001'))!, topics: ['asia'] });
+    await handleCircleMessage({ updateId: 9, chatId: '1001', chatType: 'private', fromId: '1001', firstName: 'Sam', text: '/why', replyTo: null, repliesToBot: false }, io);
+    while (pending.length) await pending.shift()!();
+    expect(again.at(-1)!.text).toContain('the markets in the same order for everyone');
+    expect(again.at(-1)!.text).not.toMatch(/come first|\/topics/);
+    again.pop();
     // Their names are in that message, so it goes when they go.
     await h.store.removeMember('1001');
     expect(await h.store.shortRead('1001')).toBeNull();
