@@ -41,7 +41,7 @@ import { zestScore } from '@/lib/ai/eval/zest';
 import { agreement, crossCheck, JUDGE_MAX_TOKENS, JUDGE_VERSION, parseVerdict, pickJudge, renderJudge, type JudgeInput, type JudgeVerdict } from '@/lib/ai/eval/judge';
 import { judgeInput, loadCalibration, resolveCalibration } from '@/lib/ai/eval/judge-cases';
 import { proposePoolOrder, rankTargets, scorecard, type ScoredRow } from '@/lib/ai/eval/scorecard';
-import { askInput, loadAskCases } from '@/lib/ai/eval/ask-cases';
+import { askInput, loadAskCases, type AskCase } from '@/lib/ai/eval/ask-cases';
 import { askJudgeFor, askJudgeInput, ASK_JUDGE_MAX_TOKENS, ASK_JUDGE_VERSION, ASK_JUDGES, isJudged, parseAskVerdict, renderAskJudge, type AskVerdict, type JudgedAnswer } from '@/lib/ai/eval/ask-judge';
 import { askLines, askRow, scoreAsk, type AskRow } from '@/lib/ai/eval/ask-score';
 import { isReasoningModel, parsePool, REASONING_HEADROOM_TOKENS } from '@/lib/ai/free-pool';
@@ -166,16 +166,16 @@ export function plannedRequests(targets: number, full: boolean, calibrate: boole
 }
 
 /** An Ask run: every case on each target, a judge for each answer in the judged groups, and the saved answers to both judges. */
-export function plannedAskRequests(targets: number) {
-  const answers = ASK_CASES.length * targets;
-  const judged = ASK_CASES.filter(isJudged).length * targets;
-  const saved = savedAskAnswers().length * ASK_JUDGES.length;
+export function plannedAskRequests(targets: number, cases: readonly AskCase[] = ASK_CASES) {
+  const answers = cases.length * targets;
+  const judged = cases.filter(isJudged).length * targets;
+  const saved = savedAskAnswers(cases).length * ASK_JUDGES.length;
   return { answers, judged, saved, total: answers + judged + saved };
 }
 
 /** The saved good and flat answers of the joining-up cases: a judge that cannot tell them apart is not measuring insight. */
-function savedAskAnswers() {
-  return ASK_CASES.filter((c) => c.group === 'synthesis').flatMap((c) => [
+function savedAskAnswers(cases: readonly AskCase[] = ASK_CASES) {
+  return cases.filter((c) => c.group === 'synthesis').flatMap((c) => [
     { c, name: `${c.id}#reference`, answer: c.reference },
     ...(c.flat?.[0] ? [{ c, name: `${c.id}#flat`, answer: c.flat[0].answer }] : []),
   ]);
@@ -577,6 +577,9 @@ function summarise(rows: Row[]) {
   return out;
 }
 
+/** Read from the run's own inputs, apart from the switches it checks. A scheduled run has no scope. */
+const scopeInForce = process.env.BAKEOFF_SCHEDULED === '1' ? 'weekly' : process.env.BAKEOFF_SCOPE || 'weekly';
+
 describe('the cases are well formed (always runs, calls no model)', () => {
   it('records a clear no-credential outcome for a scheduled run', () => {
     if (process.env.BAKEOFF_LIVE === '1' && !LIVE) {
@@ -607,21 +610,25 @@ describe('the cases are well formed (always runs, calls no model)', () => {
     expect(plannedRequests(4, false, true)).toMatchObject({ calibration: items, secondJudge: false });
     expect(plannedRequests(4, false, true).total).toBeLessThanOrEqual(200);
     expect(plannedRequests(3, true, true).total).toBeLessThanOrEqual(360);
-    expect(REQUEST_CAP).toBe(200);
+    // The cap in force is the scope's own: a run started with another scope must not borrow this one's.
+    expect(REQUEST_CAP).toBe(scopeInForce === 'ask' ? 400 : scopeInForce === 'full' ? 360 : 200);
   });
   it('the core scope asks the 27 cases of the first scorecard, and no question or circle case', () => {
     expect(plannedRequests(2, false, false, true)).toMatchObject({ perTarget: CHAT_CASES.length + MONEY_CASES.length + OTHER_SETS.reduce((n, set) => n + set.cases.length, 0) });
     expect(plannedRequests(2, false, false, true).perTarget).toBe(27);
   });
   it('an Ask run asks each Ask case once per model, judges what needs judging, and stays under its cap for every hosted candidate', () => {
-    const plan = plannedAskRequests(5);
-    expect(plan).toMatchObject({ answers: ASK_CASES.length * 5, saved: 16 });
+    const every = loadAskCases('');
+    const plan = plannedAskRequests(5, every);
+    expect(plan).toMatchObject({ answers: every.length * 5, saved: 16 });
     expect(plan.total).toBeLessThanOrEqual(ASK_CAP);
-    expect(plannedAskRequests(MODEL_POOL.candidates.length).total).toBeLessThanOrEqual(ASK_CAP);
-    expect(ASK).toBe(false);
+    expect(plannedAskRequests(MODEL_POOL.candidates.length, every).total).toBeLessThanOrEqual(ASK_CAP);
+    // Only a run started by hand with this scope is one: a weekly run or a plain test run never is.
+    expect(ASK).toBe(scopeInForce === 'ask');
+    if (scopeInForce !== 'ask' || !process.env.BAKEOFF_ASK_GROUPS) expect(ASK_CASES).toHaveLength(every.length);
   });
   it('an Ask row keeps its answer and marks, so a finished run can be scored again', () => {
-    const c = ASK_CASES.find((x) => x.id === 'join-uranium')!;
+    const c = ASK_CASES[0]!;
     const row: Row = { task: 'ask', case: c.id, target: 'groq:test', passed: true, status: 'ok', flags: [], seconds: 2, inputTokens: 1, outputTokens: 1, listPriceEstimateUsd: null, answer: c.reference };
     expect(askLines(askRows([row]))[0]).toMatchObject({ target: 'groq:test', n: 1, answered: 1, passed: 1 });
   });

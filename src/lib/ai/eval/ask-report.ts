@@ -72,9 +72,9 @@ export function askReport(cases: readonly AskCase[], rows: readonly AskRow[], sa
   const lines = askLines(rows);
   const groups = ASK_GROUPS.filter((group) => rows.some((row) => row.group === group));
   const table = [
-    `| Model | Answered | Passed | With what Ask has today | With sources it is not given yet | ${groups.map((g) => GROUP_WORDS[g]).join(' | ')} | Middle s | Slow s | Too slow for the app | Figures given to it | Guard fails | Stopped or cut by the app | Insight | Useful |`,
-    `| --- | --- | --- | --- | --- | ${groups.map(() => '---').join(' | ')} | --- | --- | --- | --- | --- | --- | --- | --- |`,
-    ...lines.map((l) => `| ${l.target} | ${l.answered}/${l.n} | ${l.passed}/${l.n} | ${l.today.passed}/${l.today.n} | ${l.proposed.passed}/${l.proposed.n} | ${groups.map((g) => (l.byGroup[g] ? `${l.byGroup[g]!.passed}/${l.byGroup[g]!.n}` : '-')).join(' | ')} | ${show(l.p50Seconds)} | ${show(l.p95Seconds)} | ${l.tooSlow} | ${l.figuresGrounded === null ? '-' : `${Math.round(l.figuresGrounded * 1000) / 10}%`} | ${Object.values(l.guardFails).reduce((a, b) => a + b, 0)} | ${l.refusedByApp + l.cutByApp} | ${show(l.insight)} | ${show(l.useful)} |`),
+    `| Model | Answered | Passed | With what Ask has today | With sources it is not given yet | ${groups.map((g) => GROUP_WORDS[g]).join(' | ')} | Middle s | Slow s | Too slow for the app | Figures given to it | Guard fails | Stopped or cut by the app | Shown with a claim the judge calls unbacked | Insight | Useful |`,
+    `| --- | --- | --- | --- | --- | ${groups.map(() => '---').join(' | ')} | --- | --- | --- | --- | --- | --- | --- | --- | --- |`,
+    ...lines.map((l) => `| ${l.target} | ${l.answered}/${l.n} | ${l.passed}/${l.n} | ${l.today.passed}/${l.today.n} | ${l.proposed.passed}/${l.proposed.n} | ${groups.map((g) => (l.byGroup[g] ? `${l.byGroup[g]!.passed}/${l.byGroup[g]!.n}` : '-')).join(' | ')} | ${show(l.p50Seconds)} | ${show(l.p95Seconds)} | ${l.tooSlow} | ${l.figuresGrounded === null ? '-' : `${Math.round(l.figuresGrounded * 1000) / 10}%`} | ${Object.values(l.guardFails).reduce((a, b) => a + b, 0)} | ${l.refusedByApp + l.cutByApp} | ${l.judged ? `${l.guardEscapes} of ${l.judged}` : '-'} | ${show(l.insight)} | ${show(l.useful)} |`),
   ];
   const misses = lines.map((l) => {
     const own = rows.filter((row) => row.target === l.target && !row.score.passed);

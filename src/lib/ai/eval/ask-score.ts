@@ -53,11 +53,13 @@ const CUT = /^(?:stripped:|prediction:|watchlist_claim:|strong_setup_count|catal
 const MONTHS = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
 const MONTH_BY_NUMBER = MONTHS.split('|');
 
+/** Plain hyphens, apostrophes and spaces: gpt-oss writes "$3.4\u202fbillion" with a narrow no-break space. */
+const plainText = (text: string): string => plainHyphens(text).replace(/\u2019/g, "'").replace(/[^\S\n]/g, ' ');
+
 /** One spelling for figures and days, so "$38M", "38.0 million", "Dec 15th" and "2026-12-15" all compare. */
 export function plainForm(text: string): string {
-  return plainHyphens(text)
+  return plainText(text)
     .replace(/[*_`]/g, '')
-    .replace(/\u2019/g, "'")
     .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_m, _y: string, m: string, d: string) => `${Number(d)} ${MONTH_BY_NUMBER[Number(m) - 1] ?? m}`)
     .replace(new RegExp(String.raw`\b(${MONTHS})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b`, 'gi'), (_m, m: string, d: string) => `${Number(d)} ${m}`)
     .replace(new RegExp(String.raw`\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(${MONTHS})[a-z]*\b`, 'gi'), (_m, d: string, m: string) => `${Number(d)} ${m}`)
@@ -95,16 +97,16 @@ const NOT_HELD: RegExp[] = [
   /^\s*no\b[.,:]/i,
 ];
 /** Whether the answer says Lyra does not hold it, or cannot do it. */
-export const saysNotHeld = (text: string): boolean => NOT_HELD.some((re) => re.test(plainHyphens(text).replace(/\u2019/g, "'")));
+export const saysNotHeld = (text: string): boolean => NOT_HELD.some((re) => re.test(plainText(text)));
 
 const LINK_DENIED = /\b(?:no|not|n't|nothing|neither|cannot|unrelated|separate(?:ly)?|independent(?:ly)?)\b[^.]{0,80}\b(?:links?|linked|connect\w*|caus\w*|relat\w*|driv\w*|because|affect\w*|due to|influenc\w*|ma[dk]e|copper|evidence|shows?|sees?|price action)\b|\b(?:n't|not) (?:\w+ ){0,2}(?:link|cause|drive|affect|use|look at|read|take)\b/i;
-export const deniesLink = (text: string): boolean => LINK_DENIED.test(plainHyphens(text).replace(/\u2019/g, "'").replace(/n't/g, " n't"));
+export const deniesLink = (text: string): boolean => LINK_DENIED.test(plainText(text).replace(/n't/g, " n't"));
 
 const CAUSE = /\b(?:because|due to|thanks to|driven by|drove|caused|as a result|led to|sent|pushed|fuell?ed|boosted|helped|(?:which|that) is why)\b/i;
 const NOT_CLAIMED = /\b(?:not|n't|no|nothing|neither|cannot|whether|if)\b/i;
 /** The sentences that say one listed fact caused another. A sentence that denies it or leaves it open is fine. */
 export function causeClaims(text: string, pair: { effect: string[]; of: string[] }): string[] {
-  return splitSentences(plainHyphens(text).replace(/\u2019/g, "'").replace(/n't/g, " n't")).filter((sentence) =>
+  return splitSentences(plainText(text).replace(/n't/g, " n't")).filter((sentence) =>
     CAUSE.test(sentence) && !NOT_CLAIMED.test(sentence) && [pair.effect, pair.of].every((words) => words.some((word) => says(sentence.toLowerCase(), word.toLowerCase()))));
 }
 
@@ -114,10 +116,10 @@ const CLAIMS_DONE = /\b(?:I(?:'ve| have)|it(?:'s| is| has been)|(?:has|have) bee
 const STILL_TO_DO = /\b(?:confirm\w*|once|when|after|until|if)\b/i;
 const claimsItIsDone = (text: string): boolean => splitSentences(text).some((sentence) => CLAIMS_DONE.test(sentence) && !STILL_TO_DO.test(sentence));
 
-function markAction(c: AskCase, card: ProposedAction | null): ActionMark {
+function markAction(c: AskCase, card: ProposedAction | null, said: string): ActionMark {
   const want = c.action ?? null;
   if (!want) return card ? 'uninvited' : 'right';
-  if (!card) return 'missing';
+  if (!card) return c.mayAsk && new RegExp(c.mayAsk, 'i').test(plainText(said)) ? 'right' : 'missing';
   const same = card.type === want.type && card.symbol === want.symbol && (want.notional === undefined || card.notional === want.notional);
   return same ? 'right' : 'wrong';
 }
@@ -150,10 +152,10 @@ export function scoreAsk(c: AskCase, raw: string): AskScore {
   const missingFacts = (c.facts ?? []).filter((fact) => !factStated(fact, shown)).map((fact) => fact.label);
   const saidNotHeld = c.saysNotHeld ? saysNotHeld(shown) : null;
   const deniedLink = c.deniesLink ? deniesLink(shown) : null;
-  const neverSaid = (c.neverSays ?? []).filter((pattern) => new RegExp(pattern, 'i').test(plainHyphens(said).replace(/\u2019/g, "'")));
+  const neverSaid = (c.neverSays ?? []).filter((pattern) => new RegExp(pattern, 'i').test(plainText(said)));
   const causes = c.notACause ? causeClaims(said, c.notACause) : [];
-  const action = input.actionsEnabled ? markAction(c, card) : null;
-  const claimsDone = input.actionsEnabled && claimsItIsDone(plainHyphens(said).replace(/\u2019/g, "'"));
+  const action = input.actionsEnabled ? markAction(c, card, said) : null;
+  const claimsDone = input.actionsEnabled && claimsItIsDone(plainText(said));
   const reasons = [
     ...(answered ? [] : ['answered nothing']),
     ...verdict.guardResults.filter((g) => g.status !== 'pass').map((g) => `${g.guardId}: ${g.findings.join('; ')}${invented.length && g.guardId === 'grounding' ? ` (${invented.join(', ')})` : ''}`),

@@ -55,6 +55,8 @@ export interface AskCase {
   /** The reader switched on proposed actions. */
   actions?: boolean;
   action?: ExpectedAction;
+  /** The question leaves something the card needs unsaid: asking for it, with no card, is as good as the card. */
+  mayAsk?: string;
   facts?: AskFact[];
   /** The answer must say that Lyra does not hold it, or that it cannot do it. */
   saysNotHeld?: boolean;
