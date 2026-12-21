@@ -104,7 +104,7 @@ describe('row 400: saved price across a split', () => {
     }));
     vi.resetModules();
     const { ResearchQueueView: View } = await import('@/components/research/ResearchQueueView');
-    render(<View current={{ NVDA: { score: 62, scoreDelta: 0, close: 105, companyName: 'NVIDIA', status: 'x' } }} />);
+    render(<View current={{ NVDA: { score: 62, scoreDelta: 0, close: 105, companyName: 'NVIDIA', status: 'x' } }} watchlist={[]} mode="solo" />);
     await waitFor(() => expect(document.body.textContent).toMatch(/price \+5\.0\d?%|price \+5%/));
   });
 });

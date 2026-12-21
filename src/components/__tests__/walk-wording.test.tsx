@@ -19,7 +19,7 @@ describe('the sample note on the wire', () => {
   it('follows the sample rows in and out of view', () => {
     render(<LiveWire items={[sample]} />);
     expect(screen.getByText(NOTE)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Events' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Events' }));
     expect(screen.queryByText(NOTE)).toBeNull();
   });
 });

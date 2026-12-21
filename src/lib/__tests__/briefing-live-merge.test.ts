@@ -74,14 +74,22 @@ describe('getBriefings', () => {
   it('shows the free briefing alone when there is no database, and the paid one alone when the store fails', async () => {
     state.stored = [freeEntry('2026-11-19')];
     expect((await getBriefings()).briefings.map((b) => b.date)).toEqual(['2026-11-19']);
+    expect(await getBriefings()).toMatchObject({ source: 'live', failed: false });
     state.rows = [paidRow('2026-11-18')];
     state.storeFails = true;
+    // What the database holds still shows, and the store's silence is said: it can hold a newer one.
+    expect(await getBriefings()).toMatchObject({ source: 'live', failed: true });
     expect((await getBriefings()).briefings.map((b) => b.date)).toEqual(['2026-11-18']);
   });
 
   it('says there is none when neither has one', async () => {
     state.storeOn = false;
-    expect(await getBriefings()).toEqual({ briefings: [], source: 'none' });
+    expect(await getBriefings()).toEqual({ briefings: [], source: 'none', failed: false });
+  });
+
+  it('says it could not look, never that there is none, when a source did not answer and nothing was found', async () => {
+    state.storeFails = true;
+    expect(await getBriefings()).toEqual({ briefings: [], source: 'none', failed: true });
   });
 
   it('caps the merged list', async () => {

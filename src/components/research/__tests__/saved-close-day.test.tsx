@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** A saved row names its close by the exchange's session day (the ticker page's day), not the day the price was read. */
+/** Saved names its close by the exchange's session day (the ticker page's day), not the day the price was read: under the list when the names share it, on the row when they do not. */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,12 +26,25 @@ const read: Record<string, CurrentSnapshot> = {
 };
 
 describe('/saved close day', () => {
-  it('says Wed 16 Dec on the row and under the list, never the 17th the price was read', async () => {
-    toggleSave({ symbol: 'AAA', kind: 'ticker', savedScore: 60, savedPrice: 100, savedAt: new Date().toISOString() });
-    const { container } = render(<ResearchQueueView current={read} />);
+  const keep = (symbol: string) => toggleSave({ symbol, kind: 'ticker', savedScore: 60, savedPrice: 100, savedAt: new Date().toISOString() });
+
+  it('says Wed 16 Dec under the list and Now on the row, never the 17th the price was read', async () => {
+    keep('AAA');
+    const { container } = render(<ResearchQueueView current={read} watchlist={[]} mode="solo" />);
     await waitFor(() => expect(container.textContent).toContain('Scores at the last close, Wed 16 Dec'));
     fireEvent.click(screen.getByText('Triple A'));
-    expect(container.textContent).toContain('Scan, Wed 16 Dec');
-    expect(container.textContent).not.toMatch(/Scan, 17/);
+    expect(screen.getByText('Now')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/17 Dec/);
+  });
+
+  it('says Wed 16 Dec on the row when another name is not at a finished close', async () => {
+    keep('AAA');
+    keep('BBB');
+    // BBB's session is still open, so the two names share no close for the line under the list.
+    const two = { ...read, BBB: { ...read.AAA!, companyName: 'Triple B', priceFinal: false } };
+    const { container } = render(<ResearchQueueView current={two} watchlist={[]} mode="solo" />);
+    await waitFor(() => expect(container.textContent).toContain('Scores from the latest available scan.'));
+    expect(screen.getByText('Now, Wed 16 Dec')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/17 Dec/);
   });
 });

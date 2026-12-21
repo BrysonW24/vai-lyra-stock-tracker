@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { Compass, GraduationCap, Network, type LucideIcon } from 'lucide-react';
 import { Action, HeadlineFigure, ListCard, PlainRow, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
-import { LessonJourney, WeekDots } from '@/components/ScreenKitCards';
-import { ConfirmSheet } from '@/components/ScreenKitForms';
+import { LessonCard, LessonJourney, WeekDots } from '@/components/ScreenKitCards';
+import { ChipLinks, ConfirmSheet } from '@/components/ScreenKitForms';
 import { LEARN_PROGRESS_CHANGED, clearLearnProgress, doneInTrack, lessonKey, lessonsLearned, loadLearnProgress, localDay, nextLesson, thisWeek, type LearnProgress } from '@/lib/learn-progress';
 import { TRACKS, lessonHref, trackHref, type Track } from '@/lib/lessons';
 
@@ -112,29 +112,40 @@ export function TracksCard() {
   );
 }
 
-/** A track's lessons in order, each saying Done, or Next for the first one not done. */
-export function TrackLessons({ track }: { track: Track }) {
+/**
+ * One track open (learn-home.html): how much of it is done on this device and what it is for, its lessons
+ * in order (Done, or Next for the first one not done), its topic pages, and the way in. Until this device
+ * is read the label counts the lessons and says nothing about how many are done.
+ */
+export function TrackLessons({ track, topics = [] }: { track: Track; topics?: { label: string; href: string }[] }) {
   const progress = useLearnProgress();
+  const all = track.lessons.length;
   const firstOpen = track.lessons.findIndex((_, i) => !progress?.done[lessonKey(track.id, i + 1)]);
   const done = progress ? doneInTrack(progress, track) : 0;
   return (
     <>
+      <LessonCard
+        label={`Track · ${progress ? `${done} of ${all} done` : lessonsWord(all)}`}
+        line={track.about}
+        progress={all ? done / all : 0}
+      />
       <ListCard label="Lessons">
         {track.lessons.map((lesson, index) => {
           const finished = Boolean(progress?.done[lessonKey(track.id, index + 1)]);
           return (
             <PlainRow
               key={lesson.title}
-              name={`${index + 1}. ${lesson.title}`}
+              number={index + 1}
+              name={lesson.title}
               second={`About ${lesson.minutes} minutes`}
-              value={finished ? 'Done' : progress && index === firstOpen ? 'Next' : undefined}
-              tone={finished ? 'up' : 'flat'}
+              tag={finished ? { label: 'Done', kind: 'good' } : progress && index === firstOpen ? { label: 'Next', kind: 'info' } : undefined}
               href={lessonHref(track.id, index + 1)}
               chevron
             />
           );
         })}
       </ListCard>
+      <ChipLinks title="Topics in this track" items={topics} />
       {firstOpen >= 0 ? (
         <Action block href={lessonHref(track.id, firstOpen + 1)}>
           {done === 0 ? 'Start lesson 1' : `Start lesson ${firstOpen + 1}`}
