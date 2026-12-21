@@ -22,6 +22,10 @@ const read = (id: string, moves: Investor['moves'], periodEnd = '2026-09-30'): I
 const counts = () => screen.getByTestId('filing-counts').textContent;
 /** A manager is opened in a sheet: open it by name before reading its moves. */
 const open = (name: RegExp | string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(typeof name === 'string' ? name : name.source) }));
+/** An opened manager shows its moves first: this turns to everything it holds. */
+const topHoldings = () => fireEvent.click(screen.getByRole('radio', { name: 'Top holdings' }));
+/** What a reader reads: the kit keeps a sentence's last words together with a non-breaking space. */
+const wordsOf = (el: Element) => el.textContent!.replace(/\s+/g, ' ');
 
 describe('InvestorRadar', () => {
   it('says the positions were entered by hand and the filings are delayed', () => {
@@ -43,7 +47,8 @@ describe('InvestorRadar', () => {
     expect(screen.getByText('2 of 2')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Held by several' })).toBeTruthy();
     open('Manager a');
-    expect(screen.getAllByText('SMALL CAP')).toHaveLength(1);
+    topHoldings();
+    expect(screen.getAllByText('Small cap')).toHaveLength(1);
   });
 
   it('says there is no overlap rather than leaving the section empty', () => {
@@ -68,7 +73,7 @@ describe('InvestorRadar - read from the filing', () => {
     expect(screen.getByText('Iren Limited')).toBeTruthy();
   });
 
-  it('puts the long sold-to-options chip on its own line on a phone, whole and untruncated', () => {
+  it('says what is still held when shares were sold but options kept, whole and on its own line', () => {
     const investors = [
       manager('c', [
         { symbol: 'BE', name: 'Bloom Energy', action: 'sold_options', optionsHeld: 'calls and puts', weightPct: 12.3 },
@@ -77,15 +82,15 @@ describe('InvestorRadar - read from the filing', () => {
     ];
     render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={[]} />);
     open('Manager c');
-    const chips = screen.getAllByTestId('move-chip');
-    const long = chips.find((c) => /SHARES SOLD/.test(c.textContent ?? ''));
-    expect(long?.textContent).toBe('SHARES SOLD; CALLS AND PUTS STILL HELD');
-    expect(long?.className).toMatch(/\bw-full\b/);
-    expect(long?.className).not.toMatch(/truncate|overflow-hidden|(^|\s)shrink-0/);
-    expect(long?.parentElement?.className).toMatch(/\bflex-wrap\b/);
-    const short = chips.find((c) => c.textContent && !/SHARES SOLD/.test(c.textContent));
-    expect(short?.className).toMatch(/(^|\s)shrink-0/);
-    expect(short?.className).not.toMatch(/\bw-full\b/);
+    const row = (symbol: string) => screen.getByText(symbol).closest('li')!;
+    expect(row('BE').textContent).toContain('Sold');
+    const line = screen.getByText('Shares sold; calls and puts still held.');
+    expect(row('BE').contains(line)).toBe(true);
+    // Under the row's head, not squeezed beside the name, and never cut.
+    expect(row('BE').firstElementChild!.contains(line)).toBe(false);
+    expect(line.className).not.toMatch(/truncate|overflow-hidden|line-clamp/);
+    expect(row('AMZN').textContent).toContain('Sold');
+    expect(row('AMZN').textContent).not.toContain('still held');
   });
 });
 
@@ -194,17 +199,100 @@ describe('InvestorRadar - Held by several counts only filings read for the same 
 });
 
 describe('InvestorRadar - an opened manager', () => {
-  it('is a row that opens a sheet of moves, with no stat tiles on the page', () => {
+  it('is a row that opens a sheet of moves, then of holdings, with no stat tiles on the page', () => {
     render(<InvestorRadar investors={[read('a', [{ symbol: 'AAA', name: 'Triple A', action: 'new', weightPct: 2.1 }, { symbol: 'BBB', name: 'Triple B', action: 'hold', weightPct: 1.5 }])]} themesBySlug={{}} smallCapSymbols={[]} />);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText('Filings read')).toBeNull();
-    expect(screen.getByRole('button', { name: /Manager a/ }).textContent).toContain('2 positions listed');
+    expect(screen.getByRole('button', { name: /Manager a/ }).textContent).toContain('1 move');
     open('Manager a');
     const sheet = within(screen.getByRole('dialog'));
-    expect(sheet.getByText('Positions listed')).toBeTruthy();
-    expect(sheet.getByText('AAA')).toBeTruthy();
-    expect(sheet.getByText('2.1% of shares reported')).toBeTruthy();
-    expect(sheet.getByText('NEW')).toBeTruthy();
-    expect(sheet.getByText('HELD')).toBeTruthy();
+    const row = (symbol: string) => sheet.getByText(symbol).closest('li')!.textContent;
+    expect(row('AAA')).toContain('New2.1% of book');
+    // Unchanged is not a move: it is under Top holdings, with its weight.
+    expect(sheet.queryByText('BBB')).toBeNull();
+    topHoldings();
+    expect(row('AAA')).toContain('2.1%of book');
+    expect(row('BBB')).toContain('1.5%of book');
+    // The weights say what they are a share of.
+    expect(wordsOf(screen.getByRole('dialog'))).toContain('Of book means of the US shares in this filing.');
+  });
+});
+
+describe('InvestorRadar as explore-investors.html draws it', () => {
+  const coatue = (moves: Investor['moves'], extra: Partial<Investor> = {}): Investor => ({
+    ...read('coatue', moves), name: 'Philippe Laffont', firm: 'Coatue Management', style: 'Technology', strategy: 'Crossover technology fund.', filingType: '13F-HR', filingDate: '2026-11-14', ...extra,
+  });
+  const show = (investors: Investor[], props: Partial<Parameters<typeof InvestorRadar>[0]> = {}) => render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={[]} {...props} />);
+  const row = (name: RegExp) => wordsOf(screen.getByRole('button', { name }));
+
+  it('leads each row with the firm, then its style and person, and ends on its moves and quarter end', () => {
+    show([coatue([{ symbol: 'NVDA', name: 'Nvidia', action: 'increase' }, { symbol: 'SHOP', name: 'Shopify', action: 'exit' }, { symbol: 'META', name: 'Meta', action: 'hold' }])]);
+    expect(row(/Coatue/)).toBe('Coatue ManagementTechnology · Philippe Laffont2 movesto 30 Sep');
+  });
+
+  it('says how many are listed, never "0 moves", when there was no earlier filing to compare with', () => {
+    show([coatue([{ symbol: 'NVDA', name: 'Nvidia', action: 'listed', weightPct: 4 }])]);
+    expect(row(/Coatue/)).toContain('1 listed');
+    open('Coatue');
+    // Nothing to compare: it opens on what it holds, and Moves says why it is empty.
+    expect(screen.getByText('NVDA')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Moves' }));
+    expect(screen.getByText('Nothing to compare with yet')).toBeTruthy();
+  });
+
+  it('does not repeat the name of a firm called after its people', () => {
+    show([coatue([], { name: 'Baillie Gifford', firm: 'Baillie Gifford & Co', style: 'Long-term growth' })]);
+    expect(row(/Baillie/)).toMatch(/^Baillie Gifford & CoLong-term growth(?! · )/);
+  });
+
+  it('gives a change its size and direction, a new holding its weight, and a sale neither', () => {
+    show([coatue([
+      { symbol: 'NVDA', name: 'Nvidia Corp', action: 'increase', changePct: 18, weightPct: 9.2 },
+      { symbol: 'CRWV', name: 'Coreweave', action: 'new', weightPct: 2.1 },
+      { symbol: 'META', name: 'Meta', action: 'reduce', changePct: -9, weightPct: 5 },
+      { symbol: 'SHOP', name: 'Shopify', action: 'exit', weightPct: 0 },
+    ])], { companies: { NVDA: 'Nvidia' }, groups: { NVDA: 'Semiconductors' } });
+    open('Coatue');
+    const text = (symbol: string) => wordsOf(screen.getByText(symbol).closest('li')!);
+    expect(text('NVDA')).toBe('NVDANvidia · SemiconductorsAdded+18%');
+    expect(text('CRWV')).toBe('CRWVCoreweaveNew2.1% of book');
+    expect(text('META')).toBe('METAMetaTrimmed-9%');
+    expect(text('SHOP')).toBe('SHOPShopifySold');
+    // What was sold is not a holding.
+    topHoldings();
+    expect(screen.queryByText('SHOP')).toBeNull();
+  });
+
+  it('opens on the firm, with when it filed and what the filing leaves out', () => {
+    show([coatue([{ symbol: 'NVDA', name: 'Nvidia', action: 'new' }])]);
+    open('Coatue');
+    const sheet = screen.getByRole('dialog', { name: 'Coatue Management' });
+    expect(wordsOf(sheet)).toContain('Philippe Laffont · Technology · filed 14 Nov for 30 Sep');
+    expect(wordsOf(sheet)).toContain('It leaves out short positions, cash, most bonds and most non-US shares.');
+    expect(wordsOf(sheet)).toContain('SEC 13F-HR, filed 14 Nov');
+  });
+
+  it('writes the year on a filing from another year', () => {
+    show([coatue([]), read('b', []), { ...read('c', [], '2025-09-30'), firm: 'Old Fund' }]);
+    expect(row(/Coatue/)).toMatch(/to 30 Sep$/);
+    expect(row(/Old Fund/)).toMatch(/to 30 Sep 2025$/);
+  });
+
+  it('says what the holders did under "N of M", and a sale is never hidden behind the buys', () => {
+    const holds = (id: string, moves: [string, Investor['moves'][number]['action']][]) => read(id, moves.map(([symbol, action]) => ({ symbol, name: `${symbol} Corp`, action })));
+    show([holds('a', [['NVDA', 'increase'], ['META', 'increase']]), holds('b', [['NVDA', 'increase'], ['META', 'increase']]), holds('c', [['NVDA', 'reduce'], ['META', 'exit']])]);
+    const list = screen.getByRole('region', { name: 'Held by several managers', hidden: true });
+    const text = (symbol: string) => wordsOf(within(list).getByText(symbol).closest('li')!);
+    expect(text('NVDA')).toMatch(/3 of 32 added$/);
+    expect(text('META')).toMatch(/3 of 31 sold$/);
+  });
+
+  it('names the source at the foot: the filings, or that the list is typed by hand', () => {
+    show([coatue([])]);
+    expect(document.body.textContent).toContain('SEC 13F filings, newest filed 14 Nov');
+    cleanup();
+    show([{ ...coatue([]), source: 'hand-typed' }], { filingsConnected: false });
+    expect(document.body.textContent).toContain('Typed by hand from 13F filings');
+    expect(document.body.textContent).not.toContain('SEC 13F filings');
   });
 });
