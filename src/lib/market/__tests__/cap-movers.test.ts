@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capMovers, namesCompany, shortName } from '@/lib/market/cap-movers';
+import { capMovers, LARGE_COMPANIES, namesCompany, shortName } from '@/lib/market/cap-movers';
 import { getSmallCapCompanies } from '@/lib/world-radar';
 
 const now = Date.parse('2026-12-18T23:00:00Z');
@@ -7,37 +7,29 @@ const thu = Date.parse('2026-12-17T21:00:00Z') / 1000;
 const fri = Date.parse('2026-12-18T21:00:00Z') / 1000;
 const bars = (from: number, to: number, days = [thu, fri]) => ({ closes: [from, to], times: days, timezone: 'America/New_York', period: null });
 
-/** A database holding the given reference list and headlines; `newsError` fails the headline read. */
-function db(large: { symbol: string; name: string; market_cap_m: number }[], headlines: unknown[], newsError = false) {
+/** A database holding the given headlines; `newsError` fails the headline read. */
+function db(headlines: unknown[], newsError = false) {
   return {
-    from(table: string) {
-      const answer = table === 'reference_stocks' ? { data: large, error: null } : newsError ? { data: null, error: { message: 'x' } } : { data: headlines, error: null };
+    from() {
       const chain: Record<string, unknown> = {};
-      for (const name of ['select', 'eq', 'not', 'order', 'gte', 'lte']) chain[name] = () => chain;
-      chain.limit = async () => answer;
+      for (const name of ['select', 'order', 'gte', 'lte']) chain[name] = () => chain;
+      chain.limit = async () => (newsError ? { data: null, error: { message: 'x' } } : { data: headlines, error: null });
       return chain;
     },
   };
 }
 
-const LARGE = [
-  { symbol: 'AAPL', name: 'Apple Inc', market_cap_m: 3 },
-  { symbol: 'GOOGL', name: 'Alphabet Inc Class A', market_cap_m: 2 },
-  { symbol: 'GOOG', name: 'Alphabet Inc Class C', market_cap_m: 2 },
-  { symbol: 'NVDA', name: 'NVIDIA Corp', market_cap_m: 1 },
-  { symbol: 'META', name: 'Meta Platforms Inc', market_cap_m: 1 },
-];
-const quotes: Record<string, ReturnType<typeof bars>> = { AAPL: bars(100, 101), GOOGL: bars(100, 92), GOOG: bars(100, 50), NVDA: bars(100, 105), META: bars(100, 130, [thu - 86_400, thu]) };
+const quotes: Record<string, ReturnType<typeof bars>> = { AAPL: bars(100, 101), GOOGL: bars(100, 92), 'BRK-B': bars(100, 100.5), NVDA: bars(100, 105), META: bars(100, 130, [thu - 86_400, thu]) };
 const stored = [{ headline: 'Apple and Nvidia supplier warns', source: 'Wire', url: 'https://x.test/a', published_at: '2026-12-18T20:00:00Z' }];
 
 describe('capMovers', () => {
-  const run = (database = db(LARGE, stored), news: () => Promise<unknown> = async () => []) =>
-    capMovers(database, { now, bars: async (symbol) => quotes[symbol] ?? null, news: news as never });
+  const run = (database = db(stored), news: () => Promise<unknown> = async () => [], deadlineMs?: number) =>
+    capMovers(database, { now, deadlineMs, bars: async (symbol) => quotes[symbol] ?? null, news: news as never });
 
-  it('ranks the latest session by size of move, one share class, and leaves a stale name out', async () => {
+  it('ranks the latest session by size of move and counts only the names compared', async () => {
     const { large, small } = await run();
     expect(large.status === 'ok' && large.movers.map((m) => [m.symbol, m.dayPct])).toEqual([['GOOGL', -8], ['NVDA', 5], ['AAPL', 1]]);
-    expect(large.status === 'ok' && [large.session, large.read, large.of]).toEqual(['2026-12-18', 4, 4]);
+    expect(large.status === 'ok' && [large.session, large.read, large.of, large.checkedOn]).toEqual(['2026-12-18', 4, 40, '2026-12-21']);
     expect(getSmallCapCompanies().length).toBeGreaterThan(0);
     expect(small).toEqual({ status: 'unavailable' }); // no quote for any of them
   });
@@ -49,9 +41,19 @@ describe('capMovers', () => {
     expect(by.GOOGL).toMatchObject({ headline: null, newsRead: true });
   });
 
-  it('tells a failed news read apart from a quiet one', async () => {
-    const { large } = await run(db(LARGE, [], true), async () => null);
-    expect(large.status === 'ok' && large.movers.map((m) => m.newsRead)).toEqual([false, false, false]);
+  it('says news could not be read when the company source fails, even with the stored news readable', async () => {
+    const { large } = await run(db(stored), async () => null);
+    expect(large.status === 'ok' && large.movers.map((m) => [m.symbol, m.newsRead])).toEqual([['GOOGL', false], ['NVDA', true], ['AAPL', true]]);
+  });
+
+  it('gives up on a slow group at the deadline', async () => {
+    const { large } = await run(db([]), () => new Promise(() => {}), 50);
+    expect(large).toEqual({ status: 'unavailable' });
+  });
+
+  it('keeps a list of 40 large companies, the ones headlines name most among them', () => {
+    expect(new Set(LARGE_COMPANIES.map((c) => c.symbol)).size).toBe(40);
+    for (const symbol of ['V', 'MA', 'LLY', 'WMT', 'JPM', 'XOM', 'JNJ']) expect(LARGE_COMPANIES.map((c) => c.symbol)).toContain(symbol);
   });
 });
 
@@ -66,5 +68,30 @@ describe('names', () => {
     expect(namesCompany('Shares rise ON the news', on)).toBe(false);
     expect(namesCompany('Chipmaker ($ON) lifts guidance', on)).toBe(true);
     expect(namesCompany('Pineapple prices fall', { symbol: 'AAPL', name: 'Apple Inc' })).toBe(false);
+  });
+  const large = (symbol: string) => LARGE_COMPANIES.find((c) => c.symbol === symbol)!;
+  it.each([
+    ['V', 'US tightens visa rules for students'],
+    ['V', 'US Tightens Visa Rules for Students'],
+    ['V', 'Washington overhauls H-1B visa lottery'],
+    ['META', 'A meta-analysis finds little benefit'],
+    ['AAPL', 'Washington apple growers face a poor harvest'],
+    ['AMZN', 'Amazon rainforest loss slows'],
+  ])('does not give %s a story that uses its name as a word: %s', (symbol, headline) => {
+    expect(namesCompany(headline, large(symbol))).toBe(false);
+  });
+  it('does not take a price target for Target, or a plain phrase for Quantum Computing Inc', () => {
+    expect(namesCompany('Analysts raise price target on Orrin Devices', { symbol: 'TGT', name: 'Target Corp' })).toBe(false);
+    expect(namesCompany('Quantum computing stocks jump', { symbol: 'QUBT', name: 'Quantum Computing Inc', words: ['Quantum Computing Inc', 'QUBT'] })).toBe(false);
+  });
+  it.each([
+    ['V', 'Visa agrees to buy a payments firm'],
+    ['AMD', 'AMD unveils a new accelerator'],
+    ['JPM', 'JPMorgan lifts its forecast'],
+    ['COST', 'Costco sales beat estimates'],
+    ['IBM', 'IBM wins a cloud contract'],
+    ['GOOGL', 'Google faces a new ruling'],
+  ])('still finds %s in: %s', (symbol, headline) => {
+    expect(namesCompany(headline, large(symbol))).toBe(true);
   });
 });

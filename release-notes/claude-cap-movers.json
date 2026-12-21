@@ -1,5 +1,8 @@
 {
-  "title": "Biggest small and large company moves, with the news behind them",
-  "highlights": ["Lyra can now pick the day's biggest moves among the small companies it follows and the largest US companies, each with a headline from the last day that names it, or none."],
+  "title": "Large US companies are looked up first",
+  "highlights": [
+    "Ticker search picks up large US companies such as Visa and Walmart at the next weekly refresh.",
+    "Groundwork for showing the day's biggest company moves with their news. Nothing shows them yet."
+  ],
   "bump": "patch"
 }

@@ -1,31 +1,42 @@
 /**
  * The day's biggest moves in two fixed groups, each with the headline behind it: the small companies Lyra
- * follows (content/theme-companies.jsonl, small and micro) and the largest US companies by market value
- * (the weekly reference list). Built for the Telegram reads.
+ * follows (content/theme-companies.jsonl, small and micro) and a kept list of large US companies
+ * (content/large-us-companies.json). Built for the Telegram reads.
  *
- * A headline is attached only when it was published in the last 24 hours AND names the company. No such
- * headline is `headline: null` ("no news found"); a news source that could not be read is
- * `headline: undefined` with `newsRead: false`, so the two are never told apart by guesswork.
+ * A headline is attached only when it was published in the last 24 hours AND names the company. `headline: null`
+ * with `newsRead: true` is "no news found"; with `newsRead: false` the company's own news could not be read.
  *
  * Prices are Yahoo daily bars read now; a name whose latest session is older than the group's is left out.
  */
+import largeList from '../../../content/large-us-companies.json';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { describeMove } from '@/lib/world/compute';
 import { fetchDailyBars } from '@/lib/world/fetch';
 import { companyHeadlines, type Headline } from '@/lib/world/news';
 import { getSmallCapCompanies } from '@/lib/world-radar';
 
-/** How many of the largest US companies are compared. */
-export const LARGE_CAP_COUNT = 40;
 const MOVERS = 3;
 const CONCURRENCY = 8;
 const QUOTE_TIMEOUT_MS = 3_000;
 const DAY_MS = 86_400_000;
+// One limit for a whole group: a slow source costs that group, never the read that asked for it.
+const DEADLINE_MS = 15_000;
 
 export interface Company {
   symbol: string;
   name: string;
+  /** What headlines call it; the shortened registered name when not given. */
+  words?: string[];
+  /** The quote symbol, where it differs from the shown one. */
+  quote?: string;
 }
+
+export const LARGE_COMPANIES: Company[] = largeList.companies;
+/** Words for small names whose shortened form is an everyday phrase. */
+const SMALL_WORDS: Record<string, string[]> = {
+  QUBT: ['Quantum Computing Inc', 'QUBT'],
+  UUUU: ['Energy Fuels Inc', 'UUUU'],
+};
 
 export interface CapMover extends Company {
   dayPct: number;
@@ -39,7 +50,8 @@ export interface CapMover extends Company {
 }
 
 export type CapGroup =
-  | { status: 'ok'; session: string; movers: CapMover[]; read: number; of: number }
+  /** `read` counts the names compared: quoted for the group's latest session. `checkedOn` dates the kept large list. */
+  | { status: 'ok'; session: string; movers: CapMover[]; read: number; of: number; checkedOn?: string }
   | { status: 'unavailable' };
 
 /** Words a headline drops from a company's registered name. */
@@ -53,14 +65,32 @@ export function shortName(name: string): string {
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The headline names the company: its short name as words, or its ticker written as a ticker. */
+// Everyday phrases that use a company's name as a word. Taken out before looking for the name.
+const ORDINARY_PHRASES = [
+  /\bbig apple\b|\bapple (?:juice|pie|cider|sauce|orchards?|trees?|crops?|harvest|growers?)\b/gi,
+  /\bamazon (?:rainforest|rain forest|river|basin|jungle)\b/gi,
+  /\bmeta[- ](?:analys[ie]s|description|tag|trend)s?\b/gi,
+  /\b(?:student|work|tourist|travel|skilled|golden|business|digital nomad|h-?1b) visas?\b/gi,
+  /\bvisa[- ](?:rules?|applications?|applicants?|holders?|programs?|programmes?|polic\w+|fees?|free|restrictions?|lottery|waivers?|bans?|requirements?|sponsorship|backlog|crackdown)\b/gi,
+  /\b(?:price|inflation|sales|profit|earnings|revenue|growth|emissions?|rate|year-end) targets?\b|\btarget (?:price|date|rate|range|market)s?\b|\bon target\b/gi,
+  /\boracle of omaha\b/gi,
+];
+
+/**
+ * The headline names the company. As the news tagger does (`mentions_company`): everyday phrases are taken out,
+ * then a name counts only when written as a name, starting with a capital. A ticker counts written as one.
+ */
 export function namesCompany(headline: string, company: Company): boolean {
-  const name = shortName(company.name);
-  if (name.length >= 3 && new RegExp(`(^|[^A-Za-z0-9])${escape(name)}(?![A-Za-z0-9])`, 'i').test(headline)) return true;
+  const text = ORDINARY_PHRASES.reduce((out, phrase) => out.replace(phrase, ' '), headline);
   const symbol = escape(company.symbol);
-  // A short symbol is also a word ("ON", "IT"), so it counts only as $SYM or (SYM).
-  if (new RegExp(`(\\$${symbol}(?![A-Za-z0-9])|\\((?:[A-Za-z]+:\\s*)?${symbol}\\))`).test(headline)) return true;
-  return company.symbol.length >= 4 && new RegExp(`(^|[^A-Za-z0-9$])${symbol}(?![A-Za-z0-9])`).test(headline);
+  // A short symbol is also a word ("ON", "IT"), so by itself it counts only as $SYM or (SYM).
+  if (new RegExp(`(\\$${symbol}(?![A-Za-z0-9])|\\((?:[A-Za-z]+:\\s*)?${symbol}\\))`).test(text)) return true;
+  if (!company.words && company.symbol.length >= 4 && new RegExp(`(^|[^A-Za-z0-9$])${symbol}(?![A-Za-z0-9])`).test(text)) return true;
+  return (company.words ?? [shortName(company.name)]).some((word) => {
+    if (word.length < 3) return false;
+    const found = text.matchAll(new RegExp(`(?<![A-Za-z0-9])${escape(word)}(?![A-Za-z0-9])`, 'gi'));
+    return [...found].some((match) => /^[A-Z0-9]/.test(match[0]));
+  });
 }
 
 const clean = (item: Headline) => !detectInjectionAttempt(item.headline) && !detectInjectionAttempt(item.source);
@@ -93,54 +123,27 @@ async function storedHeadlines(db: Db, nowMs: number): Promise<Headline[] | null
   }
 }
 
-/** The largest US companies on the reference list, one share class each. Null when it could not be read. */
-export async function largestUsCompanies(db: Db, count = LARGE_CAP_COUNT): Promise<Company[] | null> {
-  try {
-    const { data, error } = await db
-      .from('reference_stocks')
-      .select('symbol, name, market_cap_m')
-      .eq('country', 'US')
-      .eq('currency', 'USD')
-      .not('market_cap_m', 'is', null)
-      .order('market_cap_m', { ascending: false })
-      .limit(count * 2);
-    if (error || !data) return null;
-    const seen = new Set<string>();
-    const out: Company[] = [];
-    for (const row of data as any[]) {
-      const key = shortName(String(row.name)).toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({ symbol: String(row.symbol), name: String(row.name) });
-      if (out.length === count) break;
-    }
-    return out.length ? out : null;
-  } catch {
-    return null;
-  }
-}
-
 export interface CapMoverOptions {
   now?: number;
   bars?: typeof fetchDailyBars;
   news?: typeof companyHeadlines;
+  deadlineMs?: number;
 }
 
-async function group(companies: Company[] | null, stored: Headline[] | null, options: CapMoverOptions): Promise<CapGroup> {
-  if (!companies?.length) return { status: 'unavailable' };
+async function group(companies: Company[], stored: Headline[] | null, options: CapMoverOptions): Promise<CapGroup> {
   const now = options.now ?? Date.now();
   const bars = options.bars ?? fetchDailyBars;
   const news = options.news ?? companyHeadlines;
   const moves = await inBatches(companies, async (company) => {
-    const series = await bars(company.symbol, fetch, QUOTE_TIMEOUT_MS);
+    const series = await bars(company.quote ?? company.symbol, fetch, QUOTE_TIMEOUT_MS);
     const move = series && describeMove({ symbol: company.symbol, label: company.name, region: 'us', market: 'United States', kind: 'stock', exchange: 'US' }, series, now);
     return move && move.change1d !== null ? { ...company, dayPct: move.change1d, session: move.session, trading: move.trading } : null;
   });
   const read = moves.filter((m) => m !== null);
   const session = read.map((m) => m.session).sort().pop();
   if (!session) return { status: 'unavailable' };
-  const top = read
-    .filter((m) => m.session === session)
+  const compared = read.filter((m) => m.session === session);
+  const top = [...compared]
     .sort((a, b) => Math.abs(b.dayPct) - Math.abs(a.dayPct))
     .slice(0, MOVERS);
   const movers = await inBatches(top, async (mover): Promise<CapMover> => {
@@ -148,14 +151,30 @@ async function group(companies: Company[] | null, stored: Headline[] | null, opt
     const kept = stored ? find(stored) : null;
     if (kept) return { ...mover, newsRead: true, headline: kept };
     const live = await news(mover.symbol, now);
-    return { ...mover, newsRead: stored !== null || live !== null, headline: live ? find(live) : null };
+    // The stored news covers the scanned names only, so for the rest a failed read is not a quiet day.
+    return { ...mover, newsRead: live !== null, headline: live ? find(live) : null };
   });
-  return { status: 'ok', session, movers, read: read.length, of: companies.length };
+  return { status: 'ok', session, movers, read: compared.length, of: companies.length };
+}
+
+async function within(work: Promise<CapGroup>, ms: number): Promise<CapGroup> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<CapGroup>((resolve) => {
+    timer = setTimeout(() => resolve({ status: 'unavailable' }), ms);
+  });
+  try {
+    return await Promise.race([work.catch((): CapGroup => ({ status: 'unavailable' })), late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function capMovers(db: Db, options: CapMoverOptions = {}): Promise<{ small: CapGroup; large: CapGroup }> {
   const now = options.now ?? Date.now();
-  const [stored, large] = await Promise.all([storedHeadlines(db, now), largestUsCompanies(db)]);
-  const small = getSmallCapCompanies().map((c) => ({ symbol: c.symbol, name: c.name }));
-  return { small: await group(small, stored, { ...options, now }), large: await group(large, stored, { ...options, now }) };
+  const stored = storedHeadlines(db, now);
+  const run = async (companies: Company[]) => group(companies, await stored, { ...options, now });
+  const small = getSmallCapCompanies().map((c) => ({ symbol: c.symbol, name: c.name, words: SMALL_WORDS[c.symbol] }));
+  const ms = options.deadlineMs ?? DEADLINE_MS;
+  const [smallGroup, largeGroup] = await Promise.all([within(run(small), ms), within(run(LARGE_COMPANIES), ms)]);
+  return { small: smallGroup, large: largeGroup.status === 'ok' ? { ...largeGroup, checkedOn: largeList.checkedOn } : largeGroup };
 }
