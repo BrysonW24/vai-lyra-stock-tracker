@@ -565,6 +565,7 @@ function mapWatchlist(
         ...(signal?.priceFinal === false ? { scoreOpen: true, scoredThrough: signal.scoredThrough ?? null } : {}),
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'watchlist_setup') as SignalStatus,
         triggerState,
+        ...(overlay ? { ruleReadAt: overlay.created_at ?? overlay.candle_time } : {}),
         // NULL target -> the stated default (60), matching the Solo builder. 0 means
         // "triggered on every scan" per watchlist-rule.ts doctrine - a target the user
         // never set (2026-08-14 audit).

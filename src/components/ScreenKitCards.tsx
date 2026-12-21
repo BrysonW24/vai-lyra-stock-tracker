@@ -83,6 +83,35 @@ export function MoverPair({ up, down, upLabel = 'Up', downLabel = 'Down' }: { up
   );
 }
 
+/** One tile in `StatTiles`: what it is, its figure as the caller formats it, and at most one small line under it. */
+export type StatTile = {
+  label: string;
+  figure: string;
+  second?: string;
+  /** Only for a figure that is a gain or a loss. */
+  tone?: 'up' | 'down';
+};
+
+/**
+ * Two or three figures side by side, each in its own small card, as the renders' `.stats` draw them: Paper Bot's
+ * Cash free, In positions and Open, and a simulation's target beside its stop. Equal widths while the figures fit.
+ * A figure never splits or shrinks: a long one takes the room it needs, and past that the last tile moves to a row of
+ * its own. For the one number a screen is about, use `HeadlineFigure`.
+ */
+export function StatTiles({ tiles }: { tiles: StatTile[] }) {
+  return (
+    <dl className="flex flex-wrap gap-[8px]">
+      {tiles.map(({ label, figure, second, tone }) => (
+        <div key={label} className="terminal-panel flex-1 rounded-card p-[12px]">
+          <dt className="text-small text-ink-3">{label}</dt>
+          <dd className={`mt-[2px] whitespace-nowrap font-mono text-title font-bold tracking-[-0.01em] tabular-nums ${tone ? MOVE_TONE[tone] : 'text-ink'}`}>{figure}</dd>
+          {second ? <dd className="text-small text-ink-3">{second}</dd> : null}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 type OfferAction = { label: string } & ({ href: string; onClick?: never } | { href?: never; onClick: () => void });
 
 /**

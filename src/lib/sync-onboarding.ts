@@ -2,7 +2,8 @@
 
 import { accountSave } from '@/lib/account-save';
 import { deviceTimezone } from './timezone';
-import type { OperatorProfile, CapitalContext, AlertPreferences, StrategySelection } from './onboarding';
+import type { OperatorProfile, AlertPreferences, StrategySelection } from './onboarding';
+import type { CapitalToSave } from './onboarding-save';
 
 export interface OnboardingSyncResult {
   ok: boolean;
@@ -22,7 +23,7 @@ export interface OnboardingSyncResult {
 export async function syncOperatorProfile(
   profile: OperatorProfile | undefined,
   completionPct?: number,
-  extras?: { capital?: CapitalContext; alerts?: AlertPreferences; firstAlerts?: boolean; strategy?: StrategySelection },
+  extras?: { capital?: CapitalToSave; alerts?: AlertPreferences; firstAlerts?: boolean; strategy?: StrategySelection },
 ): Promise<OnboardingSyncResult> {
   try {
     const response = await accountSave('/api/onboarding', {
