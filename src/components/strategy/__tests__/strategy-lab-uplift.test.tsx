@@ -125,7 +125,7 @@ describe('Strategy Lab uplift', () => {
   });
 
   /** Oversold Recovery with another RSI range. */
-  const wider = (low: number, high: number) => ({ ...recovery, rules: recovery.rules.map((rule) => (rule.field === 'rsi' ? { ...rule, value: [low, high] } : rule)) });
+  const ranged = (low: number, high: number) => ({ ...recovery, rules: recovery.rules.map((rule) => (rule.field === 'rsi' ? { ...rule, value: [low, high] } : rule)) });
   const counted = (count: number, low: number, high: number) => `${count} ${count === 1 ? 'name matches' : 'names match'} at ${low} to ${high}.`;
 
   it('adjusts the RSI range in a sheet: it counts the names first, Show matches applies, Reset returns', () => {
@@ -134,18 +134,19 @@ describe('Strategy Lab uplift', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Adjust RSI range' }));
     const sheet = screen.getByRole('dialog', { name: 'RSI range' });
     expect(within(sheet).getByRole('status').textContent).toBe(counted(before.length, 30, 50));
-    const after = symbolsOf(wider(0, 50));
-    expect(after.length, 'a wider range must change the list, or this proves nothing').toBeGreaterThan(before.length);
+    const after = symbolsOf(ranged(45, 50));
+    expect(after.length, 'the new range must change the list, or this proves nothing').toBeLessThan(before.length);
+    expect(after.length).toBeGreaterThan(0);
     const low = within(sheet).getByLabelText('RSI low');
-    fireEvent.change(low, { target: { value: '0' } });
+    fireEvent.change(low, { target: { value: '45' } });
     fireEvent.blur(low);
-    expect(within(sheet).getByRole('status').textContent).toBe(counted(after.length, 0, 50));
+    expect(within(sheet).getByRole('status').textContent).toBe(counted(after.length, 45, 50));
     // Not applied until Show matches.
     expect(matchedNames()).toEqual(before);
     fireEvent.click(within(sheet).getByRole('button', { name: 'Show matches' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(matchedNames()).toEqual(after);
-    expect(rulesOf(recovery.name)[0]).toEqual(['RSI between', '0 and 50']);
+    expect(rulesOf(recovery.name)[0]).toEqual(['RSI between', '45 and 50']);
     fireEvent.click(screen.getByRole('button', { name: 'Adjust RSI range' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset' }));
     expect(matchedNames()).toEqual(before);
@@ -157,10 +158,11 @@ describe('Strategy Lab uplift', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Adjust RSI range' }));
     const sheet = within(screen.getByRole('dialog', { name: 'RSI range' }));
     const box = (name: string) => (sheet.getByLabelText(name) as HTMLInputElement).value;
-    fireEvent.change(sheet.getByRole('slider', { name: 'Slide RSI low' }), { target: { value: '20' } });
+    fireEvent.change(sheet.getByRole('slider', { name: 'Slide RSI low' }), { target: { value: '45' } });
     fireEvent.change(sheet.getByRole('slider', { name: 'Slide RSI high' }), { target: { value: '60' } });
-    expect([box('RSI low'), box('RSI high')]).toEqual(['20', '60']);
-    expect(sheet.getByRole('status').textContent).toBe(counted(symbolsOf(wider(20, 60)).length, 20, 60));
+    expect([box('RSI low'), box('RSI high')]).toEqual(['45', '60']);
+    expect(sheet.getByRole('status').textContent).toBe(counted(symbolsOf(ranged(45, 60)).length, 45, 60));
+    expect(symbolsOf(ranged(45, 60)).length).not.toBe(symbolsOf(recovery).length);
     fireEvent.change(sheet.getByRole('slider', { name: 'Slide RSI low' }), { target: { value: '80' } });
     expect(box('RSI low')).toBe('59');
     fireEvent.change(sheet.getByRole('slider', { name: 'Slide RSI high' }), { target: { value: '10' } });
