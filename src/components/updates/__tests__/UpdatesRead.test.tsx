@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MarketReadView } from '../MarketReadView';
 import { BriefingPreview } from '../BriefingPreview';
 import type { PublishedRead } from '@/lib/updates/store';
@@ -26,6 +26,17 @@ const view: SessionView = {
   groups: [{ name: 'Chips', mean: 3.4 }, { name: 'Cloud', mean: -4.3 }],
 };
 
+describe('the read row on a day with no session', () => {
+  it('shows the whole first sentence, leading phrase and list included, never cut (Lyra-comms, 21 Dec)', () => {
+    const sentence = 'On a down day for software, chips, cloud and data names held up best.';
+    render(<MarketReadView read={{ ...read, prose: `${sentence} Two names changed.` }} available now={new Date('2026-12-13T17:00:00Z')} view={view} />);
+    const row = screen.getByText("Lyra's read").closest('summary') as HTMLElement;
+    const line = within(row).getByText(sentence);
+    expect(line.className.split(/\s+/)).not.toContain('line-clamp-2');
+    expect(line.className.split(/\s+/)).toContain('break-words');
+  });
+});
+
 describe('Updates on a phone', () => {
   it('leads with the middle move, previews two sentences, and shows only the names that changed', () => {
     render(<MarketReadView read={read} available now={close} view={view} />);
@@ -47,6 +58,17 @@ describe('Updates on a phone', () => {
       fireEvent.click(row);
       expect(row.closest('details')?.open).toBe(true);
     }
+  });
+
+  it('opens the read one sentence a line, and names its writer behind How it works (revision 3)', () => {
+    render(<MarketReadView read={{ ...read, writer: { model: 'llama-3.3-70b', provider: 'groq' } }} available now={close} view={view} />);
+    const opened = screen.getByText("Lyra's read").closest('details')!;
+    const lines = [...opened.querySelectorAll('span.block')].map((line) => line.textContent?.replace(/\s+/g, ' '));
+    expect(lines).toEqual(['Chips led, up 3.4%.', 'Cloud was down 4.3%.', 'Two names changed.']);
+    expect(opened.textContent).toContain('AI-generated');
+    expect(opened.textContent).not.toContain('Written by');
+    const source = screen.getByText(/Daily closes: Yahoo Finance/).closest('details')!;
+    expect(source.textContent).toContain('Written by llama-3.3-70b');
   });
 
   it('folds changes on a weekend and keeps the prior close through a full exchange holiday', () => {

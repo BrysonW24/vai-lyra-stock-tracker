@@ -29,9 +29,11 @@ export type ExploreBucket = { id: ExploreBucketId; label: string; icon: LucideIc
 const GROUP_NAME = 'text-xs font-semibold uppercase tracking-[0.08em] text-ink-3';
 
 /** The menu's foot. A search finds these too, so hiding the foot while searching loses nothing. */
-type FootEntry = { label: string; icon: LucideIcon; href?: string };
+// `was` is the name an entry had before, kept so a search for it still finds the entry.
+type FootEntry = { label: string; was?: string; icon: LucideIcon; href?: string };
 const FOOT: FootEntry[] = [
-  { label: 'Settings', icon: SlidersHorizontal, href: '/settings' },
+  // Named as the page it opens is titled (ruled 21 Dec): the name you tap is the name you land on.
+  { label: 'Scan list', was: 'Settings', icon: SlidersHorizontal, href: '/settings' },
   { label: "What's new", icon: Sparkles, href: '/whats-new' },
   { label: 'Send feedback', icon: Megaphone },
 ];
@@ -82,7 +84,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
   const [flipped, setFlipped] = useState<ExploreBucketId[]>([]);
   const searching = query.trim().length > 0;
   const hits = searching ? items.filter((item) => matchesPage(item, query)) : [];
-  const footHits = searching ? FOOT.filter((entry) => entry.label.toLowerCase().includes(query.trim().toLowerCase())) : [];
+  const footHits = searching ? FOOT.filter((entry) => [entry.label, entry.was].some((name) => name?.toLowerCase().includes(query.trim().toLowerCase()))) : [];
   const total = hits.length + footHits.length;
 
   const rowClass = (active: boolean) =>

@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Briefcase, GraduationCap, Send, Smartphone } from 'lucide-react';
+import { kitChipOnClass } from '@/components/ScreenKit';
 import { ChoiceList, Chips, ConfirmSheet, LessonAnswers, OpeningRow, PageHeader, Segmented, SelectField, Sheet, StaticChips, StepHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
 
 afterEach(cleanup);
@@ -338,7 +339,10 @@ describe('StaticChips, settings shown as on chips', () => {
     render(<StaticChips label="Move sizes" items={['5%', '10%', '20%']} />);
     const list = screen.getByRole('list', { name: 'Move sizes' });
     expect(list.querySelectorAll('li')).toHaveLength(3);
-    expect(screen.getByText('10%').className).toContain('min-h-11 items-center rounded-full bg-blue-tint px-[16px] text-sub font-semibold text-blue-info');
+    // The pressed chip's own look, shared so the two cannot drift apart.
+    const chip = screen.getByText('10%');
+    expect(chip.className).toContain('min-h-11 items-center rounded-full px-[16px] text-sub');
+    expect(chip.className).toContain(kitChipOnClass);
     expect(screen.queryByRole('button')).toBeNull();
   });
 });

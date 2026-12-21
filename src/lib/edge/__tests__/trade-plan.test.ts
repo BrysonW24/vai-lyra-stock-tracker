@@ -136,6 +136,45 @@ describe('buildTradePlan portfolio guards', () => {
     expect(p.flags).not.toContain('portfolio-heat-high');
   });
 
+  // 20 Dec ruling: the account is the whole account, cash plus holdings, so only the cash buys.
+  it('buys only with the cash, the account less what is held, so the book is never over 100% invested', () => {
+    // $4,800 held of a $5,000 account leaves $200: 20 shares at $10, not the 50 the risk budget allows.
+    const p = buildTradePlan({ ...base, openPositionsValue: 4800 });
+    expect(p.shares).toBe(20);
+    expect(p.positionValue).toBe(200);
+    expect(p.portfolioHeatPct).toBe(100);
+    expect(p.flags).not.toContain('exceeds-account');
+  });
+
+  it('fits no share when everything is already held', () => {
+    const p = buildTradePlan({ ...base, openPositionsValue: 5000 });
+    expect(p.shares).toBe(0);
+    expect(p.flags).toContain('capital-too-small');
+    expect(p.portfolioHeatPct).toBe(100);
+  });
+
+  // Lyra-walk, 21 Dec: $1,000 cash beside $19,000 held, NVDA at $182.40, stop $170, 10% in one name.
+  it('says the cash, not the one-name limit, holds the size when the cash binds', () => {
+    const p = buildTradePlan({ symbol: 'NVDA', entryPrice: 182.4, stopPrice: 170, accountSize: 20000, riskPercentPerTrade: 1, maxPositionPct: 10, openPositionsValue: 19000 });
+    // Cash buys 5.48, the 10% limit 10.96 and the risk budget 16.1: the cash binds.
+    expect(p.shares).toBe(5);
+    expect(p.flags).toContain('cash-limited');
+    expect(p.flags).not.toContain('over-concentration');
+  });
+
+  it('rounds part shares down, so the plan never spends more than the cash', () => {
+    // $1,000 cash at $6 is 166.67 shares rounded, $1,000.02: rounded down it is 166.66, $999.96.
+    const p = buildTradePlan({ symbol: 'X', entryPrice: 6, accountSize: 5000, riskPercentPerTrade: 1, maxPositionPct: 50, wholeSharesOnly: false, openPositionsValue: 4000 });
+    expect(p.shares).toBe(166.66);
+    expect(p.positionValue).toBe(999.96);
+    expect(p.flags).not.toContain('exceeds-account');
+  });
+
+  it('takes the whole account as cash when no holdings are given', () => {
+    expect(buildTradePlan(base).shares).toBe(50);
+    expect(buildTradePlan({ ...base, openPositionsValue: 0 }).shares).toBe(50);
+  });
+
   it('flags theme-concentration when same-theme exposure exceeds the cap', () => {
     // $500 position + $1800 already in the same theme = 46% of the account (> 40%).
     const p = buildTradePlan({ ...base, sameThemeValue: 1800, themeLabel: 'nuclear-uranium' });

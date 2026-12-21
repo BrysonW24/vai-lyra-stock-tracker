@@ -3,6 +3,7 @@
  * component so they can be tested.
  */
 import type { PublishedRead } from '@/lib/updates/store';
+import { isTradingDayOn } from '@/lib/market-calendar';
 
 const DAY = new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
@@ -50,14 +51,14 @@ export function paragraphs(prose: string | null): string[] {
     .filter(Boolean);
 }
 
-/** The New York day of the latest US session that has closed by `now` (weekdays, 4pm; holidays are not known here). */
+/** The New York day of the latest US session that has closed by `now` (trading days by the NYSE calendar, 4pm; an early close is still that day). */
 export function latestClosedSession(now: Date): string {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((part) => [part.type, part.value]),
   );
   const day = new Date(`${parts.year}-${parts.month}-${parts.day}T12:00:00Z`);
   if (Number(parts.hour) < 16) day.setUTCDate(day.getUTCDate() - 1);
-  while (day.getUTCDay() === 0 || day.getUTCDay() === 6) day.setUTCDate(day.getUTCDate() - 1);
+  while (!isTradingDayOn(day.toISOString().slice(0, 10), 'US')) day.setUTCDate(day.getUTCDate() - 1);
   return day.toISOString().slice(0, 10);
 }
 
@@ -67,3 +68,6 @@ export function readMayBeStale(session: string, now: Date): boolean {
 }
 
 export const STALE_READ_NOTE = 'A newer US session may have closed since this one. Its read is written after the close and appears here once it has been checked.';
+
+/** Solo works its read out again from Yahoo's closes: a short retry while a session's closes are still coming in. */
+export const SOLO_STALE_READ_NOTE = 'Lyra asks again in a few minutes.';
