@@ -1,0 +1,12 @@
+{
+  "title": "A new landing page that shows how Lyra works",
+  "highlights": [
+    "The landing page now shows Lyra in pictures: how far it runs itself, what it reads, the models behind it, the chat, a day with it and its tools.",
+    "Each picture opens into its words, so every status and source is still there to read.",
+    "Each model shows its real status, taken from the same record the Models page uses.",
+    "The page names only the sources Lyra reads, and shows the free AI models and the morning and evening reads only where they are switched on.",
+    "The tools are listed and counted from the app's own menu.",
+    "A link to the code on GitHub is in the header and the footer.",
+    "A link to Lyra shared in a chat now shows a large picture and a plain line about what Lyra does."
+  ]
+}
