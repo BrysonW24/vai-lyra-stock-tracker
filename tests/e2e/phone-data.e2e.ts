@@ -83,6 +83,9 @@ test('phone fit: a track record with measured rows', async ({ page }) => {
   // The score bands open one tap deeper, and fit too.
   // The row's summary takes the tap (the name inside it reads as covered to Playwright).
   await page.locator('summary').filter({ hasText: 'By score band' }).click();
-  await expect(page.getByRole('heading', { name: 'Strong setup', exact: true })).toBeVisible();
+  // Each band is a section named for it; its heading also carries the count ("Strong setup 120 signals").
+  const band = page.getByRole('region', { name: 'Strong setup', exact: true });
+  await expect(band).toBeVisible();
+  await expect(band.getByRole('heading')).toContainText('120 signals');
   await fits(page);
 });
