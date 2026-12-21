@@ -85,6 +85,7 @@ describe('tile labels on a phone', () => {
 describe('44px targets on a phone', () => {
   // explore-comparison.html (17 Dec): the chips and metric buttons became name rows and a sortable table.
   it('Comparison: Use my portfolio, the Add and Remove words and the sortable figures', () => {
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify(demoDashboardData.signals.slice(0, 2).map((s) => ({ symbol: s.symbol, quantity: 1, averageBuyPrice: 10 }))));
     const { container } = render(<ComparisonLab data={demoDashboardData} />);
     fireEvent.change(screen.getByLabelText('Add a name'), { target: { value: 'A' } });
     expect(container.querySelectorAll('button').length).toBeGreaterThan(4);
