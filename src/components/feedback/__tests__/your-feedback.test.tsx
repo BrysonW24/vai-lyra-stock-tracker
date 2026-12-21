@@ -61,13 +61,14 @@ describe('Your feedback', () => {
     expect(screen.getByText(/^Kept on this device, read from GitHub, /)).toBeTruthy();
   });
 
-  it('says closed without being done, and gives no link to an issue GitHub no longer has', async () => {
+  it('says closed without being done, and keeps the link of an issue it could not find, claiming no more than that', async () => {
     answer = says([DARK, BLANK], { 12: { state: 'not_planned', at: DARK.at }, 9: { state: 'missing', at: null } });
     render(<YourFeedbackView issuesOn />);
     expect(await screen.findByText('Closed, not planned')).toBeTruthy();
-    expect(screen.getByText('Removed from GitHub')).toBeTruthy();
+    expect(screen.getByText('Not found on GitHub')).toBeTruthy();
     expect(screen.getByText('2 sent, 0 open')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /The chart is blank/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /The chart is blank/ }).getAttribute('href')).toBe(BLANK.url);
+    expect(screen.queryByText(/removed|deleted/i)).toBeNull();
   });
 
   it('gives no state when GitHub could not be read, and keeps the links', async () => {

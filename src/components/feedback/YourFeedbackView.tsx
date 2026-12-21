@@ -17,12 +17,15 @@ const KIND: Record<FeedbackType, { icon: LucideIcon; group: TileGroup }> = {
   other: { icon: MessageSquare, group: 'discover' },
 };
 
-/** `unread` has no words: a state that is not known is not shown at all. */
+/**
+ * `unread` has no words: a state that is not known is not shown at all. `missing` says only that the number
+ * was not found: a moved issue, or a changed repository, reads the same as a deleted one and its link still works.
+ */
 const STATE: Record<Exclude<IssueState, 'unread'>, string> = {
   open: 'Open',
   closed: 'Closed',
   not_planned: 'Closed, not planned',
-  missing: 'Removed from GitHub',
+  missing: 'Not found on GitHub',
 };
 
 /** The rows this browser kept show at once, and the answer adds the account's rows and every state. */
@@ -48,7 +51,7 @@ function IssueRow({ issue }: { issue: RaisedRow }) {
       group={group}
       title={issue.title}
       external
-      href={issue.state === 'missing' ? undefined : issue.url}
+      href={issue.url}
       meta={
         long ? (
           <>
