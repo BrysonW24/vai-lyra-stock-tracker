@@ -5,10 +5,9 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useDemoTour } from '@/components/DemoConversionCta';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
-import { CLOSE_TOUR_EVENT, OPEN_TOUR_EVENT } from '@/components/ProductTour';
+import { useTourOpen } from '@/components/useTourOpen';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { loadOnboardingSummary, ONBOARDING_SUMMARY_CHANGED_EVENT } from '@/lib/onboarding-summary';
-import { TOUR_SEEN_KEY } from '@/lib/product-tour';
 import type { SetupStatus } from '@/lib/setup-status';
 
 const DISMISS_KEY = 'lyra.gettingStartedDismissed';
@@ -76,24 +75,7 @@ export function WhenNoTopRow({ children, signedIn = false }: { children: ReactNo
 export function GettingStartedBanner({ status = NOBODY, waitForTour = false }: { status?: SetupStatus; waitForTour?: boolean }) {
   const demo = useDemoTour();
   const [reader, hide] = useReader(status.signedIn);
-  const [tourOpen, setTourOpen] = useState(false);
-
-  useEffect(() => {
-    if (!waitForTour) return;
-    const onTourOpen = () => setTourOpen(true);
-    const onTourClose = () => setTourOpen(false);
-    window.addEventListener(OPEN_TOUR_EVENT + ':shown', onTourOpen);
-    window.addEventListener(CLOSE_TOUR_EVENT, onTourClose);
-    try {
-      setTourOpen(window.localStorage.getItem(TOUR_SEEN_KEY) !== 'true');
-    } catch {
-      setTourOpen(false);
-    }
-    return () => {
-      window.removeEventListener(OPEN_TOUR_EVENT + ':shown', onTourOpen);
-      window.removeEventListener(CLOSE_TOUR_EVENT, onTourClose);
-    };
-  }, [waitForTour]);
+  const tourOpen = useTourOpen(waitForTour);
 
   if (!reader || tourOpen) return null;
 

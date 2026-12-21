@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Bug, Lightbulb, MessageSquare, type LucideIcon } from 'lucide-react';
-import { FEEDBACK_POSTED_EVENT } from '@/components/FeedbackWidget';
 import { Action, EmptyState, HeadlineRow, ListCard, Notice, SourceLine, type TileGroup } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { SettingsLoading } from '@/components/account/SettingsLoading';
 import { SendFeedback } from '@/components/feedback/SendFeedback';
-import { deviceRaised } from '@/lib/feedback/device';
+import { FEEDBACK_POSTED_EVENT, deviceRaised } from '@/lib/feedback/device';
 import type { FeedbackType } from '@/lib/feedback/issue';
 import { RAISED_LIMIT, joinRaised, withStates, type IssueState, type MineAnswer, type RaisedIssue, type RaisedRow } from '@/lib/feedback/raised';
 import { howItWorks } from '@/lib/how-it-works-links';
@@ -69,7 +68,7 @@ function IssueRow({ issue }: { issue: RaisedRow }) {
 }
 
 /** "Your feedback" (feedback.html, 7): what the reader has raised, each with its number, its state and its link. */
-export function YourFeedbackView() {
+export function YourFeedbackView({ issuesOn }: { /** Feedback becomes a GitHub issue here. Without that a new note gets no number or link, so none is promised. */ issuesOn: boolean }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   const load = useCallback(async () => {
@@ -138,9 +137,9 @@ export function YourFeedbackView() {
         <section className="terminal-panel rounded-card">
           <EmptyState
             line="What should Lyra do next?"
-            second="Each thing you send shows here, with its number, its state and its link."
+            second={issuesOn ? 'Each thing you send shows here, with its number, its state and its link.' : undefined}
             action={<SendFeedback />}
-            link={{ label: 'How it works', href: howItWorks('feedback') }}
+            link={issuesOn ? { label: 'How it works', href: howItWorks('feedback') } : undefined}
           />
         </section>
       ) : null}

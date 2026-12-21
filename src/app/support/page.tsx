@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { ChevronRight, Clock, Cpu, Mail, Plus, Search } from 'lucide-react';
-import { Action, BrandBar, ICON, ListCard, PlainRow } from '@/components/ScreenKit';
-import { PageHeader } from '@/components/ScreenKitForms';
+import { ChevronRight } from 'lucide-react';
+import { BrandBar, ICON, ListCard } from '@/components/ScreenKit';
 import { BRAND_NAME } from '@/lib/brand';
-import { ARROW, ROW, SUPPORT_EMAIL } from './rows';
+import { ARROW, ROW } from './rows';
+import { SupportBody } from './SupportBody';
 import { YourDataCard } from './YourDataCard';
 
 export const metadata: Metadata = {
@@ -56,58 +56,46 @@ export default function SupportPage() {
   return (
     <main className="min-h-screen bg-ground pt-[env(safe-area-inset-top)] text-ink">
       <BrandBar />
-      <div className="mx-auto grid max-w-xl gap-[12px] px-[16px] pb-[max(24px,env(safe-area-inset-bottom))] pt-[12px]">
-        {/* "We aim to": a firm reply time is not ours to promise (ruling 21 Dec). */}
-        <PageHeader title="Support" sub="We aim to reply within two business days" backFallback="/welcome" />
-
-        <Action wide href={`mailto:${SUPPORT_EMAIL}`}>
-          <Mail aria-hidden size={ICON.small} strokeWidth={ICON.stroke} /> Email support
-        </Action>
-        {/* The address as text under the button, at every width, so it can be read and copied (ruling 21 Dec). */}
-        <p className="-mt-[4px] text-center text-sub text-ink-3">{SUPPORT_EMAIL}</p>
-
-        <ListCard title="Tell us">
-          <PlainRow icon={Clock} name="What you were doing" />
-          <PlainRow icon={Search} name="The ticker or screen" />
-          <PlainRow icon={Cpu} name="Your device" />
-          <PlainRow icon={Plus} name="A screenshot, if you have one" />
-        </ListCard>
-
-        <ListCard title="Common questions">
-          {/* What an account adds, as the screens that need one say it: "Alerts need an account."
-              (Watchlist, Portfolio), "A free Community account adds push, Telegram..." (Solo) and
-              "Trading profiles need an account" (How you trade). */}
-          <Opens group="support-question" name="Do I need an account?">
-            <span className="block">No. {BRAND_NAME} runs without one.</span>
-            <span className="block">Creating an account adds alerts on your names, Telegram, your trading profile and syncing across devices.</span>
-          </Opens>
-          <Opens group="support-question" name="Where do the scores come from?">
-            <span className="block">Code works out every number from published prices and volume.</span>
-            <span className="block">The AI only words the result.</span>
-            <span className="block">It never changes a score.</span>
-          </Opens>
-          <Opens group="support-question" name="Is market data live?">
-            <span className="block">Market data may be delayed depending on the source.</span>
-            <span className="block">{BRAND_NAME} is a research tool, not a trading terminal.</span>
-          </Opens>
-          <Opens group="support-question" name="Is this financial advice?">
-            <span className="block">No. {BRAND_NAME} is informational research software.</span>
-            <span className="block">It does not take your personal circumstances into account, does not recommend trades, does not place orders, and is not connected to any brokerage.</span>
-          </Opens>
-          {/* Not drawn, kept: sign in sends a forgotten PIN here (AuthForm's How it works link). */}
-          <Opens group="support-question" name="I forgot my PIN.">
-            <span className="block">{BRAND_NAME} cannot reset a PIN by email yet.</span>
-            <span className="block">Create a new account with another email to carry on, or ask the person who runs this {BRAND_NAME}.</span>
-          </Opens>
-        </ListCard>
-
-        {/* Delete your data switches by session; signed out, every word of the deletion card follows it. */}
-        <YourDataCard>
-          <Goes href="/privacy" name="Privacy policy" />
-          <Goes href="/terms" name="Terms of service" />
-          <Goes href="/disclaimer" name="Disclaimer" />
-        </YourDataCard>
-      </div>
+      {/* The page as it is built. Where feedback becomes a GitHub issue, SupportBody puts how that works first. */}
+      <SupportBody
+        questions={
+          <ListCard title="Common questions">
+            {/* What an account adds, as the screens that need one say it: "Alerts need an account."
+                (Watchlist, Portfolio), "A free Community account adds push, Telegram..." (Solo) and
+                "Trading profiles need an account" (How you trade). */}
+            <Opens group="support-question" name="Do I need an account?">
+              <span className="block">No. {BRAND_NAME} runs without one.</span>
+              <span className="block">Creating an account adds alerts on your names, Telegram, your trading profile and syncing across devices.</span>
+            </Opens>
+            <Opens group="support-question" name="Where do the scores come from?">
+              <span className="block">Code works out every number from published prices and volume.</span>
+              <span className="block">The AI only words the result.</span>
+              <span className="block">It never changes a score.</span>
+            </Opens>
+            <Opens group="support-question" name="Is market data live?">
+              <span className="block">Market data may be delayed depending on the source.</span>
+              <span className="block">{BRAND_NAME} is a research tool, not a trading terminal.</span>
+            </Opens>
+            <Opens group="support-question" name="Is this financial advice?">
+              <span className="block">No. {BRAND_NAME} is informational research software.</span>
+              <span className="block">It does not take your personal circumstances into account, does not recommend trades, does not place orders, and is not connected to any brokerage.</span>
+            </Opens>
+            {/* Not drawn, kept: sign in sends a forgotten PIN here (AuthForm's How it works link). */}
+            <Opens group="support-question" name="I forgot my PIN.">
+              <span className="block">{BRAND_NAME} cannot reset a PIN by email yet.</span>
+              <span className="block">Create a new account with another email to carry on, or ask the person who runs this {BRAND_NAME}.</span>
+            </Opens>
+          </ListCard>
+        }
+        // Delete your data switches by session; signed out, every word of the deletion card follows it.
+        yourData={
+          <YourDataCard>
+            <Goes href="/privacy" name="Privacy policy" />
+            <Goes href="/terms" name="Terms of service" />
+            <Goes href="/disclaimer" name="Disclaimer" />
+          </YourDataCard>
+        }
+      />
     </main>
   );
 }

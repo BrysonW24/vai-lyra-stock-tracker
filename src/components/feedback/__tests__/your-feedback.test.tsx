@@ -2,9 +2,8 @@
 /** "Your feedback": every issue with its number, its state and its link, and never a state GitHub did not give. */
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FEEDBACK_POSTED_EVENT } from '@/components/FeedbackWidget';
 import { YourFeedbackView } from '@/components/feedback/YourFeedbackView';
-import { keepOnDevice } from '@/lib/feedback/device';
+import { FEEDBACK_POSTED_EVENT, keepOnDevice } from '@/lib/feedback/device';
 import type { MineAnswer, RaisedIssue } from '@/lib/feedback/raised';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, back: () => {} }), usePathname: () => '/feedback', useSearchParams: () => new URLSearchParams() }));
@@ -40,7 +39,7 @@ const rows = () => screen.getAllByRole('listitem').map((row) => row.textContent)
 describe('Your feedback', () => {
   it('lists the newest first, each with its state, its number, its day and its link', async () => {
     answer = says([BLANK, DARK], { 12: { state: 'open', at: DARK.at }, 9: { state: 'closed', at: BLANK.at } });
-    render(<YourFeedbackView />);
+    render(<YourFeedbackView issuesOn />);
     expect(await screen.findByText('2 sent, 1 open')).toBeTruthy();
     expect(rows()).toEqual(['Add a dark chartOpen · #12 · 14 Jan', 'The chart is blankClosed · #9 · 9 Jan']);
     const link = screen.getByRole('link', { name: /Add a dark chart/ });
@@ -53,7 +52,7 @@ describe('Your feedback', () => {
     keepOnDevice(DARK);
     let answered: (value: Awaited<ReturnType<typeof answer>>) => void = () => {};
     answer = () => new Promise((resolve) => { answered = resolve; });
-    render(<YourFeedbackView />);
+    render(<YourFeedbackView issuesOn />);
     expect(rows()).toEqual(['Add a dark chart#12 · 14 Jan']);
     expect(screen.queryByText(/GitHub/)).toBeNull();
     expect(asked).toEqual(['/api/feedback/mine?numbers=12']);
@@ -64,7 +63,7 @@ describe('Your feedback', () => {
 
   it('says closed without being done, and gives no link to an issue GitHub no longer has', async () => {
     answer = says([DARK, BLANK], { 12: { state: 'not_planned', at: DARK.at }, 9: { state: 'missing', at: null } });
-    render(<YourFeedbackView />);
+    render(<YourFeedbackView issuesOn />);
     expect(await screen.findByText('Closed, not planned')).toBeTruthy();
     expect(screen.getByText('Removed from GitHub')).toBeTruthy();
     expect(screen.getByText('2 sent, 0 open')).toBeTruthy();
@@ -73,7 +72,7 @@ describe('Your feedback', () => {
 
   it('gives no state when GitHub could not be read, and keeps the links', async () => {
     answer = says([DARK], {}, null);
-    render(<YourFeedbackView />);
+    render(<YourFeedbackView issuesOn />);
     expect(await screen.findByText('GitHub could not be read.')).toBeTruthy();
     expect(screen.getByText('1 sent')).toBeTruthy();
     expect(rows()).toEqual(['Add a dark chart#12 · 14 Jan']);
@@ -83,7 +82,7 @@ describe('Your feedback', () => {
 
   it('never calls a list it could not read empty', async () => {
     answer = async () => ({ status: 500, body: { ok: false } });
-    render(<YourFeedbackView />);
+    render(<YourFeedbackView issuesOn />);
     expect(await screen.findByText('Your list could not be read.')).toBeTruthy();
     expect(screen.queryByText(/Nothing sent yet|What should Lyra do next/)).toBeNull();
     answer = says([DARK], { 12: { state: 'open', at: DARK.at } });
@@ -93,14 +92,20 @@ describe('Your feedback', () => {
   });
 
   it('with nothing sent, says so and offers to send', async () => {
-    render(<YourFeedbackView />);
+    render(<YourFeedbackView issuesOn />);
     expect(await screen.findByText('What should Lyra do next?')).toBeTruthy();
     expect(screen.getByText('Nothing sent yet')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send feedback' })).toBeTruthy();
   });
 
+  it('promises no number or link where feedback is not posted on GitHub', async () => {
+    render(<YourFeedbackView issuesOn={false} />);
+    expect(await screen.findByText('What should Lyra do next?')).toBeTruthy();
+    expect(screen.queryByText(/number|GitHub|How it works/)).toBeNull();
+  });
+
   it('adds an issue the reader has just posted', async () => {
-    render(<YourFeedbackView />);
+    render(<YourFeedbackView issuesOn />);
     await screen.findByText('What should Lyra do next?');
     keepOnDevice(DARK);
     answer = says([], { 12: { state: 'open', at: DARK.at } });

@@ -439,6 +439,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             <span aria-hidden className="mb-1 mt-1 h-px w-7 shrink-0 bg-line" />
             <button
               type="button"
+              data-tour="explore"
               onClick={() => setExploreOpen(true)}
               title={short ? exploreName : 'Explore everything'}
               aria-haspopup="dialog"
@@ -483,7 +484,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 <button type="button" aria-haspopup="dialog" aria-label="Ask Lyra" onClick={() => openLauncher('chat')} className={desktopTab(false)}>
                   Ask
                 </button>
-                <button type="button" aria-haspopup="dialog" aria-expanded={exploreOpen} onClick={() => setExploreOpen(true)} className={desktopTab(phoneExploreActive)}>
+                <button type="button" aria-haspopup="dialog" aria-expanded={exploreOpen} data-tour="explore" onClick={() => setExploreOpen(true)} className={desktopTab(phoneExploreActive)}>
                   Explore
                 </button>
               </nav>
@@ -694,6 +695,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           </button>
           <button
             type="button"
+            data-tour="explore"
             onClick={() => setExploreOpen(true)}
             aria-haspopup="dialog"
             aria-expanded={exploreOpen}

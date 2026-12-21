@@ -8,7 +8,7 @@ import { Action, GroupLabel, HeadlineFigure, ICON, Notice, Tag, TextAction } fro
 import { IssueCard } from '@/components/ScreenKitCards';
 import { Segmented, Sheet, TextArea, TextField } from '@/components/ScreenKitForms';
 import { readChannel, type Channel } from '@/lib/feedback/channel';
-import { keepOnDevice } from '@/lib/feedback/device';
+import { FEEDBACK_POSTED_EVENT, keepOnDevice, putFeedbackCardAway } from '@/lib/feedback/device';
 import { firstWords, issueText, plainWords, type FeedbackType, type FiledIssue } from '@/lib/feedback/issue';
 import type { RaisedIssue } from '@/lib/feedback/raised';
 
@@ -48,9 +48,6 @@ function troubleFrom(answer: Answer, publicly: boolean): Trouble {
   if (answer.ok) return { why: 'failed', headline: 'It was not filed on our board.', lines: [KEPT, 'Please try again.'] };
   return { why: 'failed', headline: 'Something went wrong.', lines: [KEPT, 'Please try again.'] };
 }
-
-/** Fired when an issue goes up, so "Your feedback" under the sheet can show it. */
-export const FEEDBACK_POSTED_EVENT = 'lyra:feedback-posted';
 
 /**
  * The feedback sheet (feedback.html, 5 and 6): the kind, the words, and what goes on GitHub.
@@ -146,6 +143,7 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
       }
       if (answer.issue) {
         if (answer.keep) keepOnDevice(answer.keep);
+        putFeedbackCardAway();
         setPosted({ ...answer.issue, title: `${ASK[type].name}: ${firstWords(message)}` });
         window.dispatchEvent(new Event(FEEDBACK_POSTED_EVENT));
       } else {

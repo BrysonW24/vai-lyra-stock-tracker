@@ -1,6 +1,7 @@
 import { AppShell } from '@/components/AppShell';
 import { YourFeedbackView } from '@/components/feedback/YourFeedbackView';
 import { getDashboardData } from '@/lib/data';
+import { issuesAreOn } from '@/lib/feedback';
 
 export const metadata = { title: 'Your feedback' };
 
@@ -10,7 +11,7 @@ export default async function YourFeedbackPage() {
   return (
     <AppShell data={data} publicPage>
       <div className="pb-28 xl:pb-6">
-        <YourFeedbackView />
+        <YourFeedbackView issuesOn={issuesAreOn()} />
       </div>
     </AppShell>
   );
