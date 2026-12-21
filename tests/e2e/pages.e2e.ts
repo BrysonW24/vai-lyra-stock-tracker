@@ -4,6 +4,8 @@ import { asReturningVisitor, expect, expectNoCrash, test } from './support';
 
 /** Real values for the dynamic segments. A new dynamic route must be added here or the suite fails. */
 const DYNAMIC: Record<string, string> = {
+  // A name of the sample run: CI has no database, so the page says the model is not running here.
+  '/emerging-winners/[symbol]': '/emerging-winners/QBIT',
   '/education/topics/[id]': '/education/topics/rsi',
   '/education/lesson/[track]/[n]': '/education/lesson/lyra-itself/1',
   '/education/tracks/[track]': '/education/tracks/lyra-itself',
