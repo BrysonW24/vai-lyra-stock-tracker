@@ -30,6 +30,7 @@ afterEach(() => {
   cleanup();
   nav.inv = null;
   nav.pushed = [];
+  window.history.replaceState(null, '', '/findings');
 });
 
 const finding = DEMO_FINDINGS.find((f) => f.symbol && f.risks.length && f.evidence.length)!;
@@ -46,6 +47,13 @@ describe('Findings, as drawn', () => {
     const rows = container.querySelectorAll('li button');
     expect(rows.length).toBe(DEMO_FINDINGS.length);
     for (const row of rows) expect(row.querySelector('[data-mark="example"]')).not.toBeNull();
+  });
+
+  it('puts a tapped finding in the address at once, without asking the server for the page again', () => {
+    const { container } = render(<FindingsFeed />);
+    fireEvent.click(container.querySelector('li button')!);
+    expect(new URLSearchParams(window.location.search).get('inv')).toMatch(/^finding:/);
+    expect(nav.pushed).toEqual([]);
   });
 
   it('shows no Example notice once the findings are the reader own, and names where they came from', () => {
