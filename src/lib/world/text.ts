@@ -65,13 +65,13 @@ function flagWords(move: InstrumentMove, flag: MoveFlag): string {
   return band === null ? 'well below its three-month high' : `more than ${band}% below its three-month high`;
 }
 
-/** "Tue 18 Nov" for a YYYY-MM-DD session. */
+/** "Tue 18 Nov" for a YYYY-MM-DD session. Some date data writes "Tue, 18 Nov", so the comma is taken out: one wording everywhere. */
 export function sessionLabel(session: string | null): string {
   if (!session) return 'latest session';
   const date = new Date(`${session}T12:00:00Z`);
   return Number.isNaN(date.getTime())
     ? session
-    : date.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+    : date.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '');
 }
 
 const sinceWords = (day: string) => `since the ${sessionLabel(day)} close`;

@@ -24,10 +24,11 @@ export function SimpleSignals({ data }: { data: DashboardData }) {
     </SimpleSection>
   );
   if (data.unavailable) return frame(undefined, <Notice kind="trouble" headline="Setup changes are unavailable just now." />);
-  if (changes.length === 0) return frame('No changes since the last scan', null);
+  const since = changesSince(data.signals);
+  if (changes.length === 0) return frame(`No changes ${since.charAt(0).toLowerCase()}${since.slice(1)}`, null);
   const companies = new Map(data.signals.map((signal) => [signal.symbol, signal.companyName]));
   return frame(
-    changesSince(data.signals),
+    since,
     <ul data-changes>
       {changes.map((change) => (
         <TickerRow

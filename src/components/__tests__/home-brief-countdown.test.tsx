@@ -90,8 +90,24 @@ describe('the daily brief on Home', () => {
     expect(reportsToday(now, events, ['XYZ.AX', 'AAA', 'BBB', 'CCC', 'AAA'])).toEqual(['XYZ.AX', 'AAA']);
   });
 
-  it('with no holdings asks for them in the header alone, and says nothing while a book is being read', () => {
-    const { container, rerender } = render(<DailyBriefCard data={oneHolding({ portfolio: [] })} market={market('live')} />);
+  it('keeps the whole brief for a reader who watches names but holds none', () => {
+    const watching = oneHolding({ portfolio: [] });
+    const live = market('live');
+    const { container } = render(<DailyBriefCard data={watching} market={live} />);
+    expect(watching.watchlist.length).toBeGreaterThan(0);
+    expect(screen.getByText('Add what you own to get a brief')).toBeTruthy();
+    // Nothing is said about a book there is none of.
+    expect(sentences(container)).toEqual([]);
+    const brief = buildDailyBrief(watching, live);
+    const text = container.querySelector('details')?.textContent ?? '';
+    expect(text).toContain('The whole brief');
+    expect(text).toContain(brief.headline);
+    expect(brief.lines.map((line) => line.label)).toEqual(expect.arrayContaining(['Market', 'Watchlist']));
+    for (const line of brief.lines) expect(text).toContain(line.text);
+  });
+
+  it('with no holdings and no watchlist asks for them in the header alone, and says nothing while a book is being read', () => {
+    const { container, rerender } = render(<DailyBriefCard data={oneHolding({ portfolio: [], watchlist: [] })} market={market('live')} />);
     expect(screen.getByText('Add what you own to get a brief')).toBeTruthy();
     expect(sentences(container)).toEqual([]);
     expect(container.querySelector('details')).toBeNull();

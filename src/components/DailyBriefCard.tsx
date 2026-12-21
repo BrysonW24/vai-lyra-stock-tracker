@@ -61,7 +61,8 @@ function BriefRow({ line }: { line: BriefLine }) {
  * same figures "Your book" and "Coming up" show. Everything the brief said before - the headline, the
  * backdrop, every line and the AI's wording - is one tap deeper under "The whole brief". All of it comes
  * from the scan; nothing here is AI-invented. The AI's request waits until that row is opened, and the
- * lines it says it sends "as shown here" are in the same row.
+ * lines it says it sends "as shown here" are in the same row. A reader who watches names but holds none
+ * is asked for what they own, and still gets the whole brief: the market and their watched names.
  */
 export function DailyBriefCard({ data, market, events = null, quotes = NO_QUOTES, reading = false }: DailyBriefCardProps) {
   const direct = useDirectCalls();
@@ -76,9 +77,33 @@ export function DailyBriefCard({ data, market, events = null, quotes = NO_QUOTES
       {children}
     </SimpleSection>
   );
+  const whole = (edge: string) => (
+    <ul className={edge} onClick={() => setOpened(true)}>
+      <OpeningRow name="The whole brief">
+        <p className="text-base leading-snug text-ink-title">{brief.headline}</p>
+        {/* The backdrop is named only from a live market read; a sample one is said in the Market line. */}
+        {market.source === 'live' ? <p className="text-xs text-ink-3">{`${brief.regimeLabel} backdrop`}</p> : null}
+        {/* AI narration appears here when enabled in Account; otherwise nothing renders. */}
+        {opened ? (
+          <div className="-mx-[16px] mt-2 border-t border-line empty:hidden [&>div]:border-b-0">
+            <BriefAiNarration brief={brief} marketBrief={marketBrief} />
+          </div>
+        ) : null}
+        <ul className="mt-2 border-t border-line">
+          {brief.lines.map((line) => (
+            <BriefRow key={`${line.label}-${line.text}`} line={line} />
+          ))}
+        </ul>
+        <div className="border-t border-line pt-2 text-xs text-ink-3">
+          <p>Auto-generated from the latest scan.</p>
+          <p>Enable AI in Account to have it written for you.</p>
+        </div>
+      </OpeningRow>
+    </ul>
+  );
   // The book on this device, or its first prices, not read yet: nothing is said about it.
   if (reading) return frame('About your book');
-  if (data.portfolio.length === 0) return frame('Add what you own to get a brief');
+  if (data.portfolio.length === 0) return frame('Add what you own to get a brief', data.watchlist.length > 0 ? whole('-my-2') : undefined);
 
   const priced = data.portfolio.every(isPriced);
   const doubted = data.portfolio.some((holding) => holding.splitCheck);
@@ -94,28 +119,7 @@ export function DailyBriefCard({ data, market, events = null, quotes = NO_QUOTES
       {sentences.map((sentence) => (
         <p key={sentence} data-brief-line className="text-body leading-snug text-ink">{sentence}</p>
       ))}
-      <ul className="-mb-2 mt-2 border-t border-line" onClick={() => setOpened(true)}>
-        <OpeningRow name="The whole brief">
-          <p className="text-base leading-snug text-ink-title">{brief.headline}</p>
-          {/* The backdrop is named only from a live market read; a sample one is said in the Market line. */}
-          {market.source === 'live' ? <p className="text-xs text-ink-3">{`${brief.regimeLabel} backdrop`}</p> : null}
-          {/* AI narration appears here when enabled in Account; otherwise nothing renders. */}
-          {opened ? (
-            <div className="-mx-[16px] mt-2 border-t border-line empty:hidden [&>div]:border-b-0">
-              <BriefAiNarration brief={brief} marketBrief={marketBrief} />
-            </div>
-          ) : null}
-          <ul className="mt-2 border-t border-line">
-            {brief.lines.map((line) => (
-              <BriefRow key={`${line.label}-${line.text}`} line={line} />
-            ))}
-          </ul>
-          <div className="border-t border-line pt-2 text-xs text-ink-3">
-            <p>Auto-generated from the latest scan.</p>
-            <p>Enable AI in Account to have it written for you.</p>
-          </div>
-        </OpeningRow>
-      </ul>
+      {whole('-mb-2 mt-2 border-t border-line')}
     </>,
   );
 }

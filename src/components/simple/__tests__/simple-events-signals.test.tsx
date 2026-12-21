@@ -85,6 +85,15 @@ describe('Recent setup changes', () => {
     expect(container.querySelector('[data-changes]')).toBeNull();
   });
 
+  it('measures "no changes" from the day the filled card names, never from another scan', () => {
+    const daily = { scoredOn: 'daily' as const, scoredDay: '2026-12-21', sample: false };
+    render(<SimpleSignals data={data({ signals: scored([[line - 20, -19]], daily) })} />);
+    expect(screen.getByText('No changes since Friday')).toBeTruthy();
+    cleanup();
+    render(<SimpleSignals data={data({ signals: scored([[line + 3, 5]], daily) })} />);
+    expect(screen.getByText('Since Friday')).toBeTruthy();
+  });
+
   it('counts no crossing for a first scan, an unread score or a sample row', () => {
     const [first, unread, sample] = scored([[line + 5, Number.NaN], [Number.NaN, 9], [line + 5, 9]]);
     expect(setupChanges([first!, unread!, { ...sample!, sample: true }], line)).toEqual([]);
