@@ -105,6 +105,8 @@ export interface Account {
   avgLoss: number;
   expectancy: number;
   dataSource: 'persisted' | 'demo';
+  /** The site has accounts and nobody is signed in: a fill made now is saved nowhere. */
+  signedOut?: boolean;
 }
 
 export interface Flag {

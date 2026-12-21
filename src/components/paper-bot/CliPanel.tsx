@@ -13,15 +13,18 @@ interface CliPanelProps {
   busy: boolean;
   onRun: (line: string) => void;
   endRef: RefObject<HTMLDivElement | null>;
+  /** One line above the log, for something a reader should know before running a command. */
+  note?: string;
 }
 
 /**
  * Command line - drives the same paper-only engine as the buttons. Pure presentational: it sits inside
  * the Command line row, which opens it, so it has no card or toggle of its own.
  */
-export function CliPanel({ log, input, onInputChange, busy, onRun, endRef }: CliPanelProps) {
+export function CliPanel({ log, input, onInputChange, busy, onRun, endRef, note }: CliPanelProps) {
   return (
     <div className="space-y-2">
+      {note ? <p className="text-xs text-ink-2">{note}</p> : null}
       <div className="max-h-44 overflow-y-auto rounded-cell border border-line bg-well p-2 font-mono text-xs leading-relaxed">
         {log.length === 0 ? (
           <p className="text-ink-3">
