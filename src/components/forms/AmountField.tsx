@@ -1,21 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
+import { fieldErrorProps } from '@/components/forms/FieldError';
+import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
 import { refusedPaste } from '@/lib/pasted-number';
 
 export interface AmountRange {
   /** The smallest figure that makes sense. */
   min: number;
-  /** Where the slider ends. */
+  /** The largest figure the box takes. */
   max: number;
-  /** The largest figure the box takes, when that is more than the slider reaches. */
-  most?: number;
-  step: number;
-  /** '$' goes before the box, '%' after it. */
+  /** How the range is said when a figure is outside it: "between $100 and $100,000,000". */
   unit?: '$' | '%' | '';
-  /** False for a price: a box only, no slider. */
-  slider?: boolean;
+  /** A price: anything above 0, said as a price. */
+  price?: boolean;
   /** Counts such as months cannot have a fractional part. */
   integer?: boolean;
 }
@@ -25,39 +23,36 @@ const show = (value: number, unit: AmountRange['unit']) => {
   return unit === '$' ? `$${text}` : unit === '%' ? `${text}%` : text;
 };
 
-/** What is wrong with a typed figure, as the sentence shown under its box, or null. */
-export function amountProblem(value: number, range: AmountRange): string | null {
-  const { min, unit } = range;
-  const max = range.most ?? range.max;
-  if (range.slider === false) {
+/** What is wrong with a typed figure, as the sentence shown for its box, or null. */
+export function amountProblem(value: number, { min, max, unit, price, integer }: AmountRange): string | null {
+  if (price) {
     if (!Number.isFinite(value) || value <= 0) return 'Enter a price above 0.';
     if (value > max) return `That price is too large. Enter a price under ${show(max, '')}.`;
     return null;
   }
   if (!Number.isFinite(value) || value < min || value > max) return `Enter a figure between ${show(min, unit)} and ${show(max, unit)}.`;
-  if (range.integer && !Number.isInteger(value)) return 'Enter a whole number.';
+  if (integer && !Number.isInteger(value)) return 'Enter a whole number.';
   return null;
 }
 
-interface AmountFieldProps extends AmountRange {
+interface AmountFieldProps {
   id: string;
   label: string;
   /** NaN while the box is empty. */
   value: number;
   onChange: (value: number) => void;
+  integer?: boolean;
   error?: string | null;
 }
 
 /**
- * One figure, two ways to set it: a box to type the exact number, and a slider for a quick move.
- * The slider's scale starts on a multiple of its step, so every stop is a round number, and it
- * never goes under the smallest figure that makes sense. The label is tied to the box; the slider
- * has its own name for a screen reader.
+ * One figure to type, as practice-calculators.html draws it: the label over a 44px box. What is wrong with
+ * it is a line of its own: in a two-column form it runs the full width under every box, not in a half column.
  */
-export function AmountField({ id, label, value, onChange, min, max, step, unit = '', slider = true, integer = false, error }: AmountFieldProps) {
+export function AmountField({ id, label, value, onChange, integer = false, error }: AmountFieldProps) {
   const [text, setText] = useState(Number.isFinite(value) ? String(value) : '');
 
-  // The slider (or a reset from outside) moved the figure: the box follows. Typing is left alone.
+  // A reset from outside moved the figure: the box follows. Typing is left alone.
   useEffect(() => {
     setText((current) => {
       const typed = current.trim() === '' ? NaN : Number(current);
@@ -68,18 +63,14 @@ export function AmountField({ id, label, value, onChange, min, max, step, unit =
 
   const [pasteNote, setPasteNote] = useState<string | null>(null);
   const shownError = pasteNote ?? error;
-
-  const scaleStart = Math.round(Math.floor(min / step + 1e-9) * step * 1e6) / 1e6;
-  const onScale = Number.isFinite(value) ? Math.min(max, Math.max(scaleStart, value)) : scaleStart;
   const errorId = `${id}-error`;
 
   return (
-    <div>
-      <label htmlFor={id} className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">
-        {label}
-      </label>
-      <div className="mt-1 flex items-center gap-1.5 font-mono text-sm text-ink-2">
-        {unit === '$' && <span aria-hidden>$</span>}
+    <>
+      <div className="min-w-0">
+        <label htmlFor={id} className={fieldLabelClass}>
+          {label}
+        </label>
         <input
           id={id}
           type="number"
@@ -92,24 +83,15 @@ export function AmountField({ id, label, value, onChange, min, max, step, unit =
             setText(event.target.value);
             onChange(event.target.value.trim() === '' ? NaN : Number(event.target.value));
           }}
-          className={`min-h-11 w-full max-w-[12rem] rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-sm text-ink focus:border-blue-focus focus:outline-none ${shownError ? FIELD_INVALID_CLASS : ''}`}
+          className={`${compactFieldClass} tabular-nums aria-[invalid=true]:border-negative aria-[invalid=true]:focus:border-negative`}
           {...fieldErrorProps(errorId, shownError)}
         />
-        {unit === '%' && <span aria-hidden>%</span>}
       </div>
-      {slider && (
-        <input
-          type="range"
-          aria-label={`${label} slider`}
-          min={scaleStart}
-          max={max}
-          step={step}
-          value={onScale}
-          onChange={(event) => onChange(Math.max(min, Number(event.target.value)))}
-          className="mt-1 h-11 w-full"
-        />
-      )}
-      <FieldError id={errorId} message={shownError} />
-    </div>
+      {shownError ? (
+        <p id={errorId} role="alert" className="order-last col-span-full text-sub font-medium leading-snug text-negative">
+          {shownError}
+        </p>
+      ) : null}
+    </>
   );
 }
