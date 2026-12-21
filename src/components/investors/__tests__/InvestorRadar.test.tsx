@@ -40,7 +40,7 @@ describe('InvestorRadar', () => {
         { symbol: 'AAA', name: 'Triple A', action: 'new' },
         { symbol: 'BBB', name: 'Triple B', action: 'hold' },
       ]),
-      read('b', [{ symbol: 'AAA', name: 'Triple A', action: 'exit' }]),
+      read('b', [{ symbol: 'AAA', name: 'Triple A', action: 'increase' }]),
     ];
     render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={['BBB']} />);
     expect(counts()).toBe('2 filings read · 1 new position · 1 small cap held');
@@ -54,6 +54,14 @@ describe('InvestorRadar', () => {
   it('says there is no overlap rather than leaving the section empty', () => {
     render(<InvestorRadar investors={[read('a', [{ symbol: 'AAA', name: 'A', action: 'new' }]), read('b', [{ symbol: 'BBB', name: 'B', action: 'new' }])]} themesBySlug={{}} smallCapSymbols={[]} />);
     expect(screen.getByText('No overlap this quarter')).toBeTruthy();
+    expect(screen.getByText(/in the top 15 of more than one tracked manager/)).toBeTruthy();
+  });
+
+  it.each(['exit', 'sold_options'] as const)('does not call a name shared when all but one of its managers sold it (%s)', (action) => {
+    const investors = [read('a', [{ symbol: 'AAA', name: 'A', action: 'new' }]), read('b', [{ symbol: 'AAA', name: 'A', action }])];
+    render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={[]} />);
+    expect(screen.getByText('No overlap this quarter')).toBeTruthy();
+    expect(screen.queryByText(/^\d+ of \d+$/)).toBeNull();
   });
 });
 
@@ -278,13 +286,14 @@ describe('InvestorRadar as explore-investors.html draws it', () => {
     expect(row(/Old Fund/)).toMatch(/to 30 Sep 2025$/);
   });
 
-  it('says what the holders did under "N of M", and a sale is never hidden behind the buys', () => {
+  it('counts only who still holds a name, and a sale is never hidden behind the buys', () => {
     const holds = (id: string, moves: [string, Investor['moves'][number]['action']][]) => read(id, moves.map(([symbol, action]) => ({ symbol, name: `${symbol} Corp`, action })));
     show([holds('a', [['NVDA', 'increase'], ['META', 'increase']]), holds('b', [['NVDA', 'increase'], ['META', 'increase']]), holds('c', [['NVDA', 'reduce'], ['META', 'exit']])]);
     const list = screen.getByRole('region', { name: 'Held by several managers', hidden: true });
     const text = (symbol: string) => wordsOf(within(list).getByText(symbol).closest('li')!);
     expect(text('NVDA')).toMatch(/3 of 32 added$/);
-    expect(text('META')).toMatch(/3 of 31 sold$/);
+    expect(text('META')).toMatch(/2 of 31 sold$/);
+    expect(wordsOf(list)).toContain("Counts each manager's 15 largest holdings only.");
   });
 
   it('names the source at the foot: the filings, or that the list is typed by hand', () => {

@@ -167,8 +167,8 @@ function movesWords(inv: Investor): string {
 }
 
 /**
- * What the managers behind "5 of 8" did, as one short line. A sale comes first: the count includes a manager that
- * reported selling, so a row must never read as all holders when one has gone.
+ * What the managers did with a name several hold, as one short line under "5 of 8". A sale comes first: the count
+ * leaves out a manager that sold, and the line says one did.
  */
 function whatTheyDid(symbol: string, investors: Investor[]): string | undefined {
   const did = (...actions: InvestorAction[]) => investors.filter((inv) => inv.moves.some((move) => move.symbol === symbol && actions.includes(move.action))).length;
@@ -177,6 +177,9 @@ function whatTheyDid(symbol: string, investors: Investor[]): string | undefined 
   const [most] = [{ n: did('increase'), word: 'added' }, { n: did('new'), word: 'new' }, { n: did('reduce'), word: 'trimmed' }].sort((a, b) => b.n - a.n);
   return most!.n ? `${most!.n} ${most!.word}` : undefined;
 }
+
+/** How many of each manager's holdings the job stores: TOP_POSITIONS in workers/investor_filings/parse.py. */
+const HOLDINGS_READ = 15;
 
 /** Managers shown before "Show all". */
 const MANAGERS_TOP = 5;
@@ -221,10 +224,11 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filing
   const year = (quarter ?? investors.map((inv) => inv.periodEnd).sort().at(-1) ?? '').slice(0, 4);
   const names = { companies, groups };
 
+  // Held means still held: a manager that sold a name does not count as holding it.
   const holdersBySymbol = new Map<string, Set<string>>();
   for (const inv of sameQuarter) {
     for (const move of inv.moves) {
-      if (!move.symbol) continue;
+      if (!move.symbol || !stillHolds(move)) continue;
       const holders = holdersBySymbol.get(move.symbol) ?? new Set<string>();
       holders.add(inv.id);
       holdersBySymbol.set(move.symbol, holders);
@@ -295,7 +299,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filing
         ) : sameQuarter.length < 2 ? (
           <Notice headline="Not enough filings to compare" lines={[`Only ${sameQuarter.length} filing for the quarter to ${dayWritten(quarter as string)} has been read.`]} />
         ) : convergence.length > 0 ? (
-          <ListCard label="Held by several managers">
+          <ListCard label="Held by several managers" foot={[`Counts each manager's ${HOLDINGS_READ} largest holdings only.`]}>
             {convergence.map(({ symbol, count, name, did }) => (
               <TickerRow key={symbol} symbol={symbol} company={companyLine(name, groups[symbol])} value={`${count} of ${withPositions}`} sub={did} />
             ))}
@@ -303,14 +307,14 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filing
         ) : withPositions < 2 ? (
           <Notice headline="Not enough positions read" lines={['Fewer than two of these filings listed any positions.']} />
         ) : (
-          <Notice headline="No overlap this quarter" lines={['No name is held by more than one tracked manager.']} />
+          <Notice headline="No overlap this quarter" lines={[`No name is in the top ${HOLDINGS_READ} of more than one tracked manager.`]} />
         )}
         <ListCard label="About this count">
           <OpeningRow name="How this is counted">
             {quarter ? <p>Quarter to {dayWritten(quarter)}</p> : null}
             <p>{sameQuarter.length} of {investors.length} filings read.</p>
             {olderCount > 0 && <p>{olderCount} {olderCount === 1 ? 'manager is' : 'managers are'} on a different quarter and left out.</p>}
-            <p>A report can include a sale.</p>
+            <p>A manager that sold all its shares is not counted.</p>
           </OpeningRow>
         </ListCard>
       </div>
