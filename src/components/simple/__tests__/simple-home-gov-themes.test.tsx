@@ -1,110 +1,100 @@
 // @vitest-environment jsdom
 /**
- * Government backing and themes on Home as kit cards (home-widgets-markets.html): three rows at most,
- * each row opens its own page, and nothing that lives nowhere else is dropped.
+ * "Government money and themes" on Home (home-widgets-markets.html): one card, three rows, each opening its
+ * own page, in the render's words. The awards, the backing notes and the theme scores are on those pages.
  */
-import { cleanup, render, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SimpleGovernment, leadWords } from '@/components/simple/SimpleGovernment';
 import { AllWidgets, type SimpleHomeProps } from './home-widgets';
 import { demoDashboardData } from '@/lib/demo-data';
-import { getThemes } from '@/lib/world-radar';
-import type { LifecycleCandidate } from '@/lib/small-cap-lifecycle';
 
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({}) }));
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
-const props: SimpleHomeProps = {
-  data: { ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [] },
-  awards: [],
-  awardsSource: 'none',
-  govBackedCaps: [],
-  themes: [],
-  themeCount: 0,
-  setupStatus: { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false },
-};
+const feed = (count: number, source = 'live') =>
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, source, awards: Array.from({ length: count }, (_, i) => ({ id: `usa-${i}` })) }) }));
+const card = () => screen.getByRole('heading', { name: 'Government money and themes' }).closest('section') as HTMLElement;
+const rows = () => within(card()).getAllByRole('listitem').map((row) => [row.querySelector('a')?.getAttribute('href'), row.textContent]);
 
-function cap(symbol: string, backer?: { name: string; detail: string; date?: string }): LifecycleCandidate {
-  return {
-    symbol,
-    name: `${symbol} Corp`,
-    theme: 'drones',
-    themeName: 'Drones',
-    themeEmoji: '🛩️',
-    whyNow: 'Templated why-now line.',
-    backing: { sources: backer ? [{ kind: 'government', date: '2026-12-01', ...backer }] : [] },
-  } as unknown as LifecycleCandidate;
-}
-
-const card = (id: string) => document.querySelector(`[data-widget="${id}"]`) as HTMLElement;
-
-describe('Small caps with government backing', () => {
-  it('names each company with its backer and date, and opens the company page', () => {
-    const detail = 'Phase II award to build airframes for training.';
-    render(<AllWidgets {...props} govBackedCaps={[cap('UMAC', { name: 'US Army', detail, date: '2026-04-13' })]} />);
-    const row = within(card('gov-caps')).getByText('UMAC').closest('li')!;
-    expect(row.textContent).toContain('UMAC Corp');
-    expect(row.textContent).toContain('US Army');
-    expect(within(row).getByText('13 Apr 2026').getAttribute('datetime')).toBe('2026-04-13');
-    expect(row.textContent).toContain(detail);
-    expect(row.querySelector('a')?.getAttribute('href')).toBe('/small-caps/UMAC');
-    // The theme is on /small-caps, which groups by theme.
-    expect(row.textContent).not.toContain('Drones');
+describe('Government money and themes', () => {
+  it('is three rows in the drawn order, each with one line and its own page', async () => {
+    feed(16);
+    render(<SimpleGovernment backed={18} leaders={['Power Grid']} />);
+    await screen.findByText('16 awards on record');
+    expect(rows()).toEqual([
+      ['/awards', 'Where government money went16 awards on record'],
+      ['/small-caps', 'Small companies with backing18 names'],
+      ['/themes', 'Themes running nowPower Grid leads'],
+    ]);
+    for (const link of within(card()).getAllByRole('listitem').map((row) => row.querySelector('a')!)) expect(link.className).toContain('min-h-[52px]');
+    expect(within(card()).getByRole('link', { name: 'All awards' }).className).toContain('min-h-11');
   });
 
-  it('shows the note\'s first whole sentence, and all of it when the rest qualifies it', () => {
-    const plain = 'The Navy awarded the company a clock contract. The award adds to a string of small contracts.';
-    const capped = 'The Navy awarded the company a clock contract. The award is worth up to 20 million dollars.';
-    render(<AllWidgets {...props} govBackedCaps={[cap('AAA', { name: 'US Navy', detail: plain }), cap('BBB', { name: 'US Navy', detail: capped })]} />);
-    const [first, second] = card('gov-caps').querySelectorAll('li');
-    expect(first.textContent).toContain('The Navy awarded the company a clock contract.');
-    expect(first.textContent).not.toContain('string of small contracts');
-    expect(second.textContent).toContain('up to 20 million dollars');
+  it('never says how many came this week: the feed keeps the largest contracts of two years, not the newest', async () => {
+    feed(1);
+    render(<SimpleGovernment backed={1} leaders={['Power Grid']} />);
+    await screen.findByText('1 award on record');
+    expect(screen.getByText('1 name')).toBeTruthy();
+    expect(card().textContent).not.toMatch(/this week/);
   });
 
-  it('falls back to the why-now line only when no backer is named, and shows three rows at most', () => {
-    render(<AllWidgets {...props} govBackedCaps={['A', 'B', 'C', 'D'].map((s) => cap(s))} />);
-    const rows = card('gov-caps').querySelectorAll('li');
-    expect(rows).toHaveLength(3);
-    expect(rows[0].textContent).toContain('Templated why-now line.');
-    expect(within(card('gov-caps')).getByRole('link', { name: 'All small caps' }).getAttribute('href')).toBe('/small-caps');
+  it('names both themes when two share the top score, and never picks one', () => {
+    expect(leadWords(['Power Grid', 'Semiconductors'])).toBe('Power Grid and Semiconductors lead');
+    expect(leadWords(['A', 'B', 'C'])).toBe('3 themes lead together');
+    expect(leadWords([])).toBe('No themes on file');
   });
 
-  it('with no backing on file, is the header and one plain line', () => {
+  it('gives an awards read eight seconds, then says it did not load, never that there are none', async () => {
+    vi.useFakeTimers();
+    const request = vi.fn((_url: string, _options: RequestInit) => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', request);
+    render(<SimpleGovernment backed={18} leaders={['Power Grid']} />);
+    expect(screen.getByText('Checking USAspending')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(8_000));
+    expect(request.mock.calls[0][1].signal?.aborted).toBe(true);
+    expect(screen.getByText('Awards did not load')).toBeTruthy();
+    expect(screen.queryByText('No award records available')).toBeNull();
+    // The other two rows do not wait on it.
+    expect(screen.getByText('18 names')).toBeTruthy();
+    expect(screen.getByText('Power Grid leads')).toBeTruthy();
+  });
+
+  it('refuses an answer that is not a live read, so an example award is never counted', async () => {
+    feed(12, 'mixed');
+    render(<SimpleGovernment backed={18} leaders={['Power Grid']} />);
+    expect(await screen.findByText('Awards did not load')).toBeTruthy();
+    expect(card().textContent).not.toContain('12');
+  });
+
+  it('says a row has nothing, and with nothing in any of them is the header and one line', async () => {
+    feed(0, 'none');
+    const view = render(<SimpleGovernment backed={0} leaders={['Power Grid']} />);
+    expect(await screen.findByText('No award records available')).toBeTruthy();
+    expect(screen.getByText('None in the research')).toBeTruthy();
+    view.rerender(<SimpleGovernment backed={0} leaders={[]} />);
+    expect(screen.getByText('Nothing new this week')).toBeTruthy();
+    expect(within(card()).queryAllByRole('listitem')).toHaveLength(0);
+  });
+
+  it('is one Home widget, with no text under 12px', () => {
+    feed(16);
+    const props: SimpleHomeProps = {
+      data: { ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [] },
+      governmentBacked: 18,
+      leadingThemes: ['Power Grid', 'Semiconductors'],
+      setupStatus: { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false },
+    };
     render(<AllWidgets {...props} />);
-    expect(within(card('gov-caps')).getByText('No small-cap government backing in the research notes.')).toBeTruthy();
-    expect(card('gov-caps').querySelectorAll('li')).toHaveLength(0);
+    const widget = document.querySelector('[data-widget="government"]') as HTMLElement;
+    expect(widget.textContent).toContain('Power Grid and Semiconductors lead');
+    expect(widget.innerHTML).not.toMatch(/text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/);
+    for (const old of ['awards', 'gov-caps', 'themes']) expect(document.querySelector(`[data-widget="${old}"]`)).toBeNull();
   });
-});
-
-describe('What is running right now', () => {
-  it('shows each theme as a row with its score and stage that opens its page, three at most', () => {
-    const themes = getThemes().slice(0, 4);
-    render(<AllWidgets {...props} themes={themes} themeCount={themes.length} />);
-    const rows = card('themes').querySelectorAll('li');
-    expect(rows).toHaveLength(3);
-    const [first] = themes;
-    const link = within(card('themes')).getByText(first.name).closest('a')!;
-    expect(link.getAttribute('href')).toBe(`/themes/${first.slug}`);
-    expect(link.className).toContain('min-h-11');
-    expect(link.textContent).toContain(`${(first.momentum + first.capitalFlow) / 2}/100`);
-    // The thesis is the first line of the theme's own page.
-    expect(card('themes').textContent).not.toContain(first.thesis);
-    expect(within(card('themes')).getByRole('button', { name: 'What theme stages mean' })).toBeTruthy();
-  });
-});
-
-it('keeps every link at 44px and no text under 12px in the three cards', () => {
-  render(
-    <AllWidgets
-      {...props}
-      govBackedCaps={[cap('UMAC', { name: 'US Army', detail: 'Airframes.' })]}
-      themes={getThemes().slice(0, 3)}
-      themeCount={3}
-    />,
-  );
-  for (const id of ['gov-caps', 'themes', 'awards']) {
-    expect(card(id).innerHTML).not.toMatch(/text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/);
-  }
 });

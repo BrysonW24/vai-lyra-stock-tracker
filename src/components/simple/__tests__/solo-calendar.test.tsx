@@ -65,7 +65,7 @@ describe("Home's Events that could move a name", () => {
   it('says a real failed read could not be read, never an empty week', () => {
     render(<SimpleEvents data={dashboard('supabase')} events={[]} source="live" unavailable />);
     expect(screen.getByText(FAILED)).toBeTruthy();
-    expect(screen.queryByText('Nothing on the calendar this week')).toBeNull();
+    expect(screen.queryByText('None this week')).toBeNull();
     expect(screen.queryByText(SOLO)).toBeNull();
   });
 });

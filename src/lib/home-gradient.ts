@@ -6,7 +6,7 @@ import type { SetupStatus } from '@/lib/setup-status';
  *   Connect Telegram turns quiet beside it (the First day frame);
  * - `telegram`: otherwise, Connect Telegram while it is offered;
  * - null: neither, so a widget the reader switched on keeps its own.
- * "Ask Lyra" and the goal widget turn quiet beside whichever holds it (Lyra-comms, 21 Dec).
+ * The goal editor turns quiet beside either button. Ask Lyra is always a plain row.
  * With no account the page cannot see the first day, so the open row says so itself
  * (`useSetupHoldsGradient`, src/components/GradientTaken.tsx).
  */
