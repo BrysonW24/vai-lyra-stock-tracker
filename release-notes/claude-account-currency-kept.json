@@ -1,9 +1,0 @@
-{
-  "title": "Your money figures stay in the currency you see",
-  "highlights": [
-    "The money question now opens in the currency you already saved, not always in AUD: on your account, on this device and on the tour.",
-    "Running setup again changes your saved currency only when you pick another one.",
-    "An amount typed on the tour keeps its currency when you save it to your account.",
-    "If your saved currency cannot be read, or takes too long, Lyra asks you to choose one before it saves a money figure."
-  ]
-}
