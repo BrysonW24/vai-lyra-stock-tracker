@@ -106,17 +106,11 @@ export function buildInvestigationGraph(findings: Finding[] = DEMO_FINDINGS): In
 }
 
 /**
- * The two colour sets behind the --lyra-node-* tokens in src/styles/lyra-tokens.css (keep them in step).
- * As explore-graph.html draws them, from the kit's own values: company blue, theme violet, bottleneck amber,
- * agency green. This map is the one place amber is not a caution (Lyra-comms, 21 Dec 2026). Commodities and
- * investors are not in the drawing, so they take the two colours it leaves free. Each reads as a ring on the
- * card it is drawn on: at least 3:1 in the dark theme, 4.5:1 in the light one.
+ * Node colour by entity type: a theme token (src/styles/lyra-tokens.css), so the light theme gets darker
+ * colours that read on it. As explore-graph.html draws them, from the kit's own values: company blue, theme
+ * violet, bottleneck amber, agency green. This map is the one place amber is not a caution (Lyra-comms,
+ * 21 Dec 2026). Commodities and investors are not in the drawing, so they take the two colours it leaves free.
  */
-export const NODE_PALETTE = {
-  dark: { company: '#1e63ff', theme: '#8aa2ff', chain: '#f3a33a', commodity: '#f0758a', agency: '#43d18b', investor: '#5cc8dc', other: '#8190a0' },
-  light: { company: '#2563eb', theme: '#4a41dd', chain: '#b45309', commodity: '#b0304a', agency: '#047857', investor: '#0b6b82', other: '#4f5e66' },
-} as const;
-/** Node colour by entity type: a theme token, so the light theme gets darker colours that read on it. */
 export const NODE_COLOR: Record<Entity['type'], string> = {
   company: 'var(--lyra-node-company)',
   theme: 'var(--lyra-node-theme)',

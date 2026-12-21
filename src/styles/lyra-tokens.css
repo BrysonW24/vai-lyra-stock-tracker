@@ -23,7 +23,7 @@
 
   /* Grounds and surfaces */
   --lyra-ground: #07090c;        --lyra-ground-rgb: 7 9 12;
-  /* Connections map rings, one colour a kind (NODE_PALETTE in findings/graph.ts): each at least 3:1 on the panel */
+  /* Connections map rings, one colour a kind (NODE_COLOR in findings/graph.ts): each at least 3:1 on the panel */
   --lyra-node-company: #1e63ff; --lyra-node-theme: #8aa2ff; --lyra-node-chain: #f3a33a; --lyra-node-commodity: #f0758a;
   --lyra-node-agency: #43d18b; --lyra-node-investor: #5cc8dc; --lyra-node-other: #8190a0;
   --lyra-chrome: #0b1016;        --lyra-chrome-rgb: 11 16 22;
@@ -97,7 +97,7 @@
 
   /* Grounds and surfaces - pearl, frosted white panels */
   --lyra-ground: #f4f7fa;        --lyra-ground-rgb: 244 247 250;
-  /* Connections map rings, one colour a kind (NODE_PALETTE in findings/graph.ts): each at least 4.5:1 on the panel */
+  /* Connections map rings, one colour a kind (NODE_COLOR in findings/graph.ts): each at least 4.5:1 on the panel */
   --lyra-node-company: #2563eb; --lyra-node-theme: #4a41dd; --lyra-node-chain: #b45309; --lyra-node-commodity: #b0304a;
   --lyra-node-agency: #047857; --lyra-node-investor: #0b6b82; --lyra-node-other: #4f5e66;
   --lyra-chrome: #eef2f7;        --lyra-chrome-rgb: 238 242 247;

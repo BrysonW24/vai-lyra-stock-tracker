@@ -5,7 +5,7 @@
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildInvestigationGraph } from '@/lib/findings/graph';
+import { buildInvestigationGraph, NODE_COLOR } from '@/lib/findings/graph';
 import type { Entity, Finding } from '@/lib/findings/types';
 
 let inv: string | null = null;
@@ -57,6 +57,13 @@ describe('the map', () => {
     expect(onMap('XORB1').getAttribute('aria-pressed')).toBe('true');
     expect(words(selected())).toContain('XORB1Example Orbital Co · Company');
     expect(words(selected())).toContain('Linked to 3: a theme, a bottleneck and an agency.');
+  });
+
+  // What each of these colours is, in both themes: graph-colours-576.test.ts.
+  it("rings each name in its kind's own colour", () => {
+    render(<InvestigationGraph />);
+    const ring = (id: string) => onMap(id).querySelectorAll<SVGCircleElement>('circle')[1].style;
+    for (const node of graph.nodes) expect([ring(node.id).stroke, ring(node.id).fill], node.name).toEqual([NODE_COLOR[node.type], NODE_COLOR[node.type]]);
   });
 
   it('puts a tapped name under the map, by touch or by keyboard, and its row opens it', () => {
