@@ -294,6 +294,30 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.635.0  2026-12-21  Portfolio, as its design draws it
+0.634.0  2026-12-21  Watchlist, as its design draws it
+0.633.0  2026-12-21  What-if tests open in your own currency
+0.632.0  2026-12-21  Your holdings writes the date in words
+0.631.0  2026-12-21  Company figures: filing links that open, and clearer rows
+0.630.0  2026-12-21  Compare names starts from your own holdings
+0.629.0  2026-12-21  One page width on a computer, a quiet looking-around button, and Explore lit only on its own pages
+0.628.0  2026-12-21  The Telegram card on Home says when each summary comes
+0.627.1  2026-12-21  Headlines now refresh every day
+0.627.0  2026-12-21  Groundwork for opening a name in Discover and a holding
+0.626.0  2026-12-21  Smart Money reads like its design
+0.625.0  2026-12-21  Delete your data on Support goes where you can use it
+0.624.0  2026-12-21  What-if tests leads with what the trade makes and loses
+0.623.0  2026-12-21  Company figures: a shorter list you can rank, with each company's detail one tap away
+0.622.0  2026-12-21  Test a rule matches its drawing
+0.621.0  2026-12-21  News stories open inside Lyra, and More about matches its design
+0.620.0  2026-12-21  Updates keeps the last good read when a new one does not load
+0.619.0  2026-12-21  Home has one coloured button
+0.618.0  2026-12-21  Groundwork for an open track in Learn: its bar and its topics
+0.617.0  2026-12-21  Groundwork for rows that run something, such as asking Lyra
+0.616.1  2026-12-21  Lyra now keeps the price each signal is measured from
+0.616.0  2026-12-21  Scan list: says so when the list did not load, with Try again
+0.615.0  2026-12-21  Guides, as its design draws it
+0.614.0  2026-12-21  Shorter tapes on Home
 0.613.0  2026-12-21  Scan list: Sort is one button, names are no longer cut off, and Solo says what it scores in two short lines
 0.612.1  2026-12-21  One way to count a supply chain's links
 0.612.0  2026-12-21  Crypto Fear and Greed joins World markets on Updates
@@ -1150,7 +1174,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(855 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(879 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
