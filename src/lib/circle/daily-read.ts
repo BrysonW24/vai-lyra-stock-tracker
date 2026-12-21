@@ -23,7 +23,7 @@ export const READ_CHARS: Record<Edition, number> = { morning: 1_500, noon: 600, 
 
 const TITLE: Record<Edition, string> = { morning: 'Lyra morning read', noon: 'Lyra midday', evening: 'Lyra evening read' };
 const OWN = 'Your names';
-const FOOTER = '<i>Times in Sydney. Research, not advice.</i>';
+const FOOTER = '<i>Times in Sydney · Research, not advice</i>';
 /** Room for a headline that explains itself without taking over the message. */
 const HEADLINE_CHARS = 110;
 
