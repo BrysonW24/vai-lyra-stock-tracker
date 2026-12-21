@@ -1,7 +1,0 @@
-{
-  "title": "The new listings table fits the one page width on a computer",
-  "highlights": [
-    "On a computer screen the new listings table now fits the page column with all eleven columns, so company names no longer squeeze into narrow lines."
-  ],
-  "bump": "patch"
-}

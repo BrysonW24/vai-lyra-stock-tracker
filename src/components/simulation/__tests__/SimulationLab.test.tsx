@@ -26,10 +26,10 @@ const type = (label: string, next: string) => {
 describe('SimulationLab', () => {
   it('sizes $1,000 at $50 with a 10% stop and 20% target as 20 shares, $100 risk for $200', () => {
     render(<SimulationLab portfolio={portfolio} signals={signals} />);
-    type('Trade amount (USD)', '1000');
-    type('Entry price (USD)', '50');
-    type('Stop loss (%)', '10');
-    type('Target profit (%)', '20');
+    type('Trade amount', '1000');
+    type('Entry price', '50');
+    type('Stop loss %', '10');
+    type('Target %', '20');
 
     expect(value('Shares')).toBe('20.00');
     expect(value('Stop price')).toBe('$45.00');
@@ -41,23 +41,23 @@ describe('SimulationLab', () => {
 
   it('keeps invalid numeric drafts visible and uses only accepted values', () => {
     render(<SimulationLab portfolio={portfolio} signals={signals} />);
-    type('Entry price (USD)', '50.25');
+    type('Entry price', '50.25');
     const original = value('Shares');
     for (const draft of ['', '-', '-1', '50.']) {
-      type('Entry price (USD)', draft);
-      const input = screen.getByLabelText('Entry price (USD)') as HTMLInputElement;
+      type('Entry price', draft);
+      const input = screen.getByLabelText('Entry price') as HTMLInputElement;
       expect(input.value).toBe(draft);
       expect(input.getAttribute('aria-invalid')).toBe('true');
       expect(value('Shares')).toBe(original);
     }
-    type('Number of months', '1.5');
-    const months = screen.getByLabelText('Number of months') as HTMLInputElement;
+    type('Months', '1.5');
+    const months = screen.getByLabelText('Months') as HTMLInputElement;
     expect(months.value).toBe('1.5');
     expect(months.inputMode).toBe('numeric');
     expect(months.getAttribute('aria-invalid')).toBe('true');
-    type('Assumed win rate (%)', '101');
+    type('Win rate %', '101');
     expect(screen.getByRole('note').textContent).toContain('55%');
-    type('Assumed win rate (%)', '45.25');
+    type('Win rate %', '45.25');
     expect(screen.queryByRole('note')).toBeNull();
   });
 
@@ -66,7 +66,7 @@ describe('SimulationLab', () => {
     type('Ticker', '');
     expect(screen.getByText(/Enter a ticker and a positive USD entry price/)).toBeTruthy();
     expect(screen.queryByText('Position size')).toBeNull();
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Three outcomes' })).toBeNull();
   });
 
   it('seeds no example trade on Solo with no holdings, and says it does not convert currencies', () => {

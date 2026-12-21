@@ -46,6 +46,8 @@ describe('the check-in card', () => {
     const buttons = screen.getAllByRole('button');
     expect(buttons.map((button) => button.textContent)).toEqual(['Not now', 'Done']);
     for (const button of buttons) expect(button.className).not.toContain('lyra-brand-gradient');
+    // They share the card's width side by side.
+    expect(buttons[0]!.parentElement!.className.split(/\s+/)).toEqual(expect.arrayContaining(['grid', 'grid-cols-2']));
   });
 
   it('Not now records no yes', () => {

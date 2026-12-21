@@ -1,3 +1,4 @@
+import { tierWord } from '@/lib/chain-tier';
 import { getNode, getNodesForTheme, getTheme, getThemeCompanies, type SupplyChainNode, type Theme, type ThemeCompany } from '@/lib/world-radar';
 
 /**
@@ -8,15 +9,6 @@ import { getNode, getNodesForTheme, getTheme, getThemeCompanies, type SupplyChai
 
 /** One link of a chain, with the words its row and its page show. `tied`: another link shares its top score. */
 export type ChainLink = { node: SupplyChainNode; tier: string; tightest: boolean; tied: boolean };
-
-/**
- * Every link is "Tier N", counted from the end nearest demand: Tier 1 is that end, as How it works says. No
- * tier is called Demand: most chains' first layer is not the demand itself (Foundries, Rare earth producers,
- * Launch providers).
- */
-export function tierWord(index: number): string {
-  return `Tier ${index + 1}`;
-}
 
 /** Every link of a theme's chain, Tier 1 first. A tier can hold several links, and each is listed. */
 export function chainOf(slug: string): ChainLink[] {

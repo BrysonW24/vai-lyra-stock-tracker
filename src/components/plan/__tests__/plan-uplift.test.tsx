@@ -30,8 +30,9 @@ describe('the plan, as drawn', () => {
   it('Nothing fits: says one share is past the limits and what to change, in three lines', () => {
     card(1000);
     pick();
-    const note = screen.getByRole('note');
-    expect(Array.from(note.querySelectorAll('p'), (p) => p.textContent)).toEqual([
+    // One sentence a line, as the kit's notice sets them (its last two words kept together).
+    const note = screen.getByText('No whole share fits.').closest('[role="status"]');
+    expect(Array.from(note?.querySelectorAll('.block') ?? [], (line) => line.textContent?.replace(/\s+/g, ' '))).toEqual([
       'No whole share fits.',
       'At $420.00 a share, one share is past your limits.',
       'Raise a limit, or allow part shares.',
@@ -51,10 +52,10 @@ describe('the plan, as drawn', () => {
     card(1000);
     pick('AMD');
     fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '150' } });
-    expect(screen.getByText(/Across your book/).textContent).toBe('1 more warning · Across your book · average result');
+    expect(screen.getByText(/more warning/).textContent).toBe('1 more warning · average result');
     cleanup();
     card(1000);
     pick('AMD');
-    expect(screen.getByText(/Across your book/).textContent).toBe('2 more warnings · Across your book · average result');
+    expect(screen.getByText(/more warning/).textContent).toBe('2 more warnings · average result');
   });
 });

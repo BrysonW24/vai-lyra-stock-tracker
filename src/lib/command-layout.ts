@@ -30,20 +30,22 @@ export interface HomeWidgetMeta {
   on?: true | 'australia';
   /** Spans both columns on a wide screen (tapes and the wide boards). */
   wide?: boolean;
+  /** The stack it sits in on a wide screen, as revision 3's laptop frame places it. Others go to the shorter stack. */
+  side?: 'left' | 'right';
 }
 
 export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   'markets-tape': { label: 'Markets tape', group: 'markets', on: true, wide: true },
-  book: { label: 'Your book', group: 'money', on: true },
-  'needs-you': { label: 'Needs you', hint: 'a level reached, a loss line, a size limit', group: 'money', on: true },
-  watching: { label: 'Names you watch', group: 'money', on: true },
-  telegram: { label: 'Lyra on Telegram', group: 'money', on: true },
-  setups: { label: 'Setups turning up', group: 'setups', on: true },
-  movers: { label: 'What moved', group: 'markets', on: true },
+  book: { label: 'Your book', group: 'money', on: true, side: 'left' },
+  'needs-you': { label: 'Needs you', hint: 'a level reached, a loss line, a size limit', group: 'money', on: true, side: 'left' },
+  watching: { label: 'Names you watch', group: 'money', on: true, side: 'right' },
+  telegram: { label: 'Lyra on Telegram', group: 'money', on: true, side: 'right' },
+  setups: { label: 'Setups turning up', group: 'setups', on: true, side: 'left' },
+  movers: { label: 'What moved', group: 'markets', on: true, side: 'right' },
   'news-tape': { label: 'News tape', group: 'markets', on: true, wide: true },
-  'coming-up': { label: 'Coming up', group: 'markets', on: true },
-  alerts: { label: 'Your alerts', group: 'money', on: true },
-  'au-tape': { label: 'Australia tape', hint: 'cash rate, prices, the dollar', group: 'markets', on: 'australia', wide: true },
+  'coming-up': { label: 'Coming up', group: 'markets', on: true, side: 'left' },
+  alerts: { label: 'Your alerts', group: 'money', on: true, side: 'left' },
+  'au-tape': { label: 'Australia tape', hint: 'the cash rate and the dollar', group: 'markets', on: 'australia', wide: true },
 
   'market-story': { label: "Today's market story", group: 'markets' },
   world: { label: 'World markets', hint: 'Asia, Europe, the US and Australia', group: 'markets' },
@@ -81,6 +83,33 @@ export const HOLDINGS_WIDGET = 'holdings';
 /** The three boards one Scores card replaced (Lyra-comms, 18 Dec): the counts strip, the short list and the strongest table. */
 export const OLD_SCORES_PARTS = ['metrics', 'compact-feed', 'strongest'];
 export const SCORES_WIDGET = 'scores';
+
+export interface HomeStacks {
+  top: string[];
+  left: string[];
+  right: string[];
+  bottom: string[];
+}
+
+/**
+ * Home on a wide screen, as revision 3's laptop frame draws it: the wide widgets that come before
+ * any narrow one across the top, then two stacks side by side, then the other wide widgets across
+ * the foot. A narrow widget sits in its own stack, or in the shorter one if it has none. A widget
+ * this module does not know is treated as wide, as the one-column grid treats it.
+ */
+export function homeStacks(shown: string[]): HomeStacks {
+  const stacks: HomeStacks = { top: [], left: [], right: [], bottom: [] };
+  for (const id of shown) {
+    const meta = HOME_WIDGETS[id];
+    if (!meta || meta.wide) {
+      const narrowSeen = stacks.left.length + stacks.right.length > 0;
+      (narrowSeen ? stacks.bottom : stacks.top).push(id);
+      continue;
+    }
+    stacks[meta.side ?? (stacks.left.length <= stacks.right.length ? 'left' : 'right')].push(id);
+  }
+  return stacks;
+}
 
 export function widgetLabel(id: string): string {
   return HOME_WIDGETS[id]?.label ?? id;

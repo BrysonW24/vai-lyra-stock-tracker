@@ -4,7 +4,8 @@
  * trading days by the exchange's own calendar (NYSE and ASX), with "today" read in the exchange's zone.
  */
 import { describe, expect, it } from 'vitest';
-import { ASX_MARKET_HOLIDAYS, US_MARKET_HOLIDAYS, exchangeOf, isTradingDayOn, tradingDaysBetween } from '@/lib/market-calendar';
+import { latestClosedSession, readMayBeStale } from '@/lib/updates/view';
+import { ASX_MARKET_CALENDAR_END, ASX_MARKET_HOLIDAYS, US_MARKET_HOLIDAYS, exchangeOf, isTradingDayOn, tradingDaysBetween } from '@/lib/market-calendar';
 import { priceAsOf } from '@/lib/price-as-of';
 
 const stale = (stamp: string, symbol: string, now: string) => priceAsOf(stamp, symbol, new Date(now))?.stale;
@@ -83,5 +84,31 @@ describe('the calendar', () => {
     expect(isTradingDayOn('2028-12-25', 'US')).toBe(false);
     expect(isTradingDayOn('2029-01-01', 'US')).toBe(true);
     expect(isTradingDayOn('2028-12-25', 'ASX')).toBe(true);
+  });
+});
+
+describe('the Updates page after a US holiday', () => {
+  it('names Thursday 24 Dec as the latest closed session from Fri 25 Dec 4pm New York (Sat 26 Dec 8am Sydney), so no "newer session" note', () => {
+    const afterChristmasClose = new Date('2026-12-25T21:00:00Z'); // 16:00 New York on the holiday
+    expect(latestClosedSession(afterChristmasClose)).toBe('2026-12-24');
+    expect(readMayBeStale('2026-12-24', new Date('2026-12-25T21:30:00Z'))).toBe(false);
+    expect(latestClosedSession(new Date('2026-12-26T21:00:00Z'))).toBe('2026-12-24');
+    // Monday 28 Dec before the bell is still Thursday's; after the bell it is Monday's.
+    expect(latestClosedSession(new Date('2026-12-28T20:00:00Z'))).toBe('2026-12-24');
+    expect(latestClosedSession(new Date('2026-12-28T21:30:00Z'))).toBe('2026-12-28');
+  });
+
+  it('does the same over New Year: 31 Dec stays the latest closed session until Mon 4 Jan closes', () => {
+    expect(latestClosedSession(new Date('2027-01-01T22:00:00Z'))).toBe('2026-12-31');
+    expect(readMayBeStale('2026-12-31', new Date('2027-01-03T15:00:00Z'))).toBe(false);
+    expect(latestClosedSession(new Date('2027-01-04T21:30:00Z'))).toBe('2027-01-04');
+    expect(readMayBeStale('2026-12-31', new Date('2027-01-04T21:30:00Z'))).toBe(true);
+  });
+});
+
+describe('the ASX list has an end, and goes red 90 days before it', () => {
+  it('goes red only inside the last 90 days of the list, so someone has to extend it', () => {
+    const end = Date.parse(`${ASX_MARKET_CALENDAR_END}T00:00:00Z`);
+    expect(Date.now(), 'extend ASX_MARKET_HOLIDAYS in market-calendar.ts from the ASX trading calendar (asx.com.au), then ASX_MARKET_CALENDAR_END').toBeLessThan(end - 90 * 86_400_000);
   });
 });

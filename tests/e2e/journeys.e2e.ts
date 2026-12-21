@@ -164,7 +164,9 @@ test.describe('someone already set up', () => {
     // Save lives on More about: the who row opens it, so Save is two taps from the name's page.
     await page.getByTestId('ticker-who').click();
     await expect(page).toHaveURL(/\/tickers\/AMD\/more$/);
-    await page.getByTitle('Save to your research queue').first().click();
+    const save = page.getByRole('button', { name: 'Save for research' });
+    await save.click();
+    await expect(save).toHaveAttribute('aria-pressed', 'true');
     await page.goto('/saved');
     await page.getByRole('button', { name: 'AMD details' }).click();
     await expect(page.getByRole('button', { name: 'Remove AMD' })).toBeVisible();
@@ -182,7 +184,7 @@ test.describe('someone already set up', () => {
   test('/track-record stays up when its API fails', async ({ page }) => {
     await page.route('**/api/track-record*', (r) => r.fulfill({ status: 429, json: { ok: false } }));
     await page.goto('/track-record');
-    await expect(page.getByText('Could not load the track record right now.')).toBeVisible();
+    await expect(page.getByText('Could not load the track record.')).toBeVisible();
     await expectNoCrash(page);
   });
 

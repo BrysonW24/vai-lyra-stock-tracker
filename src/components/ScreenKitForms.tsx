@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
-import { useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Action, ICON, IconTile, Notice, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
+import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Action, ICON, IconTile, Notice, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { useModalDialog } from '@/components/useModalDialog';
 import { Toggle } from '@/components/Toggle';
 
@@ -70,6 +70,38 @@ function BackOr({ fallback }: { fallback: string }) {
 }
 
 /**
+ * Back with its word, on a row of its own above a view's title, as portfolio-holding.html draws
+ * "‹ Portfolio" over an opened holding: the chevron in ink-2 in a 44px box set 12px into the margin, so
+ * the mark lines up with the page's edge, then the word at 14px in ink-3. The whole row is the one
+ * control, 44px tall, with 4px taken back above and below. A screen reader hears "Back to Portfolio".
+ * `onBack` for a view inside one page (the holding opened from the list on a phone), `href` for a page.
+ */
+export function BackRow({ label, href, onBack }: { label: string } & ({ href: string; onBack?: never } | { onBack: () => void; href?: never })) {
+  const look = '-my-[4px] -ml-[12px] flex min-h-11 w-fit items-center pr-[8px] text-sub text-ink-3 transition hover:text-ink';
+  const inside = (
+    <>
+      <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center text-ink-2">
+        <ChevronLeft size={ICON.body} strokeWidth={ICON.stroke} />
+      </span>
+      {/* The space sits outside the hidden words: one inside them is dropped from the spoken name. */}
+      <span className="sr-only">Back to</span> {label}
+    </>
+  );
+  if (onBack) {
+    return (
+      <button type="button" onClick={onBack} className={look}>
+        {inside}
+      </button>
+    );
+  }
+  return (
+    <Link href={href!} className={look}>
+      {inside}
+    </Link>
+  );
+}
+
+/**
  * Back, the page's name, and one muted line. A page outside the app shell shows the Lyra mark before its name.
  * `large` puts the name on its own line under the back arrow and the mark, at 34px: the renders' .q, for sign
  * in, create account and the setup steps. `onBack` is a back button for a step inside one page (a form's
@@ -79,6 +111,7 @@ export function PageHeader({
   title,
   sub,
   backHref,
+  backPrefetch,
   backFallback,
   onBack,
   mark,
@@ -87,6 +120,12 @@ export function PageHeader({
   title: string;
   sub?: string;
   backHref?: string;
+  /**
+   * `false` stops the back link loading its page ahead of a tap (next/link prefetches by default).
+   * For a Back to a ticker page the reader may hold or watch, such as More about's: a prefetch sends
+   * the ticker in a web address before anyone chooses it (ticker-link-prefetch.test.ts).
+   */
+  backPrefetch?: boolean;
   /**
    * Back to the previous page when there is one, else to this page (legal-page.html's builder note:
    * "back to where the reader came from when there is history").
@@ -103,7 +142,7 @@ export function PageHeader({
   ) : backFallback ? (
     <BackOr fallback={backFallback} />
   ) : backHref ? (
-    <Link href={backHref} aria-label="Back" className={BACK}>
+    <Link href={backHref} prefetch={backPrefetch} aria-label="Back" className={BACK}>
       <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
     </Link>
   ) : null;
@@ -330,6 +369,7 @@ export function Chips<T extends string>({
   onChange,
   options,
   even = false,
+  oneRow = false,
 }: {
   label: string;
   /** null presses none, for a choice not read yet (a saved theme before mount). */
@@ -338,18 +378,43 @@ export function Chips<T extends string>({
   options: Option<T>[];
   /** One fixed width for every chip, so nothing moves when the pressed one turns bold. */
   even?: boolean;
+  /**
+   * The chips stay on one line and the row scrolls sideways, as the Discover renders draw a long set
+   * (13 themes on /small-caps): no wrapping, no scrollbar, the last chip cut at the edge to say there
+   * is more. The chosen chip is drawn first (explore-small-caps.html, "Fusion" chosen), and after a
+   * choice the row goes back to its start with focus kept on the chosen chip. Tab reaches every chip,
+   * and the browser scrolls a focused chip into view.
+   */
+  oneRow?: boolean;
 }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const chose = useRef<{ refocus: boolean } | null>(null);
+  const shown = oneRow && value !== null ? [...options.filter((o) => o.value === value), ...options.filter((o) => o.value !== value)] : options;
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!oneRow || !row || !chose.current) return;
+    const { refocus } = chose.current;
+    chose.current = null;
+    row.scrollLeft = 0;
+    // Drawing the chosen chip first moves its node, which drops focus: put it back where the tap left it.
+    if (refocus) row.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  }, [value, oneRow]);
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-      {options.map((option) => {
+    // One row: 4px of room inside the scroll box, taken back as margin, so the 2px focus ring (2px out)
+    // is not clipped and the row does not move.
+    <div ref={rowRef} role="group" aria-label={label} className={oneRow ? 'no-scrollbar -m-[4px] flex gap-2 overflow-x-auto p-[4px]' : 'flex flex-wrap gap-2'}>
+      {shown.map((option) => {
         const on = option.value === value;
         return (
           <button
             key={option.value}
             type="button"
             aria-pressed={on}
-            onClick={() => onChange(option.value)}
-            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${even ? 'w-24 justify-center' : ''} ${on ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong bg-panel text-ink-2'}`}
+            onClick={() => {
+              if (oneRow && !on) chose.current = { refocus: Boolean(rowRef.current?.contains(document.activeElement)) };
+              onChange(option.value);
+            }}
+            className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm ${oneRow ? 'shrink-0 whitespace-nowrap' : ''} ${even ? 'w-24 justify-center' : ''} ${on ? kitChipOnClass : kitChipClass}`}
           >
             {option.label}
           </button>
@@ -374,6 +439,7 @@ export function OpeningRow({
   group = 'desk',
   chevron = 'down',
   openGroup,
+  secondWraps = false,
 }: {
   name: string;
   children: ReactNode;
@@ -387,6 +453,8 @@ export function OpeningRow({
   preview?: ReactNode;
   /** A line under the name while closed. */
   second?: string;
+  /** Show the whole second line, wrapping as it must, instead of two lines cut with "...". */
+  secondWraps?: boolean;
   icon?: LucideIcon;
   group?: TileGroup;
   chevron?: 'down' | 'right';
@@ -396,7 +464,7 @@ export function OpeningRow({
   const title = second ? (
     <span className="min-w-0 py-2">
       <span className="block">{name}</span>
-      <span className="line-clamp-2 text-xs font-normal text-ink-3 group-open/open:hidden">{second}</span>
+      <span className={`${secondWraps ? 'block break-words' : 'line-clamp-2'} text-xs font-normal text-ink-3 group-open/open:hidden`}>{second}</span>
     </span>
   ) : (
     <span className="min-w-0">{name}</span>
@@ -618,6 +686,43 @@ export function ChoiceList<T extends string>(props: ChoiceListProps<T>) {
 }
 
 /**
+ * Chips that each open a page, as ticker-more.html draws "Names Lyra scores now": the unpressed chip
+ * (a pill on the panel with the strong line, 14px ink-2, 44px), each one a link. None is pressed: they
+ * are places, not a choice. The list is named by `label`.
+ */
+export function LinkChips({ items, label }: { items: { label: string; href: string }[]; label: string }) {
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-[8px]">
+      {items.map((item) => (
+        <li key={`${item.href} ${item.label}`}>
+          {/* Not prefetched: chips of names (More about's "Names Lyra scores now") would send each ticker before a tap. */}
+          <Link href={item.href} prefetch={false} className={`inline-flex min-h-11 items-center rounded-full px-[16px] text-sub transition hover:bg-well ${kitChipClass}`}>
+            {item.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * A card of links drawn as chips, as learn-home.html's "Topics in this track": the title is the
+ * card's label, and the chips (`LinkChips`, so they look and prefetch the same) sit 8px under it,
+ * 16px in from the sides and 12px off the foot. Nothing is drawn for no links.
+ */
+export function ChipLinks({ title, items }: { title: string; items: { label: string; href: string }[] }) {
+  if (!items.length) return null;
+  return (
+    <section aria-label={title} className="terminal-panel rounded-panel">
+      <h2 className={`px-[16px] pb-[4px] pt-[12px] ${kitLabelClass}`}>{title}</h2>
+      <div className="mx-[16px] mb-[12px] mt-[8px]">
+        <LinkChips label={title} items={items} />
+      </div>
+    </section>
+  );
+}
+
+/**
  * Pills that show settings, all on and not a choice, as the Notifications render draws the move sizes
  * ("5%", "10%", "20%"): the look of a chosen chip, but plain text, so nothing offers a tap.
  */
@@ -625,7 +730,7 @@ export function StaticChips({ items, label }: { items: string[]; label: string }
   return (
     <ul aria-label={label} className="flex flex-wrap gap-[8px]">
       {items.map((item) => (
-        <li key={item} className="inline-flex min-h-11 items-center rounded-full bg-blue-tint px-[16px] text-sub font-semibold text-blue-info">
+        <li key={item} className={`inline-flex min-h-11 items-center rounded-full px-[16px] text-sub ${kitChipOnClass}`}>
           {item}
         </li>
       ))}

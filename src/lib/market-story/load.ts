@@ -4,7 +4,7 @@ import type { CalendarDataset } from '@/lib/calendar-live';
 import type { NewsNote, StoryCatalyst, StoryHeadline, StoryInputs, StorySignal, StorySnapshot } from './build-facts';
 import type { CrossoverRead } from './crossovers';
 import { ingestWorldEvents } from './world-events';
-import { US_MARKET_HOLIDAYS } from '@/lib/market-calendar';
+import { US_MARKET_CALENDAR_END, US_MARKET_HOLIDAYS } from '@/lib/market-calendar';
 
 /** What the server sends: StoryInputs with plain-JSON values. The reader's browser adds the zone and composes. */
 export type StoryPayload = Omit<StoryInputs, 'now' | 'timeZone'> & { now: string; mode: DashboardData['mode'] };
@@ -33,8 +33,7 @@ export const shiftDay = (date: string, by: number): string => {
 
 /** Early closes (13:00 New York), same source and coverage as the holidays. */
 const US_MARKET_HALF_DAYS = new Set(['2026-11-27', '2026-12-24', '2027-11-26', '2028-07-03', '2028-11-24']);
-/** The last day the two lists are known for. Past it a holiday would count as a trading day. */
-export const US_MARKET_CALENDAR_END = '2028-12-31';
+export { US_MARKET_CALENDAR_END };
 
 /** The cash close on `date` (16:00 New York, 13:00 on a half-day), as an instant. */
 export function closeOn(date: string): Date {

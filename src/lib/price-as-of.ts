@@ -100,5 +100,18 @@ export function barPriceAsOf(price: PriceStamp, now: Date = new Date()): PriceAs
   return { label: `close, ${dayInWords(price.priceDay)}`, stale };
 }
 
+/**
+ * When a price is from, as a screen's source line writes it ("Prices: Yahoo Finance, Fri close"): the
+ * weekday of a recent close, the full day of a stale one ("Fri 4 Dec close"), or the open session's
+ * time ("15:42 New York"). Null without a stamp.
+ */
+export function sourceTimeWords(price: PriceStamp, now: Date = new Date()): string | null {
+  const read = barPriceAsOf(price, now);
+  if (!read) return null;
+  if (!read.label.startsWith('close, ')) return read.label;
+  const day = read.label.slice('close, '.length);
+  return `${read.stale ? day : day.split(' ')[0]} close`;
+}
+
 /** The source line's words for prices that share one close. */
 export const lastCloseWords = (day: string) => `Prices at the last close, ${day}`;

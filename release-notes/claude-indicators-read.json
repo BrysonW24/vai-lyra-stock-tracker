@@ -1,8 +1,0 @@
-{
-  "title": "A daily read of the market charts, checked line by line",
-  "highlights": [
-    "After the weekday compile, an open model writes a few plain sentences about what the 100 market charts did, from that day's summary only. Each sentence says which facts it uses, and code drops any sentence with a name, number or direction not in those facts, or with a forecast, advice or a target.",
-    "The last line is always written by Lyra's code. On a day with fewer than 90 current charts, or when no model's read passes the checks, code says there is no read today. The read stays switched off until every market domain meets Lyra's coverage standard, and nothing changes on screen yet."
-  ],
-  "bump": "patch"
-}

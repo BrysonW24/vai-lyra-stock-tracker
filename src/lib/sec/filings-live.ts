@@ -27,7 +27,7 @@ export const FORM_WORDS: Record<string, string> = {
   '20-F': 'Annual report (foreign issuer)',
   '6-K': 'Report from a foreign issuer',
   'S-1': 'Registration statement',
-  'S-3': 'Shelf registration',
+  'S-3': 'Registration statement',
 };
 
 /** The 8-K items people most often need named; any other item is shown by its number. */
@@ -73,6 +73,8 @@ export interface LiveFilingsBoard {
   pending: number;
   /** True when nothing could be read at all. */
   unavailable: boolean;
+  /** When the company read longest ago was read: every row is at least this fresh. Older boards lack it. */
+  readAt?: string;
 }
 
 /** Pure: what a filing covers, in words. Exhibit-only 8-K items (9.01) are left out of the words. */
@@ -174,5 +176,7 @@ async function pass({ budgetMs = 6_000, nowMs = Date.now(), fetchImpl = fetch, s
     .map((filing) => ({ ...filing, name: names.get(filing.symbol)! }))
     .sort((a, b) => b.filed.localeCompare(a.filed) || a.symbol.localeCompare(b.symbol));
   const rows = all.slice(0, MAX_ROWS);
-  return { rows, total: all.length, read, pending: SCANNED_NAMES.length - read, unavailable: read === 0 };
+  // ISO times sort as they read, so the first is the oldest.
+  const [readAt] = SCANNED_NAMES.flatMap(([symbol]) => (kept[symbol] ? [kept[symbol].readAt] : [])).sort();
+  return { rows, total: all.length, read, pending: SCANNED_NAMES.length - read, unavailable: read === 0, readAt };
 }

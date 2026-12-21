@@ -9,7 +9,7 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { SourceFavicon } from '@/components/SourceFavicon';
-import { TickerInsightsPanel } from '@/components/tickers/TickerInsightsPanel';
+import { TickerNews } from '@/components/tickers/TickerNews';
 import { demoDashboardData } from '@/lib/demo-data';
 import { demoIntelligenceFeed } from '@/lib/intelligence';
 import { expectParsesBack, nestingDifferences } from '../../../tests/setup/markup-nesting';
@@ -28,8 +28,8 @@ describe('markup the browser parses back unchanged', () => {
     ['live news', 'live', 'supabase'],
     ['sample news on the demo tour', 'sample', 'demo'],
     ['news unavailable', 'unavailable', 'solo'],
-  ] as const)('the ticker insights panel with %s', (_name, source, mode) => {
-    expectParsesBack(renderToString(<TickerInsightsPanel signal={signal} news={news} newsSource={source} pageMode={mode} />));
+  ] as const)('the ticker page news card with %s', (_name, source, mode) => {
+    expectParsesBack(renderToString(<TickerNews signal={signal} news={news} newsSource={source} pageMode={mode} />));
   });
 
   it('the checker itself sees a div inside a p, and a row straight inside a table', () => {

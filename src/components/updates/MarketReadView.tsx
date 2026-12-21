@@ -11,7 +11,7 @@ import { PILOT_OPENING } from '@/lib/pilot';
 import { keepLastWords, splitSentences } from '@/lib/sentences';
 import type { SessionView } from '@/lib/updates/session-view';
 import type { PublishedRead } from '@/lib/updates/store';
-import { paragraphs, STALE_READ_NOTE, writerLabel } from '@/lib/updates/view';
+import { paragraphs, SOLO_STALE_READ_NOTE, STALE_READ_NOTE, writerLabel } from '@/lib/updates/view';
 import { panelClass } from '@/lib/ui';
 
 /** The same New York holiday and half-day calendar as Market Story. */
@@ -53,6 +53,8 @@ function ReadRow({ read, closed }: { read: PublishedRead; closed: boolean }) {
 interface MarketReadProps {
   read: PublishedRead | null | undefined;
   available: boolean;
+  /** The published read could not be loaded: `read` is then the last good one, or null when none is kept. */
+  failed?: { lastGoodAt: string | null };
   solo?: boolean;
   view?: SessionView | null;
   computedAt?: string;
@@ -63,14 +65,17 @@ interface MarketReadProps {
 }
 
 /** Only draw the interactive figures from a matching session. Otherwise keep the original published blocks. */
-export function MarketReadView({ read, available, solo, view, computedAt, now = new Date(), children, coverage, afterRows }: MarketReadProps) {
+export function MarketReadView({ read, available, failed, solo, view, computedAt, now = new Date(), children, coverage, afterRows }: MarketReadProps) {
   const { today, last, next, closed } = sessionDay(now);
   const stale = read && read.session < last;
   const unavailable = solo
     ? ['Market read: data unavailable.', 'The prices for the last session could not be read.']
-    : available
-      ? ['No read has been published yet.', 'One appears after the US close once it has been checked.']
-      : ['Updates are not switched on here.'];
+    : failed
+      ? ['The last published read could not be loaded.']
+      : available
+        ? ['No read has been published yet.', 'One appears after the US close once it has been checked.']
+        : ['Updates are not switched on here.'];
+  const lastGood = failed?.lastGoodAt ? <>Last good read <LocalTime iso={failed.lastGoodAt} /></> : null;
   const weekday = read && new Date(`${read.session}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-[12px]">
@@ -79,6 +84,22 @@ export function MarketReadView({ read, available, solo, view, computedAt, now = 
         <Notice headline="Working out the last session from public prices…" />
       ) : !read ? (
         <Notice kind="trouble" headline="Today's read is unavailable right now." lines={unavailable} />
+      ) : failed ? (
+        <Notice
+          kind="trouble"
+          headline="Today's read is unavailable right now."
+          lines={[`The figures below are still ${weekday}'s.`]}
+          facts={[lastGood]}
+        />
+      ) : stale && solo ? (
+        // Solo has no writer and checks nothing: it works its figures out from Yahoo's daily closes, so a read a
+        // session behind means those closes are not in for enough names yet (walk fault 8, 20 Dec). It says so.
+        <Notice
+          kind="caution"
+          headline={`No figures for ${dayLabel(last)} yet.`}
+          lines={[`The figures below are from ${dayLabel(read.session)}.`, `Yahoo Finance has not sent ${dayLabel(last)}'s closes for enough of the names yet.`]}
+          facts={[SOLO_STALE_READ_NOTE]}
+        />
       ) : stale ? (
         // Names the session whose read is missing and the one shown, so it agrees with Home's day. Amber, never red: nothing broke.
         <Notice kind="caution" headline={`No checked read for ${dayLabel(last)} yet.`} lines={[`The figures below are from ${dayLabel(read.session)}.`]} facts={[STALE_READ_NOTE]} />
