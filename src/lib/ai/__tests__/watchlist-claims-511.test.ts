@@ -64,7 +64,15 @@ describe('row 511: an empty watchlist is said plainly and no scan name is called
       // What a guest was meant to read (walk of 21 Dec): ADBE is on no list, so the sentence was lost.
       'Sign in to add ADBE to your watchlist.', 'You can add ADBE to your watchlist once you sign in.',
     ]) expect(guardWatchlistClaims(s, g), s).toEqual({ text: s, wrong: [] });
-    for (const s of ["I've added NVDA to your watchlist.", 'NVDA is on your watchlist, and I can add AMD to your watchlist too.', 'NVDA was added to your watchlist.']) {
+    for (const s of [
+      "I've added NVDA to your watchlist.", 'NVDA is on your watchlist, and I can add AMD to your watchlist too.', 'NVDA was added to your watchlist.',
+      // Each has an offer's words in it and still says the name is there.
+      'I was able to add NVDA to your watchlist.', 'I managed to add NVDA to your watchlist.', 'As you asked me to add it, NVDA is on your watchlist.',
+      'Your request to add NVDA to your watchlist is complete.', 'NVDA will be added to your watchlist.', 'I could add NVDA, which is already on your watchlist.',
+      'To put this in context, NVDA is the only name on your watchlist.', 'You wanted to add NVDA to your watchlist, so I did.',
+      'I can confirm NVDA is on your watchlist.', 'I can see NVDA was put on your watchlist.', "I'll add NVDA to your watchlist now.", 'I could add it, and NVDA is now on your watchlist.',
+      'Happy to add NVDA to your watchlist, done.',
+    ]) {
       expect(guardWatchlistClaims(s, g), s).toEqual({ text: 'Your watchlist is empty.', wrong: ['NVDA'] });
     }
   });

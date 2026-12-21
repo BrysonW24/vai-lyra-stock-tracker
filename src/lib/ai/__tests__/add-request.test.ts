@@ -23,6 +23,7 @@ describe('a plain request to add a name is read by code', () => {
     ['Hey Lyra, could you put $ADBE on my watchlist?', 'add_watchlist', 'ADBE'],
     ["I'd like to add Adobe to my watchlist", 'add_watchlist', 'ADBE'],
     ['Can I add Micron stock to my watchlist?', 'add_watchlist', 'MU'],
+    ['Would you please add ADBE to my watchlist?', 'add_watchlist', 'ADBE'],
     ['ADD ADOBE TO MY WATCHLIST', 'add_watchlist', 'ADBE'],
     ['Add NOW to my watchlist', 'add_watchlist', 'NOW'],
     ['Track NVDA', 'add_watchlist', 'NVDA'],
@@ -37,6 +38,8 @@ describe('a plain request to add a name is read by code', () => {
 
   it.each([
     'Should I add ADBE to my watchlist?',
+    'Would you add NVDA to my watchlist?',
+    'Would you watch NVDA?',
     "Don't add ADBE to my watchlist",
     'Why is ADBE on my watchlist?',
     'Add ADBE to my watchlist and tell me why it fell',
@@ -48,7 +51,7 @@ describe('a plain request to add a name is read by code', () => {
     expect(addRequest(question)).toBeNull();
   });
 
-  it.each(['Add it to my watchlist', 'Add now to my watchlist', 'Add a stock to my watchlist', 'Add Alphabet to my watchlist', 'Add ADBE and NVDA to my watchlist'])('never guesses the name in "%s"', (question) => {
+  it.each(['Add it to my watchlist', 'Add now to my watchlist', 'Add a stock to my watchlist', 'Add Alphabet to my watchlist', 'Add ADBE and NVDA to my watchlist', 'ADD THIS TO MY WATCHLIST', 'Add THIS to my watchlist', 'ADD ZZZZ TO MY WATCHLIST', 'Can I add notes to my watchlist?', 'Can I add ZZZZ to my watchlist?'])('never guesses the name in "%s"', (question) => {
     expect(read(question)).toEqual({ type: 'add_watchlist', symbol: null });
   });
 
@@ -69,6 +72,9 @@ describe('a plain request to add a name is read by code', () => {
     expect(answer('Add ADBE to my watchlist', true)).toEqual({ text: 'Sign in to add ADBE to your watchlist.\nNothing was added.', symbol: 'ADBE', offer: null, link: { href: '/auth/login', label: 'Sign in' } });
     expect(answer('Add ADBE and NVDA to my portfolio', true)?.text).toBe('Sign in to add names to your portfolio.\nNothing was added.');
     expect(answer('Track the market', true)).toBeNull();
+    // A question about what can be added gets an answer from the model, unless it names a company.
+    expect(answer('Can I add bonds to my portfolio?', true)).toBeNull();
+    expect(answer('Can I add ADBE to my watchlist?', true)?.text).toContain('Sign in to add ADBE');
   });
 
   it('offers a reader the card once, and leaves a portfolio or an unclear name to the model', () => {

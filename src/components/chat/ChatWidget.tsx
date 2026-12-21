@@ -16,7 +16,7 @@ import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/lo
 import { addLocalTradeLog, undoLocalTradeLog, LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
 import { markLocalChangeUndone, noteLocalChange } from '@/lib/local-changes';
 import { tradeCurrency } from '@/lib/symbols';
-import { NOT_COVERED } from '@/lib/request-quote';
+import { listingProblem, NOT_COVERED } from '@/lib/request-quote';
 import { panelClass } from '@/lib/ui';
 import { Sentences } from '@/components/Sentences';
 import { AnswerCard, NextSteps, type NextStep } from '@/components/ScreenKitCards';
@@ -567,7 +567,11 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         // point at accounts that do not exist. Save to the browser-local twins instead; the
         // local- undo ids route undoAction to the same stores.
         if (type === 'add_watchlist') {
-          outcome = addLocalWatchItem({ symbol })
+          // The device list checks only how a ticker is spelt, so a made-up name is stopped here, as the Watchlist's own form does.
+          const refused = await listingProblem(symbol);
+          outcome = refused
+            ? { actionStatus: 'failed', actionError: refused }
+            : addLocalWatchItem({ symbol })
             ? { actionStatus: 'done', undoId: `${LOCAL_TRADE_ID_PREFIX}${symbol}` }
             : { actionStatus: 'failed' };
           if (outcome.actionStatus === 'done') noteLocalChange({ kind: type, symbol });

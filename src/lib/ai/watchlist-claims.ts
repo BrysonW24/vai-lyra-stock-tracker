@@ -33,8 +33,20 @@ function namedInGrounding(system: string): Set<string> {
 }
 
 const NEGATION = /\b(?:not|n't|no|none|nothing|empty|without|isn't|aren't)\b/i;
-/** "I can add HRWU to your watchlist", "confirm to add it": an offer still to be confirmed, not a claim that it is there. */
-const OFFER = /\b(?:can|could|will|would|shall|to|let me|(?:I|we)['\u2019]ll)\s+(?:\w+\s+){0,2}(?:add|put|save|include|be (?:added|put|saved))\b[^.!?]*?\bwatch ?list\b/gi;
+/**
+ * An offer still to be taken up, not a claim that the name is there: "I can add HRWU to your watchlist",
+ * "Sign in to add it to your watchlist", "HRWU can be added to your watchlist". Only these shapes, with
+ * nothing but the name between the verb and the list, so "I was able to add ADBE to your watchlist" and
+ * "As you asked me to add it, ADBE is on your watchlist" are still read as the claims they are.
+ */
+const LIST = String.raw`(?:to|on|onto) (?:your|the) watch ?list`;
+const NAME = String.raw`(?:(?!\b(?:is|are|was|were|has|have|and|now|already)\b)[^,;:.!?]|\.(?=[A-Z])){1,40}?`;
+const OFFER = new RegExp([
+  String.raw`\b(?:(?:I|you|we) (?:can|could)(?: also)?|(?:would|do) you (?:like|want) me to|want me to|(?:sign in|confirm|tap confirm|use the card)(?: below| on the card)? to) (?:add|put|save) ${NAME} ${LIST}\b`,
+  // A promise is an offer only when it waits on the reader.
+  String.raw`\b(?:I['\u2019]ll|I will) (?:add|put|save) ${NAME} ${LIST}\b(?= (?:once|when|after|if) you\b)`,
+  String.raw`\bcan be (?:added|saved|put) ${LIST}\b`,
+].join('|'), 'gi');
 
 /**
  * Replace each sentence that puts a name on the watchlist when it is not there. Returns the text and the names found.
