@@ -17,6 +17,7 @@ import { requestTickerLookup } from '@/lib/request-quote';
 import { formatCurrency, formatNumber } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
 import { WATCH_FORM_MORE_EVENT } from '@/components/watchlist/WatchlistIntro';
+import { useAlertSheetOpen } from '@/components/watchlist/BookAlerts';
 
 /** "NVDA is $127.53 now.": in the quote's own code, else the listing's; a name Lyra cannot place shows a plain number, never dollars. */
 export function quoteLine(symbol: string, price: number, quotedCurrency?: string | null): string {
@@ -26,6 +27,8 @@ export function quoteLine(symbol: string, price: number, quotedCurrency?: string
 
 export function AddWatchRuleForm() {
   const router = useRouter();
+  // The alert sheet has its own gradient button, so Add goes quiet behind it: one gradient on the screen.
+  const alertSheetOpen = useAlertSheetOpen();
   const [formData, setFormData] = useState({
     symbol: '',
     targetPrice: '',
@@ -229,10 +232,10 @@ export function AddWatchRuleForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid gap-2">
+    <form onSubmit={handleSubmit} noValidate className="grid gap-[8px]">
       {/* One line: the ticker, an optional price level and Add. The boxes name themselves; their labels
           are kept for screen readers. The score and the note sit behind More. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2">
+      <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_auto] items-start gap-[8px]">
         <TextField
           label="Ticker"
           placeholder="Ticker"
@@ -288,14 +291,14 @@ export function AddWatchRuleForm() {
           value={formData.targetPrice}
           onChange={(targetPrice) => setFormData((prev) => ({ ...prev, targetPrice }))}
         />
-        <Action type="submit" disabled={status.type === 'loading'}>
+        <Action type="submit" quiet={alertSheetOpen} disabled={status.type === 'loading'}>
           {status.type === 'loading' ? (editingId ? 'Saving...' : 'Adding...') : editingId ? 'Save' : 'Add'}
         </Action>
       </div>
-      {priceNote && <p data-price-note className="text-xs leading-snug text-ink-2">{priceNote}</p>}
+      {priceNote && <p data-price-note className="text-sub text-ink-3">{priceNote}</p>}
 
       {/* Closed, More sits under the add row; open, its fields come first and Less closes them. */}
-      <div id="watch-rule-more" className={more ? 'grid gap-2 sm:grid-cols-2' : 'hidden'}>
+      <div id="watch-rule-more" className={more ? 'grid gap-[12px] sm:grid-cols-2' : 'hidden'}>
         <TextField
           label="Setup score to watch for"
           input={{ name: 'targetSignalScore' }}
@@ -320,13 +323,13 @@ export function AddWatchRuleForm() {
         onClick={() => setMore((v) => !v)}
         aria-expanded={more}
         aria-controls="watch-rule-more"
-        className="min-h-11 min-w-11 justify-self-start text-left text-sm text-blue-info"
+        className="-mt-[2px] min-h-11 min-w-11 justify-self-start text-left text-sub font-medium text-blue-info"
       >
         {more ? 'Less' : 'More'}
       </button>
       {status.message && (
         <p
-          className={`mt-1 text-xs ${
+          className={`mb-[10px] text-xs ${
             status.type === 'success' ? 'text-positive' : status.type === 'error' ? 'text-negative' : 'text-ink-3'
           }`}
         >

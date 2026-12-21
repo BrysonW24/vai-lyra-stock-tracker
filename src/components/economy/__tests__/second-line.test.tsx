@@ -63,6 +63,6 @@ describe('the line under a tile figure (explore-economy.html)', () => {
       .find((span) => span.closest('a')?.getAttribute('aria-label')?.startsWith(`${name} `) && span.textContent === words)!;
     expect(change('Unemployment', 'Up 0.3 pts').className).toContain('text-negative');
     expect(change('GDP growth', '+0.4% in the quarter').className).toContain('text-positive');
-    expect(change('Cash rate', 'Up 0.24 pts, Oct 2026').className).toContain('text-ink-2');
+    expect(change('Average cash rate', 'Up 0.24 pts, Oct 2026').className).toContain('text-ink-2');
   });
 });

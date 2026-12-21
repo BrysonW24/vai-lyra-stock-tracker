@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
-import { useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Action, ICON, IconTile, Notice, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { useModalDialog } from '@/components/useModalDialog';
 import { Toggle } from '@/components/Toggle';
@@ -66,6 +66,38 @@ function BackOr({ fallback }: { fallback: string }) {
     <button type="button" onClick={goBack} aria-label="Back" className={BACK}>
       <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
     </button>
+  );
+}
+
+/**
+ * Back with its word, on a row of its own above a view's title, as portfolio-holding.html draws
+ * "‹ Portfolio" over an opened holding: the chevron in ink-2 in a 44px box set 12px into the margin, so
+ * the mark lines up with the page's edge, then the word at 14px in ink-3. The whole row is the one
+ * control, 44px tall, with 4px taken back above and below. A screen reader hears "Back to Portfolio".
+ * `onBack` for a view inside one page (the holding opened from the list on a phone), `href` for a page.
+ */
+export function BackRow({ label, href, onBack }: { label: string } & ({ href: string; onBack?: never } | { onBack: () => void; href?: never })) {
+  const look = '-my-[4px] -ml-[12px] flex min-h-11 w-fit items-center pr-[8px] text-sub text-ink-3 transition hover:text-ink';
+  const inside = (
+    <>
+      <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center text-ink-2">
+        <ChevronLeft size={ICON.body} strokeWidth={ICON.stroke} />
+      </span>
+      {/* The space sits outside the hidden words: one inside them is dropped from the spoken name. */}
+      <span className="sr-only">Back to</span> {label}
+    </>
+  );
+  if (onBack) {
+    return (
+      <button type="button" onClick={onBack} className={look}>
+        {inside}
+      </button>
+    );
+  }
+  return (
+    <Link href={href!} className={look}>
+      {inside}
+    </Link>
   );
 }
 
@@ -337,6 +369,7 @@ export function Chips<T extends string>({
   onChange,
   options,
   even = false,
+  oneRow = false,
 }: {
   label: string;
   /** null presses none, for a choice not read yet (a saved theme before mount). */
@@ -345,18 +378,43 @@ export function Chips<T extends string>({
   options: Option<T>[];
   /** One fixed width for every chip, so nothing moves when the pressed one turns bold. */
   even?: boolean;
+  /**
+   * The chips stay on one line and the row scrolls sideways, as the Discover renders draw a long set
+   * (13 themes on /small-caps): no wrapping, no scrollbar, the last chip cut at the edge to say there
+   * is more. The chosen chip is drawn first (explore-small-caps.html, "Fusion" chosen), and after a
+   * choice the row goes back to its start with focus kept on the chosen chip. Tab reaches every chip,
+   * and the browser scrolls a focused chip into view.
+   */
+  oneRow?: boolean;
 }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const chose = useRef<{ refocus: boolean } | null>(null);
+  const shown = oneRow && value !== null ? [...options.filter((o) => o.value === value), ...options.filter((o) => o.value !== value)] : options;
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!oneRow || !row || !chose.current) return;
+    const { refocus } = chose.current;
+    chose.current = null;
+    row.scrollLeft = 0;
+    // Drawing the chosen chip first moves its node, which drops focus: put it back where the tap left it.
+    if (refocus) row.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  }, [value, oneRow]);
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-      {options.map((option) => {
+    // One row: 4px of room inside the scroll box, taken back as margin, so the 2px focus ring (2px out)
+    // is not clipped and the row does not move.
+    <div ref={rowRef} role="group" aria-label={label} className={oneRow ? 'no-scrollbar -m-[4px] flex gap-2 overflow-x-auto p-[4px]' : 'flex flex-wrap gap-2'}>
+      {shown.map((option) => {
         const on = option.value === value;
         return (
           <button
             key={option.value}
             type="button"
             aria-pressed={on}
-            onClick={() => onChange(option.value)}
-            className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm ${even ? 'w-24 justify-center' : ''} ${on ? kitChipOnClass : kitChipClass}`}
+            onClick={() => {
+              if (oneRow && !on) chose.current = { refocus: Boolean(rowRef.current?.contains(document.activeElement)) };
+              onChange(option.value);
+            }}
+            className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm ${oneRow ? 'shrink-0 whitespace-nowrap' : ''} ${even ? 'w-24 justify-center' : ''} ${on ? kitChipOnClass : kitChipClass}`}
           >
             {option.label}
           </button>
@@ -369,7 +427,8 @@ export function Chips<T extends string>({
 /**
  * A row that opens to show one or two more lines. `icon` puts a tile before the name (the Portfolio
  * render's "How your book is split"); `chevron="right"` draws its right-pointing mark, turned down
- * while open. The default points down, as the Updates render draws it.
+ * while open. The default points down, as the Updates render draws it. `value` takes the mark's place,
+ * as portfolio-holding.html draws a holding's Dividends ("$0.80 a year").
  */
 export function OpeningRow({
   name,
@@ -380,6 +439,7 @@ export function OpeningRow({
   icon,
   group = 'desk',
   chevron = 'down',
+  value,
   openGroup,
   secondWraps = false,
 }: {
@@ -400,6 +460,8 @@ export function OpeningRow({
   icon?: LucideIcon;
   group?: TileGroup;
   chevron?: 'down' | 'right';
+  /** What the row comes to, muted at the right end in place of the chevron. Without one the chevron stays. */
+  value?: string;
 }) {
   const Mark = chevron === 'right' ? ChevronRight : ChevronDown;
   const turn = chevron === 'right' ? 'group-open/open:rotate-90' : 'group-open/open:rotate-180';
@@ -424,7 +486,11 @@ export function OpeningRow({
           ) : (
             title
           )}
-          <Mark aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${turn}`} />
+          {value ? (
+            <span className="min-w-0 break-words text-right text-sub font-normal text-ink-3">{value}</span>
+          ) : (
+            <Mark aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${turn}`} />
+          )}
         </summary>
         <div className="pb-3 text-sm text-ink-2">{children}</div>
       </details>
