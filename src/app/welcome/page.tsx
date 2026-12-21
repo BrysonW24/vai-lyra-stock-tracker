@@ -19,7 +19,7 @@ import { SelfDriving } from '@/components/landing/SelfDriving';
 import { TheModels } from '@/components/landing/TheModels';
 import { ToolBands } from '@/components/landing/ToolBands';
 import { WhatItReads } from '@/components/landing/WhatItReads';
-import { GITHUB_URL, answerChecks, daySteps, feedWall, freeModels, inCharge, levels, ownKeyMakers, sourceCards } from '@/components/landing/landing-facts';
+import { GITHUB_URL, answerChecks, candidateModelCount, daySteps, feedWall, freeModels, inCharge, levels, ownKeyMakers, sourceCards } from '@/components/landing/landing-facts';
 import MODEL_POOL from '@/lib/ai/model-pool.json';
 import { GOLDEN_CASES } from '@/lib/ai/eval/golden-cases';
 import { freePoolAvailable, poolTargets } from '@/lib/ai/free-pool';
@@ -174,7 +174,7 @@ export default async function WelcomePage() {
           ownKey={ownKeyMakers(SUPPORTED_PROVIDERS)}
           checks={answerChecks(STOCK_OPS_GUARDS)}
           safetyTests={GOLDEN_CASES.length}
-          modelsCompared={MODEL_POOL.candidates.length}
+          modelsCompared={candidateModelCount(MODEL_POOL.candidates)}
           soloMode={soloMode}
         />
         <DayWithLyra steps={daySteps({ soloMode, readsOn: accountReadsOn(), morning: DEFAULT_SCHEDULE.morning, evening: DEFAULT_SCHEDULE.evening })} soloMode={soloMode} />

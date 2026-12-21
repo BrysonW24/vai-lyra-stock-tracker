@@ -158,7 +158,7 @@ export function AskLyra({ free, ownKey, checks, safetyTests, modelsCompared, sol
               <Row icon={ReceiptText} tint="w-tint-ok">Log a trade</Row>
             </ul>
             <p className={`mt-[10px] text-[13px] ${INK_2}`}>Never places a trade.</p>
-            <p className={`text-[13px] ${INK_2}`}>Lyra offers these only after you switch suggested actions on in Settings.</p>
+            <p className={`text-[13px] ${INK_2}`}>Lyra suggests these only after you switch suggested actions on in Settings.</p>
           </div>
 
           <div className={`${PANEL} lg:col-span-2`}>

@@ -11,7 +11,7 @@ import { SCORE_COMPONENTS } from '@/lib/score-breakdown';
  * one the code reads. Nothing on the page is a second typed copy of a list kept elsewhere.
  */
 
-export const GITHUB_URL = 'https://github.com/BrysonW24/vai-lyra-stock-tracker';
+export const GITHUB_URL = 'https://github.com/BrysonW24/lyra-stock-intelligence';
 export const MODEL_RESULTS_URL = `${GITHUB_URL}/blob/main/lyra-evals/MODEL-REGISTRY.md`;
 export const COMMUNITY_URL = 'https://lyra.vivacityai.com.au';
 
@@ -416,6 +416,14 @@ export function modelName(id: string): string {
   if (!family) return last;
   const name = family[1].length <= 3 ? family[1].toUpperCase() : family[1][0].toUpperCase() + family[1].slice(1).toLowerCase();
   return `${name} ${family[2]}`;
+}
+
+/**
+ * How many different open models are on the candidate list. An entry is "host:model id", and one
+ * model can be listed once per host, so entries are not models: names are counted, each once.
+ */
+export function candidateModelCount(candidates: readonly string[]): number {
+  return new Set(candidates.map((entry) => modelName(entry.slice(entry.indexOf(':') + 1)))).size;
 }
 
 /** The free chain in the order it is tried: each model with its host. */

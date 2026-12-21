@@ -18,7 +18,7 @@ import { TheModels } from '../TheModels';
 import { ToolBands } from '../ToolBands';
 import { TwoWaysIn } from '../TwoWaysIn';
 import { WhatItReads } from '../WhatItReads';
-import { GITHUB_URL, answerChecks, daySteps, feedWall, freeModels, inCharge, levels, ownKeyMakers, sourceCards } from '../landing-facts';
+import { GITHUB_URL, answerChecks, candidateModelCount, daySteps, feedWall, freeModels, inCharge, levels, ownKeyMakers, sourceCards } from '../landing-facts';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }) }));
 
@@ -31,7 +31,7 @@ const ask = (over: Partial<Parameters<typeof AskLyra>[0]> = {}) => (
     ownKey={ownKeyMakers(SUPPORTED_PROVIDERS)}
     checks={answerChecks(STOCK_OPS_GUARDS)}
     safetyTests={GOLDEN_CASES.length}
-    modelsCompared={MODEL_POOL.candidates.length}
+    modelsCompared={candidateModelCount(MODEL_POOL.candidates)}
     soloMode={false}
     {...over}
   />
@@ -127,7 +127,10 @@ describe('Ask Lyra', () => {
     expect(Array.from(chain.children).map((item) => item.querySelector('b')?.textContent)).toEqual(['Gemma 4', 'GPT-OSS 120B', 'Qwen 3.8', 'GPT-OSS 20B']);
     for (const words of ['No invented numbers', 'No advice', 'No hidden instructions', 'No secrets', 'No personal data', 'Safe content']) expect(text()).toContain(words);
     const counts = Array.from(document.querySelectorAll('dl > div')).map((row) => row.textContent);
-    expect(counts).toEqual([`${STOCK_OPS_GUARDS.length}checks on every answer`, `${GOLDEN_CASES.length}safety tests on every change`, `${MODEL_POOL.candidates.length}open models on the candidate list`]);
+    expect(counts).toEqual([`${STOCK_OPS_GUARDS.length}checks on every answer`, `${GOLDEN_CASES.length}safety tests on every change`, `${candidateModelCount(MODEL_POOL.candidates)}open models on the candidate list`]);
+    // A model listed on two hosts is one model: entries are not models.
+    expect(candidateModelCount(['groq:openai/gpt-oss-120b', 'cloudflare:@cf/openai/gpt-oss-120b', 'groq:qwen/qwen3.8-27b', 'cloudflare:@cf/qwen/qwen3.8-27b', 'groq:openai/gpt-oss-20b'])).toBe(3);
+    expect(candidateModelCount(MODEL_POOL.candidates)).toBeLessThanOrEqual(MODEL_POOL.candidates.length);
     expect(text()).toContain('Never places a trade.');
   });
 
