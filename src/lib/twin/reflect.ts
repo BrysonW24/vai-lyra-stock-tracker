@@ -16,7 +16,8 @@ export interface TwinReflection {
   reconciliation: Reconciliation;
   topThemes: Array<{ key: string; sharePct: number }>;
   topSymbols: Array<{ key: string; count: number }>;
-  topSignalKinds: Array<{ key: SignalKind; label: string }>;
+  /** `count` is how many of the reader's trades and views carried the signal. */
+  topSignalKinds: Array<{ key: SignalKind; label: string; count: number }>;
   stageLean: TwinProfile['revealedRisk']['stageLean'];
   interactions: number;
 }
@@ -70,7 +71,7 @@ export function buildReflection(profile: TwinProfile, stated: UserConstraints | 
 
   const topSignalKinds = profile.signalKinds
     .slice(0, 3)
-    .map((k) => ({ key: k.key, label: SIGNAL_KIND_LABEL[k.key] ?? k.key }));
+    .map((k) => ({ key: k.key, label: SIGNAL_KIND_LABEL[k.key] ?? k.key, count: k.count }));
 
   return {
     hasEnoughData: true,
