@@ -178,7 +178,8 @@ export function InvestigationGraph({ findings, industries = {} }: {
   const [kind, setKind] = useState('all');
   const [picked, setPicked] = useState<string | null>(null);
 
-  const stack = useMemo(() => parseStack(params.get('inv')), [params]);
+  const inv = params.get('inv');
+  const stack = useMemo(() => parseStack(inv), [inv]);
   const opened = stack.length ? graph.nodes.find((node) => node.id === stack[0].id) : undefined;
   // The opened name is the page; anything past it is a layer of the drawer.
   const layers = opened ? stack.slice(1) : stack;
@@ -191,13 +192,13 @@ export function InvestigationGraph({ findings, industries = {} }: {
     },
     [pathname],
   );
-  // With the new screen drawn, not before it, so the old one is never seen to jump.
+  // Once the address has changed and the new screen is drawn, never on a redraw before it: the old one must not jump.
   useLayoutEffect(() => {
     if (!toTop.current) return;
     toTop.current = false;
     // At once: the page's own smooth scrolling would slide the new screen up from where the reader was.
     document.documentElement.scrollTo?.({ top: 0, behavior: 'instant' });
-  }, [stack]);
+  }, [inv]);
   const push = useCallback((item: DrawerStackItem) => go([...stack, item]), [go, stack]);
   const back = useCallback(() => go(stack.slice(0, -1)), [go, stack]);
   const close = useCallback(() => go(opened ? stack.slice(0, 1) : []), [go, opened, stack]);
