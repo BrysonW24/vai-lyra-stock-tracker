@@ -24,7 +24,7 @@ import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { NEAR_LOW_PCT, RSI_BAND, VOLUME_CONFIRMS, rsiBandWord } from '@/lib/reading-words';
 import { formatCurrency, formatNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { THEME_COMPANIES, getTheme, getNodesForTheme, quarterEnded, fundStatusWords, type FundFilingsStatus, type StoredFundMove } from '@/lib/world-radar';
-import { buildEmergenceShortlist, LIFECYCLE_LABEL } from '@/lib/small-cap-lifecycle';
+import { buildEmergenceShortlist, LIFECYCLE_LABEL, REAL_BACKING_ONLY } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
 import { buildSignalIntelligence, topConvergence, type SignalConvergence } from '@/lib/signal-intelligence';
 import { byScoreDesc, isKnown, knownScores, scorePhrase, scoreText } from '@/lib/score-words';
@@ -76,7 +76,9 @@ function buildThematicContext(symbols: string[]): string {
  * Compact by design: the shortlist plus each name's stage, backing kinds, and upstream raw materials.
  */
 export function buildEmergenceGrounding(momentumBySymbol: Record<string, number> = {}, fundMoves: StoredFundMove[] = [], fundStatus: FundFilingsStatus = 'read'): string {
-  const shortlist = buildEmergenceShortlist(momentumBySymbol, 8, fundMoves);
+  // Real backing only. An answer must never state an example row as a fact, so which names are listed, their order,
+  // their stage and their emergence figure all come from the research and stored filings alone.
+  const shortlist = buildEmergenceShortlist(momentumBySymbol, 8, fundMoves, REAL_BACKING_ONLY);
   if (shortlist.length === 0) return '';
   const lines: string[] = ['SMALL-CAP EMERGENCE SHORTLIST (early + backed, deterministic - research only, never advice):'];
   const noFunds = fundStatusWords(fundStatus);

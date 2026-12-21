@@ -1,6 +1,0 @@
-{
-  "title": "A tap on Open no longer removes a name",
-  "highlights": [
-    "On a small phone, Open and Remove under a saved name could overlap, so a tap low on Open removed the name instead. They no longer overlap, there or in Portfolio and Watchlist."
-  ]
-}

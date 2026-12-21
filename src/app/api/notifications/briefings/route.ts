@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { readAsxDirectory, readAsxQuote } from '@/lib/market/eodhd-asx';
+import { dataCentreQuotes } from '@/lib/circle/full-read-data';
 import { sendEdition } from '@/lib/circle/send-edition';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { readSecFilings } from '@/lib/sec/filings-live';
@@ -13,13 +13,6 @@ export const maxDuration = 60;
 
 const reply = (result: string, status = 200) =>
   Response.json({ result }, { status, headers: { 'Cache-Control': 'private, no-store' } });
-
-async function asx(ms: number) {
-  // Only the two Australian data-centre names on Lyra's board, within the existing shared cap.
-  if (!(await readAsxDirectory()).length) return [];
-  const pair = await Promise.all(['NXT.AX', 'GMG.AX'].map((symbol) => readAsxQuote(symbol, new Date(ms))));
-  return pair.filter((q) => q !== null);
-}
 
 function authorized(req: Request) {
   const secret = process.env.CRON_SECRET;
@@ -38,7 +31,7 @@ function authorized(req: Request) {
 export async function POST(req: Request) {
   if (!authorized(req)) return reply('unauthorized', 401);
   try {
-    const quotes = await asx(Date.now());
+    const quotes = await dataCentreQuotes(Date.now());
     return Response.json(
       { count: quotes.length, sessions: quotes.map((q) => q.sessionDate) },
       { status: quotes.length === 2 ? 200 : 503, headers: { 'Cache-Control': 'private, no-store' } },
@@ -55,7 +48,6 @@ export async function GET(req: Request) {
     if (!client || !process.env.TELEGRAM_BOT_TOKEN) return reply('unconfigured', 503);
     const result = await sendEdition({
       client,
-      asx,
       now: Date.now,
       send: sendTelegramMessage,
       headlines: marketHeadlines,

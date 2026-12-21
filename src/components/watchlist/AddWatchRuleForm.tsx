@@ -8,7 +8,7 @@ import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Action } from '@/components/ScreenKit';
 import { TextField } from '@/components/ScreenKitForms';
-import { outsideScan, SOLO_NOT_SCORED_SHORT } from '@/lib/solo-not-scored';
+import { outsideScan as outsideList, SOLO_NOT_SCORED_SHORT } from '@/lib/solo-not-scored';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
 import { addLocalWatchItem, loadLocalWatchlist, WATCHLIST_EDIT_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
@@ -16,17 +16,24 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { requestTickerLookup } from '@/lib/request-quote';
 import { formatCurrency, formatNumber } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
+import { quoteWhen, quotedPriceLine, type QuoteWhen } from '@/lib/price-as-of';
 import { WATCH_FORM_MORE_EVENT } from '@/components/watchlist/WatchlistIntro';
 import { useAlertSheetOpen } from '@/components/watchlist/BookAlerts';
 
-/** "NVDA is $127.53 now.": in the quote's own code, else the listing's; a name Lyra cannot place shows a plain number, never dollars. */
-export function quoteLine(symbol: string, price: number, quotedCurrency?: string | null): string {
+/**
+ * "NVDA is $127.53 now." only for a price from the session open now; otherwise when it is from
+ * ("NVDA was $141.22 at Friday's close."). In the quote's own code, else the listing's; a name Lyra
+ * cannot place shows a plain number, never dollars.
+ */
+export function quoteLine(symbol: string, price: number, quotedCurrency: string | null | undefined, when: QuoteWhen): string {
   const currency = tradeCurrency(symbol, quotedCurrency);
-  return `${symbol} is ${currency === 'unknown' ? formatNumber(price, 2) : formatCurrency(price, currency)} now.`;
+  return quotedPriceLine(symbol, currency === 'unknown' ? formatNumber(price, 2) : formatCurrency(price, currency), when);
 }
 
-export function AddWatchRuleForm() {
+/** `scored` is Solo's own list of the names its scan scores. Without one, the form says nothing about scoring. */
+export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
   const router = useRouter();
+  const outsideScan = (symbol: string) => scored !== undefined && outsideList(symbol, scored);
   // The alert sheet has its own gradient button, so Add goes quiet behind it: one gradient on the screen.
   const alertSheetOpen = useAlertSheetOpen();
   const [formData, setFormData] = useState({
@@ -79,7 +86,7 @@ export function AddWatchRuleForm() {
   const editingId = editing && editing.symbol === query ? editing.id : null;
   const suggestions = useUniverseSearch(query).slice(0, 5);
   // The price the app already reads for this name, shown beside the level field (V4-108).
-  const [quote, setQuote] = useState<{ symbol: string; price: number | null; currency: string | null } | null>(null);
+  const [quote, setQuote] = useState<{ symbol: string; price: number | null; currency: string | null; asOf?: string | null; sessionDate?: string } | null>(null);
   // With no ticker typed yet the label keeps its US default; a typed name Lyra cannot place gets no code in it.
   const priceCode = query ? currencyLabel(tradeCurrency(query, quote?.symbol === query ? quote.currency : null)) : 'USD';
   const shapeOk = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/.test(query);
@@ -89,27 +96,31 @@ export function AddWatchRuleForm() {
     const timer = window.setTimeout(async () => {
       let price: number | null = null;
       let currency: string | null = null;
+      let asOf: string | null = null;
+      let sessionDate: string | undefined;
       try {
-        const body = (await (await requestTickerLookup(query, isSupabaseConfigured())).json()) as { valid?: boolean; price?: number | null; currency?: string | null };
+        const body = (await (await requestTickerLookup(query, isSupabaseConfigured())).json()) as { valid?: boolean; price?: number | null; currency?: string | null; asOf?: string | null; sessionDate?: string };
         if (body.valid && typeof body.price === 'number') {
           price = body.price;
           currency = body.currency ?? null;
+          asOf = body.asOf ?? null;
+          sessionDate = body.sessionDate;
         }
       } catch {
         /* no price: said in words below */
       }
-      if (live) setQuote({ symbol: query, price, currency });
+      if (live) setQuote({ symbol: query, price, currency, asOf, sessionDate });
     }, 450);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
   }, [query, shapeOk]);
-  // The render's one line under the add row: "NVDA is $127.53 now."
+  // The render's one line under the add row: "NVDA is $127.53 now.", or when the price is from.
   const priceNote = (() => {
     if (!shapeOk || !quote || quote.symbol !== query) return null;
     if (quote.price === null) return `No price available for ${query} right now.`;
-    const price = quoteLine(query, quote.price, quote.currency);
+    const price = quoteLine(query, quote.price, quote.currency, quoteWhen({ symbol: query, asOf: quote.asOf, sessionDate: quote.sessionDate }));
     return !isSupabaseConfigured() && outsideScan(query) ? `${price} ${SOLO_NOT_SCORED_SHORT}` : price;
   })();
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
