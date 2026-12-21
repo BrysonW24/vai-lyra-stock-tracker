@@ -1,37 +1,47 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Gauge, House, Sparkles } from 'lucide-react';
-import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
+import { Gauge, House, MessageSquareText, Sparkles, type LucideIcon } from 'lucide-react';
+import { GitHubMark } from '@/components/GitHubMark';
+import { OPEN_LAUNCHER_EVENT, openLauncher } from '@/lib/launcher-events';
 import { markProductTourSeen, shouldAutoOpenProductTour, TOUR_SEEN_KEY } from '@/lib/product-tour';
 import { SOLO_SCORED } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { IconTile } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, type TileGroup } from '@/components/ScreenKit';
+import { FlowSteps } from '@/components/ScreenKitCards';
+import { FEEDBACK_IN_FOUR } from '@/components/feedback/steps';
 import { useModalDialog } from '@/components/useModalDialog';
 
-const STEPS = [
+type Step = { icon: LucideIcon; group: TileGroup; title: string; body: string[]; /** The real button this card points at. */ spot?: string };
+
+const STEPS: Step[] = [
   { icon: House, group: 'desk', title: 'This is Home', body: ['Your names come first.'] },
   { icon: Gauge, group: 'research', title: 'Each name gets a score', body: ['From 0 to 100.', 'Higher means more signs of a recovery.'] },
-  { icon: Sparkles, group: 'learn', title: 'Ask anything', body: ['Tap Ask for a plain answer about any name.'] },
-] as const;
+  { icon: Sparkles, group: 'learn', title: 'Ask anything', body: ['Tap Ask for a plain answer about any name.'], spot: 'button[aria-label="Ask Lyra"]' },
+];
+
+/** The last card where feedback becomes a GitHub issue (feedback.html, 1). Without that there is no such card. */
+const FEEDBACK_STEP: Step = {
+  icon: GitHubMark, group: 'desk', title: 'Lyra is in beta: ask for a change', body: ['A feature, a change or a bug.', 'It is always in Explore.'], spot: 'button[data-tour="explore"]',
+};
 
 export const OPEN_TOUR_EVENT = 'lyra:tour-open';
 export const CLOSE_TOUR_EVENT = 'lyra:tour-close';
 export const TOUR_REPLAY_KEY = 'lyra.tourReplay';
 
-/** A window in the dimmer over the real Ask tab. The overlay still catches taps there. */
-function AskSpotlight() {
+/** A window in the dimmer over the real button a card points at. The overlay still catches taps there. */
+function Spotlight({ on }: { on: string }) {
   const [tab, setTab] = useState<DOMRect | null>(null);
   useEffect(() => {
     const update = () => {
-      const buttons = document.querySelectorAll('button[aria-label="Ask Lyra"]');
+      const buttons = document.querySelectorAll(on);
       const box = Array.from(buttons, (b) => b.getBoundingClientRect()).find((b) => b.width && b.height);
       setTab(box ?? null);
     };
     update();
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
-  }, []);
+  }, [on]);
   return tab ? (
     <div aria-hidden className="pointer-events-none fixed rounded-control border-2 border-blue bg-blue-tint/20 shadow-[0_0_0_200vmax_rgb(0_0_0/40%)]"
       style={{ left: tab.left, top: tab.top, width: tab.width, height: tab.height }} />
@@ -39,7 +49,8 @@ function AskSpotlight() {
 }
 
 /** Shown once per device, or replayed on request from the profile menu. */
-export function ProductTour() {
+export function ProductTour({ feedback = false }: { /** Feedback becomes a GitHub issue here. */ feedback?: boolean } = {}) {
+  const steps = feedback ? [...STEPS, FEEDBACK_STEP] : STEPS;
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const card = useRef<HTMLDivElement>(null);
@@ -78,19 +89,25 @@ export function ProductTour() {
     window.dispatchEvent(new Event(CLOSE_TOUR_EVENT));
   }
 
+  /** The tour holds back every sheet while it is open, so it closes first and then opens this one. */
+  function sendFeedback() {
+    close();
+    window.setTimeout(() => openLauncher('feedback'), 0);
+  }
+
   useModalDialog({ open, container: card, initialFocus: forward, onEscape: close });
   if (!open) return null;
 
-  const step = STEPS[index];
-  const last = index === STEPS.length - 1;
+  const step = steps[index];
+  const last = index === steps.length - 1;
   function move(by: number) {
-    setIndex((i) => Math.max(0, Math.min(STEPS.length - 1, i + by)));
+    setIndex((i) => Math.max(0, Math.min(steps.length - 1, i + by)));
     forward.current?.focus();
   }
 
   return (
     <div className="fixed inset-0 z-[90] flex items-end justify-center overflow-hidden px-[10px] pb-[calc(84px+env(safe-area-inset-bottom))] sm:items-center sm:pb-0">
-      {last ? <AskSpotlight /> : <div aria-hidden className="absolute inset-0 bg-black/40" />}
+      {step.spot ? <Spotlight on={step.spot} /> : <div aria-hidden className="absolute inset-0 bg-black/40" />}
       <div
         ref={card}
         role="dialog"
@@ -126,7 +143,7 @@ export function ProductTour() {
           )}
         </div>
         <div aria-live="polite" aria-atomic="true">
-          <p id="tour-progress" className="sr-only">Quick tour, {index + 1} of {STEPS.length}</p>
+          <p id="tour-progress" className="sr-only">Quick tour, {index + 1} of {steps.length}</p>
           <h2 id="tour-step-title" className="mt-[8px] text-title font-bold tracking-[-0.01em] text-ink">{step.title}</h2>
           <div id="tour-step-body" className="mt-[8px] text-body text-ink-2">
             {step.body.map((line) => <p key={line}>{line}</p>)}
@@ -139,9 +156,17 @@ export function ProductTour() {
             )}
           </div>
         </div>
+        {step === FEEDBACK_STEP ? (
+          <div className="mt-[16px] grid gap-[16px]">
+            <FlowSteps short label="How feedback works" steps={FEEDBACK_IN_FOUR} />
+            <Action quiet wide onClick={sendFeedback}>
+              <MessageSquareText aria-hidden size={ICON.small} strokeWidth={ICON.stroke} /> Send feedback
+            </Action>
+          </div>
+        ) : null}
         <div className="mt-[16px] flex items-center justify-between gap-3">
           <div aria-hidden className="flex gap-[6px]">
-            {STEPS.map(({ title }, i) => (
+            {steps.map(({ title }, i) => (
               <span key={title} className={`h-[8px] rounded-full ${i === index ? 'w-[22px] bg-blue' : 'w-[8px] bg-well'}`} />
             ))}
           </div>

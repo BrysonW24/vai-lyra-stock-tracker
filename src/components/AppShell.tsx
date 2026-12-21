@@ -1,4 +1,5 @@
 import { briefingIsOn } from '@/lib/briefing-schedule';
+import { issuesAreOn } from '@/lib/feedback';
 import { cookies } from 'next/headers';
 import { AppShellClient, type AppShellProps } from '@/components/AppShellClient';
 import { parseShortNav, parseViewMode, SHORT_NAV_COOKIE, VIEW_MODE_COOKIE } from '@/lib/view-mode';
@@ -32,7 +33,7 @@ export async function AppShell({ viewMode, publicPage = false, ...props }: AppSh
   const signedOut = publicPage && !solo && !demo && !(await getSessionUser().catch(() => null));
   return (
     <DirectCallsProvider value={directCallsAllowed({ email: user?.email, solo })}>
-      <AppShellClient {...props} viewMode={resolved} shortNav={shortNav} signedOut={signedOut} showBriefingInExplore={briefingIsOn()} />
+      <AppShellClient {...props} viewMode={resolved} shortNav={shortNav} signedOut={signedOut} showBriefingInExplore={briefingIsOn()} showYourFeedback={issuesAreOn()} />
     </DirectCallsProvider>
   );
 }

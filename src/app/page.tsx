@@ -15,6 +15,8 @@ import { SimpleHoldings } from '@/components/simple/SimpleHoldings';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
 import { GettingStartedBanner, WhenNoTopRow } from '@/components/GettingStartedBanner';
 import { ProductTour } from '@/components/ProductTour';
+import { FeedbackCard } from '@/components/feedback/FeedbackCard';
+import { issuesAreOn } from '@/lib/feedback';
 import { MarketContextStrip } from '@/components/MarketContextStrip';
 import { MacroContextStrip } from '@/components/MacroContextStrip';
 import { IntelligenceTicker } from '@/components/IntelligenceTicker';
@@ -236,12 +238,14 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       : section.id === asked?.id && NEEDS_DASHBOARD.has(section.id) ? { ...section, node: null } : section)
     : sections;
 
+  const issuesOn = issuesAreOn();
   const header = {
     leading: <HomeDate sample={data.mode === 'demo'} />,
     afterHeader: (
       <>
         <AlertsMutedNotice alerts={setupStatus.alerts} />
         <GettingStartedBanner status={setupStatus} waitForTour />
+        {issuesOn ? <FeedbackCard /> : null}
       </>
     ),
   };
@@ -249,7 +253,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-[1072px] space-y-[12px] pb-28 min-[1100px]:space-y-[16px] xl:pb-6">
-        <ProductTour />
+        <ProductTour feedback={issuesOn} />
 
         {soloMode ? (
           <SoloCommandLayout

@@ -31,15 +31,14 @@ describe('Solo badge', () => {
 
 describe('Feedback form', () => {
   it('labels the message and email fields, types the email, keeps fields 16px on a phone, and has no trading bot box', () => {
-    render(<FeedbackWidget />);
-    fireEvent.click(screen.getAllByRole('button', { name: /send feedback/i })[0]);
-    const message = screen.getByLabelText(/your feedback/i) as HTMLTextAreaElement;
+    render(<FeedbackWidget open onClose={() => {}} />);
+    const message = screen.getByLabelText('What should change?') as HTMLTextAreaElement;
     const email = screen.getByLabelText(/email, only if you want a reply/i) as HTMLInputElement;
     expect(message.tagName).toBe('TEXTAREA');
     expect(email.type).toBe('email');
-    expect(message.className).toMatch(/text-base/);
-    expect(email.className).toMatch(/text-base/);
-    expect(email.className).toMatch(/h-11/);
+    expect(message.className).toMatch(/text-body/); // the kit's 16px
+    expect(email.className).toMatch(/text-body/);
+    expect(email.className).toMatch(/min-h-11|h-11|h-\[4[4-9]px\]/);
     // The trading bot tick box asked for interest in a practice account that already exists, so it went (Lyra-comms, 17 Dec).
     expect(screen.queryByText(/trading bot/i)).toBeNull();
   });

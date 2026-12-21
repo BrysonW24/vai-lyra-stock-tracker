@@ -2,6 +2,8 @@
 export const HOW_IT_WORKS_PAGE = '/account/how-it-works';
 
 export const HOW_IT_WORKS_ANCHOR = {
+  /** Drawn only where feedback becomes a GitHub issue. */
+  feedback: 'feedback',
   pipeline: 'pipeline',
   /** The Track Record's rules: what counts as a win, the days counted and the date it starts from. */
   trackRecord: 'track-record',
@@ -12,5 +14,5 @@ export const HOW_IT_WORKS_ANCHOR = {
   insiders: 'insider-trades',
 } as const;
 
-/** A link to one section of How it works: how often scores update, how the score is built, your lists, planning a trade, what gets sent, or insider trades. */
+/** A link to one section of How it works: how feedback works, how often scores update, how the score is built, your lists, planning a trade, what gets sent, or insider trades. */
 export const howItWorks = (section: keyof typeof HOW_IT_WORKS_ANCHOR) => `${HOW_IT_WORKS_PAGE}#${HOW_IT_WORKS_ANCHOR[section]}`;

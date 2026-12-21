@@ -111,7 +111,7 @@ describe('POST /api/feedback', () => {
     switchOn();
     const from = (n: number) => post({ message: `note ${n}`, agreedPublic: true }, { 'Content-Type': 'application/json', 'x-real-ip': `10.0.0.${n}` });
     for (let n = 1; n <= 40; n += 1) expect((await from(n)).status).toBe(200);
-    expect(await from(41)).toMatchObject({ status: 429, body: { ok: false, error: 'Lyra has posted as many as it can today, so please try again tomorrow.' } });
+    expect(await from(41)).toMatchObject({ status: 429, body: { ok: false, limit: 'everyone', error: 'Lyra has posted as many as it can today, so please try again tomorrow.' } });
     expect(github).toHaveBeenCalledTimes(40);
   });
 
@@ -133,7 +133,7 @@ describe('guests together', () => {
     expect(github).toHaveBeenCalledTimes(40);
     expect(await post({ message: 'one more', agreedPublic: true }, from(41))).toEqual({
       status: 429,
-      body: { ok: false, error: 'Lyra has posted as many as it can today, so please try again tomorrow.' },
+      body: { ok: false, limit: 'everyone', error: 'Lyra has posted as many as it can today, so please try again tomorrow.' },
     });
     expect(github).toHaveBeenCalledTimes(40);
     // What is not posted publicly is not counted, and still arrives.

@@ -7,6 +7,9 @@ import { RAISED_LIMIT, asRaised, joinRaised, type RaisedIssue } from './raised';
 
 export const RAISED_KEY = 'lyra.feedback.issues';
 
+/** Fired when an issue goes up, so "Your feedback" under the sheet can show it and Home's card can go. */
+export const FEEDBACK_POSTED_EVENT = 'lyra:feedback-posted';
+
 export function deviceRaised(): RaisedIssue[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -14,6 +17,25 @@ export function deviceRaised(): RaisedIssue[] {
     return Array.isArray(kept) ? kept.map(asRaised).filter((issue): issue is RaisedIssue => issue !== null) : [];
   } catch {
     return [];
+  }
+}
+
+/** Home's "Lyra is in beta" card, put away: the reader closed it or has sent something. */
+export const CARD_DONE_KEY = 'lyra.feedback.cardDone';
+
+export function feedbackCardDone(): boolean {
+  try {
+    return window.localStorage.getItem(CARD_DONE_KEY) === 'true' || deviceRaised().length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function putFeedbackCardAway(): void {
+  try {
+    window.localStorage.setItem(CARD_DONE_KEY, 'true');
+  } catch {
+    // The card goes for this visit.
   }
 }
 

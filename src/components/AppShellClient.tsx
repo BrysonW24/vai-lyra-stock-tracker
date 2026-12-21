@@ -88,6 +88,8 @@ function rampColor(index: number): string {
 
 export interface AppShellProps {
   showBriefingInExplore?: boolean;
+  /** Feedback becomes a GitHub issue here, so Explore has "Your feedback" beside Send feedback. */
+  showYourFeedback?: boolean;
   data: DashboardData;
   children: ReactNode;
   /**
@@ -107,7 +109,7 @@ export interface AppShellProps {
  * The interactive shell. Render it through `AppShell` (the server wrapper in ./AppShell), which
  * resolves the view mode; import this directly only where there is no request to read (tests).
  */
-export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true, pageFigures = false }: AppShellProps) {
+export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true, showYourFeedback = false, pageFigures = false }: AppShellProps) {
   const ago = useRelativeTime();
   const pathname = usePathname();
   const isSimple = viewMode === 'simple';
@@ -328,6 +330,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             <span aria-hidden className="mb-1 mt-1 h-px w-7 shrink-0 bg-line" />
             <button
               type="button"
+              data-tour="explore"
               onClick={() => setExploreOpen(true)}
               title={short ? exploreName : 'Explore everything'}
               aria-haspopup="dialog"
@@ -372,7 +375,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 <button type="button" aria-haspopup="dialog" aria-label="Ask Lyra" onClick={() => openLauncher('chat')} className={desktopTab(false)}>
                   Ask
                 </button>
-                <button type="button" aria-haspopup="dialog" aria-expanded={exploreOpen} onClick={() => setExploreOpen(true)} className={desktopTab(phoneExploreActive)}>
+                <button type="button" aria-haspopup="dialog" aria-expanded={exploreOpen} data-tour="explore" onClick={() => setExploreOpen(true)} className={desktopTab(phoneExploreActive)}>
                   Explore
                 </button>
               </nav>
@@ -583,6 +586,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           </button>
           <button
             type="button"
+            data-tour="explore"
             onClick={() => setExploreOpen(true)}
             aria-haspopup="dialog"
             aria-expanded={exploreOpen}
@@ -661,6 +665,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                   isActive={isActive}
                   pinned={isSimple ? [] : primaryHrefs}
                   onNavigate={closeExplore}
+                  yourFeedback={showYourFeedback}
                   onFeedback={() => {
                     closeExplore();
                     openLauncher('feedback');

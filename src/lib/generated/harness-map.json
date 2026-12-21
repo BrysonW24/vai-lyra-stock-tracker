@@ -717,9 +717,12 @@
       ]
     },
     {
-      "section": "Feedback intake + community board",
+      "section": "Feedback intake, Your feedback + community board",
       "paths": [
         "src/lib/feedback.ts",
+        "src/lib/feedback/",
+        "src/app/feedback/",
+        "src/components/feedback/",
         "src/lib/community.ts",
         "src/lib/community-contract.ts",
         "src/lib/community-key.ts",
