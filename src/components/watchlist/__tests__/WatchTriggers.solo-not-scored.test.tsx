@@ -24,6 +24,9 @@ describe('WatchTriggers on Solo', () => {
     const { container } = render(<WatchTriggers rows={[]} signals={[]} soloMode simple />);
     await waitFor(() => expect(container.textContent).toContain('COST'));
     expect(container.querySelector('[data-watch-list] > li')!.textContent).toContain('priced, not scored');
+    // A reading Lyra does not have is a dash, never a dash with a unit.
+    expect(container.querySelector('[data-watch-list] > li')!.textContent).toContain('Volume vs normal-');
+    expect(container.textContent).not.toContain('-x');
   });
 
   it('says the long note once, behind How it works, not in the list', async () => {
