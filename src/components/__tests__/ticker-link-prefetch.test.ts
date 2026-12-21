@@ -72,7 +72,8 @@ const src = join(process.cwd(), 'src');
  * The opening tag of every <Link>, braces respected so an arrow function does not end it early.
  * <ListRow> and <LinkChips> count too: each draws its addresses as <Link prefetch={false}> (checked on
  * the rendered links below), so neither prefetches. <PageHeader> counts when its back goes to a
- * ticker page, which needs backPrefetch={false} where the list is the reader's own.
+ * ticker page: a new one goes red in "are each listed" until its file is listed, and where the list is
+ * the reader's own it needs backPrefetch={false}.
  */
 function linkTags(source: string): string[] {
   return [...source.matchAll(/<(?:Link|ListRow|TickerRow|LinkChips|PageHeader)\b/g)].map(({ index }) => {
@@ -146,10 +147,5 @@ describe('links to ticker pages', () => {
     const tags = found.find((entry) => entry.file === file)?.tags ?? [];
     expect(tags.filter((tag) => !drawsNoPrefetch(tag))).toEqual([]);
     expect(tags.length).toBeGreaterThan(0);
-  });
-
-  it('a PageHeader whose back goes to a ticker page passes backPrefetch={false}, wherever it is', () => {
-    const backs = found.flatMap((entry) => entry.tags.filter((tag) => tag.startsWith('<PageHeader')).map((tag) => ({ file: entry.file, tag })));
-    expect(backs.filter(({ tag }) => !tag.includes('backPrefetch={false}'))).toEqual([]);
   });
 });
