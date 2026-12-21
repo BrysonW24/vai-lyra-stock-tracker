@@ -69,10 +69,10 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   on its baseline (.scorehead: "88 Strong · up 6 since yesterday", "82 Research score · June 2026").
 - `FactorMeters` and `FactorCard`: why a name or a theme scored (.fac). Each reading's name left (14px,
   semibold), what it reads right (ink-2, regular), an 8px bar under them (the well, a blue fill), 12px
-  between. Every bar is blue, with no score colour, so a reading that runs the other way (Crowding: low
-  is good) is just a short bar. A reading not measured has an empty bar and the words "Not measured". A
-  screen reader hears the bar as "78 of 100". `FactorCard` puts them in one card under a title ("How
-  it scores") or a `ScoreHead`.
+  between. A long reading wraps at 60% of the row; a short one stays on one line. Every bar is blue, with
+  no score colour, so a reading that runs the other way (Crowding: low is good) is just a short bar.
+  A reading not measured has an empty bar and the words "Not measured". A screen reader hears the bar as
+  "78 of 100". `FactorCard` puts them in one card under a title ("How it scores") or a `ScoreHead`.
 
 Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 
