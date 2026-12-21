@@ -10,6 +10,7 @@ import type { DashboardData, SignalRow } from '@/types/scanner';
 export interface ResearchLine {
   title: string;
   detail: string;
+  more?: string[];
   url?: string;
 }
 export interface CompanyResearch {
@@ -56,14 +57,18 @@ function peerLines(data: DashboardData, target: SignalRow): ResearchLine[] {
   const comparable = peers.filter((s) => date && basis(s) === date && Number.isFinite(s.score) && Number.isFinite(s.scoreDelta));
   const movers = comparable.filter((s) => s.scoreDelta! > 0).length;
   const sample = (comparable.length ? comparable : peers).slice(0, 3).map((s) => s.symbol);
-  const rows: ResearchLine[] = [{ title: sector ? 'Industry' : 'Scan group', detail: label + (sample.length ? '. Others in this group include ' + sample.join(', ') + '.' : '.') }];
+  const rows: ResearchLine[] = [{ title: sector ? 'Industry' : 'Scan group', detail: label + '.', more: sample.length ? ['Others in this group include ' + sample.join(', ') + '.'] : [] }];
   if (date && comparable.length >= 2 && Number.isFinite(target.scoreDelta) && Number.isFinite(target.score)) {
     const down = comparable.filter((s) => s.scoreDelta! < 0).length;
     const flat = comparable.length - movers - down;
     rows.push({
       title: 'Score changes',
-      detail: target.symbol + ' ' + signed(target.scoreDelta!) + ' points. Of ' + comparable.length + ' other names with comparable scores, ' +
-        movers + ' rose, ' + down + ' fell and ' + flat + ' held steady. Lyra ' + date + '.',
+      detail: target.symbol + ' ' + signed(target.scoreDelta!) + ' points.',
+      more: [
+        'Of ' + comparable.length + ' other names with comparable scores, ' +
+          movers + ' rose, ' + down + ' fell and ' + flat + ' held steady.',
+        'Lyra ' + date + '.',
+      ],
     });
   }
   return rows;
@@ -78,14 +83,20 @@ function editorialLines(symbol: string): ResearchLine[] {
   const subjects = [...new Set(nodes.map((p) => p.themeName))].slice(0, 3);
   const label = subjects.length ? subjects.join(', ') : theme?.name;
   const lines: ResearchLine[] = [];
-  if (label) lines.push({ title: 'Theme notes, ' + RESEARCH_AS_OF, detail: label + '. ' + (business.whatItDoes || business.whyItMatters) });
+  if (label) lines.push({ title: 'Theme notes, ' + RESEARCH_AS_OF, detail: label + '.', more: [business.whatItDoes || business.whyItMatters] });
   const tight = nodes.slice().sort((a, b) => b.node.bottleneck - a.node.bottleneck)[0]?.node;
   if (tight) {
     const adjacent = THEME_COMPANIES.filter((c) => c.symbol !== symbol && c.nodes.includes(tight.id)).slice(0, 2).map((c) => c.symbol);
     const inputs = tight.commodities.slice(0, 3);
-    lines.push({ title: 'Supply chain', detail: tight.name + '. ' + tight.whyItMatters +
-      (inputs.length ? ' Inputs include ' + inputs.join(', ') + '.' : '') +
-      (adjacent.length ? ' Also mapped here: ' + adjacent.join(', ') + '.' : '') });
+    lines.push({
+      title: 'Supply chain',
+      detail: tight.name + '.',
+      more: [
+        tight.whyItMatters,
+        ...(inputs.length ? ['Inputs include ' + inputs.join(', ') + '.'] : []),
+        ...(adjacent.length ? ['Other companies mapped here include ' + adjacent.join(', ') + '.'] : []),
+      ],
+    });
   }
   if (theme?.falsifier) lines.push({ title: 'What could weaken the theme', detail: theme.falsifier });
   return lines;
@@ -104,5 +115,5 @@ export function researchFor(data: DashboardData, symbols: readonly string[]): Co
 
 export function researchText(research: CompanyResearch[]): string {
   return research.filter((entry) => entry.lines.length).map(({ symbol, lines }) =>
-    [symbol, ...lines.map((line) => line.title + ': ' + line.detail)].join('\n')).join('\n\n');
+    [symbol, ...lines.map((line) => line.title + ': ' + [line.detail, ...(line.more ?? [])].join(' '))].join('\n')).join('\n\n');
 }
