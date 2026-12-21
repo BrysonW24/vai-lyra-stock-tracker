@@ -327,10 +327,10 @@ export function sourceCards({ finnhub, asxFeed, worldEvents }: SourceSwitches): 
       name: 'News',
       marks: [
         { name: 'CNBC', logo: logo('cnbc') },
-        { name: 'TechCrunch', logo: logo('techcrunch') },
+        { name: 'Ars Technica', logo: logo('ars-technica') },
       ],
       reads: [
-        { source: 'News and industry feeds', what: 'Headlines from the feeds shown under these cards, read each night.' },
+        { source: 'News and industry feeds', what: 'Headlines from the feeds shown under these cards, read three times a day.' },
         ...(finnhub ? [{ source: 'Finnhub', what: 'General market news.' }] : []),
         ...(worldEvents ? [{ source: 'GDELT and Wikipedia', what: 'World events, for the market story.' }] : []),
       ],
@@ -368,7 +368,22 @@ const FEED_MARKS: Record<string, SourceMark> = {
 };
 
 /** Registry ids of feeds that have stopped storing items. Add an id to take that feed off the wall. */
-export const NOT_DELIVERING: ReadonlySet<string> = new Set<string>();
+export const NOT_DELIVERING: ReadonlySet<string> = new Set<string>([
+  'rss-mining-com',
+  'rss-phys-org-quantum-physics',
+  'rss-prnewswire-tech',
+  'rss-quantum-computing-report',
+  'rss-robohub',
+  'rss-semianalysis',
+  'rss-semiengineering',
+  'rss-spacenews',
+  'rss-techcrunch',
+  'rss-the-quantum-insider',
+  'rss-the-robot-report',
+  'rss-the-war-zone',
+  'rss-utility-dive',
+  'rss-world-nuclear-news',
+]);
 
 const REGISTERED_FEEDS = new Set((scoutSources as { id: string }[]).map((source) => source.id));
 

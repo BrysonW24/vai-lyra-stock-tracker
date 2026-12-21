@@ -7,12 +7,9 @@ import { ExploreFirstLink } from '@/components/simple/ExploreFirstLink';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { VersionBadge } from '@/components/VersionBadge';
-import { ArtisticTradingView } from '@/components/ArtisticTradingView';
-import { PortfolioTile, BriefTile, AlertTile } from '@/components/FeatureTiles';
 import { briefingIsOn, subscriberBriefingIsOn } from '@/lib/briefing-schedule';
 import { engineRunState } from '@/lib/emerging-winner/load';
 import { asxFeedEnabled } from '@/lib/market/eodhd-asx';
-import { UltimateGoals } from '@/components/landing/UltimateGoals';
 import { BuiltInTheOpen, GitHubHeaderLink } from '@/components/landing/GitHubMark';
 import { AskLyra } from '@/components/landing/AskLyra';
 import { DayWithLyra } from '@/components/landing/DayWithLyra';
@@ -185,35 +182,6 @@ export default async function WelcomePage() {
         <InCharge cards={inCharge(soloMode)} />
         <TwoWaysIn soloMode={soloMode} entry={{ href: setupHref, label: setupLabel }} researchLine={RESEARCH_ONLY} />
 
-        {/* Not drawn in welcome.html, so one tap deeper: the example screens and the roadmap. */}
-        <div className="mb-8 divide-y divide-line border-y border-line">
-          {[
-            {
-              id: 'why',
-              label: 'A look inside Lyra',
-              content: (
-                <div className="mx-auto grid max-w-md items-center gap-5 lg:max-w-none lg:grid-cols-[1.35fr_1fr]">
-                  <ArtisticTradingView />
-                  <div id="lyra-tiles" className="grid scroll-mt-6 content-between gap-4">
-                    <PortfolioTile />
-                    <BriefTile />
-                    <AlertTile soloMode={soloMode} />
-                  </div>
-                </div>
-              ),
-            },
-            { id: 'goal', label: 'Lyra roadmap', content: <UltimateGoals soloMode={soloMode} /> },
-          ].map(({ id, label, content }) => (
-            <details id={id} key={id} className="group scroll-mt-6">
-              <summary className="flex min-h-[56px] cursor-pointer items-center justify-between gap-2 text-base font-semibold">
-                {label}
-                <ChevronDown size={18} aria-hidden="true" className="group-open:rotate-180" />
-              </summary>
-              <div className="pb-8 pt-2">{content}</div>
-            </details>
-          ))}
-        </div>
-
         {/* Footer */}
         <footer className="mt-auto flex flex-col items-center gap-[6px] border-t border-[#0E1E3A]/10 pt-3 text-center text-[13px] text-[#5A6B82]">
           <div className="flex flex-wrap items-center justify-center gap-x-2">
@@ -227,6 +195,8 @@ export default async function WelcomePage() {
             )}
           </div>
           <p>Lyra never trades for you.</p>
+          <p>Logos belong to their owners.</p>
+          <p>They are shown here as sources.</p>
           <VersionBadge variant="light" showDate />
         </footer>
       </div>

@@ -20,6 +20,7 @@ import {
   EXAMPLE_BARS,
   EXAMPLE_SCORE,
   FEED_WALL_IDS,
+  NOT_DELIVERING,
   MODEL_PARTS,
   WINNER_TEST,
   answerChecks,
@@ -111,6 +112,14 @@ describe('what it reads', () => {
     expect(off).not.toContain('GDELT and Wikipedia');
     const on = everySource({ finnhub: true, asxFeed: true, worldEvents: true });
     expect(on).toEqual(expect.arrayContaining(['EODHD', 'Finnhub', 'GDELT and Wikipedia', 'Yahoo Finance', 'SEC EDGAR', 'OpenFIGI', 'USAspending', 'US Treasury']));
+  });
+
+  it('leaves a feed that stores nothing off the wall', () => {
+    const names = feedWall().map((mark) => mark.name);
+    expect(names).toContain('CNBC');
+    expect(names).not.toContain('TechCrunch');
+    expect(names).not.toContain('Mining.com');
+    expect(names.length).toBe(FEED_WALL_IDS.filter((id) => !NOT_DELIVERING.has(id)).length);
   });
 
   it('draws only feeds that are in the scout registry, each with its mark stored', () => {

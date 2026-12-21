@@ -44,18 +44,14 @@ describe('the landing page', () => {
     expect(screen.getByText('Connect Telegram', { selector: 'a' }).getAttribute('href')).toBe('/telegram');
     expect(screen.getByText('Briefing waitlist', { selector: 'a' }).getAttribute('href')).toBe('/subscribe');
     expect(intro.textContent).toContain('Research only. Not financial advice.');
-    for (const label of ['A look inside Lyra', 'Lyra roadmap']) {
-      const panel = screen.getByText(label).closest('details')!;
-      expect(panel.open).toBe(false);
-      screen.getByText(label).click();
-      expect(panel.open).toBe(true);
-    }
+    // The example tiles and the two closed rows left the page with the 21 Dec drawing.
+    expect(container.querySelector('details#why, details#goal')).toBeNull();
   });
 
   it('labels its example cards and links Disclaimer and Support in the footer', async () => {
     const { container } = render(await WelcomePage());
-    expect(container.textContent).toContain('Example brief');
     expect((container.textContent ?? '').match(/Example/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(container.textContent).toContain('Logos belong to their owners.');
     const links = Array.from(container.querySelectorAll('a')).map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
     expect(links).toContainEqual(['Disclaimer', '/disclaimer']);
     expect(links.find(([text]) => text === 'Support')?.[1]).toMatch(/^mailto:/);
