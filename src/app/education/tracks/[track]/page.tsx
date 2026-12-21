@@ -1,9 +1,9 @@
 import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
-import { SourceLine } from '@/components/ScreenKit';
 import { TrackLessons } from '@/components/education/LearnProgressViews';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { getDashboardData } from '@/lib/data';
+import { getModule, getModuleHref, topicNames } from '@/lib/education';
 import { getTrack } from '@/lib/lessons';
 
 type Props = { params: Promise<{ track: string }> };
@@ -13,19 +13,20 @@ export async function generateMetadata({ params }: Props) {
   return { title: track ? track.title : 'Track not found' };
 }
 
-/** One track open (learn-home.html): what it is for, its lessons in order with Done and Next, and the way in. */
+/** One track open (learn-home.html): its name and Back, then `TrackLessons`, with the topic pages its lessons lead to. */
 export default async function TrackPage({ params }: Props) {
   const track = getTrack((await params).track);
   if (!track) notFound();
   const data = await getDashboardData();
-  const count = track.lessons.length;
+  const topics = [...new Set(track.lessons.flatMap((lesson) => lesson.topic ?? []))].flatMap((id) => {
+    const topic = getModule(id);
+    return topic ? [{ label: topicNames(topic.title).short, href: getModuleHref(topic.id) }] : [];
+  });
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-xl space-y-3 pb-28 xl:pb-6">
-        <PageHeader title={track.title} sub={`Track · ${count} ${count === 1 ? 'lesson' : 'lessons'}`} backHref="/education" />
-        <p className="text-sub text-ink-2">{track.about}</p>
-        <TrackLessons track={track} />
-        <SourceLine words="Lessons teach how to think; Lyra never says buy or sell." />
+        <PageHeader title={track.title} backHref="/education" />
+        <TrackLessons track={track} topics={topics} />
       </div>
     </AppShell>
   );

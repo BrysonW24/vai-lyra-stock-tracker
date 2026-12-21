@@ -143,16 +143,21 @@ def chain_from_env(env: Mapping[str, str] | None = None, *, variable: str = CHAI
 
 def request_extras(target: Target) -> dict[str, Any]:
     """The fields a reasoning model needs so its thinking neither reaches the reader nor eats the
-    answer's budget. Verified against Groq's docs on 2026-11-06; other endpoints get none and rely
-    on the think-block strip below."""
+    answer's budget (the app sends the same: reasoningExtras in src/lib/ai/gateway.ts). Verified against
+    Groq's docs on 2026-11-06 and Cloudflare's on 2026-12-21; other endpoints get none and rely on the
+    think-block strip below."""
     model = target.model.lower()
     if target.provider.name == "groq":
         if "gpt-oss" in model:
             return {"reasoning_effort": "low", "include_reasoning": False}
         if model.startswith("qwen/"):
             return {"reasoning_effort": "low", "reasoning_format": "hidden"}
-    if target.provider.name == "cloudflare" and "gpt-oss" in model:
-        return {"reasoning_effort": "low"}
+    if target.provider.name == "cloudflare":
+        if "gpt-oss" in model:
+            return {"reasoning_effort": "low"}
+        if "/gemma-4" in model or "/glm-4" in model:
+            # Both think by default and can spend the whole budget on it, leaving an empty answer.
+            return {"chat_template_kwargs": {"enable_thinking": False}}
     if target.provider.name == "local" and "gpt-oss" in model:
         # llama-server passes these to the model's own chat template: the same effort the hosted copy runs at.
         return {"chat_template_kwargs": {"reasoning_effort": "low"}}

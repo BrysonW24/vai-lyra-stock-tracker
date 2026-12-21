@@ -6,6 +6,7 @@
  * (K12), with the pieces that fill the opened area.
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AlertBell, AlertsLine, KeyValueLine, RowActions, ScoreChip, Tag, TextAction, TickerRow } from '@/components/ScreenKit';
 import { LevelBar } from '@/components/visual/SharedVisuals';
@@ -64,6 +65,32 @@ describe('a row that opens on a tap (K1)', () => {
     render(<ul><TickerRow symbol="AMD" href="/tickers/AMD" value="$420.28" /></ul>);
     expect(screen.getByRole('link').textContent).toContain('$420.28');
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('the arrow on a row that opens something', () => {
+  const arrow = (row: ReactElement) => render(<ul>{row}</ul>).container.querySelector('svg.lucide-chevron-right');
+
+  it('ends a row with nothing at its right end, whether it is a link or a button', () => {
+    for (const row of [
+      <TickerRow key="link" symbol="VRT" company="Vertiv" href="/tickers/VRT" />,
+      <TickerRow key="button" symbol="BKSY" company="BlackSky Technology" onOpen={() => undefined} />,
+    ]) {
+      const mark = arrow(row);
+      expect(mark?.getAttribute('aria-hidden')).toBe('true');
+      expect(mark?.getAttribute('width')).toBe('16');
+      expect(mark?.closest('a, button')?.lastElementChild).toBe(mark);
+    }
+  });
+
+  it('is left off beside a value or a score, on a row that opens nothing, and beside the bell', () => {
+    for (const row of [
+      <TickerRow key="value" symbol="NVDA" value="$127.53" href="/tickers/NVDA" />,
+      <TickerRow key="score" symbol="NVDA" score={88} onOpen={() => undefined} />,
+      <TickerRow key="no score" symbol="NVDA" score={null} href="/tickers/NVDA" />,
+      <TickerRow key="still" symbol="NVDA" company="Nvidia" />,
+      <TickerRow key="bell" symbol="NVDA" onOpen={() => undefined} bell={<AlertBell on label="Alerts on for NVDA" onClick={() => undefined} />} />,
+    ]) expect(arrow(row), String(row.key)).toBeNull();
   });
 });
 

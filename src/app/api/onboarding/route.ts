@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { validTimezone } from '@/lib/timezone';
 import { DEFAULT_ALERTS, matchesOldDefaults } from '@/lib/onboarding';
 import type { OperatorProfile, CapitalContext, AlertPreferences, StrategySelection } from '@/lib/onboarding';
+import type { CapitalToSave } from '@/lib/onboarding-save';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { alertFactsFromRow, alertStatus, type AlertStatusRow, type AlertStatusWord } from '@/lib/alert-status';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
@@ -17,7 +18,7 @@ interface OnboardingRequest {
   /** Every section is optional: a single setup question sends only its own, and only that is written. */
   profile?: OperatorProfile;
   completionPct?: number;
-  capital?: CapitalContext;
+  capital?: CapitalToSave;
   alerts?: AlertPreferences;
   /** First run asks only about name alerts and strong setups, never the detailed switches. */
   firstAlerts?: boolean;

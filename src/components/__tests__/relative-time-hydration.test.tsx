@@ -36,11 +36,20 @@ describe('relative times on a server-rendered screen', () => {
 
   it.each([
     ['the scores card', <SimpleScores key="s" data={data} />],
-    ['the news wire', <LiveWire key="w" items={[{ id: '1', kind: 'news', tone: 'neutral', text: 'Headline', time: READ, source: 'Wire' }]} />],
   ])('hydrates %s without a mismatch and then says how long ago', async (_name, element) => {
     const { serverText, text, mismatches } = await serverThenBrowser(element);
     expect(mismatches).toEqual([]);
     expect(serverText).not.toMatch(/seconds? ago/);
     expect(text).toContain('41 seconds ago');
+  });
+
+  // The wire prints each row's time of day in the zone it is given, so there is no "ago" to disagree about.
+  it('hydrates the news wire without a mismatch, with the same time of day on both sides', async () => {
+    const { serverText, text, mismatches } = await serverThenBrowser(
+      <LiveWire items={[{ id: '1', kind: 'news', tone: 'neutral', text: 'Headline', time: READ, source: 'Wire' }]} zone="Australia/Sydney" todayIso="2026-12-07" />,
+    );
+    expect(mismatches).toEqual([]);
+    expect(serverText).toContain('8:00pm');
+    expect(text).toContain('8:00pm');
   });
 });

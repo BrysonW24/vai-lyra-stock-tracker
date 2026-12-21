@@ -30,13 +30,13 @@ const since = () => screen.getByText(/Since you saved it:/).textContent;
 
 describe('ResearchQueueView', () => {
   it('says the queue is empty before anything is saved', () => {
-    render(<ResearchQueueView current={now} />);
+    render(<ResearchQueueView current={now} watchlist={[]} mode="solo" />);
     expect(screen.getByText('Nothing saved yet.')).toBeTruthy();
   });
 
   it('shows the score and price move since the name was saved', async () => {
     save('AAA');
-    render(<ResearchQueueView current={now} />);
+    render(<ResearchQueueView current={now} watchlist={[]} mode="solo" />);
     await waitFor(() => expect(since()).toContain('price'));
     expect(since()).toBe('Since you saved it: score +12 · price +10.0%');
   });
@@ -44,7 +44,7 @@ describe('ResearchQueueView', () => {
   it('shows no price words while the split history is still being read', () => {
     vi.stubGlobal('fetch', () => new Promise<Response>(() => {}));
     save('AAA');
-    render(<ResearchQueueView current={now} />);
+    render(<ResearchQueueView current={now} watchlist={[]} mode="solo" />);
     expect(since()).toBe('Since you saved it: score +12');
   });
 
@@ -56,7 +56,7 @@ describe('ResearchQueueView', () => {
   ])('says the price change is not checked when %s', async (_case, answer) => {
     vi.stubGlobal('fetch', answer);
     save('AAA');
-    render(<ResearchQueueView current={now} />);
+    render(<ResearchQueueView current={now} watchlist={[]} mode="solo" />);
     await waitFor(() => expect(since()).toContain('not checked'));
     // Said in words, with no figure that might be a split.
     expect(since()).toBe('Since you saved it: score +12 · price not checked');
@@ -66,13 +66,13 @@ describe('ResearchQueueView', () => {
 
   it('says n/a for a saved name that is not in the current scan', () => {
     save('ZZZ');
-    render(<ResearchQueueView current={now} />);
+    render(<ResearchQueueView current={now} watchlist={[]} mode="solo" />);
     expect(since()).toBe('Since you saved it: score n/a');
   });
 
   it('keeps a note and removes a name on request', () => {
     save('AAA');
-    render(<ResearchQueueView current={now} />);
+    render(<ResearchQueueView current={now} watchlist={[]} mode="solo" />);
     expect(screen.queryByRole('button', { name: 'Remove AAA' })).toBeNull();
     expect(screen.getByText('1 improved')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'AAA details' }));
