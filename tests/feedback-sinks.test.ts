@@ -48,11 +48,11 @@ describe('deliverFeedback', () => {
     process.env.GITHUB_FEEDBACK_TOKEN = 't';
     process.env.GITHUB_FEEDBACK_REPO = 'owner/repo';
     fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ number: 1, html_url: 'https://github.com/owner/repo/issues/1' }), { status: 201 })
+      new Response(JSON.stringify({ number: 1, html_url: 'https://github.com/owner/repo/issues/1', created_at: '2026-12-21T04:00:00Z' }), { status: 201 })
     );
 
     const result = await deliverFeedback(item);
-    expect(result).toEqual({ filed: true, issue: { number: 1, url: 'https://github.com/owner/repo/issues/1' }, unsure: false });
+    expect(result).toEqual({ filed: true, issue: { number: 1, url: 'https://github.com/owner/repo/issues/1', at: '2026-12-21T04:00:00Z' }, unsure: false });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://api.github.com/repos/owner/repo/issues');
@@ -129,7 +129,7 @@ describe('deliverFeedback', () => {
 
     it('looks, and finds the issue it had opened', async () => {
       fetchMock.mockRejectedValueOnce(new Error('timed out')).mockResolvedValueOnce(list([{ ...same(), created_at: new Date().toISOString() }]));
-      expect(await deliverFeedback(item)).toEqual({ filed: true, issue: { number: 9, url: 'https://github.com/owner/repo/issues/9' }, unsure: false });
+      expect(await deliverFeedback(item)).toMatchObject({ filed: true, issue: { number: 9, url: 'https://github.com/owner/repo/issues/9' }, unsure: false });
       expect(fetchMock.mock.calls.filter(([, init]) => (init as RequestInit).method === 'POST')).toHaveLength(1);
     });
 

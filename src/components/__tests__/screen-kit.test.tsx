@@ -281,6 +281,23 @@ describe('HeadlineRow and GroupLabel', () => {
     expect(rows[0].className).toBe('border-b border-line last:border-b-0');
     expect(rows[1].className).toBe('border-b border-line last:border-b-0');
   });
+
+  it('runs its second action from outside the link, named for its own row', () => {
+    const remove = vi.fn();
+    const under = (title: string) => ({ label: 'Remove from this list', ariaLabel: `Remove from this list: ${title}`, onClick: () => remove(title) });
+    render(
+      <ul>
+        <HeadlineRow title="Show the price" meta="#12" href="https://example.com/12" external under={under('Show the price')} />
+        <HeadlineRow title="Add a dark mode" meta="#13" href="https://example.com/13" external under={under('Add a dark mode')} />
+      </ul>,
+    );
+    const second = screen.getByRole('button', { name: 'Remove from this list: Add a dark mode' });
+    expect(second.textContent).toBe('Remove from this list');
+    expect(second.closest('a')).toBeNull();
+    expect(second.closest('li')?.querySelector('a')?.textContent).toBe('Add a dark mode#13');
+    fireEvent.click(second);
+    expect(remove.mock.calls).toEqual([['Add a dark mode']]);
+  });
 });
 
 describe('ListCard title (K1)', () => {

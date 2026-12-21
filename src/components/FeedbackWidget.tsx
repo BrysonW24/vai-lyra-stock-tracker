@@ -6,7 +6,9 @@ import { MessageSquarePlus, X, Loader2, Check, Lightbulb, ArrowRight, Globe } fr
 import { Action, GroupLabel, ICON, Notice, Tag } from '@/components/ScreenKit';
 import { MessagePreview } from '@/components/ScreenKitCards';
 import { Sentences } from '@/components/Sentences';
+import { keepOnDevice } from '@/lib/feedback/device';
 import { issueText, type FeedbackType, type FiledIssue } from '@/lib/feedback/issue';
+import type { RaisedIssue } from '@/lib/feedback/raised';
 
 type Status = 'idle' | 'sending' | 'sent' | 'notfiled' | 'error';
 
@@ -154,8 +156,9 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type, message, email: channel?.privateContact ? email : '', agreedPublic: true }),
       });
-      const data = (await res.json()) as { issue?: FiledIssue | null; error?: string; unsure?: boolean };
+      const data = (await res.json()) as { issue?: FiledIssue | null; keep?: RaisedIssue | null; error?: string; unsure?: boolean };
       if (data.issue) {
+        if (data.keep) keepOnDevice(data.keep);
         setIssue(data.issue);
         setReviewing(false);
         setMessage('');

@@ -11,6 +11,10 @@ import ExternalLinkBoundary from '@/components/native/ExternalLinkBoundary';
 import { THEME_INIT_SCRIPT, THEME_COLOR } from '@/lib/theme';
 import { CHUNK_GUARD_SCRIPT } from '@/lib/chunk-reload';
 
+const SOCIAL_IMAGE = '/landing/lyra-social.jpg';
+const WHAT_LYRA_DOES = 'Lyra finds US tech stocks that have fallen, and ranks the ones starting to turn up.';
+const SOCIAL_IMAGE_ALT = `${BRAND_NAME}. Market intelligence that never sleeps.`;
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://lyra.vivacityai.com.au'),
   // Template so every page can set a one-word title and still carry the brand -
@@ -19,19 +23,20 @@ export const metadata: Metadata = {
     default: BRAND_NAME,
     template: `%s · ${BRAND_NAME}`,
   },
-  description: 'Deterministic momentum, portfolio, watchlist, and market-intelligence console for US technology stocks.',
+  description: WHAT_LYRA_DOES,
   openGraph: {
     title: BRAND_NAME,
-    description: 'US tech signals - scored, explained, overlaid on your book. Research, not advice; alerts when your setups trigger.',
+    description: `${WHAT_LYRA_DOES} Research only, not financial advice.`,
     siteName: BRAND_NAME,
     type: 'website',
-    images: [{ url: '/icons/icon-512.png', width: 512, height: 512, alt: `${BRAND_NAME} logo` }],
+    // The wide preview picture (1280x640), the same one the GitHub repository shows.
+    images: [{ url: SOCIAL_IMAGE, width: 1280, height: 640, alt: SOCIAL_IMAGE_ALT }],
   },
   twitter: {
-    card: 'summary',
+    card: 'summary_large_image',
     title: BRAND_NAME,
-    description: 'US tech signals - scored, explained, overlaid on your book.',
-    images: ['/icons/icon-512.png'],
+    description: WHAT_LYRA_DOES,
+    images: [{ url: SOCIAL_IMAGE, width: 1280, height: 640, alt: SOCIAL_IMAGE_ALT }],
   },
   manifest: '/manifest.webmanifest',
   appleWebApp: {
