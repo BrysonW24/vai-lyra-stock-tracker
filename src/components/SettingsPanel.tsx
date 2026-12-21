@@ -7,7 +7,7 @@ import type { DashboardData, TickerSetting } from '@/types/scanner';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { TickerLogo } from '@/components/TickerLogo';
 import { sortedTableRows, type TableSort } from '@/components/tables/heading';
-import { Action, HeadlineFigure, SourceLine } from '@/components/ScreenKit';
+import { Action, HeadlineFigure, ICON, Notice, SourceLine } from '@/components/ScreenKit';
 import { scanCoverageLine } from '@/lib/scan-coverage';
 import { Chips, Sheet } from '@/components/ScreenKitForms';
 
@@ -126,6 +126,8 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
   const visible = needle || openAll ? shown : shown.slice(0, FIRST);
 
   const inWord = solo ? 'Scored' : 'Scanned';
+  // Solo scores the names it has daily prices for, so scoring none means they did not arrive.
+  const notLoaded = solo && inRows.length === 0;
   const sortOptions = SORTS.filter((item) => manySectors || !item.value.startsWith('sector:'));
   // The button says the whole choice, so A to Z and Z to A read differently: "company, Z to A".
   const chosen = sort ? SORTS.find((item) => item.value === sortId)?.label : undefined;
@@ -142,7 +144,7 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
           unit={(solo ? inRows.length : enabled) === 1 ? 'name' : 'names'}
         />
         {solo ? (
-          outside > 0 && <p className="mt-2 text-xs leading-5 text-ink-3" data-scan-summary>{`${outside} more listed, not scored`}</p>
+          outside > 0 && inRows.length > 0 && <p className="mt-2 text-xs leading-5 text-ink-3" data-scan-summary>{`${outside} more listed, not scored`}</p>
         ) : (
           // The figure above says the count; this says only what it does not.
           (paused > 0 || unscanned > 0) && (
@@ -154,6 +156,12 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
         {!solo && coverage && <p className="mt-1 text-xs leading-5 text-ink-3" data-scan-scored>{coverage}</p>}
       </section>
 
+      {notLoaded ? (
+        <div className="space-y-2">
+          <Notice kind="trouble" headline="The list did not load" lines={['No names to show right now.', 'Your holdings and watchlist are not affected.']} />
+          <Action quiet onClick={() => window.location.reload()}>Try again</Action>
+        </div>
+      ) : (<>
       <div className="flex min-h-11 items-center gap-2 rounded border border-line-strong bg-panel px-2">
         <Search size={14} className="text-ink-3" aria-hidden />
         <input
@@ -194,7 +202,7 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
                 className={`flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-body ${item.value === sortId ? 'font-semibold text-blue-info' : 'text-ink'}`}
               >
                 {item.label}
-                {item.value === sortId ? <Check aria-hidden size={18} strokeWidth={2.5} className="shrink-0 text-blue-info" /> : null}
+                {item.value === sortId ? <Check aria-hidden size={ICON.body} strokeWidth={ICON.stroke} className="shrink-0 text-blue-info" /> : null}
               </button>
             </li>
           ))}
@@ -226,6 +234,7 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned, coverage }: 
         </section>
       )}
       {!needle && !openAll && shown.length > FIRST && <Action quiet wide onClick={() => setOpenAll(true)}>{`Show all ${shown.length}`}</Action>}
+      </>)}
     </div>
   );
 }

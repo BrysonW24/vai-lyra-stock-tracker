@@ -67,12 +67,13 @@ export function SimpleSection({
     </Link>
   );
   const body = bare ? children : (children || label) && (
-    <div className={rows ? 'px-4 [&>ul]:-mx-4 [&>ul>li]:px-4' : 'px-4 py-2'}>
+    <div className={rows ? 'px-[16px] [&>ul]:-mx-[16px] [&>ul>li]:px-[16px]' : 'px-[16px] py-2'}>
       {label}
       {children}
     </div>
   );
-  const header = 'flex min-h-[52px] items-center gap-3 pl-4';
+  // Insets in px: the root font is 15px, so rem spacing would draw 15 where home.html draws 16.
+  const header = 'flex min-h-[52px] items-center gap-3 pl-[16px]';
   return (
     <section className="terminal-panel relative overflow-hidden rounded-panel">
       {expandable ? (

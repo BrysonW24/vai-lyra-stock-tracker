@@ -67,6 +67,10 @@ class MarketSnapshot:
     # daily bar). Lets a reader pair this snapshot with the right trading day instead of guessing
     # from captured_at - after the close, and all weekend, the changes describe the last session.
     us_session_date: Optional[str] = None
+    # The Nasdaq 100, which Home's Markets tape names; nasdaq_* above is the Composite (^IXIC),
+    # which the regime reads. Defaulted so a snapshot built without it is still whole.
+    ndx_price: Optional[float] = None
+    ndx_change_pct: Optional[float] = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -76,6 +80,8 @@ class MarketSnapshot:
             "sp500_change_pct": self.sp500_change_pct,
             "nasdaq_price": self.nasdaq_price,
             "nasdaq_change_pct": self.nasdaq_change_pct,
+            "ndx_price": self.ndx_price,
+            "ndx_change_pct": self.ndx_change_pct,
             "dow_price": self.dow_price,
             "dow_change_pct": self.dow_change_pct,
             "vix_price": self.vix_price,
@@ -243,6 +249,7 @@ def build_market_context() -> MarketSnapshot:
     # Fetch indices
     sp500 = _fetch_yahoo("^GSPC")
     nasdaq = _fetch_yahoo("^IXIC")
+    ndx = _fetch_yahoo("^NDX")
     dow = _fetch_yahoo("^DJI")
 
     # Fetch volatility and bonds
@@ -296,4 +303,6 @@ def build_market_context() -> MarketSnapshot:
         fear_greed_label=fear_label,
         regime=regime,
         us_session_date=sp500.get("session_date"),
+        ndx_price=ndx.get("price"),
+        ndx_change_pct=ndx.get("change_pct"),
     )

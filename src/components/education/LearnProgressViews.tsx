@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Action, HeadlineFigure, ListCard, PlainRow } from '@/components/ScreenKit';
+import { Compass, GraduationCap, Network, type LucideIcon } from 'lucide-react';
+import { Action, HeadlineFigure, ListCard, PlainRow, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
-import { WeekDots } from '@/components/ScreenKitCards';
+import { LessonJourney, WeekDots } from '@/components/ScreenKitCards';
 import { ConfirmSheet } from '@/components/ScreenKitForms';
 import { LEARN_PROGRESS_CHANGED, clearLearnProgress, doneInTrack, lessonKey, lessonsLearned, loadLearnProgress, localDay, nextLesson, thisWeek, type LearnProgress } from '@/lib/learn-progress';
 import { TRACKS, lessonHref, trackHref, type Track } from '@/lib/lessons';
@@ -27,9 +28,64 @@ export function useLearnProgress(): LearnProgress | null {
   return progress;
 }
 
-const lessonsWord = (n: number) => `${n} ${n === 1 ? 'lesson' : 'lessons'}`;
+export const lessonsWord = (n: number) => `${n} ${n === 1 ? 'lesson' : 'lessons'}`;
 
-/** Learn's Tracks card: each written track with how many of its lessons are done on this device. */
+/**
+ * Learn's Today card (learn-home.html): the next lesson not done on this device, where it sits in its
+ * track as the kit's journey, and the screen's one button. Before this device is read it offers lesson
+ * 1 of the first track, as on a first visit.
+ */
+export function TodayCard() {
+  const progress = useLearnProgress();
+  const today = progress ? nextLesson(progress) : { track: TRACKS[0]!, n: 1 };
+  if (!today) {
+    return (
+      <section aria-label="Today's lesson" className="terminal-panel rounded-panel">
+        <div className="p-[16px]">
+          {/* A label, not running copy: outside a paragraph it keeps the drawn 12px on a phone. */}
+          <div className={kitLabelClass}>Today</div>
+          <h2 className="mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">Every lesson so far is done.</h2>
+          <p className="mt-[2px] text-sub font-medium text-ink-2">New lessons join as they are written.</p>
+        </div>
+        <div className="px-[16px] pb-[16px]">
+          <Action wide href="/education/progress">
+            See your progress
+          </Action>
+        </div>
+      </section>
+    );
+  }
+  const lesson = today.track.lessons[today.n - 1]!;
+  const lessons = today.track.lessons.map((each, index) => ({ name: each.title, done: Boolean(progress?.done[lessonKey(today.track.id, index + 1)]) }));
+  return (
+    <section aria-label="Today's lesson" className="terminal-panel rounded-panel">
+      <div className="p-[16px]">
+        <div className={kitLabelClass}>Today · {lesson.minutes} minutes</div>
+        <h2 className="mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{lesson.title}</h2>
+        <p className="mt-[2px] text-sub font-medium text-ink-2">
+          {today.track.title} · lesson {today.n} of {today.track.lessons.length}
+        </p>
+      </div>
+      <div className="px-[16px]">
+        <LessonJourney track={today.track.title} lessons={lessons} current={today.n - 1} />
+      </div>
+      <div className="px-[16px] pb-[16px] pt-[8px]">
+        <Action wide href={lessonHref(today.track.id, today.n)}>
+          Start today&apos;s lesson
+        </Action>
+      </div>
+    </section>
+  );
+}
+
+/** Each written track's tile on Learn (learn-home.html): its icon, and the Explore group it takes its colour from. */
+const TRACK_TILE: Record<string, { icon: LucideIcon; group: TileGroup }> = {
+  'lyra-itself': { icon: Compass, group: 'learn' },
+  'how-markets-fit-together': { icon: Network, group: 'desk' },
+};
+const ANY_TRACK: { icon: LucideIcon; group: TileGroup } = { icon: GraduationCap, group: 'learn' };
+
+/** Learn's Tracks card: each written track with its tile, how many of its lessons are done on this device and the bar, and Done when all are. */
 export function TracksCard() {
   const progress = useLearnProgress();
   return (
@@ -37,13 +93,16 @@ export function TracksCard() {
       {TRACKS.map((track) => {
         const done = progress ? doneInTrack(progress, track) : 0;
         const all = track.lessons.length;
+        const tile = TRACK_TILE[track.id] ?? ANY_TRACK;
         return (
           <PlainRow
             key={track.id}
             name={track.title}
             second={`${done} of ${lessonsWord(all)}`}
-            value={done === all ? 'Done' : undefined}
-            tone="up"
+            progress={all ? done / all : 0}
+            icon={tile.icon}
+            group={tile.group}
+            tag={all > 0 && done === all ? { label: 'Done', kind: 'good' } : undefined}
             href={trackHref(track.id)}
             chevron
           />
@@ -134,7 +193,8 @@ export function ProgressScreen() {
         </Action>
       ) : null}
       <ListCard label="Level">
-        <PlainRow name="Level" value={level ?? ''} second="From your setup answers" />
+        {/* The level choice (learn-progress.html's Level row): the three levels and each one's topics, on their own page. */}
+        <PlainRow name="Level" value={level ?? ''} second="From your setup answers" href="/education/path" chevron />
       </ListCard>
       <p className="text-xs text-ink-3">Your progress is kept on this device only.</p>
       {learned > 0 ? (

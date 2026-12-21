@@ -22,7 +22,7 @@ describe('What Lyra scans, on an account (row 438)', () => {
     const data = account();
     const { container } = render(<SettingsPanel data={data} />);
     expect(screen.getByRole('heading', { level: 2, name: 'Scan list' })).toBeTruthy();
-    expect(container.querySelector('[aria-label="Scan list"]')?.textContent).toContain(`${data.tickers.length}names`);
+    expect(container.querySelector('[aria-label="Scan list"]')?.textContent).toContain(`What Lyra scans${data.tickers.length}names`);
     expect(container.querySelector('[data-scan-summary]')).toBeNull();
     // Rows, not a table (account-scan-list.html): the first few, then one button for the rest.
     expect(container.querySelectorAll('li[data-name]')).toHaveLength(5);
@@ -36,7 +36,7 @@ describe('What Lyra scans, on an account (row 438)', () => {
   it('counts the paused names', () => {
     const tickers = demoDashboardData.tickers.map((ticker, i) => (i < 2 ? { ...ticker, isActive: false } : ticker));
     const { container } = render(<SettingsPanel data={account(tickers)} />);
-    expect(container.querySelector('[aria-label="Scan list"]')?.textContent).toContain(`${tickers.length - 2}names`);
+    expect(container.querySelector('[aria-label="Scan list"]')?.textContent).toContain(`What Lyra scans${tickers.length - 2}names`);
     expect(container.querySelector('[data-scan-summary]')?.textContent).toBe('2 paused');
     fireEvent.click(screen.getByRole('button', { name: `All ${tickers.length}` }));
     fireEvent.click(screen.getByRole('button', { name: `Show all ${tickers.length}` }));
@@ -57,7 +57,7 @@ describe('a list that could not be read', () => {
 
   it('keeps 0 for a read that really returned no names', () => {
     const { container } = render(<SettingsPanel data={account([])} />);
-    expect(container.querySelector('[aria-label="Scan list"]')?.textContent).toContain('0names');
+    expect(container.querySelector('[aria-label="Scan list"]')?.textContent).toContain('What Lyra scans0names');
     expect(screen.queryByText('Lyra could not load the scan list just now.')).toBeNull();
     expect(screen.getByLabelText('Find a name')).toBeTruthy();
   });
