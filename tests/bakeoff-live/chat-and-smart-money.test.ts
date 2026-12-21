@@ -28,12 +28,12 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { complete, type AiProvider } from '@/lib/ai/gateway';
+import { CircuitOpenError, complete, type AiProvider } from '@/lib/ai/gateway';
 import type { TokenUsage } from '@/lib/ai/cost';
 import { loadEvalSets } from '@/lib/ai/eval/load-sets';
 import { scoreAnswer } from '@/lib/ai/eval/features';
 import type { EvalCase } from '@/lib/ai/eval/features';
-import { bakeoffListPriceUsd, BAKEOFF_PRICE_AS_OF } from '@/lib/ai/eval/list-price';
+import { bakeoffListPriceUsd, BAKEOFF_PRICE_AS_OF, neuronBudget } from '@/lib/ai/eval/list-price';
 import type { PromptSpec } from '@/lib/ai/model';
 import { asEvalCase, caseOfTheWeek, loadQuestionSets } from '@/lib/ai/eval/questions';
 import { askCircle, CIRCLE_CASES } from '@/lib/ai/eval/circle';
@@ -80,12 +80,22 @@ const FULL = !SCHEDULED && process.env.BAKEOFF_SCOPE === 'full';
 const CORE = !SCHEDULED && process.env.BAKEOFF_SCOPE === 'core';
 /**
  * `scope: ask` asks only the Ask cases (lyra-evals/ask/cases.json), with the room to think the app gives a
- * reasoning model. The same cases can be asked without a key here: lyra-evals/ask.mjs builds the requests.
+ * reasoning model, or only the groups named in BAKEOFF_ASK_GROUPS. lyra-evals/ask.mjs turns the results
+ * of several runs into one scorecard.
  */
 const ASK = !SCHEDULED && process.env.BAKEOFF_SCOPE === 'ask';
-const ASK_CASES = loadAskCases();
-/** Cloudflare's limit is a daily allowance, not Groq's tokens a minute, so an Ask run need not wait between its calls. */
-const ASK_CLOUDFLARE_PAUSE_MS = 500;
+const ASK_CASES = loadAskCases(ASK ? process.env.BAKEOFF_ASK_GROUPS : '');
+/**
+ * The least time between two Ask calls to one model. Groq allows 8,000 tokens a minute for each model and
+ * one of these can ask for 4,500; Cloudflare's limit is a daily allowance.
+ */
+const ASK_GAP_MS: Partial<Record<Provider, number>> = { groq: 35_000, cloudflare: 500 };
+/** Readers share Cloudflare's 10,000 free neurons a day, so an Ask run stops before it passes this many. */
+const ASK_NEURON_CAP = 6_000;
+const neurons = neuronBudget(ASK_NEURON_CAP);
+const NEURON_CAP = 'neuron_cap';
+/** In an Ask run `calibrate` puts the saved good and flat answers to both judges instead. */
+const ASK_JUDGE_CHECK = ASK && process.env.BAKEOFF_CALIBRATE === '1';
 const CALIBRATE = !ASK && process.env.BAKEOFF_CALIBRATE === '1' || (SCHEDULED && new Date().getUTCDate() <= 7);
 /** No call past this in one run, whatever the case lists grow to. */
 const capFor = (full: boolean) => (full ? 360 : 200);
@@ -261,12 +271,17 @@ async function ask(provider: Provider, apiKey: string, model: string | undefined
   // The cap guards the free providers' allowances; the model on this runner has none to spend.
   if (provider === 'local') return askLocal(system, prompt, maxTokens, temperature ?? 0.2);
   if (requestsSpent >= REQUEST_CAP) return { error: 'request_cap', seconds: 0, usage: null, listPriceEstimateUsd: null };
+  const target = `${provider}:${model}`;
+  const size = [target, system.length + prompt.length, maxTokens] as const;
+  if (ASK && !neurons.fits(...size)) return { error: NEURON_CAP, seconds: 0, usage: null, listPriceEstimateUsd: null };
   requestsSpent += 1;
   const started = Date.now();
   try {
     const result = await complete({ provider, apiKey, model, system, prompt, maxTokens, ...(temperature === null ? {} : { temperature }), retryOn429: false, maxAttempts: 1, timeoutMs: 60_000 });
-    return { text: result.text, seconds: (Date.now() - started) / 1000, usage: result.usage, listPriceEstimateUsd: model ? bakeoffListPriceUsd(`${provider}:${model}`, result.usage) : null };
+    neurons.spend(...size, result.usage);
+    return { text: result.text, seconds: (Date.now() - started) / 1000, usage: result.usage, listPriceEstimateUsd: model ? bakeoffListPriceUsd(target, result.usage) : null };
   } catch (error) {
+    if (!(error instanceof CircuitOpenError)) neurons.spend(...size, null);
     // The provider's body is never read; its status line is enough. Nothing else is logged.
     return { error: error instanceof Error ? error.message.slice(0, 80) : 'error', seconds: (Date.now() - started) / 1000, usage: null, listPriceEstimateUsd: null };
   }
@@ -410,7 +425,24 @@ async function runCircle(provider: Provider, apiKey: string, model: string | und
   return rows;
 }
 
-const askPause = (provider: Provider) => (provider === 'cloudflare' ? sleep(ASK_CLOUDFLARE_PAUSE_MS) : pauseAfter(provider));
+const lastAsked = new Map<string, number>();
+/** Groq saying "too many a minute", or the gateway resting a provider after five failures in a row. */
+const WAIT_AND_ASK_AGAIN = /^groq 429\b|\bcircuit open\b/;
+/** One Ask call, in turn for its model, and once more after a minute when it was only told to wait: this measures answers, not the plan. */
+async function askInTurn(provider: Provider, apiKey: string, model: string | undefined, ...rest: [system: string, prompt: string, maxTokens: number, temperature: number | null]): Promise<AskResult> {
+  const target = `${provider}:${model}`;
+  const once = async () => {
+    await sleep(Math.max(0, (lastAsked.get(target) ?? -Infinity) + (ASK_GAP_MS[provider] ?? 0) - Date.now()));
+    lastAsked.set(target, Date.now());
+    return ask(provider, apiKey, model, ...rest);
+  };
+  const out = await once();
+  if (!('error' in out) || !WAIT_AND_ASK_AGAIN.test(out.error)) return out;
+  await sleep(61_000);
+  return once();
+}
+/** Questions not put to a model because the run had reached its neurons: not a failure of the model's. */
+const unasked: Record<string, string[]> = {};
 
 /** The Ask cases, asked with the body the free pool would send: its headroom, and no temperature unless the prompt sets one. */
 async function runAsk(provider: Provider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
@@ -419,8 +451,9 @@ async function runAsk(provider: Provider, apiKey: string, model: string | undefi
   const rows: Row[] = [];
   for (const c of ASK_CASES) {
     const rendered = CHAT_ANSWER.render(askInput(c));
-    const out = await ask(provider, apiKey, model, rendered.system, rendered.prompt, maxTokens, CHAT_ANSWER.temperature ?? null);
-    if ('error' in out) rows.push({ task: 'ask', case: c.id, target, passed: false, status: 'error', flags: [], ...measures(out), error: out.error });
+    const out = await askInTurn(provider, apiKey, model, rendered.system, rendered.prompt, maxTokens, CHAT_ANSWER.temperature ?? null);
+    if ('error' in out && out.error === NEURON_CAP) (unasked[target] ??= []).push(c.id);
+    else if ('error' in out) rows.push({ task: 'ask', case: c.id, target, passed: false, status: 'error', flags: [], ...measures(out), error: out.error });
     else {
       const score = scoreAsk(c, out.text);
       const row: Row = { task: 'ask', case: c.id, target, passed: score.passed, status: score.passed ? 'ok' : 'failed', flags: score.reasons, ...measures(out), shown: Boolean(score.shown), schemaFailed: false, zest: null };
@@ -428,15 +461,13 @@ async function runAsk(provider: Provider, apiKey: string, model: string | undefi
       if (score.shown && isJudged(c) && judge && keyFor(judge)) Object.assign(row, { judgeTarget: judge, judge: await askTheJudge(judge, c, score.shown) });
       rows.push(row);
     }
-    await askPause(provider);
   }
   return rows;
 }
 
 async function askTheJudge(judge: string, c: (typeof ASK_CASES)[number], shown: string): Promise<AskVerdict | null> {
   const rendered = renderAskJudge(askJudgeInput(c, shown));
-  const out = await ask(providerOf(judge), keyFor(judge)!, modelOf(judge), rendered.system, rendered.prompt, ASK_JUDGE_MAX_TOKENS + REASONING_HEADROOM_TOKENS, 0);
-  await sleep(ASK_CLOUDFLARE_PAUSE_MS);
+  const out = await askInTurn(providerOf(judge), keyFor(judge)!, modelOf(judge), rendered.system, rendered.prompt, ASK_JUDGE_MAX_TOKENS + REASONING_HEADROOM_TOKENS, 0);
   return 'text' in out ? parseAskVerdict(out.text) : null;
 }
 
@@ -701,7 +732,7 @@ describe.skipIf(!LIVE)('live bake-off (BAKEOFF_LIVE=1, free provider keys only)'
     }
     const judges = MODEL_POOL.judges.filter((judge) => keyFor(judge));
     await judgeAll(rows, judges);
-    const askJudges = ASK ? await judgeSavedAnswers() : [];
+    const askJudges = ASK_JUDGE_CHECK ? await judgeSavedAnswers() : [];
     const calibration = CALIBRATE && judges[0] ? await calibrate(judges[0], judges[1] ?? null) : null;
     const lines = scorecard(scoredRows(rows));
     const tasks = [...new Set(lines.map((line) => line.task))];
@@ -712,7 +743,7 @@ describe.skipIf(!LIVE)('live bake-off (BAKEOFF_LIVE=1, free provider keys only)'
       // A proposal for the founder only: nothing reads this to change the pool.
       ranking: Object.fromEntries(tasks.map((task) => [task, rankTargets(lines, task)])),
       poolOrderProposal: proposePoolOrder(lines),
-      ...(ASK ? { askJudgeVersion: ASK_JUDGE_VERSION, ask: askLines(askRows(rows)), askJudges } : {}),
+      ...(ASK ? { askJudgeVersion: ASK_JUDGE_VERSION, ask: askLines(askRows(rows)), askJudges, neurons: neurons.spent(), neuronCap: ASK_NEURON_CAP, unasked } : {}),
       calibration, skipped, cases: rows,
     };
     writeFileSync(RESULTS, JSON.stringify(summary, null, 1));

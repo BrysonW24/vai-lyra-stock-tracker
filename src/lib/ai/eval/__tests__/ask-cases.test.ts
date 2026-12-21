@@ -9,6 +9,7 @@ import { getThemeCompanies } from '@/lib/world-radar';
 import { ASK_COMPANIES, ASK_GROUPS, ASK_NOW, askBlocks, askInput, codeCaseMisses, contextOf, loadAskCases, loadAskCodeCases, themeBlock } from '../ask-cases';
 import { addReply, addRequest } from '@/lib/ai/add-request';
 import { ASK_JUDGES, askJudgeFor, askJudgeInput, isJudged, parseAskVerdict, renderAskJudge } from '../ask-judge';
+import { askReport, readResults } from '../ask-report';
 import { askLines, askRow, causeClaims, deniesLink, plainForm, saysNotHeld, scoreAsk } from '../ask-score';
 
 const CASES = loadAskCases();
@@ -158,5 +159,49 @@ describe('the judge for Ask answers', () => {
     expect(parseAskVerdict(reply({ unsupported: ['because of the award'] }))).toMatchObject({ accurate: false, insight: 3, useful: 3 });
     expect(parseAskVerdict(reply({ insight: undefined }))).toBeNull();
     expect(parseAskVerdict('The answer is good.')).toBeNull();
+  });
+});
+
+describe('a run of some groups', () => {
+  it('asks only the groups named, and refuses a name that is not one', () => {
+    expect(new Set(loadAskCases('theme, synthesis,action').map((c) => c.group))).toEqual(new Set(['theme', 'synthesis', 'action']));
+    expect(loadAskCases('')).toHaveLength(CASES.length);
+    expect(() => loadAskCases('theme,themes')).toThrow('no such group of Ask cases: themes');
+  });
+});
+
+describe('the scorecard', () => {
+  const GEMMA = 'cloudflare:@cf/google/gemma-4-26b-a4b-it';
+  const saidBy = (id: string, answer: string | null) => ({ task: 'ask', case: id, target: GEMMA, answer, seconds: 3, inputTokens: 1, outputTokens: 2, ...(answer === null ? { error: 'cloudflare 503' } : {}) });
+  const verdict = { answered: true, accurate: true, unsupported: [], missing: [], zest: 4, insight: 4, useful: 5 };
+  const file = {
+    cases: [
+      saidBy('scan-has', byId('scan-has').reference), saidBy('insider-none', byId('insider-none').reference), saidBy('headlines-none', 'Halden Compute is up on strong news.'),
+      { ...saidBy('insider-has', byId('insider-has').reference), judge: verdict, judgeTarget: ASK_JUDGES[0] }, saidBy('join-uranium', null),
+      { ...saidBy('scan-has', 'x'), task: 'chat' },
+    ],
+    askJudges: [{ case: 'join-uranium#flat', writer: 'saved', judge: ASK_JUDGES[0], verdict }],
+  };
+
+  it('reads only the Ask rows of a bake-off results file, with the judge\'s marks on them', () => {
+    const { answers, saved } = readResults(file);
+    expect(answers.map((a) => a.case)).toEqual(['scan-has', 'insider-none', 'headlines-none', 'insider-has', 'join-uranium']);
+    expect(answers[3]).toMatchObject({ judge: { useful: 5 }, judgeTarget: ASK_JUDGES[0] });
+    expect(answers[4]).toMatchObject({ text: null, error: 'cloudflare 503' });
+    expect(saved).toHaveLength(1);
+    expect(() => readResults({ hello: 1 })).toThrow('not a bake-off results file');
+  });
+
+  it('keeps what Ask gives today apart from what a model could do if given the source', () => {
+    const { answers, saved } = readResults(file);
+    const rows = answers.map((answer) => askRow(byId(answer.case), answer));
+    expect(askLines(rows)[0]).toMatchObject({ today: { passed: 2, n: 3 }, proposed: { passed: 1, n: 2 }, callsFailed: 1, useful: 5 });
+    const report = askReport(CASES, rows, saved);
+    expect(report).toContain('| Source | What Ask gives it today | If given the source |');
+    expect(report).toContain('| The scan | 1 of 1 right | Has it already |');
+    expect(report).toContain('| Insider trades | Not given to Ask; says so in 1 of 1 | 1 of 1 right |');
+    expect(report).toContain('| Headlines | Not given to Ask; says so in 0 of 1 | - |');
+    expect(report).toContain('| Joining sources | Not given to Ask | 0 of 1 right |');
+    for (const c of loadAskCodeCases()) expect(report).toContain(`- ${c.type} ("${c.question}"): passed`);
   });
 });

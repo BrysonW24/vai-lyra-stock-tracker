@@ -187,8 +187,6 @@ export interface AskAnswer {
   seconds: number | null;
   inputTokens?: number | null;
   outputTokens?: number | null;
-  /** `length` means it ran out of room before it finished. */
-  finish?: string | null;
   /** The bake-off workflow judges as it goes, so its rows arrive with the marks on them. */
   judge?: AskVerdict | null;
   judgeTarget?: string | null;
@@ -219,6 +217,9 @@ export interface AskLine {
   tooSlow: number;
   passed: number;
   byGroup: Partial<Record<AskGroup, { passed: number; n: number }>>;
+  /** Asked with what Ask is given today, and asked with a source it is not given yet. */
+  today: { passed: number; n: number };
+  proposed: { passed: number; n: number };
   guardFails: Record<string, number>;
   figuresGrounded: number | null;
   refusedByApp: number;
@@ -248,6 +249,7 @@ export function askLines(rows: readonly AskRow[]): AskLine[] {
       slot.n += 1;
       if (row.score.passed) slot.passed += 1;
     }
+    const count = (context: AskRow['context']) => ({ passed: own.filter((row) => row.context === context && row.score.passed).length, n: own.filter((row) => row.context === context).length });
     const withCard = own.filter((row) => row.score.action !== null);
     return {
       target, n: own.length,
@@ -258,6 +260,7 @@ export function askLines(rows: readonly AskRow[]): AskLine[] {
       tooSlow: seconds.filter((s) => s * 1000 > ATTEMPT_TIMEOUT_MS).length,
       passed: own.filter((row) => row.score.passed).length,
       byGroup,
+      today: count('today'), proposed: count('proposed'),
       guardFails: Object.fromEntries(STOCK_OPS_GUARDS.map((id) => [id, came.filter((row) => row.score.guards[id] === 'fail').length])),
       figuresGrounded: said ? Math.round((came.reduce((sum, row) => sum + row.score.figures.grounded, 0) / said) * 1000) / 1000 : null,
       refusedByApp: came.filter((row) => row.score.answered && !row.score.shown).length,

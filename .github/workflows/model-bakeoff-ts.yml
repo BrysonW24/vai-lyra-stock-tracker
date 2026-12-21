@@ -25,10 +25,10 @@ name: Model bake-off (app AI prompts)
 # of the first scorecard, sized for a model answering on the runner's own processor.
 #
 # `scope: ask` asks only the Ask Lyra cases (lyra-evals/ask/cases.json: themes, each data source,
-# joining sources, actions, guards) and has a Cloudflare model judge insight and usefulness. For the
-# four Cloudflare candidates it needs the two Cloudflare secrets; without them those models are skipped,
-# and lyra-evals/ask.mjs builds the same requests to be run on the account by hand. The four
-# together use more than the account's 10,000 free neurons a day, which readers share: run one or two.
+# joining sources, actions, guards) and has a Groq model judge insight and usefulness. `ask_groups` keeps
+# it to some of the six groups, so a dear model can be split over days. Readers share Cloudflare's 10,000
+# free neurons a day (reset 00:00 UTC), so a run stops before it passes 6,000: start one Cloudflare run a
+# day. lyra-evals/ask.mjs turns the results of several runs into one scorecard.
 #
 # Requests: a hard cap of 200 a run (360 for a manual `scope: full`, 400 for `scope: ask`), enforced in the harness. A
 # weekly run asks each Groq model 23 cases and the judge reads each shown answer: 127 requests (the
@@ -48,8 +48,12 @@ on:
         type: choice
         options: [smoke, full, core, ask]
         default: smoke
+      ask_groups:
+        description: For scope ask only, the groups to ask, comma separated (theme, source, source-empty, synthesis, action, guard). Empty asks all.
+        type: string
+        default: ""
       calibrate:
-        description: Also ask the judge the 23 hand-labelled calibration answers.
+        description: Also ask the judge the 23 hand-labelled calibration answers. For scope ask, the 8 saved good and flat answers instead.
         type: boolean
         default: false
       local_model:
@@ -100,6 +104,7 @@ jobs:
           BAKEOFF_SCHEDULED: ${{ github.event_name == 'schedule' && '1' || '0' }}
           BAKEOFF_TS_TARGETS: ${{ inputs.targets }}
           BAKEOFF_SCOPE: ${{ inputs.scope }}
+          BAKEOFF_ASK_GROUPS: ${{ inputs.ask_groups }}
           BAKEOFF_CALIBRATE: ${{ inputs.calibrate && '1' || '0' }}
           BAKEOFF_LOCAL_MODEL: ${{ inputs.local_model != 'none' && inputs.local_model || '' }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}

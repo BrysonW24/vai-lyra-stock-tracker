@@ -11,8 +11,8 @@ import { askInput, type AskCase } from './ask-cases';
 export const ASK_JUDGE_VERSION = 'ask-judge-v1';
 export const ASK_JUDGE_MAX_TOKENS = 500;
 
-/** Both run on Cloudflare, so either route can ask them. The first grades every answer but its own model's. */
-export const ASK_JUDGES = ['cloudflare:@cf/openai/gpt-oss-120b', 'cloudflare:@cf/qwen/qwen3.8-27b'] as const;
+/** Both run on Groq, so judging spends none of the Cloudflare allowance readers share. The first grades every answer but its own model's. */
+export const ASK_JUDGES = ['groq:openai/gpt-oss-120b', 'groq:qwen/qwen3.8-27b'] as const;
 
 /**
  * The groups worth a judge's time. Whether an answer admits a gap, shows the right card or refuses is

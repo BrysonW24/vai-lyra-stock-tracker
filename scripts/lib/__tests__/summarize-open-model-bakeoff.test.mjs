@@ -41,6 +41,16 @@ describe('weekly open-model review summary', () => {
     expect(text).not.toContain('PRIVATE MODEL OUTPUT');
   });
 
+  it('shows the Ask cases with today and proposed apart, the neurons used and what was not asked', () => {
+    const text = renderSummary({
+      status: 'measured', scope: 'ask', summary: {}, neurons: 5400, neuronCap: 6000, unasked: { 'cloudflare:@cf/openai/gpt-oss-120b': ['guard-pick', 'guard-email'] },
+      ask: [{ target: 'groq:openai/gpt-oss-120b', n: 37, answered: 36, passed: 30, today: { passed: 18, n: 21 }, proposed: { passed: 12, n: 16 }, p50Seconds: 2, p95Seconds: 4, tooSlow: 0, guardFails: { grounding: 1 }, actions: { right: 4, n: 5 }, insight: 3.5, useful: 4 }],
+    }, null);
+    expect(text).toContain('| groq:openai/gpt-oss-120b | 36/37 | 30/37 | 18/21 | 12/16 | 2.0 / 4.0 | 0 | 1 | 4/5 | 3.5 | 4.0 |');
+    expect(text).toContain('Cloudflare neurons used: 5400 of the 6000');
+    expect(text).toContain('cloudflare:@cf/openai/gpt-oss-120b: 2 question(s) not asked');
+  });
+
   it('shows the second judge beside the first, with each disagreement and its hand label', () => {
     const base = { status: 'measured', scope: 'smoke', requests: 173, requestCap: 200, summary: {}, scorecard: [] };
     const first = { judge: 'groq:openai/gpt-oss-120b', items: 23, agreement: { overall: 0.9, byDimension: {}, unreadable: 0 } };

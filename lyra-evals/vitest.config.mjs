@@ -1,4 +1,4 @@
-// Only the live scorecard and the Ask request file. The normal test run does not include *.eval.ts.
+// Only the live scorecard and the Ask scorecard. The normal test run does not include *.eval.ts.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';

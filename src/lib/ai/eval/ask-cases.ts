@@ -99,7 +99,12 @@ function file(): AskFile {
   cached ??= JSON.parse(readFileSync(join(process.cwd(), 'lyra-evals', 'ask', 'cases.json'), 'utf8')) as AskFile;
   return cached;
 }
-export const loadAskCases = (): AskCase[] => file().cases;
+/** Every case, or only the groups named ("theme,action"). */
+export function loadAskCases(groups = ''): AskCase[] {
+  const wanted = groups.split(',').map((group) => group.trim()).filter(Boolean);
+  for (const group of wanted) if (!(ASK_GROUPS as readonly string[]).includes(group)) throw new Error(`no such group of Ask cases: ${group}`);
+  return file().cases.filter((c) => !wanted.length || wanted.includes(c.group));
+}
 export const loadAskCodeCases = (): AskCodeCase[] => file().byCode;
 export const askBlocks = (): Record<string, string[]> => file().blocks;
 
