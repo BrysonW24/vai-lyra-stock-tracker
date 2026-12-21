@@ -32,7 +32,7 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
 import { SKELETON } from '@/components/phone/Figure';
-import { bookTotals, isPriced } from '@/lib/portfolio-totals';
+import { bookTotals, currencyLeavesOut, isPriced } from '@/lib/portfolio-totals';
 import { soloCurrency } from '@/lib/solo-currency';
 import {
   loadOnboardingSummary,
@@ -126,6 +126,7 @@ export function SoloCommandLayout({
   // One currency, priced holdings only; whatever that leaves out is said beside the total.
   // No saved currency means none: the notice says so and the cash is left out (never counted as US dollars).
   const baseCurrency = bookRead ? soloCurrency(summary) : (capital?.baseCurrency ?? null);
+  const noCurrency = !baseCurrency && currencyLeavesOut(holdings, capital?.cashAvailable);
   const book = bookTotals(holdings, baseCurrency, cashAvailable, sourceData.fx ?? null);
   const inBase = book.currency === baseCurrency;
   const equity = book.value + cashAvailable;
@@ -163,7 +164,7 @@ export function SoloCommandLayout({
     [
       'needs-you',
       <div key="solo-needs" className="space-y-3">
-        {bookRead && !baseCurrency && <CurrencyNotSet holdings={holdings} />}
+        {bookRead && noCurrency && <CurrencyNotSet holdings={holdings} />}
         <SimpleNeedsYou
           mode="solo"
           reading={needsReading}
@@ -185,7 +186,7 @@ export function SoloCommandLayout({
           <span data-skeleton className={`mt-2 block h-7 w-40 ${SKELETON}`} />
           <span className="sr-only">Reading your book</span>
         </section>
-      ) : <div key="solo-goal" className="space-y-3">{!baseCurrency && <CurrencyNotSet holdings={holdings} />}<SimpleGoal
+      ) : <div key="solo-goal" className="space-y-3">{noCurrency && <CurrencyNotSet holdings={holdings} />}<SimpleGoal
         goal={goal}
         actions={portfolioActions}
         currency={book.currency}

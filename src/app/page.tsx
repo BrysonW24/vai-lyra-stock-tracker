@@ -1,4 +1,4 @@
-import { bookTotals } from '@/lib/portfolio-totals';
+import { bookTotals, currencyLeavesOut } from '@/lib/portfolio-totals';
 import { Suspense } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { DailyBriefCard } from '@/components/DailyBriefCard';
@@ -115,6 +115,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // A reader who saved no currency has none: it is said on the page, never filled in as US dollars, and their cash is left out.
   const baseCurrency = constraints?.baseCurrency ?? null;
   const cashAvailable = typeof constraints?.cashAvailable === 'number' && baseCurrency !== null ? constraints.cashAvailable : 0;
+  const noCurrency = constraints !== null && baseCurrency === null && currencyLeavesOut(data.portfolio, constraints.cashAvailable);
   const book = bookTotals(data.portfolio, baseCurrency, cashAvailable, fx);
   const inBase = book.currency === baseCurrency;
   const equity = book.value + cashAvailable;
@@ -181,7 +182,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       id: 'needs-you',
       node: (
         <>
-          {constraints && baseCurrency === null && <CurrencyNotSet holdings={data.portfolio} />}
+          {noCurrency && <CurrencyNotSet holdings={data.portfolio} />}
           <SimpleNeedsYou
             mode={data.mode}
             unavailable={data.unavailable}
@@ -208,7 +209,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{constraints && baseCurrency === null && <CurrencyNotSet holdings={data.portfolio} />}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={baseCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} /></> },
+    { id: 'goal-cockpit', node: <>{noCurrency && <CurrencyNotSet holdings={data.portfolio} />}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={baseCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
     { id: 'ai-offer', node: <SimpleAsk /> },

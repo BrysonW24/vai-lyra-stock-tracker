@@ -1,0 +1,7 @@
+{
+  "title": "No currency warning on an empty Home",
+  "highlights": [
+    "Home no longer says your cash is left out when you have not entered any cash or holdings. The note shows once you have, until you set a currency."
+  ],
+  "bump": "patch"
+}
