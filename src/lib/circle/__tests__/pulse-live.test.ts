@@ -203,7 +203,10 @@ describe('theme ranks whose US figures are older than the board', () => {
   });
 
   it('with no board to compare, are kept for five days and no longer', async () => {
-    const unread = async () => null;
+    // A board that cannot be read arrives as a failed read, which the inputs turn into no board.
+    const unread = async (): Promise<never> => {
+      throw new Error('board unread');
+    };
     // 8:00am Sydney on Mon 21 Dec: Friday's close is three days old, the Friday before is ten.
     expect((await marketInputs(sources('2026-12-18', unread), MS)).themeRanks).toHaveLength(2);
     expect((await marketInputs(sources('2026-12-11', unread), MS)).themeRanks).toBeNull();
