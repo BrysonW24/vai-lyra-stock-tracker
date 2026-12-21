@@ -1,6 +1,7 @@
 import { localDayIso } from '@/lib/local-day';
 import { AppShell } from '@/components/AppShell';
 import { EconomyReport } from '@/components/economy/EconomyReport';
+import { holdsEconomyFigures } from '@/lib/ai/prompts/economy-facts';
 import { getDashboardData } from '@/lib/data';
 import { getEconomyRead } from '@/lib/economy/live';
 
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export default async function EconomyPage() {
   const [data, read] = await Promise.all([getDashboardData(), getEconomyRead({ charts: true })]);
   return (
-    <AppShell data={data}>
+    <AppShell data={data} pageFigures={holdsEconomyFigures('/economy', read)}>
       <EconomyReport read={read} today={localDayIso(new Date())} />
     </AppShell>
   );

@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addLocalWatchItem } from '@/lib/local-watchlist';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { HowLyraWorks } from '@/components/HowLyraWorks';
-import { outsideScan, SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
+import { outsideScan, scoredNames, SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
+import { demoDashboardData } from '@/lib/demo-data';
 
 vi.mock('@/lib/use-split-history', () => ({ useSplitHistory: () => () => undefined }));
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({ 'BHP.AX': { price: 56.1, currency: 'AUD', changePercent: 1.5, asOf: '2026-12-11T05:00:00Z' } }) }));
@@ -22,9 +23,11 @@ function device() {
 }
 
 describe('Solo names on the one list', () => {
-  it('knows which names are outside the scan from one helper', () => {
-    expect(outsideScan('cost')).toBe(true);
-    expect(outsideScan(' NVDA ')).toBe(false);
+  it('knows which names are outside the scan from one helper, asked of the page\'s own scan', () => {
+    expect(outsideScan('cost', ['NVDA'])).toBe(true);
+    expect(outsideScan(' nvda ', ['NVDA'])).toBe(false);
+    // A name the scan carries only as a sample, or with no price, is not one it scores.
+    expect(scoredNames([{ symbol: 'nvda', close: 141.22 }, { symbol: 'AMD', close: 512.84, sample: true }, { symbol: 'CRM', close: Number.NaN }])).toEqual(['NVDA']);
   });
 
   it('says a name added with no target price is priced but not scored', async () => {
@@ -40,7 +43,7 @@ describe('Solo names on the one list', () => {
   it('says nothing when every name is in the scan', async () => {
     device();
     addLocalWatchItem({ symbol: 'NVDA' });
-    const { container } = render(<WatchTriggers rows={[]} signals={[]} soloMode simple />);
+    const { container } = render(<WatchTriggers rows={[]} signals={demoDashboardData.signals.filter((signal) => signal.symbol === 'NVDA')} soloMode simple />);
     await waitFor(() => expect(container.textContent).toContain('NVDA'));
     expect(container.textContent).not.toContain('not scored');
   });

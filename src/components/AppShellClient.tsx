@@ -99,13 +99,15 @@ export interface AppShellProps {
   shortNav?: boolean;
   /** A visitor with no account on a public page (/updates, /whats-new): no Live chip, alert badge, bell or avatar - a Sign in link instead. */
   signedOut?: boolean;
+  /** This page's own figures are among what Ask answers from (the economy pages), so Ask's source line names them. */
+  pageFigures?: boolean;
 }
 
 /**
  * The interactive shell. Render it through `AppShell` (the server wrapper in ./AppShell), which
  * resolves the view mode; import this directly only where there is no request to read (tests).
  */
-export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true }: AppShellProps) {
+export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true, pageFigures = false }: AppShellProps) {
   const ago = useRelativeTime();
   const pathname = usePathname();
   const isSimple = viewMode === 'simple';
@@ -670,7 +672,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         </div>
       )}
 
-      <DualLauncher floating={!daily} />
+      <DualLauncher floating={!daily} pageFigures={pageFigures} />
       <RatingPrompt />
       <SetupReconfirm />
     </div>

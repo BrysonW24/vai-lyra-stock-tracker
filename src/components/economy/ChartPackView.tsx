@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { GroupLabel } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
-import { IndicatorChart, available, externalClass, amount, labelOf, when } from '@/components/economy/IndicatorCharts';
+import { IndicatorChart, externalClass } from '@/components/economy/IndicatorCharts';
+import { amount, available, labelOf, when } from '@/components/economy/figure-words';
 import {
   CHART_PACK, CHART_PACK_DATA_NOTES, CHART_PACK_EDITION, CHART_PACK_HOME, CHART_PACK_PDF,
   type PackChart, type PackSection,

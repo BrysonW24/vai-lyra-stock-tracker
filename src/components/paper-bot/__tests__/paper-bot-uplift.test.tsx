@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 /**
- * The Practice: Paper Bot mockup: the account figure is marked as practice, the command line is a
- * plain row like Position alerts, and nothing on the page is under the 12px text floor or 44px taps.
+ * The Practice: Paper Bot mockup: the page says its figure is practice money, the empty account is
+ * the drawn empty card, the command line is a plain row like Position alerts, and nothing on the page
+ * is under the 12px text floor or 44px taps.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +13,8 @@ vi.mock('next/link', () => ({
 }));
 vi.mock('@/lib/account', () => ({ loadAi: () => ({ provider: 'fixture' }) }));
 vi.mock('@/lib/use-universe-search', () => ({ useUniverseSearch: () => [] }));
+// The How it works sheet ends with a rotating lesson card, which is not what these tests read.
+vi.mock('@/components/Insight', () => ({ Insight: () => null }));
 
 import { PaperBotView } from '../PaperBotView';
 import type { Account } from '../paper-bot-types';
@@ -41,20 +44,27 @@ const account: Account = {
   dataSource: 'persisted',
 };
 
+/** No open position and no closed trade: the drawing's Empty frame. */
+const empty: Account = { ...account, positions: [], totalInvested: 0, marketValue: 0, unrealisedPnl: 0, unrealisedPnlPct: 0, openPositions: 0, fillCount: 0, equity: 5000, equityCurve: [5000], realisedPnl: 0, closedTrades: 0 };
+
+const asked: string[] = [];
 const serve = (body: Account | null) =>
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
     const url = String(input);
+    asked.push(url);
     if (url === '/api/trading/paper-account') return body ? Response.json(body) : new Promise<Response>(() => {});
     if (url === '/api/trading/notifications') return Response.json({ flags: [], channels: [] });
     return new Response(null, { status: 404 });
   }));
 
 describe('Paper Bot uplift', () => {
-  it('marks the paper account figure as practice', async () => {
+  it('says the account figure is practice money: the page is named Practice account', async () => {
     serve(account);
     render(<PaperBotView />);
-    const figure = await screen.findByText('$5,199');
-    expect(figure.parentElement?.textContent).toContain('Practice');
+    await screen.findByText('$5,199');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Practice account');
+    expect(screen.getByText('Paper account')).toBeTruthy();
+    expect(screen.getByText(/^Fake money, real prices\./)).toBeTruthy();
     // Two closed trades are too few for a rate: the count, and no win rate, averages or expectancy.
     expect(screen.getByText('2 closed · too few to read yet')).toBeTruthy();
     expect(screen.getByText('Lyra shows a win rate, averages and expectancy after 20 closed trades.')).toBeTruthy();
@@ -100,3 +110,60 @@ describe('Paper Bot uplift', () => {
     expect(tiny.map((el) => `${el.tagName} ${el.textContent?.slice(0, 30)}`)).toEqual([]);
   });
 });
+
+describe('Practice account, with no trades yet', () => {
+  it('is the drawn empty card: two lines and the one button, at the kit height', async () => {
+    serve(empty);
+    render(<PaperBotView />);
+    expect(await screen.findByText('$5,000')).toBeTruthy();
+    expect(screen.getByText('Fake money to practise with.')).toBeTruthy();
+    expect(screen.getByText('No paper trades yet.')).toBeTruthy();
+    expect(screen.getByText('Propose one and approve it yourself.')).toBeTruthy();
+    const propose = screen.getAllByRole('button', { name: 'Propose a paper trade' });
+    expect(propose).toHaveLength(1);
+    expect(propose[0].className).toContain('min-h-11');
+    expect(propose[0].className).not.toContain('min-h-[52px]');
+  });
+
+  it('draws no alerts or command line rows, no back arrow, and keeps the command line behind How it works', async () => {
+    serve(empty);
+    render(<PaperBotView />);
+    await screen.findByText('$5,000');
+    expect(screen.queryByText('Position alerts')).toBeNull();
+    expect(screen.queryByText('Command line')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'How it works' }));
+    expect(sheet.getByText('Command line')).toBeTruthy();
+    expect(sheet.getByRole('textbox', { name: 'Command' })).toBeTruthy();
+  });
+
+  it('does not put the command line in How it works once the page draws it', async () => {
+    serve(account);
+    render(<PaperBotView />);
+    await screen.findByText('$5,199');
+    fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+    expect(within(screen.getByRole('dialog', { name: 'How it works' })).queryByText('Command line')).toBeNull();
+  });
+});
+
+describe('Practice account, signed out on a site with accounts', () => {
+  it('reads the account and never asks for position alerts, which need an account', async () => {
+    asked.length = 0;
+    serve(empty);
+    render(<PaperBotView guest />);
+    await screen.findByText('$5,000');
+    expect(asked).toContain('/api/trading/paper-account');
+    expect(asked).not.toContain('/api/trading/notifications');
+  });
+
+  it('asks for them when a reader is signed in', async () => {
+    asked.length = 0;
+    serve(empty);
+    render(<PaperBotView />);
+    await screen.findByText('$5,000');
+    expect(asked).toContain('/api/trading/notifications');
+  });
+});
+
