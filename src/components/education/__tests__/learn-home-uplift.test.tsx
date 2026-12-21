@@ -51,7 +51,8 @@ describe('/education', () => {
     expect(glossary.textContent).toContain(`${GLOSSARY_TERM_COUNT} terms`);
     const topics = within(lookUp).getByRole('link', { name: /All topics/ });
     expect(topics.getAttribute('href')).toBe('/education/topics');
-    expect(topics.textContent).toContain(`${EDUCATION_MODULES.length} topics`);
+    // The count at the end of the row, as drawn: "All topics  21".
+    expect(topics.textContent).toBe(`All topics${EDUCATION_MODULES.length}`);
   });
 
   it('sends an older link that names a topic to that topic\'s page', async () => {
@@ -59,7 +60,7 @@ describe('/education', () => {
     await expect(open({ module: topic.id })).rejects.toThrow(`redirect /education/topics/${topic.id}`);
   });
 
-  it('stays on Learn for a name that is not a topic', async () => {
+  it('stays on Guides for a name that is not a topic', async () => {
     await open({ module: 'not-a-topic' });
     expect(redirect).not.toHaveBeenCalled();
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Guides']);
