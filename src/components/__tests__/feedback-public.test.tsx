@@ -3,18 +3,21 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackWidget } from '@/components/FeedbackWidget';
+import { deviceRaised } from '@/lib/feedback/device';
 import { gitHubIssueBody } from '@/lib/feedback/issue';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }));
 
 type Reply = { status?: number; body: object };
+const issue = { number: 12, url: 'https://github.com/owner/repo/issues/12', at: '2026-12-21T04:00:00Z' };
 let channel: object;
 let reply: () => Promise<Reply>;
 const posts: Array<Record<string, unknown>> = [];
 
 beforeEach(() => {
   channel = { ok: true, publicRepo: 'owner/repo', privateContact: false };
-  reply = async () => ({ body: { ok: true, filed: true, issue: { number: 12, url: 'https://github.com/owner/repo/issues/12' } } });
+  reply = async () => ({ body: { ok: true, filed: true, issue, keep: { ...issue, kind: 'bug', title: 'The radar chart is blank' } } });
+  window.localStorage.clear();
   posts.length = 0;
   vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
     if (init?.method !== 'POST') return { ok: true, status: 200, json: async () => channel };
@@ -115,6 +118,21 @@ describe('after posting', () => {
     press('Post on GitHub');
     expect(await screen.findByText('Posted as issue #12.')).toBeTruthy();
     expect(posts.map((body) => body.message)).toEqual(['The radar chart is blank', 'The radar chart is blank']);
+  });
+
+  it('keeps the issue on this device for Your feedback, unless the account has it', async () => {
+    await review();
+    press('Post on GitHub');
+    await screen.findByText('Posted as issue #12.');
+    expect(deviceRaised()).toEqual([{ ...issue, kind: 'bug', title: 'The radar chart is blank' }]);
+    cleanup();
+    window.localStorage.clear();
+
+    reply = async () => ({ body: { ok: true, filed: true, issue, keep: null } });
+    await review();
+    press('Post on GitHub');
+    await screen.findByText('Posted as issue #12.');
+    expect(deviceRaised()).toEqual([]);
   });
 
   it('at the limit says which limit', async () => {

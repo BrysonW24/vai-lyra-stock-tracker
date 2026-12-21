@@ -1,6 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { coerceFeedbackType, deliverFeedback, feedbackChannel } from '@/lib/feedback';
-import { plainWords } from '@/lib/feedback/issue';
+import { firstWords, plainWords } from '@/lib/feedback/issue';
+import { keepOnAccount, signedInReader } from '@/lib/feedback/mine';
+import type { RaisedIssue } from '@/lib/feedback/raised';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
 
@@ -12,11 +14,20 @@ import { clientIp } from '@/lib/api/ai-guard';
  *
  * GET says where feedback goes on this copy, so the box can show the reader the public issue before
  * anything is sent. POST files that issue only when the request says they saw it (`agreedPublic`).
+ *
+ * A guest may file: Solo has no sign-in at all, so asking for an account would lose every report from it.
+ * What nobody can do is fill a public page. Everyone on both sites shares one daily ceiling, and guests may
+ * use only part of it, so changing address buys a guest nothing and never stops a signed-in reader.
  */
 
 export const dynamic = 'force-dynamic';
 // Longer than every wait below it put together: GitHub, one look after no answer, then Slack.
 export const maxDuration = 30;
+
+const DAY_MS = 86_400_000;
+const PER_READER_A_DAY = 20;
+const ALL_GUESTS_A_DAY = 40;
+const EVERYONE_A_DAY = 60;
 
 export function GET() {
   return NextResponse.json({ ok: true, ...feedbackChannel() }, { headers: { 'Cache-Control': 'no-store' } });
@@ -32,7 +43,7 @@ export async function POST(request: NextRequest) {
     );
   }
   // And a daily ceiling: at 5 a minute one address could still open 7,200 issues a day.
-  const daily = await rateLimitShared(`ip:${clientIp(request)}`, { scope: 'feedback_day', capacity: 20, windowMs: 86_400_000 });
+  const daily = await rateLimitShared(`ip:${clientIp(request)}`, { scope: 'feedback_day', capacity: PER_READER_A_DAY, windowMs: DAY_MS });
   if (!daily.allowed) {
     return NextResponse.json(
       { ok: false, error: 'Daily feedback limit reached - thank you, please try again tomorrow.' },
@@ -61,10 +72,29 @@ export async function POST(request: NextRequest) {
   const json = request.headers.get('content-type')?.toLowerCase().startsWith('application/json') ?? false;
   const agreedPublic = body.agreedPublic === true && json;
 
+  const publicPost = agreedPublic && feedbackChannel().publicRepo !== null;
+  const reader = publicPost ? await signedInReader() : null;
+  if (publicPost) {
+    const own = reader
+      ? await rateLimitShared(`user:${reader.userId}`, { scope: 'feedback_day', capacity: PER_READER_A_DAY, windowMs: DAY_MS })
+      : await rateLimitShared('guests', { scope: 'feedback_public_day', capacity: ALL_GUESTS_A_DAY, windowMs: DAY_MS });
+    // Only a post that passed its own limit counts here, so a blocked one uses up nobody else's share.
+    const all = own.allowed ? await rateLimitShared('everyone', { scope: 'feedback_public_day', capacity: EVERYONE_A_DAY, windowMs: DAY_MS }) : own;
+    if (!all.allowed) {
+      const error = reader && !own.allowed
+        ? 'Daily feedback limit reached - thank you, please try again tomorrow.'
+        : 'Lyra has posted as many as it can today, so please try again tomorrow.';
+      return NextResponse.json({ ok: false, error }, { status: 429, headers: { 'Retry-After': String(all.retryAfterSec) } });
+    }
+  }
+
   const { filed, issue, unsure } = await deliverFeedback({ type, message, email, agreedPublic });
   if (agreedPublic && !issue) {
     const error = unsure ? "GitHub did not answer, so Lyra can't tell whether it was posted." : 'GitHub did not take it, so nothing was posted.';
     return NextResponse.json({ ok: false, filed, issue: null, unsure, error }, { status: 502 });
   }
-  return NextResponse.json({ ok: true, filed, url: issue?.url ?? null, issue });
+  // For "Your feedback": on the account when signed in, otherwise handed back for this device to keep.
+  const raised: RaisedIssue | null = issue && { ...issue, kind: type, title: firstWords(message) };
+  const onAccount = raised && reader ? await keepOnAccount(reader, raised) : false;
+  return NextResponse.json({ ok: true, filed, url: issue?.url ?? null, issue, keep: onAccount ? null : raised });
 }

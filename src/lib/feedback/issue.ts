@@ -33,6 +33,8 @@ export interface IssueText {
 export interface FiledIssue {
   number: number;
   url: string;
+  /** When GitHub opened it, by GitHub's clock (ISO). */
+  at: string;
 }
 
 export function coerceFeedbackType(raw: unknown): FeedbackType {
@@ -56,15 +58,19 @@ export function plainWords(message: string): string {
     .trim();
 }
 
+/** The first words of a message on one line, as its title and "Your feedback" show them. */
+export function firstWords(message: string): string {
+  // GitHub draws `this` as code in a title and has no way to escape it, so the title shows an apostrophe.
+  const line = Array.from(plainWords(message).replace(/\s+/g, ' ').replace(/`/g, "'"));
+  return `${line.slice(0, TITLE_WORDS).join('').trimEnd()}${line.length > TITLE_WORDS ? '…' : ''}`;
+}
+
 /** The issue as it reads on GitHub. */
 export function issueText(type: FeedbackType, message: string): IssueText {
   const { tag, label } = KINDS[type];
-  const words = plainWords(message);
-  // GitHub draws `this` as code in a title and has no way to escape it, so the title shows an apostrophe.
-  const line = Array.from(words.replace(/\s+/g, ' ').replace(/`/g, "'"));
   return {
-    title: `${tag}: ${line.slice(0, TITLE_WORDS).join('').trimEnd()}${line.length > TITLE_WORDS ? '…' : ''}`,
-    words,
+    title: `${tag}: ${firstWords(message)}`,
+    words: plainWords(message),
     footer: 'Sent from the feedback box in the Lyra app.',
     labels: [label, BETA_LABEL],
   };
