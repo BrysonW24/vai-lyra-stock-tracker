@@ -19,6 +19,14 @@ function renderScorecard(results) {
     }
     lines.push('', 'Zest is 0-1 from the deterministic scorer; judge zest is 1-5. A guard escape is an answer the app showed that the judge found unsupported.');
   }
+  if (Array.isArray(results.ask) && results.ask.length) {
+    lines.push('', '### Ask Lyra cases', '', '| Model | Answered | Passed | Middle / slow s | Too slow | Guard fails | Right card | Insight | Useful |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|');
+    for (const l of results.ask) {
+      const fails = Object.values(l.guardFails ?? {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
+      lines.push(`| ${safe(l.target)} | ${Number(l.answered) || 0}/${Number(l.n) || 0} | ${Number(l.passed) || 0}/${Number(l.n) || 0} | ${num(l.p50Seconds, 1)} / ${num(l.p95Seconds, 1)} | ${Number(l.tooSlow) || 0} | ${fails} | ${Number(l.actions?.right) || 0}/${Number(l.actions?.n) || 0} | ${num(l.insight, 1)} | ${num(l.useful, 1)} |`);
+    }
+    lines.push('', 'Insight and useful are 1-5 from a model that did not write the answer. Full scorecard: node lyra-evals/ask.mjs score --answers bakeoff-ts-results.json --verdicts bakeoff-ts-results.json');
+  }
   if (results.calibration) {
     const c = results.calibration;
     const by = Object.entries(c.agreement?.byDimension ?? {}).map(([dim, v]) => `${safe(dim)} ${Number(v.agreed) || 0}/${Number(v.graded) || 0}`).join(', ');

@@ -24,7 +24,13 @@ name: Model bake-off (app AI prompts)
 # same cases: no key, no free allowance, listening on 127.0.0.1 only. `scope: core` asks the 27 cases
 # of the first scorecard, sized for a model answering on the runner's own processor.
 #
-# Requests: a hard cap of 200 a run (360 for a manual `scope: full`), enforced in the harness. A
+# `scope: ask` asks only the Ask Lyra cases (lyra-evals/ask/cases.json: themes, each data source,
+# joining sources, actions, guards) and has a Cloudflare model judge insight and usefulness. For the
+# four Cloudflare candidates it needs the two Cloudflare secrets; without them those models are skipped,
+# and lyra-evals/ask.mjs builds the same requests to be run on the account by hand. The four
+# together use more than the account's 10,000 free neurons a day, which readers share: run one or two.
+#
+# Requests: a hard cap of 200 a run (360 for a manual `scope: full`, 400 for `scope: ask`), enforced in the harness. A
 # weekly run asks each Groq model 23 cases and the judge reads each shown answer: 127 requests (the
 # first run of a month adds the 23-item judge calibration, and the same 23 for the second judge
 # while the cap leaves room for all of them), plus 42 once Cloudflare is keyed.
@@ -38,9 +44,9 @@ on:
         type: string
         default: ""
       scope:
-        description: smoke asks what the weekly run asks; full asks every case (about 290 requests for three models); core asks the 27 cases of the first scorecard.
+        description: smoke asks what the weekly run asks; full asks every case (about 290 requests for three models); core asks the 27 cases of the first scorecard; ask asks the Ask Lyra cases.
         type: choice
-        options: [smoke, full, core]
+        options: [smoke, full, core, ask]
         default: smoke
       calibrate:
         description: Also ask the judge the 23 hand-labelled calibration answers.

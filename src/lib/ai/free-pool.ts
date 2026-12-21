@@ -69,7 +69,7 @@ const AUTH_COOLDOWN_SEC = 3_600; // a rejected key does not fix itself within th
 const EMPTY_COOLDOWN_SEC = 300; // answered nothing to a question the next model could answer
 
 /** One slow provider may not cost a reader more than this; the next target gets what is left. */
-const ATTEMPT_TIMEOUT_MS = 20_000;
+export const ATTEMPT_TIMEOUT_MS = 20_000;
 /**
  * The whole pool answers within this long or the reader gets the figures instead. It is a wall, not
  * a start-by time: each target is given the smaller of its own timeout and what is left.

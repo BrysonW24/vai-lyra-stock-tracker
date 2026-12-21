@@ -54,6 +54,37 @@ test and the runner.
 
 A new feature also needs its entry in `prompt-pins.json` (the failing test prints the values).
 
+### Ask Lyra: can a model use what Lyra holds?
+
+`ask/cases.json` holds 37 made-up questions in six groups: themes (AI, robotics, quantum, energy), one
+per data source, the same sources when they hold nothing, joining two or three sources, actions, and
+the six guards. Each has a good answer that must pass and bad answers that must fail, checked on every
+push with no model (`src/lib/ai/eval/__tests__/ask-cases.test.ts`).
+
+Some questions are marked **proposed**: they hand the model a source Ask is not given today
+(headlines, filings, fundamentals, insider trades, award amounts, commodity prices, theme notes for a
+company the reader does not hold). They show what a model could do with it, not what readers get now.
+
+A case passes only when code says so: something was answered, all six guards hold, nothing had to be
+cut, the figures are there and are the ones given, a gap is admitted, and the right confirm card shows
+or none does. Time, tokens and the judge's marks for insight and usefulness sit beside that and never
+turn a miss into a pass. A model never grades its own answers, on any provider.
+
+Two ways to run it, one scorer:
+
+1. **With keys:** the "Model bake-off (app AI prompts)" workflow, by hand, `scope: ask`.
+2. **Without:** `node lyra-evals/ask.mjs build` writes every request exactly as the app would send it,
+   plus short scripts to paste into the Cloudflare connector. Save each reply as JSON, then:
+
+```bash
+node lyra-evals/ask.mjs judge --answers answers.json
+node lyra-evals/ask.mjs score --answers answers.json --verdicts verdicts.json
+```
+
+Each reply carries a checksum of the request it answered, so a script that was changed on the way is
+refused, not scored. `build` prints the Cloudflare neurons a run would use. 10,000 a day are free and
+readers share them, so say when a run is planned; going past them is the founder's yes.
+
 ### Rules for choosing a model
 
 Made-up or public market cases only. A model is offered for a job only when every case of that job's

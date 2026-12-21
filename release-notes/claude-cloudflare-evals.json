@@ -1,0 +1,8 @@
+{
+  "title": "Adding a name through Ask reads properly",
+  "highlights": [
+    "When you asked Lyra to add a company to an empty watchlist, its offer was replaced by \"Your watchlist is empty.\" above the confirm card.",
+    "The offer now shows as written, and nothing is added until you confirm."
+  ],
+  "bump": "patch"
+}

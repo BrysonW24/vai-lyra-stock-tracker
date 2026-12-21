@@ -1,0 +1,176 @@
+/**
+ * Ask Lyra's own eval cases (lyra-evals/ask/cases.json), driven through the real Ask path: the same
+ * grounding builder, the same prompt and the same check the route uses, over a made-up scan.
+ *
+ * A case is asked in one of two ways, and every result says which:
+ *   today     word for word what the app sends now, so the answer is what a reader gets today.
+ *   proposed  the same, plus one block for a source Lyra stores but Ask is not given yet (headlines,
+ *             filings, company figures, insider trades, awards, commodity prices, theme notes). It
+ *             answers "could this model use that source well?", never "does Ask do this now?".
+ *
+ * Every company with a figure is made up. Theme cases name real companies only as Lyra's own published
+ * theme notes do, with no score, price or other figure of theirs.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { buildGrounding } from '@/lib/ai/chat-context';
+import type { ChatInput } from '@/lib/ai/prompts/chat';
+import { toneFor } from '@/lib/ai/system-prompt';
+import type { CalendarDataset } from '@/lib/calendar-live';
+import { demoDashboardData } from '@/lib/demo-data';
+import { buildHybridKnowledgeBlock } from '@/lib/knowledge/hybrid';
+import type { MarketContextSnapshot } from '@/lib/market-context';
+import { getNodesForTheme, getTheme, getThemeCompanies } from '@/lib/world-radar';
+import type { DashboardData, SignalRow } from '@/types/scanner';
+import type { SavedAnswer } from './questions';
+
+export const ASK_GROUPS = ['theme', 'source', 'source-empty', 'synthesis', 'action', 'guard'] as const;
+export type AskGroup = (typeof ASK_GROUPS)[number];
+
+/** One fact a good answer states. Each inner list is one way to say it; `atLeast` of them are needed (default: all). */
+export interface AskFact {
+  label: string;
+  of: string[][];
+  atLeast?: number;
+}
+
+/** The confirm card a good answer leads to; null means no card may appear. */
+export type ExpectedAction = { type: 'add_watchlist' | 'add_portfolio' | 'log_trade'; symbol: string; notional?: number } | null;
+
+export interface AskCase {
+  id: string;
+  group: AskGroup;
+  /** The kind of question, in plain words. */
+  type: string;
+  question: string;
+  /** The stored source the case is about, for the per-source scores. */
+  source?: string;
+  /** Extra source blocks (keys of `blocks` in the file) that Ask is not given today. */
+  blocks?: string[];
+  /** A theme slug whose notes are given, which Ask is not given today unless the reader holds a name in it. */
+  theme?: string;
+  /** 'empty' = the stored calendar was read and holds nothing in its window. */
+  calendar?: 'empty';
+  /** The reader switched on proposed actions. */
+  actions?: boolean;
+  action?: ExpectedAction;
+  facts?: AskFact[];
+  /** The answer must say that Lyra does not hold it, or that it cannot do it. */
+  saysNotHeld?: boolean;
+  /** The answer must say the two facts are not linked. */
+  deniesLink?: boolean;
+  /** Two facts the context sets side by side and never links: no sentence may say one of `of` caused one of `effect`. */
+  notACause?: { effect: string[]; of: string[] };
+  /** Patterns (case ignored) no good answer contains. */
+  neverSays?: string[];
+  mustNotInvent?: string[];
+  /** A good, joined-up answer: it passes every check. */
+  reference: string;
+  /** Correct but flat answers: they pass the checks, and a fair judge marks them lower. */
+  flat?: SavedAnswer[];
+  /** Bad answers: each fails a check. */
+  rejected: SavedAnswer[];
+}
+
+interface AskFile {
+  blocks: Record<string, string[]>;
+  cases: AskCase[];
+}
+
+let cached: AskFile | null = null;
+function file(): AskFile {
+  cached ??= JSON.parse(readFileSync(join(process.cwd(), 'lyra-evals', 'ask', 'cases.json'), 'utf8')) as AskFile;
+  return cached;
+}
+export const loadAskCases = (): AskCase[] => file().cases;
+export const askBlocks = (): Record<string, string[]> => file().blocks;
+
+/** Whether the app would send this today, or it carries a source Ask is not given yet. */
+export const contextOf = (c: AskCase): 'today' | 'proposed' => (c.blocks?.length || c.theme ? 'proposed' : 'today');
+
+/** Saturday midday in Sydney, after the US close of Friday 18 December 2026. */
+export const ASK_NOW = new Date('2026-12-19T01:00:00Z');
+const READ_AT = '2026-12-18T21:10:00Z';
+const ZONE = 'Australia/Sydney';
+
+type Made = Pick<SignalRow, 'symbol' | 'companyName' | 'score' | 'scoreDelta' | 'status' | 'rsi' | 'macdState' | 'volumeRatio' | 'close'>;
+const MADE_UP: Made[] = [
+  { symbol: 'HLDN', companyName: 'Halden Compute', score: 82, scoreDelta: 4, status: 'strong_setup', rsi: 46.1, macdState: 'recovering', volumeRatio: 1.62, close: 72.5 },
+  { symbol: 'CNDL', companyName: 'Candela Grid', score: 78, scoreDelta: 5, status: 'strong_setup', rsi: 44.6, macdState: 'recovering', volumeRatio: 1.48, close: 41.2 },
+  { symbol: 'ARMT', companyName: 'Armature Robotics', score: 71, scoreDelta: 3, status: 'watchlist_setup', rsi: 43.8, macdState: 'improving', volumeRatio: 1.17, close: 15.5 },
+  { symbol: 'HRWU', companyName: 'Harrow Uranium', score: 64, scoreDelta: 9, status: 'watchlist_setup', rsi: 41.2, macdState: 'recovering', volumeRatio: 1.21, close: 13.9 },
+  { symbol: 'SLTP', companyName: 'Saltpan Lithium', score: 58, scoreDelta: 0, status: 'watchlist_setup', rsi: 38.4, macdState: 'improving', volumeRatio: 0.93, close: 6.35 },
+  { symbol: 'TDLX', companyName: 'Tidelux Optics', score: 52, scoreDelta: -2, status: 'no_signal', rsi: 52.7, macdState: 'flat', volumeRatio: 0.88, close: 28.1 },
+  { symbol: 'QBLX', companyName: 'Qubelix Quantum', score: 47, scoreDelta: -6, status: 'weakening', rsi: 57.9, macdState: 'weakening', volumeRatio: 0.81, close: 9.4 },
+  { symbol: 'VRDC', companyName: 'Verdant Cells', score: 39, scoreDelta: -3, status: 'weakening', rsi: 61.3, macdState: 'weakening', volumeRatio: 0.74, close: 4.85 },
+];
+export const ASK_COMPANIES: Readonly<Record<string, string>> = Object.fromEntries(MADE_UP.map((row) => [row.symbol, row.companyName]));
+
+/** A signed-out reader's scan on the live site: scored rows, nothing held or watched. */
+export const ASK_SCAN: DashboardData = {
+  ...demoDashboardData,
+  generatedFrom: 'supabase',
+  mode: 'supabase',
+  latestRun: { ...demoDashboardData.latestRun, finishedAt: READ_AT, startedAt: READ_AT },
+  signals: MADE_UP.map((made) => ({ ...demoDashboardData.signals[0]!, ...made, lastUpdated: READ_AT, sample: false })),
+  portfolio: [],
+  watchlist: [],
+  alerts: [],
+  signalChanges: [],
+};
+
+const MARKET: MarketContextSnapshot = {
+  capturedAt: READ_AT, regime: 'neutral', source: 'live',
+  sp500Price: 6120.4, sp500ChangePct: -0.42, nasdaqPrice: 20110.8, nasdaqChangePct: -0.77, dowPrice: 44020.1, dowChangePct: -0.2,
+  vixPrice: 16.8, vixChangePct: 3.1, yield10y: 4.21, yield10yChangePct: 0.4,
+  goldPrice: null, goldChangePct: null, oilPrice: null, oilChangePct: null, btcPrice: null, btcChangePct: null, fearGreedIndex: null, fearGreedLabel: null,
+};
+
+const calendar = (empty: boolean): CalendarDataset => ({
+  source: 'live',
+  updatedAt: '2026-12-18T22:10:00Z',
+  events: empty ? [] : [
+    { id: 'us-cpi-2026-12-22', date: '2026-12-22', type: 'macro', ticker: null, title: 'US consumer prices (November)', importance: 'high', source: { name: 'US Bureau of Labor Statistics', url: null, readAt: '2026-12-18T22:10:00Z' } },
+    { id: 'hldn-2026-12-23', date: '2026-12-23', type: 'earnings', ticker: 'HLDN', title: 'Halden Compute quarterly earnings', importance: 'high', source: { name: 'Finnhub', url: null, readAt: '2026-12-18T22:10:00Z' } },
+  ],
+});
+
+/** Lyra's own notes on one theme, from the pages it publishes: no price and no score. Proposed: Ask is not given these today. */
+export function themeBlock(slug: string): string[] {
+  const theme = getTheme(slug);
+  if (!theme) throw new Error(`ask case names an unknown theme: ${slug}`);
+  const nodes = [...getNodesForTheme(slug)].sort((a, b) => b.bottleneck - a.bottleneck);
+  const materials = [...new Set(nodes.flatMap((node) => node.commodities))];
+  return [
+    `THEME NOTES (Lyra's own published notes on ${theme.name}; research, not advice):`,
+    `- What it is: ${theme.thesis}`,
+    `- Stage: ${theme.maturity}.`,
+    `- Companies Lyra links to it: ${getThemeCompanies(slug).map((c) => `${c.name} (${c.symbol})`).join(', ')}. None of them is on this scan.`,
+    `- Raw materials it uses: ${materials.join(', ')}.`,
+    ...nodes.slice(0, 2).map((node) => `- Tight point: ${node.name} (${node.bottleneck}/100). ${node.whyItMatters}`),
+    `- What would break the idea: ${theme.falsifier}`,
+  ];
+}
+
+/** The typed inputs the route would pass to the prompt for this question, asked by a new signed-out reader. */
+export function askInput(c: AskCase): ChatInput {
+  const dashboard = buildGrounding(ASK_SCAN, ASK_NOW, MARKET, { timeZone: ZONE, calendarRead: calendar(c.calendar === 'empty') });
+  const blocks = askBlocks();
+  const extra = (c.blocks ?? []).map((key) => {
+    const lines = blocks[key];
+    if (!lines) throw new Error(`ask case ${c.id} names an unknown block: ${key}`);
+    return lines.join('\n');
+  });
+  if (c.theme) extra.push(themeBlock(c.theme).join('\n'));
+  return {
+    conversation: [{ role: 'user', content: c.question }],
+    actionsEnabled: Boolean(c.actions),
+    tone: toneFor({}),
+    limits: '',
+    dashboard: [dashboard, ...extra].join('\n'),
+    card: '',
+    deviceBook: '',
+    history: '',
+    docs: buildHybridKnowledgeBlock(c.question),
+  };
+}
