@@ -855,7 +855,7 @@ export function Notice({
         <>
           {' '}
           <span className="mt-1 block text-xs">
-            <Link href={link.href} className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
+            <Link href={link.href} className="inline-block min-w-11 py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
               {link.label}
             </Link>
           </span>

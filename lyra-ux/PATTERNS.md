@@ -186,7 +186,9 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   middle dot, the default. A figure that moved is semibold, as the renders draw .up and .down.
   `OpeningRow icon` puts a tile before the name and `chevron="right"` draws Portfolio's right mark,
   turned down while open; Updates keeps the down mark. Rows given the same `openGroup` open one at a
-  time (the details element's own `name`, so no script runs), as a list of questions does. `TextField compact` is the 44px add-row box
+  time (the details element's own `name`, so no script runs), as a list of questions does. The closed
+  second line is cut at two lines; `secondWraps` shows all of it, only for Lyra's read on Updates,
+  where the line is the read itself. `TextField compact` is the 44px add-row box
   with what is typed in semibold, `hideLabel` keeps the label for screen readers only, `below`
   anchors a suggestion list under the box, and `input` passes the list's keys and ARIA through.
 - The token pass (15 Dec, against all 100 renders): `rounded-panel` and `rounded-cell` are the
