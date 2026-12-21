@@ -7,12 +7,10 @@ import { GitHubMark } from '@/components/GitHubMark';
 import { Action, GroupLabel, HeadlineFigure, ICON, Notice, Tag, TextAction } from '@/components/ScreenKit';
 import { IssueCard } from '@/components/ScreenKitCards';
 import { Segmented, Sheet, TextArea, TextField } from '@/components/ScreenKitForms';
+import { readChannel, type Channel } from '@/lib/feedback/channel';
 import { keepOnDevice } from '@/lib/feedback/device';
 import { firstWords, issueText, plainWords, type FeedbackType, type FiledIssue } from '@/lib/feedback/issue';
 import type { RaisedIssue } from '@/lib/feedback/raised';
-
-/** Where feedback goes on this copy of Lyra, from GET /api/feedback. Null when it could not be read. */
-type Channel = { publicRepo: string | null; privateContact: boolean } | null;
 
 type Answer = {
   ok?: boolean;
@@ -49,16 +47,6 @@ function troubleFrom(answer: Answer, publicly: boolean): Trouble {
   if (publicly && answer.issue === null) return { why: 'refused', headline: 'GitHub did not take it.', lines: ['Nothing was posted.', KEPT] };
   if (answer.ok) return { why: 'failed', headline: 'It was not filed on our board.', lines: [KEPT, 'Please try again.'] };
   return { why: 'failed', headline: 'Something went wrong.', lines: [KEPT, 'Please try again.'] };
-}
-
-async function readChannel(): Promise<Channel> {
-  try {
-    const res = await fetch('/api/feedback', { cache: 'no-store', signal: AbortSignal.timeout(5_000) });
-    const data = (await res.json()) as { publicRepo?: unknown; privateContact?: unknown };
-    return { publicRepo: typeof data.publicRepo === 'string' ? data.publicRepo : null, privateContact: data.privateContact === true };
-  } catch {
-    return null;
-  }
 }
 
 /** Fired when an issue goes up, so "Your feedback" under the sheet can show it. */

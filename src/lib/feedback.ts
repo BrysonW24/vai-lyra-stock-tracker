@@ -53,6 +53,9 @@ export function gitHubSink(): { repo: string; token: string } | null {
   return token && repo && /^[\w.-]+\/[\w.-]+$/.test(repo) ? { repo, token } : null;
 }
 
+/** Whether feedback becomes a GitHub issue here. Until it does, no page says GitHub or shows how feedback works. */
+export const issuesAreOn = (): boolean => gitHubSink() !== null;
+
 /** Where feedback goes on this copy, for the box to tell the reader. Never the token. */
 export function feedbackChannel(): { publicRepo: string | null; privateContact: boolean } {
   const { SLACK_FEEDBACK_WEBHOOK_URL: webhook, SLACK_FEEDBACK_BOT_TOKEN: bot, SLACK_FEEDBACK_CHANNEL: channel } = process.env;

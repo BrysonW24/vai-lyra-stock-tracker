@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { GitHubMark } from '@/components/GitHubMark';
 import { ICON, IconTile, Notice } from '@/components/ScreenKit';
 import { panelClass } from '@/lib/ui';
 import { ChevronDown, Megaphone, Pin, Search, SlidersHorizontal, Sparkles, type LucideIcon } from 'lucide-react';
@@ -37,6 +38,8 @@ const FOOT: FootEntry[] = [
   { label: "What's new", icon: Sparkles, href: '/whats-new' },
   { label: 'Send feedback', icon: Megaphone },
 ];
+/** Only where feedback becomes a GitHub issue: anywhere else there is nothing to list. */
+const YOUR_FEEDBACK: FootEntry = { label: 'Your feedback', icon: GitHubMark, href: '/feedback' };
 
 /** "4 pages", or "2 results" once Send feedback, which is not a page, is among them. */
 function countLine(total: number, allPages: boolean): string {
@@ -75,16 +78,18 @@ type Props = {
   pinned: string[];
   onNavigate: () => void;
   onFeedback: () => void;
+  yourFeedback?: boolean;
 };
 
-export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFeedback }: Props) {
+export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFeedback, yourFeedback = false }: Props) {
+  const foot = yourFeedback ? [...FOOT, YOUR_FEEDBACK] : FOOT;
   const phone = usePhone();
   const [query, setQuery] = useState('');
   // A tap flips a group from how it opened: the group holding the page you are on opens by itself.
   const [flipped, setFlipped] = useState<ExploreBucketId[]>([]);
   const searching = query.trim().length > 0;
   const hits = searching ? items.filter((item) => matchesPage(item, query)) : [];
-  const footHits = searching ? FOOT.filter((entry) => [entry.label, entry.was].some((name) => name?.toLowerCase().includes(query.trim().toLowerCase()))) : [];
+  const footHits = searching ? foot.filter((entry) => [entry.label, entry.was].some((name) => name?.toLowerCase().includes(query.trim().toLowerCase()))) : [];
   const total = hits.length + footHits.length;
 
   const rowClass = (active: boolean) =>
@@ -224,10 +229,10 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
         </div>
       )}
 
-      {/* The foot is not drawn while searching: the search finds its three entries instead. */}
+      {/* The foot is not drawn while searching: the search finds its entries instead. */}
       {!searching && (
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2 text-sm">
-          {FOOT.map(({ label, icon: Icon, href }) =>
+          {foot.map(({ label, icon: Icon, href }) =>
             href ? (
               <Link key={label} href={href} onClick={onNavigate} className="inline-flex min-h-11 items-center gap-1.5 text-blue-info hover:underline">
                 <Icon size={ICON.small} aria-hidden /> {label}
