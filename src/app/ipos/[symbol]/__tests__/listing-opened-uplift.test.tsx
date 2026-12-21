@@ -36,6 +36,23 @@ describe('/ipos/[symbol]', () => {
     expect(screen.getByRole('link', { name: `Open ${ipo.symbol}` }).getAttribute('href')).toBe(`/tickers/${ipo.symbol}`);
   });
 
+  const SPAC = 'This is a SPAC unit, a blank-check shell that raised money to buy a company later.';
+
+  it('says an opened SPAC unit is a blank-check shell, by its name or by its unit ticker', async () => {
+    await open({ companyName: 'Helix Acquisition Corp II' });
+    expect(screen.getByText(SPAC)).toBeTruthy();
+    cleanup();
+    // The calendar's own unit rows: a ticker ending in U, no group, and no value or raise.
+    await open({ symbol: 'HLXU', companyName: 'Helix Two', category: 'uncategorised', valuationUsdM: Number.NaN, proceedsUsdM: Number.NaN });
+    expect(screen.getByText(SPAC)).toBeTruthy();
+  });
+
+  it('does not call a company a SPAC unit', async () => {
+    await open({});
+    expect(screen.queryByText(SPAC)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/blank-check/);
+  });
+
   it('has no empty lead figure: with no return the page does not say Since listing', async () => {
     await open({ returnSinceIpoPct: undefined });
     expect(screen.queryByText('Since listing')).toBeNull();

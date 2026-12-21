@@ -130,7 +130,7 @@ for (const width of [375, 1280]) {
   });
 }
 
-test('on the radar, after the skip link the Tab order stays in the page and reaches a ticker link', async ({ page }) => {
+test('on the radar, after the skip link the Tab order stays in the page and reaches a name', async ({ page }) => {
   await page.goto('/radar');
   await page.keyboard.press('Tab'); // skip link
   await page.keyboard.press('Enter');
@@ -141,11 +141,11 @@ test('on the radar, after the skip link the Tab order stays in the page and reac
     page,
     async () => {
       const where = await page.evaluate(() => {
-        const el = document.activeElement as HTMLAnchorElement | null;
-        return { inMain: Boolean(el?.closest('main')), ticker: Boolean(el?.href?.includes('/tickers/')), label: el?.getAttribute('aria-label') ?? el?.textContent?.trim().slice(0, 40) ?? '' };
+        const el = document.activeElement as HTMLElement | null;
+        return { inMain: Boolean(el?.closest('main')), name: Boolean(el?.matches('main li > button')), label: el?.getAttribute('aria-label') ?? el?.textContent?.trim().slice(0, 40) ?? '' };
       });
       if (!where.inMain) outside.push(where.label);
-      return where.ticker;
+      return where.name;
     },
     40,
   );

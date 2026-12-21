@@ -322,6 +322,12 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.690.0  2026-12-21  See exactly what your feedback posts, and get its link
+0.689.1  2026-12-21  A daily limit on public feedback posts
+0.689.0  2026-12-21  A name on Today's scan opens on its own page
+0.688.0  2026-12-21  An opened SPAC unit says what it is
+0.687.0  2026-12-21  Prices say when and where they are from in more places
+0.686.2  2026-12-21  Follow a stock from the scan to its chart
 0.686.1  2026-12-21  Groundwork: trimming old signal notes
 0.686.0  2026-12-21  Ask Lyra and the Several signals chip count real backing only
 0.685.0  2026-12-21  Watchlist: Solo says what is true, and an empty list steps aside while you add
@@ -1265,7 +1271,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(942 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(948 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

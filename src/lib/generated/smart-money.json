@@ -49,98 +49,54 @@
     "company": "Intuitive Machines",
     "backer": "government",
     "backerName": "NASA",
-    "catalyst": "NASA CLPS lunar-delivery and near-space services contracts anchor the revenue base.",
-    "date": "2026-07-02",
-    "source": "Newsflow"
+    "catalyst": "NASA awarded a $46.8M task order for research on the surface of the Moon.",
+    "date": "2026-03-25",
+    "source": "USAspending.gov",
+    "url": "https://www.usaspending.gov/award/CONT_AWD_80JSC026F7009_8000_80HQTR19D0010_8000",
+    "checkedOn": "2026-12-21"
   },
   {
     "ticker": "BKSY",
     "company": "BlackSky Technology",
     "backer": "government",
-    "backerName": "US NRO / intelligence",
-    "catalyst": "Government satellite-imagery and geospatial-intelligence contracts underpin the order book.",
-    "date": "2026-06-28",
-    "source": "Newsflow"
+    "backerName": "US National Reconnaissance Office",
+    "catalyst": "The National Reconnaissance Office renewed its imagery contract for a year and tripled the base subscription.",
+    "date": "2026-12-01",
+    "source": "BlackSky release",
+    "url": "https://blacksky.com/press-releases/nro-expands-blacksky-eocl-contract-with-the-addition-of-gen-3-assured-access-services/",
+    "checkedOn": "2026-12-21"
   },
   {
     "ticker": "RGTI",
     "company": "Rigetti Computing",
     "backer": "government",
-    "backerName": "DARPA / US Air Force",
-    "catalyst": "Federal quantum-computing research funding and defense pilots grouped in coverage.",
-    "date": "2026-06-25",
-    "source": "Newsflow"
+    "backerName": "US Department of Commerce",
+    "catalyst": "The Department of Commerce agreed $100M for quantum computing research and takes a minority stake.",
+    "date": "2026-09-08",
+    "source": "Rigetti filing with the SEC",
+    "url": "https://www.sec.gov/Archives/edgar/data/1838359/000110465926105662/tm2624940d1_ex99-1.htm",
+    "checkedOn": "2026-12-21"
   },
   {
     "ticker": "ONDS",
     "company": "Ondas Holdings",
     "backer": "government",
     "backerName": "US Army",
-    "catalyst": "Military drone and counter-UAS programs cited across recent defense newsflow.",
-    "date": "2026-06-20",
-    "source": "Newsflow"
+    "catalyst": "The US Army ordered more than $50M of drone systems from its subsidiary Mistral.",
+    "date": "2026-08-05",
+    "source": "Ondas release",
+    "url": "https://ir.ondas.com/press-releases/detail/321/ondas-securesu-s-army-order-for-lethal-unmanned-systems",
+    "checkedOn": "2026-12-21"
   },
   {
     "ticker": "NB",
     "company": "NioCorp Developments",
     "backer": "government",
-    "backerName": "US DoD / EXIM",
-    "catalyst": "Critical-minerals (niobium, rare earths) funding path tied to federal supply-chain onshoring.",
-    "date": "2026-06-18",
-    "source": "Newsflow"
-  },
-  {
-    "ticker": "APLD",
-    "company": "Applied Digital",
-    "backer": "big-tech",
-    "backerName": "CoreWeave / Nvidia",
-    "catalyst": "Multi-billion AI data-centre lease with CoreWeave and Nvidia GPU relationship anchor the buildout.",
-    "date": "2026-06-15",
-    "source": "Newsflow"
-  },
-  {
-    "ticker": "SERV",
-    "company": "Serve Robotics",
-    "backer": "big-tech",
-    "backerName": "Nvidia",
-    "catalyst": "Nvidia is a disclosed strategic investor; autonomous-delivery fleet scaling grouped in coverage.",
-    "date": "2026-06-12",
-    "source": "Newsflow"
-  },
-  {
-    "ticker": "POWL",
-    "company": "Powell Industries",
-    "backer": "big-tech",
-    "backerName": "Hyperscaler data-centre capex",
-    "catalyst": "Electrical equipment and switchgear demand pulled by the hyperscaler data-centre buildout.",
-    "date": "2026-06-10",
-    "source": "Newsflow"
-  },
-  {
-    "ticker": "FLNC",
-    "company": "Fluence Energy",
-    "backer": "government",
-    "backerName": "US DOE / grid programs",
-    "catalyst": "Grid-scale storage demand supported by federal grid-modernisation and clean-energy funding.",
-    "date": "2026-06-08",
-    "source": "Newsflow"
-  },
-  {
-    "ticker": "CAMT",
-    "company": "Camtek",
-    "backer": "big-tech",
-    "backerName": "AI advanced-packaging demand",
-    "catalyst": "Inspection/metrology demand pulled by CoWoS advanced packaging for AI accelerators.",
-    "date": "2026-06-07",
-    "source": "Newsflow"
-  },
-  {
-    "ticker": "HSAI",
-    "company": "Hesai Group",
-    "backer": "big-tech",
-    "backerName": "Automotive OEM design wins",
-    "catalyst": "Lidar design wins across major automotive and robotics OEM programs grouped in coverage.",
-    "date": "2026-06-05",
-    "source": "Newsflow"
+    "backerName": "US Department of Defense",
+    "catalyst": "The Department of Defense agreed to repay up to about $10M of project work at Elk Creek, as milestones are met.",
+    "date": "2025-08-04",
+    "source": "NioCorp filing with the SEC",
+    "url": "https://www.sec.gov/Archives/edgar/data/1512228/000153949725002036/n2574_x269-8k.htm",
+    "checkedOn": "2026-12-21"
   }
 ]

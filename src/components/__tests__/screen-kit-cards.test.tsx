@@ -2,9 +2,10 @@
 /** The two Home pieces from mockup revision 3: the mover pair and the offer card. */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Bell, Briefcase } from 'lucide-react';
-import { TickerRow } from '@/components/ScreenKit';
-import { AnswerCard, LessonCard, LessonDots, LineChart, MessagePreview, MoverPair, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard, type Mover } from '@/components/ScreenKitCards';
+import { Bell, Briefcase, Eye, PenLine } from 'lucide-react';
+import { GitHubMark } from '@/components/GitHubMark';
+import { IconTile, TickerRow } from '@/components/ScreenKit';
+import { AnswerCard, FlowSteps, IssueCard, LessonCard, LessonDots, LineChart, MessagePreview, MoverPair, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard, type Mover } from '@/components/ScreenKitCards';
 
 afterEach(cleanup);
 
@@ -401,5 +402,57 @@ describe('StatTiles', () => {
     expect(screen.getByText('+$400').className).toContain('text-positive');
     expect(screen.getByText('-$160').className).toContain('text-negative-soft');
     expect(screen.getByText('2').className).not.toMatch(/positive|negative/);
+  });
+});
+
+describe('the feedback pieces, as feedback.html draws them', () => {
+  const steps = [
+    { icon: PenLine, title: 'Write it', says: 'Show the price before the market opens' },
+    { icon: Eye, title: 'See what will be public', picture: <IssueCard compact title="Show the price" /> },
+    { icon: GitHubMark, title: 'Post it' },
+  ];
+  /** The joining lines: drawn, never read out, and one fewer than the steps. */
+  const joins = (list: HTMLElement) => within(list).getAllByRole('listitem').flatMap((item) => [...item.children].filter((part) => part.matches('span.absolute[aria-hidden]')));
+
+  it.each([false, true])('reads as an ordered list, and still joins up with a step left out (short: %s)', (short) => {
+    const { rerender } = render(<FlowSteps short={short} label="How feedback works" steps={steps} />);
+    const list = screen.getByRole('list', { name: 'How feedback works' });
+    expect(list.tagName).toBe('OL');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    expect(joins(list)).toHaveLength(2);
+    // "It is read every day" ships later: the caller leaves that step out.
+    rerender(<FlowSteps short={short} label="How feedback works" steps={steps.filter(({ title }) => title !== 'See what will be public')} />);
+    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual([short ? 'Write it' : 'Write itShow the price before the market opens', 'Post it']);
+    expect(joins(list)).toHaveLength(1);
+  });
+
+  it('shows the words exactly as typed, with where they came from and every label', () => {
+    const words = 'First line\n\n  <b>not bold</b> &amp; @someone `code`';
+    render(<IssueCard title="Idea: first line" words={words} footer="Sent from the feedback box." labels={['enhancement', 'beta']} />);
+    const card = screen.getByRole('group', { name: 'What goes on GitHub' });
+    const typed = within(card).getByRole('group', { name: 'The words' });
+    expect(typed.textContent).toBe(words);
+    expect(typed.children).toHaveLength(0);
+    expect(typed.tabIndex).toBe(0);
+    for (const text of ['Idea: first line', 'Sent from the feedback box.', 'enhancement', 'beta']) expect(within(card).getByText(text)).toBeTruthy();
+  });
+
+  it('shows only its own line before anything is written, never half a post', () => {
+    render(<IssueCard title="" words="" footer="Sent from the feedback box." labels={['beta']} />);
+    expect(screen.getByRole('group', { name: 'What goes on GitHub' }).textContent).toBe('Your words show here first.');
+  });
+
+  it("never tints GitHub's mark, whatever group the tile is given", () => {
+    const { container } = render(<><IconTile icon={GitHubMark} group="practice" row /><IconTile icon={Eye} group="practice" row /></>);
+    const [github, eye] = container.children;
+    expect(github.className).toContain('bg-ink text-panel');
+    expect(github.className).not.toContain('accent');
+    expect(eye.className).toContain('bg-accent-tint');
+  });
+
+  it("names GitHub's mark only where no words beside it do", () => {
+    const { container } = render(<><GitHubMark /><GitHubMark aria-label="GitHub" /></>);
+    expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getAllByRole('img').map((mark) => mark.getAttribute('aria-label'))).toEqual(['GitHub']);
   });
 });
