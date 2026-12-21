@@ -115,6 +115,23 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(mocks.answerWith).toHaveBeenCalledTimes(2);
   });
 
+  it('gives the model the score of the name asked about, or whose page is open, when it is outside the eight highest', async () => {
+    const higher = Array.from({ length: 9 }, (_, i) => ({ ...live, symbol: `TOP${i}`, companyName: `Higher ${i}`, score: 90 - i }));
+    const nvda = { ...live, symbol: 'NVDA', companyName: 'NVIDIA Corporation', status: 'no_signal', score: 57, scoreDelta: 2 } as SignalRow;
+    mocks.data = { ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [], signals: [...higher, nvda] } as DashboardData;
+    const row = /NAMES ASKED ABOUT[^\n]*\n- NVDA: score 57/;
+
+    await ask('Why does NVDA score 57, and what would lift it?', { screen: '/tickers/NVDA' });
+    expect(shown()).toMatch(row);
+    await ask('Why this score?', { screen: '/tickers/NVDA' });
+    expect(shown()).toMatch(row);
+    // A follow-up that names nothing keeps the name of the question before it.
+    await ask('', { messages: [{ role: 'user', content: 'Why does Nvidia score 57?' }, { role: 'assistant', content: 'Its RSI is in the band.' }, { role: 'user', content: 'And what would lift it?' }] });
+    expect(shown()).toMatch(row);
+    await ask('Which sectors look weak?', { screen: '/radar' });
+    expect(shown()).not.toContain('NAMES ASKED ABOUT');
+  });
+
   it("adds an economy page's own figures to what the model is given, and nothing on any other page", async () => {
     const question = 'What is the latest on inflation in Australia?';
     mocks.economyRead.mockReset();
