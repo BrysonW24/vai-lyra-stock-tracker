@@ -281,7 +281,7 @@ export function IssueCard({
   compact?: boolean;
 }) {
   return (
-    <div role="group" aria-label={label} className="grid w-full min-w-0 gap-[6px] rounded-control border border-line-strong bg-panel p-[12px] text-sub leading-[1.4] text-ink">
+    <div role="group" aria-label={label} className="grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line-strong bg-panel p-[12px] text-sub leading-[1.4] text-ink">
       <p className={`flex items-start gap-[8px] [overflow-wrap:anywhere] ${title ? `font-semibold ${compact ? '' : 'text-body leading-[1.3]'}` : 'text-ink-3'}`}>
         <GitHubMark size={compact ? 18 : 20} className="shrink-0" />
         <span className="min-w-0">{title || empty}</span>

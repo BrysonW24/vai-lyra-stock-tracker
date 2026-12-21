@@ -16,8 +16,11 @@ for (const width of [320, 768, 1280]) {
     expect(Math.abs(box.x * 2 + box.width - width)).toBeLessThanOrEqual(1);
     if (width < 768) expect(Math.round(box.y + box.height)).toBe(800);
 
-    const [form, look] = await Promise.all(['Example: the form', 'Example: what it will look like'].map((text) => sheet.getByText(text).boundingBox()));
+    const card = sheet.getByRole('group', { name: 'Example: what it will look like' });
+    const [form, look] = await Promise.all([sheet.getByRole('textbox', { name: 'Example: the form' }).boundingBox(), card.boundingBox()]);
     expect(look!.x > form!.x).toBe(width >= 768);
+    // Beside a taller form the card has room to spare; its label must not grow to fill it.
+    expect((await card.getByText('beta', { exact: true }).boundingBox())!.height).toBeLessThan(28);
 
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
