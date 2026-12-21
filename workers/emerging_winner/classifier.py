@@ -29,6 +29,13 @@ from .domains import DOMAIN_WEIGHTS, DomainResult
 
 MODEL_VERSION = "emerging-winner-classifier-reference-v1"
 
+# How the contributions are worked out, stamped on every prediction. 2: every term the model uses is in the sum
+# (how much data is in is its own contribution), and one non-negative scale is applied, so no sign can flip.
+# Runs without this field scaled by the areas' own sum and could show every direction backwards: do not show them.
+EXPLANATION_VERSION = 2
+COVERAGE_KEY = "data_coverage"
+COVERAGE_LABEL = "How much data is in"
+
 # Ordinal stages (deck 3/7 + spec ordinal regression 96-100).
 STAGE_LABELS = {
     0: "weak",
@@ -232,34 +239,40 @@ def _classify_trained(domains: list[DomainResult], model: TrainedModel) -> Class
 
     probability = _predict_trained(model, x)
     similarity = probability * 100.0
-    baseline = _sigmoid(model.bias) * 100.0
 
-    # SHAP-like per-domain contributions (10 domains only): standardized feature x learned weight for
-    # the logistic; summed per-feature tree steps for boosted stumps - every estimator that takes a
-    # seat owes the surface a per-name explanation.
-    contributions: list[Contribution] = []
+    # Every term the model adds up, in its own units (log-odds): the standardised feature x weight for the
+    # logistic, the summed tree steps for boosted stumps. `start` is where the model sits with no terms at all.
     if model.estimator == "boosted_stumps" and model.boost is not None:
         from .stump_boost import feature_contributions
 
-        contribs = feature_contributions(model.boost, x)
-        for i, key in enumerate(FEATURE_ORDER):
-            d = by_key.get(key)
-            if d is None or d.score is None:
-                continue
-            contributions.append(Contribution(key, labels[i], contribs[i] if i < len(contribs) else 0.0))
+        start = float(model.boost.get("base_score", 0.0))
+        terms = feature_contributions(model.boost, x)
     else:
-        for i, key in enumerate(FEATURE_ORDER):
-            d = by_key.get(key)
-            if d is None or d.score is None:
-                continue
-            xs = (x[i] - model.mean[i]) / (model.std[i] or 1.0)
-            contributions.append(Contribution(key, labels[i], model.weights[i] * xs))
+        start = model.bias
+        terms = [model.weights[i] * ((x[i] - model.mean[i]) / (model.std[i] or 1.0)) for i in range(len(x))]
+
+    # One contribution per assessed area, and one for how much data is in: the model's completeness term plus what
+    # it reads into the areas that have no data (it still adds a term for them), so the parts leave nothing out.
+    contributions: list[Contribution] = []
+    areas = 0.0
+    for i, key in enumerate(FEATURE_ORDER):
+        d = by_key.get(key)
+        if d is None or d.score is None:
+            continue
+        term = terms[i] if i < len(terms) else 0.0
+        areas += term
+        contributions.append(Contribution(key, labels[i], term))
+    moved = sum(terms)
+    contributions.append(Contribution(COVERAGE_KEY, COVERAGE_LABEL, moved - areas))
+
+    baseline = _apply_calibration(model, _sigmoid(start)) * 100.0
+    slope = model.calibration["slope"] if model.calibration else 1.0
 
     provenance = (
         f"{model.model_version} (shadow-live, dataset={model.dataset_source}): learned logistic over the "
         "10 domain scores + completeness. Research only, never advice."
     )
-    return _assemble_result(probability, completeness, similarity, baseline, contributions,
+    return _assemble_result(probability, completeness, similarity, baseline, moved, slope, contributions,
                             model.model_version, provenance)
 
 
@@ -281,11 +294,14 @@ def _classify_reference(domains: list[DomainResult]) -> ClassifierResult:
         contributions.append(Contribution(d.key, d.label, w * centred))
     completeness = present / len(domains) if domains else 0.0
 
-    z = _BIAS + (num / den * 3.0 if den else 0.0)
+    moved = num / den * 3.0 if den else 0.0
+    z = _BIAS + moved
     probability = _sigmoid(z)
     similarity = probability * 100.0
     baseline = _sigmoid(_BIAS) * 100.0
-    return _assemble_result(probability, completeness, similarity, baseline, contributions,
+    for c in contributions:
+        c.contribution *= 3.0 / den  # into the same units as `moved`, so the parts add up to it
+    return _assemble_result(probability, completeness, similarity, baseline, moved, 1.0, contributions,
                             MODEL_VERSION, ClassifierResult.provenance)
 
 
@@ -294,16 +310,22 @@ def _assemble_result(
     completeness: float,
     similarity: float,
     baseline: float,
+    moved: float,
+    slope: float,
     contributions: list[Contribution],
     model_version: str,
     provenance: str,
 ) -> ClassifierResult:
     """Shared tail: scale contributions for honest attribution, derive stage/confidence/class-probs."""
-    total_contrib = sum(c.contribution for c in contributions)
-    if total_contrib != 0:
-        scale = (similarity - baseline) / total_contrib
-        for c in contributions:
-            c.contribution *= scale
+    # `moved` is how far the model's terms took it from its starting point (log-odds); `similarity - baseline` is
+    # the same distance in points. Their ratio is never negative (the curve only rises), so scaling by it keeps each
+    # part's sign and makes the parts sum to the distance. At no distance, the curve's slope there is that ratio.
+    if abs(moved) > 1e-9:
+        scale = (similarity - baseline) / moved
+    else:
+        scale = baseline * (1.0 - baseline / 100.0) * slope
+    for c in contributions:
+        c.contribution *= scale
     contributions.sort(key=lambda c: abs(c.contribution), reverse=True)
 
     if probability >= 0.70:
