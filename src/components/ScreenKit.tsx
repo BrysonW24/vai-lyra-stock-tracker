@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowUpRight, ChevronRight, Search, User, type LucideIcon } from 'lucide-react';
 import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
-import { RowOpener } from '@/components/ScreenKitOpen';
+import { RowButton, RowOpener } from '@/components/ScreenKitOpen';
 import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
 
@@ -633,14 +633,16 @@ type TickerRowProps = TickerRowBase &
          * The row opens its own view on a tap (a sheet or a panel with why it scored), as the Discover
          * renders draw an opened name: the whole row is one button, the ticker is not a separate link and
          * nothing opens in place. Nothing is fetched ahead of the tap, where a link would prefetch, so
-         * it suits a list of the reader's own names. Not with `href`, `opened` or `bell`.
+         * it suits a list of the reader's own names. Not with `href` or `opened`.
          */
         onOpen: () => void;
+        /** The alert bell at the head's right edge, with its own tap: the rest of the row still opens. */
+        bell?: ReactNode;
+        /** With `bell`, names the row's button for a screen reader. Defaults to "SYMBOL details". */
+        openLabel?: string;
         href?: never;
         prefetch?: never;
-        bell?: never;
         opened?: never;
-        openLabel?: never;
       }
   );
 
@@ -721,6 +723,8 @@ export function TickerRow({
           <RowOpener label={openLabel ?? `${symbol} details`} className="col-span-full row-start-4 min-w-0">
             {opened}
           </RowOpener>
+        ) : onOpen ? (
+          <RowButton label={openLabel ?? `${symbol} details`} onClick={onOpen} />
         ) : null}
       </li>
     );

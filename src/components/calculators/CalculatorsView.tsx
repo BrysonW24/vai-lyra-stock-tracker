@@ -1,8 +1,7 @@
 'use client';
 
-import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Calculator, CircleDollarSign, Clock, PieChart, Plus, Trophy, type LucideIcon } from 'lucide-react';
 import {
   calculateCompoundInterest,
   calculateDividends,
@@ -14,131 +13,102 @@ import {
   calculateProfitTarget,
 } from '@/lib/calculators';
 import { AmountField, amountProblem, type AmountRange } from '@/components/forms/AmountField';
-import { formatCurrency, formatNumber, formatPercent, formatSignedPercent } from '@/lib/format';
-import { PageHeader } from '@/components/ScreenKitForms';
-import { ICON, SourceLine } from '@/components/ScreenKit';
+import { formatCurrency, formatPercent, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
+import { BackRow, Chips, OpeningRow, PageHeader, SwitchRow } from '@/components/ScreenKitForms';
+import { Action, EmptyState, HeadlineFigure, PlainRow, SourceLine, type TileGroup } from '@/components/ScreenKit';
 
 type Tab = 'compound' | 'dividends' | 'position' | 'cagr' | 'dca' | 'profit';
 
-const tabHints: Record<Tab, string> = {
-  compound: 'How a balance grows',
-  dividends: 'Income, with or without reinvesting',
-  position: 'Shares for the risk you set',
-  cagr: 'Yearly rate and doubling time',
-  dca: 'Buying the same amount each period',
-  profit: 'Risk against reward',
+/** The six, in the drawing's order: name, what it works out, tile. A no-break space keeps "Rule of 72" whole at 320. */
+const CALCULATORS: Record<Tab, { name: string; says: string; icon: LucideIcon; group: TileGroup }> = {
+  compound: { name: 'Compound interest', says: 'How a balance grows', icon: PieChart, group: 'desk' },
+  dividends: { name: 'Dividends', says: 'Income, with or without reinvesting', icon: CircleDollarSign, group: 'discover' },
+  position: { name: 'Position size', says: 'Shares for the risk you set', icon: Calculator, group: 'desk' },
+  cagr: { name: 'Growth rate and Rule\u00a0of\u00a072', says: 'Yearly rate and doubling time', icon: Clock, group: 'desk' },
+  dca: { name: 'Dollar-cost averaging', says: 'Buying the same amount each period', icon: Plus, group: 'discover' },
+  profit: { name: 'Profit target', says: 'Risk against reward', icon: Trophy, group: 'desk' },
 };
-
-const tabLabels: Record<Tab, string> = {
-  compound: 'Compound interest',
-  dividends: 'Dividends',
-  position: 'Position size',
-  cagr: 'Growth rate and Rule of 72',
-  dca: 'Dollar-cost averaging',
-  profit: 'Profit target',
-};
-
-/** Under every answer, inside its panel: what the figures are and are not. */
-function NotAdvice() {
-  return <p className="border-t border-line px-3 py-2 font-sans text-xs text-ink-3">An estimate from what you typed, not advice.</p>;
-}
 
 /** The calculator a history entry names, if it names one. */
 function calculatorIn(state: unknown): Tab | null {
   const asked = (state as { calculator?: unknown } | null)?.calculator;
-  return typeof asked === 'string' && asked in tabLabels ? (asked as Tab) : null;
+  return typeof asked === 'string' && asked in CALCULATORS ? (asked as Tab) : null;
 }
 
-/** A worked explanation that sits behind one tap, under the answer it explains. */
-function HowItWorks({ lines }: { lines: string[] }) {
+/** Whole dollars where there are no cents, as drawn ("$1,275"); the cents when there are some. */
+const money = (value: number) => (Number.isInteger(value) ? formatWholeCurrency(value) : formatCurrency(value));
+/** Shares and units, with a fraction only when there is one. */
+const count = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 4 });
+const years = (value: number) => `${count(value)} ${value === 1 ? 'year' : 'years'}`;
+
+/**
+ * How a figure moves over the years, as drawn: a line over a light fill. Blue, not the drawing's green: a
+ * chart here is never a gain or a loss (lyra-ux/PATTERNS.md).
+ */
+function GrowthChart({ values, label, caption }: { values: number[]; label: string; caption?: string }) {
+  if (values.length < 2) return null;
+  const low = Math.min(...values);
+  const range = Math.max(...values) - low;
+  // A figure that never moves is a level line in the middle, not one on the floor.
+  const points = values.map((value, i) => `${((300 * i) / (values.length - 1)).toFixed(2)} ${(range > 0 ? 90 - ((value - low) / range) * 76 : 50).toFixed(2)}`);
+  const line = `M ${points.join(' L ')}`;
   return (
-    <details className="border-t border-line pt-1 font-sans">
-      <summary className="flex min-h-11 cursor-pointer items-center text-sub font-medium text-blue-info">How it works</summary>
-      <div className="space-y-1 pb-2 text-sub leading-relaxed text-ink-2">
-        {lines.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-      </div>
-    </details>
-  );
-}
-
-// SVG Line chart helper for light data visualization
-function SimpleLineChart({
-  data,
-  width = 280,
-  height = 120,
-  label,
-}: {
-  data: Array<{ x: number; y: number }>;
-  width?: number;
-  height?: number;
-  label: string;
-}) {
-  if (data.length < 2) return null;
-
-  const minY = Math.min(...data.map((d) => d.y));
-  const maxY = Math.max(...data.map((d) => d.y));
-  const minX = Math.min(...data.map((d) => d.x));
-  const maxX = Math.max(...data.map((d) => d.x));
-
-  const padding = 20;
-  const chartWidth = width - 2 * padding;
-  const chartHeight = height - 2 * padding;
-
-  const yRange = maxY - minY || 1;
-  const xRange = maxX - minX || 1;
-
-  const points = data.map((d) => {
-    const x = padding + ((d.x - minX) / xRange) * chartWidth;
-    const y = height - padding - ((d.y - minY) / yRange) * chartHeight;
-    return `${x},${y}`;
-  });
-
-  const pathData = `M ${points.join(' L ')}`;
-
-  return (
-    <div className="mt-3 flex flex-col items-center">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-20 w-full" xmlns="http://www.w3.org/2000/svg">
-        {/* Grid lines. SVG paint attributes stay literal hexes, byte-equal to the token
-            table (line-strong #263241, blue-info #7fb0ff) - var() does not resolve in
-            fill=/stroke= attributes; see lyra-ux/notes/2026-08-02-p0.md. Projection lines
-            use the blue chart scale, not status green: a balance curve is not a gain/loss. */}
-        <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="#263241" strokeWidth="1" />
-        <line x1={padding} y1={padding} x2={padding} y2={height - padding} stroke="#263241" strokeWidth="1" />
-
-        {/* Path */}
-        <path d={pathData} stroke="#7fb0ff" strokeWidth="2" fill="none" vectorEffect="non-scaling-stroke" />
-
-        {/* Gradient fill under path */}
-        <defs>
-          <linearGradient id="gradient" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" style={{ stopColor: '#7fb0ff', stopOpacity: 0.2 }} />
-            <stop offset="100%" style={{ stopColor: '#7fb0ff', stopOpacity: 0 }} />
-          </linearGradient>
-        </defs>
-        <path
-          d={`${pathData} L ${width - padding},${height - padding} L ${padding},${height - padding} Z`}
-          fill="url(#gradient)"
-          vectorEffect="non-scaling-stroke"
-        />
+    <div className="terminal-panel rounded-panel p-4">
+      {caption ? <p className="mb-1 text-xs text-ink-3">{caption}</p> : null}
+      <svg role="img" aria-label={label} className="h-24 w-full" viewBox="0 0 300 100" preserveAspectRatio="none">
+        <path d={`${line} L 300 100 L 0 100 Z`} className="fill-blue-focus opacity-10" />
+        <path d={line} fill="none" className="stroke-blue-focus" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
-      <p className="mt-1 text-xs text-ink-3">{label}</p>
     </div>
   );
 }
 
-/** Stands where the answer goes while a box is wrong, so the answer never just disappears. */
-function FixFirst() {
+/** One calculator, as drawn: its boxes, the answer as the largest thing under them, then the rest in rows. */
+function CalculatorStep({ name, focus, boxes, choice, answer }: {
+  name: string;
+  focus: Ref<HTMLElement>;
+  boxes: ReactNode;
+  /** A choice that is not a figure, under the boxes. */
+  choice?: ReactNode;
+  /** Null while a box is wrong: nothing is worked out from it. */
+  answer: { figure: ReactNode; line?: string; rows?: ReactNode; chart?: ReactNode; next?: ReactNode } | null;
+}) {
   return (
-    <div className="terminal-panel flex items-center justify-center rounded-panel px-3 py-6 text-center" role="status">
-      <div>
-        <p className="text-sm font-semibold text-ink-title">Fix the marked box to see the answer</p>
-        <p className="mt-1 text-xs text-ink-3">The line under it says what to type. Nothing is worked out from a figure that is wrong.</p>
+    <section ref={focus} tabIndex={-1} aria-label={name} className="grid scroll-mt-24 gap-3 lg:grid-cols-2 lg:items-start">
+      <div className="terminal-panel space-y-3 rounded-panel p-4">
+        <div className="grid grid-cols-2 items-end gap-x-2 gap-y-3">{boxes}</div>
+        {choice}
       </div>
-    </div>
+      {answer ? (
+        <div className="min-w-0 space-y-3">
+          <section aria-label="Answer" className="px-1">
+            {answer.figure}
+            {answer.line ? <p className="mt-[2px] text-sub text-ink-3">{answer.line}</p> : null}
+          </section>
+          {answer.rows ? <ul className="terminal-panel rounded-panel px-4">{answer.rows}</ul> : null}
+          {answer.chart}
+          {answer.next}
+          <SourceLine words="An estimate from what you typed, not advice." />
+        </div>
+      ) : (
+        <div role="status" className="terminal-panel rounded-panel">
+          <EmptyState line="Fix the marked box to see the answer." />
+        </div>
+      )}
+    </section>
   );
 }
+
+/** A worked explanation behind one tap, in the rows it explains. */
+const explained = (name: string, lines: string[]) => (
+  <OpeningRow name={name}>
+    <div className="space-y-1">
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </div>
+  </OpeningRow>
+);
 
 export function CalculatorsView() {
   const calculator = useRef<HTMLElement>(null);
@@ -184,7 +154,7 @@ export function CalculatorsView() {
   const [ciMonthly, setCiMonthly] = useState(500);
   const [ciRate, setCiRate] = useState(7);
   const [ciYears, setCiYears] = useState(10);
-  const [ciCompounding, setCiCompounding] = useState(12);
+  const [compounding, setCompounding] = useState<'1' | '4' | '12'>('12');
 
   // Dividend state
   const [divInvestment, setDivInvestment] = useState(10000);
@@ -225,54 +195,64 @@ export function CalculatorsView() {
     label,
     value,
     onChange,
-    ...range,
+    integer: range.integer,
     error: amountProblem(value, range),
   });
+  const MONEY = { max: 100_000_000, unit: '$' } as const;
+  const PRICE = { min: 0.01, max: 1_000_000, unit: '$', price: true } as const;
   const F = {
-    ciPrincipal: field('ci-principal', 'Initial Principal', ciPrincipal, setCiPrincipal, { min: 100, max: 100000, step: 500, unit: '$', most: 100_000_000 }),
-    ciMonthly: field('ci-monthly', 'Monthly Contribution', ciMonthly, setCiMonthly, { min: 0, max: 5000, step: 50, unit: '$', most: 100_000_000 }),
-    ciRate: field('ci-rate', 'Annual Rate', ciRate, setCiRate, { min: 0, max: 20, step: 0.1, unit: '%' }),
-    ciYears: field('ci-years', 'Years', ciYears, setCiYears, { min: 1, max: 50, step: 1, unit: '' }),
-    divInvestment: field('div-investment', 'Initial Investment', divInvestment, setDivInvestment, { min: 100, max: 100000, step: 500, unit: '$', most: 100_000_000 }),
-    divPrice: field('div-price', 'Share Price', divPrice, setDivPrice, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
-    divYield: field('div-yield', 'Dividend Yield', divYield, setDivYield, { min: 0, max: 15, step: 0.1, unit: '%' }),
-    divGrowth: field('div-growth', 'Annual Dividend Growth', divGrowth, setDivGrowth, { min: 0, max: 10, step: 0.1, unit: '%' }),
-    divYears: field('div-years', 'Years', divYears, setDivYears, { min: 1, max: 30, step: 1, unit: '' }),
-    posAccount: field('pos-account', 'Account Size', posAccount, setPosAccount, { min: 1000, max: 1000000, step: 5000, unit: '$', most: 100_000_000 }),
-    posRisk: field('pos-risk', 'Risk % per Trade', posRisk, setPosRisk, { min: 0.1, max: 5, step: 0.1, unit: '%' }),
-    posEntry: field('pos-entry', 'Entry Price', posEntry, setPosEntry, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
-    posStop: field('pos-stop', 'Stop Loss Price', posStop, setPosStop, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
-    cagrStart: field('cagr-start', 'Start Value', cagrStart, setCAGRStart, { min: 100, max: 100000, step: 500, unit: '$', most: 100_000_000 }),
-    cagrEnd: field('cagr-end', 'End Value', cagrEnd, setCAGREnd, { min: 100, max: 500000, step: 500, unit: '$', most: 100_000_000 }),
-    cagrYears: field('cagr-years', 'Years', cagrYears, setCAGRYears, { min: 1, max: 50, step: 1, unit: '' }),
-    dcaAmount: field('dca-amount', 'Periodic Amount', dcaAmount, setDcaAmount, { min: 100, max: 10000, step: 100, unit: '$', most: 100_000_000 }),
-    dcaPeriods: field('dca-periods', 'Periods (months)', dcaPeriods, setDcaPeriods, { min: 1, max: 120, step: 1, unit: '', integer: true }),
-    dcaCurrentPrice: field('dca-current-price', 'Current Price', dcaCurrentPrice, setDcaCurrentPrice, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
-    dcaAveragePrice: field('dca-average-price', 'Average Price Paid', dcaAveragePrice, setDcaAveragePrice, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
-    profitEntry: field('profit-entry', 'Entry Price', profitEntry, setProfitEntry, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
-    profitTarget: field('profit-target', 'Profit Target', profitTarget, setProfitTarget, { min: 0.1, max: 50, step: 0.1, unit: '%' }),
-    profitStop: field('profit-stop', 'Stop Loss', profitStop, setProfitStop, { min: 0.1, max: 20, step: 0.1, unit: '%' }),
-    profitShares: field('profit-shares', 'Position Size (shares)', profitShares, setProfitShares, { min: 1, max: 10000, step: 1, unit: '' }),
+    ciPrincipal: field('ci-principal', 'Start with', ciPrincipal, setCiPrincipal, { min: 100, ...MONEY }),
+    ciMonthly: field('ci-monthly', 'Add each month', ciMonthly, setCiMonthly, { min: 0, ...MONEY }),
+    ciRate: field('ci-rate', 'Yearly rate %', ciRate, setCiRate, { min: 0, max: 20, unit: '%' }),
+    ciYears: field('ci-years', 'Years', ciYears, setCiYears, { min: 1, max: 50, integer: true }),
+    divInvestment: field('div-investment', 'Start with', divInvestment, setDivInvestment, { min: 100, ...MONEY }),
+    divPrice: field('div-price', 'Share price', divPrice, setDivPrice, PRICE),
+    divYield: field('div-yield', 'Dividend yield %', divYield, setDivYield, { min: 0, max: 15, unit: '%' }),
+    divGrowth: field('div-growth', 'Dividend growth\u00a0%', divGrowth, setDivGrowth, { min: 0, max: 10, unit: '%' }),
+    divYears: field('div-years', 'Years', divYears, setDivYears, { min: 1, max: 30, integer: true }),
+    posAccount: field('pos-account', 'Account', posAccount, setPosAccount, { min: 1000, ...MONEY }),
+    posRisk: field('pos-risk', 'Risk % a trade', posRisk, setPosRisk, { min: 0.1, max: 5, unit: '%' }),
+    posEntry: field('pos-entry', 'Entry price', posEntry, setPosEntry, PRICE),
+    posStop: field('pos-stop', 'Stop price', posStop, setPosStop, PRICE),
+    cagrStart: field('cagr-start', 'Start value', cagrStart, setCAGRStart, { min: 100, ...MONEY }),
+    cagrEnd: field('cagr-end', 'End value', cagrEnd, setCAGREnd, { min: 100, ...MONEY }),
+    cagrYears: field('cagr-years', 'Years', cagrYears, setCAGRYears, { min: 1, max: 50 }),
+    dcaAmount: field('dca-amount', 'Amount each month', dcaAmount, setDcaAmount, { min: 100, ...MONEY }),
+    dcaPeriods: field('dca-periods', 'Months', dcaPeriods, setDcaPeriods, { min: 1, max: 120, integer: true }),
+    dcaCurrentPrice: field('dca-current-price', 'Price now', dcaCurrentPrice, setDcaCurrentPrice, PRICE),
+    dcaAveragePrice: field('dca-average-price', 'Average price paid', dcaAveragePrice, setDcaAveragePrice, PRICE),
+    profitEntry: field('profit-entry', 'Entry price', profitEntry, setProfitEntry, PRICE),
+    profitShares: field('profit-shares', 'Shares', profitShares, setProfitShares, { min: 1, max: 10000 }),
+    profitTarget: field('profit-target', 'Target %', profitTarget, setProfitTarget, { min: 0.1, max: 50, unit: '%' }),
+    profitStop: field('profit-stop', 'Stop loss %', profitStop, setProfitStop, { min: 0.1, max: 20, unit: '%' }),
   };
   // A position is sized for a buy, so the stop sits under the entry.
   if (!F.posEntry.error && !F.posStop.error) {
     if (posStop > posEntry) F.posStop.error = 'A stop for a buy sits below the entry. Enter a price under the entry.';
     else if (posStop === posEntry) F.posStop.error = 'Entry and stop are the same, so there is no risk to size. Enter a stop below the entry.';
   }
-  const ok = (...names: Array<keyof typeof F>) => names.every((name) => !F[name].error);
+  type Box = keyof typeof F;
+  const ok = (...names: Box[]) => names.every((name) => !F[name].error);
+  // The lines about wrong boxes sit together under the form, so with more than one each names its box.
+  const boxes = (...names: Box[]) => {
+    const several = names.filter((name) => F[name].error).length > 1;
+    return names.map((name) => {
+      const { error, ...box } = F[name];
+      return <AmountField key={box.id} {...box} error={error && several ? `${box.label}: ${error}` : error} />;
+    });
+  };
 
   // Results are derived from the inputs on every render. Holding them in state meant each change
   // handler read the value from before the change, so every answer was one input behind and the
   // panels stayed empty until something moved. Nothing is worked out while a box on that
-  // calculator is wrong: the panel says so instead (FixFirst).
-  const ciResult = ok('ciPrincipal', 'ciMonthly', 'ciRate', 'ciYears') ? calculateCompoundInterest(ciPrincipal, ciMonthly, ciRate, ciYears, ciCompounding) : null;
+  // calculator is wrong: the panel says so instead (CalculatorStep).
+  const ciResult = ok('ciPrincipal', 'ciMonthly', 'ciRate', 'ciYears') ? calculateCompoundInterest(ciPrincipal, ciMonthly, ciRate, ciYears, Number(compounding)) : null;
   const divResult = ok('divInvestment', 'divPrice', 'divYield', 'divGrowth', 'divYears') ? calculateDividends(divInvestment, divPrice, divYield, divYears, divDrip, divGrowth) : null;
   const posResult = ok('posAccount', 'posRisk', 'posEntry', 'posStop') ? calculatePositionSizing(posAccount, posRisk, posEntry, posStop) : null;
   // Whole shares unless the reader asks for the fraction: nobody buys 100.0000 shares.
-  const posShares = posResult ? (posPartShares ? posResult.positionSizeShares : Math.floor(posResult.positionSizeShares)) : 0;
-  // The exact figure is never hidden: when whole shares are shown and the sum is not whole, a line says it.
   const posExactShares = posResult ? posResult.positionSizeShares : 0;
-  const posRoundedDown = !posPartShares && posShares !== posExactShares;
+  const posShares = posPartShares ? posExactShares : Math.floor(posExactShares);
+  const cents = (value: number) => Math.round(value * 100) / 100;
   const cagrResult = ok('cagrStart', 'cagrEnd', 'cagrYears') ? calculateCAGR(cagrStart, cagrEnd, cagrYears) : null;
   const r72Result = cagrResult ? calculateRule72(cagrResult.annualGrowthRate * 100) : null;
 
@@ -288,367 +268,189 @@ export function CalculatorsView() {
 
   return (
     <div className="space-y-3 pb-20 md:pb-0">
-      <PageHeader title={activeTab ? tabLabels[activeTab] : 'Calculators'} onBack={activeTab ? backToList : undefined} />
+      {activeTab && <BackRow label="Calculators" onBack={backToList} />}
+      <PageHeader title={activeTab ? CALCULATORS[activeTab].name : 'Calculators'} />
 
       {!activeTab && (
-        <ul className="terminal-panel rounded-panel px-4" aria-label="The six calculators">
-          {(Object.keys(tabLabels) as Tab[]).map((tab) => (
-            <li key={tab} className="border-b border-line last:border-b-0">
-              <button
-                type="button"
-                aria-label={tabLabels[tab]}
-                aria-describedby={`purpose-${tab}`}
-                onClick={() => openTab(tab)}
-                className="flex min-h-14 w-full items-center justify-between gap-2 py-2 text-left text-ink hover:text-blue-info"
-              >
-                <span>
-                  <span className="block text-body font-semibold">{tabLabels[tab]}</span>
-                  <span className="block text-sub text-ink-3" id={`purpose-${tab}`}>{tabHints[tab]}</span>
-                </span>
-                <ChevronRight aria-hidden size={18} className="shrink-0 text-ink-3" />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="terminal-panel rounded-panel px-4" aria-label="The six calculators">
+            {(Object.keys(CALCULATORS) as Tab[]).map((tab) => {
+              const { name, says, icon, group } = CALCULATORS[tab];
+              return <PlainRow key={tab} name={name} second={says} icon={icon} group={group} chevron onClick={() => openTab(tab)} />;
+            })}
+          </ul>
+          <SourceLine words="Estimates from what you type." />
+        </>
       )}
 
-      {/* Compound Interest Tab */}
       {activeTab === 'compound' && (
-        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
-          <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="space-y-3 p-3">
-              <AmountField {...F.ciPrincipal} />
-              <AmountField {...F.ciMonthly} />
-              <AmountField {...F.ciRate} />
-              <AmountField {...F.ciYears} />
-              <div>
-                <label htmlFor="ci-compounding" className="block text-sub font-semibold text-ink">Compounding</label>
-                <select
-                  id="ci-compounding"
-                  value={ciCompounding}
-                  onChange={(e) => {
-                    setCiCompounding(Number(e.target.value));
-                  }}
-                  className="mt-1 min-h-11 w-full rounded-cell border border-line-strong bg-panel px-2 font-mono text-body text-ink"
-                >
-                  <option value={1}>Annual</option>
-                  <option value={4}>Quarterly</option>
-                  <option value={12}>Monthly</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {ciResult ? (
-          <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="space-y-3 p-3 font-mono text-sm">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-xs text-ink-3">Final Balance</p>
-                  <p className="mt-1 text-lg font-semibold text-ink">{formatCurrency(ciResult.finalBalance)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-3">Total Interest</p>
-                  <p className="mt-1 text-lg font-semibold text-positive">{formatCurrency(ciResult.totalInterest)}</p>
-                </div>
-              </div>
-              <div>
-                <p className="text-xs text-ink-3">Total Contributed</p>
-                <p className="mt-1 font-semibold text-ink-title">{formatCurrency(ciResult.totalContributed)}</p>
-              </div>
-              {ciResult.periodBalances.length > 1 && (
-                <SimpleLineChart
-                  data={ciResult.periodBalances.map((p) => ({ x: p.period, y: p.balance }))}
-                  label="Balance over time"
-                />
-              )}
-            </div>
-            <NotAdvice />
-          </div>
-          ) : (
-            <FixFirst />
-          )}
-        </section>
+        <CalculatorStep
+          name={CALCULATORS.compound.name}
+          focus={calculator}
+          boxes={boxes('ciPrincipal', 'ciMonthly', 'ciRate', 'ciYears')}
+          choice={
+            <Chips
+              label="Compounding"
+              value={compounding}
+              onChange={setCompounding}
+              options={[
+                { value: '1', label: 'Yearly' },
+                { value: '4', label: 'Quarterly' },
+                { value: '12', label: 'Monthly' },
+              ]}
+            />
+          }
+          answer={
+            ciResult && {
+              figure: <HeadlineFigure label="Final balance" value={formatWholeCurrency(ciResult.finalBalance)} />,
+              line: `You put in ${formatWholeCurrency(ciResult.totalContributed)}. Interest ${formatWholeCurrency(ciResult.totalInterest)}.`,
+              chart: <GrowthChart values={[ciPrincipal, ...ciResult.periodBalances.map((point) => point.balance)]} label="The balance over time" />,
+            }
+          }
+        />
       )}
 
-      {/* Dividends Tab */}
       {activeTab === 'dividends' && (
-        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
-          <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="space-y-3 p-3">
-              <AmountField {...F.divInvestment} />
-              <AmountField {...F.divPrice} />
-              <AmountField {...F.divYield} />
-              <div>
-                <label className="flex min-h-11 items-center gap-2 text-sub font-semibold text-ink">
-                  <input
-                    type="checkbox"
-                    checked={divDrip}
-                    onChange={(e) => {
-                      setDivDrip(e.target.checked);
-                    }}
-                    className="rounded"
-                  />
-                  Enable DRIP Reinvestment
-                </label>
-              </div>
-              <AmountField {...F.divGrowth} />
-              <AmountField {...F.divYears} />
-            </div>
-          </div>
-
-          {divResult ? (
-          <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="space-y-3 p-3 font-mono text-sm">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-xs text-ink-3">Year 1 Income</p>
-                  <p className="mt-1 text-lg font-semibold text-ink">{formatCurrency(divResult.year1Income)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-3">Yield on Cost</p>
-                  <p className="mt-1 text-lg font-semibold text-positive">{formatPercent(divResult.yieldOnCost)}</p>
-                </div>
-              </div>
-              <div>
-                <p className="text-xs text-ink-3">Total Projected Income</p>
-                <p className="mt-1 font-semibold text-ink-title">{formatCurrency(divResult.totalProjectedIncome)}</p>
-              </div>
-              <div>
-                <p className="text-xs text-ink-3">Final Portfolio Value</p>
-                <p className="mt-1 font-semibold text-ink-title">{formatCurrency(divResult.finalPortfolioValue)}</p>
-              </div>
-              <div>
-                <p className="text-xs text-ink-3">Final Share Count</p>
-                <p className="mt-1 font-semibold text-ink-title">{formatNumber(divResult.finalShareCount, 4)}</p>
-              </div>
-              {divResult.projectedIncome.length > 1 && (
-                <SimpleLineChart
-                  data={divResult.projectedIncome.map((p) => ({ x: p.year, y: p.income }))}
-                  label="Annual income projection"
-                />
-              )}
-            </div>
-            <NotAdvice />
-          </div>
-          ) : (
-            <FixFirst />
-          )}
-        </section>
+        <CalculatorStep
+          name={CALCULATORS.dividends.name}
+          focus={calculator}
+          boxes={boxes('divInvestment', 'divPrice', 'divYield', 'divGrowth', 'divYears')}
+          choice={
+            <ul>
+              <SwitchRow name="Reinvest dividends" checked={divDrip} onChange={setDivDrip} />
+            </ul>
+          }
+          answer={
+            divResult && {
+              figure: <HeadlineFigure label="Income in year 1" value={money(divResult.year1Income)} />,
+              line: `${formatWholeCurrency(divResult.totalProjectedIncome)} over ${years(divYears)}.`,
+              rows: (
+                <>
+                  <PlainRow tall name="Yield on cost" value={formatPercent(divResult.yieldOnCost)} />
+                  <PlainRow tall name={`Value after ${years(divYears)}`} value={formatWholeCurrency(divResult.finalPortfolioValue)} />
+                  <PlainRow tall name="Shares at the end" value={count(divResult.finalShareCount)} />
+                </>
+              ),
+              chart: <GrowthChart values={divResult.projectedIncome.map((point) => point.income)} label="Income each year" caption="Income each year" />,
+            }
+          }
+        />
       )}
 
-      {/* Position Sizing Tab */}
       {activeTab === 'position' && (
-        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
-          <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="space-y-3 p-3">
-              <AmountField {...F.posAccount} />
-              <AmountField {...F.posRisk} />
-              <AmountField {...F.posEntry} />
-              <AmountField {...F.posStop} />
-            </div>
-          </div>
-
-          {posResult ? (
-            <div className="terminal-panel overflow-hidden rounded-panel">
-              <div className="space-y-3 p-3 font-mono text-sm">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-xs text-ink-3">Position Size</p>
-                    <p className="mt-1 text-lg font-semibold text-ink">{formatCurrency(Math.round(posShares * posEntry * 100) / 100)}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-ink-3">Shares</p>
-                    <p className="mt-1 text-lg font-semibold text-ink">{formatNumber(posShares, posPartShares ? 4 : 0)}</p>
-                  </div>
-                </div>
-                {posShares === 0 && (
-                  <p className="text-xs leading-snug text-ink-2">Less than one whole share fits this risk: the exact figure is {formatNumber(posExactShares, 4)}. Tick &quot;Show part shares&quot; to use it.</p>
-                )}
-                {posRoundedDown && posShares > 0 && (
-                  <p className="text-xs leading-snug text-ink-2">Rounded down to whole shares. The exact figure is {formatNumber(posExactShares, 4)}.</p>
-                )}
-                <label className="flex min-h-11 items-center gap-2 font-sans text-xs text-ink-2">
-                  <input type="checkbox" checked={posPartShares} onChange={(e) => setPosPartShares(e.target.checked)} />
-                  Show part shares
-                </label>
-                <div>
-                  <p className="text-xs text-ink-3">Risk $ per Trade</p>
-                  <p className="mt-1 font-semibold text-negative">{formatCurrency(posResult.riskDollars)}</p>
-                </div>
-                {/* The old "Risk:Reward Ratio" row duplicated the Shares figure under a wrong
-                    label (rMultiple = riskDollars / distanceToStop = the same expression) - removed
-                    rather than renamed, it added nothing (2026-08-11 audit). */}
-                <div>
-                  <p className="text-xs text-ink-3">Max Shares (100% account)</p>
-                  <p className="mt-1 font-semibold text-ink-title">{formatNumber(posResult.maxShares, 0)}</p>
-                </div>
-              </div>
-              <div className="border-t border-line px-3 py-2.5">
-                <Link
-                  href="/plan"
-                  className="flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center justify-between gap-2 rounded-cell border border-blue-focus/30 bg-blue-tint px-2.5 py-2 text-xs text-blue-info transition hover:border-blue-focus/60"
-                >
-                  <span>
-                    Take this to the <span className="font-semibold">Trade Plan</span> - sizes against a real name and your own
-                    cash, then nets round-trip cost and expectancy against it.
-                  </span>
-                  <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />
-                </Link>
-              </div>
-              <NotAdvice />
-            </div>
-          ) : (
-            <FixFirst />
-          )}
-        </section>
+        <CalculatorStep
+          name={CALCULATORS.position.name}
+          focus={calculator}
+          boxes={boxes('posAccount', 'posRisk', 'posEntry', 'posStop')}
+          answer={
+            posResult && {
+              figure: <HeadlineFigure label="Position size" value={count(posShares)} unit={posShares === 1 ? 'share' : 'shares'} />,
+              // The exact figure is never hidden: when whole shares are shown and the sum is not whole, a line says it.
+              line:
+                posShares === 0
+                  ? `Less than one whole share fits this risk: the exact figure is ${count(posExactShares)}.`
+                  : // What these shares lose at the stop, which is under the limit when they are rounded down.
+                    `${money(cents(posShares * posEntry))}, risking ${money(cents(posShares * (posEntry - posStop)))}.`,
+              rows: (
+                <>
+                  <PlainRow tall name="Risk a trade" value={money(posResult.riskDollars)} />
+                  <PlainRow tall name="Most you could hold" value={`${count(posResult.maxShares)} ${posResult.maxShares === 1 ? 'share' : 'shares'}`} />
+                  <SwitchRow
+                    name="Show part shares"
+                    second={posShares > 0 && posShares !== posExactShares ? `Rounded down from ${count(posExactShares)}` : undefined}
+                    checked={posPartShares}
+                    onChange={setPosPartShares}
+                  />
+                </>
+              ),
+              next: (
+                <Action href="/plan" wide>
+                  Take this to a trade plan
+                </Action>
+              ),
+            }
+          }
+        />
       )}
 
-      {/* CAGR / Rule 72 Tab */}
       {activeTab === 'cagr' && (
-        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
-          <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="space-y-3 p-3">
-              <AmountField {...F.cagrStart} />
-              <AmountField {...F.cagrEnd} />
-              <AmountField {...F.cagrYears} />
-            </div>
-          </div>
-
-          {cagrResult && r72Result ? (
-          <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="space-y-3 p-3 font-mono text-sm">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-xs text-ink-3">CAGR</p>
-                  <p className="mt-1 text-lg font-semibold text-ink">{formatPercent(cagrResult.cagr)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-3">Doubling Time</p>
-                  <p className="mt-1 text-lg font-semibold text-positive">{r72Result.doublingTimeYears === null ? 'Never at this rate' : `${r72Result.doublingTimeYears.toFixed(1)} years`}</p>
-                </div>
-              </div>
-              <HowItWorks lines={['Dividing 72 by the yearly growth rate estimates how many years an investment takes to double.', doublingSentence(cagrResult.annualGrowthRate * 100)]} />
-            </div>
-            <NotAdvice />
-          </div>
-          ) : (
-            <FixFirst />
-          )}
-        </section>
+        <CalculatorStep
+          name={CALCULATORS.cagr.name}
+          focus={calculator}
+          boxes={boxes('cagrStart', 'cagrEnd', 'cagrYears')}
+          answer={
+            cagrResult &&
+            r72Result && {
+              figure: <HeadlineFigure label="Growth rate (CAGR)" value={formatPercent(cagrResult.cagr)} unit="a year" />,
+              rows: (
+                <>
+                  <PlainRow tall name="Doubling time" value={r72Result.doublingTimeYears === null ? 'Never at this rate' : `${r72Result.doublingTimeYears.toFixed(1)} years`} />
+                  {explained('How the Rule of 72 works', ['Dividing 72 by the yearly growth rate estimates how many years an investment takes to double.', doublingSentence(cagrResult.annualGrowthRate * 100)])}
+                </>
+              ),
+            }
+          }
+        />
       )}
 
-      {/* DCA Tab */}
       {activeTab === 'dca' && (
-        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
-          <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="space-y-3 p-3">
-              <AmountField {...F.dcaAmount} />
-              <AmountField {...F.dcaPeriods} />
-              <AmountField {...F.dcaCurrentPrice} />
-              <AmountField {...F.dcaAveragePrice} />
-            </div>
-          </div>
-
-          {dcaResult ? (
-          <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="space-y-3 p-3 font-mono text-sm">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-xs text-ink-3">Total Units</p>
-                  <p className="mt-1 text-lg font-semibold text-ink">{formatNumber(dcaResult.totalUnits, 4)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-3">Avg Cost/Unit</p>
-                  <p className="mt-1 text-lg font-semibold text-ink-title">${dcaResult.averageCostPerUnit.toFixed(2)}</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-xs text-ink-3">Total Invested</p>
-                  <p className="mt-1 font-semibold text-ink-title">{formatCurrency(dcaResult.totalInvested)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-3">Current Value</p>
-                  <p className="mt-1 font-semibold text-ink-title">{formatCurrency(dcaResult.currentValue)}</p>
-                </div>
-              </div>
-              <div>
-                <p className="text-xs text-ink-3">Gain/Loss</p>
-                <p className={`mt-1 text-lg font-semibold ${dcaResult.gainLoss >= 0 ? 'text-positive' : 'text-negative'}`}>
-                  {formatCurrency(dcaResult.gainLoss)} {formatSignedPercent(dcaResult.gainLossPercent)}
-                </p>
-              </div>
-            </div>
-            <NotAdvice />
-          </div>
-          ) : (
-            <FixFirst />
-          )}
-        </section>
+        <CalculatorStep
+          name={CALCULATORS.dca.name}
+          focus={calculator}
+          boxes={boxes('dcaAmount', 'dcaPeriods', 'dcaCurrentPrice', 'dcaAveragePrice')}
+          answer={
+            dcaResult && {
+              figure: (
+                <HeadlineFigure
+                  label="Worth now"
+                  value={money(dcaResult.currentValue)}
+                  change={`${dcaResult.gainLoss > 0 ? '+' : ''}${money(dcaResult.gainLoss)} (${formatSignedPercent(dcaResult.gainLossPercent)})`}
+                  tone={dcaResult.gainLoss > 0 ? 'up' : dcaResult.gainLoss < 0 ? 'down' : 'flat'}
+                />
+              ),
+              line: `You put in ${money(dcaResult.totalInvested)}.`,
+              rows: (
+                <>
+                  <PlainRow tall name="Units bought" value={count(dcaResult.totalUnits)} />
+                  <PlainRow tall name="Average cost" value={formatCurrency(dcaResult.averageCostPerUnit)} />
+                </>
+              ),
+            }
+          }
+        />
       )}
 
-      {/* Profit Target Tab */}
       {activeTab === 'profit' && (
-        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
-          <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="space-y-3 p-3">
-              <AmountField {...F.profitEntry} />
-              <AmountField {...F.profitTarget} />
-              <AmountField {...F.profitStop} />
-              <AmountField {...F.profitShares} />
-            </div>
-          </div>
-
-          {profitResult ? (
-            <div className="terminal-panel overflow-hidden rounded-panel">
-              <div className="space-y-3 p-3 font-mono text-sm">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-xs text-ink-3">Target Price</p>
-                    <p className="mt-1 text-lg font-semibold text-ink">${profitResult.targetPrice.toFixed(2)}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-ink-3">Risk:Reward</p>
-                    {/* Tinted by a stated threshold (>= 1 favourable) - hardcoded green
-                        painted a 1:0.01 setup as favourable (2026-08-14 audit). */}
-                    <p className={`mt-1 text-lg font-semibold ${profitResult.riskRewardRatio !== null && profitResult.riskRewardRatio >= 1 ? 'text-positive' : 'text-ink-title'}`}>{profitResult.riskRewardRatio === null ? 'No stop set' : `1:${profitResult.riskRewardRatio.toFixed(2)}`}</p>
-                  </div>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-3">Profit @ Target</p>
-                  <p className="mt-1 font-semibold text-positive">{formatCurrency(profitResult.profitAtTarget)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-3">Win Rate Required (breakeven)</p>
-                  <p className="mt-1 font-semibold text-ink-title">{profitResult.winRateRequired === null ? 'No stop set' : `${profitResult.winRateRequired.toFixed(1)}%`}</p>
-                </div>
-                <HowItWorks
-                  lines={
+        <CalculatorStep
+          name={CALCULATORS.profit.name}
+          focus={calculator}
+          boxes={boxes('profitEntry', 'profitShares', 'profitTarget', 'profitStop')}
+          answer={
+            profitResult && {
+              figure: <HeadlineFigure label="Target price" value={formatCurrency(profitResult.targetPrice)} />,
+              line: `${money(profitResult.profitAtTarget)} profit at the target.`,
+              rows: (
+                <>
+                  {/* Tinted by a stated threshold (>= 1 favourable) - hardcoded green
+                      painted a 1:0.01 setup as favourable (2026-08-14 audit). */}
+                  <PlainRow
+                    tall
+                    name="Risk to reward"
+                    value={profitResult.riskRewardRatio === null ? 'No stop set' : `1:${profitResult.riskRewardRatio.toFixed(2)}`}
+                    tone={profitResult.riskRewardRatio !== null && profitResult.riskRewardRatio >= 1 ? 'up' : 'flat'}
+                  />
+                  <PlainRow tall name="Win rate to break even" value={profitResult.winRateRequired === null ? 'No stop set' : `${profitResult.winRateRequired.toFixed(1)}%`} />
+                  {explained(
+                    'How breaking even works',
                     profitResult.winRateRequired === null
                       ? ['Set a stop loss above 0% to see the win rate you need to break even.']
-                      : [`If you win ${profitResult.winRateRequired.toFixed(1)}% of trades at this risk-reward ratio, you break even.`, 'The higher your win rate, the more profitable.']
-                  }
-                />
-              </div>
-              <NotAdvice />
-            </div>
-          ) : (
-            <FixFirst />
-          )}
-        </section>
-      )}
-
-      {/* Inside a calculator the not-advice line under the answer already says where the figure comes
-          from, so only the link to How it works follows; the list keeps its source line. */}
-      {activeTab ? (
-        <p className="text-xs leading-relaxed text-ink-3">
-          <Link href="/account/how-it-works" className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
-            How it works
-          </Link>
-        </p>
-      ) : (
-        <SourceLine words="Estimates from what you type." />
+                      : [`If you win ${profitResult.winRateRequired.toFixed(1)}% of trades at this risk-reward ratio, you break even.`, 'The higher your win rate, the more profitable.'],
+                  )}
+                </>
+              ),
+            }
+          }
+        />
       )}
     </div>
   );
