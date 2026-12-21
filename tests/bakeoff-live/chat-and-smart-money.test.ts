@@ -42,8 +42,7 @@ import { agreement, crossCheck, JUDGE_MAX_TOKENS, JUDGE_VERSION, parseVerdict, p
 import { judgeInput, loadCalibration, resolveCalibration } from '@/lib/ai/eval/judge-cases';
 import { proposePoolOrder, rankTargets, scorecard, type ScoredRow } from '@/lib/ai/eval/scorecard';
 import { askInput, loadAskCases } from '@/lib/ai/eval/ask-cases';
-import { askJudgeFor, askJudgeInput, ASK_JUDGE_MAX_TOKENS, ASK_JUDGE_VERSION, ASK_JUDGES, isJudged, parseAskVerdict, renderAskJudge, type AskVerdict } from '@/lib/ai/eval/ask-judge';
-import type { JudgedAnswer } from '@/lib/ai/eval/ask-requests';
+import { askJudgeFor, askJudgeInput, ASK_JUDGE_MAX_TOKENS, ASK_JUDGE_VERSION, ASK_JUDGES, isJudged, parseAskVerdict, renderAskJudge, type AskVerdict, type JudgedAnswer } from '@/lib/ai/eval/ask-judge';
 import { askLines, askRow, scoreAsk, type AskRow } from '@/lib/ai/eval/ask-score';
 import { isReasoningModel, parsePool, REASONING_HEADROOM_TOKENS } from '@/lib/ai/free-pool';
 import { buildGrounding } from '@/lib/ai/chat-context';

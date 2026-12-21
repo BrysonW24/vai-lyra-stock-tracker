@@ -1,8 +1,8 @@
 {
-  "title": "Adding a name through Ask reads properly",
+  "title": "Ask Lyra's answers are tested on one set of questions",
   "highlights": [
-    "When you asked Lyra to add a company to an empty watchlist, its offer was replaced by \"Your watchlist is empty.\" above the confirm card.",
-    "The offer now shows as written, and nothing is added until you confirm."
+    "Each free AI model Lyra can use is now asked the same made-up questions about themes, prices, filings, news and actions.",
+    "The same checks mark every answer, so the best model can be put first."
   ],
   "bump": "patch"
 }

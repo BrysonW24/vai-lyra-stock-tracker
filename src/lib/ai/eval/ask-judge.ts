@@ -82,3 +82,6 @@ export function parseAskVerdict(text: string): AskVerdict | null {
 }
 
 export const askJudgeFor = (writer: string, judges: readonly string[] = ASK_JUDGES): string | null => pickJudge(writer, judges);
+
+/** One judge's marks for one answer. `writer` is the model that wrote it, or `saved` for a stored answer. */
+export interface JudgedAnswer { case: string; writer: string; judge: string; verdict: AskVerdict | null }

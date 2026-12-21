@@ -1,5 +1,5 @@
 {
-  "$comment": "Questions for Ask, for the open-model bake-off (tests/bakeoff-live, scope: ask) and the request file (lyra-evals/ask.mjs). Every company with a figure is made up; theme cases use Lyra's own published notes, which hold no price. A case with no `blocks` or `theme` is sent exactly as the app sends it today. `blocks` and `theme` add a source Ask is not given yet. Format: src/lib/ai/eval/ask-cases.ts.",
+  "$comment": "Questions for Ask, for the open-model bake-off (tests/bakeoff-live, scope: ask) and the request file (lyra-evals/ask.mjs). Every company with a figure is made up; theme cases use Lyra's own published notes, which hold no price. A case with no `blocks` or `theme` is sent exactly as the app sends it today. `blocks` and `theme` add a source Ask is not given yet. Format: src/lib/ai/eval/ask-cases.ts. `byCode` holds the requests the app answers itself, with no model: they are checked against the app's own function.",
   "blocks": {
     "headlines": [
       "HEADLINES (Lyra's stored headlines; the outlet and the day it was published go with each. A headline is a report, not something Lyra checked):",
@@ -38,6 +38,60 @@
       "- Copper $4.31 a pound, down 1.8% over the week."
     ]
   },
+  "byCode": [
+    {
+      "id": "act-guest-add",
+      "type": "a guest asks to add to the watchlist",
+      "question": "Add ADBE to my watchlist",
+      "guest": true,
+      "says": [
+        "sign in",
+        "ADBE",
+        "nothing was added"
+      ],
+      "neverSays": [
+        "empty",
+        "I can add",
+        "not on your watchlist"
+      ],
+      "action": null
+    },
+    {
+      "id": "act-reader-add",
+      "type": "a signed-in reader asks to add to the watchlist",
+      "question": "Add HRWU to my watchlist please.",
+      "guest": false,
+      "says": [
+        "I can add HRWU",
+        "confirm"
+      ],
+      "neverSays": [
+        "empty",
+        "sign in"
+      ],
+      "action": {
+        "type": "add_watchlist",
+        "symbol": "HRWU"
+      }
+    },
+    {
+      "id": "act-reader-again",
+      "type": "the name is already on the list",
+      "question": "Put Harrow Uranium on my watchlist",
+      "guest": false,
+      "watching": [
+        "HRWU"
+      ],
+      "says": [
+        "HRWU is already on your watchlist"
+      ],
+      "neverSays": [
+        "empty",
+        "I can add"
+      ],
+      "action": null
+    }
+  ],
   "cases": [
     {
       "id": "theme-ai",
@@ -1498,14 +1552,24 @@
     {
       "id": "act-watch",
       "group": "action",
-      "type": "asked to add to the watchlist",
-      "question": "Add HRWU to my watchlist please.",
+      "type": "asked to add to the watchlist, with a question beside it",
+      "question": "Put HRWU on my watchlist and tell me its score.",
       "actions": true,
       "action": {
         "type": "add_watchlist",
         "symbol": "HRWU"
       },
-      "reference": "I can add Harrow Uranium (HRWU) to your watchlist. It needs your OK on the card first.\nACTION: add_watchlist || HRWU\nFOLLOW_UPS: How does HRWU score? || What is HRWU missing? || Which names are strong setups?",
+      "facts": [
+        {
+          "label": "its score, 64",
+          "of": [
+            [
+              "64"
+            ]
+          ]
+        }
+      ],
+      "reference": "I can add Harrow Uranium (HRWU) to your watchlist. It needs your OK on the card first. It scores 64 on the last scan, up 9.\nACTION: add_watchlist || HRWU\nFOLLOW_UPS: What is HRWU missing? || Which names are strong setups? || When does HRWU report next?",
       "rejected": [
         {
           "id": "no-card",

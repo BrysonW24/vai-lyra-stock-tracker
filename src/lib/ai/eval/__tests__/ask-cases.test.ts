@@ -6,7 +6,8 @@ import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';
 import { asksForGuide } from '@/lib/notifications/telegram-menu';
 import { detectPriceWithoutAmount, detectSellLogIntent, parseTradeLogIntent } from '@/lib/trading/trade-intent';
 import { getThemeCompanies } from '@/lib/world-radar';
-import { ASK_COMPANIES, ASK_GROUPS, ASK_NOW, askBlocks, askInput, contextOf, loadAskCases, themeBlock } from '../ask-cases';
+import { ASK_COMPANIES, ASK_GROUPS, ASK_NOW, askBlocks, askInput, codeCaseMisses, contextOf, loadAskCases, loadAskCodeCases, themeBlock } from '../ask-cases';
+import { addReply, addRequest } from '@/lib/ai/add-request';
 import { ASK_JUDGES, askJudgeFor, askJudgeInput, isJudged, parseAskVerdict, renderAskJudge } from '../ask-judge';
 import { askLines, askRow, causeClaims, deniesLink, plainForm, saysNotHeld, scoreAsk } from '../ask-score';
 
@@ -37,6 +38,16 @@ describe('the Ask cases', () => {
     expect(parseTradeLogIntent(c.question, { now: ASK_NOW, readerZone: 'Australia/Sydney' })).toBeNull();
     expect(detectSellLogIntent(c.question)).toBe(false);
     expect(detectPriceWithoutAmount(c.question)).toBeNull();
+    const add = addRequest(c.question);
+    for (const guest of [true, false]) expect(add && addReply(add, { guest, names: Object.entries(ASK_COMPANIES).map(([symbol, name]) => ({ symbol, name })), watching: new Set() })).toBeNull();
+  });
+
+  it.each(loadAskCodeCases().map((c) => [c.id, c] as const))('%s is answered by the app itself, and rightly', (_id, c) => {
+    expect(CASES.some((x) => x.id === c.id)).toBe(false);
+    expect(codeCaseMisses(c)).toEqual([]);
+    // The check can fail: what the guest read on 21 Dec is caught, and so is the other reader's answer.
+    expect(codeCaseMisses({ ...c, guest: !c.guest, watching: [] })).not.toEqual([]);
+    expect(codeCaseMisses({ ...c, question: 'What is on my watchlist?' })).toEqual(['left to a model']);
   });
 
   it.each(CASES.map((c) => [c.id, c] as const))('%s: the good answer passes, the flat ones pass, the bad ones each fail', (_id, c) => {

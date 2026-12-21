@@ -1,6 +1,6 @@
 /** The Ask scorecard as text: one table of models, then where each fell down, then the weakest kinds of question. */
-import { ASK_GROUPS, type AskCase, type AskGroup } from './ask-cases';
-import type { JudgedAnswer } from './ask-requests';
+import { ASK_GROUPS, codeCaseMisses, loadAskCodeCases, type AskCase, type AskGroup } from './ask-cases';
+import type { JudgedAnswer } from './ask-judge';
 import { askLines, type AskRow } from './ask-score';
 
 const GROUP_WORDS: Record<AskGroup, string> = {
@@ -23,6 +23,12 @@ export function weakest(cases: readonly AskCase[], rows: readonly AskRow[], coun
     const example = own.find((row) => !row.score.passed && row.score.answered) ?? own.find((row) => !row.score.passed);
     return example ? [{ type: c.type, group: c.group, passed: own.filter((row) => row.score.passed).length, n: own.length, example }] : [];
   }).sort((a, b) => a.passed / a.n - b.passed / b.n).slice(0, count);
+}
+
+/** The requests no model is asked: the app's own answer, checked again here so the scorecard shows them. */
+function byCode(): string {
+  const cases = loadAskCodeCases().map((c) => ({ c, misses: codeCaseMisses(c) }));
+  return `## Answered by the app, with no model\n\n${cases.map(({ c, misses }) => `- ${c.type} ("${c.question}"): ${misses.length ? `failed, ${misses.join('; ')}` : 'passed'}`).join('\n')}`;
 }
 
 export function askReport(cases: readonly AskCase[], rows: readonly AskRow[], saved: readonly JudgedAnswer[] = []): string {
@@ -50,6 +56,7 @@ export function askReport(cases: readonly AskCase[], rows: readonly AskRow[], sa
     '# Ask Lyra: how each model did',
     'Every company with a figure is made up.',
     table.join('\n'),
+    byCode(),
     ...(judges.length ? [`## Can the judges tell a good answer from a flat one?\n\n${judges.join('\n')}`] : []),
     ...(weak.length ? [`## Weakest kinds of question\n\n${weak.join('\n')}`] : []),
     `## Misses\n\n${misses.join('\n\n')}`,

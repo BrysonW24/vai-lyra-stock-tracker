@@ -1,6 +1,6 @@
 /**
  * Builds the Ask request files and scores what comes back. Started by ask.mjs, never by the normal test
- * run, and it calls no model: the requests are captured from the app's own free pool (ask-requests.ts).
+ * run, and it calls no model: the requests are captured from the app's own free pool (ask/requests.ts).
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import MODEL_POOL from '@/lib/ai/model-pool.json';
 import { ASK_GROUPS, loadAskCases } from '@/lib/ai/eval/ask-cases';
 import { ASK_JUDGE_VERSION } from '@/lib/ai/eval/ask-judge';
-import { altered, buildAskRequests, buildJudgeRequests, connectorScript, FREE_NEURONS_PER_DAY, NEURONS_PER_USD, nameOf, neuronEstimate, readAnswers, readVerdicts, type AskRequest } from '@/lib/ai/eval/ask-requests';
+import { altered, buildAskRequests, buildJudgeRequests, connectorScript, FREE_NEURONS_PER_DAY, NEURONS_PER_USD, nameOf, neuronEstimate, readAnswers, readVerdicts, type AskRequest } from './ask/requests';
 import { askReport } from '@/lib/ai/eval/ask-report';
 import { askLines, askRow } from '@/lib/ai/eval/ask-score';
 import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import MODEL_POOL from '@/lib/ai/model-pool.json';
-import { askInput, loadAskCases } from '../ask-cases';
-import { altered, buildAskRequests, buildJudgeRequests, connectorScript, neuronEstimate, readAnswers, readVerdicts, sumOf } from '../ask-requests';
+import { askInput, loadAskCases } from '@/lib/ai/eval/ask-cases';
+import { altered, buildAskRequests, buildJudgeRequests, connectorScript, neuronEstimate, readAnswers, readVerdicts, sumOf } from './requests';
 import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';
 
 const CASES = loadAskCases();

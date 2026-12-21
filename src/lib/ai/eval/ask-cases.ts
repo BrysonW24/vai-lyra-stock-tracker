@@ -13,6 +13,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { addReply, addRequest } from '@/lib/ai/add-request';
 import { buildGrounding } from '@/lib/ai/chat-context';
 import type { ChatInput } from '@/lib/ai/prompts/chat';
 import { toneFor } from '@/lib/ai/system-prompt';
@@ -72,7 +73,23 @@ export interface AskCase {
   rejected: SavedAnswer[];
 }
 
+/** A request the app answers itself, with no model: every model gets the same words, so it is not asked of any. */
+export interface AskCodeCase {
+  id: string;
+  type: string;
+  question: string;
+  /** Signed out, on a site with accounts. */
+  guest: boolean;
+  /** Tickers already on the reader's watchlist. */
+  watching?: string[];
+  /** Phrases the reader must see, case ignored. */
+  says: string[];
+  neverSays: string[];
+  action: ExpectedAction;
+}
+
 interface AskFile {
+  byCode: AskCodeCase[];
   blocks: Record<string, string[]>;
   cases: AskCase[];
 }
@@ -83,6 +100,7 @@ function file(): AskFile {
   return cached;
 }
 export const loadAskCases = (): AskCase[] => file().cases;
+export const loadAskCodeCases = (): AskCodeCase[] => file().byCode;
 export const askBlocks = (): Record<string, string[]> => file().blocks;
 
 /** Whether the app would send this today, or it carries a source Ask is not given yet. */
@@ -173,4 +191,19 @@ export function askInput(c: AskCase): ChatInput {
     history: '',
     docs: buildHybridKnowledgeBlock(c.question),
   };
+}
+
+/** What is wrong with the app's own answer to one of these requests; nothing when it is right. */
+export function codeCaseMisses(c: AskCodeCase): string[] {
+  const request = addRequest(c.question);
+  const reply = request && addReply(request, { guest: c.guest, names: Object.entries(ASK_COMPANIES).map(([symbol, name]) => ({ symbol, name })), watching: new Set(c.watching ?? []) });
+  if (!reply) return ['left to a model'];
+  const said = reply.text.toLowerCase();
+  const card = reply.offer ? `${reply.offer.type} ${reply.offer.symbol}` : 'no card';
+  const wanted = c.action ? `${c.action.type} ${c.action.symbol}` : 'no card';
+  return [
+    ...c.says.filter((phrase) => !said.includes(phrase.toLowerCase())).map((phrase) => `never says: ${phrase}`),
+    ...c.neverSays.filter((phrase) => said.includes(phrase.toLowerCase())).map((phrase) => `said: ${phrase}`),
+    ...(card === wanted ? [] : [`card: ${card}, wanted ${wanted}`]),
+  ];
 }

@@ -6,16 +6,16 @@
  *
  * The bodies are not written by hand: the real free pool is run against a stand-in `fetch` that keeps
  * the request and answers nothing real, so a change to the gateway, the headroom or the prompt changes
- * the file too.
+ * the file too. It lives here and not in src because the app itself may reach a model only through askModel().
  */
 import { completeFromPool, REASONING_HEADROOM_TOKENS, resetFreePoolForTests } from '@/lib/ai/free-pool';
 import { complete, type AiProvider } from '@/lib/ai/gateway';
 import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';
 import type { RenderedPrompt } from '@/lib/ai/model';
-import { askInput, contextOf, type AskCase } from './ask-cases';
-import { askJudgeFor, askJudgeInput, ASK_JUDGE_MAX_TOKENS, ASK_JUDGES, isJudged, parseAskVerdict, renderAskJudge, type AskVerdict } from './ask-judge';
-import { scoreAsk, type AskAnswer } from './ask-score';
-import { bakeoffListPriceUsd } from './list-price';
+import { askInput, contextOf, type AskCase } from '@/lib/ai/eval/ask-cases';
+import { askJudgeFor, askJudgeInput, ASK_JUDGE_MAX_TOKENS, ASK_JUDGES, isJudged, parseAskVerdict, renderAskJudge, type AskVerdict, type JudgedAnswer } from '@/lib/ai/eval/ask-judge';
+import { scoreAsk, type AskAnswer } from '@/lib/ai/eval/ask-score';
+import { bakeoffListPriceUsd } from '@/lib/ai/eval/list-price';
 
 export interface AskBody {
   model: string;
@@ -234,8 +234,6 @@ export function altered(answers: ReadonlyArray<AskAnswer & { sum?: number }>, re
   const sums = new Map(requests.map((r) => [`${nameOf(r)} ${r.target}`, r.sum]));
   return answers.filter((a) => a.sum !== undefined && sums.get(`${a.case} ${a.target}`) !== a.sum).map((a) => `${a.case} ${a.target}`);
 }
-
-export interface JudgedAnswer { case: string; writer: string; judge: string; verdict: AskVerdict | null }
 
 /** Every verdict in one file: a judge batch, or the ones a bake-off run gave the saved answers. */
 export function readVerdicts(file: unknown): JudgedAnswer[] {
