@@ -33,7 +33,7 @@ export function troubleFrom(answer: FeedbackAnswer, publicly: boolean): Trouble 
 }
 
 /** `agreedPublic` only after the reader was shown the post and pressed the button that posts it. */
-export async function postFeedback(body: { type: FeedbackType; message: string; email: string; agreedPublic?: true; from?: SentFrom }): Promise<FeedbackAnswer> {
+export async function postFeedback(body: { type: FeedbackType; message: string; email: string; agreedPublic?: boolean; from?: SentFrom }): Promise<FeedbackAnswer> {
   try {
     const res = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return (await res.json()) as FeedbackAnswer;
