@@ -28,6 +28,7 @@ import { SimpleScores } from '@/components/simple/SimpleScores';
 import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayout';
 import { HomeDate } from '@/components/HomeDate';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
+import { latestSession } from '@/lib/home-words';
 import { computeGoalProgress } from '@/lib/goal';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
@@ -50,16 +51,14 @@ import { homeGradientHolder } from '@/lib/home-gradient';
 import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
 import { HomeWorld } from '@/components/simple/SimpleWorld';
-import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
-import { getStoredFundMoves } from '@/lib/investor-filings';
-import { getThemes } from '@/lib/world-radar';
-import { knownScores } from '@/lib/score-words';
+import { governmentBackedCount } from '@/lib/small-cap-lifecycle';
+import { leadingThemes } from '@/lib/world-radar';
 
 export const metadata = { title: { absolute: 'Home · Lyra' } };
 
 const NEEDS_DASHBOARD = new Set([
   'goal-cockpit', 'scores', 'daily-brief', 'next-best', 'prime', 'holdings', 'signals',
-  'watchlist', 'gov-caps',
+  'watchlist',
 ]);
 
 /**
@@ -98,16 +97,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     getFxRatesLive().catch(() => null),
     getHomeAccount(),
   ]);
-
-  // Small caps whose backing profile names a GOVERNMENT body - the join the founder
-  // asked for ("small caps that are taking advantage of that"). Derived from the same
-  // deterministic lifecycle engine /small-caps uses, filtered, never re-scored here.
-  const momentumBySymbol = knownScores(data.signals);
-  const govBackedCaps = buildEmergenceShortlist(momentumBySymbol, 24, await getStoredFundMoves()).filter((c) => c.backing.government);
-  // Themes ranked by their authored research scores, strongest first. These are analyst-set
-  // in content/themes.jsonl (NOT engine-computed) - the copy says so, per the honesty audit.
-  const allThemes = getThemes();
-  const themes = [...allThemes].sort((a, b) => b.momentum + b.capitalFlow - (a.momentum + a.capitalFlow)).slice(0, 5);
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
   // that personalises the action thresholds. Deterministic; safe in demo (constraints null -> cash 0).
@@ -152,12 +141,14 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const intelIsLive = intel?.source === 'live';
   const orientationNews = intelIsLive || data.mode === 'demo' ? (intel?.feed ?? []) : [];
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
+  // The same rule for the calendar: stored dates, or sample ones on the marked demo only. Null means it was not
+  // read or holds no dates, and then no card says who reports today or that nobody does.
+  const reportDates = calendar && !calendar.unavailable && calendar.events.length > 0 && (calendar.source === 'live' || data.mode === 'demo') ? calendar.events : null;
   const calm = new Map(
     homeWidgets({
       data,
-      govBackedCaps,
-      themes,
-      themeCount: allThemes.length,
+      governmentBacked: governmentBackedCount(),
+      leadingThemes: leadingThemes(),
       setupStatus,
       economySlot: (
         <Suspense fallback={<SimpleEconomyPending />}>
@@ -214,11 +205,11 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'ai-offer', node: <SimpleAsk /> },
     { id: 'insight', node: <SimpleTip /> },
     { id: 'date-weather', node: <SimpleDateWeather /> },
-    { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} /> },
+    { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} events={reportDates} /> },
     { id: 'market-story', node: <MarketStoryCard /> },
     { id: 'world', node: <HomeWorld /> },
     calmWidget('economy'),
-    { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} /> },
+    { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} tickers={data.tickers} session={latestSession(data)} events={reportDates} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} run={data.latestRun} demo={data.mode === 'demo'} /> },
     { id: 'countdown', node: <CatalystCountdown events={calendar?.events ?? []} calendarSource={calendar?.source ?? 'sample'} pageMode={data.mode} /> },
     { id: 'evening-briefing', node: <HomeEveningBriefing /> },
@@ -229,7 +220,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   ];
 
   const setupWidget = calmWidget('setup');
-  sections.push(calmWidget('awards'), calmWidget('gov-caps'), calmWidget('themes'), {
+  sections.push(calmWidget('government'), {
     ...setupWidget,
     // The row is usually at the top of Home already: the widget then draws nothing.
     node: <WhenNoTopRow signedIn={setupStatus.signedIn}>{setupWidget.node}</WhenNoTopRow>,
@@ -265,6 +256,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
             sourceData={data}
             market={marketContext}
             sections={availableSections}
+            reportDates={reportDates}
             asked={asked}
             {...header}
           />

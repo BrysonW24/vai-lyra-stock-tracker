@@ -182,8 +182,8 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
     // A search that found nothing says so with its day; a filing or research backer found since wins.
     const searched = check && !disclosed.length && none.startsWith('None on record');
     evidence.push({ name: 'Disclosed backing', second: searched ? none.replace('None on record', `No disclosed backer found, checked ${backingDate(check.checkedOn)}`) : none });
-    // Each government backer in full: who, what the money is for, and when. Home shows only the first
-    // sentence of the note, so this is where the whole of it is read.
+    // Each government backer in full: who, what the money is for, and when. Home only
+    // counts these names, so this is where a note is read.
     for (const source of disclosed) {
       if (source.url && source.checkedOn) sources.push({ name: source.sourceName ?? source.name, href: source.url, checkedOn: source.checkedOn });
       if (source.kind !== 'government' || !source.detail.trim()) continue;

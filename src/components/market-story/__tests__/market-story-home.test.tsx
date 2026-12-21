@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** "Today's market story" on Home (home-widgets-markets.html): two sourced lines, the arrow to /story, honest states. */
+/** "Today's market story" on Home (home-widgets-markets.html): the session's date, two sentences, the arrow to /story, honest states. */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarketStoryCard, STORY_LINES_ON_HOME } from '@/components/market-story/MarketStoryCard';
@@ -42,26 +42,42 @@ function serve(...payloads: Array<StoryPayload | 'fail'>) {
 }
 
 describe("Today's market story on Home", () => {
-  it('shows the first two sourced lines, each with its source and read time, and the arrow to the full story', async () => {
+  it('shows the session\'s date, the first two sentences and the arrow to the full story', async () => {
     serve(enough);
     const { container } = render(<MarketStoryCard />);
     await screen.findByText(/S&P 500/);
     expect(screen.getByRole('heading', { name: "Today's market story" })).toBeTruthy();
-    const rows = container.querySelectorAll('li');
-    expect(rows.length).toBe(STORY_LINES_ON_HOME);
-    for (const row of rows) expect(row.textContent).toMatch(/Read \w{3}, \d+ \w{3}/);
-    expect(screen.getByText(/^Read \w{3} \d+ \w{3}$/)).toBeTruthy();
+    expect(container.querySelectorAll('[data-story-line]')).toHaveLength(STORY_LINES_ON_HOME);
+    // Read at 11:30pm UTC on Thursday 10 December, after New York closed.
+    expect(screen.getByText('Thu 10 Dec')).toBeTruthy();
+    // The line under each fact (its source, a link and when it was read) is on /story, one tap away.
+    expect(container.textContent).not.toMatch(/\bRead \w{3}\b/);
+    expect([...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/story']);
     expect(screen.getByRole('link', { name: 'Open the full story' }).getAttribute('href')).toBe('/story');
-    // The beats, empty-beat notes and the explanation live on /story.
+    // So are the beats, empty-beat notes and the explanation.
     expect(container.textContent).not.toContain('No company events read yet.');
     expect(screen.queryByRole('button', { name: 'Explain these facts' })).toBeNull();
+  });
+
+  it('says the session is still open while New York trades, so the lines are not read as the finished day', async () => {
+    // 3pm UTC on Friday 11 December is 10am in New York.
+    serve({
+      ...enough,
+      now: '2026-12-11T15:00:00Z',
+      previousCloseAt: '2026-12-10T21:00:00.000Z',
+      snapshot: { ...enough.snapshot!, capturedAt: '2026-12-11T14:55:00Z' },
+      headlines: [{ ...enough.headlines[0]!, at: '2026-12-11T14:00:00Z' }],
+      signals: [{ ...enough.signals[0]!, lastUpdated: '2026-12-11T14:50:00Z' }],
+    });
+    render(<MarketStoryCard />);
+    expect(await screen.findByText('Fri 11 Dec, US session open')).toBeTruthy();
   });
 
   it('with not enough stored, says so and tells nothing as a story', async () => {
     serve(base);
     const { container } = render(<MarketStoryCard />);
-    expect(await screen.findByText('Not enough stored yet to tell the day')).toBeTruthy();
-    expect(container.querySelectorAll('li')).toHaveLength(0);
+    expect(await screen.findByText('No story yet today')).toBeTruthy();
+    expect(container.querySelectorAll('[data-story-line]')).toHaveLength(0);
     expect(screen.getByRole('link', { name: 'Open the full story' }).getAttribute('href')).toBe('/story');
   });
 
@@ -84,11 +100,12 @@ describe("Today's market story on Home", () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull());
   });
 
-  it('keeps every link at 44px and no text under 12px', async () => {
+  it('keeps the arrow at 44px and no text under 12px', async () => {
     serve(enough);
     const { container } = render(<MarketStoryCard />);
     await screen.findByText(/S&P 500/);
-    for (const a of container.querySelectorAll('li a')) expect(a.className).toContain('min-h-[44px]');
+    expect(container.querySelectorAll('a').length).toBeGreaterThan(0);
+    for (const a of container.querySelectorAll('a')) expect(a.className).toContain('min-h-11');
     expect(container.innerHTML).not.toMatch(/text-\[(8|9|10|11)px\]/);
   });
 });

@@ -231,7 +231,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
     saveAgent({ actionsEnabled: checked });
   }
 
-  // Deep link from other UI elements (the Account dropdown, chat onboarding, Home's Ask card with #own-key).
+  // Deep link from other UI elements (the Account dropdown, chat onboarding) or an address with #own-key.
   // One scroll, once: the target may not be drawn until the status read ends, so it keeps trying on each
   // read until it finds it, opens a fold first, scrolls, and never pulls the reader back afterwards.
   const deepLinked = useRef(false);

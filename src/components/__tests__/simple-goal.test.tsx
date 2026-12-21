@@ -96,6 +96,13 @@ describe('Your goal and cash', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
+  it('signed out with nothing saved, is the header alone', () => {
+    const { container } = render(<SimpleGoal goal={goal(null, 0)} actions={[]} currency="USD" bookValue={0} cash={0} noTarget="signed-out" isEmptyState />);
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/auth/login']);
+    expect(container.textContent).not.toContain('Nothing saved yet.');
+    expect(container.textContent).not.toMatch(/\$/);
+  });
+
   it('with nothing saved, says so and points to guided setup', () => {
     render(<SimpleGoal goal={goal(null, 0)} actions={[]} currency="USD" bookValue={0} cash={0} canSetTarget isEmptyState />);
     expect(screen.getByText('Nothing saved yet.')).toBeTruthy();

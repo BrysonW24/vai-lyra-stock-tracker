@@ -28,8 +28,7 @@ const stored: SignalRow = { ...base, scoredOn: undefined, sample: undefined, sta
 const sample: SignalRow = { ...base, scoredOn: undefined, sample: true };
 const homeProps = (signal: SignalRow, mode: 'solo' | 'supabase' = 'supabase'): SimpleHomeProps => ({
   data: { ...demoDashboardData, mode, signals: [signal], portfolio: [], watchlist: [] },
-  awards: [], awardsSource: 'none', govBackedCaps: [],
-  themes: [], themeCount: 0,
+  governmentBacked: 0, leadingThemes: [],
   setupStatus: { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false },
 });
 
