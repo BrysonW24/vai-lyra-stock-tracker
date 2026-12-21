@@ -1,8 +1,8 @@
 /**
  * One machine-wide slot for local test runs. Many lanes share one Mac; several full suites at once
  * (each using every core) pushed the load to 40 and made tests time out. A run takes the slot, others
- * queue behind it. The slot is a directory created atomically (mkdir fails if it exists) holding info.json
- * (owner) and beat (a heartbeat the owner refreshes every minute). A dead owner, or one whose heartbeat has
+ * queue behind it and are served in the order they came. The slot is a directory created atomically (mkdir
+ * fails if it exists) holding info.json (owner) and beat (a heartbeat the owner refreshes every minute). A dead owner, or one whose heartbeat has
  * stopped, never blocks anyone; a legitimately long run keeps its slot because it keeps beating.
  *
  * The path is fixed under the user's home, NOT os.tmpdir(): a sandboxed lane has its own TMPDIR and would get
@@ -190,16 +190,20 @@ export const CONFIRM_MAX_MS = 60_000;
 function confirmed(lockDir, holder, beatAt, now, seen) {
   const key = `${lockDir}|${holder?.pid}|${holder?.startedAt}|${beatAt}`;
   const first = seen.get(lockDir);
-  if (first && first.key === key && now - first.at >= CONFIRM_MIN_MS && now - first.at <= CONFIRM_MAX_MS) {
-    seen.delete(lockDir);
-    return true;
+  if (!first || first.key !== key || now - first.at > CONFIRM_MAX_MS) {
+    seen.set(lockDir, { key, at: now });
+    return false;
   }
-  seen.set(lockDir, { key, at: now });
-  return false;
+  // A look sooner than CONFIRM_MIN_MS keeps the first look's time: a waiting run looks every 3 s, so starting the
+  // count again at each look would mean a silent holder is never cleared.
+  if (now - first.at < CONFIRM_MIN_MS) return false;
+  seen.delete(lockDir);
+  return true;
 }
 
 /**
- * Try once to take the slot. Returns { acquired: true } or { acquired: false, holder, reason }.
+ * Try once to take the slot, whoever is waiting: a run that queues calls takeTurn, which keeps the order.
+ * Returns { acquired: true } or { acquired: false, holder, reason }.
  * opts.beforeClear is a test hook that runs after a dead holder is judged and before it is cleared.
  * A holder whose process is gone is cleared at once; one that is alive but silent only after two looks.
  */
@@ -310,9 +314,13 @@ export function commandFor(args) {
 }
 
 /**
- * Waiters write a small file into a queue folder beside the lock so each can say where it stands. Information only:
- * the slot is still taken by whoever finds it free first. Entries of dead processes are ignored and cleaned.
+ * Waiters stand in line: each keeps a small file in a queue folder beside the lock, named by when it arrived, and
+ * only the first live one may take a free slot (takeTurn). A waiter touches its file on every look (3 s). One whose
+ * process is gone is removed. One that has not touched its file for QUEUE_STALE_MS is passed over even if its
+ * process number is alive: the number may belong to another program by now, and a stopped run would hold up the rest.
  */
+export const QUEUE_STALE_MS = 60_000;
+
 export function enqueue(lockDir, meta = {}) {
   const dir = `${lockDir}.queue`;
   fs.mkdirSync(dir, { recursive: true });
@@ -327,8 +335,18 @@ export function dequeue(file) {
     /* gone */
   }
 }
+/** Say this waiter is still here. A file that was removed is written again under its own name, so it keeps its place. */
+function stayInLine(file, meta, now) {
+  try {
+    fs.utimesSync(file, new Date(now), new Date(now));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ pid: process.pid, ...meta }));
+  }
+}
 /** { position, total } of this waiter among live waiters (1 = next). */
-export function queuePosition(file, alive = pidAlive) {
+export function queuePosition(file, alive = pidAlive, now = Date.now()) {
   const dir = path.dirname(file);
   let names = [];
   try {
@@ -338,10 +356,29 @@ export function queuePosition(file, alive = pidAlive) {
   }
   const live = [];
   for (const name of names) {
+    const waiter = path.join(dir, name);
     const pid = Number(name.split('-')[1]?.replace('.json', ''));
-    if (alive(pid)) live.push(name);
-    else fs.rmSync(path.join(dir, name), { force: true });
+    if (!alive(pid)) {
+      fs.rmSync(waiter, { force: true });
+      continue;
+    }
+    try {
+      if (now - fs.statSync(waiter).mtimeMs <= QUEUE_STALE_MS) live.push(name);
+    } catch {
+      /* it left the line while we looked */
+    }
   }
   const at = live.indexOf(path.basename(file));
   return { position: at < 0 ? live.length + 1 : at + 1, total: Math.max(live.length, 1) };
+}
+/**
+ * One look by a waiter in line (`file`, from enqueue): it tries for the slot only when nobody live is ahead of it.
+ * Returns what tryAcquire returns, with { position, total }. opts are tryAcquire's.
+ */
+export function takeTurn(lockDir, file, meta = {}, opts = {}) {
+  const now = opts.now ?? Date.now();
+  stayInLine(file, meta, now);
+  const place = queuePosition(file, opts.alive ?? pidAlive, now);
+  if (place.position > 1) return { acquired: false, holder: readInfo(lockDir), reason: 'queued', ...place };
+  return { ...tryAcquire(lockDir, meta, opts), ...place };
 }

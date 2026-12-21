@@ -47,6 +47,16 @@ const errorOf = (placeholder: string) => {
 };
 const stored = () => JSON.parse(window.localStorage.getItem('lyra.portfolio.holdings') ?? '[]') as Array<{ symbol: string; quantity: number }>;
 
+describe('add holding, the one gradient button', () => {
+  it('is Add holding, until the import beside it has its own Save', () => {
+    const gradient = () => screen.getByRole('button', { name: 'Add holding' }).className.includes('--lyra-brand-gradient');
+    const { rerender } = render(<AddHoldingForm />);
+    expect(gradient()).toBe(true);
+    rerender(<AddHoldingForm quiet />);
+    expect(gradient()).toBe(false);
+  });
+});
+
 describe('add holding, wrong entries', () => {
   it('names an unknown Solo listing beside its ticker and leaves the book unchanged', async () => {
     hoisted.listing = 'invalid';

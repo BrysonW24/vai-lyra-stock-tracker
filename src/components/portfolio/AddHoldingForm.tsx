@@ -25,7 +25,8 @@ function localToday(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-export function AddHoldingForm({ onAdded }: { onAdded?: (message: string) => void } = {}) {
+/** `quiet` hands the screen's one gradient to the import's own Save while that is open. */
+export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message: string) => void; quiet?: boolean } = {}) {
   const router = useRouter();
   const [formData, setFormData] = useState({
     symbol: '',
@@ -211,7 +212,7 @@ export function AddHoldingForm({ onAdded }: { onAdded?: (message: string) => voi
   };
 
   return (
-    <form ref={form} onSubmit={(e) => void handleSubmit(e)} noValidate className="grid min-w-0 gap-3">
+    <form ref={form} onSubmit={(e) => void handleSubmit(e)} noValidate className="grid min-w-0 gap-[12px] rounded-panel border border-line bg-panel p-[16px]">
       <div>
       <div className="relative">
         <label htmlFor="holding-ticker" className={LABEL}>Ticker</label>
@@ -265,7 +266,9 @@ export function AddHoldingForm({ onAdded }: { onAdded?: (message: string) => voi
       </div>
       <FieldError id="add-holding-symbol-error" message={problems.symbol} />
       </div>
-      <div>
+      {/* Side by side, as portfolio.html draws them; one above the other where "Average buy price" would wrap. */}
+      <div className="grid gap-[12px] min-[360px]:grid-cols-2 min-[360px]:gap-[8px]">
+      <div className="min-w-0">
       <label className="grid min-w-0">
         <span className={LABEL}>Quantity</span>
         <input
@@ -284,7 +287,7 @@ export function AddHoldingForm({ onAdded }: { onAdded?: (message: string) => voi
       </label>
       <FieldError id="add-holding-quantity-error" message={pasted.quantity ?? problems.quantity} />
       </div>
-      <div>
+      <div className="min-w-0">
       <label className="grid min-w-0">
         <span className={LABEL}>Average buy price</span>
         <input
@@ -304,6 +307,7 @@ export function AddHoldingForm({ onAdded }: { onAdded?: (message: string) => voi
       </label>
       <FieldError id="add-holding-averageBuyPrice-error" message={pasted.averageBuyPrice ?? problems.averageBuyPrice} />
       </div>
+      </div>
       {canSkipCost && (
         <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sub text-ink">
           <input type="checkbox" checked={noCost} onChange={(e) => setNoCost(e.target.checked)} className="h-5 w-5 shrink-0 accent-blue" />
@@ -319,7 +323,7 @@ export function AddHoldingForm({ onAdded }: { onAdded?: (message: string) => voi
       >
         {more ? 'Less' : 'More'}
       </button>
-      <div id="holding-more" className={more ? 'grid min-w-0 gap-3' : 'hidden'}>
+      <div id="holding-more" className={more ? 'grid min-w-0 gap-[12px]' : 'hidden'}>
       <div>
       <label className="grid min-w-0">
         <span className={LABEL}>Brokerage / fees</span>
@@ -366,7 +370,7 @@ export function AddHoldingForm({ onAdded }: { onAdded?: (message: string) => voi
         />
       </label>
       </div>
-      <Action wide type="submit" disabled={status.type === 'loading'}>
+      <Action wide quiet={quiet} type="submit" disabled={status.type === 'loading'}>
         {status.type === 'loading' ? 'Adding...' : 'Add holding'}
       </Action>
       {pending && (

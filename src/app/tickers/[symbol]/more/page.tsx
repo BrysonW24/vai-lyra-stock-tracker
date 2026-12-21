@@ -1,8 +1,6 @@
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { TickerLogo } from '@/components/TickerLogo';
 import { ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { LinkChips, PageHeader } from '@/components/ScreenKitForms';
 import { SaveButton } from '@/components/research/SaveButton';
 import { ShareButton } from '@/components/native/ShareButton';
 import { TickerChartView } from '@/components/TickerChartView';
@@ -20,7 +18,7 @@ import { getTickerFundamentals } from '@/lib/fundamentals-live';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE, readAsxFundamentals } from '@/lib/market/eodhd-asx';
 import { lookupMarketQuote } from '@/lib/market/quote';
-import { scoredOfListed } from '@/lib/scan-coverage';
+import { ofListed } from '@/lib/scan-coverage';
 import { isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import { didNotLoadHeadline, figuresLine, insiderLine, openPanels } from '@/lib/ticker-more';
 import type { DailyPriceSeries } from '@/lib/live-signals';
@@ -38,13 +36,9 @@ export async function generateMetadata({ params }: MorePageProps) {
 /** Where the figures on this screen come from, said once at the foot. */
 const SOURCES = 'Yahoo Finance, Finnhub and SEC EDGAR';
 
-function BackToName({ symbol }: { symbol: string }) {
-  return (
-    <Link href={`/tickers/${encodeURIComponent(symbol)}`} prefetch={false} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-info">
-      <ArrowLeft aria-hidden size={16} strokeWidth={1.75} />
-      Back to {symbol}
-    </Link>
-  );
+/** The kit's head row, as drawn. Back returns to the ticker page, and is not loaded ahead of a tap: the name may be the reader's own. */
+function MoreHead({ symbol, sub }: { symbol: string; sub: string }) {
+  return <PageHeader title={`More about ${symbol}`} sub={sub} backHref={`/tickers/${encodeURIComponent(symbol)}`} backPrefetch={false} />;
 }
 
 /**
@@ -73,25 +67,26 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
     const scored = data.latestRun?.coverage?.scored;
     const listed = data.latestRun?.coverage?.listed;
     const names = data.signals.slice(0, 6);
+    // The company's own name under the heading, as drawn; without one, the line says why so little is here.
+    const known = data.tickers.find((candidate) => candidate.symbol.toUpperCase() === symbol)?.companyName ?? (quote?.valid ? quote.name : null);
+    const company = known && known.toUpperCase() !== symbol ? known : null;
     return (
       <AppShell data={data}>
         <div className="mx-auto max-w-2xl space-y-3 px-3 pb-28 pt-2">
-          <BackToName symbol={symbol} />
-          <h1 className="break-words text-[20px] font-bold leading-[1.15] tracking-[-0.01em] text-ink">More about {symbol}</h1>
-          <p className="text-sm text-ink-3">{retired ? `Lyra no longer covers ${symbol}, so nothing is stored to show.` : `Lyra does not score ${symbol}, so little is stored.`}</p>
+          <MoreHead symbol={symbol} sub={retired ? `Lyra no longer covers ${symbol}, so nothing is stored to show.` : company ?? `Lyra does not score ${symbol}, so little is stored.`} />
           {basics ? (
             <ListCard title="The company" titleLook="label">
-              {basics.sector ? <PlainRow name="Sector" value={basics.sector} /> : null}
-              {basics.industry ? <PlainRow name="Industry" value={basics.industry} /> : null}
-              {basics.trailingPE !== null ? <PlainRow name="Trailing P/E" value={`${basics.trailingPE.toFixed(1)}x`} /> : null}
+              {basics.sector ? <PlainRow tall name="Sector" value={basics.sector} /> : null}
+              {basics.industry ? <PlainRow tall name="Industry" value={basics.industry} /> : null}
+              {basics.trailingPE !== null ? <PlainRow tall name="Trailing P/E" value={`${basics.trailingPE.toFixed(1)}x`} /> : null}
             </ListCard>
           ) : null}
           {names.length > 0 ? (
             <ListCard title="Names Lyra scores now" titleLook="label">
-              {names.map((s) => (
-                <PlainRow key={s.symbol} name={s.symbol} second={s.companyName} href={`/tickers/${s.symbol}`} chevron />
-              ))}
-              <PlainRow name="See the full radar" second={scored != null && listed ? scoredOfListed(scored, listed) : undefined} href="/radar" chevron />
+              <li className="pb-[12px]">
+                <LinkChips label="Names Lyra scores now" items={names.map((s) => ({ label: s.symbol, href: `/tickers/${encodeURIComponent(s.symbol)}` }))} />
+              </li>
+              <PlainRow tall name="See the full radar" second={scored != null && listed ? ofListed(scored, listed) : undefined} href="/radar" chevron />
             </ListCard>
           ) : null}
           <SourceLine source={basics ? 'Company basics: EODHD, ASX' : undefined} />
@@ -129,14 +124,7 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
         data-testid="more-screen"
       >
         <div className="grid min-w-0 gap-[12px] lg:col-start-1 lg:row-start-1" data-testid="more-who">
-          <BackToName symbol={signal.symbol} />
-          <div className="flex items-center gap-[12px]">
-            <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={44} />
-            <div className="min-w-0 flex-1">
-              <h1 className="break-words text-[20px] font-bold leading-[1.15] tracking-[-0.01em] text-ink">More about {signal.symbol}</h1>
-              <p className="break-words text-[14px] text-ink-3">{signal.companyName}</p>
-            </div>
-          </div>
+          <MoreHead symbol={signal.symbol} sub={signal.companyName} />
           {failed.length > 0 ? (
             <Notice
               kind="trouble"
