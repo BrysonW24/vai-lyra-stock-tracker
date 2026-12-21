@@ -79,7 +79,7 @@ export function digest({ issues, from, now, repo }) {
 }
 
 const HOME = `query($owner:String!,$name:String!,$label:String!){repository(owner:$owner,name:$name){
-  issues(first:10,labels:[$label],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state createdAt comments(last:30){nodes{body viewerDidAuthor author{login}}}}}}}`;
+  issues(first:10,labels:[$label],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state createdAt comments(last:100){nodes{body viewerDidAuthor author{login}}}}}}}`;
 // GraphQL's issues leave pull requests out; the REST list would mix a hundred of them in.
 const CHANGED = `query($owner:String!,$name:String!,$label:String!,$since:DateTime!,$after:String){repository(owner:$owner,name:$name){
   issues(first:100,after:$after,labels:[$label],filterBy:{since:$since},orderBy:{field:UPDATED_AT,direction:ASC}){pageInfo{hasNextPage endCursor}
