@@ -5,7 +5,7 @@
  * load is named as not loaded, so the model never fills the gap. The series keys stay out: the number check accepts
  * any number written here, so this holds the page's figures and nothing else.
  */
-import { RBA_AIM, amount, available, changeLine, companionOf, figureName, labelOf, when } from '@/components/economy/figure-words';
+import { RBA_AIM, amount, available, changeLine, companionOf, figureName, labelOf, whatItIs, when } from '@/components/economy/figure-words';
 import type { EconomyIndicator, EconomyRead } from '@/lib/economy/types';
 
 /** Which page of the economy the reader is on: 'all' for /economy, a figure's id for its own page, else null. */
@@ -29,7 +29,9 @@ function lineOf(i: EconomyIndicator) {
     when(i).replace(/^Year /, 'year '),
     change && change.charAt(0).toLowerCase() + change.slice(1),
   ].filter(Boolean).join(', ');
-  return `- ${nameOf(i)}: ${said}. Source: ${i.agency}.${i.id === 'cpi' ? ` ${RBA_AIM}` : ''}`;
+  // The page says these beside the figure, so Ask has them too: "9.27%" alone reads as the rate people pay.
+  const what = whatItIs(i);
+  return `- ${nameOf(i)}: ${said}. ${what ? `${what}. ` : ''}Source: ${i.agency}.${i.id === 'cpi' ? ` ${RBA_AIM}` : ''}`;
 }
 
 /** The figures of the page, the opened one first. */

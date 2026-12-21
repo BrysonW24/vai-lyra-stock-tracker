@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
 
-import { EconomyFigure } from '@/components/economy/EconomyReport';
+import { EconomyFigure, EconomyReport } from '@/components/economy/EconomyReport';
 import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 import { JUNE_2026, indicator } from '@/lib/economy/__tests__/fixtures';
 import { readEconomy } from '@/lib/economy/read';
@@ -88,6 +88,23 @@ it('keeps the verdict as one line, and its answer, related figures and sources o
   expect(rows).toEqual(jobs.indicators.filter((i) => i.id !== 'unemployment').map((i) => `/economy/${i.id}`));
 });
 
+it('says the cash rate is the month\'s average, on its label, in its parts and in the digest', () => {
+  // The digest compares two readings, so this one needs its month before.
+  const history = [{ period: '2026-09', value: 4.36 }, { period: '2026-10', value: 4.6 }];
+  const read = readEconomy(JUNE_2026.map((i) => i.id === 'cashRate' ? { ...i, history } : i));
+  const one = render(<EconomyFigure read={read} id="cashRate" today="2026-12-18" />);
+  expect(screen.getByText('Cash rate · Oct 2026 average')).toBeTruthy();
+  const parts = within(screen.getByRole('region', { name: 'The parts' })).getAllByRole('listitem').map((row) => row.textContent);
+  expect(parts).toEqual(['Monthly average4.60%', 'Next figuresRBA · 9 Feb 2027']);
+  one.unmount();
+  render(<EconomyReport read={read} today="2026-12-18" />);
+  const digest = within(screen.getByRole('region', { name: 'What changed since the last figures' }));
+  expect(digest.getByText('Average cash rate rose to 4.60%, from 4.36%.')).toBeTruthy();
+  expect(digest.getByText('RBA monthly average · Oct 2026')).toBeTruthy();
+  // The RBA's chart of that name draws its target, which this is not.
+  expect(document.body.textContent).not.toContain('Cash Rate Target');
+});
+
 it('names a figure that could not be fetched, and says so when nothing could be', () => {
   const read = readEconomy(JUNE_2026.map((i) => i.id === 'cashRate' ? indicator('cashRate', { provenance: 'unavailable' }) : i));
   const one = render(<EconomyFigure read={read} id="cashRate" today="2027-02-11" />);
@@ -97,8 +114,15 @@ it('names a figure that could not be fetched, and says so when nothing could be'
   expect(block.textContent).toContain('RBA figure did not load. Tried 11 Feb.');
   // The next release date does not depend on this one having loaded.
   const parts = screen.getByRole('region', { name: 'The parts' });
-  expect(within(parts).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Next figuresRBA · 23 Mar 2027']);
+  expect(within(parts).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Next cash rate decisionRBA · 23 Mar 2027']);
   one.unmount();
+  // Only its companion is left above the date, so the row says whose date it is.
+  const person = readEconomy(JUNE_2026.map((i) => i.id === 'gdpPerCapita' ? indicator('gdpPerCapita', { provenance: 'unavailable' }) : i));
+  const two = render(<EconomyFigure read={person} id="gdpPerCapita" today="2026-12-18" />);
+  const rows = within(screen.getByRole('region', { name: 'The parts' })).getAllByRole('listitem').map((row) => row.textContent);
+  expect(rows[0]).toContain('Population');
+  expect(rows[1]).toMatch(/^Next GDP per person figuresABS · /);
+  two.unmount();
   render(<EconomyFigure read={readEconomy([])} id="cpi" />);
   expect(screen.getByText('No official figures available')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
