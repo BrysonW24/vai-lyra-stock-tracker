@@ -1,0 +1,8 @@
+{
+  "title": "Ask Lyra no longer says it added a name it did not add",
+  "highlights": [
+    "When an answer offers to add a name to your watchlist and then says it is done, Lyra corrects it unless the name is on your list.",
+    "A line meant only for the app no longer shows in an answer."
+  ],
+  "bump": "patch"
+}
