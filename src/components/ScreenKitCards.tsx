@@ -5,8 +5,9 @@
 import { useId, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Sparkles, X, type LucideIcon } from 'lucide-react';
+import { GitHubMark } from '@/components/GitHubMark';
 import { TickerLogo } from '@/components/TickerLogo';
-import { Action, ICON, kitLabelClass, ScoreChip, Tag, TextAction } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, kitLabelClass, ScoreChip, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
 
 /** One name in the mover pair. The caller formats the move, sign included ("+8.7%", "-8.8%"). */
 export type Mover = {
@@ -199,6 +200,99 @@ export function MessagePreview({ children, label = 'Example message' }: { childr
       <div className="w-fit max-w-full whitespace-pre-line rounded-[14px] rounded-bl-[4px] bg-panel px-[11px] py-[8px] text-sub leading-[1.35] text-ink shadow-[0_8px_22px_-18px_rgba(15,29,36,0.35)]">
         {children}
       </div>
+    </div>
+  );
+}
+
+/** One step in `FlowSteps`. */
+export type FlowStep = {
+  title: string;
+  icon: LucideIcon;
+  /** The icon's colour. `GitHubMark` ignores it. */
+  group?: TileGroup;
+  /** Words the reader wrote, in their own bubble. */
+  says?: string;
+  /** What the step looks like, such as a `compact` `IssueCard` or a `Tag`. */
+  picture?: ReactNode;
+};
+
+/**
+ * How something works, as pictures and not a paragraph (feedback.html): each step is a round icon, a few
+ * words and what it looks like, joined by a line. Down the page on a phone, across it from 768px, so give
+ * it the card's full width. `short` is the row of three or four for a small card: icons and words only.
+ * The order is the numbering and no step refers to another, so one that is not true yet is left out of `steps`.
+ */
+export function FlowSteps({ label, steps, short = false }: { /** What the steps explain, for a screen reader. */ label: string; steps: FlowStep[]; short?: boolean }) {
+  if (short) {
+    return (
+      <ol aria-label={label} className="grid auto-cols-fr grid-flow-col gap-[4px] text-center text-small leading-[1.35] text-ink-2">
+        {steps.map(({ title, icon, group }, i) => (
+          <li key={title} className="relative grid content-start justify-items-center gap-[4px]">
+            {i > 0 ? <span aria-hidden className="absolute left-[calc(-50%+24px)] right-[calc(50%+24px)] top-[21px] h-[2px] bg-line-strong" /> : null}
+            <IconTile icon={icon} group={group} round />
+            {title}
+          </li>
+        ))}
+      </ol>
+    );
+  }
+  return (
+    <ol aria-label={label} className="grid gap-[16px] md:auto-cols-fr md:grid-flow-col">
+      {steps.map(({ title, icon, group, says, picture }, i) => (
+        <li key={title} className="relative grid grid-cols-[44px_minmax(0,1fr)] content-start gap-[12px] md:grid-cols-1 md:gap-[8px]">
+          {i < steps.length - 1 ? <span aria-hidden className="absolute -bottom-[12px] left-[21px] top-[48px] w-[2px] bg-line-strong md:-right-[8px] md:bottom-auto md:left-[52px] md:top-[21px] md:h-[2px] md:w-auto" /> : null}
+          <IconTile icon={icon} group={group} round />
+          <div className="grid min-w-0 content-start justify-items-start gap-[8px]">
+            <p className="pt-[2px] text-body font-semibold leading-[1.3] text-ink">{title}</p>
+            {says ? <p className="max-w-full rounded-[14px] rounded-bl-[4px] bg-blue-tint px-[12px] py-[8px] text-sub leading-[1.4] text-blue-info [overflow-wrap:anywhere]">{says}</p> : null}
+            {picture}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * What a reader is about to post on GitHub, or has posted (feedback.html): the title beside GitHub's mark,
+ * their words, where they came from and the labels. Pass the same text the server will post. The words
+ * show as typed, line breaks kept, and nothing here says how GitHub will style them. Long words stop at
+ * 240px and scroll inside, so the title and the labels stay in view. With no title it shows `empty`.
+ * `compact` is a step's picture in `FlowSteps`: the title at 14px.
+ */
+export function IssueCard({
+  title,
+  words,
+  footer,
+  labels = [],
+  empty = 'Your words show here first.',
+  label = 'What goes on GitHub',
+  compact = false,
+}: {
+  title?: string;
+  words?: string;
+  /** The post's last line. */
+  footer?: string;
+  labels?: readonly string[];
+  empty?: string;
+  /** The card's name for a screen reader. */
+  label?: string;
+  compact?: boolean;
+}) {
+  return (
+    <div role="group" aria-label={label} className="grid w-full min-w-0 gap-[6px] rounded-control border border-line-strong bg-panel p-[12px] text-sub leading-[1.4] text-ink">
+      <p className={`flex items-start gap-[8px] [overflow-wrap:anywhere] ${title ? `font-semibold ${compact ? '' : 'text-body leading-[1.3]'}` : 'text-ink-3'}`}>
+        <GitHubMark size={compact ? 18 : 20} className="shrink-0" />
+        <span className="min-w-0">{title || empty}</span>
+      </p>
+      {title && words ? (
+        // Tab reaches it, so a long post can be read to its end from the keyboard.
+        <div role="group" aria-label="The words" tabIndex={0} className="max-h-[240px] overflow-y-auto whitespace-pre-wrap rounded-[4px] [overflow-wrap:anywhere]">
+          {words}
+        </div>
+      ) : null}
+      {title && footer ? <p className="text-small text-ink-3">{footer}</p> : null}
+      {title && labels.length ? <p className="flex flex-wrap gap-[4px]">{labels.map((name) => <Tag key={name}>{name}</Tag>)}</p> : null}
     </div>
   );
 }

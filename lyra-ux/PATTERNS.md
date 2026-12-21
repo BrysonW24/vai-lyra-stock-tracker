@@ -246,6 +246,15 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   two or three figures side by side, each in its own card: a 12px label, the figure at 20px, at most
   one 12px line under it. Green and red only for a gain or a loss. Widths are equal while the figures
   fit; a figure never splits or shrinks, so past that the last tile takes a row of its own.
+- Feedback (21 Dec, feedback.html): `FlowSteps` shows how something works as pictures. Each step is a
+  44px round icon, a few words, and the reader's words in a bubble (`says`) or a `picture`. It runs down
+  the page on a phone and across it from 768px, so give it the card's full width. `short` is a row of
+  three or four icons with 12px words, for a small card. A step that is not true yet is left out.
+- `IssueCard` is the exact post before it goes to GitHub: pass the text the server will post. Words show
+  as typed, stop at 240px and scroll inside. It makes no claim about how GitHub styles them.
+- `GitHubMark` goes wherever the kit takes an icon. It is never tinted: `IconTile` gives it a tile in
+  the text colour, whatever the group.
+- `TextArea` is `TextField` for more than one line: at least 96px, growing with the words to 240px.
 - A plain `TickerRow` (no second line) carries the line between rows on its `li`. Until 15 Dec it sat
   on the row's only child, where `last:` always matched, so Updates and Home lists drew no lines.
 - `ChoiceList` is one choice from a short list, on the browser's own radio buttons (checkboxes with
