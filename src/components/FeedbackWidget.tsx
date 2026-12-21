@@ -9,6 +9,7 @@ import { IssueCard } from '@/components/ScreenKitCards';
 import { Segmented, Sheet, TextArea, TextField } from '@/components/ScreenKitForms';
 import { readChannel, type Channel } from '@/lib/feedback/channel';
 import { FEEDBACK_POSTED_EVENT, keepOnDevice, putFeedbackCardAway } from '@/lib/feedback/device';
+import { forgetDraft, keepDraft, readDraft } from '@/lib/feedback/draft';
 import { firstWords, issueText, plainWords, type FeedbackType, type FiledIssue } from '@/lib/feedback/issue';
 import type { RaisedIssue } from '@/lib/feedback/raised';
 
@@ -81,7 +82,13 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
   };
 
   useEffect(() => {
-    if (open) void askChannel();
+    if (!open) return;
+    void askChannel();
+    // Empty while a post is on its way, and then the words are already here.
+    const draft = readDraft();
+    if (!draft.message) return;
+    setType(draft.type);
+    setMessage(draft.message);
   }, [open]);
 
   // The button that was pressed is gone, so focus goes to the answer, not to the page behind.
@@ -105,8 +112,10 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
     return () => window.clearTimeout(timer);
   }, [thanked]);
 
-  const edit = (change: () => void) => {
-    change();
+  const edit = (change: { type?: FeedbackType; message?: string }) => {
+    keepDraft({ type, message, ...change });
+    if (change.type) setType(change.type);
+    if (change.message !== undefined) setMessage(change.message);
     setChanged(true);
     setTrouble((now) => (now?.why === 'unsure' ? now : null));
   };
@@ -123,6 +132,8 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
       const where = channel ?? (await asked.current) ?? (await askChannel());
       if (where?.publicRepo && !shown) return;
       setTrouble(null);
+      // Until the answer is in, no other page's sheet offers the same words again.
+      forgetDraft();
       const publicly = Boolean(shown);
       let answer: Answer;
       try {
@@ -137,7 +148,9 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
         answer = { unsure: true };
       }
       if (publicly ? !answer.issue : !(answer.ok && answer.filed !== false)) {
-        setTrouble(troubleFrom(answer, publicly));
+        const next = troubleFrom(answer, publicly);
+        setTrouble(next);
+        if (next.why !== 'unsure') keepDraft({ type, message });
         setChanged(false);
         return;
       }
@@ -208,12 +221,12 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
           {trouble ? <Notice kind={trouble.why === 'refused' || trouble.why === 'failed' ? 'trouble' : 'caution'} headline={trouble.headline} lines={trouble.lines} /> : null}
           <div className={`grid gap-[12px] ${drawn ? 'md:grid-cols-2 md:items-start md:gap-[24px]' : ''}`}>
             <div className="grid min-w-0 gap-[12px]">
-              <Segmented label="What it is" value={type} onChange={(next) => !busy && edit(() => setType(next))} options={KINDS} />
+              <Segmented label="What it is" value={type} onChange={(next) => !busy && edit({ type: next })} options={KINDS} />
               <TextArea
                 label={ASK[type].label}
                 placeholder={ASK[type].placeholder}
                 value={message}
-                onChange={(next) => edit(() => setMessage(next))}
+                onChange={(next) => edit({ message: next })}
                 // The browser cuts a longer paste without a word, so the box says it is full.
                 hint={message.length >= MOST_CHARACTERS ? `The box is full at ${MOST_CHARACTERS.toLocaleString('en-AU')} characters, and anything past that is left out.` : undefined}
                 input={{ maxLength: MOST_CHARACTERS, readOnly: busy }}

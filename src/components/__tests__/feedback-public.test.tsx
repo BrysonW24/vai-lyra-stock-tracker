@@ -3,7 +3,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackWidget } from '@/components/FeedbackWidget';
+import { SendFeedback } from '@/components/feedback/SendFeedback';
 import { deviceRaised } from '@/lib/feedback/device';
+import { forgetDraft, readDraft } from '@/lib/feedback/draft';
 import { gitHubIssueBody } from '@/lib/feedback/issue';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }));
@@ -18,6 +20,7 @@ beforeEach(() => {
   channel = { ok: true, publicRepo: 'owner/repo', privateContact: false };
   reply = async () => ({ body: { ok: true, filed: true, issue, keep: { ...issue, kind: 'bug', title: 'The radar chart is blank' } } });
   window.localStorage.clear();
+  forgetDraft();
   posts.length = 0;
   vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
     if (init?.method !== 'POST') return { ok: true, status: 200, json: async () => channel };
@@ -76,6 +79,51 @@ describe('before it is posted', () => {
     type('a'.repeat(4000));
     expect(note()).toBe('The box is full at 4,000 characters, and anything past that is left out.');
     expect(box().maxLength).toBe(4000);
+  });
+
+  it.each(['Escape', 'a tap outside'])('keeps the draft and its kind when %s closes the sheet', async (how) => {
+    render(<SendFeedback />);
+    const start = () => fireEvent.click(screen.getByRole('button', { name: 'Send feedback' }));
+    start();
+    fireEvent.click(screen.getByRole('radio', { name: 'Bug' }));
+    type('The radar chart is blank');
+    // The first Close is the page behind the sheet, the second the X.
+    if (how === 'Escape') fireEvent.keyDown(box(), { key: 'Escape' });
+    else fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    start();
+    expect(box().value).toBe('The radar chart is blank');
+    expect(screen.getByRole('radio', { name: 'Bug' }).getAttribute('aria-checked')).toBe('true');
+    expect(posts).toHaveLength(0);
+  });
+
+  it('keeps the draft on the way to another page, whose sheet is its own, and lets it go once it is posted', async () => {
+    const page = await write();
+    page.unmount();
+    const next = render(sheet(true));
+    expect(box().value).toBe('The radar chart is blank');
+    fireEvent.click(await screen.findByRole('button', { name: 'Post it on GitHub' }));
+    await screen.findByText('#12');
+    expect(posts).toMatchObject([{ type: 'bug', message: 'The radar chart is blank' }]);
+    next.unmount();
+    render(sheet(true));
+    expect(box().value).toBe('');
+  });
+
+  it('offers another page the same words only once GitHub has said no, never while a post may be going up', async () => {
+    let answer: (value: Reply) => void = () => {};
+    reply = () => new Promise((resolve) => { answer = resolve; });
+    await write();
+    press('Post it on GitHub');
+    await screen.findByText('This can take ten seconds.');
+    cleanup();
+    const next = render(sheet(true));
+    expect(box().value).toBe('');
+    next.unmount();
+    answer({ status: 502, body: { ok: false, issue: null } });
+    await waitFor(() => expect(readDraft()).toEqual({ type: 'bug', message: 'The radar chart is blank' }));
+    render(sheet(true));
+    expect(box().value).toBe('The radar chart is blank');
   });
 
   it('is a wide sheet only while there is a post to draw beside the words, and the box being typed in never changes', async () => {
