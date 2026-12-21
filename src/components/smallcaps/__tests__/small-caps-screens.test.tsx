@@ -23,7 +23,7 @@ import { getDashboardData } from '@/lib/data';
 import { demoDashboardData } from '@/lib/demo-data';
 import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
 import { buildSmallCapDetail, buildSmallCapsView, plainThemeName, type SmallCapRow } from '@/lib/small-caps-view';
-import { getTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
+import { THEME_COMPANIES, getTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
 import type { SignalRow } from '@/types/scanner';
 
 afterEach(() => {
@@ -34,13 +34,13 @@ afterEach(() => {
 const scan = (symbol: string, score: number, sample: boolean): SignalRow => ({ ...demoDashboardData.signals[0], symbol, score, sample });
 
 const ROWS: SmallCapRow[] = [
-  { symbol: 'AAA', name: 'Alpha Launch', theme: 'space-economy', score: 82, several: true },
-  { symbol: 'BBB', name: 'Beta Reactors', theme: 'nuclear-uranium', score: 76, several: false },
-  { symbol: 'CCC', name: 'Gamma Orbit', theme: 'space-economy', score: 71, several: false },
-  { symbol: 'DDD', name: 'Delta Grid', theme: 'power-grid', score: 66, several: true },
-  { symbol: 'EEE', name: 'Epsilon Fuel', theme: 'nuclear-uranium', score: 59, several: false },
-  { symbol: 'FFF', name: 'Zeta Wires', theme: 'power-grid', score: 52, several: false },
-  { symbol: 'GGG', name: 'Eta Probes', theme: 'space-economy', score: 41, several: false },
+  { symbol: 'AAA', name: 'Alpha Launch', theme: 'space-economy', score: 82, sub: 'Launch', several: true },
+  { symbol: 'BBB', name: 'Beta Reactors', theme: 'nuclear-uranium', score: 76, sub: 'Small reactors', several: false },
+  { symbol: 'CCC', name: 'Gamma Orbit', theme: 'space-economy', score: 71, sub: 'Satellites', several: false },
+  { symbol: 'DDD', name: 'Delta Grid', theme: 'power-grid', score: 66, sub: 'Transformers', several: true },
+  { symbol: 'EEE', name: 'Epsilon Fuel', theme: 'nuclear-uranium', score: 59, sub: 'Fuel', several: false },
+  { symbol: 'FFF', name: 'Zeta Wires', theme: 'power-grid', score: 52, sub: 'Cables', several: false },
+  { symbol: 'GGG', name: 'Eta Probes', theme: 'space-economy', score: 41, sub: 'Space economy', several: false },
 ];
 const THEMES = [
   { slug: 'space-economy', label: 'Space' },
@@ -89,6 +89,26 @@ describe('the small company research, picked out for the screens', () => {
     expect(buildSmallCapDetail('powl', [])?.symbol).toBe('POWL');
   });
 
+  it('gives each row the same words after its company as its opened name', () => {
+    const view = buildSmallCapsView([]);
+    expect(view.rows.length).toBeGreaterThan(0);
+    for (const row of view.rows) {
+      expect(row.sub.trim().length).toBeGreaterThan(0);
+      expect(buildSmallCapDetail(row.symbol, [])?.sub).toBe(`${row.name} · ${row.sub}`);
+    }
+  });
+
+  it('places the names the 20 Dec walk found misplaced, and gives a plain theme name where no step fits', () => {
+    const sub = (symbol: string) => buildSmallCapsView([]).rows.find((row) => row.symbol === symbol)?.sub;
+    expect(sub('APLD')).toBe('Data centre REITs and operators');
+    expect(sub('LAC')).toBe('Exploration and pre-production development');
+    expect(sub('NB')).toBe('Exploration and pre-production development');
+    expect(sub('RDW')).toBe('Satellite manufacturers');
+    // No value-chain step describes a sidewalk delivery robot or a space station: the research's own words say it.
+    expect(sub('SERV')).toBe('Sidewalk delivery robots for Uber Eats');
+    expect(sub('VOYG')).toBe('Commercial space station (Starlab) and defence technology');
+  });
+
   it('writes theme names in plain words', () => {
     expect(plainThemeName('Nuclear & Uranium')).toBe('Nuclear and uranium');
     expect(plainThemeName('AGI Infrastructure')).toBe('AGI infrastructure');
@@ -108,6 +128,10 @@ describe('/small-caps', () => {
     expect(within(screen.getByRole('group', { name: 'Theme' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['All themes', 'Space', 'Power grid', 'Nuclear', 'Fusion', 'Several signals']);
     expect(rowSymbols()).toEqual(['/small-caps/AAA', '/small-caps/BBB', '/small-caps/CCC', '/small-caps/DDD', '/small-caps/EEE']);
     expect(screen.getByText(/Lyra research, written June 2026/)).toBeTruthy();
+    // The render's words and How it works, with no disclaimer in the line: the footer carries it.
+    expect(screen.getByRole('link', { name: 'How it works' }).closest('p')?.textContent).toBe('Lyra research, written June 2026 · How it works');
+    // Company, then what it does in its theme, as the render's rows read.
+    expect(screen.getByText('Alpha Launch · Launch')).toBeTruthy();
     // No primary button on the list: the one gradient is on the opened name.
     expect(document.querySelectorAll('[class*="lyra-brand-gradient"]')).toHaveLength(0);
 
@@ -196,10 +220,28 @@ describe('/small-caps/<symbol>', () => {
 
 describe('/supply-chain?theme=', () => {
   it('opens on the theme a link names, and on the first theme otherwise', () => {
+    // The head names the theme under "Who supplies whom"; its thesis is behind How it works.
+    const sub = () => screen.getByRole('heading', { level: 1 }).nextElementSibling?.textContent;
     render(<SupplyChainGraph initialSlug="power-grid" />);
-    expect(screen.getByText(getTheme('power-grid')!.thesis)).toBeTruthy();
+    expect(sub()).toBe(plainThemeName(getTheme('power-grid')!.name));
     cleanup();
     render(<SupplyChainGraph initialSlug="no-such-theme" />);
-    expect(screen.getByText(getThemes()[0].thesis)).toBeTruthy();
+    expect(sub()).toBe(plainThemeName(getThemes()[0].name));
+  });
+});
+
+describe('what a company does comes from its own research words', () => {
+  it('keeps VOYG on the defence payloads step, and says what it does in its own words rather than its first node', () => {
+    const voyg = THEME_COMPANIES.find((company) => company.symbol === 'VOYG')!;
+    expect(voyg.nodes).toEqual(['space-defence-payloads']);
+    expect(voyg.whatItDoes).toBe('Commercial space station (Starlab) and defence technology');
+    expect(voyg.whyItMatters).toContain('Starlab');
+    const row = buildSmallCapsView([]).rows.find((entry) => entry.symbol === 'VOYG');
+    expect(row?.sub).toBe(voyg.whatItDoes);
+  });
+
+  it('falls back to the value-chain step where a company has no words of its own', () => {
+    const rklb = THEME_COMPANIES.find((company) => company.symbol === 'RKLB')!;
+    expect(rklb.whatItDoes).toBeUndefined();
   });
 });

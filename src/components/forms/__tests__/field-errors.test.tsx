@@ -40,7 +40,7 @@ describe('trade plan', () => {
     plan();
     expect(screen.getByRole('button', { name: /Change ticker, currently NVDA/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
-    for (const label of [ /^Price you would buy at/, /^Get out at/, /^Hope to sell at/, /^Money available/, /^At risk if the stop is hit/, /^Most in one name/]) {
+    for (const label of [ /^Price you would buy at/, /^Get out at/, /^Hope to sell at/, /^Account size/, /^At risk if the stop is hit/, /^Most in one name/]) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
   });
@@ -52,7 +52,7 @@ describe('trade plan', () => {
     expect(errorOf(stop)).toBe('A stop for a buy must be below the entry. Enter a lower price.');
     expect(screen.queryByText(/No stop set/)).toBeNull();
     // No size or worst case is worked out from it.
-    expect(screen.queryByText('Size')).toBeNull();
+    expect(screen.queryByText('Example size')).toBeNull();
     expect(screen.getByText('One box needs fixing')).toBeTruthy();
   });
 
@@ -67,7 +67,7 @@ describe('trade plan', () => {
     expect(errorOf(type(/^At risk if the stop is hit/, '150'))).toBe('Risk must be between 0.1 and 5%.');
     expect(errorOf(type(/^Most in one name/, '-5'))).toBe('Max position must be between 1 and 100%.');
     expect(screen.getByText('2 boxes need fixing')).toBeTruthy();
-    expect(screen.queryByText('Risk budget')).toBeNull();
+    expect(screen.queryByText('Example size')).toBeNull();
   });
 
   it('refuses a price of twenty 9s in a sentence', () => {
@@ -82,7 +82,7 @@ describe('trade plan', () => {
     fireEvent.change(stop, { target: { value: '190' } });
     expect(stop.getAttribute('aria-invalid')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByText('Size')).toBeTruthy();
+    expect(screen.getByText('Example size')).toBeTruthy();
     expect(screen.getByText('If the stop is hit')).toBeTruthy();
   });
 
@@ -100,10 +100,10 @@ describe('Solo profile', () => {
   it('gives the name and email boxes a 44px height on a phone, with or without an error', () => {
     render(<AccountSettings section="profile" />);
     const tall = (box: HTMLElement) => (box.getAttribute('class') ?? '').split(/\s+/).includes('max-sm:min-h-[44px]');
-    expect(tall(screen.getByLabelText('Display name'))).toBe(true);
+    expect(tall(screen.getByLabelText('Name'))).toBe(true);
     expect(tall(screen.getByLabelText(/Email/))).toBe(true);
     type(/Email/, 'not an email');
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByLabelText(/Email/).getAttribute('aria-invalid')).toBe('true');
     expect(tall(screen.getByLabelText(/Email/))).toBe(true);
   });
@@ -111,7 +111,7 @@ describe('Solo profile', () => {
   it('does not save "not an email", shows no tick, and says what to type under the box', () => {
     render(<AccountSettings section="profile" />);
     const email = type(/Email/, 'not an email');
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(errorOf(email)).toBe('That does not look like an email address. Type it like name@example.com, or leave it empty.');
     expect(email.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(email);
@@ -122,18 +122,18 @@ describe('Solo profile', () => {
   it('clears the sentence when the box is edited and saves a real address', () => {
     render(<AccountSettings section="profile" />);
     const email = type(/Email/, 'not an email');
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     fireEvent.change(email, { target: { value: 'sam@example.com' } });
     expect(email.getAttribute('aria-invalid')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(stored()?.email).toBe('sam@example.com');
     expect(screen.getByText('Saved')).toBeTruthy();
   });
 
   it('saves with the email left empty, and caps the name box', () => {
     render(<AccountSettings section="profile" />);
-    expect((screen.getByLabelText('Display name') as HTMLInputElement).maxLength).toBe(60);
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    expect((screen.getByLabelText('Name') as HTMLInputElement).maxLength).toBe(60);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(stored()).not.toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });

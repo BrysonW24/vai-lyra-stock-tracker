@@ -59,4 +59,14 @@ describe('the preset once called Earnings Caution', () => {
     expect(preset?.rules.map((rule) => rule.field)).toEqual(['score', 'status', 'rsiDelta']);
     expect(`${preset?.name} ${preset?.description}`).not.toMatch(/earnings/i);
   });
+
+  it('says one plain line, the one setup says (ruling, 21 Dec); its figures are its rules', () => {
+    const preset = getStrategyById('earnings-caution');
+    expect(preset?.description).toBe('Scores well, but momentum is flat.');
+    expect(preset?.rules).toEqual([
+      { field: 'score', operator: 'gte', value: 70 },
+      { field: 'status', operator: 'eq', value: 'watchlist_setup' },
+      { field: 'rsiDelta', operator: 'between', value: [-5, 5] },
+    ]);
+  });
 });

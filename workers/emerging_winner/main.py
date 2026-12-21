@@ -121,6 +121,14 @@ def load_real_candidates(*, limit: int) -> list[tuple[str, dict]]:
             company_names = company_names_by_symbol(source_cache)
         except Exception:  # noqa: BLE001 - no names -> government stays honestly unavailable
             company_names = {}
+    if form4_on and not company_names:
+        # The same names, for the company each stored insider filing names.
+        try:
+            from .universe_source import company_names_by_symbol
+
+            company_names = company_names_by_symbol(source_cache)
+        except Exception:  # noqa: BLE001 - no names -> the filings carry their ticker only
+            company_names = {}
 
     # What the tracked managers' 13F filings say about each name (empty until investor_filings has rows).
     try:
@@ -145,7 +153,10 @@ def load_real_candidates(*, limit: int) -> list[tuple[str, dict]]:
             sponsorship = None
             if form4_on and cik and bundle:
                 try:
-                    sponsorship = sponsorship_features(cik, bundle, source_cache, as_of=today)
+                    sponsorship = sponsorship_features(
+                        cik, bundle, source_cache, as_of=today,
+                        company=(company_names.get(sym.upper()) or {}).get("title"),
+                    )
                 except Exception:  # noqa: BLE001 - insider read failure never fails the name
                     sponsorship = None
             held_change = institutional.get(sym.upper())

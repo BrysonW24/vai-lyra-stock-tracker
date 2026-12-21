@@ -1,12 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Share2 } from 'lucide-react';
+import { Check, Navigation, Share2 } from 'lucide-react';
+import { Action, ICON } from '@/components/ScreenKit';
 import { absoluteShareUrl, shareCapability, shareLink, type ShareLinkData } from '@/lib/native/share';
 
 interface ShareButtonProps extends ShareLinkData {
-  /** 'header' matches SaveButton's scale; 'toolbar' matches PineExportButton's. */
-  variant?: 'header' | 'toolbar';
+  /**
+   * 'header' matches SaveButton's scale; 'toolbar' matches PineExportButton's; 'wide' is the kit's quiet
+   * full-width button, as practice-track-record.html draws Share at the foot of a page.
+   */
+  variant?: 'header' | 'toolbar' | 'wide';
   /**
    * Also show where there is no share sheet but the link can be copied (most laptop browsers), and copy it:
    * More about draws Share on every screen (mockups/ticker-more.html).
@@ -34,9 +38,7 @@ export function ShareButton({ title, text, url, variant = 'header', copyWithoutS
 
   if (!supported) return null;
 
-  const onClick = async (event: React.MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
+  const share = async () => {
     const outcome = await shareLink({ title, text, url });
     if (outcome === 'copied') {
       setCopied(true);
@@ -45,6 +47,21 @@ export function ShareButton({ title, text, url, variant = 'header', copyWithoutS
       window.prompt('Copy the link:', absoluteShareUrl(url));
     }
   };
+  // Inside a row that is itself a link, a tap shares and goes nowhere else.
+  const onClick = (event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void share();
+  };
+
+  if (variant === 'wide') {
+    return (
+      <Action quiet wide onClick={() => void share()}>
+        {copied ? <Check aria-hidden size={ICON.body} strokeWidth={ICON.stroke} /> : <Navigation aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />}
+        {copied ? 'Copied' : 'Share'}
+      </Action>
+    );
+  }
 
   const scale =
     variant === 'header'

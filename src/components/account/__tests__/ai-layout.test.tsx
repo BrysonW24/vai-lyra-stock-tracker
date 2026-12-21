@@ -35,17 +35,19 @@ describe('AI layout', () => {
     const card = screen.getByRole('region', { name: 'AI assistance' });
     const lines = [...screen.getByTestId('ai-plain-line').children].map((line) => line.textContent);
     expect(lines).toEqual(['Lyra explains in plain English.', 'A key of your own is optional.']);
-    expect(within(card).getByRole('switch', { name: 'AI actions (confirm-to-act)' })).toBeTruthy();
+    expect(within(card).getByRole('switch', { name: 'Let Lyra suggest actions' })).toBeTruthy();
     expect(within(card).getByText('Lyra never changes your data on its own, and never trades.')).toBeTruthy();
     expect(within(card).getByText("You can undo what you confirm, unless you've since changed that holding too much to put it back.")).toBeTruthy();
-    const fold = card.querySelector('details') as HTMLDetailsElement;
+    const fold = card.querySelector('details#own-key') as HTMLDetailsElement;
+    // What the switch does is one tap deeper, under its own row.
+    expect(within(card).getByText('How suggested actions work')).toBeTruthy();
     expect(fold.querySelector('summary')?.textContent).toBe('AdvancedChoose a different AI or use your own key.');
     expect(within(fold).getByRole('button', { name: 'Save AI settings' })).toBeTruthy();
   });
 
   it('saves the confirm-to-act switch the way the tick box did, and opens the practice account from a row', async () => {
     await page();
-    await act(async () => fireEvent.click(screen.getByRole('switch', { name: 'AI actions (confirm-to-act)' })));
+    await act(async () => fireEvent.click(screen.getByRole('switch', { name: 'Let Lyra suggest actions' })));
     expect(loadAgent().actionsEnabled).toBe(true);
     // The bot switch is gone: no switch, nothing stored, nothing posted.
     expect(screen.queryByRole('switch', { name: 'Trading bot (paper)' })).toBeNull();
@@ -71,5 +73,14 @@ describe('AI layout', () => {
     expect(scroll).toHaveBeenCalledTimes(1);
     window.location.hash = '';
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it('on Solo with no model answering, starts with the own-key fold closed and at most one gradient button', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, hostedAvailable: false, freeAvailable: false, authenticated: false })));
+    await page();
+    const fold = document.getElementById('own-key') as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    fold.open = true;
+    expect([...document.querySelectorAll('a,button')].filter((el) => el.className.includes('lyra-brand-gradient')).map((el) => el.textContent)).toEqual(['Save AI settings']);
   });
 });

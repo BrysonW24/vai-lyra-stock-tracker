@@ -162,7 +162,8 @@ describe('guards on the opened name (#1107)', () => {
     ];
     render(<RadarList signals={rows} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
     fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
-    fireEvent.click(within(screen.getByRole('group', { name: 'Sort by' })).getByRole('button', { name: 'Biggest score change' }));
+    // Sort by is one choice of six, radio lines with a check as the render draws it.
+    fireEvent.click(within(screen.getByRole('group', { name: 'Sort by' })).getByRole('radio', { name: 'Biggest score change' }));
     const up = screen.getByRole('button', { name: 'Why UPUP scored 40' });
     const down = screen.getByRole('button', { name: 'Why DOWN scored 50' });
     const first = screen.getByRole('button', { name: 'Why FRST scored 90' });

@@ -183,7 +183,7 @@ export const LAB_MODELS: LabModel[] = [
     outcomes: [
       {
         key: 'composite',
-        label: 'Composite winner resemblance',
+        label: 'Winner resemblance',
         sub: 'The 0-100 resemblance score',
         runnable: true,
       },

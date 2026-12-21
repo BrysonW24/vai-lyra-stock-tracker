@@ -155,7 +155,7 @@ All routes live under `src/app/`; the sidebar nav (`src/components/AppShell.tsx`
 | `/tickers/[symbol]` | Ticker detail | Per-stock evidence: score breakdown plus an embedded TradingView chart, with a **Pine** button (`src/components/PineExportButton.tsx`) that copies a TradingView Pine v5 strategy reproducing Lyra's exact score, so you can backtest the same logic in TradingView. |
 | `/education` | Education (Learn) | Every metric explained in plain English. |
 | `/whats-new` | What's New | The in-product changelog, rendered from `RELEASES` in `src/lib/version.ts`. |
-| `/settings` | Scan list and strategy rules | The names Lyra scans and the live thresholds (strong setup, watchlist, signal change) the worker is using. Its first row opens Appearance. |
+| `/settings` | Scan list | The names Lyra scans, with a count at the top and a search. Rows lead to Appearance and Stored data, and Strategy rules (the strong setup, watchlist and signal change thresholds the worker uses) is reached from Account, then Advanced. |
 | `/account/appearance` | Appearance | Theme (Light or Dark), Simple or Full view, and the short menu, remembered on this device. |
 | `/account` | Account | One list: Profile, AI, Notifications (Connect Telegram, push), Message times, Data and privacy, What Lyra knows, Messages, Appearance, Advanced. Alerts themselves are delivered by the worker via Telegram and web push. |
 

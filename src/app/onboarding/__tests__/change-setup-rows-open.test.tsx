@@ -126,7 +126,7 @@ describe('"Change my setup" rows (V5B-122)', () => {
     load('/onboarding?beat=strategy&only=1');
     expect(await screen.findByRole('heading', { level: 1, name: 'How often will you trade?' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Change my setup' })).toBeNull();
-    for (const answer of ['Weekly', 'Balanced', 'Ride momentum', 'Some']) fireEvent.click(screen.getByRole('button', { name: answer }));
+    for (const answer of ['Weekly', 'Ride momentum', 'Some']) fireEvent.click(screen.getByRole('button', { name: answer }));
     expect(screen.getByRole('heading', { name: 'Oversold Recovery' })).toBeTruthy();
     expect(bodies).toEqual([]);
     await saved('Use this');
@@ -162,7 +162,7 @@ describe('"Change my setup" rows (V5B-122)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'How much to invest?' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Change my setup' })).toBeNull();
     const cash = (await screen.findByLabelText(/^Cash available/)) as HTMLInputElement;
-    expect(cash.value).toBe('25,000');
+    expect(cash.value).toBe('A$25,000');
     fireEvent.change(cash, { target: { value: '30000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(loadOnboardingSummary()?.capital?.cashAvailable).toBe(25000);

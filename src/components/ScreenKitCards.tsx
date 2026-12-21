@@ -526,8 +526,15 @@ const SPOKEN = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'ei
 const spoken = (n: number) => (n >= 0 && n < SPOKEN.length ? SPOKEN[n] : String(n));
 
 /** Where each lesson sits on the line: evenly by curve, so five lessons land where the render puts them. */
+/**
+ * The node numbers' size inside the picture, which is drawn 311 wide and scales with its card: 14 as
+ * drawn at 375 and wider, 15 under 375 so a number still paints at 12px or more at 320 (15 x 0.82).
+ */
+const JOURNEY_NUMBER = 'text-[14px] font-semibold max-[374px]:text-[15px]';
+
 export function journeyPoints(count: number): [number, number][] {
-  if (count <= 1) return [[155, 75]];
+  if (count <= 0) return [];
+  if (count === 1) return [[155, 75]];
   return Array.from({ length: count }, (_, k) => {
     const along = (4 * k) / (count - 1);
     const curve = JOURNEY_CURVES[Math.min(3, Math.floor(along))];
@@ -539,13 +546,15 @@ export function journeyPoints(count: number): [number, number][] {
 }
 
 /** The journey in words, for a screen reader: "Managing emotions: two lessons done, lesson three is next, two to come". */
-export function journeyLabel(track: string, lessons: { done: boolean }[], current: number): string {
+export function journeyLabel(track: string, lessons: { name?: string; done: boolean }[], current: number): string {
   const done = lessons.filter((l) => l.done).length;
-  if (current < 0) return `${track}: all ${spoken(lessons.length)} lessons done`;
+  if (current < 0 || current >= lessons.length) return `${track}: all ${spoken(lessons.length)} lessons done`;
   const toCome = lessons.filter((l, i) => !l.done && i !== current).length;
+  // The next lesson by name too, since the picture's name is part of the picture.
+  const name = lessons[current].name;
   const said = [
     done > 0 ? `${spoken(done)} ${done === 1 ? 'lesson' : 'lessons'} done` : '',
-    `lesson ${spoken(current + 1)} is next`,
+    name ? `lesson ${spoken(current + 1)}, ${name}, is next` : `lesson ${spoken(current + 1)} is next`,
     toCome > 0 ? `${spoken(toCome)} to come` : 'the last one',
   ];
   return `${track}: ${said.filter(Boolean).join(', ')}`;
@@ -557,18 +566,48 @@ export function journeyLabel(track: string, lessons: { done: boolean }[], curren
  * are white with their number, and the next lesson is named beside its node. Under reduced motion it
  * is a still frame: the line already drawn, no pulse. `current` defaults to the first lesson not done.
  */
+/** About how wide one character of the 12px semibold name draws, rounded up, to keep it clear of the nodes. */
+const NAME_CHAR = 6.8;
+type JourneySpot = { x: number; y: number; anchor: 'start' | 'middle' | 'end' };
+
+/**
+ * Where the next lesson's name sits in the picture: where learn-home.html draws it (under the node, or
+ * beside it toward either end) when that is clear of every other node, otherwise the first clear spot
+ * under, over, right of or left of it. Null when none is clear (a long name on a crowded track); then
+ * the name takes its line under the picture at every width, as it does under 375.
+ */
+export function journeyNameSpot(points: [number, number][], index: number, words: string): JourneySpot | null {
+  const [hx, hy] = points[index];
+  const width = words.length * NAME_CHAR;
+  const centred = (y: number): JourneySpot =>
+    hx - width / 2 < 2 ? { x: 2, y, anchor: 'start' } : hx + width / 2 > 309 ? { x: 309, y, anchor: 'end' } : { x: hx, y, anchor: 'middle' };
+  const drawn: JourneySpot = {
+    x: hx >= 220 ? Math.min(hx + 22, 309) : hx <= 90 ? Math.max(hx - 22, 2) : hx,
+    y: hy + 42 <= 146 ? hy + 42 : hy - 28,
+    anchor: hx >= 220 ? 'end' : hx <= 90 ? 'start' : 'middle',
+  };
+  // The name's box, 10 above its baseline and 3 below, must stay in the picture and keep 2px off every
+  // other node (17 across) and off its own node's pulse (22).
+  const clear = ({ x, y, anchor }: JourneySpot) => {
+    const left = anchor === 'start' ? x : anchor === 'end' ? x - width : x - width / 2;
+    const [top, right, bottom] = [y - 10, left + width, y + 3];
+    if (left < 1 || right > 310 || top < 0 || bottom > 150) return false;
+    return points.every(([px, py], j) => Math.hypot(Math.max(left, Math.min(px, right)) - px, Math.max(top, Math.min(py, bottom)) - py) >= (j === index ? 24 : 19));
+  };
+  const spots: JourneySpot[] = [drawn, centred(hy + 42), centred(hy - 28), { x: hx + 26, y: hy + 5, anchor: 'start' }, { x: hx - 26, y: hy + 5, anchor: 'end' }];
+  return spots.find(clear) ?? null;
+}
+
 export function LessonJourney({ track, lessons, current }: { track: string; lessons: { name: string; done: boolean }[]; current?: number }) {
-  const next = current ?? lessons.findIndex((l) => !l.done);
+  // A track with no lessons yet has no journey to draw.
+  if (lessons.length === 0) return null;
+  // A reader who has finished every lesson can be handed current = lessons.length: no lesson is next.
+  const asked = current ?? lessons.findIndex((l) => !l.done);
+  const next = asked >= 0 && asked < lessons.length ? asked : -1;
   const points = journeyPoints(lessons.length);
-  const here = next >= 0 ? points[next] : undefined;
-  const nameAt: { x: number; y: number; anchor: 'start' | 'middle' | 'end' } | undefined = here
-    ? {
-        x: here[0] >= 220 ? Math.min(here[0] + 22, 309) : here[0] <= 90 ? Math.max(here[0] - 22, 2) : here[0],
-        y: here[1] + 42 <= 146 ? here[1] + 42 : here[1] - 28,
-        anchor: here[0] >= 220 ? 'end' : here[0] <= 90 ? 'start' : 'middle',
-      }
-    : undefined;
-  return (
+  const nextWords = next >= 0 ? `${next + 1} ${lessons[next].name}` : '';
+  const nameAt = next >= 0 ? journeyNameSpot(points, next, nextWords) : null;
+  const picture = (
     <svg viewBox="0 0 311 150" role="img" aria-label={journeyLabel(track, lessons, next)} className="block h-[150px] w-full">
       {lessons.length > 1 ? (
         <path
@@ -593,7 +632,7 @@ export function LessonJourney({ track, lessons, current }: { track: string; less
             <g key={i} data-node="current">
               <circle cx={x} cy={y} r={22} className="fill-blue-tint [transform-box:fill-box] [transform-origin:center] motion-safe:animate-journey-pulse" />
               <circle cx={x} cy={y} r={17} className="fill-blue" />
-              <text x={x} y={y + 5} textAnchor="middle" className="fill-white text-[14px] font-semibold">
+              <text x={x} y={y + 5} textAnchor="middle" className={`fill-white ${JOURNEY_NUMBER}`}>
                 {i + 1}
               </text>
             </g>
@@ -602,18 +641,30 @@ export function LessonJourney({ track, lessons, current }: { track: string; less
         return (
           <g key={i} data-node="to-come">
             <circle cx={x} cy={y} r={17} className="fill-panel stroke-line-strong" strokeWidth={2} />
-            <text x={x} y={y + 5} textAnchor="middle" className="fill-ink-2 text-[14px] font-semibold">
+            <text x={x} y={y + 5} textAnchor="middle" className={`fill-ink-2 ${JOURNEY_NUMBER}`}>
               {i + 1}
             </text>
           </g>
         );
       })}
-      {nameAt && next >= 0 ? (
-        <text x={nameAt.x} y={nameAt.y} textAnchor={nameAt.anchor} className="fill-ink-2 text-[12px] font-semibold">
-          {`${next + 1} ${lessons[next].name}`}
+      {nameAt ? (
+        <text x={nameAt.x} y={nameAt.y} textAnchor={nameAt.anchor} className="fill-ink-2 text-[12px] font-semibold max-[374px]:hidden">
+          {nextWords}
         </text>
       ) : null}
     </svg>
+  );
+  if (next < 0) return picture;
+  return (
+    <div>
+      {picture}
+      {/* Under 375 the picture shrinks (to about 0.82 at 320), so the next lesson's name leaves it for
+          a line of its own at a true 12px; so it does at every width when no spot in the picture is clear. */}
+      {/* Hidden from a screen reader, which hears the name in the picture's label at every width. */}
+      <p aria-hidden className={nameAt ? 'hidden text-center text-small font-semibold text-ink-2 max-[374px]:block' : 'text-center text-small font-semibold text-ink-2'}>
+        {nextWords}
+      </p>
+    </div>
   );
 }
 

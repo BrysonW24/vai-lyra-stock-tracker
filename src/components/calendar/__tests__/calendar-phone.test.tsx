@@ -14,7 +14,11 @@ const events: CalendarEvent[] = [
   { id: 'e2', date: '2026-12-15', type: 'macro', ticker: null, title: 'FOMC Interest Rate Decision', importance: 'high' },
   { id: 'e3', date: '2026-12-16', type: 'earnings', ticker: 'ZZZZ', title: 'ZZZZ Earnings', importance: 'medium' },
 ];
-const signals = [{ symbol: 'NVDA', status: 'strong_setup' }] as unknown as SignalRow[];
+// Every company in these dates is a name the scan carries: the calendar leaves out a row Lyra cannot name (walk, 20 Dec).
+const signals = [
+  { symbol: 'NVDA', status: 'strong_setup' },
+  ...['ZZZZ', 'AAPL', 'MSFT', 'AMZN'].map((symbol) => ({ symbol, status: 'no_signal' })),
+] as unknown as SignalRow[];
 const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
 const view = () => render(<CalendarView signals={signals} events={events} source="live" todayIso="2026-12-10" />);
 
@@ -164,7 +168,8 @@ describe('the week strip and local announcement times', () => {
 
   it('places the timed Fed announcement on the following Sydney day but keeps an untimed earnings date', () => {
     const fed = { ...events[1], id: 'fomc-decision-2026-12-15', title: 'Fed decision (2:00pm ET)' };
-    render(<CalendarView zone="Australia/Sydney" signals={[]} events={[events[0], fed]} source="live" todayIso="2026-12-10" />);
+    // NVDA is a name the scan carries, with no setup: its row is named and raises no risk alert.
+    render(<CalendarView zone="Australia/Sydney" signals={[{ symbol: 'NVDA', status: 'no_signal' }] as unknown as SignalRow[]} events={[events[0], fed]} source="live" todayIso="2026-12-10" />);
     expect(screen.getByText('6:00am Sydney')).toBeTruthy();
     expect(screen.getByText('Wed 16 Dec')).toBeTruthy();
     expect(screen.getByText('Fri 11 Dec')).toBeTruthy();
