@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
+import { HomeGradientProvider } from '@/components/GradientTaken';
+import { gradientTaken, type GradientHolder } from '@/lib/home-gradient';
 import { Sheet } from '@/components/ScreenKitForms';
 import { Action, EmptyState, ICON, IconTile, Notice } from '@/components/ScreenKit';
 import { HOME_WIDGET_TILES } from '@/components/home-widget-tiles';
@@ -45,6 +47,11 @@ interface CommandLayoutProps {
    * layout has it off, for this visit only: their layout is never changed or saved by it.
    */
   asked?: AskedWidget;
+  /**
+   * The part of Home that holds its one gradient button (`src/lib/home-gradient.ts`). While it is
+   * on screen, a widget that offers its own ("About asking Lyra", the goal editor) draws it quiet.
+   */
+  gradientHolder?: GradientHolder;
 }
 
 /** A widget a link asked for, and what Home says when that widget has nothing to draw. */
@@ -68,7 +75,7 @@ const QUIET_ICON_BUTTON =
  * on this device. The first paint is the plain default (the same on the server); the reader's own
  * choices, and the Australia tape for a reader in Australia, apply after mount.
  */
-export function CommandLayout({ sections, leading, afterHeader, asked }: CommandLayoutProps) {
+export function CommandLayout({ sections, leading, afterHeader, asked, gradientHolder }: CommandLayoutProps) {
   const knownIds = useMemo(() => sections.map((s) => s.id), [sections]);
   const byId = useMemo(() => new Map(sections.map((s) => [s.id, s.node])), [sections]);
   const knownKey = knownIds.join(',');
@@ -169,7 +176,7 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
   ) : null;
 
   return (
-    <>
+    <HomeGradientProvider taken={gradientTaken(gradientHolder, shown)}>
       <div className="flex items-center justify-end gap-2 min-[375px]:gap-3">
         {/* Keep the page heading inside the row so it doesn't add an extra stack gap. */}
         <h1 className="sr-only">Home</h1>
@@ -292,6 +299,6 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
           </div>
         </div>
       </Sheet>
-    </>
+    </HomeGradientProvider>
   );
 }

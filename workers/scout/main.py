@@ -15,6 +15,7 @@ the loop always has shape with zero keys.
 from __future__ import annotations
 
 import logging
+import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -41,7 +42,9 @@ WINDOW_LIMIT = 5000
 RETENTION_DAYS = 90
 
 
-def run_scout_worker(settings: Settings, repo: SupabaseRepository) -> dict[str, Any]:
+def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only: bool = False) -> dict[str, Any]:
+    """One scout pass. `items_only` (the daytime runs, daily-news.yml) stores what the feeds say and stops: no
+    learning, pruning, clustering, idea cards or ledger row, which stay with the one nightly pass."""
     summary: dict[str, Any] = {
         "status": "running",
         "sources_active": 0,
@@ -92,6 +95,17 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository) -> dict[str, 
         attachments = {item.id: attach(item.title, item.summary, exceptions=exceptions) for item in items}
         unmapped = [i for i in items if attachments[i.id].unmapped]
         summary["items_unmapped"] = len(unmapped)
+
+        if items_only:
+            # Every feed down, or nothing stored, is a failed run here: there is no other output to show for it.
+            if used_demo_fallback:
+                raise RuntimeError("no live source produced an item")
+            if repo.client:
+                summary["items_persisted"] = _persist_items(repo, items, attachments)
+                if not summary["items_persisted"]:
+                    raise RuntimeError(f"fetched {len(items)} items but persisted 0")
+            summary["status"] = "ok"
+            return summary
 
         # ONE pipeline for live and demo - mode only changes the window and the sinks.
         # This function once held two cluster paths, and a refactor of the live one left
@@ -335,7 +349,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     settings = load_settings()
     repo = SupabaseRepository(settings)
-    summary = run_scout_worker(settings, repo)
+    items_only = os.environ.get("SCOUT_ITEMS_ONLY", "").strip().lower() == "true"
+    summary = run_scout_worker(settings, repo, items_only=items_only)
     logger.info("scout summary: %s", summary)
     if summary.get("status") == "failed":
         raise SystemExit("scout worker failed: " + str(summary.get("error")))

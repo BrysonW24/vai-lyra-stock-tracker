@@ -2,10 +2,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useBookAlerts, useBookBell, WatchlistAlerts } from '@/components/watchlist/BookAlerts';
+import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
 import { watchMoveSteps } from '@/lib/watchlist-rule';
 import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => true }));
 
 const names = [
@@ -52,6 +54,20 @@ describe('alerts for a book', () => {
     expect(chips.queryByRole('button')).toBeNull();
     expect(screen.getByText('All watchlist names')).toBeTruthy();
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps one gradient button: Add goes quiet while the alert sheet is open', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, preferences })));
+    render(<WatchlistAlerts names={names}><AddWatchRuleForm /><WatchBells /></WatchlistAlerts>);
+    const gradients = () => screen.getAllByRole('button', { hidden: true }).filter((button) => button.className.includes('--lyra-brand-gradient')).map((button) => button.textContent);
+    const bell = await screen.findByRole('button', { name: 'Alerts for NVDA' });
+    expect(gradients()).toEqual(['Add']);
+    fireEvent.click(bell);
+    expect(gradients()).toEqual(['Done']);
+    expect(screen.getByText('Lyra reports the move.')).toBeTruthy();
+    expect(screen.getByText(/^It never says what to do\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(gradients()).toEqual(['Add']);
   });
 
   it('shares the read, edits the correct level and preserves the existing rule id', async () => {

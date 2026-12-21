@@ -126,6 +126,8 @@ export interface EmergingWinnerResult {
     read_at: string | null;
     transactions: { date: string | null; side: 'buy' | 'sell'; shares: number; price_usd: number; value_usd: number }[];
   }[] | null;
+  /** Form 4 filings in the 90-day window the scan did not read: 0 = it read them all. Omitted in older predictions. */
+  insider_filings_not_read?: number | null;
 }
 
 export interface EmergingWinnerQueue {

@@ -4,13 +4,9 @@ import { Action } from '@/components/ScreenKit';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, GraduationCap } from 'lucide-react';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
+import { TAP } from '@/lib/tap';
 import { EducationCarousel } from '@/components/education/EducationCarousel';
-import { getTrack, lessonHref } from '@/lib/lessons';
-import { nextLesson } from '@/lib/learn-progress';
-import { useLearnProgress } from '@/components/education/LearnProgressViews';
-
-/** The track the beginner path's steps became (learn-home.html: "Lyra itself"). */
-const BEGINNER_TITLE = getTrack('lyra-itself')?.title ?? 'Lyra itself';
+import { getTrack } from '@/lib/lessons';
 
 type Level = 'beginner' | 'intermediate' | 'advanced';
 
@@ -188,9 +184,11 @@ function normalise(level?: string): Level {
  * Learning path - a beginner / intermediate / advanced split of what to actually master.
  * The level tabs drive everything (topics + the beginner walkthrough); each topic is an
  * accordion that rolls its detail out underneath on tap. Defaults to the level the user
- * picked in onboarding.
+ * picked in onboarding. Its own page (/education/path), opened from the Level row on Your
+ * progress; today's lesson is Learn's Today card (learn-home.html).
  */
-export function LearningPath() {
+/** `titled`: the card's own heading, left out where the page's title already says it. */
+export function LearningPath({ titled = true }: { titled?: boolean } = {}) {
   const [yourLevel, setYourLevel] = useState<Level | null>(null);
   const [active, setActive] = useState<Level>('beginner');
   const lesson = useRef<HTMLButtonElement>(null);
@@ -223,9 +221,6 @@ export function LearningPath() {
 
   const path = PATH[active];
   const first = path.topics[0];
-  const progress = useLearnProgress();
-  // Before this device's progress is read, today's lesson is lesson 1 of the first track.
-  const today = progress ? nextLesson(progress) : { track: getTrack('lyra-itself')!, n: 1 };
   const start = () => {
     setOpenTopic(first.t);
     lesson.current?.focus({ preventScroll: true });
@@ -234,27 +229,6 @@ export function LearningPath() {
 
   return (
     <section className="terminal-panel rounded-panel p-4">
-      {first && !showWalkthrough && !openTopic && active === 'beginner' && (
-        // The beginner path's six steps are the six lessons of Lyra itself: today's lesson is the next
-        // one not finished on this device (lesson 1 on a first visit).
-        <div className="mb-4 border-b border-line pb-4">
-          {today ? (
-            <>
-              <p className="text-xs font-semibold text-blue-info">Today · {today.track.title} · lesson {today.n} of {today.track.lessons.length}</p>
-              <p className="mt-1 text-xl font-semibold leading-tight text-ink">{today.track.lessons[today.n - 1]!.title}</p>
-              <p className="mb-3 mt-1 text-sub text-ink-2">About {today.track.lessons[today.n - 1]!.minutes} minutes</p>
-              <Action block href={lessonHref(today.track.id, today.n)}>{today.n === 1 ? 'Start the first lesson' : `Start lesson ${today.n}`}</Action>
-            </>
-          ) : (
-            <>
-              <p className="text-xs font-semibold text-blue-info">{BEGINNER_TITLE}</p>
-              <p className="mt-1 text-xl font-semibold leading-tight text-ink">Every lesson so far is done.</p>
-              <p className="mb-3 mt-1 text-sub text-ink-2">New lessons join as they are written.</p>
-              <Action block href="/education/progress">See your progress</Action>
-            </>
-          )}
-        </div>
-      )}
       {first && !showWalkthrough && !openTopic && active !== 'beginner' && (
         <div className="mb-4 border-b border-line pb-4">
           <p className="text-xs font-semibold text-blue-info">{LEVELS.find((l) => l.key === active)?.label} · Lesson 1 of {path.topics.length}</p>
@@ -263,12 +237,14 @@ export function LearningPath() {
           <Action block onClick={start}>Start the first lesson</Action>
         </div>
       )}
-      <div className="flex items-center gap-2">
-        <GraduationCap size={16} className="text-blue-info" />
-        <h2 className="text-sm font-semibold text-ink-title">Your learning path</h2>
-      </div>
+      {titled ? (
+        <div className="mb-2 flex items-center gap-2">
+          <GraduationCap size={16} className="text-blue-info" />
+          <h2 className="text-sm font-semibold text-ink-title">Your learning path</h2>
+        </div>
+      ) : null}
 
-      <div className="mt-2 flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         {LEVELS.map((l) => (
           <button
             key={l.key}
@@ -335,11 +311,13 @@ export function LearningPath() {
 
       {active === 'beginner' && (
         <div className="mt-2">
+          {/* One line at 320 and 375 (GAPS row 88): capitals with wide letter spacing wrapped it inside the
+              card. In sentence case at the same 12px it measures 228px in the 256px a 320 screen leaves. */}
           <button
             type="button"
             onClick={() => setShowWalkthrough((v) => !v)}
             aria-expanded={showWalkthrough}
-            className="inline-flex items-center gap-1.5 rounded-md border border-blue-focus/60 bg-blue-tint px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.1em] text-blue-info transition hover:bg-blue-tint/70"
+            className={`inline-flex items-center gap-1.5 rounded-md border border-blue-focus/60 bg-blue-tint px-3 py-1.5 text-xs font-semibold text-blue-info transition hover:bg-blue-tint/70 ${TAP}`}
           >
             <GraduationCap size={13} /> {showWalkthrough ? 'Hide walkthrough' : 'Start the beginner walkthrough'}
           </button>

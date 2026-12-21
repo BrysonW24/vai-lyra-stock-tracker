@@ -24,8 +24,8 @@ const story = (over: Partial<IntelligenceItem> = {}): IntelligenceItem => ({
   sourceUrl: 'https://www.reuters.com/a', sourceReadAt: '2026-12-11T22:22:00Z', ...over,
 }) as IntelligenceItem;
 const live = (feed: IntelligenceItem[]): IntelligenceDataset => ({ feed, hypeMap: {}, source: 'live', updatedAt: '2026-12-11T22:22:00Z' });
-const open = async (id: string, names?: string, name?: string) =>
-  render(<>{await StoryPage({ params: Promise.resolve({ story: id }), searchParams: Promise.resolve({ ...(names ? { names } : {}), ...(name ? { name } : {}) }) })}</>);
+const open = async (id: string, names?: string, name?: string, from?: string) =>
+  render(<>{await StoryPage({ params: Promise.resolve({ story: id }), searchParams: Promise.resolve({ ...(names ? { names } : {}), ...(name ? { name } : {}), ...(from ? { from } : {}) }) })}</>);
 const fields = (form: HTMLFormElement | null) => [...new FormData(form ?? undefined).entries()];
 
 beforeEach(() => mocks.news.mockResolvedValue(live([story()])));
@@ -96,6 +96,33 @@ describe('/intelligence/<story> opened from one name\'s stories', () => {
   it('a name that is not a ticker is no name: the arrow goes to the whole feed', async () => {
     await open('live-reuters-chip-maker-beats', undefined, '<b>');
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/intelligence');
+  });
+});
+
+describe('/intelligence/<story> opened from the ticker page', () => {
+  it('goes back to that name\'s page, and Show all keeps the way back', async () => {
+    mocks.news.mockResolvedValue(live([story({ tickers: ['NVDA', 'ZZZ', 'AMD', 'AVGO', 'TSM', 'MU'] })]));
+    await open('live-reuters-chip-maker-beats', undefined, 'NVDA', 'ticker');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/tickers/NVDA');
+    expect(screen.getByRole('link', { name: 'Show all 6' }).getAttribute('href')).toBe('/intelligence/live-reuters-chip-maker-beats?name=NVDA&from=ticker&names=all');
+  });
+
+  it('keeps the way back when the story has left the read, and through Try again', async () => {
+    await open('live-reuters-an-old-story', undefined, 'BHP.AX', 'ticker');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/tickers/BHP.AX');
+    cleanup();
+    mocks.news.mockResolvedValue({ feed: [], hypeMap: {}, source: 'unavailable', updatedAt: null });
+    const { container } = await open('live-reuters-chip-maker-beats', undefined, 'NVDA', 'ticker');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/tickers/NVDA');
+    expect(fields(container.querySelector('form'))).toEqual([['name', 'NVDA'], ['from', 'ticker']]);
+  });
+
+  it('without a real name, or with any other word, the arrow stays in the feed', async () => {
+    await open('live-reuters-chip-maker-beats', undefined, '<b>', 'ticker');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/intelligence');
+    cleanup();
+    await open('live-reuters-chip-maker-beats', undefined, 'NVDA', 'https://example.com');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/intelligence?name=NVDA');
   });
 });
 

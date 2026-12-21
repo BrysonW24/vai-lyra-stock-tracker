@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { Action } from '@/components/ScreenKit';
+import { useKeyGradientTaken } from '@/components/GradientTaken';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { loadAi } from '@/lib/account';
 import { OWN_KEY_HREF, whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
@@ -20,6 +21,8 @@ export function askCostLines(facts: { free: boolean; hosted: boolean; ownKey?: b
 
 /** "Ask Lyra" on Home: always the same card, one button that opens Ask. It states what asking costs. */
 export function SimpleAsk() {
+  // On Home, the setup row, Connect Telegram or an open goal editor may already hold the page's one gradient button.
+  const taken = useKeyGradientTaken();
   const [hosted, setHosted] = useState<boolean | null>(null);
   const [free, setFree] = useState(false);
   // Only whether a key is saved, never the key itself.
@@ -64,7 +67,7 @@ export function SimpleAsk() {
           </>
         ) : (
           // Ask cannot answer without a key, so the way to add one is the card's button.
-          <Action href={OWN_KEY_HREF}>Add your own key</Action>
+          <Action quiet={taken} className={taken ? 'font-semibold' : ''} href={OWN_KEY_HREF}>Add your own key</Action>
         )}
       </div>
     </SimpleSection>
