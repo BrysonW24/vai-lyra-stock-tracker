@@ -120,6 +120,8 @@ describe('feedback from Ask', () => {
     expect(await screen.findByText('Lyra cannot tell whether it was posted.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See the list on GitHub' }).getAttribute('href')).toBe('https://github.com/owner/repo/issues');
     expect(screen.getByRole('button', { name: 'Post it again' })).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.contains(screen.getByText('GitHub did not answer.'))).toBe(true);
   });
 
   it('closing Ask while it posts neither loses the answer nor offers the same post twice', async () => {

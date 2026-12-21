@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { ArrowUpRight, Loader2 } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
 import { Action, GroupLabel, ICON, Notice, TextAction } from '@/components/ScreenKit';
@@ -33,9 +34,16 @@ export function OpenIssue({ issue }: { issue: FiledIssue }) {
  */
 export function AskFeedback({ draft, main, onChange, onDismiss, onChangeWords }: { draft: FeedbackDraft; main: boolean; onChange: (next: FeedbackDraft) => void; onDismiss: () => void; onChangeWords: () => void }) {
   const { type, message, repo, status, trouble } = draft;
+  // The button that was pressed has changed, so focus goes to what came of it. Not when Ask is opened again.
+  const outcome = useRef<HTMLDivElement>(null);
+  const before = useRef(status);
+  useEffect(() => {
+    if (before.current === 'posting' && status !== 'posting') outcome.current?.focus();
+    before.current = status;
+  }, [status]);
   if (status === 'posted') {
     return (
-      <div className="space-y-2">
+      <div ref={outcome} tabIndex={-1} className="space-y-2 outline-none">
         <GroupLabel>Next</GroupLabel>
         <NextSteps steps={[{ kind: 'go', label: 'Your feedback', icon: GitHubMark, href: '/feedback' }]} />
       </div>
@@ -58,7 +66,6 @@ export function AskFeedback({ draft, main, onChange, onDismiss, onChangeWords }:
 
   return (
     <div className={`${panelClass} grid gap-[12px] p-[16px]`}>
-      {trouble ? <Notice kind={trouble.why === 'refused' || trouble.why === 'failed' ? 'trouble' : 'caution'} headline={trouble.headline} lines={trouble.lines} /> : null}
       <IssueCard {...issueText(type, message, 'ask')} />
       <p className="text-sub text-ink-2">
         {PUBLIC_LINES.map((line) => (
@@ -67,6 +74,12 @@ export function AskFeedback({ draft, main, onChange, onDismiss, onChangeWords }:
           </span>
         ))}
       </p>
+      {/* Under the post, beside the buttons: Ask scrolls to its end, so "Post it again" is never seen without it. */}
+      {trouble ? (
+        <div ref={outcome} tabIndex={-1} className="outline-none">
+          <Notice kind={trouble.why === 'refused' || trouble.why === 'failed' ? 'trouble' : 'caution'} headline={trouble.headline} lines={trouble.lines} />
+        </div>
+      ) : null}
       {unsure ? (
         <Action wide quiet={!main} external href={`https://github.com/${repo}/issues`}>
           See the list on GitHub <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
