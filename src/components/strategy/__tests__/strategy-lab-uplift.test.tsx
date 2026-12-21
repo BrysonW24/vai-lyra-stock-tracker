@@ -204,7 +204,7 @@ describe('Strategy Lab uplift', () => {
       const pushState = vi.spyOn(window.history, 'pushState');
       render(<StrategyLab signals={signals} />);
       openBounce();
-      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Test a rule' }));
       expect(back).toHaveBeenCalledTimes(1);
       // No second entry is pushed for the list.
       expect(pushState).toHaveBeenCalledTimes(1);
@@ -223,7 +223,7 @@ describe('Strategy Lab uplift', () => {
       address.params = new URLSearchParams('strategy=oversold-bounce');
       const replaceState = vi.spyOn(window.history, 'replaceState');
       render(<StrategyLab signals={signals} />);
-      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Test a rule' }));
       expect(replaceState.mock.lastCall?.[0]).toEqual({});
     });
 
@@ -234,7 +234,7 @@ describe('Strategy Lab uplift', () => {
       address.params = new URLSearchParams('strategy=oversold-bounce');
       const { container } = render(<StrategyLab signals={signals} />);
       expect(container.querySelector('aside')!.className).toContain('max-lg:hidden');
-      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Test a rule' }));
       expect(back).not.toHaveBeenCalled();
       expect(replaceState).toHaveBeenLastCalledWith(expect.anything(), '', '/strategy-lab');
       expect(container.querySelector('aside')!.className).not.toContain('max-lg:hidden');
@@ -245,7 +245,7 @@ describe('Strategy Lab uplift', () => {
       window.history.replaceState({ labStrategy: 'oversold-bounce' }, '', '/strategy-lab?strategy=oversold-bounce');
       address.params = new URLSearchParams('strategy=oversold-bounce');
       render(<StrategyLab signals={signals} />);
-      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Test a rule' }));
       expect(back).toHaveBeenCalledTimes(1);
     });
 
