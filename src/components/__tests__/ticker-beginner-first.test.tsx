@@ -46,7 +46,8 @@ describe('ticker page is beginner-first', () => {
     expect(at('ticker-score')).toBeLessThan(at('book-slot'));
     expect(at('book-slot')).toBeLessThan(at('ticker-source'));
     expect(at('book-slot')).toBeLessThan(at('ticker-more'));
-    expect(at('ticker-source')).toBeLessThan(at('ticker-more'));
+    // The page ends on its source line, as drawn: More detail is the last row above it.
+    expect(at('ticker-more')).toBeLessThan(at('ticker-source'));
   });
 
   // The founder approved mockups/ticker.html on 13 Dec 2026, after this test pinned the setup read and the lists in

@@ -23,6 +23,8 @@ const OWN: Record<string, number> = {
   // A story opened from the ticker page goes back to that name.
   'app/intelligence/[story]/page.tsx': 1,
   'components/TickerDetail.tsx': 1,
+  // The same who row for a name with no score, and the names Lyra scores now.
+  'components/TickerNotScanned.tsx': 2,
   'components/DailyBriefCard.tsx': 1,
   // Lists the reader's own names first, under Your book: an item's logo, and the opened item's other names.
   'components/briefing/BriefingView.tsx': 2,
@@ -59,7 +61,6 @@ const PUBLIC: Record<string, number> = {
   'components/LiveWire.tsx': 1,
   // The chain's companies are written research, the same for everyone.
   'components/supply-chain/SupplyChainGraph.tsx': 1,
-  'components/TickerNotScanned.tsx': 1,
   'components/calendar/CalendarEventDrawer.tsx': 1,
   'components/education/EducationHub.tsx': 1,
   'components/models/lab/ResultsView.tsx': 1,

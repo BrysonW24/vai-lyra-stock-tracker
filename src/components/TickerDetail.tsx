@@ -122,7 +122,7 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
   return (
     <section className="grid gap-[12px]">
       {/* The render's part, ending at the source line, in its phone order: who, the price and its chart, the two
-          buttons, score, your book, what moves the score, news, the source line. That is the DOM order, so the
+          buttons, score, your book, what moves the score, news, More detail, the source line. That is the DOM order, so the
           keyboard and a screen reader meet it as a phone shows it. On a laptop each piece takes its place in the
           render's columns: who, the price, what moves the score and news on the left; the buttons, score, your book
           and the source line on the right. The right column sets the rows: the buttons, score, your book, then the
@@ -177,18 +177,13 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
           {drivers}
           <TickerNews signal={signal} {...intel} />
         </div>
-        <div data-source data-testid="ticker-source" className="min-w-0 lg:col-start-2 lg:row-start-4">
-          <PriceSourceLine readAt={signal.sample === true ? null : signal.lastUpdated} now={now} />
-        </div>
-      </div>
 
-      {/* Save and Share, the chart with indicators, the month of prices, earnings, past setups, company figures,
-          insider trades and the research summary are one tap away on More about (the who row above). News is in the
-          render's place above the source line. The momentum read left with it: each of its figures is on this page
-          already (the score's change and volume in More detail, MACD and the low in what moves the score). The setup
-          read and the three lists are one tap deeper, in More detail (Lyra-comms ruling 10, 20 Dec 2026). */}
-
-      <details className="group/more terminal-panel rounded-panel p-3" data-testid="ticker-more">
+        {/* Save and Share, the chart with indicators, the month of prices, earnings, past setups, company figures,
+            insider trades and the research summary are one tap away on More about (the who row above). The setup read
+            and the three lists are one tap deeper, in More detail (Lyra-comms ruling 10, 20 Dec 2026): the last row
+            above the source line, which ends the page as the render draws it. On a laptop it takes the full width
+            under both columns, so its tables keep their room. */}
+      <details className="group/more terminal-panel min-w-0 rounded-panel p-3 lg:col-span-2 lg:row-start-6" data-testid="ticker-more">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-[12px] font-semibold text-ink-2 sm:min-h-[28px] [&::-webkit-details-marker]:hidden">
           <span>More detail: the setup read, what is missing, risks, RSI, MACD, moving averages and the change since yesterday</span>
           <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-ink-3 transition-transform group-open/more:rotate-180" />
@@ -277,6 +272,10 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
           </div>
         </div>
       </details>
+        <div data-source data-testid="ticker-source" className="min-w-0 lg:col-start-2 lg:row-start-4">
+          <PriceSourceLine readAt={signal.sample === true ? null : signal.lastUpdated} now={now} />
+        </div>
+      </div>
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { LinkChips, PageHeader } from '@/components/ScreenKitForms';
@@ -8,6 +9,7 @@ import { MoreRow } from '@/components/tickers/MoreRow';
 import { NextCatalyst, earningsLine } from '@/components/tickers/TickerInsightsPanel';
 import { FundamentalsPanel } from '@/components/tickers/TickerFundamentals';
 import { InsiderFilingsPanel } from '@/components/tickers/InsiderFilingsPanel';
+import { InsiderCount } from '@/components/tickers/InsiderCount';
 import { ResearchSummary } from '@/components/tickers/ResearchSummary';
 import { TickerMonthPrice } from '@/components/tickers/TickerMonthPrice';
 import { OutcomeHistoryPanel } from '@/components/tickers/OutcomeHistoryPanel';
@@ -102,8 +104,8 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
   const solo = data.mode === 'solo';
 
   // The rows name what they hold, as the render draws them. Company figures are one stored row, so they are always
-  // read. Insider trades are read in full only once their panel is open; a closed row names them only from what is
-  // already known (the scan's read, or SEC EDGAR's last read kept), so opening this page never waits on SEC.
+  // read. A closed insider row counts the trades from what is already known (the scan's read, or SEC EDGAR's last read
+  // kept). When nothing is, the row draws its plain line and the count follows once SEC answers, so the page never waits.
   // A read that failed is said to have failed, never shown as empty.
   const [insider, figures] = await Promise.all([
     open.includes('insider') ? getInsiderFilings(signal.symbol) : getInsiderFilingsKept(signal.symbol),
@@ -159,7 +161,7 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
               <MoreRow id="figures" name="Company figures" line={figuresLine(figures)} tone={figuresFailed ? 'trouble' : 'flat'} symbol={signal.symbol} open={open} view={view}>
                 <FundamentalsPanel symbol={signal.symbol} read={figures} />
               </MoreRow>
-              <MoreRow id="insider" name="Insider trades" line={insiderLine(insider)} tone={insiderFailed ? 'trouble' : 'flat'} symbol={signal.symbol} open={open} view={view}>
+              <MoreRow id="insider" name="Insider trades" line={insider || data.mode === 'demo' ? insiderLine(insider) : <Suspense fallback={insiderLine(null)}><InsiderCount symbol={signal.symbol} /></Suspense>} tone={insiderFailed ? 'trouble' : 'flat'} symbol={signal.symbol} open={open} view={view}>
                 {insider ? <InsiderFilingsPanel read={insider} /> : null}
               </MoreRow>
               <MoreRow id="research" name="Research summary" line="Written when you ask, with sources" symbol={signal.symbol} open={open} view={view}>
