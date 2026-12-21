@@ -1,6 +1,6 @@
 -- The price each labelled signal was measured from, so the per-signal list on /track-record can show it.
--- Nullable and additive: rows labelled before this carry no entry price and stay null; the worker fills it from
--- now on. Safe to apply at any time, and safe to leave unapplied: the worker retries its write without
+-- Nullable and additive: existing rows start null. The nightly job re-labels the last 125 days, so rows in that
+-- window get their entry price on the next run; only rows older than it stay null. Safe to apply at any time, and safe to leave unapplied: the worker retries its write without
 -- entry_price, and the read route retries its read without it, so neither costs a night's rows or the page.
 alter table signal_outcomes add column if not exists entry_price numeric;
 

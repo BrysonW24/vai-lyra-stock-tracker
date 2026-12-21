@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { encodeCursor, exchangeTime, firstPerNameDay, pageAfter, toListRow, type SignalOutcomeDbRow } from '@/lib/track-record-signals';
+import { CHUNK_ROWS, chunkFor, decodeCursor, encodeCursor, exchangeTime, firstPerNameDay, fromCompact, pageAfter, toCompact, toListRow, type SignalOutcomeDbRow } from '@/lib/track-record-signals';
 
 const row = (id: string, symbol: string, time: string, extra: Partial<SignalOutcomeDbRow> = {}): SignalOutcomeDbRow => ({
   id, symbol, signal_candle_time: time, signal_status: 'strong_setup', signal_score: 80,
   return_1d: null, return_5d: null, return_20d: null, return_60d: null, ...extra,
 });
 
-describe('the first signal per name per exchange trading day', () => {
+describe('the first signal per name per band per exchange trading day', () => {
+  it('gives a name that turns strong later the same day its own row, the same as filtering by band first', () => {
+    const rows = [
+      row('w', 'AMD', '2026-12-10T14:30:00Z', { signal_status: 'watchlist_setup' }),
+      row('s', 'AMD', '2026-12-10T17:30:00Z', { signal_status: 'strong_setup' }),
+    ];
+    expect(firstPerNameDay(rows).map((r) => r.id)).toEqual(['s', 'w']);
+    expect(firstPerNameDay(rows.filter((r) => r.signal_status === 'strong_setup')).map((r) => r.id)).toEqual(['s']);
+  });
+
   it('keeps the earliest of a day and drops the repeats, newest day first', () => {
     const kept = firstPerNameDay([
       row('c', 'NVDA', '2026-12-10T19:00:00Z'), // 14:00 New York, same day as b
@@ -61,5 +70,27 @@ describe('the cursor', () => {
   it('starts again from the top for an unreadable cursor, and ends for one past the last row', () => {
     expect(pageAfter(rows, 'nonsense', 2).page.map((r) => r.id)).toEqual(['a', 'b']);
     expect(pageAfter(rows, encodeCursor(rows[4]), 2).page).toEqual([]);
+  });
+});
+
+describe('the cursor in a query string, and the cached chunks', () => {
+  it('is URL-safe for a time written with "+00:00", and reads back exactly', () => {
+    const position = row('a', 'NVDA', '2026-12-10T15:00:00.123+00:00');
+    const cursor = encodeCursor(position);
+    expect(cursor).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(new URLSearchParams(`cursor=${cursor}`).get('cursor')).toBe(cursor);
+    expect(decodeCursor(cursor)).toEqual({ signal_candle_time: position.signal_candle_time, id: 'a' });
+  });
+  it('keeps a chunk of compact rows far under the 500 KB a page view may pull, even two at a time', () => {
+    const chunk = Array.from({ length: CHUNK_ROWS }, () => toCompact(row('3f2b8c1e-9a4d-4e6f-8b2a-1c5d7e9f0a3b', 'BRK.B.AX', '2026-12-10T15:00:00.123456+00:00', { signal_status: 'watchlist_setup', signal_score: 82.123456, return_1d: -12.345678901234, return_5d: 12.345678901234, return_20d: 12.345678901234, return_60d: 12.345678901234, entry_price: 1234.567890123 })));
+    expect(JSON.stringify(chunk).length * 2).toBeLessThan(500_000);
+    expect(fromCompact(chunk[0]).entry_price).toBe(1234.567890123);
+  });
+  it('finds the chunk a cursor carries on in', () => {
+    const index = { gen: 'g', total: 3000, heads: [['2026-12-10T00:00:00Z', 'a'], ['2026-12-05T00:00:00Z', 'b'], ['2026-12-01T00:00:00Z', 'c']] as [string, string][] };
+    expect(chunkFor(index, null)).toBe(0);
+    expect(chunkFor(index, encodeCursor(row('x', 'S', '2026-12-07T00:00:00Z')))).toBe(0);
+    expect(chunkFor(index, encodeCursor(row('b', 'S', '2026-12-05T00:00:00Z')))).toBe(1);
+    expect(chunkFor(index, encodeCursor(row('x', 'S', '2026-11-30T00:00:00Z')))).toBe(2);
   });
 });

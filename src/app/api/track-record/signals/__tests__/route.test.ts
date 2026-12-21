@@ -67,7 +67,7 @@ describe('GET /api/track-record/signals', () => {
     expect((await GET(request('?band=x;drop'))).status).toBe(400);
   });
 
-  it('reduces to the first signal per name per exchange day, and says so', async () => {
+  it('reduces to the first signal per name per band per exchange day, and says so', async () => {
     const rows = [
       { ...mk(1)[0], id: 'late', symbol: 'NVDA', signal_candle_time: '2026-12-10T19:00:00Z' },
       { ...mk(1)[0], id: 'early', symbol: 'NVDA', signal_candle_time: '2026-12-10T15:00:00Z' },
@@ -75,7 +75,7 @@ describe('GET /api/track-record/signals', () => {
     hoisted.client = client(rows);
     const body = await (await GET(request())).json();
     expect(body.rows.map((r: { id: string }) => r.id)).toEqual(['early']);
-    expect(body.rule).toContain('One signal per name per exchange trading day');
+    expect(body.rule).toContain('One signal per name per band per exchange trading day');
   });
 
   it('still answers when migration 121 is not applied: reads without entry_price, which is null', async () => {
@@ -91,5 +91,48 @@ describe('GET /api/track-record/signals', () => {
   it('answers 500, not an empty list, when the read fails outright', async () => {
     hoisted.client = { from: () => ({ select: () => { const chain = { eq: () => chain, order: () => chain, range: () => Promise.resolve({ data: null, error: { message: 'down' } }) }; return chain; } }) };
     expect((await GET(request())).status).toBe(500);
+  });
+
+  it('shows AMD twice unfiltered (watchlist then strong the same day) and once under the strong band', async () => {
+    hoisted.client = client([
+      { ...mk(1)[0], id: 's', symbol: 'AMD', signal_candle_time: '2026-12-10T17:30:00Z', signal_status: 'strong_setup' },
+      { ...mk(1)[0], id: 'w', symbol: 'AMD', signal_candle_time: '2026-12-10T14:30:00Z', signal_status: 'watchlist_setup' },
+    ]);
+    expect((await (await GET(request())).json()).rows.map((r: { id: string }) => r.id)).toEqual(['s', 'w']);
+    expect((await (await GET(request('?band=strong_setup'))).json()).rows.map((r: { id: string }) => r.id)).toEqual(['s']);
+  });
+
+  it('answers 500 when the first read fails for any reason but the missing column, without retrying', async () => {
+    for (const error of [{ code: '57014', message: 'canceling statement due to statement timeout' }, { code: '42703', message: 'column signal_outcomes.signal_score does not exist' }]) {
+      let calls = 0;
+      hoisted.client = { from: () => ({ select: () => { const chain = { eq: () => chain, order: () => chain, range: () => { calls += 1; return Promise.resolve({ data: null, error }); } }; return chain; } }) };
+      expect((await GET(request())).status).toBe(500);
+      expect(calls).toBe(1);
+    }
+  });
+
+  it('walks a list longer than a cached chunk through URL-safe cursors, from the cache, without skipping', async () => {
+    const rows = mk(2300).map((r) => ({ ...r, signal_candle_time: r.signal_candle_time.replace('Z', '+00:00') }));
+    const c = client(rows);
+    const from = vi.spyOn(c, 'from');
+    hoisted.client = c;
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const body: { rows: { id: string }[]; nextCursor: string | null; total: number } = await (await GET(request(`?limit=100${cursor ? `&cursor=${cursor}` : ''}`))).json();
+      expect(body.total).toBe(2300);
+      seen.push(...body.rows.map((r) => r.id));
+      cursor = body.nextCursor;
+    } while (cursor);
+    expect(seen).toEqual(rows.map((r) => r.id));
+    // Three pages of 1000 to build once; every later page view came out of the cache.
+    expect(from).toHaveBeenCalledTimes(3);
+    // A page that straddles two chunks is whole.
+    const first = await (await GET(request('?limit=50'))).json();
+    expect(first.rows).toHaveLength(50);
+  });
+
+  it('sends total 0 on the empty reply', async () => {
+    expect((await (await GET(request())).json()).total).toBe(0);
   });
 });

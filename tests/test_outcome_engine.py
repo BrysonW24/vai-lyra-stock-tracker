@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from workers.stock_scanner.models import Candle
+from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.outcome_engine import (
     OutcomeDistribution,
     OutcomeResult,
@@ -519,3 +520,54 @@ def test_the_entry_price_travels_with_the_result_and_into_the_record(base_time):
     )
     assert result.entry_price == 98.5
     assert result.to_record()["entry_price"] == 98.5
+
+
+class _Upsert:
+    def __init__(self, table, batch):
+        self.table, self.batch = table, batch
+
+    def execute(self):
+        self.table.writes.append(self.batch)
+        if self.table.error and any("entry_price" in row for row in self.batch):
+            raise self.table.error
+
+
+class _Table:
+    def __init__(self, error=None):
+        self.error, self.writes = error, []
+
+    def upsert(self, batch, **_kwargs):
+        return _Upsert(self, batch)
+
+
+class _Client:
+    def __init__(self, table):
+        self._table = table
+
+    def table(self, _name):
+        return self._table
+
+
+class _ApiError(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def _repo(table):
+    repo = SupabaseRepository.__new__(SupabaseRepository)
+    repo.client = _Client(table)
+    return repo
+
+
+def test_outcomes_are_written_without_entry_price_until_migration_121_is_applied():
+    table = _Table(_ApiError("PGRST204", "Could not find the 'entry_price' column of 'signal_outcomes' in the schema cache"))
+    assert _repo(table).save_signal_outcomes([{"symbol": "A", "entry_price": 1.0}]) == 1
+    assert table.writes[-1] == [{"symbol": "A"}]
+
+
+def test_any_other_failed_outcome_write_is_not_retried():
+    table = _Table(_ApiError("57014", "canceling statement due to statement timeout"))
+    with pytest.raises(_ApiError):
+        _repo(table).save_signal_outcomes([{"symbol": "A", "entry_price": 1.0}])
+    assert len(table.writes) == 1
