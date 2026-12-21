@@ -1,0 +1,9 @@
+{
+  "title": "A stock's page, closer to its design",
+  "highlights": [
+    "The price card now has its chart, with 1W, 1M, 3M and 1Y under it. It opens on a month, and your own watch level shows as a dashed line. When a range has too few closes to draw, it says so, and when the closes start later than the range, it names the day they start.",
+    "News sits where the design draws it, above the sources line: each story's headline, where it is from and how long ago, with a link to the story.",
+    "On a laptop, what moves the score and the news sit under the price, and the score card, your book and the sources line stack close together beside it, with no empty space under either column.",
+    "The momentum box lower down is gone, since each of its figures is already on the page. The setup read, why the setup triggered, what is missing and the risk notes now sit one tap deeper, in More detail, and the line counting the scan's names now sits on Updates and Settings only."
+  ]
+}
