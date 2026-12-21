@@ -36,8 +36,8 @@ In the demo, Nvidia gained **2.5%** at the 18 December close. Its score of **57*
 Use Node.js 24.15.0 or later in the 24.x line, npm 10 or later and Git. The [local guide](02-run-it-yourself.md) also covers supported Node 22 releases.
 
 ```sh
-git clone https://github.com/BrysonW24/vai-lyra-stock-tracker.git
-cd vai-lyra-stock-tracker
+git clone https://github.com/BrysonW24/lyra-stock-intelligence.git
+cd lyra-stock-intelligence
 npm ci
 npm run dev -- -p 3042
 ```

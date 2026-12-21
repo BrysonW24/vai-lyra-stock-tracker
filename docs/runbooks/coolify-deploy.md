@@ -31,7 +31,7 @@ Costs for every piece of this stack are itemised in [`COSTS.md`](../../COSTS.md)
 
 1. Coolify -> your project -> environment (e.g. `production`) -> **+ New** -> **Public Repository**
    (or Private via GitHub App).
-2. Repository URL: `https://github.com/BrysonW24/vai-lyra-stock-tracker` (or your fork). Branch: `main`.
+2. Repository URL: `https://github.com/BrysonW24/lyra-stock-intelligence` (or your fork). Branch: `main`.
 3. **Build Pack: Dockerfile.** Coolify auto-detects the root `Dockerfile`; keep the default
    Dockerfile location `/Dockerfile` and base directory `/`.
 4. **Ports Exposes: `3000`** (the container listens on 3000; the proxy handles 80/443).

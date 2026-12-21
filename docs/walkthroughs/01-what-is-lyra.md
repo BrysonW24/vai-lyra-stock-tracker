@@ -87,7 +87,7 @@ You know it worked when: it prints `v20.x` or higher. Lower than 18 and Next.js 
 
 ```bash
 git clone <repo-url>
-cd vai-lyra-stock-tracker
+cd lyra-stock-intelligence
 npm install
 ```
 

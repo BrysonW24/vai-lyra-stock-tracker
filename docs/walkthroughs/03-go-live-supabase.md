@@ -116,7 +116,7 @@ Mode: Live mode - real scanning enabled
 The worker's Python dependencies live in `requirements.txt` at the repo root (pandas, numpy, yfinance, ta, supabase, requests, python-dotenv, pydantic, pytz, pytest). Install them in a virtual environment:
 
 ```bash
-cd /path/to/vai-lyra-stock-tracker
+cd /path/to/lyra-stock-intelligence
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt

@@ -23,7 +23,7 @@ import { Briefcase, Building2, Calculator, ChevronDown, Cpu, Gauge, Layers, List
 
 const SCOUT_FEEDS = scoutSources.filter((source) => source.kind === 'rss').length;
 
-const REPO_DOC = 'https://github.com/BrysonW24/vai-lyra-stock-tracker/blob/main/HOW-LYRA-WORKS.md';
+const REPO_DOC = 'https://github.com/BrysonW24/lyra-stock-intelligence/blob/main/HOW-LYRA-WORKS.md';
 
 /** Same `name` on every section: the browser keeps one open at a time. */
 const GROUP_NAME = 'how-lyra-works';
