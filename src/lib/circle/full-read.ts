@@ -296,7 +296,7 @@ export function ownSections(input: OwnInputs, date: string): FullSection[] {
   const moved = all.flatMap((d) => (d.change === null ? [] : [{ symbol: d.symbol, change: d.change }])).sort((a, b) => a.change - b.change);
   const up = moved.filter((d) => d.change > 0);
   const down = moved.filter((d) => d.change < 0);
-  return [
+  const sections: FullSection[] = [
     {
       id: 'your-names',
       title: 'Your names',
@@ -344,5 +344,6 @@ export function ownSections(input: OwnInputs, date: string): FullSection[] {
     },
     { id: 'under-five', title: 'Under US$5', rows: cheap.slice(0, 15).map((d) => company(d.symbol, words(`US$${d.close!.toFixed(2)}`, session && sessionLabel(session)))) },
     { id: 'data-centres', title: 'ASX data centres', rows: dataCentres(input.asx ?? []) },
-  ].filter(shown);
+  ];
+  return sections.filter(shown);
 }

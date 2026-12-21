@@ -250,6 +250,17 @@ describe('a quiet day', () => {
     expect(read(MON, quiet(null))).toBeNull();
   });
 
+  it('says what is missing when the world markets could not be read', () => {
+    const unread = { ...quiet(null), headlines: monday().headlines };
+    expect(text(MON, unread)).toContain('Lyra morning read · Mon, 21 Dec\nWorld markets could not be read, so the world pulse, small caps and themes are missing.');
+    expect(heads(read(MON, unread)!.html)).toEqual(['Lyra morning read', 'New today']);
+    // Company moves and theme places are read apart from the board, so they can still be there.
+    expect(text(MON, { ...monday(), world: null })).toContain('World markets could not be read, so the world pulse is missing.');
+    expect(text(MON + 10 * HOUR, { ...mondayEvening(), world: null })).toContain('World markets could not be read, so the exchange table is missing. Nothing new since midday.');
+    // A board that was read and shows nothing is a quiet day, not a fault.
+    expect(text(MON, monday())).not.toContain('could not be read');
+  });
+
   it('leaves out an exchange with no figure and a muted name', () => {
     const world = board('2026-12-18', { '^GSPC': { change1d: null } });
     const words = text(MON, { ...monday(), world, mutedSymbols: ['ORDV'] });
@@ -263,6 +274,29 @@ describe('a quiet day', () => {
     const { html } = read(MON, quiet(world))!;
     expect(table(html).join('\n')).not.toContain('Nikkei');
     expect(visibleText(html)).toContain('Asia (Fri, 11 Dec): Nikkei 225 +1.0%');
+  });
+});
+
+describe('a name’s move carries its day', () => {
+  const watching = (): Inputs => ({ ...monday(), headlines: [], holdings: [], watched: [{ symbol: 'KSTL', target_price: null }] });
+
+  it('tells a reader who only watches a name which day it moved', () => {
+    expect(text(MON, watching())).toContain('Your names\n• Kestrel Micro +6.5% on Friday: no news found');
+    // Friday's close is shown again on Saturday morning, and it still says Friday.
+    expect(text(eightAm('2026-12-19'), watching())).toContain('• Kestrel Micro +6.5% on Friday: no news found');
+  });
+
+  it('gives the date once the close is a week old, since a bare weekday would read as this week’s', () => {
+    expect(text(eightAm('2026-12-28'), { ...watching(), world: board('2026-12-24') })).toContain('• Kestrel Micro +6.5% on Fri, 18 Dec: no news found');
+  });
+
+  it('says the day once for a reader who holds names', () => {
+    // Only the reader's own names, so every one of their lines has room.
+    const { scans, prior, holdings, watched, companies } = monday();
+    const words = text(MON, { ...quiet(board('2026-12-18')), scans, prior, holdings, watched, companies });
+    expect(words).toContain('Your names\n1 up and 1 down on Friday');
+    expect(words).toContain('• Kestrel Micro +6.5%: no news found');
+    expect(words.match(/on Friday/g)).toHaveLength(1);
   });
 });
 

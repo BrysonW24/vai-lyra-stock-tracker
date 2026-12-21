@@ -38,6 +38,8 @@ export function visibleLength(html: string): number {
 }
 
 const weekday = (session: string) => new Date(`${session}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
+/** "Friday" for a session in the last six days, else its date: a bare weekday a week old would be read as this week's. */
+const dayOf = (session: string, ms: number) => (ms - Date.parse(`${session}T12:00:00Z`) <= 6 * day ? weekday(session) : sessionLabel(session));
 /** Whole words of a long headline, marked as cut. */
 const shorten = (text: string) => (text.length <= HEADLINE_CHARS ? text : `${text.slice(0, HEADLINE_CHARS - 3).replace(/\s+\S*$/, '').replace(/[\s,;:-]+$/, '')}...`);
 
@@ -232,13 +234,21 @@ function yourLines(c: Context): Line[] {
   const items: Array<{ rank: number; symbol: string; line: Line }> = [];
   const soon = new Map((c.input.earnings ?? []).filter((e) => e.date >= c.date && e.date <= addDays(c.date, 7)).map((e) => [e.symbol, e.date]));
   const mine = [...c.holdings, ...c.watched.map((w) => w.symbol).filter((s) => !c.holdings.includes(s))];
+  const moved = c.holdings.flatMap((s) => c.days.get(s)?.change ?? []);
+  // The day the first line gives, when there is one: a move from that day need not say it again.
+  const said = moved.length ? c.session : null;
   for (const symbol of mine) {
     const due = soon.get(symbol);
     if (due) items.push({ rank: 90, symbol, line: line(`• ${c.ticker(symbol)} reports ${due === c.date ? 'today' : `on ${esc(sessionLabel(due))}`}`) });
-    const change = c.days.get(symbol)?.change ?? c.world?.moves.find((m) => m.symbol === symbol)?.change1d ?? null;
+    const scanned = c.days.get(symbol)?.change ?? null;
+    const listed = scanned === null ? c.world?.moves.find((m) => m.symbol === symbol) : undefined;
+    const change = scanned ?? listed?.change1d ?? null;
     if (change !== null && Math.abs(change) >= 3) {
+      // A move carries its day: the last close is shown again on a weekend morning, and must not read as today's.
+      const on = scanned !== null ? c.session : listed?.trading ? null : (listed?.session ?? null);
+      const when = on === null ? (listed?.trading ? ' so far today' : '') : on === said ? '' : ` on ${esc(dayOf(on, c.ms))}`;
       const news = onFile(c, symbol);
-      const lead = `• ${c.ticker(symbol)} ${signed(change)}`;
+      const lead = `• ${c.ticker(symbol)} ${signed(change)}${when}`;
       items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`${lead}${news.html}`, ...news.keys), symbol, lead } });
     }
   }
@@ -248,10 +258,9 @@ function yourLines(c: Context): Line[] {
     const gap = 100 * (close / w.level - 1);
     if (Math.abs(gap) <= 5) items.push({ rank: 80, symbol: w.symbol, line: line(`• ${c.ticker(w.symbol)} is ${Math.abs(gap).toFixed(1)}% ${gap >= 0 ? 'above' : 'below'} your level of US$${w.level.toFixed(2)}`) });
   }
-  const moved = c.holdings.flatMap((s) => c.days.get(s)?.change ?? []);
   const up = moved.filter((n) => n > 0).length;
   const down = moved.filter((n) => n < 0).length;
-  const summary = moved.length ? [line(`${up} up and ${down} down${c.session ? ` on ${weekday(c.session)}` : ''}`)] : [];
+  const summary = moved.length ? [line(`${up} up and ${down} down${c.session ? ` on ${esc(dayOf(c.session, c.ms))}` : ''}`)] : [];
   return [...summary, ...items.sort((a, b) => b.rank - a.rank).map((i) => i.line)];
 }
 
@@ -405,7 +414,11 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
   // Without the board and without a line there is nothing to send, which is a fault, not a quiet day.
   if (!board && !world && !sections.some((s) => s.lines.length)) return null;
   const shut = world && !board && slot !== 'morning' ? (slot === 'noon' ? 'No exchange Lyra follows is trading now.' : 'No exchange Lyra follows traded today.') : '';
-  const words = [board ? pulseSentence(board, slot) : shut, fresh.length ? '' : slot === 'morning' ? 'Nothing new since yesterday.' : `Nothing new since ${after}.`].filter(Boolean).join(' ');
+  // The board could not be read: name what is missing, since a short read otherwise looks like a quiet day.
+  const has = (head: string) => sections.some((s) => s.head === head && s.lines.length);
+  const missing = world ? [] : slot === 'morning' ? ['the world pulse', ...(has('Small caps') ? [] : ['small caps']), ...(has('Themes on the move') ? [] : ['themes'])] : ['the exchange table'];
+  const unread = missing.length ? `World markets could not be read, so ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)} are` : `${missing[0]} is`} missing.` : '';
+  const words = [board ? pulseSentence(board, slot) : shut || unread, fresh.length ? '' : slot === 'morning' ? 'Nothing new since yesterday.' : `Nothing new since ${after}.`].filter(Boolean).join(' ');
   const { html, keys } = fit([`<b>${TITLE[slot]}</b> · ${esc(sessionLabel(date))}`, words].filter(Boolean).join('\n'), board, sections, READ_CHARS[slot]);
   return { label: TITLE[slot], html, keys: [...new Set(keys)] };
 }
