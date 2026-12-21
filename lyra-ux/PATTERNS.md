@@ -260,6 +260,11 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   with its number and a gentle pulse and named beside it, the rest white with their number. It moves
   only under `motion-safe`, so reduced motion shows the still frame, and it reads as words ("two
   lessons done, lesson three is next, two to come").
+- One track open (21 Dec, learn-home.html): `LessonCard progress` (0 to 1) draws the track's bar 10px
+  under the line, 8px and round, the well with the blue fill, inside the card's 16px; the label says
+  the count in words ("Track · 2 of 5 done"), so the bar is not read. `ChipLinks` is the "Topics in
+  this track" card: the title in the label look, then `LinkChips` 8px under it, 16px in from the
+  sides and 12px off the foot, each chip a link that does not prefetch.
 - Pages outside the app shell (legal-page.html, support.html, transparency, onboarding): `BrandBar`
   is the 32px mark and a plain "Lyra" at 16px bold in ink, 10px by 16px inside, a line under it.
   Not `BrandLogo showWordmark`: its gradient word is a second gradient on the screen. Pass

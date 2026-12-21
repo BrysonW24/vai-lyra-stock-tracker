@@ -852,7 +852,8 @@ export function Notice({
 }: {
   headline: string;
   lines?: string[];
-  facts?: string[];
+  /** Small muted lines. A node is for a time in the reader's own zone (LocalTime). */
+  facts?: ReactNode[];
   kind?: keyof typeof NOTICE;
   /** The small 20px icon at the start, as the renders draw it (a clock for dated research, a flask for examples). */
   icon?: LucideIcon;

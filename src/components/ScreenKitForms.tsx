@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Action, ICON, IconTile, Notice, Tag, TextAction, kitChipClass, kitChipOnClass, type TileGroup } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, Notice, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { useModalDialog } from '@/components/useModalDialog';
 import { Toggle } from '@/components/Toggle';
 
@@ -694,7 +694,7 @@ export function LinkChips({ items, label }: { items: { label: string; href: stri
   return (
     <ul aria-label={label} className="flex flex-wrap gap-[8px]">
       {items.map((item) => (
-        <li key={item.href}>
+        <li key={`${item.href} ${item.label}`}>
           {/* Not prefetched: chips of names (More about's "Names Lyra scores now") would send each ticker before a tap. */}
           <Link href={item.href} prefetch={false} className={`inline-flex min-h-11 items-center rounded-full px-[16px] text-sub transition hover:bg-well ${kitChipClass}`}>
             {item.label}
@@ -702,6 +702,23 @@ export function LinkChips({ items, label }: { items: { label: string; href: stri
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * A card of links drawn as chips, as learn-home.html's "Topics in this track": the title is the
+ * card's label, and the chips (`LinkChips`, so they look and prefetch the same) sit 8px under it,
+ * 16px in from the sides and 12px off the foot. Nothing is drawn for no links.
+ */
+export function ChipLinks({ title, items }: { title: string; items: { label: string; href: string }[] }) {
+  if (!items.length) return null;
+  return (
+    <section aria-label={title} className="terminal-panel rounded-panel">
+      <h2 className={`px-[16px] pb-[4px] pt-[12px] ${kitLabelClass}`}>{title}</h2>
+      <div className="mx-[16px] mb-[12px] mt-[8px]">
+        <LinkChips label={title} items={items} />
+      </div>
+    </section>
   );
 }
 
