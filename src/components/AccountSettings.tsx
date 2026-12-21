@@ -30,7 +30,7 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 import { syncAccountProfile } from '@/lib/sync-onboarding';
 import { ClearLocalDataSheet, DownloadCopyButton } from '@/components/account/ClearLocalDataSheet';
 import { NotificationsSetup } from '@/components/NotificationsSetup';
-import { PageHeader } from '@/components/ScreenKitForms';
+import { PageHeader, OpeningRow } from '@/components/ScreenKitForms';
 import { SoloNotificationLimits } from '@/components/notifications/PushNotificationSetup';
 import { aiHostingCopy } from '@/lib/ai/hosted-copy';
 import { OWN_KEY_ID, whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
@@ -523,25 +523,19 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
               <Toggle checked={agentActions} onChange={toggleAgentActions} label="Let Lyra suggest actions" largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
             </li>
             {/* What the switch does, one tap deeper: the three sentences it used to carry under it. */}
-            <li className="border-b border-line">
-              <details className="group">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sub font-medium text-blue-info [&::-webkit-details-marker]:hidden">
-                  How suggested actions work
-                  <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3 transition group-open:rotate-180" />
-                </summary>
-                <div className="space-y-1 pb-3 text-xs leading-snug text-ink-3">
-                  <p>
-                    When on, Lyra can <span className="text-ink-2">propose</span> reversible actions in chat - like adding a stock to your watchlist, portfolio, or trade log - and you confirm each one.
-                  </p>
-                  {/* Undo is refused when the holding has since changed too much to put back (#1120). */}
-                  <p>Lyra never changes your data on its own, and never trades.</p>
-                  <p>{"You can undo what you confirm, unless you've since changed that holding too much to put it back."}</p>
-                </div>
-              </details>
-            </li>
+            <OpeningRow name="How suggested actions work">
+              <div className="space-y-1 pb-3 text-xs leading-snug text-ink-3">
+                <p>
+                  When on, Lyra can <span className="text-ink-2">propose</span> reversible actions in chat - like adding a stock to your watchlist, portfolio, or trade log - and you confirm each one.
+                </p>
+                {/* Undo is refused when the holding has since changed too much to put back (#1120). */}
+                <p>Lyra never changes your data on its own, and never trades.</p>
+                <p>{"You can undo what you confirm, unless you've since changed that holding too much to put it back."}</p>
+              </div>
+            </OpeningRow>
 
             <li>
-              <details id={OWN_KEY_ID} className="group" open={!effectiveHosted || linkedOpen || undefined}>
+              <details id={OWN_KEY_ID} className="group" open={(!effectiveHosted && !soloMode) || linkedOpen || undefined}>
                 <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-2 [&::-webkit-details-marker]:hidden">
                   <IconTile icon={KeyRound} group="desk" row />
                   <span className="min-w-0 flex-1">
