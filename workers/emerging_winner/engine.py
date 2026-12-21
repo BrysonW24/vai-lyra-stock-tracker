@@ -67,6 +67,8 @@ class EmergingWinnerResult:
     timing: dict            # Model 6 shadow annotation (temporal + network); never steers ranking
     risks: list[str]
     insider_filings: list[dict] | None
+    # Form 4 filings in the window the bounded read left out: 0 = all were read, None = no filing details kept.
+    insider_filings_not_read: int | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -100,7 +102,19 @@ class EmergingWinnerResult:
             "timing": self.timing,
             "risks": self.risks,
             "insider_filings": self.insider_filings,
+            "insider_filings_not_read": self.insider_filings_not_read,
         }
+
+
+def _insider_read(sponsorship: dict) -> tuple[list[dict] | None, int | None]:
+    """The kept Form 4 filings, and how many more were in the window but not read. A read cut short says so,
+    so a page never shows its count as all of them."""
+    in_window = sponsorship.get("form4_filings_90d")
+    filings = sponsorship.get("recent_filings", [] if in_window == 0 else None)
+    if filings is None:
+        return None, None
+    read_to = sponsorship.get("form4_read_truncated_to")
+    return filings, max(0, in_window - read_to) if read_to is not None and in_window is not None else 0
 
 
 def run_engine(symbol: str, features: dict, *, generated_at: str | None = None) -> EmergingWinnerResult:
@@ -157,6 +171,8 @@ def run_engine(symbol: str, features: dict, *, generated_at: str | None = None) 
     if risk.blocked:
         risks.insert(0, "BLOCKED by a risk gate - excluded from the research queue until the flag clears.")
 
+    insider_filings, insider_not_read = _insider_read(features.get("sponsorship") or {})
+
     return EmergingWinnerResult(
         symbol=symbol,
         engine_version=ENGINE_VERSION,
@@ -187,7 +203,8 @@ def run_engine(symbol: str, features: dict, *, generated_at: str | None = None) 
         timing_state=tn.timing_state,
         timing=tn.to_dict(),
         risks=risks,
-        insider_filings=(features.get("sponsorship") or {}).get("recent_filings", [] if (features.get("sponsorship") or {}).get("form4_filings_90d") == 0 else None),
+        insider_filings=insider_filings,
+        insider_filings_not_read=insider_not_read,
     )
 
 
