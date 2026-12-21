@@ -10,7 +10,7 @@ vi.mock('next/link', () => ({
     createElement('a', { href, 'data-prefetch': String(prefetch) }, children),
 }));
 import { ListRow } from '@/components/phone/ListRow';
-import { PageHeader } from '@/components/ScreenKitForms';
+import { LinkChips, PageHeader } from '@/components/ScreenKitForms';
 
 /**
  * A prefetched link sends its ticker in a web address before anyone chooses it. Links in lists built
@@ -62,17 +62,21 @@ const PUBLIC: Record<string, number> = {
   'components/education/EducationHub.tsx': 1,
   'components/models/lab/ResultsView.tsx': 1,
   'components/strategy/StrategyLab.tsx': 2,
+  // The gallery's example link chips, the same for everyone.
+  'components/visual/VisualShowcase.tsx': 1,
 };
 
 const src = join(process.cwd(), 'src');
 
 /**
  * The opening tag of every <Link>, braces respected so an arrow function does not end it early.
- * <ListRow> counts too: it draws its `href` as a <Link prefetch={false}> (checked on the rendered
- * link in simple-home-phone.test.tsx), so a row never prefetches.
+ * <ListRow> and <LinkChips> count too: each draws its addresses as <Link prefetch={false}> (checked on
+ * the rendered links below), so neither prefetches. <PageHeader> counts when its back goes to a
+ * ticker page: a new one goes red in "are each listed" until its file is listed, and where the list is
+ * the reader's own it needs backPrefetch={false}.
  */
 function linkTags(source: string): string[] {
-  return [...source.matchAll(/<(?:Link|ListRow|TickerRow)\b/g)].map(({ index }) => {
+  return [...source.matchAll(/<(?:Link|ListRow|TickerRow|LinkChips|PageHeader)\b/g)].map(({ index }) => {
     let depth = 0;
     let end = index;
     for (; end < source.length; end++) {
@@ -83,6 +87,10 @@ function linkTags(source: string): string[] {
     return source.slice(index, end);
   });
 }
+
+/** A tag that sends nothing ahead of a tap: a row or chips that turn prefetch off themselves, or prefetch={false} set here. */
+const drawsNoPrefetch = (tag: string) =>
+  tag.startsWith('<ListRow') || tag.startsWith('<LinkChips') || (tag.startsWith('<PageHeader') ? tag.includes('backPrefetch={false}') : tag.includes('prefetch={false}'));
 
 // Action links take their address from the book (lib/next-best-actions, lib/portfolio-actions).
 const toTicker = (tag: string) => tag.includes('/tickers/') || /href=\{a\.(cta\.)?href\}/.test(tag);
@@ -99,6 +107,17 @@ describe('a <ListRow> with an address', () => {
     const html = renderToStaticMarkup(createElement(ListRow, { href: '/tickers/NVDA', title: 'NVDA' }));
     expect(html).toContain('href="/tickers/NVDA"');
     expect(html).toContain('data-prefetch="false"');
+    expect(html).not.toMatch(/data-prefetch="(true|undefined)"/);
+  });
+});
+
+describe('<LinkChips>', () => {
+  // The list below lets any <LinkChips> through without its own prefetch={false}, on the strength of
+  // this: the chips draw their links with prefetch off. If they ever stop, this goes red.
+  it('draws every chip with prefetch off', () => {
+    const html = renderToStaticMarkup(createElement(LinkChips, { label: 'Names', items: [{ label: 'NVDA', href: '/tickers/NVDA' }, { label: 'AMD', href: '/tickers/AMD' }] }));
+    expect(html).toContain('href="/tickers/NVDA"');
+    expect(html.match(/data-prefetch="false"/g)).toHaveLength(2);
     expect(html).not.toMatch(/data-prefetch="(true|undefined)"/);
   });
 });
@@ -126,7 +145,7 @@ describe('links to ticker pages', () => {
 
   it.each(Object.keys(OWN))('%s does not prefetch them', (file) => {
     const tags = found.find((entry) => entry.file === file)?.tags ?? [];
-    expect(tags.filter((tag) => !tag.startsWith('<ListRow') && !tag.includes('prefetch={false}'))).toEqual([]);
+    expect(tags.filter((tag) => !drawsNoPrefetch(tag))).toEqual([]);
     expect(tags.length).toBeGreaterThan(0);
   });
 });

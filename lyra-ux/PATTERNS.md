@@ -38,7 +38,9 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   (`--lyra-brand-gradient`, the landing page's own); everything else is `quiet`. No outlined-colour
   or text-link actions beside them. `pressed` makes a quiet toggle ("Save for research"): off it is the
   quiet button, on it is the pressed chip's look (blue tint, blue words, semibold), and aria-pressed
-  says which. A toggle is never the gradient.
+  says which. A toggle keeps its words, since aria-pressed says it is on; where a render draws a
+  changing word ("Save" to "Saved"), that caller follows the render and leaves `pressed` out. A toggle
+  is never the gradient.
 - `HeadlineFigure`: label, big number, `sub` (what it means, 16px at 600 in ink-2, as `.hero .sub`), change, one muted line.
 - `PlainRow` (in a `ul`): name left, value or state right, at most one muted line. Movers, what changed.
   `tall` is the renders' plain row with no tile (.rows li): 52px with a 16px name, as /trading,
