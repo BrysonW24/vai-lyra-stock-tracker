@@ -2,7 +2,7 @@
 /**
  * Home draws one gradient button (revision 3). On a new account's first day the open setup row
  * holds it ("Add what you own") and Connect Telegram turns quiet beside it; otherwise Connect holds
- * it, and "About asking Lyra" and the goal editor turn quiet beside either. With neither, an open goal
+ * it, and "Ask Lyra" and the goal editor turn quiet beside either. With neither, an open goal
  * editor's Save holds it and "Add your own key" goes quiet, so Home never shows two (Lyra-comms, 21 Dec).
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -78,14 +78,14 @@ describe('Home passes the holder to the widgets', () => {
   it('tells a widget the gradient is taken while Connect is on Home', () => {
     render(<CommandLayout sections={[{ id: 'telegram', node: <p>Connect</p> }, { id: 'ai-offer', node: <Probe /> }]} gradientHolder="telegram" />);
     fireEvent.click(screen.getByText('Customise'));
-    fireEvent.click(document.querySelector('[role="dialog"] button[aria-label="Add About asking Lyra"]') as HTMLButtonElement);
+    fireEvent.click(document.querySelector('[role="dialog"] button[aria-label="Add Ask Lyra"]') as HTMLButtonElement);
     expect(screen.getByText('taken')).toBeTruthy();
   });
 
   it('frees it once the reader takes the Telegram widget off', () => {
     render(<CommandLayout sections={[{ id: 'telegram', node: <p>Connect</p> }, { id: 'ai-offer', node: <Probe /> }]} gradientHolder="telegram" />);
     fireEvent.click(screen.getByText('Customise'));
-    fireEvent.click(document.querySelector('[role="dialog"] button[aria-label="Add About asking Lyra"]') as HTMLButtonElement);
+    fireEvent.click(document.querySelector('[role="dialog"] button[aria-label="Add Ask Lyra"]') as HTMLButtonElement);
     fireEvent.click(document.querySelector('[role="dialog"] button[aria-label="Remove Lyra on Telegram"]') as HTMLButtonElement);
     expect(screen.getByText('free')).toBeTruthy();
   });
