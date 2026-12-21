@@ -246,8 +246,9 @@ describe('/small-caps/<symbol>', () => {
   it('opens the source of a checked row, and of a relationship that is not counted', () => {
     for (const [symbol, host] of [['RGTI', 'www.sec.gov'], ['APLD', 'ir.applieddigital.com']] as const) {
       render(<SmallCapName detail={buildSmallCapDetail(symbol, [])!} />);
-      const links = within(screen.getByRole('region', { name: 'Evidence' })).getAllByRole('link');
-      expect(links.some((link) => link.getAttribute('href')?.includes(host)), symbol).toBe(true);
+      const link = screen.getAllByRole('link', { name: /^Source: / }).find((a) => a.getAttribute('href')?.includes(host));
+      // Outside pages open in a new tab, so the reader never leaves the app.
+      expect(link?.getAttribute('target'), symbol).toBe('_blank');
       cleanup();
     }
   });

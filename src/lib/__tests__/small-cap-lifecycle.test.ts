@@ -193,6 +193,7 @@ describe('AI grounding (flagship signals are first-class to the AI)', () => {
 describe('example rows are not backing', () => {
   it('counts none of them unless a reader asks', () => {
     expect(buildLifecycleCandidates({})).toEqual(buildLifecycleCandidates({}, [], REAL_BACKING_ONLY));
+    for (const { symbol } of getSmallCapCompanies()) expect(backingFor(symbol).sources.filter((s) => s.example), symbol).toEqual([]);
     // IonQ's only row has not been checked against a source.
     expect(backingFor('IONQ').sources.filter((s) => s.example)).toEqual([]);
     expect(backingFor('IONQ', undefined, [], { examples: true }).sources.some((s) => s.example)).toBe(true);
@@ -204,7 +205,7 @@ describe('example rows are not backing', () => {
     for (const row of checked) {
       expect(row.url, row.ticker).toMatch(/^https:/);
       expect(row.checkedOn, row.ticker).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(backingFor(row.ticker).sources).toContainEqual({ kind: 'government', name: row.backerName, detail: row.catalyst, date: row.date, url: row.url });
+      expect(backingFor(row.ticker).sources).toContainEqual({ kind: 'government', name: row.backerName, detail: row.catalyst, date: row.date, url: row.url, sourceName: row.source, checkedOn: row.checkedOn });
     }
   });
 

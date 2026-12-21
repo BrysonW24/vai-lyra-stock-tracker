@@ -28,8 +28,11 @@ export type SmallCapTheme = { slug: string; label: string };
 
 export type SmallCapsView = { rows: SmallCapRow[]; themes: SmallCapTheme[] };
 
-/** One line of the opened name: a name, at most one muted line under it, a value, and the source it opens. */
-export type SmallCapLine = { name: string; second?: string; value?: string; href?: string };
+/** One line of the opened name: a name, at most one muted line under it, and a value. */
+export type SmallCapLine = { name: string; second?: string; value?: string };
+
+/** An outside page behind the evidence: whose it is, its address and the day it was checked. */
+export type SmallCapSource = { name: string; href: string; checkedOn: string };
 
 /** One part of the research score: what it reads, in words, and how full its bar is. No share is a part not measured. */
 export type SmallCapPart = { name: string; reading: string; share: number | null };
@@ -44,6 +47,7 @@ export type SmallCapDetail = {
   parts: SmallCapPart[];
   why: string;
   evidence: SmallCapLine[];
+  sources: SmallCapSource[];
 };
 
 const SIZES = new Set(['small', 'micro']);
@@ -170,6 +174,7 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
   const score = company.score;
 
   const evidence: SmallCapLine[] = [];
+  const sources: SmallCapSource[] = [];
   if (life) {
     const disclosed = life.backing.sources;
     const check = BACKING_CHECKS[company.symbol];
@@ -180,10 +185,14 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
     // Each government backer in full: who, what the money is for, and when. Home shows only the first
     // sentence of the note, so this is where the whole of it is read.
     for (const source of disclosed) {
+      if (source.url && source.checkedOn) sources.push({ name: source.sourceName ?? source.name, href: source.url, checkedOn: source.checkedOn });
       if (source.kind !== 'government' || !source.detail.trim()) continue;
-      evidence.push({ name: source.name, second: source.detail.trim(), value: backingDate(source.date), href: source.url });
+      evidence.push({ name: source.name, second: source.detail.trim(), value: backingDate(source.date) });
     }
-    for (const note of check?.notes ?? []) evidence.push({ name: note.name, second: note.text, value: backingDate(note.date), href: note.url });
+    for (const note of check?.notes ?? []) {
+      evidence.push({ name: note.name, second: note.text, value: backingDate(note.date) });
+      sources.push({ name: note.source, href: note.url, checkedOn: check!.checkedOn });
+    }
     evidence.push({ name: 'Stage', value: LIFECYCLE_LABEL[life.stage] });
   }
   if (position && step >= 0) {
@@ -210,5 +219,6 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
     ],
     why: company.whyItMatters,
     evidence,
+    sources,
   };
 }

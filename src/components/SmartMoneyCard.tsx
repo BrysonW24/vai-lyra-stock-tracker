@@ -44,7 +44,10 @@ function tidy(items: SmartMoneyItem[]): SmartMoneyItem[] {
   return once.sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || 0);
 }
 
-export function SmartMoneyCard({ items: given = SMART_MONEY.filter(isExampleRow), live = false, book, groups: industries = {}, scores = {}, readClock }: {
+/** Only the unchecked rows are drawn as examples; a checked row is not one. */
+const EXAMPLE_ROWS = SMART_MONEY.filter(isExampleRow);
+
+export function SmartMoneyCard({ items: given = EXAMPLE_ROWS, live = false, book, groups: industries = {}, scores = {}, readClock }: {
   items?: SmartMoneyItem[];
   live?: boolean;
   book?: BriefingBook;

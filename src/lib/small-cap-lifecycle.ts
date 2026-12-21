@@ -67,8 +67,10 @@ export interface BackingSource {
    * the written research and on stored filings. A screen must never show one as disclosed backing.
    */
   example?: true;
-  /** Where a checked row was read. */
+  /** Where a checked row was read, whose page it is, and the day it was checked. */
   url?: string;
+  sourceName?: string;
+  checkedOn?: string;
 }
 
 export interface BackingProfile {
@@ -186,7 +188,7 @@ export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVEN
     if (sm.ticker.toUpperCase() !== sym) continue;
     // 'big-tech' | 'big-ai' both count as big tech.
     const kind = sm.backer === 'government' ? 'government' : 'big-tech';
-    const mark = isExampleRow(sm) ? { example: true as const } : { url: sm.url };
+    const mark = isExampleRow(sm) ? { example: true as const } : { url: sm.url, sourceName: sm.source, checkedOn: sm.checkedOn };
     sources.push({ kind, name: sm.backerName, detail: sm.catalyst, date: sm.date, ...mark });
   }
 

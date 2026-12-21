@@ -1,13 +1,14 @@
 import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
 import { FactorCard } from '@/components/ScreenKitCards';
 import { PageHeader } from '@/components/ScreenKitForms';
+import { SourceLink } from '@/components/SourceLink';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import type { SmallCapDetail } from '@/lib/small-caps-view';
 
 /**
  * One small company opened from Small Caps (mockups/explore-small-caps.html, "A name opened"): its
  * research score over the six parts behind it, each in words with a bar, why it matters, the evidence,
- * then its value chain and its ticker page. A backing row that was read from a source opens it.
+ * then its value chain and its ticker page. The pages the backing was read from are linked under the evidence.
  */
 export function SmallCapName({ detail }: { detail: SmallCapDetail }) {
   return (
@@ -21,9 +22,16 @@ export function SmallCapName({ detail }: { detail: SmallCapDetail }) {
       {detail.evidence.length ? (
         <ListCard title="Evidence">
           {detail.evidence.map((line) => (
-            <PlainRow key={`${line.name}|${line.second ?? ''}`} name={line.name} second={line.second} value={line.value} href={line.href} />
+            <PlainRow key={`${line.name}|${line.second ?? ''}`} name={line.name} second={line.second} value={line.value} />
           ))}
         </ListCard>
+      ) : null}
+      {detail.sources.length ? (
+        <div className="flex flex-wrap gap-2">
+          {detail.sources.map((source) => (
+            <SourceLink key={source.href} name={source.name} href={source.href} readAt={source.checkedOn} readDay />
+          ))}
+        </div>
       ) : null}
       <Action quiet wide href={`/supply-chain?theme=${detail.themeSlug}`}>
         See its value chain
