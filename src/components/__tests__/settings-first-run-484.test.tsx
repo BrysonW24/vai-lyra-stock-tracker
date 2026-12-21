@@ -70,6 +70,15 @@ describe('/settings on Solo', () => {
     for (const row of rowsOf(container)) expect(row.querySelector('.truncate')).toBeNull();
   });
 
+  it('says the list did not load when nothing was scored, with another go, and no empty search', () => {
+    const { container } = render(<SettingsPanel data={{ ...data, signals: [] }} />);
+    expect(screen.getByText('The list did not load')).toBeTruthy();
+    expect(container.textContent?.replace(/\s+/g, ' ')).toContain('Your holdings and watchlist are not affected.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByLabelText('Find a name')).toBeNull();
+    expect(container.querySelector('[data-scan-summary]')).toBeNull();
+  });
+
   it('finds a name by symbol or company, across the names not scored too', () => {
     const { container } = render(<SettingsPanel data={data} />);
     const other = data.tickers.find((ticker) => !scoredSymbols(data).has(ticker.symbol))!;

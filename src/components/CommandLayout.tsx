@@ -14,6 +14,7 @@ import {
   addWidget,
   clearCommandLayout,
   defaultLayout,
+  homeStacks,
   isAustralianReader,
   loadCommandLayout,
   moveShown,
@@ -52,9 +53,8 @@ export interface AskedWidget {
   missing: string;
 }
 
-// Home revision 3 groups the default cards into independent stacks on a laptop. A saved
+// Home revision 3 groups the default cards into two stacks on a laptop (homeStacks). A saved
 // order always takes precedence, so a move in Customise has the same effect at every width.
-const LAPTOP_STACKS = [['book', 'setups', 'coming-up', 'alerts'], ['watching', 'telegram', 'movers']];
 
 // Remove and add carry the box, so they read as the action; up and down are quiet (home-customise.html).
 const ICON_BUTTON =
@@ -155,6 +155,8 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
   const useStacks = laptop && shown.includes('book') && shown.includes('watching')
     && shown.filter((id) => id !== 'au-tape').join(',') === defaultShown.join(',')
     && (!shown.includes('au-tape') || shown.at(-1) === 'au-tape');
+  // Every widget that is on has a place: a new default card joins its stack, never drops out on a laptop.
+  const stacks = homeStacks(shown);
   const cell = (id: string) => shown.includes(id) ? (
     <div
       key={id}
@@ -199,18 +201,17 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
         </div>
       ) : null}
 
-      {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. */}
-      <div data-home-widgets className="grid grid-cols-1 gap-3 min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-4">
+      {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. home.html's gaps, in px because the root font is 15px: 12 between cards and down a stack, 16 both ways on a laptop. */}
+      <div data-home-widgets data-home-wide={useStacks || undefined} className="grid grid-cols-1 gap-[12px] min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-[16px]">
         {useStacks ? (
           <>
-            {cell('markets-tape')}
-            {LAPTOP_STACKS.map((stack) => (
-              <div key={stack[0]} className="grid min-w-0 gap-3">
-                {stack.map(cell)}
+            {stacks.top.map(cell)}
+            {(['left', 'right'] as const).map((side) => (
+              <div key={side} data-home-stack={side} className="grid min-w-0 gap-[12px]">
+                {stacks[side].map(cell)}
               </div>
             ))}
-            {cell('news-tape')}
-            {cell('au-tape')}
+            {stacks.bottom.map(cell)}
           </>
         ) : shown.map(cell)}
       </div>

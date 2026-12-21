@@ -172,6 +172,7 @@ export function PlainRow({
   progressTone = 'blue',
   second,
   href,
+  onClick,
   icon,
   group = 'desk',
   chevron = false,
@@ -187,7 +188,6 @@ export function PlainRow({
   /** The bar's fill: blue, or amber for the one that stands out, as explore-supply-chain.html draws its tightest link. */
   progressTone?: 'blue' | 'accent';
   second?: string;
-  href?: string;
   /**
    * An icon tile before the name, coloured by its Explore group. The row is then the Account hub
    * render's: 52px high, a 36px tile and a 16px name.
@@ -214,7 +214,18 @@ export function PlainRow({
    * /transparency and More about draw it. Without it a row with no tile is the denser 44px list row.
    */
   tall?: boolean;
-}) {
+} & (
+  | { href?: string; onClick?: never }
+  | {
+      /**
+       * Runs something in place of opening a page, as explore-economy.html's "Ask Lyra about
+       * inflation" opens Ask. The row keeps its look (tile, chevron, 44 or 52px, `tall` too) and is a
+       * button named by the row.
+       */
+      onClick: () => void;
+      href?: never;
+    }
+)) {
   const tiled = Boolean(icon) || number !== undefined;
   const big = tiled || tall;
   const text = (
@@ -255,6 +266,10 @@ export function PlainRow({
         <Link href={href} className={`${look} transition hover:bg-panel`}>
           {inside}
         </Link>
+      ) : onClick ? (
+        <button type="button" onClick={onClick} className={`${look} w-full text-left transition hover:bg-panel`}>
+          {inside}
+        </button>
       ) : (
         <div className={look}>{inside}</div>
       )}
