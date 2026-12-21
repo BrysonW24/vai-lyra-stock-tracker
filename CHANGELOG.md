@@ -6,6 +6,66 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.690.0] - 2026-12-21
+
+See exactly what your feedback posts, and get its link.
+
+### Changed
+
+- Where Lyra sends feedback to GitHub, the feedback box now shows you the exact post and says it is public before anything is sent.
+- After posting you get your issue number and a link that opens it.
+- If GitHub does not take it, Lyra says so and keeps your words so you can post them again.
+- Only your words are posted: no email, account, holdings, watchlist or device.
+- The two-week star rating is never posted publicly.
+
+## [0.689.1] - 2026-12-21
+
+A daily limit on public feedback posts.
+
+### Changed
+
+- Lyra posts at most 60 pieces of feedback to GitHub a day, from everyone together, so no one can flood the page.
+- At the limit your words stay in the box and Lyra says to try again tomorrow.
+
+## [0.689.0] - 2026-12-21
+
+A name on Today's scan opens on its own page.
+
+### Changed
+
+- Tap a name on Today's scan to see why it scored: five parts, each with its reading and a bar.
+- How setups like it did before is one line, with how it is counted under it.
+- Back returns to the list as you left it, also after a look at the name's own page.
+- A name too new for a 200-day average or a 60-day low says that reading was not measured, never above or near.
+- The foot says which close the score is from and when prices were read.
+
+## [0.688.0] - 2026-12-21
+
+An opened SPAC unit says what it is.
+
+### Changed
+
+- An opened IPO listing that is a SPAC unit now says it is a blank-check shell, as its row in the list does.
+
+## [0.687.0] - 2026-12-21
+
+Prices say when and where they are from in more places.
+
+### Changed
+
+- Practice trading's order preview now says when its price is from, such as Friday's close.
+- A price for a name listed in London, Toronto or another market is read on that market's own clock, not New York's.
+- Practice trading's comparison lines against the NASDAQ and the ASX 200 can no longer show a reading that is days old.
+
+## [0.686.2] - 2026-12-21
+
+Follow a stock from the scan to its chart.
+
+### Changed
+
+- The phone guide shows how to find Today’s scan in Explore, tap a score to see its five parts and open a company chart.
+- Ten screenshots from Solo and Lyra show the screens you can try without signing in.
+
 ## [0.686.1] - 2026-12-21
 
 Groundwork: trimming old signal notes.
@@ -9796,7 +9856,13 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.686.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.690.0...HEAD
+[0.690.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.689.1...v0.690.0
+[0.689.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.689.0...v0.689.1
+[0.689.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.688.0...v0.689.0
+[0.688.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.687.0...v0.688.0
+[0.687.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.686.2...v0.687.0
+[0.686.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.686.1...v0.686.2
 [0.686.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.686.0...v0.686.1
 [0.686.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.685.0...v0.686.0
 [0.685.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.684.0...v0.685.0
