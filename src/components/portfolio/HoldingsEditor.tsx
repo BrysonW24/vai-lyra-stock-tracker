@@ -8,7 +8,7 @@ import { PageHeader, TextField, compactFieldClass, fieldLabelClass } from '@/com
 import { HoldingSubmit } from '@/components/portfolio/HoldingSubmit';
 import { companyLine, groupsBySymbol } from '@/lib/group-names';
 import { howItWorks } from '@/lib/how-it-works-links';
-import { localDayIso } from '@/lib/local-day';
+import { localDayIso, writtenDay } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { accountSave } from '@/lib/account-save';
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
@@ -361,10 +361,10 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
                   key={row.id ?? `${row.symbol}-${index}`}
                   symbol={row.symbol} company={companyLine(companies.get(row.symbol), groups[row.symbol])}
                   value={`${shares(row.quantity)} shares`} sub={row.price > 0 ? `At ${money(row.price, row.symbol)}` : 'No cost saved'}
-                  openLabel={multiple ? `${row.symbol} details, ${shares(row.quantity)} shares${row.date ? ` on ${row.date}` : ''}` : undefined}
+                  openLabel={multiple ? `${row.symbol} details, ${shares(row.quantity)} shares${row.date ? ` on ${writtenDay(row.date.slice(0, 10))}` : ''}` : undefined}
                   opened={
                     <>
-                      {row.date && <p>Bought {row.date.slice(0, 10)}</p>}
+                      {row.date && <p>Bought {writtenDay(row.date.slice(0, 10))}</p>}
                       {row.fee > 0 && <p>Fees {money(row.fee, row.symbol)}</p>}
                       {row.notes && <p className="break-words">{row.notes}</p>}
                       {multiple && <p className="text-xs text-ink-3">Bought more than once</p>}

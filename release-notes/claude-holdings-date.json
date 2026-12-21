@@ -1,0 +1,6 @@
+{
+  "title": "Your holdings writes the date in words",
+  "highlights": [
+    "An opened holding says \"Bought 10 Mar 2025\", not \"Bought 2025-03-10\"."
+  ]
+}
