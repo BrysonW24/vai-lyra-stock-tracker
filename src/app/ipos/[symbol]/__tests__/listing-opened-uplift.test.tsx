@@ -226,20 +226,26 @@ describe('/ipos/[symbol] as explore-ipos.html draws "A listing opened"', () => {
     expect(document.body.textContent).not.toContain('Not categorised');
   });
 
-  it('puts the prices in the figure, the rest in the listing rows, then one Open and the source line', async () => {
-    const ipo = await open({ returnSinceIpoPct: 41, status: 'recent', currentPrice: 46.53, offerPrice: 33, offerPriceHigh: undefined, proceedsUsdM: 1200, valuationUsdM: 19300, revenueGrowthPct: 46 });
-    const figure = screen.getByRole('region', { name: 'Since listing' });
-    expect(figure.textContent).toContain('US$46.53 now');
-    expect(figure.textContent).toContain(`Listed ${writtenDay(ipo.ipoDate)} at US$33`);
-    const card = screen.getByRole('region', { name: 'The listing' });
-    expect(card.textContent).not.toContain('Offer price');
-    expect(card.textContent).not.toContain('Current price');
-    expect(within(card).getByText('US$1.2B')).toBeTruthy();
-    expect(within(card).getByText('US$19.3B')).toBeTruthy();
-    expect(within(card).getByText('46% a year')).toBeTruthy();
-    const opens = screen.getAllByRole('link').filter((a) => /^Open /.test(a.textContent ?? ''));
-    expect(opens.map((a) => a.getAttribute('href'))).toEqual([`/tickers/${ipo.symbol}`]);
-    expect(screen.getByRole('link', { name: 'How it works' }).closest('p')?.textContent).toMatch(/^Finnhub IPO calendar/);
+  it('puts the prices in the figure, the rest in the listing rows, then one Open for a name the scan carries and the source line', async () => {
+    // Open is drawn only for a name the scan carries, so this listing's ticker is in the scan.
+    signals.push({ symbol: getIpos()[0]!.symbol, companyName: 'In the scan', close: 10, lastUpdated: '2026-06-01T20:00:00Z' });
+    try {
+      const ipo = await open({ returnSinceIpoPct: 41, status: 'recent', currentPrice: 46.53, offerPrice: 33, offerPriceHigh: undefined, proceedsUsdM: 1200, valuationUsdM: 19300, revenueGrowthPct: 46 });
+      const figure = screen.getByRole('region', { name: 'Since listing' });
+      expect(figure.textContent).toContain('US$46.53 now');
+      expect(figure.textContent).toContain(`Listed ${writtenDay(ipo.ipoDate)} at US$33`);
+      const card = screen.getByRole('region', { name: 'The listing' });
+      expect(card.textContent).not.toContain('Offer price');
+      expect(card.textContent).not.toContain('Current price');
+      expect(within(card).getByText('US$1.2B')).toBeTruthy();
+      expect(within(card).getByText('US$19.3B')).toBeTruthy();
+      expect(within(card).getByText('46% a year')).toBeTruthy();
+      const opens = screen.getAllByRole('link').filter((a) => /^Open /.test(a.textContent ?? ''));
+      expect(opens.map((a) => a.getAttribute('href'))).toEqual([`/tickers/${ipo.symbol}`]);
+      expect(screen.getByRole('link', { name: 'How it works' }).closest('p')?.textContent).toMatch(/^Finnhub IPO calendar/);
+    } finally {
+      signals.length = 0;
+    }
   });
 
   // Row 579, moved here with the opened listing from the sheet it used to open in.
