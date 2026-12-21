@@ -80,6 +80,20 @@ describe('/plan', () => {
   });
 });
 
+// Walk, 21 Dec: the list stopped at 80 names, so the 19 lowest-scored of 99 were missing with no word, NVDA among them.
+describe('/plan with a long scan list', () => {
+  it('lists every scored name, and the lowest-scored one brings its own price', async () => {
+    const many = Array.from({ length: 99 }, (_, i) => ({ ...live, symbol: `N${i + 1}`, companyName: `Name ${i + 1}`, score: 99 - i, close: 100 + i }));
+    book.data = withSignals(many);
+    render(await PlanPage({ searchParams: Promise.resolve({ names: 'all' }) }));
+    expect(screen.getByText('99 names')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Ticker or company'), { target: { value: 'N99' } });
+    expect(screen.queryByText(/Use your own price/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^N99/ }));
+    expect((screen.getByLabelText(/^Price you would buy at/) as HTMLInputElement).value).toBe('198');
+  });
+});
+
 // 20 Dec ruling: the account is the whole account, cash plus the reader's own holdings.
 describe('/plan account size, signed in', () => {
   const held = { ...demoDashboardData.portfolio[0], symbol: 'HELD1', currency: 'USD', quantity: 100, marketValue: 9000, retired: false };

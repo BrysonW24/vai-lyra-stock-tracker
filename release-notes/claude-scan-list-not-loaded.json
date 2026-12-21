@@ -1,7 +1,0 @@
-{
-  "title": "Scan list: says so when the list did not load, with Try again",
-  "highlights": [
-    "On a device without an account, when no name could be scored the page reads \"The list did not load\" and \"Your holdings and watchlist are not affected.\" with a Try again button, instead of an empty list.",
-    "The company name wraps on the Scan list too, instead of being cut off."
-  ]
-}
