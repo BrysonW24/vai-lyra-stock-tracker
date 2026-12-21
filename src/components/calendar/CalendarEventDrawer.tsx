@@ -4,17 +4,26 @@ import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { DetailDrawer } from '@/components/DetailDrawer';
 import { SourceLink } from '@/components/SourceLink';
-import { ListCard, PlainRow, Tag } from '@/components/ScreenKit';
+import { KeyValueLine, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { OpeningRow } from '@/components/ScreenKitForms';
 import { DataMark } from '@/components/phone/DataLabel';
 import { dayLabel, localDayIso } from '@/lib/local-day';
-import { daysUntil, eventTypeLabel, eventRiskForTicker, macroEventMeta, stillOnItsMarketDay, todayInMarketWords, type CalendarEvent, type MarketDays } from '@/lib/calendar';
+import { daysUntil, eventRiskForTicker, macroEventMeta, stillOnItsMarketDay, todayInMarketWords, type CalendarEvent, type MarketDays } from '@/lib/calendar';
 import type { SignalRow } from '@/types/scanner';
+import { companyRowLine, marketRowLine, openedTitle, plainDescription, quarterOf, type CalendarNames } from './words';
 
+/**
+ * An event opened, as explore-calendar.html draws it: "Adobe earnings" over "ADBE · Adobe · Software",
+ * then When, Quarter, Score at last scan and In your book, and one gradient Open. A row the calendar
+ * holds nothing for is left out. How much it matters waits one tap deeper.
+ */
 export function CalendarEventDrawer({
-  event, signals, events, source = 'sample', todayIso, marketToday, time, held, watched, onClose,
+  event, signals, names, events, source = 'sample', todayIso, marketToday, time, held, watched, onClose,
 }: {
   event: CalendarEvent | null;
   signals: SignalRow[];
+  /** Each scanned name's company and group. Without it, the signals' own company is used. */
+  names?: CalendarNames;
   events?: CalendarEvent[];
   source?: 'live' | 'sample';
   todayIso?: string;
@@ -31,32 +40,39 @@ export function CalendarEventDrawer({
   const macro = macroEventMeta(event);
   const signal = signals.find((s) => s.symbol === event.ticker);
   const scored = signal && !signal.sample && source === 'live' && Number.isFinite(signal.score);
-  const type = event.type === 'macro' ? 'Economy' : eventTypeLabel(event.type);
-  const company = [event.ticker, signal?.companyName].filter(Boolean).join(' · ');
-  const date = `${dayLabel(event.date)} ${event.date.slice(0, 4)}`;
+  const companies = names ?? Object.fromEntries(signals.map((s) => [s.symbol, { company: s.companyName }]));
+  const sub = event.ticker
+    ? [event.ticker, event.type === 'earnings' || event.type === 'ipo' ? companyRowLine(event, companies) : undefined].filter(Boolean).join(' · ')
+    : marketRowLine(event);
   const label = days === 0 ? 'Today' : days === 1 ? 'Tomorrow'
     : days < 0 ? (marketToday && stillOnItsMarketDay(event, marketToday) ? todayInMarketWords(event) : `${Math.abs(days)}d ago`)
-    : `in ${days}d`;
+    : `In ${days} days`;
+  const quarter = quarterOf(event);
+  const risk = event.ticker && source === 'live' && signal && !signal.sample && events ? eventRiskForTicker(event.ticker, signals, events, today) : null;
+  const importance = event.importance.charAt(0).toUpperCase() + event.importance.slice(1);
+  const about = event.description ? plainDescription(event.description) : '';
+  const linked = source === 'live' ? event.source : undefined;
   return (
-    <DetailDrawer open onClose={onClose} title={event.title} subtitle={company || type}
-      badge={source === 'sample' ? <DataMark kind="sample" /> : <Tag>{type}</Tag>}>
-      <ListCard title={event.type === 'earnings' ? 'Earnings detail' : 'Event details'}>
-        <PlainRow name="When" value={date} second={`${label} · ${time ?? macro?.timeLocal ?? 'Time not supplied'}`} />
-        <PlainRow name="Importance" value={event.importance} />
-        {event.ticker && <PlainRow name="Event risk" value={source === 'sample' || signal?.sample || !signal || !events ? 'not assessed' : eventRiskForTicker(event.ticker, signals, events, today)} />}
+    <DetailDrawer open onClose={onClose} title={openedTitle(event, companies)} subtitle={sub}
+      badge={source === 'sample' ? <DataMark kind="sample" /> : undefined}>
+      <ListCard label={event.type === 'earnings' ? 'Earnings detail' : 'Event details'}>
+        <PlainRow name="When" value={dayLabel(event.date)} second={`${label} · ${time ?? macro?.timeLocal ?? 'Time not supplied'}`} />
+        {quarter && <PlainRow name="Quarter" value={quarter} />}
         {scored && <PlainRow name="Score at last scan" value={String(signal.score)} />}
-        {held && <PlainRow name="In your book" value="Held" />}
-        {watched && <PlainRow name="On your watchlist" value="Watching" />}
+        {(held || watched) && <PlainRow name="In your book" value={held && watched ? 'Held, on your watchlist' : held ? 'Held' : 'On your watchlist'} />}
       </ListCard>
-      {event.description && <p className="text-sub leading-relaxed text-ink-2">{event.description}</p>}
+      {about && <p className="text-sub leading-relaxed text-ink-2">{about}</p>}
       {macro && (
         <section className="space-y-1">
           <h2 className="text-body font-semibold text-ink">Why it matters</h2>
           <p className="text-sub leading-relaxed text-ink-2">{macro.framing}</p>
-          <a href={macro.sourceUrl} target="_blank" rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-1 text-sub text-blue-info underline">
-            {macro.sourceLabel} <ArrowUpRight aria-hidden size={16} />
-          </a>
+          {/* The stored source below links to the same schedule, so this one stands in only when there is none. */}
+          {!linked?.url && (
+            <a href={macro.sourceUrl} target="_blank" rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1 text-sub text-blue-info underline">
+              {macro.sourceLabel} <ArrowUpRight aria-hidden size={16} />
+            </a>
+          )}
         </section>
       )}
       {event.ticker && (
@@ -65,9 +81,16 @@ export function CalendarEventDrawer({
           Open {event.ticker} <ArrowUpRight aria-hidden size={16} />
         </Link>
       )}
-      {source === 'live' && event.source && (
-        <SourceLink name={event.source.name} href={event.source.url} readAt={event.source.readAt} readDay={event.source.dayOnly} className="max-w-full flex-wrap !text-xs" />
-      )}
+      <ListCard label="More about this event">
+        <OpeningRow name="How much it matters" second={`${importance} importance`}>
+          <KeyValueLine label="Importance" value={importance} />
+          {risk ? <KeyValueLine label="Event risk" value={risk.charAt(0).toUpperCase() + risk.slice(1)} /> : null}
+        </OpeningRow>
+      </ListCard>
+      <div>
+        {linked && <SourceLink name={linked.name} href={linked.url} readAt={linked.readAt} readDay={linked.dayOnly} className="max-w-full flex-wrap !text-xs" />}
+        <SourceLine />
+      </div>
     </DetailDrawer>
   );
 }

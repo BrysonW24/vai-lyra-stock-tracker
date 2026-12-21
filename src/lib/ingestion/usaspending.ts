@@ -91,7 +91,7 @@ function isoDate(d: Date): string {
  * where the name test cannot tell them apart. VEPWEWJ7J1L5 is a Virginia laundry and pest-control
  * firm also called "Powell Industries, Inc." (not the switchgear maker, POWL).
  */
-const NAMESAKE_UEIS = new Set(['VEPWEWJ7J1L5']);
+export const NAMESAKE_UEIS = new Set(['VEPWEWJ7J1L5']);
 
 /** Words that name a legal form, not a company. */
 const LEGAL_WORDS = new Set([

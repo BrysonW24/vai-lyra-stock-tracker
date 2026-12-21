@@ -3,7 +3,7 @@
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { HomeGradientProvider } from '@/components/GradientTaken';
 import { gradientTaken, type GradientHolder } from '@/lib/home-gradient';
@@ -17,6 +17,7 @@ import {
   clearCommandLayout,
   defaultLayout,
   homeStacks,
+  inListOrder,
   isAustralianReader,
   loadCommandLayout,
   moveShown,
@@ -49,7 +50,7 @@ interface CommandLayoutProps {
   asked?: AskedWidget;
   /**
    * The part of Home that holds its one gradient button (`src/lib/home-gradient.ts`). While it is
-   * on screen, a widget that offers its own ("About asking Lyra", the goal editor) draws it quiet.
+   * on screen, a widget that offers its own ("Ask Lyra", the goal editor) draws it quiet.
    */
   gradientHolder?: GradientHolder;
 }
@@ -130,7 +131,7 @@ export function CommandLayout({ sections, leading, afterHeader, asked, gradientH
 
   const hiddenSet = new Set(state.hidden);
   const shown = state.order.filter((id) => !hiddenSet.has(id) && byId.has(id));
-  const off = knownIds.filter((id) => hiddenSet.has(id));
+  const off = inListOrder(knownIds.filter((id) => hiddenSet.has(id)));
   const offByGroup = HOME_WIDGET_GROUPS.map((group) => ({ group, ids: off.filter((id) => (HOME_WIDGETS[id]?.group ?? 'setups') === group.id) }));
   // The add list as the sheet draws it, group by group.
   const offInOrder = offByGroup.flatMap(({ ids }) => ids);
@@ -241,7 +242,7 @@ export function CommandLayout({ sections, leading, afterHeader, asked, gradientH
       {/* The kit sheet: from the bottom on a phone; from 768px a panel on the right, Home in view beside it. */}
       <Sheet open={open} onClose={close} title="Customise Home" wide="side">
         <div className="space-y-4">
-          <p className="-mt-2 text-xs text-ink-3">Saved on this device.</p>
+          <p className="-mt-2 text-xs text-ink-3">Saved on this device</p>
           <section aria-labelledby="home-widgets-on">
             <h2 id="home-widgets-on" className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">On Home</h2>
             <ul className="mt-1 divide-y divide-line">
@@ -292,9 +293,7 @@ export function CommandLayout({ sections, leading, afterHeader, asked, gradientH
           </section>
 
           <div data-customise-actions className="grid grid-cols-2 gap-2">
-            <Action quiet onClick={reset}>
-              <RotateCcw size={14} aria-hidden /> Reset
-            </Action>
+            <Action quiet onClick={reset}>Reset</Action>
             <Action onClick={close}>Done</Action>
           </div>
         </div>

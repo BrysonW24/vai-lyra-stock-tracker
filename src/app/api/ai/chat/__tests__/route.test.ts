@@ -434,7 +434,10 @@ describe('POST /api/ai/chat with the free pool', () => {
     const modelSays = 'Add NVDA to your watchlist? Tap confirm below.\nACTION: add_watchlist || NVDA';
     mocks.answerWith.mockResolvedValue({ ok: true, text: modelSays, provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
 
-    const asked = await ask('add NVDA to my watchlist', { agentActions: true });
+    // Worded so that code does not take it for the plain request it answers itself.
+    const wording = 'put NVDA next to AMD on my watchlist';
+    const asked = await ask(wording, { agentActions: true });
+    expect(mocks.answerWith).toHaveBeenCalledTimes(1);
     expect(asked.text).toBe('I can add NVDA to your watchlist. Confirm below and it is done - you can undo it.');
     // The same offer, now carrying the card's name row (company and the scan's score).
     expect(asked.action).toMatchObject({ type: 'add_watchlist', symbol: 'NVDA', company: 'Nvidia · AI infrastructure', score: 54 });
@@ -446,14 +449,85 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(unasked.action).toBeUndefined();
 
     // Actions switched off: the ACTION line is never read, whatever was asked.
-    const off = await ask('add NVDA to my watchlist');
+    const off = await ask(wording);
     expect(off.action).toBeUndefined();
+  });
+
+  describe('"Add ADBE to my watchlist" is answered in code (walk of 21 Dec: a guest waited 21.8 seconds to read "Your watchlist is empty.")', () => {
+    const accountEnv = { ...env };
+    const accounts = () => Object.assign(env, { NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon' });
+    afterEach(() => {
+      Object.assign(env, accountEnv);
+      mocks.authenticated = false;
+    });
+
+    it.each(['Add ADBE to my watchlist', 'please add adobe to my watchlist.', 'Can you put $ADBE on my watch list?'])('a guest is told to sign in, with no card and no model call: %s', async (question) => {
+      accounts();
+      mocks.data = { ...demoDashboardData, tickers: [...(demoDashboardData.tickers ?? []), { symbol: 'ADBE', companyName: 'Adobe Inc.' }] } as unknown as DashboardData;
+      const reply = await ask(question, { agentActions: true });
+      expect(reply.text).toBe('Sign in to add ADBE to your watchlist.\nNothing was added.');
+      expect(reply.link).toEqual({ href: '/auth/login', label: 'Sign in' });
+      expect(reply.action).toBeUndefined();
+      expect(reply.text).not.toMatch(/empty/i);
+      expect(mocks.answerWith).not.toHaveBeenCalled();
+    });
+
+    it('a guest is told to sign in for a portfolio, for a name not given, and when no model is set up', async () => {
+      accounts();
+      expect((await ask('Add NVDA to my portfolio')).text).toBe('Sign in to add NVDA to your portfolio.\nNothing was added.');
+      expect((await ask('Add it to my watchlist')).text).toBe('Sign in to add names to your watchlist.\nNothing was added.');
+      mocks.poolAvailable = false;
+      const noModel = await ask('Add ADBE to my watchlist');
+      mocks.poolAvailable = true;
+      expect(noModel.text).toContain('Sign in to add ADBE');
+      expect(mocks.answerWith).not.toHaveBeenCalled();
+    });
+
+    it('a signed-in reader gets the confirm card, whether or not Lyra may suggest actions', async () => {
+      accounts();
+      mocks.authenticated = true;
+      for (const agentActions of [true, false]) {
+        const reply = await ask('Add NVDA to my watchlist', { agentActions });
+        expect(reply.text).toBe('I can add NVDA to your watchlist. Confirm below and it is done - you can undo it.');
+        expect(reply.action).toMatchObject({ type: 'add_watchlist', symbol: 'NVDA', company: 'Nvidia · AI infrastructure', score: 54 });
+      }
+      expect(mocks.answerWith).not.toHaveBeenCalled();
+    });
+
+    it('says so when the name is already on the list, and offers no card', async () => {
+      accounts();
+      mocks.authenticated = true;
+      mocks.data = { ...demoDashboardData, mode: 'supabase' } as DashboardData;
+      const [held] = demoDashboardData.watchlist;
+      const reply = await ask(`Add ${held.symbol} to my watchlist`);
+      expect(reply.text).toBe(`${held.symbol} is already on your watchlist.`);
+      expect(reply.action).toBeUndefined();
+    });
+
+    it('Solo keeps its list on the device, so it gets the card too, and never the sample list', async () => {
+      Object.assign(env, { NEXT_PUBLIC_SUPABASE_URL: undefined, NEXT_PUBLIC_SUPABASE_ANON_KEY: undefined });
+      mocks.data = { ...demoDashboardData, mode: 'solo' } as DashboardData;
+      const [sample] = demoDashboardData.watchlist;
+      expect((await ask(`Add ${sample.symbol} to my watchlist`)).action).toMatchObject({ type: 'add_watchlist', symbol: sample.symbol });
+    });
+
+    it('leaves a question, a refusal and a request with more in it to the paths that answer them', async () => {
+      accounts();
+      await ask("Don't add NVDA to my watchlist");
+      await ask('Add NVDA to my watchlist and tell me why it fell');
+      expect(mocks.answerWith).toHaveBeenCalledTimes(2);
+      const asked = await ask('Should I add NVDA to my watchlist?');
+      expect(asked.action ?? null).toBeNull();
+      expect(asked.text).not.toMatch(/^Sign in to add|^I can add/);
+    });
   });
 
   describe('a FOLLOW_UPS line never reaches the reader (walk of 0.542.1, Solo, free open model, actions on)', () => {
     const CHIPS = "FOLLOW_UPS: What does AMD's current score and indicators show? || How does AMD compare to other watchlist setups? || Are there any upcoming catalysts for AMD?";
     const reply = (text: string) =>
       mocks.answerWith.mockResolvedValue({ ok: true, text, provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
+    // More than the plain request, which code answers with no model: these replies are the model's.
+    const TO_THE_MODEL = 'Add AMD to my watchlist and tell me its score';
     const noMarker = (said: Reply) => {
       expect(said.text ?? '').not.toMatch(/FOLLOW[\s_-]?UPS/i);
       expect(said.text ?? '').not.toContain('||');
@@ -466,7 +540,8 @@ describe('POST /api/ai/chat with the free pool', () => {
       ['a bold marker with nothing before it', `ACTION: add_watchlist || AMD\n**FOLLOW_UPS:** What is AMD's score? || Compare AMD`],
     ])('the reply was %s: the offer is said in code and AMD shows once, on the card', async (_, text) => {
       reply(text);
-      const said = await ask('Add AMD to my watchlist', { agentActions: true });
+      const said = await ask(TO_THE_MODEL, { agentActions: true });
+      expect(mocks.answerWith).toHaveBeenCalledTimes(1);
       noMarker(said);
       expect(said.text).toBe('I can add AMD to your watchlist. Confirm below and it is done - you can undo it.');
       expect(said.action).toMatchObject({ type: 'add_watchlist', symbol: 'AMD' });
@@ -475,7 +550,8 @@ describe('POST /api/ai/chat with the free pool', () => {
 
     it('a real answer above the card keeps its words, loses the marker, and gives no second AMD row', async () => {
       reply(`AMD scores 82 on the latest scan.\nACTION: add_watchlist || AMD\n${CHIPS}`);
-      const said = await ask('Add AMD to my watchlist', { agentActions: true });
+      const said = await ask(TO_THE_MODEL, { agentActions: true });
+      expect(mocks.answerWith).toHaveBeenCalledTimes(1);
       noMarker(said);
       expect(said.text).toContain('AMD scores 82 on the latest scan.');
       expect(said.action).toMatchObject({ type: 'add_watchlist', symbol: 'AMD' });

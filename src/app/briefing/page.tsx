@@ -13,11 +13,16 @@ export const metadata = { title: 'AI Briefing' };
  */
 export default async function BriefingPage() {
   const [data, dataset] = await Promise.all([getDashboardData(), getBriefings()]);
+  // Each row's line under its headline names the company as the reader's list does ("NBIS · Nebius Group · ...").
+  const named = new Set(dataset.briefings.flatMap((briefing) => briefing.items.flatMap((item) => item.lyraSymbols)));
+  const companies = Object.fromEntries(
+    data.tickers.filter((ticker) => named.has(ticker.symbol)).map((ticker) => [ticker.symbol, { name: ticker.companyName, industry: ticker.industry }]),
+  );
 
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:pb-6">
-        <BriefingView briefings={dataset.briefings} source={dataset.source} book={bookFor(data)} />
+        <BriefingView briefings={dataset.briefings} source={dataset.source} failed={dataset.failed} companies={companies} book={bookFor(data)} />
       </div>
     </AppShell>
   );

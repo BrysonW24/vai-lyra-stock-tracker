@@ -12,9 +12,13 @@ const fixtures = vi.hoisted(() => ({
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => children }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({}) }));
 vi.mock('@/lib/updates/store', () => ({ updatesAvailable: () => true, loadLatestRead: async () => fixtures.read, loadFacts: async () => null }));
+const briefingRead = vi.hoisted(() => ({ status: 'empty' as 'empty' | 'failed' }));
+vi.mock('@/lib/briefing-live', () => ({ readLatestBriefing: async () => ({ status: briefingRead.status }) }));
 vi.mock('@/lib/world/fetch', () => ({ getWorldSnapshot: () => new Promise(() => undefined) }));
 
 import UpdatesPage from '@/app/updates/page';
+import { PlainRow } from '@/components/ScreenKit';
+import { TryAgain } from '@/components/TryAgain';
 import { MarketReadView } from '@/components/updates/MarketReadView';
 import { WorldBoardLoader } from '@/components/updates/WorldBoardView';
 
@@ -41,5 +45,26 @@ describe('the Updates page', () => {
     const [boundary] = findAll(page, (element) => element.type === Suspense);
     expect(boundary).toBeDefined();
     expect(findAll((boundary!.props as { children?: ReactNode }).children, (element) => element.type === WorldBoardLoader)).toHaveLength(1);
+  });
+
+  it('says a failed briefing read failed, with Try again, and never that none is published', async () => {
+    const seconds = (page: ReactElement) => findAll(page, (element) => element.type === PlainRow).map((row) => (row.props as { second?: string }).second);
+    const tryAgain = (page: ReactElement) => findAll(page, (element) => element.type === TryAgain);
+    // The rows are handed to the read view as its children.
+    const rows = async () => {
+      const [view] = findAll((await UpdatesPage()) as ReactElement, (element) => element.type === MarketReadView);
+      return (view!.props as { children: ReactElement }).children;
+    };
+
+    briefingRead.status = 'failed';
+    const failed = await rows();
+    expect(seconds(failed)).toContain('Could not load just now');
+    expect(seconds(failed)).not.toContain('None published yet');
+    expect(tryAgain(failed)).toHaveLength(1);
+
+    briefingRead.status = 'empty';
+    const empty = await rows();
+    expect(seconds(empty)).toContain('None published yet');
+    expect(tryAgain(empty)).toHaveLength(0);
   });
 });

@@ -61,6 +61,8 @@ describe('row 511: an empty watchlist is said plainly and no scan name is called
     for (const s of [
       'I can add NVDA to your watchlist once you confirm.', 'I’ll put NVDA on your watchlist when you confirm.',
       'NVDA can be added to your watchlist on the card.', 'Would you like me to add NVDA to your watchlist?',
+      // What a guest was meant to read (walk of 21 Dec): ADBE is on no list, so the sentence was lost.
+      'Sign in to add ADBE to your watchlist.', 'You can add ADBE to your watchlist once you sign in.',
     ]) expect(guardWatchlistClaims(s, g), s).toEqual({ text: s, wrong: [] });
     for (const s of ["I've added NVDA to your watchlist.", 'NVDA is on your watchlist, and I can add AMD to your watchlist too.', 'NVDA was added to your watchlist.']) {
       expect(guardWatchlistClaims(s, g), s).toEqual({ text: 'Your watchlist is empty.', wrong: ['NVDA'] });

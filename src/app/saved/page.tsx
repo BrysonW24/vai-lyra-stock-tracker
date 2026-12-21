@@ -20,7 +20,7 @@ export default async function SavedPage() {
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:pb-6">
         <PageHeader title="Saved" />
-        <ResearchQueueView current={current} />
+        <ResearchQueueView current={current} watchlist={data.watchlist.map((row) => row.symbol.toUpperCase())} mode={data.mode} />
       </div>
     </AppShell>
   );

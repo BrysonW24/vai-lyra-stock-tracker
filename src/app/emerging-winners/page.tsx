@@ -6,7 +6,7 @@ import { EmergingWinnerView } from '@/components/emerging-winner/EmergingWinnerV
 import { NoRun } from '@/components/emerging-winner/NoRun';
 import { getDashboardData } from '@/lib/data';
 import { loadEmergingWinnerQueue } from '@/lib/emerging-winner/load';
-import { companyLine, groupsBySymbol } from '@/lib/group-names';
+import { emergingNames } from '@/lib/emerging-winner/names';
 
 export const metadata = {
   title: 'Rising names',
@@ -19,12 +19,7 @@ export const dynamic = 'force-dynamic';
 export default async function EmergingWinnersPage() {
   const [data, queue] = await Promise.all([getDashboardData(), loadEmergingWinnerQueue()]);
   // "Company · industry" for the names the scan list knows; the rest show the model's own archetype.
-  const groups = groupsBySymbol(data.tickers ?? []);
-  const names: Record<string, string> = {};
-  for (const { symbol, companyName } of [...(data.signals ?? []), ...(data.tickers ?? [])]) {
-    const line = companyLine(companyName !== symbol ? companyName : null, groups[symbol]);
-    if (line && !names[symbol]) names[symbol] = line;
-  }
+  const names = emergingNames(data.signals ?? [], data.tickers ?? []);
   return (
     <AppShell data={data}>
       {queue.unavailable ? <><PageHeader title="Rising names" /><DataUnavailable what="the Emerging Winner run" /></> : queue.demo || queue.empty ? (
