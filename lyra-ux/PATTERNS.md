@@ -70,10 +70,10 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   on its baseline (.scorehead: "88 Strong · up 6 since yesterday", "82 Research score · June 2026").
 - `FactorMeters` and `FactorCard`: why a name or a theme scored (.fac). Each reading's name left (14px,
   semibold), what it reads right (ink-2, regular), an 8px bar under them (the well, a blue fill), 12px
-  between. Every bar is blue, with no score colour, so a reading that runs the other way (Crowding: low
-  is good) is just a short bar. A reading not measured has an empty bar and the words "Not measured". A
-  screen reader hears the bar as "78 of 100". `FactorCard` puts them in one card under a title ("How
-  it scores") or a `ScoreHead`.
+  between. A long reading wraps at 60% of the row; a short one stays on one line. Every bar is blue, with
+  no score colour, so a reading that runs the other way (Crowding: low is good) is just a short bar.
+  A reading not measured has an empty bar and the words "Not measured". A screen reader hears the bar as
+  "78 of 100". `FactorCard` puts them in one card under a title ("How it scores") or a `ScoreHead`.
 
 Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 
@@ -212,7 +212,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   A score chip is drawn top right but read after the second line and the level. The `below` slot
   brings its own space: `LevelBar short` has the render's 10px, a tag line under a holding `mt-[6px]`.
   Fill the opened box with `KeyValueLine` (label muted, value bold), a line of words and `RowActions`
-  (`TextAction`s 20px apart, drawn 28px high with 44px targets). Remove is `danger`, in
+  (`TextAction`s 20px apart, drawn 28px high with 44px targets; lines that wrap stand 16px apart, so
+  no two targets overlap). Remove is `danger`, in
   `negative-soft`: the drawn `#dc2626` is 4.4:1 on the ground colour at 14px.
 - The alert bell opens the screen's alert sheet, so it is a button with `aria-haspopup="dialog"` and a
   label that carries the state ("Alerts on for NVDA"): filled blue when on, a grey outline when off,

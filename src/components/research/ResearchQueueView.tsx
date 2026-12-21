@@ -7,11 +7,14 @@ import { Action, HeadlineFigure, IconTile, ListCard, RowActions, SourceLine, Tag
 import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
 import { companyLine } from '@/lib/group-names';
 import { tradeCurrency } from '@/lib/symbols';
-import { priceSinceSaved } from '@/lib/saved-price-since';
+import { priceSinceSaved, splitSinceSaved } from '@/lib/saved-price-since';
 import { sharedCloseDay } from '@/lib/price-as-of';
 import type { Split } from '@/lib/holding-splits';
+import type { DashboardData } from '@/types/scanner';
 import { formatCurrency, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
+import { howItWorks } from '@/lib/how-it-works-links';
 import { isKnown } from '@/lib/score-words';
+import { useWatchlistAdd } from '@/lib/use-watchlist-add';
 
 export interface CurrentSnapshot {
   /** null = no score yet. */
@@ -32,9 +35,10 @@ export interface CurrentSnapshot {
 /**
  * Research queue - the saved-dossier list. Reads saved items from localStorage and merges
  * them with the current signal snapshot passed from the server to show "what changed since
- * you saved it" (score + price deltas). Each item is editable (note) and removable.
+ * you saved it" (score + price deltas). Each item is editable (note) and removable. `watchlist` is
+ * the names on the account's own list, so a row knows whether it still has one to add.
  */
-export function ResearchQueueView({ current }: { current: Record<string, CurrentSnapshot> }) {
+export function ResearchQueueView({ current, watchlist, mode }: { current: Record<string, CurrentSnapshot>; watchlist: string[]; mode: DashboardData['mode'] }) {
   const [items, setItems] = useState<SavedItem[] | null>(null);
   // Split history for the saved names, read once the list is known. Until it is, no price change is
   // shown. A name whose history could not be read is absent from the record once the read has ended.
@@ -89,7 +93,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
           <p className="mt-1 text-sub text-ink-3">Save a name to see what changes after.</p>
           <Action wide href="/radar" className="mt-[16px] max-w-sm">Find a name</Action>
         </section>
-        <SourceLine words="Tap the bookmark on any name to save it." />
+        <SourceLine words="Tap the bookmark on any name to save it." href={howItWorks('watchlistPortfolio')} />
       </>
     );
   }
@@ -133,7 +137,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
                     Since you saved it:{' '}
                     {scoreSince != null ? <span className={toneClass(scoreSince)}>score {formatSignedNumber(scoreSince, 0)}</span> : 'score n/a'}
                     {priceSince != null && <> · <span className={toneClass(priceSince)}>price {formatSignedPercent(priceSince)}</span></>}
-                    {priceNotChecked && <> · <span title="Lyra could not read this name's share-split history, so the price change is hidden.">price not checked</span></>}
+                    {priceNotChecked && <> · <span className="text-ink-3" title="Lyra could not read this name's share-split history, so the price change is hidden.">price not checked</span></>}
                   </p>
                   <p className="mt-[2px] break-words text-xs text-ink-3">Saved {day}{item.note && ` · “${item.note}”`}</p>
                 </>
@@ -141,9 +145,10 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
               opened={
                 <>
                   <Snapshot label={`When saved, ${day}`} symbol={item.symbol} score={item.savedScore} price={item.savedPrice} />
-                  <Snapshot label={rowDay(item.symbol, cur)} symbol={item.symbol} score={cur?.score ?? undefined} price={cur?.close} />
-                  {priceNotChecked && <p className="text-xs text-ink-3">Split history unavailable. A split could explain a difference between these two prices.</p>}
-                  {history && history.length > 0 && priceSince != null && <p className="text-xs text-ink-3">The change accounts for share splits. Prices are shown as recorded.</p>}
+                  <Snapshot label={nowLabel(item.symbol, cur, closeDay)} symbol={item.symbol} score={cur?.score ?? undefined} price={cur?.close} />
+                  {priceSince != null && splitSinceSaved(item.symbol, item.savedAt, history, cur?.closeAt) && (
+                    <p className="text-xs text-ink-3">A share split since then is counted in the change, not in these two prices.</p>
+                  )}
                   <label className="my-1 min-w-0">
                     <span className={fieldLabelClass}>Note</span>
                     <input
@@ -153,28 +158,42 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
                       className={compactFieldClass}
                     />
                   </label>
-                  <RowActions>
-                    <TextAction label={`Open ${item.symbol}`} href={`/tickers/${item.symbol}/more?view=setup`} />
-                    <TextAction label="Open Watchlist" href="/watchlist#watch-rule" />
-                    <TextAction label="Remove" ariaLabel={`Remove ${item.symbol}`} danger onClick={() => removeSaved(item.symbol)} />
-                  </RowActions>
+                  <SavedActions symbol={item.symbol} watching={watchlist.includes(item.symbol.toUpperCase())} mode={mode} />
                 </>
               }
             />
           );
         })}
       </ListCard>
-      <SourceLine words={`Saved on this device · ${closeDay ? `Scores at the last close, ${closeDay}.` : 'Scores from the latest available scan.'}`} />
+      <SourceLine words={`${ON_THIS_DEVICE} ${closeDay ? `Scores at the last close, ${closeDay}.` : 'Scores from the latest available scan.'}`} href={howItWorks('watchlistPortfolio')} />
     </>
   );
 }
 
-/** The close a saved row's current figures are from, named by the same day every other page uses; "Now" when it is not a finished close. */
-function rowDay(symbol: string, cur?: CurrentSnapshot): string {
-  if (!cur?.closeAt) return 'Now';
+/** Saved is kept on the device whether or not the reader is signed in. */
+const ON_THIS_DEVICE = 'Saved on this device.';
+
+/** "Now". Its close is named under the list when every name shares it, and here when they do not. */
+function nowLabel(symbol: string, cur: CurrentSnapshot | undefined, listDay: string | null): string {
+  if (listDay || !cur?.closeAt) return 'Now';
   // One name's close by the same rule as the line under the list (a single price shares its own day).
   const day = sharedCloseDay([{ stamp: cur.closeAt, symbol, priceDay: cur.priceDay, priceFinal: cur.priceFinal }]);
-  return day ? `Scan, ${day}` : 'Now';
+  return day ? `Now, ${day}` : 'Now';
+}
+
+/** Open, Add to Watchlist and Remove. A name already on the list links to it instead. */
+function SavedActions({ symbol, watching: onAccountList, mode }: { symbol: string; watching: boolean; mode: DashboardData['mode'] }) {
+  const { watching, busy, problem, add } = useWatchlistAdd(symbol, onAccountList, mode);
+  return (
+    <>
+      <RowActions>
+        <TextAction label={`Open ${symbol}`} href={`/tickers/${symbol}/more?view=setup`} />
+        {watching ? <TextAction label="On Watchlist" href="/watchlist" /> : <TextAction label="Add to Watchlist" onClick={add} disabled={busy} />}
+        <TextAction label="Remove" ariaLabel={`Remove ${symbol}`} danger onClick={() => removeSaved(symbol)} />
+      </RowActions>
+      {problem && <p role="alert" className="text-sm text-negative">{problem}</p>}
+    </>
+  );
 }
 
 function shortDay(stamp: string) {

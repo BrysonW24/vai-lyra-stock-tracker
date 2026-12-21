@@ -13,6 +13,14 @@
  */
 export const POSTGREST_PAGE_SIZE = 1000;
 
+/**
+ * The page budget for reading ALL of signal_outcomes. The default (50 pages, 50,000 rows) would be reached by that
+ * table within months, and a read that stops there is an incomplete read, so the track record would answer 500.
+ * 500 pages is 500,000 rows. A rebuild that large is slow (one request a page): aggregating in the database is the
+ * lasting answer before it gets there.
+ */
+export const SIGNAL_OUTCOMES_MAX_PAGES = 500;
+
 interface PageResult<T> {
   data: T[] | null;
   error: unknown;

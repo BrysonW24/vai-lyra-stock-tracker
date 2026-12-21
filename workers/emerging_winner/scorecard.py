@@ -174,7 +174,7 @@ def build_scorecard(symbol: str, features: dict) -> Scorecard:
         risks.insert(
             0,
             f"Under-assessed: only {len(available)} of {len(domains)} domains have data - "
-            "several signal pipelines are not built yet, so this score is preliminary.",
+            "several kinds of data are not collected yet, so this score is preliminary.",
         )
     unavailable_labels = [d.label for d in domains if not d.available]
     if unavailable_labels:

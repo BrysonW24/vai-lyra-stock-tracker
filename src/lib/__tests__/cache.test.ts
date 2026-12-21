@@ -99,7 +99,7 @@ describe('cache', () => {
       }) as unknown as typeof fetch);
 
       await expect(cacheGet('k')).resolves.toBeNull();
-      await expect(cacheSet('k', 1, 30)).resolves.toBeUndefined();
+      await expect(cacheSet('k', 1, 30)).resolves.toBe(false);
     });
 
     it('accepts the legacy Vercel KV env names too', () => {
@@ -136,7 +136,7 @@ describe('cache', () => {
       stubUpstash((async () =>
         new Response(JSON.stringify({ error: 'WRONGPASS invalid token' }))) as unknown as typeof fetch);
       expect(await cacheGet('anything')).toBeNull();
-      await expect(cacheSet('anything', 1, 60)).resolves.toBeUndefined();
+      await expect(cacheSet('anything', 1, 60)).resolves.toBe(false);
     });
 
     it('cacheBackendStatus PINGs: healthy -> upstash, dead -> upstash-unreachable', async () => {

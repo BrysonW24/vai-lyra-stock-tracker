@@ -68,7 +68,8 @@ describe('Updates on a phone', () => {
     expect(opened.textContent).toContain('AI-generated');
     expect(opened.textContent).not.toContain('Written by');
     const source = screen.getByText(/Daily closes: Yahoo Finance/).closest('details')!;
-    expect(source.textContent).toContain('Written by llama-3.3-70b');
+    expect(source.textContent).toContain('Written by a free open-source model');
+    expect(source.textContent).not.toContain('llama');
   });
 
   it('folds changes on a weekend and keeps the prior close through a full exchange holiday', () => {

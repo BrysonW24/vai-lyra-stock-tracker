@@ -215,12 +215,14 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
 
 /** Store a JSON value best-effort. AWAIT this (it never throws): on serverless, un-awaited
  *  work can be frozen mid-flight when the response is sent, silently dropping the write.
- *  The Upstash REST SET is single-digit ms; the memory backend is synchronous in practice. */
-export async function cacheSet<T>(key: string, value: T, ttlSeconds: number): Promise<void> {
+ *  The Upstash REST SET is single-digit ms; the memory backend is synchronous in practice.
+ *  True when the value was stored, for a caller whose next write depends on this one. */
+export async function cacheSet<T>(key: string, value: T, ttlSeconds: number): Promise<boolean> {
   try {
     await getBackend().set(key, JSON.stringify(value), ttlSeconds);
+    return true;
   } catch {
-    // Best-effort write; the caller already has the value.
+    return false; // Best-effort write; the caller already has the value.
   }
 }
 

@@ -105,7 +105,8 @@ for (const width of [375, 1280]) {
       const details = page.getByRole('button', { name: 'BHP.AX details', exact: true });
       await details.focus();
       await page.keyboard.press('Enter');
-      await expect(details).toHaveAttribute('aria-expanded', 'true');
+      // On a phone the holding opens as its own page, with the keyboard on its name.
+      await expect(page.getByRole('heading', { level: 1, name: /BHP/ })).toBeFocused();
     }
     const opener = page.getByRole('button', { name: width < 768 ? 'Edit plan for BHP.AX' : /Open your plan for BHP\.AX/ });
     await opener.focus();
@@ -114,6 +115,14 @@ for (const width of [375, 1280]) {
     await expect(reason).toBeFocused();
     await reason.fill('iron ore and copper');
     await page.getByRole('button', { name: 'Save plan' }).click();
+    if (width < 768) {
+      // The plan is a sheet there, and saving closes it.
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(opener).toBeFocused();
+      await page.getByRole('button', { name: 'Back to Portfolio' }).click();
+      await expect(page.getByRole('button', { name: 'BHP.AX details', exact: true })).toBeFocused();
+      return;
+    }
     const plans = page.locator('[data-card="plans"]');
     await expect(plans.getByRole('button', { name: 'Edit plan for BHP.AX' })).toBeFocused();
     await plans.getByRole('button', { name: 'Done', exact: true }).click();

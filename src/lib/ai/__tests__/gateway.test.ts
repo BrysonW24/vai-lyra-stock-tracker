@@ -50,7 +50,9 @@ describe('ai gateway · the free pool providers', () => {
     expect(reasoningExtras('groq', 'openai/gpt-oss-120b')).toEqual({ reasoning_effort: 'low', include_reasoning: false });
     expect(reasoningExtras('groq', 'qwen/qwen3.8-27b')).toEqual({ reasoning_effort: 'low', reasoning_format: 'hidden' });
     expect(reasoningExtras('cloudflare', '@cf/openai/gpt-oss-120b')).toEqual({ reasoning_effort: 'low' });
-    expect(reasoningExtras('cloudflare', '@cf/google/gemma-4-26b-a4b-it')).toBeUndefined();
+    // Left to think, these two spend the whole budget on it and answer nothing.
+    expect(reasoningExtras('cloudflare', '@cf/google/gemma-4-26b-a4b-it')).toEqual({ chat_template_kwargs: { enable_thinking: false } });
+    expect(reasoningExtras('cloudflare', '@cf/zai-org/glm-4.7-flash')).toEqual({ chat_template_kwargs: { enable_thinking: false } });
     expect(reasoningExtras('openrouter', 'meta-llama/llama-3.1-70b-instruct')).toBeUndefined();
   });
 
