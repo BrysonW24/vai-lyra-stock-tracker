@@ -5,6 +5,7 @@ import { containFocus, registerDialog } from '@/lib/focus-trap';
 import { MessageSquarePlus, X, Loader2, Check, Lightbulb, ArrowRight, Globe } from 'lucide-react';
 import { Action, GroupLabel, ICON, Notice, Tag } from '@/components/ScreenKit';
 import { MessagePreview } from '@/components/ScreenKitCards';
+import { Sentences } from '@/components/Sentences';
 import { issueText, type FeedbackType, type FiledIssue } from '@/lib/feedback/issue';
 
 type Status = 'idle' | 'sending' | 'sent' | 'notfiled' | 'error';
@@ -241,9 +242,11 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
                   ))}
                 </p>
                 <p className="text-xs text-ink-3">
-                  <span className="block">Nothing else is posted.</span>
-                  <span className="block">It goes up from the account that runs Lyra, not under your name.</span>
-                  {channel?.privateContact && email.trim() ? <span className="block">Your email stays private, for a reply.</span> : null}
+                  <Sentences
+                    plain
+                    headline="Nothing else is posted."
+                    lines={['It goes up from the account that runs Lyra, not under your name.', channel?.privateContact && email.trim() ? 'Your email stays private, for a reply.' : null]}
+                  />
                 </p>
                 {trouble && (
                   <Notice
@@ -331,8 +334,7 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
                 {/* Public posting is said before a word is written, not only on the next step. */}
                 {publicRepo && (
                   <p className="text-xs text-ink-3">
-                    <span className="block">This becomes a public issue on GitHub.</span>
-                    <span className="block">You see exactly what is posted first.</span>
+                    <Sentences plain headline="This becomes a public issue on GitHub." lines={['You see exactly what is posted first.']} />
                   </p>
                 )}
                 {/* With issues on and no private channel, an address typed here would reach nobody. */}
