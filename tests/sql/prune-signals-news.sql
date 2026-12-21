@@ -86,6 +86,45 @@ end $$;
   do $$ begin raise exception 'expected the unmeasured-setup block to be set'; end $$;
 \endif
 
+-- The apply path, because an emptied column cannot be got back: every fixture row gets both texts, the script
+-- runs with only apply_thin on, and nothing but those two columns of the selected rows may change.
+update public.stock_signals set explanation = '{"why": "fx"}', raw_payload = '{"rsi": 41}' where symbol like 'ZZP%';
+create temp table thin_before as
+  select id, symbol, signal_status, signal_score, candle_time from public.stock_signals where symbol like 'ZZP%';
+create temp table thin_picked as
+  select t.id from thin_stock_signals t join thin_before b on b.id = t.id;
+create temp table thin_kept as
+  select id from thin_before where id not in (select id from thin_picked);
+-- The script makes its views afresh; the three tables above must outlive that, so only the views go.
+drop view thin_stock_signals, unmeasurable_setups, unmeasured_setups, prune_stock_candles, prune_stock_alerts,
+  prune_stock_signals, prune_news_items, prune_stock_indicators, prune_market_context_snapshots,
+  prune_market_events, prune_stock_signal_scores, prune_ticker_news_map;
+\set apply_thin 1
+\ir ../../scripts/prune-old-rows.sql
+
+do $$
+begin
+  if (select count(*) from thin_picked) <> 4 then
+    raise exception 'expected 4 rows to thin, picked %', (select count(*) from thin_picked);
+  end if;
+  if exists (select 1 from public.stock_signals s join thin_picked p on p.id = s.id
+              where s.explanation is not null or s.raw_payload is not null) then
+    raise exception 'a selected row kept its text';
+  end if;
+  if exists (select 1 from public.stock_signals s join thin_kept k on k.id = s.id
+              where s.explanation is null or s.raw_payload is null) then
+    raise exception 'an unselected row lost its text';
+  end if;
+  if (select count(*) from public.stock_signals s join thin_before b on b.id = s.id
+       where s.signal_status = b.signal_status and s.signal_score = b.signal_score and s.candle_time = b.candle_time)
+     <> (select count(*) from thin_before) then
+    raise exception 'a row was deleted, or its score, status or candle time changed';
+  end if;
+  if exists (select 1 from thin_stock_signals) then
+    raise exception 'a second run would still select rows';
+  end if;
+end $$;
+
 delete from public.news_items where source = 'ZZP';
 delete from public.signal_outcomes where symbol like 'ZZP%';
 delete from public.stock_candles where symbol like 'ZZP%';
