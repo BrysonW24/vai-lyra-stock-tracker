@@ -2,7 +2,7 @@
 
 import { dayInWords } from '@/lib/local-day';
 import { deviceTimezone, nextUtcMidnightClock, zonePlace } from '@/lib/timezone';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
@@ -37,6 +37,7 @@ import { soloHoldingsForModel, soloWatchForModel } from '@/lib/ai/solo-book';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
+import { RichText } from '@/components/chat/RichText';
 
 interface ProposedAction {
   type: 'add_watchlist' | 'add_portfolio' | 'log_trade';
@@ -186,54 +187,6 @@ interface ChatWidgetProps {
 }
 
 type Status = 'idle' | 'sending' | 'error';
-
-/**
- * Strip any stray markdown a model might emit despite the plain-text instruction: bold/italic
- * asterisks, inline-code backticks, and leading heading hashes. Belt-and-suspenders so the
- * bubble never shows raw "**".
- */
-function stripMarkdown(s: string): string {
-  return s
-    .replace(/\*\*/g, '')
-    .replace(/`/g, '')
-    .replace(/^\s*#{1,6}\s*/, '')
-    .trim();
-}
-
-/**
- * Render Lyra's reply cleanly: paragraphs split on blank lines, "-"/"*" lines become real
- * bullets, and any stray markdown is stripped. The canonical prompt asks for plain text, so
- * this is mostly a safety net. User messages render as plain text.
- */
-function RichText({ text }: { text: string }) {
-  const blocks: ReactNode[] = [];
-  let bullets: string[] = [];
-  const flush = () => {
-    if (!bullets.length) return;
-    const items = bullets;
-    bullets = [];
-    blocks.push(
-      <ul key={`u${blocks.length}`} className="list-disc space-y-1 pl-4 marker:text-ink-dim">
-        {items.map((b, i) => (
-          <li key={i}>{b}</li>
-        ))}
-      </ul>,
-    );
-  };
-  for (const line of text.split('\n')) {
-    const t = line.trim();
-    const bullet = t.match(/^[*-]\s+(.*)$/);
-    if (bullet) {
-      bullets.push(stripMarkdown(bullet[1]));
-    } else {
-      flush();
-      const cleaned = stripMarkdown(t);
-      if (cleaned) blocks.push(<p key={`p${blocks.length}`}>{cleaned}</p>);
-    }
-  }
-  flush();
-  return <div className="space-y-2">{blocks}</div>;
-}
 
 /** Browse-and-tap question categories - every prompt is answerable from the user's dashboard. */
 /** With the book kept on the device the model cannot see it, so only questions the scan can answer are offered. */
