@@ -48,6 +48,8 @@ export function DetailDrawer({ open, onClose, title, subtitle, badge, back = fal
       setShown(false);
       return;
     }
+    // A drawer drawn already open shows nothing on its first pass, so there is no Back or Close to focus yet.
+    if (!mounted) return;
     const id = requestAnimationFrame(() => setShown(true));
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
@@ -69,7 +71,7 @@ export function DetailDrawer({ open, onClose, title, subtitle, badge, back = fal
       unregister?.();
       previousFocus?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open, onClose, mounted]);
 
   if (!open || !mounted) return null;
 
