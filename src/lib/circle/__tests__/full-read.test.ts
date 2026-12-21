@@ -136,7 +136,11 @@ describe('reading the Full read', () => {
     const failed = await readMarketPart(null, MS, live);
     expect(byId(failed.sections, 'themes')).toBeUndefined();
     expect(byId(failed.sections, 'new')).toBeDefined();
-    expect(byId((await readMarketPart(null, MS, live)).sections, 'themes')).toBeDefined();
+    // The page says the board is missing, since the news alone would look like a whole read.
+    expect(failed.boardRead).toBe(false);
+    const next = await readMarketPart(null, MS, live);
+    expect(next.boardRead).toBe(true);
+    expect(byId(next.sections, 'themes')).toBeDefined();
   });
 
   it('leaves the new-contract rows of the awards table to their own reader', async () => {

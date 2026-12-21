@@ -76,7 +76,10 @@ export interface Pulse {
   rows: PulseRow[];
   /** The day the undated figures belong to, or null when everything shown is trading now. */
   session: string | null;
+  /** The heading and the table: always shown. */
   html: string;
+  /** Every other exchange, folded. It has room only once each section has its first line; empty when there are none. */
+  rest: string;
 }
 
 export function pulse(moves: readonly InstrumentMove[], slot: Edition, date: string, ms: number): Pulse | null {
@@ -107,7 +110,11 @@ export function pulse(moves: readonly InstrumentMove[], slot: Edition, date: str
   const folded = ORDER.flatMap((continent) => {
     const names = rest.filter((row) => row.continent === continent);
     if (!names.length) return [];
-    return [`${CONTINENTS[continent].label}: ${names.map(({ move }) => `${esc(shortName(move))} ${percent(move.change1d)}${mark(move, (day) => `(${sessionLabel(day)})`)}`).join(', ')}`];
+    const marks = names.map(({ move }) => mark(move, (day) => `(${sessionLabel(day)})`));
+    // Said once for the continent when its exchanges share it: "Europe (now): DAX -0.5%, CAC 40 +0.5%".
+    const shared = marks[0] && marks.every((m) => m === marks[0]) ? marks[0].trim().replace(/^\((.*)\)$/, '$1') : '';
+    const list = names.map(({ move }, i) => `${esc(shortName(move))} ${percent(move.change1d)}${shared ? '' : esc(marks[i]!)}`);
+    return [`${CONTINENTS[continent].label}${shared ? ` (${esc(shared)})` : ''}: ${list.join(', ')}`];
   });
 
   const title = { morning: 'World pulse', noon: 'Trading now', evening: 'Markets today' }[slot];
@@ -115,11 +122,8 @@ export function pulse(moves: readonly InstrumentMove[], slot: Edition, date: str
   return {
     rows,
     session,
-    html: [
-      `<b>${title}</b>${esc(when)}`,
-      `<pre>${esc(table.join('\n'))}</pre>`,
-      ...(folded.length ? [`<blockquote expandable><b>All exchanges</b>\n${folded.join('\n')}</blockquote>`] : []),
-    ].join('\n'),
+    html: `<b>${title}</b>${esc(when)}\n<pre>${esc(table.join('\n'))}</pre>`,
+    rest: folded.length ? `<blockquote expandable><b>All exchanges</b>\n${folded.join('\n')}</blockquote>` : '',
   };
 }
 

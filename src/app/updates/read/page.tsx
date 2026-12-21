@@ -39,7 +39,7 @@ export default async function FullReadPage() {
 async function Sections({ solo, now }: { solo: boolean; now: number }) {
   const shared = createSupabaseServiceClient();
   const [market, yours] = await Promise.all([readMarketPart(shared, now), yourPart(solo, shared, now)]);
-  return <FullReadView market={market.sections} yours={yours} readAt={market.readAt} />;
+  return <FullReadView market={market.sections} boardRead={market.boardRead} yours={yours} readAt={market.readAt} />;
 }
 
 async function yourPart(solo: boolean, shared: ReturnType<typeof createSupabaseServiceClient>, now: number): Promise<Yours> {

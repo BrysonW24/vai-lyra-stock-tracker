@@ -2,8 +2,10 @@
  * The three Sydney reads: morning (8:00), midday (12:00, Monday to Friday) and evening (18:00). One
  * short message each, composed by code from what Lyra stores. No model writes any of it.
  *
- * The world pulse is the health check and comes first; what is new comes next. New means not sent
- * before, so a later read never repeats an earlier one, and a section with nothing to say is left out.
+ * The world pulse is the health check and comes first; what is new comes next. New means it reached
+ * Lyra after the read before and was not sent before, so a later read never repeats an earlier one, and
+ * a section with nothing to say is left out. When room is short, every section's first line comes
+ * before the folded list of the other exchanges, which the Full read page shows in full.
  * A company's move comes with what Lyra holds about it from the last 24 hours, else "no news found". A
  * matched headline is often about something else the company did, so it is introduced as "In the news"
  * and never as the reason for the move. Everything that does not fit is on the Full read page. It describes and never advises.
@@ -27,6 +29,8 @@ const OWN = 'Your names';
 const FOOTER = '<i>Times in Sydney · Research, not advice</i>';
 /** Room for a headline that explains itself without taking over the message. */
 const HEADLINE_CHARS = 110;
+/** How old a story may be and still be new when it reached Lyra late. */
+const LATE_STORY = 12 * hour;
 
 /** The characters Telegram counts: the text left once the tags are read, in UTF-16 units. */
 export function visibleLength(html: string): number {
@@ -59,6 +63,8 @@ interface Story {
   html: string;
   symbols: string[];
   at: string;
+  /** When it reached Lyra: a story the news worker stored after it was published arrived then. */
+  arrived: string;
   rank: number;
   source: string;
   keys: string[];
@@ -101,6 +107,8 @@ function newLines(c: Context, told: Line[]): Line[] {
   const toldKeys = new Set(told.flatMap((l) => l.keys));
   const toldNames = new Set(told.flatMap((l) => l.symbol ?? []));
   const fresh = (at: string | undefined) => !!at && Date.parse(at) > c.since && Date.parse(at) <= c.ms;
+  // The news worker runs 80 minutes before each read. A story published in that gap is stored by the run after, so it can be new to the reader though it is older than the last read.
+  const reached = (s: Story) => fresh(s.at) || (fresh(s.arrived) && inPast(s.at, c.ms, LATE_STORY));
   const yours = new Set([...c.holdings, ...c.watched.map((w) => w.symbol)]);
   const items: Array<Line & { kind: string; rank: number }> = [];
   const add = (kind: string, rank: number, html: string, ...keys: string[]) => {
@@ -108,7 +116,7 @@ function newLines(c: Context, told: Line[]): Line[] {
   };
 
   for (const s of c.stories) {
-    if (fresh(s.at)) add('story', 40 + s.rank + (s.symbols.some((symbol) => yours.has(symbol)) ? 20 : 0), s.html, ...s.keys);
+    if (reached(s)) add('story', 40 + s.rank + (s.symbols.some((symbol) => yours.has(symbol)) ? 20 : 0), s.html, ...s.keys);
   }
   for (const r of c.input.ipos ?? []) {
     if (!r.company_name || !r.ipo_date || r.ipo_date >= c.date || r.ipo_date < addDays(c.date, c.slot === 'morning' ? -7 : 0) || !/priced|recent/i.test(r.status ?? '')) continue;
@@ -211,7 +219,7 @@ function themeLines(c: Context): Line[] {
   const top = list.filter((t) => !rose || t.avg5d > 0).slice(0, 3);
   const down = list.filter((t) => t.avg5d < 0 && !top.includes(t)).at(-1);
   // The pulse is dated by the day most markets last traded; US shares can be a day behind it.
-  const us = c.input.themesTo ?? usSession(c.world);
+  const us = /^\d{4}-\d{2}-\d{2}$/.test(c.input.themesTo ?? '') ? c.input.themesTo! : usSession(c.world);
   const to = us && us !== c.pulse?.session ? ` (US shares to ${weekday(us)})` : '';
   return [
     ...(top.length ? [line(`${rose ? 'Up most' : 'Fell least'} over five sessions${to}: ${top.map(chip).join(', ')}`)] : []),
@@ -290,11 +298,16 @@ const render = (section: Section, count: number) => [`<b>${section.head}</b>`, .
  * The sections cut to fit: one line each in reading order, two for what is new and for the reader's own
  * names, then another round while there is room. A section whose first line does not fit is left out whole.
  * A story is written out once: a second line about it points to the first, or is dropped.
+ *
+ * The folded list of the other exchanges comes after every section's first turn and before anyone's
+ * second: on a busy day what is new is not crowded out by it. It is shown whole or not at all.
  */
-function fit(top: string[], sections: Section[], limit: number): { html: string; keys: string[] } {
+function fit(head: string, board: Pulse | null, sections: Section[], limit: number): { html: string; keys: string[] } {
   const lines = sections.map((s) => ({ ...s, lines: [...s.lines] }));
   const taken = lines.map(() => 0);
-  const compose = (counts: number[]) => [...top, ...lines.flatMap((s, i) => (counts[i] ? [render(s, counts[i]!)] : [])), FOOTER].filter(Boolean).join('\n\n');
+  let rest = false;
+  const compose = (counts: number[], withRest = rest) =>
+    [head, board ? `${board.html}${withRest && board.rest ? `\n${board.rest}` : ''}` : '', ...lines.flatMap((s, i) => (counts[i] ? [render(s, counts[i]!)] : [])), FOOTER].filter(Boolean).join('\n\n');
   const rounds = Math.max(0, ...lines.map((s) => s.lines.length));
   for (let round = 0; round < rounds + 1; round += 1) {
     lines.forEach((section, i) => {
@@ -313,6 +326,7 @@ function fit(top: string[], sections: Section[], limit: number): { html: string;
         else section.lines.splice(taken[i]!, 1);
       }
     });
+    if (round === 0) rest = visibleLength(compose(taken, true)) <= limit;
   }
   return { html: compose(taken), keys: lines.flatMap((s, i) => s.lines.slice(0, taken[i]).flatMap((l) => l.keys)) };
 }
@@ -363,7 +377,7 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
     watched,
     stories: articles({ ...input, previous: new Set() }, ms)
       .filter((a) => a.symbols.every(allowed))
-      .map((a) => ({ html: `${link(a.url, shorten(a.text))} (${esc(a.source)})`, symbols: a.symbols, at: a.at, rank: a.rank, source: a.source, keys: [a.title, a.key] })),
+      .map((a) => ({ html: `${link(a.url, shorten(a.text))} (${esc(a.source)})`, symbols: a.symbols, at: a.at, arrived: a.arrived, rank: a.rank, source: a.source, keys: [a.title, a.key] })),
     ticker: (symbol, name) => link(`${app}/tickers/${symbol}`, (companies.get(symbol)?.company_name ?? name ?? symbol).slice(0, 40)),
   };
 
@@ -391,6 +405,6 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
   if (!board && !world && !sections.some((s) => s.lines.length)) return null;
   const shut = world && !board && slot !== 'morning' ? (slot === 'noon' ? 'No exchange Lyra follows is trading now.' : 'No exchange Lyra follows traded today.') : '';
   const words = [board ? pulseSentence(board, slot) : shut, fresh.length ? '' : slot === 'morning' ? 'Nothing new since yesterday.' : `Nothing new since ${after}.`].filter(Boolean).join(' ');
-  const { html, keys } = fit([[`<b>${TITLE[slot]}</b> · ${esc(sessionLabel(date))}`, words].filter(Boolean).join('\n'), board?.html ?? ''].filter(Boolean), sections, READ_CHARS[slot]);
+  const { html, keys } = fit([`<b>${TITLE[slot]}</b> · ${esc(sessionLabel(date))}`, words].filter(Boolean).join('\n'), board, sections, READ_CHARS[slot]);
   return { label: TITLE[slot], html, keys: [...new Set(keys)] };
 }

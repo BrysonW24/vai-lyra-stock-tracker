@@ -163,6 +163,42 @@ describe('later reads', () => {
     }
   });
 
+  it('counts a story as new when Lyra stored it after the read before, though it was published earlier', () => {
+    const base = { ...mondayNoon().headlines[1]!, headline: 'A chip maker wins a supply deal while Sydney slept', url: 'https://news.example.test/asleep' };
+    const at = (hours: number) => new Date(MON + hours * HOUR).toISOString();
+    const noon = (published: number, stored?: number) =>
+      text(MON + 4 * HOUR, { ...mondayNoon(), headlines: [{ ...base, at: at(published), storedAt: stored === undefined ? undefined : at(stored) }] });
+    // Published at 5am and stored at 10:40am: the 8am read could not have shown it.
+    expect(noon(-3, 2.67)).toContain('New since this morning\n• A chip maker wins a supply deal while Sydney slept');
+    // Stored before 8am, or read from a live feed with no stored time: it was the morning's to show.
+    expect(noon(-3, -1)).toContain('Nothing new since this morning.');
+    expect(noon(-3)).toContain('Nothing new since this morning.');
+    // Stored late, but more than half a day old: no longer news.
+    expect(noon(-9, 2.67)).toContain('Nothing new since this morning.');
+  });
+
+  it('gives what is new its first lines before the folded list of the other exchanges', () => {
+    const input = mondayEvening();
+    const evening = MON + 10 * HOUR;
+    const headlines = [1, 2, 3].map((n) => ({ ...input.headlines[1]!, headline: `Story ${n}: a maker of chips for data centres opens a plant in Japan`, url: `https://news.example.test/late-${n}`, at: new Date(evening - n * HOUR).toISOString() }));
+    const roomy = read(evening, { ...input, headlines })!;
+    expect(roomy.html).toContain('<b>All exchanges</b>');
+    // Twelve more exchanges closed today: the list no longer fits beside the news and tonight's opening.
+    const more = Array.from({ length: 12 }, (_, i) => move(`^X${i}`, `Exchange number ${i}`, 'asia', 0.1 * i, 1, '2026-12-21'));
+    const busy = read(evening, { ...input, headlines, world: { ...input.world, moves: [...input.world.moves, ...more] } })!;
+    expect(visibleLength(busy.html)).toBeLessThanOrEqual(READ_CHARS.evening);
+    expect(heads(busy.html)).toEqual(['Lyra evening read', 'Markets today', 'New since midday', 'Tonight']);
+    expect(busy.html).not.toContain('All exchanges');
+  });
+
+  it('says once that a continent is trading, in place of a mark on each of its exchanges', () => {
+    const open = Object.fromEntries(['^STOXX', '^FTSE', '^GDAXI', '^FCHI'].map((symbol) => [symbol, { trading: true, session: '2026-12-21' }]));
+    const input = mondayEvening();
+    const { html } = read(MON + 10 * HOUR, { ...input, world: board('2026-12-18', { ...open, '^AXJO': { session: '2026-12-21', change1d: 0.7 }, '^N225': { session: '2026-12-21', change1d: 1.1 } }) })!;
+    expect(table(html).filter((row) => row.includes('now'))).toEqual([' STOXX 600 now   +0.4%', ' FTSE 100 now    +0.2%']);
+    expect(visibleText(html)).toContain('Europe (now): DAX +0.7%, CAC 40 +0.1%');
+  });
+
   it('evening says what closed, what is open, and when Wall Street opens', () => {
     const { html } = read(MON + 10 * HOUR, mondayEvening())!;
     expect(heads(html)).toEqual(['Lyra evening read', 'Markets today', 'Tonight']);
@@ -226,7 +262,7 @@ describe('a quiet day', () => {
     const world = { ...board('2026-12-18'), moves: [...board('2026-12-18').moves.filter((m) => m.region !== 'asia'), move('^N225', 'Nikkei 225', 'asia', 1, 1, '2026-12-11')] };
     const { html } = read(MON, quiet(world))!;
     expect(table(html).join('\n')).not.toContain('Nikkei');
-    expect(visibleText(html)).toContain('Nikkei 225 +1.0% (Fri, 11 Dec)');
+    expect(visibleText(html)).toContain('Asia (Fri, 11 Dec): Nikkei 225 +1.0%');
   });
 });
 

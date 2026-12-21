@@ -45,7 +45,7 @@ function OnThisDevice() {
 
 export type Yours = { kind: 'account'; sections: FullSection[] } | { kind: 'device' } | { kind: 'signed-out' };
 
-export function FullReadView({ market, yours, readAt }: { market: FullSection[]; yours: Yours; readAt: string }) {
+export function FullReadView({ market, boardRead, yours, readAt }: { market: FullSection[]; /** False when the world board could not be read. */ boardRead: boolean; yours: Yours; readAt: string }) {
   const own =
     yours.kind === 'account' ? (
       yours.sections.map((section) => <Section key={section.id} section={section} />)
@@ -62,7 +62,7 @@ export function FullReadView({ market, yours, readAt }: { market: FullSection[];
   const at = new Date(readAt).toLocaleTimeString('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
   return (
     <>
-      {market.length ? null : <Notice kind="caution" headline="The market part could not be read just now." lines={['Open this page again in a minute.']} />}
+      {boardRead ? null : <Notice kind="caution" headline="World markets could not be read just now." lines={['Themes, small caps and the country comparison are missing.', 'Open this page again in a minute.']} />}
       <div className="xl:columns-2 xl:gap-[12px]">
         {cards.map((card) => (
           <div key={card.key} className="mb-[12px] break-inside-avoid">

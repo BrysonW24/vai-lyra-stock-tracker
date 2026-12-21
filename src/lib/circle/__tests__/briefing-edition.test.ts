@@ -274,7 +274,7 @@ describe('private delivery', () => {
     const { tables, io } = setup();
     const story = { headline: 'Brightwater Cloud wins a government contract', source: 'Wire', url: 'https://example.test/bwcl', published_at: new Date(morning - 3600_000).toISOString() };
     tables.news_tag_snapshot = [{ articles: [{ ...story, tickers: ['BWCL'] }] }];
-    tables.news_items = [{ title: story.headline, source: story.source, url: story.url, published_at: story.published_at }];
+    tables.news_items = [{ title: story.headline, source: story.source, url: story.url, published_at: story.published_at, created_at: story.published_at }];
     io.now = () => morning;
     expect(await sendEdition(io)).toBe('sent');
     expect(String(io.send.mock.calls[0]![1]).match(/example\.test\/bwcl/g)).toHaveLength(1);
@@ -288,6 +288,41 @@ describe('private delivery', () => {
     expect(tables.notification_deliveries).toMatchObject([{ status: 'failed', error_message: 'telegram sendMessage 429: Too Many Requests', delivered_at: null }]);
     expect(await sendEdition(io)).toBe('already_claimed');
     expect(io.send).toHaveBeenCalledOnce();
+  });
+
+  it('shows again what a read that failed to send held, and never what a delivered one held', async () => {
+    const { tables, io } = setup();
+    tables.ipos = [{ symbol: 'QRYL', company_name: 'Quarry Labs', ipo_date: '2026-12-15', exchange: 'NYSE', status: 'priced', offer_price: '18' }];
+    const day = 24 * 3600_000;
+    io.now = () => morning;
+    io.send.mockResolvedValueOnce({ status: 'failed', errorMessage: 'telegram sendMessage timed out after 8000ms' });
+    await expect(sendEdition(io)).rejects.toThrow('check_delivery');
+    expect(String(io.send.mock.calls[0]![1])).toContain('Quarry Labs');
+    // The reader never got it, so the next morning still has the listing to show.
+    io.now = () => morning + day;
+    expect(await sendEdition(io)).toBe('sent');
+    expect(String(io.send.mock.calls[1]![1])).toContain('Quarry Labs');
+    // That one arrived, so the morning after does not repeat it.
+    io.now = () => morning + 2 * day;
+    expect(await sendEdition(io)).toBe('sent');
+    expect(String(io.send.mock.calls[2]![1])).not.toContain('Quarry Labs');
+  });
+
+  it('counts every earlier read as shown when the deliveries cannot be read', async () => {
+    const { tables, io } = setup();
+    tables.ipos = [{ symbol: 'QRYL', company_name: 'Quarry Labs', ipo_date: '2026-12-15', exchange: 'NYSE', status: 'priced', offer_price: '18' }];
+    io.now = () => morning;
+    expect(await sendEdition(io)).toBe('sent');
+    const from = io.client.from;
+    io.client.from = (table: string) => {
+      const query = from(table);
+      // Reading which reads were delivered fails; writing the next delivery still works.
+      if (table === 'notification_deliveries') query.in = () => { throw new Error('unreadable'); };
+      return query;
+    };
+    io.now = () => morning + 24 * 3600_000;
+    expect(await sendEdition(io)).toBe('sent');
+    expect(String(io.send.mock.calls[1]![1])).not.toContain('Quarry Labs');
   });
 
   it.each([

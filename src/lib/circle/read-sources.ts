@@ -120,10 +120,10 @@ export async function marketInputs(io: LiveSources, ms: number): Promise<Omit<In
     io.pulse ? io.pulse(ms).catch(() => ({})) : {},
     io.world(ms).catch(() => null),
     io.headlines(ms).catch(() => []),
-    optional<{ title: string; source: string; url: string; published_at: string }>(client, (db) =>
+    optional<{ title: string; source: string; url: string; published_at: string; created_at: string | null }>(client, (db) =>
       db
         .from('news_items')
-        .select('title,source,url,published_at')
+        .select('title,source,url,published_at,created_at')
         .gte('published_at', new Date(ms - 30 * 3_600_000).toISOString())
         .order('published_at', { ascending: false })
         .limit(100),
@@ -157,6 +157,10 @@ export async function marketInputs(io: LiveSources, ms: number): Promise<Omit<In
         .limit(40),
     ),
   ]);
+  // A story is stored once and never rewritten, so its row's first time is when it reached Lyra.
+  const firstStored = new Map<string, string>();
+  for (const r of stored) if (r.created_at) for (const key of [r.url, r.title]) if (key && !firstStored.has(key)) firstStored.set(key, r.created_at);
+  const storedAt = (url: string, headline: string) => firstStored.get(url) ?? firstStored.get(headline) ?? null;
   return {
     world,
     reports,
@@ -167,10 +171,10 @@ export async function marketInputs(io: LiveSources, ms: number): Promise<Omit<In
     // A story seen twice keeps its first copy, so the tagged ones come first.
     headlines: [
       ...(tagged[0]?.articles ?? []).flatMap((a) =>
-        a.headline && a.source && a.url && a.published_at ? [{ headline: a.headline, source: a.source, url: a.url, at: a.published_at, symbols: a.tickers ?? [] }] : [],
+        a.headline && a.source && a.url && a.published_at ? [{ headline: a.headline, source: a.source, url: a.url, at: a.published_at, symbols: a.tickers ?? [], storedAt: storedAt(a.url, a.headline) }] : [],
       ),
-      ...headlines,
-      ...stored.map((r) => ({ headline: r.title, source: r.source, url: r.url, at: r.published_at })),
+      ...headlines.map((h) => ({ ...h, storedAt: storedAt(h.url, h.headline) })),
+      ...stored.map((r) => ({ headline: r.title, source: r.source, url: r.url, at: r.published_at, storedAt: r.created_at })),
     ],
   };
 }

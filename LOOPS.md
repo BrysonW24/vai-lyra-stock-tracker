@@ -518,9 +518,16 @@ on Monday to Friday (midday) and at 6:00pm (evening) Sydney, within the first 15
     midday:  what is trading now -> new since this morning
     evening: closed and trading now -> new since midday -> tonight
         |   a section with nothing to say is left out; what does not fit is behind the Full read button
+        |   every section's first line comes before the folded list of the other exchanges
         v
   one notification_events row (the claim, keys shown) -> one Telegram message -> one delivery row
 ```
+
+What closes it: the next read reads the delivery rows back. Only a read marked `sent` counts as shown, so
+what a failed read held (a listing, a contract, a story) is still new to the reader. A story is new when it
+reached Lyra after the read before: `news_items.created_at` when the news worker stored it late, else when it
+was published. A headline that names a company which moved is introduced as "In the news", never as the
+reason for the move.
 
 The Full read button opens `/updates/read` (`src/lib/circle/full-read-data.ts` -> `full-read.ts`): the world
 board and everything the message has no room for (every headline, big moves, how Australia compares, SEC
@@ -1037,7 +1044,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `reference-stocks.yml` | 7 | weekly; does nothing until migration 089 is applied |
 | `indicators.yml` | 14 | weekdays 21:10 UTC; compiles, then (only when the variable ENABLE_INDICATOR_READ is 'true', held off until every domain meets the coverage standard) writes the day's checked read with open models only; prints a notice and writes nothing until migration 120 is applied |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
-| `vercel:/api/notifications/briefings` | 3g | The briefings-only account's Telegram reads: morning 8:00am (up to two messages), midday 12:00pm Monday to Friday, evening 6:00pm Sydney, with one retry before a slot is claimed. |
+| `vercel:/api/notifications/briefings` | 3g | The briefings-only account's Telegram reads: morning 8:00am, midday 12:00pm Monday to Friday, evening 6:00pm Sydney, one message each, with one retry before a slot is claimed. |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `deploy-smoke.yml` | 11 |  |

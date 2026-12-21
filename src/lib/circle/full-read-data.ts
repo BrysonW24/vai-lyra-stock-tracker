@@ -16,6 +16,8 @@ const KEEP_SECONDS = 600;
 export interface MarketRead {
   /** When the parts were read, ISO. */
   readAt: string;
+  /** False when the world board could not be read: the sections drawn from it are missing, and the page says so. */
+  boardRead: boolean;
   sections: FullSection[];
 }
 
@@ -40,7 +42,7 @@ let inFlight: Promise<MarketRead> | null = null;
 /** The part that is the same for every reader. Kept for ten minutes, and only when the board was read. */
 export async function readMarketPart(client: SupabaseLike | null, ms: number, io: LiveSources = live(client)): Promise<MarketRead> {
   const date = sydneyDay(ms);
-  const key = `full-read:v1:${date}`;
+  const key = `full-read:v2:${date}`;
   const kept = await cacheGet<MarketRead>(key);
   if (kept) return kept;
   inFlight ??= (async () => {
@@ -53,7 +55,7 @@ export async function readMarketPart(client: SupabaseLike | null, ms: number, io
         db.from('investor_filings').select('manager_id,period_end,filing_date,form,cik,accession,positions').order('filing_date', { ascending: false }).limit(32),
       ),
     ]);
-    const read = { readAt: new Date(ms).toISOString(), sections: marketSections({ ...market, ...company, awards, funds }, ms, date) };
+    const read = { readAt: new Date(ms).toISOString(), boardRead: market.world !== null, sections: marketSections({ ...market, ...company, awards, funds }, ms, date) };
     if (market.world) await cacheSet(key, read, KEEP_SECONDS);
     return read;
   })().finally(() => {

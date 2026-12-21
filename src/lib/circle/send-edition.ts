@@ -68,6 +68,29 @@ async function optedIn(client: SupabaseLike, ms: number) {
   return proven.length === 1 && chat && /^[1-9]\d+$/.test(chat) ? { pref, chat } : null;
 }
 
+/**
+ * The reads that reached the reader. One that failed to send showed nothing, so what it held (a listing,
+ * a contract, a story) is still new to them. When the deliveries cannot be read, every read counts as
+ * shown: repeating nothing matters more than recovering a failed read's lines.
+ */
+async function delivered<T extends { id: string }>(client: SupabaseLike, reads: T[]): Promise<T[]> {
+  if (!reads.length) return reads;
+  try {
+    const sent = await rows<{ event_id: string }>(
+      client
+        .from('notification_deliveries')
+        .select('event_id')
+        .in('event_id', reads.map((r) => r.id))
+        .eq('channel', 'telegram')
+        .eq('status', 'sent'),
+    );
+    const ids = new Set(sent.map((r) => r.event_id));
+    return reads.filter((r) => ids.has(r.id));
+  } catch {
+    return reads;
+  }
+}
+
 export async function sendEdition(io: IO) {
   const ms = io.now();
   const window = currentEdition(ms);
@@ -77,10 +100,10 @@ export async function sendEdition(io: IO) {
   if (!reader) return 'paused';
   const user = reader.pref.user_id;
   const key = `sydney-read/${window.date}/${window.slot}`;
-  const recent = await rows<{ dedupe_key: string; payload?: { editionKeys?: string[] } }>(
+  const recent = await rows<{ id: string; dedupe_key: string; payload?: { editionKeys?: string[] } }>(
     client
       .from('notification_events')
-      .select('dedupe_key,payload')
+      .select('id,dedupe_key,payload')
       .eq('user_id', user)
       .eq('type', 'market_read')
       .gte('created_at', new Date(ms - 7 * 86_400_000).toISOString())
@@ -88,7 +111,7 @@ export async function sendEdition(io: IO) {
       .limit(30),
   );
   if (recent.some((r) => r.dedupe_key === key)) return 'already_claimed';
-  const previous = new Set(recent.flatMap((r) => r.payload?.editionKeys ?? []));
+  const previous = new Set((await delivered(client, recent)).flatMap((r) => r.payload?.editionKeys ?? []));
   // Only the morning has room for company moves and contracts, and they are its slowest read.
   const [market, scan, company, own] = await Promise.all([
     marketInputs(window.slot === 'morning' ? io : { ...io, pulse: undefined }, ms),

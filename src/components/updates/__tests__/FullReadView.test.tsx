@@ -16,15 +16,16 @@ const titles = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.t
 
 describe('the Full read page', () => {
   it('puts the reader’s own names after the day’s news and before what the message leaves out', () => {
-    render(<FullReadView market={market} yours={{ kind: 'account', sections: mine }} readAt={readAt} />);
+    render(<FullReadView market={market} boardRead yours={{ kind: 'account', sections: mine }} readAt={readAt} />);
     expect(titles()).toEqual(['New today', 'Your names', 'How Australia compares']);
+    expect(screen.queryByRole('status')).toBeNull();
     expect(screen.getByRole('link', { name: /KSTL/ }).getAttribute('href')).toBe('/tickers/KSTL');
     expect(screen.getByRole('link', { name: /Change or stop the Telegram reads/ }).getAttribute('href')).toBe('/account/notifications');
     expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
   });
 
   it('opens a story on its own site, and the rest of the news in Lyra', () => {
-    render(<FullReadView market={market} yours={{ kind: 'signed-out' }} readAt={readAt} />);
+    render(<FullReadView market={market} boardRead yours={{ kind: 'signed-out' }} readAt={readAt} />);
     const news = within(screen.getByRole('region', { name: 'New today' }));
     const story = news.getByRole('link', { name: /Chip equipment makers win relief/ });
     expect([story.getAttribute('href'), story.getAttribute('target'), story.getAttribute('rel')]).toEqual(['https://news.example.test/chips', '_blank', 'noopener noreferrer']);
@@ -32,22 +33,23 @@ describe('the Full read page', () => {
   });
 
   it('asks someone signed out to sign in, and shows them no settings', () => {
-    render(<FullReadView market={market} yours={{ kind: 'signed-out' }} readAt={readAt} />);
+    render(<FullReadView market={market} boardRead yours={{ kind: 'signed-out' }} readAt={readAt} />);
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
     expect(screen.queryByRole('link', { name: /Telegram reads/ })).toBeNull();
   });
 
   it('sends a Solo reader to the pages that hold their names, with nothing about signing in', () => {
-    render(<FullReadView market={market} yours={{ kind: 'device' }} readAt={readAt} />);
+    render(<FullReadView market={market} boardRead yours={{ kind: 'device' }} readAt={readAt} />);
     const device = within(screen.getByRole('region', { name: 'Yours on this device' }));
     expect(device.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/portfolio', '/watchlist', '/radar']);
     expect(screen.queryByText(/sign in/i)).toBeNull();
   });
 
-  it('says when it was read in Sydney time, and says so when the market part is missing', () => {
-    const { container } = render(<FullReadView market={[]} yours={{ kind: 'account', sections: mine }} readAt={readAt} />);
+  it('says when it was read in Sydney time, and says so when the world board could not be read', () => {
+    // Without the board the news and the calendar are still there, so an empty page is not the sign of it.
+    const { container } = render(<FullReadView market={market.slice(0, 1)} boardRead={false} yours={{ kind: 'account', sections: mine }} readAt={readAt} />);
     expect(container.textContent).toContain('read 8:04am Sydney time');
-    expect(screen.getByRole('status').textContent?.replace(/\u00a0/g, ' ')).toContain('The market part could not be read just now.');
-    expect(titles()).toEqual(['Your names']);
+    expect(screen.getByRole('status').textContent?.replace(/\u00a0/g, ' ')).toContain('World markets could not be read just now.');
+    expect(titles()).toEqual(['New today', 'Your names']);
   });
 });

@@ -67,8 +67,8 @@ export type Ipo = {
   offer_price: number | string | null;
 };
 
-/** A headline, with the companies the news worker found named in it. */
-export type Story = Headline & { symbols?: string[] };
+/** A headline, with the companies the news worker found named in it, and when Lyra first stored it (a feed read live has no such time). */
+export type Story = Headline & { symbols?: string[]; storedAt?: string | null };
 
 export interface Inputs extends PulseInputs {
   /** The world board. Null when it could not be read: every section drawn from it is then left out. */
@@ -190,7 +190,10 @@ export function articles(input: Pick<Inputs, 'headlines' | 'previous'>, ms: numb
       seen.add(key);
       seen.add(title);
       const rank = (themes.some((t) => t.terms.test(text)) ? 4 : 0) + (deal.test(text) ? 3 : 0) - (ms - Date.parse(article.at)) / (8 * hour);
-      return [{ key, title, rank, source, text, url: url.href, at: article.at, symbols: (article.symbols ?? []).filter(valid) }];
+      // When it reached Lyra: when it was stored, if that was after it was published, and never later than now.
+      const stored = Date.parse(article.storedAt ?? '');
+      const arrived = new Date(Math.min(ms, Math.max(Date.parse(article.at), Number.isFinite(stored) ? stored : 0))).toISOString();
+      return [{ key, title, rank, source, text, url: url.href, at: article.at, arrived, symbols: (article.symbols ?? []).filter(valid) }];
     })
     .sort((a, b) => b.rank - a.rank);
 }
