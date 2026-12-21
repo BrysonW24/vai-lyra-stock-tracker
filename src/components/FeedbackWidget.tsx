@@ -52,8 +52,8 @@ function troubleFrom(answer: Answer, publicly: boolean): Trouble {
 /**
  * The feedback sheet (feedback.html, 5 and 6): the kind, the words, and what goes on GitHub.
  *
- * Where GitHub issues are switched on the issue is public, so the exact post builds under the words as they
- * are typed, and only "Post it on GitHub" sends it. The request says it was seen, and the server files
+ * Where GitHub issues are switched on the issue is public, so the exact post builds beside the words (under
+ * them on a phone) as they are typed, and only "Post it on GitHub" sends it. The request says it was seen, and the server files
  * nothing public without that. Afterwards the reader gets the issue's number and its link. Everywhere else
  * the sheet says nothing about GitHub and sends privately.
  */
@@ -159,6 +159,8 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
 
   const publicRepo = channel?.publicRepo ?? null;
   const preview = issueText(type, message);
+  /** The post is drawn beside the words on a laptop, and under them on a phone. */
+  const drawn = Boolean(publicRepo) && (!trouble || changed);
   const waiting = busy ? (publicRepo ? 'This can take ten seconds.' : 'Sending.') : words ? null : publicRepo ? 'Write something to post it.' : 'Write your feedback above to send it.';
   const waits = waiting ? why : undefined;
   const publicLine = (
@@ -180,7 +182,7 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
   );
 
   return (
-    <Sheet open={open} title={posted ? 'Posted on GitHub' : 'Send feedback'} onClose={close}>
+    <Sheet open={open} title={posted ? 'Posted on GitHub' : 'Send feedback'} onClose={close} wide={drawn && !posted && !thanked ? 'columns' : undefined}>
       {posted ? (
         <div ref={answerRef} tabIndex={-1} className="grid gap-[12px] outline-none">
           <div className="flex items-center gap-[12px]">
@@ -204,76 +206,81 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
       ) : (
         <div className="grid gap-[12px]">
           {trouble ? <Notice kind={trouble.why === 'refused' || trouble.why === 'failed' ? 'trouble' : 'caution'} headline={trouble.headline} lines={trouble.lines} /> : null}
-          <Segmented label="What it is" value={type} onChange={(next) => !busy && edit(() => setType(next))} options={KINDS} />
-          <TextArea
-            label={ASK[type].label}
-            placeholder={ASK[type].placeholder}
-            value={message}
-            onChange={(next) => edit(() => setMessage(next))}
-            // The browser cuts a longer paste without a word, so the box says it is full.
-            hint={message.length >= MOST_CHARACTERS ? `The box is full at ${MOST_CHARACTERS.toLocaleString('en-AU')} characters, and anything past that is left out.` : undefined}
-            input={{ maxLength: MOST_CHARACTERS, readOnly: busy }}
-          />
-          {/* With issues on and no private channel, an address typed here would reach nobody. */}
-          {publicRepo && channel?.privateContact && !wantsReply && !trouble ? (
-            <TextAction label="Add an email for a reply (not posted)" onClick={() => setWantsReply(true)} />
-          ) : !publicRepo || (channel?.privateContact && wantsReply) ? (
-            <TextField
-              type="email"
-              inputMode="email"
-              label="Email, only if you want a reply (optional)"
-              hint={publicRepo ? 'It is not posted.' : undefined}
-              placeholder="you@example.com"
-              value={email}
-              onChange={setEmail}
-              input={{ autoComplete: 'email' }}
-            />
-          ) : null}
-
-          {publicRepo && (!trouble || changed) ? (
-            <>
-              <GroupLabel>What goes on GitHub</GroupLabel>
-              <IssueCard {...(words ? preview : {})} />
-              {busy ? null : publicLine}
-            </>
-          ) : null}
-
-          {trouble?.why === 'unsure' && publicRepo ? (
-            <>
-              <Action wide external href={`https://github.com/${publicRepo}/issues`}>
-                See the list on GitHub <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
-              </Action>
-              <Action wide quiet waits={waits} onClick={() => void send()}>
-                Post it again
-              </Action>
-            </>
-          ) : (
-            <Action wide waits={waits} onClick={() => void send()}>
-              {busy ? (
-                publicRepo ? 'Posting' : 'Sending'
-              ) : trouble ? (
-                'Try again'
-              ) : publicRepo ? (
+          <div className={`grid gap-[12px] ${drawn ? 'md:grid-cols-2 md:items-start md:gap-[24px]' : ''}`}>
+            <div className="grid min-w-0 gap-[12px]">
+              <Segmented label="What it is" value={type} onChange={(next) => !busy && edit(() => setType(next))} options={KINDS} />
+              <TextArea
+                label={ASK[type].label}
+                placeholder={ASK[type].placeholder}
+                value={message}
+                onChange={(next) => edit(() => setMessage(next))}
+                // The browser cuts a longer paste without a word, so the box says it is full.
+                hint={message.length >= MOST_CHARACTERS ? `The box is full at ${MOST_CHARACTERS.toLocaleString('en-AU')} characters, and anything past that is left out.` : undefined}
+                input={{ maxLength: MOST_CHARACTERS, readOnly: busy }}
+              />
+              {/* With issues on and no private channel, an address typed here would reach nobody. */}
+              {publicRepo && channel?.privateContact && !wantsReply && !trouble ? (
+                <TextAction label="Add an email for a reply (not posted)" onClick={() => setWantsReply(true)} />
+              ) : !publicRepo || (channel?.privateContact && wantsReply) ? (
+                <TextField
+                  type="email"
+                  inputMode="email"
+                  label="Email, only if you want a reply (optional)"
+                  hint={publicRepo ? 'It is not posted.' : undefined}
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={setEmail}
+                  input={{ autoComplete: 'email' }}
+                />
+              ) : null}
+            </div>
+            <div className="grid min-w-0 gap-[12px]">
+              {drawn ? (
                 <>
-                  <GitHubMark size={18} /> Post it on GitHub
+                  <GroupLabel>What goes on GitHub</GroupLabel>
+                  <IssueCard {...(words ? preview : {})} />
+                  {busy ? null : publicLine}
+                </>
+              ) : null}
+
+              {trouble?.why === 'unsure' && publicRepo ? (
+                <>
+                  <Action wide external href={`https://github.com/${publicRepo}/issues`}>
+                    See the list on GitHub <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
+                  </Action>
+                  <Action wide quiet waits={waits} onClick={() => void send()}>
+                    Post it again
+                  </Action>
                 </>
               ) : (
-                'Send feedback'
+                <Action wide waits={waits} onClick={() => void send()}>
+                  {busy ? (
+                    publicRepo ? 'Posting' : 'Sending'
+                  ) : trouble ? (
+                    'Try again'
+                  ) : publicRepo ? (
+                    <>
+                      <GitHubMark size={18} /> Post it on GitHub
+                    </>
+                  ) : (
+                    'Send feedback'
+                  )}
+                </Action>
               )}
-            </Action>
-          )}
-          {waiting ? (
-            <p id={why} className="text-center text-xs text-ink-3">
-              {waiting}
-            </p>
-          ) : null}
-          {trouble?.why === 'refused' ? (
-            <Action wide quiet external href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Lyra feedback')}&body=${encodeURIComponent(message)}`}>
-              <Mail aria-hidden size={ICON.small} strokeWidth={ICON.stroke} /> Email it instead
-            </Action>
-          ) : null}
-          {trouble?.why === 'limit' && publicRepo ? yours : null}
-          {trouble?.why === 'refused' ? publicLine : null}
+              {waiting ? (
+                <p id={why} className="text-center text-xs text-ink-3">
+                  {waiting}
+                </p>
+              ) : null}
+              {trouble?.why === 'refused' ? (
+                <Action wide quiet external href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Lyra feedback')}&body=${encodeURIComponent(message)}`}>
+                  <Mail aria-hidden size={ICON.small} strokeWidth={ICON.stroke} /> Email it instead
+                </Action>
+              ) : null}
+              {trouble?.why === 'limit' && publicRepo ? yours : null}
+              {trouble?.why === 'refused' ? publicLine : null}
+            </div>
+          </div>
         </div>
       )}
     </Sheet>

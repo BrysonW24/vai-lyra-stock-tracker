@@ -86,7 +86,7 @@ export function YourFeedbackView({ issuesOn }: { /** Feedback becomes a GitHub i
           {last.state === 'missing' ? (
             <Notice headline="Removed from this list." />
           ) : (
-            <Notice headline="Removed from this list." lines={[`#${last.number} is still on GitHub.`]} link={{ label: `Open #${last.number}`, href: last.url }} />
+            <Notice headline="Removed from this list." lines={[`#${last.number} is still on GitHub.`]} link={{ label: `Open #${last.number}`, href: last.url, external: true }} />
           )}
         </div>
       ) : null}

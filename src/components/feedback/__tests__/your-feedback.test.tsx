@@ -163,7 +163,8 @@ describe('Remove from this list', () => {
     expect(screen.getByText('1 here, 0 open')).toBeTruthy();
     expect(rows()).toEqual(['The chart is blankClosed · #9 · 9 Jan']);
     expect(screen.getByText('#12 is still on GitHub.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open #12' }).getAttribute('href')).toBe(DARK.url);
+    const open = screen.getByRole('link', { name: 'Open #12' });
+    expect([open.getAttribute('href'), open.getAttribute('target')]).toEqual([DARK.url, '_blank']);
     expect(document.activeElement?.contains(screen.getByText('Removed from this list.'))).toBe(true);
   });
 

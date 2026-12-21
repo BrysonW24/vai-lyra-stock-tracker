@@ -28,6 +28,8 @@ function dayOf(at: string): string {
   return when.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', ...(thisYear ? {} : { year: 'numeric' }) });
 }
 
+const REMOVE = 'Remove from this list';
+
 /**
  * One post in the list: its first words open it on GitHub, and `onRemove` adds "Remove from this list" under
  * them, a tap area of its own. With neither (the confirm) the row only shows which post it is.
@@ -38,13 +40,14 @@ export function IssueRow({ issue, linked = true, onRemove }: { issue: RaisedRow;
   const state = issue.state === 'unread' ? null : <span className={`font-semibold ${issue.state === 'open' ? 'text-positive' : 'text-ink-2'}`}>{STATE[issue.state]}</span>;
   // The longer states take a line of their own, so a narrow phone cuts neither them nor the number.
   const long = issue.state === 'not_planned' || issue.state === 'missing';
-  const post = (
+  return (
     <HeadlineRow
       icon={icon}
       group={group}
       title={issue.title}
       external
       href={linked ? issue.url : undefined}
+      under={onRemove ? { label: REMOVE, ariaLabel: `${REMOVE}: ${issue.title}`, onClick: onRemove } : undefined}
       meta={
         long ? (
           <>
@@ -60,15 +63,5 @@ export function IssueRow({ issue, linked = true, onRemove }: { issue: RaisedRow;
         )
       }
     />
-  );
-  if (!onRemove) return post;
-  return (
-    <li className="border-b border-line last:border-b-0">
-      <ul role="none">{post}</ul>
-      {/* In line with the words above it: the 36px tile and its 12px gap. */}
-      <button type="button" aria-label={`Remove from this list: ${issue.title}`} onClick={onRemove} className="-mt-[8px] flex min-h-[44px] w-full items-center pl-[48px] text-sub text-ink-2 hover:underline">
-        Remove from this list
-      </button>
-    </li>
   );
 }

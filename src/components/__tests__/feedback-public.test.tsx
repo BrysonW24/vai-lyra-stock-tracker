@@ -78,6 +78,23 @@ describe('before it is posted', () => {
     expect(box().maxLength).toBe(4000);
   });
 
+  it('is a wide sheet only while there is a post to draw beside the words, and the box being typed in never changes', async () => {
+    reply = async () => ({ status: 502, body: { ok: false, issue: null } });
+    render(sheet(true));
+    const wide = () => screen.getByRole('dialog', { name: 'Send feedback' }).innerHTML.includes('md:grid-cols-2');
+    const same = box();
+    expect(wide()).toBe(false);
+    type('The chart is blank');
+    await screen.findByRole('button', { name: 'Post it on GitHub' });
+    expect(wide()).toBe(true);
+    press('Post it on GitHub');
+    await screen.findByText('GitHub did not take it.');
+    expect(wide()).toBe(false);
+    type('The chart is red');
+    expect(wide()).toBe(true);
+    expect(box()).toBe(same);
+  });
+
   it('shows the post first even when Send is pressed before Lyra knows where feedback goes', async () => {
     let answer: (value: object) => void = () => {};
     vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => {
