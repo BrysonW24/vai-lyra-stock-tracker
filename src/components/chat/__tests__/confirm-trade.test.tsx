@@ -62,6 +62,7 @@ describe('confirming a trade in the chat', () => {
       if (url === '/api/portfolio') portfolioPayload = JSON.parse(String(init?.body));
       if (url === '/api/ai/status') return reply({ hostedOpenAi: false, hostedOpenAiModel: '', sharedGoogle: false });
       if (url === '/api/ai/chat') return reply({ ok: true, text: 'I can log that.', action: offered });
+      if (url === '/api/ticker-lookup') return reply({ valid: true, symbol: 'NVDA', price: 120.5 });
       return reply({ ok: true, data: { id: 't1' } });
     });
   });

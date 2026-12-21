@@ -6,8 +6,9 @@ import { type AiProvider } from '@/lib/ai/gateway';
 import { cleanScreen, removeRealTimeClaims, scanBasisSentence } from '@/lib/ai/scan-basis';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
+import { economyPage, holdsEconomyFigures } from '@/lib/ai/prompts/economy-facts';
 import { finishChatReply } from '@/lib/ai/chat-reply';
-import { readCalendarForAi, readIposForAi } from '@/lib/ai/ipo-read';
+import { readCalendarForAi, readEconomyForAi, readIposForAi } from '@/lib/ai/ipo-read';
 import { cardOwnsBook, DEFAULT_ZONE, loadReaderCard, renderContextCard, withoutSplitDoubt } from '@/lib/ai/card-grounding';
 import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, readerSymbols, type ChatTurn } from '@/lib/ai/prompts/chat';
@@ -504,7 +505,8 @@ export async function POST(request: NextRequest) {
     const { moves: fundMoves, status: fundStatus } = await getFundMovesRead(CHAT_READ_MS);
     // Listings the AI may mention come only from the stored table (never the sample file); a failed read is said, not read as "none".
     // Dated events come only from the stored calendar; a failed read is said, and an empty one is never "nothing is coming".
-    const [ipoRead, calendarRead] = await Promise.all([readIposForAi(), readCalendarForAi()]);
+    // On an economy page, that page's ABS and RBA figures too; a slow or failed read is said there as "did not load".
+    const [ipoRead, calendarRead, economyRead] = await Promise.all([readIposForAi(), readCalendarForAi(), readEconomyForAi(screen)]);
     const completion = await askModel(
       CHAT_ANSWER,
       {
@@ -512,7 +514,7 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, deviceNames: deviceBookNames(soloContext) }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead, calendarRead, economyRead, deviceNames: deviceBookNames(soloContext) }),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,
@@ -583,6 +585,8 @@ export async function POST(request: NextRequest) {
       ...codeSteps(named.rows, watching, Boolean(agentActions) && !action),
       action: action ? { ...action, ...(await cardName(action.symbol, data)) } : action,
       answeredBy: completion.via,
+      // Whether this answer had the economy page's figures, for Ask's source line.
+      ...(economyPage(screen) ? { pageFigures: holdsEconomyFigures(screen, economyRead) } : {}),
     });
   } catch (error) {
     console.error(

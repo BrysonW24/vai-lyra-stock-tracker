@@ -71,7 +71,7 @@ function CalculatorStep({ name, focus, boxes, choice, answer }: {
   /** A choice that is not a figure, under the boxes. */
   choice?: ReactNode;
   /** Null while a box is wrong: nothing is worked out from it. */
-  answer: { figure: ReactNode; line?: string; rows?: ReactNode; chart?: ReactNode; next?: ReactNode } | null;
+  answer: { figure: ReactNode; line?: string; limit?: string; rows?: ReactNode; chart?: ReactNode; next?: ReactNode } | null;
 }) {
   return (
     <section ref={focus} tabIndex={-1} aria-label={name} className="grid scroll-mt-24 gap-3 lg:grid-cols-2 lg:items-start">
@@ -84,6 +84,8 @@ function CalculatorStep({ name, focus, boxes, choice, answer }: {
           <section aria-label="Answer" className="px-1">
             {answer.figure}
             {answer.line ? <p className="mt-[2px] text-sub text-ink-3">{answer.line}</p> : null}
+            {/* A limit the answer runs past, in the ink of the figure it is about. */}
+            {answer.limit ? <p className="mt-[2px] text-sub text-ink">{answer.limit}</p> : null}
           </section>
           {answer.rows ? <ul className="terminal-panel rounded-panel px-4">{answer.rows}</ul> : null}
           {answer.chart}
@@ -253,6 +255,8 @@ export function CalculatorsView() {
   const posExactShares = posResult ? posResult.positionSizeShares : 0;
   const posShares = posPartShares ? posExactShares : Math.floor(posExactShares);
   const cents = (value: number) => Math.round(value * 100) / 100;
+  // The risk sets the size, not the account: a stop close to the entry can size more shares than the account buys.
+  const posOver = posResult !== null && cents(posShares * posEntry) > posAccount;
   const cagrResult = ok('cagrStart', 'cagrEnd', 'cagrYears') ? calculateCAGR(cagrStart, cagrEnd, cagrYears) : null;
   const r72Result = cagrResult ? calculateRule72(cagrResult.annualGrowthRate * 100) : null;
 
@@ -351,6 +355,7 @@ export function CalculatorsView() {
                   ? `Less than one whole share fits this risk: the exact figure is ${count(posExactShares)}.`
                   : // What these shares lose at the stop, which is under the limit when they are rounded down.
                     `${money(cents(posShares * posEntry))}, risking ${money(cents(posShares * (posEntry - posStop)))}.`,
+              limit: posOver ? `More than the ${money(posAccount)} account can hold.` : undefined,
               rows: (
                 <>
                   <PlainRow tall name="Risk a trade" value={money(posResult.riskDollars)} />

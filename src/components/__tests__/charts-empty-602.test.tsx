@@ -16,10 +16,10 @@ afterEach(cleanup);
 describe('Charts with no holdings', () => {
   it('shows one empty state that says what will appear and how to add, and no empty panels', () => {
     render(<ChartsView data={{ ...demoDashboardData, portfolio: [], watchlist: [] }} />);
-    expect(screen.getByText('Your portfolio charts will appear here')).toBeTruthy();
+    expect(screen.getByText(/^Your portfolio charts will appear/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add your first holding' }).getAttribute('href')).toBe('/holdings');
     expect(screen.queryByText('Composition')).toBeNull();
-    expect(screen.queryByText('Sector exposure')).toBeNull();
+    expect(screen.queryByText('By sector')).toBeNull();
     expect(screen.getAllByTestId('charts-empty-book')).toHaveLength(1);
   });
 });

@@ -16,7 +16,7 @@ import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/lo
 import { addLocalTradeLog, undoLocalTradeLog, LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
 import { markLocalChangeUndone, noteLocalChange } from '@/lib/local-changes';
 import { tradeCurrency } from '@/lib/symbols';
-import { NOT_COVERED } from '@/lib/request-quote';
+import { listingProblem, NOT_COVERED } from '@/lib/request-quote';
 import { panelClass } from '@/lib/ui';
 import { Sentences } from '@/components/Sentences';
 import { AnswerCard, NextSteps, type NextStep } from '@/components/ScreenKitCards';
@@ -179,6 +179,10 @@ const ACTION_LABEL: Record<ProposedAction['type'], string> = {
 interface ChatWidgetProps {
   open: boolean;
   onClose: () => void;
+  /** A question to start from, put in the box for the reader to send or change: nothing is sent for them. */
+  question?: string;
+  /** This page's own figures are among what Ask answers from (the economy pages), so the source line names them. */
+  pageFigures?: boolean;
 }
 
 type Status = 'idle' | 'sending' | 'error';
@@ -295,7 +299,7 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
  * calm "connect a model" state rather than a dead box. Lyra phrases; it never invents a
  * number and never gives advice - that guardrail lives server-side.
  */
-export function ChatWidget({ open, onClose }: ChatWidgetProps) {
+export function ChatWidget({ open, onClose, question, pageFigures = false }: ChatWidgetProps) {
   const [ai, setAi] = useState<AiSettings | null>(null);
   const pathname = usePathname();
   const [runtime, setRuntime] = useState<AiRuntimeStatus | null>(null);
@@ -314,6 +318,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const [nextLink, setNextLink] = useState<{ href: string; label: string } | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
   const [input, setInput] = useState('');
+  /** Whether the last answer had this page's figures. The server says: its own read can miss what the page's got. */
+  const [answeredWithFigures, setAnsweredWithFigures] = useState<boolean | null>(null);
   const [status, setStatus] = useState<Status>('idle');
   const [errorReason, setErrorReason] = useState<AiFailureReason | null>(null);
   const [shareBook, setShareBook] = useState(false);
@@ -368,6 +374,14 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       cancelled = true;
     };
   }, [open]);
+
+  // A screen that opened the chat with a question ("Ask Lyra about inflation") starts an empty box with it. What the
+  // reader typed is never replaced, and a question left as it was goes when the chat closes.
+  useEffect(() => {
+    if (!open || !question) return;
+    setInput((draft) => (draft.trim() ? draft : question));
+    return () => setInput((draft) => (draft === question ? '' : draft));
+  }, [open, question]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -468,6 +482,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         figuresOnly?: boolean;
         answeredBy?: string;
         guide?: string;
+        pageFigures?: boolean;
         doStep?: CodeNext['doStep'];
         goStep?: CodeNext['goStep'];
       };
@@ -498,6 +513,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             freeStandIn: data.answeredBy === 'free_pool' && !usingFree && data.figuresOnly !== true,
           },
         ]);
+        // A figures-only reply is the engine's alone.
+        if (data.pageFigures !== undefined || data.figuresOnly) setAnsweredWithFigures(data.pageFigures === true);
         setSuggestions(Array.isArray(data.suggestions) ? data.suggestions.slice(0, 3) : []);
         setCodeNext({
           ...(data.doStep?.type === 'add_watchlist' ? { doStep: data.doStep } : {}),
@@ -567,7 +584,11 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         // point at accounts that do not exist. Save to the browser-local twins instead; the
         // local- undo ids route undoAction to the same stores.
         if (type === 'add_watchlist') {
-          outcome = addLocalWatchItem({ symbol })
+          // The device list checks only how a ticker is spelt, so a made-up name is stopped here, as the Watchlist's own form does.
+          const refused = await listingProblem(symbol);
+          outcome = refused
+            ? { actionStatus: 'failed', actionError: refused }
+            : addLocalWatchItem({ symbol })
             ? { actionStatus: 'done', undoId: `${LOCAL_TRADE_ID_PREFIX}${symbol}` }
             : { actionStatus: 'failed' };
           if (outcome.actionStatus === 'done') noteLocalChange({ kind: type, symbol });
@@ -653,7 +674,10 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   // The source line names the book whenever it goes with the question: a signed-in reader's account
   // book, or a no-account reader's own book (with their own key, or with Include my book on).
   const bookGoes = runtime?.authenticated === true || (soloMode && !bookWithheld);
-  const answersFrom = bookGoes ? "Answers come from today's scan and your book" : "Answers come from today's scan";
+  // An economy page's figures go with it too, once they loaded; with no model to answer, only the engine's do.
+  const figuresGo = !figuresAvailable && (answeredWithFigures ?? pageFigures);
+  const goes = ["today's scan", ...(bookGoes ? ['your book'] : []), ...(figuresGo ? ["this page's figures"] : [])];
+  const answersFrom = `Answers come from ${goes.length > 1 ? `${goes.slice(0, -1).join(', ')} and ${goes[goes.length - 1]}` : goes[0]}`;
   // The dock's one source line, as ask.html draws it: these words, then How it works after a space.
   const sourceWords = (
     <>
