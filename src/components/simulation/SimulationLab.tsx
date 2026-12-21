@@ -253,13 +253,16 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
     ticker.trim().length > 0 && entryPrice > 0 && tradeAmount > 0;
 
   // Why the price is empty, for a name Lyra knows is priced in another currency. A ticker it does not know
-  // (or one still being typed) gets no claim about its currency. No-break spaces keep "US dollars" and "in A$" whole at 320.
+  // (or one still being typed) gets no claim about its currency. No-break spaces keep "US dollars" whole at 320.
   const symbol = ticker.trim();
   const heldHere = activePortfolio.find((h) => h.symbol === symbol);
   const pricedIn = tradeCurrency(symbol, heldHere?.currency);
   const known = symbol === EXAMPLE_TICKER || heldHere !== undefined || signals.some((signal) => signal.symbol === symbol);
   const otherCurrency = !(entryPrice > 0) && known && pricedIn !== 'unknown' && pricedIn !== activeCurrency
-    ? `${symbol} is priced in ${(CURRENCY_NAMES[pricedIn] ?? pricedIn).replace(/ /g, '\u00a0')}. Enter its price in\u00a0${activeCurrency ? currencySign(activeCurrency) : 'your currency'}.`
+    ? {
+        line: `${symbol} is priced in ${(CURRENCY_NAMES[pricedIn] ?? pricedIn).replace(/ /g, '\u00a0')}.`,
+        second: `Enter its price in ${activeCurrency ? currencySign(activeCurrency) : 'your currency'}.`,
+      }
     : null;
 
   // Full analysis (recomputed on every input change)
@@ -397,10 +400,10 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
           {!scenarioReady ? (
             <div className="terminal-panel rounded-panel">
               <EmptyState
-                line={otherCurrency ?? (symbol.length > 0 && entryPrice > 0
+                line={otherCurrency?.line ?? (symbol.length > 0 && entryPrice > 0
                   ? 'Enter a trade amount above 0'
                   : `Enter a ticker and a positive ${activeCurrency ? `${activeCurrency} ` : ''}entry price`)}
-                second={otherCurrency ? undefined : 'Then the results show.'}
+                second={otherCurrency?.second ?? 'Then the results show.'}
                 action={!(entryPrice > 0)
                   ? <TextAction label="Change Entry price" onClick={() => openField('simulation-entry-price')} />
                   : !(tradeAmount > 0)

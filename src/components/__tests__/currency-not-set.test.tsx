@@ -51,7 +51,8 @@ describe('currency not set', () => {
   it('uses a saved currency as it is', () => {
     const { container } = render(<SimulationLab portfolio={[]} signals={[]} baseCurrency="aud" />);
     // The boxes carry no unit, as drawn: the currency is in the words and on every amount.
-    expect(screen.getByText('AMD is priced in US dollars. Enter its price in A$.')).toBeTruthy();
+    expect(screen.getByText('AMD is priced in US dollars.')).toBeTruthy();
+    expect(screen.getByText('Enter its price in A$.')).toBeTruthy();
     expect(container.textContent).toContain('A$5,000');
     expect(container.textContent).not.toContain('US$');
     expect(screen.queryByText("Your currency isn't set.")).toBeNull();

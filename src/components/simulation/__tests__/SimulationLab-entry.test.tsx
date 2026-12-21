@@ -79,11 +79,11 @@ describe('what a signed-in reader opens on', () => {
   };
   const box = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
 
-  it.each([['AUD', 'A$'], ['NZD', 'NZ$'], ['GBP', '£']])('%s: AMD with no price, one line that asks for it, and nothing worked out', (currency, sign) => {
+  it.each([['AUD', 'A$'], ['NZD', 'NZ$'], ['GBP', '£']])('%s: AMD with no price, the reason and what to enter, and nothing worked out', (currency, sign) => {
     const page = open(currency);
     expect(box('Ticker')).toBe('AMD');
     expect(box('Entry price')).toBe('');
-    expect(screen.getByText(`AMD is priced in US dollars. Enter its price in ${sign}.`)).toBeTruthy();
+    expect(screen.getByText('AMD is priced in US dollars.').nextElementSibling?.textContent).toBe(`Enter its price in ${sign}.`);
     expect(screen.queryByText('Then the results show.')).toBeNull();
     for (const result of ['If it hits the target', 'If it hits the stop', 'Three outcomes', 'Position size', 'Win rate needed']) {
       expect(screen.queryByText(result), result).toBeNull();
@@ -105,7 +105,7 @@ describe('what a signed-in reader opens on', () => {
   it('with no currency saved, does not read the US price as theirs', () => {
     open(null);
     expect(box('Entry price')).toBe('');
-    expect(screen.getByText('AMD is priced in US dollars. Enter its price in your currency.')).toBeTruthy();
+    expect(screen.getByText('AMD is priced in US dollars.').nextElementSibling?.textContent).toBe('Enter its price in your currency.');
   });
 
   it('keeps the example tour on AMD at its close when nobody is signed in', () => {
@@ -133,7 +133,7 @@ describe('what a signed-in reader opens on', () => {
   it('says the same for any name it knows, and claims nothing about one it does not', () => {
     open('USD');
     fireEvent.change(screen.getByLabelText('Ticker'), { target: { value: 'BHP.AX' } });
-    expect(screen.getByText('BHP.AX is priced in Australian dollars. Enter its price in US$.')).toBeTruthy();
+    expect(screen.getByText('BHP.AX is priced in Australian dollars.').nextElementSibling?.textContent).toBe('Enter its price in US$.');
     open('AUD');
     fireEvent.change(screen.getByLabelText('Ticker'), { target: { value: 'ZZZZ' } });
     expect(screen.queryByText(/is priced in/)).toBeNull();
