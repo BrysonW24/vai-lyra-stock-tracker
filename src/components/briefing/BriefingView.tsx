@@ -12,15 +12,23 @@ import { loadDeviceProfile } from '@/lib/preferences/device';
 import { normaliseProfile, type CapTier } from '@/lib/preferences/profile';
 import { writtenBy } from '@/lib/updates/view';
 import { Chips, PageHeader } from '@/components/ScreenKitForms';
-import { Action, GroupLabel, HeadlineFigure, IconTile, ListCard, SourceLine } from '@/components/ScreenKit';
+import { Action, GroupLabel, HeadlineFigure, IconTile, ListCard, Notice, SourceLine } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
 import { panelClass, panelSoftClass, tagPillClass } from '@/lib/ui';
 import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 export { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 
+/** A company Lyra follows, as the reader's list names it. */
+export type BriefingCompany = { name: string; industry: string };
+
 interface BriefingViewProps {
   briefings: Briefing[];
   source: 'live' | 'none';
+  /** Nothing was found and a source did not answer. */
+  failed?: boolean;
+  /** The companies Lyra follows among the editions' names, by symbol. */
+  companies?: Record<string, BriefingCompany>;
   book?: BriefingBook;
 }
 
@@ -55,10 +63,6 @@ const MODEL_NAMES: Record<string, string> = {
 
 /** A small link is still a 44px target on a phone or under a finger, and 28px at the least with a mouse. */
 const linkTarget = 'inline-flex min-h-7 items-center max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:items-center';
-
-/** The same 44px for a link inside a sentence: the height comes from padding, so the line does not move. */
-const inSentenceTarget =
-  'max-md:inline-block max-md:min-w-11 max-md:py-[calc((44px-1lh)/2)] max-md:-my-[calc((44px-1lh)/2)] [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:py-[calc((44px-1lh)/2)] [@media(pointer:coarse)]:-my-[calc((44px-1lh)/2)]';
 
 /** A name's page link. Not prefetched: the same card is listed under Your book, ordered by the reader's own names. */
 function SymbolLinks({ symbols, className }: { symbols: string[]; className: string }) {
@@ -258,33 +262,80 @@ function editionGroups(briefing: Briefing, symbols: string[], capTiers: CapTier[
   return groups;
 }
 
-/** One item as a row; it opens to what happened, why it matters, the risks, what was not disclosed and where it came from. */
-function ItemRow({ item, open, onToggle }: { item: BriefingItem; open: boolean; onToggle: () => void }) {
+/** A section's chip: a two-part name keeps its first part, as the render's "AI labs" and "IPOs" do. */
+export const chipLabel = (label: string) => label.replace(/ and .+$/, '');
+
+/**
+ * A row's bold line. The free briefing's headline is only the company or the subject, so its row leads
+ * with the takeaway, which names the company. The researched briefing's headline is a headline.
+ */
+export function rowTitle(item: BriefingItem, free: boolean): string {
+  return free && item.lead ? item.lead : item.headline;
+}
+
+/**
+ * The line under it, as the render's "NBIS · Nebius Group · AI cloud": the ticker, the company as the
+ * reader's list names it, and what it does. A company Lyra does not follow keeps its theme or desk.
+ */
+export function rowLine(item: BriefingItem, free: boolean, companies: Record<string, BriefingCompany>): string {
+  const symbol = item.lyraSymbols[0] ?? item.ticker;
+  const company = item.lyraSymbols[0] ? companies[item.lyraSymbols[0]] : undefined;
   const style = itemStyle(item);
-  const first = item.lyraSymbols[0];
+  const parts = company
+    ? [symbol, company.name, company.industry || style.label]
+    // The free briefing's headline is the company's name; it is the line's name when the takeaway leads.
+    : [symbol, free && item.lead && item.headline !== symbol ? item.headline : '', style.label];
+  return [...parts, item.catchUp ? 'catch-up' : ''].filter(Boolean).join(' · ');
+}
+
+/**
+ * One item as its own card, or a row of one when `nested` in an earlier edition's. The logo opens the
+ * company's page; the rest of the row opens the item to what happened, why it matters and the risks, one
+ * sentence to a line, then what was not disclosed and where it came from. The risks keep their name, as
+ * what was not disclosed does: a bare "Heavy spending on data centres" would read as a plain fact.
+ */
+function ItemRow({ item, free, companies, nested, open, onToggle }: {
+  item: BriefingItem;
+  free: boolean;
+  companies: Record<string, BriefingCompany>;
+  nested: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const style = itemStyle(item);
+  const [first, ...more] = item.lyraSymbols;
   return (
-    <li className="border-b border-line last:border-b-0">
-      <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-[52px] w-full items-center gap-3 py-2 text-left">
-        {first ? <TickerLogo symbol={first} size={36} /> : <IconTile icon={Newspaper} group="research" row />}
-        <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{item.headline}</span>
-          {/* The takeaway shows before a tap: the headline alone is often only the company's name. */}
-          {item.lead && <span className="line-clamp-2 block text-sub leading-snug text-ink-2">{item.lead}</span>}
-          <span className="block truncate text-xs text-ink-3">{[...item.lyraSymbols, style.label, item.catchUp ? 'catch-up' : ''].filter(Boolean).join(' · ')}</span>
-        </span>
-        {open ? <ChevronUp aria-hidden size={16} className="shrink-0 text-ink-3" /> : <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3" />}
-      </button>
+    <li className={nested ? 'border-b border-line last:border-b-0' : 'terminal-panel rounded-panel px-4'}>
+      <div className="flex items-center gap-3">
+        {first ? (
+          <Link prefetch={false} href={`/tickers/${first}`} aria-label={`${first} page`} className="flex min-h-11 min-w-11 shrink-0 items-center">
+            <TickerLogo symbol={first} companyName={companies[first]?.name} size={36} drawn />
+          </Link>
+        ) : (
+          <IconTile icon={Newspaper} group="research" row />
+        )}
+        <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 py-2 text-left">
+          <span className="min-w-0 flex-1">
+            {/* Two lines closed, as drawn; the whole of it once open. */}
+            <span className={`${open ? 'block' : 'line-clamp-2'} text-body font-semibold leading-[1.3] text-ink`}>{rowTitle(item, free)}</span>
+            <span className="block break-words text-xs text-ink-3">{rowLine(item, free, companies)}</span>
+          </span>
+          {open ? <ChevronUp aria-hidden size={16} className="shrink-0 text-ink-3" /> : <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3" />}
+        </button>
+      </div>
       {open && (
-        <div className="space-y-2 pb-3 text-sub text-ink-2">
-          <p className="text-ink">{item.whatHappened}</p>
-          <p><span className="font-semibold text-ink">Why it matters: </span>{item.whyItMatters}</p>
-          <p><span className="font-semibold text-ink">Risks: </span>{item.risks}</p>
-          {item.notDisclosed && <p><span className="font-semibold text-ink">Not disclosed: </span>{item.notDisclosed}</p>}
-          <p className="flex flex-wrap gap-x-3 gap-y-1">
-            {item.theme !== 'other' && (
-              <Link href={`/themes/${item.theme}`} className={`text-blue-info underline underline-offset-2 ${linkTarget}`}>{style.label} theme</Link>
-            )}
-            <SymbolLinks symbols={item.lyraSymbols} className={`font-mono text-blue-info underline underline-offset-2 ${linkTarget}`} />
+        <div className="space-y-1 pb-3 text-sub leading-snug text-ink-2">
+          <p><Sentences plain headline={item.whatHappened} lines={[item.whyItMatters, item.risks ? `Risks: ${item.risks}` : ''].filter(Boolean)} /></p>
+          {item.notDisclosed && <p>Not disclosed: {item.notDisclosed}</p>}
+          {(item.theme !== 'other' || more.length > 0) && (
+            <p className="flex flex-wrap gap-x-3">
+              {item.theme !== 'other' && (
+                <Link href={`/themes/${item.theme}`} className={`text-blue-info underline underline-offset-2 ${linkTarget}`}>{style.label} theme</Link>
+              )}
+              <SymbolLinks symbols={more} className={`font-mono text-blue-info underline underline-offset-2 ${linkTarget}`} />
+            </p>
+          )}
+          <p className="flex flex-wrap gap-x-3">
             {item.sources.map((source) => (
               <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer"
                 className={`inline-flex items-center gap-1 text-blue-info underline underline-offset-2 ${linkTarget}`}>
@@ -299,22 +350,31 @@ function ItemRow({ item, open, onToggle }: { item: BriefingItem; open: boolean; 
   );
 }
 
-/** Groups of item rows for one edition, filtered by the section chip. */
-function EditionRows({ briefing, symbols, capTiers, only }: { briefing: Briefing; symbols: string[]; capTiers: CapTier[]; only: string }) {
+/** Groups of item cards for one edition, filtered by the section chip; rows, not cards, when `nested` in the Earlier card. */
+function EditionRows({ briefing, symbols, capTiers, companies, only, nested = false }: {
+  briefing: Briefing;
+  symbols: string[];
+  capTiers: CapTier[];
+  companies: Record<string, BriefingCompany>;
+  only: string;
+  nested?: boolean;
+}) {
   const sizeOf = useCompanySizes(useMemo(() => briefing.items.flatMap((item) => [...itemSymbols(item)]), [briefing]), capTiers.length > 0);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const groups = editionGroups(briefing, symbols, capTiers, sizeOf).filter((group) => only === 'all' || group.key === only);
   const personal = personalise(briefing.items, { holdings: symbols, topics: [], capTiers, sizeOf });
+  // The free briefing names its writer and the host it ran on; the researched one has no provider.
+  const free = Boolean(briefing.provider);
   return (
     <>
       {(symbols.length > 0 || personal.sizeMatched > 0) && <p className="text-xs text-ink-soft">{personal.note}</p>}
       {groups.map((group) => (
         <section key={`${briefing.date}:${group.key}`} className="space-y-2" aria-label={group.label}>
           <GroupLabel>{group.label}</GroupLabel>
-          <ul className="terminal-panel rounded-panel px-4">
+          <ul className={nested ? undefined : 'space-y-2'}>
             {group.items.map((item) => {
               const key = `${briefing.date}:${group.key}:${item.headline}`;
-              return <ItemRow key={key} item={item} open={openKey === key} onToggle={() => setOpenKey(openKey === key ? null : key)} />;
+              return <ItemRow key={key} item={item} free={free} companies={companies} nested={nested} open={openKey === key} onToggle={() => setOpenKey(openKey === key ? null : key)} />;
             })}
           </ul>
         </section>
@@ -324,64 +384,74 @@ function EditionRows({ briefing, symbols, capTiers, only }: { briefing: Briefing
 }
 
 /**
- * BriefingView - tonight's briefing as rows under its sections, earlier evenings a row each.
+ * The source line's words, as the render's "16 searches, 6 pages opened": who wrote the edition, then
+ * what it read. The render's notes put the model and the search counts here, stored with the edition.
  */
-export function BriefingView({ briefings, source, book }: BriefingViewProps) {
+export function researchLine(briefing: Briefing): string | undefined {
+  const model = MODEL_NAMES[briefing.model] ?? briefing.model;
+  const writer = briefing.provider ? writtenBy(briefing.model ?? '', briefing.provider) : model ? `Researched by ${model}` : '';
+  const searches = briefing.searches > 0 ? `${briefing.searches} ${briefing.searches === 1 ? 'search' : 'searches'}` : '';
+  const pages = briefing.pagesOpened > 0 ? `${briefing.pagesOpened} ${briefing.pagesOpened === 1 ? 'page' : 'pages'} opened` : '';
+  return [writer, [searches, pages].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || undefined;
+}
+
+/**
+ * BriefingView - explore-briefing.html: the edition's age first when it is not tonight's, the count,
+ * a chip per section with items, each item its own card, earlier evenings a row each. With no edition,
+ * a notice and Updates instead; when the read failed, a notice and Try again, never something stale.
+ */
+export function BriefingView({ briefings, source, failed = false, companies = {}, book }: BriefingViewProps) {
   const [openDate, setOpenDate] = useState<string | null>(null);
   const [only, setOnly] = useState('all');
   const [earlierShown, setEarlierShown] = useState(EARLIER_AT_FIRST);
   const symbols = useBookSymbols(book);
   const capTiers = useBriefingCapTiers(book?.mode ?? 'none');
   const [latest, ...earlier] = briefings;
-  const [age, setAge] = useState<string | null>(null);
+  const [age, setAge] = useState<{ words: string; stopped: boolean } | null>(null);
+  // Read after mount: the server and the reader can be on different sides of midnight.
   useEffect(() => {
-    setAge(latest ? briefingAgeLabel(latest.date, Date.now()) : null);
+    const now = Date.now();
+    const words = latest ? briefingAgeLabel(latest.date, now) : null;
+    setAge(latest && words ? { words: `${words.charAt(0).toUpperCase()}${words.slice(1)}.`, stopped: briefingHasStopped(latest.date, now) } : null);
   }, [latest]);
   const sizeOf = useCompanySizes(useMemo(() => (latest ? latest.items.flatMap((item) => [...itemSymbols(item)]) : []), [latest]), capTiers.length > 0);
   const chipGroups = latest ? editionGroups(latest, symbols, capTiers, sizeOf) : [];
   const chosen = chipGroups.some((group) => group.key === only) ? only : 'all';
   const none = source === 'none' || !latest;
+  const sub = !none ? `${briefingDayLabel(latest.date)} · evening edition` : failed ? 'Could not load' : 'No edition yet';
 
   return (
     <section className="space-y-3">
-      <header className="space-y-1">
-        <PageHeader title="AI Briefing" sub={latest ? `${briefingDayLabel(latest.date)} · evening edition` : 'No edition yet'} />
-      </header>
-
-      <BriefingNotRunning
-        lastDate={latest?.date}
-        instead={
-          <>
-            Instead,{' '}
-            <a href="/updates" className={`text-blue-info hover:underline ${inSentenceTarget}`}>
-              Updates
-            </a>{' '}
-            has the market read and how markets stand.
-          </>
-        }
-      />
-      {none ? null : (
+      <PageHeader title="AI Briefing" sub={sub} />
+      {none && failed ? (
         <>
+          <Notice kind="trouble" headline="This page did not load." lines={['Nothing is shown rather than something out of date.']} />
+          <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>
+          <SourceLine />
+        </>
+      ) : none ? (
+        <>
+          <Notice headline="No briefing yet." lines={['One appears when an item passes its source check.']} />
+          <Action quiet wide href="/updates">Read Updates instead</Action>
+          <SourceLine words="An edition needs at least one item checked against its page" />
+        </>
+      ) : (
+        <>
+          {/* The age of an edition that is not tonight's comes first, as drawn: amber once it has stopped, blue
+              for the usual gap (it runs Tuesday to Saturday, in the evening). */}
+          {age && <Notice kind={age.stopped ? 'caution' : 'info'} headline={`Last briefing: ${briefingDayLabel(latest.date)}.`} lines={[age.words]} />}
           <section className="terminal-panel rounded-panel p-4" aria-label="Items in this edition">
-            <HeadlineFigure label="Items, each checked against its source" value={String(latest.items.length)} note="From public pages" />
-            {age && <p className="mt-1 text-xs text-ink-3">{age.charAt(0).toUpperCase()}{age.slice(1)}</p>}
+            <HeadlineFigure
+              label="Items, each checked against its source"
+              value={String(latest.items.length)}
+              note={latest.removed > 0 ? `From public pages, ${latest.removed} removed by those checks` : 'From public pages'}
+            />
           </section>
           {chipGroups.length > 1 && (
             <Chips label="Sections" value={chosen} onChange={setOnly}
-              options={[{ value: 'all', label: `All ${latest.items.length}` }, ...chipGroups.map((group) => ({ value: group.key, label: group.label }))]} />
+              options={[{ value: 'all', label: `All ${latest.items.length}` }, ...chipGroups.map((group) => ({ value: group.key, label: chipLabel(group.label) }))]} />
           )}
-          <EditionRows briefing={latest} symbols={symbols} capTiers={capTiers} only={chosen} />
-          {latest.funFact && (
-            <p className={`${panelSoftClass} p-3 text-xs text-ink-muted`}>
-              <span aria-hidden="true">💡 </span>
-              <span className="font-semibold text-ink-soft">Fun fact: </span>
-              {latest.funFact.text}{' '}
-              <a href={latest.funFact.url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline ${linkTarget}`}>
-                {latest.funFact.source}
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-              </a>
-            </p>
-          )}
+          <EditionRows briefing={latest} symbols={symbols} capTiers={capTiers} companies={companies} only={chosen} />
 
           {earlier.length > 0 && (
             <>
@@ -401,7 +471,7 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
                       </button>
                       {open && (
                         <div className="space-y-2 pb-3">
-                          <EditionRows briefing={briefing} symbols={symbols} capTiers={capTiers} only="all" />
+                          <EditionRows briefing={briefing} symbols={symbols} capTiers={capTiers} companies={companies} only="all" nested />
                           <p className="text-xs leading-relaxed text-ink-3">{provenance(briefing)}</p>
                         </div>
                       )}
@@ -412,7 +482,7 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
               {earlier.length > earlierShown && <Action quiet wide onClick={() => setEarlierShown((n) => n + EARLIER_STEP)}>Show older</Action>}
             </>
           )}
-          <SourceLine words={`${provenance(latest)} Research, not advice.`} />
+          <SourceLine source={researchLine(latest)} />
         </>
       )}
     </section>

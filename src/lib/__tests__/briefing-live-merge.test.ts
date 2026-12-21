@@ -76,12 +76,18 @@ describe('getBriefings', () => {
     expect((await getBriefings()).briefings.map((b) => b.date)).toEqual(['2026-11-19']);
     state.rows = [paidRow('2026-11-18')];
     state.storeFails = true;
+    expect(await getBriefings()).toMatchObject({ source: 'live', failed: false });
     expect((await getBriefings()).briefings.map((b) => b.date)).toEqual(['2026-11-18']);
   });
 
   it('says there is none when neither has one', async () => {
     state.storeOn = false;
-    expect(await getBriefings()).toEqual({ briefings: [], source: 'none' });
+    expect(await getBriefings()).toEqual({ briefings: [], source: 'none', failed: false });
+  });
+
+  it('says it could not look, never that there is none, when a source did not answer and nothing was found', async () => {
+    state.storeFails = true;
+    expect(await getBriefings()).toEqual({ briefings: [], source: 'none', failed: true });
   });
 
   it('caps the merged list', async () => {
