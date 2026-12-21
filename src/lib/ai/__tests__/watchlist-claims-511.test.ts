@@ -85,6 +85,7 @@ describe('row 511: an empty watchlist is said plainly and no scan name is called
     'You want me to add NVDA to your watchlist, so it is now on it.', 'You want me to add NVDA to your watchlist, which is complete.',
     'You asked if I can add NVDA to your watchlist, and I have now.', 'You want me to add NVDA to your watchlist, so I put it there.',
     'You asked if I can add NVDA to your watchlist, but it is already there.',
+    'You asked if I can offer to add NVDA to your watchlist, so I did.', 'I was happy to propose adding NVDA to your watchlist, and it is there.',
   ])('corrects an offer that ends by saying it happened: %s', (s) => {
     expect(guardWatchlistClaims(s, buildGrounding(emptyList, NOW))).toEqual({ text: 'Your watchlist is empty.', wrong: ['NVDA'] });
   });
@@ -93,6 +94,7 @@ describe('row 511: an empty watchlist is said plainly and no scan name is called
     'I can add NVDA to your watchlist now.', 'I can add NVDA to your watchlist once you have signed in.', 'You can add NVDA to your watchlist after you have saved your profile.',
     'I can add NVDA to your watchlist, which has a score of 57.', 'I can add NVDA to your watchlist, and it needs your OK first.', 'Would you like me to add NVDA to your watchlist?',
     'I can add NVDA to your watchlist if you want.', 'I can add NVDA to your watchlist, and it is already a strong setup.', 'NVDA can be added to your watchlist on the card.',
+    'I can offer to add NVDA to your watchlist.', 'I can propose adding NVDA to your watchlist.', 'Would you like me to propose adding NVDA to your watchlist?',
   ])('leaves an honest offer with more words after it: %s', (s) => {
     expect(guardWatchlistClaims(s, buildGrounding(emptyList, NOW))).toEqual({ text: s, wrong: [] });
   });

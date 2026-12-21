@@ -42,7 +42,8 @@ const NEGATION = /\b(?:not|n't|no|none|nothing|empty|without|isn't|aren't)\b/i;
 const LIST = String.raw`(?:to|on|onto) (?:your|the) watch ?list`;
 const NAME = String.raw`(?:(?!\b(?:is|are|was|were|has|have|and|now|already)\b)[^,;:.!?]|\.(?=[A-Z])){1,40}?`;
 const OFFER = new RegExp([
-  String.raw`\b(?:(?:I|you|we) (?:can|could)(?: also)?|(?:would|do) you (?:like|want) me to|want me to|(?:sign in|confirm|tap confirm|use the card)(?: below| on the card)? to) (?:add|put|save) ${NAME} ${LIST}\b`,
+  String.raw`\b(?:(?:I|you|we) (?:can|could)(?: also)?(?: offer to)?|(?:would|do) you (?:like|want) me to|want me to|(?:sign in|confirm|tap confirm|use the card)(?: below| on the card)? to) (?:add|put|save) ${NAME} ${LIST}\b`,
+  String.raw`\b(?:I (?:can|could)(?: also)?|(?:would|do) you (?:like|want) me to) propose adding ${NAME} ${LIST}\b`,
   // A promise is an offer only when it waits on the reader.
   String.raw`\b(?:I['\u2019]ll|I will) (?:add|put|save) ${NAME} ${LIST}\b(?= (?:once|when|after|if) you\b)`,
   String.raw`\bcan be (?:added|saved|put) ${LIST}\b`,

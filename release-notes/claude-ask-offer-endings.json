@@ -1,7 +1,9 @@
 {
-  "title": "Ask Lyra no longer says it added a name it did not add",
+  "title": "Ask Lyra says what it did, and keeps the answers it got right",
   "highlights": [
     "When an answer offers to add a name to your watchlist and then says it is done, Lyra corrects it unless the name is on your list.",
+    "An honest offer to add a name is no longer replaced by a line saying your watchlist is empty.",
+    "Around New Year, a right answer about dates in January is no longer refused.",
     "A line meant only for the app no longer shows in an answer."
   ],
   "bump": "patch"

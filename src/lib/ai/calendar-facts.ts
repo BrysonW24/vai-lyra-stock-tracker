@@ -75,7 +75,9 @@ export function calendarGrounding(
     return [CALENDAR_UNREAD, "Say the calendar couldn't be read, so you cannot say what is coming up; never say nothing is coming."].join('\n');
   }
   const today = localDayIso(now, zone);
-  const through = dayLabel(addDays(today, ASK_CALENDAR_DAYS - 1));
+  const last = addDays(today, ASK_CALENDAR_DAYS - 1);
+  // Over New Year the block names the new year: without it "1 January 2027" is a figure the model was not given, and the answer is refused.
+  const through = last.slice(0, 4) === today.slice(0, 4) ? dayLabel(last) : `${dayLabel(last)} ${last.slice(0, 4)}`;
   const mine = new Set(names);
   const scan = new Set(scanned);
   const placed = data.events
