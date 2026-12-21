@@ -2,12 +2,13 @@
 
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useState } from 'react';
-import { BookOpen, Briefcase, Compass, GraduationCap, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
+import { BookOpen, Briefcase, Compass, Eye, GraduationCap, Link2, PenLine, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
 import { openLauncher } from '@/lib/launcher-events';
 import { Action, AlertBell, AlertsLine, AppHeader, CompareTable, EmptyState, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, ListCard, Notice, PlainRow, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
-import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, StaticChips, StepHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, StaticChips, StepHeader, SwitchRow, TextArea, TextField } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
-import { AnswerCard, FactorCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
+import { AnswerCard, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
+import { GitHubMark } from '@/components/GitHubMark';
 import { TelegramLogo } from '@/components/TelegramLogo';
 import { DataMark } from '@/components/phone/DataLabel';
 import { HomeTape } from '@/components/HomeTape';
@@ -26,6 +27,8 @@ const parts = [
 ];
 const states = ['ready', 'example', 'sample', 'stale', 'loading', 'empty', 'unavailable'] as const;
 
+const LONG_WORDS = Array.from({ length: 24 }, (_, i) => `Example line ${i + 1} of a long post.`).join('\n');
+
 /** A fixture gallery, not a market page. Every value below is visibly marked as an example. */
 export function VisualShowcase() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
@@ -34,6 +37,7 @@ export function VisualShowcase() {
   const [size, setSize] = useState('medium');
   const [tickerTyped, setTickerTyped] = useState('');
   const [cash, setCash] = useState('10000');
+  const [idea, setIdea] = useState('Example: show the price before the market opens.');
   const [asking, setAsking] = useState(false);
   const [voice, setVoice] = useState('analyst');
   const [sortBy, setSortBy] = useState('score');
@@ -93,6 +97,16 @@ export function VisualShowcase() {
       {frame('Removing something', <><Action quiet onClick={() => setAsking(true)}>Remove NVDA</Action><ConfirmSheet open={asking} title="Remove NVDA?" loss="Example: its watch level is removed for good." confirmLabel="Remove NVDA" onConfirm={() => setAsking(false)} onClose={() => setAsking(false)} /></>)}
       {frame('Headline rows', <div className="grid gap-2"><GroupLabel>Today</GroupLabel><ul><HeadlineRow title="Example: supplier lifts its outlook for next year after a quarter of record orders" meta="Example source · 2 hours ago" href="/welcome" /><HeadlineRow title="Example: earnings date set" meta="Example source · yesterday" /></ul></div>)}
       {frame('Figures side by side', <div className="grid gap-3"><StatTiles tiles={[{ label: 'Example free', figure: '$88,400' }, { label: 'Example held', figure: '$12,840' }, { label: 'Example open', figure: '2' }]} /><StatTiles tiles={[{ label: 'Example: at the target', figure: '+$400', second: '4.0% of cash', tone: 'up' }, { label: 'Example: at the stop', figure: '-$160', second: '1.6% of cash', tone: 'down' }]} /><StatTiles tiles={[{ label: 'Example long free', figure: '$1,288,400' }, { label: 'Example long held', figure: '$1,012,840' }, { label: 'Example long open', figure: '12' }]} /></div>)}
+      {frame('How something works', <div className="grid gap-5">
+        <FlowSteps label="Example: how feedback works" steps={[
+          { icon: PenLine, title: 'Write it', says: 'Example: show the price before the market opens' },
+          { icon: Eye, group: 'practice', title: 'See what will be public', picture: <IssueCard compact label="Example of what will be public" title="Example: show the price before the market opens" /> },
+          { icon: GitHubMark, title: 'Post it, and get its number', picture: <span className="flex gap-2"><Tag>Example #12</Tag><Tag kind="good">Open</Tag></span> },
+        ]} />
+        <FlowSteps short label="Example: four short steps" steps={[{ icon: PenLine, title: 'Write it' }, { icon: Eye, group: 'practice', title: 'See it first' }, { icon: GitHubMark, title: 'Post it' }, { icon: Link2, title: 'Follow it' }]} />
+      </div>)}
+      {frame('What will be posted', <div className="grid gap-3"><IssueCard label="Example post" title="Example: show the price before the market opens" words={LONG_WORDS} footer="Example: sent from the feedback box." labels={['enhancement', 'beta']} /><IssueCard label="Example with nothing written" /></div>)}
+      {frame('Several lines of text', <TextArea label="Example: what should change?" value={idea} onChange={setIdea} hint="Example hint: up to 4,000 characters." input={{ maxLength: 4000 }} />)}
       {frame('Comparison', <CompareTable caption="Example comparison of three names" names={['NVDA', 'AMD', 'ADBE']} rows={[{ measure: 'Score', values: [{ text: '78' }, { text: '61' }, { text: '34' }] }, { measure: 'Today', values: [{ text: '+2.3%', tone: 'up' }, { text: '-1.1%', tone: 'down' }, { text: '0.0%' }] }]} />)}
       {frame('Source line', <div className="grid gap-2"><SourceLine source="Example prices, read 4:00pm" /><SourceLine source="Example model, read 4:00pm" linkLabel="Example: AI system card" href="/visual-library" /></div>)}
       {frame('Headline count, figure lines', <div className="grid gap-4"><HeadlineFigure value="4" unit="watching" tags={<><Tag kind="caution">Example: 1 near your level</Tag><Tag kind="good">1 strong</Tag></>} /><HeadlineFigure label="Total value" value="$10,078" lines={[{ figure: '+$58 (+0.6%)', tone: 'up', words: 'today' }, { figure: '+$892 (+9.7%)', tone: 'up', words: 'since you bought' }]} /></div>)}
