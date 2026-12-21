@@ -114,11 +114,16 @@ const BULLET = /^(?:[-*\u2022]|\d{1,2}[.)])\s+(.*)$/;
 /** A sentence that only says when the figures were read. */
 const AS_OF = /^(?:these|those|the|this|all|last|figures|data|read|scores?|as of)\b[^.]{0,60}\b(?:read|scanned|scan|captured|updated|as of)\b[^.]{0,50}\b\d{1,2}(?::\d{2})? ?[ap]m\b[^.]{0,40}\.?$/i;
 
+/** A dot is for the price of a share, an index or a commodity. On unemployment or the VIX, green for a rise would read as good news. */
+const TICKER = /^(?!(?:VIX|CPI|PPI|PCE|GDP|DXY|USD|RSI|MACD|EPS|AI)$)[A-Z]{1,5}(?:\.[A-Z]{1,2})?$/;
+const PRICED = /^(?:S&P ?500|Nasdaq(?: 100)?|Dow(?: Jones)?|Russell 2000|(?:S&P\/)?ASX ?200|FTSE 100|Nikkei(?: 225)?|Hang Seng|gold|silver|copper|uranium|(?:crude )?oil|bitcoin)$/i;
+
 function item(text: string): AnswerItem {
   const labelled = /^([A-Za-z0-9][^:.!?]{0,30}):\s+(\S.*)$/.exec(text);
   const [label, value] = labelled ? [labelled[1]!, labelled[2]!] : [null, text];
   const move = /^\(?([+-])\d[\d.,]*%/.exec(value);
-  return { label, text: value, mark: move ? (move[1] === '+' ? '🟢' : '🔴') : null };
+  const priced = label !== null && (TICKER.test(label) || PRICED.test(label));
+  return { label, text: value, mark: move && priced ? (move[1] === '+' ? '🟢' : '🔴') : null };
 }
 
 export function answerShape(text: string): AnswerShape {

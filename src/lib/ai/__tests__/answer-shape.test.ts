@@ -69,6 +69,12 @@ describe('the layout', () => {
       { label: 'S&P500', text: '-0.42%', mark: '\u{1F534}' }, { label: 'Nasdaq', text: '+0.77%', mark: '\u{1F7E2}' }, { label: '10Y Yield', text: '4.21%', mark: null },
     ]);
   });
+  it('gives a dot only to a price, so a rise in unemployment is never marked green', () => {
+    const { sections } = answerShape('Prices rose.\n- HLDN: +3.1%\n- Gold: -1.1%\n- VIX: -4.2%\n- Unemployment: +0.2%\n- Debt: +6%\n- Short interest: +3%');
+    expect(sections.flatMap((s) => s.items.map((i) => [i.label, i.mark]))).toEqual([
+      ['HLDN', '\u{1F7E2}'], ['Gold', '\u{1F534}'], ['VIX', null], ['Unemployment', null], ['Debt', null], ['Short interest', null],
+    ]);
+  });
   it('breaks one long block where the subject changes, a sentence to a line', () => {
     expect(answerShape(BLOCK).sections.map((s) => [s.emoji, s.lines.length])).toEqual([['\u{1F3E2}', 1], ['\u{1F9F1}', 1], ['\u26A0\uFE0F', 3]]);
   });

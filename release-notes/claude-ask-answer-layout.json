@@ -3,7 +3,7 @@
   "highlights": [
     "An answer opens with its main point in bold.",
     "The rest sits in short sections, and each opens with one emoji that says what it is about.",
-    "Rises and falls in a list carry a green or red dot.",
+    "Price rises and falls in a list carry a green or red dot.",
     "The words and figures in an answer do not change."
   ],
   "bump": "patch"
