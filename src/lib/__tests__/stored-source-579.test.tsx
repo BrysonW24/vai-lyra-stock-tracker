@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mapEventRow } from '@/lib/calendar-live';
 import { mapIpoRow } from '@/lib/ipos-live';
 import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
-import { IpoDrawer } from '@/components/ipos/IpoDrawer';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }));
@@ -36,11 +35,7 @@ describe('row 579 - the stored source link and read time reach the screens', () 
     expect(document.querySelector('[data-source-link]')).toBeNull();
   });
 
-  it('the IPO drawer shows the stored Source link on live rows', () => {
-    const ipo = mapIpoRow({ symbol: 'ZZZ', company_name: 'Zed', ipo_date: '2026-12-20', ...SRC })!;
-    render(<IpoDrawer ipo={ipo} source="live" onClose={() => {}} />);
-    expect(document.querySelector('a[data-source-link="link"]')?.getAttribute('href')).toBe('https://finnhub.io/e/1');
-  });
+  // The opened listing's stored Source link is checked on its page now: src/app/ipos/[symbol]/__tests__/listing-opened-uplift.test.tsx.
 });
 
 describe('row 579 - live government awards', () => {

@@ -23,13 +23,13 @@ function openedTitle(): string {
 
 describe('an opened signal change on the wire', () => {
   it('is titled with its ticker, as its row reads', () => {
-    render(<LiveWire items={[signal('CTSH', 'score rose to 100 since the previous trading day - a strong setup (+27)')]} intelligenceIsSample={false} hasLiveSignalChanges />);
+    render(<LiveWire items={[signal('CTSH', 'score rose to 100 since the previous trading day - a strong setup (+27)')]} />);
     fireEvent.click(screen.getByRole('button', { name: /CTSH score rose to 100/ }));
     expect(openedTitle()).toBe('CTSH score rose to 100 since the previous trading day - a strong setup (+27)');
   });
 
   it('does not say the ticker twice when the text already starts with it', () => {
-    render(<LiveWire items={[signal('NVDA', 'NVDA moved to Strong')]} intelligenceIsSample={false} hasLiveSignalChanges />);
+    render(<LiveWire items={[signal('NVDA', 'NVDA moved to Strong')]} />);
     fireEvent.click(screen.getByRole('button', { name: /NVDA moved to Strong/ }));
     expect(openedTitle()).toBe('NVDA moved to Strong');
   });

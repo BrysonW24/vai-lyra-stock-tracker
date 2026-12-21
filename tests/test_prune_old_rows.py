@@ -64,7 +64,8 @@ def test_it_is_off_unless_switched_on_and_runs_only_after_a_successful_outcome_j
     step = WORKFLOW.split("name: Prune rows past retention", 1)[1].split("\n      #", 1)[0]
     assert "steps.outcomes.outcome == 'success'" in step
     assert ("(vars.PRUNE_OLD_ROWS == 'dry-run' || vars.PRUNE_OLD_ROWS == 'on'"
-            " || vars.PRUNE_SCORES_NEWS == 'dry-run' || vars.PRUNE_SCORES_NEWS == 'on')") in step
+            " || vars.PRUNE_SCORES_NEWS == 'dry-run' || vars.PRUNE_SCORES_NEWS == 'on'"
+            " || vars.THIN_OLD_SIGNALS == 'dry-run' || vars.THIN_OLD_SIGNALS == 'on')") in step
     assert "vars.PRUNE_OLD_ROWS == 'on' && '1' || '0'" in step
 
 
@@ -86,3 +87,18 @@ def test_market_events_is_pruned_at_90_days_and_only_once_its_table_exists() -> 
     assert "session_date < (now() - interval '90 days')::date" in SQL
     delete = SQL.index("delete from public.market_events")
     assert SQL.rindex("\\if :has_events", 0, delete) > SQL.index("\\if :apply\n")
+
+
+def test_thinning_old_signals_empties_two_columns_behind_its_own_switch() -> None:
+    assert "\\set apply_thin 0" in SQL.partition("\\if :apply\n")[0]
+    view = SQL.split("create temp view thin_stock_signals as", 1)[1].split(";", 1)[0]
+    assert "partition by s.symbol, s.timeframe order by s.candle_time desc" in view
+    assert "r.newest > 8 and r.created_at < now() - interval '8 days'" in view
+    # the one update in the script, inside its own switch, and it touches nothing but the two columns
+    before, _, after = SQL.partition("\\if :apply_thin\n")
+    assert "update public." not in before and SQL.count("update public.") == 1
+    block = after.split("\\endif", 1)[0]
+    assert "update public.stock_signals set explanation = null, raw_payload = null where id in (select id from thin_stock_signals);" in block
+    assert "delete from" not in block
+    step = WORKFLOW.split("name: Prune rows past retention", 1)[1].split("\n      #", 1)[0]
+    assert "vars.THIN_OLD_SIGNALS == 'on' && '1' || '0'" in step and '-v apply_thin="$APPLY_THIN"' in step

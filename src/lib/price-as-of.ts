@@ -85,6 +85,16 @@ export function priceAsOf(stamp: string | null | undefined, symbol: string, now:
   return { label: `close, ${label}`, stale };
 }
 
+/** A scan's time on its exchange's own clock: "Fri 18 Dec, 15:32 New York". Null with no stamp. */
+export function scanTimeWords(stamp: string | null | undefined, symbol: string): string | null {
+  const at = stamp ? new Date(stamp) : null;
+  if (!at || !Number.isFinite(at.getTime())) return null;
+  const zone = zoneOf(symbol);
+  const day = new Intl.DateTimeFormat('en-AU', { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short' }).format(at).replace(',', '');
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false }).format(at);
+  return `${day}, ${time} ${placeOf(symbol)}`;
+}
+
 /** Reader clock for a current-session quote. Keep the exchange clock beside it so the session is clear. */
 export function watchPriceAsOf(stamp: string | null | undefined, symbol: string, readerZone: string, now: Date = new Date()): PriceAsOf | null {
   const market = priceAsOf(stamp, symbol, now);

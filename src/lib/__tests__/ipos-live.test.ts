@@ -73,6 +73,33 @@ describe('getIposLive', () => {
   });
 });
 
+describe('getIpoBySymbolLive - a read that failed is not a listing that does not exist', () => {
+  it('answers unavailable when the read returns an error, and never the bundled sample in its place', async () => {
+    const { getIpos } = await import('@/lib/ipos');
+    const sample = getIpos()[0]!.symbol;
+    result = { data: null, error: { message: 'paused' } };
+    expect(await getIpoBySymbolLive(sample, now)).toEqual({ source: 'unavailable' });
+    expect(await getIpoBySymbolLive('NOSUCH', now)).toEqual({ source: 'unavailable' });
+  });
+
+  it('answers unavailable when the read throws', async () => {
+    const query = { select: () => query, ilike: () => query, limit: async () => { throw new Error('network'); } };
+    createSupabaseServerClient.mockResolvedValue({ from: () => query });
+    expect(await getIpoBySymbolLive('NOSUCH', now)).toEqual({ source: 'unavailable' });
+  });
+
+  it('answers nothing when the read worked and the calendar has no such listing', async () => {
+    result = { data: [], error: null };
+    expect(await getIpoBySymbolLive('NOSUCH', now)).toBeUndefined();
+  });
+
+  it('gives the live row when the read finds one', async () => {
+    result = { data: [row('ZZZ', '2026-12-20', 'software', '2026-12-06T00:00:00Z')], error: null };
+    const lookup = await getIpoBySymbolLive('ZZZ', now);
+    expect(lookup).toMatchObject({ source: 'live', ipo: { symbol: 'ZZZ', companyName: 'ZZZ Inc' } });
+  });
+});
+
 describe('the model scenario and an unmeasured profit', () => {
   it('gives unknown profit no adjustment and no sentence, unlike a measured loss', async () => {
     const { getIpos } = await import('@/lib/ipos');

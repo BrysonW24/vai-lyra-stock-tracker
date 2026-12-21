@@ -6,9 +6,10 @@
  * no macro newsflow is honestly empty.
  */
 
-import type { SignalChange } from '@/types/scanner';
+import type { SignalChange, SignalChangeRead } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
 import { type CalendarEvent, eventTypeLabel } from '@/lib/calendar';
+import { localDayIso } from '@/lib/local-day';
 
 export type FeedKind = 'signal' | 'news' | 'event';
 export type FeedTone = 'pos' | 'neg' | 'warn' | 'neutral';
@@ -29,6 +30,12 @@ export interface FeedItem {
   /** A signal row only: the engine's own change in score, and the direction it called, as recorded. */
   change?: number;
   status?: SignalChange['status'];
+  read?: SignalChangeRead;
+  /** The company and its group, for the line under a row: "Rocket Lab · Space launch". Set by the page. */
+  who?: string;
+  /** An event only: the calendar's own row, which the wire opens, and its time where one is published ("11:30am Sydney"). */
+  event?: CalendarEvent;
+  clock?: string | null;
 }
 
 // Illustrative macro/policy wire so the surface reads like the live BuzzFeed it will be.
@@ -74,6 +81,8 @@ export function buildLiveWire(
    * rows render only on the demo tour - a live wire with no macro newsflow is empty.
    */
   pageIsDemo = false,
+  /** Today for the reader (YYYY-MM-DD): a date after it is still to come, so it belongs in the calendar. */
+  todayIso = localDayIso(new Date()),
 ): FeedItem[] {
   const items: FeedItem[] = [];
 
@@ -89,6 +98,7 @@ export function buildLiveWire(
       sample: signalChangesAreSample || undefined,
       change: c.change,
       status: c.status,
+      read: c.read,
     });
   });
 
@@ -108,16 +118,15 @@ export function buildLiveWire(
   });
 
   // The wire is what has ALREADY happened, newest first - so drop UPCOMING calendar
-  // events (those belong in the Calendar, not the "what just changed" stream). nowRef
-  // is the REQUEST clock: deriving it from item timestamps let stale (or sample)
-  // timestamps define "now", hiding genuinely past calendar events as "future" and
-  // leaving the Events filter permanently empty (2026-08-14 audit).
-  const nowRef = Date.now();
+  // events (those belong in the Calendar, not the "what just changed" stream). Today
+  // is the reader's own, from the REQUEST clock: deriving it from item timestamps let stale
+  // (or sample) timestamps define "now", hiding genuinely past calendar events as "future"
+  // and leaving the Events filter permanently empty (2026-08-14 audit). A day's grace past
+  // it put tomorrow's reports above everything that had happened (walk, 20 Dec).
 
   if (pageIsDemo) items.push(...SAMPLE_WIRE);
   events.forEach((e, i) => {
-    const time = new Date(`${e.date}T00:00:00Z`).getTime();
-    if (time > nowRef + 86_400_000) return; // skip future events (one-day grace)
+    if (e.date > todayIso) return;
     items.push({
       id: `evt-${e.id ?? i}`,
       kind: 'event',
@@ -129,6 +138,7 @@ export function buildLiveWire(
       sample: calendarIsSample,
       url: e.source?.url ?? null,
       readAt: e.source?.readAt ?? null,
+      event: e,
     });
   });
 

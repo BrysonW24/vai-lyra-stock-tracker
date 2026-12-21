@@ -180,14 +180,14 @@ function pulseChip(move: InstrumentMove): string {
   return `${move.label} ${formatChange(move.change5d)}${own ? ` (${sessionLabel(own)})` : ''}`;
 }
 
-export function WorldBoardView({ snapshot, mood = null }: { snapshot: WorldSnapshot | null; mood?: CryptoMood | null }) {
+export function WorldBoardView({ snapshot, mood = null, open }: { snapshot: WorldSnapshot | null; mood?: CryptoMood | null; /** Starts open, one line a region, as the Full read page draws it. */ open?: boolean }) {
   if (!snapshot || snapshot.moves.length === 0) return null;
   const pulse = snapshot.techPulse;
   const notable = snapshot.notable.filter((move) => move.flags.some((flag) => flag !== 'three_month_high')).slice(0, 5);
   // The closed row counts the last close, as the region cards do. The five-session pulse is under Themes and sources.
   const summary = techBreadth(snapshot.moves);
   return (
-    <UpdateRow name="World markets" second={summary}>
+    <UpdateRow name="World markets" second={summary} open={open}>
       <section className="space-y-3" aria-labelledby="world-board-title">
         <div className="divide-y divide-line">
           {snapshot.regions.map((region) => (
@@ -264,11 +264,13 @@ export async function WorldBoardLoader({
   load = () => getWorldSnapshot(),
   loadMood = liveMood,
   moodWaitMs = MOOD_WAIT_MS,
+  open,
 }: {
   load?: () => Promise<WorldSnapshot>;
   loadMood?: () => Promise<CryptoMood | null>;
   moodWaitMs?: number;
+  open?: boolean;
 }) {
   const [snapshot, mood] = await Promise.all([load().catch(() => null), withinDeadline(loadMood(), moodWaitMs)]);
-  return <WorldBoardView snapshot={snapshot} mood={mood} />;
+  return <WorldBoardView snapshot={snapshot} mood={mood} open={open} />;
 }

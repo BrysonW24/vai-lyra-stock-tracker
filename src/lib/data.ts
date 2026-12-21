@@ -20,6 +20,7 @@ import { pickLatestRun } from '@/lib/latest-run';
 import { readScanCoverage } from '@/lib/scan-coverage';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
+import { momentumWords } from '@/lib/ticker-screen';
 import { signalChangeLabel } from '@/lib/updates/signal-change-words';
 import type {
   ActionState,
@@ -564,6 +565,7 @@ function mapWatchlist(
         ...(signal?.priceFinal === false ? { scoreOpen: true, scoredThrough: signal.scoredThrough ?? null } : {}),
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'watchlist_setup') as SignalStatus,
         triggerState,
+        ...(overlay ? { ruleReadAt: overlay.created_at ?? overlay.candle_time } : {}),
         // NULL target -> the stated default (60), matching the Solo builder. 0 means
         // "triggered on every scan" per watchlist-rule.ts doctrine - a target the user
         // never set (2026-08-14 audit).
@@ -595,6 +597,14 @@ function deriveSignalChanges(signals: SignalRow[]): SignalChange[] {
       label,
       status: delta > 0 ? 'improving' : delta < 0 ? 'weakening' : 'neutral',
       at: signal.lastUpdated,
+      read: {
+        score: Math.round(signal.score!),
+        was: Math.round(signal.score!) - Math.round(delta),
+        ...(signal.scoredOn === 'daily' ? { basis: 'daily' as const, day: signal.scoredDay ?? null } : { basis: 'scan' as const }),
+        status: signal.status,
+        wasStatus: signal.previousStatus ?? null,
+        momentum: momentumWords(signal.macdState),
+      },
     }));
 }
 

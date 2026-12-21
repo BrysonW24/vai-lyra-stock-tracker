@@ -46,6 +46,9 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   `tall` is the renders' plain row with no tile (.rows li): 52px with a 16px name, as /trading,
   /transparency and More about draw it. Without it, a row with no tile is the denser 44px row.
 - `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
+  A row that opens something (`href` or `onOpen`) and has neither ends in a 16px arrow in ink-3, drawn by
+  the kit, as explore-graph.html and explore-supply-chain.html draw it. No arrow beside a value, a score
+  or the bell. Do not draw one on the screen.
   `onOpen` makes the whole row one button that opens the name's own view (a sheet or a panel), as
   Discover draws an opened name on /radar and /emerging-winners: no link, nothing opened in place,
   nothing fetched ahead of the tap. Not with `href` or `opened`. With `bell`, the bell keeps its own tap
@@ -70,10 +73,10 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   on its baseline (.scorehead: "88 Strong · up 6 since yesterday", "82 Research score · June 2026").
 - `FactorMeters` and `FactorCard`: why a name or a theme scored (.fac). Each reading's name left (14px,
   semibold), what it reads right (ink-2, regular), an 8px bar under them (the well, a blue fill), 12px
-  between. Every bar is blue, with no score colour, so a reading that runs the other way (Crowding: low
-  is good) is just a short bar. A reading not measured has an empty bar and the words "Not measured". A
-  screen reader hears the bar as "78 of 100". `FactorCard` puts them in one card under a title ("How
-  it scores") or a `ScoreHead`.
+  between. A long reading wraps at 60% of the row; a short one stays on one line. Every bar is blue, with
+  no score colour, so a reading that runs the other way (Crowding: low is good) is just a short bar.
+  A reading not measured has an empty bar and the words "Not measured". A screen reader hears the bar as
+  "78 of 100". `FactorCard` puts them in one card under a title ("How it scores") or a `ScoreHead`.
 
 Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 
@@ -239,6 +242,10 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   tone="range"` for the ticker page's price card, green when the range ends up and red when down,
   2px, with a dashed line-strong line at `level`. Its `label` is the words a screen reader hears,
   built by the caller from the same numbers. The line keeps its width however wide the card is.
+- `StatTiles` (21 Dec, practice-paper-bot.html, practice-simulation.html, economy-chart-pack.html) puts
+  two or three figures side by side, each in its own card: a 12px label, the figure at 20px, at most
+  one 12px line under it. Green and red only for a gain or a loss. Widths are equal while the figures
+  fit; a figure never splits or shrinks, so past that the last tile takes a row of its own.
 - A plain `TickerRow` (no second line) carries the line between rows on its `li`. Until 15 Dec it sat
   on the row's only child, where `last:` always matched, so Updates and Home lists drew no lines.
 - `ChoiceList` is one choice from a short list, on the browser's own radio buttons (checkboxes with

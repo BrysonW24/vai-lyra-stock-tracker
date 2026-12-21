@@ -52,6 +52,7 @@ vi.mock('@/lib/updates/store', async () => {
       state.saves.push(facts);
     },
     loadRead: async (session: string) => state.reads.get(session) ?? null,
+    loadRefreshed: async () => true,
     tryLock: async () => state.lock,
   };
 });

@@ -5,13 +5,14 @@ import { CheckInCard } from '@/components/preferences/CheckInCard';
 import { ScanCoverageLine } from '@/components/ScanCoverageLine';
 import { PlainRow } from '@/components/ScreenKit';
 import { TelegramOffer } from '@/components/simple/TelegramOffer';
+import { TryAgain } from '@/components/TryAgain';
 import { BriefingPreview } from '@/components/updates/BriefingPreview';
 import { MarketReadView, sessionDay } from '@/components/updates/MarketReadView';
 import { SoloMarketRead, SoloMarketReadView } from '@/components/updates/SoloMarketRead';
 import { UpdateRow } from '@/components/updates/UpdateRow';
 import { WorldBoardLoader } from '@/components/updates/WorldBoardView';
 import { briefingDayLabel, briefingHasStopped } from '@/lib/briefing';
-import { getBriefings } from '@/lib/briefing-live';
+import { readLatestBriefing } from '@/lib/briefing-live';
 import { getDashboardData } from '@/lib/data';
 import { companyLine, knownGroupName } from '@/lib/group-names';
 import { getTelegramConnected } from '@/lib/home-account';
@@ -28,17 +29,25 @@ export const maxDuration = 60;
 /** The board and Telegram are independent of the read. Neither should delay its first paint. */
 export default async function UpdatesPage() {
   const available = updatesAvailable();
-  const [data, briefings] = await Promise.all([getDashboardData(), getBriefings(1)]);
+  const [data, latestBriefing] = await Promise.all([getDashboardData(), readLatestBriefing()]);
   const solo = data.mode === 'solo';
   const latest = !solo && available ? await latestReadForPage() : null;
-  const briefing = briefings.briefings[0];
+  const briefing = latestBriefing.status === 'stored' ? latestBriefing.briefing : undefined;
   const now = new Date();
   const rows = (
     <>
       <Suspense fallback={null}>
         <WorldBoardLoader />
       </Suspense>
-      {!briefing || briefingHasStopped(briefing.date, now.getTime()) ? (
+      {latestBriefing.status === 'failed' ? (
+        // "Could not look" is never "there is none".
+        <>
+          <PlainRow name="Evening briefing" icon={Sunrise} group="research" second="Could not load just now" />
+          <li className="border-b border-line py-2 last:border-b-0">
+            <TryAgain />
+          </li>
+        </>
+      ) : !briefing || briefingHasStopped(briefing.date, now.getTime()) ? (
         <PlainRow
           name="Evening briefing"
           icon={Sunrise}
