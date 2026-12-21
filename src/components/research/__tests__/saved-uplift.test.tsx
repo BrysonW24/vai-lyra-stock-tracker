@@ -13,6 +13,7 @@ vi.mock('next/link', () => ({
 }));
 const closeDay = vi.hoisted(() => ({ value: 'Fri 11 Dec' as string | null, shared: true, calls: [] as unknown[] }));
 vi.mock('@/lib/price-as-of', () => ({
+  sourceTimeWords: () => null,
   sharedCloseDay: (prices: unknown[]) => {
     closeDay.calls.push(prices);
     return prices.length > 1 && !closeDay.shared ? null : closeDay.value;

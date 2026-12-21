@@ -1,12 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Building2, Landmark, Package, ScrollText, TrendingUp, Users, Zap, type LucideIcon } from 'lucide-react';
 import { buildInvestigationGraph, NODE_COLOR, type GraphNode, type InvestigationGraph as Graph } from '@/lib/findings/graph';
 import { LABEL_PX, byLinks, layoutMap, linkedTo } from '@/lib/findings/map-layout';
 import type { DrawerStackItem, DrawerType, Entity, Finding } from '@/lib/findings/types';
-import { encodeStack, parseStack } from '@/lib/findings/stack';
+import { openInAddress, parseStack } from '@/lib/findings/stack';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { Chips, OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { InvestigationDrawerStack } from './InvestigationDrawerStack';
@@ -178,18 +178,27 @@ export function InvestigationGraph({ findings, industries = {} }: {
   const [kind, setKind] = useState('all');
   const [picked, setPicked] = useState<string | null>(null);
 
-  const stack = useMemo(() => parseStack(params.get('inv')), [params]);
+  const inv = params.get('inv');
+  const stack = useMemo(() => parseStack(inv), [inv]);
   const opened = stack.length ? graph.nodes.find((node) => node.id === stack[0].id) : undefined;
   // The opened name is the page; anything past it is a layer of the drawer.
   const layers = opened ? stack.slice(1) : stack;
 
+  const toTop = useRef(false);
   const go = useCallback(
     (next: DrawerStackItem[], scroll = false) => {
-      const qs = next.length ? `?inv=${encodeURIComponent(encodeStack(next))}` : '';
-      router.push(`${pathname}${qs}`, { scroll });
+      toTop.current = scroll;
+      openInAddress(pathname, next);
     },
-    [router, pathname],
+    [pathname],
   );
+  // Once the address has changed and the new screen is drawn, never on a redraw before it: the old one must not jump.
+  useLayoutEffect(() => {
+    if (!toTop.current) return;
+    toTop.current = false;
+    // At once: the page's own smooth scrolling would slide the new screen up from where the reader was.
+    document.documentElement.scrollTo?.({ top: 0, behavior: 'instant' });
+  }, [inv]);
   const push = useCallback((item: DrawerStackItem) => go([...stack, item]), [go, stack]);
   const back = useCallback(() => go(stack.slice(0, -1)), [go, stack]);
   const close = useCallback(() => go(opened ? stack.slice(0, 1) : []), [go, opened, stack]);

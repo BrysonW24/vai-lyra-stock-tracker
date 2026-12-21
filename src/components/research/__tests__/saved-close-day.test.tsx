@@ -45,6 +45,30 @@ describe('/saved close day', () => {
     const { container } = render(<ResearchQueueView current={two} watchlist={[]} mode="solo" />);
     await waitFor(() => expect(container.textContent).toContain('Scores from the latest available scan.'));
     expect(screen.getByText('Now, Wed 16 Dec')).toBeTruthy();
+    // The open session's price says its own time, never Now.
+    expect(screen.getByText('16:30 New York')).toBeTruthy();
+    expect(screen.queryByText('Now')).toBeNull();
     expect(container.textContent).not.toMatch(/17 Dec/);
+  });
+
+  it('never calls a price Now when the name\'s scan has stopped: it gives the old close its day', async () => {
+    keep('AAA');
+    keep('BBB');
+    // BBB was last scanned on Fri 4 Dec; AAA is at Wednesday's close. They share no close.
+    const two = { ...read, BBB: { ...read.AAA!, companyName: 'Triple B', closeAt: '2026-12-04T21:00:00Z', priceDay: '2026-12-04' } };
+    const { container } = render(<ResearchQueueView current={two} watchlist={[]} mode="solo" />);
+    await waitFor(() => expect(container.textContent).toContain('Scores from the latest available scan.'));
+    expect(screen.getByText('Now, Wed 16 Dec')).toBeTruthy();
+    expect(screen.getByText('Fri 4 Dec close')).toBeTruthy();
+    expect(screen.queryByText('Now')).toBeNull();
+  });
+
+  it('a list of one stale name does not say Now either', async () => {
+    keep('AAA');
+    const old = { AAA: { ...read.AAA!, closeAt: '2026-12-04T21:00:00Z', priceDay: '2026-12-04' } };
+    const { container } = render(<ResearchQueueView current={old} watchlist={[]} mode="solo" />);
+    await waitFor(() => expect(container.textContent).toContain('Scores from the latest available scan.'));
+    expect(screen.getByText('Fri 4 Dec close')).toBeTruthy();
+    expect(screen.queryByText(/^Now/)).toBeNull();
   });
 });
