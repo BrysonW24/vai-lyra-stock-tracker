@@ -1,12 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Building2, Landmark, Package, ScrollText, TrendingUp, Users, Zap, type LucideIcon } from 'lucide-react';
 import { buildInvestigationGraph, NODE_COLOR, type GraphNode, type InvestigationGraph as Graph } from '@/lib/findings/graph';
 import { LABEL_PX, byLinks, layoutMap, linkedTo } from '@/lib/findings/map-layout';
 import type { DrawerStackItem, DrawerType, Entity, Finding } from '@/lib/findings/types';
-import { encodeStack, parseStack } from '@/lib/findings/stack';
+import { openInAddress, parseStack } from '@/lib/findings/stack';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { Chips, OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { InvestigationDrawerStack } from './InvestigationDrawerStack';
@@ -183,13 +183,20 @@ export function InvestigationGraph({ findings, industries = {} }: {
   // The opened name is the page; anything past it is a layer of the drawer.
   const layers = opened ? stack.slice(1) : stack;
 
+  const toTop = useRef(false);
   const go = useCallback(
     (next: DrawerStackItem[], scroll = false) => {
-      const qs = next.length ? `?inv=${encodeURIComponent(encodeStack(next))}` : '';
-      router.push(`${pathname}${qs}`, { scroll });
+      toTop.current = scroll;
+      openInAddress(pathname, next);
     },
-    [router, pathname],
+    [pathname],
   );
+  // With the new screen drawn, not before it, so the old one is never seen to jump.
+  useLayoutEffect(() => {
+    if (!toTop.current) return;
+    toTop.current = false;
+    window.scrollTo(0, 0);
+  }, [stack]);
   const push = useCallback((item: DrawerStackItem) => go([...stack, item]), [go, stack]);
   const back = useCallback(() => go(stack.slice(0, -1)), [go, stack]);
   const close = useCallback(() => go(opened ? stack.slice(0, 1) : []), [go, opened, stack]);
