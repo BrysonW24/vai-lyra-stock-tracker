@@ -34,17 +34,21 @@ beforeEach(() => {
     const url = String(input);
     if (url.startsWith('/api/ticker-lookup')) {
       const { symbol } = JSON.parse(String(init?.body)) as { symbol: string };
-      return Response.json({ valid: true, price: 150, currency: symbol.endsWith('.AX') ? 'AUD' : 'USD' });
+      return Response.json({ valid: true, price: 150, changePercent: 2, currency: symbol.endsWith('.AX') ? 'AUD' : 'USD', asOf: '2026-12-10T21:00:00Z' });
     }
     if (url === '/api/holdings/actions') {
       return Response.json({
-        actions: Object.fromEntries(splitMarkets.map(({ symbol, currency }) => [symbol, {
-          currency,
-          readAt: '2026-12-11T01:00:00Z',
-          splits: [{ date: '2024-06-10', label: '10-for-1', factor: 10 }],
-          closes: {},
-          dividends: [],
-        }])),
+        actions: {
+          ...Object.fromEntries(splitMarkets.map(({ symbol, currency }) => [symbol, {
+            currency,
+            readAt: '2026-12-11T01:00:00Z',
+            splits: [{ date: '2024-06-10', label: '10-for-1', factor: 10 }],
+            closes: {},
+            dividends: [],
+          }])),
+          // A name that has never split, for the book the unclear holding sits in.
+          MSFT: { currency: 'USD', readAt: '2026-12-11T01:00:00Z', splits: [], closes: {}, dividends: [] },
+        },
       });
     }
     return Response.json({ ok: false });
@@ -118,4 +122,21 @@ it('keeps the dated holding in the total when the other currency has an unresolv
   expect(gain.textContent).toContain(formatWholeCurrency(90, 'USD'));
   expect(headline.textContent).not.toContain(formatWholeCurrency(450, 'AUD'));
   expect(screen.queryByTestId('book-together')).toBeNull();
+});
+
+it("keeps today's change for the rest of the book, and says a purchase date settles the unclear one", async () => {
+  saveLocalHoldings([
+    { symbol: 'NVDA', quantity: 3, averageBuyPrice: 1200 },
+    { symbol: 'MSFT', quantity: 3, averageBuyPrice: 120 },
+  ]);
+  render(<PortfolioView data={dashboard} firstView showDividends />);
+  const note = await screen.findByTestId('split-unclear');
+  expect(note.textContent).toContain('Share count unclear after a split for NVDA. Left out of value, cost and gain.');
+  expect(note.textContent).toContain('Add the date you bought NVDA so Lyra can check the split.');
+  expect(within(note).getByRole('link', { name: 'Add purchase date for NVDA' }).getAttribute('href')).toBe('/holdings?date=NVDA');
+  const headline = screen.getByRole('region', { name: 'Portfolio total' });
+  // MSFT alone: 3 at $150 is $450, up 2% on the day, so $8.82 of it is today's.
+  await waitFor(() => expect(headline.textContent).toContain('today, without NVDA'));
+  expect(headline.textContent).toContain(formatWholeCurrency(450, 'USD'));
+  expect(headline.textContent).toContain('+$9 (+2.0%)');
 });
