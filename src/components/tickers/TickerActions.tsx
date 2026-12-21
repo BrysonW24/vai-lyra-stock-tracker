@@ -11,10 +11,10 @@ import { useWatchlistAdd } from '@/lib/use-watchlist-add';
  * watchlist", and nothing on the page is gradient.
  */
 export function TickerActions({ symbol, watching: onAccountList, mode }: { symbol: string; watching: boolean; mode: TickerPageMode }) {
-  const { watching, busy, problem, add } = useWatchlistAdd(symbol, onAccountList, mode);
+  const { watching, busy, problem, add, place, said } = useWatchlistAdd(symbol, onAccountList, mode);
 
   return (
-    <div className="flex flex-wrap items-center gap-[8px]" data-testid="ticker-actions">
+    <div ref={place} className="flex flex-wrap items-center gap-[8px]" data-testid="ticker-actions">
       {watching ? (
         <Action quiet href="/watchlist" className="flex-1">
           On your watchlist
@@ -33,6 +33,10 @@ export function TickerActions({ symbol, watching: onAccountList, mode }: { symbo
           {problem}
         </p>
       ) : null}
+      {/* For a screen reader: the button has just become a link. Always here, so the words are heard when they arrive. */}
+      <p role="status" className="sr-only">
+        {said}
+      </p>
     </div>
   );
 }

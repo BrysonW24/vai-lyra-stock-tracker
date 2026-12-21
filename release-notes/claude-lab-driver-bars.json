@@ -1,0 +1,7 @@
+{
+  "title": "Models: driver bars show their true size",
+  "highlights": [
+    "On Models, the bars under What drove the resemblance are now sized against the largest area that raised the score.",
+    "Before, every bar drew at full width when the biggest mover was an area that lowered it."
+  ]
+}

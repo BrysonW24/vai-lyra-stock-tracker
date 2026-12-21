@@ -203,6 +203,31 @@ describe('the two buttons', () => {
     render(<TickerActions symbol="NVDA" watching={false} mode="solo" />);
     await screen.findByRole('link', { name: 'On your watchlist' });
     expect(loadLocalWatchlist()[0]?.targetBuyPrice).toBe(170);
+    // Nothing was added just now, so nothing is said.
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('keeps a keyboard\'s place and says the add aloud, when the button becomes a link', async () => {
+    save.mockImplementation(() => answer({ ok: true }));
+    render(<TickerActions symbol="nvda" watching={false} mode="supabase" />);
+    const button = screen.getByRole('button', { name: 'Add to watchlist' });
+    expect(screen.getByRole('status').textContent).toBe('');
+    button.focus();
+    fireEvent.click(button);
+    const link = await screen.findByRole('link', { name: 'On your watchlist' });
+    await waitFor(() => expect(document.activeElement).toBe(link));
+    expect(screen.getByRole('status').textContent).toBe('NVDA is on your watchlist.');
+  });
+
+  it('leaves focus alone when the tap came from elsewhere', async () => {
+    save.mockImplementation(() => answer({ ok: true }));
+    render(<><input aria-label="Elsewhere" /><TickerActions symbol="NVDA" watching={false} mode="supabase" /></>);
+    const elsewhere = screen.getByLabelText('Elsewhere');
+    elsewhere.focus();
+    fireEvent.click(screen.getByRole('button', { name: 'Add to watchlist' }));
+    await screen.findByRole('link', { name: 'On your watchlist' });
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('NVDA is on your watchlist.'));
+    expect(document.activeElement).toBe(elsewhere);
   });
 
   it('on an account, saves to the account', async () => {

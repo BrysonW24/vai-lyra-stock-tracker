@@ -91,6 +91,18 @@ describe('the market strips can be read (V5B-028)', () => {
   });
 });
 
+describe('the cash rate on the Australia tape', () => {
+  it('is named as the average it is when it is the RBA\'s own figure, and stays plain on the sample', async () => {
+    const macro = await getMacroContext('AU');
+    render(<MacroContextStrip data={{ ...macro, liveOverlay: ['Cash rate'] }} />);
+    const names = () => within(screen.getByRole('list', { name: 'Australia figures' })).getAllByRole('listitem').map((li) => li.querySelector('span')?.textContent);
+    expect(names()).toEqual(['Average cash rate', 'AUD/USD']);
+    cleanup();
+    render(<MacroContextStrip data={macro} />);
+    expect(names()).toEqual(['Cash rate', 'AUD/USD']);
+  });
+});
+
 describe('Holdings momentum (V5B-030)', () => {
   const { portfolio, signals, tickers } = demoDashboardData;
 
