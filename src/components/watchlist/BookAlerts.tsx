@@ -87,9 +87,9 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   }, [account]);
 
   const noBell = () => undefined;
-  if (solo || delivery === null) return { bell: noBell, line: <SoloAlertsLine />, closeSheet: close };
-  if (readFailed) return { bell: noBell, line: <AlertsLine line="Alerts unavailable." action={{ label: 'Settings', href: settings }} />, closeSheet: close };
-  if (!prefs || !delivery || !account) return { bell: noBell, line: null, closeSheet: close };
+  if (solo || delivery === null) return { bell: noBell, line: <SoloAlertsLine />, sheetOpen: false, closeSheet: close };
+  if (readFailed) return { bell: noBell, line: <AlertsLine line="Alerts unavailable." action={{ label: 'Settings', href: settings }} />, sheetOpen: false, closeSheet: close };
+  if (!prefs || !delivery || !account) return { bell: noBell, line: null, sheetOpen: false, closeSheet: close };
 
   // A PATCH replaces the whole muted-symbol list. Merge the requested edit into a fresh account
   // read, including names outside this book. The route caps its list at 100 names.
@@ -259,7 +259,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
 
 /** Watchlist's count and list are siblings in the server-rendered page. */
 export function WatchlistAlerts({ names, children }: { names: Name[]; children: ReactNode }) {
-  const { bell, line, sheet, sheetOpen = false } = useBookAlerts({ kind: 'watchlist', names, solo: false });
+  const { bell, line, sheet, sheetOpen } = useBookAlerts({ kind: 'watchlist', names, solo: false });
   return (
     <BellContext.Provider value={bell}>
       {names.length > 0 && line}
