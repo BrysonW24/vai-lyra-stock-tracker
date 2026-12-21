@@ -472,8 +472,11 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         goStep?: CodeNext['goStep'];
       };
       if (data.ok && data.text) {
+        // A watchlist kept on this device is often not sent, so the server cannot see the name is on it.
+        // Adding it again would replace its row, and the price level with it: say so, and offer no card.
+        const watched = soloMode && data.action?.type === 'add_watchlist' && loadLocalWatchlist().some((item) => item.symbol === data.action?.symbol) ? data.action.symbol : null;
         const action =
-          data.action && (data.action.type === 'add_watchlist' || data.action.type === 'add_portfolio' || data.action.type === 'log_trade')
+          !watched && data.action && (data.action.type === 'add_watchlist' || data.action.type === 'add_portfolio' || data.action.type === 'log_trade')
             ? data.action
             : undefined;
         // A trade the reader stated arrives with their figures already in the card's boxes; an edit there wins.
@@ -484,7 +487,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           ...m,
           {
             role: 'assistant',
-            content: data.text as string,
+            content: watched ? `${watched} is already on your watchlist.` : (data.text as string),
             commandGuide: data.guide === 'telegram',
             rows: Array.isArray(data.rows) ? data.rows.slice(0, 3) : undefined,
             action,

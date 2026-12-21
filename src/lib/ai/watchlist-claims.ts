@@ -33,10 +33,13 @@ function namedInGrounding(system: string): Set<string> {
 }
 
 const NEGATION = /\b(?:not|n't|no|none|nothing|empty|without|isn't|aren't)\b/i;
+/** "I can add HRWU to your watchlist", "confirm to add it": an offer still to be confirmed, not a claim that it is there. */
+const OFFER = /\b(?:can|could|will|would|shall|to|let me|(?:I|we)['\u2019]ll)\s+(?:\w+\s+){0,2}(?:add|put|save|include|be (?:added|put|saved))\b[^.!?]*?\bwatch ?list\b/gi;
 
 /**
  * Replace each sentence that puts a name on the watchlist when it is not there. Returns the text and the names found.
- * The scan's own status "watchlist setup" is not a claim about the reader's list and is left alone.
+ * The scan's own status "watchlist setup" is not a claim about the reader's list and is left alone, and
+ * neither is an offer to add a name: replacing it left "Your watchlist is empty." above the confirm card.
  */
 export function guardWatchlistClaims(text: string, system: string): { text: string; wrong: string[] } {
   const { present, symbols } = watchlistFromGrounding(system);
@@ -48,7 +51,7 @@ export function guardWatchlistClaims(text: string, system: string): { text: stri
   let replaced = false;
   const pieces = text.match(/(?:[A-Z]{1,5}\.[A-Z]{1,2}|[^.!?\n])+[.!?]*|\n+/g) ?? [text];
   const out = pieces.map((sentence) => {
-    const claim = sentence.replace(/watchlist[- _]setups?/gi, ' ');
+    const claim = sentence.replace(/watchlist[- _]setups?/gi, ' ').replace(OFFER, ' ');
     if (!/watch ?list/i.test(claim) || NEGATION.test(claim)) return sentence;
     const named = [...claim.matchAll(/(?<![A-Z0-9.])([A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?)(?![A-Z0-9.])/g)]
       .map((m) => m[1])

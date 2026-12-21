@@ -19,6 +19,7 @@ import { readerInterests } from '@/lib/ai/reader-interests';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
 import { explicitlyAsked, isOfferable, offerText } from '@/lib/ai/action-offer';
+import { addedSymbol, addRequest, signInToAdd } from '@/lib/ai/add-request';
 import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
@@ -39,6 +40,7 @@ import { parseTradeLogIntent, detectSellLogIntent, detectPriceWithoutAmount } fr
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { loadRecentChatTurns, appendChatTurns } from '@/lib/twin/chat-memory';
 import { soloCloseSetups } from '@/lib/updates/solo-read';
+import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { CHAT_READ_MS, getFundMovesRead } from '@/lib/investor-filings';
 
 type ChatMessage = ChatTurn;
@@ -254,6 +256,34 @@ export async function POST(request: NextRequest) {
         ok: true,
         text: 'Solo shows changes while Lyra is open and cannot send notifications or connect Telegram.\n\nFor delivery, choose “Create a free account” or sign in on the main Lyra site and open Account → Notifications.',
       });
+    }
+
+    // "Add ADBE to my watchlist" needs no model: a signed-out reader is told to sign in, and anyone who
+    // can save it gets the confirm card. Their own plain request is not a suggestion of Lyra's, so the
+    // card does not wait on "Let Lyra suggest actions", as a trade they type does not.
+    const adding = last?.role === 'user' ? addRequest(last.content) : null;
+    if (adding) {
+      const data = await getDashboardData().catch(() => null);
+      const symbol = addedSymbol(adding, [...(data?.tickers ?? []).map((row) => ({ symbol: row.symbol, name: row.companyName })), ...UNIVERSE_TICKERS]);
+      if (!authenticated && !soloMode && (symbol || adding.namesList)) {
+        return NextResponse.json({
+          ok: true,
+          text: signInToAdd(adding, symbol),
+          link: { href: '/auth/login', label: 'Sign in' },
+          suggestions: symbol ? [`How does the scan read ${symbol}?`] : [],
+        });
+      }
+      if (symbol && adding.type === 'add_watchlist') {
+        if (authenticated) recordQuestionSignal(last.content);
+        const suggestions = [`How does the scan read ${symbol}?`, `What does ${symbol} do?`];
+        // Signed out, the dataset's watchlist is a sample, never the reader's.
+        const watched = [...(authenticated && data && data.mode !== 'demo' && !data.unavailable ? data.watchlist : []), ...(soloContext?.watchlist ?? [])];
+        if (watched.some((row) => row.symbol === symbol)) {
+          return NextResponse.json({ ok: true, text: `${symbol} is already on your watchlist.`, link: { href: '/watchlist', label: 'Open your watchlist' }, suggestions });
+        }
+        const action = { type: adding.type, symbol };
+        return NextResponse.json({ ok: true, text: offerText(action), suggestions, action: { ...action, ...(data ? await cardName(symbol, data) : { score: null }) } });
+      }
     }
 
     const guide = last?.role === 'user' ? asksForGuide(last.content) : null;
