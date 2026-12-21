@@ -2,6 +2,7 @@
 /** Only transactions from a stored SEC filing may appear. */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
+import { HowLyraWorks } from '@/components/HowLyraWorks';
 import { CapitalFlowsView } from '@/components/flows/CapitalFlowsView';
 import { buildInsiderFeed } from '@/lib/emerging-winner/flow';
 import { listCapex } from '@/lib/capex-events';
@@ -9,11 +10,15 @@ import { listInsiderFlow } from '@/lib/insider-flow';
 
 afterEach(cleanup);
 
+/** The page's words: a line's last words are kept together with a no-break space. */
+const shownText = (node: Element = document.body) => (node.textContent ?? '').replace(/\u00a0/g, ' ');
+const source = () => screen.getByRole('link', { name: 'How it works' });
+
 it('says plainly there is no data yet, and shows no invented rows', () => {
   render(<CapitalFlowsView />);
-  expect(screen.getByRole('note').textContent).toContain('No data yet');
-  expect(screen.getByRole('note').textContent).toContain('Insider and expansion records are not connected.');
-  expect(screen.getByText('Nothing is shown here until it is real.')).toBeTruthy();
+  expect(shownText(screen.getByRole('status'))).toContain('No data yet.');
+  expect(shownText(screen.getByRole('status'))).toContain('Insider and expansion records are not connected.');
+  expect(shownText(source().parentElement!)).toBe('Nothing is shown here until it is real · How it works');
   // The render's first frame is invented: its label must never sit on this page's real rows or its empty state.
   expect(document.body.textContent).not.toMatch(/Example data/);
   expect(screen.queryByText(listInsiderFlow()[0].context)).toBeNull();
@@ -32,8 +37,11 @@ const doc = {
 
 it('filters the actual transactions and separates the trade date from the SEC filing date', () => {
   const feed = buildInsiderFeed(scanned, 2, [{ symbol: 'EXA', filings: [doc] }, { symbol: 'EXB', filings: null }]);
-  render(<CapitalFlowsView feed={feed} companies={{ EXA: 'Example Aerospace' }} industries={{ EXA: 'Space' }} />);
-  expect(screen.getByText(/1 of 2 companies/)).toBeTruthy();
+  render(<CapitalFlowsView feed={feed} companies={{ EXA: 'Example Aerospace' }} industries={{ EXA: 'Space' }} read="12:00pm, 16 Dec" />);
+  expect(screen.getByText('Filings read for 1 of the 2 names Lyra scanned')).toBeTruthy();
+  // The figures name their source and when it was scanned, and the link opens this page's own section.
+  expect(source().parentElement!.textContent).toContain('Insider trades: SEC Form 4, scanned 12:00pm, 16 Dec · US dollars');
+  expect(source().getAttribute('href')).toBe('/account/how-it-works#insider-trades');
   expect(document.body.textContent).not.toMatch(/Example data/);
   fireEvent.click(screen.getByRole('button', { name: 'Buys' }));
   expect(screen.queryByText('Insider sold')).toBeNull();
@@ -53,6 +61,7 @@ it('filters the actual transactions and separates the trade date from the SEC fi
   fireEvent.click(screen.getByRole('button', { name: 'Expansion' }));
   expect(screen.queryByText('Insider sold')).toBeNull();
   expect(screen.queryByText(listCapex()[0].summary)).toBeNull();
+  expect(shownText(screen.getByRole('status'))).toContain('Company expansion records are not connected.');
 });
 
 it('names the company from the filing when Lyra has no name for it, and keeps its trades if that name is bad', () => {
@@ -82,7 +91,8 @@ it('counts by filing day, deduplicates documents and drops bad lines without los
 
 it('separates an unavailable scan from a successful read with no matching trades', () => {
   const view = render(<CapitalFlowsView feed={buildInsiderFeed(scanned, 1, [{symbol: 'EXA', filings: null}])} />);
-  expect(screen.getByRole('alert').textContent).toContain('could not load');
+  expect(shownText(screen.getByRole('alert'))).toContain('This page did not load.');
+  expect(source().parentElement!.textContent).toContain('no earlier read kept');
   expect(screen.getByRole('button', { name: 'Try again' }).className).toContain('w-full');
   view.rerender(<CapitalFlowsView feed={buildInsiderFeed(scanned, 1, [{symbol: 'EXA', filings: []}])} />);
   expect(screen.queryByRole('alert')).toBeNull();
@@ -95,4 +105,13 @@ it('puts filings from the last seven days under This week and older ones under E
   render(<CapitalFlowsView feed={feed} />);
   expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent).slice(0, 2)).toEqual(['This week', 'Earlier']);
   expect(within(screen.getByRole('region', { name: 'Earlier' })).getByText('Insider sold')).toBeTruthy();
+});
+
+it('keeps how the trades are read, and the two other SEC pages, in How it works', () => {
+  const { container } = render(<HowLyraWorks />);
+  const section = container.querySelector('#insider-trades')!;
+  expect(section.textContent).toContain('Lyra checks up to six recent Form 4 filings per company');
+  expect(section.textContent).toContain('counted by filing date');
+  expect(section.textContent).toContain('cannot tell you why someone traded');
+  expect([...section.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/filings', '/investors']);
 });
