@@ -1,39 +1,45 @@
-import { Action, GroupLabel, HeadlineFigure, ListCard, PlainRow } from '@/components/ScreenKit';
+import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
+import { FactorCard } from '@/components/ScreenKitCards';
 import { PageHeader } from '@/components/ScreenKitForms';
+import { DataMark } from '@/components/phone/DataLabel';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import type { SmallCapDetail } from '@/lib/small-caps-view';
-import { panelClass } from '@/lib/ui';
 
 /**
  * One small company opened from Small Caps (mockups/explore-small-caps.html, "A name opened"): its
- * research score and the six parts behind it, why it matters, the evidence, then its value chain and
- * its ticker page. The parts are rows with their figure until the kit's meter lands.
+ * research score over the six parts behind it, each in words with a bar, why it matters, the evidence,
+ * then its value chain and its ticker page. Backers from the example rows are not evidence: they sit in
+ * their own card, titled Backing and marked Example, under it.
  */
 export function SmallCapName({ detail }: { detail: SmallCapDetail }) {
   return (
     <div className="space-y-3 pb-28 xl:pb-6">
       <PageHeader title={detail.symbol} sub={detail.sub} backHref="/small-caps" />
-      <ListCard label="Research score">
-        <li className="border-b border-line py-4">
-          <HeadlineFigure label={`Research score · ${RESEARCH_AS_OF}`} value={String(detail.score)} />
-        </li>
-        {detail.parts.map((part) => (
-          <PlainRow key={part.name} name={part.name} second={part.second} value={part.value} />
-        ))}
-      </ListCard>
-      <GroupLabel>Why it matters</GroupLabel>
-      <section className={`${panelClass} p-4`}>
-        <p className="text-sm leading-relaxed text-ink-2">{detail.why}</p>
+      <FactorCard label="Research score" head={{ value: detail.score, line: `Research score · ${RESEARCH_AS_OF}` }} factors={detail.parts} />
+      <section aria-labelledby="why-it-matters" className="terminal-panel rounded-panel px-[16px] pb-[16px] pt-[12px]">
+        <h2 id="why-it-matters" className="text-body font-[650] text-ink">Why it matters</h2>
+        <p className="mt-[8px] text-sub text-ink-2">{detail.why}</p>
       </section>
       {detail.evidence.length ? (
-        <>
-          <GroupLabel>Evidence</GroupLabel>
-          <ListCard label="Evidence">
-            {detail.evidence.map((line) => (
+        <ListCard title="Evidence">
+          {detail.evidence.map((line) => (
+            <PlainRow key={`${line.name}|${line.second ?? ''}`} name={line.name} second={line.second} value={line.value} />
+          ))}
+        </ListCard>
+      ) : null}
+      {detail.examples.length ? (
+        <section aria-labelledby="example-backing" className="terminal-panel rounded-panel px-4">
+          <h2 id="example-backing" className="-mx-4 flex flex-wrap items-center gap-2 px-[16px] pb-[4px] pt-[12px] text-body font-[650] text-ink">
+            Backing
+            <DataMark kind="example" />
+          </h2>
+          <ul>
+            {detail.examples.map((line) => (
               <PlainRow key={`${line.name}|${line.second ?? ''}`} name={line.name} second={line.second} value={line.value} />
             ))}
-          </ListCard>
-        </>
+          </ul>
+          <p className="pb-[12px] pt-[6px] text-small leading-[1.4] text-ink-3">Not checked against a source.</p>
+        </section>
       ) : null}
       <Action quiet wide href={`/supply-chain?theme=${detail.themeSlug}`}>
         See its value chain

@@ -25,9 +25,9 @@ describe('the briefing as rows', () => {
     render(<BriefingView briefings={briefings} source="live" book={{ mode: 'none' } as never} />);
     expect(screen.getByText('Items, each checked against its source')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'All 2' })).toBeTruthy();
-    expect(screen.queryByText('Not disclosed:')).toBeNull();
+    expect(screen.queryByText(/^Not disclosed/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Chip order lands/ }));
-    expect(screen.getByText('Not disclosed:')).toBeTruthy();
+    expect(screen.getByText('Not disclosed: The price.')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Wire/ })).toBeTruthy();
   });
 
@@ -45,9 +45,10 @@ describe('the briefing as rows', () => {
 
   it('keeps Research, not advice, and says how each earlier edition was checked', () => {
     render(<BriefingView briefings={briefings} source="live" book={{ mode: 'none' } as never} />);
-    expect(screen.getByText(/Research, not advice\./)).toBeTruthy();
+    expect(document.body.textContent).toContain('Research,\u00a0not\u00a0advice');
+    // Tonight's count says what it counts; an earlier edition, opened, says how it was checked.
     fireEvent.click(screen.getByRole('button', { name: /Thu 10 Dec/ }));
-    expect(screen.getAllByText(/each checked against the source it was taken from/).length).toBe(2);
+    expect(screen.getAllByText(/each checked against the source it was taken from/).length).toBe(1);
   });
 
   it('a section chip narrows the rows, and earlier editions show three at first with Show older', () => {

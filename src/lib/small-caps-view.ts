@@ -1,8 +1,8 @@
-import { LIFECYCLE_LABEL, buildLifecycleCandidates } from '@/lib/small-cap-lifecycle';
+import { LIFECYCLE_LABEL, buildLifecycleCandidates, type BackerKind } from '@/lib/small-cap-lifecycle';
 import { fundStatusWords, quarterEnded, type FundFilingsStatus, type StoredFundMove } from '@/lib/world-radar';
 import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
 import { companyChainPosition, traceThemeChain } from '@/lib/value-chain';
-import { getNode, getTheme, getThemes, scoreThemeCompanies, type ScoredCompany, type SupplyChainNode } from '@/lib/world-radar';
+import { crowdingWord, getNode, getTheme, getThemes, scoreThemeCompanies, type ScoredCompany, type SupplyChainNode } from '@/lib/world-radar';
 import type { SignalRow } from '@/types/scanner';
 import { knownScores } from '@/lib/score-words';
 
@@ -30,6 +30,9 @@ export type SmallCapsView = { rows: SmallCapRow[]; themes: SmallCapTheme[] };
 /** One line of the opened name: a name, at most one muted line under it, and a value. */
 export type SmallCapLine = { name: string; second?: string; value?: string };
 
+/** One part of the research score: what it reads, in words, and how full its bar is. No share is a part not measured. */
+export type SmallCapPart = { name: string; reading: string; share: number | null };
+
 export type SmallCapDetail = {
   symbol: string;
   name: string;
@@ -37,9 +40,11 @@ export type SmallCapDetail = {
   sub: string;
   themeSlug: string;
   score: number;
-  parts: SmallCapLine[];
+  parts: SmallCapPart[];
   why: string;
   evidence: SmallCapLine[];
+  /** Backers from the example rows, which nobody has checked against a source: shown apart, under the Example label, never as evidence. */
+  examples: SmallCapLine[];
 };
 
 const SIZES = new Set(['small', 'micro']);
@@ -128,6 +133,9 @@ function backingDate(iso: string | undefined): string | undefined {
   return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
 }
 
+/** Under a stage that only an example backer supports. */
+export const STAGE_ON_EXAMPLE = 'Counted from an example backer, not a disclosed one.';
+
 /** Where the company sits in its theme's value chain, or the theme itself when the chain does not place it. */
 function chainPosition(company: ScoredCompany) {
   const positions = companyChainPosition(company.symbol)?.positions ?? [];
@@ -138,6 +146,12 @@ function chainPosition(company: ScoredCompany) {
 function stepWords(company: ScoredCompany): string {
   return company.whatItDoes ?? chainPosition(company)?.node.name ?? plainThemeName(getTheme(company.theme)?.name ?? company.theme);
 }
+
+/**
+ * One part with its figure in words: its own where the research holds some (the theme, the step), else High, Medium
+ * or Low by the cut points an opened theme uses. The bar carries the figure.
+ */
+const part = (name: string, score: number, words?: string): SmallCapPart => ({ name, reading: words ?? crowdingWord(score), share: score / 100 });
 
 /**
  * The opened name. `scanFailed` is a failed read of today's scan: the price momentum part then says
@@ -159,15 +173,24 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
   const score = company.score;
 
   const evidence: SmallCapLine[] = [];
+  const examples: SmallCapLine[] = [];
   if (life) {
-    evidence.push({ name: 'Disclosed backing', second: backingLine(life.backing, fundStatus) });
+    // "Disclosed" is what the written research and stored filings name. An example row is not that.
+    const disclosed = life.backing.sources.filter((source) => !source.example);
+    const names = (kind: BackerKind) => disclosed.some((source) => source.kind === kind);
+    evidence.push({ name: 'Disclosed backing', second: backingLine({ ...life.backing, government: names('government'), bigTech: names('big-tech'), sources: disclosed }, fundStatus) });
     // Each government backer in full: who, what the money is for, and when. Home only
     // counts these names, so this is where a note is read.
-    for (const source of life.backing.sources) {
+    for (const source of disclosed) {
       if (source.kind !== 'government' || !source.detail.trim()) continue;
       evidence.push({ name: source.name, second: source.detail.trim(), value: backingDate(source.date) });
     }
-    evidence.push({ name: 'Stage', value: LIFECYCLE_LABEL[life.stage] });
+    for (const source of life.backing.sources) {
+      if (source.example) examples.push({ name: source.name, second: source.detail.trim() || undefined, value: backingDate(source.date) });
+    }
+    // The engine calls a name Funded when a government or big tech backer is behind it. Where only an example row says so, the page says that.
+    const onExample = life.stage === 'funded' && !names('government') && !names('big-tech');
+    evidence.push({ name: 'Stage', second: onExample ? STAGE_ON_EXAMPLE : undefined, value: LIFECYCLE_LABEL[life.stage] });
   }
   if (position && step >= 0) {
     evidence.push({ name: 'Value chain', second: `${position.node.name} · step ${step + 1} of ${tiers.length}` });
@@ -184,14 +207,15 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
     themeSlug: company.theme,
     score: score.total,
     parts: [
-      { name: 'Fits the theme', second: themeName, value: String(score.themeFit) },
-      { name: 'Sits at a bottleneck', second: pinch?.name, value: String(score.bottleneck) },
-      { name: 'Evidence', value: String(score.evidence) },
-      { name: 'Price momentum', value: score.momentumMeasured ? String(score.momentum) : scanFailed ? 'Data unavailable' : 'Not measured' },
-      { name: 'Quality', value: String(score.financialQuality) },
-      { name: 'Easy to trade', value: String(score.liquidity) },
+      part('Fits the theme', score.themeFit, themeName),
+      part('Sits at a bottleneck', score.bottleneck, pinch?.name),
+      part('Evidence', score.evidence),
+      score.momentumMeasured ? part('Price momentum', score.momentum) : { name: 'Price momentum', reading: scanFailed ? 'Data unavailable' : 'Not measured', share: null },
+      part('Quality', score.financialQuality),
+      part('Easy to trade', score.liquidity),
     ],
     why: company.whyItMatters,
     evidence,
+    examples,
   };
 }

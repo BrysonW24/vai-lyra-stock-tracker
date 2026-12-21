@@ -26,8 +26,8 @@ import {
   type ThemeCompany,
   type CapitalEvent,
 } from '@/lib/world-radar';
-import { GOV_AWARDS } from '@/lib/gov-awards';
-import { SMART_MONEY } from '@/lib/smart-money';
+import { GOV_AWARDS, GOV_AWARDS_SAMPLE } from '@/lib/gov-awards';
+import { SMART_MONEY, SMART_MONEY_IS_SAMPLE } from '@/lib/smart-money';
 
 const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 
@@ -62,6 +62,11 @@ export interface BackingSource {
   detail: string;
   /** ISO date when known. */
   date?: string;
+  /**
+   * From the example award or smart-money rows, which nobody has checked against a source. Absent on
+   * the written research and on stored filings. A screen must never show one as disclosed backing.
+   */
+  example?: true;
 }
 
 export interface BackingProfile {
@@ -161,23 +166,27 @@ export function governmentBackedCount(events: CapitalEvent[] = CAPITAL_EVENTS): 
  * Capital events with a government actor connect here as GOVERNMENT backing - the single most
  * important "early + backed" signal the flagship exists to surface.
  */
+// The mark goes when the live feed replaces the example rows and its flag is turned off.
+const AWARD_EXAMPLE: Pick<BackingSource, 'example'> = GOV_AWARDS_SAMPLE ? { example: true } : {};
+const SMART_MONEY_EXAMPLE: Pick<BackingSource, 'example'> = SMART_MONEY_IS_SAMPLE ? { example: true } : {};
+
 export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVENTS, fundMoves: StoredFundMove[] = []): BackingProfile {
   const sym = symbol.toUpperCase();
   const sources: BackingSource[] = [];
 
   for (const award of GOV_AWARDS) {
     if (award.tickers.map((t) => t.toUpperCase()).includes(sym)) {
-      sources.push({ kind: 'government', name: `${award.agency}`, detail: award.summary, date: award.date });
+      sources.push({ kind: 'government', name: `${award.agency}`, detail: award.summary, date: award.date, ...AWARD_EXAMPLE });
     }
   }
 
   for (const sm of SMART_MONEY) {
     if (sm.ticker.toUpperCase() !== sym) continue;
     if (sm.backer === 'government') {
-      sources.push({ kind: 'government', name: sm.backerName, detail: sm.catalyst, date: sm.date });
+      sources.push({ kind: 'government', name: sm.backerName, detail: sm.catalyst, date: sm.date, ...SMART_MONEY_EXAMPLE });
     } else {
       // 'big-tech' | 'big-ai'
-      sources.push({ kind: 'big-tech', name: sm.backerName, detail: sm.catalyst, date: sm.date });
+      sources.push({ kind: 'big-tech', name: sm.backerName, detail: sm.catalyst, date: sm.date, ...SMART_MONEY_EXAMPLE });
     }
   }
 
@@ -230,13 +239,18 @@ export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVEN
 }
 
 function dedupeSources(sources: BackingSource[]): BackingSource[] {
-  const seen = new Set<string>();
+  const seen = new Map<string, number>();
   const out: BackingSource[] = [];
   for (const s of sources) {
     const key = `${s.kind}:${s.name}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(s);
+    const at = seen.get(key);
+    if (at === undefined) {
+      seen.set(key, out.length);
+      out.push(s);
+      continue;
+    }
+    // The same backer in an example row and in the research is the research's.
+    if (out[at]?.example && !s.example) out[at] = s;
   }
   return out;
 }

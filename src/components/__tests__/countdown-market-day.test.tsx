@@ -108,6 +108,9 @@ describe('a date-only row lasts through its own market day', () => {
   });
 });
 
+/** The tickers of the company rows in the list, in order. */
+const tickersIn = (root: HTMLElement) => within(root).getAllByRole('button').map((button) => ['AAA', 'XYZ.AX', 'CCC'].find((ticker) => within(button).queryByText(ticker))).filter(Boolean);
+
 describe('the calendar page keeps the same rows', () => {
   const events = [earnings('AAA', '2026-12-18'), earnings('XYZ.AX', '2026-12-18'), earnings('CCC', '2026-12-21')];
   const view = (marketToday?: ReturnType<typeof marketDays>) => render(
@@ -116,22 +119,19 @@ describe('the calendar page keeps the same rows', () => {
 
   it('lists a Friday US report on Saturday morning in Sydney, and not a Friday ASX one', () => {
     const { container } = view(marketDays(new Date(SATURDAY_MORNING_SYDNEY)));
-    expect(container.textContent).toContain('AAA Earnings');
-    expect(container.textContent).not.toContain('XYZ.AX Earnings');
-    expect(container.textContent).toContain('CCC Earnings');
+    expect(tickersIn(container)).toEqual(['AAA', 'CCC']);
   });
 
   it('says the US report is today in New York when it is opened', () => {
     view(marketDays(new Date(SATURDAY_MORNING_SYDNEY)));
-    fireEvent.click(screen.getByText('AAA Earnings'));
+    fireEvent.click(screen.getByText('AAA').closest('button')!);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/Today in New York/)).toBeTruthy();
   });
 
   it('drops it once New York has reached Saturday', () => {
     const { container } = view(marketDays(new Date(SATURDAY_PAST_NEW_YORK_MIDNIGHT)));
-    expect(container.textContent).not.toContain('AAA Earnings');
-    expect(container.textContent).toContain('CCC Earnings');
+    expect(tickersIn(container)).toEqual(['CCC']);
   });
 });
 
@@ -159,6 +159,7 @@ describe('what the countdown and the calendar say about whose dates they are', (
 
   it('says an empty Earnings filter is empty for the reader\'s names, and Show all names keeps the filter', () => {
     mine();
+    fireEvent.click(screen.getByRole('button', { name: 'My names' }));
     expect(screen.getByRole('button', { name: 'My names' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Earnings' }));
     expect(screen.getByText('No earnings for your names in the next 30 days')).toBeTruthy();
@@ -168,13 +169,14 @@ describe('what the countdown and the calendar say about whose dates they are', (
     const all = screen.getByRole('button', { name: 'Show all names' });
     expect(all.getAttribute('class')).toMatch(/\bmin-h-11\b/);
     fireEvent.click(all);
-    expect(screen.getByText('AIMUF Earnings')).toBeTruthy();
+    expect(screen.getByText('AIMUF').closest('button')).toBeTruthy();
     expect(screen.queryByText('RBA Board Minutes')).toBeNull();
     expect(screen.getByRole('button', { name: 'My names' }).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('keeps the old words when no name has a date of that kind', () => {
     render(<CalendarView signals={scanned} events={[mixed[1]]} source="live" todayIso="2026-12-18" ownSymbols={['NVDA']} zone={SYDNEY} />);
+    fireEvent.click(screen.getByRole('button', { name: 'My names' }));
     fireEvent.click(screen.getByRole('button', { name: 'Earnings' }));
     expect(screen.queryByRole('button', { name: 'Show all names' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Show all events' })).toBeTruthy();
@@ -182,7 +184,8 @@ describe('what the countdown and the calendar say about whose dates they are', (
 
   it('gives each month-grid event a 28px mouse target and 44px on touch', () => {
     render(<CalendarView signals={scanned} events={mixed} source="live" todayIso="2026-12-18" zone={SYDNEY} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Month View' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Month view' }));
     const chips = [...document.querySelectorAll('button[title]')].filter((b) => / - /.test(b.getAttribute('title') ?? ''));
     expect(chips.length).toBeGreaterThan(0);
     for (const chip of chips) {
