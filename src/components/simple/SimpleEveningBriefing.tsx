@@ -69,7 +69,7 @@ export function HomeEveningBriefing() {
   );
 }
 
-const FOOT = '-mx-4 border-t border-line px-4 py-2 text-xs text-ink-3';
+const FOOT = '-mx-[16px] border-t border-line px-[16px] py-2 text-xs text-ink-3';
 
 export function SimpleEveningBriefing({ read, onRetry, nowMs }: { read: BriefingRead; onRetry?: () => void; nowMs?: number }) {
   const stored = read.status === 'stored' ? read.briefing : null;

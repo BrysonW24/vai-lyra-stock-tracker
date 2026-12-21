@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
 import { useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Action, ICON, IconTile, Notice, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, Notice, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { useModalDialog } from '@/components/useModalDialog';
 import { Toggle } from '@/components/Toggle';
 
@@ -79,6 +79,7 @@ export function PageHeader({
   title,
   sub,
   backHref,
+  backPrefetch,
   backFallback,
   onBack,
   mark,
@@ -87,6 +88,12 @@ export function PageHeader({
   title: string;
   sub?: string;
   backHref?: string;
+  /**
+   * `false` stops the back link loading its page ahead of a tap (next/link prefetches by default).
+   * For a Back to a ticker page the reader may hold or watch, such as More about's: a prefetch sends
+   * the ticker in a web address before anyone chooses it (ticker-link-prefetch.test.ts).
+   */
+  backPrefetch?: boolean;
   /**
    * Back to the previous page when there is one, else to this page (legal-page.html's builder note:
    * "back to where the reader came from when there is history").
@@ -103,7 +110,7 @@ export function PageHeader({
   ) : backFallback ? (
     <BackOr fallback={backFallback} />
   ) : backHref ? (
-    <Link href={backHref} aria-label="Back" className={BACK}>
+    <Link href={backHref} prefetch={backPrefetch} aria-label="Back" className={BACK}>
       <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
     </Link>
   ) : null;
@@ -349,7 +356,7 @@ export function Chips<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(option.value)}
-            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${even ? 'w-24 justify-center' : ''} ${on ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong bg-panel text-ink-2'}`}
+            className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm ${even ? 'w-24 justify-center' : ''} ${on ? kitChipOnClass : kitChipClass}`}
           >
             {option.label}
           </button>
@@ -374,6 +381,7 @@ export function OpeningRow({
   group = 'desk',
   chevron = 'down',
   openGroup,
+  secondWraps = false,
 }: {
   name: string;
   children: ReactNode;
@@ -387,6 +395,8 @@ export function OpeningRow({
   preview?: ReactNode;
   /** A line under the name while closed. */
   second?: string;
+  /** Show the whole second line, wrapping as it must, instead of two lines cut with "...". */
+  secondWraps?: boolean;
   icon?: LucideIcon;
   group?: TileGroup;
   chevron?: 'down' | 'right';
@@ -396,7 +406,7 @@ export function OpeningRow({
   const title = second ? (
     <span className="min-w-0 py-2">
       <span className="block">{name}</span>
-      <span className="line-clamp-2 text-xs font-normal text-ink-3 group-open/open:hidden">{second}</span>
+      <span className={`${secondWraps ? 'block break-words' : 'line-clamp-2'} text-xs font-normal text-ink-3 group-open/open:hidden`}>{second}</span>
     </span>
   ) : (
     <span className="min-w-0">{name}</span>
@@ -618,6 +628,43 @@ export function ChoiceList<T extends string>(props: ChoiceListProps<T>) {
 }
 
 /**
+ * Chips that each open a page, as ticker-more.html draws "Names Lyra scores now": the unpressed chip
+ * (a pill on the panel with the strong line, 14px ink-2, 44px), each one a link. None is pressed: they
+ * are places, not a choice. The list is named by `label`.
+ */
+export function LinkChips({ items, label }: { items: { label: string; href: string }[]; label: string }) {
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-[8px]">
+      {items.map((item) => (
+        <li key={`${item.href} ${item.label}`}>
+          {/* Not prefetched: chips of names (More about's "Names Lyra scores now") would send each ticker before a tap. */}
+          <Link href={item.href} prefetch={false} className={`inline-flex min-h-11 items-center rounded-full px-[16px] text-sub transition hover:bg-well ${kitChipClass}`}>
+            {item.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * A card of links drawn as chips, as learn-home.html's "Topics in this track": the title is the
+ * card's label, and the chips (`LinkChips`, so they look and prefetch the same) sit 8px under it,
+ * 16px in from the sides and 12px off the foot. Nothing is drawn for no links.
+ */
+export function ChipLinks({ title, items }: { title: string; items: { label: string; href: string }[] }) {
+  if (!items.length) return null;
+  return (
+    <section aria-label={title} className="terminal-panel rounded-panel">
+      <h2 className={`px-[16px] pb-[4px] pt-[12px] ${kitLabelClass}`}>{title}</h2>
+      <div className="mx-[16px] mb-[12px] mt-[8px]">
+        <LinkChips label={title} items={items} />
+      </div>
+    </section>
+  );
+}
+
+/**
  * Pills that show settings, all on and not a choice, as the Notifications render draws the move sizes
  * ("5%", "10%", "20%"): the look of a chosen chip, but plain text, so nothing offers a tap.
  */
@@ -625,7 +672,7 @@ export function StaticChips({ items, label }: { items: string[]; label: string }
   return (
     <ul aria-label={label} className="flex flex-wrap gap-[8px]">
       {items.map((item) => (
-        <li key={item} className="inline-flex min-h-11 items-center rounded-full bg-blue-tint px-[16px] text-sub font-semibold text-blue-info">
+        <li key={item} className={`inline-flex min-h-11 items-center rounded-full px-[16px] text-sub ${kitChipOnClass}`}>
           {item}
         </li>
       ))}

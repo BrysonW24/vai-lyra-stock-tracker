@@ -3,6 +3,8 @@ export const HOW_IT_WORKS_PAGE = '/account/how-it-works';
 
 export const HOW_IT_WORKS_ANCHOR = {
   pipeline: 'pipeline',
+  /** The Track Record's rules: what counts as a win, the days counted and the date it starts from. */
+  trackRecord: 'track-record',
   score: 'score',
   watchlistPortfolio: 'watchlist-portfolio',
   plan: 'plan',

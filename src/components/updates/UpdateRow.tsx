@@ -6,7 +6,8 @@ import { OpeningRow } from '@/components/ScreenKitForms';
 
 // Keep icon components on this side of the client boundary. The row bodies stream from the server.
 const rows = {
-  "Lyra's read": { icon: Sparkle, group: 'research', chevron: 'down' },
+  // Its closed line is the read's whole first sentence, never cut (Lyra-comms, 21 Dec).
+  "Lyra's read": { icon: Sparkle, group: 'research', chevron: 'down', secondWraps: true },
   'Strong setups': { icon: Target, group: 'research', chevron: 'right' },
   'Biggest moves': { icon: ArrowDownUp, group: 'discover', chevron: 'right' },
   'By group': { icon: ChartNoAxesColumn, group: 'discover', chevron: 'right' },

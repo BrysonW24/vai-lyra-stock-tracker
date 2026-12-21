@@ -1,6 +1,8 @@
 import { LocalTime } from '@/components/LocalTime';
 import { behindItsRegion, dayChangeSince, type InstrumentMove, type RegionMoves, type WorldSnapshot } from '@/lib/world/compute';
 import { getWorldSnapshot } from '@/lib/world/fetch';
+import { getMarketContextLive } from '@/lib/market-context-live';
+import type { MarketContextSnapshot } from '@/lib/market-context';
 import { dayPeriod, formatChange, formatLevel, PULSE_WORDS, regionParts, sessionLabel } from '@/lib/world/text';
 import { panelClass, panelSoftClass } from '@/lib/ui';
 import { UpdateRow } from './UpdateRow';
@@ -23,6 +25,50 @@ const NEUTRAL_KINDS = new Set(['volatility', 'rate']);
 /** The macro card's name and lead figure as revision 3 draws them. The rows inside still name each gauge. */
 const MACRO_TITLE = 'Rates, currencies, commodities';
 const MACRO_LEAD = 'AUDUSD=X';
+
+/** Crypto Fear and Greed from the hourly market snapshot: a 0 to 100 read of crypto mood, not a price. */
+export interface CryptoMood {
+  index: number;
+  label: string | null;
+  /** When the hourly snapshot read it. The gauges' card is headed "unless dated", so the row is dated. */
+  capturedAt: string;
+}
+
+export const MOOD_SOURCE_URL = 'https://alternative.me/crypto/fear-and-greed-index/';
+/** A snapshot older than this is not shown: the hourly job has missed more than two runs. */
+export const MOOD_FRESH_MS = 3 * 60 * 60 * 1000;
+/** The board never waits on the mood read for longer than this. */
+export const MOOD_WAIT_MS = 2_000;
+
+/** The row's figure from the latest snapshot, or null for a sample, an unread figure or a snapshot over 3 hours old. */
+export function moodFrom(market: MarketContextSnapshot, now: number): CryptoMood | null {
+  if (market.source !== 'live' || market.fearGreedIndex === null) return null;
+  const at = Date.parse(market.capturedAt);
+  if (!Number.isFinite(at) || now - at > MOOD_FRESH_MS) return null;
+  return { index: market.fearGreedIndex, label: market.fearGreedLabel, capturedAt: market.capturedAt };
+}
+
+/** It left Home's Markets tape for the render and sits with the gauges here, so nothing a reader had is gone (Lyra-comms, 21 Dec). */
+function MoodRow({ mood }: { mood: CryptoMood }) {
+  return (
+    <li className="flex min-h-[52px] items-center gap-3 py-2">
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-body font-semibold text-ink">Crypto Fear &amp; Greed</span>
+        <span className="block text-xs text-ink-3">
+          0 to 100 ·{' '}
+          <a href={MOOD_SOURCE_URL} target="_blank" rel="noreferrer" className="text-blue-info underline-offset-2 hover:underline">
+            alternative.me
+          </a>
+          , read <LocalTime iso={mood.capturedAt} />
+        </span>
+      </span>
+      <span className="text-body font-semibold tabular-nums text-ink-2">
+        {mood.index}
+        {mood.label ? ` ${mood.label}` : ''}
+      </span>
+    </li>
+  );
+}
 
 /** "23 of 30 tech names down": each technology name's day move at its region's last close, as the region cards count. */
 export function techBreadth(moves: InstrumentMove[]): string | undefined {
@@ -79,7 +125,7 @@ function Group({ title, moves }: { title: string; moves: InstrumentMove[] }) {
   );
 }
 
-function RegionCard({ region }: { region: RegionMoves }) {
+function RegionCard({ region, mood }: { region: RegionMoves; mood?: CryptoMood | null }) {
   const { current, earlier, futures } = regionParts(region);
   // A region read only through its futures has no close to name: the futures carry their own date.
   const cash = current.length > 0 || earlier.length > 0;
@@ -110,11 +156,12 @@ function RegionCard({ region }: { region: RegionMoves }) {
         )}
         <ChevronRight aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-ink-3 group-open/region:rotate-90" />
       </summary>
-      {current.length ? (
+      {current.length || mood ? (
         <ul className="divide-y divide-line">
           {current.map((move) => (
             <Row key={move.symbol} move={move} against={region.session} />
           ))}
+          {mood ? <MoodRow mood={mood} /> : null}
         </ul>
       ) : null}
       {futures.map((group) => (
@@ -133,7 +180,7 @@ function pulseChip(move: InstrumentMove): string {
   return `${move.label} ${formatChange(move.change5d)}${own ? ` (${sessionLabel(own)})` : ''}`;
 }
 
-export function WorldBoardView({ snapshot }: { snapshot: WorldSnapshot | null }) {
+export function WorldBoardView({ snapshot, mood = null }: { snapshot: WorldSnapshot | null; mood?: CryptoMood | null }) {
   if (!snapshot || snapshot.moves.length === 0) return null;
   const pulse = snapshot.techPulse;
   const notable = snapshot.notable.filter((move) => move.flags.some((flag) => flag !== 'three_month_high')).slice(0, 5);
@@ -144,7 +191,7 @@ export function WorldBoardView({ snapshot }: { snapshot: WorldSnapshot | null })
       <section className="space-y-3" aria-labelledby="world-board-title">
         <div className="divide-y divide-line">
           {snapshot.regions.map((region) => (
-            <RegionCard key={region.region} region={region} />
+            <RegionCard key={region.region} region={region} mood={region.region === 'macro' ? mood : null} />
           ))}
         </div>
 
@@ -194,12 +241,34 @@ export function WorldBoardView({ snapshot }: { snapshot: WorldSnapshot | null })
   );
 }
 
+/** The mood figure from a live, recent snapshot only (moodFrom). */
+async function liveMood(): Promise<CryptoMood | null> {
+  return moodFrom(await getMarketContextLive(), Date.now());
+}
+
+/** The mood read, or null once `ms` has passed: a slow snapshot read never holds the board up. */
+function withinDeadline(read: Promise<CryptoMood | null>, ms: number): Promise<CryptoMood | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  return Promise.race([read.catch(() => null), late]).finally(() => clearTimeout(timer));
+}
+
 /**
  * The board as the Updates page streams it in, behind its own Suspense boundary: the market read
  * above it renders at once and never waits for forty quotes. The board's own read is bounded
  * (BOARD_DEADLINE_MS in src/lib/world/fetch.ts), and a board that cannot be read is no board.
  */
-export async function WorldBoardLoader({ load = () => getWorldSnapshot() }: { load?: () => Promise<WorldSnapshot> }) {
-  const snapshot = await load().catch(() => null);
-  return <WorldBoardView snapshot={snapshot} />;
+export async function WorldBoardLoader({
+  load = () => getWorldSnapshot(),
+  loadMood = liveMood,
+  moodWaitMs = MOOD_WAIT_MS,
+}: {
+  load?: () => Promise<WorldSnapshot>;
+  loadMood?: () => Promise<CryptoMood | null>;
+  moodWaitMs?: number;
+}) {
+  const [snapshot, mood] = await Promise.all([load().catch(() => null), withinDeadline(loadMood(), moodWaitMs)]);
+  return <WorldBoardView snapshot={snapshot} mood={mood} />;
 }

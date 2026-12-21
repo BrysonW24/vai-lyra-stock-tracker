@@ -73,10 +73,19 @@ test('phone fit: a track record with measured rows', async ({ page }) => {
     }),
   );
   await page.goto('/track-record');
-  await expect(page.getByRole('heading', { name: 'Strong setup', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Strong setups by how long you wait', exact: true })).toBeVisible();
   const summary = page.getByRole('group', { name: '20-day performance' });
-  await expect(summary.getByText('Strong setups above estimated costs after 20 trading days', { exact: true })).toBeVisible();
+  await expect(summary.getByText('Strong setups above costs after 20 days', { exact: true })).toBeVisible();
   await expect(summary.getByText('54%', { exact: true })).toBeVisible();
-  await expect(summary.getByText('Based on 120 measured signals.', { exact: true })).toBeVisible();
+  await expect(summary.getByText('of 120', { exact: true })).toBeVisible();
+  await expect(summary.getByText('Measured since 1 Jun 2026.', { exact: true })).toBeVisible();
+  await fits(page);
+  // The score bands open one tap deeper, and fit too.
+  // The row's summary takes the tap (the name inside it reads as covered to Playwright).
+  await page.locator('summary').filter({ hasText: 'By score band' }).click();
+  // Each band is a section named for it; its heading also carries the count ("Strong setup 120 signals").
+  const band = page.getByRole('region', { name: 'Strong setup', exact: true });
+  await expect(band).toBeVisible();
+  await expect(band.getByRole('heading')).toContainText('120 signals');
   await fits(page);
 });

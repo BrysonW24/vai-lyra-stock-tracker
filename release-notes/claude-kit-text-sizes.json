@@ -1,7 +1,0 @@
-{
-  "title": "Small and body text at their drawn sizes",
-  "highlights": [
-    "Some small text is now 14px and body text 16px, the sizes the designs draw; before they came out a little smaller. The smallest text stays 12px, and line spacing is unchanged.",
-    "The Get Lyra on Telegram card spaces its title and line as drawn."
-  ]
-}

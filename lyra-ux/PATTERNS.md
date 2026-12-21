@@ -36,9 +36,15 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 
 - `Action`: the one button style. One primary per screen at most, in the Lyra gradient
   (`--lyra-brand-gradient`, the landing page's own); everything else is `quiet`. No outlined-colour
-  or text-link actions beside them.
+  or text-link actions beside them. `pressed` makes a quiet toggle ("Save for research"): off it is the
+  quiet button, on it is the pressed chip's look (blue tint, blue words, semibold), and aria-pressed
+  says which. A toggle keeps its words, since aria-pressed says it is on; where a render draws a
+  changing word ("Save" to "Saved"), that caller follows the render and leaves `pressed` out. A toggle
+  is never the gradient.
 - `HeadlineFigure`: label, big number, `sub` (what it means, 16px at 600 in ink-2, as `.hero .sub`), change, one muted line.
 - `PlainRow` (in a `ul`): name left, value or state right, at most one muted line. Movers, what changed.
+  `tall` is the renders' plain row with no tile (.rows li): 52px with a 16px name, as /trading,
+  /transparency and More about draw it. Without it, a row with no tile is the denser 44px row.
 - `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
 - `Notice`: `Sentences` in a tinted box: information, caution or trouble.
 - `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label. Its kinds are the
@@ -56,9 +62,14 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 
 - `PageHeader`: back, the page's name as its `h1`, one muted line.
+  `backPrefetch={false}` keeps a Back to a ticker page from loading ahead of a tap (More about's Back:
+  the ticker may be the reader's own, ticker-link-prefetch.test.ts).
 - `SwitchRow` (in a `ul`): a setting that is on or off.
 - `TextField`, `SelectField`: label above, one control, at most one hint.
 - `Segmented`: two or three choices, one always chosen. `Chips`: filters and days, one row.
+  `LinkChips`: chips that each open a page, in the unpressed chip look, none pressed (More about's
+  "Names Lyra scores now"). A chip, a link chip and a pressed toggle share `kitChipClass` and
+  `kitChipOnClass`; the muted `Tag` stays a small status at 12px that offers no tap.
 - `OpeningRow` (in a `ul`): a row that opens to show one or two lines.
 - `Sheet`: a panel from the bottom on a phone, centred on a wide screen.
 - `ConfirmSheet`: asking before something is removed for good.
@@ -118,7 +129,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - Added from the screen builds (14 Dec): `TickerRow facts` is the row's second line (price, move,
   level, score, joined by a middle dot) and `below` holds a level bar or More outside the row's link;
   `ListCard` is the white card a list of rows sits in; `PlainRow icon` and `chevron` make a menu row,
-  with no value; `Notice kind="good"` is for something that worked; labels are `kitLabelClass`,
+  with no value (`onClick` in place of `href` makes it a row that runs something, a button with the
+  same look, as explore-economy.html's "Ask Lyra about inflation" opens Ask); `Notice kind="good"` is for something that worked; labels are `kitLabelClass`,
   12px (`statLabelClass` is 11px and stays only for screens not yet moved). Already in from the
   builds: `TextField` error, input, suffix, password and a ReactNode label, `PageHeader mark`,
   `TickerRow word`, `note` and `prefetch`.
@@ -226,6 +238,11 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   with its number and a gentle pulse and named beside it, the rest white with their number. It moves
   only under `motion-safe`, so reduced motion shows the still frame, and it reads as words ("two
   lessons done, lesson three is next, two to come").
+- One track open (21 Dec, learn-home.html): `LessonCard progress` (0 to 1) draws the track's bar 10px
+  under the line, 8px and round, the well with the blue fill, inside the card's 16px; the label says
+  the count in words ("Track · 2 of 5 done"), so the bar is not read. `ChipLinks` is the "Topics in
+  this track" card: the title in the label look, then `LinkChips` 8px under it, 16px in from the
+  sides and 12px off the foot, each chip a link that does not prefetch.
 - Pages outside the app shell (legal-page.html, support.html, transparency, onboarding): `BrandBar`
   is the 32px mark and a plain "Lyra" at 16px bold in ink, 10px by 16px inside, a line under it.
   Not `BrandLogo showWordmark`: its gradient word is a second gradient on the screen. Pass
