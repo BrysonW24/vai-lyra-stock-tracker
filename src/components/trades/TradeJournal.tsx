@@ -1,6 +1,5 @@
 'use client';
 
-import { compactFieldClass } from '@/components/ScreenKitForms';
 import { useCallback, useEffect, useId, useState } from 'react';
 import {
   OUTCOME_DAYS,
@@ -52,6 +51,10 @@ async function readingNow(symbol: string): Promise<{ score: number | null; statu
   return { score: null, status: null };
 }
 
+/** The kit's box, tall enough for two lines: a reason is often a sentence. */
+const REASON_BOX =
+  'mt-[4px] block w-full min-w-0 resize-none rounded-control border border-line-strong bg-panel px-[12px] py-[10px] text-body text-ink outline-none transition placeholder:text-body focus:border-blue focus:ring-4 focus:ring-blue-tint';
+
 function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: TradeReason; onSave: (text: string) => Promise<void>; onRemove: () => Promise<void> }) {
   const [text, setText] = useState('');
   const whyId = useId();
@@ -86,18 +89,19 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
     return (
       <li>
         {title}
-        <div className="mt-1 flex gap-2">
-          <input
-            aria-label={`Your reason for the ${trade.symbol} trade`}
-            className={`${compactFieldClass} flex-1`}
-            maxLength={REASON_MAX}
-            onChange={(event) => setText(event.target.value)}
-            placeholder="Add your reason"
-            value={text}
-          />
+        <textarea
+          aria-label={`Your reason for the ${trade.symbol} trade`}
+          className={REASON_BOX}
+          maxLength={REASON_MAX}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="Add your reason"
+          rows={2}
+          value={text}
+        />
+        <div className="flex items-center gap-[12px]">
           <button
             type="button"
-            className="min-h-11 min-w-11 text-sub font-medium text-blue-info disabled:opacity-60 aria-disabled:text-ink-3"
+            className="min-h-11 min-w-11 text-left text-sub font-medium text-blue-info disabled:opacity-60 aria-disabled:text-ink-3"
             disabled={busy}
             aria-disabled={!cleanReason(text)}
             aria-describedby={!cleanReason(text) ? whyId : undefined}
@@ -107,12 +111,12 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
           >
             Save
           </button>
+          {!cleanReason(text) && (
+            <p id={whyId} className="text-xs text-ink-3">
+              Write a reason to save it.
+            </p>
+          )}
         </div>
-        {!cleanReason(text) && (
-          <p id={whyId} className="mt-1 text-xs text-ink-3">
-            Write a reason to save it.
-          </p>
-        )}
       </li>
     );
   }
@@ -128,7 +132,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
           ? `Engine when you wrote it: score ${Math.round(saved.engineScore)}, ${(saved.engineStatus ?? 'no status').replaceAll('_', ' ')}.`
           : 'No engine reading was recorded.'}
       </p>
-      <p className="text-xs leading-4 text-ink-2">
+      {due && <p className="text-xs leading-4 text-ink-2">
         {OUTCOME_DAYS.map((days) => {
           const outcome = outcomeAfter(series ?? null, tradeAt(trade), days);
           const value =
@@ -141,7 +145,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
                   : 'no price';
           return `${days} days on: ${value}.`;
         }).join(' ')}
-      </p>
+      </p>}
       <button type="button" className="min-h-11 text-sub font-medium text-negative-soft hover:underline disabled:opacity-60" disabled={busy} onClick={() => run(onRemove)}>
         Remove reason
       </button>
@@ -224,10 +228,8 @@ export function TradeJournal({ trades }: { trades: Trade[] }) {
           ))}
         </ul>
       )}
-      <p className="mt-2 text-xs leading-4 text-ink-3">
-        Changes after 30 and 90 days use the close on the trade day.
-        {reasons && !account ? ' Saved on this device only.' : ''}
-      </p>
+      {/* Solo's page says this once, under the log. An account's page does not, so a reason kept here says so. */}
+      {reasons && owner && !account && <p className="mt-2 text-xs leading-4 text-ink-3">Saved on this device only.</p>}
     </section>
   );
 }
