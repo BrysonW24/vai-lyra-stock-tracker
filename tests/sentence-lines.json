@@ -18,7 +18,6 @@
   "src/app/api/webhooks/whatsapp/route.ts": 3,
   "src/app/emerging-winners/page.tsx": 1,
   "src/app/ipos/[symbol]/page.tsx": 1,
-  "src/app/layout.tsx": 1,
   "src/app/models/page.tsx": 2,
   "src/app/onboarding/page.tsx": 5,
   "src/app/plan/page.tsx": 2,
