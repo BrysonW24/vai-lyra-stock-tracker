@@ -1,12 +1,12 @@
-import { type NextRequest, NextResponse } from 'next/server';
+import { after, type NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
-import { fetchAllRows } from '@/lib/supabase/paging';
+import { SIGNAL_OUTCOMES_MAX_PAGES, fetchAllRows } from '@/lib/supabase/paging';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { THEME_COMPANIES } from '@/lib/world-radar';
 import {
-  CHUNK_ROWS, SIGNAL_LIST_RULE, chunkFor, firstPerNameDay, fromCompact, pageAfter, toCompact, toListRow, encodeCursor,
+  CHUNK_ROWS, SIGNAL_LIST_RULE, chunkFor, firstPerNameDay, fromCompact, pageAfter, toCompact, toListRow, encodeCursor, decodeCursor,
   type CompactRow, type ListIndex, type SignalOutcomeDbRow,
 } from '@/lib/track-record-signals';
 
@@ -49,7 +49,7 @@ async function readRows(supabase: Client, band: string | null): Promise<SignalOu
       const page = (await query.order('signal_candle_time', { ascending: false }).order('id', { ascending: true }).range(from, to)) as unknown as { data: SignalOutcomeDbRow[] | null; error: unknown };
       if (page.error) failure = page.error;
       return page;
-    });
+    }, { maxPages: SIGNAL_OUTCOMES_MAX_PAGES });
   let result = await read(`${SELECT}, entry_price`);
   if (!result.complete && entryPriceMissing(failure)) result = await read(SELECT);
   return result.complete ? result.rows : null;
@@ -75,16 +75,33 @@ async function cachedSlice(band: string | null, cursor: string | null, limit: nu
   return { rows, total: index.total, further: chunk + 1 < index.heads.length };
 }
 
-/** Chunks first, then the index, so an index never points at chunks that are not written. */
+// One deadline for the whole save: each command has its own 1.5 seconds, and a hung store must not add them up.
+const SAVE_DEADLINE_MS = 3_000;
+
+/**
+ * The chunks are written together, then the index, so an index never points at chunks that were not sent. Past the
+ * deadline the index is not written and the next reader rebuilds.
+ */
 async function keep(band: string | null, rows: SignalOutcomeDbRow[]): Promise<void> {
   const gen = Date.now().toString(36);
-  const heads: [string, string][] = [];
-  for (let i = 0; i * CHUNK_ROWS < rows.length; i++) {
-    const chunk = rows.slice(i * CHUNK_ROWS, (i + 1) * CHUNK_ROWS);
-    heads.push([chunk[0].signal_candle_time, chunk[0].id]);
-    await cacheSet(chunkKey(band, gen, i), chunk.map(toCompact), CACHE_TTL_SECONDS);
-  }
-  await cacheSet<ListIndex>(indexKey(band), { gen, total: rows.length, heads }, CACHE_TTL_SECONDS);
+  const chunks: SignalOutcomeDbRow[][] = [];
+  for (let i = 0; i * CHUNK_ROWS < rows.length; i++) chunks.push(rows.slice(i * CHUNK_ROWS, (i + 1) * CHUNK_ROWS));
+  let late = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      late = true;
+      resolve();
+    }, SAVE_DEADLINE_MS);
+  });
+  const save = async () => {
+    await Promise.all(chunks.map((chunk, i) => cacheSet(chunkKey(band, gen, i), chunk.map(toCompact), CACHE_TTL_SECONDS)));
+    if (late) return;
+    const heads = chunks.map((chunk): [string, string] => [chunk[0].signal_candle_time, chunk[0].id]);
+    await cacheSet<ListIndex>(indexKey(band), { gen, total: rows.length, heads }, CACHE_TTL_SECONDS);
+  };
+  await Promise.race([save(), deadline]);
+  clearTimeout(timer);
 }
 
 export async function GET(request: NextRequest) {
@@ -99,6 +116,10 @@ export async function GET(request: NextRequest) {
   const requested = Number(params.get('limit') ?? DEFAULT_LIMIT);
   const limit = Number.isFinite(requested) && requested >= 1 ? Math.min(Math.floor(requested), MAX_LIMIT) : DEFAULT_LIMIT;
   const cursor = params.get('cursor');
+  // A cursor that is not one of ours would read as the end of the list: say it is wrong instead.
+  if (cursor && Number.isNaN(Date.parse(decodeCursor(cursor)?.signal_candle_time ?? ''))) {
+    return NextResponse.json({ ok: false, error: 'Unknown cursor.' }, { status: 400 });
+  }
 
   const empty = { ok: true, provenance: 'empty' as const, rule: SIGNAL_LIST_RULE, band: bandParam, total: 0, rows: [], nextCursor: null };
   const supabase = await createSupabaseServerClient();
@@ -110,7 +131,8 @@ export async function GET(request: NextRequest) {
       const all = await readRows(supabase, bandParam);
       if (!all) return NextResponse.json({ ok: false, error: 'The signal list could not be read in full.' }, { status: 500 });
       const kept = firstPerNameDay(all);
-      if (kept.length) await keep(bandParam, kept);
+      // Saved after the reply has gone: the reader who rebuilds the list never waits on the store.
+      if (kept.length) after(() => keep(bandParam, kept));
       slice = { rows: kept, total: kept.length, further: false };
     } catch {
       return NextResponse.json({ ok: false, error: 'The signal list could not be read.' }, { status: 500 });

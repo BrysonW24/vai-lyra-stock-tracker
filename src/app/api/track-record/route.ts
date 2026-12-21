@@ -3,7 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { aggregateTrackRecord, type OutcomeRow, type TrackRecord } from '@/lib/track-record';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
-import { fetchAllRows } from '@/lib/supabase/paging';
+import { SIGNAL_OUTCOMES_MAX_PAGES, fetchAllRows } from '@/lib/supabase/paging';
 import { cacheGet, cacheSet } from '@/lib/cache';
 
 /**
@@ -71,6 +71,7 @@ export async function GET(request: NextRequest) {
         .order('signal_candle_time', { ascending: false })
         .order('id', { ascending: true })
         .range(from, to),
+      { maxPages: SIGNAL_OUTCOMES_MAX_PAGES },
     );
 
     // Part of the history is not the history: never publish a partial aggregate as the record.
