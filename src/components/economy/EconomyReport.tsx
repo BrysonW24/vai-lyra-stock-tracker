@@ -303,8 +303,12 @@ const inSentence = (name: string) => (/^[A-Z][a-z]/.test(name) ? name.charAt(0).
 /** Whose next date it is: "Next jobs growth figures"; the RBA decides its rate. */
 const nextName = (i: EconomyIndicator) => (i.id === 'cashRate' ? 'Next cash rate decision' : `Next ${inSentence(labelOf(i))} figures`);
 
+/** The same, with "the" where English wants it: "the cash rate", but "inflation". */
+const TAKES_THE: ReadonlySet<string> = new Set(['cashRate', 'participation', 'bondYield10', 'homeLoanRate', 'termsOfTrade', 'currentAccount']);
+const asked = (i: EconomyIndicator) => `${TAKES_THE.has(i.id) ? 'the ' : ''}${inSentence(labelOf(i))}`;
+
 /** The question Ask starts from, which the reader sends or changes. It asks for the figure only: Lyra holds nothing on why one moved. */
-const askAbout = (i: EconomyIndicator) => `What is the latest on ${inSentence(labelOf(i))} in Australia?`;
+const askAbout = (i: EconomyIndicator) => `What is the latest on ${asked(i)} in Australia?`;
 
 /**
  * An opened figure, as explore-economy.html frame 3 draws it: its label and period, the figure with its change
@@ -381,7 +385,7 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
             chevron
           />
         )}
-        <PlainRow icon={Sparkles} group="research" name={`Ask Lyra about ${inSentence(labelOf(i))}`} onClick={() => ask(askAbout(i))} chevron />
+        <PlainRow icon={Sparkles} group="research" name={`Ask Lyra about ${asked(i)}`} onClick={() => ask(askAbout(i))} chevron />
         <OpeningRow name="What this measures" openGroup={`economy-${i.id}`}>
           <p className="text-sub text-ink-2">{i.measures}</p>
           <div className="flex flex-wrap gap-x-4">

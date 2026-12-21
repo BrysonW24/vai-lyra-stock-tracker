@@ -96,6 +96,7 @@ it('says the cash rate is the month\'s average, on its label, in its parts and i
   expect(screen.getByText('Cash rate · Oct 2026 average')).toBeTruthy();
   const parts = within(screen.getByRole('region', { name: 'The parts' })).getAllByRole('listitem').map((row) => row.textContent);
   expect(parts).toEqual(['Monthly average4.60%', 'Next figuresRBA · 9 Feb 2027']);
+  expect(screen.getByRole('button', { name: 'Ask Lyra about the cash rate' })).toBeTruthy();
   one.unmount();
   render(<EconomyReport read={read} today="2026-12-18" />);
   const digest = within(screen.getByRole('region', { name: 'What changed since the last figures' }));
