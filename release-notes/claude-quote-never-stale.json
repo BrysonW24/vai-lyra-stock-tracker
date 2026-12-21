@@ -1,0 +1,8 @@
+{
+  "title": "A looked-up price is always fresh, and says when it is from",
+  "highlights": [
+    "Lyra could show a price that was days old the first time a name was looked up after a quiet spell. It now asks for the price every time.",
+    "A trade logged by amount can no longer be filled at an old price.",
+    "Watchlist and a held name's page say \"now\" only for a price from the session open now. Otherwise they say when it is from, such as Friday's close."
+  ]
+}
