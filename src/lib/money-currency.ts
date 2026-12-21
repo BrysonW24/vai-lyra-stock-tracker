@@ -42,3 +42,15 @@ export function openMoneyOn(run: OnboardingState, saved: SavedAnswer<string>): O
   const opensOn = saved.state === 'saved' ? saved.value : undefined;
   return { ...run, openedCurrency: opensOn ?? '', capital: { ...run.capital, baseCurrency: chosen ? carried : opensOn } };
 }
+
+/**
+ * The run with its Money answer opened where no currency is saved: on AUD, or on the one it carries.
+ *
+ * It says so in the run (`openedCurrency`), because a first run can look like a second one later: a save
+ * that stops half way leaves answers behind, and a tour's setup can be saved to an account that already
+ * has some. The amounts were still typed beside this currency, so openMoneyOn keeps it.
+ */
+export function openMoneyFresh(run: OnboardingState): OnboardingState {
+  if (run.capital?.baseCurrency) return { ...run, openedCurrency: run.openedCurrency ?? 'AUD' };
+  return { ...run, openedCurrency: 'AUD', capital: { ...run.capital, baseCurrency: 'AUD' } };
+}

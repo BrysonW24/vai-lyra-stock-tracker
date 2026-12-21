@@ -8,14 +8,14 @@
  * on an account the whole book by whatever was typed. Each test below finishes a second run and
  * reads what is left.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAlertPrefs, saveAlertPrefsOnDevice } from '@/lib/alert-prefs';
 import { loadDemoCarryover, saveDemoCarryover } from '@/lib/demo-carryover';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
 import { createInitialOnboardingState, DEFAULT_ALERTS, type OnboardingState } from '@/lib/onboarding';
-import { saveOnboardingProgress } from '@/lib/onboarding-progress';
+import { loadOnboardingProgress, saveOnboardingProgress } from '@/lib/onboarding-progress';
 import { loadOnboardingSummary, saveOnboardingSummary, type OnboardingSummary } from '@/lib/onboarding-summary';
 
 let configured = false;
@@ -674,5 +674,172 @@ describe('a first run on an account', () => {
     await finishFromMoney();
     expect(moneySent()).toMatchObject({ baseCurrency: 'AUD', cashAvailable: 5000 });
     expect(accountCurrency).toBe('AUD');
+  });
+
+  it('the run holds the AUD on screen before the form is drawn, so an amount typed at once goes on', async () => {
+    configured = true;
+    accountCurrency = 'USD';
+    await openMoney();
+    typeCash('5000');
+    expect(loadOnboardingProgress()?.state).toMatchObject({ openedCurrency: 'AUD', capital: { baseCurrency: 'AUD', cashAvailable: 5000 } });
+    pressContinue();
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: /Account currency/ })).toBeNull());
+  });
+});
+
+/**
+ * The endpoint saves the answers, then fails on the currency ("Could not save your currency."). The next
+ * try finds those answers and reads as a second run, whose saved currency is the column's own USD.
+ */
+describe('a first run whose currency did not save, tried again', () => {
+  const lastSent = () => to('/api/onboarding').at(-1)?.body.capital;
+  const TRADER = { profile: { riskComfort: 'balanced', tradedBefore: 'yes' } } as Partial<OnboardingState>;
+  beforeEach(() => {
+    configured = true;
+    accountCurrency = 'USD';
+    const answer = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>;
+    let failed = false;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (failed || onTour() || url !== '/api/onboarding' || init?.method !== 'POST') return answer(url, init);
+      failed = true;
+      const body = JSON.parse(String(init.body));
+      writes.push({ method: 'POST', url, body });
+      savedProfile = { ...body.profile };
+      return { ok: false, status: 400, json: async () => ({ ok: false, error: 'Could not save your currency.' }) };
+    });
+  });
+  const onTour = () => document.cookie.includes('lyra_demo=1');
+  /** Types A$5,000 beside the AUD on screen and presses on to the end of the setup. */
+  const typeAndFinish = async () => {
+    expect((await openMoney(TRADER)).value).toBe('AUD');
+    typeCash('5000');
+    pressContinue();
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: /Account currency/ })).toBeNull());
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+  };
+
+  it('Continue again: A$5,000 is saved, not US$5,000', async () => {
+    await typeAndFinish();
+    await screen.findByText(/We could not save/);
+    expect(accountCurrency).toBe('USD');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await finishedOnAccount();
+    expect(lastSent()).toMatchObject({ baseCurrency: 'AUD', cashAvailable: 5000 });
+    expect(accountCurrency).toBe('AUD');
+  });
+
+  it('the page opened again first: Money still shows A$5,000, and saves it', async () => {
+    await typeAndFinish();
+    await screen.findByText(/We could not save/);
+    cleanup();
+    saveOnboardingProgress({ ...loadOnboardingProgress()!, currentStep: 7 });
+    expect((await resume()).value).toBe('AUD');
+    expect((screen.getByLabelText(/^Cash available/) as HTMLInputElement).value).toBe('5,000');
+    await finishFromMoney();
+    expect(lastSent()).toMatchObject({ baseCurrency: 'AUD', cashAvailable: 5000 });
+    expect(accountCurrency).toBe('AUD');
+  });
+
+  it('a run left after Money before the run kept its currency: the same', async () => {
+    await finishRun({ ...TRADER, capital: { baseCurrency: 'AUD', cashAvailable: 5000 } });
+    fireEvent.click(await screen.findByText('Open command centre'));
+    await finishedOnAccount();
+    expect(to('/api/onboarding')).toHaveLength(2);
+    expect(lastSent()).toMatchObject({ baseCurrency: 'AUD', cashAvailable: 5000 });
+    expect(accountCurrency).toBe('AUD');
+  });
+
+  it('the tour\'s setup saved to a new account: Save again keeps A$5,000', async () => {
+    document.cookie = 'lyra_demo=1; path=/';
+    await typeAndFinish();
+    await finishedOnDevice();
+    await openTourSetup();
+    await saveTourSetup();
+    await waitFor(() => expect(document.body.textContent).toMatch(/could not save/i));
+    await saveTourSetup();
+    await finishedOnAccount();
+    expect(lastSent()).toMatchObject({ baseCurrency: 'AUD', cashAvailable: 5000 });
+    expect(accountCurrency).toBe('AUD');
+  });
+});
+
+/** Signs in after the tour: its setup is offered on the Save screen. */
+async function openTourSetup() {
+  cleanup();
+  document.cookie = 'lyra_demo=; path=/; max-age=0';
+  document.cookie = 'lyra_onboarded=; path=/; max-age=0';
+  window.history.replaceState(null, '', '/onboarding');
+  render(<OnboardingPage />);
+  await screen.findByText(/Your demo setup is ready to keep/);
+}
+/** Found by its words: jsdom cannot compute this screen's safe-area padding, which a search by role asks for. */
+const saveTourSetup = async () => fireEvent.click(await screen.findByText('Save to my account'));
+
+describe('a tour\'s setup saved to an account that already has answers in NZD, but no finished mark', () => {
+  const carry = (more: Partial<OnboardingState>) =>
+    saveDemoCarryover({ ...createInitialOnboardingState('full_setup'), ...more }, '2026-12-11T00:00:00Z');
+  beforeEach(() => {
+    configured = true;
+    savedProfile = { riskComfort: 'conservative' };
+    accountCurrency = 'NZD';
+  });
+
+  it('A$5,000 typed on the tour is saved as A$5,000', async () => {
+    document.cookie = 'lyra_demo=1; path=/';
+    expect((await openMoney()).value).toBe('AUD');
+    typeCash('5000');
+    pressContinue();
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: /Account currency/ })).toBeNull());
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    await finishedOnDevice();
+    await openTourSetup();
+    await saveTourSetup();
+    await finishedOnAccount();
+    expect(moneySent()).toMatchObject({ baseCurrency: 'AUD', cashAvailable: 5000 });
+    expect(accountCurrency).toBe('AUD');
+  });
+
+  it('so is one carried from a tour taken before the run kept its currency', async () => {
+    carry({ capital: { baseCurrency: 'AUD', cashAvailable: 5000 } });
+    await openTourSetup();
+    await saveTourSetup();
+    await finishedOnAccount();
+    expect(moneySent()).toMatchObject({ baseCurrency: 'AUD', cashAvailable: 5000 });
+    expect(accountCurrency).toBe('AUD');
+  });
+
+  it('with no amount typed, the AUD the tour opened on is not an answer, and NZD stays', async () => {
+    carry({ openedCurrency: 'AUD', capital: { baseCurrency: 'AUD' } });
+    await openTourSetup();
+    await saveTourSetup();
+    await finishedOnAccount();
+    expect(moneySent()).toBeUndefined();
+    expect(accountCurrency).toBe('NZD');
+  });
+});
+
+describe('the saved currency takes too long to read', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('Money stops waiting after five seconds and asks for one', async () => {
+    configured = true;
+    accountOnboarded = true;
+    const answer = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url === '/api/onboarding' && !init?.method ? new Promise(() => {}) : answer(url, init));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    saveOnboardingProgress({
+      state: { ...createInitialOnboardingState('full_setup'), completedSteps: [1, 2, 3, 4, 5, 6] },
+      currentStep: 7,
+      phase: 'questionnaire',
+      savedAt: '2026-12-10T00:00:00Z',
+    });
+    window.history.replaceState(null, '', '/onboarding');
+    render(<OnboardingPage />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(4_900)));
+    expect(screen.getByText('Reading your saved currency')).toBeTruthy();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(200)));
+    expect((screen.getByRole('combobox', { name: /Account currency/ }) as HTMLSelectElement).value).toBe('');
+    expect(screen.getByText(/^Your saved currency could not be read/)).toBeTruthy();
   });
 });

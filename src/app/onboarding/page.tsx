@@ -17,7 +17,7 @@ import {
   resumeSetupQuestionStep,
 } from '@/lib/onboarding';
 import { accountSave, onDemoTour } from '@/lib/account-save';
-import { hasNewAmount, openMoneyOn, savedCurrencyOf } from '@/lib/money-currency';
+import { hasNewAmount, openMoneyFresh, openMoneyOn, savedCurrencyOf } from '@/lib/money-currency';
 import { loadSavedProfile, loadSavedSetup, type SavedAnswer } from '@/lib/saved-profile';
 import { getPushSupportStatus } from '@/lib/push/client';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
@@ -95,6 +95,8 @@ const STEP_BEAT: Record<number, Beat> = { 2: 'profile', 3: 'markets', 4: 'watchl
 const OLD_SUMMARY_STEP = 9;
 /** "Your money". */
 const MONEY_STEP = 7;
+/** How long Money waits for the saved currency before it asks for one instead. */
+const CURRENCY_WAIT_MS = 5_000;
 
 /** The question after each one, in the order the setup checklist lists them. None means home. */
 const NEXT_BEAT: Partial<Record<Beat, Beat>> = { holdings: 'watchlist', watchlist: 'profile' };
@@ -220,13 +222,21 @@ async function alreadySetUp(localMode: boolean): Promise<boolean> {
 }
 
 /**
- * The saved currency the whole setup's Money step opens on. `none` on a first run, where the AUD the
- * form shows stands. An account that could not be read at all may be a second run, so it is `unknown`.
+ * The saved currency the whole setup's Money step opens on. `none` on a first run, which opens on AUD.
+ * An account that could not be read at all may be a second run, so it is `unknown`, and so is one that
+ * takes too long: Money then asks for a currency instead of leaving the reader waiting.
  */
 async function currencyForMoney(): Promise<SavedAnswer<string>> {
   const demoTour = onDemoTour();
-  const [saved, again] = await Promise.all([loadSavedSetup(demoTour), alreadySetUp(!isSupabaseConfigured() || demoTour)]);
-  return again || saved.strategy.state === 'unknown' ? savedCurrencyOf(saved) : { state: 'none' };
+  const read = async (): Promise<SavedAnswer<string>> => {
+    const [saved, again] = await Promise.all([loadSavedSetup(demoTour), alreadySetUp(!isSupabaseConfigured() || demoTour)]);
+    return again || saved.strategy.state === 'unknown' ? savedCurrencyOf(saved) : { state: 'none' };
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<SavedAnswer<string>>((resolve) => {
+    timer = setTimeout(() => resolve({ state: 'unknown' }), CURRENCY_WAIT_MS);
+  });
+  return Promise.race([read(), late]).finally(() => clearTimeout(timer));
 }
 
 /** The answers a replayed question can change, as one string to compare. */
@@ -427,7 +437,8 @@ export default function OnboardingPage() {
       // Rehydrate all of it and fast-path - skip the reveal + primer they already saw and land on
       // a one-tap "save your demo setup to your account" confirmation, instead of replaying the
       // whole questionnaire from scratch.
-      setState(carried);
+      // Its amounts were typed beside its own currency, which they keep whatever the account holds.
+      setState(carried.capital ? openMoneyFresh(carried) : carried);
       setPhase('carryover');
       logActivation('demo_carryover_resumed');
     } else {
@@ -461,15 +472,16 @@ export default function OnboardingPage() {
     setHydrated(true);
   }, []);
 
-  // Money opens on the currency already saved, so an amount is typed beside the one it is kept in.
-  // Read each time the step opens, and the form waits for it: it would fill in AUD by itself.
+  // Money opens on the currency already saved, or on AUD where none is, so an amount is typed beside the
+  // one it is kept in. Read each time the step opens. The form waits for it, so the run holds the currency
+  // on screen before anything can be typed.
   const onMoneyStep = hydrated && !singleBeat && currentStep === MONEY_STEP;
   useEffect(() => {
     if (!onMoneyStep) return;
     let live = true;
     void currencyForMoney().then((saved) => {
       if (!live) return;
-      setState((now) => now && openMoneyOn(now, saved));
+      setState((now) => now && (saved.state === 'none' ? openMoneyFresh(now) : openMoneyOn(now, saved)));
       setMoneyCurrency(saved);
     });
     return () => {
@@ -784,6 +796,9 @@ export default function OnboardingPage() {
         setSaveError('Choose the currency your amounts are in.');
         return;
       }
+      // A first run left at a later step before Money kept its currency: kept now, since a save that stops
+      // half way makes the next try read as a second run.
+      if (!returning && run.capital && run.openedCurrency === undefined) setState((now) => now && { ...now, openedCurrency: 'AUD' });
       const savedCurrency: SavedAnswer<string> = returning && run.capital ? savedCurrencyOf(await loadSavedSetup(demoTour)) : { state: 'none' };
       const state = openMoneyOn(run, savedCurrency);
       // The currency goes with the money answer only when it differs from the saved one.
