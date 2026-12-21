@@ -186,8 +186,7 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-ground/70 p-3 backdrop-blur-sm sm:items-center"
-          style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-ground/70 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center"
           onClick={close}
         >
           <div
