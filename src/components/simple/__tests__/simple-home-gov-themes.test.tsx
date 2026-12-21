@@ -39,10 +39,11 @@ function cap(symbol: string, backer?: { name: string; detail: string; date?: str
 
 const card = (id: string) => document.querySelector(`[data-widget="${id}"]`) as HTMLElement;
 
-describe('Small caps with government backing', () => {
+describe('Small companies with government backing', () => {
   it('names each company with its backer and date, and opens the company page', () => {
     const detail = 'Phase II award to build airframes for training.';
     render(<AllWidgets {...props} govBackedCaps={[cap('UMAC', { name: 'US Army', detail, date: '2026-04-13' })]} />);
+    expect(within(card('gov-caps')).getByRole('heading', { name: 'Small companies with government backing' })).toBeTruthy();
     const row = within(card('gov-caps')).getByText('UMAC').closest('li')!;
     expect(row.textContent).toContain('UMAC Corp');
     expect(row.textContent).toContain('US Army');
@@ -78,10 +79,11 @@ describe('Small caps with government backing', () => {
   });
 });
 
-describe('What is running right now', () => {
+describe('Themes running now', () => {
   it('shows each theme as a row with its score and stage that opens its page, three at most', () => {
     const themes = getThemes().slice(0, 4);
     render(<AllWidgets {...props} themes={themes} themeCount={themes.length} />);
+    expect(within(card('themes')).getByRole('heading', { name: 'Themes running now' })).toBeTruthy();
     const rows = card('themes').querySelectorAll('li');
     expect(rows).toHaveLength(3);
     const [first] = themes;

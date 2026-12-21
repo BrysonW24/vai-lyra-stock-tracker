@@ -71,7 +71,7 @@ describe('the lower modules are off the first home until added (V5-027, V5-045)'
     expect(screen.queryByTestId('story')).toBeNull();
     expect(screen.queryByTestId('economy')).toBeNull();
     expect(container.textContent).not.toContain('Where government money went');
-    expect(container.textContent).not.toContain('What is running right now');
+    expect(container.textContent).not.toContain('Themes running now');
 
     fireEvent.click(screen.getByRole('button', { name: /Customise/ }));
     const group = customiseSheet().querySelector('[data-widget-group="markets"]') as HTMLElement;

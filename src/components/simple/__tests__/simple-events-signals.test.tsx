@@ -6,7 +6,8 @@ import { SimpleEvents } from '@/components/simple/SimpleEvents';
 import { SimpleSignals } from '@/components/simple/SimpleSignals';
 import type { CalendarEvent } from '@/lib/calendar';
 import { demoDashboardData } from '@/lib/demo-data';
-import type { DashboardData } from '@/types/scanner';
+import { changesSince, setupChanges } from '@/lib/setup-changes';
+import type { DashboardData, SignalRow } from '@/types/scanner';
 
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 afterEach(cleanup);
@@ -28,14 +29,14 @@ describe('Events that could move a name', () => {
 
   it('says the calendar was read and the week is empty', async () => {
     render(<SimpleEvents data={live()} events={[]} source="live" />);
-    expect(await screen.findByText('Nothing on the calendar this week')).toBeTruthy();
-    expect(screen.queryByText('None this week')).toBeNull();
+    expect(await screen.findByText('None this week')).toBeTruthy();
+    expect(screen.queryByText('The calendar could not be read just now.')).toBeNull();
   });
 
   it('says so when the calendar could not be read, never an empty week', () => {
     render(<SimpleEvents data={live()} events={[]} source="sample" />);
     expect(screen.getByText('The calendar could not be read just now.')).toBeTruthy();
-    expect(screen.queryByText('Nothing on the calendar this week')).toBeNull();
+    expect(screen.queryByText('None this week')).toBeNull();
   });
 
   it('shows sample dates on the demo tour only, marked', async () => {
@@ -59,19 +60,46 @@ describe('Events that could move a name', () => {
 describe('Recent setup changes', () => {
   const data = (extra: Partial<DashboardData> = {}): DashboardData => ({ ...demoDashboardData, mode: 'supabase', ...extra }) as DashboardData;
 
-  it('shows the biggest moves with the change in words, three at most', () => {
-    const { container } = render(<SimpleSignals data={data()} />);
-    const rows = container.querySelectorAll('[data-changes] > li');
-    expect(rows.length).toBe(3);
-    expect(container.textContent).toContain('upgraded to Strong Setup');
-    expect(container.textContent).toContain('+9 points');
-    expect(container.textContent).toContain('-12 points');
+  const line = demoDashboardData.thresholds.alert;
+  const scored = (rows: Array<[score: number, delta: number]>, over: Partial<SignalRow> = {}): SignalRow[] =>
+    rows.map(([score, scoreDelta], i) => ({ ...demoDashboardData.signals[i % demoDashboardData.signals.length]!, symbol: `N${i}`, companyName: `Name ${i}`, score, scoreDelta, ...over }));
+  const words = (container: HTMLElement) => [...container.querySelectorAll('[data-changes] > li')].map((row) => row.textContent ?? '');
+
+  it('shows the names that crossed the strong line, new ones first, three at most', () => {
+    // N0 left it, N1 and N3 crossed it, N2 moved a long way under it, N4 was already above it.
+    const signals = scored([[line - 1, -4], [line + 3, 5], [line - 20, -19], [line, 1], [line + 10, 8]]);
+    const { container } = render(<SimpleSignals data={data({ signals })} />);
+    const rows = words(container);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toContain('N1');
+    expect(rows[0]).toContain('New');
+    expect(rows[1]).toContain('N3');
+    expect(rows[2]).toContain('N0');
+    expect(rows[2]).toContain('Left');
+    expect(container.querySelector('[data-changes] a')?.getAttribute('href')).toBe('/tickers/N1');
   });
 
-  it('says there are none, in the header alone', () => {
-    const { container } = render(<SimpleSignals data={data({ signalChanges: [] })} />);
+  it('says there are none when no name crossed the line, in the header alone', () => {
+    const { container } = render(<SimpleSignals data={data({ signals: scored([[line - 20, -19], [line + 10, 8]]) })} />);
     expect(screen.getByText('No changes since the last scan')).toBeTruthy();
     expect(container.querySelector('[data-changes]')).toBeNull();
+  });
+
+  it('counts no crossing for a first scan, an unread score or a sample row', () => {
+    const [first, unread, sample] = scored([[line + 5, Number.NaN], [Number.NaN, 9], [line + 5, 9]]);
+    expect(setupChanges([first!, unread!, { ...sample!, sample: true }], line)).toEqual([]);
+    expect(setupChanges([{ ...sample!, sample: true }], line, true)).toHaveLength(1);
+  });
+
+  it('names the trading day the change is from only when every score is a daily one', () => {
+    const daily = (scoredDay: string) => ({ scoredOn: 'daily' as const, scoredDay });
+    // Friday 18 December against Thursday; Monday 21 December against Friday.
+    expect(changesSince([daily('2026-12-18')])).toBe('Since Thursday');
+    expect(changesSince([daily('2026-12-21')])).toBe('Since Friday');
+    // Monday 28 December against Thursday the 24th: Christmas Day is a holiday.
+    expect(changesSince([daily('2026-12-28')])).toBe('Since Thursday');
+    expect(changesSince([daily('2026-12-18'), { scoredOn: 'hourly', scoredDay: null }])).toBe('Since the last scan');
+    expect(changesSince([])).toBe('Since the last scan');
   });
 
   it('says so when the read failed, and shows no changes', () => {

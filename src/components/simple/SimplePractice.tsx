@@ -16,7 +16,7 @@ export function practiceChange(account: Pick<PaperAccountSummary, 'equity' | 'st
 
 /**
  * "Practice trading" on Home: paper money, said as paper money in US dollars, so it is never read as the real book.
- * No trades yet is the header alone and a way into the first one.
+ * How many trades are open and closed is on its page. No trades yet is the header alone and a way into the first one.
  */
 export function SimplePractice({ account }: { account: PaperAccountSummary }) {
   const hasTraded = account.fillCount > 0 || account.openPositions > 0;
@@ -27,7 +27,7 @@ export function SimplePractice({ account }: { account: PaperAccountSummary }) {
   return (
     <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="Paper money" href="/paper-bot" linkLabel="Open practice trading">
       <div className="pb-2">
-        <HeadlineFigure value={moneyNamed(account.equity, 'USD')} change={change?.text} tone={change?.tone} note={`${account.openPositions} open · ${account.closedTrades} closed`} />
+        <HeadlineFigure value={moneyNamed(account.equity, 'USD')} change={change?.text} tone={change?.tone} />
       </div>
     </SimpleSection>
   );

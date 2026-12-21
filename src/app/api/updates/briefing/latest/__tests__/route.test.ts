@@ -109,7 +109,7 @@ describe('the latest briefing for Home', () => {
     expect((await (await GET(request())).json()).briefing.items[0].headline).toBe('Paid sixteenth');
   });
 
-  it('hands back only the first three headlines and the count, nothing about any reader, never cached shared', async () => {
+  it('hands back only the first two headlines and the count, nothing about any reader, never cached shared', async () => {
     state.paidRows = [paid('2026-12-17', ['One', 'Two', 'Three', 'Four'])];
     const res = await GET(request());
     expect(res.headers.get('cache-control')).toBe('private, no-store');
@@ -118,9 +118,8 @@ describe('the latest briefing for Home', () => {
     expect(briefing.count).toBe(4);
     expect(briefing.generatedAt).toBe('2026-12-17T09:40:00Z');
     expect(briefing.items).toEqual([
-      { headline: 'One', ticker: 'NVDA', label: expect.any(String), source: 'Reuters' },
-      { headline: 'Two', ticker: '', label: expect.any(String), source: 'Reuters' },
-      { headline: 'Three', ticker: '', label: expect.any(String), source: 'Reuters' },
+      { headline: 'One', company: '', ticker: 'NVDA', label: expect.any(String) },
+      { headline: 'Two', company: '', ticker: '', label: expect.any(String) },
     ]);
   });
 

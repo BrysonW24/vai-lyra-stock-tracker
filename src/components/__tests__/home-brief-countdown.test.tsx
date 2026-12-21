@@ -1,20 +1,24 @@
 // @vitest-environment jsdom
 /**
- * Home's daily brief and countdown as kit cards: every brief line stays on screen (the AI offer
- * says it sends them "as shown here"), the countdown reads in days, marks sample dates and how sure
- * a date is, and both open a real page.
+ * Home's daily brief and countdown as kit cards: the brief is two sentences about the reader's book
+ * with every line one tap deeper (the AI offer, in the same row, says it sends them "as shown here");
+ * the countdown is the economy and listing dates of the next two weeks, in days, marks sample dates
+ * and how sure a date is; and both open a real page.
  */
-import { cleanup, render, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/components/BriefAiNarration', () => ({ BriefAiNarration: () => null }));
+const narrated = vi.hoisted(() => ({ asked: 0 }));
+vi.mock('@/components/BriefAiNarration', () => ({ BriefAiNarration: () => { narrated.asked += 1; return null; } }));
 
 import { CatalystCountdown, untilWords } from '@/components/CatalystCountdown';
 import { DailyBriefCard } from '@/components/DailyBriefCard';
-import { buildDailyBrief } from '@/lib/daily-brief';
+import { bookBriefSentences, buildDailyBrief } from '@/lib/daily-brief';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { CalendarEvent } from '@/lib/calendar';
 import type { MarketContextSnapshot } from '@/lib/market-context';
+import { reportsToday } from '@/lib/own-reports';
+import type { DashboardData } from '@/types/scanner';
 
 afterEach(() => {
   cleanup();
@@ -34,17 +38,88 @@ function market(source: MarketContextSnapshot['source'], regime: MarketContextSn
 }
 
 describe('the daily brief on Home', () => {
-  it('shows the headline and every line of the brief, with no replayed "listening" lines', () => {
+  /** One holding that moved 0.65% on Friday 18 December, and a clock on the Monday after, 10am in New York. */
+  const held = demoDashboardData.portfolio.find((holding) => demoDashboardData.signals.some((signal) => signal.symbol === holding.symbol))!;
+  const oneHolding = (over: Partial<DashboardData> = {}): DashboardData => ({
+    ...demoDashboardData,
+    mode: 'supabase',
+    portfolio: [held],
+    signals: demoDashboardData.signals.map((signal) => ({ ...signal, priceChange1d: 0.65, priceDay: '2026-12-18', priceFinal: true })),
+    ...over,
+  });
+  const report = (ticker: string, date: string): CalendarEvent => ({ id: `earnings-${ticker}-${date}`, date, type: 'earnings', ticker, title: `${ticker} Earnings`, importance: 'high' });
+  const monday = () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-21T15:00:00Z'));
+  };
+  const sentences = (container: HTMLElement) => [...container.querySelectorAll('[data-brief-line]')].map((line) => line.textContent);
+
+  it('is two sentences: how the book moved, and how many names held report today', () => {
+    monday();
+    const { container } = render(<DailyBriefCard data={oneHolding()} market={market('live')} events={[report(held.symbol, '2026-12-21'), report('ZZZ', '2026-12-21')]} />);
+    expect(screen.getByText('About your book')).toBeTruthy();
+    expect(sentences(container)).toEqual(['Your book rose 0.65% on Friday.', 'One name you hold reports today.']);
+  });
+
+  it('says what the calendar shows when no name reports, and nothing about reports when it was not read', () => {
+    monday();
+    const quiet = render(<DailyBriefCard data={oneHolding()} market={market('live')} events={[report(held.symbol, '2026-12-22')]} />);
+    expect(sentences(quiet.container)[1]).toBe('The calendar shows none of your names reporting today.');
+    cleanup();
+    const unread = render(<DailyBriefCard data={oneHolding()} market={market('live')} events={null} />);
+    expect(sentences(unread.container)).toEqual(['Your book rose 0.65% on Friday.']);
+  });
+
+  it('says a move it could not read was not read, never that the book stood still', () => {
+    const { container } = render(<DailyBriefCard data={oneHolding({ signals: [] })} market={market('live')} />);
+    expect(sentences(container)).toEqual(["Your book's move could not be read."]);
+  });
+
+  it('words a fall, a flat day, an open session and a count', () => {
+    const friday = { open: false, day: 'Friday' };
+    expect(bookBriefSentences({ pct: -1.234, session: friday, reporting: null })).toEqual(['Your book fell 1.23% on Friday.']);
+    expect(bookBriefSentences({ pct: -0.001, session: friday, reporting: null })).toEqual(['Your book did not move on Friday.']);
+    expect(bookBriefSentences({ pct: 0.4, session: { open: true, day: 'today' }, reporting: 2 })).toEqual(['Your book rose 0.40% so far today.', 'Two names you hold report today.']);
+    expect(bookBriefSentences({ pct: 0.4, session: null, reporting: 12 })).toEqual(['Your book rose 0.40% over the last session.', '12 names you hold report today.']);
+  });
+
+  it("reads today on each name's own market", () => {
+    // Tue 22 Dec 2026, 9am in Sydney; still Mon 21 Dec, 5pm, in New York.
+    const now = new Date('2026-12-21T22:00:00Z');
+    const events = [report('AAA', '2026-12-21'), report('BBB', '2026-12-22'), report('XYZ.AX', '2026-12-22'), { ...report('CCC', '2026-12-21'), type: 'ipo' as const }];
+    expect(reportsToday(now, events, ['XYZ.AX', 'AAA', 'BBB', 'CCC', 'AAA'])).toEqual(['XYZ.AX', 'AAA']);
+  });
+
+  it('with no holdings asks for them in the header alone, and says nothing while a book is being read', () => {
+    const { container, rerender } = render(<DailyBriefCard data={oneHolding({ portfolio: [] })} market={market('live')} />);
+    expect(screen.getByText('Add what you own to get a brief')).toBeTruthy();
+    expect(sentences(container)).toEqual([]);
+    expect(container.querySelector('details')).toBeNull();
+    rerender(<DailyBriefCard data={oneHolding({ portfolio: [] })} market={market('live')} reading />);
+    expect(container.textContent).not.toContain('Add what you own');
+    expect(sentences(container)).toEqual([]);
+  });
+
+  it('keeps the whole brief closed, and asks the AI for its words only once it is opened', () => {
+    narrated.asked = 0;
+    const { container } = render(<DailyBriefCard data={demoDashboardData} market={market('live')} />);
+    expect(container.querySelector('details')?.open).toBe(false);
+    expect(narrated.asked).toBe(0);
+    fireEvent.click(screen.getByText('The whole brief'));
+    expect(narrated.asked).toBeGreaterThan(0);
+  });
+
+  it('keeps the headline and every line of the brief one tap deeper, with no replayed "listening" lines', () => {
     const live = market('live');
     const { container } = render(<DailyBriefCard data={demoDashboardData} market={live} />);
     const brief = buildDailyBrief(demoDashboardData, live);
-    const text = container.textContent ?? '';
+    const text = container.querySelector('details')?.textContent ?? '';
     expect(text).toContain(brief.headline);
     for (const line of brief.lines) {
       expect(text).toContain(line.label);
       expect(text).toContain(line.text);
     }
-    expect(container.querySelectorAll('li')).toHaveLength(brief.lines.length);
+    expect(container.querySelectorAll('details li')).toHaveLength(brief.lines.length);
     expect(text).not.toMatch(/listening|\bNEW\b|\bHOT\b/);
     expect(text).toContain('Auto-generated from the latest scan.');
   });
@@ -55,7 +130,7 @@ describe('the daily brief on Home', () => {
     expect(named.length).toBeGreaterThan(0);
     for (const line of named) expect(container.querySelector(`a[href="/tickers/${line.symbol}/more?view=setup"]`)).not.toBeNull();
     expect(container.querySelector('a[href="/portfolio"]')?.textContent).toBe('Open your portfolio');
-    for (const row of container.querySelectorAll('li > a, li > div')) expect(row.className).toContain('min-h-11');
+    for (const row of container.querySelectorAll('details li > a, details li > div')) expect(row.className).toContain('min-h-11');
   });
 
   it('names the backdrop only from a live market read', () => {
@@ -79,28 +154,51 @@ describe('the countdown on Home', () => {
     id, date, type: 'macro', ticker: null, title, importance,
   });
   const events = [
-    event('rba-decision-2027-02-03', '2027-02-03', 'Reserve Bank decision'),
-    event('fomc-decision-2027-01-27', '2027-01-27', 'US rate decision'),
-    event('cpi-2027-01-14', '2027-01-14', 'US prices', 'medium'),
-    event('jobs-2027-01-09', '2027-01-09', 'US jobs', 'low'),
+    event('rba-decision-2027-02-03', '2027-02-03', 'RBA Cash Rate Decision (2:30pm Sydney)'),
+    event('fomc-decision-2027-01-27', '2027-01-27', 'FOMC Rate Decision (2:00pm New York)'),
+    event('cpi-2027-01-22', '2027-01-22', 'US prices', 'medium'),
+    event('jobs-2027-01-21', '2027-01-21', 'US jobs', 'low'),
   ];
-
-  it('shows the three biggest live dates soonest first, in days, each opening the calendar', () => {
+  // Wed 20 Jan 2027, 11am in Sydney: every date above is inside the next two weeks.
+  const at = (instant = '2027-01-20T00:00:00Z') => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2027-01-07T00:00:00Z'));
-    const { container } = render(<CatalystCountdown events={events} calendarSource="live" pageMode="supabase" />);
+    vi.setSystemTime(new Date(instant));
+  };
+  const SYDNEY = 'Australia/Sydney';
+
+  it('shows the three biggest live dates soonest first, by plain name, in days, each opening the calendar', () => {
+    at();
+    const { container } = render(<CatalystCountdown events={events} calendarSource="live" pageMode="supabase" zone={SYDNEY} />);
     const rows = [...container.querySelectorAll('li')];
     expect(rows.map((row) => row.querySelector('.font-semibold')?.textContent)).toEqual(['US prices', 'US rate decision', 'Reserve Bank decision']);
-    expect(rows[0].textContent).toContain('Thu 14 Jan · Economy');
-    expect(rows[0].textContent).toMatch(/\d+ days/);
+    expect(rows[0].textContent).toContain('Fri 22 Jan');
+    expect(rows[0].textContent).toContain('2 days');
+    expect(rows[2].textContent).toContain('14 days');
     for (const row of rows) expect(row.querySelector('a')?.getAttribute('href')).toBe('/calendar');
     expect(container.querySelector('[data-mark="sample"]')).toBeNull();
     expect(within(container).getByText('Open the calendar').closest('a')?.getAttribute('href')).toBe('/calendar');
   });
 
+  it('looks two weeks ahead and says when none falls there, never of a calendar that holds no dates', () => {
+    // Tue 19 Jan in Sydney: the Reserve Bank date is 15 days off.
+    at('2027-01-19T00:00:00Z');
+    const far = render(<CatalystCountdown events={events} calendarSource="live" pageMode="supabase" zone={SYDNEY} />);
+    expect(far.container.textContent).not.toContain('Reserve Bank decision');
+    expect(far.container.textContent).toContain('US rate decision');
+    cleanup();
+    at('2027-03-01T00:00:00Z');
+    const later = [event('fomc-decision-2027-03-17', '2027-03-17', 'FOMC Rate Decision')];
+    const none = render(<CatalystCountdown events={later} calendarSource="live" pageMode="supabase" zone={SYDNEY} />);
+    expect(none.container.textContent).toContain('None in the next two weeks');
+    expect(none.container.querySelectorAll('li')).toHaveLength(0);
+    cleanup();
+    const unread = render(<CatalystCountdown events={[]} calendarSource="live" pageMode="supabase" zone={SYDNEY} />);
+    expect(unread.container.textContent).toContain('This is not a sign the calendar is clear.');
+    expect(unread.container.textContent).not.toContain('None in the next two weeks');
+  });
+
   it('marks sample dates on the demo tour, and leaves them out anywhere else', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2027-01-07T00:00:00Z'));
+    at();
     const { container } = render(<CatalystCountdown events={events} calendarSource="sample" pageMode="demo" />);
     expect(container.querySelector('[data-mark="sample"]')).not.toBeNull();
     cleanup();
@@ -110,8 +208,7 @@ describe('the countdown on Home', () => {
   });
 
   it('says when a curated date is only expected or rumoured, and a curated row opens nothing', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-06-01T00:00:00Z'));
+    at('2026-06-01T00:00:00Z');
     const { container } = render(<CatalystCountdown events={[]} calendarSource="live" pageMode="supabase" />);
     const rows = [...container.querySelectorAll('li')];
     expect(rows.length).toBeGreaterThan(0);
@@ -129,8 +226,7 @@ describe('the countdown on Home', () => {
   });
 
   it('draws no text under 12px', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2027-01-07T00:00:00Z'));
+    at();
     const { container } = render(<CatalystCountdown events={events} calendarSource="live" pageMode="supabase" />);
     for (const el of container.querySelectorAll('*')) expect(el.getAttribute('class') ?? '').not.toMatch(TINY);
   });

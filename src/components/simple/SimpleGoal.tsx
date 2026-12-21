@@ -6,7 +6,7 @@ import { Flag } from 'lucide-react';
 import type { GoalProgress } from '@/lib/goal';
 import type { PortfolioAction } from '@/lib/portfolio-actions';
 import { Action, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
-import { useGoalEditorOpen, useGradientTaken } from '@/components/GradientTaken';
+import { useGradientTaken } from '@/components/GradientTaken';
 import { TextField } from '@/components/ScreenKitForms';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -95,9 +95,8 @@ function Flags({ actions }: { actions: PortfolioAction[] }) {
 function GoalEditor({ currentTarget, startOpen }: { currentTarget: number | null; startOpen: boolean }) {
   const { open, setOpen, value, edit, saving, error, submit } = useGoalTarget(currentTarget, startOpen);
   // On Home, the setup row or Connect Telegram may already hold the page's one gradient button. With
-  // neither, this Save holds it while the editor is open, and "Add your own key" goes quiet.
+  // neither, this Save holds it while the editor is open.
   const taken = useGradientTaken();
-  useGoalEditorOpen(open);
   if (!open) {
     return (
       <RowActions>
@@ -129,7 +128,8 @@ function GoalEditor({ currentTarget, startOpen }: { currentTarget: number | null
  * "Your goal and cash" on Home, as home-widgets-money.html draws it: how far the book is towards the
  * reader's own goal, the book and the cash free, and a blue bar (progress is neither up nor down).
  * The goal is set and changed in the card itself, so the card has no arrow; "/?goal=1" opens it with
- * the editor open. A broken setup or a holding past its loss line stays listed under it.
+ * the editor open. Signed out, the line is "Sign in to set a goal" and the row opens sign in. A broken
+ * setup or a holding past its loss line stays listed under it.
  */
 export function SimpleGoal({
   goal,
@@ -183,7 +183,10 @@ export function SimpleGoal({
   const goalNoCurrency = savedGoal && goalCurrency === null;
   const goalElsewhere = savedGoal && goalCurrency !== null && goalCurrency !== currency;
   const goalReached = savedGoal && goalCurrency === currency && currentTarget !== null && goal.equity >= currentTarget;
-  const sub = goalNoCurrency
+  const signedOut = !canSetTarget && noTarget === 'signed-out';
+  const sub = signedOut
+    ? 'Sign in to set a goal'
+    : goalNoCurrency
     ? 'Goal saved'
     : goalElsewhere
       ? `Goal set in ${currencyWord(goalCurrency)}`
@@ -194,15 +197,15 @@ export function SimpleGoal({
           : `Towards ${money(goal.target)}`;
   const bookLine = cash > 0 ? `${money(bookValue)} in your book · ${money(cash)} cash free` : `${money(bookValue)} in your book`;
 
+  // The goal is set in the card, so there is no page to open; signed out, the row opens sign in.
+  const header = { title: 'Your goal and cash', icon: Flag, sub, ...(signedOut ? { href: '/auth/login', linkLabel: 'Sign in to set a goal' } : {}) };
+  // Signed out with nothing saved, the header says all there is to say.
+  if (signedOut && isEmptyState) return <div id="goal" className="scroll-mt-20"><SimpleSection {...header} /></div>;
+
   return (
     // id="goal": where the goal-pace action and the /goal reply on Telegram send a reader ("/?goal=1#goal").
     <div id="goal" className="scroll-mt-20">
-      <SimpleSection
-        title="Your goal and cash"
-        icon={Flag}
-        sub={sub}
-        label={sample ? <DataMark kind="sample" /> : undefined}
-      >
+      <SimpleSection {...header} label={sample ? <DataMark kind="sample" /> : undefined}>
         <div className="grid gap-2 py-1">
           {!noGoal && !isEmptyState ? (
             <>
@@ -247,11 +250,6 @@ export function SimpleGoal({
             </div>
           ) : null}
           {canSetTarget ? <GoalEditor currentTarget={currentTarget} startOpen={editing} /> : null}
-          {!canSetTarget && noTarget === 'signed-out' ? (
-            <RowActions>
-              <TextAction label="Sign in to set a goal" href="/auth/login" />
-            </RowActions>
-          ) : null}
           {!canSetTarget && noTarget === 'solo' ? <p data-no-target className="text-xs text-ink-2">Solo keeps no goal.</p> : null}
           {isEmptyState ? (
             <RowActions>

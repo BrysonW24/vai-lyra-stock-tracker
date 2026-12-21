@@ -1,20 +1,36 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Sparkles } from 'lucide-react';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
-import { buildDailyBrief, type BriefLine } from '@/lib/daily-brief';
+import type { CalendarEvent } from '@/lib/calendar';
+import { bookBriefSentences, buildDailyBrief, type BriefLine } from '@/lib/daily-brief';
+import { latestSession } from '@/lib/home-words';
+import type { LocalQuotes } from '@/lib/local-dashboard';
+import { reportsToday } from '@/lib/own-reports';
+import { bookOf, isPriced } from '@/lib/portfolio-totals';
 import { BriefAiNarration } from '@/components/BriefAiNarration';
 import { useDirectCalls } from '@/components/DirectCalls';
+import { DataMark } from '@/components/phone/DataLabel';
 import { ICON } from '@/components/ScreenKit';
+import { OpeningRow } from '@/components/ScreenKitForms';
+import { bookDayChange } from '@/components/simple/SimpleBook';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 
 interface DailyBriefCardProps {
   data: DashboardData;
   market: MarketContextSnapshot;
+  /** The calendar's dates, or null when it was not read: then nothing is said about who reports. */
+  events?: CalendarEvent[] | null;
+  /** Solo only: the prices read for held names the scan does not cover. */
+  quotes?: LocalQuotes;
+  /** Solo only: the book on this device, or its first prices, are still being read. */
+  reading?: boolean;
 }
+
+const NO_QUOTES: LocalQuotes = {};
 
 /** One line of the brief: what it is about, then the sentence. A line about a name opens its setup. */
 function BriefRow({ line }: { line: BriefLine }) {
@@ -41,41 +57,65 @@ function BriefRow({ line }: { line: BriefLine }) {
 }
 
 /**
- * Daily brief - the deterministic morning read from the latest scan: one headline, then every line
- * of the brief as a row. All of it comes from the scan; nothing here is AI-invented. The optional AI
- * narration says it sends "the lines of this brief, as shown here", so every line stays on screen.
+ * "Daily brief" on Home (home-widgets-markets.html): two sentences about the reader's own book, from the
+ * same figures "Your book" and "Coming up" show. Everything the brief said before - the headline, the
+ * backdrop, every line and the AI's wording - is one tap deeper under "The whole brief". All of it comes
+ * from the scan; nothing here is AI-invented. The AI's request waits until that row is opened, and the
+ * lines it says it sends "as shown here" are in the same row.
  */
-export function DailyBriefCard({ data, market }: DailyBriefCardProps) {
+export function DailyBriefCard({ data, market, events = null, quotes = NO_QUOTES, reading = false }: DailyBriefCardProps) {
   const direct = useDirectCalls();
+  const [opened, setOpened] = useState(false);
   const brief = useMemo(() => buildDailyBrief(data, market, direct), [data, market, direct]);
   // The same brief with nobody's book in it: what a free model is shown for a no-account reader
   // who has not switched on "Include my book".
   const marketBrief = useMemo(() => buildDailyBrief({ ...data, portfolio: [], watchlist: [] }, market), [data, market]);
-
-  return (
-    <SimpleSection
-      title="Daily brief"
-      icon={Sparkles}
-      group="desk"
-      // The backdrop is named only from a live market read; a sample one is said in the Market line.
-      sub={market.source === 'live' ? `${brief.regimeLabel} backdrop` : undefined}
-      href="/portfolio"
-      linkLabel="Open your portfolio"
-      rows
-    >
-      <p className="py-2.5 text-base leading-snug text-ink-title">{brief.headline}</p>
-      {/* AI narration appears here when enabled in Account; otherwise nothing renders. */}
-      <div className="-mx-[16px] border-t border-line empty:hidden [&>div]:border-b-0">
-        <BriefAiNarration brief={brief} marketBrief={marketBrief} />
-      </div>
-      <ul className="border-t border-line">
-        {brief.lines.map((line) => (
-          <BriefRow key={`${line.label}-${line.text}`} line={line} />
-        ))}
-      </ul>
-      <p className="-mx-[16px] border-t border-line px-[16px] py-2 text-xs text-ink-3">
-        Auto-generated from the latest scan. Enable AI in Account to have it written for you.
-      </p>
+  const sample = data.mode === 'demo';
+  const frame = (sub: string, children?: ReactNode) => (
+    <SimpleSection title="Daily brief" icon={Sparkles} group="desk" sub={sub} href="/portfolio" linkLabel="Open your portfolio" chip={sample ? <DataMark kind="sample" /> : undefined}>
+      {children}
     </SimpleSection>
+  );
+  // The book on this device, or its first prices, not read yet: nothing is said about it.
+  if (reading) return frame('About your book');
+  if (data.portfolio.length === 0) return frame('Add what you own to get a brief');
+
+  const priced = data.portfolio.every(isPriced);
+  const doubted = data.portfolio.some((holding) => holding.splitCheck);
+  const change = priced && !doubted ? bookDayChange(data, data.portfolio, quotes, bookOf(data)) : null;
+  const sentences = bookBriefSentences({
+    pct: change?.pct ?? null,
+    session: latestSession(data),
+    reporting: events ? reportsToday(new Date(), events, data.portfolio.map((holding) => holding.symbol)).length : null,
+  });
+  return frame(
+    'About your book',
+    <>
+      {sentences.map((sentence) => (
+        <p key={sentence} data-brief-line className="text-body leading-snug text-ink">{sentence}</p>
+      ))}
+      <ul className="-mb-2 mt-2 border-t border-line" onClick={() => setOpened(true)}>
+        <OpeningRow name="The whole brief">
+          <p className="text-base leading-snug text-ink-title">{brief.headline}</p>
+          {/* The backdrop is named only from a live market read; a sample one is said in the Market line. */}
+          {market.source === 'live' ? <p className="text-xs text-ink-3">{`${brief.regimeLabel} backdrop`}</p> : null}
+          {/* AI narration appears here when enabled in Account; otherwise nothing renders. */}
+          {opened ? (
+            <div className="-mx-[16px] mt-2 border-t border-line empty:hidden [&>div]:border-b-0">
+              <BriefAiNarration brief={brief} marketBrief={marketBrief} />
+            </div>
+          ) : null}
+          <ul className="mt-2 border-t border-line">
+            {brief.lines.map((line) => (
+              <BriefRow key={`${line.label}-${line.text}`} line={line} />
+            ))}
+          </ul>
+          <div className="border-t border-line pt-2 text-xs text-ink-3">
+            <p>Auto-generated from the latest scan.</p>
+            <p>Enable AI in Account to have it written for you.</p>
+          </div>
+        </OpeningRow>
+      </ul>
+    </>,
   );
 }

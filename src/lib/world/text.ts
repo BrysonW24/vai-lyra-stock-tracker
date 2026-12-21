@@ -344,6 +344,8 @@ export interface WorldCardRow {
   trading: boolean;
   /** "Thu 17 Dec close", "Fri 18 Dec session" while trading, or "No index close read". */
   day: string;
+  /** The market's own date the move is from (YYYY-MM-DD), or null with no index. */
+  session: string | null;
   /** The earlier close the change is measured from, when it is not the day before ("Thu 17 Dec"). */
   since: string | null;
 }
@@ -357,6 +359,9 @@ export interface WorldCard {
   rows: WorldCardRow[];
 }
 
+/** The card's short name for an index: "STOXX 600", as home-widgets-markets.html writes it. */
+const cardIndexName = (label: string): string => (label === 'STOXX Europe 600' ? 'STOXX 600' : label);
+
 /**
  * The board cut to one headline index per market region (the macro gauges stay on Updates), chosen
  * as the Updates board chooses it: an index from the region's own day with a day's change.
@@ -367,17 +372,18 @@ export function worldCard(snapshot: WorldSnapshot, freshUntil: string): WorldCar
     .map((region): WorldCardRow => {
       const { current } = regionParts(region);
       const index = current.find((move) => move.kind === 'index' && move.session === region.session && move.change1d !== null) ?? null;
-      if (!index) return { region: region.region, label: region.label, index: null, change: null, tone: 'flat', trading: false, day: 'No index close read', since: null };
+      if (!index) return { region: region.region, label: region.label, index: null, change: null, tone: 'flat', trading: false, day: 'No index close read', session: null, since: null };
       const since = dayChangeSince(index);
       const change = index.change1d as number;
       return {
         region: region.region,
         label: region.label,
-        index: index.label,
+        index: cardIndexName(index.label),
         change: formatChange(change, index.unit),
         tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
         trading: region.trading,
         day: `${sessionLabel(region.session)} ${region.trading ? 'session' : 'close'}`,
+        session: region.session,
         since: since ? sessionLabel(since) : null,
       };
     });
@@ -416,17 +422,18 @@ export function recordedWorldCard(series: ReadonlyMap<string, StoredSeries>): Re
       });
     const day = recorded.reduce<string | null>((newest, entry) => (newest === null || entry.stored.latest > newest ? entry.stored.latest : newest), null);
     const pick = recorded.find((entry) => entry.stored.latest === day);
-    if (!pick || !day) return { region, label, index: null, change: null, tone: 'flat', trading: false, day: 'No index close recorded', since: null };
+    if (!pick || !day) return { region, label, index: null, change: null, tone: 'flat', trading: false, day: 'No index close recorded', session: null, since: null };
     const closes = pick.stored.bars.closes;
     const change = ((closes[closes.length - 1] as number) / (closes[closes.length - 2] as number) - 1) * 100;
     return {
       region,
       label,
-      index: pick.instrument.label,
+      index: cardIndexName(pick.instrument.label),
       change: formatChange(change),
       tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
       trading: false,
       day: `${sessionLabel(day)} close`,
+      session: day,
       since: null,
     };
   });
@@ -437,24 +444,25 @@ export function recordedWorldCard(series: ReadonlyMap<string, StoredSeries>): Re
  * A row's second line. "Trading now" only while the board is fresh; after that the board is as it was
  * when read, so a market trading then "was trading when read".
  */
-export function worldRowLine(row: WorldCardRow, freshUntil: string, nowMs: number): string {
+export function worldRowLine(row: WorldCardRow, freshUntil: string, nowMs: number, shared: string | null = null): string {
   const when = !row.trading ? row.day : nowMs < Date.parse(freshUntil) ? 'Trading now' : 'Was trading when read';
-  const line = row.index ? `${row.index} · ${when}` : when;
+  // The header already gives the day most rows share, so only a row from another day says its own.
+  const said = !row.trading && row.index !== null && row.session !== null && row.session === shared;
+  const line = said ? row.index! : row.index ? `${row.index} · ${when}` : when;
   return row.since ? `${line}, change since ${row.since}` : line;
 }
 
-const SYDNEY = 'Australia/Sydney';
+/** The close most of the card's rows are from; the newest when two days tie. Null when no row is a finished close. */
+export function sharedCloseDay(rows: readonly WorldCardRow[]): string | null {
+  const counts = new Map<string, number>();
+  for (const row of rows) if (row.index && !row.trading && row.session) counts.set(row.session, (counts.get(row.session) ?? 0) + 1);
+  return [...counts].sort(([dayA, a], [dayB, b]) => b - a || dayB.localeCompare(dayA))[0]?.[0] ?? null;
+}
 
-/**
- * When the board was read, in Sydney time: "1:47 am" on the day it is now in Sydney, and with its
- * date on any other day ("Tue 17 Dec, 1:47 am"), so an old board is never read as today's.
- */
-export function sydneyReadTime(asOf: string, nowMs: number): string {
-  const read = new Date(asOf);
-  if (Number.isNaN(read.getTime())) return asOf;
-  const day = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: SYDNEY });
-  const time = read.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: SYDNEY });
-  if (day(read) === day(new Date(nowMs))) return time;
-  const date = read.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: SYDNEY });
-  return `${date.replace(',', '')}, ${time}`;
+/** "Friday's close" for a close in the last week, "Fri 4 Dec close" for an older one, so an old Friday is never read as the last. */
+export function closeDayWords(session: string, nowMs: number): string {
+  const at = Date.parse(`${session}T00:00:00Z`);
+  if (!Number.isFinite(at)) return `${sessionLabel(session)} close`;
+  const recent = (nowMs - at) / 86_400_000 < 6;
+  return recent ? `${new Date(at).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' })}'s close` : `${sessionLabel(session)} close`;
 }

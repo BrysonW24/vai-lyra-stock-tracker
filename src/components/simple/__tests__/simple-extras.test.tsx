@@ -2,12 +2,10 @@
 /** The four small Home cards: Tip of the day, Ask Lyra, Date and weather, Practice trading. */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SimpleAsk, askCostLines } from '@/components/simple/SimpleAsk';
+import { SimpleAsk } from '@/components/simple/SimpleAsk';
 import { SimpleDateWeather } from '@/components/simple/SimpleDateWeather';
 import { SimplePractice, practiceChange } from '@/components/simple/SimplePractice';
-import { SimpleTip, tipIndexFor } from '@/components/simple/SimpleTip';
-import { loadAi, saveAi } from '@/lib/account';
-import { FINANCE_FACTS } from '@/lib/finance-facts';
+import { ONE_SENTENCE_TIPS, SimpleTip, tipIndexFor, tipLine } from '@/components/simple/SimpleTip';
 import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 import { emptyPaperAccountSummary, type PaperAccountSummary } from '@/lib/trading/paper-account-store';
 
@@ -23,84 +21,50 @@ describe('Tip of the day', () => {
     expect(tipIndexFor('2026-12-18', 40)).not.toBe(tipIndexFor('2026-12-19', 40));
   });
 
-  it('shows one tip, and Next tip changes it', () => {
+  it('shows one tip as one sentence, and Next tip changes it', () => {
     render(<SimpleTip />);
-    const first = document.querySelector('p.font-semibold')?.textContent;
-    expect(FINANCE_FACTS.some((fact) => fact.term === first)).toBe(true);
+    const shown = () => document.querySelector('[data-tip]')?.textContent;
+    const first = shown();
+    expect(ONE_SENTENCE_TIPS.map(tipLine)).toContain(first);
     fireEvent.click(screen.getByRole('button', { name: 'Next tip' }));
-    expect(document.querySelector('p.font-semibold')?.textContent).not.toBe(first);
+    expect(shown()).not.toBe(first);
+    expect(ONE_SENTENCE_TIPS.map(tipLine)).toContain(shown());
+  });
+
+  it('never cuts a longer tip to fit: only whole one-sentence tips are in the list', () => {
+    expect(ONE_SENTENCE_TIPS.length).toBeGreaterThan(30);
+    for (const fact of ONE_SENTENCE_TIPS) expect(fact.body.trim()).not.toMatch(/[.!?]\s/);
+  });
+
+  it('says what a sentence is about when it does not name it', () => {
+    expect(tipLine({ term: 'EPS', body: 'Earnings per share is profit divided by shares.' })).toBe('EPS: Earnings per share is profit divided by shares.');
+    expect(tipLine({ term: 'Alpha', body: 'Alpha is the return above the market.' })).toBe('Alpha is the return above the market.');
   });
 
   it('has no arrow, because it opens nothing', () => {
     const { container } = render(<SimpleTip />);
-    expect(container.querySelector('a[title="See all"]')).toBeNull();
+    expect(container.querySelectorAll('a')).toHaveLength(0);
   });
 });
 
 describe('Ask Lyra', () => {
-  it('keeps the cost words for each case', () => {
-    expect(askCostLines({ free: true, hosted: true }).join(' ')).toContain('free open-source model');
-    expect(askCostLines({ free: false, hosted: true }).join(' ')).toContain('hosted beta model');
-    expect(askCostLines({ free: false, hosted: false }).join(' ')).toContain('your own key');
-  });
-
-  it('opens Ask from its button', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ ok: true, hostedAvailable: true, freeAvailable: false, authenticated: true, answersFrom: 'hosted' }) })));
+  it('is one row that opens Ask, the same for every reader, and asks nothing of the server', () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
     const heard = vi.fn();
     window.addEventListener(OPEN_LAUNCHER_EVENT, heard);
-    render(<SimpleAsk />);
-    await act(async () => {});
-    fireEvent.click(screen.getByRole('button', { name: 'Ask Lyra' }));
+    const { container } = render(<SimpleAsk />);
+    expect(screen.getByText('About any name or your book')).toBeTruthy();
+    expect(container.querySelectorAll('button, a')).toHaveLength(1);
+    const row = screen.getByRole('button', { name: 'Ask Lyra' });
+    expect(row.className).toContain('min-h-11');
+    // The whole header is the target, not only the arrow.
+    expect(row.className).toContain('after:inset-0');
+    fireEvent.click(row);
     window.removeEventListener(OPEN_LAUNCHER_EVENT, heard);
     expect(heard).toHaveBeenCalledTimes(1);
     expect((heard.mock.calls[0]?.[0] as CustomEvent).detail).toBe('chat');
-  });
-});
-
-describe('Ask Lyra - the way to a key', () => {
-  const status = (facts: object) => vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => facts })));
-
-  it('offers a quiet link to the own-key fold beside the Ask button when an answer is on offer', async () => {
-    status({ ok: true, hostedAvailable: true, freeAvailable: false, authenticated: true, answersFrom: 'hosted' });
-    render(<SimpleAsk />);
-    await act(async () => {});
-    expect(screen.getByRole('button', { name: 'Ask Lyra' })).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Use your own key' });
-    expect(link.getAttribute('href')).toBe('/account/ai#own-key');
-    expect(link.className).toContain('min-h-11');
-  });
-
-  it('makes the key link the card button when neither the free nor the hosted model is there', async () => {
-    status({ ok: true, hostedAvailable: false, freeAvailable: false, authenticated: false, answersFrom: 'none' });
-    render(<SimpleAsk />);
-    await act(async () => {});
-    expect(screen.queryByRole('button', { name: 'Ask Lyra' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Add your own key' }).getAttribute('href')).toBe('/account/ai#own-key');
-  });
-});
-
-describe('Ask Lyra - a saved key and the wait', () => {
-  const NONE = { ok: true, hostedAvailable: false, freeAvailable: false, authenticated: false, answersFrom: 'none' };
-
-  it('counts a key the reader saved as able to answer, and never prints it', async () => {
-    saveAi({ ...loadAi(), provider: 'openai', mode: 'byo', apiKey: 'sk-secret-123456' });
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => NONE })));
-    const { container } = render(<SimpleAsk />);
-    await act(async () => {});
-    expect(loadAi().apiKey).toBe('sk-secret-123456');
-    expect(screen.getByRole('button', { name: 'Ask Lyra' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Add your own key' })).toBeNull();
-    expect(container.textContent).toContain('the key you saved');
-    expect(container.textContent).not.toContain('sk-secret');
-    window.localStorage.clear();
-  });
-
-  it('shows no key button and no cost words while the status is still being read', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
-    const { container } = render(<SimpleAsk />);
-    await act(async () => {});
-    expect(screen.queryByRole('link', { name: 'Add your own key' })).toBeNull();
-    expect(container.querySelector('[data-ask-cost]')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -139,6 +103,8 @@ describe('Practice trading', () => {
     expect(screen.getByText('Paper money')).toBeTruthy();
     expect(container.textContent).toContain('US$101,240.00');
     expect(container.textContent).toContain('+US$1,240.00 (+1.2%) since you started');
+    // How many trades are open and closed is on the page it opens.
+    expect(container.textContent).not.toMatch(/\d open|\d closed/);
   });
 
   it('names a loss with a minus and no invented figure for an empty account', () => {

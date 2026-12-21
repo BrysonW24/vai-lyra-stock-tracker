@@ -151,7 +151,7 @@ export function homeWidgets({
       id: 'gov-caps',
       node: (
         <SimpleSection
-          title="Small caps with government backing"
+          title="Small companies with government backing"
           icon={Sprout}
           group="discover"
           sub="Research notes, older examples included"
@@ -209,7 +209,7 @@ export function homeWidgets({
       id: 'themes',
       node: (
         <SimpleSection
-          title="What is running right now"
+          title="Themes running now"
           icon={Layers}
           group="discover"
           sub={themes.length > 0 ? 'Average of two analyst scores out of 100' : undefined}

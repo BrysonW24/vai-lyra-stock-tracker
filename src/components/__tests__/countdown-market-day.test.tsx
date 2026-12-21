@@ -7,7 +7,7 @@
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CatalystCountdown, countdownWords, EVERY_NAME } from '@/components/CatalystCountdown';
+import { CatalystCountdown, countdownWords } from '@/components/CatalystCountdown';
 import { CalendarView } from '@/components/calendar/CalendarView';
 import { marketDays, stillOnItsMarketDay, type CalendarEvent } from '@/lib/calendar';
 import type { SignalRow } from '@/types/scanner';
@@ -22,6 +22,11 @@ const SATURDAY_PAST_NEW_YORK_MIDNIGHT = '2026-12-19T05:30:00Z';
 
 const earnings = (ticker: string, date: string): CalendarEvent => ({
   id: `earnings-${ticker}-${date}`, date, type: 'earnings', ticker, title: `${ticker} Earnings`, importance: 'high',
+});
+
+/** The countdown shows listings, not results; both are read on their own market's day. */
+const listing = (ticker: string, date: string): CalendarEvent => ({
+  id: `ipo-${ticker}-${date}`, date, type: 'ipo', ticker, title: `${ticker} Listing`, importance: 'high',
 });
 
 /** The companies in these dates are names the scan carries: the calendar leaves out a row Lyra cannot name (walk, 20 Dec). */
@@ -46,32 +51,32 @@ function expectCountdown(row: HTMLElement, words: string) {
 }
 
 describe('the countdown counts calendar days', () => {
-  it('reads Friday to Monday as 3 days, with Today and Tomorrow before it, on a Friday afternoon in Sydney', () => {
-    const rows = countdownAt(FRIDAY_AFTERNOON_SYDNEY, [earnings('AAA', '2026-12-18'), earnings('BBB', '2026-12-19'), earnings('CCC', '2026-12-21')]);
+  it('reads Friday to Monday as 3 days, with Today and 1 day before it, on a Friday afternoon in Sydney', () => {
+    const rows = countdownAt(FRIDAY_AFTERNOON_SYDNEY, [listing('AAA', '2026-12-18'), listing('BBB', '2026-12-19'), listing('CCC', '2026-12-21')]);
     expect(rows).toHaveLength(3);
-    expect(rows[0].textContent).toContain('AAA Earnings');
+    expect(rows[0].textContent).toContain('AAA Listing');
     expectCountdown(rows[0], 'Today');
-    expect(rows[1].textContent).toContain('BBB Earnings');
-    expectCountdown(rows[1], 'Tomorrow');
-    expect(rows[2].textContent).toContain('CCC Earnings');
+    expect(rows[1].textContent).toContain('BBB Listing');
+    expectCountdown(rows[1], '1 day');
+    expect(rows[2].textContent).toContain('CCC Listing');
     expectCountdown(rows[2], '3 days');
   });
 
-  it('keeps a Friday US report on Saturday morning in Sydney, as today in New York', () => {
-    const rows = countdownAt(SATURDAY_MORNING_SYDNEY, [earnings('AAA', '2026-12-18'), earnings('CCC', '2026-12-21')]);
-    expect(rows[0].textContent).toContain('AAA Earnings');
+  it('keeps a Friday US listing on Saturday morning in Sydney, as today in New York', () => {
+    const rows = countdownAt(SATURDAY_MORNING_SYDNEY, [listing('AAA', '2026-12-18'), listing('CCC', '2026-12-21')]);
+    expect(rows[0].textContent).toContain('AAA Listing');
     expect(rows[0].textContent).toContain('Fri 18 Dec');
     expectCountdown(rows[0], 'Today in New York');
     expectCountdown(rows[1], '2 days');
   });
 
-  it('drops a Friday ASX report at Sydney midnight, its own market day', () => {
-    const rows = countdownAt(SATURDAY_MORNING_SYDNEY, [earnings('XYZ.AX', '2026-12-18'), earnings('CCC', '2026-12-21')]);
+  it('drops a Friday ASX listing at Sydney midnight, its own market day', () => {
+    const rows = countdownAt(SATURDAY_MORNING_SYDNEY, [listing('XYZ.AX', '2026-12-18'), listing('CCC', '2026-12-21')]);
     expect(rows.map((row) => row.textContent).join(' ')).not.toContain('XYZ.AX');
   });
 
-  it('drops the Friday US report once New York has reached Saturday', () => {
-    const rows = countdownAt(SATURDAY_PAST_NEW_YORK_MIDNIGHT, [earnings('AAA', '2026-12-18'), earnings('CCC', '2026-12-21')]);
+  it('drops the Friday US listing once New York has reached Saturday', () => {
+    const rows = countdownAt(SATURDAY_PAST_NEW_YORK_MIDNIGHT, [listing('AAA', '2026-12-18'), listing('CCC', '2026-12-21')]);
     expect(rows.map((row) => row.textContent).join(' ')).not.toContain('AAA');
     expectCountdown(rows[0], '2 days');
   });
@@ -97,6 +102,8 @@ describe('a date-only row lasts through its own market day', () => {
     const days = marketDays(new Date(SATURDAY_MORNING_SYDNEY));
     expect(stillOnItsMarketDay(earnings('AAA', '2026-12-18'), days)).toBe(true);
     expect(stillOnItsMarketDay(earnings('XYZ.AX', '2026-12-18'), days)).toBe(false);
+    expect(stillOnItsMarketDay(listing('AAA', '2026-12-18'), days)).toBe(true);
+    expect(stillOnItsMarketDay(listing('XYZ.AX', '2026-12-18'), days)).toBe(false);
     expect(stillOnItsMarketDay({ type: 'macro', ticker: null, date: '2026-12-18' }, days)).toBe(false);
   });
 });
@@ -130,17 +137,18 @@ describe('the calendar page keeps the same rows', () => {
 
 describe('what the countdown and the calendar say about whose dates they are', () => {
   it('names the ticker once in a countdown row', () => {
-    const rows = countdownAt(FRIDAY_AFTERNOON_SYDNEY, [earnings('AIMUF', '2026-12-21')]);
-    expect(rows[0].textContent).toContain('AIMUF Earnings');
+    const rows = countdownAt(FRIDAY_AFTERNOON_SYDNEY, [listing('AIMUF', '2026-12-21')]);
+    expect(rows[0].textContent).toContain('AIMUF Listing');
     expect(rows[0].textContent).not.toContain('AIMUF: AIMUF');
   });
 
-  it('says the countdown covers the whole calendar when it shows a company date, and not for economy dates alone', () => {
-    countdownAt(FRIDAY_AFTERNOON_SYDNEY, [earnings('AIMUF', '2026-12-21')]);
-    expect(document.body.textContent).toContain(EVERY_NAME);
-    cleanup();
-    countdownAt(FRIDAY_AFTERNOON_SYDNEY, [{ id: 'rba-minutes-2026-12-22', date: '2026-12-22', type: 'macro', ticker: null, title: 'RBA Board Minutes (11:30am Sydney)', importance: 'high' }]);
-    expect(document.body.textContent).not.toContain(EVERY_NAME);
+  it("counts to economy and listing dates only: a company's results are on Coming up and the calendar", () => {
+    const minutes: CalendarEvent = { id: 'rba-minutes-2026-12-22', date: '2026-12-22', type: 'macro', ticker: null, title: 'RBA Board Minutes (11:30am Sydney)', importance: 'high' };
+    const rows = countdownAt(FRIDAY_AFTERNOON_SYDNEY, [earnings('AIMUF', '2026-12-21'), listing('CCC', '2026-12-21'), minutes]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('CCC Listing');
+    expect(rows[1].textContent).toContain('Reserve Bank minutes');
+    expect(document.body.textContent).not.toContain('AIMUF');
   });
 
   const mixed: CalendarEvent[] = [

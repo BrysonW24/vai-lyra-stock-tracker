@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
 import { HomeEveningBriefing, SimpleEveningBriefing } from '@/components/simple/SimpleEveningBriefing';
 import { HOME_WIDGETS } from '@/lib/command-layout';
-import type { BriefingCard } from '@/lib/briefing';
+import { briefingCard, briefingStamp, type Briefing, type BriefingCard } from '@/lib/briefing';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
@@ -19,9 +19,8 @@ const CARD: BriefingCard = {
   generatedAt: '2026-12-17T09:40:00.000Z',
   count: 5,
   items: [
-    { headline: 'Chip maker wins a large order', ticker: 'NVDA', label: 'Chips', source: 'Reuters' },
-    { headline: 'Cloud spending rises again', ticker: '', label: 'Cloud', source: 'Bloomberg' },
-    { headline: 'A new data centre is approved', ticker: '', label: 'Data centres', source: 'AFR' },
+    { headline: 'Chip maker wins a large order', company: 'Nvidia', ticker: 'NVDA', label: 'Chips' },
+    { headline: 'Cloud spending rises again', company: '', ticker: '', label: 'Cloud' },
   ],
 };
 
@@ -29,6 +28,9 @@ const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body
 let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
+  // Fri 18 Dec 2026, noon in Sydney. Only the clock is held; timers run.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-18T01:00:00Z'));
   installMemoryStorage();
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'America/New_York' } as Intl.ResolvedDateTimeFormatOptions);
   fetchMock = vi.fn();
@@ -36,6 +38,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -64,8 +67,8 @@ describe('Evening briefing on Home', () => {
     expect(briefingCalls()).toHaveLength(1);
     const card = document.querySelector('[data-widget="evening-briefing"]') as HTMLElement;
     expect(card.textContent).toContain('Chip maker wins a large order');
-    expect(card.textContent).toContain('NVDA · Chips · Reuters');
-    expect(card.textContent).toContain('Written by AI');
+    expect(card.textContent).toContain('NVDA · Nvidia · Chips');
+    expect(card.querySelectorAll('li a[href="/briefing"]')).toHaveLength(2);
   });
 
   it('says it could not read, never that none is published, and Try again asks again', async () => {
@@ -74,7 +77,7 @@ describe('Evening briefing on Home', () => {
     render(<HomeEveningBriefing />);
     await settle();
     expect(document.body.textContent).toContain('Could not read the stored briefing.');
-    expect(document.body.textContent).not.toContain('No briefing published yet');
+    expect(document.body.textContent).not.toContain('None published yet');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await settle();
     expect(briefingCalls()).toHaveLength(2);
@@ -92,26 +95,44 @@ describe('Evening briefing on Home', () => {
     fetchMock.mockResolvedValue(answer({ ok: true, status: 'empty' }));
     render(<HomeEveningBriefing />);
     await settle();
-    expect(document.body.textContent).toContain('No briefing published yet.');
+    expect(screen.getByText('None published yet')).toBeTruthy();
     expect(document.body.textContent).not.toContain('Could not read');
   });
 
-  it('holds the briefing shape while it loads: the same rows and a two-line foot, blank', () => {
+  it('holds the briefing shape while it loads: the same rows, blank', () => {
     const { container } = render(<SimpleEveningBriefing read={{ status: 'loading' }} />);
     expect(container.querySelectorAll('[data-briefing-placeholder] > li')).toHaveLength(CARD.items.length);
-    expect(container.querySelectorAll('[data-briefing-placeholder-foot] > p')).toHaveLength(2);
   });
 
-  it('dates when it was published in Sydney time, with the item count', () => {
+  it('says when it was published, in Sydney time', () => {
     const { container } = render(<SimpleEveningBriefing read={{ status: 'stored', briefing: CARD }} nowMs={Date.parse('2026-12-18T01:00:00Z')} />);
-    expect(container.textContent).toContain('Published 17 Dec 2026, 8:40 pm Sydney time.');
-    expect(container.textContent).toContain('5 items, each checked against its source.');
+    expect(screen.getByText('Thu 17 Dec, 8:40pm')).toBeTruthy();
     expect(container.textContent?.toLowerCase()).not.toContain('today');
   });
 
   it('shows one more than four days old as stopped, as Updates does, not as the latest', () => {
     const { container } = render(<SimpleEveningBriefing read={{ status: 'stored', briefing: CARD }} nowMs={Date.parse('2026-12-24T01:00:00Z')} />);
-    expect(container.textContent).toContain('None since Thu 17 Dec.');
+    expect(container.textContent).toContain('None since Thu 17 Dec');
     expect(container.textContent).not.toContain('Chip maker wins a large order');
+  });
+
+  it('gives the hour alone on the hour, crosses midnight in Sydney, and says nothing for a stamp it cannot read', () => {
+    expect(briefingStamp('2026-12-14T09:00:00Z')).toBe('Mon 14 Dec, 8pm');
+    // 1:05pm UTC on Monday is 12:05am on Tuesday in Sydney.
+    expect(briefingStamp('2026-12-14T13:05:00Z')).toBe('Tue 15 Dec, 12:05am');
+    expect(briefingStamp(null)).toBe('');
+    expect(briefingStamp('not a date')).toBe('');
+  });
+
+  it('titles an item with its news and names the company once, without its exchange', () => {
+    const item = { headline: 'Nebius Group (Nasdaq: NBIS)', lead: 'Nebius signed a five-year supply deal.', ticker: 'NBIS', theme: 'cloud', sources: [] };
+    const plain = { ...item, headline: 'Cloud spending rises again', lead: '', ticker: '' };
+    const briefing = { date: '2026-12-14', generatedAt: null, items: [item, plain, plain] } as unknown as Briefing;
+    const { items, count } = briefingCard(briefing);
+    expect(count).toBe(3);
+    expect(items.map(({ headline, company, ticker }) => [headline, company, ticker])).toEqual([
+      ['Nebius signed a five-year supply deal.', 'Nebius Group', 'NBIS'],
+      ['Cloud spending rises again', '', ''],
+    ]);
   });
 });
