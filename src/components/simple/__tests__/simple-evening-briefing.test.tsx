@@ -135,4 +135,20 @@ describe('Evening briefing on Home', () => {
       ['Cloud spending rises again', '', ''],
     ]);
   });
+
+  it('puts the company in front of news that starts mid-sentence, and leaves a small letter that is the name', () => {
+    const item = { ticker: '', theme: 'semiconductors', desk: 'news', sources: [] };
+    const items = briefingCard({
+      date: '2026-12-19',
+      generatedAt: null,
+      items: [
+        { ...item, headline: 'Micron', lead: 'breaks ground on a $100 billion plant' },
+        { ...item, headline: 'xAI', lead: 'xAI raises $10 billion' },
+      ],
+    } as unknown as Briefing).items;
+    expect(items.map(({ headline, company }) => [headline, company])).toEqual([
+      ['Micron breaks ground on a $100 billion plant', ''],
+      ['xAI raises $10 billion', 'xAI'],
+    ]);
+  });
 });

@@ -307,10 +307,14 @@ export interface BriefingCard {
 /**
  * The writer names an item by its company ("Constellation (Nasdaq: CEG)") and says the news in the
  * takeaway. The card's title is the news; the company goes on the second line without its exchange.
+ * A takeaway that starts mid-sentence ("breaks ground on ...") gets the company in front instead, as on
+ * /briefing (rowTitle), unless the small letter is the name's own ("xAI raises ...").
  */
 function cardWords(item: Pick<BriefingItem, 'headline' | 'lead' | 'ticker'>): Pick<BriefingCardItem, 'headline' | 'company'> {
   if (!item.lead) return { headline: item.headline, company: '' };
   const company = item.headline.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  const firstWord = (text: string) => text.split(/[\s'\u2019]/)[0].toLowerCase();
+  if (/^\p{Ll}/u.test(item.lead) && firstWord(item.lead) !== firstWord(company)) return { headline: `${company} ${item.lead}`, company: '' };
   return { headline: item.lead, company: company === item.ticker ? '' : company };
 }
 
