@@ -61,6 +61,9 @@ const MODEL_NAMES: Record<string, string> = {
   'claude-fable-5-1': 'Claude Fable 5.1',
 };
 
+/** The model's name as a reader knows it, never its id: a Claude model without a name here is just Claude. */
+const researcher = (model: string) => MODEL_NAMES[model] ?? (model.startsWith('claude') ? 'Claude' : '');
+
 /** A small link is still a 44px target on a phone or under a finger, and 28px at the least with a mouse. */
 const linkTarget = 'inline-flex min-h-7 items-center max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:items-center';
 
@@ -139,11 +142,11 @@ function provenance(briefing: Briefing): string {
   const removed = briefing.removed > 0 ? ` (${briefing.removed} removed by those checks)` : '';
   if (briefing.provider) {
     // The free briefing: an open model wrote each item from one page Lyra's own job opened.
-    const writer = ` ${writtenBy(briefing.model ?? '', briefing.provider ?? '')}`;
+    const writer = ` ${writtenBy(briefing.provider)}`;
     const pages = briefing.pagesOpened > 0 ? `, from ${briefing.pagesOpened} page${briefing.pagesOpened === 1 ? '' : 's'} Lyra opened itself` : '';
     return `${count}${removed}.${writer}${pages}.`;
   }
-  const model = MODEL_NAMES[briefing.model] ?? briefing.model;
+  const model = researcher(briefing.model);
   const research = model ? ` Researched by ${model}${briefing.searches > 0 ? ` with ${briefing.searches} searches and ${briefing.pagesOpened} pages opened` : ''}.` : '';
   return `${count}${removed}.${research}`;
 }
@@ -389,8 +392,8 @@ function EditionRows({ briefing, symbols, capTiers, companies, only, nested = fa
  * what it read. The render's notes put the model and the search counts here, stored with the edition.
  */
 export function researchLine(briefing: Briefing): string | undefined {
-  const model = MODEL_NAMES[briefing.model] ?? briefing.model;
-  const writer = briefing.provider ? writtenBy(briefing.model ?? '', briefing.provider) : model ? `Researched by ${model}` : '';
+  const model = researcher(briefing.model);
+  const writer = briefing.provider ? writtenBy(briefing.provider) : model ? `Researched by ${model}` : '';
   const searches = briefing.searches > 0 ? `${briefing.searches} ${briefing.searches === 1 ? 'search' : 'searches'}` : '';
   const pages = briefing.pagesOpened > 0 ? `${briefing.pagesOpened} ${briefing.pagesOpened === 1 ? 'page' : 'pages'} opened` : '';
   return [writer, [searches, pages].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || undefined;

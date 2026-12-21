@@ -82,13 +82,21 @@ describe('an edition', () => {
     expect(document.body.textContent).toContain('Researched by Claude Opus 5.5 · 16 searches, 6 pages opened · Research,\u00a0not\u00a0advice');
   });
 
+  it('never prints a model id, even for a Claude model it has no name for', () => {
+    render(<BriefingView briefings={[edition('2026-12-13', [item('Nebius lines up a $3.5 billion Citi loan')], { model: 'claude-next-9', searches: 1, fetches: 1 })]} source="live" companies={companies} book={none} />);
+    expect(document.body.textContent).toContain('Researched by Claude · 1 search, 1 page opened');
+    expect(document.body.textContent).not.toContain('claude-next-9');
+  });
+
   it('heads a free item with its takeaway, since its headline is only the company\'s name', () => {
     render(<BriefingView briefings={[edition('2026-12-13', [
       item('Micron', { lead: 'Micron breaks ground on a $100 billion AI chip plant.', lyra_symbols: [], ticker: 'MU', theme: 'semiconductors' }),
     ], { provider: 'groq', model: 'openai/gpt-oss-120b', fetches: 6 })]} source="live" book={none} />);
     const row = screen.getByRole('button', { name: /Micron breaks ground/ });
     expect(row.textContent).toContain('MU · Micron · Semiconductors');
-    expect(document.body.textContent).toContain('6 pages opened · Research,\u00a0not\u00a0advice');
+    expect(document.body.textContent).toContain('Written by a free open-source model · 6 pages opened · Research,\u00a0not\u00a0advice');
+    // The model's id means nothing to a reader (seen on /briefing, 21 Dec).
+    expect(document.body.textContent).not.toMatch(/gpt-oss|groq/i);
   });
 
   it('opens an item to one sentence a line, what was not disclosed, its theme and its source last', () => {
