@@ -44,7 +44,8 @@ export function reading(signal: SignalRow, key: keyof ScoreBreakdown, pct = 100,
     case 'macdScore':
       return { metric: `hist ${signal.macdHistogram.toFixed(2)} · ${signal.macdState.toLowerCase()}`, band: macdBandWord(signal.macdHistogram, signal.macdState).text };
     case 'priceLocationScore':
-      return { metric: `${signal.distanceFromLow.toFixed(1)}% above the low over 60 ${bars}`, band: locationBandWord(signal.distanceFromLow).text };
+      // A name too new for a 60-bar low has no figure, and says so with the same dash the trend line uses.
+      return { metric: `${Number.isFinite(signal.distanceFromLow) ? `${signal.distanceFromLow.toFixed(1)}%` : '-'} above the low over 60 ${bars}`, band: locationBandWord(signal.distanceFromLow).text };
     case 'trendScore':
       return { metric: `${formatSignedPercent(signal.priceVsSma200)} vs the moving average of 200 ${bars}`, band: trendWord(pct, signal.priceVsSma200) };
     case 'volumeScore':

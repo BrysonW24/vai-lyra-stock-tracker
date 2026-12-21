@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { Action, ICON, IconTile, Notice, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { useModalDialog } from '@/components/useModalDialog';
 import { Toggle } from '@/components/Toggle';
@@ -203,7 +203,16 @@ export function SwitchRow(props: { name: string; second?: string; icon?: LucideI
   );
 }
 
-/** One line of typed input, with its label above and at most one hint or one error below. */
+/** Ties a box to the line under it, for a screen reader. */
+const noteId = (id: string, error?: string, hint?: string) => (error ? `${id}-error` : hint ? `${id}-hint` : undefined);
+
+/** The one line under a box: what is wrong with it, or else its hint. */
+function FieldNote({ id, error, hint }: { id: string; error?: string; hint?: string }) {
+  if (error) return <span id={noteId(id, error)} role="alert" className={ERROR}>{error}</span>;
+  return hint ? <span id={noteId(id, error, hint)} className={HINT}>{hint}</span> : null;
+}
+
+/** One line of typed input, with its label above and at most one hint or one error below. For more than a line, `TextArea`. */
 export function TextField({
   label,
   value,
@@ -257,7 +266,6 @@ export function TextField({
   below?: ReactNode;
 }) {
   const id = useId();
-  const note = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
     <div className="min-w-0">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : LABEL}>
@@ -272,22 +280,63 @@ export function TextField({
           value={value}
           placeholder={placeholder}
           aria-invalid={error ? true : undefined}
-          aria-describedby={note}
+          aria-describedby={noteId(id, error, hint)}
           onChange={(event) => onChange(event.target.value)}
           className={`${FIELD} ${error ? FIELD_ERROR : FIELD_CALM} ${compact ? FIELD_COMPACT : FIELD_TALL} ${suffix ? 'pr-16' : ''}`}
         />
         {suffix ? <span className="absolute right-1 top-0 flex h-full items-center">{suffix}</span> : null}
         {below}
       </span>
-      {error ? (
-        <span id={`${id}-error`} role="alert" className={ERROR}>
-          {error}
-        </span>
-      ) : hint ? (
-        <span id={`${id}-hint`} className={HINT}>
-          {hint}
-        </span>
-      ) : null}
+      <FieldNote id={id} error={error} hint={hint} />
+    </div>
+  );
+}
+
+/**
+ * Typed input that can run over several lines, as feedback.html draws it: `TextField`'s label, box and
+ * line below, on a box at least 96px tall. It grows with the words up to 240px, then scrolls inside
+ * (a browser that cannot grow it scrolls from the start).
+ */
+export function TextArea({
+  label,
+  value,
+  onChange,
+  hint,
+  error,
+  placeholder,
+  input,
+  hideLabel = false,
+}: {
+  label: ReactNode;
+  value: string;
+  onChange: (value: string) => void;
+  hint?: string;
+  /** What is wrong with this box. It takes the hint's place. */
+  error?: string;
+  placeholder?: string;
+  /** Anything else the box needs. `readOnly` keeps the words in view while they are being sent. */
+  input?: Pick<TextareaHTMLAttributes<HTMLTextAreaElement>, 'name' | 'maxLength' | 'required' | 'readOnly' | 'autoCapitalize' | 'enterKeyHint' | 'onFocus' | 'onBlur' | 'onKeyDown'>;
+  /** Keeps the label for screen readers only. */
+  hideLabel?: boolean;
+}) {
+  const id = useId();
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : LABEL}>
+        {label}
+      </label>
+      <textarea
+        {...input}
+        id={id}
+        rows={3}
+        value={value}
+        placeholder={placeholder}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={noteId(id, error, hint)}
+        onChange={(event) => onChange(event.target.value)}
+        className={`${FIELD} ${error ? FIELD_ERROR : FIELD_CALM} block max-h-[240px] min-h-[96px] resize-none py-[10px] leading-[1.4] [field-sizing:content]`}
+      />
+      <FieldNote id={id} error={error} hint={hint} />
     </div>
   );
 }
