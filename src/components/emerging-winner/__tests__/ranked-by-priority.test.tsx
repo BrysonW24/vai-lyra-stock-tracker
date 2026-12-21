@@ -56,12 +56,12 @@ describe('Rising names ranking', () => {
 });
 
 describe('a held-back name', () => {
-  it('says it is not ranked, never the 0 the engine stores for it', () => {
+  it('says it is held back, never the 0 the engine stores for it', () => {
     const held = { ...row('HELD', 0, 52), surfaced: false };
     render(<EmergingWinnerView queue={{ ...queue, queue: [...queue.queue, held] }} />);
     const item = within(screen.getByRole('list', { name: 'Held back by the risk gates' })).getByText('HELD').closest('li')!;
-    expect(item.textContent).toContain('Not ranked');
-    expect(item.textContent).not.toMatch(/priority|\b0\b/);
+    expect(item.textContent).toContain('Held back');
+    expect(item.textContent).not.toMatch(/priority|not ranked|\b0\b/i);
   });
 });
 

@@ -342,16 +342,14 @@ function NameRow({ result: d, name, demo, open, onToggle }: { result: EmergingWi
             ) : null}
           </span>
           {/* One figure, as explore-emerging-winners.html draws a row: the priority the list is in order of, named
-              under it. Likeness to past winners is the opened name's headline. A held-back name is not ranked: the
-              engine stores 0 for it, which would read as the worst score. */}
+              under it. Likeness to past winners is the opened name's headline. A held-back name shows no figure: the
+              engine stores 0 for it, which would read as the worst score, and its row already says Held back. */}
           {d.surfaced ? (
             <span className="flex shrink-0 flex-col items-end gap-[2px]">
               <ScoreChip score={d.priority_score} />
               <span className="text-xs text-ink-3">priority</span>
             </span>
-          ) : (
-            <span className="shrink-0 text-xs text-ink-3">Not ranked</span>
-          )}
+          ) : null}
           <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
         {open && <Opened result={d} demo={demo} />}
