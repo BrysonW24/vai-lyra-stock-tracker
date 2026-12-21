@@ -103,6 +103,13 @@ describe('GET /api/track-record', () => {
     expect(h20.winRatePct).toBeCloseTo(33.333, 2); // 1 of 3 beats the 0.3% floor
   });
 
+  it('reads past 50,000 rows, the paging helper\'s usual budget, instead of answering 500', async () => {
+    hoisted.client = clientWithRows(Array.from({ length: 50_500 }, () => ({ signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 1, signal_candle_time: '2026-07-10T00:00:00Z' })));
+    const response = await GET(request());
+    expect(response.status).toBe(200);
+    expect((await response.json()).totalOutcomes).toBe(50_500);
+  });
+
   it('builds the record from EVERY outcome, not the first 1000 the API will return in one response', async () => {
     // The route used to ask for 5000 rows in one request. PostgREST answered with 1000 and a 200,
     // and the "all-time" record was published from 1000 of 1,587 rows. Nothing errored.

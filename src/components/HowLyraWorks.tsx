@@ -8,7 +8,7 @@ import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 import { MAX_PORTFOLIO_HEAT_PCT } from '@/lib/edge/trade-plan';
 import { Action, ICON, IconTile, kitLabelClass, Tag } from '@/components/ScreenKit';
 import { HowItWorksHashOpener } from '@/components/HowItWorksHashOpener';
-import { Briefcase, Calculator, ChevronDown, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target, type LucideIcon } from 'lucide-react';
+import { Briefcase, Building2, Calculator, ChevronDown, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target, type LucideIcon } from 'lucide-react';
 
 /**
  * In-app "How Lyra works", as account-how-it-works.html draws it: the one rule as the headline, then
@@ -328,6 +328,8 @@ export function HowLyraWorks() {
           <p>Each list says when its prices were read: under the list when they share one close, and on each row when they do not.</p>
           <p>On your watchlist, a rule is met when the score reaches your threshold and, if you set a price level, the price is at or under it.</p>
           <p>On an account, alerts go out at {STRONG_SCORE} or more.</p>
+          <p>Your plan level on a holding is the price where you would look at it again.</p>
+          <p>With a range, Lyra says whether the price is above it, below it or inside it.</p>
           <p>Gain is on what you paid, as if sold today, before tax.</p>
           <p>Prices only, no dividends.</p>
           <p>
@@ -354,6 +356,20 @@ export function HowLyraWorks() {
           <p>The size is an example from your numbers.</p>
           <p>Copying it never places an order.</p>
           <p>Costs and the price you actually get can differ.</p>
+        </Section>
+
+        <Section id={HOW_IT_WORKS_ANCHOR.insiders} icon={Building2} title="Insider trades" second="What each SEC filing shows">
+          <p>Lyra checks up to six recent Form 4 filings per company in the Rising names scan.</p>
+          <p>Solo has no insider records.</p>
+          <p>Each row is one reported purchase or sale.</p>
+          <p>The 30 days are counted by filing date and end on the scan date.</p>
+          <p>Records with incomplete details are left out.</p>
+          <p>The filing alone cannot tell you why someone traded.</p>
+          <p>Company expansion reports are not connected yet.</p>
+          <div className="grid gap-[8px] pt-[6px]">
+            <Action href="/filings" quiet wide>Company filings</Action>
+            <Action href="/investors" quiet wide>Well-known investors</Action>
+          </div>
         </Section>
 
         <Section

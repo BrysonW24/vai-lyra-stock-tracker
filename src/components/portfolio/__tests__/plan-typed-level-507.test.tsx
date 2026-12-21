@@ -46,7 +46,7 @@ describe('a typed plan level', () => {
   it('refuses a half-typed optional range end instead of silently saving a single level', async () => {
     await open();
     fireEvent.change(screen.getByLabelText(/Your level/), { target: { value: '100' } });
-    const end = screen.getByLabelText(/Other end of your range/) as HTMLInputElement;
+    const end = screen.getByLabelText(/^Range to/) as HTMLInputElement;
     Object.defineProperty(end, 'validity', { value: { badInput: true }, configurable: true });
     fireEvent.change(end, { target: { value: '5' } });
     fireEvent.change(end, { target: { value: '' } });
