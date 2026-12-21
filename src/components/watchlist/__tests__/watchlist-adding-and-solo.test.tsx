@@ -115,6 +115,38 @@ describe('a met rule', () => {
     expect(row).not.toContain('at the last scan');
   });
 
+  /** The wide table's rule cell for a name: the column headed "Alert". */
+  const tableCell = (container: HTMLElement, symbol: string) => {
+    const table = container.querySelector('[data-watch-table]')!;
+    const column = [...table.querySelectorAll('thead th')].findIndex((heading) => heading.textContent?.trim().startsWith('Alert'));
+    const row = table.querySelector(`a[href="/tickers/${symbol}"]`)!.closest('tr')!;
+    expect(column).toBeGreaterThan(0);
+    return row.querySelectorAll('td')[column]!.textContent;
+  };
+
+  it('on an account keeps its word in the wide table\'s own column, which is not a tag on the row', () => {
+    const { container } = render(<WatchTriggers rows={[met()]} signals={[]} soloMode={false} />);
+    expect(tableCell(container, 'MET')).toBe('triggered');
+  });
+
+  it('on Solo is not said in the wide table either, while a rule that is not met still says so', async () => {
+    device();
+    // ADBE is under its level and at its score, so its rule is met.
+    addLocalWatchItem({ symbol: 'ADBE', targetBuyPrice: adbe[0]!.close + 100, targetSignalScore: 60 });
+    const { container, unmount } = render(<WatchTriggers rows={[]} signals={adbe} soloMode />);
+    await waitFor(() => expect(container.querySelector('[data-watch-table] a[href="/tickers/ADBE"]')).toBeTruthy());
+    expect(tableCell(container, 'ADBE')).toBe('');
+    unmount();
+
+    device();
+    // Far above its level: not met.
+    addLocalWatchItem({ symbol: 'ADBE', targetBuyPrice: 1, targetSignalScore: 60 });
+    const second = render(<WatchTriggers rows={[]} signals={adbe} soloMode />);
+    await waitFor(() => expect(second.container.querySelector('[data-watch-table] a[href="/tickers/ADBE"]')).toBeTruthy());
+    expect(tableCell(second.container, 'ADBE')).not.toBe('');
+    expect(tableCell(second.container, 'ADBE')).not.toBe('triggered');
+  });
+
   it('on Solo, which sends no alerts, is not said at all', async () => {
     device();
     // Under its level and at its score: the rule is met.

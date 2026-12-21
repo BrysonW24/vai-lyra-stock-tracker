@@ -1,0 +1,8 @@
+{
+  "title": "Watchlist and Practice account: three small fixes",
+  "highlights": [
+    "\"Alert rule met at the last scan\" now gives the time of that scan, where a later scan could show an earlier time.",
+    "On Solo, the wide Watchlist table no longer says \"triggered\", as the rows already do not.",
+    "A fill typed in How it works on the Practice account keeps its reply on screen until you close the sheet."
+  ]
+}

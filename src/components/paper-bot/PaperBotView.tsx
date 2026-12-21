@@ -48,6 +48,13 @@ export function PaperBotView({ isTour, guest = false }: {
   const [busy, setBusy] = useState<PaperAction | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [showHow, setShowHow] = useState(false);
+  // The sheet offers the command line until the account has a trade. A fill typed there gives it its
+  // first, and the row used to leave the sheet with the reply in it. Once a command has been run in the
+  // sheet its row stays until the sheet is closed, and the page holds its own back so there is one.
+  const [typedInSheet, setTypedInSheet] = useState(false);
+  useEffect(() => {
+    if (!showHow) setTypedInSheet(false);
+  }, [showHow]);
   const [flags, setFlags] = useState<Flag[]>([]);
   const [channels, setChannels] = useState<string[]>([]);
   const [cliLog, setCliLog] = useState<CliEntry[]>([]);
@@ -133,6 +140,7 @@ export function PaperBotView({ isTour, guest = false }: {
   async function runCli(line: string) {
     const cmd = line.trim();
     if (!cmd || cliBusy) return;
+    if (showHow) setTypedInSheet(true);
     setCliBusy(true);
     setCliInput('');
     try {
@@ -278,9 +286,11 @@ export function PaperBotView({ isTour, guest = false }: {
         <OpeningRow name="Position alerts" icon={Bell} group="practice" second={alertsOn ? 'On' : 'Off'}>
           <FlagsPanel flags={flags} channels={channels} alertsOn={alertsOn} onToggleAlerts={() => setAlertsOn(a => !a)} />
         </OpeningRow>
+        {!typedInSheet && (
         <OpeningRow name="Command line" icon={Terminal} group="practice" second="For people who type commands">
           <CliPanel log={cliLog} input={cliInput} onInputChange={setCliInput} busy={cliBusy} onRun={runCli} endRef={cliEndRef} />
         </OpeningRow>
+        )}
       </PaperAccountPanel>
     </>}
     <p className="text-center text-xs text-ink-3">Fake money, real prices. No broker, no real orders.{' '}
@@ -290,7 +300,7 @@ export function PaperBotView({ isTour, guest = false }: {
         <HowItWorksPanel open={details} onToggle={() => setDetails(v => !v)} />
         {!form && <Action block quiet onClick={() => { setShowHow(false); setTour(true); setSymbol('AAPL');setQuantityInput('10');setForm(true); }}>Restart tour</Action>}
         {/* The page draws the command line only once there are trades. Before that it is here, one tap deeper. */}
-        {!form && !hasPaperTrades(account) && <ListCard label="More ways in">
+        {!form && (!hasPaperTrades(account) || typedInSheet) && <ListCard label="More ways in">
           <OpeningRow name="Command line" icon={Terminal} group="practice" second="For people who type commands">
             <CliPanel log={cliLog} input={cliInput} onInputChange={setCliInput} busy={cliBusy} onRun={runCli} endRef={cliEndRef} />
           </OpeningRow>
