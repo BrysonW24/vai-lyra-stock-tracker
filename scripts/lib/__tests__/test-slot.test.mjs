@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FILE_CAP_MS, SUITE_CAP_MS, CMD_CAP_MS, namesOnlyTestFiles, enqueue, dequeue, queuePosition, judge, recordGroup, tryAcquire, release, commandFor, heartbeat, DEFAULT_LOCK_DIR, DEFAULT_STALE_MS, CONFIRM_MIN_MS, CONFIRM_MAX_MS } from '../test-slot.mjs';
+import { FILE_CAP_MS, SUITE_CAP_MS, CMD_CAP_MS, namesOnlyTestFiles, enqueue, dequeue, queuePosition, takeTurn, QUEUE_STALE_MS, judge, recordGroup, tryAcquire, release, commandFor, heartbeat, DEFAULT_LOCK_DIR, DEFAULT_STALE_MS, CONFIRM_MIN_MS, CONFIRM_MAX_MS } from '../test-slot.mjs';
 
 const dirs = [];
 const lockPath = () => {
@@ -163,6 +163,60 @@ describe('test-slot', () => {
     expect(fs.existsSync(dead)).toBe(false);
     dequeue(first);
     expect(fs.existsSync(first)).toBe(false);
+  });
+
+  describe('waiting runs are served in the order they came', () => {
+    /** Two waiters in line, the first having come first. A waiter is its file: the name holds its arrival and its process. */
+    const twoInLine = () => {
+      const lock = lockPath();
+      fs.mkdirSync(`${lock}.queue`);
+      const [first, second] = ['000000000000001-111.json', '000000000000002-222.json'].map((name) => {
+        const file = path.join(`${lock}.queue`, name);
+        fs.writeFileSync(file, '{}');
+        return file;
+      });
+      return { lock, first, second };
+    };
+    const alive = () => true;
+
+    it('the second cannot take a free slot while the first waits, and takes it once the first has had its turn', () => {
+      const { lock, first, second } = twoInLine();
+      expect(takeTurn(lock, second, {}, { alive })).toMatchObject({ acquired: false, reason: 'queued', position: 2, total: 2 });
+      expect(fs.existsSync(lock)).toBe(false); // free, and left for the first
+      expect(takeTurn(lock, first, { cwd: 'first' }, { alive })).toMatchObject({ acquired: true, position: 1 });
+      dequeue(first);
+      expect(takeTurn(lock, second, {}, { alive })).toMatchObject({ acquired: false, reason: 'busy', position: 1, holder: { cwd: 'first' } });
+      release(lock);
+      expect(takeTurn(lock, second, {}, { alive }).acquired).toBe(true);
+    });
+
+    it('a first waiter whose process is gone drops out, and the second takes the slot', () => {
+      const { lock, first, second } = twoInLine();
+      expect(takeTurn(lock, second, {}, { alive: (pid) => pid !== 111 })).toMatchObject({ acquired: true, position: 1, total: 1 });
+      expect(fs.existsSync(first)).toBe(false);
+    });
+
+    it('so does one that has stopped looking while its process number is still in use, and it has its place back if it looks again', () => {
+      const { lock, first, second } = twoInLine();
+      const now = Date.now();
+      const silent = new Date(now - QUEUE_STALE_MS - 1000);
+      fs.utimesSync(first, silent, silent);
+      expect(takeTurn(lock, second, {}, { alive, now })).toMatchObject({ acquired: true, position: 1, total: 1 });
+      release(lock);
+      expect(takeTurn(lock, first, {}, { alive, now })).toMatchObject({ acquired: true, position: 1 });
+      release(lock);
+      expect(takeTurn(lock, second, {}, { alive, now })).toMatchObject({ acquired: false, position: 2 });
+    });
+
+    it('a waiter whose file was cleared away keeps its place', () => {
+      const { lock, first, second } = twoInLine();
+      fs.rmSync(`${lock}.queue`, { recursive: true });
+      expect(takeTurn(lock, second, {}, { alive }).acquired).toBe(true);
+      release(lock);
+      takeTurn(lock, first, {}, { alive });
+      release(lock);
+      expect(takeTurn(lock, second, {}, { alive })).toMatchObject({ acquired: false, position: 2 });
+    });
   });
 
   it('--max-minutes belongs to the slot before --cmd and to the command after it', () => {
