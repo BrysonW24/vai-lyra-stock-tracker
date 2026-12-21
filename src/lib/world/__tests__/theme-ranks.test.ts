@@ -26,6 +26,7 @@ describe('rankThemes', () => {
     const read = rankThemes(stored(), companies);
     if (read.status !== 'ok') throw new Error('expected ranks');
     expect(read.asOf).toBe('2026-12-18');
+    expect(read.usAsOf).toBe('2026-12-18');
     expect(read.themes[0]).toMatchObject({ theme: ids[5], rankNow: 1, rankWeekAgo: 6, newInTopFive: true, avg5d: 20, count: 3, down5d: 0 });
     expect(read.themes.filter((t) => t.newInTopFive)).toHaveLength(1);
     expect(read.themes.find((t) => t.theme === ids[4])).toMatchObject({ rankNow: 6, rankWeekAgo: 5, newInTopFive: false });
@@ -40,5 +41,17 @@ describe('rankThemes', () => {
 
   it('is unavailable with nothing recorded, never an unchanged order', () => {
     expect(rankThemes(new Map(), companies)).toEqual({ status: 'unavailable' });
+  });
+
+  it('gives the newest US close apart from the newest close anywhere', () => {
+    // An Australian name is recorded for Monday before New York has shut: the US names still run to Friday.
+    const sydney: WorldInstrument = { symbol: 'SYD1', label: 'Sydney name', region: 'australia', market: 'Australia', kind: 'stock', themes: [ids[0]!] };
+    const read = rankThemes(toSeries([...companies.flatMap((c) => rows(c.symbol, 1, 1)), ...rows('SYD1', 1, 1, 21)]), [...companies, sydney]);
+    if (read.status !== 'ok') throw new Error('expected ranks');
+    expect(read.asOf).toBe('2026-12-21');
+    expect(read.usAsOf).toBe('2026-12-18');
+    // With no US company recorded there is no US close to give.
+    const alone = rankThemes(toSeries(['A', 'B', 'C'].flatMap((s) => rows(s, 1, 1))), ['A', 'B', 'C'].map((symbol) => ({ ...sydney, symbol })));
+    expect(alone.status === 'ok' && alone.usAsOf).toBeNull();
   });
 });

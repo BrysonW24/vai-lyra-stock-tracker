@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { dataCentreQuotes } from '@/lib/circle/full-read-data';
+import { livePulse } from '@/lib/circle/pulse-live';
 import { sendEdition } from '@/lib/circle/send-edition';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { readSecFilings } from '@/lib/sec/filings-live';
@@ -53,6 +54,8 @@ export async function GET(req: Request) {
       headlines: marketHeadlines,
       world: (ms) => getWorldSnapshot(ms),
       filings: async (ms) => (await readSecFilings({ nowMs: ms, budgetMs: 12_000 })).rows,
+      // The companies that moved most, the week's largest contracts and the themes' places. Each drops out alone.
+      pulse: livePulse(client),
       app: 'https://lyra.vivacityai.com.au',
     });
     return reply(result, result === 'unavailable' ? 503 : 200);

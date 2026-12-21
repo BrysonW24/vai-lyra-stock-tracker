@@ -12,7 +12,7 @@ import type { SupabaseLike } from '@/lib/subscribe-store';
 import type { WorldSnapshot } from '@/lib/world/compute';
 import type { Headline } from '@/lib/world/news';
 import type { Inputs, Scan } from './briefing-edition';
-import type { PulseInputs } from './pulse-inputs';
+import { usSession, type PulseInputs } from './pulse-inputs';
 
 export interface LiveSources {
   client: SupabaseLike | null;
@@ -113,11 +113,28 @@ export async function ownNames(client: SupabaseLike | null, user: string): Promi
   };
 }
 
+/** With no board to compare against, theme ranks may be this old and no older. */
+const RANKS_KEPT_MS = 5 * 86_400_000;
+
+/**
+ * Theme ranks are worked from recorded closes. The US close is recorded about half an hour after the
+ * bell, later than the markets that shut earlier in the day, and the recording can stop altogether
+ * while the board goes on. The reads date the themes by the US shares on the board, so ranks whose US
+ * figures run to an older close than those are left out and the board's own averages stand. With no
+ * board, ranks older than five days are left out.
+ */
+export function freshRanks(pulse: PulseInputs, world: WorldSnapshot | null, ms: number): PulseInputs {
+  const asOf = pulse.themesAsOf;
+  if (!pulse.themeRanks || !asOf) return pulse;
+  const floor = usSession(world) ?? new Date(ms - RANKS_KEPT_MS).toISOString().slice(0, 10);
+  return asOf < floor ? { ...pulse, themeRanks: null } : pulse;
+}
+
 /** The board, the news and the calendars: the same for every reader. */
 export async function marketInputs(io: LiveSources, ms: number): Promise<Omit<Inputs, 'previous' | 'scans'>> {
   const { client } = io;
-  const [pulse, world, headlines, stored, tagged, reports, events, calendar, ipos] = await Promise.all([
-    io.pulse ? io.pulse(ms).catch(() => ({})) : {},
+  const [live, world, headlines, stored, tagged, reports, events, calendar, ipos] = await Promise.all([
+    io.pulse ? io.pulse(ms).catch((): PulseInputs => ({})) : ({} as PulseInputs),
     io.world(ms).catch(() => null),
     io.headlines(ms).catch(() => []),
     optional<{ title: string; source: string; url: string; published_at: string; created_at: string | null }>(client, (db) =>
@@ -161,6 +178,7 @@ export async function marketInputs(io: LiveSources, ms: number): Promise<Omit<In
   const firstStored = new Map<string, string>();
   for (const r of stored) if (r.created_at) for (const key of [r.url, r.title]) if (key && !firstStored.has(key)) firstStored.set(key, r.created_at);
   const storedAt = (url: string, headline: string) => firstStored.get(url) ?? firstStored.get(headline) ?? null;
+  const pulse = freshRanks(live, world, ms);
   return {
     world,
     reports,

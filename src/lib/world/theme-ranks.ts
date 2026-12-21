@@ -29,7 +29,16 @@ export interface ThemeRank {
   down5d: number;
 }
 
-export type ThemeRanks = { status: 'ok'; asOf: string; themes: ThemeRank[] } | { status: 'unavailable' };
+export type ThemeRanks =
+  | {
+      status: 'ok';
+      /** The newest recorded close in any market. */
+      asOf: string;
+      /** The newest recorded close among the US companies, which the US figures run to. Markets that close earlier in the day are recorded first, so this can be a session behind `asOf`. */
+      usAsOf: string | null;
+      themes: ThemeRank[];
+    }
+  | { status: 'unavailable' };
 
 const pct = (now: number, then: number) => (now / then - 1) * 100;
 const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
@@ -60,6 +69,7 @@ export function rankThemes(
   return {
     status: 'ok',
     asOf: latest,
+    usAsOf: companies.filter((i) => i.region === 'us').map((i) => stored.get(i.symbol)?.latest ?? '').sort().pop() || null,
     themes: themes
       .map((t) => ({
         theme: t.theme,

@@ -523,6 +523,9 @@ on Monday to Friday (midday) and at 6:00pm (evening) Sydney, within the first 15
   world board + scan (latest bar and the previous session's last bar) + the reader's holdings
   and watchlist + market_events + company_events + market_calendar_events + ipos + 8-K filings
   + news_tag_snapshot (stories with the companies they name) + news_items + RBA and ABS dates in code
+  + pulse-live.ts: the companies that moved most (cap-movers.ts), the week's largest contracts
+  (gov_awards, kind new_contract) and each theme's place a week ago (theme-ranks.ts); each drops out alone,
+  and ranks from an older close than the board's US shares are left out (read-sources.ts freshRanks)
         |
         v
   composeRead (code only, no model): one message, at most 1,500 visible characters in the morning,
