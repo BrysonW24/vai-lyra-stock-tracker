@@ -225,6 +225,11 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   3 of 4" ... "Alert me on all"); without an action it is the one line Solo shows.
 - `ScoreChip word="inside"` puts "Watch" or "Strong" inside the chip, as the Watchlist render draws
   it; `word` alone keeps it beside the chip, as Home draws it. The chip is 28px high, as drawn.
+- The words inside an `AnswerCard` go through `RichText` (`src/components/chat/RichText.tsx`), laid out
+  by `answerShape` (`src/lib/ai/answer-shape.ts`): the main point in bold, then short sections with one
+  emoji each, as the Telegram reads do, and when the figures were read small at the foot. The emoji
+  comes from what the section is about, never from the model. It only arranges: no word or figure
+  changes. A short answer stays plain. An emoji is hidden from screen readers.
 - `SwitchRow` is the renders' .srow: the name 16px medium, the muted line cut to one line. `icon`
   puts a 36px tile first, as the alerts sheet's "Send to" rows; `action` puts a word ("Connect")
   where the switch goes.
@@ -239,11 +244,6 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   the icon of where it goes (it opens the confirm card), Go green with that page's icon (a link).
   The caller picks at most three, in the order Ask, Ask or Do, Go. `TickerHead` heads the confirm card:
   logo, symbol, company · industry, the score with its word inside, no link.
-- The words inside an `AnswerCard` go through `RichText` (`src/components/chat/RichText.tsx`), laid out
-  by `answerShape` (`src/lib/ai/answer-shape.ts`): the main point in bold, then short sections with one
-  emoji each, as the Telegram reads do, and when the figures were read small at the foot. The emoji
-  comes from what the section is about, never from the model. It only arranges: no word or figure
-  changes. A short answer stays plain. An emoji is hidden from screen readers.
 - `LineChart` is the renders' bare line, no axes: 96px, blue and 2.5px for Ask; `height={120}
   tone="range"` for the ticker page's price card, green when the range ends up and red when down,
   2px, with a dashed line-strong line at `level`. Its `label` is the words a screen reader hears,
