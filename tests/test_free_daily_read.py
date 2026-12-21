@@ -327,3 +327,11 @@ def test_a_rehearsal_or_replacement_is_for_the_newest_session_and_never_looks_ba
     for flag in ("FREE_READ_REHEARSAL", "FREE_READ_REPLACE"):
         code, fetch, published = _run(monkeypatch, facts=NEWEST_DONE, earlier={"2026-12-11": _served("2026-12-11", published=False)}, env={"UPDATES_PUBLISH_SECRET": "s" * 40, flag: "1"})
         assert code == 0 and fetch.asked == [] and [call[2]["session"] for call in published.calls] == ["2026-12-14"]
+
+
+def test_a_newest_read_the_app_asks_to_redo_is_written_again_from_its_rows(monkeypatch):
+    redo = Facts(session="2026-12-14", rows=FACTS.rows, hash="c" * 64, listed=FACTS.listed, published=True, refresh=True)
+    code, fetch, published = _run(monkeypatch, facts=redo, env={"UPDATES_PUBLISH_SECRET": "s" * 40})
+    assert code == 0 and fetch.asked == [], "no look back: the newest session is the work"
+    ((_base_url, _secret, read),) = published.calls
+    assert read["session"] == "2026-12-14" and read["factsHash"] == "c" * 64 and read["replace"] is False

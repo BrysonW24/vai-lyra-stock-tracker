@@ -1,7 +1,0 @@
-{
-  "title": "Emerging Winner now explains its scores the right way round",
-  "highlights": [
-    "From the next run, what drove an Emerging Winner score shows each area adding or taking away as the model actually used it, with how much data is in counted as its own part, and the missing-data notes read in plain words."
-  ],
-  "bump": "patch"
-}

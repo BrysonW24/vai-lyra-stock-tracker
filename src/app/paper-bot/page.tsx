@@ -17,10 +17,14 @@ export default async function PaperBotPage({
   const params = await searchParams;
   const isTour = params?.tour === 'true';
   const data = await getDashboardData();
-  
+  // On a site with accounts, a reader who is not signed in has no position alerts to read. Loaded only
+  // there, so a site with no accounts never touches the account client. A failed check is not a guest.
+  const guest = data.mode === 'supabase'
+    && (await import('@/lib/supabase/server').then((server) => server.getSessionUser()).then((user) => !user).catch(() => false));
+
   return (
     <AppShell data={data}>
-      <PaperBotView isTour={isTour} />
+      <PaperBotView isTour={isTour} guest={guest} />
     </AppShell>
   );
 }
