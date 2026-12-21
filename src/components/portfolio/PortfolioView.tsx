@@ -6,7 +6,7 @@ import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
 import { bookOf, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowUpRight, Coins, PieChart, Trash2 } from 'lucide-react';
@@ -139,15 +139,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const [planRequest, setPlanRequest] = useState<{ symbol: string; n: number } | null>(null);
   // A plan opens from its holding's row (or the table's plan cell), each time, for that holding only:
   // there is no separate plans section. Done closes it and hands the keyboard back to the row.
-  const [planFor, setPlanFor] = useState<string | null>(null);
+  const planFor = planRequest?.symbol ?? null;
   const planOpener = useRef<HTMLElement | null>(null);
   function openPlan(symbol: string) {
     planOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setPlanFor(symbol);
     setPlanRequest((last) => ({ symbol, n: (last?.n ?? 0) + 1 }));
   }
   function closePlan() {
-    setPlanFor(null);
+    setPlanRequest(null);
     const opener = planOpener.current;
     planOpener.current = null;
     if (opener?.isConnected) window.requestAnimationFrame(() => opener.focus());
@@ -261,6 +260,19 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       return { symbol, companyName: companies.get(symbol), targetBuyZone: rule?.targetBuyZone, levelUnchecked: rule?.levelUnchecked };
     }),
   });
+  // Leaving an opened holding, by the row, the tab or the phone's own Back, closes the sheet it had open:
+  // the plan's editor came back as a panel under the list. Turning the phone is not leaving, so a plan
+  // half typed stays. Before the paint, so the panel is never seen.
+  const { closeSheet } = alerts;
+  const wasOpened = useRef(openedKey);
+  useLayoutEffect(() => {
+    const left = wasOpened.current !== null && wasOpened.current !== openedKey;
+    wasOpened.current = openedKey;
+    if (!left) return;
+    setPlanRequest(null);
+    setLogFor(null);
+    closeSheet();
+  }, [openedKey, closeSheet]);
 
   useEffect(() => {
     function sync() {
@@ -543,7 +555,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         trades={tradeRead}
         tradesNote={cgt ? cgtWords(cgt) : null}
         account={data.mode === 'supabase'}
-        quiet={planFor !== null || logFor !== null}
+        quiet={planFor !== null || logFor !== null || alerts.sheetOpen}
         onBack={closeHolding}
         onLog={soloMode ? () => setLogFor(symbol) : undefined}
         onRemove={() => {
@@ -898,7 +910,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         </div>
         )}
 
-        {bookRead && !empty && !adding && !opened && <Action wide onClick={() => setAdding(true)}>Add holding</Action>}
+        {bookRead && !empty && !adding && !opened && <Action wide quiet={alerts.sheetOpen || logFor !== null} onClick={() => setAdding(true)}>Add holding</Action>}
         <section id="add-holding" className={`scroll-mt-24 ${adding ? '' : 'hidden'}`}>
           <fieldset disabled={importSaving} className="min-w-0">
             <AddHoldingForm onAdded={closeAdd} quiet={importOpen} />

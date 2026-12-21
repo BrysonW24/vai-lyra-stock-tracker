@@ -70,7 +70,7 @@ export function HoldingPlans({
   todayIso: string;
   onRead?: (read: PlanRead) => void;
   splitHistory?: (symbol: string) => SplitHistory;
-  /** Opens the editor for a holding from outside this panel; a new `n` asks again. */
+  /** Opens the editor for a holding from outside this panel; a new `n` asks again, and null closes it. */
   openRequest?: { symbol: string; n: number } | null;
   /** Show the one holding a row asked about, not every holding (the Portfolio row's Add plan). */
   only?: string | null;
@@ -125,6 +125,8 @@ export function HoldingPlans({
 
   const requested = openRequest?.n;
   useEffect(() => {
+    // What was typed goes with the request, or it would open again over the next holding.
+    if (openRequest === null) setDraft(null);
     if (!openRequest || state !== 'ready' || !holdings.some((h) => h.symbol === openRequest.symbol)) return;
     open(openRequest.symbol);
     panel.current?.scrollIntoView?.({ block: 'nearest' });
