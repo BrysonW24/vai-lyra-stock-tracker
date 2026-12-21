@@ -24,6 +24,52 @@ describe('SimulationLab default entry price', () => {
   });
 });
 
+describe('a new ticker', () => {
+  const signals = [{ symbol: 'AMD', close: 437.85 }, { symbol: 'NVDA', close: 133.33 }, { symbol: 'BHP.AX', close: 45.1 }] as never;
+  const entry = () => (screen.getByLabelText('Entry price') as HTMLInputElement).value;
+  const typeTicker = (value: string) => fireEvent.change(screen.getByLabelText('Ticker'), { target: { value } });
+
+  it('brings its own close: NVDA typed over AMD never keeps the AMD price', () => {
+    render(<SimulationLab portfolio={[]} signals={signals} />);
+    expect(entry()).toBe('437.85');
+    for (const typed of ['N', 'NV', 'NVD']) {
+      typeTicker(typed);
+      expect(entry()).toBe('0');
+    }
+    typeTicker('nvda');
+    expect(entry()).toBe('133.33');
+  });
+
+  it('asks for the price when the ticker has no close, and shows no results from the old one', () => {
+    render(<SimulationLab portfolio={[]} signals={signals} />);
+    typeTicker('ZZZZ');
+    expect(entry()).toBe('0');
+    expect(screen.getByRole('button', { name: 'Change Entry price' })).toBeTruthy();
+    expect(screen.queryByText('If it hits the target')).toBeNull();
+  });
+
+  it('takes a close only in the currency of the amounts here', () => {
+    render(<SimulationLab portfolio={[]} signals={signals} baseCurrency="AUD" />);
+    typeTicker('BHP.AX');
+    expect(entry()).toBe('45.1');
+    typeTicker('NVDA');
+    expect(entry()).toBe('0');
+    cleanup();
+    // None saved: a price cannot be matched to one.
+    render(<SimulationLab portfolio={[]} signals={signals} baseCurrency={null} />);
+    typeTicker('NVDA');
+    expect(entry()).toBe('0');
+  });
+
+  it('keeps a typed price while the ticker is the same one', () => {
+    render(<SimulationLab portfolio={[]} signals={signals} />);
+    fireEvent.change(screen.getByLabelText('Entry price'), { target: { value: '400' } });
+    fireEvent.blur(screen.getByLabelText('Entry price'));
+    typeTicker('AMD ');
+    expect(entry()).toBe('400');
+  });
+});
+
 describe('SimulationLab position weight', () => {
   it('names the weight as a share of cash and warns when the trade is bigger than the cash', () => {
     render(<SimulationLab portfolio={[]} signals={[{ symbol: 'AMD', close: 100 }] as never} />);
@@ -34,5 +80,11 @@ describe('SimulationLab position weight', () => {
     fireEvent.blur(screen.getByLabelText('Trade amount'));
     // A caution, as drawn, not an alert.
     expect(screen.getByText('Larger than your cash').closest('[role]')?.getAttribute('role')).toBe('status');
+    expect(screen.getByText('60 shares · 120.0% of cash')).toBeTruthy();
+    // Just over the cash still reads as over it: "100% of cash" is never said beside the notice.
+    fireEvent.change(screen.getByLabelText('Trade amount'), { target: { value: '5020' } });
+    fireEvent.blur(screen.getByLabelText('Trade amount'));
+    expect(screen.getByText('Larger than your cash')).toBeTruthy();
+    expect(screen.getByText('50.2 shares · 100.4% of cash')).toBeTruthy();
   });
 });

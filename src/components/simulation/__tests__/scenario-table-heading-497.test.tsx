@@ -17,9 +17,9 @@ it('keeps Bull, Base and Bear in that order as three 44px rows, with nothing to 
   expect(screen.queryByRole('button', { name: /^Sort by/ })).toBeNull();
   const rows = [...screen.getByRole('region', { name: 'Three outcomes' }).querySelectorAll('li')];
   expect(rows.map((row) => row.textContent)).toEqual([
-    'Bull · +20%+$400 past the target',
-    'Base · 0%$0',
-    'Bear · -15%-$300 past the stop',
+    'Bull · +20%+$400 if held past the target$120.00',
+    'Base · 0%$0$100.00',
+    'Bear · -15%-$300 if held past the stop$85.00',
   ]);
   for (const row of rows) expect(row.firstElementChild?.className).toContain('min-h-11');
 });

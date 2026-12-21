@@ -50,10 +50,14 @@ export function scenarioWords(move: number, stopPct: number, targetPct: number):
   if (stopPct > 0) return 'above the stop';
   return '';
 }
-/** A scenario row says how it ends only where it reaches the trade's stop or target, as drawn ("-$160 at the stop"). */
+/**
+ * A scenario row says how it ends only where it reaches the trade's stop or target, as drawn ("-$160 at the
+ * stop"). Past one, the figure stands only for a trade still held: a filled stop would have ended it sooner.
+ */
 export function scenarioEnd(move: number, stopPct: number, targetPct: number): string {
   const words = scenarioWords(move, stopPct, targetPct);
-  return words.startsWith('at ') || words.startsWith('past ') ? words : '';
+  if (words.startsWith('past ')) return `if held ${words}`;
+  return words.startsWith('at ') ? words : '';
 }
 /** A move as drawn: "+25%", "0%", "-12%", with no trailing zeros. */
 const signedMove = (move: number) => `${move > 0 ? '+' : ''}${Number(move.toFixed(2))}%`;
@@ -150,6 +154,16 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
   const accept = (set: (value: number) => void) => (value: number) => {
     setTouched(true);
     set(value);
+  };
+  // A price belongs to its ticker: a new one takes its own close, never the last one's. With no close, or one
+  // in another currency than the amounts here, it is 0 and the page asks for the price.
+  const changeTicker = (next: string) => {
+    setTouched(true);
+    setTicker(next);
+    const symbol = next.trim();
+    if (symbol === ticker.trim()) return;
+    const close = signals.find((signal) => signal.symbol === symbol)?.close;
+    setEntryPrice(close && activeCurrency !== '' && tradeCurrency(symbol) === activeCurrency ? close : 0);
   };
 
   const quotes = useSoloQuotes(signals, soloMode);
@@ -277,6 +291,11 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
   const signedWhole = (value: number) => `${Math.round(value) > 0 ? '+' : ''}${whole(value)}`;
   const months = compoundingData.length - 1;
   const finalBalance = compoundingData[months]?.endBalance ?? availableCash;
+  // The kit never wraps a row's value: past seven characters ("+$500,000") the words that end an outcome join
+  // its price line, or the row's name is squeezed to a column of letters at 320.
+  const endsBeside = scenarios.every((s) => signedWhole(s.pnlDollar).length <= 7);
+  // Over 100% it keeps a decimal, so "100% of cash" is not said beside "Larger than your cash".
+  const weight = analysis.riskReward.positionWeightPercent;
   const shares = analysis.sizing.shares.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
   return (
@@ -300,7 +319,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                 type="text"
                 value={ticker}
                 aria-labelledby="simulation-ticker"
-                onChange={(e) => { setTouched(true); setTicker(e.target.value.toUpperCase()); }}
+                onChange={(e) => changeTicker(e.target.value.toUpperCase())}
                 className="min-h-11 min-w-0 w-full rounded-control border border-line-strong bg-panel px-3 text-body tabular-nums text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
               />
             ))}
@@ -372,7 +391,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                 ))}
               </section>
 
-              {/* Bull, base and bear in that order. A row says how it ends only where it reaches the stop or target. */}
+              {/* Bull, base and bear in that order, each with the price it ends at. A row says how it ends only
+                  where it reaches the stop or target. */}
               <ListCard title="Three outcomes">
                 {scenarios.map((s, i) => {
                   const end = scenarioEnd(s.priceMove, stopPercent, targetPercent);
@@ -380,7 +400,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                     <PlainRow
                       key={s.label}
                       name={`${['Bull', 'Base', 'Bear'][i]} · ${signedMove(s.priceMove)}`}
-                      value={`${signedWhole(s.pnlDollar)}${end ? ` ${end}` : ''}`}
+                      value={endsBeside && end ? `${signedWhole(s.pnlDollar)} ${end}` : signedWhole(s.pnlDollar)}
+                      second={!endsBeside && end ? `${cur(s.resultPrice)} ${end}` : cur(s.resultPrice)}
                       tone={Math.round(s.pnlDollar) > 0 ? 'up' : Math.round(s.pnlDollar) < 0 ? 'down' : 'flat'}
                     />
                   );
@@ -396,7 +417,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
               <OpeningRow
                 name="Position size"
                 icon={PieChart}
-                preview={`${shares} shares · ${formatPercent(analysis.riskReward.positionWeightPercent, 0)} of cash`}
+                preview={`${shares} shares · ${formatPercent(weight, weight > 100 ? 1 : 0)} of cash`}
               >
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-3">

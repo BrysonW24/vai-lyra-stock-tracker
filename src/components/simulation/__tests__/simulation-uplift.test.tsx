@@ -26,10 +26,10 @@ const type = (label: string, next: string) => {
   fireEvent.change(input, { target: { value: next } });
   fireEvent.blur(input);
 };
-/** The Three outcomes rows: [name, value]. */
+/** The Three outcomes rows: [name, value, the price it ends at]. */
 const outcomes = () => [...screen.getByRole('region', { name: 'Three outcomes' }).querySelectorAll('li')].map((li) => {
   const parts = li.querySelectorAll('span span');
-  return [parts[0]?.textContent, parts[1]?.textContent];
+  return [parts[0]?.textContent, parts[1]?.textContent, li.firstElementChild?.children[1]?.textContent];
 });
 const setUp = () => {
   render(<SimulationLab portfolio={[]} signals={[]} />);
@@ -85,9 +85,9 @@ describe('Simulation Lab uplift', () => {
     // Stop 10% and target 20%: the +20% row is at the target, the -15% row is past the stop (not "at" it),
     // and the base row, reaching neither, says nothing more.
     expect(outcomes()).toEqual([
-      ['Bull · +20%', '+$200 at the target'],
-      ['Base · 0%', '$0'],
-      ['Bear · -15%', '-$150 past the stop'],
+      ['Bull · +20%', '+$200 at the target', '$60.00'],
+      ['Base · 0%', '$0', '$50.00'],
+      ['Bear · -15%', '-$150 if held past the stop', '$42.50'],
     ]);
     expect(document.querySelector('table')).toBeNull();
     // Each row's figure sits under its name, outside the clamped summary. Compounding has none, as drawn.
@@ -149,9 +149,20 @@ describe('Simulation Lab uplift', () => {
     type('Stop loss %', '6');
     type('Target %', '14');
     // The scenario rows are +20% and -15%: both go past the 14% target and the 6% stop.
-    expect(outcomes().map(([, value]) => value)).toEqual(['+$400 past the target', '$0', '-$300 past the stop']);
+    expect(outcomes().map(([, value]) => value)).toEqual(['+$400 if held past the target', '$0', '-$300 if held past the stop']);
     type('Target %', '20');
     expect(outcomes()[0]?.[1]).toBe('+$400 at the target');
+  });
+
+  it('moves how an outcome ends to its price line when a figure is long, so the name keeps its width at 320', () => {
+    render(<SimulationLab portfolio={[]} signals={[]} />);
+    type('Trade amount', '2500000');
+    type('Entry price', '50');
+    expect(outcomes()).toEqual([
+      ['Bull · +20%', '+$500,000', '$60.00 if held past the target'],
+      ['Base · 0%', '$0', '$50.00'],
+      ['Bear · -15%', '-$375,000', '$42.50 if held past the stop'],
+    ]);
   });
 
 });
