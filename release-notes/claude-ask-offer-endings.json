@@ -1,0 +1,8 @@
+{
+  "title": "Ask Lyra keeps the answers it got right",
+  "highlights": [
+    "When Ask Lyra offers to add a name to your watchlist, the offer is no longer replaced by a line saying your watchlist is empty.",
+    "Around New Year, a right answer about dates in January is no longer refused."
+  ],
+  "bump": "patch"
+}
