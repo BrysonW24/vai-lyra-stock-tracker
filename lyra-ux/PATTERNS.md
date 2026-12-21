@@ -46,6 +46,9 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   `tall` is the renders' plain row with no tile (.rows li): 52px with a 16px name, as /trading,
   /transparency and More about draw it. Without it, a row with no tile is the denser 44px row.
 - `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
+  A row that opens something (`href` or `onOpen`) and has neither ends in a 16px arrow in ink-3, drawn by
+  the kit, as explore-graph.html and explore-supply-chain.html draw it. No arrow beside a value, a score
+  or the bell. Do not draw one on the screen.
   `onOpen` makes the whole row one button that opens the name's own view (a sheet or a panel), as
   Discover draws an opened name on /radar and /emerging-winners: no link, nothing opened in place,
   nothing fetched ahead of the tap. Not with `href` or `opened`. With `bell`, the bell keeps its own tap
