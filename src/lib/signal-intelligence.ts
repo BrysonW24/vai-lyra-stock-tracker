@@ -24,7 +24,7 @@ import {
   type ThemeCompany,
 } from '@/lib/world-radar';
 import { GOV_AWARDS, GOV_AWARDS_SAMPLE } from '@/lib/gov-awards';
-import { SMART_MONEY, SMART_MONEY_IS_SAMPLE } from '@/lib/smart-money';
+import { SMART_MONEY, isExampleRow } from '@/lib/smart-money';
 import { backingFor, stageFor, type BackingOptions, type LifecycleStage } from '@/lib/small-cap-lifecycle';
 
 export type SignalKind =
@@ -116,7 +116,7 @@ function gatherPoints(company: ThemeCompany, momentum: number | undefined, nowMs
 
   // The example award and smart-money rows are a signal only for a reader that counts examples.
   const awards = examples || !GOV_AWARDS_SAMPLE ? GOV_AWARDS : [];
-  const smartMoney = examples || !SMART_MONEY_IS_SAMPLE ? SMART_MONEY : [];
+  const smartMoney = examples ? SMART_MONEY : SMART_MONEY.filter((row) => !isExampleRow(row));
 
   // Government awards naming the ticker (highest-signal for the emerging-market thesis).
   for (const award of awards) {
@@ -146,7 +146,7 @@ function gatherPoints(company: ThemeCompany, momentum: number | undefined, nowMs
   for (const sm of smartMoney) {
     if (sm.ticker.toUpperCase() !== sym) continue;
     const gov = sm.backer === 'government';
-    push({ kind: gov ? 'gov-award' : 'big-tech-backing', headline: `${sm.backerName} backing`, detail: sm.catalyst, date: sm.date, impact: gov ? 84 : 78, source: sm.source, freshness: 'sample' });
+    push({ kind: gov ? 'gov-award' : 'big-tech-backing', headline: `${sm.backerName} backing`, detail: sm.catalyst, date: sm.date, impact: gov ? 84 : 78, source: sm.source, freshness: isExampleRow(sm) ? 'sample' : 'derived' });
   }
 
   // Institutional 13F conviction: only from a stored SEC filing, and the point says which quarter. None passed in, none claimed.
@@ -191,7 +191,7 @@ function narrativeFor(name: string, kinds: SignalKind[]): string {
  * Build the full signal-intelligence pass over the entire company universe. `momentumBySymbol`
  * joins the live scanner. Returns the ranked convergences (the most effective data points) plus the
  * flat feed and freshness stats. Deterministic in `nowMs` for tests. `options` says whether the
- * example award and smart-money rows count; they do unless a reader turns them off.
+ * example award and smart-money rows count; they do not unless a reader turns them on.
  */
 export function buildSignalIntelligence(
   momentumBySymbol: Record<string, number> = {},
@@ -205,7 +205,7 @@ export function buildSignalIntelligence(
 
   for (const company of getThemeCompanies()) {
     const momentum = momentumBySymbol[company.symbol];
-    const points = gatherPoints(company, momentum, nowMs, fundMoves, options.examples !== false).sort((a, b) => b.score - a.score);
+    const points = gatherPoints(company, momentum, nowMs, fundMoves, options.examples === true).sort((a, b) => b.score - a.score);
     if (points.length === 0) continue;
     feed.push(...points);
     liveDataPoints += points.filter((p) => p.freshness === 'live').length;
