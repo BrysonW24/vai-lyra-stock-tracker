@@ -39,5 +39,5 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
       sample: !live(indicator.label),
     },
   }));
-  return <HomeTape name={name} href="/economy" entries={entries} speed="macro-track" />;
+  return <HomeTape name={name} href="/economy" entries={entries} />;
 }

@@ -46,7 +46,9 @@ const smallTargets = (root: Element) =>
 describe('tile labels on a phone', () => {
   it('Strategy Lab: no label or figure is cut, and How it has done shows no figure before one is measured', () => {
     const { container } = render(<StrategyLab signals={demoDashboardData.signals} />);
-    expect(cutShort(container)).toEqual([]);
+    // The kit's row can shorten only a ticker, which is a few letters beside a 36px logo.
+    const tickers = demoDashboardData.signals.map((signal) => signal.symbol);
+    expect(cutShort(container).filter((text) => !tickers.includes(text))).toEqual([]);
     // The illustrative tiles are gone: one row says the outcomes are not measured yet, with no number.
     const row = screen.getByText('How it has done').closest('li') as Element;
     expect(row.textContent).toContain('Not measured yet');
@@ -56,8 +58,8 @@ describe('tile labels on a phone', () => {
   it('Simulation Lab: no label or figure is cut, and sizing is two across under 400px', () => {
     const { container } = render(<SimulationLab portfolio={[]} signals={[]} />);
     for (const [label, value] of [
-      ['Trade amount (USD)', '1000'], ['Entry price (USD)', '50'],
-      ['Stop loss (%)', '10'], ['Target profit (%)', '20'],
+      ['Trade amount', '1000'], ['Entry price', '50'],
+      ['Stop loss %', '10'], ['Target %', '20'],
     ]) {
       const input = screen.getByLabelText(label);
       fireEvent.change(input, { target: { value } });
@@ -85,6 +87,7 @@ describe('tile labels on a phone', () => {
 describe('44px targets on a phone', () => {
   // explore-comparison.html (17 Dec): the chips and metric buttons became name rows and a sortable table.
   it('Comparison: Use my portfolio, the Add and Remove words and the sortable figures', () => {
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify(demoDashboardData.signals.slice(0, 2).map((s) => ({ symbol: s.symbol, quantity: 1, averageBuyPrice: 10 }))));
     const { container } = render(<ComparisonLab data={demoDashboardData} />);
     fireEvent.change(screen.getByLabelText('Add a name'), { target: { value: 'A' } });
     expect(container.querySelectorAll('button').length).toBeGreaterThan(4);

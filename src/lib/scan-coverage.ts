@@ -47,6 +47,11 @@ export function scoredOfListed(scored: number, listed: number = listedCount()): 
   return `Lyra scores ${scored} of the ${listed} names it lists.`;
 }
 
+/** "9 of the 62 names Lyra lists": the same count under a heading that already says these are scored. */
+export function ofListed(scored: number, listed: number = listedCount()): string {
+  return `${scored} of the ${listed} names Lyra lists`;
+}
+
 /** "62 of 62 listed names read." - for a page that counts the names it read a price for, not scores. */
 export function pricesOfListed(read: number, listed: number): string {
   return `${read} of ${listed} listed names read.`;
