@@ -96,6 +96,21 @@ export function scanTimeframe(data: { mode?: string; latestRun: { timeframe: str
   return data.mode === 'solo' ? '1D' : data.latestRun.timeframe.toUpperCase();
 }
 
+/**
+ * The bars the scores on screen were worked out from: daily where the live recompute ran (`scoredOn`), else the
+ * stored scan's own. `onScan` counts the names still showing a stored score on other bars than that.
+ */
+export function scoreTimeframe(data: {
+  mode?: string;
+  latestRun: { timeframe: string };
+  signals: ReadonlyArray<{ score: number | null; sample?: boolean; scoredOn?: 'daily' | 'hourly' }>;
+}): { timeframe: string; onScan: number } {
+  const stored = scanTimeframe(data);
+  const scored = data.signals.filter((signal) => signal.score !== null && !signal.sample);
+  const daily = scored.filter((signal) => signal.scoredOn === 'daily').length;
+  return daily === 0 || stored === '1D' ? { timeframe: stored, onScan: 0 } : { timeframe: '1D', onScan: scored.length - daily };
+}
+
 /** The one true sentence about which bars an account's numbers come from. Used wherever both are on screen. */
 export const ACCOUNT_BARS_NOTE = 'Alerts use the hourly scan; the score shown is recomputed on daily bars.';
 

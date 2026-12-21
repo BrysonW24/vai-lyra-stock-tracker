@@ -205,16 +205,50 @@ describe('Money to invest, opened from "Change my setup"', () => {
     expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'USD', cashAvailable: 5000 });
   });
 
-  it('when the currency cannot be read, a changed figure is saved with no currency at all', async () => {
+  it('when the currency cannot be read, none is shown, and a changed figure waits for the reader to pick one', async () => {
     configured = true;
     // Money figures read, the currency key left out: the currency read failed.
     account = { ok: true, profile: null, capital: { cashAvailable: 80000, simulationEnabled: false }, alerts: null };
     open('capital');
-    fireEvent.change(await cashBox(), { target: { value: '90000' } });
+    const cash = await cashBox();
+    // The saved figure is shown with no sign of its own: whose dollars they are is not known.
+    expect(cash.value).toBe('80,000');
+    expect(currency()).toBeUndefined();
+    fireEvent.change(cash, { target: { value: '90000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByRole('alert').textContent).toBe('Your saved currency could not be read, so choose the one your amounts are in.');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'AUD' }));
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
 
+    fireEvent.click(screen.getByRole('button', { name: 'USD' }));
     await finishMoney();
     expect(setupWrites()).toHaveLength(1);
-    expect(setupWrites()[0].body.capital).toEqual({ cashAvailable: 90000, simulationEnabled: false });
+    expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'USD', cashAvailable: 90000, simulationEnabled: false });
+  });
+
+  it('when the currency cannot be read, a trade amount typed on the second screen goes back to ask for one', async () => {
+    configured = true;
+    account = { ok: true, profile: null, capital: { cashAvailable: 80000, simulationEnabled: true }, alerts: null };
+    open('capital');
+    await cashBox();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.change(screen.getByLabelText('Default trade amount'), { target: { value: '200' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('alert').textContent).toContain('choose the one your amounts are in');
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+    expect(setupWrites()).toEqual([]);
+  });
+
+  it('when the currency cannot be read, an answer that is not an amount is saved without one', async () => {
+    configured = true;
+    account = { ok: true, profile: null, capital: { cashAvailable: 80000, simulationEnabled: false }, alerts: null };
+    open('capital');
+    await cashBox();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: '10%' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(setupWrites()[0].body.capital).toEqual({ cashAvailable: 80000, maxPositionSizePct: 10, simulationEnabled: false });
   });
 
   it('when the currency cannot be read, one the reader picks is saved', async () => {
@@ -230,7 +264,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'NZD', cashAvailable: 80000, simulationEnabled: false });
   });
 
-  it('can explicitly select the displayed AUD after an unread currency without editing cash', async () => {
+  it('can pick AUD after an unread currency without editing cash', async () => {
     configured = true;
     account = { ok: true, profile: null, capital: { cashAvailable: 80000, simulationEnabled: false }, alerts: null };
     open('capital');

@@ -34,5 +34,5 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
   ].filter((entry): entry is TapeEntry => entry !== null);
 
   if (data.source === 'unavailable' || entries.length === 0) return null;
-  return <HomeTape name="Markets" href="/updates" entries={entries} speed="context-track" sample={data.source === 'sample'} />;
+  return <HomeTape name="Markets" href="/updates" entries={entries} sample={data.source === 'sample'} />;
 }
