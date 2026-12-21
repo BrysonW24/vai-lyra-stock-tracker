@@ -46,6 +46,17 @@ describe('next steps', () => {
     expect(namedIn('Is it on? I asked about NVDA, BHP.AX and A', new Set(['NVDA', 'BHP.AX', 'IT', 'ON', 'A']))).toEqual(['NVDA', 'BHP.AX']);
   });
 
+  it('keeps AI technology out of the company rows, including a Solo NVDA answer', () => {
+    const names = new Set(['NVDA', 'AI', 'BHP.AX']);
+    expect(namedIn('NVDA fell as efficiency gains in AI models flattened demand for compute power.', names)).toEqual(['NVDA']);
+    expect(namedIn('AI infrastructure and generative AI', names)).toEqual([]);
+    expect(namedIn('Compare NVDA with C3.ai, $AI and BHP.AX', names)).toEqual(['NVDA', 'AI', 'BHP.AX']);
+    expect(namedIn('AI chips or $AI?', names)).toEqual(['AI']);
+    expect(namedIn('C3.ai', new Set(['NVDA']))).toEqual([]);
+    expect(nextSteps({ ...NO_INTERESTS, asked: ['What has changed in AI infrastructure?'], scanned: ['AI'] })
+      .some((step) => step.symbol === 'AI')).toBe(false);
+  });
+
   it('never words a step as advice, for any list or subject', () => {
     const inputs: Parameters<typeof nextSteps>[0][] = [
       NO_INTERESTS,
