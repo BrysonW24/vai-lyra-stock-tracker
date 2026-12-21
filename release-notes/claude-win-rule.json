@@ -1,7 +1,0 @@
-{
-  "title": "The coaching follow-up counts a win the same way as the track record",
-  "highlights": [
-    "The coaching follow-up's win rate now counts only returns above 0.3% as wins, the same rule the track record page uses, so a break-even or a 0.1% gain no longer counts."
-  ],
-  "bump": "patch"
-}
