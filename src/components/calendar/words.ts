@@ -5,6 +5,7 @@
  */
 import { macroEventMeta, namesItsCompany, type CalendarEvent, type EventType } from '@/lib/calendar';
 import { companyLine } from '@/lib/group-names';
+import { dayLabel, localDayIso } from '@/lib/local-day';
 
 /** The kinds as the chips and the Show sheet list them. */
 export const TYPES: Record<EventType, string> = {
@@ -66,8 +67,17 @@ export function plainDescription(text: string): string {
     .join(' ');
 }
 
-/** Where the calendar came from and the day it was read: "Finnhub calendar, read Sat 19 Dec". */
-export function readWords(name: string | undefined, day: string): string {
-  const source = name?.startsWith('Finnhub') ? 'Finnhub calendar' : name;
-  return source ? `${source}, read ${day}` : `Calendar read ${day}`;
+/**
+ * Where the dates listed came from: "Finnhub calendar, read Sat 19 Dec", the newest read among them. With only
+ * published schedules listed, each schedule and the day it was checked: "RBA board meeting schedule, checked Mon 7
+ * Dec". `updatedAt` is the calendar's own newest read, for a list with no source of its own to name.
+ */
+export function readWords(listed: readonly CalendarEvent[], updatedAt: string | null | undefined, zone: string): string {
+  const sources = listed.flatMap(({ source }) => (source?.readAt && Number.isFinite(Date.parse(source.readAt)) ? [{ ...source, readAt: source.readAt }] : []));
+  const [read] = sources.filter((source) => !source.dayOnly).sort((a, b) => Date.parse(b.readAt) - Date.parse(a.readAt));
+  if (read) return `${read.name.startsWith('Finnhub') ? 'Finnhub calendar' : read.name}, read ${dayLabel(localDayIso(new Date(read.readAt), zone))}`;
+  // A checked day is a day with no time, stored at midnight UTC: it is that day in every zone.
+  if (sources.length) return [...new Set(sources.map((source) => `${source.name}, checked ${dayLabel(source.readAt.slice(0, 10))}`))].join(' · ');
+  const at = updatedAt ? new Date(updatedAt) : null;
+  return at && Number.isFinite(at.getTime()) ? `Calendar read ${dayLabel(localDayIso(at, zone))}` : 'Event source read time not recorded';
 }

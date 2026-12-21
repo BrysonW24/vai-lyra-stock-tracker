@@ -21,7 +21,7 @@ import {
 import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
 import { Action, ListCard, Notice, PlainRow, SourceLine, TickerRow, kitChipClass, kitChipOnClass } from '@/components/ScreenKit';
 import { ChoiceList, OpeningRow, Sheet } from '@/components/ScreenKitForms';
-import { dayLabel, DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
+import { dayLabel, DEFAULT_DAY_ZONE } from '@/lib/local-day';
 import { eventInZone } from './event-time';
 import { KIND, TYPES, companyRowLine, marketRowLine, readWords, type CalendarNames } from './words';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -180,10 +180,6 @@ export function CalendarView({ signals, names, events: allEvents, source, update
     setShowPortfolioOnly(false);
   }
   const active = selectedEvent?.ticker?.toUpperCase();
-  const readAt = updatedAt ? new Date(updatedAt) : null;
-  const readDay = readAt && Number.isFinite(readAt.getTime()) ? dayLabel(localDayIso(readAt, zone ?? DEFAULT_DAY_ZONE)) : null;
-  // The newest read is one event's own, so its source is the one named.
-  const readFrom = readDay ? allEvents.find((event) => event.source?.readAt && !event.source.dayOnly && Date.parse(event.source.readAt) === readAt!.getTime())?.source?.name : undefined;
   const advanced = filterType && !['earnings', 'macro', 'ipo'].includes(filterType);
 
   return (
@@ -265,7 +261,7 @@ export function CalendarView({ signals, names, events: allEvents, source, update
           </OpeningRow>
         </ListCard>
       )}
-      <SourceLine words={source === 'sample' ? 'Sample set - not live events' : readDay ? readWords(readFrom, readDay) : 'Event source read time not recorded'} />
+      <SourceLine words={source === 'sample' ? 'Sample set - not live events' : readWords(shown, updatedAt, zone ?? DEFAULT_DAY_ZONE)} />
       <CalendarEventDrawer event={selectedEvent} names={companies} signals={signals} events={events} source={source} todayIso={todayIso} marketToday={marketToday}
         time={selectedEvent && times.get(selectedEvent.id)} held={!!active && held.includes(active)} watched={!!active && watched.includes(active)}
         onClose={() => setSelectedEvent(null)} />

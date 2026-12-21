@@ -50,6 +50,15 @@ describe('/calendar', () => {
     expect(words(container)).toContain('Finnhub calendar, read Sat 19 Dec · How it works');
   });
 
+  it('names the source of the rows listed, never of a row it left out', () => {
+    // A company Lyra cannot name is left out, so only the RBA's own schedule is on the page.
+    const unnamed: CalendarEvent = { id: 'x1', date: '2026-12-21', type: 'earnings', ticker: 'AIMUF', title: 'AIMUF Earnings', importance: 'low', source: FINNHUB };
+    const { container } = view({ events: [unnamed, events[1]!] });
+    expect(words(container)).not.toContain('AIMUF');
+    expect(words(container)).toContain('RBA published schedule, checked Mon 7 Dec · How it works');
+    expect(words(container)).not.toContain('Finnhub');
+  });
+
   it('keeps the risk alert in one closed row after the days', () => {
     const { container } = view();
     const alert = screen.getByText('Event Risk Alert').closest('details')!;

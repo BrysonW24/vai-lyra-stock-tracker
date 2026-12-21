@@ -56,8 +56,26 @@ describe('a stored description', () => {
 });
 
 describe('the source line', () => {
-  it('names the source of the newest read, and the day', () => {
-    expect(readWords('Finnhub earnings and economic calendar', 'Sat 19 Dec')).toBe('Finnhub calendar, read Sat 19 Dec');
-    expect(readWords(undefined, 'Sat 19 Dec')).toBe('Calendar read Sat 19 Dec');
+  const zone = 'Australia/Sydney';
+  const from = (name: string, readAt: string, dayOnly = false) => ({ id: name + readAt, date: '2026-12-22', type: 'macro', ticker: null, title: name, importance: 'medium', source: { name, url: 'https://example.com', readAt, dayOnly } }) as CalendarEvent;
+  const finnhub = from('Finnhub earnings and economic calendar', '2026-12-18T22:10:00Z');
+  const older = from('Finnhub IPO calendar', '2026-12-16T22:10:00Z');
+  const rba = from('RBA board meeting schedule', '2026-12-07T00:00:00Z', true);
+  const fed = from('Federal Reserve FOMC calendar', '2026-12-05T00:00:00Z', true);
+
+  it('names the source of the newest read listed, and its day in the reader\'s zone', () => {
+    expect(readWords([older, rba, finnhub], null, zone)).toBe('Finnhub calendar, read Sat 19 Dec');
+  });
+
+  it('names each published schedule and the day it was checked when nothing else is listed, whatever else was read', () => {
+    const newest = '2026-12-18T22:10:00Z';
+    expect(readWords([rba, rba], newest, zone)).toBe('RBA board meeting schedule, checked Mon 7 Dec');
+    expect(readWords([rba], newest, 'America/New_York')).toBe('RBA board meeting schedule, checked Mon 7 Dec');
+    expect(readWords([rba, fed], newest, zone)).toBe('RBA board meeting schedule, checked Mon 7 Dec · Federal Reserve FOMC calendar, checked Sat 5 Dec');
+  });
+
+  it('says only when the calendar was read with nothing listed, and that no read time is recorded without one', () => {
+    expect(readWords([], '2026-12-18T22:10:00Z', zone)).toBe('Calendar read Sat 19 Dec');
+    expect(readWords([], null, zone)).toBe('Event source read time not recorded');
   });
 });
