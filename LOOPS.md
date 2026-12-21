@@ -510,7 +510,8 @@ as they are. What closes it: a circle chat's kept message (`short:<chat>`, eight
 history row (`payload.editionKeys`) say what each read showed, so the next one does not show it again and
 counts "new since" from that read; the chat that already has the Sydney read for a slot gets no second copy;
 a person whose short read cannot be made gets the older read; the line about the new look is said to a chat
-once (`short-told`). Open: switching it on is the founder's call.
+once (`short-told`). While it is off, an owners' rehearsal can ask for it (the `short` tick on a manual run of
+either job), which sends to the owners only and keeps nothing. Open: switching it on is the founder's call.
 
 **The three Sydney reads for a briefings-only account** (the Vercel cron `/api/notifications/briefings`,
 `src/lib/circle/send-edition.ts` -> `src/lib/circle/daily-read.ts`). The cron rings at 0 and 10 past 1, 2, 7,
