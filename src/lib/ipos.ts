@@ -17,6 +17,8 @@
  */
 import iposData from '@/lib/generated/ipos.json';
 import { todayHere } from '@/lib/today-here';
+import { localDayIso, writtenDay } from '@/lib/local-day';
+import { formatNumber, formatPercent, formatSignedPercent } from '@/lib/format';
 
 export type IpoCategory =
   | 'mega_cap_platform'
@@ -293,4 +295,95 @@ export function ipoStatusClass(status: IpoStatus): string {
     unconfirmed: 'border-line-strong bg-panel text-ink-3',
   };
   return classes[status];
+}
+
+// Set both precision bounds so Node and browsers agree on whole amounts.
+const LISTING_AMOUNT = new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: 'USD', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1,
+});
+
+/** A raise or a value as the opened listing writes it: "US$1.2B", "US$75M". */
+export function listingAmount(usdM: number): string {
+  return `US${LISTING_AMOUNT.format(usdM * 1_000_000)}`;
+}
+
+/** A share price as the opened listing writes it: "US$33" when whole, "US$46.53" otherwise. */
+export function listingPrice(n: number): string {
+  const cents = Number.isInteger(n) ? 0 : 2;
+  return `US${n.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: cents, maximumFractionDigits: cents })}`;
+}
+
+/** A company's name with the legal words and the punctuation off, so "Zed Corp." and "Zed" compare as one company. */
+export function companyNameKey(name: string): string {
+  return name.toLowerCase().replace(/\b(inc|corp|corporation|ltd|limited|plc|co|holdings|class [a-z])\b\.?/g, '').replace(/[^a-z0-9]/g, '');
+}
+
+/** What the company does, only when the stored words say more than its name: the calendar's own rows store the name alone. */
+export function aboutWords(ipo: Pick<IpoSeed, 'description' | 'companyName'>): string | null {
+  const said = ipo.description.trim();
+  const words = companyNameKey(said);
+  return words && !companyNameKey(ipo.companyName).includes(words) ? said : null;
+}
+
+/** The calendar and the day it was read, as the list writes it: "Finnhub IPO calendar, read 13 Dec". The year shows only when it is not this year. */
+export function calendarReadWords(readAt: string | null | undefined, zone: string, now: Date = new Date()): string {
+  const at = readAt ? new Date(readAt) : null;
+  if (!at || Number.isNaN(at.getTime())) return 'Finnhub IPO calendar';
+  const day = localDayIso(at, zone);
+  const written = day.slice(0, 4) === localDayIso(now, zone).slice(0, 4) ? writtenDay(day).replace(/ \d{4}$/, '') : writtenDay(day);
+  return `Finnhub IPO calendar, read ${written}`;
+}
+
+/** The listing's day in words: "Listed 31 Jul 2026", "Expected 31 Jul 2999", "Expected 2 Jan 2020, not confirmed". */
+export function listingDayWords(ipo: Pick<IpoCompany, 'ipoDate'>, status: IpoStatus): string {
+  if (status === 'unconfirmed') return `Expected ${writtenDay(ipo.ipoDate)}, not confirmed`;
+  return `${status === 'recent' ? 'Listed' : 'Expected'} ${writtenDay(ipo.ipoDate)}`;
+}
+
+/**
+ * Profit only from the filing figures (row 637): a company nobody has measured is left out, never
+ * called "Not yet".
+ */
+export function listingProfit(ipo: Pick<IpoCompany, 'profitable' | 'netIncomeUsdM'>): 'Profitable' | 'Not yet' | null {
+  const known = ipo.profitable === true || Number.isFinite(ipo.netIncomeUsdM ?? Number.NaN);
+  if (!known) return null;
+  return ipo.profitable === true || (ipo.netIncomeUsdM ?? 0) > 0 ? 'Profitable' : 'Not yet';
+}
+
+/**
+ * The rows of an opened listing, as explore-ipos.html draws them: only what Lyra holds, a missing
+ * figure left out rather than shown as a dash. With the return figure above them, the offer and
+ * current prices are in its lines, so they are left out here.
+ */
+export function listingRows(
+  ipo: IpoCompany,
+  { status, figure, lastClose }: { status: IpoStatus; figure: boolean; lastClose?: [string, string] },
+): [string, string][] {
+  const known = (n: number | undefined): n is number => typeof n === 'number' && Number.isFinite(n);
+  const rows: [string, string][] = [];
+  if (known(ipo.proceedsUsdM)) rows.push(['Raised', listingAmount(ipo.proceedsUsdM)]);
+  if (known(ipo.valuationUsdM)) rows.push([status === 'recent' ? 'Value at listing' : 'Expected value', listingAmount(ipo.valuationUsdM)]);
+  if (!figure && known(ipo.offerPrice)) rows.push(['Offer price', offerPriceLabel(ipo, listingPrice)]);
+  if (known(ipo.currentPrice)) {
+    if (!figure) rows.push(['Current price', listingPrice(ipo.currentPrice)]);
+  } else if (lastClose) rows.push(lastClose);
+  if (known(ipo.sharesOfferedM) && ipo.sharesOfferedM > 0) rows.push(['Shares offered', `${formatNumber(ipo.sharesOfferedM, 1)}M`]);
+  if (known(ipo.firstDayClosePct)) rows.push(['First-day close', formatSignedPercent(ipo.firstDayClosePct)]);
+  if (known(ipo.revenueGrowthPct)) rows.push(['Revenue growth', `${formatPercent(ipo.revenueGrowthPct, Number.isInteger(ipo.revenueGrowthPct) ? 0 : 1)} a year`]);
+  const profit = listingProfit(ipo);
+  if (profit) rows.push(['Profit', profit]);
+  if (ipo.exchange && ipo.exchange !== '-') rows.push(['Exchange', ipo.exchange]);
+  return rows;
+}
+
+/** The company's own figures for the last 12 months, the ones Lyra holds only. */
+export function listingFinancials(ipo: IpoCompany): [string, string][] {
+  const known = (n: number | undefined): n is number => typeof n === 'number' && Number.isFinite(n);
+  const rows: [string, string][] = [];
+  if (known(ipo.revenueTtmUsdM) && ipo.revenueTtmUsdM > 0) rows.push(['Revenue', listingAmount(ipo.revenueTtmUsdM)]);
+  if (known(ipo.revenueGrowthPct)) rows.push(['Revenue growth', formatSignedPercent(ipo.revenueGrowthPct)]);
+  if (known(ipo.grossMarginPct)) rows.push(['Gross margin', formatPercent(ipo.grossMarginPct)]);
+  if (known(ipo.netIncomeUsdM)) rows.push(['Net income', usdMillionsWords(ipo.netIncomeUsdM)]);
+  if (known(ipo.employees) && ipo.employees > 0) rows.push(['Employees', formatNumber(ipo.employees, 0)]);
+  return rows;
 }

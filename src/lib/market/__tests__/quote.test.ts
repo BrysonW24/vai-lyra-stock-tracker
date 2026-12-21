@@ -98,4 +98,28 @@ describe('lookupMarketQuote cache integration', () => {
     expect(fresh.price).toBe(155); // fetched, not the stale cached 1
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it('never asks Next to save the price: the request carries no-store and no revalidate window', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit & { next?: { revalidate?: number } }) => new Response(yahooBody('NVDA', 141.22)));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await lookupMarketQuoteUncached('NVDA');
+    await lookupMarketQuote('AMD');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init?.cache).toBe('no-store');
+      expect(init?.next?.revalidate).toBeUndefined();
+    }
+  });
+
+  it('an uncached lookup asks the source every time, so a second one gets the price as it is then', async () => {
+    let price = 127.53;
+    const fetchMock = vi.fn(async () => new Response(yahooBody('NVDA', price)));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect((await lookupMarketQuoteUncached('NVDA')).price).toBe(127.53);
+    price = 141.22;
+    expect((await lookupMarketQuoteUncached('NVDA')).price).toBe(141.22);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });

@@ -8,7 +8,6 @@ import { getIpos } from '@/lib/ipos';
 
 vi.mock('@/components/SourceFavicon', () => ({ SourceFavicon: () => null }));
 vi.mock('@/components/RotatingFaces', () => ({ RotatingFaces: ({ faces }: { faces: ReactNode[] }) => <div>{faces}</div> }));
-vi.mock('@/components/ipos/IpoDrawer', () => ({ IpoDrawer: () => null }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 afterEach(cleanup);
