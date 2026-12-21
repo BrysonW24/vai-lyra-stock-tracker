@@ -10,7 +10,8 @@ import type { LiveFiling } from '@/lib/sec/filings-live';
 import type { WorldSnapshot } from '@/lib/world/compute';
 import type { Headline } from '@/lib/world/news';
 import { currentEdition, type Inputs, type Scan } from './briefing-edition';
-import { composeRead, MESSAGE_CHARS, visibleLength } from './daily-read';
+import { composeRead, READ_CHARS, visibleLength } from './daily-read';
+import type { PulseInputs } from './pulse-inputs';
 
 /** Room for Telegram's own words on both tries, and no more. */
 const ERROR_CHARS = 500;
@@ -23,6 +24,8 @@ interface IO {
   world: (ms: number) => Promise<WorldSnapshot>;
   filings: (ms: number) => Promise<LiveFiling[]>;
   asx: (ms: number) => Promise<MarketQuote[]>;
+  /** Company moves, government contracts and theme ranks. A read without them leaves those sections out. */
+  pulse?: (ms: number) => Promise<PulseInputs>;
   app: string;
 }
 interface Reader {
@@ -118,21 +121,25 @@ const sydneyDate = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { ti
 const plusDays = (ms: number, n: number) => sydneyDate(ms + n * 86_400_000);
 
 async function sources(io: IO, ms: number, slot: 'morning' | 'noon' | 'evening', user: string): Promise<Omit<Inputs, 'previous'>> {
-  const noon = slot === 'noon';
   const { client } = io;
   const optional = <T>(query: PromiseLike<{ data: T[] | null; error: unknown }>) => rows<T>(query).catch(() => [] as T[]);
   const today = sydneyDate(ms);
-  const [asx, world, headlines, stored, reports, scan, filings, awards, holdings, watched, companies, events, earnings, calendar, ipos, mood] = await Promise.all([
+  const [asx, pulse, world, headlines, stored, tagged, reports, scan, filings, awards, holdings, watched, companies, events, earnings, calendar, ipos, mood] = await Promise.all([
     slot === 'evening' ? io.asx(ms).catch(() => []) : [],
+    slot === 'morning' && io.pulse ? io.pulse(ms).catch(() => ({})) : {},
     io.world(ms).catch(() => null),
     io.headlines(ms).catch(() => []),
     optional<{ title: string; source: string; url: string; published_at: string }>(
       client
         .from('news_items')
         .select('title,source,url,published_at')
-        .gte('published_at', new Date(ms - (noon ? 6 : 30) * 3_600_000).toISOString())
+        .gte('published_at', new Date(ms - 30 * 3_600_000).toISOString())
         .order('published_at', { ascending: false })
         .limit(100),
+    ),
+    // The same stories with the companies named in them, as the news worker tagged them.
+    optional<{ articles: Array<{ headline?: string; source?: string; url?: string; published_at?: string; tickers?: string[] }> | null }>(
+      client.from('news_tag_snapshot').select('articles').limit(1),
     ),
     io.filings(ms).catch(() => []),
     recentScan(client, ms).catch(() => ({ scans: [], prior: [] })),
@@ -159,7 +166,7 @@ async function sources(io: IO, ms: number, slot: 'morning' | 'noon' | 'evening',
     optional<NonNullable<Inputs['events']>[number]>(
       client
         .from('market_events')
-        .select('id,kind,subject,session_date,direction,move_pct,thread_day')
+        .select('id,kind,subject,session_date,direction,move_pct,thread_day,detected_at')
         .gte('detected_at', new Date(ms - 36 * 3_600_000).toISOString())
         .limit(100),
     ),
@@ -216,8 +223,15 @@ async function sources(io: IO, ms: number, slot: 'morning' | 'noon' | 'evening',
     calendar,
     ipos,
     mood: mood[0] ? { fear_greed: mood[0].fear_greed, label: mood[0].payload?.fear_greed_label ?? null } : null,
+    ...pulse,
+    // A story seen twice keeps its first copy, so the tagged ones come first.
     headlines: [
-      ...(noon ? [] : headlines),
+      ...(tagged[0]?.articles ?? []).flatMap((a) =>
+        a.headline && a.source && a.url && a.published_at
+          ? [{ headline: a.headline, source: a.source, url: a.url, at: a.published_at, symbols: a.tickers ?? [] }]
+          : [],
+      ),
+      ...headlines,
       ...stored.map((r) => ({
         headline: r.title,
         source: r.source,
@@ -264,11 +278,11 @@ export async function sendEdition(io: IO) {
     { ...data, previous, mutedSymbols: confirmed.pref.muted_symbols ?? [], mutedThemes: confirmed.pref.muted_themes ?? [] },
     io.app,
   );
-  if (!edition || edition.parts.some((part) => visibleLength(part) > MESSAGE_CHARS)) return 'unavailable';
+  if (!edition || visibleLength(edition.html) > READ_CHARS[window.slot]) return 'unavailable';
 
   // The unique (user_id, dedupe_key) index is the cross-instance claim. Never
   // release it on a timeout: Telegram may already have delivered the message.
-  const body = visibleText(edition.parts.join('\n\n'));
+  const body = visibleText(edition.html);
   const { data: event, error } = await client
     .from('notification_events')
     .insert({
@@ -287,38 +301,21 @@ export async function sendEdition(io: IO) {
     .single();
   if (error?.code === '23505') return 'already_claimed';
   if (error || !event?.id) throw new Error('claim_failed');
-  // A long read goes as consecutive messages; the buttons sit under the last one. A part that fails
-  // stops the rest, so a reader never gets a second half without the first.
-  let failure: string | null = null;
-  for (const [index, part] of edition.parts.entries()) {
-    const last = index === edition.parts.length - 1;
-    const sent = await io.send(confirmed.chat, part, event.id + ':telegram' + (index ? `:${index + 1}` : ''), {
-      userId: user,
-      eventId: event.id,
-      parseMode: 'HTML',
-      ...(last
-        ? {
-            replyMarkup: {
-              inline_keyboard: [
-                [
-                  {
-                    text: window.slot === 'noon' ? 'Open Radar' : 'Explore themes',
-                    url: io.app + (window.slot === 'noon' ? '/radar' : '/themes'),
-                  },
-                  { text: 'Manage', url: io.app + '/account/notifications' },
-                ],
-              ],
-            },
-          }
-        : {}),
-    });
-    if (sent.status !== 'sent') {
-      // Which part, and why: the sender has already taken the bot token out of its reason.
-      const which = `part ${index + 1} of ${edition.parts.length}${index ? `, after ${index} sent` : ''}`;
-      failure = `${which}: ${sent.errorMessage ?? sent.status}`.slice(0, ERROR_CHARS);
-      break;
-    }
-  }
+  const sent = await io.send(confirmed.chat, edition.html, `${event.id}:telegram`, {
+    userId: user,
+    eventId: event.id,
+    parseMode: 'HTML',
+    replyMarkup: {
+      inline_keyboard: [
+        [
+          { text: 'Full read', url: `${io.app}/updates/read` },
+          { text: 'Explore themes', url: `${io.app}/themes` },
+        ],
+      ],
+    },
+  });
+  // Why it failed: the sender has already taken the bot token out of its reason.
+  const failure = sent.status === 'sent' ? null : (sent.errorMessage ?? sent.status).slice(0, ERROR_CHARS);
   const { error: logError } = await client.from('notification_deliveries').insert({
     event_id: event.id,
     user_id: user,

@@ -1,50 +1,31 @@
 /**
- * The three Sydney reads at their fullest: morning (8:00), midday (12:00, Monday to Friday) and
- * evening (18:00). Composed by code from what Lyra stores - the world board, the scan, the reader's
- * own holdings and watchlist, recorded market events, earnings and economic calendars, IPOs, awards,
- * filings and headlines. No model writes any of it.
+ * The three Sydney reads: morning (8:00), midday (12:00, Monday to Friday) and evening (18:00). One
+ * short message each, composed by code from what Lyra stores. No model writes any of it.
  *
- * A section with nothing to say is left out. "Worth a look" comes first: why a name or theme stands
- * out today, with a link to where to look. It is a pointer, never a call - no read tells anyone to buy
- * or sell, and none names a target. Every message stays under MESSAGE_CHARS characters as Telegram
- * counts them (visible text in UTF-16 units; Telegram allows 4,096). A long morning goes as two
- * messages, split between the markets and the reader's own names, never inside a section.
+ * The world pulse is the health check and comes first; what is new comes next. New means not sent
+ * before, so a later read never repeats an earlier one, and a section with nothing to say is left out.
+ * A company is named only for something Lyra holds about it from the last 24 hours, else its move says
+ * "no news found". Everything that does not fit is on the Full read page. It describes and never advises.
  */
 import { escapeHtml as esc, visibleText } from '@/lib/notifications/telegram-templates';
-import { dateWords, nextAbsRelease, nextRbaDecision } from '@/lib/economy/release-dates';
-import type { InstrumentMove, RegionMoves, WorldSnapshot } from '@/lib/world/compute';
-import { WORLD_INSTRUMENTS, type WorldRegion } from '@/lib/world/instruments';
-import { regionHtml, regionParts, sessionLabel, techPulseHtml } from '@/lib/world/text';
-import {
-  articles,
-  australianPair,
-  breadth,
-  day,
-  hour,
-  link,
-  records,
-  signed,
-  themeOf,
-  valid,
-  watch,
-  type Edition,
-  type Inputs,
-  type Scan,
-  type Window,
-} from './briefing-edition';
+import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
+import { nextAbsRelease, nextRbaDecision } from '@/lib/economy/release-dates';
+import { isTradingDayOn } from '@/lib/market-calendar';
+import type { WorldSnapshot } from '@/lib/world/compute';
+import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
+import { sessionLabel } from '@/lib/world/text';
+import { articles, companyReports, day, hour, https, inPast, link, signed, themeOf, valid, type Edition, type Inputs, type Scan, type Window } from './briefing-edition';
+import { pulse, pulseSentence, type Pulse } from './pulse';
+import type { CapMove, ThemeRank } from './pulse-inputs';
 
-/** Telegram allows 4,096 characters a message; this leaves room for a counting difference. */
-export const MESSAGE_CHARS = 3_800;
+/** The most a reader sees in each read. Telegram allows 4,096; these are about what a person reads. */
+export const READ_CHARS: Record<Edition, number> = { morning: 1_500, noon: 600, evening: 700 };
 
-const TITLE: Record<Edition, string> = { morning: '☀️ Lyra morning read', noon: '🔎 Lyra midday', evening: '🌆 Lyra evening read' };
-const REGIONS: Record<Edition, WorldRegion[]> = {
-  morning: ['us', 'europe', 'asia', 'australia'],
-  noon: ['asia', 'australia', 'us'],
-  evening: ['asia', 'australia', 'europe', 'us'],
-};
-/** One headline index a market, for how Australia compares. */
-const MARKETS = ['^AXJO', '^GSPC', '^STOXX', '^FTSE', '^GDAXI', '^N225', '^HSI', '^KS11', '000001.SS', '^TWII', '^NSEI'];
-const BREAK = '\u0000break';
+const TITLE: Record<Edition, string> = { morning: 'Lyra morning read', noon: 'Lyra midday', evening: 'Lyra evening read' };
+const OWN = 'Your names';
+const FOOTER = '<i>Times in Sydney. Research, not advice.</i>';
+/** Room for a headline that explains itself without taking over the message. */
+const HEADLINE_CHARS = 110;
 
 /** The characters Telegram counts: the text left once the tags are read, in UTF-16 units. */
 export function visibleLength(html: string): number {
@@ -55,40 +36,62 @@ const finite = (value: unknown): number | null => {
   const n = typeof value === 'string' ? Number(value) : value;
   return typeof n === 'number' && Number.isFinite(n) ? n : null;
 };
-const arrow = (n: number | null) => (n === null ? '▫️' : n > 0 ? '🔺' : n < 0 ? '🔻' : '➖');
 const usDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * day).toISOString().slice(0, 10);
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
-const STATUS: Record<string, string> = { strong_setup: 'a strong setup', watchlist_setup: 'a watch setup' };
-const isSetup = (status: string | undefined) => Boolean(status && status in STATUS);
+const weekday = (session: string) => new Date(`${session}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
+/** Whole words of a long headline, marked as cut. */
+const shorten = (text: string) => (text.length <= HEADLINE_CHARS ? text : `${text.slice(0, HEADLINE_CHARS - 3).replace(/\s+\S*$/, '').replace(/[\s,;:-]+$/, '')}...`);
+
+/** One line of a read, with what it shows so that a later read does not show it again. */
+interface Line {
+  html: string;
+  keys: string[];
+  /** The company the line is about, when it is about one. */
+  symbol?: string;
+}
+interface Section {
+  head: string;
+  /** Most worth reading first: the lines that do not fit are the last ones. */
+  lines: Line[];
+  /** Said under the lines whenever any of them is shown. */
+  note?: string;
+}
+const line = (html: string, ...keys: string[]): Line => ({ html, keys });
 
 /** One scanned name's last session: its close against the close of the session before. */
 interface NameDay {
   symbol: string;
   close: number | null;
   change: number | null;
-  status: string;
-  priorStatus: string | undefined;
-  score: number | null;
-  priorScore: number | null;
-  low: number | null;
-  volume: number | null;
+}
+
+interface Story {
+  html: string;
+  symbols: string[];
+  at: string;
+  rank: number;
+  source: string;
+  keys: string[];
 }
 
 interface Context {
   slot: Edition;
   date: string;
   ms: number;
+  /** When the read before this one went out: only what came after it is new. */
+  since: number;
   app: string;
   input: Inputs;
   world: WorldSnapshot | null;
+  pulse: Pulse | null;
   days: Map<string, NameDay>;
   session: string | null;
   holdings: string[];
   watched: Array<{ symbol: string; level: number | null }>;
-  keys: string[];
-  name: (symbol: string) => string;
-  ticker: (symbol: string) => string;
+  /** Every headline of the last 30 hours, sent before or not. */
+  stories: Story[];
+  ticker: (symbol: string, name?: string) => string;
 }
 
 function nameDays(scans: Scan[], prior: Scan[]): { days: Map<string, NameDay>; session: string | null } {
@@ -98,476 +101,233 @@ function nameDays(scans: Scan[], prior: Scan[]): { days: Map<string, NameDay>; s
   for (const s of scans) {
     if (s.candle_time !== last || !valid(s.symbol) || days.has(s.symbol)) continue;
     const close = finite(s.raw_payload?.close);
-    const was = before.get(s.symbol);
-    const priorClose = finite(was?.raw_payload?.close);
-    days.set(s.symbol, {
-      symbol: s.symbol,
-      close,
-      change: close !== null && priorClose !== null && priorClose > 0 ? 100 * (close / priorClose - 1) : null,
-      status: s.signal_status,
-      priorStatus: was?.signal_status,
-      score: finite(s.signal_score),
-      priorScore: finite(was?.signal_score),
-      low: finite(s.raw_payload?.distance_from_60_period_low),
-      volume: finite(s.raw_payload?.volume_ratio),
-    });
+    const priorClose = finite(before.get(s.symbol)?.raw_payload?.close);
+    days.set(s.symbol, { symbol: s.symbol, close, change: close !== null && priorClose !== null && priorClose > 0 ? 100 * (close / priorClose - 1) : null });
   }
   return { days, session: last ? usDay(last) : null };
 }
 
-const boardMove = (world: WorldSnapshot | null, symbol: string) => world?.moves.find((m) => m.symbol === symbol) ?? null;
+const sent = (c: Context, item: { keys: string[] }) => item.keys.some((key) => c.input.previous.has(key));
 
-/** Headline indices on their region's day, the two the lead names first. */
-function headlineIndices(region: RegionMoves | undefined): InstrumentMove[] {
-  if (!region) return [];
-  return regionParts(region).current.filter((m) => m.kind === 'index' && !m.tech && !m.smallCap && m.change1d !== null);
+/** Why a company moved: the newest thing on file about it from the last 24 hours, or that there is none. */
+function reason(c: Context, symbol: string): Line {
+  const story = c.stories.filter((s) => s.symbols.includes(symbol) && inPast(s.at, c.ms, day)).sort((a, b) => b.at.localeCompare(a.at))[0];
+  if (story) return line(story.html, ...story.keys);
+  const filing = companyReports({ reports: c.input.reports, previous: new Set() }, c.ms).find((r) => r.symbols.includes(symbol) && inPast(r.at, c.ms, 2 * day));
+  return filing ? line(filing.short, filing.key) : line('no news found');
 }
 
-function direction(moves: InstrumentMove[]): string {
-  const ups = moves.filter((m) => (m.change1d ?? 0) > 0.1).length;
-  const downs = moves.filter((m) => (m.change1d ?? 0) < -0.1).length;
-  return ups && downs ? 'mixed' : ups ? 'higher' : downs ? 'lower' : 'flat';
-}
-
-function lead(c: Context): string {
-  const region = (id: WorldRegion) => c.world?.regions.find((r) => r.region === id);
-  const chips = (moves: InstrumentMove[]) => moves.slice(0, 2).map((m) => `${esc(m.label)} ${signed(m.change1d!)}`).join(', ');
-  const sentences: string[] = [];
-  if (c.slot === 'morning') {
-    const us = headlineIndices(region('us'));
-    if (us.length) sentences.push(`Wall Street closed ${direction(us.slice(0, 2))}: ${chips(us)}.`);
-    const mine = c.holdings.map((s) => c.days.get(s)?.change).filter((n): n is number => n !== null && n !== undefined);
-    if (mine.length) {
-      const up = mine.filter((n) => n > 0).length;
-      sentences.push(`Your names: ${up} up, ${mine.length - up} down.`);
-    }
-  } else {
-    const asia = headlineIndices(region('asia'));
-    const trading = Boolean(region('asia')?.trading);
-    if (asia.length) sentences.push(`Asia ${trading ? 'is trading' : 'closed'} ${direction(asia.slice(0, 2))}: ${chips(asia)}.`);
-    const au = headlineIndices(region('australia'))[0];
-    if (au) sentences.push(`Australia: ${esc(au.label)} ${signed(au.change1d!)}${region('australia')?.trading ? ' so far' : ''}.`);
-  }
-  return [`<b>${TITLE[c.slot]}</b> · ${esc(sessionLabel(c.date))}`, sentences.join(' ')].filter(Boolean).join('\n');
-}
-
-/** Why a name or theme stands out today, with where to look. A pointer, never a call. */
-function worthALook(c: Context, tape: ReturnType<typeof breadth>): string {
-  const picks: Array<{ rank: number; symbol: string; line: string }> = [];
-  const add = (rank: number, symbol: string, why: string) => {
-    const key = `look/${c.date}/${symbol}`;
-    if (c.input.previous.has(key)) return;
-    picks.push({ rank, symbol, line: why });
+/** What came in since the last read. `told` is what the other sections of this one already say. */
+function newLines(c: Context, told: Line[]): Line[] {
+  const toldKeys = new Set(told.flatMap((l) => l.keys));
+  const toldNames = new Set(told.flatMap((l) => l.symbol ?? []));
+  const fresh = (at: string | undefined) => !!at && Date.parse(at) > c.since && Date.parse(at) <= c.ms;
+  const yours = new Set([...c.holdings, ...c.watched.map((w) => w.symbol)]);
+  const items: Array<Line & { kind: string; rank: number }> = [];
+  const add = (kind: string, rank: number, html: string, ...keys: string[]) => {
+    if (!keys.some((key) => c.input.previous.has(key) || toldKeys.has(key))) items.push({ kind, rank, html, keys });
   };
-  const yours = new Set(c.holdings);
-  const watchedSet = new Set(c.watched.map((w) => w.symbol));
-  const whose = (symbol: string) => (yours.has(symbol) ? ', yours' : watchedSet.has(symbol) ? ', on your watchlist' : '');
-  const soon = (c.input.earnings ?? []).filter((e) => e.date >= c.date && e.date <= addDays(c.date, 7));
 
-  for (const e of soon) {
-    if (yours.has(e.symbol) || watchedSet.has(e.symbol)) add(90, e.symbol, `${c.ticker(e.symbol)}${whose(e.symbol)}: results ${esc(sessionLabel(e.date))}`);
+  for (const s of c.stories) {
+    if (fresh(s.at)) add('story', 40 + s.rank + (s.symbols.some((symbol) => yours.has(symbol)) ? 20 : 0), s.html, ...s.keys);
+  }
+  for (const r of c.input.ipos ?? []) {
+    if (!r.company_name || !r.ipo_date || r.ipo_date >= c.date || r.ipo_date < addDays(c.date, c.slot === 'morning' ? -7 : 0) || !/priced|recent/i.test(r.status ?? '')) continue;
+    const price = finite(r.offer_price);
+    const name = `${esc(r.company_name.slice(0, 50))}${r.symbol && valid(r.symbol) ? ` (${esc(r.symbol)})` : ''}`;
+    add('listing', 50, `${name} listed on ${esc(sessionLabel(r.ipo_date))}${r.exchange ? `, ${esc(r.exchange.slice(0, 20))}` : ''}${price ? `, at US$${price.toFixed(2)}` : ''}`, `ipo/${r.symbol ?? r.company_name}`);
+  }
+  for (const e of c.input.events ?? []) {
+    const move = finite(e.move_pct);
+    if (move === null || e.kind === 'scheduled' || e.kind === 'drawdown' || !inPast(e.session_date, c.ms, 3 * day) || toldNames.has(e.subject)) continue;
+    // A copy with no recorded time can only be placed by the morning read, which covers a whole day.
+    if (c.slot !== 'morning' && !fresh(e.detected_at)) continue;
+    const size = Math.abs(move);
+    const change = `${e.direction === 'down' ? '-' : '+'}${size.toFixed(1)}% on ${weekday(e.session_date)}`;
+    const run = (e.thread_day ?? 1) >= 2 ? `, ${ordinal(e.thread_day!)} session running` : '';
+    const theme = /^theme:([a-z0-9-]+):([a-z]+)$/.exec(e.subject);
+    const board = WORLD_INSTRUMENTS.find((i) => i.symbol === e.subject);
+    if (theme) {
+      const words = theme[1]!.replace(/-/g, ' ');
+      const where = { us: 'US', europe: 'Europe', asia: 'Asia', australia: 'Australia' }[theme[2]!] ?? theme[2]!;
+      add('move', 45 + size / 2, `${esc(words[0]!.toUpperCase() + words.slice(1))}, ${esc(where)}: ${change}${run}`, `event/${e.id}`);
+    } else if (board?.kind === 'index') {
+      // An index is in the pulse already.
+      continue;
+    } else if (valid(e.subject)) {
+      const why = reason(c, e.subject);
+      if (sent(c, why)) continue;
+      add('move', (why.keys.length ? 48 : 30) + size / 2, `${c.ticker(e.subject, board?.label)} ${change}${run}: ${why.html}`, `event/${e.id}`, ...why.keys);
+    }
+  }
+  for (const r of companyReports(c.input, c.ms)) {
+    if (inPast(r.at, c.ms, 3 * day) && !toldNames.has(r.symbols[0]!) && (c.slot === 'morning' || fresh(r.readAt))) add('filing', 35 + (yours.has(r.symbols[0] ?? '') ? 20 : 0), `${c.ticker(r.symbols[0]!)}: ${r.short}`, r.key);
+  }
+
+  // At most two of a kind before the others have had their turn, and never one story twice.
+  const seen = new Set<string>();
+  const unique = items.sort((a, b) => b.rank - a.rank).filter((item) => !item.keys.some((key) => seen.has(key)) && item.keys.every((key) => seen.add(key)));
+  const count = new Map<string, number>();
+  const turn = unique.map((item) => {
+    const n = (count.get(item.kind) ?? 0) + 1;
+    count.set(item.kind, n);
+    return { item, late: n > 2 };
+  });
+  return [...turn.filter((t) => !t.late), ...turn.filter((t) => t.late)].map(({ item }) => line(`• ${item.html}`, ...item.keys));
+}
+
+/** Company moves with why, the explained ones first. `session` is the day the read is about: a move from another day says so. */
+function capLines(c: Context, moves: CapMove[] | null | undefined): Line[] {
+  const lines = (moves ?? []).flatMap((m) => {
+    if (!valid(m.symbol) || !Number.isFinite(m.changePct) || !inPast(m.session, c.ms, 5 * day)) return [];
+    const key = `cap/${m.symbol}/${m.session}`;
+    const why = m.reason && inPast(m.reason.at, c.ms, day) && !detectInjectionAttempt(m.reason.text) ? m.reason : null;
+    const url = why?.url ? https(why.url) : null;
+    const own = why ? null : reason(c, m.symbol);
+    const told = own ? own.keys : url ? [url.origin + url.pathname + url.search] : [];
+    const text = why ? `${url ? link(url.href, shorten(why.text)) : esc(shorten(why.text))} (${esc(why.source.slice(0, 48))})` : own!.keys.length || m.newsRead !== false ? own!.html : 'news could not be read';
+    const when = c.pulse?.session && m.session !== c.pulse.session ? ` on ${weekday(m.session)}` : '';
+    return c.input.previous.has(key) ? [] : [{ html: `• ${c.ticker(m.symbol, m.name)} ${signed(m.changePct)}${when}: ${text}`, keys: [key, ...told], symbol: m.symbol }];
+  });
+  return [...lines.filter((l) => l.keys.length > 1), ...lines.filter((l) => l.keys.length === 1)];
+}
+
+function smallCapLines(c: Context): Line[] {
+  const rut = c.world?.moves.find((m) => m.symbol === '^RUT');
+  const index = rut && rut.change1d !== null ? [line(`Russell 2000 ${signed(rut.change1d)}${rut.change5d !== null ? `, week ${signed(rut.change5d)}` : ''}`)] : [];
+  return [...index, ...capLines(c, c.input.smallCaps)];
+}
+
+const dollars = (n: number) =>
+  n >= 1e9 ? `US$${(n / 1e9).toFixed(1).replace(/\.0$/, '')}B` : n >= 1e6 ? `US$${Math.round(n / 1e6)}M` : `US$${Math.round(n / 1e3)}K`;
+
+function governmentLines(c: Context): Line[] {
+  return (c.input.govContracts?.items ?? []).flatMap((g) => {
+    const url = https(g.url);
+    if (!url || !Number.isFinite(g.amountUsd) || g.amountUsd <= 0 || g.date > c.date || c.input.previous.has(`gov/${g.id}`)) return [];
+    const who = g.symbol && valid(g.symbol) ? c.ticker(g.symbol, g.recipient) : esc(g.recipient.slice(0, 40));
+    return [line(`• ${link(url.href, dollars(g.amountUsd))} to ${who}, ${esc(g.agency.slice(0, 40))}, ${esc(sessionLabel(g.date))}${g.purpose ? `: ${esc(shorten(g.purpose))}` : ''}`, `gov/${g.id}`)];
+  });
+}
+
+/** The themes by five-session average. Without ranks from a week ago, nothing is called new. */
+function themeLines(c: Context): Line[] {
+  const ranks: ThemeRank[] =
+    c.input.themeRanks ??
+    (c.world?.themes ?? [])
+      .flatMap((t) => (t.avg5d === null ? [] : [{ id: t.id, label: t.label, avg5d: t.avg5d, count: t.count, down5d: t.down5d, rank: 0, rankWeekAgo: null }]))
+      .sort((a, b) => b.avg5d - a.avg5d)
+      .map((t, i) => ({ ...t, rank: i + 1 }));
+  const list = ranks.filter((t) => t.count >= 3 && Number.isFinite(t.avg5d)).sort((a, b) => a.rank - b.rank);
+  // An average pulled up by one name says how many of the others fell.
+  const arrival = (t: ThemeRank) => t.rank <= 5 && t.avg5d > 0 && t.rankWeekAgo !== null && t.rankWeekAgo > 5;
+  const chip = (t: ThemeRank) => {
+    const notes = [arrival(t) ? `was ${ordinal(t.rankWeekAgo!)} a week ago` : '', t.avg5d > 0 && t.down5d > t.count / 2 ? `${t.down5d} of ${t.count} fell` : ''].filter(Boolean);
+    return `${esc(t.label)} ${signed(t.avg5d)}${notes.length ? ` (${notes.join(', ')})` : ''}`;
+  };
+  const up = list.filter((t) => t.avg5d > 0).slice(0, 3);
+  const down = list.filter((t) => t.avg5d < 0).at(-1);
+  const arrived = list.filter((t) => arrival(t) && !up.includes(t));
+  return [
+    ...(up.length ? [line(`Up most over five sessions: ${up.map(chip).join(', ')}`)] : []),
+    ...(arrived.length ? [line(`Also new in the top five: ${arrived.map(chip).join(', ')}`)] : []),
+    ...(down ? [line(`Down most: ${chip(down)}`)] : []),
+  ];
+}
+
+function yourLines(c: Context): Line[] {
+  const items: Array<{ rank: number; symbol: string; line: Line }> = [];
+  const soon = new Map((c.input.earnings ?? []).filter((e) => e.date >= c.date && e.date <= addDays(c.date, 7)).map((e) => [e.symbol, e.date]));
+  const mine = [...c.holdings, ...c.watched.map((w) => w.symbol).filter((s) => !c.holdings.includes(s))];
+  for (const symbol of mine) {
+    const due = soon.get(symbol);
+    if (due) items.push({ rank: 90, symbol, line: line(`• ${c.ticker(symbol)} reports ${due === c.date ? 'today' : `on ${esc(sessionLabel(due))}`}`) });
+    const change = c.days.get(symbol)?.change ?? c.world?.moves.find((m) => m.symbol === symbol)?.change1d ?? null;
+    if (change !== null && Math.abs(change) >= 3) {
+      const why = reason(c, symbol);
+      items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`• ${c.ticker(symbol)} ${signed(change)}: ${why.html}`, ...why.keys), symbol } });
+    }
   }
   for (const w of c.watched) {
     const close = c.days.get(w.symbol)?.close ?? null;
     if (w.level === null || close === null || w.level <= 0) continue;
     const gap = 100 * (close / w.level - 1);
-    if (Math.abs(gap) <= 5) add(85, w.symbol, `${c.ticker(w.symbol)}: ${Math.abs(gap).toFixed(1)}% ${gap >= 0 ? 'above' : 'below'} the level you set, US$${w.level.toFixed(2)}`);
+    if (Math.abs(gap) <= 5) items.push({ rank: 80, symbol: w.symbol, line: line(`• ${c.ticker(w.symbol)} is ${Math.abs(gap).toFixed(1)}% ${gap >= 0 ? 'above' : 'below'} your level of US$${w.level.toFixed(2)}`) });
   }
-  if (c.slot === 'morning') {
-    for (const symbol of c.holdings) {
-      const change = c.days.get(symbol)?.change;
-      if (change !== null && change !== undefined && Math.abs(change) >= 3) {
-        add(80 + Math.abs(change), symbol, `${c.ticker(symbol)}, yours: ${signed(change)} in the ${esc(sessionLabel(c.session))} session`);
-      }
-    }
-    for (const d of c.days.values()) {
-      if (d.status === 'strong_setup' && d.priorStatus && d.priorStatus !== 'strong_setup') {
-        add(70 + (d.score ?? 0) / 10, d.symbol, [`${c.ticker(d.symbol)}${whose(d.symbol)}: a new strong setup${d.score !== null ? `, score ${Math.round(d.score)}` : ''}.`, 'A beaten-down name starting to turn.'].join(' '));
-      }
-    }
-  }
-  if (c.slot !== 'evening') {
-    for (const d of c.days.values()) {
-      if (isSetup(d.status) && d.low !== null && d.low >= 0 && d.low <= 3 && (d.volume ?? 0) >= 2) {
-        add(60 + (d.volume ?? 0), d.symbol, `${c.ticker(d.symbol)}${whose(d.symbol)}: ${d.low.toFixed(1)}% above its 60-bar low, volume ${d.volume!.toFixed(1)}× its average`);
-      }
-    }
-  }
-  if (c.slot === 'evening' && c.world) {
-    const local = c.world.moves.filter((m) => m.kind === 'stock' && (m.region === 'asia' || m.region === 'australia') && m.change1d !== null && Math.abs(m.change1d) >= 5);
-    for (const m of local.sort((a, b) => Math.abs(b.change1d!) - Math.abs(a.change1d!)).slice(0, 2)) {
-      add(55 + Math.abs(m.change1d!), m.symbol, `${esc(m.label)} (${esc(m.market)}): ${signed(m.change1d!)} on the day, the biggest move on Lyra's board in ${m.region === 'asia' ? 'Asia' : 'Australia'}`);
-    }
-  }
-  const split = tape.find((t) => t.split && !c.input.previous.has(t.key));
-  if (split) add(50, `theme/${split.id}`, `${link(`${c.app}/themes`, split.name)}: averaged ${signed(split.avg)} over five sessions, yet most of its names went the other way`);
-
-  const seen = new Set<string>();
-  const chosen = picks
-    .sort((a, b) => b.rank - a.rank)
-    .filter((p) => !seen.has(p.symbol) && Boolean(seen.add(p.symbol)))
-    .slice(0, 3);
-  if (!chosen.length) return '';
-  c.keys.push(...chosen.map((p) => `look/${c.date}/${p.symbol}`));
-  return [`🔍 <b>Worth a look</b>`, ...chosen.map((p) => `• ${p.line}`), `<i>Why each stands out today: a pointer, not a call.</i>`].join('\n');
+  const moved = c.holdings.flatMap((s) => c.days.get(s)?.change ?? []);
+  const up = moved.filter((n) => n > 0).length;
+  const down = moved.filter((n) => n < 0).length;
+  const summary = moved.length ? [line(`${up} up and ${down} down${c.session ? ` on ${weekday(c.session)}` : ''}`)] : [];
+  return [...summary, ...items.sort((a, b) => b.rank - a.rank).map((i) => i.line)];
 }
 
-function themesHtml(c: Context, tape: ReturnType<typeof breadth>): string {
-  const list = (c.world?.themes ?? [])
-    .filter((t) => t.avg5d !== null && t.count >= 3)
-    .sort((a, b) => Math.abs(b.avg5d!) - Math.abs(a.avg5d!))
-    .slice(0, 6);
-  if (!list.length) return '';
-  const chips = list.map((t) => `${esc(t.label)} ${signed(t.avg5d!)} (${t.down5d} of ${t.count} down)`);
-  const lines = [`🧩 <b>Themes over five sessions</b>`, chips.slice(0, 3).join(' · ')];
-  if (chips.length > 3) lines.push(chips.slice(3).join(' · '));
-  const masked = tape.find((t) => t.split && !c.input.previous.has(t.key));
-  if (masked) {
-    c.keys.push(masked.key);
-    lines.push(masked.line);
-  }
-  lines.push(link(`${c.app}/themes`, 'Explore themes'));
-  return lines.join('\n');
-}
-
-function regionsHtml(c: Context, id: WorldRegion): string {
-  const region = c.world?.regions.find((r) => r.region === id);
-  if (!region || !region.moves.length) return '';
-  // In Sydney's day Wall Street is shut: its close was in the morning read, so only futures are new.
-  if (c.slot !== 'morning' && id === 'us') {
-    const futures = region.moves.filter((m) => m.kind === 'future');
-    const open = usOpen(c.ms);
-    return futures.length ? `${regionHtml({ ...region, moves: futures })}${open ? `\nWall Street opens at ${open} Sydney.` : ''}` : '';
-  }
-  const html = regionHtml(region);
-  if (c.slot === 'evening' && id === 'australia') {
-    const pair = australianPair(c.input, c.ms, c.app);
-    if (pair) {
-      c.keys.push(pair.key);
-      return `${html}\n${pair.line}`;
-    }
-  }
-  return html;
-}
-
-/** The next 9:30am New York opening after `ms`, on Sydney's clock: "1:30am". Null across a weekend. */
+/** The next 9:30am New York opening within 16 hours of `ms`, on Sydney's clock: "1:30am". Null when it is shut. */
 export function usOpen(ms: number): string | null {
   for (const ahead of [0, 1]) {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/New_York',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      weekday: 'short',
-      timeZoneName: 'shortOffset',
-    }).formatToParts(ms + ahead * day);
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', timeZoneName: 'shortOffset' }).formatToParts(ms + ahead * day);
     const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
     const offset = /GMT([+-]\d+)/.exec(get('timeZoneName'));
-    if (!offset || ['Sat', 'Sun'].includes(get('weekday'))) continue;
+    if (!offset || !isTradingDayOn(`${get('year')}-${get('month')}-${get('day')}`, 'US')) continue;
     const at = Date.UTC(Number(get('year')), Number(get('month')) - 1, Number(get('day')), 9, 30) - Number(offset[1]) * hour;
-    if (at <= ms) continue;
+    if (at <= ms || at > ms + 16 * hour) continue;
     return new Date(at).toLocaleTimeString('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
   }
   return null;
 }
 
-function moversHtml(c: Context): string {
-  const lines: string[] = [];
-  if (c.slot === 'morning') {
-    const moved = [...c.days.values()].filter((d): d is NameDay & { change: number } => d.change !== null);
-    if (moved.length >= 5) {
-      const sorted = [...moved].sort((a, b) => a.change - b.change);
-      const median = sorted[Math.floor(sorted.length / 2)]!.change;
-      const up = moved.filter((d) => d.change > 0).length;
-      const chip = (d: NameDay & { change: number }) => `${link(`${c.app}/tickers/${d.symbol}`, d.symbol)} ${signed(d.change)}`;
-      lines.push(`📊 <b>Lyra's ${moved.length} names</b> - ${esc(sessionLabel(c.session))} session`);
-      lines.push(`${up} up · ${moved.length - up} down · median ${signed(median)}`);
-      lines.push(`🚀 Biggest rises: ${sorted.slice(-3).reverse().filter((d) => d.change > 0).map(chip).join(' · ') || 'none'}`);
-      lines.push(`🔻 Biggest falls: ${sorted.slice(0, 3).filter((d) => d.change < 0).map(chip).join(' · ') || 'none'}`);
-    }
-  }
-  const regions: WorldRegion[] = c.slot === 'morning' ? ['us', 'europe'] : ['asia', 'australia'];
-  const board = (c.world?.moves ?? [])
-    .filter((m) => m.kind === 'stock' && regions.includes(m.region) && m.change1d !== null && !c.days.has(m.symbol))
-    .sort((a, b) => Math.abs(b.change1d!) - Math.abs(a.change1d!))
-    .slice(0, 4);
-  if (board.length) {
-    if (!lines.length) lines.push(`🚀 <b>Biggest movers</b>`);
-    lines.push(`🌐 World board: ${board.map((m) => `${esc(m.label)} ${signed(m.change1d!)}`).join(' · ')}`);
-  }
-  return lines.join('\n');
-}
-
-function smallCapsHtml(c: Context): string {
-  const rut = boardMove(c.world, '^RUT');
-  const spx = boardMove(c.world, '^GSPC');
-  if (!rut || rut.change20d === null || !spx || spx.change20d === null) return '';
-  const gap = rut.change20d - spx.change20d;
+function tonightLines(c: Context): Line[] {
+  const next = addDays(c.date, 1);
+  const open = usOpen(c.ms);
+  const futures = (c.world?.moves ?? []).filter((m) => m.kind === 'future' && m.change1d !== null && m.session >= c.date);
+  const weekend = [0, 6].includes(new Date(`${c.date}T12:00:00Z`).getUTCDay());
+  const wall = open
+    ? `Wall Street opens at ${open}${futures.length ? `: ${futures.map((m) => `${esc(m.label)} ${signed(m.change1d!)}`).join(', ')}` : ''}`
+    : weekend ? '' : 'Wall Street is shut tonight';
+  const mine = new Set([...c.holdings, ...c.watched.map((w) => w.symbol)]);
+  const reports = [...new Set((c.input.earnings ?? []).filter((e) => mine.has(e.symbol) && e.date === c.date).map((e) => e.symbol))];
+  const events = (c.input.calendar ?? []).filter((e) => e.importance === 'high' && e.title && (e.event_date.slice(0, 10) === c.date || e.event_date.slice(0, 10) === next));
+  const releases = [
+    nextRbaDecision(next) === next ? 'RBA cash rate decision, 2:30pm tomorrow' : '',
+    nextAbsRelease('cpi', next) === next ? 'Australian inflation, 11:30am tomorrow' : '',
+    nextAbsRelease('labourForce', next) === next ? 'Australian jobs, 11:30am tomorrow' : '',
+  ].filter(Boolean);
   return [
-    `🔬 <b>Small caps</b>`,
-    `Russell 2000 ${rut.change1d !== null ? signed(rut.change1d) : 'n/a'} · 5 sessions ${rut.change5d !== null ? signed(rut.change5d) : 'n/a'} · 20 sessions ${signed(rut.change20d)}`,
-    `Against the S&P 500 over 20 sessions (${signed(spx.change20d)}): small caps ${Math.abs(gap) < 0.5 ? 'level with' : gap > 0 ? `ahead by ${gap.toFixed(1)} points` : `behind by ${Math.abs(gap).toFixed(1)} points`}`,
-    link(`${c.app}/small-caps`, 'Small companies Lyra follows'),
-  ].join('\n');
+    ...(wall ? [line(`• ${wall}`)] : []),
+    ...(reports.length ? [line(`• Results from ${reports.slice(0, 3).map((s) => c.ticker(s)).join(', ')}`)] : []),
+    ...releases.map((words) => line(`• ${words}`)),
+    ...events.map((e) => line(`• ${esc(shorten(e.title))}${e.event_date.slice(0, 10) === next ? ', tomorrow' : ''}`)),
+  ];
 }
 
-function pennyHtml(c: Context): string {
-  const cheap = [...c.days.values()].filter((d) => d.close !== null && d.close > 0 && d.close < 5).sort((a, b) => a.close! - b.close!);
-  if (!cheap.length) return '';
-  const lines = cheap.slice(0, 6).map((d) => `${link(`${c.app}/tickers/${d.symbol}`, d.symbol)} US$${d.close!.toFixed(2)}${d.change !== null ? ` (${signed(d.change)})` : ''}`);
-  const more = cheap.length - lines.length;
-  return [`🪙 <b>Under US$5</b> - names Lyra scans, ${esc(sessionLabel(c.session))} close`, lines.join(' · '), more > 0 ? `<i>and ${more} more.</i>` : ''].filter(Boolean).join('\n');
-}
+const render = (section: Section, count: number) => [`<b>${section.head}</b>`, ...section.lines.slice(0, count).map((l) => l.html), ...(section.note ? [`<i>${esc(section.note)}</i>`] : [])].join('\n');
 
-function australiaComparedHtml(c: Context): string {
-  const markets = MARKETS.map((symbol) => boardMove(c.world, symbol)).filter((m): m is InstrumentMove & { change20d: number } => m !== null && m.change20d !== null);
-  const asx = markets.find((m) => m.symbol === '^AXJO');
-  if (!asx || markets.length < 5) return '';
-  const ranked = [...markets].sort((a, b) => b.change20d - a.change20d);
-  const place = ranked.indexOf(asx) + 1;
-  const chip = (m: InstrumentMove & { change20d: number }) => `${esc(m.label)} ${signed(m.change20d)}`;
-  const others = ranked.filter((m) => m !== asx);
-  const aud = boardMove(c.world, 'AUDUSD=X');
-  return [
-    `🏁 <b>How Australia compares</b> - 20 sessions`,
-    `ASX 200 ${signed(asx.change20d)}: ${ordinal(place)} of ${ranked.length} markets`,
-    `Leading: ${others.slice(0, 3).map(chip).join(' · ')}`,
-    `Lagging: ${others.slice(-2).map(chip).join(' · ')}`,
-    aud && aud.change20d !== null ? `AUD/USD over 20 sessions: ${signed(aud.change20d)}` : '',
-    link(`${c.app}/economy`, 'Australian economy'),
-  ]
-    .filter(Boolean)
-    .join('\n');
-}
-
-function macroHtml(c: Context): string {
-  const region = c.world?.regions.find((r) => r.region === 'macro');
-  const html = region && region.moves.length ? regionHtml(region) : '';
-  const mood = c.input.mood;
-  const fear = finite(mood?.fear_greed);
-  const line = c.slot === 'morning' && fear !== null ? `Mood: fear and greed ${Math.round(fear)}${mood?.label ? `, ${esc(mood.label)}` : ''}` : '';
-  return [html, html ? line : ''].filter(Boolean).join('\n');
-}
-
-const SUBJECT_REGION: Record<string, string> = { us: 'US', europe: 'Europe', asia: 'Asia', australia: 'Australia' };
-
-function eventSubject(c: Context, subject: string): string {
-  const theme = /^theme:([a-z0-9-]+):([a-z]+)$/.exec(subject);
-  if (theme) {
-    const words = theme[1]!.replace(/-/g, ' ');
-    return `${esc(words[0]!.toUpperCase() + words.slice(1))}, ${esc(SUBJECT_REGION[theme[2]!] ?? theme[2]!)}`;
-  }
-  const board = WORLD_INSTRUMENTS.find((i) => i.symbol === subject);
-  if (board) return esc(board.label);
-  return valid(subject) ? c.ticker(subject) : esc(subject);
-}
-
-function worthKnowingHtml(c: Context): string {
-  const since = c.ms - 36 * hour;
-  const events = (c.input.events ?? [])
-    .filter((e) => e.kind !== 'scheduled' && finite(e.move_pct) !== null && !c.input.previous.has(`event/${e.id}`))
-    .filter((e) => Date.parse(`${e.session_date}T23:59:00Z`) >= since - day)
-    .sort((a, b) => Math.abs(finite(b.move_pct)!) - Math.abs(finite(a.move_pct)!))
-    .slice(0, 4);
-  if (!events.length) return '';
-  c.keys.push(...events.map((e) => `event/${e.id}`));
-  const lines = events.map((e) => {
-    const move = Math.abs(finite(e.move_pct)!);
-    const run = (e.thread_day ?? 1) >= 2 ? `, ${ordinal(e.thread_day!)} session running` : '';
-    const when = esc(sessionLabel(e.session_date));
-    if (e.kind === 'drawdown') return `• ${eventSubject(c, e.subject)}: ${move.toFixed(1)}% below its high (${when})`;
-    return `• ${eventSubject(c, e.subject)}: ${e.direction === 'down' ? 'down' : 'up'} ${move.toFixed(1)}% (${when}${run})`;
-  });
-  return [`💡 <b>Worth knowing</b>`, ...lines].join('\n');
-}
-
-const statusWords = (d: NameDay | undefined) => (d ? (STATUS[d.status] ?? 'no setup') : '');
-const scoreWords = (d: NameDay | undefined) =>
-  d && d.score !== null ? (d.priorScore !== null && Math.round(d.priorScore) !== Math.round(d.score) ? `score ${Math.round(d.priorScore)} to ${Math.round(d.score)}` : `score ${Math.round(d.score)}`) : '';
-
-function yourNamesHtml(c: Context): string {
-  if (!c.holdings.length || c.slot === 'noon') return '';
-  const earning = new Map((c.input.earnings ?? []).filter((e) => e.date >= c.date && e.date <= addDays(c.date, 14)).map((e) => [e.symbol, e.date]));
-  const shown = c.holdings.slice(0, 10);
-  const lines = shown.map((symbol) => {
-    const d = c.days.get(symbol);
-    const move = d?.change ?? boardMove(c.world, symbol)?.change1d ?? null;
-    const results = earning.get(symbol);
-    const facts = [
-      move !== null ? signed(move) : 'not priced this time',
-      scoreWords(d),
-      d ? statusWords(d) : 'not in the scan',
-      results ? `results ${esc(sessionLabel(results))}` : '',
-    ].filter(Boolean);
-    if (c.slot === 'evening') return `• ${c.name(symbol)}: last close ${facts.join(', ')}`;
-    return `${arrow(move)} ${c.name(symbol)}\n${facts.join(' · ')}`;
-  });
-  const more = c.holdings.length - shown.length;
-  return [c.slot === 'evening' ? `💼 <b>Your names before tonight</b>` : `💼 <b>Your names</b>`, ...lines, more > 0 ? `<i>and ${more} more in the app.</i>` : ''].filter(Boolean).join('\n');
-}
-
-function watchedHtml(c: Context): string {
-  const yours = new Set(c.holdings);
-  const list = c.watched.filter((w) => !yours.has(w.symbol)).slice(0, 8);
-  if (!list.length) return '';
-  const lines = list.map((w) => {
-    const d = c.days.get(w.symbol);
-    const close = d?.close ?? null;
-    const level = w.level !== null && close !== null && w.level > 0 ? 100 * (close / w.level - 1) : null;
-    const facts = [
-      d?.change !== null && d?.change !== undefined ? signed(d.change) : '',
-      level !== null ? `${Math.abs(level).toFixed(1)}% ${level >= 0 ? 'above' : 'below'} your level of US$${w.level!.toFixed(2)}` : scoreWords(d),
-    ].filter(Boolean);
-    return `${arrow(d?.change ?? null)} ${c.name(w.symbol)}${facts.length ? ` · ${facts.join(' · ')}` : ''}`;
-  });
-  return [`👀 <b>Names you watch</b>`, ...lines].join('\n');
-}
-
-function setupsHtml(c: Context): string {
-  if (c.slot === 'noon') {
-    const picks = watch(c.input, c.ms, c.app, new Set([...c.holdings, ...c.watched.map((w) => w.symbol)]));
-    if (!picks.names.length) return '';
-    return [`🎯 <b>Setups near their lows</b>`, picks.context, ...picks.names.map((n) => `• ${n.line}`), `<i>${[`${picks.note}.`, 'Near a low is where Lyra looks, not a call to act.'].join(' ')}</i>`].filter(Boolean).join('\n');
-  }
-  if (c.slot !== 'morning') return '';
-  const all = [...c.days.values()];
-  const fresh = all.filter((d) => d.status === 'strong_setup' && d.priorStatus !== undefined && d.priorStatus !== 'strong_setup').sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-  const delta = (d: NameDay) => (d.score !== null && d.priorScore !== null ? d.score - d.priorScore : 0);
-  const firming = all.filter((d) => isSetup(d.status) && delta(d) >= 5 && !fresh.includes(d)).sort((a, b) => delta(b) - delta(a));
-  const fading = all.filter((d) => isSetup(d.priorStatus) && delta(d) <= -5).sort((a, b) => delta(a) - delta(b));
-  const gone = all.filter((d) => isSetup(d.priorStatus) && !isSetup(d.status)).length;
-  if (!fresh.length && !firming.length && !fading.length && !gone) return '';
-  const short = (d: NameDay) => `${link(`${c.app}/tickers/${d.symbol}`, d.symbol)} ${Math.round(d.priorScore!)} to ${Math.round(d.score!)}`;
-  return [
-    `🎯 <b>Setups at the close</b> - ${all.length} names scanned`,
-    ...fresh.slice(0, 3).map((d) => `⬆️ New strong: ${c.name(d.symbol)}${d.score !== null ? ` · score ${Math.round(d.score)}` : ''}`),
-    firming.length ? `📈 Firming: ${firming.slice(0, 3).map(short).join(' · ')}` : '',
-    fading.length ? `📉 Fading: ${fading.slice(0, 3).map(short).join(' · ')}` : '',
-    gone ? `❌ No longer a setup: ${gone} name${gone === 1 ? '' : 's'}` : '',
-    `<i>A strong setup is a beaten-down name starting to turn, not a forecast.</i>`,
-  ]
-    .filter(Boolean)
-    .join('\n');
-}
-
-function dealsHtml(c: Context, record: ReturnType<typeof records>): { deals: string; awards: string } {
-  const yours = new Set([...c.holdings, ...c.watched.map((w) => w.symbol)]);
-  const rank = (r: (typeof record)[number]) => (r.symbols.some((s) => yours.has(s)) ? 10 : 0) + (r.kind === 'deal' ? 5 : 0) + (r.kind === 'results' ? 3 : 0);
-  const take = c.slot === 'noon' ? 2 : 3;
-  const deals = record.filter((r) => r.kind !== 'award').sort((a, b) => rank(b) - rank(a)).slice(0, take);
-  const awards = record.filter((r) => r.kind === 'award').slice(0, c.slot === 'noon' ? 1 : 2);
-  c.keys.push(...deals.map((r) => r.key), ...awards.map((r) => r.key));
-  return {
-    deals: deals.length ? [`💰 <b>Deals and investments</b>`, ...deals.map((r) => `• ${r.line}`)].join('\n') : '',
-    awards: awards.length ? [`🏛️ <b>Government spending</b>`, ...awards.map((r) => `• ${r.line}`), link(`${c.app}/awards`, 'All recent awards')].join('\n') : '',
-  };
-}
-
-function iposHtml(c: Context): string {
-  const rows = (c.input.ipos ?? []).filter((r) => r.company_name && r.ipo_date && /^\d{4}-\d{2}-\d{2}$/.test(r.ipo_date));
-  const ahead = rows.filter((r) => r.ipo_date! >= c.date && r.ipo_date! <= addDays(c.date, 14)).sort((a, b) => a.ipo_date!.localeCompare(b.ipo_date!));
-  const listed = rows.filter((r) => r.ipo_date! < c.date && r.ipo_date! >= addDays(c.date, -7) && /priced|recent/i.test(r.status ?? ''));
-  if (!ahead.length && !listed.length) return '';
-  const line = (r: (typeof rows)[number]) => {
-    const price = finite(r.offer_price);
-    return `${esc(sessionLabel(r.ipo_date))}: ${esc(r.company_name.slice(0, 50))}${r.symbol && valid(r.symbol) ? ` (${esc(r.symbol)})` : ''}${r.exchange ? ` · ${esc(r.exchange.slice(0, 20))}` : ''}${price ? ` · US$${price.toFixed(2)}` : ''}`;
-  };
-  return [
-    `🆕 <b>IPOs</b>`,
-    ...ahead.slice(0, 4).map((r) => `• ${line(r)}${/unconfirmed|expected|filed/i.test(`${r.status}`) ? ', date not yet confirmed' : ''}`),
-    ...(ahead.length ? [] : ['No listing dated in the next 14 days.']),
-    ...listed.slice(0, 2).map((r) => `• Listed ${line(r)}`),
-    link(`${c.app}/ipos`, 'IPO calendar'),
-  ].join('\n');
-}
-
-function comingUpHtml(c: Context): string {
-  const span = c.slot === 'morning' ? 14 : 7;
-  const until = addDays(c.date, span);
-  const yours = new Set(c.holdings);
-  const watched = new Set(c.watched.map((w) => w.symbol));
-  const followed = new Set((c.input.companies ?? []).map((r) => r.symbol));
-  const items: Array<{ date: string; line: string; rank: number }> = [];
-  const earnings = (c.input.earnings ?? []).filter((e) => e.date >= c.date && e.date <= until);
-  for (const e of earnings) {
-    if (yours.has(e.symbol) || watched.has(e.symbol)) {
-      items.push({ date: e.date, rank: 3, line: `${c.ticker(e.symbol)} results, ${yours.has(e.symbol) ? 'yours' : 'on your watchlist'}${e.source ? ` · ${esc(e.source.split(' ')[0]!)} calendar` : ''}` });
-    }
-  }
-  const others = new Map<string, number>();
-  for (const e of earnings) if (followed.has(e.symbol) && !yours.has(e.symbol) && !watched.has(e.symbol)) others.set(e.date, (others.get(e.date) ?? 0) + 1);
-  for (const [date, count] of [...others.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2)) {
-    items.push({ date, rank: 1, line: `${count} compan${count === 1 ? 'y' : 'ies'} Lyra follows report` });
-  }
-  for (const e of c.input.calendar ?? []) {
-    if (e.importance === 'high' && e.event_date >= c.date && e.event_date <= until && e.title) {
-      items.push({ date: e.event_date.slice(0, 10), rank: 2, line: `${esc(e.title.slice(0, 70))}${e.source_name ? ` · ${esc(e.source_name.slice(0, 30))}` : ''}` });
-    }
-  }
-  const rba = nextRbaDecision(c.date);
-  if (rba && (c.slot === 'morning' || rba <= until)) items.push({ date: rba, rank: 2, line: 'RBA cash rate decision, 2:30pm · RBA' });
-  for (const [release, words] of [['cpi', 'Australian inflation (CPI)'], ['labourForce', 'Australian jobs (Labour Force)']] as const) {
-    const next = nextAbsRelease(release, c.date);
-    if (next && next <= addDays(c.date, 30)) items.push({ date: next, rank: 2, line: `${words}, 11:30am · ABS` });
-  }
-  if (!items.length) return '';
-  const max = c.slot === 'morning' ? 7 : 4;
-  const chosen = items.sort((a, b) => a.date.localeCompare(b.date) || b.rank - a.rank).slice(0, max);
-  const title = c.slot === 'morning' ? 'Coming up' : c.slot === 'noon' ? 'Tonight and next week' : 'Next few days';
-  return [`🗓️ <b>${title}</b> (Sydney times)`, ...chosen.map((i) => `• ${esc(i.date > addDays(c.date, 60) ? dateWords(i.date) : sessionLabel(i.date))}: ${i.line}`), link(`${c.app}/calendar`, 'Full calendar')].join('\n');
-}
-
-function newsHtml(c: Context, news: ReturnType<typeof articles>): string {
-  const mine = [...c.holdings, ...c.watched.map((w) => w.symbol)];
-  const words = mine.flatMap((s) => [s, (c.input.companies ?? []).find((r) => r.symbol === s)?.company_name?.split(' ')[0] ?? '']).filter((w) => w.length >= 3);
-  const about = (title: string) => words.some((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(title));
-  const ranked = [...news].sort((a, b) => Number(about(b.title)) - Number(about(a.title)) || b.rank - a.rank);
-  const picked: typeof news = [];
-  for (const item of ranked) {
-    if (picked.length >= (c.slot === 'noon' ? 2 : 3)) break;
-    if (picked.some((p) => p.source === item.source && p.theme?.id === item.theme?.id && item.theme)) continue;
-    picked.push(item);
-  }
-  if (!picked.length) return '';
-  for (const item of picked) c.keys.push(item.title, item.key);
-  return [c.slot === 'noon' ? `📰 <b>Since this morning</b>` : `📰 <b>In the news</b>`, ...picked.map((n) => `• ${n.line}`)].join('\n');
-}
-
-function footer(c: Context): string {
-  const where = c.slot === 'noon' ? link(`${c.app}/radar`, 'Open Radar') : link(`${c.app}/today`, 'Open Lyra');
-  return `🔗 ${where}\n<i>Times in Sydney · Research, not financial advice.</i>`;
-}
-
-/** Messages of at most MESSAGE_CHARS, split at the read's break and then between sections. */
-function pack(sections: string[], continuation: (n: number, of: number) => string): string[] {
-  const body = sections.filter((s) => s && s !== BREAK);
-  if (visibleLength(body.join('\n\n')) <= MESSAGE_CHARS) return [body.join('\n\n')];
-  const groups: string[][] = [[]];
-  for (const s of sections) {
-    if (s === BREAK) groups.push([]);
-    else if (s) groups.at(-1)!.push(s);
-  }
-  const room = MESSAGE_CHARS - 60;
-  const messages: string[][] = [];
-  for (const group of groups.filter((g) => g.length)) {
-    let current: string[] = [];
-    for (const section of group) {
-      if (visibleLength(section) > room) continue;
-      if (current.length && visibleLength([...current, section].join('\n\n')) > room) {
-        messages.push(current);
-        current = [];
+/**
+ * The sections cut to fit: one line each in reading order, two for what is new and for the reader's own
+ * names, then another round while there is room. A section whose first line does not fit is left out whole.
+ */
+function fit(top: string[], sections: Section[], limit: number): { html: string; keys: string[] } {
+  const lines = sections.map((s) => ({ ...s, lines: [...s.lines] }));
+  const taken = lines.map(() => 0);
+  const compose = (counts: number[]) => [...top, ...lines.flatMap((s, i) => (counts[i] ? [render(s, counts[i]!)] : [])), FOOTER].filter(Boolean).join('\n\n');
+  const rounds = Math.max(0, ...lines.map((s) => s.lines.length));
+  for (let round = 0; round < rounds + 1; round += 1) {
+    lines.forEach((section, i) => {
+      const upTo = round + (i === 0 || section.head === OWN ? 2 : 1);
+      while (taken[i]! < upTo && taken[i]! < section.lines.length) {
+        const next = taken.map((n, at) => (at === i ? n + 1 : n));
+        if (visibleLength(compose(next)) <= limit) taken[i] = next[i]!;
+        // Too long for the room left: the next line of the section may be shorter.
+        else section.lines.splice(taken[i]!, 1);
       }
-      current.push(section);
-    }
-    if (current.length) messages.push(current);
+    });
   }
-  return messages.map((m, i) => (i === 0 ? m : [continuation(i + 1, messages.length), ...m]).join('\n\n'));
+  return { html: compose(taken), keys: lines.flatMap((s, i) => s.lines.slice(0, taken[i]).flatMap((l) => l.keys)) };
 }
 
 export interface ComposedRead {
   label: string;
-  /** Each a Telegram message, in order. */
-  parts: string[];
+  /** One Telegram message. */
+  html: string;
   /** What was shown, so a later read does not repeat it. */
   keys: string[];
 }
@@ -576,97 +336,68 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
   const muted = new Set(raw.mutedSymbols ?? []);
   const topics = new Set((raw.mutedThemes ?? []).map((t) => t.toLowerCase()));
   const allowed = (symbol: string) => !muted.has(symbol) && !themeOf(symbol).some((id) => topics.has(id));
-  const world = raw.world ? { ...raw.world, moves: raw.world.moves.filter((m) => allowed(m.symbol)), regions: raw.world.regions.map((r) => ({ ...r, moves: r.moves.filter((m) => allowed(m.symbol)) })) } : null;
+  const world = raw.world ? { ...raw.world, moves: raw.world.moves.filter((m) => allowed(m.symbol)) } : null;
   const input: Inputs = {
     ...raw,
     world,
-    asx: raw.asx.filter((q) => allowed(q.symbol)),
     scans: raw.scans.filter((s) => allowed(s.symbol)),
     events: (raw.events ?? []).filter((e) => !valid(e.subject) || allowed(e.subject)),
+    reports: raw.reports.filter((r) => allowed(r.symbol)),
+    smallCaps: raw.smallCaps?.filter((m) => allowed(m.symbol)),
+    largeCaps: raw.largeCaps?.filter((m) => allowed(m.symbol)),
+    themeRanks: raw.themeRanks?.filter((t) => !topics.has(t.id)),
   };
   const { slot, date } = window;
   const { days, session } = nameDays(input.scans, input.prior ?? []);
   const companies = new Map((input.companies ?? []).map((r) => [r.symbol, r]));
   const holdings = [...new Set((input.holdings ?? []).filter((s) => valid(s) && allowed(s)))];
   const watched = (input.watched ?? []).filter((w) => valid(w.symbol) && allowed(w.symbol)).map((w) => ({ symbol: w.symbol, level: finite(w.target_price) }));
+  const board = pulse(world?.moves ?? [], slot, date, ms);
+  // The midday read runs on weekdays only, so a weekend evening follows the morning.
+  const since = slot === 'evening' && ![0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay()) ? 'midday' : 'morning';
   const c: Context = {
     slot,
     date,
     ms,
+    since: ms - (slot === 'morning' ? 30 : slot === 'noon' ? 4 : since === 'midday' ? 6 : 10) * hour,
     app,
     input,
     world,
+    pulse: board,
     days,
     session,
     holdings,
     watched,
-    keys: [],
-    ticker: (symbol) => link(`${app}/tickers/${symbol}`, companies.get(symbol)?.company_name?.slice(0, 40) || symbol) + (companies.get(symbol)?.company_name ? ` (${esc(symbol)})` : ''),
-    name: (symbol) => {
-      const row = companies.get(symbol);
-      const industry = row?.industry ? ` · ${esc(row.industry.toLowerCase().slice(0, 30))}` : '';
-      return `${link(`${app}/tickers/${symbol}`, row?.company_name?.slice(0, 40) || symbol)}${row?.company_name ? ` (${esc(symbol)})` : ''}${industry}`;
-    },
+    stories: articles({ ...input, previous: new Set() }, ms)
+      .filter((a) => a.symbols.every(allowed))
+      .map((a) => ({ html: `${link(a.url, shorten(a.text))} (${esc(a.source)})`, symbols: a.symbols, at: a.at, rank: a.rank, source: a.source, keys: [a.title, a.key] })),
+    ticker: (symbol, name) => link(`${app}/tickers/${symbol}`, (companies.get(symbol)?.company_name ?? name ?? symbol).slice(0, 40)),
   };
-  const tape = breadth(world?.moves ?? [], ms, slot).sort((a, b) => b.rank - a.rank);
-  const news = articles(input, ms);
-  const record = records(input, ms, date).filter((r) => r.symbols.every(allowed));
-  const { deals, awards } = dealsHtml(c, record);
 
-  const markets = REGIONS[slot].map((id) => regionsHtml(c, id));
-  const sections =
+  const after = since === 'midday' ? 'midday' : 'this morning';
+  // The first lines of the sections under it: "New today" does not say the same thing twice.
+  const small = smallCapLines(c);
+  const large = capLines(c, input.largeCaps);
+  const yours = yourLines(c);
+  const fresh = newLines(c, slot === 'morning' ? [small, large, yours].flatMap((lines) => lines.slice(0, 3)) : []).slice(0, slot === 'morning' ? 4 : 3);
+  const sections: Section[] =
     slot === 'morning'
       ? [
-          lead(c),
-          worthALook(c, tape),
-          world ? techPulseHtml(world.techPulse) : '',
-          themesHtml(c, tape),
-          markets[0]!,
-          moversHtml(c),
-          smallCapsHtml(c),
-          ...markets.slice(1),
-          australiaComparedHtml(c),
-          macroHtml(c),
-          worthKnowingHtml(c),
-          BREAK,
-          yourNamesHtml(c),
-          watchedHtml(c),
-          setupsHtml(c),
-          pennyHtml(c),
-          deals,
-          awards,
-          iposHtml(c),
-          comingUpHtml(c),
-          newsHtml(c, news),
-          footer(c),
+          { head: 'New today', lines: fresh },
+          { head: 'Small caps', lines: small },
+          { head: 'Large caps', lines: large },
+          { head: 'Government spending', lines: governmentLines(c), note: input.govContracts?.covers },
+          { head: 'Themes on the move', lines: themeLines(c) },
+          { head: OWN, lines: yours },
         ]
-      : slot === 'noon'
-        ? [lead(c), worthALook(c, tape), ...markets, macroHtml(c), setupsHtml(c), deals, newsHtml(c, news), comingUpHtml(c), footer(c)]
-        : [
-            lead(c),
-            worthALook(c, tape),
-            world ? techPulseHtml(world.techPulse) : '',
-            themesHtml(c, tape),
-            markets[0]!,
-            markets[1]!,
-            moversHtml(c),
-            australiaComparedHtml(c),
-            ...markets.slice(2),
-            macroHtml(c),
-            worthKnowingHtml(c),
-            BREAK,
-            yourNamesHtml(c),
-            deals,
-            awards,
-            iposHtml(c),
-            comingUpHtml(c),
-            newsHtml(c, news),
-            footer(c),
-          ];
-  // Heading, worth a look and footer aside, a read needs something to say.
-  const content = sections.slice(1, -1).filter((s) => s && s !== BREAK);
-  if (content.length < 2) return null;
-  const heading = `<b>${TITLE[slot]}</b> · ${esc(sessionLabel(date))}`;
-  const parts = pack(sections, (n, of) => `${heading} · ${n} of ${of}`);
-  return { label: TITLE[slot].replace(/^\S+\s/, ''), parts, keys: [...new Set(c.keys)] };
+      : [
+          { head: `New since ${after}`, lines: fresh },
+          ...(slot === 'evening' ? [{ head: 'Tonight', lines: tonightLines(c) }] : []),
+        ];
+  // Without the board and without a line there is nothing to send, which is a fault, not a quiet day.
+  if (!board && !world && !sections.some((s) => s.lines.length)) return null;
+  const shut = world && !board && slot !== 'morning' ? (slot === 'noon' ? 'No exchange Lyra follows is trading now.' : 'No exchange Lyra follows traded today.') : '';
+  const words = [board ? pulseSentence(board, slot) : shut, fresh.length ? '' : slot === 'morning' ? 'Nothing new since yesterday.' : `Nothing new since ${after}.`].filter(Boolean).join(' ');
+  const { html, keys } = fit([[`<b>${TITLE[slot]}</b> · ${esc(sessionLabel(date))}`, words].filter(Boolean).join('\n'), board?.html ?? ''].filter(Boolean), sections, READ_CHARS[slot]);
+  return { label: TITLE[slot], html, keys: [...new Set(keys)] };
 }

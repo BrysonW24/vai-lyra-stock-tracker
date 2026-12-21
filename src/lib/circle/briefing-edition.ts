@@ -8,6 +8,7 @@ import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import type { LiveFiling } from '@/lib/sec/filings-live';
 import type { MarketQuote } from '@/lib/market/quote';
 import { SYDNEY } from '@/lib/notifications/briefing-mode';
+import type { PulseInputs } from './pulse-inputs';
 
 export type Edition = 'morning' | 'noon' | 'evening';
 const slots = new Map<number, Edition>([
@@ -62,6 +63,8 @@ export type MarketEvent = {
   direction: string | null;
   move_pct: number | string | null;
   thread_day: number | null;
+  /** When Lyra recorded it, ISO: a later read shows only what came after the one before. */
+  detected_at?: string;
 };
 export type Company = { symbol: string; company_name: string | null; industry: string | null };
 export type Earning = { symbol: string; date: string; source: string | null };
@@ -76,10 +79,13 @@ export type Ipo = {
 };
 export type Mood = { fear_greed: number | null; label: string | null };
 
-export interface Inputs {
+/** A headline, with the companies the news worker found named in it. */
+export type Story = Headline & { symbols?: string[] };
+
+export interface Inputs extends PulseInputs {
   /** The world board. Null when it could not be read: every section drawn from it is then left out. */
   world: WorldSnapshot | null;
-  headlines: Headline[];
+  headlines: Story[];
   /** The scan's latest hourly bar, and the last bar of the session before it. */
   scans: Scan[];
   prior?: Scan[];
@@ -192,9 +198,50 @@ export function articles(input: Inputs, ms: number) {
         hour: 'numeric',
         minute: '2-digit',
       });
-      return [{ key, title, theme, rank, source, line: `${link(url.href, text)}\n${esc(source)} · ${time}` }];
+      const symbols = (article.symbols ?? []).filter(valid);
+      return [{ key, title, theme, rank, source, text, url: url.href, at: article.at, symbols, line: `${link(url.href, text)}\n${esc(source)} · ${time}` }];
     })
     .sort((a, b) => b.rank - a.rank);
+}
+
+/** What an 8-K says happened, in plain words. */
+const FILED: Record<string, string> = {
+  'material agreement': 'signed a material agreement',
+  'agreement ended': 'ended a material agreement',
+  'acquisition or sale completed': 'completed an acquisition or sale',
+  'new debt': 'took on new debt',
+  'results of operations': 'reported results',
+};
+
+/** The deals and results companies filed with the SEC in the last week. */
+export function companyReports(input: Pick<Inputs, 'reports' | 'previous'>, ms: number) {
+  return input.reports.flatMap((f) => {
+    const u = https(f.url);
+    if (
+      u?.hostname !== 'www.sec.gov' ||
+      !u.pathname.startsWith('/Archives/edgar/data/') ||
+      !valid(f.symbol) ||
+      f.form !== '8-K' ||
+      !inPast(f.filed, ms, 7 * day) ||
+      input.previous.has(u.href)
+    )
+      return [];
+    const topic = f.covers.match(
+      /material agreement|agreement ended|acquisition or sale completed|new debt|results of operations/,
+    );
+    if (!topic) return [];
+    return [
+      {
+        symbols: [f.symbol],
+        key: u.href,
+        kind: topic[0] === 'results of operations' ? 'results' : 'deal',
+        at: f.filed,
+        readAt: f.readAt,
+        short: `${link(u.href, FILED[topic[0]]!)} (SEC filing, ${esc(stamp(f.filed))})`,
+        line: `${link(u.href, f.symbol + ' · SEC 8-K · ' + stamp(f.filed))}\n${esc(topic[0])}`,
+      },
+    ];
+  });
 }
 
 // A filing reports a position at quarter end. An award identifies the recipient,
@@ -263,31 +310,7 @@ export function records(input: Inputs, ms: number, date: string) {
       ];
     });
   });
-  const reports = input.reports.flatMap((f) => {
-    const u = https(f.url);
-    if (
-      u?.hostname !== 'www.sec.gov' ||
-      !u.pathname.startsWith('/Archives/edgar/data/') ||
-      !valid(f.symbol) ||
-      f.form !== '8-K' ||
-      !inPast(f.filed, ms, 7 * day) ||
-      input.previous.has(u.href)
-    )
-      return [];
-    const topic = f.covers.match(
-      /material agreement|agreement ended|acquisition or sale completed|new debt|results of operations/,
-    );
-    if (!topic) return [];
-    return [
-      {
-        symbols: [f.symbol],
-        key: u.href,
-        kind: topic[0] === 'results of operations' ? 'results' : 'deal',
-        at: f.filed,
-        line: `${link(u.href, f.symbol + ' · SEC 8-K · ' + stamp(f.filed))}\n${esc(topic[0])}`,
-      },
-    ];
-  });
+  const reports = companyReports(input, ms);
   return [...reports, ...awards, ...filings].sort((a, b) => b.at.localeCompare(a.at));
 }
 
