@@ -1,7 +1,0 @@
-{
-  "title": "Groundwork for an open track in Learn: its bar and its topics",
-  "highlights": [
-    "A lesson card can show how much of its track is done as a bar under the big line. Screen readers skip the bar, because the card's label already gives the count in words.",
-    "A topics card can list a track's topics as round chips under its title, each one a link."
-  ]
-}

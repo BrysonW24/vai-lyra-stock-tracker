@@ -1,0 +1,5 @@
+{
+  "title": "Canada, Brazil, Mexico and New Zealand markets are now read",
+  "highlights": ["Lyra now records the main share indices of Toronto, Sao Paulo, Mexico City and Wellington alongside the others, and knows which continent each index belongs to."],
+  "bump": "patch"
+}

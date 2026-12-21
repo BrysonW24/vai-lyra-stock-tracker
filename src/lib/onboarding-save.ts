@@ -100,11 +100,14 @@ export function answeredCapital(capital: CapitalContext | undefined): CapitalCon
  * answered replaces the saved value and everything else stays as saved, so a figure the reader did not
  * touch survives, as an account's save writes only the answered fields. The form's own AUD fills a
  * currency that was never saved, and never replaces one that was.
+ *
+ * `settled`: the run's currency has been through openMoneyOn against the saved one, so it is either that
+ * one or the reader's own pick, and an AUD in it is a real one.
  */
-export function mergeCapital(saved: CapitalContext | undefined, run: CapitalContext | undefined): CapitalContext | undefined {
+export function mergeCapital(saved: CapitalContext | undefined, run: CapitalContext | undefined, settled = false): CapitalContext | undefined {
   if (!saved) return run;
   const answered = answeredCapital(run);
-  const baseCurrency = answered.baseCurrency ?? saved.baseCurrency ?? run?.baseCurrency;
+  const baseCurrency = (settled ? run?.baseCurrency : answered.baseCurrency) ?? saved.baseCurrency ?? run?.baseCurrency;
   return { ...saved, ...answered, ...(baseCurrency ? { baseCurrency } : {}) };
 }
 
