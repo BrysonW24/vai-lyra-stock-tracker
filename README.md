@@ -44,7 +44,7 @@ Lyra is in beta. Ask for a feature, ask for a change or report a bug from inside
 3. **Post it.** It becomes a public issue on GitHub.
 4. **Get its number** and a link to it.
 
-**What is posted:** your words, the kind you chose, and two labels. Nothing else about you is added, and the post goes up from the account that runs Lyra, not under your name. It is public and it stays there.
+**What is posted:** your words, the kind you chose, and two labels. Nothing else about you is added, and the post goes up from the account that runs Lyra, not under your name. It is public, so anyone can read it. You can email us to have yours taken down ([Privacy](PRIVACY.md)).
 
 [See what beta readers have raised](https://github.com/BrysonW24/lyra-stock-intelligence/issues?q=label%3Abeta). You can read the list without a GitHub account.
 
