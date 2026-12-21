@@ -1,0 +1,10 @@
+{
+  "title": "Charts, laid out as designed",
+  "highlights": [
+    "The Economy tab leads with growth over the year, drawn from the stored ABS series, with a switch for 1, 2, 5 or 10 years.",
+    "Each other economy chart is a row with its latest figure and period. Tap one to open that figure's own page.",
+    "Growth over the year now says when the line under it shows each quarter's growth instead.",
+    "Your book shows its value and gain first, then how it is split by company and by sector.",
+    "A tab with nothing to draw says so in one line, with a button to Australia's economy."
+  ]
+}

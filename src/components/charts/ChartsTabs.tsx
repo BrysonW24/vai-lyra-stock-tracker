@@ -1,14 +1,13 @@
 'use client';
 
 import { DataMark } from '@/components/phone/DataLabel';
-import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { MiniSparkline } from '@/components/ChartPrimitives';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { CHART_PACK_SAMPLE, COMMODITIES_EXTRA, ECONOMY, MARKETS, type MacroIndicator } from '@/lib/chart-pack';
 import { COMMODITIES_BOARD, EXCHANGES_BOARD, MARKET_BOARD_SAMPLE, RATES_BOARD, type BoardItem } from '@/lib/market-board';
 import { LocalTime } from '@/components/LocalTime';
-import { SourceLine } from '@/components/ScreenKit';
+import { Action, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { Chips } from '@/components/ScreenKitForms';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
 import type { EconomyIndicator } from '@/lib/economy/types';
@@ -28,19 +27,12 @@ function ScanBreakdown({ signals }: { signals: SignalRow[] }) {
   }
   if (!seen.size) return null;
   return (
-    <section className="terminal-panel rounded-panel p-4" aria-label="Scan breakdown">
+    <section className="terminal-panel rounded-panel px-4 pb-[8px] pt-[16px]" aria-label="Scan breakdown">
       <h2 className="text-body font-semibold text-ink">Setups across {seen.size} scanned {seen.size === 1 ? 'name' : 'names'}</h2>
       <p className="mt-1 text-xs text-ink-3">Lyra scan{newest > 0 && <> · Latest reading <LocalTime iso={new Date(newest).toISOString()} /></>}</p>
-      <ul className="mt-4 space-y-3">
+      <ul>
         {[...counts].sort((a, b) => b[1] - a[1]).map(([status, count]) => (
-          <li key={status}>
-            <span className="flex items-baseline justify-between gap-2 text-sub text-ink-2">
-              {statusLabel(status)} <span className="font-semibold tabular-nums text-ink">{count}</span>
-            </span>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-well" aria-hidden>
-              <div className="h-full rounded-full bg-blue" style={{ width: `${count / seen.size * 100}%` }} />
-            </div>
-          </li>
+          <PlainRow key={status} name={statusLabel(status)} value={String(count)} progress={count / seen.size} />
         ))}
       </ul>
     </section>
@@ -109,42 +101,25 @@ function SampleNote() {
   );
 }
 
-/**
- * The inline "Economy page" link (row 621). As an inline-flex 44px box it stretched the line it sat on,
- * so its sentence broke with a tall gap. It stays inline on the sentence's own line height; the 15px of
- * padding above and below makes a tap area about 44px tall, and padding on an inline box does not change
- * the line box. The global touch rule skips links inside a paragraph, so this padding is the tap area.
- */
-const ECONOMY_LINK = 'inline py-[15px] font-semibold text-accent underline underline-offset-2 [box-decoration-break:clone]';
+/** What is not drawn on a tab, and which figures the Economy page has instead. */
+const NOT_DRAWN = {
+  Economy: { headline: 'No charts yet.', lines: ['The figures are on the Economy page.'] },
+  Markets: { headline: 'No market charts yet.', lines: ['Yield curves, credit, volatility and global indices are not connected.', 'The RBA cash rate is on the Economy page.'] },
+  Commodities: { headline: 'No commodity charts yet.', lines: ['Commodity prices are not connected here.', 'Australian inflation and the cash rate are on the Economy page.'] },
+} as const;
 
 /**
- * Honest body for the macro tabs outside the demo tour - no sample boards on live/solo. It says what is true per
- * tab: the Australian economy figures ARE live (ABS and RBA, the same source the Economy page reads), so that tab
- * points there; the markets and commodities charts are the part that is not connected.
+ * explore-charts.html frame 2, for a tab with nothing to draw outside the demo tour: no sample board on live
+ * or Solo. The ABS and RBA figures are real, so every tab points at them.
  */
-function FeedsNotConnected({ tab }: { tab: 'Economy' | 'Markets' | 'Commodities' }) {
+function NoCharts({ tab }: { tab: keyof typeof NOT_DRAWN }) {
+  const { headline, lines } = NOT_DRAWN[tab];
   return (
-    <section className="terminal-panel rounded-panel p-4">
-      {tab === 'Economy' ? (
-        <p className="text-xs text-ink-2">
-          Live ABS and RBA figures are on the{' '}
-          <Link href="/economy" className={ECONOMY_LINK}>
-            Economy page
-          </Link>
-          : growth, living standards, jobs, inflation and the cash rate. No sample charts are shown here as market data.
-        </p>
-      ) : (
-        <p className="text-xs text-ink-2">
-          {tab === 'Markets'
-            ? 'Market charts (yield curves, credit, volatility, global indices) are not connected yet. The RBA cash rate is live on the '
-            : 'Commodity charts are not connected yet. Australian inflation and the cash rate are live on the '}
-          <Link href="/economy" className={ECONOMY_LINK}>
-            Economy page
-          </Link>
-          . Lyra shows nothing here rather than sample charts dressed as market data.
-        </p>
-      )}
-    </section>
+    <>
+      <Notice headline={headline} lines={[...lines]} />
+      <Action quiet wide href="/economy">Open Australia&apos;s economy</Action>
+      <SourceLine words="Nothing is drawn here until it is real data" />
+    </>
   );
 }
 
@@ -166,13 +141,13 @@ export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', default
   const showSampleBoards = pageMode === 'demo';
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-[12px]">
       <Chips label="Charts" value={tab} onChange={(t) => { setChosenTab(true); setTab(t); }}
         options={TABS.map((t) => ({ value: t, label: TAB_LABEL[t] }))} />
 
       {tab === 'Portfolio' && portfolio}
 
-      {tab === 'Economy' && !showSampleBoards && (hasEconomyCharts(economy) ? <EconomyCharts indicators={economy} /> : <FeedsNotConnected tab="Economy" />)}
+      {tab === 'Economy' && !showSampleBoards && (hasEconomyCharts(economy) ? <EconomyCharts indicators={economy} /> : <NoCharts tab="Economy" />)}
       {tab === 'Economy' && showSampleBoards && (
         <section className="terminal-panel space-y-2 rounded-panel p-3">
           <Heading>Growth, inflation & labour</Heading>
@@ -188,7 +163,7 @@ export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', default
       {tab === 'Markets' && !showSampleBoards && (
         <>
           <ScanBreakdown signals={signals} />
-          <FeedsNotConnected tab="Markets" />
+          <NoCharts tab="Markets" />
         </>
       )}
       {tab === 'Markets' && showSampleBoards && (
@@ -203,7 +178,7 @@ export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', default
           </div>
           <div>
             <Heading>Global exchanges</Heading>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {EXCHANGES_BOARD.map((i) => (
                 <PriceTile key={i.key} item={i} />
               ))}
@@ -234,11 +209,11 @@ export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', default
         </section>
       )}
 
-      {tab === 'Commodities' && !showSampleBoards && <FeedsNotConnected tab="Commodities" />}
+      {tab === 'Commodities' && !showSampleBoards && <NoCharts tab="Commodities" />}
       {tab === 'Commodities' && showSampleBoards && (
         <section className="terminal-panel space-y-2 rounded-panel p-3">
           <Heading>Energy, metals & materials</Heading>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {[...COMMODITIES_BOARD, ...COMMODITIES_EXTRA].map((i) => (
               <PriceTile key={i.key} item={i} />
             ))}
@@ -247,7 +222,6 @@ export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', default
         </section>
       )}
 
-      {tab !== 'Portfolio' && !showSampleBoards && <SourceLine words="Nothing is drawn here until it is real data." />}
     </div>
   );
 }

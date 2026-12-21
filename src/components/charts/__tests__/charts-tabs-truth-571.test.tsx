@@ -10,25 +10,30 @@ import type { EconomyIndicator } from '@/lib/economy/types';
 
 afterEach(cleanup);
 
+/** The page's words: a line's last words are kept together with a no-break space. */
+const shownText = () => (document.body.textContent ?? '').replace(/\u00a0/g, ' ');
 const open = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('Solo charts tabs', () => {
   it('Economy points at the live ABS and RBA page instead of saying the feeds are not connected', () => {
     render(<ChartsTabs portfolio={null} pageMode="solo" />);
     open('Economy');
-    const text = document.body.textContent ?? '';
-    expect(text).toContain('Live ABS and RBA figures are on the');
+    const text = shownText();
+    expect(text).toContain('No charts yet.');
+    expect(text).toContain('The figures are on the Economy page.');
     expect(text).not.toContain('not connected');
-    expect(screen.getByRole('link', { name: 'Economy page' }).getAttribute('href')).toBe('/economy');
+    expect(screen.getByRole('link', { name: "Open Australia's economy" }).getAttribute('href')).toBe('/economy');
   });
 
   it('Markets and Commodities say only what is not connected, and point at the live cash rate and inflation', () => {
     render(<ChartsTabs portfolio={null} pageMode="solo" />);
     open('Markets');
-    expect(document.body.textContent).toContain('Market charts (yield curves, credit, volatility, global indices) are not connected yet');
-    expect(document.body.textContent).not.toContain('FRED / RBA');
+    expect(shownText()).toContain('Yield curves, credit, volatility and global indices are not connected.');
+    expect(shownText()).toContain('The RBA cash rate is on the Economy page.');
+    expect(shownText()).not.toContain('FRED / RBA');
     open('Commodities');
-    expect(document.body.textContent).toContain('Commodity charts are not connected yet');
+    expect(shownText()).toContain('Commodity prices are not connected here.');
+    expect(shownText()).toContain('Australian inflation and the cash rate are on the Economy page.');
   });
 });
 

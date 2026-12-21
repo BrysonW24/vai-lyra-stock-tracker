@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** V4-066 / row 637: empty books open on useful, truthfully sourced context. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => '/charts', useSearchParams: () => new URLSearchParams() }));
@@ -16,8 +16,8 @@ describe('Charts first tab', () => {
   it('opens live Economy context for a signed-out hosted reader with no holdings, while keeping the honest book card available', () => {
     render(<ChartsView data={{ ...demoDashboardData, mode: 'supabase', portfolio: [], watchlist: [] }} />);
     expect(screen.getByRole('button', { name: 'Economy' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('link', { name: 'Economy page' }).getAttribute('href')).toBe('/economy');
-    expect(screen.queryByText(/Book \$0\.00/)).toBeNull();
+    expect(screen.getByRole('link', { name: "Open Australia's economy" }).getAttribute('href')).toBe('/economy');
+    expect(document.body.textContent).not.toContain('$0.00');
     fireEvent.click(screen.getByRole('button', { name: 'Your book' }));
     expect(screen.getByTestId('charts-empty-book')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add your first holding' })).toBeTruthy();
@@ -27,7 +27,7 @@ describe('Charts first tab', () => {
     const { unmount } = render(<ChartsView data={{ ...demoDashboardData, mode: 'demo' }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Your book' }));
     const mark = document.querySelector('[data-mark="example"]');
-    const figure = screen.getByText(/Book/);
+    const figure = within(screen.getByRole('region', { name: 'Your book' })).getByText(/^US?\$|^\$|^A\$/);
     expect(mark).toBeTruthy();
     expect(mark!.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     unmount();
@@ -38,7 +38,12 @@ describe('Charts first tab', () => {
   it('opens Portfolio when there are holdings', () => {
     render(<ChartsView data={{ ...demoDashboardData, mode: 'supabase' }} />);
     expect(screen.getByRole('button', { name: 'Your book' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('Composition')).toBeTruthy();
+    const book = screen.getByRole('region', { name: 'Your book' });
+    expect(within(book).getByText('Composition')).toBeTruthy();
+    expect(book.textContent).toContain('since you bought');
+    expect(screen.getByRole('region', { name: 'By sector' })).toBeTruthy();
+    // The book's figures say when their prices are from, or at least what the gain is.
+    expect(document.body.textContent).toContain('Gain is before tax.');
   });
 
   it('opens the marked sample Markets board only in the demo tour', () => {
@@ -72,5 +77,6 @@ describe('Charts as chips and a failed-read notice', () => {
     expect(screen.getByText('This page did not load.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Economy' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'How it works' })).toBeTruthy();
   });
 });
