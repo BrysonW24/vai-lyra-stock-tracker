@@ -87,7 +87,7 @@ describe('/emerging-winners/[symbol], a name opened', () => {
     q.value = live;
     const { container } = await open(symbol);
     const trust = screen.getByRole('region', { name: 'How far to trust it' });
-    expect(within(trust).getByText('Not in the model yet')).toBeTruthy();
+    expect(within(trust).getByText('No data yet for this name')).toBeTruthy();
     expect(wordsOf(trust)).not.toMatch(/ \/ |pipeline|EDGAR|sourced|supplied/);
     // The closest matches are their own measure, so a low likeness never claims to be nearer the failures.
     expect(wordsOf(container)).not.toContain('closer to past failures');
@@ -146,8 +146,34 @@ describe('/emerging-winners/[symbol], a name opened', () => {
     expect(container.textContent).not.toContain('Likeness to past winners');
   });
 
-  it('is not found for a name the run did not rank', async () => {
+  it('says a name is not in the run of that date, with a way back to the list, when it has left the run', async () => {
     q.value = live;
-    await expect(Page({ params: Promise.resolve({ symbol: 'NOTINRUN' }) })).rejects.toThrow('NEXT_NOT_FOUND');
+    const { container } = await open('notinrun');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('NOTINRUN');
+    expect(wordsOf(container)).toContain("NOTINRUN is not in the model's run of 2 Dec 2026");
+    expect(screen.getByRole('link', { name: 'Back to Rising names' }).getAttribute('href')).toBe('/emerging-winners');
+    expect(container.textContent).not.toContain('Likeness to past winners');
+  });
+
+  it('is not found for an address that is no ticker', async () => {
+    q.value = live;
+    await expect(Page({ params: Promise.resolve({ symbol: 'not%20a%20ticker' }) })).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it.each([
+    { group: 'nearest_winners', row: 'Closest winners', gone: 'The closest winner had what this lacks', kept: 'Winner-to-failure likeness' },
+    { group: 'nearest_failures', row: 'Closest failures', gone: 'Winner-to-failure likeness', kept: 'The closest winner had what this lacks' },
+  ] as const)('says None alike, with no company named, when the $row round to 0', async ({ group, row, gone, kept }) => {
+    const names = ['Nearest Co (ref)', 'Next Co (ref)'];
+    const far = names.map((name) => ({ ...first.analogues[group][0]!, name, similarity: 0.4 }));
+    const near = { nearest_winners: [{ ...first.analogues.nearest_winners[0]!, similarity: 60 }], nearest_failures: [{ ...first.analogues.nearest_failures[0]!, similarity: 40 }] };
+    q.value = { ...live, queue: [{ ...first, analogues: { ...first.analogues, ...near, missing_vs_top_winner: ['Growth'], [group]: far } }] };
+    const { container } = await open(first.symbol);
+    const looks = screen.getByRole('region', { name: 'Looks like' });
+    expect(wordsOf(within(looks).getByText(row).closest('li')!)).toBe(`${row}None alike`);
+    const text = wordsOf(container);
+    for (const name of names) expect(text).not.toContain(name);
+    expect(text).not.toContain(gone);
+    expect(text).toContain(kept);
   });
 });

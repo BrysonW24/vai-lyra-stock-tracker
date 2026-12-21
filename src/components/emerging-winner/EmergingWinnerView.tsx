@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Action, HeadlineFigure, KeyValueLine, ListCard, Notice, PlainRow, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -176,8 +177,14 @@ function GateRow({ gate }: { gate: EWGate }) {
 const closest = (matches: EmergingWinnerResult['analogues']['nearest_winners']) =>
   matches.slice(0, 3).map((m) => m.name).join(', ');
 
-/** How alike the closest of them is, out of 100: "77 alike". */
-const closeness = (matches: EmergingWinnerResult['analogues']['nearest_winners']) => `${Math.round(matches[0]!.similarity)} alike`;
+/** How alike the closest of them is, out of 100. */
+const alike = (matches: EmergingWinnerResult['analogues']['nearest_winners']) => Math.round(matches[0]?.similarity ?? 0);
+
+/** "Closest winners": three names and "77 alike". When even the closest rounds to 0, no name is a match, so none is given. */
+function ClosestRow({ name, matches }: { name: string; matches: EmergingWinnerResult['analogues']['nearest_winners'] }) {
+  if (matches.length === 0) return null;
+  return alike(matches) > 0 ? <PlainRow name={name} second={closest(matches)} value={`${alike(matches)} alike`} /> : <PlainRow name={name} value="None alike" />;
+}
 
 /** The model's confidence as a word to start a value: "Medium". */
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
@@ -194,7 +201,8 @@ export function OpenedName({ result: d, demo }: { result: EmergingWinnerResult; 
   const effect = new Map(d.contributions.map((c) => [c.domain, c.contribution]));
   const missing = missingAreas(d.missing_domains, d.domains);
   const { nearest_winners: winners, nearest_failures: failures } = d.analogues;
-  const references = [...winners, ...failures].some((m) => /\(ref\)/.test(m.name));
+  // Only the names the page prints: with none alike there is no name to explain.
+  const references = [winners, failures].some((matches) => alike(matches) > 0 && /\(ref\)/.test(closest(matches)));
   const riskWord = RISK_WORD[d.risk.verdict] ?? d.risk.verdict;
   const gate = d.surfaced ? null : firstFailedGate(d);
   return (
@@ -228,8 +236,8 @@ export function OpenedName({ result: d, demo }: { result: EmergingWinnerResult; 
 
       {winners.length > 0 || failures.length > 0 ? (
         <ListCard title="Looks like" foot={['This compares strong and weak areas with each profile, separately from the likeness score.', ...(references ? ['Names marked (ref) are reference profiles, not real companies.'] : [])]}>
-          {winners.length > 0 ? <PlainRow name="Closest winners" second={closest(winners)} value={closeness(winners)} /> : null}
-          {failures.length > 0 ? <PlainRow name="Closest failures" second={closest(failures)} value={closeness(failures)} /> : null}
+          <ClosestRow name="Closest winners" matches={winners} />
+          <ClosestRow name="Closest failures" matches={failures} />
         </ListCard>
       ) : null}
 
@@ -237,7 +245,7 @@ export function OpenedName({ result: d, demo }: { result: EmergingWinnerResult; 
         <PlainRow name="Names like this, later" value="Not measured yet" />
         <PlainRow name="How sure the model is" value={capital(d.confidence)} />
         <PlainRow name="Data the model reads" value={`${Math.round(d.completeness * 100)}% in`} />
-        {missing.length > 0 ? <PlainRow name="Not in the model yet" second={missing.join(', ')} /> : null}
+        {missing.length > 0 ? <PlainRow name="No data yet for this name" second={missing.join(', ')} /> : null}
       </ListCard>
 
       <Action wide href={`/tickers/${d.symbol}`}>Open {d.symbol}</Action>
@@ -266,8 +274,9 @@ export function OpenedName({ result: d, demo }: { result: EmergingWinnerResult; 
           <div className="mt-2 divide-y divide-line">
             {d.domains.map((dom) => <DomainRow key={dom.key} domain={dom} effect={directed ? effect.get(dom.key) : undefined} />)}
           </div>
-          <p className="mt-1 text-xs text-ink-3">Winner-to-failure likeness {d.analogues.winner_failure_ratio.toFixed(2)}; above 1 is closer to past winners.</p>
-          {d.analogues.missing_vs_top_winner.length > 0 && (
+          {/* Likeness to winners over likeness to failures, so it means nothing with no failure alike. */}
+          {alike(failures) > 0 ? <p className="mt-1 text-xs text-ink-3">Winner-to-failure likeness {d.analogues.winner_failure_ratio.toFixed(2)}; above 1 is closer to past winners.</p> : null}
+          {alike(winners) > 0 && d.analogues.missing_vs_top_winner.length > 0 && (
             <p className="text-xs text-ink-3">The closest winner had what this lacks: {d.analogues.missing_vs_top_winner.map((label) => labelWords(label, d.domains)).join(', ')}.</p>
           )}
         </OpeningRow>
@@ -318,9 +327,10 @@ function NameRow({ result: d, name, demo }: { result: EmergingWinnerResult; name
     <TickerRow
       symbol={d.symbol}
       company={nameLine(d.archetype, name)}
-      // A held-back name is not ranked: the engine stores 0 for it, which would read as the worst score.
+      // A held-back name shows no figure: the engine stores 0 for it, which would read as the worst score, and its
+      // row already says Held back.
       score={d.surfaced ? d.priority_score : undefined}
-      sub={d.surfaced ? 'priority' : 'Not ranked'}
+      sub={d.surfaced ? 'priority' : undefined}
       href={`/emerging-winners/${encodeURIComponent(d.symbol)}`}
       // Up to 200 rows, each a page that reads the whole run: nothing is fetched before the reader chooses.
       prefetch={false}
@@ -397,7 +407,12 @@ const TOP = 6;
 
 export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinnerQueue; names?: Record<string, string> }) {
   const ranked = [...queue.queue.filter((r) => r.surfaced), ...queue.queue.filter((r) => !r.surfaced)];
-  const [all, setAll] = useState(false);
+  // Kept in the address, so Back from a name's page returns to the whole list, not to its first six.
+  const [all, setAll] = useState(useSearchParams()?.get('all') === '1');
+  const showAll = () => {
+    setAll(true);
+    window.history.replaceState(null, '', '/emerging-winners?all=1');
+  };
   // The names the risk gates held back come after every ranked name, so they show only when the whole list does:
   // the heading then counts all of them, never just the few that fit.
   const passed = ranked.filter((r) => r.surfaced).length;
@@ -463,7 +478,7 @@ export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinne
       )}
 
       {!fits && (
-        <Action quiet wide onClick={() => setAll(true)}>
+        <Action quiet wide onClick={showAll}>
           Show all {ranked.length}
         </Action>
       )}

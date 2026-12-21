@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { Action, SourceLine } from '@/components/ScreenKit';
+import { Action, Notice, SourceLine } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { AppShell } from '@/components/AppShell';
 import { DataUnavailable } from '@/components/DataUnavailable';
@@ -8,10 +8,12 @@ import { NoRun } from '@/components/emerging-winner/NoRun';
 import { getDashboardData } from '@/lib/data';
 import { loadEmergingWinnerQueue } from '@/lib/emerging-winner/load';
 import { emergingNames } from '@/lib/emerging-winner/names';
-import { runDay } from '@/lib/emerging-winner/run-time';
+import { runDay, runTime } from '@/lib/emerging-winner/run-time';
 import { nameLine } from '@/lib/emerging-winner/words';
 
 export const dynamic = 'force-dynamic';
+
+const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
 
 /** The tab is named for the name: "ASTS · Rising names". */
 export async function generateMetadata({ params }: { params: Promise<{ symbol: string }> }) {
@@ -53,7 +55,23 @@ export default async function EmergingWinnerNamePage({ params }: { params: Promi
   }
 
   const result = queue.queue.find((r) => r.symbol.toUpperCase() === symbol);
-  if (!result) notFound();
+  if (!result) {
+    // The list changes with each run, so a link can outlive its name. Only an address that is no ticker is not a page.
+    if (!TICKER.test(symbol)) notFound();
+    return (
+      <AppShell data={data}>
+        <div className="mx-auto max-w-3xl space-y-3">
+          {back}
+          <Notice
+            kind="info"
+            headline="Not in this run"
+            lines={[`${symbol} is not in the model's ${queue.generated_at ? `run of ${runTime(queue.generated_at)}` : 'latest run'}.`, 'The list changes with each run.']}
+          />
+          <Action quiet wide href="/emerging-winners">Back to Rising names</Action>
+        </div>
+      </AppShell>
+    );
+  }
   const names = emergingNames(data.signals ?? [], data.tickers ?? []);
 
   return (
