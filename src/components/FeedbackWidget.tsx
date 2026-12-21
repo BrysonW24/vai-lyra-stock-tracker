@@ -8,25 +8,10 @@ import { Action, GroupLabel, HeadlineFigure, ICON, Notice, Tag, TextAction } fro
 import { IssueCard } from '@/components/ScreenKitCards';
 import { Segmented, Sheet, TextArea, TextField } from '@/components/ScreenKitForms';
 import { readChannel, type Channel } from '@/lib/feedback/channel';
-import { FEEDBACK_POSTED_EVENT, keepOnDevice, putFeedbackCardAway } from '@/lib/feedback/device';
 import { forgetDraft, keepDraft, readDraft } from '@/lib/feedback/draft';
 import { firstWords, issueText, plainWords, type FeedbackType, type FiledIssue } from '@/lib/feedback/issue';
-import type { RaisedIssue } from '@/lib/feedback/raised';
+import { afterPosting, postFeedback, PUBLIC_LINES, troubleFrom, type Trouble } from '@/lib/feedback/post';
 
-type Answer = {
-  ok?: boolean;
-  filed?: boolean;
-  issue?: FiledIssue | null;
-  keep?: RaisedIssue | null;
-  unsure?: boolean;
-  limit?: 'minute' | 'day' | 'everyone';
-};
-
-/** Why it did not go up. The words stay in the box. */
-type Trouble = { why: 'refused' | 'unsure' | 'limit' | 'failed'; headline: string; lines: string[] };
-
-const KEPT = 'Your words are still here.';
-const PUBLIC = ['Public on GitHub, and it stays there.', 'Lyra does not add your name.'];
 /** As long as the server takes. */
 const MOST_CHARACTERS = 4000;
 
@@ -36,19 +21,6 @@ const ASK: Record<FeedbackType, { name: string; label: string; placeholder: stri
   other: { name: 'Other', label: 'What would you like to say?', placeholder: 'Anything about Lyra' },
 };
 const KINDS = (Object.keys(ASK) as FeedbackType[]).map((value) => ({ value, label: ASK[value].name }));
-
-const UNSURE: Trouble = { why: 'unsure', headline: 'GitHub did not answer.', lines: ['Lyra cannot tell whether it was posted.', KEPT] };
-
-function troubleFrom(answer: Answer, publicly: boolean): Trouble {
-  if (answer.limit) {
-    const headline = { minute: 'That is five in a minute.', day: 'That is 20 today.', everyone: 'Lyra has posted as many as it can today.' }[answer.limit];
-    return { why: 'limit', headline, lines: [KEPT, `${publicly ? 'Post' : 'Send'} it ${answer.limit === 'minute' ? 'in a minute' : 'tomorrow'}.`] };
-  }
-  if (publicly && answer.unsure) return UNSURE;
-  if (publicly && answer.issue === null) return { why: 'refused', headline: 'GitHub did not take it.', lines: ['Nothing was posted.', KEPT] };
-  if (answer.ok) return { why: 'failed', headline: 'It was not filed on our board.', lines: [KEPT, 'Please try again.'] };
-  return { why: 'failed', headline: 'Something went wrong.', lines: [KEPT, 'Please try again.'] };
-}
 
 /**
  * The feedback sheet (feedback.html, 5 and 6): the kind, the words, and what goes on GitHub.
@@ -140,18 +112,7 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
       // Until the answer is in, no other page's sheet offers the same words again.
       forgetDraft();
       const publicly = Boolean(shown);
-      let answer: Answer;
-      try {
-        const res = await fetch('/api/feedback', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type, message, email: publicly && !(where?.privateContact && wantsReply) ? '' : email, ...(publicly ? { agreedPublic: true } : {}) }),
-        });
-        answer = (await res.json()) as Answer;
-      } catch {
-        // The connection dropped, so a public post may have gone up.
-        answer = { unsure: true };
-      }
+      const answer = await postFeedback({ type, message, email: publicly && !(where?.privateContact && wantsReply) ? '' : email, ...(publicly ? { agreedPublic: true } : {}) });
       if (publicly ? !answer.issue : !(answer.ok && answer.filed !== false)) {
         const next = troubleFrom(answer, publicly);
         setTrouble(next);
@@ -160,10 +121,8 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
         return;
       }
       if (answer.issue) {
-        if (answer.keep) keepOnDevice(answer.keep);
-        putFeedbackCardAway();
+        afterPosting(answer);
         setPosted({ ...answer.issue, title: `${ASK[type].name}: ${firstWords(message)}` });
-        window.dispatchEvent(new Event(FEEDBACK_POSTED_EVENT));
       } else {
         setThanked(true);
       }
@@ -183,7 +142,7 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
   const waits = waiting ? why : undefined;
   const publicLine = (
     <p className="text-sub text-ink-2">
-      {PUBLIC.map((line) => (
+      {PUBLIC_LINES.map((line) => (
         <span key={line} className="block">
           {line}
         </span>

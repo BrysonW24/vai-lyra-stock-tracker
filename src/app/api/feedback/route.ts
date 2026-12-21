@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: { type?: unknown; message?: unknown; email?: unknown; agreedPublic?: unknown } | null;
+  let body: { type?: unknown; message?: unknown; email?: unknown; agreedPublic?: unknown; from?: unknown } | null;
   try {
     body = await request.json();
   } catch {
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const { filed, issue, unsure } = await deliverFeedback({ type, message, email, agreedPublic });
+  const { filed, issue, unsure } = await deliverFeedback({ type, message, email, agreedPublic, from: body.from === 'ask' ? 'ask' : 'box' });
   if (agreedPublic && !issue) {
     const error = unsure ? "GitHub did not answer, so Lyra can't tell whether it was posted." : 'GitHub did not take it, so nothing was posted.';
     return NextResponse.json({ ok: false, filed, issue: null, unsure, error }, { status: 502 });
