@@ -42,6 +42,8 @@ interface Line {
   keys: string[];
   /** The company the line is about, when it is about one. */
   symbol?: string;
+  /** The line up to its story, for when another line of the message already shows that story. */
+  lead?: string;
 }
 interface Section {
   head: string;
@@ -160,7 +162,8 @@ function capLines(c: Context, moves: CapMove[] | null | undefined): Line[] {
     const told = own ? own.keys : url ? [url.origin + url.pathname + url.search] : [];
     const text = why ? `${url ? link(url.href, shorten(why.text)) : esc(shorten(why.text))} (${esc(why.source.slice(0, 48))})` : own!.keys.length || m.newsRead !== false ? own!.html : 'news could not be read';
     const when = c.pulse?.session && m.session !== c.pulse.session ? ` on ${weekday(m.session)}` : '';
-    return c.input.previous.has(key) ? [] : [{ html: `• ${c.ticker(m.symbol, m.name)} ${signed(m.changePct)}${when}: ${text}`, keys: [key, ...told], symbol: m.symbol }];
+    const lead = `• ${c.ticker(m.symbol, m.name)} ${signed(m.changePct)}${when}`;
+    return c.input.previous.has(key) ? [] : [{ html: `${lead}: ${text}`, keys: [key, ...told], symbol: m.symbol, lead }];
   });
   return [...lines.filter((l) => l.keys.length > 1), ...lines.filter((l) => l.keys.length === 1)];
 }
@@ -215,7 +218,8 @@ function yourLines(c: Context): Line[] {
     const change = c.days.get(symbol)?.change ?? c.world?.moves.find((m) => m.symbol === symbol)?.change1d ?? null;
     if (change !== null && Math.abs(change) >= 3) {
       const why = reason(c, symbol);
-      items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`• ${c.ticker(symbol)} ${signed(change)}: ${why.html}`, ...why.keys), symbol } });
+      const lead = `• ${c.ticker(symbol)} ${signed(change)}`;
+      items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`${lead}: ${why.html}`, ...why.keys), symbol, lead } });
     }
   }
   for (const w of c.watched) {
@@ -274,6 +278,7 @@ const render = (section: Section, count: number) => [`<b>${section.head}</b>`, .
 /**
  * The sections cut to fit: one line each in reading order, two for what is new and for the reader's own
  * names, then another round while there is room. A section whose first line does not fit is left out whole.
+ * A story is written out once: a second line about it points to the first, or is dropped.
  */
 function fit(top: string[], sections: Section[], limit: number): { html: string; keys: string[] } {
   const lines = sections.map((s) => ({ ...s, lines: [...s.lines] }));
@@ -284,6 +289,13 @@ function fit(top: string[], sections: Section[], limit: number): { html: string;
     lines.forEach((section, i) => {
       const upTo = round + (i === 0 || section.head === OWN ? 2 : 1);
       while (taken[i]! < upTo && taken[i]! < section.lines.length) {
+        const candidate = section.lines[taken[i]!]!;
+        const told = lines.findIndex((s, at) => s.lines.slice(0, taken[at]).some((l) => l.keys.some((key) => candidate.keys.includes(key))));
+        if (told >= 0 && !candidate.lead) {
+          section.lines.splice(taken[i]!, 1);
+          continue;
+        }
+        if (told >= 0) section.lines[taken[i]!] = { ...candidate, html: `${candidate.lead}: news ${told <= i ? 'above' : 'below'}` };
         const next = taken.map((n, at) => (at === i ? n + 1 : n));
         if (visibleLength(compose(next)) <= limit) taken[i] = next[i]!;
         // Too long for the room left: the next line of the section may be shorter.

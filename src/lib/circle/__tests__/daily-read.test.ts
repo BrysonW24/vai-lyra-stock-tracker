@@ -90,6 +90,23 @@ describe('the morning read', () => {
     expect(html.match(/news\.example\.test\/kestrel/g)).toHaveLength(1);
   });
 
+  it('says a story once with no company sections too: the holding points to the story above it', () => {
+    const { html: dayOne, keys } = read(MON, { ...monday(), smallCaps: null, largeCaps: null, govContracts: null, themeRanks: null })!;
+    expect(dayOne.match(/news\.example\.test\/kestrel/g)).toHaveLength(1);
+    expect(visibleText(dayOne)).toContain('Kestrel Micro +6.5%: news above');
+    // It was shown, so a later read does not show it again.
+    expect(keys.some((key) => key.includes('/kestrel'))).toBe(true);
+  });
+
+  it('keeps a company whose story another company’s line already tells', () => {
+    const [small] = monday().smallCaps!;
+    const { html: shared } = read(MON, { ...monday(), headlines: [], largeCaps: [{ ...small!, symbol: 'ORDV', name: 'Orrin Devices', changePct: 6.1 }] })!;
+    expect(shared.match(/news\.example\.test\/penny/g)).toHaveLength(1);
+    // Large caps gets its first line before Small caps gets its second, so the story sits under the later one.
+    expect(visibleText(shared)).toContain('Pennyworth Labs +14.2%: news below');
+    expect(visibleText(shared)).toContain('Orrin Devices +6.1%: Pennyworth Labs wins approval');
+  });
+
   it('says which departments the contracts cover, and what is new in the top five themes', () => {
     const words = visibleText(html);
     expect(words).toContain('US$148M to Harrow Grid Services, Department of Energy, Thu, 17 Dec: Grid control software');

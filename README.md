@@ -48,12 +48,12 @@ To try it, choose **Look around first** in Solo or **Try the read-only demo** in
 
 ## Telegram updates
 
-<a href="docs/screens/telegram-three-reads.png"><img src="docs/screens/telegram-three-reads.png" width="100%" alt="Three sample Telegram reads side by side: the morning read (two messages), the new midday read and the evening read, each with its time and length, covering markets, tech, Asia, Australia, macro, a cross-market check, your names, setups and the news"></a>
+<a href="docs/screens/telegram-three-reads.png"><img src="docs/screens/telegram-three-reads.png" width="100%" alt="Three sample Telegram reads side by side, one short message each. Morning opens with a table of the main exchanges by continent, then what is new, small caps, themes and your names. Midday shows what is trading now and evening what closed, each with what is new since the read before"></a>
 
-The figures and company names are made up. This is the shape of the three daily reads: the morning, midday and evening reads each open with what is worth a look today, and a long morning read arrives as two messages. The morning read's cross-market check joins once the market indicator data is stored.
+The figures and company names are made up. An account set to briefings only gets three reads a day in Sydney time: 8am, 12pm on weekdays and 6pm. Each is one short message that opens with the world pulse, then only what is new since the read before. **Full read** opens the rest in Lyra, and **Explore themes** opens the themes.
 
 <p align="center">
-  <a href="docs/screens/telegram-morning.png"><img src="docs/screens/telegram-morning.png" width="318" alt="Sample Telegram morning read with the US close and the outlook for Australia"></a>
+  <a href="docs/screens/telegram-morning.png"><img src="docs/screens/telegram-morning.png" width="318" alt="Sample 8am Telegram read: a table of the main exchanges by continent, new today, small caps, themes on the move and your names, with Full read and Explore themes buttons"></a>
   <a href="docs/screens/telegram-alerts.png"><img src="docs/screens/telegram-alerts.png" width="318" alt="Sample personal alerts for two made-up companies: Tallow’s score rising from 64 to 78 and Kestrel Micro closing below a $170 watch level"></a>
 </p>
 
