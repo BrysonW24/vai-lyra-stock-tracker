@@ -91,7 +91,8 @@ describe('the currency notice on Solo Home', () => {
     const { container } = render(<SoloCommandLayout {...({ sourceData: data, market: {}, sections } as unknown as Parameters<typeof SoloCommandLayout>[0])} />);
     // The book has been read, and both cards are drawn.
     await waitFor(() => expect(container.querySelector('[data-capital-placeholder]')).toBeNull());
-    return container.textContent ?? '';
+    // A line's last words are kept together with a no-break space, which would hide the notice from every test here.
+    return (container.textContent ?? '').replace(/\u00a0/g, ' ');
   };
 
   it('says nothing to a reader who has entered nothing', async () => {
