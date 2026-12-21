@@ -18,6 +18,7 @@ import {
  * Rows are read in full through the paging helper (PostgREST returns at most 1000 per request), reduced to the
  * first signal per name per band per exchange trading day, cached in chunks for an hour (outcomes change once a
  * night), and handed out through a cursor. A page view reads the small index and one chunk, two at an edge.
+ * Each page's company names are one small read of the tickers table, for that page's names only.
  */
 
 export const dynamic = 'force-dynamic';
@@ -31,9 +32,29 @@ const MAX_LIMIT = 100;
 const SELECT = 'id, symbol, signal_candle_time, signal_status, signal_score, return_1d, return_5d, return_20d, return_60d';
 const BAND = /^[a-z0-9_]{1,40}$/;
 
-const companyNames = new Map(THEME_COMPANIES.map((company) => [company.symbol, company.name]));
+const themeNames = new Map(THEME_COMPANIES.map((company) => [company.symbol, company.name]));
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
+
+/**
+ * Each name's company from the tickers table, where the rest of the app reads its names. The theme list
+ * alone left most US names as a bare ticker (SPOT, APP, ABNB). A name that only repeats its ticker is no
+ * name. A failed read leaves the rows with what the theme list has: the list never waits on a name.
+ */
+async function companiesFor(supabase: Client, symbols: string[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  const unique = [...new Set(symbols)];
+  if (!unique.length) return names;
+  try {
+    const { data } = await supabase.from('stock_tickers').select('symbol, company_name').in('symbol', unique);
+    for (const row of (data ?? []) as Array<{ symbol: string; company_name: string | null }>) {
+      if (row.company_name && row.company_name !== row.symbol) names.set(row.symbol, row.company_name);
+    }
+  } catch {
+    // The rows keep the theme list's names.
+  }
+  return names;
+}
 
 /** Only the one case migration 121 explains: the column is not there yet. Any other failure is a failure. */
 function entryPriceMissing(error: unknown): boolean {
@@ -145,7 +166,8 @@ export async function GET(request: NextRequest) {
 
   if (!slice.total) return NextResponse.json(empty);
   const { page, nextCursor } = pageAfter(slice.rows, cursor, limit);
-  const rows = page.map((row) => ({ ...toListRow(row), company: companyNames.get(row.symbol) ?? null }));
+  const named = await companiesFor(supabase, page.map((row) => row.symbol));
+  const rows = page.map((row) => ({ ...toListRow(row), company: named.get(row.symbol) ?? themeNames.get(row.symbol) ?? null }));
   // The slice may end where the cache's next chunk begins: the cursor carries on into it.
   const next = nextCursor ?? (slice.further && page.length ? encodeCursor(page[page.length - 1]) : null);
   return NextResponse.json({ ok: true, provenance: 'measured', rule: SIGNAL_LIST_RULE, band: bandParam, total: slice.total, rows, nextCursor: next });

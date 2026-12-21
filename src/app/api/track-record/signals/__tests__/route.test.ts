@@ -24,15 +24,31 @@ vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () =
 vi.mock('@/lib/ratelimit', () => ({ rateLimitShared: async () => ({ allowed: true, remaining: 100, retryAfterSec: 0 }) }));
 
 import { resetCacheForTests } from '@/lib/cache';
+import { THEME_COMPANIES } from '@/lib/world-radar';
 import { GET } from '../route';
 
 const request = (query = '') => new NextRequest(`http://localhost/api/track-record/signals${query}`);
 
 interface Row { id: string; symbol: string; signal_candle_time: string; signal_status: string; signal_score: number; return_1d: number | null; return_5d: number | null; return_20d: number | null; return_60d: number | null; entry_price?: number }
 
-/** Behaves like PostgREST where it matters: serves .range(), never more than `cap` rows, filters .eq(), and fails a select that names a column the table lacks. */
-function client(rows: Row[], { cap = 1000, hasEntryPrice = true }: { cap?: number; hasEntryPrice?: boolean } = {}) {
+interface Name { symbol: string; company_name: string | null }
+type NamesReply = Promise<{ data: Name[] | null; error: unknown }>;
+
+/**
+ * Behaves like PostgREST where it matters: serves .range(), never more than `cap` rows, filters .eq(), and fails a select that names a column the table lacks.
+ * The tickers table holds `names`, or answers as the given function does.
+ */
+function client(rows: Row[], { cap = 1000, hasEntryPrice = true, names = [] }: { cap?: number; hasEntryPrice?: boolean; names?: Name[] | (() => NamesReply) } = {}) {
   const selects: string[] = [];
+  const namesAsked: string[][] = [];
+  const tickers = {
+    select: () => ({
+      in: (_column: string, symbols: string[]): NamesReply => {
+        namesAsked.push(symbols);
+        return typeof names === 'function' ? names() : Promise.resolve({ data: names.filter((name) => symbols.includes(name.symbol)), error: null });
+      },
+    }),
+  };
   const build = (columns: string) => {
     let filtered = rows;
     const chain = {
@@ -48,8 +64,11 @@ function client(rows: Row[], { cap = 1000, hasEntryPrice = true }: { cap?: numbe
     };
     return chain;
   };
-  return { selects, from: () => ({ select: (columns: string) => build(columns) }) };
+  return { selects, namesAsked, from: (table: string) => (table === 'stock_tickers' ? tickers : { select: (columns: string) => build(columns) }) };
 }
+
+/** How many times the list itself was read. A page's company names are a separate, small read. */
+const listReads = (from: { mock: { calls: unknown[][] } }) => from.mock.calls.filter(([table]) => table === 'signal_outcomes').length;
 
 const mk = (n: number, status = 'strong_setup'): Row[] =>
   Array.from({ length: n }, (_, i) => ({
@@ -144,8 +163,8 @@ describe('GET /api/track-record/signals', () => {
       cursor = body.nextCursor;
     } while (cursor);
     expect(seen).toEqual(rows.map((r) => r.id));
-    // Three pages of 1000 to build once; every later page view came out of the cache.
-    expect(from).toHaveBeenCalledTimes(3);
+    // Three pages of 1000 to build once; every later page view took the list out of the cache.
+    expect(listReads(from)).toBe(3);
     // A page that straddles two chunks is whole.
     const first = await (await GET(request('?limit=50'))).json();
     expect(first.rows).toHaveLength(50);
@@ -171,7 +190,7 @@ describe('GET /api/track-record/signals', () => {
     expect(afterwards.work).toHaveLength(1);
     await Promise.all(afterwards.work);
     await GET(request());
-    expect(from).toHaveBeenCalledTimes(2);
+    expect(listReads(from)).toBe(2);
   });
 
   it.each([
@@ -187,8 +206,48 @@ describe('GET /api/track-record/signals', () => {
     await Promise.all(afterwards.work);
     expect(store.written).toHaveLength(3); // the three chunks and nothing after them
     await GET(request());
-    expect(from).toHaveBeenCalledTimes(6); // read again in full
+    expect(listReads(from)).toBe(6); // read again in full
   }, 15_000);
+
+  describe('company names', () => {
+    const themed = THEME_COMPANIES.find((company) => !['SPOT', 'APP', 'ZZZ'].includes(company.symbol))!;
+    // As the route reads the theme list: the last entry for a ticker is its name.
+    const themedName = new Map(THEME_COMPANIES.map((company) => [company.symbol, company.name])).get(themed.symbol)!;
+    // Five signals on five days, newest first: SPOT twice, so the page has four names.
+    const listed = ['SPOT', 'APP', themed.symbol, 'ZZZ', 'SPOT'].map((symbol, i) => ({ ...mk(5)[i], symbol }));
+    const companies = async () => {
+      const body: { ok: boolean; rows: { symbol: string; company: string | null }[] } = await (await GET(request())).json();
+      return { ok: body.ok, count: body.rows.length, company: Object.fromEntries(body.rows.map((row) => [row.symbol, row.company])) };
+    };
+
+    it('come from the tickers table, in one read for the page, with the theme list filling what the table lacks', async () => {
+      const c = client(listed, { names: [
+        { symbol: 'SPOT', company_name: 'Spotify Technology' },
+        { symbol: 'APP', company_name: 'AppLovin' },
+        // A name that only repeats its ticker is no name.
+        { symbol: 'ZZZ', company_name: 'ZZZ' },
+      ] });
+      hoisted.client = c;
+      expect((await companies()).company).toEqual({ SPOT: 'Spotify Technology', APP: 'AppLovin', [themed.symbol]: themedName, ZZZ: null });
+      // Asked once, for this page's names, each once.
+      expect(c.namesAsked).toEqual([['SPOT', 'APP', themed.symbol, 'ZZZ']]);
+    });
+
+    it('take the table\'s name over the theme list\'s', async () => {
+      hoisted.client = client(listed, { names: [{ symbol: themed.symbol, company_name: 'The table\'s name' }] });
+      expect((await companies()).company[themed.symbol]).toBe('The table\'s name');
+    });
+
+    it.each([
+      ['answers with an error', () => Promise.resolve({ data: null, error: { message: 'down' } })],
+      ['throws', () => Promise.reject(new Error('down'))],
+    ])('never hold up the list: when the tickers read %s, the rows keep what the theme list has', async (_what, names) => {
+      hoisted.client = client(listed, { names });
+      const reply = await companies();
+      expect(reply).toMatchObject({ ok: true, count: 5 });
+      expect(reply.company).toEqual({ SPOT: null, APP: null, [themed.symbol]: themedName, ZZZ: null });
+    });
+  });
 
   it('reads past 50,000 rows instead of answering 500', async () => {
     hoisted.client = client(mk(50_500));

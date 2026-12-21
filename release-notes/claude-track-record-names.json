@@ -1,0 +1,6 @@
+{
+  "title": "Track Record: every signal row shows the company, not the ticker alone",
+  "highlights": [
+    "Rows under \"Every signal and what happened\" now take the company name from the same table the rest of Lyra reads, so US names such as SPOT, APP and ABNB are named."
+  ]
+}
