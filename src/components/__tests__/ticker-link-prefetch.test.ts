@@ -65,6 +65,8 @@ const PUBLIC: Record<string, number> = {
   'app/ipos/[symbol]/page.tsx': 1,
   'components/emerging-winner/EmergingWinnerView.tsx': 1,
   'components/smallcaps/SmallCapName.tsx': 1,
+  // Open on a name big investors hold, from their public filings.
+  'components/SmartMoneyCard.tsx': 1,
   'components/FullSetupLink.tsx': 1,
   // The wire's rows are the universe's score changes and the news, the same for everyone.
   'components/LiveWire.tsx': 1,
