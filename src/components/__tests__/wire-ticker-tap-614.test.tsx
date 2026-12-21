@@ -15,7 +15,7 @@ afterEach(cleanup);
 describe('the wire ticker links (row 614)', () => {
   it('does not repeat a ticker already at the start of an event title', () => {
     const row: FeedItem = { id: 'earnings', kind: 'event', tone: 'neutral', ticker: 'BEGI', text: 'BEGI Earnings', time: '2026-12-11T00:00:00Z', source: 'Calendar' };
-    const { container } = render(<LiveWire items={[row]} intelligenceIsSample={false} />);
+    const { container } = render(<LiveWire items={[row]} />);
     expect(container.textContent).toContain('BEGI Earnings');
     expect(container.textContent).not.toContain('BEGI BEGI Earnings');
   });
@@ -29,7 +29,7 @@ describe('the wire ticker links (row 614)', () => {
       time: '2026-12-11T00:00:00Z',
       source: 'Engine',
     }));
-    render(<LiveWire items={rows} intelligenceIsSample={false} />);
+    render(<LiveWire items={rows} />);
     // A signal row is a single button: no link sits inside it.
     expect(screen.queryAllByRole('link')).toHaveLength(0);
     for (const ticker of ['MU', 'ADI', 'DOCU']) {

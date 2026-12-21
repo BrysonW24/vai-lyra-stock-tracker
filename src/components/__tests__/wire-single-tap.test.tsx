@@ -14,7 +14,7 @@ const noLink: FeedItem = { id: 'n3', kind: 'news', tone: 'neutral', ticker: 'AMD
 
 describe('the wire rows', () => {
   it('open a headline at its source as the whole row, and leave a row with no address plain', () => {
-    render(<LiveWire items={[sameDay, noLink]} intelligenceIsSample={false} />);
+    render(<LiveWire items={[sameDay, noLink]} />);
     const link = screen.getByRole('link', { name: /Nvidia supplier lifts output/ });
     expect(link.getAttribute('href')).toBe('https://example.com/a');
     expect(link.getAttribute('target')).toBe('_blank');
@@ -24,7 +24,7 @@ describe('the wire rows', () => {
   });
 
   it('open a signal change in a view with what was recorded, the same-day headlines only, and the way to the ticker', () => {
-    render(<LiveWire items={[signal, sameDay, otherDay]} intelligenceIsSample={false} hasLiveSignalChanges />);
+    render(<LiveWire items={[signal, sameDay, otherDay]} />);
     fireEvent.click(screen.getByRole('button', { name: /NVDA moved to Strong/ }));
     const view = within(screen.getByRole('dialog'));
     expect(view.getByText('Improving')).toBeTruthy();
