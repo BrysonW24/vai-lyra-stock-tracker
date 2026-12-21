@@ -18,7 +18,10 @@ import { LinkChips, PageHeader } from '@/components/ScreenKitForms';
  */
 const OWN: Record<string, number> = {
   // The who row opens More about the name on show, and Back on that screen returns to it: neither prefetches.
-  'app/tickers/[symbol]/more/page.tsx': 1,
+  // More about also draws the names Lyra scores now as link chips, for a name it does not score.
+  'app/tickers/[symbol]/more/page.tsx': 2,
+  // A story opened from the ticker page goes back to that name.
+  'app/intelligence/[story]/page.tsx': 1,
   'components/TickerDetail.tsx': 1,
   'components/DailyBriefCard.tsx': 1,
   // Lists the reader's own names first, under Your book.
