@@ -50,8 +50,15 @@ const SUBJECT_WORDS: Record<string, string> = {
 
 /** Tickers written in capitals in `text` that are in `known`. One letter is too likely to be a word. */
 export function namedIn(text: string, known: ReadonlySet<string>): string[] {
-  const words = text.match(/\b[A-Z][A-Z0-9]{1,5}(?:\.[A-Z]{1,3})?\b/g) ?? [];
-  return [...new Set(words.filter((word) => known.has(word)))];
+  // As in askedNames, plain AI refers to the subject. Only the company name or cashtag identifies C3.ai.
+  const words = text.match(/\b[Cc]3\.[Aa][Ii]\b|\$[Aa][Ii]\b(?!\.[A-Za-z]{1,3}\b)|\b[A-Z][A-Z0-9]{1,5}(?:\.[A-Z]{1,3})?\b/g) ?? [];
+  const names = new Set<string>();
+  for (const word of words) {
+    if (word === 'AI') continue;
+    const symbol = /^(?:C3\.|\$)AI$/i.test(word) ? 'AI' : word;
+    if (known.has(symbol)) names.add(symbol);
+  }
+  return [...names];
 }
 
 export interface NextStepsInput extends ReaderInterests {
