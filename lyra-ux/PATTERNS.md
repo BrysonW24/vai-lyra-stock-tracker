@@ -36,9 +36,15 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 
 - `Action`: the one button style. One primary per screen at most, in the Lyra gradient
   (`--lyra-brand-gradient`, the landing page's own); everything else is `quiet`. No outlined-colour
-  or text-link actions beside them.
+  or text-link actions beside them. `pressed` makes a quiet toggle ("Save for research"): off it is the
+  quiet button, on it is the pressed chip's look (blue tint, blue words, semibold), and aria-pressed
+  says which. A toggle keeps its words, since aria-pressed says it is on; where a render draws a
+  changing word ("Save" to "Saved"), that caller follows the render and leaves `pressed` out. A toggle
+  is never the gradient.
 - `HeadlineFigure`: label, big number, `sub` (what it means, 16px at 600 in ink-2, as `.hero .sub`), change, one muted line.
 - `PlainRow` (in a `ul`): name left, value or state right, at most one muted line. Movers, what changed.
+  `tall` is the renders' plain row with no tile (.rows li): 52px with a 16px name, as /trading,
+  /transparency and More about draw it. Without it, a row with no tile is the denser 44px row.
 - `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
 - `Notice`: `Sentences` in a tinted box: information, caution or trouble.
 - `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label. Its kinds are the
@@ -56,9 +62,14 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 
 - `PageHeader`: back, the page's name as its `h1`, one muted line.
+  `backPrefetch={false}` keeps a Back to a ticker page from loading ahead of a tap (More about's Back:
+  the ticker may be the reader's own, ticker-link-prefetch.test.ts).
 - `SwitchRow` (in a `ul`): a setting that is on or off.
 - `TextField`, `SelectField`: label above, one control, at most one hint.
 - `Segmented`: two or three choices, one always chosen. `Chips`: filters and days, one row.
+  `LinkChips`: chips that each open a page, in the unpressed chip look, none pressed (More about's
+  "Names Lyra scores now"). A chip, a link chip and a pressed toggle share `kitChipClass` and
+  `kitChipOnClass`; the muted `Tag` stays a small status at 12px that offers no tap.
 - `OpeningRow` (in a `ul`): a row that opens to show one or two lines.
 - `Sheet`: a panel from the bottom on a phone, centred on a wide screen.
 - `ConfirmSheet`: asking before something is removed for good.
