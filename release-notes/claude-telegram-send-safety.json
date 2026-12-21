@@ -1,8 +1,0 @@
-{
-  "title": "Telegram reads arrive whole",
-  "highlights": [
-    "A read with many links is sent whole. It used to be cut in the middle of its formatting, which Telegram refuses.",
-    "When Telegram refuses a message's formatting, the plain copy sent in its place shows clean words and gets its own time to arrive.",
-    "A read that does not arrive now records why, and which part failed."
-  ]
-}

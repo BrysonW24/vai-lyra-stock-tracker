@@ -611,13 +611,16 @@ export function RadarDetail({ s }: { s: SignalRow }) {
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
           {isStoredRead(s, !isSupabaseConfigured()) && <HourlyBarsMark />}
           <span>RSI {s.rsi.toFixed(1)}</span>
-          <span>{s.distanceFromLow.toFixed(1)}% off 60-low</span>
+          {Number.isFinite(s.distanceFromLow) && <span>{s.distanceFromLow.toFixed(1)}% off 60-low</span>}
           <span>vol {s.volumeRatio.toFixed(2)}x</span>
           <span>{s.macdState}</span>
-          <span>
-            vs SMA200 {s.priceVsSma200 >= 0 ? '+' : ''}
-            {s.priceVsSma200.toFixed(1)}%
-          </span>
+          {/* A name with no 200-day average yet has nothing to compare against. */}
+          {Number.isFinite(s.priceVsSma200) && (
+            <span>
+              vs SMA200 {s.priceVsSma200 >= 0 ? '+' : ''}
+              {s.priceVsSma200.toFixed(1)}%
+            </span>
+          )}
         </div>
       </Section>
 
@@ -692,6 +695,10 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
   const pct = (p: number) => `${Math.round(p * 100)}%`;
   const covered = r.domains.filter((d) => d.coverage !== 'unavailable');
   const funds = inspectedSubsignals(r.domains);
+  // The areas that raised the score. The engine lists areas by the size of their move either way, so the
+  // first can be one that lowered it: each bar is measured against the largest that added.
+  const added = r.contributions.filter((c) => c.contribution > 0);
+  const largestAdded = Math.max(1, ...added.map((c) => c.contribution));
   return (
     <>
       <div className="mt-2 flex items-baseline gap-2">
@@ -714,18 +721,9 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
       {directionsKnown(r) ? (
         <Section title="What drove the resemblance (positive drivers)">
           <div className="space-y-1.5">
-            {r.contributions
-              .filter((c) => c.contribution > 0)
-              .slice(0, 6)
-              .map((c) => (
-                <Bar
-                  key={c.domain}
-                  label={c.label}
-                  value={c.contribution}
-                  cap={Math.max(1, r.contributions[0]?.contribution || 1)}
-                  tone="emerald"
-                />
-              ))}
+            {added.slice(0, 6).map((c) => (
+              <Bar key={c.domain} label={c.label} value={c.contribution} cap={largestAdded} tone="emerald" />
+            ))}
           </div>
         </Section>
       ) : (

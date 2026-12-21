@@ -19,7 +19,7 @@ vi.mock('@/lib/ticker-logos', () => ({ tickerLogoSources: () => [] }));
 
 import { InvestigationGraph } from '@/components/findings/InvestigationGraph';
 
-afterEach(() => { cleanup(); inv = null; push.mockClear(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); inv = null; push.mockClear(); window.history.replaceState(null, '', '/graph'); });
 
 /** The page's words: a line's last words are kept together with a no-break space. */
 const words = (node: Element) => (node.textContent ?? '').replace(/\u00a0/g, ' ');
@@ -27,7 +27,11 @@ const graph = buildInvestigationGraph();
 const selected = () => screen.getByRole('region', { name: 'Selected name' });
 const onMap = (id: string) => document.querySelector(`svg g[data-node="${id}"]`)!;
 const everyName = () => [...document.querySelectorAll('ul[aria-label="Every name on the map"] > li')];
-const opens = () => decodeURIComponent(String(push.mock.calls.at(-1)?.[0]));
+/** What a tap put in the address. It is there at once: the router, which would ask the server first, is never used. */
+const opens = () => {
+  expect(push).not.toHaveBeenCalled();
+  return decodeURIComponent(window.location.pathname + window.location.search);
+};
 
 /** One live finding: two companies on the same bottleneck. */
 const company = (id: string, name: string): Entity => ({ id, type: 'company', name, ref: id });
@@ -71,7 +75,7 @@ describe('the map', () => {
     fireEvent.click(onMap('theme:ai-voice'));
     expect(words(selected())).toContain('AI voice infrastructure');
     expect(words(selected())).toContain('Linked to 1 company.');
-    expect(push).not.toHaveBeenCalled();
+    expect(opens()).toBe('/graph');
     fireEvent.keyDown(onMap('XVOX1'), { key: 'Enter' });
     expect(words(selected())).toContain('XVOX1Example Voice Systems');
     fireEvent.click(within(selected()).getByRole('button'));
@@ -153,6 +157,35 @@ describe('a name opened', () => {
   });
 });
 
+describe('the top of the page', () => {
+  it('is where a name opens and where its Back returns, and a link opened over it moves nothing', () => {
+    const scrolled = vi.fn();
+    document.documentElement.scrollTo = scrolled;
+    const page = render(<InvestigationGraph />);
+    const follow = () => {
+      inv = new URLSearchParams(window.location.search).get('inv');
+      page.rerender(<InvestigationGraph />);
+    };
+    fireEvent.click(within(selected()).getByRole('button'));
+    expect(scrolled).not.toHaveBeenCalled();
+    follow();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Example Orbital Co');
+    // At once, not sliding: the page's own scrolling is smooth.
+    expect(scrolled.mock.calls).toEqual([[{ top: 0, behavior: 'instant' }]]);
+
+    fireEvent.click(within(screen.getByRole('region', { name: 'What Example Orbital Co links to' })).getAllByRole('button')[0]);
+    follow();
+    expect(document.querySelector('[role=dialog]')).not.toBeNull();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    fireEvent.click([...document.querySelectorAll('[role=dialog] button')].find((button) => button.textContent === 'Close')!);
+    follow();
+    fireEvent.click(screen.getByLabelText('Back'));
+    follow();
+    expect(document.querySelector('svg g[data-node]')).not.toBeNull();
+    expect(scrolled).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('live findings', () => {
   it('draws them without the example notice, with each company\u2019s industry, and opens its page on a tap', () => {
     const page = render(<InvestigationGraph findings={[live]} industries={{ AAA: 'Semiconductors' }} />);
@@ -163,6 +196,6 @@ describe('live findings', () => {
     render(<InvestigationGraph findings={[live]} industries={{ AAA: 'Semiconductors' }} />);
     expect(document.body.textContent).toContain('AAA · Semiconductors');
     fireEvent.click(screen.getByRole('button', { name: 'Open AAA' }));
-    expect(opens()).toBe('/tickers/AAA');
+    expect(push.mock.calls).toEqual([['/tickers/AAA']]);
   });
 });

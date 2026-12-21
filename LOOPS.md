@@ -39,6 +39,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 10 | Data economics | nightly 22:05 UTC | the gate report itself | founder (ratifies pruning) | `check:data-economics` tripwires |
 | 11 | Release | every push | `release-notes/`, then `version.ts` RELEASES, CHANGELOG | `/whats-new`, deploy smoke, announce | version-guard + monotonicity + CI + smoke |
 | 12 | Agent learning | every incident / verifier kill | `harness-incidents.jsonl`, `.claude/content-rules.jsonl` | next session, next draft workflow | `check:ledgers` |
+| 12b | Reader feedback (GitHub issues; the digest is OFF until `ENABLE_FEEDBACK_DIGEST`) | a reader posts from the feedback box; `feedback-digest.yml` at 21:23 UTC every day | GitHub issues labelled `beta`; one comment a day on the pinned "Feedback digest" issue, none on a day with nothing | `/feedback-loop`, which starts from the digest and closes each issue with the version that fixes it; the reader, on the issue itself | `feedback-digest.test.mjs`, the workflow's failure pager |
 | 13 | Emerging Winner model lifecycle (shadow-live) | nightly 22:05 UTC (score + monitor); manual/periodic retrain | `emerging_winner_runs`, `emerging_winner_predictions`, `emerging_winner_outcomes`, frozen `emerging-winner-model.json` | `classify()` inference, `monitor.py` (drift-guard + live calibration), `assemble_training_rows` retrain, Emerging Winners surface | worker-failures reporter, append-only ledger trigger, drift guard (frozen == served), shadow gate, `check:data-economics` |
 | 14 | Indicators (deterministic facts for 100 market charts and 60 funds, and a checked daily read) | `indicators.yml` at 21:10 UTC Mon-Fri | `indicator_days` (one row per chart per new bar, kept 35 days), `indicator_summaries` (the day's compiled summary and its read, kept 400 days), `stock_scanner_runs` rows with `job_name = indicators` (current count, rows written, charts not current or not read) | the next run (each chart's last stored session, so a change is reported once); the read step (the summary, once a day); no screen or message reads `read_text` yet | `test_indicator_facts.py`, `test_indicator_registry.py`, `test_indicator_job.py`, `test_indicator_read.py`, `check:data-economics` (both budgets), the workflow's failure pager |
 
@@ -509,21 +510,41 @@ on Monday to Friday (midday) and at 6:00pm (evening) Sydney, within the first 15
 
 ```
   world board + scan (latest bar and the previous session's last bar) + the reader's holdings
-  and watchlist + market_events + company_events + market_calendar_events + ipos + gov_awards
-  + 13F and 8-K filings + news_items + RBA and ABS dates kept in code
+  and watchlist + market_events + company_events + market_calendar_events + ipos + 8-K filings
+  + news_tag_snapshot (stories with the companies they name) + news_items + RBA and ABS dates in code
         |
         v
-  composeRead (code only, no model): worth a look -> markets -> movers, small caps, under US$5,
-  how Australia compares -> your names, setups, deals, government spending, IPOs, coming up, news
-        |   a section with nothing to say is left out; each message under 3,800 characters
+  composeRead (code only, no model): one message, at most 1,500 visible characters in the morning,
+  600 at midday and 700 in the evening
+    morning: world pulse -> new today -> small caps -> large caps -> government spending -> themes
+             on the move -> your names
+    midday:  what is trading now -> new since this morning
+    evening: closed and trading now -> new since midday -> tonight
+        |   a section with nothing to say is left out; what does not fit is behind the Full read button
+        |   every section's first line comes before the folded list of the other exchanges
+        |   when the world board could not be read, the first line says which parts are missing
+        |   a move in the reader's own names says which day it is from
         v
-  one notification_events row (the claim, keys shown) -> 1 or 2 Telegram messages -> one delivery row
+  one notification_events row (the claim, keys shown) -> one Telegram message -> one delivery row
 ```
 
+What closes it: the next read reads the delivery rows back. Only a read marked `sent` counts as shown, so what
+a failed read held (a listing, a contract, a story) is still new to the reader. A story is new when it reached
+Lyra after the read before: `news_items.created_at` when the news worker stored it late (and it was published
+no more than two hours before that read), else when it was published. A headline that names a company which
+moved is introduced as "In the news", never as the reason for the move.
+
+The Full read button opens `/updates/read` (`src/lib/circle/full-read-data.ts` -> `full-read.ts`): the world
+board and everything the message has no room for (every headline, big moves, how Australia compares, SEC
+filings and 13F positions, new listings, coming up). It reads the same stored inputs through
+`read-sources.ts`. The market part is the same for everyone and is kept for ten minutes; the reader's own
+names, the day's setups and the names under US$5 are read for each signed-in visit and never cached.
+
 What closes it: the event's `editionKeys` are read back for seven days, so a later read does not repeat an
-article, filing, award, event or "worth a look" pick. The message history shows the read. A part that fails
-stops the rest and keeps the claim, so nothing is sent twice. Open: the cash rate and the other Australian
-economy figures, and the cross-market indicator layer, are not stored yet, so the reads leave them out.
+article, filing, listing or event. The message history shows the read. A read that fails keeps its claim, so
+nothing is sent twice, and the delivery row's `error_message` says why. Open: the company moves in small and
+large caps, new government contracts and last week's theme places have a place in the message
+(`src/lib/circle/pulse-inputs.ts`) and no source wired to it yet, so those lines are left out.
 
 ### 3h. The free evening briefing - the open feeds, pages the job opened itself, no database
 
@@ -1022,13 +1043,14 @@ means no code reads it back. A pull request opened before this check is covered 
 | `morning-guide.yml` | 3e |  |
 | `reader-guide.yml` | 3i | skipped until the repository variable ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES is true |
 | `delivery-canary.yml` | 3j | skipped until the repository variable ENABLE_DELIVERY_CANARY is true |
+| `feedback-digest.yml` | 12b | skipped until the repository variable ENABLE_FEEDBACK_DIGEST is true; a manual run rehearses unless told not to |
 | `rba-decision-alert.yml` | 6 |  |
 | `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |
 | `filing-summaries.yml` | 7 | nightly; summarises at most 12 new SEC filings from the scanned companies on open models, each line checked against its passage; does nothing until migration 117 is applied |
 | `reference-stocks.yml` | 7 | weekly; does nothing until migration 089 is applied |
 | `indicators.yml` | 14 | weekdays 21:10 UTC; compiles, then (only when the variable ENABLE_INDICATOR_READ is 'true', held off until every domain meets the coverage standard) writes the day's checked read with open models only; prints a notice and writes nothing until migration 120 is applied |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
-| `vercel:/api/notifications/briefings` | 3g | The briefings-only account's Telegram reads: morning 8:00am (up to two messages), midday 12:00pm Monday to Friday, evening 6:00pm Sydney, with one retry before a slot is claimed. |
+| `vercel:/api/notifications/briefings` | 3g | The briefings-only account's Telegram reads: morning 8:00am, midday 12:00pm Monday to Friday, evening 6:00pm Sydney, one message each, with one retry before a slot is claimed. |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `deploy-smoke.yml` | 11 |  |
@@ -1162,6 +1184,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `user_trade_logs` | none | reader state: the app writes and reads it |
 | `trade_reasons` | none | the person's own note on a trade: written and read back by the Trade Log |
 | `confirmed_changes` | none | reader state: a watchlist or portfolio add the reader confirmed on an Ask card, written by /api/watchlist and /api/portfolio and read back by Changes Lyra made (/account/changes), which undoes it; trades confirmed in Ask are read from user_trade_logs instead (migration 118, hand-applied; kept with no time limit, and every row goes with the account) |
+| `feedback_issues` | none | reader state: which public GitHub issues an account raised, written by /api/feedback after GitHub opens one and read back by /api/feedback/mine for Your feedback; open or closed is read from GitHub, never stored (migration 123, hand-applied; kept with no time limit, and every row goes with the account) |
 | `indicator_days` | 14 | one row per chart per new bar (100 charts, 44 funds); the job keeps 35 days (migration 120, hand-applied) |
 | `indicator_summaries` | 14 | the day's compiled summary and its checked read; the job keeps 400 days (migration 120, hand-applied) |
 <!-- loops-tables:end -->

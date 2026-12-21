@@ -2,12 +2,13 @@
 
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useState } from 'react';
-import { BookOpen, Briefcase, Compass, GraduationCap, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
+import { BookOpen, Briefcase, Compass, Eye, GraduationCap, Link2, PenLine, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
 import { openLauncher } from '@/lib/launcher-events';
 import { Action, AlertBell, AlertsLine, AppHeader, CompareTable, EmptyState, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, ListCard, Notice, PlainRow, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
-import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, StaticChips, StepHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, StaticChips, StepHeader, SwitchRow, TextArea, TextField } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
-import { AnswerCard, FactorCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
+import { AnswerCard, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
+import { GitHubMark } from '@/components/GitHubMark';
 import { TelegramLogo } from '@/components/TelegramLogo';
 import { DataMark } from '@/components/phone/DataLabel';
 import { HomeTape } from '@/components/HomeTape';
@@ -26,6 +27,8 @@ const parts = [
 ];
 const states = ['ready', 'example', 'sample', 'stale', 'loading', 'empty', 'unavailable'] as const;
 
+const LONG_WORDS = Array.from({ length: 24 }, (_, i) => `Example line ${i + 1} of a long post.`).join('\n');
+
 /** A fixture gallery, not a market page. Every value below is visibly marked as an example. */
 export function VisualShowcase() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
@@ -34,6 +37,8 @@ export function VisualShowcase() {
   const [size, setSize] = useState('medium');
   const [tickerTyped, setTickerTyped] = useState('');
   const [cash, setCash] = useState('10000');
+  const [idea, setIdea] = useState('Example: show the price before the market opens.');
+  const [wideOpen, setWideOpen] = useState(false);
   const [asking, setAsking] = useState(false);
   const [voice, setVoice] = useState('analyst');
   const [sortBy, setSortBy] = useState('score');
@@ -76,12 +81,14 @@ export function VisualShowcase() {
       {frame('Actions', <div className="flex flex-wrap gap-2"><Action>Add a name</Action><Action quiet>Not now</Action></div>)}
       {frame('App header', <AppHeader onSearch={() => undefined} />)}
       {frame('Ticker rows', <ul><TickerRow symbol="NVDA" company="NVIDIA Corporation" value="$182.40" sub="+1.2%" tone="up" href="/welcome" /><TickerRow symbol="ADBE" company="Adobe Inc." score={78} /></ul>)}
-      {frame('Notices', <div className="grid gap-2"><Notice headline="Example: you are looking around." lines={['A free account keeps your setup.']} /><Notice kind="trouble" headline="Example: live data is unavailable right now." facts={['Last good read 9:41pm, 13 Dec']} /><Notice headline="Example: add your cash to size against it." lines={['Lyra is using an example $10,000.']} link={{ label: 'Your money, in setup', href: '/visual-library' }} /></div>)}
+      {frame('Notices', <div className="grid gap-2"><Notice headline="Example: you are looking around." lines={['A free account keeps your setup.']} /><Notice kind="trouble" headline="Example: live data is unavailable right now." facts={['Last good read 9:41pm, 13 Dec']} /><Notice headline="Example: add your cash to size against it." lines={['Lyra is using an example $10,000.']} link={{ label: 'Your money, in setup', href: '/visual-library' }} /><Notice headline="Example: removed from this list." lines={['Example #12 is still on GitHub.']} link={{ label: 'Example: open #12', href: 'https://github.com', external: true }} /></div>)}
       {frame('Score chips and tags', <div className="flex flex-wrap items-center gap-2"><ScoreChip score={78} /><ScoreChip score={61} /><ScoreChip score={34} /><Tag>AI chips</Tag><Tag kind="good">Held</Tag><Tag kind="caution">Example</Tag><Tag kind="muted">Example: not met</Tag></div>)}
       {frame('Icon tiles, by Explore group', <div className="flex gap-2"><IconTile icon={TrendingUp} /><IconTile icon={Briefcase} group="discover" /><IconTile icon={Compass} group="research" /><IconTile icon={TrendingUp} group="practice" /><IconTile icon={BookOpen} group="learn" /></div>)}
       {frame('What moved: up beside down', <div className="terminal-panel rounded-panel"><MoverPair up={[{ symbol: 'AVGO', move: '+8.7%', tone: 'up', company: 'Example Inc.', group: 'Chips', href: '/tickers/AVGO' }, { symbol: 'AFRM', move: '+7.3%', tone: 'up', company: 'Example Holdings', group: 'Payments', href: '/tickers/AFRM' }]} down={[{ symbol: 'DELL', move: '-8.8%', tone: 'down', company: 'Example Technologies', group: 'Hardware', href: '/tickers/DELL' }]} /></div>)}
       {frame('Status card: Telegram, connected on Home', <StatusCard icon={<TelegramLogo size={36} />} title="Example: Telegram is on" line="Example: next summary at 8:30am" rows={[{ name: 'Example alerts', second: 'Example second line', value: 'On' }, { name: 'Example summary', second: 'Example second line', value: 'On' }]} link={{ label: 'Manage', href: '/settings' }} />)}
       {frame('Telegram connect: larger head with a sample, no button, what is on', <div className="grid gap-3"><OfferCard large icon={<TelegramLogo size={36} />} title="Get Lyra on Telegram" line="Example: alerts on your names" preview={<MessagePreview><b>Example: fell below your level</b>{'\nExample company · chips\n'}<b>Example figure</b> at the last close</MessagePreview>} action={{ label: 'Connect Telegram', href: '/settings' }} under="Example: free, two taps in Telegram" onDismiss={() => undefined} /><OfferCard large icon={<TelegramLogo size={36} />} title="Example: unavailable here" line="Example: nothing to do on your side" /><StatusCard large icon={<TelegramLogo size={36} />} title="Example: Telegram is on" line="Example: this is what reaches you." rows={[{ name: 'Example alerts', second: 'Example second line', value: 'On' }, { name: 'Example summary', value: 'On' }]} link={{ label: 'Manage', href: '/settings' }} /><StatusCard large icon={<IconTile icon={Smartphone} row />} title="Example: this phone is on" line="Example line." link={{ label: 'Manage', href: '/settings' }} /></div>)}
+      {frame('Offer card with no icon, and a wide sheet', <div className="grid gap-3"><OfferCard quiet title="Example: tell us what to change" line="Example: a feature, a change or a bug" action={{ label: 'Open the wide sheet', onClick: () => setWideOpen(true) }} />
+        <Sheet open={wideOpen} title="Example: a wide sheet" onClose={() => setWideOpen(false)} wide="columns"><div className="grid gap-4 md:grid-cols-2"><TextArea label="Example: the form" value={idea} onChange={setIdea} hint="Example: this column is the taller one, so the card beside it has room to spare." /><IssueCard label="Example: what it will look like" title="Example: show the price" words="Example words" labels={['beta']} /></div></Sheet></div>)}
       {frame('Offer card', <OfferCard icon={<TelegramLogo size={36} />} title="Get Lyra on Telegram" line="Example: alerts on your names, and a summary each morning" action={{ label: 'Connect Telegram', href: '/settings' }} under="Free, two taps in Telegram" onDismiss={() => undefined} />)}
       {frame('Empty state and score words', <div><EmptyState icon={Briefcase} line="Example: nothing on your watchlist yet" second="Example: the link may be old." action={<Action>Add a name</Action>} link={{ label: 'Example link', href: '/visual-library' }} /><div className="flex gap-3"><ScoreChip score={78} word /><ScoreChip score={64} word /><ScoreChip score={55} word /></div></div>)}
       {frame('Page header', <PageHeader title="Small caps" sub="Example: 42 names in the scan" backHref="/welcome" />)}
@@ -92,6 +99,18 @@ export function VisualShowcase() {
       {frame('Segmented and chips', <div className="grid gap-3"><Segmented label="Text size" value={size} onChange={setSize} options={sizes} /><Chips label="Show" value={size} onChange={setSize} options={sizes} /></div>)}
       {frame('Removing something', <><Action quiet onClick={() => setAsking(true)}>Remove NVDA</Action><ConfirmSheet open={asking} title="Remove NVDA?" loss="Example: its watch level is removed for good." confirmLabel="Remove NVDA" onConfirm={() => setAsking(false)} onClose={() => setAsking(false)} /></>)}
       {frame('Headline rows', <div className="grid gap-2"><GroupLabel>Today</GroupLabel><ul><HeadlineRow title="Example: supplier lifts its outlook for next year after a quarter of record orders" meta="Example source · 2 hours ago" href="/welcome" /><HeadlineRow title="Example: earnings date set" meta="Example source · yesterday" /></ul></div>)}
+      {frame('Headline row with a second action', <ul>{['Example: show the price before the market opens', 'Example: a dark mode'].map((title) => <HeadlineRow key={title} icon={PenLine} group="practice" title={title} meta="Example #12" href="https://github.com" external under={{ label: 'Remove from this list', ariaLabel: `Remove from this list: ${title}`, onClick: () => undefined }} />)}</ul>)}
+      {frame('Figures side by side', <div className="grid gap-3"><StatTiles tiles={[{ label: 'Example free', figure: '$88,400' }, { label: 'Example held', figure: '$12,840' }, { label: 'Example open', figure: '2' }]} /><StatTiles tiles={[{ label: 'Example: at the target', figure: '+$400', second: '4.0% of cash', tone: 'up' }, { label: 'Example: at the stop', figure: '-$160', second: '1.6% of cash', tone: 'down' }]} /><StatTiles tiles={[{ label: 'Example long free', figure: '$1,288,400' }, { label: 'Example long held', figure: '$1,012,840' }, { label: 'Example long open', figure: '12' }]} /></div>)}
+      <div className="md:col-span-2">{frame('How something works', <div className="grid gap-5">
+        <FlowSteps label="Example: how feedback works" steps={[
+          { icon: PenLine, title: 'Write it', says: 'Example: show the price before the market opens' },
+          { icon: Eye, group: 'practice', title: 'See what will be public', picture: <IssueCard compact label="Example of what will be public" title="Example: show the price before the market opens" /> },
+          { icon: GitHubMark, title: 'Post it, and get its number', picture: <span className="flex gap-2"><Tag>Example #12</Tag><Tag kind="good">Open</Tag></span> },
+        ]} />
+        <FlowSteps short label="Example: four short steps" steps={[{ icon: PenLine, title: 'Write it' }, { icon: Eye, group: 'practice', title: 'See it first' }, { icon: GitHubMark, title: 'Post it' }, { icon: Link2, title: 'Follow it' }]} />
+      </div>)}</div>
+      {frame('What will be posted', <div className="grid gap-3"><IssueCard label="Example post" title="Example: show the price before the market opens" words={LONG_WORDS} footer="Example: sent from the feedback box." labels={['enhancement', 'beta']} /><IssueCard label="Example with nothing written" /></div>)}
+      {frame('Several lines of text', <TextArea label="Example: what should change?" value={idea} onChange={setIdea} hint="Example hint: up to 4,000 characters." input={{ maxLength: 4000 }} />)}
       {frame('Comparison', <CompareTable caption="Example comparison of three names" names={['NVDA', 'AMD', 'ADBE']} rows={[{ measure: 'Score', values: [{ text: '78' }, { text: '61' }, { text: '34' }] }, { measure: 'Today', values: [{ text: '+2.3%', tone: 'up' }, { text: '-1.1%', tone: 'down' }, { text: '0.0%' }] }]} />)}
       {frame('Source line', <div className="grid gap-2"><SourceLine source="Example prices, read 4:00pm" /><SourceLine source="Example model, read 4:00pm" linkLabel="Example: AI system card" href="/visual-library" /></div>)}
       {frame('Headline count, figure lines', <div className="grid gap-4"><HeadlineFigure value="4" unit="watching" tags={<><Tag kind="caution">Example: 1 near your level</Tag><Tag kind="good">1 strong</Tag></>} /><HeadlineFigure label="Total value" value="$10,078" lines={[{ figure: '+$58 (+0.6%)', tone: 'up', words: 'today' }, { figure: '+$892 (+9.7%)', tone: 'up', words: 'since you bought' }]} /></div>)}

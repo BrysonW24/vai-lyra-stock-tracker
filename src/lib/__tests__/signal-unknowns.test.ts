@@ -55,6 +55,28 @@ describe('unknowns stay unknown on the radar row', () => {
     expect(row.scoreBreakdown.rsiScore).toBe(20);
   });
 
+  it('keeps a missing 200-day figure unmeasured, never a 0 that reads as above its average', () => {
+    // A name too new for a 200-day average: the worker stores no figure for it.
+    const [bare] = latestSignals([record()], []);
+    expect(Number.isNaN(bare.priceVsSma200)).toBe(true);
+    const [below] = latestSignals([record({}, { ...PARTS, price_vs_sma_200: -3.2 })], []);
+    expect(below.priceVsSma200).toBe(-3.2);
+    // Level with the average is a figure the worker stored, so it stays a 0.
+    const [level] = latestSignals([record({}, { ...PARTS, price_vs_sma_200: 0 })], []);
+    expect(level.priceVsSma200).toBe(0);
+  });
+
+  it('keeps a missing 60-bar low unmeasured, never a 0 that reads as sitting at its low', () => {
+    // A name with under 60 bars: the worker scores it from 35 and stores no 60-bar low.
+    const [bare] = latestSignals([record()], []);
+    expect(Number.isNaN(bare.distanceFromLow)).toBe(true);
+    const [above] = latestSignals([record({}, { ...PARTS, distance_from_60_period_low: 4.2 })], []);
+    expect(above.distanceFromLow).toBe(4.2);
+    // At the low is a figure the worker stored, so it stays a 0.
+    const [atLow] = latestSignals([record({}, { ...PARTS, distance_from_60_period_low: 0 })], []);
+    expect(atLow.distanceFromLow).toBe(0);
+  });
+
   it('keeps every figure of a whole row', () => {
     const [row] = latestSignals([record()], []);
     expect(row).toMatchObject({ score: 60, scoreDelta: 6, scoreBreakdown: { rsiScore: 20, macdScore: 25, priceLocationScore: 10, trendScore: 3, volumeScore: 2 } });

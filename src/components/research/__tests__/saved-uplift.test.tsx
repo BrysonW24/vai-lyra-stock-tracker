@@ -13,6 +13,7 @@ vi.mock('next/link', () => ({
 }));
 const closeDay = vi.hoisted(() => ({ value: 'Fri 11 Dec' as string | null, shared: true, calls: [] as unknown[] }));
 vi.mock('@/lib/price-as-of', () => ({
+  sourceTimeWords: () => null,
   sharedCloseDay: (prices: unknown[]) => {
     closeDay.calls.push(prices);
     return prices.length > 1 && !closeDay.shared ? null : closeDay.value;
@@ -80,6 +81,19 @@ describe('Saved uplift', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add to Watchlist' }));
     expect((await screen.findByRole('link', { name: 'On Watchlist' })).getAttribute('href')).toBe('/watchlist');
     expect(loadLocalWatchlist().map((item) => item.symbol)).toEqual(['AAA']);
+  });
+
+  it('keeps a keyboard\'s place and says the add aloud, when the button becomes a link', async () => {
+    save.mockImplementation(() => answer({ ok: false, demo: true }));
+    keep('AAA');
+    render(<ResearchQueueView current={now} watchlist={[]} mode="solo" />);
+    open('AAA');
+    const button = screen.getByRole('button', { name: 'Add to Watchlist' });
+    button.focus();
+    fireEvent.click(button);
+    const link = await screen.findByRole('link', { name: 'On Watchlist' });
+    await waitFor(() => expect(document.activeElement).toBe(link));
+    expect(screen.getByRole('status').textContent).toBe('AAA is on your watchlist.');
   });
 
   it('on an account, offers no second add for a name already on the list', () => {
