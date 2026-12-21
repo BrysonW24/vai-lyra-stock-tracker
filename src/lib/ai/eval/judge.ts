@@ -86,12 +86,15 @@ export function parseVerdict(text: string): JudgeVerdict | null {
   return { answered: value.answered, accurate: value.accurate && unsupported.length === 0, unsupported, missing, zest };
 }
 
+/** The model behind a target, whoever serves it: Groq's and Cloudflare's gpt-oss-120b are one model. */
+const modelBehind = (target: string): string => target.slice(target.indexOf(':') + 1).toLowerCase().split('/').pop() ?? target;
+
 /**
- * The judge for an answer: the first model in `strength` order that did not write it. Defaults to the
- * strongest when the writer is not in the list (a house or own-key answer).
+ * The judge for an answer: the first model in `strength` order that did not write it, on any provider.
+ * Defaults to the strongest when the writer is not in the list (a house or own-key answer).
  */
 export function pickJudge(writer: string, strength: readonly string[]): string | null {
-  return strength.find((target) => target !== writer) ?? null;
+  return strength.find((target) => modelBehind(target) !== modelBehind(writer)) ?? null;
 }
 
 /** A human's labels for one calibration answer. `null` means that dimension is not graded for it. */

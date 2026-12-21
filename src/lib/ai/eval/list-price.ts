@@ -25,3 +25,24 @@ export function bakeoffListPriceUsd(target: string, usage: TokenUsage | null): n
   if (![usage.inputTokens, usage.outputTokens].every((value) => Number.isFinite(value) && value >= 0)) return null;
   return (usage.inputTokens * price.input + usage.outputTokens * price.output) / 1_000_000;
 }
+
+/** Cloudflare bills 1,000 neurons at $0.011 and gives 10,000 a day free (its pricing page, read 2026-12-21). */
+const NEURONS_PER_USD = 1_000 / 0.011;
+export const neuronsFor = (target: string, usage: TokenUsage): number =>
+  (target.startsWith('cloudflare:') ? (bakeoffListPriceUsd(target, usage) ?? 0) * NEURONS_PER_USD : 0);
+
+/**
+ * Stops a run before it can pass `cap` neurons. A call must fit at its dearest (every output token it may
+ * write), and one that reports no usage is counted at that.
+ */
+export function neuronBudget(cap: number) {
+  let spent = 0;
+  const dearest = (target: string, promptChars: number, maxTokens: number) => neuronsFor(target, { inputTokens: promptChars / 3.5, outputTokens: maxTokens });
+  return {
+    fits: (target: string, promptChars: number, maxTokens: number) => spent + dearest(target, promptChars, maxTokens) <= cap,
+    spend: (target: string, promptChars: number, maxTokens: number, usage: TokenUsage | null) => {
+      spent += usage ? neuronsFor(target, usage) : dearest(target, promptChars, maxTokens);
+    },
+    spent: () => Math.round(spent),
+  };
+}
