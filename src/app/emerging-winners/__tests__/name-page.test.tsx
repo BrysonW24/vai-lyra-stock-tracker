@@ -28,6 +28,8 @@ afterEach(cleanup);
 
 const live: EmergingWinnerQueue = { ...DEMO_QUEUE, demo: false, generated_at: '2026-12-01T20:00:00Z', engine_version: 'ew-test' };
 const first = live.queue[0]!;
+/** What a reader reads: the kit keeps a sentence's last words together with a non-breaking space. */
+const wordsOf = (el: Element) => el.textContent!.replace(/\s+/g, ' ');
 const open = async (symbol: string) => render(await Page({ params: Promise.resolve({ symbol }) }));
 
 describe('/emerging-winners/[symbol], a name opened', () => {
@@ -40,18 +42,31 @@ describe('/emerging-winners/[symbol], a name opened', () => {
     expect(q.push).toHaveBeenCalledWith('/emerging-winners');
   });
 
-  it('leads with likeness to past winners and the areas that drove it, in plain words with how strong each is', async () => {
+  it.each(live.queue.map((r) => [r.symbol, r] as const))('leads %s with its likeness and the areas that drove it: how strong each is, and which way it moved the likeness', async (symbol, result) => {
     q.value = live;
-    await open(first.symbol);
+    await open(symbol);
     const head = screen.getByRole('region', { name: 'Likeness to past winners' });
-    expect(head.textContent).toContain(String(Math.round(first.winner_similarity)));
-    const drivers = within(head).getByRole('list', { name: 'What drove the score' });
-    const rows = within(drivers).getAllByRole('listitem');
-    expect(rows.length).toBe(Math.min(4, first.contributions.length));
-    for (const row of rows) {
-      expect(row.textContent).toMatch(/(Strong|Medium|Weak|Not assessed)$/);
+    expect(head.textContent).toContain(String(Math.round(result.winner_similarity)));
+    const rows = within(within(head).getByRole('list', { name: 'What drove the score' })).getAllByRole('listitem');
+    expect(rows.length).toBe(Math.min(4, result.contributions.length));
+    rows.forEach((row, i) => {
+      const { contribution } = result.contributions[i]!;
+      const points = Math.round(Math.abs(contribution));
+      expect(row.textContent).toMatch(/Strong|Medium|Weak|Not assessed/);
+      expect(row.textContent).toContain(points === 0 ? 'Barely moves the likeness' : contribution > 0 ? `Adds ${points} to` : `Takes ${points} off`);
       expect(row.textContent).not.toMatch(/ \/ /);
-    }
+    });
+  });
+
+  it.each(live.queue.map((r) => [r.symbol] as const))('says what the model lacks for %s in plain words, never the engine\'s label or its data pipelines', async (symbol) => {
+    q.value = live;
+    const { container } = await open(symbol);
+    const trust = screen.getByRole('region', { name: 'How far to trust it' });
+    expect(within(trust).getByText('Not in the model yet')).toBeTruthy();
+    expect(wordsOf(trust)).not.toMatch(/ \/ |pipeline|EDGAR|sourced|supplied/);
+    // The closest matches are their own measure, so a low likeness never claims to be nearer the failures.
+    expect(wordsOf(container)).not.toContain('closer to past failures');
+    expect(wordsOf(screen.getByRole('region', { name: 'Looks like' }))).toContain('separately from the likeness score');
   });
 
   it('says what it looks like and how far to trust it, then one gradient Open to the ticker', async () => {
@@ -77,6 +92,20 @@ describe('/emerging-winners/[symbol], a name opened', () => {
     for (const details of more.querySelectorAll('details')) expect((details as HTMLDetailsElement).open).toBe(false);
     const text = container.textContent!;
     expect(text.indexOf(`Open ${first.symbol}`)).toBeLessThan(text.indexOf('Risks and the risk gates'));
+  });
+
+  it('says first that a name was held back, with the gate it failed, and says nothing of it for a name that passed', async () => {
+    q.value = live;
+    const held = live.queue.find((r) => !r.surfaced)!;
+    const gate = held.risk.gates.find((g) => g.verdict === 'block')!;
+    const { container } = await open(held.symbol);
+    expect(screen.getByText('Held back by the risk gates')).toBeTruthy();
+    const text = wordsOf(container);
+    expect(text).toContain(`It failed the ${gate.label} gate.`);
+    expect(text.indexOf('Held back by the risk gates')).toBeLessThan(text.indexOf('Likeness to past winners'));
+    cleanup();
+    await open(live.queue.find((r) => r.surfaced)!.symbol);
+    expect(screen.queryByText('Held back by the risk gates')).toBeNull();
   });
 
   it('says data unavailable when the run cannot be read', async () => {

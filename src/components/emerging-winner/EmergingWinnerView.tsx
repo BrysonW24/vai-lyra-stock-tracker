@@ -14,7 +14,7 @@ import type {
 } from '@/lib/emerging-winner/types';
 import { championCautionLine } from '@/lib/models/champion';
 import { runDay, runTime } from '@/lib/emerging-winner/run-time';
-import { areaWords, isUnclassified, nameLine, strengthWord } from '@/lib/emerging-winner/words';
+import { areaWords, effectWords, isUnclassified, labelWords, missingAreas, nameLine, strengthWord } from '@/lib/emerging-winner/words';
 
 
 /**
@@ -59,7 +59,7 @@ function pct(n: number): string {
 function resemblanceWord(sim: number): string {
   if (sim >= 60) return 'Strong resemblance to past winners';
   if (sim >= 40) return 'Moderate resemblance to past winners';
-  return 'Weak resemblance - closer to past failures';
+  return 'Weak resemblance to past winners';
 }
 
 /** Compact value formatter for the inspectable sub-signal table. */
@@ -118,7 +118,7 @@ function DomainRow({ domain, effect }: { domain: EWDomain; effect?: number }) {
     <div className="py-1.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-sub text-ink-2">
-          {domain.label}
+          {areaWords(domain.key, domain.label)}
           {effect !== undefined ? (
             <span className={`ml-1.5 font-mono text-xs tabular-nums ${effect >= 0 ? 'text-positive' : 'text-negative-soft'}`}>
               {effect >= 0 ? `adds ${Math.round(effect)}` : `takes off ${Math.round(Math.abs(effect))}`}
@@ -190,12 +190,15 @@ export function OpenedName({ result: d, demo }: { result: EmergingWinnerResult; 
   const dist = d.outcome_distribution;
   const drivers = d.contributions.slice(0, 4).map((c) => ({ c, domain: d.domains.find((dom) => dom.key === c.domain) }));
   const effect = new Map(d.contributions.map((c) => [c.domain, c.contribution]));
-  const missing = d.missing_domains.map((key) => areaWords(key, d.domains.find((dom) => dom.key === key)?.label));
+  const missing = missingAreas(d.missing_domains, d.domains);
   const { nearest_winners: winners, nearest_failures: failures } = d.analogues;
   const references = [...winners, ...failures].some((m) => /\(ref\)/.test(m.name));
   const riskWord = RISK_WORD[d.risk.verdict] ?? d.risk.verdict;
+  const gate = d.surfaced ? null : firstFailedGate(d);
   return (
     <div className="space-y-[16px]">
+      {/* The list says this beside the name; on its own page it has to be said first, not only in a closed row. */}
+      {!d.surfaced ? <Notice kind="caution" headline="Held back by the risk gates" lines={gate ? [`It failed the ${gate.label} gate.`] : []} /> : null}
       <section aria-label="Likeness to past winners" className="terminal-panel rounded-panel px-4 pt-[16px]">
         <HeadlineFigure
           label="Likeness to past winners, out of 100"
@@ -203,7 +206,7 @@ export function OpenedName({ result: d, demo }: { result: EmergingWinnerResult; 
           tags={demo ? <DataMark kind="sample" /> : <Tag kind="info">Test run</Tag>}
           note={resemblanceWord(d.winner_similarity)}
         />
-        {/* The areas that moved the likeness most, each in everyday words with how strong it scored. */}
+        {/* The areas that moved the likeness most: how strong each scored, and which way it moved the likeness. */}
         {drivers.length > 0 ? (
           <ul aria-label="What drove the score" className="mt-[8px]">
             {drivers.map(({ c, domain }) => (
@@ -211,6 +214,7 @@ export function OpenedName({ result: d, demo }: { result: EmergingWinnerResult; 
                 key={c.domain}
                 name={areaWords(c.domain, domain?.label ?? c.label)}
                 value={strengthWord(domain?.score)}
+                second={effectWords(c.contribution)}
                 progress={domain?.score == null ? undefined : domain.score / 100}
               />
             ))}
@@ -219,7 +223,7 @@ export function OpenedName({ result: d, demo }: { result: EmergingWinnerResult; 
       </section>
 
       {winners.length > 0 || failures.length > 0 ? (
-        <ListCard title="Looks like" foot={references ? ['Names marked (ref) are reference profiles, not real companies.'] : undefined}>
+        <ListCard title="Looks like" foot={['This compares strong and weak areas with each profile, separately from the likeness score.', ...(references ? ['Names marked (ref) are reference profiles, not real companies.'] : [])]}>
           {winners.length > 0 ? <PlainRow name="Closest winners" second={closest(winners)} value={closeness(winners)} /> : null}
           {failures.length > 0 ? <PlainRow name="Closest failures" second={closest(failures)} value={closeness(failures)} /> : null}
         </ListCard>
@@ -260,7 +264,7 @@ export function OpenedName({ result: d, demo }: { result: EmergingWinnerResult; 
           </div>
           <p className="mt-1 text-xs text-ink-3">Winner-to-failure likeness {d.analogues.winner_failure_ratio.toFixed(2)}; above 1 is closer to past winners.</p>
           {d.analogues.missing_vs_top_winner.length > 0 && (
-            <p className="text-xs text-ink-3">The closest winner had what this lacks: {d.analogues.missing_vs_top_winner.join(', ')}.</p>
+            <p className="text-xs text-ink-3">The closest winner had what this lacks: {d.analogues.missing_vs_top_winner.map((label) => labelWords(label, d.domains)).join(', ')}.</p>
           )}
         </OpeningRow>
         <OpeningRow name="Rough scenarios" second="Worked out from the score, not a forecast">

@@ -27,6 +27,27 @@ export function areaWords(key: string, label?: string): string {
   return AREA_WORDS[key] ?? label ?? key.replace(/_/g, ' ');
 }
 
+/** An area the engine wrote by its label ("Capital / survivability"), in everyday words. */
+export function labelWords(label: string, domains: ReadonlyArray<{ key: string; label: string }>): string {
+  const domain = domains.find((d) => d.label === label);
+  return domain ? areaWords(domain.key, domain.label) : label;
+}
+
+/**
+ * The areas the model could not score, in everyday words. The engine writes each as "label - reason",
+ * and the reason names its data pipelines, so only the area is kept.
+ */
+export function missingAreas(missing: readonly string[], domains: ReadonlyArray<{ key: string; label: string }>): string[] {
+  return missing.map((entry) => labelWords(entry.split(' - ')[0]!, domains));
+}
+
+/** Which way an area moved the likeness, and by how many points. Strength alone cannot say: a weak area can add. */
+export function effectWords(contribution: number): string {
+  const points = Math.round(Math.abs(contribution));
+  if (points === 0) return 'Barely moves the likeness';
+  return contribution > 0 ? `Adds ${points} to the likeness` : `Takes ${points} off the likeness`;
+}
+
 /** How strong an area scored, as the render words its factors: Strong from 70, Medium from 40, Weak below. */
 export function strengthWord(score: number | null | undefined): string {
   if (score == null || !Number.isFinite(score)) return 'Not assessed';
