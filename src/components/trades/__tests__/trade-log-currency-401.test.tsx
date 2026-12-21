@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TradeLogView } from '@/components/trades/TradeLogView';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatWholeCurrency } from '@/lib/format';
 
 afterEach(() => {
   cleanup();
@@ -24,7 +24,7 @@ it('renders mixed saved currencies and keeps malformed currency amounts visible'
     const row = within(screen.getByText(symbol).closest('tr')!);
     expect(row.getByText('Bought')).toBeTruthy();
     expect(row.getByText(formatCurrency(12.5, currency))).toBeTruthy();
-    expect(row.getByText(formatCurrency(25, currency))).toBeTruthy();
+    expect(row.getByText(formatWholeCurrency(25, currency))).toBeTruthy();
   }
   const malformed = within(screen.getByText('BAD').closest('tr')!);
   expect(malformed.getByText('12.50 (currency unknown)')).toBeTruthy();

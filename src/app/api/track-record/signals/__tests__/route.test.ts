@@ -2,6 +2,24 @@ import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({ client: null as unknown }));
+// A test can make one cache write fail or hang, and see which keys were written.
+const store = vi.hoisted(() => ({ written: [] as string[], fault: null as null | ((key: string) => Promise<boolean> | null) }));
+vi.mock('@/lib/cache', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/cache')>();
+  return {
+    ...real,
+    cacheSet: (key: string, value: unknown, ttl: number) => {
+      store.written.push(key);
+      return store.fault?.(key) ?? real.cacheSet(key, value, ttl);
+    },
+  };
+});
+// after() needs a request scope; here its work is started at once and kept, so a test can see it and wait for it.
+const afterwards = vi.hoisted(() => ({ work: [] as Promise<unknown>[] }));
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: (work: () => Promise<unknown>) => void afterwards.work.push(work()),
+}));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => hoisted.client }));
 vi.mock('@/lib/ratelimit', () => ({ rateLimitShared: async () => ({ allowed: true, remaining: 100, retryAfterSec: 0 }) }));
 
@@ -40,7 +58,7 @@ const mk = (n: number, status = 'strong_setup'): Row[] =>
   }));
 
 describe('GET /api/track-record/signals', () => {
-  afterEach(() => { hoisted.client = null; resetCacheForTests(); });
+  afterEach(() => { hoisted.client = null; store.fault = null; store.written.length = 0; resetCacheForTests(); });
 
   it('answers empty without Supabase (Solo), never made-up rows', async () => {
     const body = await (await GET(request())).json();
@@ -121,6 +139,7 @@ describe('GET /api/track-record/signals', () => {
     do {
       const body: { rows: { id: string }[]; nextCursor: string | null; total: number } = await (await GET(request(`?limit=100${cursor ? `&cursor=${cursor}` : ''}`))).json();
       expect(body.total).toBe(2300);
+      await Promise.all(afterwards.work);
       seen.push(...body.rows.map((r) => r.id));
       cursor = body.nextCursor;
     } while (cursor);
@@ -134,5 +153,47 @@ describe('GET /api/track-record/signals', () => {
 
   it('sends total 0 on the empty reply', async () => {
     expect((await (await GET(request())).json()).total).toBe(0);
+  });
+
+  it('answers 400 for a cursor that does not decode to a time, never an empty page that looks like the end', async () => {
+    hoisted.client = client(mk(3));
+    for (const cursor of ['nonsense', ...['yesterday', '1', '0', '2026', '2026-12-10'].map((time) => Buffer.from(`${time}|id`, 'utf8').toString('base64url'))]) {
+      expect((await GET(request(`?cursor=${cursor}`))).status).toBe(400);
+    }
+  });
+
+  it('saves after the reply, and the next view comes out of the cache', async () => {
+    const c = client(mk(1200));
+    const from = vi.spyOn(c, 'from');
+    hoisted.client = c;
+    afterwards.work.length = 0;
+    await GET(request());
+    expect(afterwards.work).toHaveLength(1);
+    await Promise.all(afterwards.work);
+    await GET(request());
+    expect(from).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['fails', () => Promise.resolve(false)],
+    ['hangs', () => new Promise<boolean>(() => {})],
+  ])('writes no index when a chunk %s', async (_what, fault) => {
+    const c = client(mk(2300));
+    const from = vi.spyOn(c, 'from');
+    hoisted.client = c;
+    afterwards.work.length = 0;
+    store.fault = (key) => (key.endsWith(':1') ? fault() : null);
+    await GET(request());
+    await Promise.all(afterwards.work);
+    expect(store.written).toHaveLength(3); // the three chunks and nothing after them
+    await GET(request());
+    expect(from).toHaveBeenCalledTimes(6); // read again in full
+  }, 15_000);
+
+  it('reads past 50,000 rows instead of answering 500', async () => {
+    hoisted.client = client(mk(50_500));
+    const response = await GET(request());
+    expect(response.status).toBe(200);
+    expect((await response.json()).total).toBe(50_500);
   });
 });

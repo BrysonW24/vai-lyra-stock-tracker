@@ -23,9 +23,9 @@ import {
   type StoredFundMove,
   type ThemeCompany,
 } from '@/lib/world-radar';
-import { GOV_AWARDS } from '@/lib/gov-awards';
-import { SMART_MONEY } from '@/lib/smart-money';
-import { backingFor, stageFor, type LifecycleStage } from '@/lib/small-cap-lifecycle';
+import { GOV_AWARDS, GOV_AWARDS_SAMPLE } from '@/lib/gov-awards';
+import { SMART_MONEY, isExampleRow } from '@/lib/smart-money';
+import { backingFor, stageFor, type BackingOptions, type LifecycleStage } from '@/lib/small-cap-lifecycle';
 
 export type SignalKind =
   | 'gov-award'
@@ -106,7 +106,7 @@ const GOVERNMENT_ACTORS =
 const HYPERSCALER_ACTORS = /meta|microsoft|amazon|google|alphabet|oracle|nvidia|openai|anthropic|apple|tesla|xai|verizon|at&t|coreweave/i;
 
 /** Gather every independent signal data point touching one company. */
-function gatherPoints(company: ThemeCompany, momentum: number | undefined, nowMs: number, fundMoves: StoredFundMove[]): SignalDataPoint[] {
+function gatherPoints(company: ThemeCompany, momentum: number | undefined, nowMs: number, fundMoves: StoredFundMove[], examples: boolean): SignalDataPoint[] {
   const sym = company.symbol.toUpperCase();
   const points: SignalDataPoint[] = [];
   const push = (p: Omit<SignalDataPoint, 'entity' | 'recency' | 'score'>) => {
@@ -114,8 +114,12 @@ function gatherPoints(company: ThemeCompany, momentum: number | undefined, nowMs
     points.push({ ...p, entity: company.symbol, recency, score: clamp((p.impact * recency) / 100) });
   };
 
+  // The example award and smart-money rows are a signal only for a reader that counts examples.
+  const awards = examples || !GOV_AWARDS_SAMPLE ? GOV_AWARDS : [];
+  const smartMoney = examples ? SMART_MONEY : SMART_MONEY.filter((row) => !isExampleRow(row));
+
   // Government awards naming the ticker (highest-signal for the emerging-market thesis).
-  for (const award of GOV_AWARDS) {
+  for (const award of awards) {
     if (award.tickers.map((t) => t.toUpperCase()).includes(sym)) {
       push({ kind: 'gov-award', headline: `${award.agency} ${award.kind}`, detail: award.summary, date: award.date, impact: 90, source: award.source.name, freshness: 'sample' });
     }
@@ -139,10 +143,10 @@ function gatherPoints(company: ThemeCompany, momentum: number | undefined, nowMs
   }
 
   // Smart-money / news-driven backing.
-  for (const sm of SMART_MONEY) {
+  for (const sm of smartMoney) {
     if (sm.ticker.toUpperCase() !== sym) continue;
     const gov = sm.backer === 'government';
-    push({ kind: gov ? 'gov-award' : 'big-tech-backing', headline: `${sm.backerName} backing`, detail: sm.catalyst, date: sm.date, impact: gov ? 84 : 78, source: sm.source, freshness: 'sample' });
+    push({ kind: gov ? 'gov-award' : 'big-tech-backing', headline: `${sm.backerName} backing`, detail: sm.catalyst, date: sm.date, impact: gov ? 84 : 78, source: sm.source, freshness: isExampleRow(sm) ? 'sample' : 'derived' });
   }
 
   // Institutional 13F conviction: only from a stored SEC filing, and the point says which quarter. None passed in, none claimed.
@@ -186,12 +190,14 @@ function narrativeFor(name: string, kinds: SignalKind[]): string {
 /**
  * Build the full signal-intelligence pass over the entire company universe. `momentumBySymbol`
  * joins the live scanner. Returns the ranked convergences (the most effective data points) plus the
- * flat feed and freshness stats. Deterministic in `nowMs` for tests.
+ * flat feed and freshness stats. Deterministic in `nowMs` for tests. `options` says whether the
+ * example award and smart-money rows count; they do not unless a reader turns them on.
  */
 export function buildSignalIntelligence(
   momentumBySymbol: Record<string, number> = {},
   nowMs: number = Date.now(),
   fundMoves: StoredFundMove[] = [],
+  options: BackingOptions = {},
 ): SignalIntelligence {
   const feed: SignalDataPoint[] = [];
   const convergence: SignalConvergence[] = [];
@@ -199,13 +205,13 @@ export function buildSignalIntelligence(
 
   for (const company of getThemeCompanies()) {
     const momentum = momentumBySymbol[company.symbol];
-    const points = gatherPoints(company, momentum, nowMs, fundMoves).sort((a, b) => b.score - a.score);
+    const points = gatherPoints(company, momentum, nowMs, fundMoves, options.examples === true).sort((a, b) => b.score - a.score);
     if (points.length === 0) continue;
     feed.push(...points);
     liveDataPoints += points.filter((p) => p.freshness === 'live').length;
 
     const kinds = [...new Set(points.map((p) => p.kind))];
-    const backing = backingFor(company.symbol, undefined, fundMoves);
+    const backing = backingFor(company.symbol, undefined, fundMoves, options);
     const stage = stageFor(company, backing, momentum ?? 50);
 
     // Convergence conviction: rewards INDEPENDENT breadth (distinct kinds), the strength of the top

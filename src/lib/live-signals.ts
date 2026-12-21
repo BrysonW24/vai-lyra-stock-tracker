@@ -480,6 +480,7 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
     score: Math.round(score.final),
     scoreDelta: scoreDelta === null ? null : Math.round(scoreDelta),
     status,
+    previousStatus: prevStatus,
     actionState: action,
     lifecycleState: lifecycleFor(status, prevStatus, scoreDelta ?? 0),
     scoreBreakdown: {

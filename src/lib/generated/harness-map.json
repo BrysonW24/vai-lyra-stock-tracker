@@ -474,6 +474,7 @@
     {
       "section": "Market-intel data libs",
       "paths": [
+        "src/lib/backing-checks.ts",
         "src/lib/calendar.ts",
         "src/lib/calendar-live.ts",
         "src/lib/calendar-public.ts",
@@ -836,6 +837,7 @@
         "src/lib/tape.ts",
         "src/lib/pasted-number.ts",
         "src/lib/use-device-currency.ts",
+        "src/lib/use-watchlist-add.ts",
         "src/lib/chunk-reload.ts",
         "src/lib/calculators.ts",
         "src/lib/chart-pack.ts",

@@ -46,10 +46,28 @@ describe('Live Wire', () => {
 
   it('groups by the reader\'s day from the first paint: Today, Yesterday, then the date', () => {
     // No effect and no second render: the zone and today come in as props, so the server and the browser print the same headings.
-    const html = renderToString(<LiveWire items={wireItems(30, '2026-12-17T03:00:00Z', 2)} zone="Australia/Sydney" todayIso="2026-12-17" />);
+    const items = wireItems(30, '2026-12-17T03:00:00Z', 2);
+    const html = renderToString(<LiveWire items={items} zone="Australia/Sydney" todayIso="2026-12-17" />);
     expect(html).toContain('Today, 17 Dec');
     expect(html).toContain('Yesterday, 16 Dec');
-    expect(html).toContain('Tue 15 Dec');
+    // Two days at first, as drawn. The third is one tap on, and reads as its date when it is first.
+    expect(html).not.toContain('Tue 15 Dec');
+    expect(renderToString(<LiveWire items={items.slice(20)} zone="Australia/Sydney" todayIso="2026-12-17" />)).toContain('Tue 15 Dec');
+  });
+
+  it('shows two days, ten rows of a day, and the rest of either on request', () => {
+    // 2pm on 17 Dec in Sydney, an item an hour: 15 today, 24 yesterday, 24 on the 15th.
+    render(<LiveWire items={wireItems(63)} zone="Australia/Sydney" todayIso="2026-12-17" />);
+    const rows = () => screen.getAllByText(/^Headline \d+$/).length;
+    expect(rows()).toBe(20);
+    fireEvent.click(screen.getByRole('button', { name: 'Show the rest of today' }));
+    expect(rows()).toBe(25);
+    fireEvent.click(screen.getByRole('button', { name: 'Show older' }));
+    expect(rows()).toBe(35);
+    expect(screen.getByRole('heading', { name: 'Tue 15 Dec' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show older' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the rest of Tue 15 Dec' }));
+    expect(rows()).toBe(49);
   });
 
   it('draws no headings when it is not given a zone', () => {

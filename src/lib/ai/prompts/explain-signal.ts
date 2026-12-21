@@ -18,7 +18,7 @@ function factsBlock(symbol: string, s: Partial<SignalRow>): string {
     typeof s.rsi === 'number' ? `RSI: ${s.rsi.toFixed(1)}` : null,
     typeof s.macdHistogram === 'number' ? `MACD histogram: ${s.macdHistogram.toFixed(2)}` : null,
     typeof s.volumeRatio === 'number' ? `Volume vs average: ${s.volumeRatio.toFixed(2)}x` : null,
-    typeof s.distanceFromLow === 'number' ? `Distance from 60-day low: ${s.distanceFromLow.toFixed(1)}%` : null,
+    typeof s.distanceFromLow === 'number' && Number.isFinite(s.distanceFromLow) ? `Distance from 60-day low: ${s.distanceFromLow.toFixed(1)}%` : null,
     ...(s.explanation?.triggeredBecause ?? []).map((t) => `Triggered: ${t}`),
     ...(s.explanation?.missingConfirmation ?? []).map((t) => `Missing: ${t}`),
   ].filter(Boolean);

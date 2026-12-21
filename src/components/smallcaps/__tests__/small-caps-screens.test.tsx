@@ -22,6 +22,7 @@ import { SupplyChainGraph } from '@/components/supply-chain/SupplyChainGraph';
 import { getDashboardData } from '@/lib/data';
 import { demoDashboardData } from '@/lib/demo-data';
 import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
+import { REAL_BACKING_ONLY, buildLifecycleCandidates } from '@/lib/small-cap-lifecycle';
 import { buildSmallCapDetail, buildSmallCapsView, plainThemeName, type SmallCapRow } from '@/lib/small-caps-view';
 import { THEME_COMPANIES, getTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
 import type { SignalRow } from '@/types/scanner';
@@ -61,26 +62,43 @@ describe('the small company research, picked out for the screens', () => {
     expect(view.rows.some((row) => row.symbol === 'NVDA')).toBe(false);
     expect(view.themes.map((theme) => theme.slug)).toEqual(getThemes().map((theme) => theme.slug));
     expect(view.themes.find((theme) => theme.slug === 'nuclear-uranium')?.label).toBe('Nuclear');
-    const several = new Set(topConvergence(buildSignalIntelligence({}), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
+    // The chip marks the names the engine finds two or more real kinds of signal on.
+    const several = new Set(topConvergence(buildSignalIntelligence({}, undefined, [], REAL_BACKING_ONLY), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
     expect(view.rows.filter((row) => row.several).map((row) => row.symbol)).toEqual(view.rows.filter((row) => several.has(row.symbol)).map((row) => row.symbol));
+  });
+
+  it('marks several signals from real signals only: a removed or unchecked row is never one of the two', () => {
+    const marked = buildSmallCapsView([]).rows.filter((row) => row.several).map((row) => row.symbol);
+    // The checked rows count again; Powell has no disclosed backer and one kind of signal.
+    expect(marked).toEqual(expect.arrayContaining(['LUNR', 'BKSY', 'RGTI', 'ONDS', 'NB']));
+    expect(marked).not.toContain('POWL');
   });
 
   it.each([true, false])('counts a scan score as price momentum only when the scan row is real (sample=%s)', (sample) => {
     const unscanned = buildSmallCapDetail('POWL', [])!;
     const detail = buildSmallCapDetail('POWL', [scan('POWL', 97, sample)])!;
-    const momentum = detail.parts.find((part) => part.name === 'Price momentum')?.value;
+    const momentum = detail.parts.find((part) => part.name === 'Price momentum');
     if (sample) {
-      expect(momentum).toBe('Not measured');
+      expect(momentum).toMatchObject({ reading: 'Not measured', share: null });
       expect(detail.score).toBe(unscanned.score);
       expect(buildSmallCapsView([scan('POWL', 97, true)]).rows.find((row) => row.symbol === 'POWL')?.score).toBe(unscanned.score);
     } else {
-      expect(momentum).toBe('97');
+      expect(momentum).toMatchObject({ reading: 'High', share: 0.97 });
       expect(detail.score).not.toBe(unscanned.score);
     }
   });
 
   it('says a failed read of the scan, rather than Not measured', () => {
-    expect(buildSmallCapDetail('POWL', [], true)!.parts.find((part) => part.name === 'Price momentum')?.value).toBe('Data unavailable');
+    expect(buildSmallCapDetail('POWL', [], true)!.parts.find((part) => part.name === 'Price momentum')).toMatchObject({ reading: 'Data unavailable', share: null });
+  });
+
+  it('reads every part of every name in words, with the figure behind it as its bar', () => {
+    for (const { symbol } of buildSmallCapsView([]).rows) {
+      const company = scoreThemeCompanies(undefined, {}).find((entry) => entry.symbol === symbol)!;
+      const { parts } = buildSmallCapDetail(symbol, [])!;
+      expect(parts.map((part) => part.share)).toEqual([company.score.themeFit, company.score.bottleneck, company.score.evidence, null, company.score.financialQuality, company.score.liquidity].map((score) => (score === null ? null : score / 100)));
+      for (const part of parts) expect(part.reading, `${symbol} ${part.name}`).toMatch(/[a-z]{2}/);
+    }
   });
 
   it('opens only a small company that is in the research', () => {
@@ -193,14 +211,20 @@ describe('/small-caps/<symbol>', () => {
     const scored = within(screen.getByRole('region', { name: 'Research score' }));
     expect(['Fits the theme', 'Sits at a bottleneck', 'Evidence', 'Price momentum', 'Quality', 'Easy to trade'].map((name) => scored.getByText(name).textContent)).toHaveLength(6);
     expect(scored.getByText('Not measured')).toBeTruthy();
+    // The score, then its line; each part is a word with a bar, and its figure is said to a screen reader.
+    expect(screen.getByText(String(detail.score)).nextElementSibling?.textContent).toBe('Research score · June 2026');
+    const evidencePart = detail.parts.find((part) => part.name === 'Evidence')!;
+    expect(scored.getByText('Evidence').closest('li')!.textContent).toBe(`Evidence${evidencePart.reading}, ${Math.round(evidencePart.share! * 100)} of 100`);
     expect(scored.getByText(plainThemeName(getTheme('agi-infrastructure')!.name))).toBeTruthy();
     expect(screen.getByText('Why it matters')).toBeTruthy();
     expect(screen.getByText(detail.why)).toBeTruthy();
     const evidence = within(screen.getByRole('region', { name: 'Evidence' }));
-    expect(evidence.getByText('Disclosed backing')).toBeTruthy();
-    expect(evidence.getByText('Big tech: Hyperscaler data-centre capex')).toBeTruthy();
+    // No backer was found for Powell, and the page says when it was looked for.
+    expect(evidence.getByText('Disclosed backing').closest('li')!.textContent).toBe('Disclosed backingNo disclosed backer found, checked 21 Dec 2026');
+    expect(evidence.queryByText(/Hyperscaler/)).toBeNull();
     expect(evidence.getByText('Stage')).toBeTruthy();
     expect(evidence.getByText(/step \d+ of \d+$/)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: /^Backing/ })).toBeNull();
 
     expect(screen.getByRole('link', { name: 'See its value chain' }).getAttribute('href')).toBe('/supply-chain?theme=agi-infrastructure');
     const open = screen.getByRole('link', { name: 'Open POWL' });
@@ -208,6 +232,25 @@ describe('/small-caps/<symbol>', () => {
     const gradients = document.querySelectorAll('[class*="lyra-brand-gradient"]');
     expect(gradients).toHaveLength(1);
     expect(gradients[0]).toBe(open);
+  });
+
+  it('says who backs every small company, or when nobody was found', () => {
+    for (const candidate of buildLifecycleCandidates({})) {
+      const detail = buildSmallCapDetail(candidate.symbol, [])!;
+      const backing = detail.evidence.find((line) => line.name === 'Disclosed backing')!.second!;
+      for (const source of candidate.backing.sources) expect(backing, `${candidate.symbol}: ${source.name}`).toContain(source.name);
+      if (!candidate.backing.sources.length) expect(backing, candidate.symbol).toBe('No disclosed backer found, checked 21 Dec 2026');
+    }
+  });
+
+  it('opens the source of a checked row, and of a relationship that is not counted', () => {
+    for (const [symbol, host] of [['RGTI', 'www.sec.gov'], ['APLD', 'ir.applieddigital.com']] as const) {
+      render(<SmallCapName detail={buildSmallCapDetail(symbol, [])!} />);
+      const link = screen.getAllByRole('link', { name: /^Source: / }).find((a) => a.getAttribute('href')?.includes(host));
+      // Outside pages open in a new tab, so the reader never leaves the app.
+      expect(link?.getAttribute('target'), symbol).toBe('_blank');
+      cleanup();
+    }
   });
 
   it('is a page only for a small company in the research', async () => {

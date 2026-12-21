@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowUpRight, ChevronRight, Search, User, type LucideIcon } from 'lucide-react';
 import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
+import { GitHubMark } from '@/components/GitHubMark';
 import { RowButton, RowOpener } from '@/components/ScreenKitOpen';
 import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -345,12 +346,17 @@ const GROUP = {
 /** The Explore group a tile takes its colour from. */
 export type TileGroup = keyof typeof GROUP;
 
-/** An icon in a soft tile, coloured by the group its row belongs to. Decoration: the row names itself. */
+/**
+ * An icon in a soft tile, coloured by the group its row belongs to. Decoration: the row names itself.
+ * GitHub's mark is a brand, not a group, so its tile is the text colour with the mark cut out of it.
+ */
 export function IconTile({
   icon: Icon,
   group = 'desk',
   small = false,
   row = false,
+  round = false,
+  glyph = small ? ICON.small : ICON.body,
 }: {
   icon: LucideIcon;
   group?: keyof typeof GROUP;
@@ -358,11 +364,15 @@ export function IconTile({
   small?: boolean;
   /** PlainRow's tile: the render's 36px. The root is 15px, so `h-9` would paint 33.75px. */
   row?: boolean;
+  /** A step in `FlowSteps`: a 44px circle. */
+  round?: boolean;
+  /** The icon's own size, where a render draws it larger than the tile's usual. */
+  glyph?: number;
 }) {
-  const box = small ? 'h-7 w-7' : row ? 'h-[36px] w-[36px]' : 'h-9 w-9';
+  const box = round ? 'h-[44px] w-[44px] rounded-full' : `rounded-cell ${small ? 'h-7 w-7' : row ? 'h-[36px] w-[36px]' : 'h-9 w-9'}`;
   return (
-    <span aria-hidden className={`grid shrink-0 place-items-center rounded-cell ${box} ${GROUP[group]}`}>
-      <Icon size={small ? ICON.small : ICON.body} strokeWidth={ICON.stroke} />
+    <span aria-hidden className={`grid shrink-0 place-items-center ${box} ${Icon === GitHubMark ? 'bg-ink text-panel' : GROUP[group]}`}>
+      <Icon size={glyph} strokeWidth={ICON.stroke} />
     </span>
   );
 }
@@ -563,6 +573,9 @@ export function AlertsLine({ line, action, onOpen }: { line: string; action?: Te
 /**
  * A company in a list: logo, symbol, company name, then one value or a score chip.
  *
+ * A row that opens something (`href` or `onOpen`) and has neither figure nor chip ends in the arrow,
+ * as the renders draw it. The caller passes nothing for it.
+ *
  * With `opened` or `bell` it is the Watchlist and Portfolio renders' row: a tap anywhere on it opens
  * `opened` underneath, only the ticker stays a link to `href`, and `bell` sits at the head's right
  * edge, outside the link. A score chip is drawn top right but read after the second line and
@@ -729,7 +742,11 @@ export function TickerRow({
         {company ? <span className="block break-words text-xs text-ink-3">{company}</span> : null}
         {note}
       </span>
-      {figure}
+      {(onOpen || href) && !value && !sub && score === undefined ? (
+        <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+      ) : (
+        figure
+      )}
     </>
   );
   // Truthy, not `!= null`: `below={open && <More />}` passes false when shut, and must keep the one-line row.
