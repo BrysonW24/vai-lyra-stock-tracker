@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { NewContractList } from '@/lib/ingestion/new-contracts';
+import { plainDescription, type NewContractList } from '@/lib/ingestion/new-contracts';
 import type { CapGroup, CapMover } from '@/lib/market/cap-movers';
 import { visibleText } from '@/lib/notifications/telegram-templates';
 import type { ThemeRanks } from '@/lib/world/theme-ranks';
 import { govContracts, livePulse, type PulseReaders } from '../pulse-live';
-import { eightAm, monday, read } from './read-fixtures';
+import { marketInputs, type LiveSources } from '../read-sources';
+import { board, eightAm, monday, read } from './read-fixtures';
 
 // 8:00am Sydney on Mon 21 Dec 2026. Friday 18 Dec is the last finished US session.
 const MS = eightAm('2026-12-21');
@@ -66,12 +67,17 @@ describe('the live figures behind the reads', () => {
     const long = govContracts({ ...CONTRACTS, contracts: [{ ...CONTRACTS.contracts[0]!, description: LONG }] })!.items[0]!.purpose!;
     expect(long).toBe('Engineering, installation and ten years of support for the control software that balances supply...');
     expect(long.length).toBeLessThanOrEqual(100);
+    // A record that says nothing about what was bought is given a stand-in sentence by its reader. It is not a purpose.
+    const silent = govContracts({ ...CONTRACTS, contracts: [{ ...CONTRACTS.contracts[0]!, description: plainDescription('', undefined) }] })!.items[0]!;
+    expect(silent.purpose).toBeNull();
     expect(pulse.themeRanks).toEqual([
       { id: 'robotics', label: 'Robotics', avg5d: 5.2, count: 5, down5d: 3, rank: 1, rankWeekAgo: 8 },
       { id: 'chips', label: 'Semiconductors', avg5d: 3.9, count: 6, down5d: 1, rank: 2, rankWeekAgo: 1 },
     ]);
     // The day the themes run to is the read's to say, from the US shares on its own board.
     expect(pulse.themesTo).toBeUndefined();
+    // How old the ranks are goes with them.
+    expect(pulse.themesAsOf).toBe('2026-12-21');
   });
 
   it('passes the read’s own clock and time limit to the company moves', async () => {
@@ -103,7 +109,7 @@ describe('the live figures behind the reads', () => {
     expect(half.smallCaps).toBeNull();
     expect(half.largeCaps).toHaveLength(2);
     const bare = await livePulse(null, {}, readers({ contracts: async () => ({ status: 'unavailable' }), themes: down }))(MS);
-    expect(bare).toMatchObject({ govContracts: null, themeRanks: null });
+    expect(bare).toMatchObject({ govContracts: null, themeRanks: null, themesAsOf: null });
     expect(bare.smallCaps).toHaveLength(2);
     // Read, and nothing in it: no empty section.
     const empty = await livePulse(null, {}, readers({ movers: async () => ({ small: { ...SMALL, movers: [] }, large: LARGE }), themes: async () => ({ status: 'ok', asOf: '2026-12-21', themes: [] }) }))(MS);
@@ -151,5 +157,44 @@ describe('the live figures behind the reads', () => {
     expect(words).toContain('Themes on the move\n');
     expect(words).toMatch(/Robotics \+5\.2%[^\n]*8th a week ago/);
     expect(words).not.toMatch(/because|after the news|on news of/i);
+  });
+});
+
+describe('theme ranks older than the board', () => {
+  // The board's US shares run to Fri 18 Dec. The recorded closes the ranks come from can stop while the board goes on.
+  const sources = (asOf: string, world: LiveSources['world'] = async () => board('2026-12-18')): LiveSources => ({
+    client: null,
+    world,
+    headlines: async () => [],
+    filings: async () => [],
+    pulse: livePulse(null, {}, readers({ themes: async () => ({ ...THEMES, asOf }) })),
+  });
+  const themesLine = async (asOf: string) => {
+    const inputs = await marketInputs(sources(asOf), MS);
+    const words = visibleText(read(MS, { ...inputs, scans: [], previous: new Set() })!.html);
+    return { ranks: inputs.themeRanks, line: words.split('\n').find((l) => l.includes('over five sessions')) ?? '' };
+  };
+
+  it('are left out, and the board’s own averages stand', async () => {
+    const stale = await themesLine('2026-12-11');
+    expect(stale.ranks).toBeNull();
+    // Still a themes line, from the board, with no place a week ago: nothing a week old is printed under Friday's date.
+    expect(stale.line).toContain('Robotics +5.2%');
+    expect(stale.line).not.toContain('a week ago');
+  });
+
+  it('are kept when they run to the board’s day or past it', async () => {
+    for (const asOf of ['2026-12-18', '2026-12-21']) {
+      const fresh = await themesLine(asOf);
+      expect(fresh.ranks).toHaveLength(2);
+      expect(fresh.line).toContain('was 8th a week ago');
+    }
+  });
+
+  it('with no board to compare, are kept for five days and no longer', async () => {
+    const unread = async () => null;
+    // 8:00am Sydney on Mon 21 Dec: Friday's close is three days old, the Friday before is ten.
+    expect((await marketInputs(sources('2026-12-18', unread), MS)).themeRanks).toHaveLength(2);
+    expect((await marketInputs(sources('2026-12-11', unread), MS)).themeRanks).toBeNull();
   });
 });

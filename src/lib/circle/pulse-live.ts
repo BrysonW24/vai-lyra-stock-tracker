@@ -7,7 +7,7 @@
  * nothing, fails or runs out of time leaves its own section out and the others stand. Nothing here
  * works a figure out. It only hands the readers' answers over in the shape the reads take.
  */
-import { readNewContracts, type NewContractList } from '@/lib/ingestion/new-contracts';
+import { plainDescription, readNewContracts, type NewContractList } from '@/lib/ingestion/new-contracts';
 import { capMovers, shortName, type CapGroup } from '@/lib/market/cap-movers';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import { readThemeRanks, type ThemeRanks } from '@/lib/world/theme-ranks';
@@ -33,10 +33,13 @@ export interface PulseReaders {
 
 const READERS: PulseReaders = { movers: capMovers, contracts: (db, now) => readNewContracts(db, now), themes: readThemeRanks };
 
-/** Whole words, marked as cut. */
+/** What the contracts' reader writes when a record says nothing about what was bought. */
+const NO_PURPOSE = plainDescription('', undefined);
+
+/** Whole words, marked as cut. A record that says nothing has no purpose to print. */
 function purposeOf(description: string): string | null {
   const text = description.replace(/\s+/g, ' ').trim();
-  if (!text) return null;
+  if (!text || text === NO_PURPOSE) return null;
   return text.length <= PURPOSE_CHARS ? text : `${text.slice(0, PURPOSE_CHARS - 3).replace(/\s+\S*$/, '').replace(/[\s,;:-]+$/, '')}...`;
 }
 
@@ -81,7 +84,8 @@ export function themeRanks(ranks: ThemeRanks): ThemeRank[] | null {
  *
  * The day the themes run to is left to the read, which takes it from the US shares on its own board
  * (pulse-inputs.ts usSession): the ranks' own date is the newest close in any market, which can be a
- * day ahead of the US figures.
+ * day ahead of the US figures. That date is handed over as `themesAsOf`, so the read can leave out
+ * ranks older than its board (read-sources.ts freshRanks).
  */
 export function livePulse(client: SupabaseLike | null, options: { deadlineMs?: number } = {}, readers: PulseReaders = READERS): (ms: number) => Promise<PulseInputs> {
   const db: Db = client ?? NO_DB;
@@ -96,6 +100,7 @@ export function livePulse(client: SupabaseLike | null, options: { deadlineMs?: n
       largeCaps: movers ? capMoves(movers.large) : null,
       govContracts: contracts ? govContracts(contracts) : null,
       themeRanks: themes ? themeRanks(themes) : null,
+      themesAsOf: themes?.status === 'ok' ? themes.asOf : null,
     };
   };
 }
