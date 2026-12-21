@@ -23,7 +23,7 @@ export const HOME_WIDGET_GROUPS: { id: HomeWidgetGroup; title: string }[] = [
 export interface HomeWidgetMeta {
   /** The name a reader sees in Customise. Plain words, never a builder's name. */
   label: string;
-  /** A few words on what is in it, shown beside the name in the add list. */
+  /** A few words under the name in the add list, where home-customise.html draws them. */
   hint?: string;
   group: HomeWidgetGroup;
   /** On before the reader has chosen. 'australia' is on only for a reader in Australia. */
@@ -34,10 +34,14 @@ export interface HomeWidgetMeta {
   side?: 'left' | 'right';
 }
 
+/**
+ * Every widget, in the order Customise lists them to add (home-customise.html): the ones on by default
+ * first, then the rest as each group draws them. The order on Home itself is the page's.
+ */
 export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   'markets-tape': { label: 'Markets tape', group: 'markets', on: true, wide: true },
   book: { label: 'Your book', group: 'money', on: true, side: 'left' },
-  'needs-you': { label: 'Needs you', hint: 'a level reached, a loss line, a size limit', group: 'money', on: true, side: 'left' },
+  'needs-you': { label: 'Needs you', group: 'money', on: true, side: 'left' },
   watching: { label: 'Names you watch', group: 'money', on: true, side: 'right' },
   telegram: { label: 'Lyra on Telegram', group: 'money', on: true, side: 'right' },
   setups: { label: 'Setups turning up', group: 'setups', on: true, side: 'left' },
@@ -45,33 +49,41 @@ export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   'news-tape': { label: 'News tape', group: 'markets', on: true, wide: true },
   'coming-up': { label: 'Coming up', group: 'markets', on: true, side: 'left' },
   alerts: { label: 'Your alerts', group: 'money', on: true, side: 'left' },
-  'au-tape': { label: 'Australia tape', hint: 'the cash rate and the dollar', group: 'markets', on: 'australia', wide: true },
+  'au-tape': { label: 'Australia tape', group: 'markets', on: 'australia', wide: true },
 
+  world: { label: 'World markets', hint: 'By region', group: 'markets' },
+  'evening-briefing': { label: 'Evening briefing', group: 'markets' },
   'market-story': { label: "Today's market story", group: 'markets' },
-  world: { label: 'World markets', hint: 'Asia, Europe, the US and Australia', group: 'markets' },
   economy: { label: "Australia's economy", group: 'markets' },
-  'daily-brief': { label: 'Daily brief', group: 'markets', wide: true },
   countdown: { label: 'Countdown to big dates', group: 'markets', wide: true },
-  'evening-briefing': { label: 'Evening briefing', hint: 'the latest, checked against its sources', group: 'markets' },
   awards: { label: 'Where government money went', group: 'markets' },
   'gov-caps': { label: 'Small companies with government backing', group: 'markets' },
   themes: { label: 'Themes running now', group: 'markets' },
+  'daily-brief': { label: 'Daily brief', group: 'markets', wide: true },
 
   'goal-cockpit': { label: 'Your goal and cash', group: 'money', wide: true },
-  holdings: { label: 'Your holdings in depth', hint: 'share of your book, chart and news', group: 'money', wide: true },
+  holdings: { label: 'Your holdings in depth', hint: 'Trend and spread', group: 'money', wide: true },
   watchlist: { label: 'Names near your price levels', group: 'money', wide: true },
   'next-best': { label: 'What to check next', group: 'money', wide: true },
-  'paper-bot': { label: 'Practice trading', group: 'money', wide: true },
 
-  prime: { label: 'Best setups board', group: 'setups', wide: true },
+  scores: { label: 'Scores at a glance', group: 'setups', wide: true },
   signals: { label: 'Recent setup changes', group: 'setups', wide: true },
   catalysts: { label: 'Events that could move a name', group: 'setups', wide: true },
-  scores: { label: 'Scores at a glance', hint: 'how many names are strong, worth watching or below', group: 'setups', wide: true },
-  setup: { label: 'Finish setting up', group: 'setups' },
   insight: { label: 'Tip of the day', group: 'setups', wide: true },
-  'date-weather': { label: 'Date and weather', hint: 'your city, from Open-Meteo', group: 'setups' },
-  'ai-offer': { label: 'About asking Lyra', group: 'setups', wide: true },
+  'paper-bot': { label: 'Practice trading', group: 'setups', wide: true },
+  setup: { label: 'Finish setting up', group: 'setups' },
+  prime: { label: 'Prime setups', group: 'setups', wide: true },
+  'ai-offer': { label: 'Ask Lyra', group: 'setups', wide: true },
+  'date-weather': { label: 'Date and weather', group: 'setups' },
 };
+
+const LISTED = new Map(Object.keys(HOME_WIDGETS).map((id, at) => [id, at]));
+
+/** Widget ids in the order Customise lists them to add. One this module does not know goes last. */
+export function inListOrder(ids: string[]): string[] {
+  const at = (id: string) => LISTED.get(id) ?? LISTED.size;
+  return [...ids].sort((a, b) => at(a) - at(b));
+}
 
 /** The four strips the old layout kept under one "context" entry. Each is its own widget now. */
 const LEGACY_CONTEXT_PARTS = ['markets-tape', 'au-tape', 'news-tape', 'insight'];
