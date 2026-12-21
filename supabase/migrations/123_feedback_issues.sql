@@ -37,3 +37,7 @@ create policy feedback_issues_owner_sel on public.feedback_issues
 drop policy if exists feedback_issues_owner_ins on public.feedback_issues;
 create policy feedback_issues_owner_ins on public.feedback_issues
   for insert with check (auth.uid() = user_id);
+
+drop policy if exists feedback_issues_owner_del on public.feedback_issues;
+create policy feedback_issues_owner_del on public.feedback_issues
+  for delete using (auth.uid() = user_id);
