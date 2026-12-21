@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The feedback sheet: the exact public post builds as it is written, then its number and link, or why it did not go up. */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackWidget } from '@/components/FeedbackWidget';
 import { deviceRaised } from '@/lib/feedback/device';
@@ -88,7 +88,7 @@ describe('before it is posted', () => {
     cleanup();
     channel = { ...channel, privateContact: true };
     await write();
-    press('Add an email for a reply. It is not posted.');
+    press('Add an email for a reply (not posted)');
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'me@example.com' } });
     expect(card().textContent).not.toContain('me@example.com');
     press('Post it on GitHub');
@@ -158,7 +158,7 @@ describe('after posting', () => {
     press('Post it on GitHub');
     expect(await screen.findByText('GitHub did not answer.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See the list on GitHub' }).getAttribute('href')).toBe('https://github.com/owner/repo/issues');
-    press('Close');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
     page.rerender(sheet(false));
     page.rerender(sheet(true));
     expect(screen.getByText('GitHub did not answer.')).toBeTruthy();

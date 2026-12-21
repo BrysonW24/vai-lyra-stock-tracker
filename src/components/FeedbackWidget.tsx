@@ -228,7 +228,7 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
           />
           {/* With issues on and no private channel, an address typed here would reach nobody. */}
           {publicRepo && channel?.privateContact && !wantsReply && !trouble ? (
-            <TextAction label="Add an email for a reply. It is not posted." onClick={() => setWantsReply(true)} />
+            <TextAction label="Add an email for a reply (not posted)" onClick={() => setWantsReply(true)} />
           ) : !publicRepo || (channel?.privateContact && wantsReply) ? (
             <TextField
               type="email"
