@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listedCount, pricesOfListed, scoredOfListed } from '@/lib/scan-coverage';
+import { listedCount, ofListed, pricesOfListed, scoredOfListed } from '@/lib/scan-coverage';
 import { listedNames } from '@/lib/updates/facts';
 
 describe('the scored count and the listed count say what they count, from one source (row 627)', () => {
@@ -11,6 +11,7 @@ describe('the scored count and the listed count say what they count, from one so
   it('the ticker page says scored-of-listed, the Updates page says read-of-listed', () => {
     const listed = listedCount();
     expect(scoredOfListed(9, listed)).toBe(`Lyra scores 9 of the ${listed} names it lists.`);
+    expect(ofListed(9, 62)).toBe('9 of the 62 names Lyra lists');
     expect(pricesOfListed(listed, listed)).toBe(`${listed} of ${listed} listed names read.`);
   });
 });

@@ -110,7 +110,7 @@ const story = (id: string, at: string, extra: Partial<IntelligenceItem> = {}): I
 });
 
 describe('the News card', () => {
-  it('lists the name\'s newest stories, at most three, each with its source and age and a link out to it', () => {
+  it('lists the name\'s newest stories, at most three, each with its source and age, and opens Lyra\'s story page', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-14T10:41:00Z'));
     const news = [
@@ -129,22 +129,21 @@ describe('the News card', () => {
       'Headline bThe Verge · 1 day ago',
       'Headline cReuters · 2 days ago',
     ]);
-    expect(within(rows[0]!).getByRole('link').getAttribute('href')).toBe('https://www.reuters.com/a');
-    // A story with no stored address is a plain row: Lyra never invents a link.
-    expect(within(rows[1]!).queryByRole('link')).toBeNull();
+    // In the app, with the render's chevron: the story page has the summary and the link out, and Back returns here.
+    const links = rows.map((row) => within(row).getByRole('link'));
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['a', 'b', 'c'].map((id) => `/intelligence/${id}?name=NVDA&from=ticker`));
+    for (const link of links) expect(link.getAttribute('target')).toBeNull();
   });
 
-  it('links a story only by a real web address: any other stored value leaves a plain row', () => {
+  it('opens Lyra\'s own story page whatever address is stored: the row never links to the stored value', () => {
     const news = [
       story('a', '2026-12-14T08:41:00Z', { sourceUrl: 'javascript:alert(1)' }),
-      story('b', '2026-12-13T10:00:00Z', { sourceUrl: 'ftp://files.example.com/story' }),
-      story('c', '2026-12-12T10:00:00Z', { sourceUrl: 'not an address' }),
+      story('b', '2026-12-13T10:00:00Z', { sourceUrl: 'not an address' }),
+      story('c', '2026-12-12T10:00:00Z', { sourceUrl: undefined }),
     ];
-    render(<TickerNews signal={signal} news={news} newsSource="live" pageMode="supabase" />);
-    const rows = within(screen.getByRole('region', { name: 'News' })).getAllByRole('listitem');
-    expect(rows).toHaveLength(3);
-    for (const row of rows) expect(within(row).queryByRole('link')).toBeNull();
-    expect(document.querySelector('a[href^="javascript:"]')).toBeNull();
+    render(<TickerNews signal={{ ...signal, symbol: 'BHP.AX' }} news={news.map((item) => ({ ...item, tickers: ['BHP.AX'] }))} newsSource="live" pageMode="supabase" />);
+    const links = within(screen.getByRole('region', { name: 'News' })).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['a', 'b', 'c'].map((id) => `/intelligence/${id}?name=BHP.AX&from=ticker`));
   });
 
   it('is not drawn when nothing is tagged for the name, or a live page has only sample stories', () => {

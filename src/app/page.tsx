@@ -46,6 +46,7 @@ import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
 import { SimpleComingUp } from '@/components/simple/SimpleComingUp';
 import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
 import { TelegramOffer } from '@/components/simple/TelegramOffer';
+import { homeGradientHolder } from '@/lib/home-gradient';
 import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
 import { HomeWorld } from '@/components/simple/SimpleWorld';
@@ -168,6 +169,9 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   );
   const calmWidget = (id: string): CommandSectionNode => calm.get(id) ?? { id, node: null };
 
+  // One gradient button on Home: the first day's setup row, else Connect Telegram while it is offered.
+  const gradientHolder = homeGradientHolder(setupStatus, Boolean(user) && !soloMode && account.telegramConnected === false);
+
   // The order here is the DEFAULT order; the reader reorders, adds and removes in Customise.
   // First the widgets that are on before the reader has chosen, then the ones that wait there.
   const sections: CommandSectionNode[] = [
@@ -194,7 +198,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     },
     calmWidget('watching'),
     // A public scan may be available even when the reader has no account.
-    { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} /> : null },
+    { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
     calmWidget('setups'),
     calmWidget('movers'),
     // orientationNews is already the rule's gate (live feed, or sample on the demo tour only) -
@@ -265,7 +269,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
             {...header}
           />
         ) : (
-          <CommandLayout sections={availableSections} asked={asked} {...header} />
+          <CommandLayout sections={availableSections} asked={asked} gradientHolder={gradientHolder} {...header} />
         )}
 
         <HomeFootLink data={data} />

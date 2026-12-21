@@ -504,11 +504,17 @@ export function WeekDots({ days }: { days: WeekDay[] }) {
 }
 
 /** The lesson card's head: a small label, then the one big line at 20px. */
-function LessonHead({ label, line }: { label: string; line: string }) {
+function LessonHead({ label, line, progress }: { label: string; line: string; progress?: number }) {
   return (
     <div className="p-[16px]">
       <p className={kitLabelClass}>{label}</p>
       <h2 className="mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{line}</h2>
+      {progress !== undefined && Number.isFinite(progress) ? (
+        // learn-home.html's track bar, 10px under the line; the label says it in words, so it is not read.
+        <div aria-hidden className="mt-[10px] h-[8px] overflow-hidden rounded-full bg-well">
+          <div className="h-full rounded-full bg-blue" style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -673,10 +679,28 @@ export function LessonJourney({ track, lessons, current }: { track: string; less
  * picture, then up to three short lines at 16px. A question card passes its answers as `children`
  * (`LessonAnswers`) in place of the lines.
  */
-export function LessonCard({ label, line, lines = [], picture, children }: { label: string; line: string; lines?: string[]; picture?: ReactNode; children?: ReactNode }) {
+export function LessonCard({
+  label,
+  line,
+  lines = [],
+  picture,
+  progress,
+  children,
+}: {
+  label: string;
+  line: string;
+  lines?: string[];
+  picture?: ReactNode;
+  /**
+   * The share of a track done, 0 to 1, as learn-home.html's open track: an 8px round bar 10px under
+   * the line. The label gives the count in words ("Track · 2 of 5 done"), so the bar is not read.
+   */
+  progress?: number;
+  children?: ReactNode;
+}) {
   return (
     <section className="terminal-panel rounded-card">
-      <LessonHead label={label} line={line} />
+      <LessonHead label={label} line={line} progress={progress} />
       {picture ? <div className="px-[16px] pb-[14px]">{picture}</div> : null}
       {lines.length ? (
         <div className="px-[16px] pb-[14px] text-body">
