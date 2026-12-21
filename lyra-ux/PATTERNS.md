@@ -233,6 +233,12 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   3 of 4" ... "Alert me on all"); without an action it is the one line Solo shows.
 - `ScoreChip word="inside"` puts "Watch" or "Strong" inside the chip, as the Watchlist render draws
   it; `word` alone keeps it beside the chip, as Home draws it. The chip is 28px high, as drawn.
+- The words inside an `AnswerCard` go through `RichText` (`src/components/chat/RichText.tsx`), laid out
+  by `answerShape` (`src/lib/ai/answer-shape.ts`): the main point in bold, then up to three short parts,
+  each under a label with one emoji, and when the figures were read small at the foot. The emoji are the
+  Telegram messages' own, for the same things; a new subject takes its emoji from there first. Only a
+  label carries one, hidden from screen readers. A short answer and a refusal carry none. It only
+  arranges: apart from the label, no word or figure is added or changed.
 - `SwitchRow` is the renders' .srow: the name 16px medium, the muted line cut to one line. `icon`
   puts a 36px tile first, as the alerts sheet's "Send to" rows; `action` puts a word ("Connect")
   where the switch goes.

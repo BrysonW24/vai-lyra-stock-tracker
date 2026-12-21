@@ -1,0 +1,10 @@
+{
+  "title": "Ask Lyra's answers are easier to read",
+  "highlights": [
+    "A longer answer opens with its main point in bold.",
+    "The rest sits in up to three short parts, each under a label with the emoji Lyra's Telegram messages use for it.",
+    "A simple question still gets a plain answer.",
+    "The words and figures in an answer do not change."
+  ],
+  "bump": "patch"
+}
