@@ -10,3 +10,30 @@ export function requestTickerLookup(symbol: string, account = false): Promise<Re
     body: JSON.stringify({ symbol }),
   });
 }
+
+/** Longer than the server's own wait for one price, so this ends only a check that is stuck. */
+const LISTING_WAIT_MS = 12_000;
+
+/**
+ * Why a name cannot be saved to a list kept on this device: it has no listing, or the check did not
+ * answer in time. Null when it is listed. An account's own save checks this on the server.
+ */
+export async function listingProblem(symbol: string): Promise<string | null> {
+  const check = async () => {
+    const response = await requestTickerLookup(symbol);
+    if (!response.ok) throw new Error('lookup unavailable');
+    const lookup = (await response.json()) as { valid?: boolean; error?: string };
+    return lookup.valid ? null : lookup.error || 'No market listing found for this ticker.';
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooSlow = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('lookup too slow')), LISTING_WAIT_MS);
+  });
+  try {
+    return await Promise.race([check(), tooSlow]);
+  } catch {
+    return 'Could not check this ticker right now.';
+  } finally {
+    clearTimeout(timer);
+  }
+}
