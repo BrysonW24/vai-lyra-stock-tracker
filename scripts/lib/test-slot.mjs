@@ -190,12 +190,15 @@ export const CONFIRM_MAX_MS = 60_000;
 function confirmed(lockDir, holder, beatAt, now, seen) {
   const key = `${lockDir}|${holder?.pid}|${holder?.startedAt}|${beatAt}`;
   const first = seen.get(lockDir);
-  if (first && first.key === key && now - first.at >= CONFIRM_MIN_MS && now - first.at <= CONFIRM_MAX_MS) {
-    seen.delete(lockDir);
-    return true;
+  if (!first || first.key !== key || now - first.at > CONFIRM_MAX_MS) {
+    seen.set(lockDir, { key, at: now });
+    return false;
   }
-  seen.set(lockDir, { key, at: now });
-  return false;
+  // A look sooner than CONFIRM_MIN_MS keeps the first look's time: a waiting run looks every 3 s, so starting the
+  // count again at each look would mean a silent holder is never cleared.
+  if (now - first.at < CONFIRM_MIN_MS) return false;
+  seen.delete(lockDir);
+  return true;
 }
 
 /**
