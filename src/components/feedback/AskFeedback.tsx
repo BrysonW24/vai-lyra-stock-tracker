@@ -1,0 +1,91 @@
+'use client';
+
+import { ArrowUpRight, Loader2 } from 'lucide-react';
+import { GitHubMark } from '@/components/GitHubMark';
+import { Action, GroupLabel, ICON, Notice, TextAction } from '@/components/ScreenKit';
+import { IssueCard, NextSteps } from '@/components/ScreenKitCards';
+import type { AskedFeedback } from '@/lib/feedback/asked';
+import { issueText, type FiledIssue } from '@/lib/feedback/issue';
+import { afterPosting, postFeedback, PUBLIC_LINES, troubleFrom, type Trouble } from '@/lib/feedback/post';
+import { panelClass } from '@/lib/ui';
+
+/** A post Ask has drawn for the reader to approve. The chat keeps it, so closing Ask never loses or repeats one. */
+export interface FeedbackDraft extends AskedFeedback {
+  repo: string;
+  status: 'proposed' | 'posting' | 'trouble' | 'posted';
+  trouble?: Trouble;
+  issue?: FiledIssue;
+}
+
+export function OpenIssue({ issue }: { issue: FiledIssue }) {
+  return (
+    <div className="mt-[12px]">
+      <Action quiet wide external href={issue.url}>
+        <GitHubMark size={18} /> {`Open #${issue.number} on GitHub`} <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
+      </Action>
+    </div>
+  );
+}
+
+/**
+ * Ask's feedback card (feedback.html, 8 and 8b): the exact post, that it is public, and one button that posts
+ * it. Nothing goes to GitHub until "Post it" is pressed, and only these words, the kind and two labels go.
+ */
+export function AskFeedback({ draft, main, onChange, onDismiss, onChangeWords }: { draft: FeedbackDraft; main: boolean; onChange: (next: FeedbackDraft) => void; onDismiss: () => void; onChangeWords: () => void }) {
+  const { type, message, repo, status, trouble } = draft;
+  if (status === 'posted') {
+    return (
+      <div className="space-y-2">
+        <GroupLabel>Next</GroupLabel>
+        <NextSteps steps={[{ kind: 'go', label: 'Your feedback', icon: GitHubMark, href: '/feedback' }]} />
+      </div>
+    );
+  }
+
+  const posting = status === 'posting';
+  const unsure = trouble?.why === 'unsure';
+  const post = async () => {
+    if (posting) return;
+    onChange({ ...draft, status: 'posting', trouble: undefined });
+    const answer = await postFeedback({ type, message, email: '', agreedPublic: true, from: 'ask' });
+    if (answer.issue) {
+      afterPosting(answer);
+      onChange({ ...draft, status: 'posted', trouble: undefined, issue: answer.issue });
+    } else {
+      onChange({ ...draft, status: 'trouble', trouble: troubleFrom(answer, true) });
+    }
+  };
+
+  return (
+    <div className={`${panelClass} grid gap-[12px] p-[16px]`}>
+      {trouble ? <Notice kind={trouble.why === 'refused' || trouble.why === 'failed' ? 'trouble' : 'caution'} headline={trouble.headline} lines={trouble.lines} /> : null}
+      <IssueCard {...issueText(type, message, 'ask')} />
+      <p className="text-sub text-ink-2">
+        {PUBLIC_LINES.map((line) => (
+          <span key={line} className="block">
+            {line}
+          </span>
+        ))}
+      </p>
+      {unsure ? (
+        <Action wide quiet={!main} external href={`https://github.com/${repo}/issues`}>
+          See the list on GitHub <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
+        </Action>
+      ) : null}
+      <div className="grid grid-cols-2 gap-[8px]">
+        <Action quiet onClick={onDismiss} disabled={posting}>
+          Not now
+        </Action>
+        <Action quiet={!main || unsure} onClick={() => void post()} disabled={posting}>
+          {posting ? <Loader2 aria-hidden size={ICON.small} className="animate-spin" /> : null}
+          {posting ? 'Posting' : unsure ? 'Post it again' : trouble ? 'Try again' : 'Post it'}
+        </Action>
+      </div>
+      {posting ? null : (
+        <div className="text-center">
+          <TextAction label="Change the words" onClick={onChangeWords} />
+        </div>
+      )}
+    </div>
+  );
+}

@@ -57,6 +57,13 @@ describe('POST /api/feedback', () => {
     });
   });
 
+  it("says in the post's last line when it came from Ask, and takes no other words for it", async () => {
+    switchOn();
+    for (const from of ['ask', 'a page <b>I</b> made up', undefined]) await post({ type: 'idea', message: 'Dark charts', agreedPublic: true, from });
+    const last = github.mock.calls.map(([, init]) => (JSON.parse(String(init.body)) as { body: string }).body);
+    expect(last).toEqual(['_Sent from Ask in the Lyra app._', '_Sent from the feedback box in the Lyra app._', '_Sent from the feedback box in the Lyra app._']);
+  });
+
   it('files nothing public without the yes: the star rating, or a tab opened before the switch', async () => {
     switchOn();
     for (const agreedPublic of [undefined, false, 'true', 1]) {

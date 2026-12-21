@@ -8,7 +8,7 @@ em dashes, a release note on every shippable change).
 
 ## The channels (pull ALL of them)
 
-1. **GitHub issues** - the in-app feedback box files issues when `GITHUB_FEEDBACK_TOKEN` +
+1. **GitHub issues** - the in-app feedback box, and Ask once the reader approves the post, file issues when `GITHUB_FEEDBACK_TOKEN` +
    `GITHUB_FEEDBACK_REPO` are set, once the reader has seen the exact public post.
    - **Start from the digest.** Once a day, one comment on the pinned "Feedback digest" issue counts what readers
      raised, changed and closed, by kind, with each number (`.github/workflows/feedback-digest.yml`, off until the

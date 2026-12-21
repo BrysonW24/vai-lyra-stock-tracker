@@ -20,7 +20,10 @@ import { listingProblem, NOT_COVERED } from '@/lib/request-quote';
 import { panelClass } from '@/lib/ui';
 import { Sentences } from '@/components/Sentences';
 import { AnswerCard, LineChart, NextSteps, type NextStep } from '@/components/ScreenKitCards';
+import { AskFeedback, OpenIssue, type FeedbackDraft } from '@/components/feedback/AskFeedback';
 import { useModalDialog } from '@/components/useModalDialog';
+import { askAgain, feedbackAsked } from '@/lib/feedback/asked';
+import { readChannel } from '@/lib/feedback/channel';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
 import type { ChatProfile } from '@/lib/ai/chat-context';
@@ -65,6 +68,12 @@ interface ProposedAction {
 const INLINE_LINK = 'inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink';
 
 /** Said when an account undo's reply is missing or unreadable: the server may have done it, so nothing is claimed. */
+// What Ask says when a reader asks to send feedback about Lyra, a sentence to a line.
+const FEEDBACK_OFFER = ['I can post that on GitHub for you.', 'This is the text.'];
+const FEEDBACK_WHAT = ['What should it say?', 'Type it like this: "Feedback: show the price before the market opens".', 'You see the exact post before anything goes up.'];
+const FEEDBACK_ELSEWHERE = ['I cannot send feedback from here.', 'Open Explore, then tap Send feedback.'];
+const MOST_FEEDBACK = 4000;
+const FEEDBACK_TOO_LONG = ['That is too long for one post.', `It can be up to ${MOST_FEEDBACK.toLocaleString('en-AU')} characters.`];
 const UNDO_UNCONFIRMED = ["Lyra couldn't confirm the undo.", 'Check your trade log.'].join(' ');
 
 const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
@@ -138,6 +147,8 @@ interface ChatMessage {
   content: string;
   /** The answer in full, when the rows took over part of it: sent back with the next question, never drawn. */
   said?: string;
+  /** The reader asked to send feedback: the post they approve, and what became of it. */
+  feedback?: FeedbackDraft;
   action?: ProposedAction;
   actionStatus?: 'proposed' | 'running' | 'done' | 'undone' | 'failed' | 'demo' | 'dismissed';
   /** Why it failed, when there is more to say than "try again". */
@@ -456,6 +467,16 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
     setNextLink(null);
     setStatus('sending');
     setErrorReason(null);
+    // Read from what the reader just typed, by code: no model can start a public post, and none is asked here.
+    const feedback = feedbackAsked(trimmed, [...prior].reverse().find((m) => m.role === 'user')?.content);
+    if (feedback) {
+      const repo = (await readChannel())?.publicRepo ?? null;
+      const ready = repo !== null && feedback.message !== '' && feedback.message.length <= MOST_FEEDBACK;
+      const content = (repo === null ? FEEDBACK_ELSEWHERE : ready ? FEEDBACK_OFFER : feedback.message ? FEEDBACK_TOO_LONG : FEEDBACK_WHAT).join('\n');
+      setMessages((m) => [...m, { role: 'assistant', content, feedback: ready ? { ...feedback, repo, status: 'proposed' } : undefined }]);
+      setStatus('idle');
+      return;
+    }
     try {
       const agentActions = loadAgent().actionsEnabled;
       // Solo's own book/watchlist live in localStorage, while the server dataset is an
@@ -715,7 +736,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
     .filter((c) => c.questions.length > 0);
 
   // One gradient control at a time: the newest open confirm card's Confirm, otherwise Send.
-  const openCard = messages.reduce((at, m, i) => (m.action && (m.actionStatus === 'proposed' || m.actionStatus === 'running') ? i : at), -1);
+  const openCard = messages.reduce((at, m, i) => ((m.action && (m.actionStatus === 'proposed' || m.actionStatus === 'running')) || (m.feedback && m.feedback.status !== 'posted') ? i : at), -1);
 
   /**
    * A Do step is the reader's own sentence ("Add NVDA to my watchlist"): tapping it says it, and the
@@ -852,6 +873,20 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
       </div>
     </>
   );
+
+  /** Moves a feedback card on. A new chat may have started while it posted, so only the same post is touched. */
+  const setFeedback = (i: number, next: FeedbackDraft | undefined) =>
+    setMessages((mm) => mm.map((x, j) => {
+      if (j !== i || !x.feedback || (next && x.feedback.message !== next.message)) return x;
+      return { ...x, feedback: next, content: !next ? 'Not posted.' : next.issue ? `Posted.\nIt is issue #${next.issue.number}.` : x.content };
+    }));
+  /** The words go back in the box, ahead of anything typed there since, and are read again when they are sent. */
+  const changeWords = (i: number, draft: FeedbackDraft | undefined) => {
+    if (!draft) return;
+    setFeedback(i, undefined);
+    setInput((typed) => [askAgain(draft), typed.trim()].filter(Boolean).join('\n'));
+    sheetRef.current?.querySelector('textarea')?.focus();
+  };
 
   const setDraft = (i: number, field: 'qty' | 'price', value: string) =>
     setMessages((mm) => mm.map((x, j) => (j === i && x.actionStatus !== 'running' ? { ...x, [field]: value, actionStatus: 'proposed', actionError: undefined } : x)));
@@ -1124,6 +1159,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
                     >
                       <div className="min-w-0 leading-relaxed text-ink [overflow-wrap:anywhere]"><RichText text={m.content} /></div>
                       {m.commandGuide && commandGuide}
+                      {m.feedback?.issue && <OpenIssue issue={m.feedback.issue} />}
                       {m.figuresOnly && <p className="mt-1.5 text-xs text-ink-dim">Figures only - no model wrote this reply.</p>}
                       {m.freeStandIn && (
                         <p className="mt-1.5 text-xs text-ink-dim">
@@ -1132,6 +1168,15 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
                       )}
                     </AnswerCard>
                     {m.action && m.actionStatus !== 'dismissed' && actionBlock(m, i, m.action)}
+                    {m.feedback && (
+                      <AskFeedback
+                        draft={m.feedback}
+                        main={i === openCard}
+                        onChange={(next) => setFeedback(i, next)}
+                        onDismiss={() => setFeedback(i, undefined)}
+                        onChangeWords={() => changeWords(i, m.feedback)}
+                      />
+                    )}
                   </div>
                 ),
               )}

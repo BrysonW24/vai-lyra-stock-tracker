@@ -1,13 +1,16 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { Clock, Cpu, Mail, Plus, Search } from 'lucide-react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { Clock, Cpu, Mail, Plus, Search, Sparkles } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
 import { Action, ICON, ListCard, PlainRow } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { HowFeedbackWorks } from '@/components/feedback/HowFeedbackWorks';
 import { useIssuesOn } from '@/lib/feedback/channel';
 import { SUPPORT_EMAIL } from './rows';
+
+// Support has no app shell, so it brings its own Ask, and only once it is asked for.
+const Ask = lazy(() => import('@/components/chat/ChatWidget').then((chat) => ({ default: chat.ChatWidget })));
 
 // The address as text at every width, so it can be read and copied (ruling 21 Dec).
 const ADDRESS = <p className="-mt-[4px] text-center text-sub text-ink-3">{SUPPORT_EMAIL}</p>;
@@ -20,6 +23,7 @@ const ADDRESS = <p className="-mt-[4px] text-center text-sub text-ink-3">{SUPPOR
  */
 export function SupportBody({ issuesOnAtBuild, questions, yourData }: { issuesOnAtBuild: boolean; questions: ReactNode; yourData: ReactNode }) {
   const issuesOn = useIssuesOn(issuesOnAtBuild);
+  const [asking, setAsking] = useState(false);
   if (!issuesOn) {
     return (
       <div className="mx-auto grid max-w-xl gap-[12px] px-[16px] pb-[max(24px,env(safe-area-inset-bottom))] pt-[12px]">
@@ -53,6 +57,7 @@ export function SupportBody({ issuesOnAtBuild, questions, yourData }: { issuesOn
         <div className="grid gap-[12px]">
           <ListCard label="Your feedback and email">
             <PlainRow icon={GitHubMark} name="Your feedback" second="Open or closed, with the link" href="/feedback" chevron />
+            <PlainRow icon={Sparkles} name="Or ask Lyra" second={'"Raise this for me"'} onClick={() => setAsking(true)} chevron />
             <PlainRow icon={Mail} name="Email support" second="For anything private: we aim to reply within two business days" href={`mailto:${SUPPORT_EMAIL}`} chevron />
           </ListCard>
           {ADDRESS}
@@ -60,6 +65,11 @@ export function SupportBody({ issuesOnAtBuild, questions, yourData }: { issuesOn
         </div>
         {questions}
       </div>
+      {asking ? (
+        <Suspense fallback={null}>
+          <Ask open onClose={() => setAsking(false)} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

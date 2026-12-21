@@ -3,7 +3,7 @@
  *
  * The repository is public, so the feedback box shows the reader this text before anything is sent, and
  * the server posts this same text: both call `issueText`, so what they saw is what goes up. The words,
- * a kind and two labels are all there is. The function takes nothing else, so it has no way to carry
+ * a kind, two labels and which box they came from are all there is. The function takes nothing else, so it has no way to carry
  * an email, an account, a holding, a device or an address.
  *
  * Pure and dependency-free: it runs in the browser and in the route.
@@ -21,6 +21,11 @@ const KINDS: Record<FeedbackType, { tag: string; label: string }> = {
 };
 
 const TITLE_WORDS = 60;
+
+/** Where the reader wrote it: the post's last line says so. */
+export type SentFrom = 'box' | 'ask';
+
+const FOOTER: Record<SentFrom, string> = { box: 'Sent from the feedback box in the Lyra app.', ask: 'Sent from Ask in the Lyra app.' };
 
 export interface IssueText {
   title: string;
@@ -83,10 +88,10 @@ export function firstWords(message: string): string {
 }
 
 /** The issue as it reads on GitHub. `words` is empty when the title says it all. */
-export function issueText(type: FeedbackType, message: string): IssueText {
+export function issueText(type: FeedbackType, message: string, from: SentFrom = 'box'): IssueText {
   const { tag, label } = KINDS[type];
   const { first, rest } = titleAndRest(message);
-  return { title: `${tag}: ${first}`, words: rest, footer: 'Sent from the feedback box in the Lyra app.', labels: [label, BETA_LABEL] };
+  return { title: `${tag}: ${first}`, words: rest, footer: FOOTER[from], labels: [label, BETA_LABEL] };
 }
 
 const JOINER = '\u200d';
@@ -120,7 +125,7 @@ export function forGitHubIssue(text: string): string {
 }
 
 /** What the server sends GitHub for that text. */
-export function gitHubIssueBody(type: FeedbackType, message: string): { title: string; body: string; labels: string[] } {
-  const { title, words, footer, labels } = issueText(type, message);
+export function gitHubIssueBody(type: FeedbackType, message: string, from: SentFrom = 'box'): { title: string; body: string; labels: string[] } {
+  const { title, words, footer, labels } = issueText(type, message, from);
   return { title: leftAlone(title), body: `${words ? `${forGitHubIssue(words)}\n\n---\n` : ''}_${footer}_`, labels };
 }

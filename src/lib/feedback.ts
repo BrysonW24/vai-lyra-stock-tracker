@@ -13,7 +13,7 @@
  * Anything else that posts here (the star rating, a tab opened before issues were switched on)
  * reaches Slack or the log and never GitHub.
  */
-import { gitHubIssueBody, type FeedbackType, type FiledIssue } from '@/lib/feedback/issue';
+import { gitHubIssueBody, type FeedbackType, type FiledIssue, type SentFrom } from '@/lib/feedback/issue';
 
 export { coerceFeedbackType, forGitHubIssue, type FeedbackType, type FiledIssue } from '@/lib/feedback/issue';
 
@@ -23,6 +23,8 @@ export interface FeedbackItem {
   email: string;
   /** The reader was shown the public issue and chose to post it. */
   agreedPublic: boolean;
+  /** The box unless Ask says otherwise. */
+  from?: SentFrom;
 }
 
 export interface FeedbackDelivery {
@@ -84,7 +86,7 @@ async function fileGitHubIssue(item: FeedbackItem): Promise<{ issue: FiledIssue 
   if (!sink || !item.agreedPublic) return none;
   const endpoint = `https://api.github.com/repos/${sink.repo}/issues`;
   const headers = { Authorization: `Bearer ${sink.token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'lyra-feedback' };
-  const issue = gitHubIssueBody(item.type, item.message);
+  const issue = gitHubIssueBody(item.type, item.message, item.from);
   try {
     const res = await fetch(endpoint, {
       method: 'POST',

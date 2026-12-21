@@ -105,6 +105,9 @@ describe('where a reader looks for help', () => {
     expect(await screen.findByRole('heading', { name: 'How feedback works' })).toBeTruthy();
     expect(steps('How feedback works').map((step) => step?.split('Show the price')[0])).toEqual(['Write it', expect.stringContaining('See what will be public'), 'Post it, and get its number#1512Open']);
     expect(screen.getByRole('link', { name: /Your feedback/ }).getAttribute('href')).toBe('/feedback');
+    // Support has no app shell, so its Ask row brings Ask with it.
+    fireEvent.click(screen.getByRole('button', { name: /Or ask Lyra/ }));
+    expect(await screen.findByRole('dialog', { name: 'Lyra copilot chat' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Email support/ }).getAttribute('href')).toBe('mailto:support@vivacityai.com.au');
     for (const kept of ['support@vivacityai.com.au', 'Common questions', 'Delete your data', 'Privacy policy', 'Terms of service', 'Disclaimer']) expect(screen.getAllByText(kept).length).toBeGreaterThan(0);
     press('Send feedback');
