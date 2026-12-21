@@ -11,19 +11,27 @@ for (const width of [320, 375, 1280]) {
       const row = list.getBoundingClientRect();
       return [...list.children].map((step) => {
         const { left, right, top } = step.getBoundingClientRect();
-        return { left: Math.round(left), top: Math.round(top), inside: left >= row.left - 0.5 && right <= row.right + 0.5, whole: step.scrollWidth <= Math.ceil(step.clientWidth) + 8 };
+        // The joining line reaches into the gap on purpose; nothing else may pass its step's edge.
+        const whole = [...step.querySelectorAll('*')].every((part) => part.closest('[aria-hidden]') !== null || part.getBoundingClientRect().right <= right + 0.5);
+        return { left: Math.round(left), top: Math.round(top), inside: left >= row.left - 0.5 && right <= row.right + 0.5, whole };
       });
     });
 
     const full = await steps('Example: how feedback works');
     expect(full).toHaveLength(3);
-    // Down the page on a phone, across it on a laptop.
+    // Down the card on a phone, across it where the card has the room.
     expect(new Set(full.map(({ left }) => left)).size).toBe(width < 768 ? 1 : 3);
     expect(new Set(full.map(({ top }) => top)).size).toBe(width < 768 ? 3 : 1);
     // The short row is across at every width.
     const short = await steps('Example: four short steps');
     expect(new Set(short.map(({ top }) => top)).size).toBe(1);
     for (const step of [...full, ...short]) expect(step).toMatchObject({ inside: true, whole: true });
+
+    // On a wide screen a narrow card, such as a sheet, still runs them down with nothing cut.
+    await page.getByRole('list', { name: 'Example: how feedback works' }).evaluate((list) => { list.parentElement!.style.width = '260px'; });
+    const narrow = await steps('Example: how feedback works');
+    expect(new Set(narrow.map(({ left }) => left)).size).toBe(1);
+    for (const step of narrow) expect(step).toMatchObject({ inside: true, whole: true });
 
     // A long post scrolls inside its card, and its labels stay in view under it.
     const post = page.getByRole('group', { name: 'Example post', exact: true });

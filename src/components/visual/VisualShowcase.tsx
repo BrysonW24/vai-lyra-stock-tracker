@@ -97,14 +97,14 @@ export function VisualShowcase() {
       {frame('Removing something', <><Action quiet onClick={() => setAsking(true)}>Remove NVDA</Action><ConfirmSheet open={asking} title="Remove NVDA?" loss="Example: its watch level is removed for good." confirmLabel="Remove NVDA" onConfirm={() => setAsking(false)} onClose={() => setAsking(false)} /></>)}
       {frame('Headline rows', <div className="grid gap-2"><GroupLabel>Today</GroupLabel><ul><HeadlineRow title="Example: supplier lifts its outlook for next year after a quarter of record orders" meta="Example source · 2 hours ago" href="/welcome" /><HeadlineRow title="Example: earnings date set" meta="Example source · yesterday" /></ul></div>)}
       {frame('Figures side by side', <div className="grid gap-3"><StatTiles tiles={[{ label: 'Example free', figure: '$88,400' }, { label: 'Example held', figure: '$12,840' }, { label: 'Example open', figure: '2' }]} /><StatTiles tiles={[{ label: 'Example: at the target', figure: '+$400', second: '4.0% of cash', tone: 'up' }, { label: 'Example: at the stop', figure: '-$160', second: '1.6% of cash', tone: 'down' }]} /><StatTiles tiles={[{ label: 'Example long free', figure: '$1,288,400' }, { label: 'Example long held', figure: '$1,012,840' }, { label: 'Example long open', figure: '12' }]} /></div>)}
-      {frame('How something works', <div className="grid gap-5">
+      <div className="md:col-span-2">{frame('How something works', <div className="grid gap-5">
         <FlowSteps label="Example: how feedback works" steps={[
           { icon: PenLine, title: 'Write it', says: 'Example: show the price before the market opens' },
           { icon: Eye, group: 'practice', title: 'See what will be public', picture: <IssueCard compact label="Example of what will be public" title="Example: show the price before the market opens" /> },
           { icon: GitHubMark, title: 'Post it, and get its number', picture: <span className="flex gap-2"><Tag>Example #12</Tag><Tag kind="good">Open</Tag></span> },
         ]} />
         <FlowSteps short label="Example: four short steps" steps={[{ icon: PenLine, title: 'Write it' }, { icon: Eye, group: 'practice', title: 'See it first' }, { icon: GitHubMark, title: 'Post it' }, { icon: Link2, title: 'Follow it' }]} />
-      </div>)}
+      </div>)}</div>
       {frame('What will be posted', <div className="grid gap-3"><IssueCard label="Example post" title="Example: show the price before the market opens" words={LONG_WORDS} footer="Example: sent from the feedback box." labels={['enhancement', 'beta']} /><IssueCard label="Example with nothing written" /></div>)}
       {frame('Several lines of text', <TextArea label="Example: what should change?" value={idea} onChange={setIdea} hint="Example hint: up to 4,000 characters." input={{ maxLength: 4000 }} />)}
       {frame('Comparison', <CompareTable caption="Example comparison of three names" names={['NVDA', 'AMD', 'ADBE']} rows={[{ measure: 'Score', values: [{ text: '78' }, { text: '61' }, { text: '34' }] }, { measure: 'Today', values: [{ text: '+2.3%', tone: 'up' }, { text: '-1.1%', tone: 'down' }, { text: '0.0%' }] }]} />)}

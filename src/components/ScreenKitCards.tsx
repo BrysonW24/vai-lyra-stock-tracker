@@ -218,8 +218,9 @@ export type FlowStep = {
 
 /**
  * How something works, as pictures and not a paragraph (feedback.html): each step is a round icon, a few
- * words and what it looks like, joined by a line. Down the page on a phone, across it from 768px, so give
- * it the card's full width. `short` is the row of three or four for a small card: icons and words only.
+ * words and what it looks like, joined by a line. Down the card, or across it once the card itself is
+ * 35rem wide (525px, the page font being 15px): a narrow sheet on a laptop keeps them down. `short` is the row of three or four for a
+ * small card: icons and words only.
  * The order is the numbering and no step refers to another, so one that is not true yet is left out of `steps`.
  */
 export function FlowSteps({ label, steps, short = false }: { /** What the steps explain, for a screen reader. */ label: string; steps: FlowStep[]; short?: boolean }) {
@@ -237,19 +238,21 @@ export function FlowSteps({ label, steps, short = false }: { /** What the steps 
     );
   }
   return (
-    <ol aria-label={label} className="grid gap-[16px] md:auto-cols-fr md:grid-flow-col">
-      {steps.map(({ title, icon, group, says, picture }, i) => (
-        <li key={title} className="relative grid grid-cols-[44px_minmax(0,1fr)] content-start gap-[12px] md:grid-cols-1 md:gap-[8px]">
-          {i < steps.length - 1 ? <span aria-hidden className="absolute -bottom-[12px] left-[21px] top-[48px] w-[2px] bg-line-strong md:-right-[8px] md:bottom-auto md:left-[52px] md:top-[21px] md:h-[2px] md:w-auto" /> : null}
-          <IconTile icon={icon} group={group} round />
-          <div className="grid min-w-0 content-start justify-items-start gap-[8px]">
-            <p className="pt-[2px] text-body font-semibold leading-[1.3] text-ink">{title}</p>
-            {says ? <p className="max-w-full rounded-[14px] rounded-bl-[4px] bg-blue-tint px-[12px] py-[8px] text-sub leading-[1.4] text-blue-info [overflow-wrap:anywhere]">{says}</p> : null}
-            {picture}
-          </div>
-        </li>
-      ))}
-    </ol>
+    <div className="w-full min-w-0 [container-type:inline-size]">
+      <ol aria-label={label} className="grid gap-[16px] [@container_(min-width:35rem)]:auto-cols-fr [@container_(min-width:35rem)]:grid-flow-col">
+        {steps.map(({ title, icon, group, says, picture }, i) => (
+          <li key={title} className="relative grid grid-cols-[44px_minmax(0,1fr)] content-start gap-[12px] [@container_(min-width:35rem)]:grid-cols-1 [@container_(min-width:35rem)]:gap-[8px]">
+            {i < steps.length - 1 ? <span aria-hidden className="absolute -bottom-[12px] left-[21px] top-[48px] w-[2px] bg-line-strong [@container_(min-width:35rem)]:-right-[8px] [@container_(min-width:35rem)]:bottom-auto [@container_(min-width:35rem)]:left-[52px] [@container_(min-width:35rem)]:top-[21px] [@container_(min-width:35rem)]:h-[2px] [@container_(min-width:35rem)]:w-auto" /> : null}
+            <IconTile icon={icon} group={group} round />
+            <div className="grid min-w-0 content-start justify-items-start gap-[8px]">
+              <p className="pt-[2px] text-body font-semibold leading-[1.3] text-ink">{title}</p>
+              {says ? <p className="max-w-full rounded-[14px] rounded-bl-[4px] bg-blue-tint px-[12px] py-[8px] text-sub leading-[1.4] text-blue-info [overflow-wrap:anywhere]">{says}</p> : null}
+              {picture}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

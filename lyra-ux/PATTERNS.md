@@ -248,8 +248,9 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   fit; a figure never splits or shrinks, so past that the last tile takes a row of its own.
 - Feedback (21 Dec, feedback.html): `FlowSteps` shows how something works as pictures. Each step is a
   44px round icon, a few words, and the reader's words in a bubble (`says`) or a `picture`. It runs down
-  the page on a phone and across it from 768px, so give it the card's full width. `short` is a row of
-  three or four icons with 12px words, for a small card. A step that is not true yet is left out.
+  the card, or across it once the card itself is 35rem wide (525px), so a sheet on a laptop keeps it down.
+  `short` is a row of three or four icons with 12px words, for a small card. A step that is not true
+  yet is left out.
 - `IssueCard` is the exact post before it goes to GitHub: pass the text the server will post. Words show
   as typed, stop at 240px and scroll inside. It makes no claim about how GitHub styles them.
 - `GitHubMark` goes wherever the kit takes an icon. It is never tinted: `IconTile` gives it a tile in
