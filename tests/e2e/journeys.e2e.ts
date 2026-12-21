@@ -184,7 +184,7 @@ test.describe('someone already set up', () => {
   test('/track-record stays up when its API fails', async ({ page }) => {
     await page.route('**/api/track-record*', (r) => r.fulfill({ status: 429, json: { ok: false } }));
     await page.goto('/track-record');
-    await expect(page.getByText('Could not load the track record right now.')).toBeVisible();
+    await expect(page.getByText('Could not load the track record.')).toBeVisible();
     await expectNoCrash(page);
   });
 

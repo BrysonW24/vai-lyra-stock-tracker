@@ -5,7 +5,7 @@
  *
  * The founder's ask: "trace them through the entire lifecycle ... all the way back to raw materials
  * and the companies along that." The substrate already encodes this - supply-chain nodes carry a
- * `layer` (1 = end demand, higher = deeper into physical inputs) and a `commodities` list (the raw
+ * `layer` (1 = the end nearest demand, higher = deeper into physical inputs) and a `commodities` list (the raw
  * materials each node consumes), and companies attach to nodes (across themes). This module composes
  * those into a single linear chain plus a raw-material -> downstream-company reverse index.
  *
@@ -22,6 +22,7 @@ import {
   type ThemeCompany,
   type CapitalEvent,
 } from '@/lib/world-radar';
+import { tierWord } from '@/lib/chain-tier';
 import { COMMODITIES, type Commodity } from '@/lib/commodities';
 
 /** A raw material consumed by a node, enriched with catalogue data when it is a tradeable commodity. */
@@ -35,11 +36,11 @@ export interface RawMaterial {
   from?: string;
 }
 
-/** One tier of the chain, from end demand (tierIndex 0) down to the upstream bottleneck. */
+/** One tier of the chain, from the end nearest demand (tierIndex 0) down to the last upstream input. */
 export interface ChainTier {
   layer: number;
   tierIndex: number;
-  /** 'Demand' | 'Upstream / bottleneck' | 'Tier N'. */
+  /** 'Tier N', the words Supply Chain uses. */
   label: string;
   nodes: ChainNode[];
 }
@@ -67,12 +68,6 @@ export interface ValueChain {
   rawMaterials: RawMaterial[];
   /** The company the chain is focused on, if any. */
   focusSymbol?: string;
-}
-
-function tierLabel(tierIndex: number, total: number): string {
-  if (tierIndex === 0) return 'Demand';
-  if (tierIndex === total - 1) return 'Upstream / bottleneck';
-  return `Tier ${tierIndex + 1}`;
 }
 
 /** Resolve a raw-material name against the tradeable-commodity catalogue (case-insensitive). */
@@ -108,7 +103,7 @@ export function traceThemeChain(themeSlug: string, focusSymbol?: string): ValueC
       const hasFocus = Boolean(focus && companies.some((c) => c.symbol.toUpperCase() === focus));
       return { node, companies, rawMaterials, capital, hasFocus };
     });
-    return { layer, tierIndex, label: tierLabel(tierIndex, layers.length), nodes: chainNodes };
+    return { layer, tierIndex, label: tierWord(tierIndex), nodes: chainNodes };
   });
 
   return {
@@ -157,7 +152,7 @@ export function companyChainPosition(symbol: string): CompanyChainPosition | nul
       themeSlug: node.theme,
       themeName: theme?.name ?? node.theme,
       node,
-      tierLabel: tierLabel(tierIndex, layers.length),
+      tierLabel: tierWord(tierIndex),
     });
     node.commodities.map(resolveRawMaterial).forEach((rm) => rawMaterialSet.set(rm.name, rm));
   }

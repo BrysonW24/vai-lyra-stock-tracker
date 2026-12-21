@@ -1,11 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Share } from 'lucide-react';
+import { Check, Navigation, Share } from 'lucide-react';
 import { Action, ICON } from '@/components/ScreenKit';
 import { absoluteShareUrl, shareCapability, shareLink, type ShareLinkData } from '@/lib/native/share';
 
 interface ShareButtonProps extends ShareLinkData {
+  /**
+   * Both are the kit's quiet button. 'header' sits beside Save, as ticker-more.html draws it; 'wide' is
+   * full width, as practice-track-record.html draws Share at the foot of a page.
+   */
+  variant?: 'header' | 'wide';
   /**
    * Also show where there is no share sheet but the link can be copied (most laptop browsers), and copy it:
    * More about draws Share on every screen (mockups/ticker-more.html).
@@ -14,7 +19,7 @@ interface ShareButtonProps extends ShareLinkData {
 }
 
 /**
- * Share a page via the system share sheet, from the kit's quiet button (mockups/ticker-more.html). Unless `copyWithoutSheet`, renders ONLY where navigator.share
+ * Share a page via the system share sheet. Unless `copyWithoutSheet`, renders ONLY where navigator.share
  * exists (iOS Safari, the native shell, Android Chrome, desktop Safari/Chrome/
  * Edge) - hidden everywhere else per the brief, so clipboard-only browsers see
  * no new affordance. Detection happens client-side after mount, so server and
@@ -22,7 +27,7 @@ interface ShareButtonProps extends ShareLinkData {
  * to clipboard ('Copied' beat, same as PineExportButton) and, failing even
  * that, a copyable prompt - never a silent no-op.
  */
-export function ShareButton({ title, text, url, copyWithoutSheet = false }: ShareButtonProps) {
+export function ShareButton({ title, text, url, variant = 'header', copyWithoutSheet = false }: ShareButtonProps) {
   const [supported, setSupported] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -33,7 +38,7 @@ export function ShareButton({ title, text, url, copyWithoutSheet = false }: Shar
 
   if (!supported) return null;
 
-  const onClick = async () => {
+  const share = async () => {
     const outcome = await shareLink({ title, text, url });
     if (outcome === 'copied') {
       setCopied(true);
@@ -43,9 +48,18 @@ export function ShareButton({ title, text, url, copyWithoutSheet = false }: Shar
     }
   };
 
+  if (variant === 'wide') {
+    return (
+      <Action quiet wide onClick={() => void share()}>
+        {copied ? <Check aria-hidden size={ICON.body} strokeWidth={ICON.stroke} /> : <Navigation aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />}
+        {copied ? 'Copied' : 'Share'}
+      </Action>
+    );
+  }
+
   const Icon = copied ? Check : Share;
   return (
-    <Action quiet onClick={() => void onClick()}>
+    <Action quiet onClick={() => void share()}>
       <Icon aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
       {copied ? 'Copied' : 'Share'}
     </Action>

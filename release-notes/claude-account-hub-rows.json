@@ -1,7 +1,0 @@
-{
-  "title": "Account list: Notifications has one name everywhere, and AI names your provider only if you added your own key",
-  "highlights": [
-    "On a device without an account, the row and its page are both called Notifications, and the row says Off.",
-    "The AI row shows Anthropic, your key (or another provider) when you use a key of your own, and nothing otherwise."
-  ]
-}
