@@ -91,7 +91,8 @@ describe('V5B-040 what the price is as of', () => {
 describe('V5B-045 where cash is really set', () => {
   it('links the plan note to guided setup, not a settings field that does not exist', () => {
     render(<TradePlanCard symbols={[{ symbol: 'NVDA', close: 132.82 } as never]} defaultAccountSize={5000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile={false} />);
-    const link = screen.getByText('guided setup');
+    // One name opens its plan, where the example account says where cash is set.
+    const link = screen.getByRole('link', { name: 'Your money, in setup' });
     // A finished account opens the Capital answer directly, without replaying setup.
     expect(link.getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
     expect(document.body.textContent).not.toContain('cash in settings');

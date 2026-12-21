@@ -110,6 +110,28 @@ describe('data integrity', () => {
   });
 });
 
+describe('raises and loans read as what they are', () => {
+  const events = getCapitalEvents();
+  it('writes the four company raises as raised, never as the company investing the money', () => {
+    const ids = ['ce-2025-09-figure-series-c', 'ce-2024-04-rubrik-ipo', 'ce-2025-09-psiquantum-series-e', 'ce-2025-09-quantinuum-raise'];
+    const raises = events.filter((event) => ids.includes(event.id));
+    expect(raises.map((event) => event.id).sort()).toEqual([...ids].sort());
+    for (const event of raises) {
+      expect(event.type).toBe('raise');
+      expect(capitalEventWords(event)).toBe('raised');
+    }
+    expect(capitalAmount(raises.find((event) => event.id === 'ce-2025-09-figure-series-c')?.amountUsdM)).toBe('US$1B');
+  });
+
+  it('lists each DOE loan once, in the copy that names the borrower', () => {
+    expect(events.some((event) => ['ce-2024-10-lac-doe-loan', 'ce-2024-12-novonix-doe-loan'].includes(event.id))).toBe(false);
+    expect(events.find((event) => event.id === 'ce-2024-10-lithium-americas-doe-atvm-loan')?.beneficiary).toBe('Lithium Americas');
+    expect(events.find((event) => event.id === 'ce-2024-12-novonix-doe-graphite-loan')?.beneficiary).toBe('Novonix');
+    expect(events.filter((event) => event.symbol === 'LAC' && event.actor === 'US Department of Energy')).toHaveLength(1);
+    expect(events.filter((event) => event.symbol === 'NVX' && event.actor === 'US Department of Energy')).toHaveLength(1);
+  });
+});
+
 describe('capital news in plain words', () => {
   const [event] = getCapitalEvents();
   it('names the kind of deal and who the money went to, never the spender twice', () => {

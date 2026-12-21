@@ -10,7 +10,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GraduationCap } from 'lucide-react';
 import { BrandBar, HeadlineFigure, PlainRow, Tag } from '@/components/ScreenKit';
-import { journeyLabel, journeyPoints, LessonJourney } from '@/components/ScreenKitCards';
+import { journeyLabel, journeyNameSpot, journeyPoints, LessonJourney } from '@/components/ScreenKitCards';
 import { cameFromLyra, PageHeader } from '@/components/ScreenKitForms';
 
 const router = { back: vi.fn(), push: vi.fn() };
@@ -96,16 +96,18 @@ describe('LessonJourney (L4)', () => {
   });
 
   it('says the journey in words', () => {
-    expect(journeyLabel('Managing emotions', EMOTIONS, 2)).toBe('Managing emotions: two lessons done, lesson three is next, two to come');
-    expect(journeyLabel('Lyra itself', EMOTIONS.map((l) => ({ ...l, done: false })), 0)).toBe('Lyra itself: lesson one is next, four to come');
-    expect(journeyLabel('Lyra itself', EMOTIONS.map((l, i) => ({ ...l, done: i < 4 })), 4)).toBe('Lyra itself: four lessons done, lesson five is next, the last one');
+    expect(journeyLabel('Managing emotions', EMOTIONS, 2)).toBe('Managing emotions: two lessons done, lesson three, Revenge trades, is next, two to come');
+    expect(journeyLabel('Lyra itself', EMOTIONS.map((l) => ({ ...l, done: false })), 0)).toBe('Lyra itself: lesson one, Fear, is next, four to come');
+    expect(journeyLabel('Lyra itself', EMOTIONS.map((l, i) => ({ ...l, done: i < 4 })), 4)).toBe('Lyra itself: four lessons done, lesson five, Size so you can sleep, is next, the last one');
+    // Without names it still counts.
+    expect(journeyLabel('Lyra itself', [{ done: true }, { done: false }], 1)).toBe('Lyra itself: one lesson done, lesson two is next, the last one');
     expect(journeyLabel('Lyra itself', EMOTIONS.map((l) => ({ ...l, done: true })), -1)).toBe('Lyra itself: all five lessons done');
   });
 
   it('ticks the lessons done, pulses the next one and names it beside its node', () => {
     const { container } = render(<LessonJourney track="Managing emotions" lessons={EMOTIONS} />);
     const picture = screen.getByRole('img');
-    expect(picture.getAttribute('aria-label')).toBe('Managing emotions: two lessons done, lesson three is next, two to come');
+    expect(picture.getAttribute('aria-label')).toBe('Managing emotions: two lessons done, lesson three, Revenge trades, is next, two to come');
     expect(container.querySelectorAll('[data-node="done"]')).toHaveLength(2);
     expect(container.querySelectorAll('[data-node="to-come"]')).toHaveLength(2);
     const current = container.querySelector('[data-node="current"]');
@@ -144,6 +146,52 @@ describe('LessonJourney (L4)', () => {
     const line = container.querySelector('svg + p');
     expect(line?.textContent).toBe('3 Revenge trades');
     expect(line?.className).toBe('hidden text-center text-small font-semibold text-ink-2 max-[374px]:block');
+  });
+
+  it('keeps the next name clear of the other lessons on a six-lesson track (Lyra-marketing, 21 Dec)', () => {
+    const six = ['What Lyra is', 'Reading the score', 'RSI in plain words', 'MACD in plain words', 'Your watchlist', 'Your first plan'].map((name, i) => ({ name, done: i < 2 }));
+    const { container } = render(<LessonJourney track="Lyra itself" lessons={six} />);
+    const name = [...container.querySelectorAll('text')].find((t) => t.textContent === '3 RSI in plain words')!;
+    // Where five lessons put it (beside the node, ending at 261) it began inside lesson 2's tick at (133, 51.5);
+    // under its own node it is clear.
+    expect([name.getAttribute('x'), name.getAttribute('y'), name.getAttribute('text-anchor')]).toEqual(['239.4', '59.7', 'middle']);
+    const [tickX, tickY] = journeyPoints(6)[1];
+    const left = 239.4 - (20 * 6.8) / 2;
+    expect(Math.hypot(Math.max(left, Math.min(tickX, left + 20 * 6.8)) - tickX, Math.max(49.7, Math.min(tickY, 62.7)) - tickY)).toBeGreaterThanOrEqual(19);
+    // Its line under the picture still shows only under 375.
+    expect(container.querySelector('svg + p')?.className).toContain('max-[374px]:block');
+  });
+
+  it('keeps the five-lesson spots learn-home.html draws, and moves the name out of a crowded picture', () => {
+    const five = journeyPoints(5);
+    expect(journeyNameSpot(five, 2, '3 Revenge trades')).toEqual({ x: 303, y: 92, anchor: 'end' });
+    expect(journeyNameSpot(five, 1, '2 Fear of missing out')).toEqual({ x: 160, y: 82, anchor: 'middle' });
+    // The last of six sits between lesson 5 and the edge, where no spot is clear: the name takes the line under
+    // the picture at every width, and the picture draws no name.
+    const six = ['What Lyra is', 'Reading the score', 'RSI in plain words', 'MACD in plain words', 'Your watchlist', 'Your first plan'].map((name, i) => ({ name, done: i < 5 }));
+    expect(journeyNameSpot(journeyPoints(6), 5, '6 Your first plan')).toBeNull();
+    const { container } = render(<LessonJourney track="Lyra itself" lessons={six} />);
+    expect([...container.querySelectorAll('text')].some((t) => t.textContent === '6 Your first plan')).toBe(false);
+    const line = container.querySelector('svg + p');
+    expect(line?.textContent).toBe('6 Your first plan');
+    expect(line?.className).toBe('text-center text-small font-semibold text-ink-2');
+  });
+
+  it('treats current past the last lesson as a finished track, not a crash (Lyra-comms, 21 Dec)', () => {
+    const done = EMOTIONS.map((l) => ({ ...l, done: true }));
+    const { container } = render(<LessonJourney track="Lyra itself" lessons={done} current={done.length} />);
+    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Lyra itself: all five lessons done');
+    expect(container.querySelector('[data-node="current"]')).toBeNull();
+    expect(container.querySelectorAll('[data-node="done"]')).toHaveLength(5);
+    expect(container.querySelector('p')).toBeNull();
+    expect(journeyLabel('Lyra itself', done, done.length)).toBe('Lyra itself: all five lessons done');
+  });
+
+  it('says the next lesson by name in the label, so a screen reader hears it at every width, and once', () => {
+    const { container } = render(<LessonJourney track="Managing emotions" lessons={EMOTIONS} />);
+    expect(screen.getByRole('img', { name: /lesson three, Revenge trades, is next/ })).toBeTruthy();
+    // The line under the picture is for the eye under 375; the label already says it.
+    expect(container.querySelector('svg + p')?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('draws nothing for a track with no lessons yet', () => {

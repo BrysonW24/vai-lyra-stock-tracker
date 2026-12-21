@@ -1,13 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { PriceLine } from '@/components/visual/SharedVisuals';
 import { SourceLink } from '@/components/SourceLink';
+import { useChartLevel } from '@/components/tickers/useChartLevel';
 import { yahooHistoryUrl } from '@/lib/source-urls';
-import { readLevel } from '@/lib/level-splits';
-import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
-import { tradeCurrency } from '@/lib/symbols';
-import { useSplitHistory } from '@/lib/use-split-history';
+import { pointsWithin } from '@/lib/price-range';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 
 interface TickerMonthPriceProps {
@@ -18,25 +15,10 @@ interface TickerMonthPriceProps {
   accountLevelNote?: string;
 }
 
-export function TickerMonthPrice({ symbol, series, solo = false, accountLevel, accountLevelNote }: TickerMonthPriceProps) {
-  const [watchRule, setWatchRule] = useState<LocalWatchItem>();
-  const hasSeries = Boolean(series && series.points.length >= 2);
-  const sameCurrency = series?.currency === tradeCurrency(symbol);
-
-  useEffect(() => {
-    if (!solo || !hasSeries || !sameCurrency) return;
-    const sync = () => setWatchRule(loadLocalWatchlist().find((item) => item.symbol === symbol));
-    sync();
-    window.addEventListener(WATCHLIST_CHANGED_EVENT, sync);
-    return () => window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
-  }, [symbol, solo, hasSeries, sameCurrency]);
-
-  const target = solo && hasSeries && sameCurrency && watchRule?.symbol === symbol ? watchRule.targetBuyPrice : undefined;
-  const hasTarget = target != null && Number.isFinite(target) && target > 0;
-  const splitHistory = useSplitHistory(hasTarget ? [symbol] : []);
-  const localLevel = hasTarget && watchRule ? readLevel(symbol, target, watchRule.levelSetAt, splitHistory(symbol)) : null;
-  const level = sameCurrency ? (solo ? localLevel?.level ?? undefined : accountLevel) : undefined;
-  const note = sameCurrency ? (solo ? localLevel?.note : accountLevelNote) : undefined;
+export function TickerMonthPrice({ symbol, series: year, solo = false, accountLevel, accountLevelNote }: TickerMonthPriceProps) {
+  // The engine passes a year of closes for the ticker page's price card; this table is the last month of them.
+  const series = year ? { ...year, points: pointsWithin(year.points, 30) } : undefined;
+  const { level, note } = useChartLevel({ symbol, series, solo, accountLevel, accountLevelNote });
 
   return (
     <section className="terminal-panel rounded-panel p-3" aria-labelledby="ticker-month-price">

@@ -33,9 +33,9 @@ describe('/settings on an account (row 438)', () => {
     expect(cells).not.toContain('Enabled');
   });
 
-  it('puts the view settings first on a phone', () => {
+  it('puts the names first on a phone, then the rows to the other settings', () => {
     render(<SettingsPanel data={{ ...demoDashboardData, mode: 'supabase' }} navigation={<p>VIEW SETTINGS</p>} />);
-    expect(screen.getByText('VIEW SETTINGS').closest('aside')?.className).toContain('max-lg:order-first');
+    expect(screen.getByText('VIEW SETTINGS').closest('aside')?.className).not.toContain('order-first');
   });
 });
 

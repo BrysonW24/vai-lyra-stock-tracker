@@ -9,6 +9,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...props }: { href: string; children: ReactNode }) => <a href={href} {...props}>{children}</a> }));
+// Support's Back goes to the last page, else /welcome (PageHeader backFallback), so it reads the router.
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ back: vi.fn(), forward: vi.fn(), push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+}));
 
 afterEach(() => {
   cleanup();
@@ -27,8 +32,9 @@ describe('/transparency', () => {
     expect(within(checks).getByText('Safety')).toBeTruthy();
     expect(within(checks).getByText('Quality')).toBeTruthy();
     expect(within(checks).getByText('All six measures')).toBeTruthy();
-    // The technical names stay visible as a second line.
-    expect(within(checks).getByText('Retrieval recall@3')).toBeTruthy();
+    // The technical names are one tap deeper, in the full text (transparency.html, 20 Dec).
+    const full = container.querySelector('pre')?.textContent ?? '';
+    for (const name of ['recall@3', 'MRR', 'precision-guard', 'OOS AUC']) expect(full).toContain(name);
     const may = screen.getByRole('region', { name: 'The AI may' });
     const never = screen.getByRole('region', { name: 'The AI never' });
     expect(may.querySelectorAll('li').length).toBeGreaterThan(0);
@@ -52,12 +58,13 @@ describe('/transparency', () => {
     const { default: TransparencyPage } = await import('@/app/transparency/page');
     render(<TransparencyPage />);
     // The notice may join its last two words with a non-breaking space.
-    expect(screen.getByRole('alert').textContent).toMatch(/The\s+safety\s+check\s+is\s+failing\./);
+    expect(screen.getByRole('alert').textContent).toMatch(/A\s+safety\s+check\s+is\s+failing\./);
     const checks = screen.getByRole('region', { name: 'Checks, run as this page opened' });
     const safetyRow = within(checks).getByText('Safety').closest('li') as HTMLElement;
     expect(within(safetyRow).getByText('Failing')).toBeTruthy();
     expect(within(safetyRow).queryByText('Passing')).toBeNull();
-    expect(within(safetyRow).getByText('9 of 10')).toBeTruthy();
+    // The count is in the full text, never a pass.
+    expect(document.querySelector('pre')?.textContent).toContain('Safety gate: 9/10 FAIL');
   });
 });
 
@@ -122,21 +129,32 @@ describe('/support', () => {
     const { default: SupportPage } = await import('@/app/support/page');
     const { container } = render(<SupportPage />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Support');
-    expect(screen.getByText('We aim to reply within two business days.')).toBeTruthy();
-    const report = screen.getByRole('region', { name: 'Reporting a problem' });
+    expect(screen.getByText('We aim to reply within two business days')).toBeTruthy();
+    // support.html's "Tell us": the report list in its short words.
+    const report = screen.getByRole('region', { name: 'Tell us' });
     expect(within(report).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'What you were doing when it happened',
-      'The ticker or screen involved, if relevant',
-      'Your device and OS version',
+      'What you were doing',
+      'The ticker or screen',
+      'Your device',
       'A screenshot, if you have one',
     ]);
-    const questions = Array.from(container.querySelectorAll('details'));
-    expect(questions).toHaveLength(5);
-    // One shared name makes them an exclusive group: opening one closes the others.
-    expect(new Set(questions.map((d) => d.getAttribute('name')))).toEqual(new Set(['support-question']));
+    // One shared name makes the questions an exclusive group: opening one closes the others.
+    const questions = Array.from(container.querySelectorAll('details[name="support-question"]'));
+    expect(questions.map((d) => d.querySelector('summary')?.textContent)).toEqual([
+      'Do I need an account?',
+      'Where do the scores come from?',
+      'Is market data live?',
+      'Is this financial advice?',
+      'I forgot my PIN.',
+    ]);
+    // The deletion words are kept, one tap deeper, under "Delete your data".
     expect(container.textContent).toContain('from your registered address and we will delete it and confirm when it is done.');
-    const others = screen.getByRole('navigation', { name: 'Other pages' });
-    expect(within(others).getAllByRole('link').map((a) => a.textContent)).toEqual(['Privacy Policy', 'Terms of Service', 'Disclaimer']);
+    const last = screen.getByRole('region', { name: 'Your data and the legal pages' });
+    expect(Array.from(last.querySelectorAll(':scope > ul > li > a')).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Privacy policy', '/privacy'],
+      ['Terms of service', '/terms'],
+      ['Disclaimer', '/disclaimer'],
+    ]);
   });
 
   it('answers "Do I need an account?" with everything an account adds, not syncing alone', async () => {
