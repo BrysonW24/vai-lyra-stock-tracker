@@ -44,7 +44,7 @@ describe('the economy block', () => {
     const lines = figureLines('/economy');
     expect(lines).toHaveLength(new Set([...READ.questions.flatMap((q) => q.indicators), ...READ.context].filter((i) => i.provenance === 'live').map((i) => i.id)).size);
     expect(lines).toContain('- Inflation [Inflation (headline)]: 4.3%, year to Sep 2026, up from 4.0%. Source: ABS. The RBA aims for 2 to 3%.');
-    expect(lines).toContain("- Cash rate: 4.60%, Oct 2026 average, up 0.24 pts. The month's average, not the RBA's target. Source: RBA.");
+    expect(lines).toContain("- Cash rate: 4.60%, Oct 2026 average, up 0.24 pts. The RBA's target averaged over the month, not today's target. Source: RBA.");
     expect(lines).toContain('- GDP per person [Output per person]: +0.7%, year to Jun qtr 2026, 0.0% in the quarter. Source: ABS.');
     for (const line of lines) expect(line).toMatch(/ 20\d\d( average)?[,.].* Source: (ABS|RBA)\./);
   });
