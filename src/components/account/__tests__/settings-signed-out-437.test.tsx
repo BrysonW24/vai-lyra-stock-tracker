@@ -73,6 +73,8 @@ describe('the schedule, signed out (V4-073)', () => {
     expect(notice.compareDocumentPosition(morning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The notice says it once; the line above Save does not say it again.
     expect(screen.getAllByText(/Nothing (on this page )?is saved while you are signed out/)).toHaveLength(1);
+    // Nor does it say where a save goes: nothing is saved.
+    expect(screen.queryByText(/Saved on this device only|Kept with your account/)).toBeNull();
     // A guest is sent nothing, so the page does not say summaries still arrive.
     expect(screen.queryByText(/Scheduled summaries still arrive/)).toBeNull();
   });
@@ -106,6 +108,7 @@ describe('the schedule in Solo (V4-073)', () => {
     expect(screen.queryByTestId('schedule-signed-out')).toBeNull();
     expect(screen.getByText('Solo does not send messages. You can save these preferences on this device.')).toBeTruthy();
     expect(screen.queryByText(/kept for an account/i)).toBeNull();
+    expect(screen.getByText('Saved on this device only.')).toBeTruthy();
     expect((screen.getByLabelText('Morning') as HTMLSelectElement).matches(':disabled')).toBe(false);
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).matches(':disabled')).toBe(false);
   });

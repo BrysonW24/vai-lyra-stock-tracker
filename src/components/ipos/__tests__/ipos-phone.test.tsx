@@ -4,7 +4,7 @@
  * tile labels, the card names and the drawer figures ended in an ellipsis. This reads the rendered
  * screen: no text under 12px, nothing cut short, tiles two across, every row a 44px target.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/ipos' }));
@@ -66,14 +66,15 @@ describe('/ipos on a phone', () => {
     expect(cutShort(container)).toEqual([]);
   });
 
-  it('shows the stat tiles two across, each as tall as its tallest face', () => {
+  it('shows the stat tiles two across, standing still with every figure in them', () => {
     const { container } = render(<IpoExplorer ipos={getIpos()} source="live" updatedAt="2026-12-09T00:00:00Z" />);
     const tiles = container.querySelector('section.grid');
     expect(classesOf(tiles as Element)).toEqual(expect.arrayContaining(['grid-cols-2', 'md:grid-cols-4']));
     expect(classesOf(tiles as Element)).not.toContain('grid-cols-3');
-    // fitTallest: the faces share one grid cell, so a face that wraps to two lines is not clipped.
-    const faces = tiles?.querySelector('.terminal-panel > .relative');
-    expect(classesOf(faces as Element)).toContain('grid');
+    // Each tile rolled through its figures every 5 seconds, and a phone had no hover to hold one.
+    for (const label of ['Tracked IPOs', 'Priced', 'Top 5 value', 'Upcoming', 'Next up', 'Biggest ahead']) {
+      expect(within(tiles as HTMLElement).getByText(label).closest('[aria-hidden="true"], .invisible, .opacity-0'), label).toBeNull();
+    }
   });
 
   it('makes every listing a 44px row, and the open listing reads whole', () => {

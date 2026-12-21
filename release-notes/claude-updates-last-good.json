@@ -1,7 +1,0 @@
-{
-  "title": "Updates keeps the last good read when a new one does not load",
-  "highlights": [
-    "When the day's market read does not load, Updates shows the last one it read, with the time it was read.",
-    "When there is none to show, it says the read could not be loaded, not that none was published."
-  ]
-}
