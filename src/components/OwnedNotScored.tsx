@@ -6,6 +6,7 @@ import { requestTickerLookup } from '@/lib/request-quote';
 import { tradeCurrency } from '@/lib/symbols';
 import { quoteWhen } from '@/lib/price-as-of';
 import { formatCurrency, formatShares } from '@/lib/format';
+import { kitLabelClass } from '@/components/ScreenKit';
 
 /** What the reader holds of this name: the account's rows (from the server) or this browser's own book. */
 export interface OwnedLine {
@@ -74,8 +75,8 @@ export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; a
   const when = quoteWhen({ symbol, asOf: quote?.asOf, sessionDate: quote?.sessionDate });
   const gainPct = price !== null && owned.averagePrice > 0 ? (price / owned.averagePrice - 1) * 100 : null;
   return (
-    <div className="mt-4 rounded-cell border border-line-strong bg-panel p-3 text-left" data-testid="owned-not-scored">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">You hold this</p>
+    <div className="terminal-panel rounded-panel p-[16px]" data-testid="owned-not-scored">
+      <p className={kitLabelClass}>You hold this</p>
       <p className="mt-1 text-sm text-ink">
         {formatShares(owned.quantity)} shares at an average of {formatCurrency(owned.averagePrice, currency)}.
         {price !== null && value !== null ? (

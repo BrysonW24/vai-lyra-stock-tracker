@@ -22,11 +22,8 @@ const view = () =>
   render(
     <HomeFrame
       data={{ ...demoDashboardData, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] }}
-      awards={[]}
-      awardsSource="mixed"
-      govBackedCaps={[]}
-      themes={[]}
-      themeCount={0}
+      governmentBacked={0}
+      leadingThemes={[]}
       setupStatus={{ signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false }}
       economySlot={<section data-testid="economy">economy</section>}
     />,

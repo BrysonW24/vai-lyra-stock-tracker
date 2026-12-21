@@ -95,6 +95,18 @@ every_row = _every_row  # the public name for other workers
 BASELINE_DAYS = 7
 
 
+def watchlist_overlay_record(overlay: WatchlistOverlay, scanned_at: str) -> dict[str, Any]:
+    """An overlay as it is stored, with the time of the scan that wrote it.
+
+    One row is kept per watched name per candle, and every scan of that candle rewrites it. created_at
+    keeps the first write, so the page dated a rule met at 15:30 by the day's first scan. The scan's own
+    time goes in with the row. The overlay the scan goes on to decide alerts from is left as it was.
+    """
+    record = overlay.to_record()
+    record["explanation"] = {**record["explanation"], "scanned_at": scanned_at}
+    return record
+
+
 class SupabaseRepository:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -482,8 +494,9 @@ class SupabaseRepository:
     def save_watchlist_overlays(self, overlays: list[WatchlistOverlay]) -> int:
         if not self.client or not overlays:
             return 0
+        scanned_at = datetime.now(timezone.utc).isoformat()
         self.client.table("watchlist_signal_overlay").upsert(
-            [overlay.to_record() for overlay in overlays],
+            [watchlist_overlay_record(overlay, scanned_at) for overlay in overlays],
             on_conflict="watchlist_item_id,candle_time",
             returning=_NO_ECHO,
         ).execute()

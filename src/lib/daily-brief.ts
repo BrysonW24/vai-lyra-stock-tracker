@@ -34,6 +34,39 @@ export interface DailyBrief {
   lines: BriefLine[];
 }
 
+const COUNT_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+
+/**
+ * The two sentences Home shows (home-widgets-markets.html): how the reader's book moved over the latest
+ * session, and how many of the names they hold report today. A move that could not be read is said, never
+ * drawn as no move; a calendar that was not read (`reporting` null) leaves its sentence out. With none
+ * reporting, the sentence says what the calendar shows: it may hold no date for a name it does not cover.
+ */
+export function bookBriefSentences({
+  pct,
+  session,
+  reporting,
+}: {
+  /** The book's move over the session in percent, or null when any holding's move is missing. */
+  pct: number | null;
+  session: { open: boolean; day: string } | null;
+  /** How many held names report today, or null when the calendar was not read. */
+  reporting: number | null;
+}): string[] {
+  const when = session === null ? 'over the last session' : session.open ? 'so far today' : `on ${session.day}`;
+  const size = pct === null ? null : Math.abs(pct).toFixed(2);
+  const moved =
+    pct === null || size === null
+      ? "Your book's move could not be read."
+      : size === '0.00'
+        ? `Your book did not move ${when}.`
+        : `Your book ${pct > 0 ? 'rose' : 'fell'} ${size}% ${when}.`;
+  if (reporting === null) return [moved];
+  if (reporting === 0) return [moved, 'The calendar shows none of your names reporting today.'];
+  const count = COUNT_WORDS[reporting] ?? String(reporting);
+  return [moved, `${count} ${reporting === 1 ? 'name' : 'names'} you hold ${reporting === 1 ? 'reports' : 'report'} today.`];
+}
+
 const REGIME_LABEL: Record<MarketContextSnapshot['regime'], string> = {
   risk_on: 'Risk-on',
   neutral: 'Neutral',

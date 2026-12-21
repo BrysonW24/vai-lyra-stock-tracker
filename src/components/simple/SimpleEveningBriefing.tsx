@@ -4,14 +4,11 @@ import { useEffect, useState } from 'react';
 import { Sunrise } from 'lucide-react';
 import { HeadlineRow, TextAction } from '@/components/ScreenKit';
 import { SimpleEmpty, SimpleSection } from '@/components/simple/SimpleSection';
-import { briefingDayLabel, briefingHasStopped, type BriefingCard } from '@/lib/briefing';
-import { sydneyDayTime } from '@/lib/models/lab-time';
+import { BRIEFING_CARD_ITEMS, briefingDayLabel, briefingHasStopped, briefingStamp, type BriefingCard } from '@/lib/briefing';
 
 /** The four states the card tells apart: still asking, nothing stored, could not read, and the briefing. */
 export type BriefingRead = { status: 'loading' } | { status: 'empty' } | { status: 'failed' } | { status: 'stored'; briefing: BriefingCard };
 
-/** Headlines a stored briefing shows here, so the loading card holds the same height. */
-const PLACEHOLDER_ROWS = 3;
 const READ_TIMEOUT_MS = 8_000;
 
 function isCard(value: unknown): value is BriefingCard {
@@ -69,29 +66,39 @@ export function HomeEveningBriefing() {
   );
 }
 
-const FOOT = '-mx-[16px] border-t border-line px-[16px] py-2 text-xs text-ink-3';
-
+/**
+ * "Evening briefing" on Home (home-widgets-markets.html): when it was published, then two headlines. That
+ * it is written by AI, how many items it has and that each was checked against its source are on
+ * /briefing, which the arrow and every headline open.
+ */
 export function SimpleEveningBriefing({ read, onRetry, nowMs }: { read: BriefingRead; onRetry?: () => void; nowMs?: number }) {
   const stored = read.status === 'stored' ? read.briefing : null;
   // As on Updates: a briefing more than four days old is not shown as the latest.
   const stopped = stored !== null && briefingHasStopped(stored.date, nowMs ?? Date.now());
   const loading = read.status === 'loading';
+  const sub = stored
+    ? stopped
+      ? `None since ${briefingDayLabel(stored.date)}`
+      : briefingStamp(stored.generatedAt) || briefingDayLabel(stored.date)
+    : read.status === 'empty'
+      ? 'None published yet'
+      : undefined;
   return (
     <SimpleSection
       title="Evening briefing"
       icon={Sunrise}
       group="research"
-      sub="Written by AI, checked against its sources"
+      sub={sub}
       href="/briefing"
       linkLabel="Open the briefing"
       rows={loading || (stored !== null && !stopped)}
     >
       {loading ? (
-        // The same rows and foot as the briefing, blank, so Home does not jump when it arrives.
+        // The same rows as the briefing, blank, so Home does not jump when it arrives.
         <>
           <span className="sr-only">Reading the latest stored briefing.</span>
           <ul aria-hidden data-briefing-placeholder>
-            {Array.from({ length: PLACEHOLDER_ROWS }, (_, i) => (
+            {Array.from({ length: BRIEFING_CARD_ITEMS }, (_, i) => (
               <li key={i} className="border-b border-line last:border-b-0">
                 <div className="flex min-h-[52px] flex-col justify-center py-[8px]">
                   <span className="text-body font-semibold leading-[1.3]">
@@ -104,46 +111,24 @@ export function SimpleEveningBriefing({ read, onRetry, nowMs }: { read: Briefing
               </li>
             ))}
           </ul>
-          <div aria-hidden data-briefing-placeholder-foot className={FOOT}>
-            <p>{'\u00a0'}</p>
-            <p>{'\u00a0'}</p>
-          </div>
         </>
-      ) : read.status === 'empty' ? (
-        <SimpleEmpty>No briefing published yet.</SimpleEmpty>
       ) : read.status === 'failed' ? (
         <div className="space-y-1">
           <SimpleEmpty>Could not read the stored briefing.</SimpleEmpty>
           {onRetry ? <TextAction label="Try again" onClick={onRetry} /> : null}
         </div>
-      ) : stored && stopped ? (
-        <SimpleEmpty>None since {briefingDayLabel(stored.date)}.</SimpleEmpty>
-      ) : stored ? (
-        <>
-          <ul>
-            {stored.items.map((item) => (
-              <HeadlineRow
-                key={item.headline}
-                title={item.headline}
-                symbol={item.ticker || undefined}
-                meta={[item.ticker, item.label, item.source].filter(Boolean).join(' · ')}
-                href="/briefing"
-              />
-            ))}
-          </ul>
-          <div className={FOOT}>
-            <p>
-              {stored.generatedAt ? (
-                <>
-                  Published <time dateTime={stored.generatedAt}>{sydneyDayTime(stored.generatedAt)}</time> Sydney time.
-                </>
-              ) : (
-                <>For {briefingDayLabel(stored.date)}.</>
-              )}
-            </p>
-            <p>{stored.count === 1 ? '1 item, checked against its source.' : `${stored.count} items, each checked against its source.`}</p>
-          </div>
-        </>
+      ) : stored && !stopped ? (
+        <ul>
+          {stored.items.map((item) => (
+            <HeadlineRow
+              key={item.headline}
+              title={item.headline}
+              symbol={item.ticker || undefined}
+              meta={[item.ticker, item.company, item.label].filter(Boolean).join(' · ')}
+              href="/briefing"
+            />
+          ))}
+        </ul>
       ) : null}
     </SimpleSection>
   );

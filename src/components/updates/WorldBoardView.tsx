@@ -4,7 +4,7 @@ import { getWorldSnapshot } from '@/lib/world/fetch';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { dayPeriod, formatChange, formatLevel, PULSE_WORDS, regionParts, sessionLabel } from '@/lib/world/text';
-import { panelClass, panelSoftClass } from '@/lib/ui';
+import { panelClass } from '@/lib/ui';
 import { UpdateRow } from './UpdateRow';
 import { ChevronRight } from 'lucide-react';
 import { WorldThemes } from './WorldThemes';
@@ -208,7 +208,7 @@ export function WorldBoardView({ snapshot, mood = null, open }: { snapshot: Worl
           </div>
 
           {pulse.level !== 'unknown' ? (
-            <div className={`${panelSoftClass} space-y-1 p-3`}>
+            <div className="space-y-1 rounded-control bg-well p-3">
               <p className="text-xs text-ink">
                 <span className="font-semibold">Tech pulse: {PULSE_WORDS[pulse.level]}.</span> {pulse.down5d} of {pulse.count} technology names and gauges are down over
                 five sessions (average {formatChange(pulse.avg5d)}).

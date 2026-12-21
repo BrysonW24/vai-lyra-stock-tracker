@@ -8,6 +8,7 @@ import { formatCurrency } from '@/lib/format';
 import { dayInWords } from '@/lib/local-day';
 import { LocalTime } from '@/components/LocalTime';
 import { SourceLink } from '@/components/SourceLink';
+import { kitLabelClass } from '@/components/ScreenKit';
 
 export interface Lookup {
   valid: boolean;
@@ -58,8 +59,8 @@ export function NotScannedPrice({ symbol, accountLots = [], initial = null }: { 
   const price = quote?.valid && typeof quote.price === 'number' && quote.price > 0
     && typeof quote.currency === 'string' && quote.currency.length > 0 ? quote.price : null;
   return (
-    <div className="mt-4 rounded-cell border border-line-strong bg-panel p-3 text-left" data-testid="not-scanned-price">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Price only</p>
+    <div className="terminal-panel rounded-panel p-[16px]" data-testid="not-scanned-price">
+      <p className={kitLabelClass}>Price only</p>
       <p className="mt-1 text-sm text-ink">
         {quote === null ? (
           `Reading the price of ${symbol}...`

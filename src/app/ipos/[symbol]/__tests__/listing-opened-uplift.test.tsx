@@ -353,7 +353,7 @@ describe('/ipos/[symbol] as explore-ipos.html draws "A listing opened"', () => {
 });
 
 describe('/ipos/[symbol] offers the ticker page only for a name Lyra covers', () => {
-  const notCovered = (symbol: string) => `Lyra does not cover ${symbol} yet, so it has no score or chart to open.`;
+  const notCovered = (symbol: string) => `Lyra does not scan ${symbol} yet, so it has no score to open.`;
   const scanned = (symbol: string): Held => ({ symbol, companyName: 'Any Company', close: 10, lastUpdated: '2026-06-01T20:00:00Z' });
   const reset = () => {
     signals.length = 0;
@@ -366,11 +366,11 @@ describe('/ipos/[symbol] offers the ticker page only for a name Lyra covers', ()
   afterEach(reset);
   const way = (symbol: string) => screen.queryByRole('link', { name: `Open ${symbol}` });
 
-  it('draws Open <ticker> for a listing the scan carries, and says nothing about cover', async () => {
+  it('draws Open <ticker> for a listing the scan carries, and says nothing about the scan', async () => {
     signals.push(scanned('CVRD'));
     await open({ symbol: 'CVRD', companyName: 'Covered Systems' });
     expect(way('CVRD')?.getAttribute('href')).toBe('/tickers/CVRD');
-    expect(document.body.textContent).not.toMatch(/does not cover|cannot say/);
+    expect(document.body.textContent).not.toMatch(/does not scan|cannot say/);
   });
 
   it('draws no button for a listing the scan does not carry, and says so in its place', async () => {
@@ -401,7 +401,7 @@ describe('/ipos/[symbol] offers the ticker page only for a name Lyra covers', ()
     read.unavailable = true;
     await open({ symbol: 'EACU', companyName: 'Example Acquisition Corp' });
     expect(way('EACU')).toBeNull();
-    expect(document.body.textContent).not.toMatch(/does not cover/);
-    expect(screen.getByText('Data unavailable: Lyra could not read its scan, so it cannot say whether it covers EACU.')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/does not scan/);
+    expect(screen.getByText('Data unavailable: Lyra could not read its scan, so it cannot say whether it scans EACU.')).toBeTruthy();
   });
 });

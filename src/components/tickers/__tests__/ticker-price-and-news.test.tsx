@@ -110,7 +110,7 @@ const story = (id: string, at: string, extra: Partial<IntelligenceItem> = {}): I
 });
 
 describe('the News card', () => {
-  it('lists the name\'s newest stories, at most three, each with its source and age, and opens Lyra\'s story page', () => {
+  it('lists the name\'s newest stories, at most two, each with its source and age, and opens Lyra\'s story page', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-14T10:41:00Z'));
     const news = [
@@ -127,11 +127,10 @@ describe('the News card', () => {
     expect(rows.map((row) => row.textContent)).toEqual([
       'Headline aReuters · 2 hours ago',
       'Headline bThe Verge · 1 day ago',
-      'Headline cReuters · 2 days ago',
     ]);
     // In the app, with the render's chevron: the story page has the summary and the link out, and Back returns here.
     const links = rows.map((row) => within(row).getByRole('link'));
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['a', 'b', 'c'].map((id) => `/intelligence/${id}?name=NVDA&from=ticker`));
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['a', 'b'].map((id) => `/intelligence/${id}?name=NVDA&from=ticker`));
     for (const link of links) expect(link.getAttribute('target')).toBeNull();
   });
 
@@ -141,9 +140,21 @@ describe('the News card', () => {
       story('b', '2026-12-13T10:00:00Z', { sourceUrl: 'not an address' }),
       story('c', '2026-12-12T10:00:00Z', { sourceUrl: undefined }),
     ];
-    render(<TickerNews signal={{ ...signal, symbol: 'BHP.AX' }} news={news.map((item) => ({ ...item, tickers: ['BHP.AX'] }))} newsSource="live" pageMode="supabase" />);
-    const links = within(screen.getByRole('region', { name: 'News' })).getAllByRole('link');
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['a', 'b', 'c'].map((id) => `/intelligence/${id}?name=BHP.AX&from=ticker`));
+    // One at a time: the card draws two stories, and each kind of stored address must be met.
+    const drawn = news.map((item) => {
+      render(<TickerNews signal={{ ...signal, symbol: 'BHP.AX' }} news={[{ ...item, tickers: ['BHP.AX'] }]} newsSource="live" pageMode="supabase" />);
+      const links = within(screen.getByRole('region', { name: 'News' })).getAllByRole('link').map((link) => link.getAttribute('href'));
+      cleanup();
+      return links;
+    });
+    expect(drawn).toEqual(['a', 'b', 'c'].map((id) => [`/intelligence/${id}?name=BHP.AX&from=ticker`]));
+  });
+
+  it('draws the two newest stories, as the render does, whatever order they are stored in', () => {
+    const news = [story('old', '2026-12-12T10:00:00Z'), story('newest', '2026-12-14T08:41:00Z'), story('second', '2026-12-13T10:00:00Z')];
+    render(<TickerNews signal={signal} news={news} newsSource="live" pageMode="supabase" />);
+    const hrefs = within(screen.getByRole('region', { name: 'News' })).getAllByRole('link').map((link) => link.getAttribute('href')?.split('?')[0]);
+    expect(hrefs).toEqual(['/intelligence/newest', '/intelligence/second']);
   });
 
   it('is not drawn when nothing is tagged for the name, or a live page has only sample stories', () => {

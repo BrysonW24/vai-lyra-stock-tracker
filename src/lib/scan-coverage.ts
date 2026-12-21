@@ -56,3 +56,28 @@ export function ofListed(scored: number, listed: number = listedCount()): string
 export function pricesOfListed(read: number, listed: number): string {
   return `${read} of ${listed} listed names read.`;
 }
+
+/** What a button to a ticker page may promise: a score to open, none, or unknown because the scan was not read. */
+export type TickerPageState = 'scanned' | 'not-scanned' | 'unread';
+
+/**
+ * The ticker page's own test for a name it can score: the scan carries the ticker and has not retired it. Any
+ * other name lands on "We don't cover X yet", so a screen draws "Open X" only for 'scanned'. The names retired by
+ * hand are asked of isRetired() by the page, which is server code and so is kept out of this file.
+ */
+export function tickerPageState(
+  symbol: string,
+  scan: { signals: readonly { symbol: string }[]; retiredSymbols?: readonly string[]; unavailable?: boolean },
+): TickerPageState {
+  if (scan.unavailable === true) return 'unread';
+  const ticker = symbol.trim().toUpperCase();
+  const carried = scan.signals.some((signal) => signal.symbol.toUpperCase() === ticker);
+  return carried && !(scan.retiredSymbols?.includes(ticker) ?? false) ? 'scanned' : 'not-scanned';
+}
+
+/** What a screen says in the button's place, and only what is known: a name outside the scan may still have a price page. */
+export function noTickerPageWords(symbol: string, state: Exclude<TickerPageState, 'scanned'>): string {
+  return state === 'unread'
+    ? `Data unavailable: Lyra could not read its scan, so it cannot say whether it scans ${symbol}.`
+    : `Lyra does not scan ${symbol} yet, so it has no score to open.`;
+}
