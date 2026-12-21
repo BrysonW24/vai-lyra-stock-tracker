@@ -8,6 +8,8 @@ import { LegalLinks } from '@/components/LegalLinks';
 import { listInsiderFlow } from '@/lib/insider-flow';
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+// The account site asks its stored runs whether the rising names engine has run: no network in a test.
+vi.mock('@/lib/emerging-winner/load', async (original) => ({ ...(await original<typeof import('@/lib/emerging-winner/load')>()), engineRunState: async () => 'ran' as const }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {}, prefetch: () => {} }),
   usePathname: () => '/welcome',
@@ -38,11 +40,11 @@ describe('the landing page', () => {
     expect(intro.contains(account)).toBe(true);
     expect(account.getAttribute('href')).toBe('/auth/signup');
     expect(screen.getByText('Sign in', { selector: 'a' }).getAttribute('href')).toBe('/auth/login');
-    expect(screen.getByText('Look around first', { selector: 'a' }).getAttribute('href')).toBe('/api/demo');
-    expect(screen.getByText('Telegram setup', { selector: 'a' }).getAttribute('href')).toBe('/telegram');
+    expect(screen.getByText('Look around', { selector: 'a' }).getAttribute('href')).toBe('/api/demo');
+    expect(screen.getByText('Connect Telegram', { selector: 'a' }).getAttribute('href')).toBe('/telegram');
     expect(screen.getByText('Briefing waitlist', { selector: 'a' }).getAttribute('href')).toBe('/subscribe');
-    expect(intro.textContent).toContain('Read-only demo');
-    for (const label of ['How the six models work', 'Lyra roadmap']) {
+    expect(intro.textContent).toContain('Research only. Not financial advice.');
+    for (const label of ['A look inside Lyra', 'Lyra roadmap']) {
       const panel = screen.getByText(label).closest('details')!;
       expect(panel.open).toBe(false);
       screen.getByText(label).click();
