@@ -2,6 +2,18 @@ import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({ client: null as unknown }));
+// A test can make one cache write fail or hang, and see which keys were written.
+const store = vi.hoisted(() => ({ written: [] as string[], fault: null as null | ((key: string) => Promise<boolean> | null) }));
+vi.mock('@/lib/cache', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/cache')>();
+  return {
+    ...real,
+    cacheSet: (key: string, value: unknown, ttl: number) => {
+      store.written.push(key);
+      return store.fault?.(key) ?? real.cacheSet(key, value, ttl);
+    },
+  };
+});
 // after() needs a request scope; here its work is started at once and kept, so a test can see it and wait for it.
 const afterwards = vi.hoisted(() => ({ work: [] as Promise<unknown>[] }));
 vi.mock('next/server', async (importOriginal) => ({
@@ -46,7 +58,7 @@ const mk = (n: number, status = 'strong_setup'): Row[] =>
   }));
 
 describe('GET /api/track-record/signals', () => {
-  afterEach(() => { hoisted.client = null; resetCacheForTests(); });
+  afterEach(() => { hoisted.client = null; store.fault = null; store.written.length = 0; resetCacheForTests(); });
 
   it('answers empty without Supabase (Solo), never made-up rows', async () => {
     const body = await (await GET(request())).json();
@@ -145,7 +157,7 @@ describe('GET /api/track-record/signals', () => {
 
   it('answers 400 for a cursor that does not decode to a time, never an empty page that looks like the end', async () => {
     hoisted.client = client(mk(3));
-    for (const cursor of ['nonsense', Buffer.from('yesterday|id', 'utf8').toString('base64url')]) {
+    for (const cursor of ['nonsense', ...['yesterday', '1', '0', '2026', '2026-12-10'].map((time) => Buffer.from(`${time}|id`, 'utf8').toString('base64url'))]) {
       expect((await GET(request(`?cursor=${cursor}`))).status).toBe(400);
     }
   });
@@ -161,6 +173,22 @@ describe('GET /api/track-record/signals', () => {
     await GET(request());
     expect(from).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ['fails', () => Promise.resolve(false)],
+    ['hangs', () => new Promise<boolean>(() => {})],
+  ])('writes no index when a chunk %s', async (_what, fault) => {
+    const c = client(mk(2300));
+    const from = vi.spyOn(c, 'from');
+    hoisted.client = c;
+    afterwards.work.length = 0;
+    store.fault = (key) => (key.endsWith(':1') ? fault() : null);
+    await GET(request());
+    await Promise.all(afterwards.work);
+    expect(store.written).toHaveLength(3); // the three chunks and nothing after them
+    await GET(request());
+    expect(from).toHaveBeenCalledTimes(6); // read again in full
+  }, 15_000);
 
   it('reads past 50,000 rows instead of answering 500', async () => {
     hoisted.client = client(mk(50_500));

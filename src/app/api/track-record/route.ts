@@ -20,6 +20,8 @@ import { cacheGet, cacheSet } from '@/lib/cache';
  */
 
 export const dynamic = 'force-dynamic';
+// An uncached read of the whole table took 4 seconds at 20,000 rows; 60 leaves room for it to grow.
+export const maxDuration = 60;
 
 // Every signal list reads this on load and the record only moves when outcomes are labelled, so a
 // few minutes of the same answer beats reading the whole table each time.

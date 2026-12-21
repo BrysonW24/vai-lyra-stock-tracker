@@ -21,6 +21,8 @@ import {
  */
 
 export const dynamic = 'force-dynamic';
+// An uncached read of the whole table took 4 seconds at 20,000 rows; 60 leaves room for it to grow.
+export const maxDuration = 60;
 
 // The outcomes change once a night, so an hour is fresh enough and saves reading the whole table.
 const CACHE_TTL_SECONDS = 3600;
@@ -79,8 +81,8 @@ async function cachedSlice(band: string | null, cursor: string | null, limit: nu
 const SAVE_DEADLINE_MS = 3_000;
 
 /**
- * The chunks are written together, then the index, so an index never points at chunks that were not sent. Past the
- * deadline the index is not written and the next reader rebuilds.
+ * The chunks are written together, then the index, only when every chunk was stored, so an index never points at a
+ * missing one. A failed chunk or the deadline leaves no index and the next reader rebuilds.
  */
 async function keep(band: string | null, rows: SignalOutcomeDbRow[]): Promise<void> {
   const gen = Date.now().toString(36);
@@ -95,8 +97,8 @@ async function keep(band: string | null, rows: SignalOutcomeDbRow[]): Promise<vo
     }, SAVE_DEADLINE_MS);
   });
   const save = async () => {
-    await Promise.all(chunks.map((chunk, i) => cacheSet(chunkKey(band, gen, i), chunk.map(toCompact), CACHE_TTL_SECONDS)));
-    if (late) return;
+    const saved = await Promise.all(chunks.map((chunk, i) => cacheSet(chunkKey(band, gen, i), chunk.map(toCompact), CACHE_TTL_SECONDS)));
+    if (late || saved.includes(false)) return;
     const heads = chunks.map((chunk): [string, string] => [chunk[0].signal_candle_time, chunk[0].id]);
     await cacheSet<ListIndex>(indexKey(band), { gen, total: rows.length, heads }, CACHE_TTL_SECONDS);
   };
@@ -117,7 +119,9 @@ export async function GET(request: NextRequest) {
   const limit = Number.isFinite(requested) && requested >= 1 ? Math.min(Math.floor(requested), MAX_LIMIT) : DEFAULT_LIMIT;
   const cursor = params.get('cursor');
   // A cursor that is not one of ours would read as the end of the list: say it is wrong instead.
-  if (cursor && Number.isNaN(Date.parse(decodeCursor(cursor)?.signal_candle_time ?? ''))) {
+  const time = cursor ? (decodeCursor(cursor)?.signal_candle_time ?? '') : '';
+  // The full shape, because JavaScript also reads "1", "0" and "2026" as dates.
+  if (cursor && (!/^\d{4}-\d{2}-\d{2}T/.test(time) || Number.isNaN(Date.parse(time)))) {
     return NextResponse.json({ ok: false, error: 'Unknown cursor.' }, { status: 400 });
   }
 
