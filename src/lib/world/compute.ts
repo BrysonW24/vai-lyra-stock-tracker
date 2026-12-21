@@ -25,7 +25,7 @@
  * own day: every line that prints it says that day, and it earns no "worth knowing" line and no place
  * in the tech pulse's day figure.
  */
-import { REGION_LABEL, REGION_ORDER, WORLD_INSTRUMENTS, WORLD_THEMES, type InstrumentKind, type WorldInstrument, type WorldRegion } from './instruments';
+import { isOffBoard, REGION_LABEL, REGION_ORDER, WORLD_INSTRUMENTS, WORLD_THEMES, type InstrumentKind, type WorldInstrument, type WorldRegion } from './instruments';
 
 /** One instrument's daily history as the fetcher read it. */
 export interface DailyBars {
@@ -275,7 +275,8 @@ export function describeMove(instrument: WorldInstrument, bars: DailyBars, nowMs
     fromHigh,
     flags,
     ...(instrument.themes ? { themes: instrument.themes } : {}),
-    ...(instrument.themeOnly ? { themeOnly: true } : {}),
+    // `themeOnly` on a move means off the board, whichever reason the contract gives.
+    ...(isOffBoard(instrument) ? { themeOnly: true } : {}),
   };
 }
 
@@ -414,7 +415,7 @@ export function buildWorldSnapshot(
     const stale = move !== null && day !== null && move.session < day && weekdaysAfter(move.session, day, MAX_SESSIONS_BEHIND) > MAX_SESSIONS_BEHIND;
     // "Missing" is about the board; a theme-only name with no recorded close is simply not counted.
     if (!move || stale) {
-      if (!instrument.themeOnly) missing.push(instrument.label);
+      if (!isOffBoard(instrument)) missing.push(instrument.label);
     } else moves.push({ ...move, regionSession: day });
   }
 

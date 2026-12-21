@@ -50,6 +50,10 @@ describe('holding card order', () => {
     expect(weight).toBeGreaterThan(-1);
     expect(gain).toBeGreaterThan(weight);
     expect(tag).toBeGreaterThan(gain);
+    // One grey line, as the render draws it: the sign, not a colour, says which way the holding went.
+    const since = within(row as HTMLElement).getByText('+30.0% since bought');
+    expect(since.className).toContain('text-ink-3');
+    expect(since.className).not.toContain('text-positive');
     // The full sentence waits in the opened row, beside the button that edits the plan.
     expect(face).not.toContain('Above your level');
     expect(opened.textContent).toContain('Above your level of $90.00');

@@ -6,6 +6,249 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.635.0] - 2026-12-21
+
+Portfolio, as its design draws it.
+
+### Changed
+
+- Add holding is one card, with Quantity and Average buy price side by side.
+- Import from a broker is now a link under the card. Tap it to open the import, tap again to close it.
+- The line under each holding, its share of your book and its gain since you bought, is one grey line. The gain keeps its plus or minus sign.
+- Fixed: after closing Add holding, removing a holding and reloading could open the add form again.
+
+## [0.634.0] - 2026-12-21
+
+Watchlist, as its design draws it.
+
+### Changed
+
+- Open a name on your Watchlist and RSI, MACD and volume each have their own line, with the figure at the end.
+- With the alert sheet open, Done is the one coloured button; Add waits quietly behind it.
+- Behind More, the score guide reads as two short lines: 60 or more is worth watching, then 75 or more is a strong setup.
+- The Ticker box is a little wider than Price level, and the price of the name you type is easier to read.
+
+## [0.633.0] - 2026-12-21
+
+What-if tests open in your own currency.
+
+### Changed
+
+- If your account is not in US dollars, What-if tests no longer opens with AMD's US price as if it were in your currency.
+- The price is left empty, the page says what to enter, and nothing is worked out until you do.
+- If you hold a name priced in your own currency, the page opens on that name.
+
+## [0.632.0] - 2026-12-21
+
+Your holdings writes the date in words.
+
+### Changed
+
+- An opened holding says "Bought 10 Mar 2025", not "Bought 2025-03-10".
+
+## [0.631.0] - 2026-12-21
+
+Company figures: filing links that open, and clearer rows.
+
+### Changed
+
+- Open the filing now works for companies SEC does not know by ticker, and opens the form each one files.
+- Alphabet's joined row reads Alphabet, a fall in revenue is red, and a company with none says No revenue reported.
+
+## [0.630.0] - 2026-12-21
+
+Compare names starts from your own holdings.
+
+### Changed
+
+- The page no longer picks the first three names of the scan for you. It opens on your holdings, or asks you to pick two names to compare.
+
+## [0.629.0] - 2026-12-21
+
+One page width on a computer, a quiet looking-around button, and Explore lit only on its own pages.
+
+### Changed
+
+- On a computer every page now sits in the same centred column as Home, instead of starting at a different place on different pages.
+- The looking-around note's Create account button is plain on every page, so a page's own main button is the one coloured button on screen.
+- The Explore tab is no longer lit on Account and its pages: it lights only on the pages its menu lists.
+
+## [0.628.0] - 2026-12-21
+
+The Telegram card on Home says when each summary comes.
+
+### Changed
+
+- Once Telegram is connected, the card on Home says the daily summary comes on Tuesday to Saturday mornings and the weekly review on Saturday morning.
+- Each row says what it covers and whether it is on, and Manage opens your notification settings.
+
+## [0.627.1] - 2026-12-21
+
+Headlines now refresh every day.
+
+### Changed
+
+- News and industry feeds are now read three times a day, weekends included, so the morning, midday and evening reads have new items to draw on.
+
+## [0.627.0] - 2026-12-21
+
+Groundwork for opening a name in Discover and a holding.
+
+### Changed
+
+- Groundwork for opening a name on Signal Radar, Emerging Winners, Small Caps and Themes, and a holding on Portfolio: the score at the top, a bar for each part of the score, a row of themes that scrolls sideways, and a way back to the list that says where it goes. Nothing on screen changes yet.
+
+## [0.626.0] - 2026-12-21
+
+Smart Money reads like its design.
+
+### Changed
+
+- Each backing event ends on who backs it and the day the headline ran.
+- An opened event shows its backer, the day, the score at the last scan and the headline it came from.
+- The source and the time it was read now sit at the foot of the page.
+
+## [0.625.0] - 2026-12-21
+
+Delete your data on Support goes where you can use it.
+
+### Changed
+
+- Signed in, Delete your data on Support goes straight to Account, Data and privacy, where the delete is.
+- Signed out, it says Sign in first and opens sign in, and a Signed out? notice under it keeps every way to ask for deletion: email us from your registered address, and with no account, removing the app removes what is saved on your device.
+- Solo has no accounts, so there Delete your data opens Data and privacy, where you clear what is saved on the device.
+
+## [0.624.0] - 2026-12-21
+
+What-if tests leads with what the trade makes and loses.
+
+### Changed
+
+- Four boxes come first: Ticker, Cash, Stop loss % and Target %, with Entry price and Trade amount first behind More.
+- A new ticker brings its own last price, or asks you for one; before, the last ticker's price stayed.
+- If the price or the amount is missing, the page opens More at that box.
+- What the trade makes at its target and loses at its stop are the two largest figures, in whole dollars with their share of your cash.
+- Three outcomes are three rows, Bull, Base and Bear, each with the price it ends at and where that sits against your stop or target, such as "-$300 if held past the stop".
+- Position size, Win rate needed and Compounding over months open in place, and Compounding shows its chart, where you start and where you end.
+- "Larger than your cash" is now one line, after the rows.
+
+## [0.623.0] - 2026-12-21
+
+Company figures: a shorter list you can rank, with each company's detail one tap away.
+
+### Changed
+
+- The page opens on the largest company by revenue and four companies, each with its industry and year end; Show more opens the rest.
+- Tap a company for all its figures, its filing date and a button that opens its filing at SEC.
+- Alphabet is one row for GOOGL and GOOG.
+
+## [0.622.0] - 2026-12-21
+
+Test a rule matches its drawing.
+
+### Changed
+
+- Test a rule opens on its seven rule sets, each with a few plain words and how many names match now.
+- Opening one shows its rules as rows, such as "Price: Within 12% of its 60-day low", in place of formulas.
+- On a phone, Back from an open rule set returns to the list; before, it left the rule set on screen.
+- A match is one row with the company, what it does, its score, RSI and volume.
+- The RSI range opens as a sheet with two handles and two boxes, and counts the names before you apply it.
+- Every rule set with an RSI rule can be adjusted now, not only Oversold Recovery.
+- A changed range is dropped when you leave the rule set, so the next one always starts as written.
+
+## [0.621.0] - 2026-12-21
+
+News stories open inside Lyra, and More about matches its design.
+
+### Changed
+
+- A news story on a stock's page now opens inside Lyra, with its summary, the other names in it and the link to the article. Back returns you to the stock.
+- More about a stock has the same simple heading as the rest of the app, and its Save and Share buttons look like every other button. A saved stock's button turns blue.
+- When a stock has more insider filings than Lyra read, its insider trades line now says more were not read. It shows from the next nightly read.
+- For a stock Lyra does not score, the names it does score are now a short row of buttons you can tap.
+
+## [0.620.0] - 2026-12-21
+
+Updates keeps the last good read when a new one does not load.
+
+### Changed
+
+- When the day's market read does not load, Updates shows the last one it read, with the time it was read.
+- When there is none to show, it says the read could not be loaded, not that none was published.
+
+## [0.619.0] - 2026-12-21
+
+Home has one coloured button.
+
+### Changed
+
+- On a new account's first day, Finish setting up ends in Add what you own, and Connect Telegram turns quiet beside it.
+- About asking Lyra and your goal's Save button turn quiet while Connect Telegram or the setup row holds Home's coloured button.
+
+## [0.618.0] - 2026-12-21
+
+Groundwork for an open track in Learn: its bar and its topics.
+
+### Changed
+
+- A lesson card can show how much of its track is done as a bar under the big line. Screen readers skip the bar, because the card's label already gives the count in words.
+- A topics card can list a track's topics as round chips under its title, each one a link.
+
+## [0.617.0] - 2026-12-21
+
+Groundwork for rows that run something, such as asking Lyra.
+
+### Changed
+
+- A list row can now run something in place of opening a page, such as opening Ask. It looks the same as the other rows and screen readers hear it as a button with the row's name.
+
+## [0.616.1] - 2026-12-21
+
+Lyra now keeps the price each signal is measured from.
+
+### Changed
+
+- Each signal's result now keeps the price it was measured from, so the Track Record can list every signal and what happened next.
+
+## [0.616.0] - 2026-12-21
+
+Scan list: says so when the list did not load, with Try again.
+
+### Changed
+
+- On a device without an account, when no name could be scored the page reads "The list did not load" and "Your holdings and watchlist are not affected." with a Try again button, instead of an empty list.
+- The company name wraps on the Scan list too, instead of being cut off.
+
+## [0.615.0] - 2026-12-21
+
+Guides, as its design draws it.
+
+### Changed
+
+- Guides opens on Back and its name, the one the menu shows, with no line under it.
+- Today's lesson comes first: how long it takes, its title, its place in the track along a drawn path, and one button, Start today's lesson.
+- Each track shows an icon, how many of its lessons you have done, a bar, and Done once every lesson is finished.
+- Practice, Your progress, the Glossary and All topics sit together, with their counts at the end of each row.
+- Guides ends on the line that lessons teach how to think and Lyra never says buy or sell.
+- The three levels, each level's topics and the beginner walkthrough are now Your learning path, opened from the Level row on Your progress.
+- New to trading: start here on Home still opens the beginner walkthrough in one tap, now on Your learning path, and Back returns to Home.
+- On Your learning path, Start the beginner walkthrough now fits on one line on a phone and is easier to tap.
+
+## [0.614.0] - 2026-12-21
+
+Shorter tapes on Home.
+
+### Changed
+
+- The Markets tape shows the S&P 500, Nasdaq 100, Dow, ASX 200 and gold. Its other figures stay on World markets in Updates.
+- The Australia tape shows the cash rate and the Australian dollar, and its name opens the rest of the economy.
+- The News tape shows each headline alone, and a headline opens the news page.
+- On sample figures a Sample tag sits beside the date, and Your alerts waits until you add a holding or watch a name.
+- Every row on Home names a company's group in the same words as Watchlist, Portfolio and Updates.
+- Hold a tape and it stands still from its first figure, one line you can scroll or tab through.
+- Setups turning up counts every strong setup in the scan, the same number the Daily brief gives.
+- A sent level alert names the level it crossed, such as Below US$170.00.
+
 ## [0.613.0] - 2026-12-21
 
 Scan list: Sort is one button, names are no longer cut off, and Solo says what it scores in two short lines.
@@ -8941,7 +9184,31 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.613.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.635.0...HEAD
+[0.635.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.634.0...v0.635.0
+[0.634.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.633.0...v0.634.0
+[0.633.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.632.0...v0.633.0
+[0.632.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.631.0...v0.632.0
+[0.631.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.630.0...v0.631.0
+[0.630.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.629.0...v0.630.0
+[0.629.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.628.0...v0.629.0
+[0.628.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.627.1...v0.628.0
+[0.627.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.627.0...v0.627.1
+[0.627.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.626.0...v0.627.0
+[0.626.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.625.0...v0.626.0
+[0.625.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.624.0...v0.625.0
+[0.624.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.623.0...v0.624.0
+[0.623.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.622.0...v0.623.0
+[0.622.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.621.0...v0.622.0
+[0.621.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.620.0...v0.621.0
+[0.620.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.619.0...v0.620.0
+[0.619.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.618.0...v0.619.0
+[0.618.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.617.0...v0.618.0
+[0.617.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.616.1...v0.617.0
+[0.616.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.616.0...v0.616.1
+[0.616.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.615.0...v0.616.0
+[0.615.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.614.0...v0.615.0
+[0.614.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.613.0...v0.614.0
 [0.613.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.612.1...v0.613.0
 [0.612.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.612.0...v0.612.1
 [0.612.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.611.0...v0.612.0
