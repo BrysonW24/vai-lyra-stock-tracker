@@ -13,26 +13,40 @@ import type { SignalRow, SignalStatus } from '@/types/scanner';
 import type { EconomyIndicator } from '@/lib/economy/types';
 import { EconomyCharts, hasEconomyCharts } from '@/components/charts/EconomyCharts';
 import { formatSignedPercent, statusLabel, toneClass } from '@/lib/format';
+import { dayInWords } from '@/lib/local-day';
 
-function ScanBreakdown({ signals }: { signals: SignalRow[] }) {
-  const counts = new Map<SignalStatus, number>();
-  const seen = new Set<string>();
-  let newest = 0;
+/** Each scanned name once: no samples, and nothing without a score. */
+function scannedOnce(signals: SignalRow[]): SignalRow[] {
+  const seen = new Map<string, SignalRow>();
   for (const signal of signals) {
     if (signal.sample || !signal.symbol || seen.has(signal.symbol) || !Number.isFinite(signal.score)) continue;
-    seen.add(signal.symbol);
-    counts.set(signal.status, (counts.get(signal.status) ?? 0) + 1);
-    const timestamp = Date.parse(signal.lastUpdated);
-    if (timestamp > newest) newest = timestamp;
+    seen.set(signal.symbol, signal);
   }
-  if (!seen.size) return null;
+  return [...seen.values()];
+}
+
+function ScanBreakdown({ scanned }: { scanned: SignalRow[] }) {
+  const counts = new Map<SignalStatus, number>();
+  for (const { status } of scanned) counts.set(status, (counts.get(status) ?? 0) + 1);
+  // A score is dated by the close it was read from. `lastUpdated` is when the prices were fetched, which can
+  // be a Monday for a Friday's close. Only a row from the stored hourly scan has no such day, and keeps its time.
+  const days = scanned.flatMap((signal) => (signal.scoredDay ? [signal.scoredDay] : [])).sort();
+  const [first, last] = [days[0], days[days.length - 1]];
+  const stored = scanned.filter((signal) => !signal.scoredDay);
+  const newest = Math.max(0, ...stored.map((signal) => Date.parse(signal.lastUpdated)).filter(Number.isFinite));
+  const reading = newest > 0 ? <> · Latest reading <LocalTime iso={new Date(newest).toISOString()} /></> : null;
   return (
     <section className="terminal-panel rounded-panel px-4 pb-[8px] pt-[16px]" aria-label="Scan breakdown">
-      <h2 className="text-body font-semibold text-ink">Setups across {seen.size} scanned {seen.size === 1 ? 'name' : 'names'}</h2>
-      <p className="mt-1 text-xs text-ink-3">Lyra scan{newest > 0 && <> · Latest reading <LocalTime iso={new Date(newest).toISOString()} /></>}</p>
+      <h2 className="text-body font-semibold text-ink">Setups across {scanned.length} scanned {scanned.length === 1 ? 'name' : 'names'}</h2>
+      {days.length > 0 && (
+        <p className="mt-1 text-xs text-ink-3">
+          {first === last ? `Lyra's scores from the close on ${dayInWords(last)}` : `Lyra's scores from closes between ${dayInWords(first)} and ${dayInWords(last)}`}
+        </p>
+      )}
+      {stored.length > 0 && <p className="mt-1 text-xs text-ink-3">{days.length > 0 ? `${stored.length} from the stored scan` : 'Lyra scan'}{reading}</p>}
       <ul>
         {[...counts].sort((a, b) => b[1] - a[1]).map(([status, count]) => (
-          <PlainRow key={status} name={statusLabel(status)} value={String(count)} progress={count / seen.size} />
+          <PlainRow key={status} name={statusLabel(status)} value={String(count)} progress={count / scanned.length} />
         ))}
       </ul>
     </section>
@@ -110,15 +124,15 @@ const NOT_DRAWN = {
 
 /**
  * explore-charts.html frame 2, for a tab with nothing to draw outside the demo tour: no sample board on live
- * or Solo. The ABS and RBA figures are real, so every tab points at them.
+ * or Solo. The ABS and RBA figures are real, so every tab points at them. `source` names what the tab does draw.
  */
-function NoCharts({ tab }: { tab: keyof typeof NOT_DRAWN }) {
+function NoCharts({ tab, source = 'Nothing is drawn here until it is real data' }: { tab: keyof typeof NOT_DRAWN; source?: string }) {
   const { headline, lines } = NOT_DRAWN[tab];
   return (
     <>
       <Notice headline={headline} lines={[...lines]} />
       <Action quiet wide href="/economy">Open Australia&apos;s economy</Action>
-      <SourceLine words="Nothing is drawn here until it is real data" />
+      <SourceLine words={source} />
     </>
   );
 }
@@ -139,6 +153,7 @@ export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', default
   // The macro tabs are authored sample boards - they render only on the demo tour,
   // chipped per tile; live/solo pages state the missing feeds honestly (2026-08-14).
   const showSampleBoards = pageMode === 'demo';
+  const scanned = scannedOnce(signals);
 
   return (
     <div className="space-y-[12px]">
@@ -162,8 +177,8 @@ export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', default
 
       {tab === 'Markets' && !showSampleBoards && (
         <>
-          <ScanBreakdown signals={signals} />
-          <NoCharts tab="Markets" />
+          {scanned.length > 0 && <ScanBreakdown scanned={scanned} />}
+          <NoCharts tab="Markets" source={scanned.length > 0 ? "Setups: Lyra's own scan" : undefined} />
         </>
       )}
       {tab === 'Markets' && showSampleBoards && (

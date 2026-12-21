@@ -64,6 +64,25 @@ it('shows measured scan counts without counting duplicate or sample rows as mark
   const panel = screen.getByRole('region', { name: 'Scan breakdown' });
   expect(panel.textContent).toContain('1 scanned name');
   expect(panel.textContent).toContain('Latest reading');
+  // The bars are real, so the line saying nothing is drawn is not under them.
+  expect(document.body.textContent).toContain("Setups: Lyra's own scan");
+  expect(document.body.textContent).not.toContain('Nothing is drawn here until it is real data');
   rerender(<ChartsTabs portfolio={null} pageMode="solo" signals={[{ ...base, sample: true }]} />);
   expect(screen.queryByRole('region', { name: 'Scan breakdown' })).toBeNull();
+  expect(document.body.textContent).toContain('Nothing is drawn here until it is real data');
+});
+
+it('dates the scan by the close its scores came from, not by when the prices were fetched', () => {
+  // Fetched on Monday 21 December, from Friday's close.
+  const friday = { ...demoDashboardData.signals[0], symbol: 'AAA', sample: false, scoredOn: 'daily' as const, scoredDay: '2026-12-18', lastUpdated: '2026-12-21T02:52:00Z' };
+  const words = () => screen.getByRole('region', { name: 'Scan breakdown' }).textContent;
+  const { rerender } = render(<ChartsTabs portfolio={null} pageMode="supabase" signals={[friday, { ...friday, symbol: 'BBB' }]} />);
+  open('Markets');
+  expect(words()).toContain("Lyra's scores from the close on Fri 18 Dec");
+  expect(words()).not.toContain('21 Dec');
+  expect(words()).not.toContain('Latest reading');
+  // One name a day behind, and one from the stored hourly scan, which has only its time.
+  rerender(<ChartsTabs portfolio={null} pageMode="supabase" signals={[friday, { ...friday, symbol: 'BBB', scoredDay: '2026-12-17' }, { ...friday, symbol: 'CCC', scoredDay: undefined, scoredOn: undefined, lastUpdated: '2026-12-18T20:30:00Z' }]} />);
+  expect(words()).toContain("Lyra's scores from closes between Thu 17 Dec and Fri 18 Dec");
+  expect(words()).toContain('1 from the stored scan · Latest reading');
 });
