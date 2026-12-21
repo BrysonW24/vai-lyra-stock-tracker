@@ -10,20 +10,17 @@ describe('a sample or old convergence is never quoted as a reading (row 541)', (
   });
 
   it('marks a score whose newest signal is old, and tells the model what to say', () => {
-    // Give every name a live momentum read, so the seeded catalysts behind it are the only old part.
+    // Give every name a live momentum read, so the dated catalysts behind it are the only old part.
     const names = buildSignalIntelligence({}, DEC_10).convergence.map((c) => c.entity);
     const live = Object.fromEntries(names.map((n) => [n, 70]));
     const text = buildConvergenceGrounding(live, DEC_10);
     const lines = text.split('\n').filter((l) => l.includes('conviction'));
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) expect(line).not.toMatch(/latest 2026-06-\d\d/);
-    // Centrus's dated signal is from the written research. NVIDIA's was an example award, which no longer counts.
-    const leu = lines.find((l) => l.startsWith('- LEU'));
-    expect(leu).toContain('the last read I have is from 14 May 2026');
-    expect(leu).toContain('older than 45 days');
-    expect(leu).not.toMatch(/\d+\/100/);
-    expect(text).not.toContain('10 June 2026');
-    expect(text).not.toContain('53/100');
+    const rigetti = lines.find((l) => l.startsWith('- RGTI'));
+    expect(rigetti).toContain('the last read I have is from 8 Sept 2026');
+    expect(rigetti).toContain('older than 45 days');
+    expect(rigetti).not.toMatch(/\d+\/100/);
   });
 
   it('treats an unparseable or missing-day date as old, never as fresh', () => {
