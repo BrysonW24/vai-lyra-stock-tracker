@@ -1,6 +1,6 @@
 {
   "title": "Groundwork for rows that run something, such as asking Lyra",
   "highlights": [
-    "A list row can now run something in place of opening a page, such as opening Ask from Economy. It looks the same as the other rows and screen readers hear it as a button with the row's name."
+    "A list row can now run something in place of opening a page, such as opening Ask. It looks the same as the other rows and screen readers hear it as a button with the row's name."
   ]
 }
