@@ -416,7 +416,7 @@ describe('StepHeader, setup (Lyra-walk E)', () => {
 describe('TextArea', () => {
   it('is named by its label, reports what is typed, and is described by its hint until something is wrong', () => {
     const change = vi.fn();
-    const box = (error?: string) => <TextArea label="What should change?" value="Two\nlines" onChange={change} hint="Up to 4,000 characters." error={error} input={{ maxLength: 4000 }} />;
+    const box = (error?: string) => <TextArea label="What should change?" value={'Two\nlines'} onChange={change} hint="Up to 4,000 characters." error={error} input={{ maxLength: 4000 }} />;
     const { rerender } = render(box());
     const area = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'What should change?' });
     expect(area.value).toBe('Two\nlines');
