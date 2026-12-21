@@ -13,6 +13,8 @@
  *   facts:<session>        the rows served for a session, with their hash        kept 14 days
  *   read:<session>         the published market read for a session                kept 400 days
  *   latest-read            the session of the newest published read
+ *   facts-final:<session>  recomputed facts waiting for their read (refresh.ts)  kept 14 days
+ *   refreshed:<session>    set once the session's one recompute is done          kept 14 days
  *   rehearsal:<session>    what a rehearsal run would have published              kept 2 days
  * A session is its New York day, YYYY-MM-DD.
  */
@@ -53,6 +55,8 @@ export interface PublishedRead {
   /** The hash of the facts it was written from - the facts the app itself served. */
   factsHash: string;
   publishedAt: string;
+  /** Set when the read was written again from the final volume; `publishedAt` stays the first time. */
+  updatedAt?: string;
   figures: FigureBlock[];
   /** The model-written read: paragraphs separated by blank lines. Null means figures only. */
   prose: string | null;
@@ -87,6 +91,11 @@ export function updatesAvailable(): boolean {
 
 export const loadFacts = (session: string) => getJson<SessionFacts>(`facts:${session}`);
 export const saveFacts = (facts: SessionFacts) => setJson(`facts:${facts.session}`, facts, FACTS_TTL);
+
+export const loadFinalFacts = (session: string) => getJson<SessionFacts>(`facts-final:${session}`);
+export const saveFinalFacts = (facts: SessionFacts) => setJson(`facts-final:${facts.session}`, facts, FACTS_TTL);
+export const loadRefreshed = (session: string) => getJson<boolean>(`refreshed:${session}`);
+export const markRefreshed = (session: string) => setJson(`refreshed:${session}`, true, FACTS_TTL);
 
 export const loadRead = (session: string) => getJson<PublishedRead>(`read:${session}`);
 

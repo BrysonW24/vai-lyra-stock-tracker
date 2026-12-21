@@ -1,0 +1,5 @@
+{
+  "title": "Groundwork: week-on-week theme ranks",
+  "highlights": ["Behind the scenes: themes can now be ranked against the week before, using the same companies both weeks. Nothing shows it yet."],
+  "bump": "patch"
+}

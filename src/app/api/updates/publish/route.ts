@@ -8,9 +8,13 @@ import {
   StoreUnavailableError,
   loadBriefing,
   loadFacts,
+  loadFinalFacts,
   loadRead,
+  loadRefreshed,
+  markRefreshed,
   saveBriefing,
   saveBriefingRehearsal,
+  saveFacts,
   saveRead,
   saveRehearsal,
   updatesAvailable,
@@ -35,7 +39,9 @@ export const dynamic = 'force-dynamic';
  *      checks chat, against the fact sheet; each briefing item runs through checkBriefingItem
  *      against its page window. What fails is DROPPED, never edited - the read's figures still
  *      publish, the briefing's other items still publish.
- *   4. ONE PER SESSION OR DATE. A second publish changes nothing unless it says `replace`.
+ *   4. ONE PER SESSION OR DATE. A second publish changes nothing unless it says `replace`, or it is the
+ *      one rewrite from the final volume (src/lib/updates/refresh.ts), which keeps the first publish time.
+ *      Publishing only stores: nothing is sent to anyone.
  *
  * A `rehearsal` is checked exactly the same way and stored where no reader looks.
  */
@@ -126,10 +132,13 @@ export async function POST(request: NextRequest) {
 
 async function publishRead(parsed: z.infer<typeof MarketRead>) {
   const facts = await loadFacts(parsed.session);
-  if (!facts || facts.hash !== parsed.factsHash) return refuse('facts_mismatch', 409);
+  const final = await loadFinalFacts(parsed.session);
+  const rewrite = final && final.hash === parsed.factsHash && !(await loadRefreshed(parsed.session)) ? final : null;
+  if (!rewrite && (!facts || facts.hash !== parsed.factsHash)) return refuse('facts_mismatch', 409);
 
   const rehearsal = parsed.rehearsal === true;
-  if (!rehearsal && !parsed.replace && (await loadRead(parsed.session))) {
+  const existing = await loadRead(parsed.session);
+  if (!rehearsal && !parsed.replace && !rewrite && existing) {
     return NextResponse.json({ ok: true, session: parsed.session, already: true });
   }
 
@@ -148,14 +157,19 @@ async function publishRead(parsed: z.infer<typeof MarketRead>) {
     kind: 'market_read',
     session: parsed.session,
     factsHash: parsed.factsHash,
-    publishedAt: new Date().toISOString(),
+    publishedAt: rewrite && existing ? existing.publishedAt : new Date().toISOString(),
+    ...(rewrite && existing ? { updatedAt: new Date().toISOString() } : {}),
     figures: parsed.figures,
     prose,
     proseNote,
     writer: prose ? parsed.writer : null,
   };
   if (rehearsal) await saveRehearsal(read);
-  else await saveRead(read);
+  else {
+    if (rewrite) await saveFacts(rewrite);
+    await saveRead(read);
+    if (rewrite) await markRefreshed(parsed.session);
+  }
   return NextResponse.json({ ok: true, session: read.session, prose: prose !== null, rehearsal });
 }
 

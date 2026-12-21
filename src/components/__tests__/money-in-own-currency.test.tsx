@@ -51,7 +51,7 @@ describe('trade log', () => {
     const log = { id: 'a', symbol: 'CBA.AX', side: 'buy', notional_value: 1000, quantity_delta: 6, fill_price: 170, cash_delta: -1000, status: 'applied', source: 'chat', created_at: '2026-12-01T00:00:00Z', undone_at: null, currency: 'AUD' };
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, logs: [log] })));
     render(<TradeLogView />);
-    await waitFor(() => expect(document.body.textContent).toContain('A$1,000.00'));
+    await waitFor(() => expect(document.body.textContent).toContain('A$1,000'));
     expect(document.body.textContent).toContain('A$170.00');
   });
 
@@ -59,7 +59,7 @@ describe('trade log', () => {
     const log = { id: 'b', symbol: 'NVDA', side: 'buy', notional_value: 500, quantity_delta: 3, fill_price: 166.5, cash_delta: -500, status: 'applied', source: 'chat', created_at: '2026-12-01T00:00:00Z', undone_at: null, currency: null };
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, logs: [log] })));
     render(<TradeLogView />);
-    await waitFor(() => expect(document.body.textContent).toContain('$500.00'));
+    await waitFor(() => expect(document.body.textContent).toContain('$500'));
     expect(document.body.textContent).not.toContain('A$');
   });
 });

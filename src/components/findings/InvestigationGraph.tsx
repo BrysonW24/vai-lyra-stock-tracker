@@ -1,20 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { buildInvestigationGraph, NODE_COLOR, type GraphNode } from '@/lib/findings/graph';
+import { Building2, Landmark, Package, ScrollText, TrendingUp, Users, Zap, type LucideIcon } from 'lucide-react';
+import { buildInvestigationGraph, NODE_COLOR, type GraphNode, type InvestigationGraph as Graph } from '@/lib/findings/graph';
+import { LABEL_PX, byLinks, layoutMap, linkedTo } from '@/lib/findings/map-layout';
 import type { DrawerStackItem, DrawerType, Entity, Finding } from '@/lib/findings/types';
 import { encodeStack, parseStack } from '@/lib/findings/stack';
-import { GroupLabel, ListCard, Notice, SourceLine } from '@/components/ScreenKit';
-import { Chips } from '@/components/ScreenKitForms';
+import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
+import { Chips, OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { InvestigationDrawerStack } from './InvestigationDrawerStack';
 
 /**
- * The /graph surface - one explorable relationship map across every finding. Shared nodes collapse,
- * so the map shows what the per-finding drawer cannot: which names sit on the same bottleneck, theme
- * or buyer. Tap any node to open its drawer (reusing the investigation drawer stack against a merged
- * synthetic finding) and walk its connections + evidence; the drawer state is URL-persisted (?inv=)
- * so a graph investigation is shareable and survives reload. Deterministic layout, deterministic data.
+ * The connections map as explore-graph.html draws it: one map of every name across the findings, so a reader
+ * sees which names share a bottleneck, a theme or a buyer. A tap on the map puts that name under it; its row
+ * opens the name on its own screen, with a row for each link. A link opens the investigation drawer, where its
+ * evidence is. What is open is in the address (?inv=), so it can be shared and survives a reload.
  */
 
 function drawerTypeForEntity(type: Entity['type']): DrawerType {
@@ -25,58 +26,148 @@ function drawerTypeForEntity(type: Entity['type']): DrawerType {
   return 'company';
 }
 
-/** What each kind of node is called beside its name in the phone list. */
-const TYPE_LABEL: Record<Entity['type'], string> = {
-  company: 'Company',
-  theme: 'Theme',
-  supply_chain_node: 'Bottleneck',
-  commodity: 'Commodity',
-  government_agency: 'Agency',
-  investor: 'Investor',
-  contract: 'Contract',
-  patent: 'Patent',
-  filing: 'Filing',
+/** What each kind of name is called, one and several, and its tile. */
+const KIND: Record<Entity['type'], { one: string; many: string; icon: LucideIcon }> = {
+  company: { one: 'Company', many: 'Companies', icon: Building2 },
+  theme: { one: 'Theme', many: 'Themes', icon: TrendingUp },
+  supply_chain_node: { one: 'Bottleneck', many: 'Bottlenecks', icon: Zap },
+  government_agency: { one: 'Agency', many: 'Agencies', icon: Landmark },
+  investor: { one: 'Investor', many: 'Investors', icon: Users },
+  commodity: { one: 'Commodity', many: 'Commodities', icon: Package },
+  contract: { one: 'Contract', many: 'Contracts', icon: ScrollText },
+  patent: { one: 'Patent', many: 'Patents', icon: ScrollText },
+  filing: { one: 'Filing', many: 'Filings', icon: ScrollText },
 };
 
-/** Aim a little above the 12px painted minimum: SVG layout can settle a fraction narrower. */
-const LABEL_PX = 12.25;
+/** The order of the kinds in the chips and in a sentence. Any other kind follows. */
+const ORDER = Object.keys(KIND) as Entity['type'][];
 
-/** A whole name on as many short lines as it needs; a name is never cut. */
-export function wrapLabel(name: string, max = 18): string[] {
-  const lines: string[] = [];
-  for (const word of name.split(/\s+/).filter(Boolean)) {
-    const last = lines[lines.length - 1];
-    if (last !== undefined && `${last} ${word}`.length <= max) lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(word);
-  }
-  return lines.length ? lines : [name];
+/** Joins a list as a sentence does: "a theme, a bottleneck and an agency". */
+const listed = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0] ?? '');
+
+/** What a name links to, by kind: "a theme, a bottleneck and an agency", "3 companies and a theme". */
+function kindsOf(links: GraphNode[]): string {
+  return listed(
+    ORDER.flatMap((type) => {
+      const count = links.filter((node) => node.type === type).length;
+      const one = KIND[type].one.toLowerCase();
+      if (!count) return [];
+      return [count > 1 ? `${count} ${KIND[type].many.toLowerCase()}` : `${/^[aeiou]/.test(one) ? 'an' : 'a'} ${one}`];
+    }),
+  );
 }
 
-/** The same kinds, in the plural, for the filter chips. */
-const TYPE_PLURAL: Partial<Record<Entity['type'], string>> = {
-  company: 'Companies',
-  theme: 'Themes',
-  supply_chain_node: 'Bottlenecks',
-  government_agency: 'Agencies',
-  investor: 'Investors',
-  commodity: 'Commodities',
-};
+/** "4 companies", "1 company": what a name links to when it is all one kind, else null. */
+function oneKind(links: GraphNode[]): { count: string; all: string } | null {
+  const [first] = links;
+  if (!first || links.some((node) => node.type !== first.type)) return null;
+  const { one, many } = KIND[first.type];
+  return links.length === 1 ? { count: `1 ${one.toLowerCase()}`, all: one } : { count: `${links.length} ${many.toLowerCase()}`, all: `All ${many.toLowerCase()}` };
+}
 
-const LEGEND: { type: Entity['type']; label: string }[] = [
-  { type: 'company', label: 'Company' },
-  { type: 'theme', label: 'Theme' },
-  { type: 'supply_chain_node', label: 'Bottleneck' },
-  { type: 'government_agency', label: 'Agency' },
-];
+const upperFirst = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
-export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
+/** A company's ticker. Any other kind's `ref` is an id, which a reader never sees. */
+const tickerOf = (node: GraphNode) => (node.type === 'company' ? node.ref : undefined);
+
+/** The map itself. Every name on it is a button, as large as its own space. */
+function NameMap({ graph, kind, selected, onSelect }: { graph: Graph; kind: string; selected: GraphNode; onSelect: (node: GraphNode) => void }) {
+  // One unit of the drawing is one pixel, so it is laid out for the width it is given. 311 is a 375 phone's.
+  const drawing = useRef<SVGSVGElement | null>(null);
+  const [width, setWidth] = useState(311);
+  useEffect(() => {
+    const svg = drawing.current;
+    if (!svg) return;
+    const measure = () => setWidth(Math.round(svg.getBoundingClientRect().width) || 311);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, []);
+  const map = useMemo(() => layoutMap(graph.nodes, graph.edges, selected.id, width), [graph, selected.id, width]);
+  const at = new Map(map.names.map((name) => [name.node.id, name]));
+  const reach = Math.max(0, ...map.names.map((name) => name.r));
+  const press = (event: KeyboardEvent, node: GraphNode) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onSelect(node);
+  };
+
+  return (
+    <div className="terminal-panel rounded-panel p-[16px]" data-graph-card>
+      <svg ref={drawing} viewBox={`0 0 ${map.width} ${map.height}`} className="block h-auto w-full overflow-visible" role="group" aria-label="Map of how the names connect">
+        {map.edges.map((edge) => {
+          const from = at.get(edge.from);
+          const to = at.get(edge.to);
+          return from && to ? (
+            <line key={`${edge.from}-${edge.to}-${edge.relationshipType}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y} className="stroke-line-strong" strokeWidth={1.5} />
+          ) : null;
+        })}
+        {map.names.map(({ node, x, y, r, lines }) => {
+          const color = NODE_COLOR[node.type] ?? 'var(--lyra-ink-3)';
+          const chosen = node.id === selected.id;
+          // A kind that is not the chip's fades its ring only: its name can still be read, and tapped.
+          const faded = kind !== 'all' && node.type !== kind;
+          const ink = kind === 'all' ? 'fill-ink-2' : faded ? 'fill-ink-3' : 'fill-ink';
+          return (
+            <g
+              key={node.id}
+              data-node={node.id}
+              transform={`translate(${x} ${y})`}
+              role="button"
+              tabIndex={0}
+              aria-pressed={chosen}
+              aria-label={`${node.name}, ${KIND[node.type].one.toLowerCase()}`}
+              onClick={() => onSelect(node)}
+              onKeyDown={(event) => press(event, node)}
+              className="group cursor-pointer outline-none"
+              data-faded={faded || undefined}
+            >
+              <rect
+                x={-map.cell.width / 2 + 2}
+                y={-reach - 2}
+                width={map.cell.width - 4}
+                height={map.cell.height}
+                rx={8}
+                className="fill-transparent stroke-transparent group-focus-visible:stroke-blue-focus"
+                strokeWidth={2}
+              />
+              {/* The card's own colour first and never faded, so a line does not show through the ring. */}
+              <circle r={r} className="fill-panel" />
+              <circle r={r} style={{ fill: color, stroke: color }} fillOpacity={0.14} strokeWidth={chosen ? 3 : 1.5} opacity={faded ? 0.35 : 1} />
+              <text textAnchor="middle" y={r + LABEL_PX + 1} className={`${ink} stroke-panel`} strokeWidth={4} strokeLinejoin="round" style={{ fontSize: LABEL_PX, paintOrder: 'stroke' }}>
+                {lines.map((line, index) => (
+                  <tspan key={index} x={0} dy={index ? 14 : 0}>
+                    {line}
+                  </tspan>
+                ))}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      {map.whole ? null : (
+        <p className="mt-[8px] text-small text-ink-3">
+          <span className="block">{selected.name} and the names it links to.</span>{' '}
+          <span className="block">Every other name is in the list below.</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function InvestigationGraph({ findings, industries = {} }: {
+  findings?: Finding[];
+  /** Industry by ticker, from the scan list, for a company's second line. */
+  industries?: Record<string, string>;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
 
-  // Build from live findings, but ONLY use them if they actually produce nodes - a graph with no
-  // company/theme/bottleneck nodes would render as a blank canvas. Otherwise fall back to the demo map
-  // so the surface is never empty (and is honestly labelled below).
+  // Live findings only where they give at least one name: a map of nothing would be a blank card. Otherwise
+  // the example map, which says so on every screen.
   const { graph, isLive } = useMemo(() => {
     if (findings && findings.length) {
       const live = buildInvestigationGraph(findings);
@@ -84,233 +175,178 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
     }
     return { graph: buildInvestigationGraph(), isLive: false };
   }, [findings]);
-  const [category, setCategory] = useState('all');
-  const [hovered, setHovered] = useState<string | null>(null);
-
-  // The drawing is fitted to its box, so it never scrolls sideways. Its type is sized in the
-  // drawing's own units, which paint smaller as the drawing shrinks: measure the drawing and size the
-  // type so a label still paints at 11px. Until measured (and where it is hidden), one unit is 1px.
-  const drawing = useRef<SVGSVGElement | null>(null);
-  const [paintedWidth, setPaintedWidth] = useState(0);
-  useEffect(() => {
-    const svg = drawing.current;
-    if (!svg) return;
-    const measure = () => setPaintedWidth(svg.getBoundingClientRect().width);
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(svg);
-    return () => observer.disconnect();
-  }, []);
-  const pxPerUnit = (paintedWidth || 760) / graph.width;
-  const labelSize = Math.max(LABEL_PX, Math.ceil((LABEL_PX / pxPerUnit) * 100) / 100);
+  const [kind, setKind] = useState('all');
+  const [picked, setPicked] = useState<string | null>(null);
 
   const stack = useMemo(() => parseStack(params.get('inv')), [params]);
-  const selectedId = stack.length ? stack[stack.length - 1].id : null;
-  const active = hovered ?? selectedId;
+  const opened = stack.length ? graph.nodes.find((node) => node.id === stack[0].id) : undefined;
+  // The opened name is the page; anything past it is a layer of the drawer.
+  const layers = opened ? stack.slice(1) : stack;
 
-  const setStack = useCallback(
-    (next: DrawerStackItem[]) => {
+  const go = useCallback(
+    (next: DrawerStackItem[], scroll = false) => {
       const qs = next.length ? `?inv=${encodeURIComponent(encodeStack(next))}` : '';
-      router.push(`${pathname}${qs}`, { scroll: false });
+      router.push(`${pathname}${qs}`, { scroll });
     },
     [router, pathname],
   );
+  const push = useCallback((item: DrawerStackItem) => go([...stack, item]), [go, stack]);
+  const back = useCallback(() => go(stack.slice(0, -1)), [go, stack]);
+  const close = useCallback(() => go(opened ? stack.slice(0, 1) : []), [go, opened, stack]);
+  const itemFor = (node: GraphNode): DrawerStackItem => ({ type: drawerTypeForEntity(node.type), id: node.id, title: node.name });
+  const open = (node: GraphNode) => {
+    setPicked(node.id);
+    go([itemFor(node)], true);
+  };
 
-  const openNode = useCallback(
-    (n: GraphNode) => setStack([{ type: drawerTypeForEntity(n.type), id: n.id, title: n.name }]),
-    [setStack],
-  );
-  const push = useCallback((item: DrawerStackItem) => setStack([...stack, item]), [setStack, stack]);
-  const back = useCallback(() => setStack(stack.slice(0, -1)), [setStack, stack]);
-  const close = useCallback(() => setStack([]), [setStack]);
-
-  // Title the stack from the merged finding so the breadcrumb reads names, not ids.
-  const titledStack = useMemo(
+  // The drawer's breadcrumb reads names, not ids.
+  const titled = useMemo(
     () =>
-      stack.map((item) => {
-        const ent = graph.merged.entities.find((e) => e.id === item.id);
-        const ev = graph.merged.evidence.find((e) => e.id === item.id);
-        return { ...item, title: ent?.name ?? ev?.sourceName ?? item.id };
+      layers.map((item) => {
+        const entity = graph.merged.entities.find((e) => e.id === item.id);
+        const evidence = graph.merged.evidence.find((e) => e.id === item.id);
+        return { ...item, title: entity?.name ?? evidence?.sourceName ?? item.id };
       }),
-    [stack, graph.merged],
+    [layers, graph.merged],
   );
 
-  const nodeById = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph.nodes]);
-  // The phone list: every node, the most connected first within its ring, with the names it links to.
-  const listed = useMemo(
-    () =>
-      [...graph.nodes]
-        .sort((a, b) => a.tier - b.tier || b.degree - a.degree || a.name.localeCompare(b.name))
-        .map((node) => ({
-          node,
-          links: Array.from(
-            new Set(
-              graph.edges
-                .filter((edge) => edge.from === node.id || edge.to === node.id)
-                .map((edge) => nodeById.get(edge.from === node.id ? edge.to : edge.from)?.name)
-                .filter((name): name is string => Boolean(name)),
-            ),
-          ),
-        })),
-    [graph.nodes, graph.edges, nodeById],
-  );
-  const selectedNode = selectedId ? listed.find(({ node }) => node.id === selectedId) : undefined;
-  const isEdgeActive = (from: string, to: string) => active != null && (active === from || active === to);
+  // An opened name takes the page's place, so focus goes to its top, where the row that opened it is gone.
+  // Not when a shared link opens the drawer over it as well: the drawer keeps the focus.
+  const screen = useRef<HTMLDivElement>(null);
+  const openedId = opened?.id;
+  useEffect(() => {
+    if (openedId && !screen.current?.querySelector('[role="dialog"]')) screen.current?.focus({ preventScroll: true });
+  }, [openedId]);
+
+  const example = isLive ? null : <Notice kind="caution" headline="Example map." lines={['Built from example findings.']} />;
+  const drawer = <InvestigationDrawerStack finding={graph.merged} stack={titled} onPush={push} onBack={back} onClose={close} mapLink={false} example={!isLive} />;
+  /** "Example Orbital Co · Space", or the kind where Lyra holds no industry. */
+  const about = (node: GraphNode) => industries[tickerOf(node) ?? ''] ?? KIND[node.type].one;
+
+  if (opened) {
+    // In the order the card above them says: "A theme, a bottleneck and an agency".
+    const links = linkedTo(opened.id, graph.nodes, graph.edges).sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
+    const evidence = graph.merged.evidence.filter((item) => item.linkedEntityIds.includes(opened.id));
+    const ticker = tickerOf(opened);
+    /** "Bottleneck · shared with Example Imaging Co": the other companies on the same link. */
+    const linkWords = (node: GraphNode) => {
+      if (node.type === 'company') return [tickerOf(node), about(node)].filter((word) => word && word !== node.name).join(' · ');
+      const others = linkedTo(node.id, graph.nodes, graph.edges).filter((other) => other.type === 'company' && other.id !== opened.id).map((other) => other.name);
+      const named = others.length > 3 ? [...others.slice(0, 2), `${others.length - 2} more`] : others;
+      return [KIND[node.type].one, named.length ? `shared with ${listed(named)}` : ''].filter(Boolean).join(' · ');
+    };
+    return (
+      <div ref={screen} tabIndex={-1} className="space-y-[12px] outline-none">
+        <PageHeader title={opened.name} sub={[ticker !== opened.name ? ticker : '', about(opened)].filter(Boolean).join(' · ')} onBack={() => go([], true)} />
+        {example}
+        <div className="terminal-panel rounded-panel p-[16px]">
+          <HeadlineFigure label="Links" value={String(links.length)} note={links.length ? oneKind(links)?.all ?? upperFirst(kindsOf(links)) : 'No links yet'} />
+        </div>
+        {links.length > 0 && (
+          <ListCard label={`What ${opened.name} links to`}>
+            {links.map((node) => (
+              <PlainRow key={node.id} icon={KIND[node.type].icon} group="research" name={node.name} second={linkWords(node)} onClick={() => push(itemFor(node))} chevron />
+            ))}
+          </ListCard>
+        )}
+        {/* An example's ticker is made up, so there is no page to open. */}
+        {isLive && ticker ? (
+          // A tap, not a link: a link would send the name in a web address before the reader chose it.
+          <Action quiet wide onClick={() => router.push(`/tickers/${ticker}`)}>{`Open ${ticker}`}</Action>
+        ) : null}
+        {/* Not in the drawing: what Lyra holds on the name itself, one tap deeper. */}
+        {opened.summary || opened.facts?.length || evidence.length ? (
+          <ListCard label={`More about ${opened.name}`}>
+            {opened.summary || opened.facts?.length ? (
+              <OpeningRow name="In short">
+                {opened.summary ? <p>{opened.summary}</p> : null}
+                {opened.facts?.map((fact) => (
+                  <p key={fact.label} className="mt-1">
+                    <span className="font-semibold text-ink">{fact.label}: </span>
+                    {fact.value}
+                  </p>
+                ))}
+              </OpeningRow>
+            ) : null}
+            {evidence.length ? (
+              <OpeningRow name="Evidence" second={`${evidence.length} ${evidence.length === 1 ? 'record' : 'records'}`}>
+                <ul>
+                  {evidence.map((item) => (
+                    <PlainRow key={item.id} name={item.sourceName} second={`${upperFirst(item.confidence)} confidence`} onClick={() => push({ type: 'evidence', id: item.id, title: item.sourceName })} chevron />
+                  ))}
+                </ul>
+              </OpeningRow>
+            ) : null}
+          </ListCard>
+        ) : null}
+        <SourceLine words="Each link comes from a finding; open one to see its evidence" />
+        {drawer}
+      </div>
+    );
+  }
+
+  const ranked = [...graph.nodes].sort(byLinks);
+  const kinds = ORDER.filter((type) => ranked.some((node) => node.type === type));
+  const inKind = ranked.filter((node) => kind === 'all' || node.type === kind);
+  // Until a name is tapped it is the most linked one, as drawn.
+  const selected = inKind.find((node) => node.id === picked) ?? inKind[0] ?? ranked[0];
+  const links = linkedTo(selected.id, graph.nodes, graph.edges);
+  const linked = links.length ? `Linked to ${oneKind(links)?.count ?? `${links.length}: ${kindsOf(links)}`}.` : 'No links yet.';
+  const symbol = tickerOf(selected);
 
   return (
-    <div className="space-y-3 pb-28 xl:pb-6">
-      {isLive ? (
-        <p className="text-sub text-positive">Live - built from your findings</p>
-      ) : (
-        <Notice kind="caution" headline="Example map." lines={['Built from example findings.', 'Live findings fill this in as the scanner surfaces setups.']} />
-      )}
-      <div className="sm:hidden">
-        <Chips
-          label="Show connections by type"
-          value={category}
-          onChange={setCategory}
-          options={[
-            { value: 'all', label: `All ${listed.length}` },
-            ...[...new Set(listed.map(({ node }) => node.type))].map((type) => ({
-              value: type,
-              label: `${TYPE_PLURAL[type] ?? TYPE_LABEL[type]} ${listed.filter(({ node }) => node.type === type).length}`,
-            })),
-          ]}
-        />
-      </div>
-      {/* A phone gets every node as a list: the drawing would be a sliver of itself at this width. */}
-      <ul className="terminal-panel divide-y divide-line rounded-panel sm:hidden" aria-label="Everything on the investigation map">
-        {listed.filter(({ node }) => category === 'all' || node.type === category).map(({ node, links }) => (
-          <li key={node.id}>
-            <button
-              type="button"
-              data-node-row={node.id}
-              onClick={() => openNode(node)}
-              className="flex min-h-[44px] w-full items-start gap-3 px-3 py-2.5 text-left"
-            >
-              <span aria-hidden className="mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: NODE_COLOR[node.type] ?? 'var(--lyra-ink-3)' }} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium text-ink-title">
-                  {node.name}
-                  {node.type === 'company' && node.ref && node.ref !== node.name ? ` (${node.ref})` : ''}
-                </span>
-                <span className="block text-xs leading-snug text-ink-3">
-                  {TYPE_LABEL[node.type] ?? 'Source'}. {links.length ? `Linked to ${links.join(', ')}.` : 'No links yet.'}
-                </span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <div className="terminal-panel hidden rounded-panel p-2 sm:block" data-graph-card>
-        <svg
-          ref={drawing}
-          viewBox={`0 0 ${graph.width} ${graph.height}`}
-          // Fitted to the card, never wider than it and never wider than its own 760 units.
-          className="mx-auto block h-auto w-full max-w-[760px]"
-          role="img"
-          aria-label="Investigation relationship graph"
-        >
-          {/* edges */}
-          {graph.edges.map((e, i) => {
-            const a = nodeById.get(e.from);
-            const b = nodeById.get(e.to);
-            if (!a || !b) return null;
-            const act = isEdgeActive(e.from, e.to);
-            const mx = (a.x + b.x) / 2;
-            const my = (a.y + b.y) / 2;
-            return (
-              <g key={`${e.from}-${e.to}-${e.relationshipType}-${i}`}>
-                <line
-                  x1={a.x}
-                  y1={a.y}
-                  x2={b.x}
-                  y2={b.y}
-                  className={act ? 'stroke-blue-focus' : 'stroke-ink-3'}
-                  strokeWidth={act ? 1.8 : 1}
-                  strokeOpacity={active && !act ? 0.25 : act ? 1 : 0.75}
+    <div className="space-y-[12px]">
+      <PageHeader title="Connections map" sub="How the names connect" />
+      {example}
+      <Chips
+        label="Show names by kind"
+        value={kind}
+        onChange={(next) => {
+          setKind(next);
+          setPicked(null);
+        }}
+        options={[{ value: 'all', label: `All ${ranked.length}` }, ...kinds.map((type) => ({ value: type as string, label: KIND[type].many }))]}
+      />
+      <NameMap
+        graph={graph}
+        kind={kind}
+        selected={selected}
+        onSelect={(node) => {
+          // A faded name can still be tapped: the chips go back to All so it is not hidden by its own choice.
+          if (kind !== 'all' && node.type !== kind) setKind('all');
+          setPicked(node.id);
+        }}
+      />
+      <GroupLabel>Selected</GroupLabel>
+      <ListCard label="Selected name" foot={[linked]}>
+        {symbol ? (
+          <TickerRow symbol={symbol} company={[selected.name !== symbol ? selected.name : '', about(selected)].filter(Boolean).join(' · ')} onOpen={() => open(selected)} />
+        ) : (
+          <PlainRow icon={KIND[selected.type].icon} group="research" name={selected.name} second={KIND[selected.type].one} onClick={() => open(selected)} chevron />
+        )}
+      </ListCard>
+      {/* Not in the drawing: every name in words, one tap deeper, for a map too large to show whole. */}
+      <ListCard label="Every name">
+        <OpeningRow name="Every name" second={inKind.length === 1 ? '1 name' : `${inKind.length} names, the most linked first`}>
+          <ul aria-label="Every name on the map">
+            {inKind.map((node) => {
+              const names = linkedTo(node.id, graph.nodes, graph.edges).map((other) => other.name);
+              const ref = tickerOf(node);
+              return (
+                <PlainRow
+                  key={node.id}
+                  name={ref && ref !== node.name ? `${node.name} (${ref})` : node.name}
+                  second={`${KIND[node.type].one}. ${names.length ? `Linked to ${listed(names)}.` : 'No links yet.'}`}
+                  onClick={() => open(node)}
+                  chevron
                 />
-                {act && (
-                  <text x={mx} y={my - 3} textAnchor="middle" className="fill-ink-3" style={{ fontSize: labelSize }}>
-                    {e.relationshipType.replace(/_/g, ' ')}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-
-          {/* nodes */}
-          {graph.nodes.map((n) => {
-            // Only a company carries a ticker worth printing in its circle; a theme's ref is an id.
-            const ticker = n.type === 'company' ? n.ref : undefined;
-            // Wide enough for a ticker at the size the type is drawn at.
-            const r = Math.max(Math.min(30, 15 + n.degree * 3), ticker ? labelSize * 1.35 : 0);
-            const color = NODE_COLOR[n.type] ?? 'var(--lyra-ink-3)';
-            const dim = active != null && active !== n.id && !graph.edges.some((e) => (e.from === active && e.to === n.id) || (e.to === active && e.from === n.id));
-            return (
-              <g
-                key={n.id}
-                data-node={n.id}
-                transform={`translate(${n.x} ${n.y})`}
-                onClick={() => openNode(n)}
-                onMouseEnter={() => setHovered(n.id)}
-                onMouseLeave={() => setHovered(null)}
-                style={{ cursor: 'pointer', opacity: dim ? 0.4 : 1 }}
-              >
-                <circle r={r} className="fill-chrome" style={{ stroke: color }} strokeWidth={n.id === selectedId ? 3 : 1.6} />
-                {ticker && (
-                  <text textAnchor="middle" dy="0.32em" style={{ fill: color, fontSize: labelSize, fontWeight: 600 }}>
-                    {ticker}
-                  </text>
-                )}
-                <text textAnchor="middle" y={r + labelSize + 1} className="fill-ink-2" style={{ fontSize: labelSize }}>
-                  {wrapLabel(n.name).map((line, lineIndex) => (
-                    <tspan key={lineIndex} x={0} dy={lineIndex === 0 ? 0 : labelSize * 1.15}>
-                      {line}
-                    </tspan>
-                  ))}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-
-      <div className="terminal-panel-soft flex flex-wrap items-center gap-3 rounded-panel px-3 py-2">
-        {LEGEND.map((l) => (
-          <span key={l.type} className="flex items-center gap-1.5 text-xs text-ink-3">
-            <span className="inline-block h-2 w-2 rounded-full" style={{ background: NODE_COLOR[l.type] }} />
-            {l.label}
-          </span>
-        ))}
-        <span className="text-xs text-ink-3 sm:hidden">Tap a name to investigate.</span>
-        <span className="hidden text-xs text-ink-3 sm:inline">Tap a node to investigate - bigger = more connected.</span>
-      </div>
-
-      {selectedNode && (
-        <>
-          <GroupLabel>Selected</GroupLabel>
-          <ListCard label="Selected name">
-            <li className="py-3">
-              <span className="block text-body font-semibold text-ink">
-                {selectedNode.node.name}
-                {selectedNode.node.type === 'company' && selectedNode.node.ref && selectedNode.node.ref !== selectedNode.node.name ? ` (${selectedNode.node.ref})` : ''}
-              </span>
-              <span className="block text-xs text-ink-3">{TYPE_LABEL[selectedNode.node.type] ?? 'Source'}</span>
-              <span className="mt-1 block text-sub text-ink-2">
-                {selectedNode.links.length
-                  ? `Linked to ${selectedNode.links.length}: ${selectedNode.links.join(', ')}.`
-                  : 'No links yet.'}
-              </span>
-            </li>
-          </ListCard>
-        </>
-      )}
-      <SourceLine words={isLive ? 'Drawn from your findings.' : 'Drawn from example findings.'} />
-
-      <InvestigationDrawerStack finding={graph.merged} stack={titledStack} onPush={push} onBack={back} onClose={close} mapLink={false} example={!isLive} />
+              );
+            })}
+          </ul>
+        </OpeningRow>
+      </ListCard>
+      <SourceLine words={isLive ? 'Drawn from your findings' : 'Drawn from example findings'} />
+      {drawer}
     </div>
   );
 }

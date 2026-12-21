@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Action } from '@/components/ScreenKit';
-import { Segmented, fieldLabelClass } from '@/components/ScreenKitForms';
+import { Chips, fieldLabelClass } from '@/components/ScreenKitForms';
 import { formatSessionDay } from '@/lib/format';
 import { currencyWords, moneyNamed } from '@/lib/money-named';
 import { tradeCurrency } from '@/lib/symbols';
@@ -17,6 +17,7 @@ const PLAIN_NUMBER = /^\s*(\d+(\.\d*)?|\.\d+)\s*$/;
 
 /** The line that says a buy is more than the saved cash: Log trade points to it as the reason it waits. */
 const TOO_BIG_ID = 'log-trade-cash-too-big';
+const PRICE_CURRENCY_ID = 'log-trade-price-currency';
 
 /** What the preview says about the saved cash, before the reader confirms: what comes off, at which rate and day, or why nothing does. */
 function cashWords(preview: CashPreview, side: 'buy' | 'sell'): string {
@@ -153,44 +154,47 @@ export function LogTradeForm({
   // Only a buy the preview has read as over the saved cash waits. No saved cash, or no rate, logs as today.
   const overCash = cash?.kind === 'too-big';
 
+  const box = ({ key, label, placeholder, value, change }: (typeof fields)[number]) => {
+    const described = [errors[key] ? `log-trade-${key}-error` : undefined, key === 'price' && ticker ? PRICE_CURRENCY_ID : undefined].filter(Boolean).join(' ') || undefined;
+    return (
+      <label className="block min-w-0">
+        <span className={fieldLabelClass}>{label}</span>
+        <input
+          className={`w-full min-h-[44px] rounded-control border bg-panel px-[12px] text-body text-ink focus:border-blue focus:ring-4 focus:ring-blue-tint ${errors[key] ? 'border-negative' : 'border-line-strong'} ${key === 'symbol' ? 'uppercase placeholder:normal-case' : ''}`}
+          value={value}
+          disabled={busy}
+          onChange={(event) => change(event.target.value)}
+          placeholder={placeholder}
+          inputMode={key === 'symbol' ? 'text' : 'decimal'}
+          autoCapitalize={key === 'symbol' ? 'characters' : undefined}
+          aria-invalid={errors[key] ? true : undefined}
+          aria-describedby={described}
+        />
+        {key === 'symbol' && names[ticker] && <span className="mt-1 block text-xs text-ink-3">{names[ticker]}</span>}
+        {errors[key] && <span id={`log-trade-${key}-error`} className="mt-1 block text-xs text-negative-soft">{errors[key]}</span>}
+      </label>
+    );
+  };
+
   return (
     <form onSubmit={submit} noValidate className="grid gap-[12px]" aria-label="Log a trade">
-      <Segmented<'buy' | 'sell'>
+      <Chips<'buy' | 'sell'>
         label="Side"
         options={[{ value: 'buy', label: 'Bought' }, { value: 'sell', label: 'Sold' }]}
         value={side}
         onChange={(value) => { if (!busy) { setSide(value); setErrors({}); } }}
       />
-      {fields.map(({ key, label, placeholder, value, change }) => {
-        // The price's currency is said beside the box, outside the label, so the box keeps its name.
-        const hint = key === 'price' && ticker ? 'log-trade-price-currency' : undefined;
-        const described = [errors[key] ? `log-trade-${key}-error` : undefined, hint].filter(Boolean).join(' ') || undefined;
-        return (
-        <div key={key} className="min-w-0">
-        <label className="block min-w-0">
-          <span className={fieldLabelClass}>{label}</span>
-          <input
-            className={`w-full min-h-[44px] rounded-control border bg-panel px-[12px] text-body text-ink focus:border-blue focus:ring-4 focus:ring-blue-tint ${errors[key] ? 'border-negative' : 'border-line-strong'} ${key === 'symbol' ? 'uppercase placeholder:normal-case' : ''}`}
-            value={value}
-            disabled={busy}
-            onChange={(event) => change(event.target.value)}
-            placeholder={placeholder}
-            inputMode={key === 'symbol' ? 'text' : 'decimal'}
-            autoCapitalize={key === 'symbol' ? 'characters' : undefined}
-            aria-invalid={errors[key] ? true : undefined}
-            aria-describedby={described}
-          />
-          {key === 'symbol' && names[ticker] && <span className="mt-1 block text-xs text-ink-3">{names[ticker]}</span>}
-          {errors[key] && <span id={`log-trade-${key}-error`} className="mt-1 block text-xs text-negative-soft">{errors[key]}</span>}
-        </label>
-        {hint && (
-          <p id={hint} className="mt-1 text-xs text-ink-3">
-            {tradeInWords ? `In ${tradeInWords}, as ${ticker} trades.` : `Lyra can't tell which currency ${ticker} trades in.`}
-          </p>
-        )}
-        </div>
-        );
-      })}
+      {box(fields[0])}
+      <div className="grid grid-cols-2 items-start gap-[8px]">
+        {box(fields[1])}
+        {box(fields[2])}
+      </div>
+      {/* The price's currency is said under the boxes, outside the label, so the box keeps its name. */}
+      {ticker && (
+        <p id={PRICE_CURRENCY_ID} className="-mt-[8px] text-xs text-ink-3">
+          {tradeInWords ? `In ${tradeInWords}, as ${ticker} trades.` : `Lyra can't tell which currency ${ticker} trades in.`}
+        </p>
+      )}
       {validPair && (
         <p className="text-sub text-ink-2" aria-live="polite">
           Cash {side === 'buy' ? 'out' : 'in'} <b>{ticker ? moneyNamed(amount, tradeIn) : amount.toFixed(2)}</b>.

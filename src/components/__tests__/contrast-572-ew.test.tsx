@@ -15,24 +15,25 @@ afterEach(cleanup);
 const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
 
 describe('/emerging-winners held-back cards read at full strength (row 572)', () => {
-  it('draws no card faded and marks the held-back ones with a dashed edge', () => {
+  it('draws no row faded and marks the held-back ones with a dashed edge', () => {
     expect(DEMO_QUEUE.queue.some((r) => !r.surfaced)).toBe(true);
     const { container } = render(<EmergingWinnerView queue={DEMO_QUEUE} />);
-    const cards = [...container.querySelectorAll('article')];
-    expect(cards.length).toBe(DEMO_QUEUE.queue.length);
-    for (const card of cards) {
-      expect(classesOf(card).some((c) => /^opacity-/.test(c))).toBe(false);
-      expect(card.closest('[class*="opacity-"]')).toBeNull();
+    const rows = [...container.querySelectorAll('ul[aria-label] > li')];
+    expect(rows.length).toBe(DEMO_QUEUE.queue.length);
+    for (const row of rows) {
+      expect(row.querySelector('[class*="opacity-"]')).toBeNull();
+      expect(row.closest('[class*="opacity-"]')).toBeNull();
     }
     const heldBack = screen.getByText(/Filtered out by the risk gates/).nextElementSibling as HTMLElement;
-    const heldCards = [...heldBack.querySelectorAll('article')];
-    expect(heldCards.length).toBe(DEMO_QUEUE.queue.filter((r) => !r.surfaced).length);
-    for (const card of heldCards) expect(classesOf(card)).toContain('!border-dashed');
+    expect(heldBack.getAttribute('aria-label')).toBe('Held back by the risk gates');
+    expect(heldBack.querySelectorAll(':scope > li').length).toBe(DEMO_QUEUE.queue.filter((r) => !r.surfaced).length);
+    expect(classesOf(heldBack)).toContain('!border-dashed');
+    expect(classesOf(screen.getByRole('list', { name: 'Ranked names' }))).not.toContain('!border-dashed');
   });
 
   it('gives the small lines in each card row 12px on a phone', () => {
     const { container } = render(<EmergingWinnerView queue={DEMO_QUEUE} />);
-    for (const row of container.querySelectorAll('article > button')) {
+    for (const row of container.querySelectorAll('ul[aria-label] > li')) {
       for (const el of row.querySelectorAll('*')) {
         const cls = classesOf(el);
         if (cls.some((c) => /^text-\[(10|11)px\]$/.test(c))) expect(cls, el.textContent ?? '').toContain('max-md:text-xs');

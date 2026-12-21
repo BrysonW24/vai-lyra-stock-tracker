@@ -18,7 +18,8 @@ const calendar = (source: 'live' | 'sample', updatedAt: string | null) =>
 describe('screens fed by a job that has stopped', () => {
   it('the calendar reports the recorded event source read and makes no schedule promise', () => {
     const text = calendar('live', '2026-10-26T22:10:00Z');
-    expect(text).toContain('Latest event source read 2026-10-26');
+    // 10:10pm UTC on 26 Oct is the 27th in Sydney, the calendar's own zone when the reader has saved none.
+    expect(text).toContain('Calendar read Tue 27 Oct');
     expect(text).not.toContain('Last synced');
     expect(text).not.toMatch(/nightly/i);
     cleanup();

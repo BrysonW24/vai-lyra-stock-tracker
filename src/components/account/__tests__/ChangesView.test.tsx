@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { MadeChange } from '@/lib/changes/made';
-import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
+import { OPEN_LAUNCHER_EVENT, type LauncherRequest } from '@/lib/launcher-events';
 import { noteLocalChange } from '@/lib/local-changes';
 import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { ChangesView } from '../ChangesView';
@@ -81,7 +81,7 @@ describe('Changes Lyra made on Solo', () => {
 
   it('says Lyra has changed nothing, and opens Ask', async () => {
     const opened: string[] = [];
-    const listen = (event: Event) => opened.push(String((event as CustomEvent<string>).detail));
+    const listen = (event: Event) => opened.push((event as CustomEvent<LauncherRequest>).detail.slot);
     window.addEventListener(OPEN_LAUNCHER_EVENT, listen);
     render(<ChangesView />);
 

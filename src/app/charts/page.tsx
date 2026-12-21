@@ -16,8 +16,9 @@ export default async function ChartsPage() {
 
   return (
     <AppShell data={data}>
-      <div className="mb-3"><PageHeader title="Charts" sub="Any series Lyra holds, drawn" /></div>
-      <div className="space-y-3 pb-28 xl:pb-6">
+      {/* explore-charts.html: one reading column at 1280. */}
+      <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6">
+        <PageHeader title="Charts" sub={data.unavailable && data.mode === 'supabase' ? 'Could not load' : 'Any series Lyra holds, drawn'} />
         <ChartsView data={data} economy={economy} />
       </div>
     </AppShell>

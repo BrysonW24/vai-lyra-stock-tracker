@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// The report replaces a Simple-mode link's address on a phone, so it reads the router.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }) }));
+
 import { EconomyReport } from '@/components/economy/EconomyReport';
-import { secondLine } from '@/components/economy/IndicatorCharts';
+import { secondLine } from '@/components/economy/figure-words';
 import { JUNE_2026, indicator } from '@/lib/economy/__tests__/fixtures';
 import { readEconomy } from '@/lib/economy/read';
 
@@ -54,10 +58,11 @@ describe('the line under a tile figure (explore-economy.html)', () => {
   it('colours a move by which way is good for households, and leaves a series with no such side in the render\'s grey', () => {
     const worse = JUNE_2026.map((i) => i.id === 'unemployment' ? { ...i, value: 5.0, previous: 4.7 } : i);
     render(<EconomyReport read={readEconomy(worse)} today="2026-12-15" />);
-    const change = (name: string, words: string) => [...document.querySelectorAll('button[aria-haspopup="dialog"] span')]
-      .find((span) => span.closest('button')?.getAttribute('aria-label')?.startsWith(`${name} `) && span.textContent === words)!;
+    // Each tile is a link to its figure's page, named by its reading.
+    const change = (name: string, words: string) => [...document.querySelectorAll('a[href^="/economy/"][aria-label] span')]
+      .find((span) => span.closest('a')?.getAttribute('aria-label')?.startsWith(`${name} `) && span.textContent === words)!;
     expect(change('Unemployment', 'Up 0.3 pts').className).toContain('text-negative');
     expect(change('GDP growth', '+0.4% in the quarter').className).toContain('text-positive');
-    expect(change('Cash rate', 'Up 0.24 pts, Oct 2026').className).toContain('text-ink-2');
+    expect(change('Average cash rate', 'Up 0.24 pts, Oct 2026').className).toContain('text-ink-2');
   });
 });
