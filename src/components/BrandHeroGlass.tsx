@@ -3,7 +3,7 @@ import { DataMark } from '@/components/phone/DataLabel';
 
 /**
  * Brand hero for the light premium landing/onboarding surface.
- * A 3D-perspective frosted-glass "momentum engine": floating glass module tiles on the
+ * A 3D-perspective frosted-glass score engine: floating glass module tiles on the
  * left, wired by glowing connector lines into a central glass card, on a glowing plinth,
  * with a result chip floating to the side. Mirrors the Vivacity.ai brand-image style
  * (glass + perspective + connected modules). See onboarding-aesthetic-prompt.md.
@@ -81,8 +81,8 @@ export function BrandHeroGlass() {
               84 · strong
             </span>
           </div>
-          <p className="mt-3 text-[13px] font-semibold text-[#0E1E3A]">Momentum Engine</p>
-          <p className="mt-0.5 text-xs leading-snug text-[#5A6B82]">Example score based on momentum</p>
+          <p className="mt-3 text-[13px] font-semibold text-[#0E1E3A]">Recovery score</p>
+          <p className="mt-0.5 text-xs leading-snug text-[#5A6B82]">Example score from five checks</p>
           <div className="mt-3 space-y-1.5">
             {CHECKS.map((c) => (
               <div key={c} className="flex items-start gap-1.5">

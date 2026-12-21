@@ -110,6 +110,64 @@ describe('before it is posted', () => {
     expect(box().value).toBe('');
   });
 
+  // Your feedback has its own Send feedback, and the menu has another: two boxes on one page.
+  const two = (first: boolean, second: boolean) => (
+    <>
+      <FeedbackWidget open={first} onClose={() => {}} />
+      <FeedbackWidget open={second} onClose={() => {}} />
+    </>
+  );
+
+  async function postFromTheSecond() {
+    const page = render(two(true, false));
+    fireEvent.click(screen.getByRole('radio', { name: 'Bug' }));
+    type('The radar chart is blank');
+    page.rerender(two(false, false));
+    page.rerender(two(false, true));
+    expect(box().value).toBe('The radar chart is blank');
+    fireEvent.click(await screen.findByRole('button', { name: 'Post it on GitHub' }));
+    return page;
+  }
+
+  it('empties the first box on a page once its words are posted from the second', async () => {
+    const page = await postFromTheSecond();
+    await screen.findByText('#12');
+    page.rerender(two(false, false));
+    page.rerender(two(true, false));
+    expect(box().value).toBe('');
+    press('Post it on GitHub');
+    expect(posts).toHaveLength(1);
+  });
+
+  it('keeps the words of a post that may be up in the box that sent it, and offers them in no other', async () => {
+    reply = async () => { throw new Error('offline'); };
+    const page = await postFromTheSecond();
+    await screen.findByText('GitHub did not answer.');
+    page.rerender(two(false, false));
+    page.rerender(two(true, false));
+    expect(box().value).toBe('');
+    page.rerender(two(false, false));
+    page.rerender(two(false, true));
+    expect(box().value).toBe('The radar chart is blank');
+    expect(screen.getByText('GitHub did not answer.')).toBeTruthy();
+    expect(posts).toHaveLength(1);
+  });
+
+  it.each([
+    ['GitHub did not take it.', { status: 502, body: { ok: false, issue: null } }],
+    ['GitHub did not answer.', { status: 502, body: { ok: false, issue: null, unsure: true } }],
+    ['That is 20 today.', { status: 429, body: { ok: false, limit: 'day' } }],
+  ] as Array<[string, Reply]>)('puts focus on the warning after a post fails: %s', async (headline, says) => {
+    reply = async () => says;
+    await write();
+    screen.getByRole('button', { name: 'Post it on GitHub' }).focus();
+    press('Post it on GitHub');
+    const warning = await screen.findByText(headline);
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.contains(warning)).toBe(true);
+    expect(document.activeElement?.querySelector('button, textarea')).toBeNull();
+  });
+
   it('offers another page the same words only once GitHub has said no, never while a post may be going up', async () => {
     let answer: (value: Reply) => void = () => {};
     reply = () => new Promise((resolve) => { answer = resolve; });
