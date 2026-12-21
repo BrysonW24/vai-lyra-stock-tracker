@@ -105,9 +105,9 @@ describe('the ticker page, as its render draws it', () => {
   it('prices the name with the day move in dollars and percent, and the session it is from', () => {
     const price = section(page(read), 'ticker-price');
     expect(price).toContain('$182.40');
-    expect(price).toContain('+$2.16 (+1.2%) today');
+    expect(price).toContain('+$2.16 (+1.2%) on Friday');
     expect(price).toContain('At the close, Fri 11 Dec');
-    expect(section(page({ ...read, priceChange1d: -4 }), 'ticker-price')).toContain('-$7.60 (-4.0%) today');
+    expect(section(page({ ...read, priceChange1d: -4 }), 'ticker-price')).toContain('-$7.60 (-4.0%) on Friday');
     expect(section(page({ ...read, symbol: 'BHP.AX', close: 45.1 }), 'ticker-price')).toContain('A$45.10');
     expect(section(page({ ...read, priceFinal: false, priceDay: '2026-12-14' }), 'ticker-price')).toContain('Session open, Mon 14 Dec');
   });

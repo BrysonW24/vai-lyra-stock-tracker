@@ -1,5 +1,6 @@
 'use client';
 
+import { moveDayWords } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
@@ -389,6 +390,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     : totals.map((t) => ({ ...t, pct: bookTotals(holdings, t.currency).pnlPct }));
   // Take the same measured one-session change as Home, only for a complete, priced book.
   // A scan without two daily closes or an unread quote cannot stand for an unchanged name.
+  const dayWords = moveDayWords(data.signals ?? []);
   const moves = new Map((data.signals ?? []).filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal.priceChange1d]));
   function sessionMove(holding: PortfolioHolding) {
     if (holding.retired || holding.splitCheck || holding.splitUnclear || !isPriced(holding)) return null;
@@ -443,7 +445,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   /** The opened page's two lines under Worth: today's move, left out when it was not read, then the move since buying. */
   function worthMoves(holding: PortfolioHolding, dayMove: number | null): FigureLine[] {
     const lines: FigureLine[] = [];
-    if (dayMove !== null) lines.push({ figure: `${signedMoney(holding, dayMoney(holding, dayMove))} (${formatSignedPercent(dayMove)})`, tone: mood(dayMove), words: 'today' });
+    if (dayMove !== null) lines.push({ figure: `${signedMoney(holding, dayMoney(holding, dayMove))} (${formatSignedPercent(dayMove)})`, tone: mood(dayMove), words: dayWords });
     if (!hasCost(holding)) lines.push({ figure: NO_COST });
     else if (holding.splitCheck) lines.push({ figure: holding.splitCheck === 'pending' ? 'Checking splits' : 'Share count unclear' });
     else if (!holding.splitUnclear && Number.isFinite(holding.unrealisedPnl)) {
@@ -461,7 +463,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       headline.push({
         figure: `${sign}${formatWholeCurrency(Math.abs(change.money), dayBasis.currency)} (${formatSignedPercent(change.pct)})`,
         tone: mood(change.money),
-        words: 'today',
+        words: dayWords,
       });
     }
   }
@@ -849,7 +851,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       href={phone ? undefined : `/tickers/${holding.symbol}`}
                       prefetch={false}
                       value={priced ? formatWholeCurrency(holding.marketValue, currencyOf(holding)) : undefined}
-                      sub={dayMove === null ? undefined : `${formatSignedPercent(dayMove)} today`}
+                      sub={dayMove === null ? undefined : `${formatSignedPercent(dayMove)} ${dayWords}`}
                       subTone={dayMove === null ? undefined : mood(dayMove)}
                       // null, not left out: the row then keeps one layout with a bell and without.
                       bell={alerts.bell(holding.symbol) ?? null}

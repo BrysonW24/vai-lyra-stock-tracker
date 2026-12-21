@@ -79,3 +79,25 @@ describe('the tail of a line that has given the price', () => {
     expect(quoteWhenWords({ live: false, at: "Friday's close" })).toBe("at Friday's close");
   });
 });
+
+describe('after the exchange has shut for the day', () => {
+  // Monday 21 Dec 2026. The ASX shuts at 4pm Sydney (05:00Z); its closing price comes minutes later.
+  const beforeBell = '2026-12-21T04:58:00Z';
+
+  it('a price from just before the bell is the price now while the exchange is open', () => {
+    expect(quoteWhen({ symbol: 'BHP.AX', asOf: beforeBell }, new Date('2026-12-21T04:59:00Z'))).toEqual({ live: true });
+  });
+
+  it('is not now at 4:22pm, and is not called the close either: it says its own time', () => {
+    expect(quoteWhen({ symbol: 'BHP.AX', asOf: beforeBell }, new Date('2026-12-21T05:22:00Z'))).toEqual({ live: false, at: '15:58 Sydney' });
+    expect(quotedPriceLine('BHP.AX', 'A$57.87', quoteWhen({ symbol: 'BHP.AX', asOf: beforeBell }, new Date('2026-12-21T05:22:00Z')))).toBe('BHP.AX was A$57.87 at 15:58 Sydney.');
+  });
+
+  it('the closing price, once it arrives, is the close and its day', () => {
+    expect(quoteWhen({ symbol: 'BHP.AX', asOf: '2026-12-21T05:10:00Z' }, new Date('2026-12-21T05:33:00Z'))).toEqual({ live: false, at: "Monday's close" });
+  });
+
+  it('the same holds in New York', () => {
+    expect(quoteWhen({ symbol: 'NVDA', asOf: '2026-12-18T20:58:00Z' }, new Date('2026-12-18T21:10:00Z'))).toEqual({ live: false, at: '15:58 New York' });
+  });
+});

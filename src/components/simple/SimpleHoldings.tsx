@@ -1,5 +1,6 @@
 'use client';
 
+import { moveDayWords } from '@/lib/home-words';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { PieChart } from 'lucide-react';
@@ -236,7 +237,7 @@ export function SimpleHoldings({
               symbol={holding.symbol}
               company={signal?.companyName || undefined}
               value={rowWeightText(holding)}
-              sub={moved ? `${formatSignedPercent(move)} today` : 'Move not read'}
+              sub={moved ? `${formatSignedPercent(move)} ${moveDayWords(signals)}` : 'Move not read'}
               subTone={moved ? (move > 0 ? 'up' : move < 0 ? 'down' : 'flat') : 'flat'}
               href={`/tickers/${holding.symbol}`}
               prefetch={false}

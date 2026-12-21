@@ -1,4 +1,5 @@
 import { isStoredRead } from '@/lib/bar-basis';
+import { moveDayWords } from '@/lib/home-words';
 import { formatCurrency, formatSignedPercent, relativeTime } from '@/lib/format';
 import { dayInWords } from '@/lib/local-day';
 import { priceAsOf } from '@/lib/price-as-of';
@@ -32,15 +33,15 @@ export function priceText(signal: Pick<SignalRow, 'symbol' | 'close' | 'sample'>
 }
 
 /**
- * "+$2.16 (+1.2%) today". The dollar figure is the same move as the percent, taken back to the
+ * "+$2.16 (+1.2%) today" while the session is open, "+$2.16 (+1.2%) on Friday" once it has closed. The dollar figure is the same move as the percent, taken back to the
  * previous close (close / (1 + move)), so the two can never disagree.
  */
-export function dayChangeLine(signal: Pick<SignalRow, 'symbol' | 'close' | 'priceChange1d' | 'sample'>, mode: TickerPageMode): { text: string; tone: Tone } {
+export function dayChangeLine(signal: Pick<SignalRow, 'symbol' | 'close' | 'priceChange1d' | 'sample' | 'priceDay' | 'priceFinal' | 'lastUpdated'>, mode: TickerPageMode): { text: string; tone: Tone } {
   const pct = signal.priceChange1d;
   if (!figuresShown(signal, mode) || !Number.isFinite(pct) || !Number.isFinite(signal.close) || pct <= -100) return { text: '-', tone: 'flat' };
   const move = signal.close - signal.close / (1 + pct / 100);
   const money = formatCurrency(Math.abs(move), tradeCurrency(signal.symbol));
-  return { text: `${move < 0 ? '-' : '+'}${money} (${formatSignedPercent(pct)}) today`, tone: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat' };
+  return { text: `${move < 0 ? '-' : '+'}${money} (${formatSignedPercent(pct)}) ${moveDayWords([{ ...signal, sample: false } as SignalRow])}`, tone: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat' };
 }
 
 /**
