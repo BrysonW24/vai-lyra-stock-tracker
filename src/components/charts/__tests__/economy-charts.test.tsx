@@ -48,6 +48,8 @@ describe('the Economy tab on Production and Solo', () => {
     expect(rows.map((row) => row.getAttribute('href'))).toEqual(['/economy/gdpPerCapita', '/economy/unemployment', '/economy/cashRate']);
     expect(rows[0].textContent).toBe('GDP per person+0.5% \u00b7 Year to Sep qtr 2026');
     expect(rows[1].textContent).toContain('4.3% \u00b7 Oct 2026');
+    // The RBA's monthly figure is the month's average, not its target.
+    expect(rows[2].textContent).toContain('Oct 2026 average');
   });
 
   it('does not call a quarter\u2019s growth a year\u2019s when the yearly figure is not for the same quarter', () => {
