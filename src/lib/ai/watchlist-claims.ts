@@ -33,10 +33,25 @@ function namedInGrounding(system: string): Set<string> {
 }
 
 const NEGATION = /\b(?:not|n't|no|none|nothing|empty|without|isn't|aren't)\b/i;
+/**
+ * An offer still to be taken up, not a claim that the name is there: "I can add HRWU to your watchlist",
+ * "Sign in to add it to your watchlist", "HRWU can be added to your watchlist". Only these shapes, with
+ * nothing but the name between the verb and the list, so "I was able to add ADBE to your watchlist" and
+ * "As you asked me to add it, ADBE is on your watchlist" are still read as the claims they are.
+ */
+const LIST = String.raw`(?:to|on|onto) (?:your|the) watch ?list`;
+const NAME = String.raw`(?:(?!\b(?:is|are|was|were|has|have|and|now|already)\b)[^,;:.!?]|\.(?=[A-Z])){1,40}?`;
+const OFFER = new RegExp([
+  String.raw`\b(?:(?:I|you|we) (?:can|could)(?: also)?|(?:would|do) you (?:like|want) me to|want me to|(?:sign in|confirm|tap confirm|use the card)(?: below| on the card)? to) (?:add|put|save) ${NAME} ${LIST}\b`,
+  // A promise is an offer only when it waits on the reader.
+  String.raw`\b(?:I['\u2019]ll|I will) (?:add|put|save) ${NAME} ${LIST}\b(?= (?:once|when|after|if) you\b)`,
+  String.raw`\bcan be (?:added|saved|put) ${LIST}\b`,
+].join('|'), 'gi');
 
 /**
  * Replace each sentence that puts a name on the watchlist when it is not there. Returns the text and the names found.
- * The scan's own status "watchlist setup" is not a claim about the reader's list and is left alone.
+ * The scan's own status "watchlist setup" is not a claim about the reader's list and is left alone, and
+ * neither is an offer to add a name: replacing it left "Your watchlist is empty." above the confirm card.
  */
 export function guardWatchlistClaims(text: string, system: string): { text: string; wrong: string[] } {
   const { present, symbols } = watchlistFromGrounding(system);
@@ -48,7 +63,7 @@ export function guardWatchlistClaims(text: string, system: string): { text: stri
   let replaced = false;
   const pieces = text.match(/(?:[A-Z]{1,5}\.[A-Z]{1,2}|[^.!?\n])+[.!?]*|\n+/g) ?? [text];
   const out = pieces.map((sentence) => {
-    const claim = sentence.replace(/watchlist[- _]setups?/gi, ' ');
+    const claim = sentence.replace(/watchlist[- _]setups?/gi, ' ').replace(OFFER, ' ');
     if (!/watch ?list/i.test(claim) || NEGATION.test(claim)) return sentence;
     const named = [...claim.matchAll(/(?<![A-Z0-9.])([A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?)(?![A-Z0-9.])/g)]
       .map((m) => m[1])
