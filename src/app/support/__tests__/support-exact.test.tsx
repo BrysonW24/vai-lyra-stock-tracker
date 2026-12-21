@@ -9,17 +9,18 @@ vi.mock('next/link', () => ({
   default: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => <a href={href} className={className}>{children}</a>,
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
-/** The browser's session as the client card reads it: none unless a test signs in. */
-const browser = vi.hoisted(() => ({ session: null as null | { user: { id: string } } }));
+/** The browser's session as the client card reads it: none unless a test signs in. `accounts` is false on Solo. */
+const browser = vi.hoisted(() => ({ accounts: true, session: null as null | { user: { id: string } } }));
 vi.mock('@/lib/supabase/client', () => ({
-  isSupabaseConfigured: () => true,
-  createSupabaseBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session: browser.session } }) } }),
+  isSupabaseConfigured: () => browser.accounts,
+  createSupabaseBrowserClient: () => (browser.accounts ? { auth: { getSession: async () => ({ data: { session: browser.session } }) } } : null),
 }));
 
 import SupportPage from '@/app/support/page';
 
 afterEach(() => {
   cleanup();
+  browser.accounts = true;
   browser.session = null;
 });
 
@@ -152,6 +153,26 @@ describe('/support, as support.html draws it', () => {
       expect(html).toContain('from your registered address and we will delete it and confirm when it is done.');
       expect(html).toContain('href="mailto:support@vivacityai.com.au"');
       expect(html).not.toContain('href="/account/data"');
+    });
+
+    it('on Solo, built with no accounts: the row goes to Data and privacy, never to a sign in it does not have', async () => {
+      browser.accounts = false;
+      const { container } = render(<SupportPage />);
+      const card = screen.getByRole('region', { name: 'Your data and the legal pages' });
+      const row = within(card).getByRole('link', { name: /^Delete your data/ });
+      expect([row.textContent, row.getAttribute('href')]).toEqual(['Delete your dataAccount, Data and privacy', '/account/data']);
+      // Its lines speak of an account and an email from its address, which Solo has none of.
+      expect(notice()).toBeNull();
+      expect(container.querySelector('a[href^="/auth"]')).toBeNull();
+    });
+
+    it('on Solo the built HTML is already right, before any script', () => {
+      browser.accounts = false;
+      const html = renderToStaticMarkup(<SupportPage />);
+      expect(html).toContain('href="/account/data"');
+      expect(html).not.toContain('Sign in first');
+      expect(html).not.toContain('Signed out?');
+      expect(html).not.toContain('href="/auth/login"');
     });
   });
 });

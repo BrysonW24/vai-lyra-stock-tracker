@@ -8,7 +8,7 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 import { ARROW, ROW, SUPPORT_EMAIL } from './rows';
 
 /**
- * Whether this browser holds a session. False until it is read, and in demo mode, which has no accounts.
+ * Whether this browser holds a session. False until it is read, and on Solo, which has no accounts.
  * A failed read stays false, which keeps the email route on screen.
  */
 function useSignedIn(): boolean {
@@ -46,24 +46,30 @@ const SIGNED_OUT_LINES = [
  * first and goes to sign in, and the "Signed out?" notice under the card keeps every word of the
  * deletion meaning. The page is built signed out, so asking for deletion stays reachable without
  * signing in or any script: Apple reviews this page.
+ *
+ * Solo is built with no accounts, so there is nothing to sign in to: its row always goes to Data and
+ * privacy, where its delete (the device wipe) is. The notice speaks of an account, so Solo has none.
  */
 export function YourDataCard({ children }: { children: ReactNode }) {
+  // Fixed when the page is built, so the HTML is already right before any script runs.
+  const accounts = isSupabaseConfigured();
   const signedIn = useSignedIn();
+  const deleteHere = !accounts || signedIn;
   return (
     <>
       <ListCard label="Your data and the legal pages">
         <li className="border-b border-line last:border-b-0">
-          <Link href={signedIn ? '/account/data' : '/auth/login'} className={`${ROW} transition hover:bg-panel`}>
+          <Link href={deleteHere ? '/account/data' : '/auth/login'} className={`${ROW} transition hover:bg-panel`}>
             <span className="min-w-0 py-2">
               <span className="block">Delete your data</span>
-              <span className="block text-xs font-normal leading-normal text-ink-3">{signedIn ? 'Account, Data and privacy' : 'Sign in first'}</span>
+              <span className="block text-xs font-normal leading-normal text-ink-3">{deleteHere ? 'Account, Data and privacy' : 'Sign in first'}</span>
             </span>
             <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={ARROW} />
           </Link>
         </li>
         {children}
       </ListCard>
-      {signedIn ? null : (
+      {deleteHere ? null : (
         <Notice headline="Signed out?" lines={SIGNED_OUT_LINES} link={{ label: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` }} />
       )}
     </>
