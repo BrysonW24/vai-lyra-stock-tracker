@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Action, GroupLabel, HeadlineFigure, ICON, Notice, SourceLine, Tag } from '@/components/ScreenKit';
+import { Action, GroupLabel, HeadlineFigure, ICON, ListCard, Notice, ScoreChip, SourceLine, Tag } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -14,6 +14,7 @@ import type {
   EWGate,
 } from '@/lib/emerging-winner/types';
 import { championCautionLine } from '@/lib/models/champion';
+import { directionsKnown } from '@/lib/emerging-winner/explanation';
 import { runDay, runTime } from '@/lib/emerging-winner/run-time';
 
 
@@ -171,6 +172,7 @@ const closest = (matches: EmergingWinnerResult['analogues']['nearest_winners']) 
 /** A name opened: the score, what drove it, what it looks like, how far to trust it, then the rest behind rows. */
 function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boolean }) {
   const dist = d.outcome_distribution;
+  const directed = directionsKnown(d);
   const drivers = d.contributions.slice(0, 4).map((c) => ({ c, domain: d.domains.find((dom) => dom.key === c.domain) }));
   const missing = d.missing_domains.map((key) => d.domains.find((dom) => dom.key === key)?.label ?? key.replace(/_/g, ' '));
   const references = [...d.analogues.nearest_winners, ...d.analogues.nearest_failures].some((m) => /\(ref\)/.test(m.name));
@@ -192,11 +194,14 @@ function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boole
               <li key={c.domain} className="text-sub">
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="min-w-0 break-words text-ink-2">{c.label}</span>
-                  <span className={`shrink-0 font-mono text-xs tabular-nums ${c.contribution >= 0 ? 'text-positive' : 'text-negative-soft'}`}>
-                    {c.contribution >= 0 ? `adds ${Math.round(c.contribution)}` : `takes off ${Math.round(Math.abs(c.contribution))}`}
-                  </span>
+                  {directed ? (
+                    <span className={`shrink-0 font-mono text-xs tabular-nums ${c.contribution >= 0 ? 'text-positive' : 'text-negative-soft'}`}>
+                      {c.contribution >= 0 ? `adds ${Math.round(c.contribution)}` : `takes off ${Math.round(Math.abs(c.contribution))}`}
+                    </span>
+                  ) : null}
                 </span>
-                {domain && domain.score !== null ? (
+                {/* How much data is in moves the score too, but it is not one of the areas, so it has no strength of its own. */}
+                {!domain ? null : domain.score !== null ? (
                   <span className="mt-1 flex items-center gap-2">
                     <span className="flex-1"><Bar value={domain.score} /></span>
                     <span className="w-8 shrink-0 text-right font-mono text-xs tabular-nums text-ink-3">{Math.round(domain.score)}</span>
@@ -207,6 +212,7 @@ function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boole
               </li>
             ))}
           </ul>
+          {!directed ? <p className="mt-2 text-xs text-ink-3">This run cannot say which way each area moved the score.</p> : null}
         </div>
       )}
 
@@ -335,12 +341,15 @@ function NameRow({ result: d, name, demo, open, onToggle }: { result: EmergingWi
               </span>
             ) : null}
           </span>
-          <span className="shrink-0 text-right">
-            {/* The list is in priority order, so the big number is the priority; likeness to past winners is the named second figure. */}
-            <span className="block font-mono text-title font-bold tabular-nums text-ink">{Math.round(d.priority_score)}</span>
-            <span className="block text-xs text-ink-3">priority</span>
-            <span className="block font-mono text-xs tabular-nums text-ink-3">likeness {Math.round(d.winner_similarity)}</span>
-          </span>
+          {/* One figure, as explore-emerging-winners.html draws a row: the priority the list is in order of, named
+              under it. Likeness to past winners is the opened name's headline. A held-back name shows no figure: the
+              engine stores 0 for it, which would read as the worst score, and its row already says Held back. */}
+          {d.surfaced ? (
+            <span className="flex shrink-0 flex-col items-end gap-[2px]">
+              <ScoreChip score={d.priority_score} />
+              <span className="text-xs text-ink-3">priority</span>
+            </span>
+          ) : null}
           <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
         {open && <Opened result={d} demo={demo} />}
@@ -359,60 +368,45 @@ function OutlookStat({ title, sub, value, danger }: { title: string; sub: string
   );
 }
 
-/** The honest "what is this trained on?" panel. Collapsed by default; the truth, plainly. */
-export function TrainedOnPanel({ demo }: { demo: boolean }) {
-  const [open, setOpen] = useState(false);
+/** What the model is trained on, its tested evidence and what is still illustrative: the truth, plainly. */
+export function TrainedOnWords({ demo }: { demo: boolean }) {
   return (
-    <div className="mb-5 terminal-panel-soft rounded-panel">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
-      >
-        <span className="flex items-center gap-2 text-sm font-medium text-ink-title">
-          <FlaskConical size={15} className="text-accent/80" /> What is this model trained on?
-        </span>
-        <ChevronDown size={16} className={`text-ink-dim transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div className="space-y-3 border-t border-line px-4 py-3 text-[12.5px] leading-relaxed text-ink-2">
-          <p>
-            <span className="font-semibold text-ink">Today: real historical outcomes, with a known
-            bias.</span>{' '}
-            The winner classifier (champion emerging-winner-classifier-real-v1) is a calibrated logistic
-            trained on a point-in-time backtest corpus: 991 US symbols, 27,420 quarterly rows (2016-2025),
-            matured 12-month first-touch labels, and EDGAR facts as-of entry dates. The corpus is
-            survivor-biased - delisted names are absent - so precision is an optimistic bound, and curated
-            names were quarantined from training. Every card still shows which domains drove the call:
-            same inputs, same output, no black box.
-          </p>
-          <p>
-            <span className="font-semibold text-ink">The backtest evidence, exactly.</span>{' '}
-            The current exam is generation 3 (3 Aug 2026), on an untouched one-shot holdout: 1.69x lift at top-5% (90%
-            range 1.39 to 2.10) and calibration error 0.084. Read it with three things: picking by volatility alone
-            scores 1.40x; the sample leaves out delisted companies; and a challenger that scored 2.13x was refused
-            because its lead over the champion was not clear of chance.
-          </p>
-          <p>
-            <span className="font-semibold text-ink">What is still illustrative or missing.</span>{' '}
-            The analogue library is unchanged: names marked &quot;(ref)&quot; are illustrative reference
-            archetypes, not real tickers, until the real point-in-time snapshot store lands. The deep
-            domains (government contracts, insider flow and sponsorship, adoption) are still unwired, so
-            coverage is partial and reads &quot;not yet assessed&quot; rather than a guessed value. And
-            nothing is promoted: the worst quarterly cohort precision is still weak and the
-            live-calibration gate has no matured ledger pairs yet, so nothing here is surfaced as truth,
-            advice, or a price target.
-          </p>
-          <p className="text-ink-3">
-            {demo
-              ? 'You are viewing illustrative output: the engine is built, not switched on. Every card is sample data generated by the real engine.'
-              : 'You are viewing beta output: real scores logged to an immutable ledger, not surfaced as truth until they earn it.'}
-          </p>
-          <Link href="/models" className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center gap-1 text-sm text-blue-info hover:text-blue-focus">
-            See the full six-model stack and each model&apos;s stage <ArrowRight size={13} />
-          </Link>
-        </div>
-      )}
+    <div className="space-y-3 text-[12.5px] leading-relaxed text-ink-2">
+      <p>
+        <span className="font-semibold text-ink">Today: real historical outcomes, with a known
+        bias.</span>{' '}
+        The winner classifier (champion emerging-winner-classifier-real-v1) is a calibrated logistic
+        trained on a point-in-time backtest corpus: 991 US symbols, 27,420 quarterly rows (2016-2025),
+        matured 12-month first-touch labels, and EDGAR facts as-of entry dates. The corpus is
+        survivor-biased - delisted names are absent - so precision is an optimistic bound, and curated
+        names were quarantined from training. Every card still shows which domains drove the call:
+        same inputs, same output, no black box.
+      </p>
+      <p>
+        <span className="font-semibold text-ink">The backtest evidence, exactly.</span>{' '}
+        The current exam is generation 3 (3 Aug 2026), on an untouched one-shot holdout: 1.69x lift at top-5% (90%
+        range 1.39 to 2.10) and calibration error 0.084. Read it with three things: picking by volatility alone
+        scores 1.40x; the sample leaves out delisted companies; and a challenger that scored 2.13x was refused
+        because its lead over the champion was not clear of chance.
+      </p>
+      <p>
+        <span className="font-semibold text-ink">What is still illustrative or missing.</span>{' '}
+        The analogue library is unchanged: names marked &quot;(ref)&quot; are illustrative reference
+        archetypes, not real tickers, until the real point-in-time snapshot store lands. The deep
+        domains (government contracts, insider flow and sponsorship, adoption) are still unwired, so
+        coverage is partial and reads &quot;not yet assessed&quot; rather than a guessed value. And
+        nothing is promoted: the worst quarterly cohort precision is still weak and the
+        live-calibration gate has no matured ledger pairs yet, so nothing here is surfaced as truth,
+        advice, or a price target.
+      </p>
+      <p className="text-ink-3">
+        {demo
+          ? 'You are viewing illustrative output: the engine is built, not switched on. Every card is sample data generated by the real engine.'
+          : 'You are viewing beta output: real scores logged to an immutable ledger, not surfaced as truth until they earn it.'}
+      </p>
+      <Link href="/models" className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center gap-1 text-sm text-blue-info hover:text-blue-focus">
+        See the full six-model stack and each model&apos;s stage <ArrowRight size={13} />
+      </Link>
     </div>
   );
 }
@@ -464,12 +458,11 @@ export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinne
             ...(queue.passedOver
               ? [`A newer run, started ${runTime(queue.passedOver.runAt)}, has no complete result yet.`, 'This is the one before it.']
               : []),
+            // Read from the model's own file, so it changes when the model does. Above the ranking, in sight.
+            ...(ranked.length > 0 ? [championCautionLine()] : []),
           ]}
         />
       )}
-
-      {/* Read from the model's own file, so it changes when the model does. Above the ranking, in sight. */}
-      {ranked.length > 0 && !queue.demo && <Notice kind="caution" headline="How far to trust this list" lines={[championCautionLine()]} />}
 
       {ranked.length > 0 && (
         <section className="terminal-panel rounded-panel p-[16px]">
@@ -479,13 +472,6 @@ export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinne
             note={passed === ranked.length ? 'All past the risk gates' : `${passed} past the risk gates, ${ranked.length - passed} held back`}
           />
         </section>
-      )}
-
-      {ranked.length > 0 && (
-        <div className="space-y-1 text-sub text-ink-2">
-          <p>{rankedByWords(ranked)}</p>
-          {ranked.some((r) => isUnclassified(r.archetype)) ? <p>{UNTYPED_WORDS}</p> : null}
-        </div>
       )}
 
       {ranked.length === 0 && <p className="text-sub text-ink-2">No candidates in the current run.</p>}
@@ -511,7 +497,20 @@ export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinne
         </Action>
       )}
 
-      <TrainedOnPanel demo={queue.demo} />
+      {/* Not in the render: how the list is ranked and what the model learned from, one tap deeper. */}
+      <ListCard label="More about this list">
+        {ranked.length > 0 ? (
+          <OpeningRow name="How the list is ranked">
+            <div className="space-y-1 text-sub text-ink-2">
+              <p>{rankedByWords(ranked)}</p>
+              {ranked.some((r) => isUnclassified(r.archetype)) ? <p>{UNTYPED_WORDS}</p> : null}
+            </div>
+          </OpeningRow>
+        ) : null}
+        <OpeningRow name="What the model is trained on">
+          <TrainedOnWords demo={queue.demo} />
+        </OpeningRow>
+      </ListCard>
 
       {/* Plain words only: the engine's version id ("emerging-winner-engine-v1-shadow-live") is for the run log, not the page. */}
       {queue.engine_version && (
