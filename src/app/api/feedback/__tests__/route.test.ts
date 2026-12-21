@@ -12,7 +12,7 @@ beforeEach(() => {
     vi.stubEnv(name, '');
   }
   github.mockReset();
-  github.mockImplementation(async () => new Response(JSON.stringify({ number: 12, html_url: 'https://github.com/owner/repo/issues/12' }), { status: 201 }));
+  github.mockImplementation(async () => new Response(JSON.stringify({ number: 12, html_url: 'https://github.com/owner/repo/issues/12', created_at: '2026-12-21T04:00:00Z' }), { status: 201 }));
   vi.stubGlobal('fetch', github);
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -48,11 +48,12 @@ describe('GET /api/feedback', () => {
 });
 
 describe('POST /api/feedback', () => {
-  it('gives back the issue number and link', async () => {
+  it('gives back the issue number and link, and hands a guest the row for this device to keep', async () => {
     switchOn();
+    const issue = { number: 12, url: 'https://github.com/owner/repo/issues/12', at: '2026-12-21T04:00:00Z' };
     expect(await post({ type: 'bug', message: 'blank chart', agreedPublic: true })).toEqual({
       status: 200,
-      body: { ok: true, filed: true, url: 'https://github.com/owner/repo/issues/12', issue: { number: 12, url: 'https://github.com/owner/repo/issues/12' } },
+      body: { ok: true, filed: true, url: issue.url, issue, keep: { ...issue, kind: 'bug', title: 'blank chart' } },
     });
   });
 
@@ -106,31 +107,42 @@ describe('POST /api/feedback', () => {
     expect(github).toHaveBeenCalledTimes(5);
   });
 
-  it('with neither name set answers as it always has', async () => {
-    expect(await post({ message: 'hello' })).toEqual({ status: 200, body: { ok: true, filed: false, url: null, issue: null } });
+  it('stops at forty a day from guests together, whatever address each one has, and says so', async () => {
+    switchOn();
+    const from = (n: number) => post({ message: `note ${n}`, agreedPublic: true }, { 'Content-Type': 'application/json', 'x-real-ip': `10.0.0.${n}` });
+    for (let n = 1; n <= 40; n += 1) expect((await from(n)).status).toBe(200);
+    expect(await from(41)).toMatchObject({ status: 429, body: { ok: false, error: 'Lyra has posted as many as it can today, so please try again tomorrow.' } });
+    expect(github).toHaveBeenCalledTimes(40);
+  });
+
+  it('with neither name set answers as it always has, and the guest ceiling does not apply', async () => {
+    for (let n = 1; n <= 41; n += 1) {
+      const answer = await post({ message: 'hello', agreedPublic: false }, { 'Content-Type': 'application/json', 'x-real-ip': `10.0.1.${n}` });
+      expect(answer).toEqual({ status: 200, body: { ok: true, filed: false, url: null, issue: null, keep: null } });
+    }
     expect(github).not.toHaveBeenCalled();
   });
 });
 
-describe('everyone together', () => {
+describe('guests together', () => {
   const from = (n: number) => ({ 'Content-Type': 'application/json', 'x-forwarded-for': `10.1.${Math.floor(n / 200)}.${n % 200}` });
 
-  it('opens sixty public issues a day and no more, whatever address they come from', async () => {
+  it('open forty public issues a day and no more, whatever address they come from', async () => {
     switchOn();
-    for (let n = 1; n <= 60; n += 1) expect((await post({ message: `idea ${n}`, agreedPublic: true }, from(n))).status).toBe(200);
-    expect(github).toHaveBeenCalledTimes(60);
-    expect(await post({ message: 'one more', agreedPublic: true }, from(61))).toEqual({
+    for (let n = 1; n <= 40; n += 1) expect((await post({ message: `idea ${n}`, agreedPublic: true }, from(n))).status).toBe(200);
+    expect(github).toHaveBeenCalledTimes(40);
+    expect(await post({ message: 'one more', agreedPublic: true }, from(41))).toEqual({
       status: 429,
       body: { ok: false, error: 'Lyra has posted as many as it can today, so please try again tomorrow.' },
     });
-    expect(github).toHaveBeenCalledTimes(60);
+    expect(github).toHaveBeenCalledTimes(40);
     // What is not posted publicly is not counted, and still arrives.
     expect((await post({ message: 'Rated 5 stars' }, from(62))).status).toBe(200);
-    expect(github).toHaveBeenCalledTimes(60);
+    expect(github).toHaveBeenCalledTimes(40);
   });
 
   it('counts nothing while issues are off', async () => {
-    for (let n = 1; n <= 61; n += 1) await post({ message: `note ${n}`, agreedPublic: true }, from(n));
+    for (let n = 1; n <= 41; n += 1) await post({ message: `note ${n}`, agreedPublic: true }, from(n));
     switchOn();
     expect((await post({ message: 'the first public one', agreedPublic: true }, from(70))).status).toBe(200);
   });
