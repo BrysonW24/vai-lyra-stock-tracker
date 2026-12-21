@@ -68,19 +68,28 @@ describe('the small company research, picked out for the screens', () => {
   it.each([true, false])('counts a scan score as price momentum only when the scan row is real (sample=%s)', (sample) => {
     const unscanned = buildSmallCapDetail('POWL', [])!;
     const detail = buildSmallCapDetail('POWL', [scan('POWL', 97, sample)])!;
-    const momentum = detail.parts.find((part) => part.name === 'Price momentum')?.value;
+    const momentum = detail.parts.find((part) => part.name === 'Price momentum');
     if (sample) {
-      expect(momentum).toBe('Not measured');
+      expect(momentum).toMatchObject({ reading: 'Not measured', share: null });
       expect(detail.score).toBe(unscanned.score);
       expect(buildSmallCapsView([scan('POWL', 97, true)]).rows.find((row) => row.symbol === 'POWL')?.score).toBe(unscanned.score);
     } else {
-      expect(momentum).toBe('97');
+      expect(momentum).toMatchObject({ reading: 'High', share: 0.97 });
       expect(detail.score).not.toBe(unscanned.score);
     }
   });
 
   it('says a failed read of the scan, rather than Not measured', () => {
-    expect(buildSmallCapDetail('POWL', [], true)!.parts.find((part) => part.name === 'Price momentum')?.value).toBe('Data unavailable');
+    expect(buildSmallCapDetail('POWL', [], true)!.parts.find((part) => part.name === 'Price momentum')).toMatchObject({ reading: 'Data unavailable', share: null });
+  });
+
+  it('reads every part of every name in words, with the figure behind it as its bar', () => {
+    for (const { symbol } of buildSmallCapsView([]).rows) {
+      const company = scoreThemeCompanies(undefined, {}).find((entry) => entry.symbol === symbol)!;
+      const { parts } = buildSmallCapDetail(symbol, [])!;
+      expect(parts.map((part) => part.share)).toEqual([company.score.themeFit, company.score.bottleneck, company.score.evidence, null, company.score.financialQuality, company.score.liquidity].map((score) => (score === null ? null : score / 100)));
+      for (const part of parts) expect(part.reading, `${symbol} ${part.name}`).toMatch(/[a-z]{2}/);
+    }
   });
 
   it('opens only a small company that is in the research', () => {
@@ -193,6 +202,10 @@ describe('/small-caps/<symbol>', () => {
     const scored = within(screen.getByRole('region', { name: 'Research score' }));
     expect(['Fits the theme', 'Sits at a bottleneck', 'Evidence', 'Price momentum', 'Quality', 'Easy to trade'].map((name) => scored.getByText(name).textContent)).toHaveLength(6);
     expect(scored.getByText('Not measured')).toBeTruthy();
+    // The score, then its line; each part is a word with a bar, and its figure is said to a screen reader.
+    expect(screen.getByText(String(detail.score)).nextElementSibling?.textContent).toBe('Research score · June 2026');
+    const evidencePart = detail.parts.find((part) => part.name === 'Evidence')!;
+    expect(scored.getByText('Evidence').closest('li')!.textContent).toBe(`Evidence${evidencePart.reading}, ${Math.round(evidencePart.share! * 100)} of 100`);
     expect(scored.getByText(plainThemeName(getTheme('agi-infrastructure')!.name))).toBeTruthy();
     expect(screen.getByText('Why it matters')).toBeTruthy();
     expect(screen.getByText(detail.why)).toBeTruthy();
