@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Building2, Landmark, Layers, Network, Package, ScrollText, Users, type LucideIcon } from 'lucide-react';
+import { Building2, Landmark, Package, ScrollText, TrendingUp, Users, Zap, type LucideIcon } from 'lucide-react';
 import { buildInvestigationGraph, NODE_COLOR, type GraphNode, type InvestigationGraph as Graph } from '@/lib/findings/graph';
 import { LABEL_PX, byLinks, layoutMap, linkedTo } from '@/lib/findings/map-layout';
 import type { DrawerStackItem, DrawerType, Entity, Finding } from '@/lib/findings/types';
@@ -29,8 +29,8 @@ function drawerTypeForEntity(type: Entity['type']): DrawerType {
 /** What each kind of name is called, one and several, and its tile. */
 const KIND: Record<Entity['type'], { one: string; many: string; icon: LucideIcon }> = {
   company: { one: 'Company', many: 'Companies', icon: Building2 },
-  theme: { one: 'Theme', many: 'Themes', icon: Layers },
-  supply_chain_node: { one: 'Bottleneck', many: 'Bottlenecks', icon: Network },
+  theme: { one: 'Theme', many: 'Themes', icon: TrendingUp },
+  supply_chain_node: { one: 'Bottleneck', many: 'Bottlenecks', icon: Zap },
   government_agency: { one: 'Agency', many: 'Agencies', icon: Landmark },
   investor: { one: 'Investor', many: 'Investors', icon: Users },
   commodity: { one: 'Commodity', many: 'Commodities', icon: Package },
@@ -55,6 +55,14 @@ function kindsOf(links: GraphNode[]): string {
       return [count > 1 ? `${count} ${KIND[type].many.toLowerCase()}` : `${/^[aeiou]/.test(one) ? 'an' : 'a'} ${one}`];
     }),
   );
+}
+
+/** "4 companies", "1 company": what a name links to when it is all one kind, else null. */
+function oneKind(links: GraphNode[]): { count: string; all: string } | null {
+  const [first] = links;
+  if (!first || links.some((node) => node.type !== first.type)) return null;
+  const { one, many } = KIND[first.type];
+  return links.length === 1 ? { count: `1 ${one.toLowerCase()}`, all: one } : { count: `${links.length} ${many.toLowerCase()}`, all: `All ${many.toLowerCase()}` };
 }
 
 const upperFirst = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
@@ -99,6 +107,9 @@ function NameMap({ graph, kind, selected, onSelect }: { graph: Graph; kind: stri
         {map.names.map(({ node, x, y, r, lines }) => {
           const color = NODE_COLOR[node.type] ?? 'var(--lyra-ink-3)';
           const chosen = node.id === selected.id;
+          // A kind that is not the chip's fades its ring only: its name can still be read, and tapped.
+          const faded = kind !== 'all' && node.type !== kind;
+          const ink = kind === 'all' ? 'fill-ink-2' : faded ? 'fill-ink-3' : 'fill-ink';
           return (
             <g
               key={node.id}
@@ -111,7 +122,7 @@ function NameMap({ graph, kind, selected, onSelect }: { graph: Graph; kind: stri
               onClick={() => onSelect(node)}
               onKeyDown={(event) => press(event, node)}
               className="group cursor-pointer outline-none"
-              opacity={kind === 'all' || node.type === kind ? 1 : 0.35}
+              data-faded={faded || undefined}
             >
               <rect
                 x={-map.cell.width / 2 + 2}
@@ -122,10 +133,10 @@ function NameMap({ graph, kind, selected, onSelect }: { graph: Graph; kind: stri
                 className="fill-transparent stroke-transparent group-focus-visible:stroke-blue-focus"
                 strokeWidth={2}
               />
-              {/* The card's own colour first, so a line never shows through the tint. */}
+              {/* The card's own colour first and never faded, so a line does not show through the ring. */}
               <circle r={r} className="fill-panel" />
-              <circle r={r} style={{ fill: color, stroke: color }} fillOpacity={0.14} strokeWidth={chosen ? 3 : 1.5} />
-              <text textAnchor="middle" y={r + LABEL_PX + 1} className="fill-ink-2 stroke-panel" strokeWidth={4} strokeLinejoin="round" style={{ fontSize: LABEL_PX, paintOrder: 'stroke' }}>
+              <circle r={r} style={{ fill: color, stroke: color }} fillOpacity={0.14} strokeWidth={chosen ? 3 : 1.5} opacity={faded ? 0.35 : 1} />
+              <text textAnchor="middle" y={r + LABEL_PX + 1} className={`${ink} stroke-panel`} strokeWidth={4} strokeLinejoin="round" style={{ fontSize: LABEL_PX, paintOrder: 'stroke' }}>
                 {lines.map((line, index) => (
                   <tspan key={index} x={0} dy={index ? 14 : 0}>
                     {line}
@@ -213,7 +224,8 @@ export function InvestigationGraph({ findings, industries = {} }: {
   const about = (node: GraphNode) => industries[tickerOf(node) ?? ''] ?? KIND[node.type].one;
 
   if (opened) {
-    const links = linkedTo(opened.id, graph.nodes, graph.edges);
+    // In the order the card above them says: "A theme, a bottleneck and an agency".
+    const links = linkedTo(opened.id, graph.nodes, graph.edges).sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
     const evidence = graph.merged.evidence.filter((item) => item.linkedEntityIds.includes(opened.id));
     const ticker = tickerOf(opened);
     /** "Bottleneck · shared with Example Imaging Co": the other companies on the same link. */
@@ -228,7 +240,7 @@ export function InvestigationGraph({ findings, industries = {} }: {
         <PageHeader title={opened.name} sub={[ticker !== opened.name ? ticker : '', about(opened)].filter(Boolean).join(' · ')} onBack={() => go([], true)} />
         {example}
         <div className="terminal-panel rounded-panel p-[16px]">
-          <HeadlineFigure label="Links" value={String(links.length)} note={links.length ? upperFirst(kindsOf(links)) : 'No links yet'} />
+          <HeadlineFigure label="Links" value={String(links.length)} note={links.length ? oneKind(links)?.all ?? upperFirst(kindsOf(links)) : 'No links yet'} />
         </div>
         {links.length > 0 && (
           <ListCard label={`What ${opened.name} links to`}>
@@ -279,7 +291,7 @@ export function InvestigationGraph({ findings, industries = {} }: {
   // Until a name is tapped it is the most linked one, as drawn.
   const selected = inKind.find((node) => node.id === picked) ?? inKind[0] ?? ranked[0];
   const links = linkedTo(selected.id, graph.nodes, graph.edges);
-  const linked = links.length ? `Linked to ${links.length}: ${kindsOf(links)}.` : 'No links yet.';
+  const linked = links.length ? `Linked to ${oneKind(links)?.count ?? `${links.length}: ${kindsOf(links)}`}.` : 'No links yet.';
   const symbol = tickerOf(selected);
 
   return (

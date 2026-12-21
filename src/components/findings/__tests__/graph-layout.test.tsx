@@ -63,7 +63,7 @@ describe('the map', () => {
     render(<InvestigationGraph />);
     fireEvent.click(onMap('theme:ai-voice'));
     expect(words(selected())).toContain('AI voice infrastructure');
-    expect(words(selected())).toContain('Linked to 1: a company.');
+    expect(words(selected())).toContain('Linked to 1 company.');
     expect(push).not.toHaveBeenCalled();
     fireEvent.keyDown(onMap('XVOX1'), { key: 'Enter' });
     expect(words(selected())).toContain('XVOX1Example Voice Systems');
@@ -76,10 +76,18 @@ describe('the map', () => {
     const chips = within(screen.getByRole('group', { name: 'Show names by kind' }));
     expect(chips.getAllByRole('button').map((chip) => chip.textContent)).toEqual([`All ${graph.nodes.length}`, 'Companies', 'Themes', 'Bottlenecks', 'Agencies']);
     fireEvent.click(chips.getByText('Agencies'));
-    expect(onMap('XORB1').getAttribute('opacity')).toBe('0.35');
-    expect(onMap('agency:example-defence').getAttribute('opacity')).toBe('1');
+    // Only the ring fades: the card's colour under it stays solid, so no line shows through, and the name can be read.
+    const [ground, ring] = [...onMap('XORB1').querySelectorAll('circle')];
+    expect(ground.getAttribute('opacity')).toBeNull();
+    expect(ring.getAttribute('opacity')).toBe('0.35');
+    expect(onMap('XORB1').getAttribute('opacity')).toBeNull();
+    expect(onMap('XORB1').querySelector('text')!.getAttribute('class')).toContain('fill-ink-3');
+    expect(onMap('agency:example-defence').querySelectorAll('circle')[1].getAttribute('opacity')).toBe('1');
     expect(words(selected())).toContain('Agency');
     expect(everyName()).toHaveLength(1);
+    // One kind of link: its number is said once.
+    fireEvent.click(chips.getByText('Bottlenecks'));
+    expect(words(selected())).toContain('Linked to 2 companies.');
   });
 
   it('keeps every name in words, one tap deeper, and shows no id', () => {
@@ -103,8 +111,9 @@ describe('a name opened', () => {
     expect(screen.getByText('A theme, a bottleneck and an agency')).toBeTruthy();
     expect(document.querySelector('svg g[data-node]')).toBeNull();
     const rows = within(screen.getByRole('region', { name: 'What Example Orbital Co links to' })).getAllByRole('button');
-    expect(rows).toHaveLength(3);
-    expect(rows.map(words).some((row) => row.includes('Bottleneck · shared with Example Imaging Co'))).toBe(true);
+    // The rows come in the order the count's line says them.
+    expect(rows.map((row) => words(row).match(/Theme|Bottleneck|Agency/)?.[0])).toEqual(['Theme', 'Bottleneck', 'Agency']);
+    expect(words(rows[1])).toContain('Bottleneck · shared with Example Imaging Co');
     // Its ticker is made up, so there is no page to open.
     expect(screen.queryByText('Open XORB1')).toBeNull();
     fireEvent.click(rows[0]);

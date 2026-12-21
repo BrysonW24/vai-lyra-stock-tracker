@@ -1,4 +1,5 @@
-/** Row 576: /graph node rings and tickers are a theme token, and each light value reads on the light chrome. */
+/** /graph's rings are theme tokens in the drawing's colours, and each reads on the card the map is drawn on. */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { NODE_COLOR, NODE_PALETTE } from '@/lib/findings/graph';
 
@@ -16,11 +17,23 @@ describe('graph node colours', () => {
     for (const value of Object.values(NODE_COLOR)) expect(value).toMatch(/^var\(--lyra-node-/);
   });
 
-  it('every light value is at least 4.5:1 on the light chrome', () => {
-    const chrome = '#eef2f7';
-    const values = Object.values(NODE_PALETTE.light);
-    expect(values.length).toBe(7);
-    for (const v of values) expect(contrast(v, chrome)).toBeGreaterThanOrEqual(4.5);
+  // The --lyra-panel of each theme: the map's card. The names under the rings are ordinary text.
+  it('every value reads on its own theme\'s card', () => {
+    expect(Object.values(NODE_PALETTE.light)).toHaveLength(7);
+    for (const v of Object.values(NODE_PALETTE.light)) expect(contrast(v, '#ffffff')).toBeGreaterThanOrEqual(4.5);
+    for (const v of Object.values(NODE_PALETTE.dark)) expect(contrast(v, '#0d141c')).toBeGreaterThanOrEqual(3);
+  });
+
+  it('draws a company blue, a theme violet, a bottleneck amber and an agency green, from the kit\'s own values', () => {
+    const css = readFileSync('src/styles/lyra-tokens.css', 'utf8');
+    const [dark, light] = [css.slice(0, css.indexOf("[data-theme='light']")), css.slice(css.indexOf("[data-theme='light']"))];
+    const kit = { company: 'blue', theme: 'pending', chain: 'accent', agency: 'positive' } as const;
+    for (const [sheet, palette] of [[dark, NODE_PALETTE.dark], [light, NODE_PALETTE.light]] as const) {
+      for (const [kind, token] of Object.entries(kit)) expect(sheet).toContain(`--lyra-${token}: ${palette[kind as keyof typeof kit]};`);
+      // The tokens and the palette are kept in step, and no two kinds share a colour.
+      for (const [kind, value] of Object.entries(palette)) expect(sheet).toContain(`--lyra-node-${kind}: ${value};`);
+      expect(new Set(Object.values(palette)).size).toBe(7);
+    }
   });
 
   it('the light and dark sets name the same seven kinds', () => {
