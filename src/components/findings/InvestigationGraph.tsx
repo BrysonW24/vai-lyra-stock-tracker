@@ -200,10 +200,11 @@ export function InvestigationGraph({ findings, industries = {} }: {
   );
 
   // An opened name takes the page's place, so focus goes to its top, where the row that opened it is gone.
+  // Not when a shared link opens the drawer over it as well: the drawer keeps the focus.
   const screen = useRef<HTMLDivElement>(null);
   const openedId = opened?.id;
   useEffect(() => {
-    if (openedId) screen.current?.focus({ preventScroll: true });
+    if (openedId && !screen.current?.querySelector('[role="dialog"]')) screen.current?.focus({ preventScroll: true });
   }, [openedId]);
 
   const example = isLive ? null : <Notice kind="caution" headline="Example map." lines={['Built from example findings.']} />;

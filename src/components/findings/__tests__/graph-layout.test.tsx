@@ -129,6 +129,8 @@ describe('a name opened', () => {
     render(<InvestigationGraph />);
     const drawer = document.querySelector('[role=dialog]')!;
     expect(drawer.textContent).toContain('Earth observation analytics');
+    // A shared link can open both at once: the focus is in the drawer, not on the page behind it.
+    expect(drawer.contains(document.activeElement)).toBe(true);
     expect(drawer.textContent).toContain('Example federal award record');
     fireEvent.click([...drawer.querySelectorAll('button')].find((button) => button.textContent === 'Close')!);
     expect(opens()).toBe('/graph?inv=company:XORB1');
