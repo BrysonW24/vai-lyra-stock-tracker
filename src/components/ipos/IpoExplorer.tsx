@@ -6,7 +6,6 @@ import { DEFAULT_DAY_ZONE, localDayIso, writtenDay } from '@/lib/local-day';
 import { todayHere } from '@/lib/today-here';
 import { deviceTimezone } from '@/lib/timezone';
 import { SourceFavicon } from '@/components/SourceFavicon';
-import { RotatingFaces } from '@/components/RotatingFaces';
 import { DataMark } from '@/components/phone/DataLabel';
 import { Action, HeadlineFigure, ICON, Notice, SourceLine } from '@/components/ScreenKit';
 import { ChoiceList, OpeningRow, Segmented, Sheet } from '@/components/ScreenKitForms';
@@ -552,13 +551,13 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
         <summary className="min-h-12 cursor-pointer py-3 text-body font-semibold text-ink">
           {source === 'sample' ? 'Example figures' : 'Listing summary'} · {all.length} {all.length === 1 ? 'company' : 'companies'}
         </summary>
-        {/* Rotating stat tiles - same 3-sided roll as the Command metric strip. */}
-        {/* Two across on a phone, so a figure and its label are never cut; the tile is as tall as its tallest face. */}
+        {/* Every figure stands still: the render draws no rolling tile, and a phone had no way to hold one. */}
+        {/* Two across on a phone, so a figure and its label are never cut. */}
         <section className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
-          {statTiles.map((tile, i) => (
-            <div className="terminal-panel rounded-panel p-2" key={tile.key}>
+          {statTiles.map((tile) => (
+            <div className="terminal-panel space-y-[12px] rounded-panel p-2" key={tile.key}>
               {source === 'sample' && <ExampleChip />}
-              <RotatingFaces faces={tile.faces.map((face, fi) => <IpoFaceBlock key={fi} face={face} />)} intervalMs={5000} offsetMs={i * 120} fitTallest />
+              {tile.faces.map((face) => <IpoFaceBlock key={face.label} face={face} />)}
             </div>
           ))}
         </section>
