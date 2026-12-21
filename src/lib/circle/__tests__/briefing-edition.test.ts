@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildWorldSnapshot, type DailyBars, type InstrumentMove, type WorldSnapshot } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel as on } from '@/lib/world/text';
 import { fakeSupabase, type Row } from '@/lib/notifications/__tests__/fake-supabase';
+import { fakeTelegram } from '@/lib/notifications/__tests__/fake-telegram';
+import { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { currentEdition, type Inputs, type Scan } from '../briefing-edition';
 import { composeRead, MESSAGE_CHARS, usOpen, visibleLength } from '../daily-read';
 import { sendEdition } from '../send-edition';
@@ -47,10 +49,9 @@ const crafted = [-1, -2, 12].map(
       flags: [],
     }) as InstrumentMove,
 );
-function world(): WorldSnapshot {
-  const snapshot = buildWorldSnapshot(new Map(BOARD.map((i) => [i.symbol, bars(i.symbol)])), morning, BOARD);
-  return { ...snapshot, moves: [...snapshot.moves, ...crafted] };
-}
+// Built once: it is the slowest thing in this file, and nothing changes it.
+const snapshot = buildWorldSnapshot(new Map(BOARD.map((i) => [i.symbol, bars(i.symbol)])), morning, BOARD);
+const world = (): WorldSnapshot => ({ ...snapshot, moves: [...snapshot.moves, ...crafted] });
 
 const LATEST = '2026-12-15T20:30:00Z';
 const BEFORE = '2026-12-14T20:30:00Z';
@@ -414,6 +415,35 @@ function setup() {
   return { tables, io, pref };
 }
 
+describe('through the real sender', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('delivers a morning read whole and formatted when its HTML is longer than one Telegram message', async () => {
+    const { tables, io } = setup();
+    // What the scan and the event recorder add on a busy day: linked names, long as HTML and short to read.
+    tables.market_events = data().events!.map((e) => ({ ...e, detected_at: new Date(morning - 3600_000).toISOString() }));
+    tables.stock_signals!.push(
+      ...['AAAA', 'BBBB', 'CCCC', 'DDDD', 'EEEE'].flatMap((symbol, i) => [
+        { ...bar(LATEST, symbol, 'no_setup', 40, 4 + i * 0.1), timeframe: '1h' },
+        { ...bar(BEFORE, symbol, 'no_setup', 40, 4.5), timeframe: '1h' },
+      ]),
+    );
+    const telegram = fakeTelegram();
+    vi.stubGlobal('fetch', telegram.fetch);
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', '123456:test-token-never-real');
+    // The site's own address: every linked name costs this much HTML and none of the text.
+    const live = { ...io, now: () => morning, app: 'https://lyra.vivacityai.com.au', send: sendTelegramMessage };
+    expect(await sendEdition(live)).toBe('sent');
+    expect(telegram.bodies.some((body) => body.text.length > 4096)).toBe(true);
+    expect(telegram.delivered).toEqual(telegram.bodies);
+    expect(telegram.delivered.every((body) => body.parse_mode === 'HTML')).toBe(true);
+    expect(tables.notification_deliveries).toMatchObject([{ status: 'sent', error_message: null }]);
+  });
+});
+
 describe('private delivery', () => {
   it('claims each window atomically across concurrent invocations and the later retry', async () => {
     const { tables, io } = setup();
@@ -445,6 +475,15 @@ describe('private delivery', () => {
     expect(String(event.body)).toContain('Your names');
   });
 
+  it('never reads this week\'s whole-of-government contracts into the government spending lines', async () => {
+    const { io, tables } = setup();
+    const award = data().awards[0]!;
+    tables.gov_awards = [{ ...award, kind: 'new_contract', recipient: 'Mozzarella Makers', award_date: '2026-12-31' }];
+    io.now = () => morning;
+    expect(await sendEdition(io)).toBe('sent');
+    expect(io.send.mock.calls.map((args) => String(args[1])).join('\n')).not.toContain('Mozzarella');
+  });
+
   it('stops at a part that fails, keeping the claim', async () => {
     const { io } = setup();
     io.now = () => morning;
@@ -452,6 +491,18 @@ describe('private delivery', () => {
     await expect(sendEdition(io)).rejects.toThrow();
     expect(io.send).toHaveBeenCalledOnce();
     expect(await sendEdition(io)).toBe('already_claimed');
+  });
+
+  it.each([
+    [0, 'part 1 of 2: telegram sendMessage 429: Too Many Requests'],
+    [1, 'part 2 of 2, after 1 sent: telegram sendMessage 429: Too Many Requests'],
+  ])('records which part failed and why, after %i sent', async (sentFirst, reason) => {
+    const { tables, io } = setup();
+    io.now = () => morning;
+    for (let i = 0; i < sentFirst; i += 1) io.send.mockResolvedValueOnce({ status: 'sent' });
+    io.send.mockResolvedValueOnce({ status: 'failed', errorMessage: 'telegram sendMessage 429: Too Many Requests' });
+    await expect(sendEdition(io)).rejects.toThrow('check_delivery');
+    expect(tables.notification_deliveries).toMatchObject([{ status: 'failed', error_message: reason, delivered_at: null }]);
   });
 
   it.each([

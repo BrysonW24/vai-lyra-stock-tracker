@@ -78,7 +78,7 @@ def test_engine_result_carries_timing_annotation():
     for key in ("timing_score", "catalyst_window", "network_state", "network_score",
                 "network_notes", "challenger_note", "provenance"):
         assert key in d["timing"]
-    assert "shadow challenger" in d["timing"]["challenger_note"]
+    assert "does not change the ranking" in d["timing"]["challenger_note"]
 
 
 def test_shadow_only_temporal_inputs_never_move_priority():

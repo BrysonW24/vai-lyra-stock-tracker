@@ -796,7 +796,8 @@ export function FactorMeters({ factors, label }: { factors: Factor[]; label?: st
           <li key={name}>
             <span className="flex items-baseline justify-between gap-[12px] text-sub">
               <span className="min-w-0 font-semibold text-ink">{name}</span>
-              <span className="shrink-0 text-right text-ink-2">
+              {/* A long reading wraps at 60% of the row. A shorter one never gives way: beside a long name, the name wraps. */}
+              <span className="max-w-[60%] shrink-0 break-words text-right text-ink-2">
                 {reading}
                 {shown === null ? null : <span className="sr-only">, {shown} of 100</span>}
               </span>

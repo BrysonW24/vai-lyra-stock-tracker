@@ -1,0 +1,905 @@
+{
+ "candidates": [
+  [
+   "QBIT",
+   {
+    "rsi": 44.0,
+    "rsi_delta": 2.1,
+    "macd_hist": -0.3,
+    "macd_hist_delta": 0.4,
+    "score_delta": 5.0,
+    "price_vs_sma200": 1.04,
+    "dist_from_60_low_pct": 9.0,
+    "volume_ratio": 1.9,
+    "close": 12.4,
+    "open": 11.8,
+    "volume": 2400000,
+    "volume_state": "accumulation",
+    "market_cap": 680000000,
+    "avg_dollar_volume": 29760000,
+    "theme_context": {
+     "themes": [
+      "quantum",
+      "ai",
+      "defence"
+     ],
+     "supply_chain_centrality": 0.72,
+     "mention_velocity": 0.55
+    },
+    "market_context": {
+     "regime": "risk_on"
+    },
+    "news_attention": 0.55,
+    "portfolio_relevance": 0.6,
+    "government": {
+     "award_count": 3,
+     "contract_value_usd": 42000000,
+     "policy_alignment": 0.8
+    },
+    "fundamentals": {
+     "revenue_growth_yoy": 45.0,
+     "gross_margin_trend": 0.4,
+     "cash_burn_quality": 0.7
+    },
+    "capital": {
+     "cash_runway_quarters": 6.0,
+     "share_count_growth_yoy": 4.0,
+     "debt_to_equity": 0.4
+    },
+    "sponsorship": {
+     "insider_net_buy_usd": 1200000,
+     "institutional_ownership_change_pct": 6.0
+    }
+   }
+  ],
+  [
+   "HYPE",
+   {
+    "rsi": 63.0,
+    "rsi_delta": 3.0,
+    "macd_hist": 0.4,
+    "macd_hist_delta": 0.2,
+    "score_delta": 1.0,
+    "price_vs_sma200": 1.2,
+    "dist_from_60_low_pct": 40.0,
+    "volume_ratio": 3.4,
+    "close": 2.1,
+    "open": 1.7,
+    "volume": 90000,
+    "volume_state": "high",
+    "market_cap": 90000000,
+    "avg_dollar_volume": 189000,
+    "float_shares": 3000000,
+    "theme_context": {
+     "themes": [
+      "quantum"
+     ],
+     "supply_chain_centrality": 0.2,
+     "mention_velocity": 0.95
+    },
+    "market_context": {
+     "regime": "risk_on"
+    },
+    "news_attention": 0.95,
+    "capital": {
+     "cash_runway_quarters": 1.0,
+     "share_count_growth_yoy": 35.0,
+     "debt_to_equity": 1.2
+    }
+   }
+  ],
+  [
+   "TCNO",
+   {
+    "rsi": 41.0,
+    "rsi_delta": 1.8,
+    "macd_hist": -0.5,
+    "macd_hist_delta": 0.5,
+    "score_delta": 3.0,
+    "price_vs_sma200": 1.01,
+    "dist_from_60_low_pct": 11.0,
+    "volume_ratio": 1.6,
+    "close": 8.2,
+    "open": 7.9,
+    "volume": 900000,
+    "volume_state": "high",
+    "market_cap": 540000000,
+    "avg_dollar_volume": 7380000
+   }
+  ],
+  [
+   "STRG",
+   {
+    "rsi": 44.0,
+    "rsi_delta": 2.1,
+    "macd_hist": -0.3,
+    "macd_hist_delta": 0.4,
+    "score_delta": 5.0,
+    "price_vs_sma200": 1.04,
+    "dist_from_60_low_pct": 9.0,
+    "volume_ratio": 1.9,
+    "close": 12.4,
+    "open": 11.8,
+    "volume": 2400000,
+    "volume_state": "accumulation",
+    "market_cap": 680000000,
+    "avg_dollar_volume": 29760000,
+    "theme_context": {
+     "themes": [
+      "quantum",
+      "ai",
+      "defence"
+     ],
+     "supply_chain_centrality": 0.72,
+     "mention_velocity": 0.55
+    },
+    "market_context": {
+     "regime": "risk_on"
+    },
+    "news_attention": 0.55,
+    "portfolio_relevance": 0.6,
+    "government": {
+     "award_count": 3,
+     "contract_value_usd": 42000000,
+     "policy_alignment": 0.8
+    },
+    "fundamentals": {
+     "revenue_growth_yoy": 45.0,
+     "gross_margin_trend": 0.4,
+     "cash_burn_quality": 0.7
+    },
+    "capital": {
+     "cash_runway_quarters": 6.0,
+     "share_count_growth_yoy": 4.0,
+     "debt_to_equity": 0.4
+    },
+    "sponsorship": {
+     "insider_net_buy_usd": 1200000,
+     "institutional_ownership_change_pct": 6.0
+    }
+   }
+  ],
+  [
+   "PUMP",
+   {
+    "rsi": 63.0,
+    "rsi_delta": 3.0,
+    "macd_hist": 0.4,
+    "macd_hist_delta": 0.2,
+    "price_vs_sma200": 1.2,
+    "dist_from_60_low_pct": 40.0,
+    "volume_ratio": 3.4,
+    "close": 2.1,
+    "open": 1.7,
+    "volume": 90000,
+    "volume_state": "high",
+    "market_cap": 90000000,
+    "avg_dollar_volume": 189000,
+    "float_shares": 3000000,
+    "theme_context": {
+     "themes": [
+      "quantum"
+     ],
+     "supply_chain_centrality": 0.2,
+     "mention_velocity": 0.95
+    },
+    "market_context": {
+     "regime": "risk_on"
+    },
+    "news_attention": 0.95,
+    "capital": {
+     "cash_runway_quarters": 1.0,
+     "share_count_growth_yoy": 35.0,
+     "debt_to_equity": 1.2
+    }
+   }
+  ],
+  [
+   "TECH",
+   {
+    "rsi": 41.0,
+    "rsi_delta": 1.8,
+    "macd_hist": -0.5,
+    "macd_hist_delta": 0.5,
+    "price_vs_sma200": 1.01,
+    "dist_from_60_low_pct": 11.0
+   }
+  ],
+  [
+   "NONE",
+   {}
+  ],
+  [
+   "V0",
+   {
+    "rsi": 68.0,
+    "rsi_delta": 2.1,
+    "macd_hist": -0.3,
+    "macd_hist_delta": 0.4,
+    "score_delta": 5.0,
+    "price_vs_sma200": 1.04,
+    "dist_from_60_low_pct": 9.0,
+    "volume_ratio": 1.9,
+    "close": 12.4,
+    "open": 11.8,
+    "volume": 2400000,
+    "volume_state": "accumulation",
+    "market_cap": 680000000,
+    "avg_dollar_volume": 29760000,
+    "theme_context": {
+     "themes": [
+      "quantum",
+      "ai",
+      "defence"
+     ],
+     "supply_chain_centrality": 0.72,
+     "mention_velocity": 0.55
+    },
+    "market_context": {
+     "regime": "risk_on"
+    },
+    "news_attention": 0.55,
+    "portfolio_relevance": 0.6,
+    "government": {
+     "award_count": 3,
+     "contract_value_usd": 42000000,
+     "policy_alignment": 0.8
+    },
+    "fundamentals": {
+     "revenue_growth_yoy": 45.0,
+     "gross_margin_trend": 0.4,
+     "cash_burn_quality": 0.7
+    },
+    "capital": {
+     "cash_runway_quarters": 6.0,
+     "share_count_growth_yoy": 4.0,
+     "debt_to_equity": 0.4
+    },
+    "sponsorship": {
+     "insider_net_buy_usd": 1200000,
+     "institutional_ownership_change_pct": 6.0
+    }
+   }
+  ],
+  [
+   "V1",
+   {
+    "rsi": 44.0,
+    "rsi_delta": 2.1,
+    "macd_hist": -0.3,
+    "macd_hist_delta": 0.4,
+    "score_delta": 5.0,
+    "price_vs_sma200": 1.04,
+    "dist_from_60_low_pct": 9.0,
+    "volume_ratio": 0.6,
+    "close": 12.4,
+    "open": 11.8,
+    "volume": 2400000,
+    "volume_state": "accumulation",
+    "market_cap": 680000000,
+    "avg_dollar_volume": 29760000,
+    "theme_context": {
+     "themes": [
+      "quantum",
+      "ai",
+      "defence"
+     ],
+     "supply_chain_centrality": 0.72,
+     "mention_velocity": 0.55
+    },
+    "market_context": {
+     "regime": "risk_on"
+    },
+    "news_attention": 0.55,
+    "portfolio_relevance": 0.6,
+    "government": {
+     "award_count": 3,
+     "contract_value_usd": 42000000,
+     "policy_alignment": 0.8
+    },
+    "fundamentals": {
+     "revenue_growth_yoy": 45.0,
+     "gross_margin_trend": 0.4,
+     "cash_burn_quality": 0.7
+    },
+    "capital": {
+     "cash_runway_quarters": 6.0,
+     "share_count_growth_yoy": 4.0,
+     "debt_to_equity": 0.4
+    },
+    "sponsorship": {
+     "insider_net_buy_usd": 1200000,
+     "institutional_ownership_change_pct": 6.0
+    }
+   }
+  ],
+  [
+   "V2",
+   {
+    "rsi": 44.0,
+    "rsi_delta": 2.1,
+    "macd_hist": -0.3,
+    "macd_hist_delta": 0.4,
+    "score_delta": 5.0,
+    "price_vs_sma200": 1.04,
+    "dist_from_60_low_pct": 9.0,
+    "volume_ratio": 1.9,
+    "close": 12.4,
+    "open": 11.8,
+    "volume": 2400000,
+    "volume_state": "accumulation",
+    "market_cap": 680000000,
+    "avg_dollar_volume": 150000,
+    "theme_context": {
+     "themes": [
+      "quantum",
+      "ai",
+      "defence"
+     ],
+     "supply_chain_centrality": 0.72,
+     "mention_velocity": 0.55
+    },
+    "market_context": {
+     "regime": "risk_on"
+    },
+    "news_attention": 0.55,
+    "portfolio_relevance": 0.6,
+    "government": {
+     "award_count": 3,
+     "contract_value_usd": 42000000,
+     "policy_alignment": 0.8
+    },
+    "fundamentals": {
+     "revenue_growth_yoy": 45.0,
+     "gross_margin_trend": 0.4,
+     "cash_burn_quality": 0.7
+    },
+    "capital": {
+     "cash_runway_quarters": 6.0,
+     "share_count_growth_yoy": 4.0,
+     "debt_to_equity": 0.4
+    },
+    "sponsorship": {
+     "insider_net_buy_usd": 1200000,
+     "institutional_ownership_change_pct": 6.0
+    }
+   }
+  ],
+  [
+   "V3",
+   {
+    "rsi": 44.0,
+    "rsi_delta": 2.1,
+    "macd_hist": -0.3,
+    "macd_hist_delta": 0.4,
+    "score_delta": 5.0,
+    "price_vs_sma200": 1.04,
+    "dist_from_60_low_pct": 9.0,
+    "volume_ratio": 1.9,
+    "close": 12.4,
+    "open": 11.8,
+    "volume": 2400000,
+    "volume_state": "accumulation",
+    "market_cap": 680000000,
+    "avg_dollar_volume": 29760000,
+    "theme_context": {
+     "themes": [
+      "quantum",
+      "ai",
+      "defence"
+     ],
+     "supply_chain_centrality": 0.72,
+     "mention_velocity": 0.55
+    },
+    "market_context": {
+     "regime": "risk_on"
+    },
+    "news_attention": 0.55,
+    "portfolio_relevance": 0.6,
+    "government": {
+     "award_count": 3,
+     "contract_value_usd": 42000000,
+     "policy_alignment": 0.8
+    },
+    "capital": {
+     "cash_runway_quarters": 6.0,
+     "share_count_growth_yoy": 4.0,
+     "debt_to_equity": 0.4
+    },
+    "sponsorship": {
+     "insider_net_buy_usd": 1200000,
+     "institutional_ownership_change_pct": 6.0
+    }
+   }
+  ],
+  [
+   "V4",
+   {
+    "rsi": 44.0,
+    "rsi_delta": 2.1,
+    "macd_hist": -0.3,
+    "macd_hist_delta": 0.4,
+    "score_delta": 5.0,
+    "price_vs_sma200": 1.04,
+    "dist_from_60_low_pct": 9.0,
+    "volume_ratio": 1.9,
+    "close": 12.4,
+    "open": 11.8,
+    "volume": 2400000,
+    "volume_state": "accumulation",
+    "market_cap": 680000000,
+    "avg_dollar_volume": 29760000,
+    "theme_context": {
+     "themes": [
+      "quantum",
+      "ai",
+      "defence"
+     ],
+     "supply_chain_centrality": 0.72,
+     "mention_velocity": 0.55
+    },
+    "market_context": {
+     "regime": "risk_on"
+    },
+    "news_attention": 0.55,
+    "portfolio_relevance": 0.6,
+    "government": {
+     "award_count": 3,
+     "contract_value_usd": 42000000,
+     "policy_alignment": 0.8
+    },
+    "fundamentals": {
+     "revenue_growth_yoy": 45.0,
+     "gross_margin_trend": 0.4,
+     "cash_burn_quality": 0.7
+    },
+    "sponsorship": {
+     "insider_net_buy_usd": 1200000,
+     "institutional_ownership_change_pct": 6.0
+    }
+   }
+  ],
+  [
+   "V5",
+   {
+    "rsi": 44.0,
+    "rsi_delta": 2.1,
+    "macd_hist": -0.3,
+    "macd_hist_delta": 0.4,
+    "score_delta": 5.0,
+    "price_vs_sma200": 1.04,
+    "dist_from_60_low_pct": 9.0,
+    "volume_ratio": 1.9,
+    "close": 12.4,
+    "open": 11.8,
+    "volume": 2400000,
+    "volume_state": "accumulation",
+    "market_cap": 680000000,
+    "avg_dollar_volume": 29760000,
+    "theme_context": {
+     "themes": [
+      "quantum",
+      "ai",
+      "defence"
+     ],
+     "supply_chain_centrality": 0.72,
+     "mention_velocity": 0.55
+    },
+    "market_context": {
+     "regime": "risk_on"
+    },
+    "news_attention": 0.55,
+    "portfolio_relevance": 0.6,
+    "government": {
+     "award_count": 3,
+     "contract_value_usd": 42000000,
+     "policy_alignment": 0.8
+    },
+    "fundamentals": {
+     "revenue_growth_yoy": 45.0,
+     "gross_margin_trend": 0.4,
+     "cash_burn_quality": 0.7
+    },
+    "capital": {
+     "cash_runway_quarters": 6.0,
+     "share_count_growth_yoy": 4.0,
+     "debt_to_equity": 0.4
+    }
+   }
+  ]
+ ],
+ "trained": [
+  {
+   "symbol": "V0",
+   "winner_similarity": 31.414748941319587,
+   "probability": 0.31414748941319587,
+   "priority_score": 37.70737447065979,
+   "ordinal_stage": 0,
+   "stage_label": "weak",
+   "action": "watchlist_candidate",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.9,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "pass",
+   "risk_penalty": 16.2
+  },
+  {
+   "symbol": "QBIT",
+   "winner_similarity": 23.57377952113735,
+   "probability": 0.2357377952113735,
+   "priority_score": 33.78688976056868,
+   "ordinal_stage": 0,
+   "stage_label": "weak",
+   "action": "watchlist_candidate",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.9,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "pass",
+   "risk_penalty": 16.2
+  },
+  {
+   "symbol": "STRG",
+   "winner_similarity": 23.57377952113735,
+   "probability": 0.2357377952113735,
+   "priority_score": 33.78688976056868,
+   "ordinal_stage": 0,
+   "stage_label": "weak",
+   "action": "watchlist_candidate",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.9,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "pass",
+   "risk_penalty": 16.2
+  },
+  {
+   "symbol": "V1",
+   "winner_similarity": 22.193145750219557,
+   "probability": 0.22193145750219556,
+   "priority_score": 33.09657287510978,
+   "ordinal_stage": 0,
+   "stage_label": "weak",
+   "action": "watchlist_candidate",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.9,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "pass",
+   "risk_penalty": 16.2
+  },
+  {
+   "symbol": "V5",
+   "winner_similarity": 16.498248295715495,
+   "probability": 0.16498248295715495,
+   "priority_score": 30.24912414785775,
+   "ordinal_stage": 0,
+   "stage_label": "weak",
+   "action": "watchlist_candidate",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.8,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "pass",
+   "risk_penalty": 16.2
+  },
+  {
+   "symbol": "V3",
+   "winner_similarity": 15.577100288250698,
+   "probability": 0.15577100288250698,
+   "priority_score": 29.788550144125352,
+   "ordinal_stage": 0,
+   "stage_label": "weak",
+   "action": "watchlist_candidate",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.8,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "pass",
+   "risk_penalty": 16.2
+  },
+  {
+   "symbol": "V4",
+   "winner_similarity": 17.999296841368572,
+   "probability": 0.17999296841368573,
+   "priority_score": 25.499648420684288,
+   "ordinal_stage": 0,
+   "stage_label": "weak",
+   "action": "watchlist_candidate",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.8,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "review",
+   "risk_penalty": 30.0
+  },
+  {
+   "symbol": "TCNO",
+   "winner_similarity": 2.761964897878053,
+   "probability": 0.027619648978780532,
+   "priority_score": 0.0,
+   "ordinal_stage": 0,
+   "stage_label": "weak",
+   "action": "watchlist_candidate",
+   "surfaced": true,
+   "confidence": "low",
+   "completeness": 0.3,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "review",
+   "risk_penalty": 33.8
+  },
+  {
+   "symbol": "TECH",
+   "winner_similarity": 1.245841948414772,
+   "probability": 0.01245841948414772,
+   "priority_score": 0.0,
+   "ordinal_stage": 0,
+   "stage_label": "weak",
+   "action": "watchlist_candidate",
+   "surfaced": true,
+   "confidence": "low",
+   "completeness": 0.1,
+   "archetype": "AI Infrastructure Enabler",
+   "risk_verdict": "review",
+   "risk_penalty": 37.5
+  },
+  {
+   "symbol": "NONE",
+   "winner_similarity": 1.4848731663746735,
+   "probability": 0.014848731663746735,
+   "priority_score": 0.0,
+   "ordinal_stage": 0,
+   "stage_label": "weak",
+   "action": "watchlist_candidate",
+   "surfaced": true,
+   "confidence": "low",
+   "completeness": 0.0,
+   "archetype": "Unclassified (learned archetype model not yet trained)",
+   "risk_verdict": "review",
+   "risk_penalty": 37.5
+  },
+  {
+   "symbol": "HYPE",
+   "winner_similarity": 20.08763493941866,
+   "probability": 0.20087634939418658,
+   "priority_score": 0.0,
+   "ordinal_stage": 0,
+   "stage_label": "weak",
+   "action": "needs_review",
+   "surfaced": false,
+   "confidence": "medium",
+   "completeness": 0.6,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "block",
+   "risk_penalty": 100.0
+  },
+  {
+   "symbol": "PUMP",
+   "winner_similarity": 20.08763493941866,
+   "probability": 0.20087634939418658,
+   "priority_score": 0.0,
+   "ordinal_stage": 0,
+   "stage_label": "weak",
+   "action": "needs_review",
+   "surfaced": false,
+   "confidence": "medium",
+   "completeness": 0.6,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "block",
+   "risk_penalty": 100.0
+  },
+  {
+   "symbol": "V2",
+   "winner_similarity": 27.808979312661673,
+   "probability": 0.27808979312661675,
+   "priority_score": 0.0,
+   "ordinal_stage": 0,
+   "stage_label": "weak",
+   "action": "needs_review",
+   "surfaced": false,
+   "confidence": "high",
+   "completeness": 0.9,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "block",
+   "risk_penalty": 73.8
+  }
+ ],
+ "reference": [
+  {
+   "symbol": "V5",
+   "winner_similarity": 76.01807682467953,
+   "probability": 0.7601807682467953,
+   "priority_score": 60.00903841233976,
+   "ordinal_stage": 3,
+   "stage_label": "breakout archetype",
+   "action": "deep_research",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.8,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "pass",
+   "risk_penalty": 16.2
+  },
+  {
+   "symbol": "V3",
+   "winner_similarity": 72.63808893608903,
+   "probability": 0.7263808893608903,
+   "priority_score": 58.319044468044524,
+   "ordinal_stage": 3,
+   "stage_label": "breakout archetype",
+   "action": "deep_research",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.8,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "pass",
+   "risk_penalty": 16.2
+  },
+  {
+   "symbol": "QBIT",
+   "winner_similarity": 71.14939222820266,
+   "probability": 0.7114939222820266,
+   "priority_score": 57.57469611410133,
+   "ordinal_stage": 3,
+   "stage_label": "breakout archetype",
+   "action": "deep_research",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.9,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "pass",
+   "risk_penalty": 16.2
+  },
+  {
+   "symbol": "STRG",
+   "winner_similarity": 71.14939222820266,
+   "probability": 0.7114939222820266,
+   "priority_score": 57.57469611410133,
+   "ordinal_stage": 3,
+   "stage_label": "breakout archetype",
+   "action": "deep_research",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.9,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "pass",
+   "risk_penalty": 16.2
+  },
+  {
+   "symbol": "V0",
+   "winner_similarity": 68.39668822834543,
+   "probability": 0.6839668822834543,
+   "priority_score": 56.19834411417271,
+   "ordinal_stage": 2,
+   "stage_label": "strong candidate",
+   "action": "paper_bot_candidate",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.9,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "pass",
+   "risk_penalty": 16.2
+  },
+  {
+   "symbol": "V1",
+   "winner_similarity": 65.66330105529983,
+   "probability": 0.6566330105529983,
+   "priority_score": 54.83165052764991,
+   "ordinal_stage": 2,
+   "stage_label": "strong candidate",
+   "action": "paper_bot_candidate",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.9,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "pass",
+   "risk_penalty": 16.2
+  },
+  {
+   "symbol": "V4",
+   "winner_similarity": 69.53052060156462,
+   "probability": 0.6953052060156462,
+   "priority_score": 51.26526030078231,
+   "ordinal_stage": 2,
+   "stage_label": "strong candidate",
+   "action": "paper_bot_candidate",
+   "surfaced": true,
+   "confidence": "high",
+   "completeness": 0.8,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "review",
+   "risk_penalty": 30.0
+  },
+  {
+   "symbol": "TECH",
+   "winner_similarity": 80.21838885585818,
+   "probability": 0.8021838885585818,
+   "priority_score": 48.84349997713259,
+   "ordinal_stage": 1,
+   "stage_label": "interesting",
+   "action": "watchlist_candidate",
+   "surfaced": true,
+   "confidence": "low",
+   "completeness": 0.1,
+   "archetype": "AI Infrastructure Enabler",
+   "risk_verdict": "review",
+   "risk_penalty": 37.5
+  },
+  {
+   "symbol": "TCNO",
+   "winner_similarity": 64.2635653563051,
+   "probability": 0.642635653563051,
+   "priority_score": 39.29785293898045,
+   "ordinal_stage": 1,
+   "stage_label": "interesting",
+   "action": "watchlist_candidate",
+   "surfaced": true,
+   "confidence": "low",
+   "completeness": 0.3,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "review",
+   "risk_penalty": 33.8
+  },
+  {
+   "symbol": "NONE",
+   "winner_similarity": 41.338242108266996,
+   "probability": 0.41338242108267,
+   "priority_score": 21.9264753057233,
+   "ordinal_stage": 1,
+   "stage_label": "interesting",
+   "action": "watchlist_candidate",
+   "surfaced": true,
+   "confidence": "low",
+   "completeness": 0.0,
+   "archetype": "Unclassified (learned archetype model not yet trained)",
+   "risk_verdict": "review",
+   "risk_penalty": 37.5
+  },
+  {
+   "symbol": "HYPE",
+   "winner_similarity": 44.67731478496051,
+   "probability": 0.4467731478496051,
+   "priority_score": 0.0,
+   "ordinal_stage": 1,
+   "stage_label": "interesting",
+   "action": "needs_review",
+   "surfaced": false,
+   "confidence": "low",
+   "completeness": 0.6,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "block",
+   "risk_penalty": 100.0
+  },
+  {
+   "symbol": "PUMP",
+   "winner_similarity": 44.67731478496051,
+   "probability": 0.4467731478496051,
+   "priority_score": 0.0,
+   "ordinal_stage": 1,
+   "stage_label": "interesting",
+   "action": "needs_review",
+   "surfaced": false,
+   "confidence": "low",
+   "completeness": 0.6,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "block",
+   "risk_penalty": 100.0
+  },
+  {
+   "symbol": "V2",
+   "winner_similarity": 68.23402260298637,
+   "probability": 0.6823402260298638,
+   "priority_score": 0.0,
+   "ordinal_stage": 2,
+   "stage_label": "strong candidate",
+   "action": "needs_review",
+   "surfaced": false,
+   "confidence": "high",
+   "completeness": 0.9,
+   "archetype": "Quantum Infrastructure",
+   "risk_verdict": "block",
+   "risk_penalty": 73.8
+  }
+ ]
+}

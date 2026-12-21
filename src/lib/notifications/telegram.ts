@@ -16,10 +16,12 @@
  *   table (see docs/integrations/telegram.md - replay and idempotency).
  */
 import { createHash, randomInt, randomUUID } from 'node:crypto';
+import { visibleText } from './telegram-templates';
 import type { DeliveryRecord } from './types';
 
 const TELEGRAM_API_BASE = 'https://api.telegram.org';
 const SEND_TIMEOUT_MS = 8_000;
+/** Telegram counts the characters left once the markup is read, in UTF-16 units. */
 const TELEGRAM_TEXT_LIMIT = 4_096;
 
 // --- best-effort in-memory idempotency --------------------------------------
@@ -72,10 +74,52 @@ export interface SendTelegramOptions {
   replyMarkup?: unknown;
 }
 
+/** Plain text cut to Telegram's limit, never through the middle of an emoji: Telegram refuses half of one. */
+function clipText(text: string): string {
+  const cut = text.slice(0, TELEGRAM_TEXT_LIMIT);
+  return cut.length < text.length && /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
 interface TelegramSendResponse {
   ok?: boolean;
   description?: string;
   result?: { message_id?: number };
+}
+
+interface TelegramReply {
+  status: number;
+  sent: boolean;
+  messageId?: number;
+  description: string;
+}
+
+/** One sendMessage call with a timer of its own. Throws when it is not answered in time. */
+async function postMessage(token: string, payload: Record<string, unknown>): Promise<TelegramReply> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${TELEGRAM_API_BASE}/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const raw = await res.text();
+    let parsed: TelegramSendResponse = {};
+    try {
+      parsed = JSON.parse(raw) as TelegramSendResponse;
+    } catch {
+      // Non-JSON body (proxy error page etc.) - its start stands in for the description.
+    }
+    return {
+      status: res.status,
+      sent: res.ok && parsed.ok === true,
+      messageId: parsed.result?.message_id,
+      description: parsed.description ?? raw.slice(0, 200),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -121,64 +165,50 @@ export async function sendTelegramMessage(
     return { ...base, status: 'demo_logged' };
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
-  try {
-    const post = (payload: Record<string, unknown>) =>
-      fetch(`${TELEGRAM_API_BASE}/bot${token}/sendMessage`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
+  // Formatted text is never cut: a cut can land inside a tag, and Telegram refuses the whole message.
+  // The caller splits a long one (daily-read.ts) or it is refused here, before anything is sent.
+  if (options.parseMode === 'HTML') {
+    const characters = visibleText(text).length;
+    if (characters > TELEGRAM_TEXT_LIMIT) {
+      return { ...base, status: 'failed', errorMessage: `telegram: not sent, ${characters} characters is over the limit of ${TELEGRAM_TEXT_LIMIT}` };
+    }
+  }
 
+  // Why the formatted try was refused, kept so a retry that also fails still says so.
+  let refused = '';
+  try {
     const basePayload = {
       chat_id: chatId,
-      text: text.slice(0, TELEGRAM_TEXT_LIMIT),
       disable_web_page_preview: true,
       ...(options.replyMarkup ? { reply_markup: options.replyMarkup } : {}),
     };
 
-    let res = await post(options.parseMode ? { ...basePayload, parse_mode: options.parseMode } : basePayload);
-    let raw = await res.text();
-    let parsed: TelegramSendResponse = {};
-    try {
-      parsed = JSON.parse(raw) as TelegramSendResponse;
-    } catch {
-      // Non-JSON body (proxy error page etc.) - fall through to the failure branch.
-    }
+    let reply = await postMessage(token, options.parseMode ? { ...basePayload, text, parse_mode: options.parseMode } : { ...basePayload, text: clipText(text) });
 
     // Telegram 400s the WHOLE message on malformed markup. An alert is worth more than its
     // formatting, so retry once as plain text rather than let a rendering bug swallow it.
     const isParseFailure =
       options.parseMode !== undefined &&
-      res.status === 400 &&
-      /can't parse entities|unsupported start tag|unclosed|entity/i.test(parsed.description ?? '');
+      reply.status === 400 &&
+      /can't parse entities|unsupported start tag|unclosed|entity/i.test(reply.description);
     if (isParseFailure) {
+      refused = ` (plain-text retry, after 400: ${reply.description})`;
       console.warn(
         JSON.stringify({
           at: 'telegram.send',
           status: 'parse_mode_fallback',
           idempotencyKey,
-          detail: redactBotToken(parsed.description ?? '', token).slice(0, 200),
+          detail: redactBotToken(reply.description, token).slice(0, 200),
         }),
       );
-      res = await post(basePayload);
-      raw = await res.text();
-      parsed = {};
-      try {
-        parsed = JSON.parse(raw) as TelegramSendResponse;
-      } catch {
-        /* fall through to the failure branch */
-      }
+      reply = await postMessage(token, { ...basePayload, text: clipText(options.parseMode === 'HTML' ? visibleText(text) : text) });
     }
 
-    if (!res.ok || parsed.ok !== true) {
-      const detail = parsed.description ?? raw.slice(0, 200);
+    if (!reply.sent) {
       return {
         ...base,
         status: 'failed',
-        errorMessage: redactBotToken(`telegram sendMessage ${res.status}: ${detail}`, token),
+        errorMessage: redactBotToken(`telegram sendMessage ${reply.status}: ${reply.description}${refused}`, token),
       };
     }
 
@@ -186,8 +216,7 @@ export async function sendTelegramMessage(
     return {
       ...base,
       status: 'sent',
-      providerMessageId:
-        parsed.result?.message_id != null ? String(parsed.result.message_id) : undefined,
+      providerMessageId: reply.messageId != null ? String(reply.messageId) : undefined,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'unknown send error';
@@ -195,10 +224,11 @@ export async function sendTelegramMessage(
     return {
       ...base,
       status: 'failed',
-      errorMessage: redactBotToken(aborted ? `telegram sendMessage timed out after ${SEND_TIMEOUT_MS}ms` : `telegram sendMessage failed: ${message}`, token),
+      errorMessage: redactBotToken(
+        `${aborted ? `telegram sendMessage timed out after ${SEND_TIMEOUT_MS}ms` : `telegram sendMessage failed: ${message}`}${refused}`,
+        token,
+      ),
     };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
