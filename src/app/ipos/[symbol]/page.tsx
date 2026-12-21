@@ -1,19 +1,23 @@
+import { CircleAlert } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { Action, HeadlineFigure, KeyValueLine, ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { SourceLink } from '@/components/SourceLink';
+import { TryAgain } from '@/components/TryAgain';
+import { ListingSourceLine } from '@/components/ipos/ListingSourceLine';
 import { getDashboardData } from '@/lib/data';
 import { getIpoBySymbolLive } from '@/lib/ipos-live';
 import { closeDayOf } from '@/lib/price-as-of';
 import {
+  aboutWords,
+  companyNameKey,
   effectiveIpoStatus,
   ipoCategoryLabel,
   listingDayWords,
   listingFinancials,
   listingPrice,
   listingRows,
-  noScenarioWords,
   offerPriceLabel,
   SCENARIO_BAND_WORDS,
 } from '@/lib/ipos';
@@ -27,6 +31,18 @@ export async function generateMetadata({ params }: { params: Promise<{ symbol: s
   return { title: `${decodeURIComponent(symbol).toUpperCase()} IPO` };
 }
 
+/** The ticker in the address, only when it reads as one: a failed read cannot confirm what was asked for. */
+function askedTicker(raw: string): string | null {
+  let text = raw;
+  try {
+    text = decodeURIComponent(raw);
+  } catch {
+    // A broken escape in the address: read it as typed.
+  }
+  const symbol = text.toUpperCase();
+  return /^[A-Z0-9.-]{1,12}$/.test(symbol) ? symbol : null;
+}
+
 /**
  * A listing opened, as explore-ipos.html draws it: the ticker and the company, the return since listing,
  * the listing's own rows, the way on to the ticker and the source. The rest of what Lyra holds about the
@@ -35,24 +51,36 @@ export async function generateMetadata({ params }: { params: Promise<{ symbol: s
 export default async function IpoDetailPage({ params }: { params: Promise<{ symbol: string }> }) {
   const { symbol } = await params;
   const lookup = await getIpoBySymbolLive(symbol);
+  // Not found only when the read worked and the calendar has no such listing.
   if (!lookup) {
     notFound();
   }
+  const data = await getDashboardData();
+  // A failed read is not a missing listing: the render's failed-read frame, and nothing in the listing's place.
+  if (lookup.source === 'unavailable') {
+    return (
+      <AppShell data={data}>
+        <div className="space-y-3 pb-28 xl:pb-6">
+          <PageHeader title={askedTicker(symbol) ?? 'New listings'} backFallback="/ipos" />
+          <Notice kind="trouble" icon={CircleAlert} headline="Data unavailable" lines={['Lyra could not read the IPO calendar.', 'Nothing is shown in its place.']} />
+          <TryAgain />
+        </div>
+      </AppShell>
+    );
+  }
 
   const { ipo, source } = lookup;
-  const data = await getDashboardData();
   const est = ipo.modelEstimate;
   // Listed means trading: a priced or upcoming deal has an expected day, not a listing day.
   const shownStatus = effectiveIpoStatus(ipo, new Date());
   // The close Lyra already holds for a company in its scan set, with that close's date. Shown as stored, never turned into a return here.
   // Matched on the ticker AND the company (its exchange, or failing that its name): a reused ticker must never show another company's price.
-  const norm = (name: string) => name.toLowerCase().replace(/\b(inc|corp|corporation|ltd|limited|plc|co|holdings|class [a-z])\b\.?/g, '').replace(/[^a-z0-9]/g, '');
   const held = data.signals.find((signal) => {
     if (signal.symbol !== ipo.symbol) return false;
     const setting = data.tickers.find((t) => t.symbol === signal.symbol);
     const sameExchange = Boolean(setting?.exchange) && ipo.exchange !== '-' && setting?.exchange.toLowerCase() === ipo.exchange.toLowerCase();
-    const a = norm(signal.companyName ?? '');
-    const b = norm(ipo.companyName);
+    const a = companyNameKey(signal.companyName ?? '');
+    const b = companyNameKey(ipo.companyName);
     return sameExchange || (a.length > 2 && a === b);
   });
   // The close's own day, only once that session has closed, with the currency it is quoted in.
@@ -78,6 +106,10 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
   const rows = listingRows(ipo, { status: shownStatus, figure, lastClose });
   const financials = listingFinancials(ipo);
   const sector = ipo.category === 'uncategorised' ? null : ipoCategoryLabel(ipo.category);
+  // One tap deeper, a row each, and only where there is something to show. The calendar's own rows store the company name as the description.
+  const about = aboutWords(ipo);
+  const record = source !== 'sample' && ipo.source ? ipo.source : null;
+  const more = Boolean(about) || financials.length > 0 || Boolean(est) || ipo.products.length > 0 || ipo.notableProjects.length > 0 || ipo.keyPeople.length > 0 || Boolean(record);
 
   return (
     <AppShell data={data}>
@@ -114,10 +146,11 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
         </Action>
 
         {/* Not in the render: what the company is, its own figures, the modelled band and the rest, one tap deeper. */}
+        {more ? (
         <ListCard label="More about the listing">
-          {ipo.description ? (
+          {about ? (
             <OpeningRow name="About the company">
-              <p className="text-sub text-ink-2">{ipo.description}</p>
+              <p className="text-sub text-ink-2">{about}</p>
             </OpeningRow>
           ) : null}
           {financials.length > 0 ? (
@@ -127,8 +160,9 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
               </div>
             </OpeningRow>
           ) : null}
-          <OpeningRow name="Price band">
-            {est ? (
+          {/* Shown only with a band to show: a listing with no price or no figures has no row saying so. */}
+          {est ? (
+            <OpeningRow name="Price band">
               <div className="space-y-2">
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <p><span className="block text-xs text-ink-3">Bear</span><span className="font-mono text-sub text-negative">{listingPrice(est.bearPrice)}</span></p>
@@ -146,11 +180,8 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
                   This is a deterministic research range, not a forecast, price target, or recommendation. Vivacity is not a financial adviser.
                 </p>
               </div>
-            ) : (
-              // No reference price -> no modelled range: never a $0.00 scenario (2026-08-14).
-              <p className="text-sub text-ink-2">{noScenarioWords(ipo)}</p>
-            )}
-          </OpeningRow>
+            </OpeningRow>
+          ) : null}
           {ipo.products.length > 0 ? (
             <OpeningRow name="Products">
               <ul className="space-y-1">{ipo.products.map((p) => <li key={p} className="text-sub text-ink-2">{p}</li>)}</ul>
@@ -168,11 +199,17 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
               </ul>
             </OpeningRow>
           ) : null}
+          {/* Row 579: a live listing links the record it was read from, and when. One tap deeper, so the page ends on one source line. */}
+          {record ? (
+            <OpeningRow name="Source record">
+              <SourceLink name={record.name} href={record.url} readAt={record.readAt} />
+            </OpeningRow>
+          ) : null}
         </ListCard>
+        ) : null}
 
-        {/* Row 579: a live listing links the record it was read from, and when. */}
-        {source !== 'sample' && ipo.source ? <SourceLink name={ipo.source.name} href={ipo.source.url} readAt={ipo.source.readAt} /> : null}
-        <SourceLine words={source === 'sample' ? 'Finnhub IPO calendar · Figures are examples' : 'Finnhub IPO calendar'} />
+        {/* One source line. A live listing's reads as the list's does, with the day it was read. */}
+        {source === 'sample' ? <SourceLine words="Finnhub IPO calendar · Figures are examples" /> : <ListingSourceLine readAt={ipo.source?.readAt ?? null} />}
       </div>
     </AppShell>
   );

@@ -159,28 +159,36 @@ export async function getIposLive(now: Date = new Date()): Promise<IpoDataset> {
   }
 }
 
-/** Single IPO by symbol: live row when available, sample fallback, undefined when unknown. */
+/** Single IPO by symbol: live row when available, sample fallback, undefined when unknown, 'unavailable' when the read failed. */
 export interface IpoLookup {
   ipo: IpoCompany;
   /** 'live' = row from the nightly sync; 'sample' = bundled editorial seed record. */
   source: 'live' | 'sample';
 }
 
-export async function getIpoBySymbolLive(symbol: string, now: Date = new Date()): Promise<IpoLookup | undefined> {
+/** The read itself failed. It is not the sample and it is not "no such listing": the page says the calendar could not be read. */
+export interface IpoLookupFailed {
+  source: 'unavailable';
+}
+
+export async function getIpoBySymbolLive(symbol: string, now: Date = new Date()): Promise<IpoLookup | IpoLookupFailed | undefined> {
   const fallback = (): IpoLookup | undefined => {
     const ipo = getIpoBySymbol(symbol);
     return ipo ? { ipo: withEffectiveStatus([ipo], now)[0], source: 'sample' } : undefined;
   };
+  const failed: IpoLookupFailed = { source: 'unavailable' };
 
   const supabase = await createSupabaseServerClient();
   if (!supabase) return fallback();
 
   try {
     const { data, error } = await supabase.from('ipos').select('*').ilike('symbol', symbol).limit(1);
-    if (error || !data || data.length === 0 || isDemoIpoRow(data[0] as IpoRow)) return fallback();
+    // A read that failed says nothing about the listing: never the sample in its place, and never "not found".
+    if (error || !data) return failed;
+    if (data.length === 0 || isDemoIpoRow(data[0] as IpoRow)) return fallback();
     const mapped = mapIpoRow(data[0] as IpoRow);
     return mapped ? { ipo: withEffectiveStatus([mapped], now)[0], source: 'live' } : fallback();
   } catch {
-    return fallback();
+    return failed;
   }
 }

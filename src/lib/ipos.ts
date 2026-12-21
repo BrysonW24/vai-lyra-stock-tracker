@@ -17,7 +17,7 @@
  */
 import iposData from '@/lib/generated/ipos.json';
 import { todayHere } from '@/lib/today-here';
-import { writtenDay } from '@/lib/local-day';
+import { localDayIso, writtenDay } from '@/lib/local-day';
 import { formatNumber, formatPercent, formatSignedPercent } from '@/lib/format';
 
 export type IpoCategory =
@@ -311,6 +311,27 @@ export function listingAmount(usdM: number): string {
 export function listingPrice(n: number): string {
   const cents = Number.isInteger(n) ? 0 : 2;
   return `US${n.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: cents, maximumFractionDigits: cents })}`;
+}
+
+/** A company's name with the legal words and the punctuation off, so "Zed Corp." and "Zed" compare as one company. */
+export function companyNameKey(name: string): string {
+  return name.toLowerCase().replace(/\b(inc|corp|corporation|ltd|limited|plc|co|holdings|class [a-z])\b\.?/g, '').replace(/[^a-z0-9]/g, '');
+}
+
+/** What the company does, only when the stored words say more than its name: the calendar's own rows store the name alone. */
+export function aboutWords(ipo: Pick<IpoSeed, 'description' | 'companyName'>): string | null {
+  const said = ipo.description.trim();
+  const words = companyNameKey(said);
+  return words && !companyNameKey(ipo.companyName).includes(words) ? said : null;
+}
+
+/** The calendar and the day it was read, as the list writes it: "Finnhub IPO calendar, read 13 Dec". The year shows only when it is not this year. */
+export function calendarReadWords(readAt: string | null | undefined, zone: string, now: Date = new Date()): string {
+  const at = readAt ? new Date(readAt) : null;
+  if (!at || Number.isNaN(at.getTime())) return 'Finnhub IPO calendar';
+  const day = localDayIso(at, zone);
+  const written = day.slice(0, 4) === localDayIso(now, zone).slice(0, 4) ? writtenDay(day).replace(/ \d{4}$/, '') : writtenDay(day);
+  return `Finnhub IPO calendar, read ${written}`;
 }
 
 /** The listing's day in words: "Listed 31 Jul 2026", "Expected 31 Jul 2999", "Expected 2 Jan 2020, not confirmed". */

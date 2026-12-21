@@ -4,7 +4,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getIpos } from '@/lib/ipos';
+import { aboutWords, calendarReadWords, getIpos } from '@/lib/ipos';
 import { localDayIso, writtenDay } from '@/lib/local-day';
 
 const lookup = vi.fn();
@@ -232,6 +232,80 @@ describe('/ipos/[symbol] as explore-ipos.html draws "A listing opened"', () => {
     await open({ ...bare });
     expect(screen.queryByText('Financials, last 12 months')).toBeNull();
     expect(document.body.textContent).not.toContain('n/a');
+  });
+
+  it('says the calendar could not be read when the read failed, never that the listing does not exist', async () => {
+    lookup.mockResolvedValue({ source: 'unavailable' });
+    render(await IpoDetailPage({ params: Promise.resolve({ symbol: 'helx' }) }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('HELX');
+    const notice = screen.getByRole('alert');
+    expect(notice.textContent).toContain('Data unavailable');
+    expect(notice.textContent).toContain('Lyra could not read the IPO calendar.');
+    expect(notice.textContent).toContain('Nothing is shown in its place.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    // Nothing stands in for the listing: no sample, no figures, no way on to a ticker Lyra could not confirm.
+    expect(document.body.textContent).not.toMatch(/example|Since listing|The listing/i);
+    expect(screen.queryByRole('link', { name: /^Open / })).toBeNull();
+  });
+
+  it('is not found only when the read worked and the calendar has no such listing', async () => {
+    lookup.mockResolvedValue(undefined);
+    await expect(IpoDetailPage({ params: Promise.resolve({ symbol: 'NOSUCH' }) })).rejects.toThrow('not found');
+  });
+
+  it('shows About the company only when the description says more than the company name', async () => {
+    // The calendar's own rows store the company name as the description.
+    await open({ ...bare, companyName: 'Zed Corp', description: 'Zed Corp' });
+    expect(screen.queryByText('About the company')).toBeNull();
+    cleanup();
+    await open({ ...bare, companyName: 'Zed Corp', description: 'ZED CORP.' });
+    expect(screen.queryByText('About the company')).toBeNull();
+    cleanup();
+    await open({ ...bare, companyName: 'Zed Corp', description: 'Zed Corp makes chips for cars.' });
+    expect(within(screen.getByRole('region', { name: 'More about the listing' })).getByText('Zed Corp makes chips for cars.')).toBeTruthy();
+    expect(aboutWords({ companyName: 'Zed Corp', description: '' })).toBeNull();
+    expect(aboutWords({ companyName: 'Zed Holdings plc', description: 'Zed' })).toBeNull();
+  });
+
+  it('shows the Price band row only when there is a band to show', async () => {
+    await open({ modelEstimate: undefined });
+    expect(screen.queryByText('Price band')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/bear, base or bull/);
+    cleanup();
+    await open({});
+    expect(screen.getByText('Price band')).toBeTruthy();
+    expect(screen.getByTestId('band-words')).toBeTruthy();
+  });
+
+  it('has no empty card when a live listing has nothing more to show', async () => {
+    await open({ ...bare, description: '', products: [], notableProjects: [], keyPeople: [] });
+    expect(screen.queryByRole('region', { name: 'More about the listing' })).toBeNull();
+    expect(document.querySelectorAll('details')).toHaveLength(0);
+  });
+
+  it('ends a live listing on one source line, as the list writes it, with the stored record one tap deeper', async () => {
+    // Midday UTC, so the day is the 15th in every zone this can run in.
+    await open({ source: { name: 'Finnhub', url: 'https://finnhub.io/docs/api/ipo-calendar', readAt: '2026-06-15T12:00:00Z' } });
+    const lines = [...document.querySelectorAll('p')].filter((p) => /^Finnhub IPO calendar/.test(p.textContent ?? ''));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.textContent).toMatch(/^Finnhub IPO calendar, read 15 Jun( 2026)? · How it works$/);
+    const record = document.querySelector('a[data-source-link="link"]')!;
+    expect(record.getAttribute('href')).toBe('https://finnhub.io/docs/api/ipo-calendar');
+    const row = record.closest('details') as HTMLDetailsElement;
+    expect(row.querySelector('summary')?.textContent).toBe('Source record');
+    expect(row.open).toBe(false);
+    expect(screen.getByRole('region', { name: 'More about the listing' }).contains(row)).toBe(true);
+    row.open = true;
+    expect(textUnder12(document.body)).toEqual([]);
+  });
+
+  it('writes the read day with the year only when it is not this year, in the zone it is given', () => {
+    const now = new Date('2026-12-21T03:00:00Z');
+    expect(calendarReadWords('2026-12-13T02:00:00Z', 'Australia/Sydney', now)).toBe('Finnhub IPO calendar, read 13 Dec');
+    expect(calendarReadWords('2026-12-13T02:00:00Z', 'America/New_York', now)).toBe('Finnhub IPO calendar, read 12 Dec');
+    expect(calendarReadWords('2025-12-13T02:00:00Z', 'Australia/Sydney', now)).toBe('Finnhub IPO calendar, read 13 Dec 2025');
+    expect(calendarReadWords(null, 'Australia/Sydney', now)).toBe('Finnhub IPO calendar');
+    expect(calendarReadWords('not a date', 'Australia/Sydney', now)).toBe('Finnhub IPO calendar');
   });
 
   it('has no text under 12px and nothing cut short, closed or open', async () => {
