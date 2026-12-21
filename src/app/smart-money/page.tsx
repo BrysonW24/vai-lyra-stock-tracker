@@ -1,14 +1,15 @@
 import { bookFor } from '@/lib/updates/book';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { DataUnavailable } from '@/components/DataUnavailable';
-import { GroupLabel, HeadlineRow, ListCard, Notice } from '@/components/ScreenKit';
+import { GroupLabel, HeadlineRow, ListCard, Notice, SourceLine } from '@/components/ScreenKit';
 import { AppShell } from '@/components/AppShell';
 import { LocalTime } from '@/components/LocalTime';
-import { SourceLink, safeSourceUrl } from '@/components/SourceLink';
+import { safeSourceUrl } from '@/components/SourceLink';
 import { SmartMoneyCard } from '@/components/SmartMoneyCard';
 import { getDashboardData } from '@/lib/data';
 import { fetchLiveSmartMoney } from '@/lib/smart-money-live';
-import { aboutBacking } from '@/lib/smart-money';
+import { aboutBacking, eventDay, sameCompany } from '@/lib/smart-money';
+import { groupsBySymbol } from '@/lib/group-names';
 import { clockIn } from '@/lib/timezone';
 
 export const metadata = { title: 'Smart Money' };
@@ -19,14 +20,22 @@ export default async function SmartMoneyPage() {
   const items = read.status === 'extracted' ? read.items : [];
   // Only a headline about backing is worth showing in place of events; general world news never is (walk, 20 Dec).
   const backing = read.status === 'headlines' ? read.headlines.filter(({ headline }) => aboutBacking(headline)) : [];
+  const readClock = read.status === 'unavailable' ? undefined : clockIn(new Date(read.readAt), 'Australia/Sydney');
+  // The group and the score at the last scan, only where the scan list's company is the one the event names. A sample scan scores nothing here.
+  const listed = groupsBySymbol(data.tickers ?? []);
+  const groups: Record<string, string> = {};
+  const scores: Record<string, number> = {};
+  for (const { ticker, company } of items) {
+    const signal = data.signals.find((s) => s.symbol === ticker);
+    if (!sameCompany(company, signal?.companyName ?? data.tickers.find((t) => t.symbol === ticker)?.companyName)) continue;
+    if (listed[ticker]) groups[ticker] = listed[ticker];
+    if (signal?.score != null && data.mode !== 'demo') scores[ticker] = signal.score;
+  }
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <PageHeader title="Smart Money" sub="Government and big-tech money into small companies" />
-        {read.status !== 'unavailable' && (
-          <SourceLink name="Finnhub market news" href="https://finnhub.io/docs/api/market-news" readAt={read.readAt} />
-        )}
-        {read.status === 'extracted' && <SmartMoneyCard items={items} live book={bookFor(data)} />}
+        {read.status === 'extracted' && <SmartMoneyCard items={items} live book={bookFor(data)} groups={groups} scores={scores} readClock={readClock} />}
         {read.status === 'headlines' && (
           <>
             {read.headlines.length === 0 ? (
@@ -37,7 +46,7 @@ export default async function SmartMoneyPage() {
             ) : backing.length === 0 ? (
               // The summary step did not run and no headline names both a backer and money. That is not "Nothing found"
               // (only a step that ran can say so): the page says the events could not be worked out, with the time of the read.
-              <Notice headline="Backing events could not be worked out" lines={[`Lyra read the latest headlines at ${clockIn(new Date(read.readAt), 'Australia/Sydney')} Sydney time but could not pick out backing events from them.`]} />
+              <Notice headline="Backing events could not be worked out" lines={[`Lyra read the latest headlines at ${readClock} Sydney time but could not pick out backing events from them.`]} />
             ) : (
               <>
                 {/* The summary step did not run, so this is not "nothing found": the headlines about backing are shown as they are. */}
@@ -61,6 +70,7 @@ export default async function SmartMoneyPage() {
         {read.status === 'unavailable' && (data.mode === 'solo'
           ? <Notice kind="caution" headline="Solo has no headlines feed" lines={['This copy of Lyra does not read market news, so there is nothing to load or retry.']} />
           : <DataUnavailable what="the latest headlines" />)}
+        {read.status !== 'unavailable' && <SourceLine words={`Headlines: Finnhub, read ${readClock}, ${eventDay(read.readAt)}`} />}
       </div>
     </AppShell>
   );

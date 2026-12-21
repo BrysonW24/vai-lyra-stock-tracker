@@ -1,7 +1,0 @@
-{
-  "title": "Live trading's checks say what they found",
-  "highlights": [
-    "On Live trading's example order, a ticker that can trade now reads \"Ticker not halted\".",
-    "The trading mode check names the mode it passed on, such as \"Paper trading only\", instead of \"Trading is enabled\"."
-  ]
-}

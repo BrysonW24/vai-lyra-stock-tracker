@@ -26,6 +26,8 @@ class OutcomeResult:
     max_upside_pct: float | None
     max_drawdown_pct: float | None
     sample_horizon_bars: dict[str, int]
+    # The close the returns are measured from. Kept last and optional so older callers still build a result.
+    entry_price: float | None = None
 
     def to_record(self) -> dict[str, Any]:
         """Convert to database record."""
@@ -42,6 +44,7 @@ class OutcomeResult:
             "max_upside_pct": self.max_upside_pct,
             "max_drawdown_pct": self.max_drawdown_pct,
             "sample_horizon_bars": self.sample_horizon_bars,
+            "entry_price": self.entry_price,
         }
 
 
@@ -185,6 +188,7 @@ def compute_outcome(
         max_upside_pct=max_upside,
         max_drawdown_pct=max_drawdown,
         sample_horizon_bars=horizons_bars,
+        entry_price=entry_price,
     )
 
 

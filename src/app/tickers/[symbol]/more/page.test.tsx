@@ -10,14 +10,15 @@ import type { FundamentalsRead } from '@/lib/fundamentals-live';
 import type { InsiderFilingsRead } from '@/lib/emerging-winner/insider-filings';
 import MorePage from './page';
 
-const mocks = vi.hoisted(() => ({ figures: vi.fn(), insider: vi.fn(), insiderKept: vi.fn() }));
+const mocks = vi.hoisted(() => ({ figures: vi.fn(), insider: vi.fn(), insiderKept: vi.fn(), quote: vi.fn(), retired: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }), usePathname: () => '/tickers/AMD/more' }));
 vi.mock('@/lib/data', async () => {
   const { demoDashboardData } = await import('@/lib/demo-data');
-  return { getDashboardData: async () => demoDashboardData };
+  return { getDashboardData: async () => ({ ...demoDashboardData, latestRun: { ...demoDashboardData.latestRun, coverage: { listed: 62, scored: 9, priceOnly: 0 } } }) };
 });
 vi.mock('@/lib/calendar-live', () => ({ getCalendarEventsLive: async () => ({ events: [], source: 'live', unavailable: false }) }));
-vi.mock('@/lib/retired-symbols', () => ({ isRetired: async () => false }));
+vi.mock('@/lib/retired-symbols', () => ({ isRetired: mocks.retired }));
+vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: mocks.quote }));
 vi.mock('@/lib/fundamentals-live', () => ({ getTickerFundamentals: mocks.figures }));
 vi.mock('@/lib/emerging-winner/insider-filings', () => ({ getInsiderFilings: mocks.insider, getInsiderFilingsKept: mocks.insiderKept }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: React.ReactNode }) => children }));
@@ -45,8 +46,8 @@ const TWO_SALES: InsiderFilingsRead = {
   ] }],
 };
 
-const open = async (searchParams: { open?: string } = {}) =>
-  render(await MorePage({ params: Promise.resolve({ symbol: 'amd' }), searchParams: Promise.resolve(searchParams) }));
+const open = async (searchParams: { open?: string } = {}, symbol = 'amd') =>
+  render(await MorePage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve(searchParams) }));
 const row = (id: string) => screen.getByTestId(`more-row-${id}`);
 
 beforeEach(() => {
@@ -54,6 +55,8 @@ beforeEach(() => {
   mocks.figures.mockResolvedValue(OK_FIGURES);
   mocks.insiderKept.mockResolvedValue(TWO_SALES);
   mocks.insider.mockResolvedValue(TWO_SALES);
+  mocks.quote.mockResolvedValue(null);
+  mocks.retired.mockResolvedValue(false);
 });
 afterEach(cleanup);
 
@@ -74,6 +77,24 @@ describe('More about a name', () => {
     expect(mocks.figures).toHaveBeenCalledOnce();
     expect(within(row('insider')).getByRole('heading', { name: 'Insider Form 4 trades' })).toBeTruthy();
     expect(within(row('figures')).getByTestId('ticker-fundamentals')).toBeTruthy();
+  });
+
+  it('says more were not read when the scan cut its insider read short, shut and open', async () => {
+    mocks.insiderKept.mockResolvedValue({ ...TWO_SALES, notRead: 3 });
+    await open();
+    expect(row('insider').textContent).toContain('2 sales in the last 90 days, more not read');
+    cleanup();
+    mocks.insider.mockResolvedValue({ ...TWO_SALES, notRead: 3 });
+    await open({ open: 'insider' });
+    expect(row('insider').textContent).toContain('3 more Form 4 filings in the window were not read.');
+  });
+
+  it('draws the head row: the name once, the company under it, and Back to the ticker page', async () => {
+    await open();
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['More about AMD']);
+    const who = within(screen.getByTestId('more-who'));
+    expect(who.getByText('Advanced Micro Devices')).toBeTruthy();
+    expect(who.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/tickers/AMD');
   });
 
   it('keeps the plain line when the trades are not known yet', async () => {
@@ -103,5 +124,33 @@ describe('More about a name', () => {
     expect(screen.getByRole('region', { name: 'History' }).className).toContain('lg:col-start-2 lg:row-start-2');
     expect(screen.getByRole('region', { name: 'Coming up' }).parentElement!.className).toContain('lg:col-start-1 lg:row-span-2 lg:row-start-2');
     expect(screen.queryByText('scan coverage line')).toBeNull();
+  });
+});
+
+describe('More about a name Lyra does not score', () => {
+  const card = () => within(screen.getByRole('region', { name: 'Names Lyra scores now' }));
+
+  it('names the company, and draws the names Lyra scores now as chips with the full radar below', async () => {
+    mocks.quote.mockResolvedValue({ valid: true, symbol: 'CBA.AX', name: 'Commonwealth Bank of Australia', price: 170, currency: 'AUD', source: 'Yahoo Finance' });
+    await open({}, 'cba.ax');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('More about CBA.AX');
+    expect(screen.getByText('Commonwealth Bank of Australia')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/tickers/CBA.AX');
+    const chips = within(card().getByRole('list', { name: 'Names Lyra scores now' })).getAllByRole('link');
+    expect(chips).toHaveLength(6);
+    for (const chip of chips) expect(chip.getAttribute('href')).toBe(`/tickers/${chip.textContent}`);
+    const radar = card().getByRole('link', { name: /See the full radar/ });
+    expect(radar.getAttribute('href')).toBe('/radar');
+    expect(radar.textContent).toContain('9 of the 62 names Lyra lists');
+  });
+
+  it('with no company name to give, or a name Lyra stopped covering, says why so little is here', async () => {
+    await open({}, 'zzzq');
+    expect(screen.getByText('Lyra does not score ZZZQ, so little is stored.')).toBeTruthy();
+    cleanup();
+    mocks.retired.mockResolvedValue(true);
+    await open({}, 'zzzq');
+    expect(screen.getByText('Lyra no longer covers ZZZQ, so nothing is stored to show.')).toBeTruthy();
+    expect(mocks.quote).toHaveBeenCalledOnce();
   });
 });

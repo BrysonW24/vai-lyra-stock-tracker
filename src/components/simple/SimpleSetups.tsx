@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Target } from 'lucide-react';
 import type { DashboardData } from '@/types/scanner';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
-import { isStrongSetup } from '@/lib/strong-setups';
+import { isStrongSetup, strongSetups } from '@/lib/strong-setups';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { Notice, TickerRow } from '@/components/ScreenKit';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
@@ -55,7 +55,11 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
     const anyStrong = newSetups(data, []).length > 0;
     return card(anyStrong ? 'All on your watchlist' : day ? `No strong setups ${day}` : 'No strong setups in the last scan', null);
   }
-  const count = watched.length === 0 && day ? `${setups.length} strong ${day}` : undefined;
+  // Every strong setup in the scan, counted as the Daily brief counts them (daily-brief.ts): by the
+  // engine's own status, a row kept from the authored sample left out, never just the three rows shown
+  // (Lyra-walk, 20 Dec: it read 3 while 17 were strong).
+  const real = data.signals.filter((signal) => !signal.sample);
+  const count = watched.length === 0 && day ? `${strongSetups(real, (signal) => signal.status).length} strong ${day}` : undefined;
   return card(count, (
     <>
       {data.mode === 'demo' && <DataLabel kind="sample" phrase="Some scores are examples, not today's" />}

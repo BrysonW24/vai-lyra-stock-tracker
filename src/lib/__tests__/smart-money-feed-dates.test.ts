@@ -14,6 +14,7 @@ describe('smart money dates come from the feed, not the model', () => {
     expect(out.date).toBe(new Date(1_765_400_000 * 1000).toISOString());
     expect(out.source).toBe('Reuters');
     expect(out.url).toBe('https://example.com/dwave');
+    expect(out.headline).toBe('D-Wave Quantum wins DARPA contract');
   });
 
   it('ignores a date the model wrote', () => {

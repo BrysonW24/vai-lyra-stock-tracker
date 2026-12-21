@@ -221,7 +221,8 @@ export function SimpleBook({ data }: { data: DashboardData }) {
 
   return (
     <BookCard>
-      <div className="space-y-2 py-2">
+      {/* The card's header names the total, so the figure shows no label; a screen reader still hears its name (Lyra-comms, 15 Dec). */}
+      <div role="group" aria-label="Your book" className="space-y-2 py-2">
         <HeadlineFigure
           value={formatWholeCurrency(book.value, book.currency)}
           change={change ? `${sign}${formatWholeCurrency(Math.abs(change.money), book.currency)} (${sign}${Math.abs(change.pct).toFixed(2)}%) ${when}` : undefined}

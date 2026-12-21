@@ -81,7 +81,8 @@ export function SimpleComingUp({ data, events, source, unavailable = false }: {
     <SimpleSection
       title="Coming up"
       icon={CalendarDays}
-      href="/calendar"
+      // With no names there is no date of theirs to open, so the line carries no arrow (revision 3, First day).
+      href={names?.length === 0 ? undefined : '/calendar'}
       linkLabel="Open calendar"
       sub={data.unavailable ? undefined : line}
       expandable={nextDates.length > 0}
