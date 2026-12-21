@@ -353,7 +353,7 @@ function askedNameLines(signals: SignalRow[], asked: string[]): string[] {
   const rows = asked.flatMap((symbol) => signals.find((s) => s.symbol === symbol) ?? []);
   if (rows.length === 0) return [];
   return [
-    "NAMES ASKED ABOUT (this score is the one on the name's own page and on the card under your answer; no other figure out of 100 is its score):",
+    "NAMES ASKED ABOUT, OR WHOSE PAGE IS OPEN (this score is the one on the name's own page and on the card under your answer; no other figure out of 100 is its score):",
     ...rows.map((s) => {
       const parts = buildScoreBreakdown(s.scoreBreakdown).filter((part) => part.value !== null);
       return `${signalLine(s)}${isKnown(s.score) && parts.length ? `. Points: ${parts.map((part) => `${part.label} ${part.value} of ${part.max}`).join(', ')}` : ''}`;
