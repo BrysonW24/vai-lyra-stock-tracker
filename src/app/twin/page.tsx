@@ -85,7 +85,9 @@ export default async function TwinPage() {
   // No profile on a site with accounts is one of two things: nobody is signed in, or the read failed.
   const accounts = data.mode === 'supabase';
   // Loaded only when it is needed, so a site with no accounts never touches the account client here.
-  const signedIn = twin ? true : accounts && Boolean(await import('@/lib/supabase/server').then((server) => server.getSessionUser()).catch(() => null));
+  // A check that fails is treated as signed in: the page then says it could not load, not "Sign in".
+  const signedIn = twin ? true : accounts
+    && (await import('@/lib/supabase/server').then((server) => server.getSessionUser()).then(Boolean).catch(() => true));
   const source = data.mode === 'solo'
     ? 'Your watchlist stays on this device'
     : twin?.hasEnoughData ? 'Private to you · From your watchlist and practice trades' : 'Private to you';

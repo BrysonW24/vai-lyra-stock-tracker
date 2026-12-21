@@ -8,16 +8,21 @@ vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
 }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
-const twin = vi.hoisted(() => ({ value: null as unknown, mode: 'supabase', user: null as unknown }));
+const twin = vi.hoisted(() => ({ value: null as unknown, mode: 'supabase', user: null as unknown, checkFails: false }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ mode: twin.mode }) }));
 vi.mock('@/lib/twin/repo', () => ({ loadTwinReflection: async () => twin.value }));
-vi.mock('@/lib/supabase/server', () => ({ getSessionUser: async () => twin.user }));
+vi.mock('@/lib/supabase/server', () => ({
+  getSessionUser: async () => {
+    if (twin.checkFails) throw new Error('auth is down');
+    return twin.user;
+  },
+}));
 
 import TwinPage from '@/app/twin/page';
 
 afterEach(() => {
   cleanup();
-  Object.assign(twin, { value: null, mode: 'supabase', user: null });
+  Object.assign(twin, { value: null, mode: 'supabase', user: null, checkFails: false });
 });
 
 const SUMMARY = 'Your practice trades run larger than a balanced plan would.';
@@ -92,6 +97,13 @@ describe('How you trade, with no profile to show', () => {
     render(await TwinPage());
     expect(screen.getByText('Lyra could not load your trading profile')).toBeTruthy();
     expect(link('Try again')).toBe('/twin');
+    expect(screen.queryByText(/Sign in to see/)).toBeNull();
+  });
+
+  it('does not ask a reader to sign in when the sign-in check itself fails', async () => {
+    twin.checkFails = true;
+    render(await TwinPage());
+    expect(screen.getByText('Lyra could not load your trading profile')).toBeTruthy();
     expect(screen.queryByText(/Sign in to see/)).toBeNull();
   });
 
