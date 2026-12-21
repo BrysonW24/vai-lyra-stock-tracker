@@ -37,6 +37,23 @@ interface SimulationLabProps {
 /** An amount in its currency, or a plain number when the reader has saved none. */
 const money = (value: number, currency: string) => (currency ? formatCurrency(value, currency) : formatNumber(value));
 
+/** The name the page opens on when the reader holds none it can price. */
+const EXAMPLE_TICKER = 'AMD';
+
+/** A name's price, in the reader's currency only: 0 when there is none, it is in another, or none is saved. */
+function priceIn(currency: string, symbol: string, signals: SignalRow[], holdings: PortfolioHolding[]): number {
+  const held = holdings.find((h) => h.symbol === symbol);
+  if (currency === '' || tradeCurrency(symbol, held?.currency) !== currency) return 0;
+  const price = signals.find((signal) => signal.symbol === symbol)?.close || held?.currentPrice || 0;
+  return price > 0 ? price : 0;
+}
+
+const CURRENCY_NAMES: Record<string, string> = {
+  USD: 'US dollars', AUD: 'Australian dollars', NZD: 'New Zealand dollars', GBP: 'British pounds', EUR: 'euros', CAD: 'Canadian dollars',
+};
+/** The currency as a reader writes it: A$, NZ$, US$, £. */
+const currencySign = (currency: string) => (currency === 'USD' ? 'US$' : formatCurrency(0, currency).replace(/[\d.,\s]/g, ''));
+
 /** Where Lyra's own resolved signals sit; an assumption above it is flagged on the page (row 433, V4-063). */
 export const MEASURED_WIN_RATE_PCT = 50;
 /** Said against THIS trade's stop and target, never the scenario's own wording: "at" only where the move is the trade's. */
@@ -62,18 +79,20 @@ export function scenarioEnd(move: number, stopPct: number, targetPct: number): s
 /** A move as drawn: "+25%", "0%", "-12%", with no trailing zeros. */
 const signedMove = (move: number) => `${move > 0 ? '+' : ''}${Number(move.toFixed(2))}%`;
 
-function ScenarioNumber({ value, onAccept, labelId, min, max, whole = false }: {
+function ScenarioNumber({ value, onAccept, labelId, min, max, whole = false, emptyAtZero = false }: {
   labelId: string;
   value: number;
   onAccept: (value: number) => void;
   min?: number;
   max?: number;
   whole?: boolean;
+  /** 0 means "none yet": the box is empty rather than showing a price of 0. */
+  emptyAtZero?: boolean;
 }) {
   const hintId = useId();
   const [draft, setDraft] = useState<string | null>(null);
   // A stored close can carry float noise (432.2000005449219): the box shows it as a person would type it.
-  const shown = String(Number(value.toFixed(4)));
+  const shown = emptyAtZero && value === 0 ? '' : String(Number(value.toFixed(4)));
   const text = draft ?? shown;
   const number = Number(text);
   const range = max !== undefined ? `from ${min} to ${max}` : min !== undefined ? `of ${min} or more` : '';
@@ -119,7 +138,7 @@ function ScenarioNumber({ value, onAccept, labelId, min, max, whole = false }: {
       {/* What a box takes is read out with it; on screen it shows only while typing, so a full form is not a
           column of the same sentence. */}
       <span id={hintId} className={invalid ? 'text-xs text-negative' : 'sr-only'}>
-        {hint}{invalid && ` Results still use ${shown}.`}
+        {hint}{invalid && shown && ` Results still use ${shown}.`}
       </span>
     </>
   );
@@ -129,12 +148,17 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
   const [activePortfolio, setActivePortfolio] = useState(portfolio);
   // Empty means the reader has saved none: amounts are plain numbers and the page says so. Nobody signed in
   // (the example tour, built on US-listed names) shows its examples in US dollars.
-  const [activeCurrency, setActiveCurrency] = useState(baseCurrency === undefined && !soloMode ? 'USD' : (baseCurrency?.toUpperCase() ?? ''));
+  const opensIn = baseCurrency === undefined && !soloMode ? 'USD' : (baseCurrency?.toUpperCase() ?? '');
+  const [activeCurrency, setActiveCurrency] = useState(opensIn);
+  // A signed-in reader opens on a name they hold in their own currency. With none it is AMD, whose price is
+  // filled in only for a US dollar reader: 512.84 read as A$ was a wrong figure (Lyra-comms, 21 Dec).
+  const opensOn = (baseCurrency === undefined ? undefined : portfolio.find((h) => !h.retired && priceIn(opensIn, h.symbol, signals, portfolio) > 0)?.symbol) ?? EXAMPLE_TICKER;
   // Input state
   const [availableCash, setAvailableCash] = useState(5000);
-  const [ticker, setTicker] = useState('AMD');
+  // Solo's book and currency are read in the browser, so it starts empty rather than on a name it may not keep.
+  const [ticker, setTicker] = useState(soloMode ? '' : opensOn);
   const [tradeAmount, setTradeAmount] = useState(2000);
-  const [entryPrice, setEntryPrice] = useState(() => signals.find((signal) => signal.symbol === 'AMD')?.close ?? 0);
+  const [entryPrice, setEntryPrice] = useState(() => (soloMode ? 0 : priceIn(opensIn, opensOn, signals, portfolio)));
   const [stopPercent, setStopPercent] = useState(6);
   const [targetPercent, setTargetPercent] = useState(14);
   const [holdingPeriodDays, setHoldingPeriodDays] = useState(21);
@@ -155,15 +179,14 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
     setTouched(true);
     set(value);
   };
-  // A price belongs to its ticker: a new one takes its own close, never the last one's. With no close, or one
-  // in another currency than the amounts here, it is 0 and the page asks for the price.
+  // A price belongs to its ticker: a new one takes its own, never the last one's. With none, or one in another
+  // currency than the amounts here, it is 0 and the page asks for the price.
   const changeTicker = (next: string) => {
     setTouched(true);
     setTicker(next);
     const symbol = next.trim();
     if (symbol === ticker.trim()) return;
-    const close = signals.find((signal) => signal.symbol === symbol)?.close;
-    setEntryPrice(close && activeCurrency !== '' && tradeCurrency(symbol) === activeCurrency ? close : 0);
+    setEntryPrice(priceIn(activeCurrency, symbol, signals, activePortfolio));
   };
 
   const quotes = useSoloQuotes(signals, soloMode);
@@ -190,9 +213,10 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
       }
     };
     refreshCash();
-    const first = loadLocalHoldings()[0];
     const accountCurrency =
       loadOnboardingSummary()?.capital?.baseCurrency?.toUpperCase() ?? '';
+    const held = loadLocalHoldings();
+    const first = held.find((holding) => tradeCurrency(holding.symbol) === accountCurrency) ?? held[0];
     const firstSignal = first
       ? signals.find((signal) => signal.symbol === first.symbol)
       : undefined;
@@ -227,6 +251,19 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
     Number.isFinite(value) ? money(value, activeCurrency) : '-';
   const scenarioReady =
     ticker.trim().length > 0 && entryPrice > 0 && tradeAmount > 0;
+
+  // Why the price is empty, for a name Lyra knows is priced in another currency. A ticker it does not know
+  // (or one still being typed) gets no claim about its currency. No-break spaces keep "US dollars" whole at 320.
+  const symbol = ticker.trim();
+  const heldHere = activePortfolio.find((h) => h.symbol === symbol);
+  const pricedIn = tradeCurrency(symbol, heldHere?.currency);
+  const known = symbol === EXAMPLE_TICKER || heldHere !== undefined || signals.some((signal) => signal.symbol === symbol);
+  const otherCurrency = !(entryPrice > 0) && known && pricedIn !== 'unknown' && pricedIn !== activeCurrency
+    ? {
+        line: `${symbol} is priced in ${(CURRENCY_NAMES[pricedIn] ?? pricedIn).replace(/ /g, '\u00a0')}.`,
+        second: `Enter its price in ${activeCurrency ? currencySign(activeCurrency) : 'your currency'}.`,
+      }
+    : null;
 
   // Full analysis (recomputed on every input change)
   const analysis = useMemo(() => {
@@ -329,7 +366,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
           </div>
           <div id="simulation-more" className={more ? 'mt-2 grid grid-cols-2 items-end gap-2' : 'hidden'}>
             {/* Not drawn, and kept: the price and the amount are what the sizing reads. */}
-            {field('simulation-entry-price', 'Entry price', <ScenarioNumber labelId="simulation-entry-price" value={entryPrice} onAccept={accept(setEntryPrice)} min={0} />)}
+            {field('simulation-entry-price', 'Entry price', <ScenarioNumber labelId="simulation-entry-price" value={entryPrice} onAccept={accept(setEntryPrice)} min={0} emptyAtZero />)}
             {field('simulation-trade-amount', 'Trade amount', <ScenarioNumber labelId="simulation-trade-amount" value={tradeAmount} onAccept={accept(setTradeAmount)} min={0} />)}
             {field('simulation-holding-period', 'Holding days', <ScenarioNumber labelId="simulation-holding-period" value={holdingPeriodDays} onAccept={accept(setHoldingPeriodDays)} whole min={1} />)}
             {field('simulation-bull-move', 'Bull move %', <ScenarioNumber labelId="simulation-bull-move" value={bullMovePercent} onAccept={accept(setBullMovePercent)} />)}
@@ -363,10 +400,10 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
           {!scenarioReady ? (
             <div className="terminal-panel rounded-panel">
               <EmptyState
-                line={ticker.trim().length > 0 && entryPrice > 0
+                line={otherCurrency?.line ?? (symbol.length > 0 && entryPrice > 0
                   ? 'Enter a trade amount above 0'
-                  : `Enter a ticker and a positive ${activeCurrency ? `${activeCurrency} ` : ''}entry price`}
-                second="Then the results show."
+                  : `Enter a ticker and a positive ${activeCurrency ? `${activeCurrency} ` : ''}entry price`)}
+                second={otherCurrency?.second ?? 'Then the results show.'}
                 action={!(entryPrice > 0)
                   ? <TextAction label="Change Entry price" onClick={() => openField('simulation-entry-price')} />
                   : !(tradeAmount > 0)
