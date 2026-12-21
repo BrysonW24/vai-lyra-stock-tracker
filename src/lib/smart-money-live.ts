@@ -20,7 +20,7 @@ export interface FinnhubNews {
 }
 
 /**
- * The model reads headlines; it must not write dates. Each extracted event takes its date, outlet and link
+ * The model reads headlines; it must not write dates. Each extracted event takes its date, outlet, link and words
  * from the feed's own headline that names the company (newest first, as the feed lists them). An event no
  * headline names is dropped: it cannot be traced to anything the feed said.
  */
@@ -34,6 +34,7 @@ export function stampFromFeed(items: SmartMoneyItem[], news: FinnhubNews[]): Sma
       date: new Date(origin.datetime * 1000).toISOString(),
       source: origin.source || 'Finnhub',
       url: origin.url,
+      headline: origin.headline,
     });
   }
   return out;
