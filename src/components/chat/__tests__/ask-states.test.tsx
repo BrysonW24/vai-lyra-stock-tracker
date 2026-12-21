@@ -202,7 +202,7 @@ describe('an answer', () => {
     const words = await screen.findByText('The strongest setups today are:');
     const card = words.closest('[class*="terminal-panel"]')!;
     expect(card.textContent).not.toContain('with a score of');
-    const inOrder = [words, screen.getByText('Adobe'), screen.getByText('The rest are on Radar.'), screen.getByText('ADBE score, 30 days'), card.querySelector('svg[aria-label="ADBE score over 30 days, from 62 to 95"]')!];
+    const inOrder = [words, screen.getByText('Adobe'), screen.getByText('The rest are on Radar.'), screen.getByText('ADBE score, 30 days'), card.querySelector('svg[aria-label="ADBE score over 30 days, from 62 to 95"]')!, screen.getByText("Each day's close, scored by today's rules.")];
     for (const [i, part] of inOrder.slice(1).entries()) {
       expect(card.contains(part)).toBe(true);
       expect(inOrder[i].compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -218,7 +218,7 @@ describe('an answer', () => {
     boot([{ ok: true, text: 'ADBE scores 72.', rows: [{ symbol: 'ADBE', company: 'Adobe', score: 72 }] }]);
     await ask('How is ADBE?');
     await screen.findByText('Adobe');
-    expect(document.body.textContent).not.toContain('30 days');
+    expect(document.body.textContent).not.toMatch(/30 days|today's rules/);
   });
 });
 

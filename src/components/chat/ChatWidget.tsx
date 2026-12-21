@@ -1087,6 +1087,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                           <>
                             <GroupLabel>{m.chart.symbol} score, 30 days</GroupLabel>
                             <LineChart values={m.chart.scores} label={`${m.chart.symbol} score over 30 days, from ${m.chart.scores[0]} to ${m.chart.scores.at(-1)}`} />
+                            {/* The line is worked out now, not kept from those days, so it says so where it is drawn. */}
+                            <p className="mt-[4px] text-xs text-ink-3">{"Each day's close, scored by today's rules."}</p>
                           </>
                         )
                       }
