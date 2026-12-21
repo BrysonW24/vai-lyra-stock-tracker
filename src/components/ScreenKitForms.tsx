@@ -374,6 +374,7 @@ export function OpeningRow({
   group = 'desk',
   chevron = 'down',
   openGroup,
+  secondWraps = false,
 }: {
   name: string;
   children: ReactNode;
@@ -387,6 +388,8 @@ export function OpeningRow({
   preview?: ReactNode;
   /** A line under the name while closed. */
   second?: string;
+  /** Show the whole second line, wrapping as it must, instead of two lines cut with "...". */
+  secondWraps?: boolean;
   icon?: LucideIcon;
   group?: TileGroup;
   chevron?: 'down' | 'right';
@@ -396,7 +399,7 @@ export function OpeningRow({
   const title = second ? (
     <span className="min-w-0 py-2">
       <span className="block">{name}</span>
-      <span className="line-clamp-2 text-xs font-normal text-ink-3 group-open/open:hidden">{second}</span>
+      <span className={`${secondWraps ? 'block break-words' : 'line-clamp-2'} text-xs font-normal text-ink-3 group-open/open:hidden`}>{second}</span>
     </span>
   ) : (
     <span className="min-w-0">{name}</span>

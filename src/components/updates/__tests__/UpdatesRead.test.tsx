@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { leadClause, MarketReadView } from '../MarketReadView';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MarketReadView } from '../MarketReadView';
 import { BriefingPreview } from '../BriefingPreview';
 import type { PublishedRead } from '@/lib/updates/store';
 import type { SessionView } from '@/lib/updates/session-view';
@@ -27,12 +27,13 @@ const view: SessionView = {
 };
 
 describe('the read row on a day with no session', () => {
-  it('keeps the first sentence up to its first comma, and a sentence with no comma or a one-word lead whole', () => {
-    expect(leadClause('Chips led, up 3.4% on average.')).toBe('Chips led');
-    expect(leadClause('Cybersecurity drove the session, all nine names up.')).toBe('Cybersecurity drove the session');
-    expect(leadClause('Two names changed.')).toBe('Two names changed.');
-    expect(leadClause('Overall, chips led.')).toBe('Overall, chips led.');
-    expect(leadClause('Revenue of 1,200 rose.')).toBe('Revenue of 1,200 rose.');
+  it('shows the whole first sentence, leading phrase and list included, never cut (Lyra-comms, 21 Dec)', () => {
+    const sentence = 'On a down day for software, chips, cloud and data names held up best.';
+    render(<MarketReadView read={{ ...read, prose: `${sentence} Two names changed.` }} available now={new Date('2026-12-13T17:00:00Z')} view={view} />);
+    const row = screen.getByText("Lyra's read").closest('summary') as HTMLElement;
+    const line = within(row).getByText(sentence);
+    expect(line.className.split(/\s+/)).not.toContain('line-clamp-2');
+    expect(line.className.split(/\s+/)).toContain('break-words');
   });
 });
 
@@ -77,8 +78,6 @@ describe('Updates on a phone', () => {
     expect(screen.getByText("These are Friday's figures.")).toBeTruthy();
     expect(screen.getByText('Next session Mon 14 Dec, 9:30am New York')).toBeTruthy();
     expect(screen.getByText('Strong setups').closest('details')?.open).toBe(false);
-    // The closed read row gives the lead of its first sentence, as the weekend frame draws it.
-    expect(screen.getByText('Chips led')).toBeTruthy();
     rerender(<MarketReadView read={{ ...read, session: '2026-12-24' }} available now={new Date('2026-12-25T22:00:00Z')} view={view} />);
     expect(screen.getByText("These are Thursday's figures.")).toBeTruthy();
     expect(screen.getByText('Next session Mon 28 Dec, 9:30am New York')).toBeTruthy();

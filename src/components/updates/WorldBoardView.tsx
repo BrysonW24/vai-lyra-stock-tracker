@@ -2,6 +2,7 @@ import { LocalTime } from '@/components/LocalTime';
 import { behindItsRegion, dayChangeSince, type InstrumentMove, type RegionMoves, type WorldSnapshot } from '@/lib/world/compute';
 import { getWorldSnapshot } from '@/lib/world/fetch';
 import { getMarketContextLive } from '@/lib/market-context-live';
+import type { MarketContextSnapshot } from '@/lib/market-context';
 import { dayPeriod, formatChange, formatLevel, PULSE_WORDS, regionParts, sessionLabel } from '@/lib/world/text';
 import { panelClass, panelSoftClass } from '@/lib/ui';
 import { UpdateRow } from './UpdateRow';
@@ -29,6 +30,22 @@ const MACRO_LEAD = 'AUDUSD=X';
 export interface CryptoMood {
   index: number;
   label: string | null;
+  /** When the hourly snapshot read it. The gauges' card is headed "unless dated", so the row is dated. */
+  capturedAt: string;
+}
+
+export const MOOD_SOURCE_URL = 'https://alternative.me/crypto/fear-and-greed-index/';
+/** A snapshot older than this is not shown: the hourly job has missed more than two runs. */
+export const MOOD_FRESH_MS = 3 * 60 * 60 * 1000;
+/** The board never waits on the mood read for longer than this. */
+export const MOOD_WAIT_MS = 2_000;
+
+/** The row's figure from the latest snapshot, or null for a sample, an unread figure or a snapshot over 3 hours old. */
+export function moodFrom(market: MarketContextSnapshot, now: number): CryptoMood | null {
+  if (market.source !== 'live' || market.fearGreedIndex === null) return null;
+  const at = Date.parse(market.capturedAt);
+  if (!Number.isFinite(at) || now - at > MOOD_FRESH_MS) return null;
+  return { index: market.fearGreedIndex, label: market.fearGreedLabel, capturedAt: market.capturedAt };
 }
 
 /** It left Home's Markets tape for the render and sits with the gauges here, so nothing a reader had is gone (Lyra-comms, 21 Dec). */
@@ -37,7 +54,13 @@ function MoodRow({ mood }: { mood: CryptoMood }) {
     <li className="flex min-h-[52px] items-center gap-3 py-2">
       <span className="min-w-0 flex-1">
         <span className="block break-words text-body font-semibold text-ink">Crypto Fear &amp; Greed</span>
-        <span className="block text-xs text-ink-3">0 to 100 · alternative.me</span>
+        <span className="block text-xs text-ink-3">
+          0 to 100 ·{' '}
+          <a href={MOOD_SOURCE_URL} target="_blank" rel="noreferrer" className="text-blue-info underline-offset-2 hover:underline">
+            alternative.me
+          </a>
+          , read <LocalTime iso={mood.capturedAt} />
+        </span>
       </span>
       <span className="text-body font-semibold tabular-nums text-ink-2">
         {mood.index}
@@ -218,10 +241,18 @@ export function WorldBoardView({ snapshot, mood = null }: { snapshot: WorldSnaps
   );
 }
 
-/** The mood figure only from a live snapshot: a sample or failed read adds no row. */
+/** The mood figure from a live, recent snapshot only (moodFrom). */
 async function liveMood(): Promise<CryptoMood | null> {
-  const market = await getMarketContextLive();
-  return market.source === 'live' && market.fearGreedIndex !== null ? { index: market.fearGreedIndex, label: market.fearGreedLabel } : null;
+  return moodFrom(await getMarketContextLive(), Date.now());
+}
+
+/** The mood read, or null once `ms` has passed: a slow snapshot read never holds the board up. */
+function withinDeadline(read: Promise<CryptoMood | null>, ms: number): Promise<CryptoMood | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  return Promise.race([read.catch(() => null), late]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -232,10 +263,12 @@ async function liveMood(): Promise<CryptoMood | null> {
 export async function WorldBoardLoader({
   load = () => getWorldSnapshot(),
   loadMood = liveMood,
+  moodWaitMs = MOOD_WAIT_MS,
 }: {
   load?: () => Promise<WorldSnapshot>;
   loadMood?: () => Promise<CryptoMood | null>;
+  moodWaitMs?: number;
 }) {
-  const [snapshot, mood] = await Promise.all([load().catch(() => null), loadMood().catch(() => null)]);
+  const [snapshot, mood] = await Promise.all([load().catch(() => null), withinDeadline(loadMood(), moodWaitMs)]);
   return <WorldBoardView snapshot={snapshot} mood={mood} />;
 }
