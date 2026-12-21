@@ -10,6 +10,7 @@ vi.mock('next/link', () => ({
     createElement('a', { href, 'data-prefetch': String(prefetch) }, children),
 }));
 import { ListRow } from '@/components/phone/ListRow';
+import { Action, TextAction } from '@/components/ScreenKit';
 import { ChipLinks, LinkChips, PageHeader } from '@/components/ScreenKitForms';
 
 /**
@@ -38,8 +39,16 @@ const OWN: Record<string, number> = {
   'components/SignalTable.tsx': 1,
   'components/WatchlistTriggerBoard.tsx': 1,
   'components/charts/ChartsView.tsx': 1,
-  'components/portfolio/PortfolioView.tsx': 2,
-  'components/research/ResearchQueueView.tsx': 1,
+  // A finding is about a name Lyra scans, which can be the reader's own.
+  'components/findings/InvestigationDrawerStack.tsx': 1,
+  // Open on a holding's own page.
+  'components/portfolio/HoldingPage.tsx': 1,
+  // Two rows, and Open on an opened holding.
+  'components/portfolio/PortfolioView.tsx': 3,
+  // Open on a name opened from the radar.
+  'components/radar/WhyItScored.tsx': 1,
+  // The row, and its Open.
+  'components/research/ResearchQueueView.tsx': 2,
   // Rank and list the reader's own holdings and watchlist names on Home.
   'components/simple/SimpleCheckNext.tsx': 1,
   'components/simple/SimpleNeedsYou.tsx': 1,
@@ -56,6 +65,12 @@ const OWN: Record<string, number> = {
 
 /** The same list for everyone, so a prefetch says nothing about the reader. */
 const PUBLIC: Record<string, number> = {
+  // Open on a listing, a rising name and a small company: the same lists for everyone.
+  'app/ipos/[symbol]/page.tsx': 1,
+  'components/emerging-winner/EmergingWinnerView.tsx': 1,
+  'components/smallcaps/SmallCapName.tsx': 1,
+  // Open on a name big investors hold, from their public filings.
+  'components/SmartMoneyCard.tsx': 1,
   'components/FullSetupLink.tsx': 1,
   // The wire's rows are the universe's score changes and the news, the same for everyone.
   'components/LiveWire.tsx': 1,
@@ -76,10 +91,11 @@ const src = join(process.cwd(), 'src');
  * <ListRow>, <LinkChips> and <ChipLinks> count too: each draws its addresses as <Link prefetch={false}>
  * (checked on the rendered links below), so none prefetches. <PageHeader> counts when its back goes to a
  * ticker page: a new one goes red in "are each listed" until its file is listed, and where the list is
- * the reader's own it needs backPrefetch={false}.
+ * the reader's own it needs backPrefetch={false}. <Action> and <TextAction> count when they go to a ticker
+ * page: each turns prefetch off for one itself (checked below), so only one that turns it back on fails.
  */
 function linkTags(source: string): string[] {
-  return [...source.matchAll(/<(?:Link|ListRow|TickerRow|LinkChips|ChipLinks|PageHeader)\b/g)].map(({ index }) => {
+  return [...source.matchAll(/<(?:Link|ListRow|TickerRow|LinkChips|ChipLinks|PageHeader|Action|TextAction)\b/g)].map(({ index }) => {
     let depth = 0;
     let end = index;
     for (; end < source.length; end++) {
@@ -91,12 +107,17 @@ function linkTags(source: string): string[] {
   });
 }
 
-/** A tag that sends nothing ahead of a tap: a row or chips that turn prefetch off themselves, or prefetch={false} set here. */
+const isAction = (tag: string) => /^<(Text)?Action\b/.test(tag);
+
+/** A tag that sends nothing ahead of a tap: a row, chips or a button that turn prefetch off themselves, or prefetch={false} set here. */
 const drawsNoPrefetch = (tag: string) =>
+  isAction(tag) ? !/\sprefetch(?!=\{false\})\b/.test(tag) :
   tag.startsWith('<ListRow') || tag.startsWith('<LinkChips') || tag.startsWith('<ChipLinks') || (tag.startsWith('<PageHeader') ? tag.includes('backPrefetch={false}') : tag.includes('prefetch={false}'));
 
 // Action links take their address from the book (lib/next-best-actions, lib/portfolio-actions).
-const toTicker = (tag: string) => tag.includes('/tickers/') || /href=\{a\.(cta\.)?href\}/.test(tag);
+// A button counts by where it goes, not by another prop that names the ticker pages.
+const goesToTicker = (tag: string) => (isAction(tag) ? /\shref=[{"][^}]*\/tickers\//.test(tag) : tag.includes('/tickers/'));
+const toTicker = (tag: string) => goesToTicker(tag) || /href=\{a\.(cta\.)?href\}/.test(tag);
 
 const found = (readdirSync(src, { recursive: true }) as string[])
   .filter((file) => file.endsWith('.tsx') && !file.includes('__tests__'))
@@ -130,6 +151,27 @@ describe('<ChipLinks>', () => {
     const html = renderToStaticMarkup(createElement(ChipLinks, { title: 'Names', items: [{ label: 'NVDA', href: '/tickers/NVDA' }] }));
     expect(html).toContain('href="/tickers/NVDA"');
     expect(html).toContain('data-prefetch="false"');
+  });
+});
+
+describe.each([
+  ['Action', (href: string, prefetch?: boolean) => {
+    const props = { href, prefetch, children: 'Open' };
+    return createElement(Action, props);
+  }],
+  ['TextAction', (href: string, prefetch?: boolean) => createElement(TextAction, { href, prefetch, label: 'Open' })],
+])('<%s>', (_name, draw) => {
+  // The list below lets a button to a ticker page through without its own prefetch={false}, on the
+  // strength of this. If the button ever stops, this goes red.
+  it('draws a link to a ticker page with prefetch off', () => {
+    expect(renderToStaticMarkup(draw('/tickers/NVDA'))).toContain('data-prefetch="false"');
+    expect(renderToStaticMarkup(draw('/tickers/NVDA/more?view=setup'))).toContain('data-prefetch="false"');
+  });
+
+  it("keeps next/link's own default for any other page, unless told", () => {
+    expect(renderToStaticMarkup(draw('/portfolio'))).toContain('data-prefetch="undefined"');
+    expect(renderToStaticMarkup(draw('/portfolio', false))).toContain('data-prefetch="false"');
+    expect(renderToStaticMarkup(draw('/tickers/NVDA', true))).toContain('data-prefetch="true"');
   });
 });
 
