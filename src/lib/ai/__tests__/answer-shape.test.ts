@@ -110,6 +110,20 @@ describe('the layout', () => {
   it('labels nothing when a part is about two subjects', () => {
     expect(labels(MIXED)).toEqual([[null, null]]);
   });
+  it.each([
+    ['the score beside a CFO purchase', 'HLDN has several things to weigh.\n\n- The CFO bought 12,000 shares on 15 Dec 2026.\n- The score is 71.\n- Revenue was $58 million.'],
+    ['a 10-Q written with a hyphen that does not break', 'HLDN has several things to weigh.\n\n- The score is 71.\n- The 10\u2011Q says the backlog fell 14%.'],
+    ['three subjects in one sentence', 'HLDN is steady.\n\nThe macro regime is neutral, VIX is 16.8, and there are no upcoming catalysts.\n\n- One\n- Two'],
+    ['something Lyra does not have', 'HLDN is steady.\n\nIt does not contain any information regarding HLDN winning a government contract.\n\n- One\n- Two'],
+    ['what the scan leaves out', 'HLDN is steady.\n\nThe scan gives a score and an RSI. It does not contain price forecasts.\n\n- One\n- Two'],
+    ['a risk it says is not there', 'HLDN is steady.\n\nHLDN has no known risks on the scan.\n\n- One\n- Two'],
+  ])('puts no label on %s', (_what, text) => expect(labels(text).flat().filter(Boolean)).toEqual([]));
+  it.each(["The RBA cash rate is not included in Lyra's data.", 'No, I am a research copilot.', 'There are no insider trades for HLDN.'])('treats this as a refusal: %s', (lead) => {
+    expect(labels(`${lead}\n\n- S&P500: -0.42%\n- Nasdaq: -0.77%`)).toEqual([[null, null]]);
+  });
+  it('still labels a setup that is not in the band', () => {
+    expect(labels('HLDN is weakening.\n\n- RSI is 57.9, which is not in the reset band.\n- MACD is weakening.')).toEqual([['\u{1F3AF}', 'Setup']]);
+  });
   it('breaks one long block where the subject changes, a sentence to a line', () => {
     expect(answerShape(BLOCK).parts.map((p) => [p.label, p.lines.length])).toEqual([['Companies', 1], ['Raw materials', 1], ['Tight points', 3]]);
   });

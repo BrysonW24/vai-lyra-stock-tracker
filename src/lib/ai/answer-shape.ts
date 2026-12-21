@@ -41,7 +41,7 @@ const TOPICS: { emoji: string; label: string; about: RegExp }[] = [
   { emoji: '⛏️', label: 'Raw materials', about: /\b(?:raw[- ]materials?|runs on)\b/i },
   { emoji: '📰', label: 'News', about: /\b(?:headlines?|in the news|news (?:item|stor)\w*)\b/i },
   { emoji: '🏛️', label: 'Government money', about: /\b(?:government (?:contract|award|work)|Department of|USAspending)\b/i },
-  { emoji: '🐋', label: 'Insider trades', about: /\b(?:insiders?|chief (?:financial|executive|operating) officer)\b/i },
+  { emoji: '🐋', label: 'Insider trades', about: /\b(?:insiders?|C[EFO]O|chief (?:financial|executive|operating) officer)\b/i },
   { emoji: '📜', label: 'Filings', about: /\b(?:10-[QK]|SEC filings?|quarterly report|annual report)\b/i },
   { emoji: '📅', label: 'Dates', about: /\b(?:calendar|earnings (?:on|date)|quarterly earnings|catalysts?|reports? next)\b/i },
   { emoji: '💼', label: 'Your book', about: /\byour (?:holdings?|portfolio|book|positions?|trades?)\b/i },
@@ -57,15 +57,34 @@ const MOST_PARTS = 3;
 /** Longer than this is a sentence that opens a list, not a label. */
 const LABEL_LENGTH = 32;
 
-/** "Note that none of the companies are on the scan" is an aside, not a part about companies. */
-const topicOf = (text: string): Topic | null => (/^(?:please )?note\b/i.test(text) ? null : (TOPICS.find(({ about }) => about.test(text)) ?? null));
+/** Every subject a line names. "Note that none of the companies are on the scan" is an aside, not a part about companies. */
+function topicsIn(line: string): Topic[] {
+  // Models write "10-Q" with a hyphen that does not break.
+  const text = line.replace(/[\u2010\u2011]/g, '-');
+  return /^(?:please )?note\b/i.test(text) ? [] : TOPICS.filter(({ about }) => about.test(text));
+}
+const topicOf = (line: string): Topic | null => topicsIn(line)[0] ?? null;
 
 const said = (part: AnswerPart): string[] => [...part.lines, ...part.items.map((x) => `${x.label ?? ''} ${x.text}`)];
 
+/** "It has no list of insider trades" is not a part about insider trades. "RSI is not in the band" is still about the setup. */
+const DENIES = /\b(?:no|not|none|nothing|cannot|without)\b|n['\u2019]t\b/i;
+/** Named in passing beside almost any other subject, so it does not make a part one of two. */
+const BROAD = 'Companies';
+
+/** The same said of the data: "There are no insider trades", "the cash rate is not included". */
+const HAS_NONE = /^(?:no,? I\b|no\b|there (?:is|are) (?:no|not)\b|that is not\b)|\b(?:has no|(?:is|are) not (?:included|available|listed|covered)|(?:does not|doesn['\u2019]t) (?:contain|include|cover|hold))\b/i;
+
 /** The one subject a part is about. A part on two subjects has none: a label true of half of it would mislead. */
 function onlyTopic(part: AnswerPart): Topic | null {
-  const found = new Set(said(part).map(topicOf).filter((x) => x !== null));
-  return found.size === 1 ? [...found][0]! : null;
+  const found = new Set<Topic>();
+  for (const line of said(part)) {
+    const named = topicsIn(line);
+    if (HAS_NONE.test(line) || (named.length > 0 && named[0]!.label !== 'Setup' && DENIES.test(line))) return null;
+    for (const topic of named) if (named.length === 1 || topic.label !== BROAD) found.add(topic);
+  }
+  const [first, ...rest] = found;
+  return first && rest.every((topic) => topic.emoji === first.emoji) ? first : null;
 }
 
 /**
@@ -201,7 +220,7 @@ export function answerShape(text: string): AnswerShape {
     if (opensList && open === null) start(null);
   });
 
-  const refuses = REFUSES.test(lead ?? '') || ADVICE.test(text);
+  const refuses = REFUSES.test(lead ?? '') || HAS_NONE.test(lead ?? '') || ADVICE.test(text);
   const kept: AnswerPart[] = [];
   const used = new Set<Topic>();
   for (const part of parts.flatMap(bySubject).flatMap(byLine)) {
