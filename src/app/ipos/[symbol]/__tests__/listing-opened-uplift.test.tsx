@@ -2,7 +2,7 @@
 /** An opened listing reads as the mockup draws it: the return since listing, the listing's rows, one way on. */
 import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { aboutWords, calendarReadWords, getIpos } from '@/lib/ipos';
 import { localDayIso, writtenDay } from '@/lib/local-day';
@@ -12,7 +12,12 @@ vi.mock('@/lib/ipos-live', () => ({ getIpoBySymbolLive: () => lookup() }));
 type Held = { symbol: string; companyName: string; close: number; lastUpdated: string; priceDay?: string; priceFinal?: boolean };
 const signals: Held[] = [];
 const tickers: { symbol: string; exchange: string }[] = [];
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ signals, tickers }) }));
+// What else the scan's read says: that it failed, or which names it has retired.
+const read: { unavailable?: boolean; retiredSymbols?: string[] } = {};
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ signals, tickers, ...read }) }));
+// The names retired by hand, which the ticker page asks about too.
+const retiredByHand: string[] = [];
+vi.mock('@/lib/retired-symbols', () => ({ isRetired: async (symbol: string) => retiredByHand.includes(symbol.toUpperCase()) }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('not found'); }, useRouter: () => ({ push: vi.fn() }), usePathname: () => '/ipos/X' }));
 
@@ -28,12 +33,19 @@ const open = async (patch: Record<string, unknown>, source: 'live' | 'sample' = 
 };
 
 describe('/ipos/[symbol]', () => {
-  it('leads with the return since listing and lists the listing, with a way on to the ticker', async () => {
-    const ipo = await open({ returnSinceIpoPct: 41, status: 'recent' });
-    expect(screen.getByText('Since listing')).toBeTruthy();
-    expect(screen.getAllByText('+41.0%').length).toBeGreaterThan(0);
-    for (const row of ['Raised', 'Value at listing', 'Revenue growth', 'Profit', 'Exchange']) expect(screen.getAllByText(row).length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: `Open ${ipo.symbol}` }).getAttribute('href')).toBe(`/tickers/${ipo.symbol}`);
+  it('leads with the return since listing and lists the listing, with a way on to the ticker the scan carries', async () => {
+    // The way on is drawn only for a name the scan carries, so this listing is in the scan.
+    const first = getIpos()[0]!;
+    signals.push({ symbol: first.symbol, companyName: first.companyName, close: 10, lastUpdated: '2026-06-01T20:00:00Z' });
+    try {
+      const ipo = await open({ returnSinceIpoPct: 41, status: 'recent' });
+      expect(screen.getByText('Since listing')).toBeTruthy();
+      expect(screen.getAllByText('+41.0%').length).toBeGreaterThan(0);
+      for (const row of ['Raised', 'Value at listing', 'Revenue growth', 'Profit', 'Exchange']) expect(screen.getAllByText(row).length).toBeGreaterThan(0);
+      expect(screen.getByRole('link', { name: `Open ${ipo.symbol}` }).getAttribute('href')).toBe(`/tickers/${ipo.symbol}`);
+    } finally {
+      signals.length = 0;
+    }
   });
 
   const SPAC = 'This is a SPAC unit, a blank-check shell that raised money to buy a company later.';
@@ -331,5 +343,59 @@ describe('/ipos/[symbol] as explore-ipos.html draws "A listing opened"', () => {
     for (const row of document.body.querySelectorAll('details')) (row as HTMLDetailsElement).open = true;
     expect(textUnder12(document.body)).toEqual([]);
     expect([...document.body.querySelectorAll('*')].filter((el) => classesOf(el).some((cls) => cls === 'truncate' || /^line-clamp-\d$/.test(cls)))).toEqual([]);
+  });
+});
+
+describe('/ipos/[symbol] offers the ticker page only for a name Lyra covers', () => {
+  const notCovered = (symbol: string) => `Lyra does not cover ${symbol} yet, so it has no score or chart to open.`;
+  const scanned = (symbol: string): Held => ({ symbol, companyName: 'Any Company', close: 10, lastUpdated: '2026-06-01T20:00:00Z' });
+  const reset = () => {
+    signals.length = 0;
+    tickers.length = 0;
+    retiredByHand.length = 0;
+    delete read.unavailable;
+    delete read.retiredSymbols;
+  };
+  beforeEach(reset);
+  afterEach(reset);
+  const way = (symbol: string) => screen.queryByRole('link', { name: `Open ${symbol}` });
+
+  it('draws Open <ticker> for a listing the scan carries, and says nothing about cover', async () => {
+    signals.push(scanned('CVRD'));
+    await open({ symbol: 'CVRD', companyName: 'Covered Systems' });
+    expect(way('CVRD')?.getAttribute('href')).toBe('/tickers/CVRD');
+    expect(document.body.textContent).not.toMatch(/does not cover|cannot say/);
+  });
+
+  it('draws no button for a listing the scan does not carry, and says so in its place', async () => {
+    // Another name is in the scan; this one is not.
+    signals.push(scanned('CVRD'));
+    await open({ symbol: 'EACU', companyName: 'Example Acquisition Corp' });
+    expect(way('EACU')).toBeNull();
+    expect(document.body.querySelector('a[href^="/tickers/"]')).toBeNull();
+    expect(screen.getByText(notCovered('EACU'))).toBeTruthy();
+  });
+
+  it('draws no button for a ticker Lyra has retired, by the scan read or by hand', async () => {
+    signals.push(scanned('RTRD'));
+    read.retiredSymbols = ['RTRD'];
+    await open({ symbol: 'RTRD', companyName: 'Retired Holdings' });
+    expect(way('RTRD')).toBeNull();
+    expect(screen.getByText(notCovered('RTRD'))).toBeTruthy();
+    cleanup();
+    reset();
+    signals.push(scanned('HAND'));
+    retiredByHand.push('HAND');
+    await open({ symbol: 'HAND', companyName: 'Hand Holdings' });
+    expect(way('HAND')).toBeNull();
+    expect(screen.getByText(notCovered('HAND'))).toBeTruthy();
+  });
+
+  it('claims neither when the scan could not be read', async () => {
+    read.unavailable = true;
+    await open({ symbol: 'EACU', companyName: 'Example Acquisition Corp' });
+    expect(way('EACU')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/does not cover/);
+    expect(screen.getByText('Data unavailable: Lyra could not read its scan, so it cannot say whether it covers EACU.')).toBeTruthy();
   });
 });
