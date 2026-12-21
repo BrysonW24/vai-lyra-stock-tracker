@@ -186,7 +186,8 @@ const triggerWord = (item: Row) => (item.watchOnly ? '-' : item.levelUnchecked ?
 
 /**
  * A met alert rule, said in the opened row only: the render draws no tag for it on the row's face
- * (ruling, 21 Dec). The rule itself is the line above it, and this says which scan found it met.
+ * (ruling, 21 Dec). The rule itself is the line above it, and this says which scan last found it met,
+ * by that scan's own time. A row the scan wrote before it kept its time says it with no time.
  * Solo sends no alerts and has no alert rule, so there it says nothing.
  */
 function metWords(item: Row, soloMode: boolean): string | null {
@@ -194,6 +195,13 @@ function metWords(item: Row, soloMode: boolean): string | null {
   const when = scanTimeWords(item.ruleReadAt, item.symbol);
   return when ? `Alert rule met at the last scan, ${when}` : 'Alert rule met';
 }
+
+/**
+ * The wide table's rule word. On an account the column stays, "triggered" and all: a table column is not
+ * a tag on the row's face. Solo sends no alerts, so a met rule is not said there either, as on the row.
+ */
+const tableTriggerWord = (item: Row, soloMode: boolean) =>
+  soloMode && !item.watchOnly && !item.levelUnchecked && item.triggerState === 'triggered' ? '' : triggerWord(item);
 
 function mobileTriggerText(item: Row, soloMode: boolean): string | null {
   if (item.levelUnchecked) return 'Level not checked';
@@ -344,7 +352,7 @@ export function WatchTriggers(props: Props) {
                     <td className={cell}>
                       {item.scanned === false ? <span className="text-ink-3">Not scored yet</span> : <StatusBadge status={item.signalStatus} />}
                     </td>
-                    <td className={`${cell} text-accent`}>{triggerWord(item)}</td>
+                    <td className={`${cell} text-accent`}>{tableTriggerWord(item, props.soloMode)}</td>
                     <td className={`${cell} text-right ${FIXED_ACTION_CELL}`}>
                       <button
                         type="button"
