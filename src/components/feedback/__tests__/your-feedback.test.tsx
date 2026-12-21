@@ -106,6 +106,13 @@ describe('Your feedback', () => {
     expect(screen.queryByText(/number|GitHub|How it works/)).toBeNull();
   });
 
+  it('says how many are on this device only when the account has the rest', async () => {
+    keepOnDevice(DARK);
+    answer = says([BLANK], {});
+    render(<YourFeedbackView issuesOn />);
+    expect(await screen.findByText(/^1 kept on this device only, all read from GitHub, /)).toBeTruthy();
+  });
+
   it('adds an issue the reader has just posted', async () => {
     render(<YourFeedbackView issuesOn />);
     await screen.findByText('What should Lyra do next?');

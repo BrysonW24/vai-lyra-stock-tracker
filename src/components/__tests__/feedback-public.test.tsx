@@ -233,15 +233,21 @@ describe('after posting', () => {
     const page = await write();
     press('Post it on GitHub');
     expect(await screen.findByText('GitHub did not answer.')).toBeTruthy();
+    // Focus is on the warning, which is what scrolls it into view above "Post it again".
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.contains(screen.getByText('GitHub did not answer.'))).toBe(true);
     expect(screen.getByRole('link', { name: 'See the list on GitHub' }).getAttribute('href')).toBe('https://github.com/owner/repo/issues');
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
     page.rerender(sheet(false));
     page.rerender(sheet(true));
     expect(screen.getByText('GitHub did not answer.')).toBeTruthy();
     // Changed words are shown as they would be posted before they can be.
+    box().focus();
     type('The radar chart is red');
     expect(card().textContent).toContain('Bug: The radar chart is red');
     expect(screen.getByText('GitHub did not answer.')).toBeTruthy();
+    // Typing is never interrupted by it.
+    expect(document.activeElement).toBe(box());
   });
 
   it('holds the words while it posts, so closing and opening the sheet can neither lose new ones nor post twice', async () => {

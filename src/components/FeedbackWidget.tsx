@@ -63,10 +63,11 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
     setMessage(draft.message);
   }, [open]);
 
-  // The button that was pressed is gone, so focus goes to the answer, not to the page behind.
+  // The button that was pressed is gone, so focus goes to the answer, not to the page behind. That also brings
+  // it into view: on a small phone "Post it again" must never be on screen without the warning above it.
   useEffect(() => {
-    if (open && (posted || thanked)) answerRef.current?.focus();
-  }, [open, posted, thanked]);
+    if (open && (posted || thanked || trouble)) answerRef.current?.focus();
+  }, [open, posted, thanked, trouble]);
 
   const close = () => {
     onClose();
@@ -177,7 +178,11 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
         </div>
       ) : (
         <div className="grid gap-[12px]">
-          {trouble ? <Notice kind={trouble.why === 'refused' || trouble.why === 'failed' ? 'trouble' : 'caution'} headline={trouble.headline} lines={trouble.lines} /> : null}
+          {trouble ? (
+            <div ref={answerRef} tabIndex={-1} className="scroll-mt-[72px] outline-none">
+              <Notice kind={trouble.why === 'refused' || trouble.why === 'failed' ? 'trouble' : 'caution'} headline={trouble.headline} lines={trouble.lines} />
+            </div>
+          ) : null}
           <div className={`grid gap-[12px] ${drawn ? 'md:grid-cols-2 md:items-start md:gap-[24px]' : ''}`}>
             <div className="grid min-w-0 gap-[12px]">
               <Segmented label="What it is" value={type} onChange={(next) => !busy && edit({ type: next })} options={KINDS} />

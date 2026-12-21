@@ -61,7 +61,8 @@ export function YourFeedbackView({ issuesOn }: { /** Feedback becomes a GitHub i
   const here = rows.length >= RAISED_LIMIT ? `Newest ${rows.length} here` : `${rows.length} here`;
   const sub = rows.length ? (allRead ? `${here}, ${open} open` : here) : answer ? 'Nothing here yet' : undefined;
   const onAccount = (row: RaisedIssue) => account.some((issue) => issue.url === row.url);
-  const onlyHere = rows.some((row) => !onAccount(row));
+  const onlyHere = rows.filter((row) => !onAccount(row)).length;
+  const kept = !onlyHere ? 'Read' : onlyHere === rows.length ? 'Kept on this device, read' : `${onlyHere} kept on this device only, all read`;
   const last = removed.at(-1);
 
   return (
@@ -100,7 +101,7 @@ export function YourFeedbackView({ issuesOn }: { /** Feedback becomes a GitHub i
           </ListCard>
           <SendFeedback wide />
           {answer?.readAt ? (
-            <SourceLine words={`${onlyHere ? 'Kept on this device, read' : 'Read'} from GitHub, ${timeOf(answer.readAt)}.`} href={howItWorks('feedback')} />
+            <SourceLine words={`${kept} from GitHub, ${timeOf(answer.readAt)}.`} href={howItWorks('feedback')} />
           ) : null}
         </>
       ) : answer ? (
