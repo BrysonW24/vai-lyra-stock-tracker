@@ -241,13 +241,16 @@ describe('Search pages', () => {
 });
 
 describe('what moved off the rows is still reachable', () => {
-  it('keeps Settings, What\'s new and Send feedback at the foot of the menu', () => {
+  it('keeps Scan list, What\'s new and Send feedback at the foot of the menu', () => {
     const { menu, hrefs } = openMenu('full');
     expect(hrefs().slice(-2)).toEqual(['/settings', '/whats-new']);
+    // Named as the page it opens is titled (ruled 21 Dec), not Settings.
+    expect(within(menu).getByRole('link', { name: 'Scan list' }).getAttribute('href')).toBe('/settings');
+    expect(within(menu).queryByRole('link', { name: 'Settings' })).toBeNull();
     expect(within(menu).getByRole('button', { name: 'Send feedback' })).toBeTruthy();
   });
 
-  it('hides the foot while searching, and a search still finds Settings, What\'s new and Send feedback', () => {
+  it('hides the foot while searching, and a search still finds Scan list, What\'s new and Send feedback', () => {
     const { menu, hrefs } = openMenu('full');
     const box = within(menu).getByLabelText('Search pages');
     const results = () => within(within(menu).getByRole('region', { name: 'Search results' }));
@@ -257,10 +260,14 @@ describe('what moved off the rows is still reachable', () => {
     expect(hrefs()).not.toContain('/whats-new');
     expect(within(menu).queryByRole('button', { name: 'Send feedback' })).toBeNull();
 
+    // Its old name still finds it, under its new one.
     fireEvent.change(box, { target: { value: 'settings' } });
-    expect(results().getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
+    expect(results().getByRole('link', { name: 'Scan list' }).getAttribute('href')).toBe('/settings');
     expect(hrefs().filter((href) => href === '/settings')).toHaveLength(1);
     expect(results().getByText('1 page')).toBeTruthy();
+
+    fireEvent.change(box, { target: { value: 'scan list' } });
+    expect(results().getByRole('link', { name: 'Scan list' }).getAttribute('href')).toBe('/settings');
 
     fireEvent.change(box, { target: { value: "what's new" } });
     expect(results().getByRole('link', { name: "What's new" }).getAttribute('href')).toBe('/whats-new');
