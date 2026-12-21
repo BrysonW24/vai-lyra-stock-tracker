@@ -32,7 +32,7 @@ export const BACKING_CHECKS: Readonly<Record<string, BackingCheck>> = {
     notes: [
       {
         name: 'CoreWeave',
-        text: 'A customer: two data centre leases of about 15 years. Not counted as backing.',
+        text: 'A customer on two data centre leases of about 15 years, not counted as backing.',
         date: '2025-06-02',
         url: 'https://ir.applieddigital.com/news-events/press-releases/detail/123/applied-digital-announces-250mw-ai-data-center-lease-with',
       },
@@ -43,7 +43,7 @@ export const BACKING_CHECKS: Readonly<Record<string, BackingCheck>> = {
     notes: [
       {
         name: 'Nvidia',
-        text: 'Chose Hesai as a lidar partner for its driving platform. Not an investment and not counted as backing.',
+        text: 'Chose Hesai as a lidar partner for its driving platform, which is not an investment and is not counted as backing.',
         date: '2026-01-06',
         url: 'https://www.hesaitech.com/hesai-selected-by-nvidia-as-lidar-partner-for-nvidia-drive-hyperion-10-to-enable-level-4-fleet-deployment/',
       },
