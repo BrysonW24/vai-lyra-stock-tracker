@@ -42,12 +42,13 @@ describe('V5B-036 one wording for the score lines', () => {
   it('uses one sentence and makes no alert claim on Solo', () => {
     expect(scoreBandsText(false)).toBe(SCORE_BANDS_SENTENCE);
     expect(scoreBandsText(false).toLowerCase()).not.toContain('alert');
-    // The add form's More names the bands in the one line under the list (watchlist.html, "Adding"
-    // frame). That line joins its parts with a dot, so the sentence's own full stop is left off there.
+    // The add form's More names the bands under the list (watchlist.html, "Adding" frame), one
+    // sentence to a line.
     render(<><AddWatchRuleForm /><WatchlistSource closeDay={null} soloMode /></>);
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     const text = document.body.textContent ?? '';
-    expect(text).toContain('60 or more is worth watching, 75 or more is a strong setup');
+    expect(screen.getByText('60 or more is worth watching.')).toBeTruthy();
+    expect(text).toContain('75 or more is a strong setup.');
     expect(text).not.toContain('strong setup (60+)');
   });
 });
