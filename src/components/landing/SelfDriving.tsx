@@ -54,9 +54,10 @@ function LevelPicture({ id, off }: { id: Level['id']; off: boolean }) {
       return (
         <svg viewBox="0 0 200 120" className={drawing}>
           <path d="M10 96H40V82H70V86H100V62H130V48H160V28H190" fill="none" stroke="#189a66" strokeWidth="2.5" />
-          <g fontSize="12" fontWeight="650" fill="#189a66">
-            <text x="42" y="76">BUY</text>
-            <text x="102" y="56">BUY</text>
+          {/* Two practice buys, as marks: a word this small could not be read on the card. */}
+          <g fill="#189a66">
+            <path d="M55 64l9 13H46z" />
+            <path d="M115 44l9 13h-18z" />
           </g>
         </svg>
       );
