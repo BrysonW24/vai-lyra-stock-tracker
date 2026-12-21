@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * The kit Sheet's one option, wide="side" (Customise Home): from 768px a 420px panel on the right
- * with the page in view beside it. Every Sheet without it is pinned exactly as it was, and the side
+ * The kit Sheet's two options. wide="side" (Customise Home): from 768px a 420px panel on the right
+ * with the page in view beside it. wide="columns" (feedback): the centred sheet, up to 760px across. Every Sheet without it is pinned exactly as it was, and the side
  * panel keeps the same Escape, 44px close, focus moved in and focus returned.
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -83,5 +83,21 @@ describe('Sheet wide="side"', () => {
     fireEvent.click(parts().close);
     fireEvent.click(parts().backdrop);
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Sheet wide="columns"', () => {
+  it('is the usual centred sheet, dimmed behind, that only grows wider from 768px', () => {
+    render(<Sheet open title="A sheet" onClose={() => {}}><p>Body</p></Sheet>);
+    const plain = parts();
+    const drawn = { outer: plain.outer.className, backdrop: plain.backdrop.className, dialog: plain.dialog.className, handle: plain.handle.className };
+    cleanup();
+    render(<Sheet open title="A sheet" onClose={() => {}} wide="columns"><p>Body</p></Sheet>);
+    const { outer, backdrop, dialog, handle } = parts();
+    expect(dialog.getAttribute('data-sheet')).toBe('columns');
+    expect({ outer: outer.className, backdrop: backdrop.className, handle: handle.className }).toEqual({ outer: drawn.outer, backdrop: drawn.backdrop, handle: drawn.handle });
+    const added = dialog.className.split(' ').filter((name) => !drawn.dialog.split(' ').includes(name));
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatch(/^md:max-w-/);
   });
 });

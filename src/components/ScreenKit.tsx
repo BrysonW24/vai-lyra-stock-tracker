@@ -356,6 +356,7 @@ export function IconTile({
   small = false,
   row = false,
   round = false,
+  glyph = small ? ICON.small : ICON.body,
 }: {
   icon: LucideIcon;
   group?: keyof typeof GROUP;
@@ -365,11 +366,13 @@ export function IconTile({
   row?: boolean;
   /** A step in `FlowSteps`: a 44px circle. */
   round?: boolean;
+  /** The icon's own size, where a render draws it larger than the tile's usual. */
+  glyph?: number;
 }) {
   const box = round ? 'h-[44px] w-[44px] rounded-full' : `rounded-cell ${small ? 'h-7 w-7' : row ? 'h-[36px] w-[36px]' : 'h-9 w-9'}`;
   return (
     <span aria-hidden className={`grid shrink-0 place-items-center ${box} ${Icon === GitHubMark ? 'bg-ink text-panel' : GROUP[group]}`}>
-      <Icon size={small ? ICON.small : ICON.body} strokeWidth={ICON.stroke} />
+      <Icon size={glyph} strokeWidth={ICON.stroke} />
     </span>
   );
 }
