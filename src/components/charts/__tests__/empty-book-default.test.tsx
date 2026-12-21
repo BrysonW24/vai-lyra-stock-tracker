@@ -27,7 +27,8 @@ describe('Charts first tab', () => {
     const { unmount } = render(<ChartsView data={{ ...demoDashboardData, mode: 'demo' }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Your book' }));
     const mark = document.querySelector('[data-mark="example"]');
-    const figure = within(screen.getByRole('region', { name: 'Your book' })).getByText(/^US?\$|^\$|^A\$/);
+    // The book's value is the first figure; its gain follows.
+    const [figure] = within(screen.getByRole('region', { name: 'Your book' })).getAllByText(/^(US|A)?\$/);
     expect(mark).toBeTruthy();
     expect(mark!.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     unmount();
