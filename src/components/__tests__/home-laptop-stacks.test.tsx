@@ -62,9 +62,8 @@ describe('Home on a laptop', () => {
     expect(ids('[data-home-stack="right"] > [data-widget]')).toEqual(['watching', 'telegram', 'movers']);
     // 12px between cards, down a stack and between rows; 16px between the two columns (Lyra-check-a, 21 Dec).
     const grid = document.querySelector('[data-home-widgets]')!.className.split(' ');
-    expect(grid).toEqual(expect.arrayContaining(['gap-3', 'min-[1100px]:gap-x-4']));
-    expect(grid).not.toContain('min-[1100px]:gap-4');
-    for (const stack of document.querySelectorAll('[data-home-stack]')) expect(stack.className.split(' ')).toContain('gap-3');
+    expect(grid).toEqual(expect.arrayContaining(['gap-[12px]', 'min-[1100px]:gap-[16px]']));
+    for (const stack of document.querySelectorAll('[data-home-stack]')) expect(stack.className.split(' ')).toContain('gap-[12px]');
   });
 
   it('keeps one column in the reader order on a phone', async () => {

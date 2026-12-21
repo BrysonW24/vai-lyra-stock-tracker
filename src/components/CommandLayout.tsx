@@ -201,13 +201,13 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
         </div>
       ) : null}
 
-      {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. 12px between cards, 16px between the columns. */}
-      <div data-home-widgets data-home-wide={useStacks || undefined} className="grid grid-cols-1 gap-3 min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-x-4">
+      {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. home.html's gaps, in px because the root font is 15px: 12 between cards and down a stack, 16 both ways on a laptop. */}
+      <div data-home-widgets data-home-wide={useStacks || undefined} className="grid grid-cols-1 gap-[12px] min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-[16px]">
         {useStacks ? (
           <>
             {stacks.top.map(cell)}
             {(['left', 'right'] as const).map((side) => (
-              <div key={side} data-home-stack={side} className="grid min-w-0 gap-3">
+              <div key={side} data-home-stack={side} className="grid min-w-0 gap-[12px]">
                 {stacks[side].map(cell)}
               </div>
             ))}

@@ -41,12 +41,14 @@ const ITEM = 'inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap
 /** A figure opens its source in a new tab; a headline opens inside Lyra. */
 function Item({ href, label, copy, children }: { href: string; label: string; copy?: boolean; children: ReactNode }) {
   const hidden = { 'aria-hidden': copy || undefined, tabIndex: copy ? -1 : undefined };
+  // The loop's copy is only for the moving run: under reduced motion each entry shows once.
+  const look = copy ? `${ITEM} motion-reduce:hidden` : ITEM;
   return href.startsWith('/') ? (
-    <Link href={href} className={ITEM} {...hidden}>
+    <Link href={href} className={look} {...hidden}>
       {children}
     </Link>
   ) : (
-    <a href={href} target="_blank" rel="noopener noreferrer" title={`Open source for ${label}`} className={ITEM} {...hidden}>
+    <a href={href} target="_blank" rel="noopener noreferrer" title={`Open source for ${label}`} className={look} {...hidden}>
       {children}
     </a>
   );
@@ -98,10 +100,10 @@ export function HomeTape({
 }) {
   const { paused, toggle } = useTapePause();
   const wraps = still === 'wrap';
-  const reduced = wraps ? `motion-reduce:flex motion-reduce:flex-wrap motion-reduce:overflow-visible ${NO_FADE}` : '';
+  const reduced = wraps ? `motion-reduce:flex motion-reduce:flex-wrap motion-reduce:gap-y-[4px] motion-reduce:overflow-visible ${NO_FADE}` : '';
   return (
     <div data-paused={paused || undefined} data-tape={name} className="intel-marquee terminal-panel flex min-h-11 items-center overflow-hidden rounded-panel">
-      <span className="flex shrink-0 items-center gap-1.5 pl-4 pr-3">
+      <span className="flex shrink-0 items-center gap-1.5 pl-[16px] pr-[12px]">
         {href ? (
           <Link href={href} className="flex min-h-11 items-center text-xs font-semibold uppercase tracking-[0.08em] text-blue-info">
             {name}
@@ -115,7 +117,7 @@ export function HomeTape({
       {wraps || paused ? (
         <ul
           aria-label={`${name} ${entries.some((entry) => entry.kind === 'headline') ? 'headlines' : 'figures'}`}
-          className={`no-scrollbar min-w-0 flex-1 items-center gap-x-4 overflow-x-auto py-2 pr-4 text-sub text-ink-2 ${STILL_FADE} ${paused ? 'flex' : 'hidden'} ${reduced}`}
+          className={`no-scrollbar min-w-0 flex-1 items-center gap-x-[16px] overflow-x-auto py-[8px] pr-[16px] text-sub text-ink-2 ${STILL_FADE} ${paused ? 'flex' : 'hidden'} ${reduced}`}
         >
           {entries.map((entry) => (
             <li key={entryKey(entry)} className="flex shrink-0">
@@ -128,7 +130,7 @@ export function HomeTape({
       ) : null}
 
       <div className={`no-scrollbar min-w-0 flex-1 overflow-hidden text-sub text-ink-2 ${MOVING_FADE} ${paused ? 'hidden' : ''} ${wraps ? 'motion-reduce:hidden' : `motion-reduce:overflow-x-auto ${STILL_FADE_REDUCED}`}`}>
-        <div className={`${speed} flex w-max items-center gap-x-4 pr-4`}>
+        <div className={`${speed} flex w-max items-center gap-x-[16px] pr-[16px]`}>
           {[...entries, ...entries].map((entry, i) => (
             <Item key={`${entryKey(entry)}-${i}`} href={entry.kind === 'figure' ? entry.figure.href : entry.href} label={entryLabel(entry)} copy={i >= entries.length}>
               <EntryBody entry={entry} />

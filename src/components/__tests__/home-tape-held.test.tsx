@@ -22,7 +22,7 @@ describe('a held Home tape', () => {
     expect(tokens(track)).toContain(LEFT_FADE);
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause the Markets tape' }));
-    expect(tokens(still)).toEqual(expect.arrayContaining(['flex', 'overflow-x-auto', 'py-2', 'pr-4', 'gap-x-4', RIGHT_FADE]));
+    expect(tokens(still)).toEqual(expect.arrayContaining(['flex', 'overflow-x-auto', 'py-[8px]', 'pr-[16px]', 'gap-x-[16px]', RIGHT_FADE]));
     expect(tokens(still)).not.toContain('flex-wrap');
     expect(tokens(still)).not.toContain(LEFT_FADE);
     expect(tokens(track)).toContain('hidden');
@@ -56,5 +56,14 @@ describe('a held Home tape', () => {
     expect(within(still).getAllByRole('listitem')).toHaveLength(demoIntelligenceFeed.length);
     expect(tokens(still)).toEqual(expect.arrayContaining(['flex', 'overflow-x-auto', RIGHT_FADE]));
     expect(tokens(still.parentElement!.querySelector('.intel-track')!.parentElement)).toContain('hidden');
+  });
+
+  it('hides the loop copy of each headline under reduced motion, so each shows once', () => {
+    const { container } = render(<IntelligenceTicker feed={demoIntelligenceFeed} source="sample" pageMode="demo" />);
+    const links = [...container.querySelectorAll('.intel-track a')];
+    const copies = links.filter((link) => link.getAttribute('aria-hidden') === 'true');
+    expect(copies).toHaveLength(demoIntelligenceFeed.length);
+    for (const copy of copies) expect(tokens(copy)).toContain('motion-reduce:hidden');
+    for (const link of links.filter((item) => !copies.includes(item))) expect(tokens(link)).not.toContain('motion-reduce:hidden');
   });
 });

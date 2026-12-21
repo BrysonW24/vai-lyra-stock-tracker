@@ -253,7 +253,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
 
   return (
     <AppShell data={data}>
-      <div className="mx-auto max-w-[1072px] space-y-3 pb-28 min-[1100px]:space-y-4 xl:pb-6">
+      <div className="mx-auto max-w-[1072px] space-y-[12px] pb-28 min-[1100px]:space-y-[16px] xl:pb-6">
         <ProductTour />
 
         {soloMode ? (
