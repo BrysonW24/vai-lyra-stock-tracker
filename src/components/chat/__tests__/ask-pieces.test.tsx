@@ -116,7 +116,8 @@ describe('the next steps under an answer', () => {
     await ask('Tell me about ADBE');
     fireEvent.click(await screen.findByRole('button', { name: 'Add ADBE to my watchlist' }));
     // The reader's own words, then the card in the app's words, with the name row from the answer.
-    expect(await screen.findByText('I can add ADBE to your watchlist. Confirm below and it is done - you can undo it.')).toBeTruthy();
+    expect(await screen.findByText('I can add ADBE to your watchlist.')).toBeTruthy();
+    expect(screen.getByText('Confirm below and it is done - you can undo it.')).toBeTruthy();
     const row = screen.getAllByText('Adobe · Software').map((el) => el.closest('[data-card-name]')).find(Boolean) as HTMLElement;
     expect(within(row).getByText('72')).toBeTruthy();
     expect(saves).toEqual([]);
