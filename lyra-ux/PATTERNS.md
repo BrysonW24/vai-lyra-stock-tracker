@@ -255,7 +255,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - `IssueCard` is the exact post before it goes to GitHub: pass the text the server will post. Words show
   as typed, stop at 240px and scroll inside. It makes no claim about how GitHub styles them.
 - `GitHubMark` goes wherever the kit takes an icon. It is never tinted: `IconTile` gives it a tile in
-  the text colour, whatever the group.
+  the text colour, whatever the group. It takes the colour of the words around it, so keep it out of a
+  coloured link or chip.
 - `TextArea` is `TextField` for more than one line: at least 96px, growing with the words to 240px.
 - A plain `TickerRow` (no second line) carries the line between rows on its `li`. Until 15 Dec it sat
   on the row's only child, where `last:` always matched, so Updates and Home lists drew no lines.

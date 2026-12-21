@@ -457,6 +457,17 @@ describe('the feedback pieces, as feedback.html draws them', () => {
     expect(eye.className).toContain('bg-accent-tint');
   });
 
+  it("draws GitHub's mark at 24px in the full steps and 20px in the short row, beside 20px icons", () => {
+    const drawn = (short: boolean) => {
+      const { container, unmount } = render(<FlowSteps short={short} label="How" steps={[{ icon: PenLine, title: 'Write it' }, { icon: GitHubMark, title: 'Post it' }]} />);
+      const sizes = [...container.querySelectorAll('svg')].map((icon) => icon.getAttribute('width'));
+      unmount();
+      return sizes;
+    };
+    expect(drawn(false)).toEqual(['20', '24']);
+    expect(drawn(true)).toEqual(['20', '20']);
+  });
+
   it("names GitHub's mark only where no words beside it do", () => {
     const { container } = render(<><GitHubMark /><GitHubMark aria-label="GitHub" /></>);
     expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');

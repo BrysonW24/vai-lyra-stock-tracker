@@ -241,7 +241,7 @@ export function FlowSteps({ label, steps, short = false }: { /** What the steps 
         {steps.map(({ title, icon, group, says, picture }, i) => (
           <li key={title} className="relative grid grid-cols-[44px_minmax(0,1fr)] content-start gap-[12px] [@container_(min-width:35rem)]:grid-cols-1 [@container_(min-width:35rem)]:gap-[8px]">
             {i < steps.length - 1 ? <span aria-hidden className="absolute -bottom-[12px] left-[21px] top-[48px] w-[2px] bg-line-strong [@container_(min-width:35rem)]:-right-[8px] [@container_(min-width:35rem)]:bottom-auto [@container_(min-width:35rem)]:left-[52px] [@container_(min-width:35rem)]:top-[21px] [@container_(min-width:35rem)]:h-[2px] [@container_(min-width:35rem)]:w-auto" /> : null}
-            <IconTile icon={icon} group={group} round />
+            <IconTile icon={icon} group={group} round glyph={icon === GitHubMark ? ICON.large : undefined} />
             <div className="grid min-w-0 content-start justify-items-start gap-[8px]">
               <p className="pt-[2px] text-body font-semibold leading-[1.3] text-ink">{title}</p>
               {says ? <p className="max-w-full rounded-[14px] rounded-bl-[4px] bg-blue-tint px-[12px] py-[8px] text-sub leading-[1.4] text-blue-info [overflow-wrap:anywhere]">{says}</p> : null}
