@@ -150,6 +150,8 @@ export interface OnboardingState {
   watchlist: WatchlistItem[];
   portfolio: PortfolioHolding[];
   capital?: CapitalContext;
+  /** The currency Money opened on ('' when the saved one could not be read), so one the reader picks is told from it. */
+  openedCurrency?: string;
   alerts?: AlertPreferences;
   completedSteps: number[];
   /** Questions passed with "Skip for now" on this run: nothing of theirs is saved (rows 514, 523, 451). */
