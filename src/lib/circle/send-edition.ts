@@ -73,7 +73,7 @@ async function optedIn(client: SupabaseLike, ms: number) {
  * a contract, a story) is still new to them. When the deliveries cannot be read, every read counts as
  * shown: repeating nothing matters more than recovering a failed read's lines.
  */
-async function delivered<T extends { id: string }>(client: SupabaseLike, reads: T[]): Promise<T[]> {
+export async function delivered<T extends { id: string }>(client: SupabaseLike, reads: T[]): Promise<T[]> {
   if (!reads.length) return reads;
   try {
     const sent = await rows<{ event_id: string }>(
@@ -91,6 +91,43 @@ async function delivered<T extends { id: string }>(client: SupabaseLike, reads: 
   }
 }
 
+export interface PastRead {
+  id: string;
+  dedupe_key: string;
+  created_at?: string | null;
+  payload?: { editionKeys?: string[] } | null;
+}
+
+/** One reader's reads of the last seven days, newest first. */
+export const recentReads = (client: SupabaseLike, user: string, ms: number) =>
+  rows<PastRead>(
+    client
+      .from('notification_events')
+      .select('id,dedupe_key,payload,created_at')
+      .eq('user_id', user)
+      .eq('type', 'market_read')
+      .gte('created_at', new Date(ms - 7 * 86_400_000).toISOString())
+      .order('created_at', { ascending: false })
+      .limit(30),
+  );
+
+/**
+ * The chat that already has today's Sydney read for this slot, or null. The friends read leaves that
+ * chat out, so nobody gets a morning or an evening twice. A Sydney read that failed to send does not
+ * count, so the friends read still reaches them. Any failed lookup is "nobody".
+ */
+export async function sydneyReadGone(client: SupabaseLike, slot: 'morning' | 'evening', date: string, ms: number): Promise<string | null> {
+  try {
+    const reader = await optedIn(client, ms);
+    if (!reader) return null;
+    const reads = await rows<{ id: string }>(client.from('notification_events').select('id').eq('user_id', reader.pref.user_id).eq('dedupe_key', `sydney-read/${date}/${slot}`).limit(1));
+    const sent = reads.length ? await rows<{ event_id: string }>(client.from('notification_deliveries').select('event_id').in('event_id', reads.map((r) => r.id)).eq('channel', 'telegram').eq('status', 'sent')) : [];
+    return sent.length ? reader.chat : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function sendEdition(io: IO) {
   const ms = io.now();
   const window = currentEdition(ms);
@@ -100,16 +137,7 @@ export async function sendEdition(io: IO) {
   if (!reader) return 'paused';
   const user = reader.pref.user_id;
   const key = `sydney-read/${window.date}/${window.slot}`;
-  const recent = await rows<{ id: string; dedupe_key: string; payload?: { editionKeys?: string[] } }>(
-    client
-      .from('notification_events')
-      .select('id,dedupe_key,payload')
-      .eq('user_id', user)
-      .eq('type', 'market_read')
-      .gte('created_at', new Date(ms - 7 * 86_400_000).toISOString())
-      .order('created_at', { ascending: false })
-      .limit(30),
-  );
+  const recent = await recentReads(client, user, ms);
   if (recent.some((r) => r.dedupe_key === key)) return 'already_claimed';
   const previous = new Set((await delivered(client, recent)).flatMap((r) => r.payload?.editionKeys ?? []));
   // Only the morning has room for company moves and contracts, and they are its slowest read.

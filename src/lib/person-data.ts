@@ -169,7 +169,9 @@ export async function circleRecords(redis: RedisCommand, chats: string[]) {
     const requests = await store.requestsFrom(chatId);
     const feedback = (await circleNotes(redis, chatId)).map((note) => JSON.parse(note) as Row);
     const ratings = await store.ratingsBy(chatId);
-    if (member || turns.length || requests.length || feedback.length || ratings.length) records.push({ chatId, member, turns, requests, feedback, ratings });
+    // The last short read sent to the chat, kept for eight days so /read can show it again.
+    const lastRead = await store.shortRead(chatId);
+    if (member || turns.length || requests.length || feedback.length || ratings.length || lastRead) records.push({ chatId, member, turns, requests, feedback, ratings, lastRead });
   }
   return records;
 }

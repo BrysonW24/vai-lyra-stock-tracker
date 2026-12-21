@@ -62,6 +62,17 @@ function bellRung(move: Pick<InstrumentMove, 'symbol' | 'session'>, ms: number):
   const local = `${part.year}-${part.month}-${part.day}`;
   return local > move.session || (local === move.session && `${part.hour}:${part.minute}` >= market.close);
 }
+/** How far back a read looks for stories (briefing-edition.ts articles). "New since" never names a time before that. */
+const LOOK_BACK = 30 * hour;
+/** The read before this one, as its reader would call it: "this morning", "midday", "yesterday evening". Always within LOOK_BACK, so today or yesterday. */
+function readBefore(last: number, date: string): string {
+  const at = new Date(last);
+  const on = at.toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+  const hourOf = Number(new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: '2-digit', hourCycle: 'h23' }).formatToParts(at).find((p) => p.type === 'hour')?.value ?? 0);
+  const part = hourOf < 11 ? 'morning' : hourOf < 15 ? 'midday' : 'evening';
+  if (on !== date) return `yesterday ${part}`;
+  return part === 'morning' ? 'this morning' : part === 'midday' ? 'midday' : 'earlier this evening';
+}
 /** Whole words of a long headline, marked as cut. */
 const shorten = (text: string) => (text.length <= HEADLINE_CHARS ? text : `${text.slice(0, HEADLINE_CHARS - 3).replace(/\s+\S*$/, '').replace(/[\s,;:-]+$/, '')}...`);
 
@@ -408,13 +419,16 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
   const holdings = [...new Set((input.holdings ?? []).filter((s) => valid(s) && allowed(s)))];
   const watched = (input.watched ?? []).filter((w) => valid(w.symbol) && allowed(w.symbol)).map((w) => ({ symbol: w.symbol, level: finite(w.target_price) }));
   const board = pulse(world?.moves ?? [], slot, date, ms);
-  // The midday read runs on weekdays only, so a weekend evening follows the morning.
-  const since = slot === 'evening' && ![0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay()) ? 'midday' : 'morning';
+  // The three Sydney reads follow each other on the clock: the midday one runs on weekdays only, so a weekend evening follows the morning.
+  // A reader on two reads a day has no midday read, and their evening follows whichever read they last had.
+  // A last read from before the stories it looks through (a Monday evening, after no read since Saturday) is not counted from: the read then says "this morning", which is what it checked.
+  const last = slot === 'evening' && typeof input.lastRead === 'number' && input.lastRead < ms && ms - input.lastRead <= LOOK_BACK ? input.lastRead : null;
+  const since = input.lastRead === undefined && slot === 'evening' && ![0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay()) ? 'midday' : 'morning';
   const c: Context = {
     slot,
     date,
     ms,
-    since: ms - (slot === 'morning' ? 30 : slot === 'noon' ? 4 : since === 'midday' ? 6 : 10) * hour,
+    since: last ?? ms - (slot === 'morning' ? 30 : slot === 'noon' ? 4 : since === 'midday' ? 6 : 10) * hour,
     app,
     input,
     world,
@@ -429,7 +443,7 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
     ticker: (symbol, name) => link(`${app}/tickers/${symbol}`, (companies.get(symbol)?.company_name ?? name ?? symbol).slice(0, 40)),
   };
 
-  const after = since === 'midday' ? 'midday' : 'this morning';
+  const after = last !== null ? readBefore(last, date) : since === 'midday' ? 'midday' : 'this morning';
   // The first lines of the sections under it: "New today" does not say the same thing twice.
   const small = smallCapLines(c);
   const large = capLines(c, input.largeCaps);
