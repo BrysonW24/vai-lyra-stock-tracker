@@ -23,8 +23,9 @@ const percent = (value: number) => `${value.toFixed(1)}%`;
 /** The words under the figures: only what applies to this trade. */
 export function checkLines(check: TradeCheck, base: string): string[] {
   const lines: string[] = [];
-  if (check.cost) lines.push(`The price would have to rise ${percent(check.cost.pct)} just to cover buying and selling.`);
-  else lines.push(`Lyra has no exchange rate from this stock's currency to ${base}, so it can't work out the cost.`);
+  // A rise to break even is a buyer's question: someone selling has nothing left to wait for.
+  if (check.cost && !check.sale) lines.push(`The price would have to rise ${percent(check.cost.pct)} just to cover buying and selling.`);
+  if (!check.cost) lines.push(`Lyra has no exchange rate from this stock's currency to ${base}, so it can't work out the cost.`);
   if (check.share?.overLimit) lines.push(`That is over the ${ONE_NAME_PCT}% in one name that Lyra's trade plans use as a limit.`);
   if (!check.share) lines.push("One of your holdings has no checked price or exchange rate, so Lyra can't work out its share.");
   const sale = check.sale;

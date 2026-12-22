@@ -40,6 +40,10 @@ describe('Check a trade first', () => {
     expect(facts).toContain('Gain before tax');
     expect(facts).toMatch(/capital gains tax discount\.\s*You reach 12 months after \d+ \w{3} \d{4}, 26\d days away\./);
     expect(facts).not.toMatch(/should|recommend/i);
+    // Breaking even is only a buyer's question.
+    expect(facts).not.toContain('would have to rise');
+    fireEvent.click(screen.getByRole('button', { name: 'Buying' }));
+    expect(screen.getByRole('region', { name: 'What this trade would do' }).textContent).toContain('would have to rise');
   });
 
   it('keeps the reason on this device under the ticker', () => {
