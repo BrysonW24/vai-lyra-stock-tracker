@@ -1,0 +1,9 @@
+{
+  "title": "Import holdings from a PDF",
+  "highlights": [
+    "Import from a broker now takes PDF files, including CommSec contract notes, and reads them on your device.",
+    "A PDF Lyra cannot read clearly is refused with a reason, and never guessed at.",
+    "Two figures that run together in a file are no longer read as one number."
+  ],
+  "bump": "minor"
+}

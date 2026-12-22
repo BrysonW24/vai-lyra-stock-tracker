@@ -79,3 +79,9 @@ it('mergeLots joins purchases that are the same after a correction', () => {
   const lot = { symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 45, brokerageFee: 5, purchaseDate: '2026-02-03' };
   expect(mergeLots([lot, { ...lot, quantity: 5 }, { ...lot, averageBuyPrice: 46 }])).toMatchObject([{ quantity: 15, brokerageFee: 10 }, { quantity: 10 }]);
 });
+
+it('never reads two figures in one cell as one number, and still reads a space between thousands', () => {
+  const result = read(parse(['Date,Code,Quantity,Price,Currency', '03/02/2026,BHP,3 100,45,AUD', '03/02/2026,CSL,5 12,250,AUD']));
+  expect(result.rows).toMatchObject([{ symbol: 'BHP.AX', quantity: 3100 }]);
+  expect(result.issues).toMatchObject([{ symbol: 'CSL.AX' }]);
+});

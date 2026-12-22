@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { pdfFile } from '../../src/lib/portfolio-import/__tests__/pdf-file';
 import { xlsxFile } from '../../src/lib/portfolio-import/__tests__/xlsx-file';
 import { CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
 import { asReturningVisitor, expect, expectNoCrash, readLocal, stubTickerLookup, test } from './support';
@@ -149,5 +150,23 @@ test.describe('import from a broker', () => {
     await expect(box.getByText('Saved 2 names.')).toBeVisible();
     const book = (await readLocal<Holding[]>(page, KEY)) ?? [];
     expect(book.map(({ symbol, quantity }) => `${symbol} ${quantity}`).sort()).toEqual(['BHP.AX 80', 'CSL.AX 5']);
+  });
+
+  test('reads a CommSec contract note as a PDF, on the device', async ({ page, problems }) => {
+    const note = [
+      'WE HAVE BOUGHT THE FOLLOWING SECURITIES FOR YOU', 'COMPANY: EXAMPLE MINING LIMITED', 'BHP', 'SECURITY: ORDINARY FULLY PAID',
+      'DATE: 03/02/2026 UNITS AT PRICE', 'AS AT DATE: 03/02/2026 1,000 45.100000', 'CONFIRMATION NO: 101', 'AVERAGE PRICE: 45.100000', 'TOTAL UNITS: 1,000',
+      'BROKERAGE & COSTS INCL GST: $54.12', 'TOTAL COST: $45,154.12', 'SETTLEMENT DATE: 05/02/2026',
+    ].map((text, i): [number, number, string] => [40, 560 - i * 14, text]);
+    await openImport(page);
+    await choose(page, { name: 'contract-note.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdfFile([note])) });
+    await expect(card(page).getByText('A PDF can be misread, so check every row against it before saving.')).toBeVisible();
+    await expect(card(page).getByText('BHP.AX', { exact: true })).toBeVisible();
+    await fits(page);
+    await shot(page, '11-pdf');
+    await card(page).getByRole('button', { name: 'Save 1 name' }).click();
+    await expect(card(page).getByText('Saved 1 name.')).toBeVisible();
+    expect(await readLocal<Holding[]>(page, KEY)).toEqual([expect.objectContaining({ symbol: 'BHP.AX', quantity: 1000, averageBuyPrice: 45.1 })]);
+    expect(problems).toEqual([]);
   });
 });
