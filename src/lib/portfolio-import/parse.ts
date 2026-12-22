@@ -37,6 +37,7 @@ export type ParseResult =
 
 export const MAX_IMPORT_ROWS = 500;
 const MAX_FILE_LINES = 5000;
+const MAX_SKIPPED_SHOWN = 12;
 
 const COLUMNS = {
   // An Interactive Brokers statement ends with a Code column of trade marks (O opened, C closed), so
@@ -330,7 +331,8 @@ function count(tables: Table[], several: boolean, dated?: Map<string, ImportRow[
   const broken = new Set<string>();
   const trades: Trade[] = [];
   const isHistory = tables.some(isTrades);
-  let ignored = 0;
+  // Dividends, reinvested dividends and the like, by share, so a holding that comes out short can be explained.
+  const skipped = new Map<string, number>();
   let unplaced = false;
 
   for (const table of tables) {
@@ -356,7 +358,8 @@ function count(tables: Table[], several: boolean, dated?: Map<string, ImportRow[
         if (/^(s|sell|sold)\b/.test(side)) sell = true;
         else if (/^(b|buy|bought)\b/.test(side)) sell = false;
         else {
-          ignored += 1;
+          const what = `${code} (${cell('side').slice(0, 30) || 'blank'})`;
+          skipped.set(what, (skipped.get(what) ?? 0) + 1);
           continue;
         }
       }
@@ -470,7 +473,11 @@ function count(tables: Table[], several: boolean, dated?: Map<string, ImportRow[
   if (repeats) notes.push(`${repeats} trade${repeats === 1 ? ' that was' : 's that were'} in more than one file ${repeats === 1 ? 'is' : 'are'} counted once.`);
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
   if (sold) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
-  if (ignored) notes.push(`${ignored} line${ignored === 1 ? '' : 's'} that were not a buy or a sell were skipped.`);
+  if (skipped.size) {
+    const named = [...skipped].slice(0, MAX_SKIPPED_SHOWN).map(([what, times]) => (times > 1 ? `${what} x ${times}` : what));
+    const more = skipped.size > MAX_SKIPPED_SHOWN ? ` and ${skipped.size - MAX_SKIPPED_SHOWN} more` : '';
+    notes.push(`Not counted, as they are not a buy or a sell: ${named.join(', ')}${more}.`);
+  }
   if (unplaced) notes.push('The file does not say which exchange each code is on. Check the codes before saving.');
   return { ok: true, broker, rows, issues, notes };
 }

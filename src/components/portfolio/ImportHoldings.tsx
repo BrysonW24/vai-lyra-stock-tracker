@@ -5,6 +5,7 @@ import { currencyLabel } from '@/lib/money-named';
 import { useRouter } from 'next/navigation';
 import { FileCheck2, Upload } from 'lucide-react';
 import { Action, TextAction, kitLabelClass } from '@/components/ScreenKit';
+import { BrokerSteps } from '@/components/portfolio/BrokerSteps';
 import { HoldingSubmit } from '@/components/portfolio/HoldingSubmit';
 import { tradeCurrency, normaliseSymbol } from '@/lib/symbols';
 import { accountSave } from '@/lib/account-save';
@@ -187,6 +188,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
       <p className="text-sub text-ink-2">
         Choose a file from CommSec, Stake or Interactive Brokers. Check the rows before saving.
       </p>
+      <BrokerSteps />
       <label
         data-dropzone
         data-dragging={dragging ? 'true' : 'false'}
