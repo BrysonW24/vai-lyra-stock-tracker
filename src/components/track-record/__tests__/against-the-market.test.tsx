@@ -26,7 +26,8 @@ describe('AgainstTheMarket', () => {
     const list = screen.getByRole('region', { name: 'Against the market after 20 days' });
     expect(within(list).getByText('Average scanned stock').closest('li')?.textContent).toContain('40 setups');
     expect(within(list).getByText('Nasdaq-100 fund').closest('li')?.textContent).toContain('holding +1.0%');
-    const words = screen.getByRole('status').textContent;
+    // Sentences keeps the last two words of a line together with a no-break space.
+    const words = screen.getByRole('status').textContent?.replace(/\u00a0/g, ' ');
     expect(words).toContain('The score has not passed its test.');
     expect(words).toContain('So far Strong setups have done worse than a Nasdaq-100 fund.');
     expect(words).toContain('0.3% comes off for trading costs.');
@@ -35,7 +36,8 @@ describe('AgainstTheMarket', () => {
   it('says it is too early, and when it will not be, on a short scattered history', () => {
     const rows = [...setups(15, 1, 12, 0), ...setups(15, 1, -10, 0).map((row, i) => ({ ...row, symbol: `M${i}`, signal_candle_time: new Date(START + (28 + i) * 86_400_000).toISOString() }))];
     render(<AgainstTheMarket test={testScore(rows)} />);
-    const words = screen.getByRole('status').textContent;
+    // Sentences keeps the last two words of a line together with a no-break space.
+    const words = screen.getByRole('status').textContent?.replace(/\u00a0/g, ' ');
     expect(words).toContain('It is too early to say whether the score works.');
     expect(words).toMatch(/A gap of 1 point would show from about \d+ \w{3} \d{4}\./);
   });

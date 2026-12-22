@@ -112,12 +112,13 @@ export function AgainstTheMarket({ test }: { test: ScoreTest }) {
   ].filter((line): line is string => line !== null);
   const judged = month.index ?? month.scan;
   const facts = [
-    `Each setup counts once, until its stock has been out of the band for ${NEW_SETUP_AFTER_DAYS} days. ${ROUND_TRIP_COST_PCT}% comes off for trading costs.`,
+    `Each setup counts once, until its stock has been out of the band for ${NEW_SETUP_AFTER_DAYS} days.`,
+    `${ROUND_TRIP_COST_PCT}% comes off for trading costs.`,
     'To pass, Strong setups must beat both, in rising and in falling markets.',
   ];
   // How much the result can be trusted yet, worked out from how far setups scatter.
   if (judged?.detectablePct && judged.enoughFrom) {
-    facts.push(`So far this could only show a gap of about ${judged.detectablePct.toFixed(1)} points. A gap of ${MEANINGFUL_EDGE_PCT} point would show from about ${dayWords(judged.enoughFrom)}.`);
+    facts.push(`So far this could only show a gap of about ${judged.detectablePct.toFixed(1)} points.`, `A gap of ${MEANINGFUL_EDGE_PCT} point would show from about ${dayWords(judged.enoughFrom)}.`);
   }
   return (
     <>
