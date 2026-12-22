@@ -946,7 +946,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 Import from a broker
               </button>
               <div id="portfolio-import" data-card="import" hidden={!importOpen} className="mt-[12px]">
-                <ImportHoldings heldSymbols={holdings.map((holding) => holding.symbol)} onSaving={setImportSaving} onView={() => closeAdd()} />
+                <ImportHoldings held={holdings} onSaving={setImportSaving} onView={() => closeAdd()} />
               </div>
             </>
           )}
@@ -995,7 +995,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               counts, cost and scan timeframe are one tap deeper here (they were a row of their own). */}
           {!pricesPending && (
             <OpeningRow name="How your book is split" icon={PieChart} chevron="right">
-              <PortfolioFrame holdings={holdings} />
+              <PortfolioFrame holdings={holdings} account={data.mode === 'supabase'} />
               {/* A phone gets one stat to a row (label left, figure right, never cut); from a tablet up, tiles. */}
               <dl data-book-stats className="mt-3 grid grid-cols-1 gap-1 md:grid-cols-3">
                 {stats.map(([label, value, tone]) => (

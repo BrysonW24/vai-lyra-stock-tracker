@@ -1,0 +1,8 @@
+{
+  "title": "Replacing a holding shows both amounts first",
+  "highlights": [
+    "When a broker file has a share you already hold, you choose whether to replace it share by share, with what you have now beside what the file shows.",
+    "Lyra points out a file that shows fewer shares than you hold, since it may cover only part of your trades.",
+    "Your stop, target and notes stay with a share when you replace it."
+  ]
+}

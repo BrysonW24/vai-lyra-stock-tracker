@@ -1,8 +1,14 @@
-/** Optional sources for a company question. Stored reads only, no market or model calls here. */
+/** Optional sources for a company question: stored rows, and SEC's own accounts (kept for a day). No market or model calls here. */
 import { getTickerFundamentals, type FundamentalsRead } from '@/lib/fundamentals-live';
 import { readNewContracts, type NewContractList } from '@/lib/ingestion/new-contracts';
 import { getIntelligenceLive, type IntelligenceDataset } from '@/lib/intelligence-live';
+import { getInsiderFilingsKept, type InsiderFilingsRead } from '@/lib/emerging-winner/insider-filings';
+import { getPriceContext } from '@/lib/price-context-live';
+import { priceLines, type PriceContext } from '@/lib/price-context';
+import { companyHealth, healthWords, type HealthResult } from '@/lib/sec/health';
+import { readSecCompany, type FundamentalsRow } from '@/lib/sec/read';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { insiderLine } from '@/lib/ticker-more';
 import { sourceText, type ResearchLine, type CompanyResearch } from './company-research';
 
 const DAY = 86_400_000;
@@ -18,6 +24,41 @@ function original(href?: string) {
     const url = new URL(href);
     if (url.protocol === 'https:' && !url.username && !url.password && url.pathname !== '/') return url.href;
   } catch { return; }
+}
+
+/** What the company page shows of the business itself, so Ask can answer from the same facts. */
+export interface CompanyFacts {
+  accounts?: FundamentalsRow | null;
+  price?: PriceContext | null;
+  insiders?: InsiderFilingsRead | null;
+}
+
+const ANSWER: Record<HealthResult, string> = { pass: 'yes', fail: 'no', unknown: 'not in the filing' };
+/** "In the last 90 days" is counted from the read, so an old read is left out. */
+const INSIDER_DAYS = 14;
+
+export function companyLines(symbol: string, now: number, { accounts, price, insiders }: CompanyFacts): ResearchLine[] {
+  const lines: ResearchLine[] = [];
+  if (accounts?.state === 'ok' && accounts.symbol === symbol) {
+    const health = companyHealth(accounts.figures);
+    lines.push({
+      title: 'SEC annual accounts, year to ' + accounts.figures.periodEnd,
+      detail: healthWords(health) + '.',
+      more: health.checks.map((check) => check.name + ': ' + ANSWER[check.result] + '.'),
+      ...(accounts.cik ? { url: 'https://www.sec.gov/edgar/browse/?CIK=' + accounts.cik } : {}),
+    });
+  }
+  if (price) {
+    const [detail, ...more] = priceLines(price);
+    lines.push({ title: 'Price against other scanned names', detail: detail!, more });
+  }
+  if (insiders?.status === 'available') {
+    const age = now - Date.parse(insiders.predictedAt);
+    if (age >= 0 && age <= INSIDER_DAYS * DAY) {
+      lines.push({ title: 'SEC insider filings, read ' + new Date(insiders.predictedAt).toISOString().slice(0, 10), detail: insiderLine(insiders) + '.' });
+    }
+  }
+  return lines;
 }
 
 export function storedLines(symbol: string, now: number, news?: IntelligenceDataset, company?: FundamentalsRead, awards?: NewContractList): ResearchLine[] {
@@ -63,15 +104,22 @@ async function bounded<T>(read: () => Promise<T>): Promise<T | undefined> {
 
 export async function addStoredResearch(entries: CompanyResearch[], now: Date): Promise<CompanyResearch[]> {
   if (!entries.length) return [];
-  const [news, contracts, companies] = await Promise.all([
+  const [news, contracts, companies, facts] = await Promise.all([
     bounded(getIntelligenceLive),
     bounded(async () => {
       const db = await createSupabaseServerClient();
       return db ? readNewContracts(db, now, 50) : undefined;
     }),
     Promise.all(entries.map(({ symbol }) => bounded(() => getTickerFundamentals(symbol)))),
+    Promise.all(entries.map(async ({ symbol }): Promise<CompanyFacts> => {
+      // A first read of a company's accounts can take longer than an answer may wait: it is kept for the next one.
+      const [accounts, price, insiders] = await Promise.all([
+        bounded(() => readSecCompany(symbol)), bounded(() => getPriceContext(symbol)), bounded(() => getInsiderFilingsKept(symbol)),
+      ]);
+      return { accounts, price, insiders };
+    })),
   ]);
   return entries.map(({ symbol, lines }, index) => ({
-    symbol, lines: [...lines, ...storedLines(symbol, now.getTime(), news, companies[index], contracts)],
+    symbol, lines: [...lines, ...companyLines(symbol, now.getTime(), facts[index]!), ...storedLines(symbol, now.getTime(), news, companies[index], contracts)],
   }));
 }

@@ -2,11 +2,12 @@ import { NextResponse } from 'next/server';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { fxRate } from '@/lib/fx';
 import { parseChart } from '@/lib/world/fetch';
-import type { IndexSeries } from '@/lib/portfolio-frame';
+import { FUND, type IndexSeries } from '@/lib/portfolio-frame';
+import { parseAdjusted } from '@/lib/market/adjusted-closes';
 
 /**
- * Public market figures for the portfolio frame: the Australian dollar rate and five years of two
- * index closes. Takes nothing from the caller, so no holding ever leaves the browser for it.
+ * Public market figures for the portfolio frame: the Australian dollar rate, and five years of two
+ * index closes and of two index funds with their dividends put back in. Takes nothing from the caller, so no holding ever leaves the browser for it.
  */
 
 export const dynamic = 'force-dynamic';
@@ -34,7 +35,36 @@ async function indexSeries(symbol: string): Promise<IndexSeries | null> {
   }
 }
 
+async function fundSeries(symbol: string): Promise<IndexSeries | null> {
+  const key = `portfolio:fund:${symbol}`;
+  const kept = await cacheGet<IndexSeries>(key);
+  if (kept) return kept;
+  try {
+    const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5y&interval=1d&events=div%2Csplits&includeAdjustedClose=true`, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(6_000),
+    });
+    const series = res.ok ? parseAdjusted(await res.json()) : null;
+    if (series) await cacheSet(key, series, KEEP_SECONDS);
+    return series;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET() {
-  const [rate, usd, aud] = await Promise.all([fxRate('USD', 'AUD').catch(() => null), indexSeries('^GSPC'), indexSeries('^AXJO')]);
-  return NextResponse.json({ audPerUsd: rate?.rate ?? null, rateSession: rate?.session ?? null, indices: { USD: usd, AUD: aud } });
+  const [rate, usd, aud, usdFund, audFund] = await Promise.all([
+    fxRate('USD', 'AUD').catch(() => null),
+    indexSeries('^GSPC'),
+    indexSeries('^AXJO'),
+    fundSeries(FUND.USD.symbol),
+    fundSeries(FUND.AUD.symbol),
+  ]);
+  return NextResponse.json({
+    audPerUsd: rate?.rate ?? null,
+    rateSession: rate?.session ?? null,
+    indices: { USD: usd, AUD: aud },
+    funds: { USD: usdFund, AUD: audFund },
+  });
 }
