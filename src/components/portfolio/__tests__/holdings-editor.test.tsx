@@ -20,6 +20,8 @@ const account = (portfolio: unknown[]) => ({ mode: 'supabase', generatedFrom: 's
 let calls: { url: string; method: string; body: Record<string, unknown> }[];
 const reply = (body: unknown) =>
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    // Reading a file looks its shares up for splits; `calls` holds what would change the book.
+    if (url === '/api/holdings/actions') return { ok: true, json: async () => ({ actions: {} }) };
     calls.push({ url, method: String(init.method), body: JSON.parse(String(init.body)) });
     return { json: async () => body };
   });
