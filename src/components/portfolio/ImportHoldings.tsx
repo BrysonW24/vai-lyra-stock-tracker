@@ -10,7 +10,7 @@ import { tradeCurrency, normaliseSymbol } from '@/lib/symbols';
 import { accountSave } from '@/lib/account-save';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { mergeImported, type Broker, type ImportIssue, type ImportRow, type ParseResult } from '@/lib/portfolio-import/parse';
-import { readBrokerFile } from '@/lib/portfolio-import/read-file';
+import { readBrokerFiles } from '@/lib/portfolio-import/read-file';
 
 /**
  * Upload a broker file, check the rows, save. Nothing is written until Save, and only the rows Lyra
@@ -22,10 +22,16 @@ const BROKER_NAMES: Record<Broker, string> = {
   stake: 'Read as a Stake file.',
   ibkr: 'Read as an Interactive Brokers file.',
   unknown: 'Read by its column names.',
+  several: 'Read as files from more than one broker.',
 };
 const MAX_BYTES = 1_000_000;
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const place = ({ sheet, line }: ImportIssue) => (line ? `${sheet ? `${sheet}, line` : 'Line'} ${line}: ` : '');
+const place = ({ file, sheet, line }: ImportIssue) => {
+  const where = [file, sheet].filter(Boolean).join(', ');
+  if (!line) return where && `${where}: `;
+  return where ? `${where}, line ${line}: ` : `Line ${line}: `;
+};
+const title = (files: string[]) => (files.length === 1 ? files[0] : `${files.length} files`);
 const names = (count: number) => `${count} name${count === 1 ? '' : 's'}`;
 
 type Parsed = Extract<ParseResult, { ok: true }>;
@@ -48,7 +54,7 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
   const [replaceKey, setReplaceKey] = useState('');
   const readId = useRef(0);
   const [reading, setReading] = useState(false);
-  const [filename, setFilename] = useState('');
+  const [fileNames, setFileNames] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -56,7 +62,7 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
 
   const reset = () => {
     readId.current += 1;
-    setFilename('');
+    setFileNames([]);
     setReading(false);
     setParsed(null);
     setUnticked([]);
@@ -65,23 +71,26 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
     setOutcome(null);
   };
 
-  const read = async (file: File | undefined) => {
-    if (!file || saving) return;
+  const read = async (list: FileList | undefined | null) => {
+    // The picker empties its own list as soon as it is cleared, so the files are copied first.
+    const files = Array.from(list ?? []);
+    if (!files.length || saving) return;
     reset();
     const id = readId.current;
-    setFilename(file.name);
+    setFileNames(files.map((file) => file.name));
     setReading(true);
     try {
-      if (file.size > MAX_BYTES) {
-        setError(`Could not read ${file.name}: it is over 1 MB. Export a shorter date range.`);
+      const large = files.find((file) => file.size > MAX_BYTES);
+      if (large) {
+        setError(`Could not read ${large.name}: it is over 1 MB. Export a shorter date range.`);
         return;
       }
-      const result = await readBrokerFile(file);
+      const result = await readBrokerFiles(files);
       if (id !== readId.current) return;
       if (result.ok) setParsed(result);
-      else setError(`Could not read ${file.name}. ${result.error}`);
+      else setError(result.file ? `Could not read ${result.file}. ${result.error}` : result.error);
     } catch {
-      if (id === readId.current) setError(`Could not read ${file.name}. Try choosing it again.`);
+      if (id === readId.current) setError(`Could not read ${title(files.map((file) => file.name))}. Try choosing again.`);
     } finally {
       if (id === readId.current) setReading(false);
     }
@@ -164,21 +173,21 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
         onDrop={(event) => {
           event.preventDefault();
           setDragging(false);
-          void read(event.dataTransfer?.files?.[0]);
+          void read(event.dataTransfer?.files);
         }}
         className="relative flex min-h-[44px] cursor-pointer items-center justify-center gap-3 rounded-control border border-dashed border-line-strong bg-panel px-3 py-4 text-left text-sub text-blue-info transition hover:bg-well focus-within:ring-2 focus-within:ring-blue-focus data-[dragging=true]:border-blue data-[dragging=true]:bg-blue-tint"
       >
         <Upload size={22} aria-hidden className="shrink-0" />
         <span>
           <span className="block font-semibold">Choose a file or drop it here</span>
-          <span className="text-xs text-ink-3">CSV or Excel, up to 1 MB</span>
+          <span className="text-xs text-ink-3">CSV or Excel, one or several, up to 1 MB each</span>
         </span>
         <input
-          type="file" disabled={saving}
+          type="file" multiple disabled={saving}
           accept={`.csv,text/csv,.xlsx,${XLSX}`}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           onChange={(event) => {
-            void read(event.target.files?.[0]);
+            void read(event.target.files);
             event.target.value = '';
           }}
         />
@@ -188,7 +197,7 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
       </p>
       {reading && (
         <div className="flex items-center justify-between gap-2">
-          <p role="status" className="text-sub text-ink-2">Reading {filename}…</p>
+          <p role="status" className="text-sub text-ink-2">Reading {title(fileNames)}…</p>
           <TextAction label="Cancel" onClick={reset} />
         </div>
       )}
@@ -198,7 +207,8 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
           <div className="flex min-w-0 items-center gap-3">
             <FileCheck2 size={22} className="shrink-0 text-blue-info" aria-hidden />
             <div className="min-w-0">
-              <h2 className="text-body font-semibold text-ink">{filename}</h2>
+              <h2 className="text-body font-semibold text-ink">{title(fileNames)}</h2>
+              {fileNames.length > 1 && <p className={small}>{fileNames.join(', ')}</p>}
               <p className={small}>{BROKER_NAMES[parsed.broker]}</p>
             </div>
           </div>
@@ -263,7 +273,7 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
               <p className={kitLabelClass}>Left out</p>
               <ul className="mt-1 space-y-1 text-sub text-ink-2">
                 {parsed.issues.map((issue, index) => (
-                  <li key={`${issue.sheet}-${issue.line}-${index}`}>
+                  <li key={`${issue.file}-${issue.sheet}-${issue.line}-${index}`}>
                     {place(issue)}
                     {issue.reason}
                   </li>

@@ -1,7 +1,7 @@
 /** Every workbook here is built in the test from column names in public parsers - no real person's export. */
 import { describe, expect, it } from 'vitest';
-import { parseBrokerWorkbook, type ParseResult } from '../parse';
-import { readBrokerFile } from '../read-file';
+import { parseBrokerFiles, type ParseResult, type Source } from '../parse';
+import { readBrokerFiles } from '../read-file';
 import { readWorkbook } from '../workbook';
 import { day, xlsxFile } from './xlsx-file';
 
@@ -9,6 +9,7 @@ const read = (result: ParseResult) => {
   if (!result.ok) throw new Error(result.error);
   return result as Extract<ParseResult, { ok: true }>;
 };
+const parseBrokerWorkbook = (sources: Source[]) => parseBrokerFiles([{ name: 'activity.xlsx', sources }]);
 /** A header row. Written as a list so fixture-shapes.test.ts finds it. */
 const header = ([line]: string[]) => line.split(',');
 
@@ -93,7 +94,7 @@ describe('Stake Investment activity', () => {
   });
 });
 
-describe('readBrokerFile', () => {
+describe('readBrokerFiles', () => {
   const file = (name: string, data: string | ArrayBuffer) =>
     ({
       name,
@@ -102,14 +103,14 @@ describe('readBrokerFile', () => {
     }) as unknown as File;
 
   it('reads a workbook and a CSV by the file name', async () => {
-    const excel = await readBrokerFile(file('Activity.XLSX', xlsxFile({ One: [['Symbol', 'Quantity', 'Price'], ['NVDA', 2, 55]] })));
-    const csv = await readBrokerFile(file('lots.csv', 'Symbol,Quantity,Price\nNVDA,2,55'));
+    const excel = await readBrokerFiles([file('Activity.XLSX', xlsxFile({ One: [['Symbol', 'Quantity', 'Price'], ['NVDA', 2, 55]] }))]);
+    const csv = await readBrokerFiles([file('lots.csv', 'Symbol,Quantity,Price\nNVDA,2,55')]);
     expect(read(excel).rows).toEqual(read(csv).rows);
   });
 
   it('gives a reason for a damaged workbook and for a kind of file it does not read', async () => {
-    expect(await readBrokerFile(file('trades.xlsx', new ArrayBuffer(4)))).toMatchObject({ ok: false });
-    const pdf = await readBrokerFile(file('statement.pdf', ''));
+    expect(await readBrokerFiles([file('trades.xlsx', new ArrayBuffer(4))])).toMatchObject({ ok: false, file: 'trades.xlsx' });
+    const pdf = await readBrokerFiles([file('statement.pdf', '')]);
     expect(pdf.ok ? '' : pdf.error).toMatch(/CSV and Excel/);
   });
 });
