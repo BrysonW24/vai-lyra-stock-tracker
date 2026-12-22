@@ -36,8 +36,8 @@ from workers.stock_scanner.reader_guide import guide_replaces_digest
 from workers.stock_scanner.send_queue import open_queue, queued_send
 from workers.stock_scanner.review_job import (
     PortfolioPerformance,
-    without_cost_words,
     format_pct,
+    left_out_words,
     portfolio_performance_for_user,
     send_periodic_reviews,
 )
@@ -147,7 +147,7 @@ def with_weekly_performance(
     """Fold the engine-measured weekly portfolio return into a composed weekly report.
     The line lands before the closing 'Research, not advice.' suffix; the pct also goes
     into the payload so the stored event carries the measured number."""
-    left_out = without_cost_words(performance.positions_without_cost) if performance.positions_without_cost else ""
+    left_out = left_out_words(performance)
     if performance.performance_pct is None:
         line = f"Portfolio this week: no return to show, {left_out}."
     else:
@@ -285,7 +285,7 @@ def send_digests(
             # data) degrades to the plain digest - never an invented number.
             performance = None
             if notification_type == "weekly_report":
-                performance = portfolio_performance_for_user(repo, settings, user_id, since)
+                performance = portfolio_performance_for_user(repo, settings, user_id, since, split_history)
                 if performance is not None:
                     title, body, payload = with_weekly_performance(title, body, payload, performance)
                     aud_line = None if performance.performance_pct is None else aud_terms_line(repo, since, performance.performance_pct)
@@ -293,7 +293,7 @@ def send_digests(
                         lines = body.split("\n")
                         lines.insert(max(len(lines) - 1, 0), aud_line)
                         body = "\n".join(lines)
-                body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now)
+                body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now, split_history)
             result = queued_send(queue, user_id, notification_type, "evening", today, now, lambda: dispatch_notification(
                 settings,
                 user_id=user_id,
@@ -346,10 +346,11 @@ def main() -> None:
         # Seed the macro calendar first so tonight's companions (and the frontend
         # calendar) see the rows. Idempotent upsert on event_id - safe every night.
         seeded = seed_macro_calendar(repo)
-        sent = send_digests(repo, settings)
-        reviews_sent = send_periodic_reviews(repo, settings)
+        split_history = YahooSplits()  # one for the whole run, so each share is asked about once
+        sent = send_digests(repo, settings, split_history=split_history)
+        reviews_sent = send_periodic_reviews(repo, settings, split_history=split_history)
         macro_sent = send_macro_companions(repo, settings)
-        cgt_sent = send_cgt_notices(repo, settings)
+        cgt_sent = send_cgt_notices(repo, settings, split_history=split_history)
         events_sent = send_event_notices(repo, settings)
         LOGGER.info(
             "Digest job finished: digests=%s reviews=%s macro=%s cgt=%s events=%s calendar_rows=%s",

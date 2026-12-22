@@ -24,7 +24,7 @@ secret = clean no-op.
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
@@ -41,6 +41,7 @@ from workers.stock_scanner.notification_dispatch import (
 )
 from workers.stock_scanner.reader_day import reader_date, reader_zone
 from workers.stock_scanner.send_queue import open_queue, queued_send
+from workers.stock_scanner.splits import YahooSplits, adjust_positions_for_splits
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("stock_scanner.review_job")
@@ -72,6 +73,7 @@ class PortfolioPerformance:
     positions_from_entry: int  # measured from cost base (bought inside the window)
     movers: tuple[tuple[str, float], ...]  # (symbol, pct) sorted best -> worst
     positions_without_cost: int = 0
+    positions_split_unclear: int = 0  # the record does not say which side of a share split it is on
 
 
 def _next_weekday(day: date) -> date:
@@ -172,18 +174,16 @@ def compute_portfolio_performance(
 ) -> PortfolioPerformance | None:
     """Pure aggregation. Returns None when nothing is measurable (no positions, or no
     position has both a baseline and a current close)."""
-    total_start = 0.0
-    total_end = 0.0
-    measured = 0
-    skipped = 0
-    from_entry = 0
-    without_cost = 0
-    per_position: list[tuple[str, float]] = []
+    # Counted by name: a holding bought on several days is several lots, and one position to its reader.
+    skipped: set[str] = set()
+    from_entry: set[str] = set()
+    without_cost: set[str] = set()
+    values: dict[str, list[float]] = {}
 
     for position in positions:
         latest = latest_close_by_symbol.get(position.symbol)
         if latest is None or latest <= 0 or position.quantity <= 0:
-            skipped += 1
+            skipped.add(position.symbol)
             continue
 
         cost_base = position.cost_base
@@ -204,31 +204,32 @@ def compute_portfolio_performance(
 
         if start_value is None:
             # Only the cost could say where this one started.
-            without_cost += 1
+            without_cost.add(position.symbol)
             continue
         if start_value <= 0:
-            skipped += 1
+            skipped.add(position.symbol)
             continue
 
         end_value = position.quantity * latest
-        total_start += start_value
-        total_end += end_value
-        measured += 1
+        held = values.setdefault(position.symbol, [0.0, 0.0])
+        held[0] += start_value
+        held[1] += end_value
         if bought_in_window:
-            from_entry += 1
-        per_position.append((position.symbol, ((end_value - start_value) / start_value) * 100))
+            from_entry.add(position.symbol)
 
-    if measured == 0 or total_start <= 0:
-        return PortfolioPerformance(None, 0, skipped, 0, (), without_cost) if without_cost else None
+    total_start = sum(start for start, _ in values.values())
+    total_end = sum(end for _, end in values.values())
+    if not values or total_start <= 0:
+        return PortfolioPerformance(None, 0, len(skipped), 0, (), len(without_cost)) if without_cost else None
 
-    per_position.sort(key=lambda item: item[1], reverse=True)
+    per_position = sorted(((symbol, (end - start) / start * 100) for symbol, (start, end) in values.items()), key=lambda item: item[1], reverse=True)
     return PortfolioPerformance(
         performance_pct=((total_end - total_start) / total_start) * 100,
-        positions_measured=measured,
-        positions_skipped=skipped,
-        positions_from_entry=from_entry,
+        positions_measured=len(values),
+        positions_skipped=len(skipped),
+        positions_from_entry=len(from_entry),
         movers=tuple(per_position),
-        positions_without_cost=without_cost,
+        positions_without_cost=len(without_cost),
     )
 
 
@@ -237,8 +238,10 @@ def portfolio_performance_for_user(
     settings: Settings,
     user_id: str,
     window_start: datetime,
+    history: YahooSplits | None = None,
 ) -> PortfolioPerformance | None:
-    """Load the user's active positions and the two closes each needs, then aggregate."""
+    """Load the user's active positions and the two closes each needs, then aggregate. Closes are restated
+    for a split and a saved lot is not, so with `history` lots are counted in today's shares first."""
     positions = repo.load_portfolio_positions(user_id)
     if not positions:
         return None
@@ -247,11 +250,32 @@ def portfolio_performance_for_user(
     for symbol in {position.symbol for position in positions}:
         start_closes[symbol] = repo.first_close_at_or_after(symbol, settings.default_timeframe, window_start)
         latest_closes[symbol] = repo.latest_close(symbol, settings.default_timeframe)
-    return compute_portfolio_performance(positions, start_closes, latest_closes, window_start.date())
+    unclear = 0
+    if history:
+        counted = adjust_positions_for_splits(positions, latest_closes, history)
+        unclear = len({position.symbol for position in positions} - {position.symbol for position in counted})
+        positions = counted
+    performance = compute_portfolio_performance(positions, start_closes, latest_closes, window_start.date())
+    if not unclear:
+        return performance
+    return replace(performance or PortfolioPerformance(None, 0, 0, 0, ()), positions_split_unclear=unclear)
 
 
 def without_cost_words(count: int) -> str:
     return f"{count} position{'s' if count != 1 else ''} left out - no cost saved"
+
+
+def left_out_words(performance: PortfolioPerformance) -> str:
+    """What the return does not cover, as one clause for each reason."""
+    unclear = performance.positions_split_unclear
+    return ", ".join(
+        words
+        for words in (
+            without_cost_words(performance.positions_without_cost) if performance.positions_without_cost else "",
+            f"{unclear} position{'s' if unclear != 1 else ''} left out - share count unclear after a split" if unclear else "",
+        )
+        if words
+    )
 
 
 def format_pct(value: float) -> str:
@@ -304,7 +328,7 @@ def compose_review(
         )
         title = f"{target.period_label} review: no positions tracked"
     elif performance.performance_pct is None:
-        lines.append(f"No return to show this {cadence_word}: {without_cost_words(performance.positions_without_cost)}.")
+        lines.append(f"No return to show this {cadence_word}: {left_out_words(performance)}.")
         if performance.positions_skipped:
             lines.append(
                 f"{performance.positions_skipped} position"
@@ -336,8 +360,8 @@ def compose_review(
                 f"{performance.positions_skipped} position"
                 f"{'s' if performance.positions_skipped != 1 else ''} skipped - no stored price data."
             )
-        if performance.positions_without_cost:
-            lines.append(f"{without_cost_words(performance.positions_without_cost)}.")
+        if left_out := left_out_words(performance):
+            lines.append(f"{left_out}.")
         title = f"{target.period_label} review: portfolio {format_pct(performance.performance_pct)}"
         payload.update(
             {
@@ -366,6 +390,7 @@ def send_periodic_reviews(
     repo: SupabaseRepository,
     settings: Settings,
     now: datetime | None = None,
+    split_history: YahooSplits | None = None,
 ) -> int:
     """Dispatch every due review to every opted-in user. Returns fresh (non-deduped) sends."""
     if now is None:
@@ -411,7 +436,7 @@ def send_periodic_reviews(
             # Most nights: no week, month, quarter or year ended on this reader's calendar.
             note("review", log_dispatch_skip(LOGGER, "review", user_id, "none_due"))
         for target in targets:
-            performance = portfolio_performance_for_user(repo, settings, user_id, target.window_start)
+            performance = portfolio_performance_for_user(repo, settings, user_id, target.window_start, split_history)
             title, body, payload = compose_review(target, performance)
             if performance is not None and performance.performance_pct is not None:
                 versus = benchmark_line(repo, target.window_start, performance.performance_pct)
@@ -421,7 +446,7 @@ def send_periodic_reviews(
                     lines.insert(max(len(lines) - 1, 0), versus)
                     body = "\n".join(lines)
             if target.notification_type == "monthly_review":
-                body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now)
+                body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now, split_history)
             dedupe_key = f"{target.notification_type}:{user_id}:{target.period_key}"
             result = queued_send(queue, user_id, f"{target.notification_type}:{target.period_key}", "evening", reader_date(now, user_id), now, lambda: dispatch_notification(
                 settings,

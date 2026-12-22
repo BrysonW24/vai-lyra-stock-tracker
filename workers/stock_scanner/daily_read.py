@@ -1178,7 +1178,7 @@ def load_market_snapshot(client: Any) -> dict[str, Any] | None:
 
 def load_active(client: Any, table: str, user_id: str) -> list[dict[str, Any]]:
     """The symbols on the reader's own list (positions or watchlist items), active only."""
-    return list(client.table(table).select("symbol").eq("user_id", user_id).eq("is_active", True).limit(200).execute().data or [])
+    return list(client.table(table).select("symbol").eq("user_id", user_id).eq("is_active", True).limit(1000).execute().data or [])
 
 
 def load_overlays(client: Any, table: str, select: str, user_id: str, since: datetime) -> list[dict[str, Any]]:
@@ -1188,7 +1188,7 @@ def load_overlays(client: Any, table: str, select: str, user_id: str, since: dat
         .eq("user_id", user_id)
         .gte("candle_time", since.isoformat())
         .order("candle_time", desc=True)
-        .limit(200)
+        .limit(1000)
         .execute()
         .data
         or []

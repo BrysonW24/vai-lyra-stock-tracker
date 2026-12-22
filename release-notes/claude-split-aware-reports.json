@@ -1,0 +1,8 @@
+{
+  "title": "Reports count share splits",
+  "highlights": [
+    "The weekly report, monthly review, goal line and 12-month notices now count shares bought before a split in today's shares.",
+    "A share bought on several days is one position in those reports."
+  ],
+  "bump": "patch"
+}
