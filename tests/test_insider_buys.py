@@ -1,10 +1,11 @@
 """Insider purchases: only open-market buys are kept, a plan set in advance is marked, and two buyers make a reading."""
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
 from workers.crossover.engine import Reading, Source, find_crossovers
-from workers.crossover.main import insider_reading
+from workers.crossover.main import insider_reading, load_readings
 from workers.insider_buys import main as job
 from workers.insider_buys.main import parse_purchase, purchases_for
 
@@ -99,3 +100,56 @@ def test_a_cluster_still_needs_a_second_kind_of_source() -> None:
     assert find_crossovers([pair], {}, "2026-12-15") == []
     news = Reading("ACME", "news", 2.5, "9 in the last 14 days", (Source("x", "https://example.org", ""),))
     assert [c.k for c in find_crossovers([pair, news], {}, "2026-12-15")] == [2]
+
+
+class NoTable(Exception):
+    """What PostgREST answers for a table the database does not have yet."""
+
+    code = "PGRST205"
+
+
+class Query:
+    """A database without insider_buys: every other table is there and empty."""
+
+    def __init__(self, table: str) -> None:
+        self.table = table
+
+    def __getattr__(self, _name):
+        return lambda *_args, **_kwargs: self
+
+    def execute(self):
+        if self.table == "insider_buys":
+            raise NoTable("Could not find the table 'public.insider_buys' in the schema cache")
+        return SimpleNamespace(data=[], count=0)
+
+
+CLIENT = SimpleNamespace(table=Query)
+
+
+def test_before_the_table_exists_the_job_stops_cleanly_and_reads_nothing(monkeypatch, capsys) -> None:
+    def never(*_args, **_kwargs):
+        raise AssertionError("no run, company or filing may be read before the table exists")
+
+    repo = SimpleNamespace(enabled=True, client=CLIENT, create_run=never, finish_run=never, load_active_tickers=never)
+    monkeypatch.setattr(job, "load_settings", lambda: None)
+    monkeypatch.setattr(job, "SupabaseRepository", lambda _settings: repo)
+    monkeypatch.setattr(job, "cik_by_symbol", never)
+    job.main()
+    assert "migration 125 not applied" in capsys.readouterr().out
+
+
+def test_any_other_database_error_is_not_mistaken_for_a_missing_table(monkeypatch) -> None:
+    def refuse(_table):
+        raise RuntimeError("connection reset")
+
+    monkeypatch.setattr(job, "load_settings", lambda: None)
+    monkeypatch.setattr(job, "SupabaseRepository", lambda _settings: SimpleNamespace(enabled=True, client=SimpleNamespace(table=refuse)))
+    with pytest.raises(RuntimeError):
+        job.main()
+
+
+def test_before_the_table_exists_the_other_families_are_still_read() -> None:
+    asked: list[str] = []
+    client = SimpleNamespace(table=lambda name: asked.append(name) or Query(name))
+    assert load_readings(client, TODAY, {}) == ([], {})
+    assert {"gov_awards", "market_events", "scout_items", "stock_signals", "insider_buys"} <= set(asked)

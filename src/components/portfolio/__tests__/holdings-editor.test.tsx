@@ -178,7 +178,9 @@ describe('HoldingsEditor', () => {
     fireEvent.change(screen.getByLabelText(/choose a file/i), {
       target: { files: [{ name: 'lots.csv', size: 52, text: async () => 'Symbol,Quantity,Price,Fees\nNVDA,2,55,4' }] },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Save 1 name' }));
+    // The file does not say which market NVDA is on, so Lyra asks before it saves.
+    fireEvent.click(await screen.findByRole('button', { name: 'US' }));
+    press('Save 1 name');
     await screen.findByText('Saved 1 name.');
     press('View holdings');
     press('NVDA details');

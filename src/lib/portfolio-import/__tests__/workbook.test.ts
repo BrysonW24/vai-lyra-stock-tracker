@@ -110,7 +110,7 @@ describe('readBrokerFiles', () => {
 
   it('gives a reason for a damaged workbook and for a kind of file it does not read', async () => {
     expect(await readBrokerFiles([file('trades.xlsx', new ArrayBuffer(4))])).toMatchObject({ ok: false, file: 'trades.xlsx' });
-    const pdf = await readBrokerFiles([file('statement.pdf', '')]);
-    expect(pdf.ok ? '' : pdf.error).toMatch(/CSV and Excel/);
+    const old = await readBrokerFiles([file('trades.xls', '')]);
+    expect(old.ok ? '' : old.error).toMatch(/CSV, Excel/);
   });
 });
