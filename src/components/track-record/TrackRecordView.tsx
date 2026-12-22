@@ -87,7 +87,7 @@ function HorizonRow({ stat, full = false }: { stat: HorizonStat; full?: boolean 
   return <PlainRow name={name} value={`${stat.winRatePct.toFixed(0)}%`} second={second} progress={stat.winRatePct / 100} />;
 }
 
-/** One yardstick's row: the gap between setups and holding, then both averages and what they rest on. */
+/** One yardstick's row: the gap between setups and holding after costs, then both averages and what they rest on. */
 function YardstickRow({ name, result }: { name: string; result: YardstickComparison | null }) {
   if (!result) return <PlainRow name={name} second="Not measured yet" />;
   if (result.n < MIN_SAMPLE_FOR_CONFIDENCE) return <PlainRow name={name} second={`${withCommas(result.n)} setup${result.n === 1 ? '' : 's'}, too few to read yet`} />;
@@ -96,7 +96,7 @@ function YardstickRow({ name, result }: { name: string; result: YardstickCompari
     <PlainRow
       name={name}
       value={formatPct(result.differencePct)}
-      second={`${withCommas(result.n)} setups ${formatPct(result.setupPct)} · holding ${formatPct(result.yardstickPct)}`}
+      second={`${withCommas(result.n)} setups ${formatPct(result.setupPct)} less costs · holding ${formatPct(result.yardstickPct)}`}
     />
   );
 }

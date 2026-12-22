@@ -25,7 +25,7 @@ describe('AgainstTheMarket', () => {
     render(<AgainstTheMarket test={testScore(setups(5, 8, -2, 1))} />);
     const list = screen.getByRole('region', { name: 'Against the market after 20 days' });
     expect(within(list).getByText('Average scanned stock').closest('li')?.textContent).toContain('40 setups');
-    expect(within(list).getByText('Nasdaq-100 fund').closest('li')?.textContent).toContain('holding +1.0%');
+    expect(within(list).getByText('Nasdaq-100 fund').closest('li')?.textContent).toMatch(/40 setups -\d\.\d% less costs · holding \+1\.0%/);
     // Sentences keeps the last two words of a line together with a no-break space.
     const words = screen.getByRole('status').textContent?.replace(/\u00a0/g, ' ');
     expect(words).toContain('The score has not passed its test.');
