@@ -175,7 +175,7 @@ describe('HoldingsEditor', () => {
     hoisted.account = false;
     render(<HoldingsEditor data={solo} />);
     press('Import from a broker');
-    fireEvent.change(screen.getByLabelText(/choose csv file/i), {
+    fireEvent.change(screen.getByLabelText(/choose a file/i), {
       target: { files: [{ name: 'lots.csv', size: 52, text: async () => 'Symbol,Quantity,Price,Fees\nNVDA,2,55,4' }] },
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Save 1 name' }));
