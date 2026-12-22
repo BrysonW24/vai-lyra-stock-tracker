@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Sentences } from '@/components/Sentences';
 import { formatCurrency, formatPercent } from '@/lib/format';
 import { compareWithIndex, gapWords, spread, type IndexSeries, type Share } from '@/lib/portfolio-frame';
 import { isPriced, splitsUnchecked } from '@/lib/portfolio-totals';
@@ -102,10 +103,15 @@ export function PortfolioFrame({ holdings, account = false }: { holdings: Portfo
         <div className="mt-3" key={row.currency}>
           <p className="text-sm font-semibold text-ink">{gapWords(row)}</p>
           <p className="mt-1 text-xs leading-5 text-ink-2">
-            Your {row.currency} holdings: {formatPercent(row.yoursPct)} since you bought. The same money in the {row.index} on the same dates:{' '}
-            {formatPercent(row.indexPct)} (Yahoo Finance, as at {row.indexDate}).
-            {row.withDividends ? ` Yours includes ${formatCurrency(row.dividends, row.currency)} of dividends since ${dayWords(row.since)}.` : null}
-            {row.skipped > 0 ? <span className="text-ink-3"> {row.skipped} without a price, a usable purchase date or a checked split left out.</span> : null}
+            <Sentences
+              plain
+              headline={`Your ${row.currency} holdings: ${formatPercent(row.yoursPct)} since you bought.`}
+              lines={[
+                `The same money in the ${row.index} on the same dates: ${formatPercent(row.indexPct)} (Yahoo Finance, as at ${row.indexDate}).`,
+                row.withDividends ? `Yours includes ${formatCurrency(row.dividends, row.currency)} of dividends since ${dayWords(row.since)}.` : null,
+              ]}
+              facts={[row.skipped > 0 ? `${row.skipped} without a price, a usable purchase date or a checked split left out.` : null]}
+            />
           </p>
         </div>
       ))}

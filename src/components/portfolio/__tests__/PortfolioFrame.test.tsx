@@ -36,7 +36,8 @@ describe('with dividends on both sides', () => {
     render(<PortfolioFrame holdings={[holding('KO', 'USD')]} />);
     // Cost 1,000; worth 1,500 plus 50 of dividends is 55%, and the fund made 25%.
     expect(await screen.findByText('30.0 points ahead of the S&P 500 fund (SPY)')).toBeTruthy();
-    expect(screen.getByText(/Your USD holdings: 55\.0% since you bought\..*fund \(SPY\) on the same dates: 25\.0%/)).toBeTruthy();
+    expect(screen.getByText('Your USD holdings: 55.0% since you bought.')).toBeTruthy();
+    expect(screen.getByText(/^The same money in the .*fund \(SPY\) on the same dates: 25\.0%/)).toBeTruthy();
     expect(screen.getByText(/of dividends since 5 Jan 2026\./)).toBeTruthy();
   });
 
