@@ -20,14 +20,32 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   'Date,Reference,Type,Code,Quantity,Unit Price,Brokerage': {
     broker: 'commsec', verified: false, note: 'CommSec with Description and Net Amount dropped; no real export is this narrow',
   },
+  'Confirmation Number,Order Number,Trade Date,Buy/ Sell,Security,Units,Average Price ($),Brokerage (inc GST.),Net Proceeds ($),Settlement Date,Confirmation Status': {
+    broker: 'commsec', verified: false, note: 'CommSec Confirmations download, column names from a public export guide and three public parsers',
+  },
+  'Date,Reference,Details,Debit($),Credit($),Balance($)': {
+    broker: 'commsec', verified: false, note: 'CommSec account transactions (a cash ledger), refused with the right file named',
+  },
   'Symbol,Side,Units,Price,Currency': {
     broker: 'stake', verified: false, note: 'Stake-like file with no date column',
   },
   '﻿Trade Date,Symbol,Side,Units,Average Price,Fees,Currency': {
     broker: 'stake', verified: false, note: 'Stake activity export with a byte-order mark',
   },
+  'Trade Date,Settlement Date,Symbol,Name,Side,Trade Identifier,Units,Avg. Price,Value,Fees,GST,Total Value,Currency': {
+    broker: 'stake', verified: false, note: 'Stake Investment activity workbook, column and sheet names from two public parsers that differ on Name',
+  },
+  'Payment Date,Symbol,Units,Dividend/Share,Total Amount': {
+    broker: 'stake', verified: false, note: 'Stake Investment income workbook with columns dropped, refused with the right report named',
+  },
   '"Symbol","AssetClass","ListingExchange","CurrencyPrimary","Buy/Sell","TradeDate","Quantity","TradePrice","IBCommission"': {
     broker: 'ibkr', verified: false, note: 'Interactive Brokers Flex Query trades, a chosen subset of Flex fields',
+  },
+  '"ClientAccountID","CurrencyPrimary","AssetClass","Symbol","ListingExchange","TradeID","TradeDate","Quantity","TradePrice","IBCommission","Buy/Sell","LevelOfDetail"': {
+    broker: 'ibkr', verified: false, note: 'Interactive Brokers Flex Query trades with an id and a detail level, field names from its reporting guide',
+  },
+  '"ClientAccountID","CurrencyPrimary","AssetClass","Symbol","Quantity","MarkPrice","CostBasisPrice","OpenDateTime","LevelOfDetail"': {
+    broker: 'ibkr', verified: false, note: 'Interactive Brokers Flex Query open positions; its reporting guide has the fields, the exact spelling here is not confirmed',
   },
   'Statement,Header,Field Name,Field Value': {
     broker: 'ibkr', verified: false, note: 'Interactive Brokers activity statement, two sections only',

@@ -18,7 +18,7 @@ afterEach(cleanup);
 
 describe('the broker import screen', () => {
   it('reads a file dropped on it, and says so while one is held over it', async () => {
-    render(<ImportHoldings heldSymbols={[]} />);
+    render(<ImportHoldings held={[]} />);
     const zone = document.querySelector('[data-dropzone]')!;
     fireEvent.dragOver(zone, { dataTransfer: { files: [] } });
     expect(zone.getAttribute('data-dragging')).toBe('true');
@@ -28,7 +28,7 @@ describe('the broker import screen', () => {
   });
 
   it('a drag that leaves clears the highlight and a drop with no file reads nothing', () => {
-    render(<ImportHoldings heldSymbols={[]} />);
+    render(<ImportHoldings held={[]} />);
     const zone = document.querySelector('[data-dropzone]')!;
     fireEvent.dragOver(zone, { dataTransfer: { files: [] } });
     fireEvent.dragLeave(zone);
@@ -38,12 +38,21 @@ describe('the broker import screen', () => {
   });
 
   it('names what the choose button and the drop do', () => {
-    render(<ImportHoldings heldSymbols={[]} />);
-    expect(screen.getByLabelText(/choose csv file or drop it here/i)).toBeTruthy();
+    render(<ImportHoldings held={[]} />);
+    expect(screen.getByLabelText(/choose a file or drop it here/i)).toBeTruthy();
+  });
+
+  it('says where each broker keeps the file, one broker open at a time', () => {
+    render(<ImportHoldings held={[]} />);
+    const rows = [...document.querySelectorAll('details')];
+    expect(rows.map((row) => row.querySelector('summary')!.textContent)).toEqual(['CommSec', 'Stake', 'Interactive Brokers']);
+    expect(new Set(rows.map((row) => row.getAttribute('name')))).toEqual(new Set(['broker-steps']));
+    expect(rows[0].textContent).toMatch(/Confirmations.*Download CSV/);
+    expect(rows.every((row) => !row.open)).toBe(true);
   });
 
   it('has a privacy line, a tax line and the pilot line, and the privacy line is true to the code', () => {
-    render(<ImportHoldings heldSymbols={[]} />);
+    render(<ImportHoldings held={[]} />);
     const note = (kind: string) => document.querySelector(`[data-import-note="${kind}"]`)!.textContent!;
     expect(note('privacy')).toMatch(/read on this device/i);
     expect(note('privacy')).toMatch(/only the rows you tick are sent/i);
