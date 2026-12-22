@@ -36,6 +36,7 @@ tmp/
 # Playwright output
 playwright-report/
 test-results/
+import-shots/
 bakeoff-ts-results.json
 
 # Shared agent context (main checkout only, never committed; see AGENTS.md)
