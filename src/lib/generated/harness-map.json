@@ -153,7 +153,8 @@
         "src/lib/pine/",
         "src/lib/ml/",
         "src/lib/trading/",
-        "src/lib/edge/"
+        "src/lib/edge/",
+        "src/lib/trade-check.ts"
       ],
       "chains": [
         "signal-quality"
