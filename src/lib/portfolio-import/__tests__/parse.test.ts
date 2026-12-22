@@ -180,12 +180,14 @@ describe('mergeImported (device book)', () => {
 
   it('does not double a name already held', () => {
     const typed = [{ symbol: 'cba.ax', quantity: 5, averageBuyPrice: 110 }];
-    expect(mergeImported(typed, [row], 'skip')).toEqual({ holdings: typed, added: 0, held: ['CBA.AX'] });
+    expect(mergeImported(typed, [row], [])).toEqual({ holdings: typed, added: 0, held: ['CBA.AX'] });
   });
 
-  it('replaces that name only when asked', () => {
+  it('replaces only the name asked for, and keeps its notes', () => {
     const kept = { symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 };
-    const result = mergeImported([{ symbol: 'CBA.AX', quantity: 99, averageBuyPrice: 1 }, kept], [row], 'replace');
-    expect(result.holdings).toEqual([kept, row]);
+    const mine = { symbol: 'CBA.AX', quantity: 99, averageBuyPrice: 1, notes: 'For the long term' };
+    const result = mergeImported([mine, kept], [row, { ...row, symbol: 'NVDA' }], ['CBA.AX']);
+    expect(result.holdings).toEqual([kept, { ...row, notes: 'For the long term' }]);
+    expect(result.held).toEqual(['CBA.AX', 'NVDA']);
   });
 });
