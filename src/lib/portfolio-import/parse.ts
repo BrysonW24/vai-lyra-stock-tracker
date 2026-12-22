@@ -57,8 +57,8 @@ export interface ReadChoices {
 }
 
 export type ParseResult =
-  /** `unplaced` when a file does not say which exchange some codes are on. */
-  | { ok: true; broker: Broker; rows: ImportRow[]; issues: ImportIssue[]; notes: string[]; unplaced?: true }
+  /** `unplaced` is the shares whose exchange no file gives. */
+  | { ok: true; broker: Broker; rows: ImportRow[]; issues: ImportIssue[]; notes: string[]; unplaced?: string[] }
   /** `file` names the one file that stopped the read, when it was one file. */
   | { ok: false; error: string; file?: string; unmatched?: Unmatched };
 
@@ -439,7 +439,7 @@ function count(tables: Table[], several: boolean, market?: Market, dated?: Map<s
   const isHistory = tables.some(isTrades);
   // Dividends, reinvested dividends and the like, by share, so a holding that comes out short can be explained.
   const skipped = new Map<string, number>();
-  let unplaced = false;
+  const placeless = new Set<string>();
 
   for (const table of tables) {
     const { columns, broker: source } = table;
@@ -484,8 +484,8 @@ function count(tables: Table[], several: boolean, market?: Market, dated?: Map<s
         report({ line, symbol: code, reason: `Lyra covers US and ASX listings, not ${currency} ones.` });
         continue;
       }
-      if (unsaid) unplaced = true;
       const symbol = asx && !code.endsWith('.AX') ? `${code}.AX` : code;
+      if (unsaid) placeless.add(symbol);
 
       const date = columns.date === undefined ? null : isoDate(cell('date'), source);
       // Stake lists the GST on its fee in a column of its own; the other brokers include it.
@@ -576,8 +576,9 @@ function count(tables: Table[], several: boolean, market?: Market, dated?: Map<s
     const more = skipped.size > MAX_SKIPPED_SHOWN ? ` and ${skipped.size - MAX_SKIPPED_SHOWN} more` : '';
     notes.push(`Not counted, as they are not a buy or a sell: ${named.join(', ')}${more}.`);
   }
-  if (unplaced && !market) notes.push('The file does not say which exchange each code is on. Check the codes before saving.');
-  return { ok: true, broker, rows, issues, notes, ...(unplaced ? { unplaced } : {}) };
+  const unplaced = [...placeless].filter((symbol) => rows.some((row) => row.symbol === symbol));
+  if (unplaced.length && !market) notes.push('The file does not say which exchange each code is on. Check the codes before saving.');
+  return { ok: true, broker, rows, issues, notes, ...(unplaced.length ? { unplaced } : {}) };
 }
 
 export type IfHeld = 'skip' | 'replace';
