@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import time
 
 from .engine import ENGINE_VERSION, rank_universe
 from .repo import EmergingWinnerRepo
@@ -61,6 +62,13 @@ ILLUSTRATIVE_CANDIDATES: list[tuple[str, dict]] = [
         "market_cap": 540_000_000, "avg_dollar_volume": 7_380_000,
     }),
 ]
+
+
+# The nightly job is stopped at 30 minutes, and everything read by then is lost because the ledger is written at the end
+# (21 Dec 2026: USAspending was slow, the run was cut, nothing was stored). So a slow source gets a share of the time,
+# never all of it, and the scan stops early enough to store what it has.
+GOVERNMENT_SECONDS = 8 * 60
+SCAN_SECONDS = 22 * 60
 
 
 def load_real_candidates(*, limit: int) -> list[tuple[str, dict]]:
@@ -138,9 +146,14 @@ def load_real_candidates(*, limit: int) -> list[tuple[str, dict]]:
     except Exception:  # noqa: BLE001 - no 13F data -> that sub-signal stays not measured
         institutional = {}
 
+    started = time.monotonic()
+    government_spent = 0.0
     out: list[tuple[str, dict]] = []
     themed = with_sponsorship = with_government = 0
-    for sym in symbols:
+    for reached, sym in enumerate(symbols):
+        if time.monotonic() - started >= SCAN_SECONDS:
+            print(f"::warning::Emerging Winner scan stopped at {SCAN_SECONDS // 60} minutes: {reached} of {len(symbols)} names read, the rest wait for their next turn.")
+            break
         try:
             cik = ciks.get(sym.upper())
             bundle = load_submissions_bundle(cik, source_cache) if cik else None
@@ -164,13 +177,18 @@ def load_real_candidates(*, limit: int) -> list[tuple[str, dict]]:
                 sponsorship = {**(sponsorship or {}), "institutional_ownership_change_pct": held_change}
             government = None
             name_ent = company_names.get(sym.upper()) if usaspending_on else None
+            if name_ent and government_spent >= GOVERNMENT_SECONDS:
+                logger.warning("federal awards took their %d minutes: not measured for the names left", GOVERNMENT_SECONDS // 60)
+                usaspending_on, name_ent = False, None
             if name_ent:
+                asked = time.monotonic()
                 try:
                     government = government_features(
                         name_ent["cik"], name_ent["title"], source_cache, as_of=today,
                     )
                 except Exception:  # noqa: BLE001 - award read failure never fails the name
                     government = None
+                government_spent += time.monotonic() - asked
             feats = assemble_features(
                 sym,
                 provider=provider,
