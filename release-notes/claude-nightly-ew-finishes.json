@@ -1,0 +1,7 @@
+{
+  "title": "A slow source no longer costs a night of Emerging Winners",
+  "highlights": [
+    "When a government site is slow, the nightly Emerging Winners scan gives up on that one source and still stores the names it read. Before, the whole night could be lost."
+  ],
+  "bump": "patch"
+}
