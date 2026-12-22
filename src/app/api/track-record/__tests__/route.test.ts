@@ -103,6 +103,39 @@ describe('GET /api/track-record', () => {
     expect(h20.winRatePct).toBeCloseTo(33.333, 2); // 1 of 3 beats the 0.3% floor
   });
 
+  it('compares each setup with its yardsticks, counting it once', async () => {
+    const hour = (h: number) => ({
+      symbol: 'NVDA', signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 4, scan_return_20d: 1, index_return_20d: 2,
+      signal_candle_time: `2026-07-10T${String(h).padStart(2, '0')}:30:00Z`,
+    });
+    hoisted.client = clientWithRows([hour(14), hour(15), hour(16)]);
+    const data = (await (await GET(request())).json()) as { totalOutcomes: number; scoreTest: { passMark: string; bands: { setups: number; horizons: { horizon: string; scan: { n: number; yardstickPct: number } | null }[] }[] } };
+    expect(data.totalOutcomes).toBe(3);
+    expect(data.scoreTest.bands[0].setups).toBe(1);
+    expect(data.scoreTest.bands[0].horizons.find((h) => h.horizon === '20d')!.scan).toMatchObject({ n: 1, yardstickPct: 1 });
+    expect(data.scoreTest.passMark).toBe('too_early');
+  });
+
+  it('still answers when migration 124 is not applied: the record, with nothing to compare', async () => {
+    const rows = [{ symbol: 'NVDA', signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 4, signal_candle_time: '2026-07-10T14:30:00Z' }];
+    const asked: string[] = [];
+    let columns = '';
+    const chain = {
+      select: (names: string) => { columns = names; asked.push(names); return chain; },
+      order: () => chain,
+      range: () => Promise.resolve(columns.includes('scan_return_1d')
+        ? { data: null, error: { code: '42703', message: 'column signal_outcomes.scan_return_1d does not exist' } }
+        : { data: rows, error: null }),
+    };
+    hoisted.client = { from: () => chain };
+    const res = await GET(request());
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { totalOutcomes: number; scoreTest: { bands: { horizons: { scan: unknown; index: unknown }[] }[] } };
+    expect(asked).toHaveLength(2);
+    expect(data.totalOutcomes).toBe(1);
+    expect(data.scoreTest.bands[0].horizons.every((h) => h.scan === null && h.index === null)).toBe(true);
+  });
+
   it('reads past 50,000 rows, the paging helper\'s usual budget, instead of answering 500', async () => {
     hoisted.client = clientWithRows(Array.from({ length: 50_500 }, () => ({ signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 1, signal_candle_time: '2026-07-10T00:00:00Z' })));
     const response = await GET(request());
