@@ -402,3 +402,15 @@ Switch: the repository variable `THIN_OLD_SIGNALS` (`dry-run` counts, `on` empti
 - It buys time, not a guarantee: setups are still kept 125 days, so the table can pass 40 MB again.
   The budget is unchanged.
 
+## 14. The score test's yardsticks, 22 Dec 2026 - eight short numbers a row, no new table
+
+Migration 124 adds eight nullable numbers to `signal_outcomes`: what the average scanned name and the Nasdaq-100 fund
+did over each setup's own window at 1, 5, 20 and 60 days. They are rounded to a thousandth of a percent, which is what
+keeps them small.
+
+- **Size (estimated from Postgres's numeric format, not measured):** at most about 64 bytes a row, so about 1.3 MB for
+  the 20,091 rows there on 22 Dec and about 7 kB a scan day after that. Budget for the table unchanged (60 MB).
+- **Reads:** the nightly now also reads time and close, and nothing else, for every scanned US name over its window.
+  At 99 names, 125 days and 7 bars a trading day that is about 60,000 short rows, roughly 5 MB of the 5 GB monthly
+  egress a night.
+- **Writes:** none extra. The nightly already rewrites every outcome in its window.

@@ -153,7 +153,7 @@ describe('a Solo book on first open', () => {
     fireEvent.click(link);
     expect(card.hidden).toBe(false);
     const file = 'Symbol,Quantity,Price,Fees\nBHP.AX,10,40,5\nNVDA,1,100,0';
-    fireEvent.change(screen.getByLabelText(/choose csv file/i), {
+    fireEvent.change(screen.getByLabelText(/choose a file/i), {
       target: { files: [{ name: 'lots.csv', size: file.length, text: async () => file }] },
     });
     fireEvent.click(await screen.findByRole('checkbox', { name: /NVDA/ }));

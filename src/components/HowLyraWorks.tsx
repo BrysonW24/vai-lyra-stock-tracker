@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import scoutSources from '@/lib/generated/scout-sources.json';
 import { MIN_SAMPLE_FOR_CONFIDENCE, WIN_THRESHOLD_PCT } from '@/lib/track-record';
+import { MIN_SPELLS } from '@/lib/score-test';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { HOW_IT_WORKS_ANCHOR } from '@/lib/how-it-works-links';
 import { SCORE_BANDS_SENTENCE, STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
@@ -246,6 +247,12 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
               <p>One stock can give several signals as its score is re-read, so the counts overlap and are not that many separate trades.</p>
               <p>The list of every signal keeps the first one of each trading day for a name in a band, so it is shorter than the counts.</p>
               <p>A day is seven hourly bars, about one US trading day.</p>
+              <p>
+                Against the market compares Strong setups with what the average stock Lyra scans, and a fund that follows
+                the Nasdaq-100, did over the same hours.
+              </p>
+              <p>It uses prices only, with no dividends.</p>
+              <p>Setups come in bunches, so each four weeks counts as one stretch, and Lyra gives no verdict on fewer than {MIN_SPELLS}.</p>
             </>
           }
         >
@@ -254,6 +261,8 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
           <p>The track record shows the measured win rate, or says &quot;Not measured yet&quot;.</p>
           <p>Under {MIN_SAMPLE_FOR_CONFIDENCE} results, it shows the count and no rate.</p>
           <p>&quot;Measured since&quot; is the day of the first strong setup it counts.</p>
+          <p>Against the market counts each setup once and takes off trading costs.</p>
+          <p>To pass, Strong setups must beat both the average scanned stock and the Nasdaq-100, in rising and in falling markets.</p>
           <p>Only a person changes the weights.</p>
         </Section>
 

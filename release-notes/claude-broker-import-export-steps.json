@@ -1,0 +1,8 @@
+{
+  "title": "Where to find your broker file",
+  "highlights": [
+    "Import from a broker now has steps for downloading the right file from CommSec, Stake and Interactive Brokers.",
+    "Lines that are not a buy or a sell, such as reinvested dividends, are named, so you can see why a quantity is lower than at your broker."
+  ],
+  "bump": "patch"
+}

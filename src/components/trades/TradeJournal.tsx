@@ -13,6 +13,7 @@ import {
   type PriceSeries,
   type TradeReason,
 } from '@/lib/trade-journal';
+import { plannedReason, savePlannedReason } from '@/lib/trade-check';
 import { LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
 import { formatSignedPercent } from '@/lib/format';
 import { postSymbol } from '@/lib/request-signal';
@@ -57,6 +58,11 @@ const REASON_BOX =
 
 function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: TradeReason; onSave: (text: string) => Promise<void>; onRemove: () => Promise<void> }) {
   const [text, setText] = useState('');
+  // The reason written in "Check a trade first", offered on a trade logged in the last day, to keep or change. Read
+  // after mount: it is on this device. An older trade in the same name had its own reason, so it is not offered there.
+  useEffect(() => {
+    if (readingStillApplies(trade.created_at)) setText((now) => now || plannedReason(trade.symbol));
+  }, [trade.symbol, trade.created_at]);
   const whyId = useId();
   const [busy, setBusy] = useState(false);
   const [series, setSeries] = useState<PriceSeries | null | undefined>(undefined);
@@ -106,7 +112,10 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
             aria-disabled={!cleanReason(text)}
             aria-describedby={!cleanReason(text) ? whyId : undefined}
             onClick={() => {
-              if (cleanReason(text)) void run(() => onSave(cleanReason(text)));
+              if (cleanReason(text)) void run(async () => {
+                await onSave(cleanReason(text));
+                savePlannedReason(trade.symbol, '');
+              });
             }}
           >
             Save

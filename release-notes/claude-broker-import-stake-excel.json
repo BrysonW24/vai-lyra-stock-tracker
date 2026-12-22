@@ -1,0 +1,7 @@
+{
+  "title": "Stake's Excel report loads",
+  "highlights": [
+    "Import from a broker now takes Excel files, so the Investment activity report from Stake loads as it is, ASX and US trades together.",
+    "The file is still read on your device and is never uploaded."
+  ]
+}

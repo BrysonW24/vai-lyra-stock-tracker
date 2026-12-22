@@ -1,0 +1,117 @@
+'use client';
+
+/**
+ * "Check a trade first": type a buy or a sell and see its cost, its share of the book and the tax date
+ * together, before doing anything at a broker. It logs nothing and sends nothing but the exchange-rate read.
+ */
+import { useEffect, useState } from 'react';
+import { ClipboardCheck } from 'lucide-react';
+import { KeyValueLine } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
+import { Chips, OpeningRow, TextArea, TextField } from '@/components/ScreenKitForms';
+import { localDayIso } from '@/lib/local-day';
+import { moneyNamed } from '@/lib/money-named';
+import { ONE_NAME_PCT, checkTrade, plannedReason, savePlannedReason, type TradeCheck } from '@/lib/trade-check';
+import { REASON_MAX } from '@/lib/trade-journal';
+import { dayWords } from '@/lib/track-record';
+import type { PortfolioHolding } from '@/types/scanner';
+
+const PLAIN_NUMBER = /^\s*(\d+(\.\d*)?|\.\d+)\s*$/;
+const typed = (text: string) => (PLAIN_NUMBER.test(text) && Number(text) > 0 ? Number(text) : null);
+const percent = (value: number) => `${value.toFixed(1)}%`;
+
+/** The words under the figures: only what applies to this trade. */
+export function checkLines(check: TradeCheck, base: string): string[] {
+  const lines: string[] = [];
+  if (check.cost) lines.push(`The price would have to rise ${percent(check.cost.pct)} just to cover buying and selling.`);
+  else lines.push(`Lyra has no exchange rate from this stock's currency to ${base}, so it can't work out the cost.`);
+  if (check.share?.overLimit) lines.push(`That is over the ${ONE_NAME_PCT}% in one name that Lyra's trade plans use as a limit.`);
+  if (!check.share) lines.push("One of your holdings has no checked price or exchange rate, so Lyra can't work out its share.");
+  const sale = check.sale;
+  if (sale?.moreThanHeld) lines.push(`You hold ${sale.held.toLocaleString('en-AU', { maximumFractionDigits: 6 })} shares in Lyra, fewer than this sale.`);
+  if (sale?.taxDate && !sale.taxDate.past) {
+    lines.push('Shares held over 12 months can get the capital gains tax discount.', `You reach 12 months after ${dayWords(sale.taxDate.day)}${sale.taxDate.daysLeft > 0 ? `, ${sale.taxDate.daysLeft} day${sale.taxDate.daysLeft === 1 ? '' : 's'} away` : ''}.`);
+  }
+  if (sale?.taxDate && sale.severalLots) lines.push('You bought on more than one day, so that date is only for your first shares.');
+  return lines;
+}
+
+export function TradeCheckRow({ holdings, base }: { holdings: PortfolioHolding[]; base: 'AUD' | 'USD' }) {
+  const [side, setSide] = useState<'buy' | 'sell'>('buy');
+  const [symbol, setSymbol] = useState('');
+  const [shares, setShares] = useState('');
+  const [price, setPrice] = useState('');
+  const [reason, setReason] = useState('');
+  const [kept, setKept] = useState<boolean | null>(null);
+  const [rate, setRate] = useState<number | null | 'unread'>('unread');
+
+  const ticker = symbol.trim().toUpperCase();
+  const [count, each] = [typed(shares), typed(price)];
+  const ready = ticker !== '' && count !== null && each !== null;
+
+  // Read once, when there is first something to work out.
+  useEffect(() => {
+    if (!ready || rate !== 'unread') return;
+    let live = true;
+    fetch('/api/portfolio/frame')
+      .then(async (res) => (await res.json()) as { audPerUsd?: number | null })
+      .then((body) => live && setRate(body?.audPerUsd ?? null))
+      .catch(() => live && setRate(null));
+    return () => {
+      live = false;
+    };
+  }, [ready, rate]);
+
+  const check = ready && rate !== 'unread' ? checkTrade({ side, symbol: ticker, shares: count, price: each, holdings, base, audPerUsd: rate, today: localDayIso(new Date()) }) : null;
+
+  return (
+    <OpeningRow name="Check a trade first" second="Its cost, its size and your tax date" icon={ClipboardCheck} chevron="right">
+      <div className="grid gap-[12px]">
+        <Chips<'buy' | 'sell'> label="Side" options={[{ value: 'buy', label: 'Buying' }, { value: 'sell', label: 'Selling' }]} value={side} onChange={setSide} />
+        <TextField
+          label="Ticker"
+          value={symbol}
+          onChange={(value) => {
+            setSymbol(value);
+            setReason(plannedReason(value));
+            setKept(null);
+          }}
+          placeholder="e.g. NVDA"
+          input={{ autoCapitalize: 'characters' }}
+        />
+        <div className="grid grid-cols-2 items-start gap-[8px]">
+          <TextField label="Shares" value={shares} onChange={setShares} placeholder="e.g. 10" inputMode="decimal" />
+          <TextField label="Price per share" value={price} onChange={setPrice} placeholder="e.g. 120.50" inputMode="decimal" />
+        </div>
+        {ready && !check && <p role="status" className="text-sub text-ink-3">Working it out.</p>}
+        {check && (
+          <section aria-label="What this trade would do" className="grid gap-[6px] text-sub text-ink">
+            <KeyValueLine label={side === 'buy' ? 'You pay' : 'You get'} value={moneyNamed(check.amount, check.currency)} />
+            {check.cost && <KeyValueLine label="Cost to buy and sell" value={`About ${moneyNamed(check.cost.amount, base)}`} />}
+            {check.share && <KeyValueLine label={`${ticker} in your holdings`} value={`${percent(check.share.beforePct)} to ${percent(check.share.afterPct)}`} />}
+            {check.sale && check.sale.gain !== null && <KeyValueLine label={check.sale.gain < 0 ? 'Loss before tax' : 'Gain before tax'} value={moneyNamed(Math.abs(check.sale.gain), check.currency)} />}
+            {check.sale?.taxDate?.past && <KeyValueLine label="Held over 12 months" value="Yes" />}
+            {checkLines(check, base).map((line) => (
+              <p key={line} className="text-ink-2">{line}</p>
+            ))}
+          </section>
+        )}
+        {ticker !== '' && (
+          <TextArea
+            label="Why this trade?"
+            value={reason}
+            onChange={(value) => {
+              setReason(value);
+              setKept(savePlannedReason(ticker, value));
+            }}
+            hint={kept === false ? 'This browser would not save it.' : 'Kept on this device, and offered as your reason when you log the trade.'}
+            input={{ maxLength: REASON_MAX }}
+          />
+        )}
+        <p className="text-xs text-ink-3">
+          <Sentences plain headline="Costs are Lyra's estimate for a small account, not your broker's quote." lines={['This logs nothing, and it is research, not advice.']} />
+        </p>
+      </div>
+    </OpeningRow>
+  );
+}
