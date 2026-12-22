@@ -305,7 +305,7 @@ export function parseBrokerFiles(files: { name: string; sources: Source[] }[]): 
   if (!result.ok) return result;
   const undated = [...names.keys()].filter((symbol) => !dated.has(symbol));
   if (dated.size) result.notes.push('Purchase dates and prices are from your trades, with sales taken off your oldest buys first.');
-  if (undated.length) result.notes.push(`There is no purchase date for ${undated.join(', ')}, as the trades do not add up to what you hold.`);
+  if (undated.length) result.notes.push(`There is no purchase date for ${undated.join(', ')}, as the trades and the holding show different quantities.`);
   return result;
 }
 
