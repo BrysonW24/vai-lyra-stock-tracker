@@ -9,7 +9,7 @@ import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashb
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
 import Link from 'next/link';
-import { addPurchaseDateHref, bookOf, isPriced, splitUnclearFix, splitUnclearNote, splitUnresolved } from '@/lib/portfolio-totals';
+import { addPurchaseDateHref, bookOf, isPriced, splitUnclearFix, splitUnclearNote, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { HeadlineFigure, Notice } from '@/components/ScreenKit';
 import { SKELETON } from '@/components/phone/Figure';
@@ -23,7 +23,8 @@ export const PRICE_WAIT_MS = 8000;
 
 /** "BHP.AX's price", or "prices for BHP.AX, CBA.AX". */
 function priceOf(rows: PortfolioHolding[]): string {
-  return rows.length === 1 ? `${rows[0]!.symbol}'s price` : `prices for ${rows.map((row) => row.symbol).join(', ')}`;
+  const names = uniqueNames(rows);
+  return names.length === 1 ? `${names[0]}'s price` : `prices for ${names.join(', ')}`;
 }
 
 /** The last good read of a held name, with its date: a fact about one name, never part of a total. */

@@ -146,3 +146,6 @@ def test_a_baseline_is_read_from_the_latest_recent_overlay() -> None:
     query.execute.side_effect = [MagicMock(data=[{"explanation": {"already": []}}]), MagicMock(data=[]), MagicMock(data=[{"explanation": {}}])]
 
     assert repo.load_alert_baselines("portfolio_signal_overlay", "position_id", ["seen", "new", "never"]) == {"seen": []}
+
+    query.execute.side_effect = [MagicMock(data=[]), MagicMock(data=[{"explanation": {}}])]
+    assert repo.load_alert_baselines("portfolio_signal_overlay", "position_id", ["new", "older"], unrecorded=[]) == {"older": []}

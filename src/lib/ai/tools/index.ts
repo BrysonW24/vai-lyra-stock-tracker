@@ -18,6 +18,7 @@ import { CHAT_READ_MS, getFundMovesRead } from '@/lib/investor-filings';
 import { fundStatusWords } from '@/lib/world-radar';
 import { buildTradePlan, renderTradePlanText, withMeasuredExpectancyOnly } from '@/lib/edge/trade-plan';
 import { fxRate, tradingCurrency, type FxRate } from '@/lib/fx';
+import { onePerName } from '@/lib/portfolio-totals';
 import { byScoreDesc, changeText, isKnown, knownScores, NO_SCORE_YET } from '@/lib/score-words';
 
 /** Matches the agent registry's evidenceItemSchema: { id, text }. */
@@ -144,7 +145,7 @@ export async function readPortfolioOwn() {
   const data = await getDashboardData();
   // An empty list would be narrated as "you hold nothing".
   if (data.unavailable) throw new Error('Holdings are unavailable right now.');
-  return data.portfolio.map((h) => ({
+  return onePerName(data.portfolio).map((h) => ({
     symbol: h.symbol,
     marketValue: h.marketValue,
     unrealisedPnlPercent: h.unrealisedPnlPercent,

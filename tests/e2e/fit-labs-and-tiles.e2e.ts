@@ -38,19 +38,28 @@ test('the Log a trade form keeps 44px boxes at 768px, where the touch tab bar st
 // The matches table sits inside a rule set, so the test opens the first one as a reader would (under
 // 1024px the list comes first; at 1280 it opens beside the list). 1280 added 2026-12-17: the fit there
 // had never been measured. The table's own box width is logged and annotated, not asserted.
+// The rows are read from today's market, so on some days the first rule set matches nothing and draws no
+// table (22 Dec 2026). The test opens one that has matches; with none anywhere the page itself is measured.
 for (const width of [768, 820, 1280]) {
   test(`/strategy-lab is no wider than the window at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 1024 });
     await asReturningVisitor(page);
     await page.goto('/strategy-lab');
     await expect(page.locator('main')).toBeVisible();
-    await page.getByRole('list', { name: 'Rule sets' }).getByRole('button').first().click();
+    const ruleSets = page.getByRole('list', { name: 'Rule sets' }).getByRole('button');
+    await expect(ruleSets.first()).toBeVisible();
+    const matching = ruleSets.filter({ has: page.getByText(/^[1-9]\d* now$/) });
+    const anyMatch = (await matching.count()) > 0;
+    await (anyMatch ? matching : ruleSets).first().click();
     const table = page.locator('main table').first();
-    await expect(table).toBeVisible();
+    if (anyMatch) await expect(table).toBeVisible();
+    else await expect(page.getByRole('region', { name: 'Matches now' })).toBeVisible();
     const { scroll, client } = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       client: document.documentElement.clientWidth,
     }));
+    expect(scroll, `page is ${scroll}px wide in a ${client}px window`).toBeLessThanOrEqual(client);
+    if (!anyMatch) return;
     const box = await table.evaluate((el) => {
       const parent = el.parentElement as HTMLElement;
       return { table: Math.round(el.getBoundingClientRect().width), boxScroll: parent.scrollWidth, boxClient: parent.clientWidth };
@@ -58,6 +67,5 @@ for (const width of [768, 820, 1280]) {
     const note = `at ${width}px: table ${box.table}px, its box ${box.boxScroll}px of content in ${box.boxClient}px${box.boxScroll > box.boxClient ? ' (scrolls sideways)' : ''}`;
     testInfo.annotations.push({ type: 'strategy-lab table box', description: note });
     console.log(note);
-    expect(scroll, `page is ${scroll}px wide in a ${client}px window`).toBeLessThanOrEqual(client);
   });
 }
