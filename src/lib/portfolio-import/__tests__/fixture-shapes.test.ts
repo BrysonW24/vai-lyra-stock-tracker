@@ -44,6 +44,9 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   '"ClientAccountID","CurrencyPrimary","AssetClass","Symbol","ListingExchange","TradeID","TradeDate","Quantity","TradePrice","IBCommission","Buy/Sell","LevelOfDetail"': {
     broker: 'ibkr', verified: false, note: 'Interactive Brokers Flex Query trades with an id and a detail level, field names from its reporting guide',
   },
+  '"ClientAccountID","CurrencyPrimary","AssetClass","Symbol","Quantity","MarkPrice","CostBasisPrice","OpenDateTime","LevelOfDetail"': {
+    broker: 'ibkr', verified: false, note: 'Interactive Brokers Flex Query open positions; its reporting guide has the fields, the exact spelling here is not confirmed',
+  },
   'Statement,Header,Field Name,Field Value': {
     broker: 'ibkr', verified: false, note: 'Interactive Brokers activity statement, two sections only',
   },
