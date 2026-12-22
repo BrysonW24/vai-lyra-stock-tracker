@@ -151,3 +151,52 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
   });
   return { rows, pending: rows.filter((row) => row.state === 'pending').length };
 }
+
+const COMPANY_KEY = (symbol: string) => `sec:company:v1:${symbol}`;
+
+/**
+ * One scanned company, for its own page: the board's reading when it has a fresh one, else one read of that company
+ * alone, kept for a day under its own key so two pages never overwrite the board. Null for a name Lyra does not scan.
+ */
+export async function readSecCompany(symbol: string, { nowMs = Date.now(), fetchImpl = fetch }: Pick<ReadOptions, 'nowMs' | 'fetchImpl'> = {}): Promise<FundamentalsRow | null> {
+  const listed = SCANNED_NAMES.find(([ticker]) => ticker === symbol.toUpperCase());
+  if (!listed) return null;
+  const [ticker, name] = listed;
+  const rowOf = ({ readAt, figures, cik }: CompanyReading): FundamentalsRow =>
+    figures ? { symbol: ticker, name, state: 'ok', readAt, figures, cik } : { symbol: ticker, name, state: 'none' };
+  const known = [await cacheGet<CompanyReading>(COMPANY_KEY(ticker)), (await cacheGet<Readings>(CACHE_KEY))?.[ticker]]
+    .filter((reading): reading is CompanyReading => Boolean(reading))
+    .sort((a, b) => b.readAt.localeCompare(a.readAt))[0];
+  if (known && nowMs - Date.parse(known.readAt) < FRESH_MS) return rowOf(known);
+
+  const get = (url: string) =>
+    fetchImpl(url, {
+      headers: { 'User-Agent': env.SEC_USER_AGENT ?? DEFAULT_USER_AGENT, Accept: 'application/json' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  try {
+    let ciks = await cacheGet<Record<string, number>>(TICKERS_KEY);
+    if (!ciks) {
+      const res = await get(TICKERS_URL);
+      if (!res.ok) throw new Error(`SEC ${res.status}`);
+      const wanted = new Set(SCANNED_NAMES.map(([scanned]) => scanned));
+      const all = Object.values((await res.json()) as Record<string, { cik_str: number; ticker: string }>);
+      ciks = Object.fromEntries(all.filter((entry) => wanted.has(entry.ticker)).map((entry) => [entry.ticker, entry.cik_str]));
+      if (Object.keys(ciks).length) await cacheSet(TICKERS_KEY, ciks, KEEP_SECONDS);
+    }
+    const cik = ciks[ticker];
+    const readAt = new Date(nowMs).toISOString();
+    let reading: CompanyReading = { readAt, figures: null };
+    if (cik) {
+      const res = await get(FACTS_URL(cik));
+      if (!res.ok && res.status !== 404) throw new Error(`SEC ${res.status}`);
+      if (res.ok) reading = { readAt, cik, figures: parseCompanyFacts((await res.json()) as CompanyFacts, nowMs) };
+    }
+    await cacheSet(COMPANY_KEY(ticker), reading, KEEP_SECONDS);
+    return rowOf(reading);
+  } catch {
+    // The last reading, under its own date, beats none.
+    return known ? rowOf(known) : { symbol: ticker, name, state: 'failed' };
+  }
+}
