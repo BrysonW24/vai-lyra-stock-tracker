@@ -1,0 +1,8 @@
+{
+  "title": "Import several broker files together",
+  "highlights": [
+    "Choose several broker files at once, such as a Stake report for each year, and Lyra reads them as one history.",
+    "A trade that appears in more than one file is counted once, and Lyra tells you how many were repeated.",
+    "An Interactive Brokers Flex Query that lists orders and executions no longer counts a trade twice."
+  ]
+}

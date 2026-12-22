@@ -65,6 +65,41 @@ describe('POST /api/portfolio/import', () => {
     expect(active().map((r) => r.average_buy_price)).toEqual([120]);
   });
 
+  it('replaces only the names it is told to', async () => {
+    db.rows = [stored({}), stored({ id: 'bhp', symbol: 'BHP.AX' })];
+    const result = await send({ holdings: [lot, { ...lot, symbol: 'BHP.AX' }], ifHeld: 'skip', replace: ['cba.ax'] });
+    expect(result.body).toMatchObject({ ok: true, added: 1, held: ['CBA.AX', 'BHP.AX'] });
+    expect(active().map((r) => [r.symbol, r.average_buy_price])).toEqual([['BHP.AX', 110], ['CBA.AX', 120]]);
+  });
+
+  it('carries the levels and notes of a replaced name over to its new lots', async () => {
+    db.rows = [stored({ target_allocation_pct: 10, stop_loss_price: 90, take_profit_price: null, notes: 'Core' })];
+    const second = { ...lot, averageBuyPrice: 125, purchaseDate: '2026-04-05' };
+    expect((await send({ holdings: [lot, second], replace: ['CBA.AX'] })).body).toMatchObject({ ok: true, checkLevels: [] });
+    expect(active()).toMatchObject([
+      { average_buy_price: 120, stop_loss_price: 90, target_allocation_pct: 10, notes: 'Core' },
+      { average_buy_price: 125, stop_loss_price: 90 },
+    ]);
+    expect(active()[1]).not.toHaveProperty('target_allocation_pct');
+    expect(active()[1]).not.toHaveProperty('notes');
+  });
+
+  it('a lot that stays keeps its own weight and notes, and the new lot does not repeat them', async () => {
+    db.rows = [stored({ average_buy_price: 120, purchase_date: '2026-03-05', target_allocation_pct: 10, notes: 'Core', stop_loss_price: 90 })];
+    const second = { ...lot, averageBuyPrice: 125, purchaseDate: '2026-04-05' };
+    await send({ holdings: [lot, second], replace: ['CBA.AX'] });
+    expect(active()).toMatchObject([{ id: 'old', target_allocation_pct: 10, notes: 'Core' }, { average_buy_price: 125, stop_loss_price: 90 }]);
+    expect(active()[1]).not.toHaveProperty('target_allocation_pct');
+    expect(active()[1]).not.toHaveProperty('notes');
+  });
+
+  it('picks no level when the old lots disagree, and names the share', async () => {
+    db.rows = [stored({ stop_loss_price: 90 }), stored({ id: 'b', average_buy_price: 111, stop_loss_price: 95 })];
+    expect((await send({ holdings: [lot], replace: ['CBA.AX'] })).body).toMatchObject({ ok: true, checkLevels: ['CBA.AX'] });
+    expect(active()).toHaveLength(1);
+    expect(active()[0]).not.toHaveProperty('stop_loss_price');
+  });
+
   it('brings back a removed lot instead of colliding with it', async () => {
     db.rows = [stored({ average_buy_price: 120, purchase_date: '2026-03-05', is_active: false, quantity: 2 })];
     expect((await send({ holdings: [lot] })).body).toMatchObject({ ok: true, added: 1 });
