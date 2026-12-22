@@ -39,6 +39,11 @@ export interface AnnualFigures {
   freeCashFlow: number | null;
   cash: number | null;
   longTermDebt: number | null;
+  /**
+   * Change in the average diluted share count on the year before, in percent, as the newest report restates both (so a
+   * split does not read as new shares). Left out when either year is missing, and on readings kept from before it was read.
+   */
+  sharesGrowth?: number;
 }
 
 const ANNUAL_FORMS = new Set(['10-K', '10-K/A', '10-KT', '20-F', '20-F/A', '40-F', '40-F/A']);
@@ -51,6 +56,7 @@ const COST = ['CostOfRevenue', 'CostOfGoodsAndServicesSold'];
 const NET_INCOME = ['NetIncomeLoss', 'ProfitLoss'];
 const OPERATING_CASH = ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'];
 const CAPEX = ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets'];
+const SHARES = ['WeightedAverageNumberOfDilutedSharesOutstanding'];
 const CASH = ['CashAndCashEquivalentsAtCarryingValue', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'];
 
 interface Point {
@@ -63,9 +69,9 @@ interface Point {
 const days = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
 
 /** A concept's annual points, one per period end, oldest first. */
-function annual(facts: CompanyFacts, concept: string): Point[] {
+function annual(facts: CompanyFacts, concept: string, unit = 'USD'): Point[] {
   const byEnd = new Map<string, Point>();
-  for (const row of facts.facts?.['us-gaap']?.[concept]?.units?.USD ?? []) {
+  for (const row of facts.facts?.['us-gaap']?.[concept]?.units?.[unit] ?? []) {
     const { start, end, val, filed = '', form = '' } = row;
     if (!ANNUAL_FORMS.has(form) || row.fp !== 'FY' || !end || typeof val !== 'number' || !Number.isFinite(val)) continue;
     if (start) {
@@ -99,6 +105,14 @@ function at(facts: CompanyFacts, concepts: string[], end: string): number | null
 
 const share = (part: number | null, whole: number | null) => (part === null || whole === null || whole <= 0 ? null : (part / whole) * 100);
 
+/** Both years must come from the same report: an older report counts shares from before a later split. */
+function sharesGrowth(facts: CompanyFacts, end: string): number | null {
+  const series = SHARES.flatMap((concept) => annual(facts, concept, 'shares'));
+  const now = series.find((point) => Math.abs(days(point.end, end)) <= 7);
+  const before = series.find((point) => days(point.end, end) >= 330 && days(point.end, end) <= 430);
+  return now && before && before.val > 0 && now.filed === before.filed ? (now.val / before.val - 1) * 100 : null;
+}
+
 /** Null when there is no US-dollar annual figure recent enough to show. */
 export function parseCompanyFacts(facts: CompanyFacts, nowMs: number): AnnualFigures | null {
   const revenueSeries = freshest(facts, REVENUE);
@@ -113,6 +127,7 @@ export function parseCompanyFacts(facts: CompanyFacts, nowMs: number): AnnualFig
   const gross = at(facts, ['GrossProfit'], anchor.end) ?? (revenue !== null && cost !== null ? revenue - cost : null);
   const operatingCash = at(facts, OPERATING_CASH, anchor.end);
   const capex = at(facts, CAPEX, anchor.end);
+  const shares = sharesGrowth(facts, anchor.end);
   const noncurrent = at(facts, ['LongTermDebtNoncurrent'], anchor.end);
 
   return {
@@ -127,5 +142,6 @@ export function parseCompanyFacts(facts: CompanyFacts, nowMs: number): AnnualFig
     freeCashFlow: operatingCash !== null && capex !== null ? operatingCash - capex : null,
     cash: at(facts, CASH, anchor.end),
     longTermDebt: at(facts, ['LongTermDebt'], anchor.end) ?? (noncurrent === null ? null : noncurrent + (at(facts, ['LongTermDebtCurrent'], anchor.end) ?? 0)),
+    ...(shares === null ? {} : { sharesGrowth: shares }),
   };
 }
