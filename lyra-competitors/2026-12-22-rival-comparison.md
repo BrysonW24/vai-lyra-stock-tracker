@@ -43,7 +43,7 @@ Lyra was graded on its live site and code. The rivals were graded from their own
 ### Why Lyra got each grade
 
 - **Evidence, C-:** it publishes a live record, bad news included, and that record shows no edge yet.
-- **Stocks, D:** it scans 99 US names, mostly tech. Scoring of other stocks you own is off by default in the code.
+- **Stocks, D:** it scans 99 US names, mostly tech. That is a deliberate choice: the 99 are for testing the score first, and storage is small.
 - **Research, B-:** company accounts, insider trades and news come from real sources, but there is no judgement of whether a price is fair.
 - **Portfolio, C+:** it shows spread by name, theme and currency, dividends and an index comparison. It leaves out shares you've sold.
 - **Holdings, D:** the usual files from CommSec, Stake and Interactive Brokers failed in tests with made-up files.
@@ -165,12 +165,56 @@ Two others are worth a look. **Sharesight** is strongest on Australian tax and d
 4. **Add the trade check (feature 4).** Most of the pieces exist and need joining up.
 5. **Add company health (feature 5), then insider buying (feature 6).** Let either one change the score only if it passes the test from step 1.
 6. **Add the portfolio summary and typed alerts (features 7 and 8).** These are for comfort, not returns.
+7. **Go past the 99 stocks, later.** Only once the score has passed its test and storage has room. See below.
+
+### The score's pass mark
+
+Written on 22 December 2026, before any result was seen. It is a proposal, built into the test in #1520:
+
+- **Beats both:** over 20 days and after 0.3% costs, strong setups do clearly better than the average of the 99 and than a Nasdaq-100 fund.
+- **In both kinds of market:** they are ahead on average when the Nasdaq-100 rose and when it fell.
+- **On enough history:** setups come in bunches, so each four weeks counts as one stretch, and fewer than six gets no verdict.
+
+The record starts on 15 June, so 20-day results cover about six stretches. That can only show a large gap. The test works out from the results' own scatter when a gap of 1 point would show, and the page gives the date.
+
+### What going past the 99 would take
+
+These are estimates from the sizes in `DATA-ECONOMICS.md`, last measured on 18 December.
+
+- **Each stock now:** about 1.6 MB for a year of prices, signals and readings, then about 0.6 MB more each year for its results.
+- **Room today:** none under Lyra's own rules. The database was 294 MB, its check fails at 300, and the free limit is 500.
+- **What fills it:** the largest growth is the Emerging Winner predictions table, at about 1.7 MB each trading day. It can't be trimmed as designed, so it needs a decision before any stock is added.
+- **What could be trimmed:** hourly prices older than 125 days could become daily closes. Two tables that nothing reads could keep a week instead of a month. With old signal text emptied, a stock would need about half the space.
+- **How many would fit:** if the predictions table stopped growing, stopping at 450 MB would leave room for about 70 more stocks under today's rules, or about 110 after the trims.
+
+Australian shares have a second gate. The code can already score stocks you add yourself, but the switch is off by default, and nothing here shows the score has been tested on Australian shares.
+
+## What would lift each grade
+
+| Area | Now | What would lift it | Could reach |
+| --- | --- | --- | --- |
+| Evidence its signals work | C- | Publishing the market test, then passing it | A- |
+| Stocks covered | D | Passing the test, then storage room | C |
+| Company research | B- | Company health checks | B |
+| Portfolio view | C+ | True return with sold shares and dividends | A- |
+| Getting holdings in | D | The import fixes, then Stake files | B |
+| Alerts and messages | B+ | What moved your portfolio, and typed alerts | A- |
+| AI help | B | Answers that use the new checks and returns | B+ |
+| Price and Australian access | A | Nothing needed | A |
+| Reliability | C+ | A database that can't fill up or pause | B |
+
+That would bring Lyra to about a B+ overall for this group, level with Simply Wall St.
+
+**Where rivals will stay ahead:** Simply Wall St on the number of stocks and on fair-value estimates, which need paid data. Kyro on linking accounts, with 200 or more brokers, exchanges and wallets.
+
+**Where Lyra can lead:** honest results against the market, a check before each trade, and a price of nothing.
 
 ## What could not be confirmed
 
 - **Simply Wall St's prices:** its plans page showed none. The figure comes from [a review dated 15 October](https://katteb.com/blog/simply-wall-st-ai-agent/), and [a second one](https://stocksimplifier.com/reviews/simply-wall-st) by a competitor agrees.
 - **Australian brokers:** neither [Simply Wall St's linking page](https://support.simplywall.st/hc/en-us/articles/11111546059919) nor Kyro's site names CommSec or Stake.
 - **Kyro's Telegram alerts:** its own site lists them, but [one review](https://www.banklesstimes.com/kyro-review-2026/) mentions email only. Several Kyro reviews earn commission from sign-ups.
+- **Storage figures for more stocks:** worked out from measured table sizes, not tested by adding any.
 - **Lyra when signed in:** only the public demo was opened. Its code change checks on GitHub couldn't be read, though its scheduled jobs could.
 - **Lyra against the index since June:** daily prices for the whole period weren't available to this review, which is why feature 1 comes first.
 - **Finnhub's free limits:** its own pages didn't show them. The details come from a competitor's article checked on 18 November.
