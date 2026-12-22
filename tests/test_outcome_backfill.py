@@ -67,6 +67,7 @@ class JobRepo:
         self.candles = hourly_candles(signal_time, [100.0] + [110.0] * 420 + [500.0] * 50)
         self.since: datetime | None = None
         self.saved: list[dict] = []
+        self.older: list[dict] = []
         self.job = ""
         self.alerts = 0
 
@@ -84,8 +85,14 @@ class JobRepo:
     def load_candles_from(self, symbol, timeframe, start):
         return self.candles
 
+    def load_active_tickers(self):
+        return []
+
+    def load_outcomes_without_yardsticks(self):
+        return self.older
+
     def save_signal_outcomes(self, records):
-        self.saved = records
+        self.saved = self.saved + records
         return len(records)
 
     def followup_already_sent(self, symbol, signal_time_iso):
@@ -114,6 +121,7 @@ def run_job(monkeypatch, repo: JobRepo, lookback: str) -> list[str]:
         lambda *args, **kwargs: sent.append(kwargs["symbol"])
         or SimpleNamespace(log_status="sent", error_message=None, deduped=False, reached_someone=True),
     )
+    monkeypatch.setattr(outcome_job, "create_provider", lambda _name: SimpleNamespace(fetch_ohlcv=lambda *_args: []))
     outcome_job.main()
     return sent
 
@@ -157,3 +165,22 @@ def test_followups_are_capped_and_one_per_symbol(monkeypatch) -> None:
         candles[symbol] = [replace(c, symbol=symbol) for c in repo.candles]
     repo.load_candles_from = lambda symbol, timeframe, from_time: candles[symbol]
     assert run_job(monkeypatch, repo, "") == ["E", "D", "C"]
+
+
+def test_backfill_measures_outcomes_whose_signal_is_pruned_and_the_nightly_leaves_them(monkeypatch) -> None:
+    now = datetime.now(timezone.utc)
+    pruned = {"symbol": "AMD", "signal_candle_time": (now - timedelta(days=180)).isoformat(), "signal_type": "t", "signal_status": "strong_setup", "signal_score": 77}
+
+    repo = JobRepo(now - timedelta(days=3))
+    # The one still labelled from its signal is listed too, and must not be written a second time.
+    labelled = {**pruned, "symbol": "NVDA", "signal_candle_time": repo.signals[0]["candle_time"], "signal_type": repo.signals[0]["signal_type"]}
+    repo.older = [pruned, labelled]
+    run_job(monkeypatch, repo, "365")
+    assert [row["symbol"] for row in repo.saved] == ["NVDA", "AMD"]
+    assert "return_1d" not in repo.saved[1] and "scan_return_1d" in repo.saved[1]
+
+    nightly = JobRepo(now - timedelta(days=3))
+    nightly.older = [pruned]
+    monkeypatch.setattr(outcome_job, "label_calls", lambda _client: 0)
+    run_job(monkeypatch, nightly, "")
+    assert [row["symbol"] for row in nightly.saved] == ["NVDA"]

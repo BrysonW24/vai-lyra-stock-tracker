@@ -1,0 +1,74 @@
+/** The check before a trade: one currency for the sums, no figure it cannot stand behind, and the tax date from the day bought. */
+import { describe, expect, it } from 'vitest';
+import { checkTrade, type TradeCheckInput } from '@/lib/trade-check';
+import type { PortfolioHolding } from '@/types/scanner';
+
+const held = (patch: Partial<PortfolioHolding>): PortfolioHolding =>
+  ({ symbol: 'NVDA', quantity: 10, averagePrice: 80, marketValue: 1000, currency: 'USD', purchaseDate: '2026-02-01', ...patch }) as PortfolioHolding;
+const check = (patch: Partial<TradeCheckInput>) =>
+  checkTrade({ side: 'buy', symbol: 'nvda', shares: 10, price: 100, holdings: [], base: 'AUD', audPerUsd: 1.5, today: '2026-12-22', ...patch });
+
+describe('what it costs', () => {
+  it('charges a US buy in Australian dollars, with both currency changes', () => {
+    const { cost, amount, currency } = check({});
+    expect([amount, currency]).toEqual([1000, 'USD']);
+    // A$1,500: two $3 commissions, 0.5% each way to change money, 0.26% each way in the price.
+    expect(cost!.amount).toBeCloseTo(6 + 15 + 7.8, 1);
+    expect(cost!.pct).toBeCloseTo(1.92, 2);
+  });
+
+  it('changes no money for a share in the reader\'s own currency', () => {
+    expect(check({ symbol: 'CBA.AX' }).cost!.amount).toBeCloseTo(6 + 5.2, 1);
+  });
+
+  it('gives no cost or share without a rate, rather than reading US dollars as Australian ones', () => {
+    expect(check({ audPerUsd: null })).toMatchObject({ cost: null, share: null });
+  });
+});
+
+describe('how big it makes one name', () => {
+  const book = [held({}), held({ symbol: 'BHP.AX', currency: 'AUD', marketValue: 4500 })];
+
+  it('compares the name before and after, in one currency', () => {
+    const { share } = check({ holdings: book });
+    expect(share!.beforePct).toBeCloseTo(25);
+    expect(share!.afterPct).toBeCloseTo(40);
+    expect(share!.overLimit).toBe(true);
+  });
+
+  it('falls to nothing when all of it is sold, and never flags a sale as too big', () => {
+    const { share } = check({ side: 'sell', holdings: book });
+    expect(share!.afterPct).toBe(0);
+    expect(check({ side: 'sell', shares: 1, holdings: book }).share!.overLimit).toBe(false);
+  });
+
+  it('says nothing when another holding has no price or an unchecked split', () => {
+    for (const patch of [{ marketValue: Number.NaN }, { splitCheck: 'failed' as const }, { currency: 'GBP' }]) {
+      expect(check({ holdings: [held({}), held({ symbol: 'AMD', ...patch })] }).share).toBeNull();
+    }
+  });
+});
+
+describe('selling', () => {
+  const sell = (holdings: PortfolioHolding[], patch: Partial<TradeCheckInput> = {}) => check({ side: 'sell', holdings, ...patch }).sale!;
+
+  it('counts the days to the 12-month date, and says when it is past', () => {
+    expect(sell([held({})]).taxDate).toEqual({ day: '2027-02-01', daysLeft: 41, past: false });
+    expect(sell([held({ purchaseDate: '2025-01-10' })]).taxDate).toEqual({ day: '2026-01-10', daysLeft: 0, past: true });
+    expect(sell([held({ purchaseDate: undefined })]).taxDate).toBeNull();
+  });
+
+  it('works the gain on the shares sold only, fees included', () => {
+    expect(sell([held({ brokerageFee: 50 })], { shares: 4 }).gain).toBeCloseTo(4 * (100 - 85));
+    expect(sell([held({ averagePrice: 0 })]).gain).toBeNull();
+  });
+
+  it('notices a sale of more than is held, and lots bought on different days', () => {
+    expect(sell([held({})], { shares: 11 }).moreThanHeld).toBe(true);
+    expect(sell([held({ quantity: 0.1 }), held({ quantity: 0.2, purchaseDate: '2026-05-01' })], { shares: 0.3 })).toMatchObject({ moreThanHeld: false, severalLots: true });
+  });
+
+  it('is left out of a buy', () => {
+    expect(check({}).sale).toBeNull();
+  });
+});

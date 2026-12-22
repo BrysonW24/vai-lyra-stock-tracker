@@ -7,6 +7,7 @@ import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { DataMark } from '@/components/phone/DataLabel';
 import { ShareButton } from '@/components/native/ShareButton';
 import { howItWorks } from '@/lib/how-it-works-links';
+import { MEANINGFUL_EDGE_PCT, NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, verdictWords, type PassMark, type ScoreTest, type YardstickComparison } from '@/lib/score-test';
 import { SignalList } from './SignalList';
 import {
   type TrackRecord,
@@ -22,6 +23,8 @@ interface TrackRecordResponse extends TrackRecord {
   ok: boolean;
   demo?: boolean;
   window: { from: string; to: string } | null;
+  /** Left out of replies cached before the test existed. */
+  scoreTest?: ScoreTest | null;
 }
 
 /** The page's name: the one the menu opens it by (the 21 Dec titles ruling), not the drawing's "Track Record". */
@@ -83,6 +86,56 @@ function HorizonRow({ stat, full = false }: { stat: HorizonStat; full?: boolean 
   // rate green (2026-08-11 audit).
   return <PlainRow name={name} value={`${stat.winRatePct.toFixed(0)}%`} second={second} progress={stat.winRatePct / 100} />;
 }
+
+/** One yardstick's row: the gap between setups and holding after costs, then both averages and what they rest on. */
+function YardstickRow({ name, result }: { name: string; result: YardstickComparison | null }) {
+  if (!result) return <PlainRow name={name} second="Not measured yet" />;
+  if (result.n < MIN_SAMPLE_FOR_CONFIDENCE) return <PlainRow name={name} second={`${withCommas(result.n)} setup${result.n === 1 ? '' : 's'}, too few to read yet`} />;
+  // No colour on the gap: whether it is more than luck is the verdict's to say.
+  return (
+    <PlainRow
+      name={name}
+      value={formatPct(result.differencePct)}
+      second={`${withCommas(result.n)} setups ${formatPct(result.setupPct)} less costs · holding ${formatPct(result.yardstickPct)}`}
+    />
+  );
+}
+
+/** Strong setups, each counted once, against holding over the same 20 days. */
+export function AgainstTheMarket({ test }: { test: ScoreTest }) {
+  const month = test.bands.find((band) => band.signalStatus === 'strong_setup')?.horizons.find((row) => row.horizon === '20d');
+  // Nothing has a yardstick yet: say nothing rather than draw an empty comparison.
+  if (!month || (!month.scan && !month.index)) return null;
+  const words = [
+    month.scan ? verdictWords(month.scan.verdict, 'the average stock Lyra scans') : null,
+    month.index ? verdictWords(month.index.verdict, 'a Nasdaq-100 fund') : null,
+  ].filter((line): line is string => line !== null);
+  const judged = month.index ?? month.scan;
+  const facts = [
+    `Each setup counts once, until its stock has been out of the band for ${NEW_SETUP_AFTER_DAYS} days.`,
+    `${ROUND_TRIP_COST_PCT}% comes off for trading costs.`,
+    'To pass, Strong setups must beat both, in rising and in falling markets.',
+  ];
+  // How much the result can be trusted yet, worked out from how far setups scatter.
+  if (judged?.detectablePct && judged.enoughFrom) {
+    facts.push(`So far this could only show a gap of about ${judged.detectablePct.toFixed(1)} points.`, `A gap of ${MEANINGFUL_EDGE_PCT} point would show from about ${dayWords(judged.enoughFrom)}.`);
+  }
+  return (
+    <>
+      <ListCard title="Against the market after 20 days">
+        <YardstickRow name="Average scanned stock" result={month.scan} />
+        <YardstickRow name="Nasdaq-100 fund" result={month.index} />
+      </ListCard>
+      <Notice headline={PASS_WORDS[test.passMark]} lines={words} facts={facts} />
+    </>
+  );
+}
+
+const PASS_WORDS: Record<PassMark, string> = {
+  passed: 'The score passes its test so far.',
+  not_passed: 'The score has not passed its test.',
+  too_early: 'It is too early to say whether the score works.',
+};
 
 const STALE_RECORD_DAYS = 14;
 
@@ -168,6 +221,8 @@ export function TrackRecordView() {
               ))}
             </ListCard>
           )}
+
+          {!data.demo && data.scoreTest ? <AgainstTheMarket test={data.scoreTest} /> : null}
 
           <ListCard>
             <OpeningRow name="By score band" icon={ChartPie} chevron="right">
