@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { MIN_SPELLS, ROUND_TRIP_COST_PCT, oncePerSetup, testScore, verdictWords, type ScoreTestRow } from '../score-test';
+
+/**
+ * These keep the test of the score honest: one count per setup, the same hours for both sides, costs charged
+ * where they are paid, and no verdict from one lucky stretch.
+ */
+const DAY = 86_400_000;
+const START = Date.UTC(2026, 5, 15, 14);
+
+function setup(symbol: string, day: number, returnPct: number | null, scan: number | null = 0, index: number | null = 0, status = 'strong_setup'): ScoreTestRow {
+  return {
+    symbol,
+    signal_status: status,
+    signal_candle_time: new Date(START + day * DAY).toISOString(),
+    return_1d: null,
+    return_5d: null,
+    return_20d: returnPct,
+    return_60d: null,
+    scan_return_20d: scan,
+    index_return_20d: index,
+  };
+}
+
+/** `perSpell` setups in each 28-day spell, each a different name, with the return for that spell. */
+const spells = (returns: number[], perSpell = 5) =>
+  returns.flatMap((value, spell) => Array.from({ length: perSpell }, (_, i) => setup(`S${spell}N${i}`, spell * 28 + (i % 20), value)));
+
+const month = (rows: ScoreTestRow[], status = 'strong_setup') =>
+  testScore(rows).bands.find((band) => band.signalStatus === status)!.horizons.find((row) => row.horizon === '20d')!;
+
+describe('oncePerSetup', () => {
+  it('counts a name that stays in its band once, however many hours or weeks it stays', () => {
+    const hourly = Array.from({ length: 30 }, (_, i) => setup('NVDA', i, i));
+    expect(oncePerSetup(hourly).map((row) => row.return_20d)).toEqual([0]);
+  });
+
+  it('counts it again once it has been out of the band for more than a week', () => {
+    const rows = [setup('NVDA', 0, 1), setup('NVDA', 2, 2), setup('NVDA', 9, 3), setup('NVDA', 17, 4)];
+    expect(oncePerSetup(rows).map((row) => row.return_20d)).toEqual([1, 4]);
+  });
+
+  it('keeps the first signal whatever order the rows arrive in, and counts names and bands apart', () => {
+    const rows = [setup('NVDA', 3, 2), setup('AMD', 1, 5), setup('NVDA', 0, 1), setup('NVDA', 1, 9, 0, 0, 'watchlist_setup')];
+    expect(oncePerSetup(rows).map((row) => row.return_20d)).toEqual([1, 5, 9]);
+  });
+});
+
+describe('testScore', () => {
+  it('compares averages over the same setups, and takes the cost of trading off the setup', () => {
+    const rows = [setup('A', 0, 4, 1, 2), setup('B', 1, 2, 1, 2), setup('C', 2, 50, null, null), setup('D', 3, null, 9, 9)];
+    const { scan, index } = month(rows);
+    // C has no yardstick and D no return yet: neither may move the comparison.
+    expect(scan).toMatchObject({ n: 2, setupPct: 3, yardstickPct: 1 });
+    expect(scan!.differencePct).toBeCloseTo(2 - ROUND_TRIP_COST_PCT, 10);
+    expect(index).toMatchObject({ n: 2, setupPct: 3, yardstickPct: 2 });
+    expect(index!.differencePct).toBeCloseTo(1 - ROUND_TRIP_COST_PCT, 10);
+  });
+
+  it('says nothing where no row has a yardstick', () => {
+    expect(month([setup('A', 0, 4, null, null)])).toMatchObject({ scan: null, index: null });
+    expect(testScore([])).toEqual({ bands: [], passMark: 'too_early' });
+  });
+
+  it('gives no verdict from one good stretch, however many setups it holds', () => {
+    const { scan } = month(spells([8], 200));
+    expect(scan).toMatchObject({ n: 200, spells: 1, verdict: 'too_early' });
+  });
+
+  it('is ahead or behind only when the gap holds across spells', () => {
+    expect(month(spells([3, 2, 4, 3, 2, 3])).scan!.verdict).toBe('ahead');
+    expect(month(spells([-3, -2, -4, -3, -2, -3])).scan!.verdict).toBe('behind');
+    // The same kind of average, but one spell carries it.
+    expect(month(spells([20, -1, 0, -1, 1, 0])).scan!.verdict).toBe('no_clear_difference');
+    expect(month(spells([3, 2, 4, 3, 2]), 'strong_setup').scan).toMatchObject({ spells: MIN_SPELLS - 1, verdict: 'too_early' });
+  });
+
+  it('works out from the scatter how small a gap it could show, and when a one-point gap would show', () => {
+    const wild = month(spells([12, -10, 9, -11, 12, -10])).scan!;
+    const calm = month(spells([0.4, 0.3, 0.4, 0.2, 0.3, 0.4])).scan!;
+    expect(wild.detectablePct! > 5).toBe(true);
+    expect(wild.enoughFrom! > '2027-12-31').toBe(true);
+    expect(calm.detectablePct! < 1).toBe(true);
+    expect(calm.enoughFrom).toBe(null);
+  });
+
+  describe('the pass mark', () => {
+    // Every other spell the market falls. `gap` is what setups made over holding, before costs.
+    const run = (gapUp: number, gapDown: number, count = 8) =>
+      Array.from({ length: count }, (_, spell) => {
+        const held = spell % 2 ? -5 : 5;
+        const gap = (spell % 2 ? gapDown : gapUp) + (spell % 3) * 0.1;
+        return Array.from({ length: 5 }, (_, i) => setup(`S${spell}N${i}`, spell * 28 + i, held + gap, held, held));
+      }).flat();
+
+    it('passes only when setups are ahead in rising and in falling markets', () => {
+      expect(testScore(run(3, 3)).passMark).toBe('passed');
+      expect(testScore(run(8, -0.5, 60)).passMark).toBe('not_passed');
+    });
+
+    it('does not pass an edge that costs eat, or a loss', () => {
+      expect(testScore(run(0.1, 0.1)).passMark).toBe('not_passed');
+      expect(testScore(run(-3, -3)).passMark).toBe('not_passed');
+    });
+
+    it('says too early, not failed, when the history could not have shown an edge', () => {
+      expect(testScore(run(3, 3, 3)).passMark).toBe('too_early');
+      expect(testScore(spells([12, -10, 9, -11, 12, -10])).passMark).toBe('too_early');
+    });
+
+    it('cannot pass on a market that only ever rose', () => {
+      const rose = Array.from({ length: 8 }, (_, spell) => Array.from({ length: 5 }, (_, i) => setup(`S${spell}N${i}`, spell * 28 + i, 8 + (spell % 3) * 0.1, 5, 5))).flat();
+      expect(testScore(rose).passMark).toBe('too_early');
+    });
+  });
+
+  it('has plain words for every verdict', () => {
+    expect(verdictWords('behind', 'a Nasdaq-100 fund')).toBe('So far Strong setups have done worse than a Nasdaq-100 fund.');
+    expect(verdictWords('too_early', 'a Nasdaq-100 fund')).toContain('too early');
+  });
+});

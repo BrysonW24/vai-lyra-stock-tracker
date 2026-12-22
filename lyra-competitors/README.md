@@ -14,6 +14,6 @@ Founder-facing operating domain in Lyra's `lyra-<domain>` structure - see
 - `PROJECT-STANDUP.md` - running status notes.
 - `decision-register.json` / `risk-register.json` - decisions + risks owned here.
 - `skill-chains.md` - which skill chains read/write this domain.
-- Dated working docs + domain registries as they are produced.
+- Dated working docs + domain registries as they are produced. Latest: [`2026-12-22-rival-comparison.md`](2026-12-22-rival-comparison.md), the ranked features and scorecard.
 
 This is a home, not a mandate: fill it as the work appears, delete it if Lyra never needs it.

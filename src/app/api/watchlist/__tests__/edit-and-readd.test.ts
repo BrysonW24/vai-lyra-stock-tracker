@@ -31,6 +31,7 @@ vi.mock('@/lib/supabase/server', () => ({
         };
         const query = {
           eq: (key: string, value: unknown) => (wanted.push([key, value]), query),
+          is: (key: string, value: null) => (wanted.push([key, value]), query),
           select: () => query,
           maybeSingle: async () => run(),
           then: (done: (result: unknown) => unknown) => Promise.resolve(run()).then(done),
@@ -81,6 +82,24 @@ describe('an account watch row', () => {
     await call(PATCH, 'PATCH', { id: 'row-1', targetPrice: '' });
     expect(rows[0].target_price).toBeNull();
     expect((await call(PATCH, 'PATCH', { id: 'row-1', targetPrice: '-1' })).status).toBe(400);
+  });
+
+  it('levelOnly changes the price level alone, and only while it is still the one the card showed', async () => {
+    await call(POST, 'POST', { symbol: 'NVDA', targetPrice: '100', targetSignalScore: '80', notes: 'mine' });
+    expect((await call(PATCH, 'PATCH', { id: 'row-1', levelOnly: true, targetPrice: 150, whileLevel: 100 })).ok).toBe(true);
+    expect(rows[0]).toMatchObject({ target_price: 150, target_signal_score: 80, notes: 'mine' });
+
+    // Edited elsewhere since: the undo leaves it alone and says so.
+    rows[0].target_price = 160;
+    const undo = await call(PATCH, 'PATCH', { id: 'row-1', levelOnly: true, targetPrice: 100, whileLevel: 150 });
+    expect(undo).toMatchObject({ ok: false, status: 404, error: 'That level has changed since, or the name was removed, so it was left alone.' });
+    expect(rows[0].target_price).toBe(160);
+
+    // No level before: undo clears it, and a card for a name with no level needs it still to have none.
+    expect((await call(PATCH, 'PATCH', { id: 'row-1', levelOnly: true, targetPrice: '', whileLevel: 160 })).ok).toBe(true);
+    expect(rows[0].target_price).toBeNull();
+    expect((await call(PATCH, 'PATCH', { id: 'row-1', levelOnly: true, targetPrice: 90, whileLevel: null })).ok).toBe(true);
+    expect(rows[0].target_price).toBe(90);
   });
 
   it('never passes a database message to the reader', async () => {

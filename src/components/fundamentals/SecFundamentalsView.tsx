@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { HealthChecks } from '@/components/fundamentals/HealthChecks';
 import { SourceLink } from '@/components/SourceLink';
 import { FALLBACK_ZONE, formatDay } from '@/components/LocalTime';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -265,6 +266,7 @@ export function SecFundamentalsView({ rows, industries = {} }: { rows: Fundament
                 </div>
               ))}
             </dl>
+            <HealthChecks figures={opened.figures} />
             <p className="text-xs text-ink-3">{filedLine(opened)}</p>
             {/* This sheet is the one place a row's source is read, so it always says when. */}
             {sourceOf(opened, null, zone)}

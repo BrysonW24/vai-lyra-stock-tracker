@@ -45,8 +45,11 @@ import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
 import { RichText } from '@/components/chat/RichText';
 
 interface ProposedAction {
-  type: 'add_watchlist' | 'add_portfolio' | 'log_trade';
+  type: 'add_watchlist' | 'add_portfolio' | 'log_trade' | 'set_level';
   symbol: string;
+  /** set_level: the price Lyra checks, and the watch row it changes with the level it has now (absent: not watched yet). */
+  level?: number;
+  watch?: { id: string; level: number | null };
   /** The card's name row: company and industry, and the scan's score (null: not scored). */
   company?: string;
   score?: number | null;
@@ -197,6 +200,7 @@ const ACTION_LABEL: Record<ProposedAction['type'], string> = {
   add_watchlist: 'Add to watchlist',
   add_portfolio: 'Add to portfolio',
   log_trade: 'Log a trade · bought',
+  set_level: 'Set a price alert',
 };
 
 interface ChatWidgetProps {
@@ -487,7 +491,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
         // Adding it again would replace its row, and the price level with it: say so, and offer no card.
         const watched = soloMode && data.action?.type === 'add_watchlist' && loadLocalWatchlist().some((item) => item.symbol === data.action?.symbol) ? data.action.symbol : null;
         const action =
-          !watched && data.action && (data.action.type === 'add_watchlist' || data.action.type === 'add_portfolio' || data.action.type === 'log_trade')
+          !watched && data.action && (data.action.type === 'add_watchlist' || data.action.type === 'add_portfolio' || data.action.type === 'log_trade' || (data.action.type === 'set_level' && typeof data.action.level === 'number' && data.action.level > 0))
             ? data.action
             : undefined;
         // A trade the reader stated arrives with their figures already in the card's boxes; an edit there wins.
@@ -565,20 +569,28 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
 
     setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'running' } : x)));
     try {
-      const endpoint = type === 'add_watchlist' ? '/api/watchlist' : type === 'add_portfolio' ? '/api/portfolio' : '/api/trades';
+      const watch = type === 'set_level' ? msg.action.watch : undefined;
+      const endpoint = type === 'add_watchlist' || type === 'set_level' ? '/api/watchlist' : type === 'add_portfolio' ? '/api/portfolio' : '/api/trades';
       const payload =
         type === 'add_watchlist'
           ? { symbol, source: 'chat' }
+          : type === 'set_level'
+          ? watch
+            ? { id: watch.id, levelOnly: true, targetPrice: msg.action.level, whileLevel: watch.level }
+            : { symbol, targetPrice: msg.action.level, source: 'chat' }
           : type === 'add_portfolio'
             ? { symbol, quantity, averageBuyPrice, source: 'chat' }
             : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: tradeShares, price: tradePrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: deviceTimezone(), source: 'chat' };
-      const res = await accountSave(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const res = await accountSave(endpoint, { method: watch ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string; code?: string };
       let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'actionLink' | 'recorded' | 'actionNote'>;
       if (data.ok) {
         const { quantity, fillPrice } = data.data ?? {};
         const recordedIn = (data.data as { currency?: string } | undefined)?.currency ?? tradeCurrency(symbol);
         outcome = { actionStatus: 'done', undoId: data.data?.id, recorded: quantity && fillPrice ? { shares: Number(quantity), price: Number(fillPrice), currency: recordedIn } : undefined };
+      } else if (data.demo && type === 'set_level') {
+        // Offered only to a signed-in account, so this is a session that ended meanwhile.
+        outcome = { actionStatus: 'demo' };
       } else if (data.demo) {
         // Solo/demo deployment - there is no server store AT ALL, so "sign in to save" would
         // point at accounts that do not exist. Save to the browser-local twins instead; the
@@ -610,7 +622,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
       } else {
         outcome = data.code === 'currency_not_set'
           ? { actionStatus: 'failed', actionError: "Your currency isn't set, so this trade was not logged.", actionLink: { href: '/onboarding?beat=capital&only=1', label: 'Set your currency' } }
-          : { actionStatus: 'failed', actionError: data.error === NOT_COVERED ? data.error : undefined };
+          : { actionStatus: 'failed', actionError: data.error === NOT_COVERED || type === 'set_level' ? data.error : undefined };
       }
       setMessages((m) => m.map((x, j) => (j === i ? { ...x, ...outcome } : x)));
     } catch {
@@ -643,12 +655,14 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
       setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'undone' } : x)));
       return;
     }
-    const endpoint = msg.action.type === 'add_watchlist' ? '/api/watchlist' : msg.action.type === 'add_portfolio' ? '/api/portfolio' : '/api/trades';
+    const { type, watch, level } = msg.action;
+    const putBack = type === 'set_level' && watch ? { id: watch.id, levelOnly: true, targetPrice: watch.level ?? '', whileLevel: level } : null;
+    const endpoint = type === 'add_watchlist' || type === 'set_level' ? '/api/watchlist' : msg.action.type === 'add_portfolio' ? '/api/portfolio' : '/api/trades';
     setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'running' } : x)));
     // Undone only when the reply says so: a refused undo keeps the action and says why, and an undo's
     // note (a lot changed since, say) is shown, never dropped.
     try {
-      const res = await fetch(endpoint, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(msg.action.type === 'log_trade' ? { id: msg.undoId } : { id: msg.undoId, source: 'chat' }) });
+      const res = await fetch(endpoint, { method: putBack ? 'PATCH' : 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(putBack ?? (msg.action.type === 'log_trade' ? { id: msg.undoId } : { id: msg.undoId, source: 'chat' })) });
       const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; data?: { note?: unknown } } | null;
       const note = typeof data?.data?.note === 'string' ? data.data.note : undefined;
       // "Nothing was changed" only for a refusal the server sent. A reply that is missing or unreadable
@@ -859,7 +873,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
       return (
         <div className="space-y-3">
           <Notice
-            headline={type === 'log_trade' ? `Could not log the ${symbol} trade.` : `Could not add ${symbol}.`}
+            headline={type === 'log_trade' ? `Could not log the ${symbol} trade.` : type === 'set_level' ? `Could not set the ${symbol} alert.` : `Could not add ${symbol}.`}
             lines={['Nothing changed.', m.actionError ?? 'Try again.']}
           />
           {m.actionLink ? (
@@ -883,14 +897,16 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
                   ? // Only what happened: the holdings moved; the cash sentence, if any, is the note (taken at a rate, or left alone).
                     `${symbol} trade logged on this device. Holdings updated.`
                   : `${symbol} trade logged. Cash and holdings updated.`
-                : `${symbol} is ${type === 'add_watchlist' ? 'on your watchlist' : 'in your portfolio'}.`}
+                : type === 'set_level'
+                  ? `Price alert set on ${symbol} at ${priceIn(action.level ?? 0, tradeCurrency(symbol))}.`
+                  : `${symbol} is ${type === 'add_watchlist' ? 'on your watchlist' : 'in your portfolio'}.`}
               {m.recorded ? ` Recorded ${figure(m.recorded.shares, 4)} shares at ${priceIn(m.recorded.price, m.recorded.currency)}.` : ''}
               {m.actionNote ? ` ${m.actionNote}` : ''}
               {m.undoNote ? ` ${m.undoNote}` : ''}
             </p>
           ) : (
             <p className="min-w-0 flex-1 py-2.5 text-base font-semibold">
-              Undone. {type === 'log_trade' ? `The ${symbol} trade is reversed.` : `${symbol} is off your ${type === 'add_watchlist' ? 'watchlist' : 'portfolio'}.`}
+              Undone. {type === 'log_trade' ? `The ${symbol} trade is reversed.` : type === 'set_level' && action.watch ? (action.watch.level ? `Your ${symbol} level is ${priceIn(action.watch.level, tradeCurrency(symbol))} again.` : `The ${symbol} price alert is off.`) : `${symbol} is off your ${type === 'add_portfolio' ? 'portfolio' : 'watchlist'}.`}
               {m.undoNote ? ` ${m.undoNote}` : ''}
             </p>
           )}
@@ -910,7 +926,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
     if (m.actionStatus === 'demo') {
       return (
         <p className="text-xs leading-snug text-accent">
-          You&apos;re in demo mode - <Link href="/auth/login" className="underline">sign in</Link> to save {symbol} to your real {type === 'add_watchlist' ? 'watchlist' : type === 'add_portfolio' ? 'portfolio' : 'trade log'}.
+          You&apos;re in demo mode - <Link href="/auth/login" className="underline">sign in</Link> to save {symbol} to your real {type === 'add_watchlist' || type === 'set_level' ? 'watchlist' : type === 'add_portfolio' ? 'portfolio' : 'trade log'}.
         </p>
       );
     }
@@ -922,8 +938,8 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
     const priceDraft = positiveDraft(m.price);
     const trade = type === 'log_trade';
     const pairOk = sharesDraft && priceDraft ? isTypedPair(sharesDraft, priceDraft) : false;
-    const ready = type === 'add_watchlist' || (trade ? pairOk : Boolean(sharesDraft && priceDraft));
-    const asksFigures = type !== 'add_watchlist';
+    const asksFigures = type === 'add_portfolio' || trade;
+    const ready = !asksFigures || (trade ? pairOk : Boolean(sharesDraft && priceDraft));
     const touched = m.qty !== undefined || m.price !== undefined;
     const sharesLine = !touched
       ? undefined
@@ -945,7 +961,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
             <TickerRow symbol={symbol} company={action.company} note={<span className="block text-xs text-ink-3">no score yet</span>} />
           )}
         </ul>
-        <GroupLabel>{ACTION_LABEL[type]}</GroupLabel>
+        <GroupLabel>{type === 'set_level' ? `${ACTION_LABEL[type]} · ${priceIn(action.level ?? 0, tradeCurrency(symbol))}` : ACTION_LABEL[type]}</GroupLabel>
         {asksFigures && (
           <div className="grid grid-cols-2 gap-2">
             <TextField

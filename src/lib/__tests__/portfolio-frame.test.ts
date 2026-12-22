@@ -1,6 +1,8 @@
 /** The whole-portfolio frame: currencies are converted before adding, and only like is compared. */
 import { describe, expect, it } from 'vitest';
-import { compareWithIndex, spread } from '@/lib/portfolio-frame';
+import { compareWithIndex, gapWords, spread } from '@/lib/portfolio-frame';
+import { parseAdjusted } from '@/lib/market/adjusted-closes';
+import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { PortfolioHolding } from '@/types/scanner';
 
 const held = (patch: Partial<PortfolioHolding>): PortfolioHolding =>
@@ -38,5 +40,44 @@ describe('the same money in an index', () => {
     const [row] = compareWithIndex([held({}), held({ symbol: 'AMD', purchaseDate: undefined }), held({ symbol: 'MU', purchaseDate: '2019-01-01' })], { USD: index });
     expect(row).toMatchObject({ counted: 1, skipped: 2 });
     expect(compareWithIndex([held({ purchaseDate: undefined })], { USD: index })).toEqual([]);
+  });
+});
+
+describe('with dividends', () => {
+  const index = { dates: ['2026-01-02', '2026-12-04'], closes: [100, 120] };
+  const fund = { dates: ['2026-01-02', '2026-12-04'], closes: [100, 122] };
+  const paid = (currency: string, ...dividends: Array<[string, number]>): ActionsBySymbol[string] =>
+    ({ currency, dividends: dividends.map(([exDate, amount]) => ({ exDate, amount })), splits: [], readAt: '', closes: {} });
+
+  it('adds only what the shares were due after they were bought, up to the fund\'s last day', () => {
+    const actions = { NVDA: paid('USD', ['2025-12-01', 7], ['2026-01-05', 7], ['2026-03-01', 1], ['2026-09-01', 2], ['2026-12-20', 7]) };
+    const [row] = compareWithIndex([held({})], { USD: index }, { USD: fund }, actions);
+    expect(row).toMatchObject({ withDividends: true, dividends: 30, since: '2026-01-05', index: 'S&P 500 fund (SPY)' });
+    expect(row!.yoursPct).toBeCloseTo(53);
+    expect(row!.indexPct).toBeCloseTo(22);
+    expect(row!.gapPts).toBeCloseTo(31);
+  });
+
+  it('goes back to price only on both sides when any counted holding\'s dividends are unknown or in another currency', () => {
+    const two = [held({}), held({ symbol: 'AMD' })];
+    for (const amd of [null, paid('EUR', ['2026-03-01', 1])]) {
+      const [row] = compareWithIndex(two, { USD: index }, { USD: fund }, { NVDA: paid('USD', ['2026-03-01', 1]), AMD: amd });
+      expect(row).toMatchObject({ withDividends: false, dividends: 0, index: 'S&P 500', counted: 2 });
+      expect(row!.yoursPct).toBeCloseTo(50);
+    }
+  });
+
+  it('says ahead, behind or about level', () => {
+    const row = compareWithIndex([held({})], { USD: index })[0]!;
+    expect(gapWords(row)).toBe('30.0 points ahead of the S&P 500');
+    expect(gapWords({ ...row, gapPts: -2.14 })).toBe('2.1 points behind the S&P 500');
+    expect(gapWords({ ...row, gapPts: -0.4 })).toBe('About level with the S&P 500');
+  });
+
+  it('reads the restated closes, skipping days without one', () => {
+    const chart = (adjclose: unknown) => ({ chart: { result: [{ meta: { exchangeTimezoneName: 'America/New_York' }, timestamp: [1767364200, 1767623400, 1767709800], indicators: { adjclose: [{ adjclose }] } }] } });
+    expect(parseAdjusted(chart([100, null, 101.5]))).toEqual({ dates: ['2026-01-02', '2026-01-06'], closes: [100, 101.5] });
+    expect(parseAdjusted(chart(undefined))).toBeNull();
+    expect(parseAdjusted({})).toBeNull();
   });
 });

@@ -23,7 +23,9 @@ from workers.stock_scanner.call_outcomes import label_calls
 from workers.stock_scanner.config import Settings, load_settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.market_data import MarketDataProvider, create_provider
 from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.outcome_baseline import INDEX_SYMBOL, CloseSeries, Yardsticks, is_us_name
 from workers.stock_scanner.outcome_engine import (
     OutcomeDistribution,
     OutcomeResult,
@@ -140,6 +142,67 @@ def label_outcomes(
     return outcomes, followup_candidates
 
 
+def load_yardsticks(
+    repo: SupabaseRepository,
+    settings: Settings,
+    provider: MarketDataProvider,
+    start: datetime,
+    now: datetime | None = None,
+) -> Yardsticks | None:
+    """What the scanned names and the index did since `start`, or None when the names cannot be read.
+
+    The yardsticks are extra: nothing here may cost the night its labels.
+    """
+    if now is None:
+        now = datetime.now(timezone.utc)
+    timeframe = settings.default_timeframe
+    try:
+        scanned = {
+            ticker.symbol: CloseSeries.build(repo.load_closes_from(ticker.symbol, timeframe, start))
+            for ticker in repo.load_active_tickers()
+            if is_us_name(ticker.symbol)
+        }
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        LOGGER.warning("Outcome yardsticks skipped, labels kept: %s", describe_error(exc))
+        return None
+
+    index: CloseSeries | None = None
+    try:
+        candles = provider.fetch_ohlcv(INDEX_SYMBOL, timeframe, (now - start).days + 5)
+        if candles:
+            index = CloseSeries.build((candle.candle_time, candle.close) for candle in candles)
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        LOGGER.warning("Index yardstick skipped: %s", describe_error(exc))
+    if index is None:
+        LOGGER.warning("No %s prices this run: the index columns are left as they are", INDEX_SYMBOL)
+    return Yardsticks(scanned, index, HORIZONS_BARS)
+
+
+def outcome_records(outcomes: list[OutcomeResult], yardsticks: Yardsticks | None) -> list[dict[str, Any]]:
+    """The rows to store: each outcome, with its yardsticks where there are any."""
+    return [
+        {**outcome.to_record(), **(yardsticks.fields(outcome.symbol, outcome.signal_candle_time) if yardsticks else {})}
+        for outcome in outcomes
+    ]
+
+
+def older_outcomes(repo: SupabaseRepository) -> list[dict[str, Any]]:
+    """Stored outcomes with no yardstick; none when they cannot be read, as before migration 124 is applied."""
+    try:
+        return repo.load_outcomes_without_yardsticks()
+    except Exception as exc:  # noqa: BLE001 - the backfill's labels come first
+        LOGGER.warning("Older outcomes get no yardsticks this run: %s", describe_error(exc))
+        return []
+
+
+def older_yardstick_records(rows: list[dict[str, Any]], yardsticks: Yardsticks) -> list[dict[str, Any]]:
+    """Yardsticks for stored outcomes whose signal row is pruned, so they can no longer be labelled again.
+
+    Only the key, the score the table requires and the yardsticks: the stored returns are not touched.
+    """
+    return [{**row, **yardsticks.fields(str(row["symbol"]), parse_ts(row["signal_candle_time"]))} for row in rows]
+
+
 def _format_pct(value: float | None) -> str:
     return "n/a" if value is None else f"{value:+.1f}%"
 
@@ -251,7 +314,21 @@ def main() -> None:
         outcomes, followup_candidates = label_outcomes(repo, settings, window_days=window_days)
         if backfill:
             followup_candidates = []  # history is for the record, never a message
-        saved = repo.save_signal_outcomes([outcome.to_record() for outcome in outcomes])
+        # A backfill also measures stored outcomes that no longer have a signal row to label from.
+        older = older_outcomes(repo) if backfill else []
+        starts = [outcome.signal_candle_time for outcome in outcomes] + [parse_ts(row["signal_candle_time"]) for row in older]
+        yardsticks = (
+            load_yardsticks(repo, settings, create_provider(settings.market_data_provider), min(starts)) if starts else None
+        )
+        saved = repo.save_signal_outcomes(outcome_records(outcomes, yardsticks))
+        if older and yardsticks:
+            relabelled = {(o.symbol, o.signal_candle_time, o.signal_type, o.signal_status) for o in outcomes}
+            older = [
+                row for row in older
+                if (row["symbol"], parse_ts(row["signal_candle_time"]), row["signal_type"], row["signal_status"]) not in relabelled
+            ]
+            measured = repo.save_signal_outcomes(older_yardstick_records(older, yardsticks))
+            LOGGER.info("Yardsticks added to %s older outcomes", measured)
         distributions = aggregate_outcomes(outcomes)
         followups_sent = send_followups(repo, settings, followup_candidates, distributions)
 

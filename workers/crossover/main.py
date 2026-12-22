@@ -3,8 +3,9 @@ families are unusually active on, and rewrite `crossover_signals` (board row 526
 
 The engine (engine.py) is pure; this file only reads tables and writes the result. A family with too little
 history for a name is "not measured" (no reading), never zero. Families read here: awards (`gov_awards`),
-market_events, news (`scout_items`) and tape (strong and watchlist setups in `stock_signals`). Filings,
-insider and institutions have no per-name daily history yet and are not read, and nothing claims they are.
+insider (`insider_buys`), market_events, news (`scout_items`) and tape (strong and watchlist setups in
+`stock_signals`). Filings and institutions have no per-name daily history yet and are not read, and nothing
+claims they are.
 
 Run: python -m workers.crossover.main
 """
@@ -20,6 +21,7 @@ from workers.crossover.engine import (
     Reading,
     Source,
     Weight,
+    Z_UNUSUAL,
     describe,
     find_crossovers,
     zscore,
@@ -57,6 +59,22 @@ def window_reading(family: str, symbol: str, days: list[date], sources: list[Sou
     if z is None or now_total == 0:
         return None
     return Reading(symbol, family, z, f"{now_total} in the last {WINDOW_DAYS} days", tuple(sources), theme)
+
+
+# Insiders buy so rarely that a name's own past is mostly nothing, which leaves no spread to measure against. So the
+# family has a plain rule instead: two different insiders is unusual, and each one more counts a step further.
+INSIDER_CLUSTER = 2
+
+
+def insider_reading(symbol: str, rows: list[dict[str, Any]], today: date, theme: str | None = None) -> Reading | None:
+    """Unusual when two or more different insiders bought inside the window, leaving out plans set in advance."""
+    start = today - timedelta(days=WINDOW_DAYS)
+    fresh = [row for row in rows if not row.get("planned") and row.get("owner_cik") and (day := _day(row.get("filed_on"))) and start < day <= today]
+    buyers = {row["owner_cik"] for row in fresh}
+    if len(buyers) < INSIDER_CLUSTER:
+        return None
+    sources = tuple(Source("SEC Form 4", row["source_url"], str(row.get("read_at") or "")) for row in fresh if row.get("source_url"))
+    return Reading(symbol, "insider", Z_UNUSUAL + len(buyers) - INSIDER_CLUSTER, f"{len(buyers)} insiders bought shares in the last {WINDOW_DAYS} days", sources, theme)
 
 
 def _day(value: Any) -> date | None:
@@ -111,6 +129,13 @@ def load_readings(client: Any, today: date, theme_of: dict[str, str]) -> tuple[l
     readings = []
     for (family, symbol), stamps in days.items():
         reading = window_reading(family, symbol, stamps, sources[(family, symbol)], today, theme_of.get(symbol))
+        if reading:
+            readings.append(reading)
+    bought: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in read("insider_buys", "accession,symbol,owner_cik,planned,filed_on,source_url,read_at", "filed_on"):
+        bought[str(row["symbol"])].append(row)
+    for symbol, rows in bought.items():
+        reading = insider_reading(symbol, rows, today, theme_of.get(symbol))
         if reading:
             readings.append(reading)
     for symbol in {r.subject for r in readings}:

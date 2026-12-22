@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { demoDashboardData } from '@/lib/demo-data';
 import { researchFor, researchText } from '@/lib/ai/company-research';
-import { addStoredResearch, storedLines } from '@/lib/ai/company-research-live';
+import { addStoredResearch, companyLines, storedLines } from '@/lib/ai/company-research-live';
 import { getIntelligenceLive, type IntelligenceDataset } from '@/lib/intelligence-live';
 import { getTickerFundamentals, type FundamentalsRead } from '@/lib/fundamentals-live';
 import type { NewContractList } from '@/lib/ingestion/new-contracts';
@@ -9,6 +9,10 @@ import type { DashboardData, SignalRow } from '@/types/scanner';
 
 vi.mock('@/lib/intelligence-live', () => ({ getIntelligenceLive: vi.fn() }));
 vi.mock('@/lib/fundamentals-live', () => ({ getTickerFundamentals: vi.fn() }));
+const own = vi.hoisted(() => ({ accounts: vi.fn(), price: vi.fn(), insiders: vi.fn() }));
+vi.mock('@/lib/sec/read', () => ({ readSecCompany: own.accounts }));
+vi.mock('@/lib/price-context-live', () => ({ getPriceContext: own.price }));
+vi.mock('@/lib/emerging-winner/insider-filings', () => ({ getInsiderFilingsKept: own.insiders }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => null }));
 afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); });
 
@@ -76,5 +80,43 @@ describe('Behind the read', () => {
     const work = addStoredResearch(researchFor(data, ['NVDA']), new Date(now));
     await vi.advanceTimersByTimeAsync(1201);
     expect(researchText(await work)).toContain('Operating margin 15.2%');
+  });
+
+  const accounts = {
+    symbol: 'NVDA', name: 'Nvidia', state: 'ok' as const, readAt: '2026-12-20T00:00:00Z', cik: 1045810,
+    figures: { periodEnd: '2026-01-25', filed: '2026-02-25', form: '10-K', revenue: 200, revenueGrowth: -3, grossMargin: 70, operatingMargin: 60, netIncome: 100, freeCashFlow: 90, cash: 50, longTermDebt: null, sharesGrowth: 0.5 },
+  };
+  const insiders = (predictedAt: string) => ({ status: 'available' as const, predictedAt, filings: [] });
+
+  it('answers from the company page\'s own facts: health, price against others and insider trades', () => {
+    const lines = companyLines('NVDA', now, {
+      accounts, insiders: insiders('2026-12-20T00:00:00Z'),
+      price: { measure: 'profit', value: 45, middle: 28.4, others: 80, place: 'dearer' },
+    });
+    const text = researchText([{ symbol: 'NVDA', lines }]);
+    expect(text).toContain('SEC annual accounts, year to 2026-01-25: Passes 3 of 4 checks, 1 not in the filing.');
+    expect(text).toContain('Grew its sales: no.');
+    expect(text).toContain('Can cover its long-term debt: not in the filing.');
+    expect(text).toContain('The price is 45.0 times a year of its profit. The middle of 80 other scanned names that made a profit is 28.4. So it is dearer than most of them.');
+    expect(text).toContain('SEC insider filings, read 2026-12-20: No open-market trades in the last 90 days.');
+    expect(lines[0]?.url).toBe('https://www.sec.gov/edgar/browse/?CIK=1045810');
+  });
+
+  it('leaves out another company\'s accounts, a failed read and an old insider read', () => {
+    expect(companyLines('AMD', now, { accounts, price: null, insiders: insiders('2026-11-01T00:00:00Z') })).toEqual([]);
+    expect(companyLines('AMD', now, { accounts: { symbol: 'AMD', name: 'AMD', state: 'failed' }, insiders: { status: 'unavailable' } })).toEqual([]);
+  });
+
+  it('answers without the accounts when SEC is slow', async () => {
+    vi.useFakeTimers();
+    own.accounts.mockReturnValue(new Promise(() => {}));
+    own.price.mockResolvedValue({ measure: 'sales', value: 12, middle: 9, others: 60, place: 'middle' });
+    vi.mocked(getTickerFundamentals).mockResolvedValue(facts);
+    const work = addStoredResearch(researchFor(data, ['NVDA']), new Date(now));
+    await vi.advanceTimersByTimeAsync(1201);
+    const text = researchText(await work);
+    expect(text).toContain('It made no profit over the last 12 months, and the price is 12.0 times a year of its sales.');
+    expect(text).toContain('Operating margin 15.2%');
+    expect(text).not.toContain('SEC annual accounts');
   });
 });
