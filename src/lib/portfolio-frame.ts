@@ -3,7 +3,7 @@
  * priced in each currency (in Australian dollars), and how the same money would have gone in a
  * market index. Figures only - it says what is, never what to do.
  */
-import { currencyOf, hasCost, isPriced } from '@/lib/portfolio-totals';
+import { currencyOf, hasCost, isPriced, uniqueNames } from '@/lib/portfolio-totals';
 import { WORLD_INSTRUMENTS, WORLD_THEMES } from '@/lib/world/instruments';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -27,12 +27,12 @@ export interface Spread {
 }
 
 export function spread(holdings: PortfolioHolding[], audPerUsd: number | null): Spread {
-  const leftOut: string[] = [];
+  const leftOut: PortfolioHolding[] = [];
   const valued: Array<{ symbol: string; currency: string; aud: number }> = [];
   for (const holding of holdings) {
     const currency = currencyOf(holding);
     const rate = currency === 'AUD' ? 1 : currency === 'USD' ? audPerUsd : null;
-    if (!isPriced(holding) || rate === null) leftOut.push(holding.symbol);
+    if (!isPriced(holding) || rate === null) leftOut.push(holding);
     else valued.push({ symbol: holding.symbol, currency, aud: holding.marketValue * rate });
   }
   const totalAud = valued.reduce((sum, row) => sum + row.aud, 0);
@@ -52,7 +52,7 @@ export function spread(holdings: PortfolioHolding[], audPerUsd: number | null): 
       }),
     ),
     byCurrency: shares(valued.map((row) => [row.currency, row.aud])),
-    leftOut,
+    leftOut: uniqueNames(leftOut),
   };
 }
 
@@ -79,7 +79,7 @@ export interface Comparison {
   /** The trading day of the latest index figure used. While that market is open it is not yet a close. */
   indexDate: string;
   counted: number;
-  /** In this currency but without a price, a purchase date, or a date the series reaches. */
+  /** Names with a purchase left out: in this currency but without a price, a purchase date, or a date the series reaches. */
   skipped: number;
 }
 
@@ -135,12 +135,16 @@ function against(rows: PortfolioHolding[], currency: 'USD' | 'AUD', series: Inde
   let value = 0;
   let indexValue = 0;
   let dividends = 0;
-  let counted = 0;
+  const counted: PortfolioHolding[] = [];
+  const skipped: PortfolioHolding[] = [];
   let since = '';
   for (const holding of rows) {
     const paid = holding.averagePrice * holding.quantity + (holding.brokerageFee ?? 0);
     const then = holding.purchaseDate ? closeAt(series, holding.purchaseDate) : null;
-    if (!isPriced(holding) || !then || !hasCost(holding) || holding.splitCheck) continue;
+    if (!isPriced(holding) || !then || !hasCost(holding) || holding.splitCheck) {
+      skipped.push(holding);
+      continue;
+    }
     if (actions) {
       const due = dividendsSince(holding, currency, indexDate, actions);
       if (due === null) return null;
@@ -150,9 +154,9 @@ function against(rows: PortfolioHolding[], currency: 'USD' | 'AUD', series: Inde
     value += holding.marketValue;
     indexValue += paid * (latest / then);
     if (!since || holding.purchaseDate! < since) since = holding.purchaseDate!;
-    counted++;
+    counted.push(holding);
   }
-  if (!counted) return null;
+  if (!counted.length) return null;
   const yoursPct = ((value + dividends) / cost - 1) * 100;
   const indexPct = (indexValue / cost - 1) * 100;
   return {
@@ -165,8 +169,9 @@ function against(rows: PortfolioHolding[], currency: 'USD' | 'AUD', series: Inde
     dividends,
     since,
     indexDate,
-    counted,
-    skipped: rows.length - counted,
+    // A share bought on several days is several rows and one holding.
+    counted: uniqueNames(counted).length,
+    skipped: uniqueNames(skipped).length,
   };
 }
 

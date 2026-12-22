@@ -163,7 +163,8 @@ describe('before it is posted', () => {
     screen.getByRole('button', { name: 'Post it on GitHub' }).focus();
     press('Post it on GitHub');
     const warning = await screen.findByText(headline);
-    expect(document.activeElement).not.toBe(document.body);
+    // Focus moves just after the warning is drawn.
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
     expect(document.activeElement?.contains(warning)).toBe(true);
     expect(document.activeElement?.querySelector('button, textarea')).toBeNull();
   });
@@ -291,8 +292,8 @@ describe('after posting', () => {
     const page = await write();
     press('Post it on GitHub');
     expect(await screen.findByText('GitHub did not answer.')).toBeTruthy();
-    // Focus is on the warning, which is what scrolls it into view above "Post it again".
-    expect(document.activeElement).not.toBe(document.body);
+    // Focus is on the warning, which is what scrolls it into view above "Post it again". It moves just after the warning is drawn.
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
     expect(document.activeElement?.contains(screen.getByText('GitHub did not answer.'))).toBe(true);
     expect(screen.getByRole('link', { name: 'See the list on GitHub' }).getAttribute('href')).toBe('https://github.com/owner/repo/issues');
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
