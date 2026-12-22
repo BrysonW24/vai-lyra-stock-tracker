@@ -33,15 +33,18 @@ export const MAX_IMPORT_ROWS = 500;
 const MAX_FILE_LINES = 5000;
 
 const COLUMNS = {
-  symbol: ['code', 'symbol', 'ticker', 'stockcode', 'securitycode', 'asxcode'],
+  // An Interactive Brokers statement ends with a Code column of trade marks (O opened, C closed), so
+  // Code is the share only when nothing better is there. CommSec Confirmations call the share Security.
+  symbol: ['symbol', 'ticker', 'stockcode', 'securitycode', 'asxcode', 'code', 'security'],
   quantity: ['quantity', 'qty', 'units', 'volume'],
   price: ['unitprice', 'tradeprice', 'tprice', 'averageprice', 'avgprice', 'costprice', 'price'],
   date: ['tradedate', 'contractdate', 'datetime', 'date'],
   side: ['buysell', 'side', 'type', 'action', 'activity'],
-  fee: ['brokerage', 'ibcommission', 'commfee', 'commission', 'fees', 'fee'],
+  fee: ['brokerage', 'brokerageincgst', 'ibcommission', 'commfee', 'commission', 'fees', 'fee'],
   currency: ['currencyprimary', 'currency'],
   market: ['listingexchange', 'market', 'exchange'],
   assetClass: ['assetclass', 'assetcategory'],
+  status: ['confirmationstatus'],
 } as const;
 
 type Column = keyof typeof COLUMNS;
@@ -168,7 +171,7 @@ export function parseBrokerCsv(text: string): ParseResult {
       const names = lines[at].map(key);
       const has = (name: string) => names.includes(name);
       broker = has('ibcommission') || has('currencyprimary') ? 'ibkr'
-        : has('code') && has('reference') ? 'commsec'
+        : (has('code') && has('reference')) || (has('confirmationnumber') && has('security')) ? 'commsec'
         : has('side') && (has('symbol') || has('ticker')) ? 'stake'
         : 'unknown';
       table = {
@@ -176,6 +179,11 @@ export function parseBrokerCsv(text: string): ParseResult {
         rows: lines.slice(at + 1).map((cells, i) => ({ line: at + i + 2, cells })).filter(({ cells }) => cells.some(Boolean)),
       };
     }
+  }
+  // CommSec's other CSV is a cash ledger: the trade is a sentence in Details, with no columns to read.
+  const ledger = lines.slice(0, 30).some((cells) => ['reference', 'details', 'debit', 'credit'].every((name) => cells.map(key).includes(name)));
+  if (!table && ledger) {
+    return { ok: false, error: 'This looks like the CommSec account transactions file, so use the CSV from Trade, Manage Orders, Confirmations instead.' };
   }
   if (!table || table.rows.length === 0) {
     return { ok: false, error: 'No share rows found. The file needs a column for the code, the quantity and the price.' };
@@ -197,6 +205,12 @@ export function parseBrokerCsv(text: string): ParseResult {
     // Interactive Brokers writes a share class with a space (BRK B); the quote source uses a hyphen.
     const code = normaliseSymbol(cell('symbol').replace(/^([A-Z]+) ([A-Z])$/, '$1-$2'));
     if (!code) continue;
+
+    const status = cell('status').toLowerCase();
+    if (status && status !== 'confirmed') {
+      issues.push({ line, symbol: code, reason: `This ${code} trade is not marked Confirmed, so it is not counted.` });
+      continue;
+    }
 
     const side = cell('side').toLowerCase();
     const quantity = amount(cell('quantity'));
