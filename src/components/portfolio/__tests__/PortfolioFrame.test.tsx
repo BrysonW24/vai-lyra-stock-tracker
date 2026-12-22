@@ -17,8 +17,10 @@ describe('the index line', () => {
     const series = { dates: ['2026-01-02', '2026-12-04'], closes: [100, 120] };
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: 1.5, rateSession: '2026-12-04', indices: { USD: series, AUD: series } }))));
     render(<PortfolioFrame holdings={[holding('NVDA', 'USD'), holding('BHP.AX', 'AUD')]} />);
-    expect(await screen.findByText(/Your USD holdings: .* S&P 500/)).toBeTruthy();
-    expect(screen.getByText(/Your AUD holdings: .* ASX 200/)).toBeTruthy();
+    // Each sentence has its own line, so the pairing is read from the block that holds both.
+    const block = (line: HTMLElement) => line.closest('p')?.textContent ?? '';
+    expect(block(await screen.findByText(/^Your USD holdings: .* since you bought\.$/))).toMatch(/The same money in the S&P 500 on the same dates/);
+    expect(block(screen.getByText(/^Your AUD holdings: .* since you bought\.$/))).toMatch(/The same money in the ASX 200 on the same dates/);
     expect(screen.getAllByText(/Yahoo Finance, as at/)).toHaveLength(2);
     expect(screen.getByText(/US dollar holdings are set against the S&P 500 and Australian dollar holdings against the ASX 200\. Where no dividends are named, both are price only, so that is not a like-for-like return\. Shares you have sold are not counted\./)).toBeTruthy();
   });
