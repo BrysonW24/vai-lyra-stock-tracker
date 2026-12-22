@@ -60,7 +60,8 @@ def _repo(user_ids=(), positions=()):
     repo.load_portfolio_positions.return_value = list(positions)
     repo.load_watchlist_items.return_value = []
     repo.load_added_tickers.return_value = []
-    repo.load_alert_baselines.return_value = {}
+    # Nothing in these books is new: each scanned holding has an overlay from before baselines were kept.
+    repo.load_alert_baselines.side_effect = lambda table, column, ids, unrecorded=None: {} if unrecorded is None else {i: unrecorded for i in ids}
     repo.save_portfolio_overlays.side_effect = len
     repo.save_watchlist_overlays.side_effect = len
     repo.recently_alerted.return_value = False
@@ -341,7 +342,7 @@ def test_unreadable_preferences_send_nothing_and_the_run_goes_red(monkeypatch) -
 
 @pytest.mark.parametrize("saved", [{}, {"quiet_start": "00:00", "quiet_end": "23:59"}], ids=["default", "saved"])
 def test_a_message_inside_quiet_hours_is_sent_silently_never_dropped(monkeypatch, saved) -> None:
-    repo = _repo(user_ids=[OPERATOR])
+    repo = _repo(user_ids=[OPERATOR], positions=[_losing_position(OPERATOR)])
     repo.load_user_alert_preferences.return_value = saved
     monkeypatch.setattr(scanner, "in_quiet_hours", lambda prefs: in_quiet_hours(prefs, TWO_AM_SYDNEY))
     monkeypatch.setattr(scanner, "portfolio_alert_decisions", lambda _o: [

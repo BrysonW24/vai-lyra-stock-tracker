@@ -8,7 +8,7 @@ import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
 import type { NextAction } from '@/lib/next-best-actions';
 import { thresholdsForRisk, type PortfolioAction } from '@/lib/portfolio-actions';
-import { bookTotals, isPriced, unpricedNote, type FxRates } from '@/lib/portfolio-totals';
+import { bookTotals, isPriced, onePerName, uniqueNames, unpricedNote, type FxRates } from '@/lib/portfolio-totals';
 import { tradeCurrency } from '@/lib/symbols';
 import type { LocalQuotes } from '@/lib/local-dashboard';
 import type { PortfolioHolding, SignalRow, WatchlistRow } from '@/types/scanner';
@@ -83,7 +83,7 @@ function marketLine(input: TodayInput): TodayLine {
 
 function changedLine(input: TodayInput, at: Date | null): TodayLine {
   const base = { id: 'changed' as const, label: 'Your book', href: '/portfolio' };
-  const { holdings } = input;
+  const holdings = onePerName(input.holdings);
   if (holdings.length === 0) return { ...base, text: 'No holdings added yet.' };
 
   const book = bookTotals(holdings, input.baseCurrency ?? null, input.cash ?? 0, input.fx ?? null);
@@ -155,7 +155,7 @@ function figuresSettled(h: PortfolioHolding): boolean {
   return !h.splitCheck && !h.splitUnclear;
 }
 
-const names = (rows: PortfolioHolding[]) => rows.map((h) => h.symbol).join(', ');
+const names = (rows: PortfolioHolding[]) => uniqueNames(rows).join(', ');
 
 /** One level or limit that has been reached, with the name it is about. */
 export interface ReachedItem {
@@ -175,7 +175,7 @@ export function reachedItems(input: TodayInput): ReachedItem[] {
   // A size limit compares each holding with the whole book, so it is only stated once every holding's
   // share count and price have settled: one still being checked or left out for a split moves them all.
   const bookSettled = input.holdings.every(figuresSettled);
-  const holdings = input.holdings.flatMap((h): ReachedItem[] => {
+  const holdings = onePerName(input.holdings).flatMap((h): ReachedItem[] => {
     if (h.riskState === 'invalidated') return [{ symbol: h.symbol, text: `${h.symbol}: the setup Lyra scored has broken.` }];
     if (figuresSettled(h) && h.unrealisedPnlPercent <= t.cutLossPct) {
       return [{ symbol: h.symbol, text: `${h.symbol} is ${formatSignedPercent(h.unrealisedPnlPercent)} against cost, past the ${t.cutLossPct}% loss line.` }];
@@ -260,7 +260,7 @@ export function reportPortfolioActions(
   maxPositionPct?: number | null,
 ): PortfolioAction[] {
   const t = thresholdsForRisk(riskComfort, maxPositionPct);
-  const bySymbol = new Map(holdings.map((h) => [h.symbol, h]));
+  const bySymbol = new Map(onePerName(holdings).map((h) => [h.symbol, h]));
   // "Nothing reached on your holdings" with no holdings would say a fourth time what the book line already says.
   return actions.filter((a) => !(a.kind === 'all_clear' && holdings.length === 0)).map((a) => {
     const h = a.symbol ? bySymbol.get(a.symbol) : undefined;
