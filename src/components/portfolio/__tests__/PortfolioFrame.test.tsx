@@ -20,7 +20,32 @@ describe('the index line', () => {
     expect(await screen.findByText(/Your USD holdings: .* S&P 500/)).toBeTruthy();
     expect(screen.getByText(/Your AUD holdings: .* ASX 200/)).toBeTruthy();
     expect(screen.getAllByText(/Yahoo Finance, as at/)).toHaveLength(2);
-    expect(screen.getByText(/US dollar holdings are set against the S&P 500 and Australian dollar holdings against the ASX 200\. Both are price only, with no dividends, so this is not a like-for-like return\./)).toBeTruthy();
+    expect(screen.getByText(/US dollar holdings are set against the S&P 500 and Australian dollar holdings against the ASX 200\. Where no dividends are named, both are price only, so that is not a like-for-like return\. Shares you have sold are not counted\./)).toBeTruthy();
+  });
+});
+
+describe('with dividends on both sides', () => {
+  const series = { dates: ['2026-01-02', '2026-12-04'], closes: [100, 120] };
+  const fund = { dates: ['2026-01-02', '2026-12-04'], closes: [100, 125] };
+  const answer = (actions: unknown) =>
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      new Response(JSON.stringify(url === '/api/holdings/actions' ? { actions } : { audPerUsd: 1.5, rateSession: '2026-12-04', indices: { USD: series, AUD: null }, funds: { USD: fund, AUD: null } }))));
+
+  it('leads with the gap to the fund and says what the dividends came to', async () => {
+    answer({ KO: { currency: 'USD', dividends: [{ exDate: '2025-12-01', amount: 9 }, { exDate: '2026-06-12', amount: 5 }], splits: [], readAt: '2026-12-04T00:00:00Z', closes: {} } });
+    render(<PortfolioFrame holdings={[holding('KO', 'USD')]} />);
+    // Cost 1,000; worth 1,500 plus 50 of dividends is 55%, and the fund made 25%.
+    expect(await screen.findByText('30.0 points ahead of the S&P 500 fund (SPY)')).toBeTruthy();
+    expect(screen.getByText('Your USD holdings: 55.0% since you bought.')).toBeTruthy();
+    expect(screen.getByText(/^The same money in the .*fund \(SPY\) on the same dates: 25\.0%/)).toBeTruthy();
+    expect(screen.getByText(/of dividends since 5 Jan 2026\./)).toBeTruthy();
+  });
+
+  it('counts dividends on neither side when one holding\'s could not be read', async () => {
+    answer({ PEP: null });
+    render(<PortfolioFrame holdings={[holding('PEP', 'USD')]} />);
+    expect(await screen.findByText('30.0 points ahead of the S&P 500')).toBeTruthy();
+    expect(screen.getByText(/both are price only/)).toBeTruthy();
   });
 });
 
