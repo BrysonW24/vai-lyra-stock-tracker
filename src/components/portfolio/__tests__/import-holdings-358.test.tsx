@@ -39,7 +39,7 @@ describe('the broker import screen', () => {
 
   it('names what the choose button and the drop do', () => {
     render(<ImportHoldings heldSymbols={[]} />);
-    expect(screen.getByLabelText(/choose csv file or drop it here/i)).toBeTruthy();
+    expect(screen.getByLabelText(/choose a file or drop it here/i)).toBeTruthy();
   });
 
   it('has a privacy line, a tax line and the pilot line, and the privacy line is true to the code', () => {

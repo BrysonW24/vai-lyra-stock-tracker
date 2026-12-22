@@ -32,6 +32,12 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   '﻿Trade Date,Symbol,Side,Units,Average Price,Fees,Currency': {
     broker: 'stake', verified: false, note: 'Stake activity export with a byte-order mark',
   },
+  'Trade Date,Settlement Date,Symbol,Name,Side,Trade Identifier,Units,Avg. Price,Value,Fees,GST,Total Value,Currency': {
+    broker: 'stake', verified: false, note: 'Stake Investment activity workbook, column and sheet names from two public parsers that differ on Name',
+  },
+  'Payment Date,Symbol,Units,Dividend/Share,Total Amount': {
+    broker: 'stake', verified: false, note: 'Stake Investment income workbook with columns dropped, refused with the right report named',
+  },
   '"Symbol","AssetClass","ListingExchange","CurrencyPrimary","Buy/Sell","TradeDate","Quantity","TradePrice","IBCommission"': {
     broker: 'ibkr', verified: false, note: 'Interactive Brokers Flex Query trades, a chosen subset of Flex fields',
   },

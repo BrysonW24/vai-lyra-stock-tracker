@@ -9,7 +9,8 @@ import { HoldingSubmit } from '@/components/portfolio/HoldingSubmit';
 import { tradeCurrency, normaliseSymbol } from '@/lib/symbols';
 import { accountSave } from '@/lib/account-save';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
-import { mergeImported, parseBrokerCsv, type Broker, type ImportRow, type ParseResult } from '@/lib/portfolio-import/parse';
+import { mergeImported, type Broker, type ImportIssue, type ImportRow, type ParseResult } from '@/lib/portfolio-import/parse';
+import { readBrokerFile } from '@/lib/portfolio-import/read-file';
 
 /**
  * Upload a broker file, check the rows, save. Nothing is written until Save, and only the rows Lyra
@@ -23,6 +24,8 @@ const BROKER_NAMES: Record<Broker, string> = {
   unknown: 'Read by its column names.',
 };
 const MAX_BYTES = 1_000_000;
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const place = ({ sheet, line }: ImportIssue) => (line ? `${sheet ? `${sheet}, line` : 'Line'} ${line}: ` : '');
 const names = (count: number) => `${count} name${count === 1 ? '' : 's'}`;
 
 type Parsed = Extract<ParseResult, { ok: true }>;
@@ -73,9 +76,8 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
         setError(`Could not read ${file.name}: it is over 1 MB. Export a shorter date range.`);
         return;
       }
-      const text = await file.text();
+      const result = await readBrokerFile(file);
       if (id !== readId.current) return;
-      const result = parseBrokerCsv(text);
       if (result.ok) setParsed(result);
       else setError(`Could not read ${file.name}. ${result.error}`);
     } catch {
@@ -149,7 +151,7 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
   return (
     <div className="grid min-w-0 gap-3 [overflow-wrap:anywhere]">
       <p className="text-sub text-ink-2">
-        Choose a CSV from CommSec, Stake or Interactive Brokers. Check the rows before saving.
+        Choose a file from CommSec, Stake or Interactive Brokers. Check the rows before saving.
       </p>
       <label
         data-dropzone
@@ -168,12 +170,12 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
       >
         <Upload size={22} aria-hidden className="shrink-0" />
         <span>
-          <span className="block font-semibold">Choose CSV file or drop it here</span>
-          <span className="text-xs text-ink-3">Up to 1 MB</span>
+          <span className="block font-semibold">Choose a file or drop it here</span>
+          <span className="text-xs text-ink-3">CSV or Excel, up to 1 MB</span>
         </span>
         <input
           type="file" disabled={saving}
-          accept=".csv,text/csv"
+          accept={`.csv,text/csv,.xlsx,${XLSX}`}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           onChange={(event) => {
             void read(event.target.files?.[0]);
@@ -261,8 +263,8 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
               <p className={kitLabelClass}>Left out</p>
               <ul className="mt-1 space-y-1 text-sub text-ink-2">
                 {parsed.issues.map((issue, index) => (
-                  <li key={`${issue.line}-${index}`}>
-                    {issue.line ? `Line ${issue.line}: ` : ''}
+                  <li key={`${issue.sheet}-${issue.line}-${index}`}>
+                    {place(issue)}
                     {issue.reason}
                   </li>
                 ))}
