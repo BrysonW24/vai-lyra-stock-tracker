@@ -26,7 +26,7 @@ describe('Interactive Brokers purchase dates', () => {
       { symbol: 'BHP.AX', quantity: 100, averageBuyPrice: 45, brokerageFee: 6, purchaseDate: '2025-02-03' },
       { symbol: 'CBA.AX', quantity: 7, averageBuyPrice: 120, brokerageFee: 0 },
     ]);
-    expect(result.notes).toContain('There is no purchase date for CBA.AX, as the trades do not add up to what you hold.');
+    expect(result.notes).toContain('There is no purchase date for CBA.AX, as the trades and the holding show different quantities.');
   });
 
   it.each(['oldest first', 'newest first'])('takes the quantity from the newest statement and the dates from every year, %s', (order) => {
