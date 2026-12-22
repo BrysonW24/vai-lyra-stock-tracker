@@ -129,7 +129,7 @@ review measured; the first forced run after the credit is topped up is the measu
 
 | Service | What it carries | Price | Notes |
 |---|---|---|---|
-| Yahoo Finance chart endpoint + yfinance calendar | One quote and one earnings date per holding (at most 20) each morning | Free, no key | The same endpoint the market snapshot already uses; a missing quote is listed under Loose ends rather than failing the guide |
+| Yahoo Finance chart endpoint + yfinance calendar | One quote, one earnings date and one split history per holding (at most 40) each morning | Free, no key | The same endpoint the market snapshot already uses; a missing quote is listed under Loose ends rather than failing the guide |
 | Telegram Bot API | One message a morning to the operator | Free | Through the app's bot, like the read |
 
 No model call: the guide costs nothing and still goes out on a morning after the AI could not run.
