@@ -42,6 +42,15 @@ describe('the broker import screen', () => {
     expect(screen.getByLabelText(/choose a file or drop it here/i)).toBeTruthy();
   });
 
+  it('says where each broker keeps the file, one broker open at a time', () => {
+    render(<ImportHoldings held={[]} />);
+    const rows = [...document.querySelectorAll('details')];
+    expect(rows.map((row) => row.querySelector('summary')!.textContent)).toEqual(['CommSec', 'Stake', 'Interactive Brokers']);
+    expect(new Set(rows.map((row) => row.getAttribute('name')))).toEqual(new Set(['broker-steps']));
+    expect(rows[0].textContent).toMatch(/Confirmations.*Download CSV/);
+    expect(rows.every((row) => !row.open)).toBe(true);
+  });
+
   it('has a privacy line, a tax line and the pilot line, and the privacy line is true to the code', () => {
     render(<ImportHoldings held={[]} />);
     const note = (kind: string) => document.querySelector(`[data-import-note="${kind}"]`)!.textContent!;

@@ -79,6 +79,13 @@ describe('several broker files', () => {
     expect(mixed.ok ? '' : mixed.error).toMatch(/one kind or the other/);
   });
 
+  it('names the lines it skips, such as reinvested dividends', () => {
+    const drp = stake('7', '2025-05-01', 'AAPL', 'DRP', 0.5, 190);
+    const result = read(files([...STAKE, BUY, drp, drp, stake('8', '2025-05-02', 'NVDA', 'Dividend', 5, 1)]));
+    expect(result.rows).toHaveLength(1);
+    expect(result.notes).toContain('Not counted, as they are not a buy or a sell: AAPL (DRP) x 2, NVDA (Dividend).');
+  });
+
   it('asks for a file with no dates on its own', () => {
     const undated = ['Symbol,Side,Units,Price,Currency', 'NVDA,Buy,10,100,USD'];
     expect(files([...STAKE, BUY], undated)).toMatchObject({ ok: false, file: 'year-2.csv' });
