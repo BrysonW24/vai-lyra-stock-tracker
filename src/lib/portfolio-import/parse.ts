@@ -6,6 +6,7 @@
  * bought, is left out whole: half a position is a wrong position.
  */
 import type { LocalHolding } from '@/lib/local-portfolio';
+import { lotSplit, lotToday, sharesEach, type SplitHistory } from '@/lib/portfolio-import/splits';
 import { normaliseSymbol } from '@/lib/symbols';
 
 /** 'several' is a set of files from more than one of them. */
@@ -54,11 +55,13 @@ export interface ReadChoices {
   matches?: Match[];
   /** Where the codes trade, for files that do not say. */
   market?: Market;
+  /** Share splits by name. Left out, none is allowed for. */
+  splits?: SplitHistory;
 }
 
 export type ParseResult =
-  /** `unplaced` is the shares whose exchange no file gives. */
-  | { ok: true; broker: Broker; rows: ImportRow[]; issues: ImportIssue[]; notes: string[]; unplaced?: string[] }
+  /** `traded` is every share in the files, held or not. `unplaced` is the shares whose exchange no file gives. */
+  | { ok: true; broker: Broker; rows: ImportRow[]; issues: ImportIssue[]; notes: string[]; traded: string[]; unplaced?: string[] }
   /** `file` names the one file that stopped the read, when it was one file. */
   | { ok: false; error: string; file?: string; unmatched?: Unmatched };
 
@@ -212,6 +215,8 @@ export function rowProblem(row: Partial<ImportRow>): string | null {
 }
 
 const round = (value: number) => Math.round(value * 1e6) / 1e6;
+/** Under half the smallest quantity a lot is kept to: what division leaves behind, not a share. */
+const TINY = 5e-7;
 
 /** One lot per name, date and price - the shape the book stores. */
 export const lotKey = (symbol: string, date: string | null | undefined, price: number) =>
@@ -372,11 +377,20 @@ const byName = (rows: ImportRow[]) => {
 };
 const shares = (rows: ImportRow[]) => round(rows.reduce((sum, { quantity }) => sum + quantity, 0));
 
+/** Whether bought lots come to what a statement holds on its last day, in that day's shares. */
+function addsUp(lots: ImportRow[], held: ImportRow[], day: string | undefined, splits: SplitHistory | undefined): boolean {
+  const each = lots.map((lot) => sharesEach(lot, day, splits));
+  if (each.includes(null)) return false;
+  const total = lots.reduce((sum, { quantity }, i) => sum + quantity * each[i]!, 0);
+  // Lots are kept to six places, and a split multiplies what was rounded off.
+  return Math.abs(total - shares(held)) < 1e-4;
+}
+
 /**
  * Reads the chosen files as one history: Stake gives a file a year, and each workbook a sheet a market.
  * One file that cannot be read stops the lot, because the trades in it would be missing from the count.
  */
-export function parseBrokerFiles(files: BrokerFile[], { matches = [], market }: ReadChoices = {}): ParseResult {
+export function parseBrokerFiles(files: BrokerFile[], { matches = [], market, splits }: ReadChoices = {}): ParseResult {
   const read: Table[] = [];
   for (const { name: file, sources } of files) {
     const found = tablesOf(sources, matches.find((match) => match.file === file));
@@ -388,14 +402,14 @@ export function parseBrokerFiles(files: BrokerFile[], { matches = [], market }: 
   }
   const several = files.length > 1;
   const newest = newestStatement(read);
-  if (!newest) return count(read, several, market);
+  if (!newest) return count(read, several, market, splits);
 
-  // Trades replace an undated holding only where they add up to it exactly; a transfer or a split would not.
-  const holding = count([newest.held], several, market);
-  const traded = newest.history.length ? count(newest.history, several, market) : null;
+  // Trades replace an undated holding only where they add up to it exactly; a transfer would not.
+  const holding = count([newest.held], several, market, splits);
+  const traded = newest.history.length ? count(newest.history, several, market, splits) : null;
   const names = holding.ok ? byName(holding.rows) : new Map<string, ImportRow[]>();
-  const dated = new Map([...(traded?.ok ? byName(traded.rows) : [])].filter(([symbol, lots]) => names.has(symbol) && shares(lots) === shares(names.get(symbol)!)));
-  const result = count(read.filter((table) => !table.statement || table === newest.held), several, market, dated);
+  const dated = new Map([...(traded?.ok ? byName(traded.rows) : [])].filter(([symbol, lots]) => names.has(symbol) && addsUp(lots, names.get(symbol)!, newest.held.until, splits)));
+  const result = count(read.filter((table) => !table.statement || table === newest.held), several, market, splits, dated);
   if (!result.ok) return result;
   const undated = [...names.keys()].filter((symbol) => !dated.has(symbol));
   if (dated.size) result.notes.push('Purchase dates and prices are from your trades, with sales taken off your oldest buys first.');
@@ -417,7 +431,7 @@ export function mergeLots(lots: ImportRow[]): ImportRow[] {
 }
 
 /** Works out what is left from the trades and lists in these tables. `dated` has the lots that stand in for a statement's undated holding. */
-function count(tables: Table[], several: boolean, market?: Market, dated?: Map<string, ImportRow[]>): ParseResult {
+function count(tables: Table[], several: boolean, market?: Market, splits?: SplitHistory, dated?: Map<string, ImportRow[]>): ParseResult {
   if (!tables.length) return { ok: false, error: `${several ? 'These files have' : 'This file has'} the right columns but no trades in ${several ? 'them' : 'it'}.` };
   const problem = clash(tables);
   if (problem) return { ok: false, error: problem };
@@ -527,7 +541,7 @@ function count(tables: Table[], several: boolean, market?: Market, dated?: Map<s
   // Sales come off the oldest buys; on one day the buy is counted first.
   once.sort((a, b) => (a.purchaseDate ?? '').localeCompare(b.purchaseDate ?? '') || Number(a.sell) - Number(b.sell) || a.line - b.line);
   const lots = new Map<string, ImportRow[]>();
-  let sold = false;
+  const soldNames = new Set<string>();
   for (const { sell, line, id: _id, table, ...trade } of once) {
     const held = lots.get(trade.symbol) ?? [];
     lots.set(trade.symbol, held);
@@ -536,17 +550,30 @@ function count(tables: Table[], several: boolean, market?: Market, dated?: Map<s
       held.push(...(standIn ?? [trade]).map((lot) => ({ ...lot })));
       continue;
     }
-    sold = true;
+    soldNames.add(trade.symbol);
     let left = trade.quantity;
-    while (left > 1e-9 && held.length) {
+    while (left > TINY && held.length) {
       const oldest = held[0];
-      const taken = Math.min(oldest.quantity, left);
-      oldest.brokerageFee = round(oldest.brokerageFee * (1 - taken / oldest.quantity));
-      oldest.quantity = round(oldest.quantity - taken);
-      left = round(left - taken);
-      if (oldest.quantity <= 1e-9) held.shift();
+      // The sale is in the shares of its own day; the lot stays in the shares it was bought in.
+      const each = sharesEach(oldest, trade.purchaseDate, splits);
+      if (each === null) break;
+      const had = oldest.quantity * each;
+      const taken = Math.min(had, left);
+      oldest.brokerageFee = round(oldest.brokerageFee * (1 - taken / had));
+      oldest.quantity -= taken / each;
+      left -= taken;
+      if (oldest.quantity * each <= TINY) held.shift();
     }
-    if (left > 1e-9 && !broken.has(trade.symbol)) {
+    if (left > TINY && held.length && !broken.has(trade.symbol)) {
+      broken.add(trade.symbol);
+      issues.push({
+        line,
+        ...place(table),
+        symbol: trade.symbol,
+        reason: `${trade.symbol} split between your buy and this sale, and the file does not show which shares it counts, so add it by hand.`,
+      });
+    }
+    if (left > TINY && !broken.has(trade.symbol)) {
       broken.add(trade.symbol);
       issues.push({
         line,
@@ -561,7 +588,7 @@ function count(tables: Table[], several: boolean, market?: Market, dated?: Map<s
     }
   }
 
-  const rows = mergeLots([...lots].flatMap(([symbol, held]) => (broken.has(symbol) ? [] : held)));
+  const rows = mergeLots([...lots].flatMap(([symbol, held]) => (broken.has(symbol) ? [] : held.map((lot) => ({ ...lot, quantity: round(lot.quantity) })))));
   if (rows.length > MAX_IMPORT_ROWS) return { ok: false, error: `That is more than ${MAX_IMPORT_ROWS} lots. Export fewer names at a time.` };
 
   if (isHistory) notes.push(`Only the trades in ${several ? 'these files' : 'this file'} are counted. Check each quantity against your broker before saving.`);
@@ -570,23 +597,31 @@ function count(tables: Table[], several: boolean, market?: Market, dated?: Map<s
   if (repeats) notes.push(`${repeats} trade${repeats === 1 ? ' that was' : 's that were'} in more than one file ${repeats === 1 ? 'is' : 'are'} counted once.`);
   if (tables.some(({ pdf }) => pdf)) notes.push('A PDF can be misread, so check every row against it before saving.');
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
-  if (sold) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
+  if (soldNames.size) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
   if (skipped.size) {
     const named = [...skipped].slice(0, MAX_SKIPPED_SHOWN).map(([what, times]) => (times > 1 ? `${what} x ${times}` : what));
     const more = skipped.size > MAX_SKIPPED_SHOWN ? ` and ${skipped.size - MAX_SKIPPED_SHOWN} more` : '';
     notes.push(`Not counted, as they are not a buy or a sell: ${named.join(', ')}${more}.`);
   }
+  const undatedNames = [...byName(rows)].filter(([, held]) => held.some((lot) => !lot.purchaseDate)).map(([symbol]) => symbol);
+  // Without a sale the count does not rest on a split, and every screen checks for one itself.
+  const unread = [...soldNames].filter((symbol) => splits?.[symbol] === null && !broken.has(symbol));
+  if (unread.length) notes.push(`Share splits could not be checked for ${unread.join(', ')}, so check the quantity against your broker.`);
+  const splitUndated = undatedNames.filter((symbol) => lotSplit(rows.find((lot) => lot.symbol === symbol && !lot.purchaseDate)!, splits));
+  if (splitUndated.length) notes.push(`${splitUndated.join(', ')} ${splitUndated.length === 1 ? 'has' : 'have'} split in the past, so use Correct to add the date you bought, or Lyra may show no value.`);
   const unplaced = [...placeless].filter((symbol) => rows.some((row) => row.symbol === symbol));
   if (unplaced.length && !market) notes.push('The file does not say which exchange each code is on. Check the codes before saving.');
-  return { ok: true, broker, rows, issues, notes, ...(unplaced.length ? { unplaced } : {}) };
+  return { ok: true, broker, rows, issues, notes, traded: [...lots.keys()], ...(unplaced.length ? { unplaced } : {}) };
 }
 
 export type IfHeld = 'skip' | 'replace';
 
 /** The device book keeps one holding per name, so lots are combined. A date survives only if they share it. */
-function oneEach(rows: ImportRow[]): ImportRow[] {
-  return [...byName(rows).values()].map((lots) => {
-    if (lots.length === 1) return lots[0];
+function oneEach(rows: ImportRow[], splits?: SplitHistory): ImportRow[] {
+  return [...byName(rows).values()].map((bought) => {
+    if (bought.length === 1) return bought[0];
+    // Lots from either side of a split are only added together in the same shares.
+    const lots = bought.map((lot) => lotToday(lot, splits));
     const quantity = round(lots.reduce((sum, lot) => sum + lot.quantity, 0));
     const { purchaseDate } = lots[0];
     return {
@@ -607,12 +642,13 @@ export function mergeImported(
   existing: LocalHolding[],
   rows: ImportRow[],
   replace: string[],
+  splits?: SplitHistory,
 ): { holdings: LocalHolding[]; added: number; held: string[] } {
   const owned = new Set(existing.map((h) => normaliseSymbol(h.symbol)));
   const held = [...new Set(rows.map((r) => r.symbol).filter((s) => owned.has(s)))];
   const replaced = new Set(held.filter((symbol) => replace.includes(symbol)));
   const notes = new Map(existing.map((h) => [normaliseSymbol(h.symbol), h.notes]));
-  const adding = oneEach(rows.filter((r) => !owned.has(r.symbol) || replaced.has(r.symbol))).map((row) => {
+  const adding = oneEach(rows.filter((r) => !owned.has(r.symbol) || replaced.has(r.symbol)), splits).map((row) => {
     const note = notes.get(row.symbol);
     return note ? { ...row, notes: note } : row;
   });

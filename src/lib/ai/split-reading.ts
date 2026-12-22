@@ -3,7 +3,7 @@
  * message. Same rules as the portfolio screens (holding-splits.ts). Pure, so the server's card and
  * the browser's copy of a no-account book use one function.
  */
-import { holdingSplit, inNewShares, type SplitActions } from '@/lib/holding-splits';
+import { holdingSplit, inNewShares, knownSplits, type SplitActions } from '@/lib/holding-splits';
 
 /**
  * `converted`: counted in today's shares. `unchecked`: the split history could not be read, or the
@@ -19,8 +19,9 @@ export function readAcrossSplits(
   price?: number | null,
 ): { quantity: number; averagePrice: number; split?: SplitDoubt; lastSplit?: string } {
   const asTyped = { quantity: record.quantity, averagePrice: record.averagePrice };
-  if (!actions) return { ...asTyped, split: 'unchecked' };
-  const split = holdingSplit(record, actions, today, price ?? undefined);
+  const known = knownSplits(actions);
+  if (!known) return { ...asTyped, split: 'unchecked' };
+  const split = holdingSplit(record, known, today, price ?? undefined);
   if (!split || split.state === 'after') return asTyped;
   if (split.state === 'unknown') return { ...asTyped, split: 'unclear' };
   return { ...inNewShares(record.quantity, record.averagePrice, split), split: 'converted', lastSplit: split.splits.at(-1)!.date };

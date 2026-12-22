@@ -18,6 +18,10 @@ import {
   type Broker, type BrokerFile, type ImportIssue, type ImportRow, type Market, type ParseResult, type ReadChoices, type Unmatched,
 } from '@/lib/portfolio-import/parse';
 import { openBrokerFiles } from '@/lib/portfolio-import/read-file';
+import { lotSplit, lotToday, type SplitHistory } from '@/lib/portfolio-import/splits';
+import { knownSplits } from '@/lib/holding-splits';
+import { holdingsKey, requestHoldingActions } from '@/lib/request-holding-actions';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 /**
  * Upload a broker file, check the rows, save. Nothing is written until Save, and only the rows Lyra
@@ -42,6 +46,23 @@ const title = (files: string[]) => (files.length === 1 ? files[0] : `${files.len
 const unread = (file: string, why: string) => `Could not read ${file}. ${why}`;
 const names = (count: number) => `${count} name${count === 1 ? '' : 's'}`;
 
+/** The split history is not waited for longer than this. */
+const SPLITS_MS = 10_000;
+
+/** Splits for every share in the files, by share code alone. A share whose market is not said yet is asked for on both. */
+async function splitsFor(result: ParseResult): Promise<SplitHistory> {
+  if (!result.ok) return {};
+  const symbols = result.traded.flatMap((symbol) => (result.unplaced?.includes(symbol) ? [symbol, `${symbol.replace(/\.AX$/, '')}.AX`] : [symbol]));
+  if (!symbols.length) return {};
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), SPLITS_MS); });
+  const found = await Promise.race([
+    requestHoldingActions(holdingsKey(symbols.map((symbol) => ({ symbol }))), isSupabaseConfigured()).catch(() => null),
+    late,
+  ]).finally(() => clearTimeout(timer));
+  return Object.fromEntries(symbols.map((symbol) => [symbol, knownSplits(found?.[symbol])]));
+}
+
 type Parsed = Extract<ParseResult, { ok: true }>;
 
 interface Outcome {
@@ -50,6 +71,8 @@ interface Outcome {
   failed: { symbol: string; reason: string }[];
   /** Replaced names whose lots had different levels, so none was carried over. */
   checkLevels: string[];
+  /** Names bought on several days, on a device that keeps one record a name. */
+  undated: string[];
 }
 
 const count = (quantity: number) => quantity.toLocaleString('en-AU', { maximumFractionDigits: 10 });
@@ -136,6 +159,15 @@ export function ImportHoldings({ held, onView, onSaving }: {
     return result;
   };
 
+  /** A file is shown once its shares have been checked for splits, as a split changes how many are left. */
+  const check = async (files: BrokerFile[], next: ReadChoices, id = ++readId.current) => {
+    setReading(true);
+    const splits = await splitsFor(parseBrokerFiles(files, next));
+    if (id !== readId.current) return;
+    setReading(false);
+    show(files, { ...next, splits });
+  };
+
   /** The market can add .AX to a code. A share that was unticked stays unticked under its new code. */
   const sayMarket = (market: Market) => {
     if (saving) return;
@@ -163,7 +195,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
       if (id !== readId.current) return;
       if (Array.isArray(got)) {
         setOpened(got);
-        show(got, {});
+        await check(got, {}, id);
       } else setError(unread(got.file, got.error));
     } catch {
       if (id === readId.current) setError(`Could not read ${title(files.map((file) => file.name))}. Try choosing again.`);
@@ -178,6 +210,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
   const chosenNames = [...new Set(chosen.map((row) => row.symbol))];
   const heldNow = new Map<string, number>();
   for (const lot of held) heldNow.set(normaliseSymbol(lot.symbol), (heldNow.get(normaliseSymbol(lot.symbol)) ?? 0) + lot.quantity);
+  const today = (lot: ImportRow) => lotToday(lot, choices.splits).quantity;
   const replacing = chosenNames.filter((symbol) => replace.includes(symbol));
   // Asked only while a share it matters to is ticked.
   const askMarket = !choices.market && chosen.some(({ symbol }) => parsed?.unplaced?.includes(symbol));
@@ -221,14 +254,16 @@ export function ImportHoldings({ held, onView, onSaving }: {
       };
       let inBook = result.held ?? [];
       let failed = result.failed ?? [];
+      let undated: string[] = [];
       if (result.demo) {
         // No account to write to: this device is the book.
-        const merged = mergeImported(loadLocalHoldings(), chosen, replacing);
+        const merged = mergeImported(loadLocalHoldings(), chosen, replacing, choices.splits);
         if (!saveLocalHoldings(merged.holdings)) {
           setError('Could not save on this device. Check browser storage permissions and try again.');
           return;
         }
         inBook = merged.held;
+        undated = merged.holdings.filter(({ symbol, purchaseDate }) => !purchaseDate && chosen.some((row) => row.symbol === symbol && row.purchaseDate)).map(({ symbol }) => symbol);
         failed = [];
       } else if (!result.ok && !result.failed?.length) {
         setError(result.error || 'Nothing was saved. Try again.');
@@ -236,7 +271,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
       }
       const skipped = inBook.filter((symbol) => !replacing.includes(symbol));
       const missed = new Set([...skipped, ...failed.map((f) => f.symbol)]);
-      setOutcome({ saved: chosenNames.filter((symbol) => !missed.has(symbol)).length, skipped, failed, checkLevels: result.checkLevels ?? [] });
+      setOutcome({ saved: chosenNames.filter((symbol) => !missed.has(symbol)).length, skipped, failed, checkLevels: result.checkLevels ?? [], undated: undated.filter((symbol) => !missed.has(symbol)) });
       setParsed(null);
       router.refresh();
     } catch {
@@ -284,9 +319,11 @@ export function ImportHoldings({ held, onView, onSaving }: {
           }}
         />
       </label>
-      <p className={small} data-import-note="privacy">
-        Your file is read on this device. Only the rows you tick are sent when you press Save in an account. The file itself is never uploaded.
-      </p>
+      <div className={small} data-import-note="privacy">
+        <p>Your file is read on this device and is never uploaded.</p>
+        <p>Its share codes are looked up for share splits, with no quantity, price or date.</p>
+        <p>Only the rows you tick are sent when you press Save in an account.</p>
+      </div>
       {reading && (
         <div className="flex items-center justify-between gap-2">
           <p role="status" className="text-sub text-ink-2">Reading {title(fileNames)}…</p>
@@ -299,7 +336,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
           key={unmatched.file}
           table={unmatched}
           picks={choices.matches?.find(({ file }) => file === unmatched.file)?.picks}
-          onMatch={(match) => show(opened, { ...choices, matches: [...(choices.matches ?? []).filter(({ file }) => file !== match.file), match] })}
+          onMatch={(match) => void check(opened, { ...choices, matches: [...(choices.matches ?? []).filter(({ file }) => file !== match.file), match] })}
           onCancel={reset}
         />
       )}
@@ -374,6 +411,8 @@ export function ImportHoldings({ held, onView, onSaving }: {
                             </span>
                             <span className={small}>
                               {lot.purchaseDate || 'No purchase date'}
+                              {!!lot.purchaseDate && today(lot) !== lot.quantity && ` · ${count(today(lot))} shares today, after a share split`}
+                              {!!lot.purchaseDate && lotSplit(lot, choices.splits)?.state === 'unknown' && ' · Split since, and this price does not show which shares it counts'}
                               {lot.brokerageFee > 0 && ` · Brokerage ${lot.brokerageFee.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 10 })}`}
                             </span>
                           </span>
@@ -389,7 +428,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
                       <ReplaceChoice
                         symbol={symbol}
                         now={heldNow.get(symbol)!}
-                        file={lots.reduce((sum, lot) => sum + lot.quantity, 0)}
+                        file={lots.reduce((sum, lot) => sum + today(lot), 0)}
                         checked={replace.includes(symbol)}
                         disabled={saving}
                         onChange={(checked) => setReplace((current) => checked ? [...current, symbol] : current.filter((s) => s !== symbol))}
@@ -426,6 +465,9 @@ export function ImportHoldings({ held, onView, onSaving }: {
             {outcome.skipped.length > 0 && <p>Left as they were, already held: {outcome.skipped.join(', ')}.</p>}
             {outcome.checkLevels.length > 0 && (
               <p>Your lots of {outcome.checkLevels.join(', ')} had different targets or stops, so set those again.</p>
+            )}
+            {outcome.undated.length > 0 && (
+              <p>{outcome.undated.join(', ')} saved with no purchase date, as this device keeps one record for each share and you bought on several days.</p>
             )}
             {outcome.failed.map((failure, index) => (
               <p key={`${failure.symbol}-${index}`} className="text-negative-soft">

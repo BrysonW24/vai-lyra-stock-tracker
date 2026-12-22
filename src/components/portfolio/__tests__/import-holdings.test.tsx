@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
-const hoisted = vi.hoisted(() => ({ account: true }));
+const hoisted = vi.hoisted(() => ({ account: true, actions: {} as Record<string, unknown> }));
 vi.mock('@/lib/supabase/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/supabase/client')>()),
   isSupabaseConfigured: () => hoisted.account,
@@ -24,7 +24,12 @@ const FILE = [
 
 let sent: { holdings: { symbol: string }[]; ifHeld: string; replace: string[] }[];
 const reply = (body: unknown, status = 200) =>
-  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    // The look-up for share splits sends share codes and nothing else; only saves are kept in `sent`.
+    if (url === '/api/holdings/actions') {
+      expect(Object.keys(JSON.parse(String(init.body)))).toEqual(['symbols']);
+      return { ok: true, status: 200, json: async () => ({ actions: hoisted.actions }) };
+    }
     sent.push(JSON.parse(String(init.body)));
     return { ok: status < 400, status, json: async () => body };
   });
@@ -47,6 +52,7 @@ beforeEach(() => {
   });
   sent = [];
   hoisted.account = true;
+  hoisted.actions = {};
   refresh.mockClear();
 });
 afterEach(() => {
@@ -121,11 +127,26 @@ describe('ImportHoldings', () => {
     await screen.findByText('CBA.AX');
     save();
     await screen.findByText(/saved 2 names/i);
+    expect(screen.getByText(/^CBA\.AX saved with no purchase date/)).toBeTruthy();
     expect(loadLocalHoldings()).toEqual([
       { symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 },
       { symbol: 'CBA.AX', quantity: 20, averageBuyPrice: 110, brokerageFee: 20 },
       { symbol: 'BHP.AX', quantity: 4, averageBuyPrice: 45, brokerageFee: 10, purchaseDate: '2026-03-06' },
     ]);
+  });
+
+  it('counts a sale after a split in new shares, and compares today\'s shares when replacing', async () => {
+    hoisted.actions = { NVDA: { splits: [{ date: '2024-06-10', factor: 10, label: '10-for-1' }], closes: { '2024-01-10': 54 } } };
+    reply({ ok: true, added: 1, held: ['NVDA'], failed: [] });
+    render(<ImportHoldings held={[{ symbol: 'NVDA', quantity: 95 }]} />);
+    choose('Trade Date,Symbol,Side,Units,Avg. Price,Currency\n2024-01-10,NVDA,Buy,10,540,USD\n2024-08-01,NVDA,Sell,5,120,USD');
+    expect(await screen.findByText(/95 shares today, after a share split/)).toBeTruthy();
+    expect(screen.getByText('You have 95 now and the file shows 95')).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: /replace your NVDA/i }));
+    save();
+    await screen.findByText('Saved 1 name.');
+    // Saved as it was bought: every screen restates it the same way.
+    expect(sent[0].holdings).toMatchObject([{ symbol: 'NVDA', quantity: 9.5, averageBuyPrice: 540, purchaseDate: '2024-01-10' }]);
   });
 
   it('says a file it cannot read was not read, and shows no rows', async () => {
