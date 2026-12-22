@@ -5,13 +5,19 @@ import { currencyLabel } from '@/lib/money-named';
 import { useRouter } from 'next/navigation';
 import { FileCheck2, Upload } from 'lucide-react';
 import { Action, TextAction, kitLabelClass } from '@/components/ScreenKit';
+import { Chips } from '@/components/ScreenKitForms';
 import { BrokerSteps } from '@/components/portfolio/BrokerSteps';
+import { CorrectLots } from '@/components/portfolio/CorrectLots';
 import { HoldingSubmit } from '@/components/portfolio/HoldingSubmit';
+import { MatchColumns } from '@/components/portfolio/MatchColumns';
 import { tradeCurrency, normaliseSymbol } from '@/lib/symbols';
 import { accountSave } from '@/lib/account-save';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
-import { mergeImported, type Broker, type ImportIssue, type ImportRow, type ParseResult } from '@/lib/portfolio-import/parse';
-import { readBrokerFiles } from '@/lib/portfolio-import/read-file';
+import {
+  mergeImported, mergeLots, parseBrokerFiles,
+  type Broker, type BrokerFile, type ImportIssue, type ImportRow, type Market, type ParseResult, type ReadChoices, type Unmatched,
+} from '@/lib/portfolio-import/parse';
+import { openBrokerFiles } from '@/lib/portfolio-import/read-file';
 
 /**
  * Upload a broker file, check the rows, save. Nothing is written until Save, and only the rows Lyra
@@ -33,6 +39,7 @@ const place = ({ file, sheet, line }: ImportIssue) => {
   return where ? `${where}, line ${line}: ` : `Line ${line}: `;
 };
 const title = (files: string[]) => (files.length === 1 ? files[0] : `${files.length} files`);
+const unread = (file: string, why: string) => `Could not read ${file}. ${why}`;
 const names = (count: number) => `${count} name${count === 1 ? '' : 's'}`;
 
 type Parsed = Extract<ParseResult, { ok: true }>;
@@ -81,6 +88,13 @@ export function ImportHoldings({ held, onView, onSaving }: {
   // Consent to replace is given name by name, and only for the files on screen.
   const [replace, setReplace] = useState<string[]>([]);
   const readId = useRef(0);
+  // The opened files stay here so a choice below can be applied without choosing them again.
+  const [opened, setOpened] = useState<BrokerFile[]>([]);
+  const [choices, setChoices] = useState<ReadChoices>({});
+  const [unmatched, setUnmatched] = useState<Unmatched | null>(null);
+  const [asked, setAsked] = useState<Unmatched[]>([]);
+  const [correcting, setCorrecting] = useState<string | null>(null);
+  const [corrected, setCorrected] = useState<string[]>([]);
   const [reading, setReading] = useState(false);
   const [fileNames, setFileNames] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -95,8 +109,30 @@ export function ImportHoldings({ held, onView, onSaving }: {
     setParsed(null);
     setUnticked([]);
     setReplace([]);
+    setOpened([]);
+    setChoices({});
+    setUnmatched(null);
+    setAsked([]);
+    setCorrecting(null);
+    setCorrected([]);
     setError(null);
     setOutcome(null);
+  };
+
+  /** Reads the opened files with what the reader has said about them so far. */
+  const show = (files: BrokerFile[], next: ReadChoices) => {
+    const result = parseBrokerFiles(files, next);
+    setChoices(next);
+    setUnticked([]);
+    setReplace([]);
+    setCorrecting(null);
+    setCorrected([]);
+    setError(null);
+    setParsed(result.ok ? result : null);
+    const table = result.ok ? null : (result.unmatched ?? null);
+    setUnmatched(table);
+    if (table) setAsked((current) => [...current.filter(({ file }) => file !== table.file), table]);
+    else if (!result.ok) setError(result.file ? unread(result.file, result.error) : result.error);
   };
 
   const read = async (list: FileList | undefined | null) => {
@@ -113,10 +149,12 @@ export function ImportHoldings({ held, onView, onSaving }: {
         setError(`Could not read ${large.name}: it is over 1 MB. Export a shorter date range.`);
         return;
       }
-      const result = await readBrokerFiles(files);
+      const got = await openBrokerFiles(files);
       if (id !== readId.current) return;
-      if (result.ok) setParsed(result);
-      else setError(result.file ? `Could not read ${result.file}. ${result.error}` : result.error);
+      if (Array.isArray(got)) {
+        setOpened(got);
+        show(got, {});
+      } else setError(unread(got.file, got.error));
     } catch {
       if (id === readId.current) setError(`Could not read ${title(files.map((file) => file.name))}. Try choosing again.`);
     } finally {
@@ -131,9 +169,24 @@ export function ImportHoldings({ held, onView, onSaving }: {
   const heldNow = new Map<string, number>();
   for (const lot of held) heldNow.set(normaliseSymbol(lot.symbol), (heldNow.get(normaliseSymbol(lot.symbol)) ?? 0) + lot.quantity);
   const replacing = chosenNames.filter((symbol) => replace.includes(symbol));
-  const wait = chosen.length > 0 ? undefined : parsed?.rows.length
+  const wait = correcting ? `Finish correcting ${correcting} first.`
+    : parsed?.unplaced && !choices.market ? 'Choose which market these codes are on.'
+    : chosen.length > 0 ? undefined : parsed?.rows.length
     ? 'Tick at least one holding above to save it.'
     : 'Nothing in this file reads as a holding yet - fix the lines above or pick another file.';
+
+  const correct = (symbol: string, lots: ImportRow[]) => {
+    if (!parsed) return;
+    const at = parsed.rows.findIndex((row) => row.symbol === symbol);
+    const others = (rows: ImportRow[]) => rows.filter((row) => row.symbol !== symbol);
+    const code = lots[0].symbol;
+    setParsed({ ...parsed, rows: mergeLots([...others(parsed.rows.slice(0, at)), ...lots, ...others(parsed.rows.slice(at))]) });
+    setCorrected((current) => [...current.filter((name) => name !== symbol && name !== code), code]);
+    // What was agreed for the old code or quantity is asked again.
+    setReplace((current) => current.filter((name) => name !== symbol && name !== code));
+    setUnticked((current) => current.filter((name) => name !== symbol && name !== code));
+    setCorrecting(null);
+  };
 
   const save = async () => {
     if (saving || reading || wait) return;
@@ -229,6 +282,15 @@ export function ImportHoldings({ held, onView, onSaving }: {
         </div>
       )}
       {error && <p role="alert" className="rounded-control bg-negative-tint p-3 text-sub text-negative-soft">{error}</p>}
+      {unmatched && (
+        <MatchColumns
+          key={unmatched.file}
+          table={unmatched}
+          picks={choices.matches?.find(({ file }) => file === unmatched.file)?.picks}
+          onMatch={(match) => show(opened, { ...choices, matches: [...(choices.matches ?? []).filter(({ file }) => file !== match.file), match] })}
+          onCancel={reset}
+        />
+      )}
       {parsed && (
         <form className="grid min-w-0 gap-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <div className="flex min-w-0 items-center gap-3">
@@ -236,9 +298,25 @@ export function ImportHoldings({ held, onView, onSaving }: {
             <div className="min-w-0">
               <h2 className="text-body font-semibold text-ink">{title(fileNames)}</h2>
               {fileNames.length > 1 && <p className={small}>{fileNames.join(', ')}</p>}
-              <p className={small}>{BROKER_NAMES[parsed.broker]}</p>
+              <p className={small}>{asked.length ? 'Read by the columns you matched.' : BROKER_NAMES[parsed.broker]}</p>
+              {asked.map((table) => (
+                <TextAction
+                  key={table.file} label={asked.length > 1 ? `Change the columns in ${table.file}` : 'Change the columns'} disabled={saving}
+                  onClick={() => { setParsed(null); setUnmatched(table); }}
+                />
+              ))}
             </div>
           </div>
+          {parsed.unplaced && !corrected.length && (
+            <div className="grid gap-2">
+              <p className="text-sub text-ink">Which market are these codes on?</p>
+              <Chips<Market>
+                label="Market" value={choices.market ?? null} options={[{ value: 'ASX', label: 'ASX' }, { value: 'US', label: 'US' }]}
+                onChange={(market) => { if (!saving) show(opened, { ...choices, market }); }}
+              />
+              <p className={small}>If one is on the other market, use Correct on it afterwards.</p>
+            </div>
+          )}
           {!!parsed.notes.length && (
             <div className={`${small} space-y-1`}>
               {parsed.notes.map((note) => <p key={note}>{note}</p>)}
@@ -273,6 +351,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
                       <span className="grid min-w-0 flex-1 gap-2">
                         <span className="flex flex-wrap items-center justify-between gap-x-2">
                           <span className="text-body font-semibold text-ink">{symbol}</span>
+                          {corrected.includes(symbol) && <span className="text-xs font-medium text-ink-2">Corrected by you</span>}
                           {heldNow.has(symbol) && <span className="text-xs font-medium text-ink-2">Already held</span>}
                         </span>
                         {lots.map((lot) => (
@@ -289,7 +368,12 @@ export function ImportHoldings({ held, onView, onSaving }: {
                         ))}
                       </span>
                     </label>
-                    {heldNow.has(symbol) && !unticked.includes(symbol) && (
+                    {correcting === symbol ? (
+                      <CorrectLots symbol={symbol} lots={lots} onDone={(next) => correct(symbol, next)} onCancel={() => setCorrecting(null)} />
+                    ) : !correcting && (!parsed.unplaced || choices.market) && (
+                      <TextAction label="Correct" ariaLabel={`Correct ${symbol}`} disabled={saving} onClick={() => setCorrecting(symbol)} />
+                    )}
+                    {heldNow.has(symbol) && !unticked.includes(symbol) && correcting !== symbol && (
                       <ReplaceChoice
                         symbol={symbol}
                         now={heldNow.get(symbol)!}

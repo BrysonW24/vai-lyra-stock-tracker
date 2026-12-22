@@ -123,4 +123,31 @@ test.describe('import from a broker', () => {
     await shot(page, '07-wrong-file');
     expect((await readLocal<Holding[]>(page, KEY)) ?? []).toEqual([]);
   });
+
+  test('asks for the columns and the market of a file it does not know, and takes a correction', async ({ page }) => {
+    await openImport(page);
+    await choose(page, csv('my-shares.csv', ['Deal', 'Holding', 'Number held', 'Paid each', 'Bought on'].join(','), 'Buy,BHP,100,45,03/02/2026', 'Buy,CSL,5,250,04/02/2026'));
+    const box = card(page);
+    await expect(box.getByText('Match the columns')).toBeVisible();
+    await fits(page);
+    await shot(page, '08-match-columns');
+    await box.getByLabel('Share code').selectOption({ label: 'Holding: BHP' });
+    await box.getByLabel('Number of shares').selectOption({ label: 'Number held: 100' });
+    await box.getByLabel('Price for one share').selectOption({ label: 'Paid each: 45' });
+    await box.getByLabel('Trade date').selectOption({ label: 'Bought on: 03/02/2026' });
+    await box.getByRole('button', { name: 'Read the file' }).click();
+    await expect(box.getByText('Which market are these codes on?')).toBeVisible();
+    await shot(page, '09-market');
+    await box.getByRole('button', { name: 'ASX', exact: true }).click();
+    await box.getByRole('button', { name: 'Correct BHP.AX' }).click();
+    await box.getByLabel('Number of shares').fill('80');
+    await fits(page);
+    await shot(page, '10-correct');
+    await box.getByRole('button', { name: 'Use these' }).click();
+    await expect(box.getByText('Corrected by you')).toBeVisible();
+    await box.getByRole('button', { name: 'Save 2 names' }).click();
+    await expect(box.getByText('Saved 2 names.')).toBeVisible();
+    const book = (await readLocal<Holding[]>(page, KEY)) ?? [];
+    expect(book.map(({ symbol, quantity }) => `${symbol} ${quantity}`).sort()).toEqual(['BHP.AX 80', 'CSL.AX 5']);
+  });
 });
