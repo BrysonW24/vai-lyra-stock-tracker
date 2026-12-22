@@ -8,6 +8,7 @@ import { TickerChartView } from '@/components/TickerChartView';
 import { MoreRow } from '@/components/tickers/MoreRow';
 import { NextCatalyst, earningsLine } from '@/components/tickers/TickerInsightsPanel';
 import { FundamentalsPanel } from '@/components/tickers/TickerFundamentals';
+import { CompanyHealth } from '@/components/tickers/CompanyHealth';
 import { InsiderFilingsPanel } from '@/components/tickers/InsiderFilingsPanel';
 import { InsiderCount } from '@/components/tickers/InsiderCount';
 import { ResearchSummary } from '@/components/tickers/ResearchSummary';
@@ -160,6 +161,12 @@ export default async function TickerMorePage({ params, searchParams }: MorePageP
             <ul>
               <MoreRow id="figures" name="Company figures" line={figuresLine(figures)} tone={figuresFailed ? 'trouble' : 'flat'} symbol={signal.symbol} open={open} view={view}>
                 <FundamentalsPanel symbol={signal.symbol} read={figures} />
+                {/* Read from SEC only once the row is open; it follows the stored figures, so neither waits on the other. */}
+                {open.includes('figures') ? (
+                  <Suspense fallback={<p className="mt-3 text-xs text-ink-3">Reading its annual accounts.</p>}>
+                    <CompanyHealth symbol={signal.symbol} />
+                  </Suspense>
+                ) : null}
               </MoreRow>
               <MoreRow id="insider" name="Insider trades" line={insider || data.mode === 'demo' ? insiderLine(insider) : <Suspense fallback={insiderLine(null)}><InsiderCount symbol={signal.symbol} /></Suspense>} tone={insiderFailed ? 'trouble' : 'flat'} symbol={signal.symbol} open={open} view={view}>
                 {insider ? <InsiderFilingsPanel read={insider} /> : null}
