@@ -1,5 +1,5 @@
 /**
- * Reads a broker's CSV export into holdings a person can check before saving.
+ * Reads a broker's CSV or Excel export into holdings a person can check before saving.
  *
  * Brokers do not publish a fixed layout, so columns are matched by name and anything that cannot be
  * accounted for is reported, never guessed. A name with one unreadable trade, or more sold than
@@ -8,7 +8,8 @@
 import type { LocalHolding } from '@/lib/local-portfolio';
 import { normaliseSymbol } from '@/lib/symbols';
 
-export type Broker = 'commsec' | 'stake' | 'ibkr' | 'unknown';
+/** 'several' is a set of files from more than one of them. */
+export type Broker = 'commsec' | 'stake' | 'ibkr' | 'unknown' | 'several';
 
 export interface ImportRow {
   symbol: string;
@@ -21,35 +22,63 @@ export interface ImportRow {
 export interface ImportIssue {
   /** Line in the file, or null when the problem is the name as a whole. */
   line: number | null;
+  /** The file the line is in, when several were chosen. */
+  file?: string;
+  /** The sheet the line is on, when the file has more than one with shares in it. */
+  sheet?: string;
   symbol?: string;
   reason: string;
 }
 
 export type ParseResult =
   | { ok: true; broker: Broker; rows: ImportRow[]; issues: ImportIssue[]; notes: string[] }
-  | { ok: false; error: string };
+  /** `file` names the one file that stopped the read, when it was one file. */
+  | { ok: false; error: string; file?: string };
 
 export const MAX_IMPORT_ROWS = 500;
 const MAX_FILE_LINES = 5000;
+const MAX_SKIPPED_SHOWN = 12;
 
 const COLUMNS = {
-  symbol: ['code', 'symbol', 'ticker', 'stockcode', 'securitycode', 'asxcode'],
+  // An Interactive Brokers statement ends with a Code column of trade marks (O opened, C closed), so
+  // Code is the share only when nothing better is there. CommSec Confirmations call the share Security.
+  symbol: ['symbol', 'ticker', 'stockcode', 'securitycode', 'asxcode', 'code', 'security'],
   quantity: ['quantity', 'qty', 'units', 'volume'],
-  price: ['unitprice', 'tradeprice', 'tprice', 'averageprice', 'avgprice', 'costprice', 'price'],
-  date: ['tradedate', 'contractdate', 'datetime', 'date'],
+  price: ['unitprice', 'tradeprice', 'tprice', 'averageprice', 'avgprice', 'costprice', 'costbasisprice', 'price'],
+  date: ['tradedate', 'contractdate', 'datetime', 'opendatetime', 'date'],
   side: ['buysell', 'side', 'type', 'action', 'activity'],
-  fee: ['brokerage', 'ibcommission', 'commfee', 'commission', 'fees', 'fee'],
+  fee: ['brokerage', 'brokerageincgst', 'ibcommission', 'commfee', 'commission', 'fees', 'fee'],
   currency: ['currencyprimary', 'currency'],
   market: ['listingexchange', 'market', 'exchange'],
   assetClass: ['assetclass', 'assetcategory'],
+  status: ['confirmationstatus'],
+  gst: ['gst'],
+  id: ['confirmationnumber', 'tradeidentifier', 'tradeid'],
+  level: ['levelofdetail'],
 } as const;
 
 type Column = keyof typeof COLUMNS;
-type Table = { columns: Partial<Record<Column, number>>; rows: { line: number; cells: string[] }[] };
+interface Table {
+  broker: Broker;
+  file?: string;
+  sheet?: string;
+  statement?: true;
+  /** The last day an Interactive Brokers statement covers. */
+  until?: string;
+  /** The trades that came with a list of what is held. They can give it purchase dates, never quantities. */
+  history?: Table;
+  columns: Partial<Record<Column, number>>;
+  rows: { line: number; cells: string[] }[];
+}
+/** One CSV, or one sheet of a workbook. */
+export interface Source {
+  name?: string;
+  lines: string[][];
+}
 
 const key = (header: string) => header.toLowerCase().replace(/[^a-z]/g, '');
 
-function splitCsv(text: string): string[][] {
+export function splitCsv(text: string): string[][] {
   const lines: string[][] = [];
   let cells: string[] = [];
   let cell = '';
@@ -100,7 +129,7 @@ function ibkrSection(lines: string[][], section: string, discriminator: string):
   const rows = lines
     .map((cells, index) => ({ line: index + 1, cells }))
     .filter(({ cells }) => cells[0] === section && cells[1] === 'Data' && (kind < 0 || cells[kind] === discriminator));
-  return usable(columns) && rows.length ? { columns, rows } : null;
+  return usable(columns) && rows.length ? { broker: 'ibkr', statement: true, columns, rows } : null;
 }
 
 function amount(raw: string | undefined): number {
@@ -110,9 +139,9 @@ function amount(raw: string | undefined): number {
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
-/** ISO date, or null. Slash dates are day first, except from IBKR where they could be either. */
+/** ISO date, or null, with any time of day dropped. Slash dates are day first, except from IBKR where they could be either. */
 function isoDate(raw: string, broker: Broker): string | null {
-  const text = raw.split(/[;,]|T(?=\d)/)[0].trim();
+  const text = raw.split(/[;,]|T(?=\d)| (?=\d{1,2}:)/)[0].trim();
   let parts: [number, number, number] | null = null;
   let match = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(text);
   if (match) parts = [Number(match[1]), Number(match[2]), Number(match[3])];
@@ -146,113 +175,256 @@ const round = (value: number) => Math.round(value * 1e6) / 1e6;
 export const lotKey = (symbol: string, date: string | null | undefined, price: number) =>
   `${symbol.toUpperCase()}|${date ?? ''}|${Number(price).toFixed(4)}`;
 
+/** Trades with a side or, in an Interactive Brokers statement, a date. Anything else is a list of what is held. */
+const isTrades = ({ columns, statement }: Table) => columns.side !== undefined || (!!statement && columns.date !== undefined);
+
 interface Trade extends ImportRow {
   sell: boolean;
   line: number;
+  id: string;
+  table: Table;
 }
 
-export function parseBrokerCsv(text: string): ParseResult {
-  const lines = splitCsv(text);
-  if (lines.length > MAX_FILE_LINES) return { ok: false, error: 'That file is too long. Export a shorter date range.' };
+/** The end of a statement's period: "January 1, 2025 - December 31, 2025", or one day. */
+function periodEnd(lines: string[][]): string | undefined {
+  const period = lines.find((cells) => cells[0] === 'Statement' && cells[2] === 'Period')?.[3] ?? '';
+  const match = /([A-Za-z]{3})[a-z]* (\d{1,2}), (\d{4})$/.exec(period);
+  return (match && isoDate(`${match[2]} ${match[1]} ${match[3]}`, 'ibkr')) || undefined;
+}
 
-  const statement = lines.some((cells) => cells[1] === 'Header');
-  let table: Table | null = null;
-  let broker: Broker = 'unknown';
+/**
+ * A Flex Query can list one trade as an order and again as its executions, and one holding as a summary
+ * and again as its lots. Only one of them is counted: the more detailed.
+ */
+function oneLevel(table: Table): Table {
+  const { level } = table.columns;
+  if (level === undefined) return table;
+  const at = (kind: RegExp) => table.rows.filter(({ cells }) => kind.test(cells[level] ?? ''));
+  const rows = [/^exec/i, /^order/i, /^lot/i, /^summary/i].map(at).find((some) => some.length);
+  return rows ? { ...table, rows } : table;
+}
 
-  if (statement) {
-    broker = 'ibkr';
-    table = ibkrSection(lines, 'Open Positions', 'Summary') ?? ibkrSection(lines, 'Trades', 'Order');
-  } else {
-    const at = lines.slice(0, 30).findIndex((cells) => usable(columnsOf(cells)));
-    if (at >= 0) {
-      const names = lines[at].map(key);
-      const has = (name: string) => names.includes(name);
-      broker = has('ibcommission') || has('currencyprimary') ? 'ibkr'
-        : has('code') && has('reference') ? 'commsec'
-        : has('side') && (has('symbol') || has('ticker')) ? 'stake'
-        : 'unknown';
-      table = {
-        columns: columnsOf(lines[at]),
-        rows: lines.slice(at + 1).map((cells, i) => ({ line: at + i + 2, cells })).filter(({ cells }) => cells.some(Boolean)),
-      };
-    }
+/** The share table in one CSV or one sheet. A table with its columns but no rows yet is still a table. */
+function tableIn({ name, lines }: Source): Table | null {
+  if (lines.some((cells) => cells[1] === 'Header')) {
+    const held = ibkrSection(lines, 'Open Positions', 'Summary');
+    const trades = ibkrSection(lines, 'Trades', 'Order');
+    const table = held ? { ...held, history: trades ?? undefined } : trades;
+    return table && { ...table, until: periodEnd(lines) };
   }
-  if (!table || table.rows.length === 0) {
-    return { ok: false, error: 'No share rows found. The file needs a column for the code, the quantity and the price.' };
-  }
+  const at = lines.slice(0, 30).findIndex((cells) => usable(columnsOf(cells)));
+  if (at < 0) return null;
+  const names = lines[at].map(key);
+  const has = (column: string) => names.includes(column);
+  // A Flex Query file can hold several sections, each with its own header. Only the first is this table.
+  const next = lines.findIndex((cells, i) => i > at && !!names[0] && key(cells[0] ?? '') === names[0]);
+  return oneLevel({
+    broker: has('ibcommission') || has('currencyprimary') ? 'ibkr'
+      : (has('code') && has('reference')) || (has('confirmationnumber') && has('security')) ? 'commsec'
+      : has('side') && (has('symbol') || has('ticker')) ? 'stake'
+      : 'unknown',
+    sheet: name,
+    columns: columnsOf(lines[at]),
+    rows: lines.slice(at + 1, next < 0 ? undefined : next).map((cells, i) => ({ line: at + i + 2, cells })).filter(({ cells }) => cells.some(Boolean)),
+  });
+}
 
-  const { columns } = table;
+export const parseBrokerCsv = (text: string): ParseResult => parseBrokerFiles([{ name: '', sources: [{ lines: splitCsv(text) }] }]);
+
+/** The share tables in one file, or why it has none. */
+function tablesOf(sources: Source[]): Table[] | string {
+  if (sources.some(({ lines }) => lines.length > MAX_FILE_LINES)) return 'That file is too long. Export a shorter date range.';
+
+  const found = sources.map(tableIn).filter((table) => table !== null);
+  // CommSec's other CSV is a cash ledger: the trade is a sentence in Details, with no columns to read.
+  const ledger = sources.some(({ lines }) =>
+    lines.slice(0, 30).some((cells) => ['reference', 'details', 'debit', 'credit'].every((name) => cells.map(key).includes(name))));
+  if (!found.length && ledger) {
+    return 'This looks like the CommSec account transactions file, so use the CSV from Trade, Manage Orders, Confirmations instead.';
+  }
+  if (!found.length && sources.some(({ name }) => /dividend/i.test(name ?? ''))) {
+    return 'This looks like an income report, so choose the Investment activity report instead.';
+  }
+  if (!found.length) return 'No share rows found. The file needs a column for the code, the quantity and the price.';
+  // A list of trades and a list of what is held would count the same shares twice, so trades are used alone.
+  const history = found.filter(({ columns }) => columns.side !== undefined);
+  return (history.length ? history : found).filter(({ rows }) => rows.length);
+}
+
+/** Why files cannot be added together, or null. Files from different brokers always can. */
+function clash(tables: Table[]): string | null {
+  for (const broker of new Set(tables.map((table) => table.broker))) {
+    const own = tables.filter((table) => table.broker === broker);
+    const files = (some: Table[]) => new Set(some.map(({ file }) => file)).size;
+    const held = own.filter((table) => !isTrades(table));
+    if (files(held) > 1) return 'More than one of these files lists what you hold, so choose only the newest of them.';
+    if (held.length && files(own) > 1) return 'These files mix trades with a list of what you hold, so choose one kind or the other.';
+  }
+  return null;
+}
+
+/**
+ * Interactive Brokers statements that list what is held. The newest list is the holding; the trades in
+ * every statement up to it can only date it. Null when no one statement is plainly the newest.
+ */
+function newestStatement(tables: Table[]): { held: Table; history: Table[] } | null {
+  const statements = tables.filter(({ statement }) => statement);
+  const lists = statements.filter((table) => !isTrades(table)).sort((a, b) => (b.until ?? '').localeCompare(a.until ?? ''));
+  const [held] = lists;
+  if (!held || !statements.every((table) => table === held || (!!table.until && !!held.until && table.until < held.until))) return null;
+  return { held, history: statements.flatMap((table) => (isTrades(table) ? table : (table.history ?? []))) };
+}
+
+const byName = (rows: ImportRow[]) => {
+  const names = new Map<string, ImportRow[]>();
+  for (const row of rows) names.set(row.symbol, [...(names.get(row.symbol) ?? []), row]);
+  return names;
+};
+const shares = (rows: ImportRow[]) => round(rows.reduce((sum, { quantity }) => sum + quantity, 0));
+
+/**
+ * Reads the chosen files as one history: Stake gives a file a year, and each workbook a sheet a market.
+ * One file that cannot be read stops the lot, because the trades in it would be missing from the count.
+ */
+export function parseBrokerFiles(files: { name: string; sources: Source[] }[]): ParseResult {
+  const read: Table[] = [];
+  for (const { name: file, sources } of files) {
+    const found = tablesOf(sources);
+    if (typeof found === 'string') return { ok: false, error: found, file };
+    read.push(...found.map((table) => ({ ...table, file, history: table.history && { ...table.history, file } })));
+  }
+  const several = files.length > 1;
+  const newest = newestStatement(read);
+  if (!newest) return count(read, several);
+
+  // Trades replace an undated holding only where they add up to it exactly; a transfer or a split would not.
+  const holding = count([newest.held], several);
+  const traded = newest.history.length ? count(newest.history, several) : null;
+  const names = holding.ok ? byName(holding.rows) : new Map<string, ImportRow[]>();
+  const dated = new Map([...(traded?.ok ? byName(traded.rows) : [])].filter(([symbol, lots]) => names.has(symbol) && shares(lots) === shares(names.get(symbol)!)));
+  const result = count(read.filter((table) => !table.statement || table === newest.held), several, dated);
+  if (!result.ok) return result;
+  const undated = [...names.keys()].filter((symbol) => !dated.has(symbol));
+  if (dated.size) result.notes.push('Purchase dates and prices are from your trades, with sales taken off your oldest buys first.');
+  if (undated.length) result.notes.push(`There is no purchase date for ${undated.join(', ')}, as the trades and the holding show different quantities.`);
+  return result;
+}
+
+/** Works out what is left from the trades and lists in these tables. `dated` has the lots that stand in for a statement's undated holding. */
+function count(tables: Table[], several: boolean, dated?: Map<string, ImportRow[]>): ParseResult {
+  if (!tables.length) return { ok: false, error: `${several ? 'These files have' : 'This file has'} the right columns but no trades in ${several ? 'them' : 'it'}.` };
+  const problem = clash(tables);
+  if (problem) return { ok: false, error: problem };
+  // A buy and sell list with no date column: said once above the rows, not as a fault on every line.
+  const dateless = tables.find(({ columns }) => columns.side !== undefined && columns.date === undefined);
+  if (several && dateless) return { ok: false, error: 'It has no dates, so choose it on its own.', file: dateless.file };
+  const undated = !!dateless;
+
+  const brokers = new Set(tables.map((table) => table.broker));
+  const broker = brokers.size > 1 ? 'several' : tables[0].broker;
+  const place = ({ file, sheet }: Table) => ({
+    ...(several && file ? { file } : {}),
+    ...(sheet && tables.filter((table) => table.file === file).length > 1 ? { sheet } : {}),
+  });
   const issues: ImportIssue[] = [];
   const notes: string[] = [];
   const broken = new Set<string>();
   const trades: Trade[] = [];
-  const isHistory = columns.side !== undefined || (statement && columns.date !== undefined);
-  // A buy and sell list with no date column: said once above the rows, not as a fault on every line.
-  const undated = columns.side !== undefined && columns.date === undefined;
-  let ignored = 0;
+  const isHistory = tables.some(isTrades);
+  // Dividends, reinvested dividends and the like, by share, so a holding that comes out short can be explained.
+  const skipped = new Map<string, number>();
   let unplaced = false;
 
-  for (const { line, cells } of table.rows) {
-    const cell = (column: Column) => (columns[column] === undefined ? '' : (cells[columns[column]!] ?? ''));
-    // Interactive Brokers writes a share class with a space (BRK B); the quote source uses a hyphen.
-    const code = normaliseSymbol(cell('symbol').replace(/^([A-Z]+) ([A-Z])$/, '$1-$2'));
-    if (!code) continue;
+  for (const table of tables) {
+    const { columns, broker: source } = table;
+    const report = (issue: ImportIssue) => issues.push({ ...issue, ...place(table) });
+    for (const { line, cells } of table.rows) {
+      const cell = (column: Column) => (columns[column] === undefined ? '' : (cells[columns[column]!] ?? ''));
+      // Stake can write the name after the code (VAS - Vanguard Australian Shares).
+      // Interactive Brokers writes a share class with a space (BRK B); the quote source uses a hyphen.
+      const code = normaliseSymbol(cell('symbol').replace(/^([A-Z0-9.]+) - .+$/, '$1').replace(/^([A-Z]+) ([A-Z])$/, '$1-$2'));
+      if (!code) continue;
 
-    const side = cell('side').toLowerCase();
-    const quantity = amount(cell('quantity'));
-    let sell = quantity < 0;
-    if (columns.side !== undefined) {
-      if (/^(s|sell|sold)\b/.test(side)) sell = true;
-      else if (/^(b|buy|bought)\b/.test(side)) sell = false;
-      else {
-        ignored += 1;
+      const status = cell('status').toLowerCase();
+      if (status && status !== 'confirmed') {
+        report({ line, symbol: code, reason: `This ${code} trade is not marked Confirmed, so it is not counted.` });
         continue;
       }
-    }
 
-    const assetClass = cell('assetClass').toLowerCase();
-    if (assetClass && !['stk', 'stocks', 'shares', 'equity', 'etf'].includes(assetClass)) {
-      issues.push({ line, symbol: code, reason: 'Lyra imports shares only, not options, futures or currency.' });
-      continue;
-    }
+      const side = cell('side').toLowerCase();
+      const quantity = amount(cell('quantity'));
+      let sell = quantity < 0;
+      if (columns.side !== undefined) {
+        if (/^(s|sell|sold)\b/.test(side)) sell = true;
+        else if (/^(b|buy|bought)\b/.test(side)) sell = false;
+        else {
+          const what = `${code} (${cell('side').slice(0, 30) || 'blank'})`;
+          skipped.set(what, (skipped.get(what) ?? 0) + 1);
+          continue;
+        }
+      }
 
-    const currency = cell('currency').toUpperCase();
-    const market = cell('market').toUpperCase();
-    const asx = broker === 'commsec' || currency === 'AUD' || /^(ASX|AUS|XASX)$/.test(market);
-    if (currency && currency !== 'AUD' && currency !== 'USD') {
-      issues.push({ line, symbol: code, reason: `Lyra covers US and ASX listings, not ${currency} ones.` });
-      continue;
-    }
-    if (!asx && !currency && !market && !code.includes('.')) unplaced = true;
-    const symbol = asx && !code.endsWith('.AX') ? `${code}.AX` : code;
+      const assetClass = cell('assetClass').toLowerCase();
+      if (assetClass && !['stk', 'stocks', 'shares', 'equity', 'etf'].includes(assetClass)) {
+        report({ line, symbol: code, reason: 'Lyra imports shares only, not options, futures or currency.' });
+        continue;
+      }
 
-    const date = columns.date === undefined ? null : isoDate(cell('date'), broker);
-    const fee = Math.abs(amount(cell('fee')) || 0);
-    const row: ImportRow = {
-      symbol,
-      quantity: Math.abs(quantity),
-      averageBuyPrice: amount(cell('price')),
-      brokerageFee: fee,
-      ...(date ? { purchaseDate: date } : {}),
-    };
-    const problem = isHistory && !undated && !date ? 'The date is not readable.' : rowProblem(row);
-    if (problem) {
-      issues.push({ line, symbol, reason: `${problem} ${symbol} is left out so it is not half counted.` });
-      broken.add(symbol);
-      continue;
+      const currency = cell('currency').toUpperCase();
+      const market = cell('market').toUpperCase();
+      const asx = source === 'commsec' || currency === 'AUD' || /^(ASX|AUS|XASX)$/.test(market);
+      if (currency && currency !== 'AUD' && currency !== 'USD') {
+        report({ line, symbol: code, reason: `Lyra covers US and ASX listings, not ${currency} ones.` });
+        continue;
+      }
+      if (!asx && !currency && !market && !code.includes('.')) unplaced = true;
+      const symbol = asx && !code.endsWith('.AX') ? `${code}.AX` : code;
+
+      const date = columns.date === undefined ? null : isoDate(cell('date'), source);
+      // Stake lists the GST on its fee in a column of its own; the other brokers include it.
+      const fee = round(Math.abs(amount(cell('fee')) || 0) + (source === 'stake' ? Math.abs(amount(cell('gst')) || 0) : 0));
+      const row: ImportRow = {
+        symbol,
+        quantity: Math.abs(quantity),
+        averageBuyPrice: amount(cell('price')),
+        brokerageFee: fee,
+        ...(date ? { purchaseDate: date } : {}),
+      };
+      const problem = isTrades(table) && columns.date !== undefined && !date ? 'The date is not readable.' : rowProblem(row);
+      if (problem) {
+        report({ line, symbol, reason: `${problem} ${symbol} is left out so it is not half counted.` });
+        broken.add(symbol);
+        continue;
+      }
+      trades.push({ ...row, sell, line, id: cell('id'), table });
     }
-    trades.push({ ...row, sell, line });
   }
 
+  // Files that overlap list the same trade in each. A file that lists it twice means two trades.
+  const counted = new Set<string>();
+  const inFile = new Map<string, number>();
+  const all = trades.length;
+  const once = trades.filter(({ table, id, symbol, sell, purchaseDate, quantity, averageBuyPrice }) => {
+    const trade = JSON.stringify([table.broker, id, symbol, sell, purchaseDate, quantity, averageBuyPrice]);
+    const here = `${table.file}|${trade}`;
+    const nth = (inFile.get(here) ?? 0) + 1;
+    inFile.set(here, nth);
+    if (counted.has(`${nth}|${trade}`)) return false;
+    counted.add(`${nth}|${trade}`);
+    return true;
+  });
+  const repeats = all - once.length;
+
   // Sales come off the oldest buys; on one day the buy is counted first.
-  trades.sort((a, b) => (a.purchaseDate ?? '').localeCompare(b.purchaseDate ?? '') || Number(a.sell) - Number(b.sell) || a.line - b.line);
+  once.sort((a, b) => (a.purchaseDate ?? '').localeCompare(b.purchaseDate ?? '') || Number(a.sell) - Number(b.sell) || a.line - b.line);
   const lots = new Map<string, ImportRow[]>();
   let sold = false;
-  for (const { sell, line, ...trade } of trades) {
+  for (const { sell, line, id: _id, table, ...trade } of once) {
     const held = lots.get(trade.symbol) ?? [];
     lots.set(trade.symbol, held);
     if (!sell) {
-      held.push({ ...trade });
+      const standIn = table.statement && !isTrades(table) ? dated?.get(trade.symbol) : undefined;
+      held.push(...(standIn ?? [trade]).map((lot) => ({ ...lot })));
       continue;
     }
     sold = true;
@@ -269,10 +441,13 @@ export function parseBrokerCsv(text: string): ParseResult {
       broken.add(trade.symbol);
       issues.push({
         line,
+        ...place(table),
         symbol: trade.symbol,
         reason: undated
           ? `This file has no dates, so the order of your ${trade.symbol} trades cannot be worked out. Export a file with a date column.`
-          : `The file sells more ${trade.symbol} than it shows bought. Export a longer date range.`,
+          : several
+            ? `These files sell more ${trade.symbol} than they show bought, so add the earlier ones.`
+            : `The file sells more ${trade.symbol} than it shows bought. Export a longer date range, or choose the earlier files with it.`,
       });
     }
   }
@@ -292,10 +467,17 @@ export function parseBrokerCsv(text: string): ParseResult {
   const rows = [...merged.values()];
   if (rows.length > MAX_IMPORT_ROWS) return { ok: false, error: `That is more than ${MAX_IMPORT_ROWS} lots. Export fewer names at a time.` };
 
-  if (isHistory) notes.push('Only the trades in this file are counted. Check each quantity against your broker before saving.');
+  if (isHistory) notes.push(`Only the trades in ${several ? 'these files' : 'this file'} are counted. Check each quantity against your broker before saving.`);
+  const days = once.flatMap(({ purchaseDate }) => purchaseDate ?? []);
+  if (isHistory && days.length) notes.push(`The trades run from ${days[0]} to ${days[days.length - 1]}.`);
+  if (repeats) notes.push(`${repeats} trade${repeats === 1 ? ' that was' : 's that were'} in more than one file ${repeats === 1 ? 'is' : 'are'} counted once.`);
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
   if (sold) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
-  if (ignored) notes.push(`${ignored} line${ignored === 1 ? '' : 's'} that were not a buy or a sell were skipped.`);
+  if (skipped.size) {
+    const named = [...skipped].slice(0, MAX_SKIPPED_SHOWN).map(([what, times]) => (times > 1 ? `${what} x ${times}` : what));
+    const more = skipped.size > MAX_SKIPPED_SHOWN ? ` and ${skipped.size - MAX_SKIPPED_SHOWN} more` : '';
+    notes.push(`Not counted, as they are not a buy or a sell: ${named.join(', ')}${more}.`);
+  }
   if (unplaced) notes.push('The file does not say which exchange each code is on. Check the codes before saving.');
   return { ok: true, broker, rows, issues, notes };
 }
@@ -304,9 +486,7 @@ export type IfHeld = 'skip' | 'replace';
 
 /** The device book keeps one holding per name, so lots are combined. A date survives only if they share it. */
 function oneEach(rows: ImportRow[]): ImportRow[] {
-  const byName = new Map<string, ImportRow[]>();
-  for (const row of rows) byName.set(row.symbol, [...(byName.get(row.symbol) ?? []), row]);
-  return [...byName.values()].map((lots) => {
+  return [...byName(rows).values()].map((lots) => {
     if (lots.length === 1) return lots[0];
     const quantity = round(lots.reduce((sum, lot) => sum + lot.quantity, 0));
     const { purchaseDate } = lots[0];
@@ -322,16 +502,21 @@ function oneEach(rows: ImportRow[]): ImportRow[] {
 
 /**
  * The device book plus confirmed rows. A name already held is left alone (so importing twice, or
- * after typing some in, never doubles it) unless the person chose to replace it.
+ * after typing some in, never doubles it) unless the person chose to replace it. Their notes stay.
  */
 export function mergeImported(
   existing: LocalHolding[],
   rows: ImportRow[],
-  ifHeld: IfHeld,
+  replace: string[],
 ): { holdings: LocalHolding[]; added: number; held: string[] } {
   const owned = new Set(existing.map((h) => normaliseSymbol(h.symbol)));
   const held = [...new Set(rows.map((r) => r.symbol).filter((s) => owned.has(s)))];
-  const adding = oneEach(ifHeld === 'replace' ? rows : rows.filter((r) => !owned.has(r.symbol)));
-  const kept = ifHeld === 'replace' ? existing.filter((h) => !held.includes(normaliseSymbol(h.symbol))) : existing;
+  const replaced = new Set(held.filter((symbol) => replace.includes(symbol)));
+  const notes = new Map(existing.map((h) => [normaliseSymbol(h.symbol), h.notes]));
+  const adding = oneEach(rows.filter((r) => !owned.has(r.symbol) || replaced.has(r.symbol))).map((row) => {
+    const note = notes.get(row.symbol);
+    return note ? { ...row, notes: note } : row;
+  });
+  const kept = existing.filter((h) => !replaced.has(normaliseSymbol(h.symbol)));
   return { holdings: [...kept, ...adding], added: adding.length, held };
 }

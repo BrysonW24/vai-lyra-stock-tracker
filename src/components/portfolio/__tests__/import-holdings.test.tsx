@@ -12,6 +12,7 @@ vi.mock('@/lib/supabase/client', async (importOriginal) => ({
 
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
+import { xlsxFile } from '@/lib/portfolio-import/__tests__/xlsx-file';
 
 const FILE = [
   'Date,Reference,Type,Code,Quantity,Unit Price,Brokerage',
@@ -21,7 +22,7 @@ const FILE = [
   '07/03/2026,N4,S,WOW,5,30,10',
 ].join('\n');
 
-let sent: { holdings: { symbol: string }[]; ifHeld: string }[];
+let sent: { holdings: { symbol: string }[]; ifHeld: string; replace: string[] }[];
 const reply = (body: unknown, status = 200) =>
   vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
     sent.push(JSON.parse(String(init.body)));
@@ -29,7 +30,7 @@ const reply = (body: unknown, status = 200) =>
   });
 
 const choose = (text: string) =>
-  fireEvent.change(screen.getByLabelText(/choose csv file/i), {
+  fireEvent.change(screen.getByLabelText(/choose a file/i), {
     target: { files: [{ name: 'trades.csv', size: text.length, text: async () => text }] },
   });
 const save = () => fireEvent.click(screen.getByRole('button', { name: /^save/i }));
@@ -57,7 +58,7 @@ describe('ImportHoldings', () => {
   it('saves on the device without a request in Solo', async () => {
     hoisted.account = false;
     reply({ ok: true });
-    render(<ImportHoldings heldSymbols={[]} />);
+    render(<ImportHoldings held={[]} />);
     choose(FILE);
     await screen.findByText('CBA.AX');
     save();
@@ -67,7 +68,7 @@ describe('ImportHoldings', () => {
 
   it('shows what was read and what was left out before saving anything', async () => {
     reply({ ok: true, added: 3, held: [], failed: [] });
-    render(<ImportHoldings heldSymbols={[]} />);
+    render(<ImportHoldings held={[]} />);
     choose(FILE);
     expect(await screen.findByText('CBA.AX')).toBeTruthy();
     expect(screen.getByText('BHP.AX')).toBeTruthy();
@@ -77,7 +78,7 @@ describe('ImportHoldings', () => {
 
   it('saves only the names left ticked', async () => {
     reply({ ok: true, added: 2, held: [], failed: [] });
-    render(<ImportHoldings heldSymbols={[]} />);
+    render(<ImportHoldings held={[]} />);
     choose(FILE);
     fireEvent.click(await screen.findByRole('checkbox', { name: /BHP\.AX/ }));
     save();
@@ -87,18 +88,24 @@ describe('ImportHoldings', () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  it('asks before replacing a name already held', async () => {
-    reply({ ok: true, added: 1, held: ['CBA.AX'], failed: [] });
-    render(<ImportHoldings heldSymbols={['CBA.AX']} />);
+  it('asks share by share before replacing, with both quantities', async () => {
+    reply({ ok: true, added: 1, held: ['CBA.AX', 'BHP.AX'], failed: [], checkLevels: ['CBA.AX'] });
+    render(<ImportHoldings held={[{ symbol: 'CBA.AX', quantity: 25 }, { symbol: 'CBA.AX', quantity: 5 }, { symbol: 'BHP.AX', quantity: 1 }]} />);
     choose(FILE);
-    fireEvent.click(await screen.findByRole('checkbox', { name: /replace/i }));
+    const replace = await screen.findByRole('checkbox', { name: /replace your CBA\.AX/i });
+    expect(screen.getByText('You have 30 now and the file shows 20')).toBeTruthy();
+    expect(screen.getByText(/shows fewer/)).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /replace your BHP\.AX/i })).toBeTruthy();
+    fireEvent.click(replace);
     save();
-    await waitFor(() => expect(sent[0]?.ifHeld).toBe('replace'));
+    await screen.findByText(/already held: BHP\.AX\./i);
+    expect(sent[0]).toMatchObject({ ifHeld: 'skip', replace: ['CBA.AX'] });
+    expect(screen.getByText(/lots of CBA\.AX had different targets or stops/)).toBeTruthy();
   });
 
   it('says a failed save did not happen', async () => {
     reply({ ok: false, error: 'Sign in to save your portfolio.' }, 401);
-    render(<ImportHoldings heldSymbols={[]} />);
+    render(<ImportHoldings held={[]} />);
     choose(FILE);
     await screen.findByText('CBA.AX');
     save();
@@ -109,7 +116,7 @@ describe('ImportHoldings', () => {
   it('without an account keeps one holding per name on the device', async () => {
     saveLocalHoldings([{ symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 }]);
     reply({ ok: false, demo: true });
-    render(<ImportHoldings heldSymbols={['NVDA']} />);
+    render(<ImportHoldings held={[{ symbol: 'NVDA', quantity: 1 }]} />);
     choose(FILE);
     await screen.findByText('CBA.AX');
     save();
@@ -122,15 +129,46 @@ describe('ImportHoldings', () => {
   });
 
   it('says a file it cannot read was not read, and shows no rows', async () => {
-    render(<ImportHoldings heldSymbols={[]} />);
+    render(<ImportHoldings held={[]} />);
     choose('hello,world\n1,2');
     expect((await screen.findByRole('alert')).textContent).toMatch(/could not read trades\.csv/i);
     expect(screen.queryByRole('button', { name: /^save/i })).toBeNull();
   });
 
+  it('reads an Excel file, and names the sheet of a line it leaves out', async () => {
+    const columns = ['Trade Date', 'Symbol', 'Side', 'Units', 'Avg. Price', 'Currency'];
+    const data = xlsxFile({
+      'Aus Equities': [columns, ['2026-02-03', 'VAS', 'Buy', 37, 100.39, 'AUD']],
+      'Wall St Equities': [columns, ['2026-02-04', 'MSFT', 'Sell', 1, 400, 'USD']],
+    });
+    render(<ImportHoldings held={[]} />);
+    fireEvent.change(screen.getByLabelText(/choose a file/i), {
+      target: { files: [{ name: 'activity.xlsx', size: data.byteLength, arrayBuffer: async () => data }] },
+    });
+    expect(await screen.findByText('VAS.AX')).toBeTruthy();
+    expect(screen.getByText('Read as a Stake file.')).toBeTruthy();
+    expect(screen.getByText(/Wall St Equities, line 2: The file sells more MSFT/)).toBeTruthy();
+  });
+
+  it('reads several files as one history, and one it cannot read stops them all', async () => {
+    const year = (name: string, line: string) => {
+      const text = `Trade Date,Symbol,Side,Units,Avg. Price,Currency\n${line}`;
+      return { name, size: text.length, text: async () => text };
+    };
+    const pick = (files: object[]) => fireEvent.change(screen.getByLabelText(/choose a file/i), { target: { files } });
+    render(<ImportHoldings held={[]} />);
+    pick([year('2025.csv', '2025-02-03,NVDA,Buy,10,100,USD'), year('2026.csv', '2026-02-03,NVDA,Sell,4,120,USD')]);
+    expect(await screen.findByText('2 files')).toBeTruthy();
+    expect(screen.getByText('2025.csv, 2026.csv')).toBeTruthy();
+    expect(screen.getByText(/^6 at/)).toBeTruthy();
+    pick([year('2025.csv', '2025-02-03,NVDA,Buy,10,100,USD'), { name: 'notes.csv', size: 9, text: async () => 'a,b\n1,2' }]);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/could not read notes\.csv/i);
+    expect(screen.queryByText('NVDA')).toBeNull();
+  });
+
   it('re-reads the same file with fresh selections and no replacement consent', async () => {
     reply({ ok: true, added: 1, held: ['CBA.AX'], failed: [] });
-    render(<ImportHoldings heldSymbols={['CBA.AX']} />);
+    render(<ImportHoldings held={[{ symbol: 'CBA.AX', quantity: 30 }]} />);
     choose(FILE);
     fireEvent.click(await screen.findByRole('checkbox', { name: /BHP\.AX/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /replace/i }));
@@ -140,18 +178,18 @@ describe('ImportHoldings', () => {
     expect((screen.getByRole('checkbox', { name: /replace/i }) as HTMLInputElement).checked).toBe(false);
     save();
     await screen.findByText(/already held: CBA.AX/i);
-    expect(sent[0].ifHeld).toBe('skip');
+    expect(sent[0].replace).toEqual([]);
     expect(sent[0].holdings).toHaveLength(3);
   });
 
   it('discards a late parse and a late read error after a different file is picked', async () => {
-    render(<ImportHoldings heldSymbols={[]} />);
+    render(<ImportHoldings held={[]} />);
     let resolve!: (text: string) => void;
     let reject!: (error: Error) => void;
     const slow = new Promise<string>((done) => { resolve = done; });
     const broken = new Promise<string>((_, fail) => { reject = fail; });
     for (const promise of [slow, broken]) {
-      fireEvent.change(screen.getByLabelText(/choose csv file/i), {
+      fireEvent.change(screen.getByLabelText(/choose a file/i), {
         target: { files: [{ name: 'earlier.csv', size: 12, text: () => promise }] },
       });
     }
@@ -170,7 +208,7 @@ describe('ImportHoldings', () => {
   it('shows omitted rows and the exact failure before returning to the updated book', async () => {
     const view = vi.fn();
     reply({ ok: false, added: 2, held: [], failed: [{ symbol: 'BHP.AX', reason: 'Check the listing.' }] });
-    render(<ImportHoldings heldSymbols={[]} onView={view} />);
+    render(<ImportHoldings held={[]} onView={view} />);
     choose(FILE);
     await screen.findByText('CBA.AX');
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));

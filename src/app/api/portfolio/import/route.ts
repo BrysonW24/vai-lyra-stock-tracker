@@ -5,8 +5,9 @@ import { ensureTickerExists } from '@/lib/supabase/ticker';
 import { normaliseSymbol } from '@/lib/symbols';
 
 /**
- * Saves the rows a person confirmed from a broker file. It only ever adds, unless `ifHeld` is
- * 'replace' for names already in the book; nothing is removed for a name that did not save whole.
+ * Saves the rows a person confirmed from a broker file. It only ever adds, unless a name already in
+ * the book is listed in `replace` (or `ifHeld` is 'replace', for every name sent); nothing is removed
+ * for a name that did not save whole. A replaced name keeps the levels and notes its lots had.
  * Reads and writes go through the RLS client, so a person can only touch their own rows.
  */
 
@@ -16,6 +17,30 @@ interface StoredLot {
   average_buy_price: number | string;
   purchase_date: string | null;
   is_active: boolean;
+  target_allocation_pct?: number | string | null;
+  stop_loss_price?: number | string | null;
+  take_profit_price?: number | string | null;
+  notes?: string | null;
+}
+
+/**
+ * What the reader set on a name's lots, for the lots that take their place. A price level goes on
+ * every new lot, as it is a price for the share. The target weight and the notes of the lots that leave
+ * go on the first alone, so they are not counted twice. Lots that disagree are named: Lyra does not pick.
+ */
+function levelsOf(active: StoredLot[], leaving: StoredLot[]): { each: Record<string, unknown>; first: Record<string, unknown>; unclear: boolean } {
+  const set = (column: 'target_allocation_pct' | 'stop_loss_price' | 'take_profit_price' | 'notes') =>
+    [...new Set((/_price$/.test(column) ? active : leaving).flatMap((lot) => lot[column] ?? []))];
+  const one = (column: 'target_allocation_pct' | 'stop_loss_price' | 'take_profit_price') => {
+    const values = set(column);
+    return values.length === 1 ? { [column]: values[0] } : {};
+  };
+  const notes = set('notes');
+  return {
+    each: { ...one('stop_loss_price'), ...one('take_profit_price') },
+    first: { ...one('target_allocation_pct'), ...(notes.length ? { notes: notes.join('\n') } : {}) },
+    unclear: (['target_allocation_pct', 'stop_loss_price', 'take_profit_price'] as const).some((column) => set(column).length > 1),
+  };
 }
 
 export async function POST(request: NextRequest) {
@@ -28,11 +53,12 @@ export async function POST(request: NextRequest) {
     const user = userData.user;
     if (!user) return NextResponse.json({ ok: false, error: 'Sign in to save your portfolio.' }, { status: 401 });
 
-    const body = (await request.json()) as { holdings?: ImportRow[]; ifHeld?: IfHeld };
+    const body = (await request.json()) as { holdings?: ImportRow[]; ifHeld?: IfHeld; replace?: string[] };
     if (!Array.isArray(body.holdings) || body.holdings.length === 0 || body.holdings.length > MAX_IMPORT_ROWS) {
       return NextResponse.json({ ok: false, error: `Send between 1 and ${MAX_IMPORT_ROWS} holdings.` }, { status: 400 });
     }
     const replace = body.ifHeld === 'replace';
+    const replaceNames = new Set((Array.isArray(body.replace) ? body.replace : []).map((name) => normaliseSymbol(String(name))));
 
     const failed: { symbol: string; reason: string }[] = [];
     const wanted = new Map<string, ImportRow[]>();
@@ -48,7 +74,7 @@ export async function POST(request: NextRequest) {
 
     const { data: stored, error: readError } = await supabase
       .from('portfolio_positions')
-      .select('id, symbol, average_buy_price, purchase_date, is_active')
+      .select('id, symbol, average_buy_price, purchase_date, is_active, target_allocation_pct, stop_loss_price, take_profit_price, notes')
       .eq('user_id', user.id);
     if (readError) return NextResponse.json({ ok: false, error: 'Could not read your portfolio. Nothing was changed.' }, { status: 500 });
     const book = [...((stored ?? []) as StoredLot[])];
@@ -58,6 +84,7 @@ export async function POST(request: NextRequest) {
 
     let added = 0;
     const held: string[] = [];
+    const checkLevels: string[] = [];
     for (const [typed, rows] of wanted) {
       const ticker = await ensureTickerExists(typed);
       if (!ticker.ok) {
@@ -69,7 +96,7 @@ export async function POST(request: NextRequest) {
       const active = lots.filter((lot) => lot.is_active);
       if (active.length) {
         held.push(symbol);
-        if (!replace) continue;
+        if (!replace && !replaceNames.has(typed) && !replaceNames.has(symbol)) continue;
       }
       // Never a way to add a holding without a cost, or to wipe one that is saved.
       if (rows.some((row) => row.averageBuyPrice === null) && (!active.length || active.some((lot) => Number(lot.average_buy_price) > 0))) {
@@ -86,6 +113,15 @@ export async function POST(request: NextRequest) {
         purchase_date: row.purchaseDate ?? null,
         is_active: true,
       });
+      // Lots that stay in place keep their own levels, so only the lots that take over from others need them.
+      const staying = new Set(rows.map((row) => lotKey(symbol, row.purchaseDate, row.averageBuyPrice)));
+      const levels = levelsOf(active, active.filter((lot) => !staying.has(lotKey(symbol, lot.purchase_date, Number(lot.average_buy_price)))));
+      let first = true;
+      const carried = () => {
+        const extra = first ? { ...levels.each, ...levels.first } : levels.each;
+        first = false;
+        return extra;
+      };
       const written: string[] = [];
       const inPlace: { id: string; row: ImportRow }[] = [];
       let error: string | null = null;
@@ -96,13 +132,13 @@ export async function POST(request: NextRequest) {
         if (match?.is_active) {
           inPlace.push({ id: match.id, row });
         } else if (match) {
-          const result = await setActive(match.id, values(row));
+          const result = await setActive(match.id, { ...values(row), ...carried() });
           if (result.error) error = result.error.message;
           else written.push(match.id);
         } else {
           const result = await supabase
             .from('portfolio_positions')
-            .insert({ user_id: user.id, symbol, ...values(row) })
+            .insert({ user_id: user.id, symbol, ...values(row), ...carried() })
             .select()
             .single();
           if (result.error) error = result.error.message;
@@ -125,10 +161,11 @@ export async function POST(request: NextRequest) {
         failed.push({ symbol, reason: 'Only part of this holding was replaced. Check it on your portfolio page.' });
         continue;
       }
+      if (written.length && levels.unclear) checkLevels.push(symbol);
       added += rows.length;
     }
 
-    return NextResponse.json({ ok: failed.length === 0, added, held, failed });
+    return NextResponse.json({ ok: failed.length === 0, added, held, failed, checkLevels });
   } catch (err) {
     return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });
   }

@@ -945,7 +945,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 Import from a broker
               </button>
               <div id="portfolio-import" data-card="import" hidden={!importOpen} className="mt-[12px]">
-                <ImportHoldings heldSymbols={holdings.map((holding) => holding.symbol)} onSaving={setImportSaving} onView={() => closeAdd()} />
+                <ImportHoldings held={holdings} onSaving={setImportSaving} onView={() => closeAdd()} />
               </div>
             </>
           )}
