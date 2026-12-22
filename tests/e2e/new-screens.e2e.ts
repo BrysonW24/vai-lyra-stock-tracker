@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { measureMobile, CONTROL_FLOOR_PX, TAP_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
 import { testScore, type ScoreTestRow } from '../../src/lib/score-test';
 import { asReturningVisitor, expect, expectNoCrash, stubTickerLookup, test } from './support';
@@ -9,6 +9,9 @@ import { asReturningVisitor, expect, expectNoCrash, stubTickerLookup, test } fro
  * Each leaves a picture in import-shots, which CI keeps whether or not the run passes.
  */
 const shot = (page: Page, name: string) => page.screenshot({ path: `import-shots/new-${name}.png`, fullPage: true });
+
+/** The words as a reader sees them, in the run's own log, so the copy can be read without the picture. */
+const read = async (name: string, box: Locator) => console.log(`[${name}]\n${await box.innerText()}`);
 
 async function fits(page: Page) {
   const found = await page.evaluate(measureMobile, { textFloor: 11, tapFloor: TAP_FLOOR_PX, controlFloor: CONTROL_FLOOR_PX, bodyFloor: 14 });
@@ -37,10 +40,12 @@ test.describe('new screens on a phone', () => {
 
   test('the portfolio says how it did against an index fund', async ({ page, problems }) => {
     await openPortfolio(page);
+    await page.locator('summary').filter({ hasText: 'How your book is split' }).click();
     await expect(page.getByText(/points ahead of the S&P 500 fund \(SPY\)/).filter({ visible: true }).first()).toBeVisible();
     await expect(page.getByText(/of dividends since/).filter({ visible: true }).first()).toBeVisible();
     await fits(page);
     await shot(page, '1-against-a-fund');
+    await read('against a fund', page.getByRole('region', { name: 'Your portfolio as a whole' }));
     await expectNoCrash(page);
     expect(problems).toEqual([]);
   });
@@ -57,6 +62,7 @@ test.describe('new screens on a phone', () => {
     await expect(facts).toContainText('You reach 12 months after');
     await fits(page);
     await shot(page, '2-check-a-trade');
+    await read('check a trade', facts);
   });
 
   test('the track record sets the score against the market', async ({ page, problems }) => {
@@ -83,10 +89,11 @@ test.describe('new screens on a phone', () => {
     await expect(against).toContainText('96 setups');
     await fits(page);
     await shot(page, '3-score-against-the-market');
+    await read('score against the market', against);
     expect(problems).toEqual([]);
   });
 
-  test('a typed price alert waits for Confirm, and undo puts the old level back', async ({ page }) => {
+  test('a typed price alert waits for Confirm, and needs an account to be saved', async ({ page }) => {
     await asReturningVisitor(page);
     await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
     await page.route('**/api/ai/status', (route) => route.fulfill({ json: { hostedOpenAi: false, hostedOpenAiModel: '', sharedGoogle: false, freeAvailable: true } }));
@@ -101,7 +108,7 @@ test.describe('new screens on a phone', () => {
       }));
     const saved: unknown[] = [];
     await page.route('**/api/watchlist', (route) => {
-      saved.push([route.request().method(), route.request().postDataJSON()]);
+      if (route.request().method() !== 'GET') saved.push([route.request().method(), route.request().postDataJSON()]);
       return route.fulfill({ json: { ok: true, data: { id: 'w1' } } });
     });
     await page.goto('/');
@@ -113,14 +120,12 @@ test.describe('new screens on a phone', () => {
     await shot(page, '4-typed-alert');
     expect(saved).toEqual([]);
     await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-    await expect(log.getByText('Price alert set on NVDA at US$150.')).toBeVisible();
-    await log.getByRole('button', { name: 'Undo' }).click();
-    await expect(log.getByText(/Your NVDA level is US\$140 again/)).toBeVisible();
-    await shot(page, '5-typed-alert-undone');
-    expect(saved).toEqual([
-      ['PATCH', { id: 'w1', levelOnly: true, targetPrice: 150, whileLevel: 140 }],
-      ['PATCH', { id: 'w1', levelOnly: true, targetPrice: 140, whileLevel: 150 }],
-    ]);
+    // This build has no account behind it, so nothing is sent and the card says why. The save itself and its
+    // undo are in price-alert-card.test.tsx.
+    await expect(log.getByText(/sign in to save NVDA to your real watchlist/)).toBeVisible();
+    await shot(page, '5-typed-alert-needs-an-account');
+    await read('typed alert', log);
+    expect(saved).toEqual([]);
   });
 
   test('a company page draws its health, or says plainly that SEC did not answer', async ({ page }) => {
@@ -131,5 +136,6 @@ test.describe('new screens on a phone', () => {
     await expect(page.getByText(/Passes \d of \d checks|SEC EDGAR did not answer just now|SEC has no recent US-dollar annual accounts/).first()).toBeVisible({ timeout: 25_000 });
     await fits(page);
     await shot(page, '6-company-health');
+    await read('company health', page.locator('main').first());
   });
 });
