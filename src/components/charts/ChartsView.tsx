@@ -28,7 +28,7 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { lastCloseWords, sharedCloseDay } from '@/lib/price-as-of';
-import { bookOf } from '@/lib/portfolio-totals';
+import { bookOf, uniqueNames } from '@/lib/portfolio-totals';
 import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
 import type { EconomyIndicator } from '@/lib/economy/types';
 import { changeText, FIRST_SCAN, isKnown, NO_SCORE_YET, scoreText } from '@/lib/score-words';
@@ -156,6 +156,8 @@ export function ChartsView({ data, economy }: { data: DashboardData; economy?: E
   const watchSignals = (soloMode ? localWatchlist : activeData.watchlist)
     .map((w) => sigBySymbol.get(w.symbol))
     .filter((s): s is SignalRow => Boolean(s));
+  // A share bought on several days is several rows and one holding.
+  const heldCount = uniqueNames(activeData.portfolio).length;
   const watchedCount = soloMode
     ? localWatchlist.length
     : activeData.watchlist.length;
@@ -185,7 +187,7 @@ export function ChartsView({ data, economy }: { data: DashboardData; economy?: E
               label="Your book"
               value={formatCurrency(book.value, book.currency)}
               lines={[Number.isFinite(book.pnl) ? { figure: `${formatCurrency(book.pnl, book.currency)} (${formatSignedPercent(book.pnlPct)})`, tone: pnlTone, words: 'since you bought' } : { figure: book.noGain }]}
-              note={`${activeData.portfolio.length} ${activeData.portfolio.length === 1 ? 'holding' : 'holdings'} · ${watchedCount} watched`}
+              note={`${heldCount} ${heldCount === 1 ? 'holding' : 'holdings'} · ${watchedCount} watched`}
             />
             {(book.note || book.gainNote) && (
               <div className="space-y-1 text-xs text-accent">

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.test_scanner_safety import FRIEND, SYMBOLS, _finished, _repo, _run
+from tests.test_scanner_safety import FRIEND, SYMBOLS, _repo, _run
 from workers.stock_scanner.models import PortfolioPosition
 
 NAME = SYMBOLS[0]

@@ -392,8 +392,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const anyScanned = holdings.some((h) => h.scanned !== false && !h.retired);
   const noCost = gainNotes(holdings);
   const doubted = holdings.some((h) => h.splitCheck);
-  const dailyRisk = holdings.filter((h) => ['elevated_risk', 'invalidated', 'overextended'].includes(h.riskState)).length;
-  const strongInHoldings = holdings.filter((h) => h.signalStatus === 'strong_setup').length;
+  const dailyRisk = uniqueNames(holdings.filter((h) => ['elevated_risk', 'invalidated', 'overextended'].includes(h.riskState))).length;
+  const strongInHoldings = uniqueNames(holdings.filter((h) => h.signalStatus === 'strong_setup')).length;
 
   // Headline: what it is worth, then the change since purchase. One line per currency, never added.
   const convertedTotal = converted && converted.note?.startsWith('Includes') ? converted : null;
@@ -500,7 +500,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     });
   }
   const gridStats: Array<[string, string, string]> = [
-    ['Holdings', formatNumber(holdings.length, 0), 'text-ink'],
+    ['Holdings', formatNumber(uniqueNames(holdings).length, 0), 'text-ink'],
     ['Strong', formatNumber(strongInHoldings, 0), 'text-positive'],
     ['Risky', formatNumber(dailyRisk, 0), dailyRisk > 0 ? 'text-negative' : 'text-ink-3'],
     ['Cost basis', gainLines.length > 0 && gainLines.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(convertedTotal ? [convertedTotal] : totals, formatCurrency), 'text-ink-2'],
