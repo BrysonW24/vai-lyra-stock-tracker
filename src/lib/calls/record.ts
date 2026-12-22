@@ -9,6 +9,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CallRow } from '@/lib/calls/summary';
 import type { PortfolioAction, PortfolioActionKind } from '@/lib/portfolio-actions';
+import { onePerName } from '@/lib/portfolio-totals';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { tradeCurrency } from '@/lib/symbols';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -60,7 +61,7 @@ function made(h: PortfolioHolding, call: Call, kind: PortfolioActionKind): CallM
  * needing nothing, one per holding.
  */
 export function callsFrom(actions: PortfolioAction[], holdings: PortfolioHolding[]): CallMade[] {
-  const bySymbol = new Map(holdings.filter(usable).map((holding) => [holding.symbol, holding]));
+  const bySymbol = new Map(onePerName(holdings).filter(usable).map((holding) => [holding.symbol, holding]));
   if (actions.some((action) => action.id === 'all-clear')) return [...bySymbol.values()].map((holding) => made(holding, 'wait', 'all_clear'));
 
   return actions.flatMap((action) => {

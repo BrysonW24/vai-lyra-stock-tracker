@@ -97,12 +97,31 @@ def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dic
     return decisions
 
 
+# The loudest first: what a holding is told when its lots read differently.
+_RISKS = ("invalidated", "elevated_risk", "overextended")
+
+
+def _whole_move(lots: list[PortfolioOverlay]) -> float | None:
+    """The move of all of a holding's lots on what was paid for them. A lot with no cost saved is not in it."""
+    costed = [lot for lot in lots if lot.unrealised_pl is not None and lot.unrealised_pl_pct is not None]
+    if len(costed) < 2:
+        return costed[0].unrealised_pl_pct if costed else None
+    gain = sum(lot.unrealised_pl for lot in costed)
+    cost = sum(lot.market_value for lot in costed) - gain
+    return gain / cost * 100 if cost > 0 else None
+
+
 def portfolio_alert_decisions(overlays: list[PortfolioOverlay]) -> list[AlertDecision]:
+    """One reading a holding. Bought on several days it is several lots, and a lot's own gain is not the holding's."""
     decisions: list[AlertDecision] = []
-    # Holdings with a lot that has no cost saved: a move on another lot has to say it is not the lot.
-    uncosted = {(o.user_id, o.symbol) for o in overlays if o.unrealised_pl_pct is None}
+    holdings: dict[tuple[str | None, str], list[PortfolioOverlay]] = {}
     for overlay in overlays:
-        if overlay.risk_state in {"invalidated", "elevated_risk", "overextended"}:
+        holdings.setdefault((overlay.user_id, overlay.symbol), []).append(overlay)
+    for lots in holdings.values():
+        overlay = min(lots, key=lambda lot: _RISKS.index(lot.risk_state) if lot.risk_state in _RISKS else len(_RISKS))
+        move = _whole_move(lots)
+        uncosted = any(lot.unrealised_pl_pct is None for lot in lots)
+        if overlay.risk_state in _RISKS:
             decisions.append(
                 AlertDecision(
                     should_send=True,
@@ -115,7 +134,7 @@ def portfolio_alert_decisions(overlays: list[PortfolioOverlay]) -> list[AlertDec
                     user_id=overlay.user_id,
                 )
             )
-        for threshold in crossed_thresholds_from_current(overlay.unrealised_pl_pct):
+        for threshold in crossed_thresholds_from_current(move):
             direction = "up" if threshold > 0 else "down"
             decisions.append(
                 AlertDecision(
@@ -123,13 +142,13 @@ def portfolio_alert_decisions(overlays: list[PortfolioOverlay]) -> list[AlertDec
                     symbol=overlay.symbol,
                     alert_type=f"portfolio_price_move_{direction}_{abs(threshold)}",
                     channel="multi_channel",
-                    reason=f"Portfolio holding {overlay.symbol} moved {overlay.unrealised_pl_pct:.1f}% from cost basis, crossing {threshold:+d}%."
-                    + (" Lots with no cost saved are not in this figure." if (overlay.user_id, overlay.symbol) in uncosted else ""),
+                    reason=f"Portfolio holding {overlay.symbol} moved {move:.1f}% from cost basis, crossing {threshold:+d}%."
+                    + (" Lots with no cost saved are not in this figure." if uncosted else ""),
                     cooldown_hours=24 * 30,
                     payload={
                         **overlay.explanation,
                         "threshold_pct": threshold,
-                        "current_move_pct": overlay.unrealised_pl_pct,
+                        "current_move_pct": move,
                         "current_price": overlay.current_price,
                         "dedupe_key": f"portfolio_price_move:{overlay.symbol}:{direction}:{abs(threshold)}",
                     },

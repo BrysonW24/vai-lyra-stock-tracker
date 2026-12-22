@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from math import isfinite
 
-from workers.stock_scanner.added_names import after_baseline, read_added_names, with_readings
+from workers.stock_scanner.added_names import after_baseline, after_first_scan, read_added_names, with_readings
 from workers.stock_scanner.alert_engine import (
     in_quiet_hours,
     portfolio_alert_decisions,
@@ -418,7 +418,7 @@ def main() -> None:
         # A failed read of the account list raises (it must never look like "no accounts", which
         # would pool every account's book into the operator's). Past that, one account's failure is
         # isolated from the others, and nothing about it reaches the public log but its type.
-        all_portfolio_overlays: list = []
+        holding_decisions: list = []
         all_watchlist_overlays: list = []
         account_errors = 0
 
@@ -477,7 +477,17 @@ def main() -> None:
                 new_watched = [o for o in watchlist_overlays if o.symbol in added]
                 portfolio_overlays = [o for o in portfolio_overlays if o.symbol not in added]
                 watchlist_overlays = [o for o in watchlist_overlays if o.symbol not in added]
-                all_portfolio_overlays.extend(portfolio_overlays)
+                try:
+                    portfolio_overlays, holding_news = after_first_scan(
+                        portfolio_overlays,
+                        lambda ids: repository.load_alert_baselines("portfolio_signal_overlay", "position_id", ids, unrecorded=[]),
+                        portfolio_alert_decisions,
+                    )
+                    holding_decisions.extend(holding_news)
+                except Exception as exc:  # noqa: BLE001 - counted; with no baseline they are neither saved nor sent, and the next scan tries again
+                    portfolio_overlays = []
+                    account_errors += 1
+                    LOGGER.error("An account's holdings could not be compared: %s", type(exc).__name__)
                 all_watchlist_overlays.extend(watchlist_overlays)
                 if new_positions or new_watched:
                     try:
@@ -506,7 +516,7 @@ def main() -> None:
         # PHASE 4: Per-user alerts with gating
         all_decisions = (
             reader_level_decisions(all_watchlist_overlays, previous_close_by_symbol)
-            + portfolio_alert_decisions(all_portfolio_overlays)
+            + holding_decisions
             + watchlist_alert_decisions(all_watchlist_overlays, settings)
             + added_decisions
         )

@@ -1,0 +1,103 @@
+"""Holdings bought before a share split, in the messages that value them: the weekly report and the reviews,
+the goal line and the 12-month notice. A broker import saves each purchase as it was made."""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+
+from tests.test_goal_standing import NOW as GOAL_NOW
+from tests.test_goal_standing import _repo as goal_repo
+from workers.stock_scanner import cgt_radar
+from workers.stock_scanner.digest_job import with_weekly_performance
+from workers.stock_scanner.goal_standing import standing
+from workers.stock_scanner.models import PortfolioPosition
+from workers.stock_scanner.review_job import ReviewTarget, compose_review, portfolio_performance_for_user
+
+NOW = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+
+
+class Splits:
+    """10-for-1 on 10 June 2026. 1,200 paid in January reads 120 in today's prices."""
+
+    def splits(self, symbol):
+        return [("2026-06-10", 10.0)] if symbol == "NVDA" else []
+
+    def close_on(self, symbol, day):
+        return 120.0
+
+
+def lot(symbol="NVDA", quantity=1.0, paid=1200.0, bought="2026-01-05", lot_id="a"):
+    return PortfolioPosition(id=lot_id, symbol=symbol, quantity=quantity, average_buy_price=paid, purchase_date=bought)
+
+
+def performance(*lots, start, latest, history=Splits()):
+    repo = SimpleNamespace(
+        load_portfolio_positions=lambda user_id: list(lots),
+        first_close_at_or_after=lambda symbol, timeframe, since: start.get(symbol),
+        latest_close=lambda symbol, timeframe: latest.get(symbol),
+    )
+    return portfolio_performance_for_user(repo, SimpleNamespace(default_timeframe="1h"), "u1", datetime(2026, 12, 4, tzinfo=timezone.utc), history)
+
+
+def test_a_lot_from_before_a_split_carries_its_full_weight():
+    """10 shares today at 100 beside 1,000 of another name: half the book each, so +10% and 0% is +5%."""
+    result = performance(lot(), lot("KO", 10, 100, "2026-01-05", "b"), start={"NVDA": 100, "KO": 100}, latest={"NVDA": 110, "KO": 100})
+    assert result.performance_pct == pytest.approx(5.0)
+    as_written = performance(lot(), lot("KO", 10, 100, "2026-01-05", "b"), start={"NVDA": 100, "KO": 100}, latest={"NVDA": 110, "KO": 100}, history=None)
+    assert as_written.performance_pct == pytest.approx(0.909, abs=0.001)
+
+
+def test_lots_of_one_share_are_one_position():
+    result = performance(lot(lot_id="a"), lot(quantity=20, paid=150, bought="2026-07-01", lot_id="b"), start={"NVDA": 100}, latest={"NVDA": 110})
+    assert (result.positions_measured, result.movers) == (1, (("NVDA", pytest.approx(10.0)),))
+
+
+def test_a_count_that_cannot_be_told_is_left_out_and_said():
+    unclear = lot(paid=420)  # neither the old price nor the new one
+    beside = performance(unclear, lot("KO", 10, 100, "2026-01-05", "b"), start={"NVDA": 100, "KO": 100}, latest={"NVDA": 110, "KO": 102})
+    target = ReviewTarget("monthly_review", "2026-11", "November 2026", NOW)
+    body = compose_review(target, beside)[1]
+    assert "+2.0% across 1 measured position." in body
+    assert "1 position left out - share count unclear after a split." in body
+
+    alone = performance(unclear, start={"NVDA": 100}, latest={"NVDA": 110})
+    assert "No return to show this month: 1 position left out - share count unclear after a split." in compose_review(target, alone)[1]
+    assert "no return to show, 1 position left out - share count unclear" in with_weekly_performance("t", "a\nb", {}, alone)[1]
+
+
+def goal(position):
+    row = {"user_id": "u1", "symbol": "NVDA", "currency": "USD", "is_active": True, **position}
+    candles = [{"symbol": "NVDA", "timeframe": "1h", "close": 130.0, "candle_time": "2026-10-09T19:00:00+00:00"}]
+    return standing(goal_repo(portfolio_positions=[row], stock_candles=candles), "1h", "u1", GOAL_NOW, Splits())
+
+
+def test_the_goal_line_values_todays_shares():
+    assert "holdings A$20,000" in goal({"quantity": 10, "average_buy_price": 1200, "purchase_date": "2026-01-05"})
+    assert "holdings A$20,000" in goal({"quantity": 100, "average_buy_price": 121, "purchase_date": "2026-07-01"})
+    assert "could not price every holding" in goal({"quantity": 10, "average_buy_price": 420, "purchase_date": "2026-01-05"})
+
+
+def test_a_lot_from_before_a_split_still_gets_its_12_month_notice(monkeypatch):
+    sent = MagicMock(return_value=SimpleNamespace(ok=True, deduped=False, reached_someone=True))
+    monkeypatch.setattr(cgt_radar, "dispatch_notification", sent)
+    monkeypatch.setattr(cgt_radar, "log_dispatch_outcome", lambda *a, **k: "sent")
+    repo = SimpleNamespace(
+        load_active_user_ids=lambda: ["u1"],
+        load_portfolio_positions=lambda user_id: [lot(bought="2025-12-15")],
+        latest_close=lambda symbol, timeframe: 150.0,
+    )
+    settings = SimpleNamespace(notification_dispatch_enabled=True, default_timeframe="1h", default_user_id=None)
+    cgt_radar.send_cgt_notices(repo, settings, NOW, Splits())
+    assert sent.call_args.kwargs["payload"]["gain_pct"] == 25.0
+
+    sent.reset_mock()
+    cgt_radar.send_cgt_notices(repo, settings, NOW)
+    assert not sent.called  # as written, 1,200 paid against 150 reads as a loss
+
+
+def test_the_anniversary_itself_does_not_move():
+    [notice] = cgt_radar.cgt_notices_for([lot(quantity=10, paid=120, bought="2025-12-15")], {"NVDA": 150.0}, date(2026, 12, 11))
+    assert (notice.days_left, notice.band) == (4, "7d")

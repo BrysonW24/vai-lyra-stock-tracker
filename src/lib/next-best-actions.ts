@@ -70,7 +70,17 @@ export function computeNextBestActions(
   const isBeginner = profile.experienceLevel === 'beginner';
 
   // 1. Position risk reviews (urgent) - holdings underwater past the comfort threshold, or flagged risk.
-  for (const h of portfolio) {
+  // Lots of one share are judged together, as one position.
+  const positions = [...held].map((symbol) => {
+    const lots = portfolio.filter((p) => p.symbol === symbol);
+    return lots.reduce((whole, lot) => ({
+      ...whole,
+      marketValue: whole.marketValue + lot.marketValue,
+      unrealisedPnl: whole.unrealisedPnl + lot.unrealisedPnl,
+      splitCheck: whole.splitCheck ?? lot.splitCheck,
+    }));
+  });
+  for (const h of positions) {
     const cost = h.marketValue - h.unrealisedPnl;
     if (cost <= 0) continue; // can't compute a meaningful % from a non-positive cost basis
     if (h.splitCheck) continue; // an unread split can look like a large loss

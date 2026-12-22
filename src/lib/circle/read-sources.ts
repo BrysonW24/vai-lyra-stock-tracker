@@ -104,11 +104,12 @@ export async function companyInputs(client: SupabaseLike | null, ms: number): Pr
 /** The reader's own names: symbols and the level they set, nothing about their size. */
 export async function ownNames(client: SupabaseLike | null, user: string): Promise<Required<Pick<Inputs, 'holdings' | 'watched'>>> {
   const [holdings, watched] = await Promise.all([
-    optional<{ symbol: string }>(client, (db) => db.from('portfolio_positions').select('symbol').eq('user_id', user).eq('is_active', true).limit(50)),
+    optional<{ symbol: string }>(client, (db) => db.from('portfolio_positions').select('symbol').eq('user_id', user).eq('is_active', true).limit(1000)),
     optional<{ symbol: string; target_price: number | null }>(client, (db) => db.from('watchlist_items').select('symbol,target_price').eq('user_id', user).eq('is_active', true).limit(50)),
   ]);
   return {
-    holdings: holdings.flatMap((r) => (r.symbol ? [r.symbol.toUpperCase()] : [])),
+    // A row is a purchase, and a name is asked about once.
+    holdings: [...new Set(holdings.flatMap((r) => (r.symbol ? [r.symbol.toUpperCase()] : [])))].slice(0, 50),
     watched: watched.flatMap((r) => (r.symbol ? [{ symbol: r.symbol.toUpperCase(), target_price: r.target_price }] : [])),
   };
 }

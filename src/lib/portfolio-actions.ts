@@ -12,7 +12,7 @@
  * what to do, is for the founder's own account (`directCallsAllowed` in ai/recommend/levels) and is
  * never given to Solo. Thresholds tune with risk comfort.
  */
-import { NO_COST, hasCost, isPriced } from '@/lib/portfolio-totals';
+import { NO_COST, hasCost, isPriced, onePerName } from '@/lib/portfolio-totals';
 import type { ActionState, PortfolioHolding } from '@/types/scanner';
 import { FIRST_SCAN, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
@@ -133,7 +133,8 @@ function scoreRead(h: PortfolioHolding): string {
  * `limit`; when nothing needs action it returns a single reassuring all-clear.
  */
 export function computePortfolioActions(input: PortfolioActionsInput, limit = 6): PortfolioAction[] {
-  const holdings = input.holdings ?? [];
+  // A share bought more than once is one position: judged lot by lot, two halves of it pass a limit the whole is over.
+  const holdings = onePerName(input.holdings ?? []);
   const t = thresholdsForRisk(input.riskComfort, input.maxPositionPct);
   const actions: PortfolioAction[] = [];
   const words = (fact: Words, call: Words): Words => (input.direct ? call : fact);
