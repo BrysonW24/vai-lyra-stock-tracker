@@ -144,6 +144,22 @@ describe('ImportHoldings', () => {
     expect(screen.getByText(/Wall St Equities, line 2: The file sells more MSFT/)).toBeTruthy();
   });
 
+  it('reads several files as one history, and one it cannot read stops them all', async () => {
+    const year = (name: string, line: string) => {
+      const text = `Trade Date,Symbol,Side,Units,Avg. Price,Currency\n${line}`;
+      return { name, size: text.length, text: async () => text };
+    };
+    const pick = (files: object[]) => fireEvent.change(screen.getByLabelText(/choose a file/i), { target: { files } });
+    render(<ImportHoldings heldSymbols={[]} />);
+    pick([year('2025.csv', '2025-02-03,NVDA,Buy,10,100,USD'), year('2026.csv', '2026-02-03,NVDA,Sell,4,120,USD')]);
+    expect(await screen.findByText('2 files')).toBeTruthy();
+    expect(screen.getByText('2025.csv, 2026.csv')).toBeTruthy();
+    expect(screen.getByText(/^6 at/)).toBeTruthy();
+    pick([year('2025.csv', '2025-02-03,NVDA,Buy,10,100,USD'), { name: 'notes.csv', size: 9, text: async () => 'a,b\n1,2' }]);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/could not read notes\.csv/i);
+    expect(screen.queryByText('NVDA')).toBeNull();
+  });
+
   it('re-reads the same file with fresh selections and no replacement consent', async () => {
     reply({ ok: true, added: 1, held: ['CBA.AX'], failed: [] });
     render(<ImportHoldings heldSymbols={['CBA.AX']} />);
