@@ -49,6 +49,15 @@ describe('parseCompanyFacts', () => {
     });
   });
 
+  it('reads the change in the share count from one report only, so a split is not new shares', () => {
+    const withShares = (...rows: FactRow[]): CompanyFacts => ({ facts: { 'us-gaap': { ...FULL.facts!['us-gaap'], WeightedAverageNumberOfDilutedSharesOutstanding: { units: { shares: rows } } } } });
+    // The newest report restates 2024 for a 10-for-1 split; the older one counted a tenth of the shares.
+    const restated = withShares(year('2024-12-31', 100, '2025-02-01'), year('2024-12-31', 1000, '2026-02-03'), year('2025-12-31', 1050, '2026-02-03'));
+    expect(parseCompanyFacts(restated, NOW)!.sharesGrowth).toBeCloseTo(5);
+    const apart = withShares(year('2024-12-31', 100, '2025-02-01'), year('2025-12-31', 1050, '2026-02-03'));
+    expect(parseCompanyFacts(apart, NOW)!.sharesGrowth).toBeUndefined();
+  });
+
   it('leaves a figure the year does not carry as null - never an older year, never zero', () => {
     const parsed = parseCompanyFacts(
       facts({

@@ -555,6 +555,29 @@ describe('POST /api/ai/chat with the free pool', () => {
       expect((await ask(`Add ${sample.symbol} to my watchlist`)).action).toMatchObject({ type: 'add_watchlist', symbol: sample.symbol });
     });
 
+    it('"Tell me if NVDA drops below $150" gets a price alert card, with no model call; a guest and Solo get none', async () => {
+      accounts();
+      const question = 'Tell me if NVDA drops below $1.50';
+      const guest = await ask(question);
+      expect(guest.text).toBe('Sign in to set a price alert.\nNothing was set.');
+      expect(guest.action).toBeUndefined();
+
+      mocks.authenticated = true;
+      mocks.data = { ...demoDashboardData, mode: 'supabase', watchlist: [] } as unknown as DashboardData;
+      const reply = await ask(question);
+      expect(reply.text).toContain('I can set a price alert on NVDA at US$1.50.');
+      expect(reply.action).toMatchObject({ type: 'set_level', symbol: 'NVDA', level: 1.5 });
+      expect(reply.action).not.toHaveProperty('watch');
+
+      // An account that could not be read is never offered a card built from the sample names.
+      mocks.data = { ...demoDashboardData, mode: 'demo' } as DashboardData;
+      expect((await ask(question)).action).toBeUndefined();
+
+      Object.assign(env, { NEXT_PUBLIC_SUPABASE_URL: undefined, NEXT_PUBLIC_SUPABASE_ANON_KEY: undefined });
+      expect((await ask(question)).text).toContain('Lyra cannot send alerts without an account.');
+      expect(mocks.answerWith).not.toHaveBeenCalled();
+    });
+
     it('leaves a question, a refusal and a request with more in it to the paths that answer them', async () => {
       accounts();
       await ask("Don't add NVDA to my watchlist");

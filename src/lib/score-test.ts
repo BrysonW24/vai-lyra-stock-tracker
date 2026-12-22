@@ -1,0 +1,242 @@
+/**
+ * Does the score beat simply holding? The test behind "Against the market" on /track-record.
+ *
+ * The totals above it count every hourly signal, so a name that stays strong for a week is counted dozens of
+ * times, and they never say what the market did meanwhile. This test fixes both:
+ *
+ * - ONE COUNT PER SETUP. A name's first signal in a band counts; later ones in that band do not until the name has
+ *   been out of it for NEW_SETUP_AFTER_DAYS. Strong and Watchlist are counted apart.
+ * - SAME HOURS, TWO YARDSTICKS. The nightly job stores what the average scanned name and the Nasdaq-100 returned
+ *   over each setup's own window (workers/stock_scanner/outcome_baseline.py). A setup without its yardstick is not
+ *   compared with it.
+ * - COSTS. Acting on a setup costs a round trip and holding costs nothing, so the cost comes off the setup first,
+ *   against both yardsticks.
+ * - NO VERDICT ON LUCK. Setups come in bunches (one bad week makes thirty of them), so they are grouped into spells
+ *   as long as the holding period, and the difference must be clear across spells. Too few spells is "too early".
+ *
+ * THE PASS MARK, written down on 22 December 2026, before any result was seen. Over 20 days, after costs, Strong
+ * setups must be clearly ahead of BOTH yardsticks, and ahead on average both when the Nasdaq-100 rose and when it
+ * fell. How much history that takes is worked out from how far setups scatter, not picked: `detectablePct` is the
+ * smallest gap this many spells would show four times in five, and `enoughFrom` is when a gap of
+ * MEANINGFUL_EDGE_PCT would show at the pace so far. Until then a missing edge reads "too early", never "failed".
+ *
+ * Pure: it only averages rows the worker already labelled.
+ */
+import { HORIZONS, MIN_SAMPLE_FOR_CONFIDENCE, WIN_THRESHOLD_PCT, type Horizon } from '@/lib/track-record';
+
+export interface ScoreTestRow {
+  symbol?: string | null;
+  signal_status: string;
+  signal_candle_time?: string | null;
+  return_1d: number | null;
+  return_5d: number | null;
+  return_20d: number | null;
+  return_60d: number | null;
+  scan_return_1d?: number | null;
+  scan_return_5d?: number | null;
+  scan_return_20d?: number | null;
+  scan_return_60d?: number | null;
+  index_return_1d?: number | null;
+  index_return_5d?: number | null;
+  index_return_20d?: number | null;
+  index_return_60d?: number | null;
+}
+
+/** The yardstick columns, kept apart so a read can go without them until migration 124 is applied. */
+export const YARDSTICK_COLUMNS = HORIZONS.flatMap((h) => [`scan_return_${h}`, `index_return_${h}`]).join(', ');
+
+export const NEW_SETUP_AFTER_DAYS = 7;
+/** A round trip, in percent: the same figure a win has to clear. */
+export const ROUND_TRIP_COST_PCT = WIN_THRESHOLD_PCT;
+/** Fewer spells than this cannot tell skill from one good or bad stretch. */
+export const MIN_SPELLS = 6;
+
+/** The smallest edge over 20 days worth acting on: about three round trips. */
+export const MEANINGFUL_EDGE_PCT = 1;
+/** Spells needed on each side of the market before "in rising and falling markets" can be said. */
+export const MIN_SPELLS_EACH_WAY = 2;
+/** Added to the 95% line so a gap of that size would show four times in five. */
+const POWER_80 = 0.84;
+
+/** Calendar days a spell lasts: at least a week, and never shorter than the holding period. */
+const SPELL_DAYS: Record<Horizon, number> = { '1d': 7, '5d': 7, '20d': 28, '60d': 84 };
+
+const DAY_MS = 86_400_000;
+
+export type ScoreVerdict = 'ahead' | 'behind' | 'no_clear_difference' | 'too_early';
+
+export interface YardstickComparison {
+  /** Setups that carry both their own return and this yardstick. */
+  n: number;
+  /** Average return of those setups, in percent, before costs. */
+  setupPct: number;
+  /** Average return of the yardstick over the same hours. */
+  yardstickPct: number;
+  /** Setup minus yardstick, after costs. */
+  differencePct: number;
+  spells: number;
+  verdict: ScoreVerdict;
+  /** The smallest gap, in points, this much history could show. Null while there is under two spells to judge scatter by. */
+  detectablePct: number | null;
+  /** The day (YYYY-MM-DD) there would be enough history to show MEANINGFUL_EDGE_PCT; null when there already is, or it cannot be judged. */
+  enoughFrom: string | null;
+}
+
+/** Average gap, after costs, while the Nasdaq-100 rose or fell over the setup's own window. */
+export interface MarketSide {
+  n: number;
+  spells: number;
+  scanDifferencePct: number;
+  indexDifferencePct: number;
+}
+
+export type PassMark = 'passed' | 'not_passed' | 'too_early';
+
+export interface ScoreTestHorizon {
+  horizon: Horizon;
+  scan: YardstickComparison | null;
+  index: YardstickComparison | null;
+  rising: MarketSide | null;
+  falling: MarketSide | null;
+}
+
+export interface ScoreTestBand {
+  signalStatus: string;
+  /** Setups counted once each, measured or not. */
+  setups: number;
+  horizons: ScoreTestHorizon[];
+}
+
+export interface ScoreTest {
+  bands: ScoreTestBand[];
+  passMark: PassMark;
+}
+
+const timeOf = (row: ScoreTestRow): number => Date.parse(row.signal_candle_time ?? '');
+
+/** Each name's first signal in a band, until it has been out of that band for a week. Oldest first. */
+export function oncePerSetup<T extends ScoreTestRow>(rows: readonly T[]): T[] {
+  const dated = rows.filter((row) => row.symbol && Number.isFinite(timeOf(row))).sort((a, b) => timeOf(a) - timeOf(b));
+  const lastSeen = new Map<string, number>();
+  const kept: T[] = [];
+  for (const row of dated) {
+    const key = `${row.symbol}|${row.signal_status}`;
+    const at = timeOf(row);
+    const last = lastSeen.get(key);
+    if (last === undefined || at - last > NEW_SETUP_AFTER_DAYS * DAY_MS) kept.push(row);
+    lastSeen.set(key, at);
+  }
+  return kept;
+}
+
+const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+type Judgement = Pick<YardstickComparison, 'spells' | 'verdict' | 'detectablePct' | 'enoughFrom'>;
+
+/** Whether the average difference is clear of zero once setups from the same spell are treated as one stretch. */
+function judge(differences: Array<{ at: number; value: number }>, horizon: Horizon): Judgement {
+  const spellMs = SPELL_DAYS[horizon] * DAY_MS;
+  const first = Math.min(...differences.map((d) => d.at));
+  const average = mean(differences.map((d) => d.value));
+  const strayBySpell = new Map<number, number>();
+  for (const { at, value } of differences) {
+    const spell = Math.floor((at - first) / spellMs);
+    strayBySpell.set(spell, (strayBySpell.get(spell) ?? 0) + (value - average));
+  }
+  const spells = strayBySpell.size;
+  if (spells < 2) return { spells, verdict: 'too_early', detectablePct: null, enoughFrom: null };
+  const squares = [...strayBySpell.values()].reduce((sum, stray) => sum + stray * stray, 0);
+  const error = Math.sqrt((squares * spells) / (spells - 1)) / differences.length;
+  // Close to the 95% line of Student's t for this many spells: stricter when there are few.
+  const line = 1.96 + 3 / (spells - 1);
+  const detectablePct = (line + POWER_80) * error;
+  // Scatter shrinks with the square root of the spells, so the history needed grows with the square of the shortfall.
+  const spellsNeeded = Math.max(MIN_SPELLS, Math.ceil(spells * (detectablePct / MEANINGFUL_EDGE_PCT) ** 2));
+  // A setup in the last spell needed still has to run its holding period before it can be counted.
+  const enoughFrom = spellsNeeded > spells ? new Date(first + (spellsNeeded + 1) * spellMs).toISOString().slice(0, 10) : null;
+  let verdict: ScoreVerdict = 'no_clear_difference';
+  if (differences.length < MIN_SAMPLE_FOR_CONFIDENCE || spells < MIN_SPELLS) verdict = 'too_early';
+  else if (Math.abs(average) > line * error) verdict = average > 0 ? 'ahead' : 'behind';
+  return { spells, verdict, detectablePct, enoughFrom };
+}
+
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+
+function compare(setups: ScoreTestRow[], horizon: Horizon, yardstick: 'scan' | 'index'): YardstickComparison | null {
+  const pairs: Array<{ at: number; setup: number; held: number; value: number }> = [];
+  for (const row of setups) {
+    const setup = row[`return_${horizon}`];
+    const held = row[`${yardstick}_return_${horizon}`];
+    if (isNumber(setup) && isNumber(held)) pairs.push({ at: timeOf(row), setup, held, value: setup - ROUND_TRIP_COST_PCT - held });
+  }
+  if (pairs.length === 0) return null;
+  return {
+    n: pairs.length,
+    setupPct: mean(pairs.map((p) => p.setup)),
+    yardstickPct: mean(pairs.map((p) => p.held)),
+    differencePct: mean(pairs.map((p) => p.value)),
+    ...judge(pairs, horizon),
+  };
+}
+
+/** The setups whose market rose, or fell, while they ran. */
+function marketSide(setups: ScoreTestRow[], horizon: Horizon, rose: boolean): MarketSide | null {
+  const gaps: Array<{ at: number; scan: number; index: number }> = [];
+  for (const row of setups) {
+    const setup = row[`return_${horizon}`];
+    const scan = row[`scan_return_${horizon}`];
+    const index = row[`index_return_${horizon}`];
+    if (!isNumber(setup) || !isNumber(scan) || !isNumber(index) || index > 0 !== rose) continue;
+    const kept = setup - ROUND_TRIP_COST_PCT;
+    gaps.push({ at: timeOf(row), scan: kept - scan, index: kept - index });
+  }
+  if (gaps.length === 0) return null;
+  const spellMs = SPELL_DAYS[horizon] * DAY_MS;
+  return {
+    n: gaps.length,
+    spells: new Set(gaps.map((gap) => Math.floor(gap.at / spellMs))).size,
+    scanDifferencePct: mean(gaps.map((gap) => gap.scan)),
+    indexDifferencePct: mean(gaps.map((gap) => gap.index)),
+  };
+}
+
+/** The pass mark in the header, read from Strong setups at 20 days. */
+function markOf(month: ScoreTestHorizon | undefined): PassMark {
+  if (!month?.scan || !month.index) return 'too_early';
+  const { scan, index, rising, falling } = month;
+  if (scan.verdict === 'behind' || index.verdict === 'behind') return 'not_passed';
+  const canTell = (c: YardstickComparison) => c.verdict === 'ahead' || (c.verdict === 'no_clear_difference' && c.enoughFrom === null);
+  if (!canTell(scan) || !canTell(index)) return 'too_early';
+  if (scan.verdict !== 'ahead' || index.verdict !== 'ahead') return 'not_passed';
+  if (!rising || !falling || rising.spells < MIN_SPELLS_EACH_WAY || falling.spells < MIN_SPELLS_EACH_WAY) return 'too_early';
+  const ahead = (side: MarketSide) => side.scanDifferencePct > 0 && side.indexDifferencePct > 0;
+  return ahead(rising) && ahead(falling) ? 'passed' : 'not_passed';
+}
+
+export function testScore(rows: readonly ScoreTestRow[]): ScoreTest {
+  const byBand = new Map<string, ScoreTestRow[]>();
+  for (const row of oncePerSetup(rows)) byBand.set(row.signal_status, [...(byBand.get(row.signal_status) ?? []), row]);
+  const bands = [...byBand.entries()]
+    .map(([signalStatus, setups]) => ({
+      signalStatus,
+      setups: setups.length,
+      horizons: HORIZONS.map((horizon) => ({ horizon, scan: compare(setups, horizon, 'scan'), index: compare(setups, horizon, 'index'), rising: marketSide(setups, horizon, true), falling: marketSide(setups, horizon, false) })),
+    }))
+    .sort((a, b) => a.signalStatus.localeCompare(b.signalStatus));
+  const month = bands.find((band) => band.signalStatus === 'strong_setup')?.horizons.find((row) => row.horizon === '20d');
+  return { bands, passMark: markOf(month) };
+}
+
+/** The result in one plain sentence, for the 20-day row the page leads with. */
+export function verdictWords(verdict: ScoreVerdict, against: string): string {
+  switch (verdict) {
+    case 'ahead':
+      return `So far Strong setups have done better than ${against}.`;
+    case 'behind':
+      return `So far Strong setups have done worse than ${against}.`;
+    case 'no_clear_difference':
+      return `So far there is no clear difference between Strong setups and ${against}.`;
+    case 'too_early':
+      return `It is too early to say whether Strong setups do better than ${against}.`;
+  }
+}

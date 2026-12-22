@@ -1,9 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Sentences } from '@/components/Sentences';
 import { formatCurrency, formatPercent } from '@/lib/format';
-import { compareWithIndex, spread, type IndexSeries, type Share } from '@/lib/portfolio-frame';
+import { compareWithIndex, gapWords, spread, type IndexSeries, type Share } from '@/lib/portfolio-frame';
 import { isPriced, splitsUnchecked } from '@/lib/portfolio-totals';
+import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
+import { dayWords } from '@/lib/track-record';
 import type { PortfolioHolding } from '@/types/scanner';
 import { PartOfWholeBar, StateFrame } from '@/components/visual/SharedVisuals';
 
@@ -11,6 +14,8 @@ interface Market {
   audPerUsd: number | null;
   rateSession: string | null;
   indices: { USD: IndexSeries | null; AUD: IndexSeries | null };
+  /** Index funds with dividends put back in. Left out of a reply from before they were read. */
+  funds?: { USD: IndexSeries | null; AUD: IndexSeries | null };
 }
 
 const TOP = 5;
@@ -38,24 +43,33 @@ function Shares({ title, rows, pending }: { title: string; rows: Share[]; pendin
 }
 
 /** The book as a whole: spread by name, theme and currency, and the same money in an index. */
-export function PortfolioFrame({ holdings }: { holdings: PortfolioHolding[] }) {
+export function PortfolioFrame({ holdings, account = false }: { holdings: PortfolioHolding[]; account?: boolean }) {
   const [market, setMarket] = useState<Market | 'unreadable' | null>(null);
+  const [actions, setActions] = useState<ActionsBySymbol | null>(null);
+  const held = holdingsKey(holdings);
 
   useEffect(() => {
     let live = true;
-    fetch('/api/portfolio/frame')
-      .then(async (res) => (await res.json()) as Market)
-      .then((body) => live && setMarket(body?.indices ? body : 'unreadable'))
-      .catch(() => live && setMarket('unreadable'));
+    // Both before anything is drawn, so the comparison never changes its basis while it is being read.
+    Promise.all([
+      fetch('/api/portfolio/frame')
+        .then(async (res) => (await res.json()) as Market)
+        .catch(() => null),
+      held ? requestHoldingActions(held, account) : null,
+    ]).then(([body, known]) => {
+      if (!live) return;
+      setActions(known);
+      setMarket(body?.indices ? body : 'unreadable');
+    });
     return () => {
       live = false;
     };
-  }, []);
+  }, [held, account]);
 
   if (market === null) return <StateFrame title="Your portfolio as a whole" state={{ kind: 'loading' }}>{null}</StateFrame>;
   const known = market === 'unreadable' ? null : market;
   const { totalAud, byName, byTheme, byCurrency, leftOut } = spread(holdings, known?.audPerUsd ?? null);
-  const compared = known ? compareWithIndex(holdings, known.indices) : [];
+  const compared = known ? compareWithIndex(holdings, known.indices, known.funds, actions) : [];
   const unchecked = splitsUnchecked(holdings);
   const uncheckedNames = holdings.filter((holding) => holding.splitCheck === 'failed' && isPriced(holding)).map((holding) => holding.symbol).join(', ');
 
@@ -86,16 +100,27 @@ export function PortfolioFrame({ holdings }: { holdings: PortfolioHolding[] }) {
       )}
       {leftOut.length > 0 && <p className="mt-1 text-[12px] text-ink-3">Not counted: {leftOut.join(', ')}</p>}
       {compared.map((row) => (
-        <p className="mt-2 text-xs leading-5 text-ink-2" key={row.currency}>
-          Your {row.currency} holdings: {formatPercent(row.yoursPct)} since you bought. The same money in the {row.index} on the same dates:{' '}
-          {formatPercent(row.indexPct)} (Yahoo Finance, as at {row.indexDate}).
-          {row.skipped > 0 ? <span className="text-ink-3"> {row.skipped} without a price, a usable purchase date or a checked split left out.</span> : null}
-        </p>
+        <div className="mt-3" key={row.currency}>
+          <p className="text-sm font-semibold text-ink">{gapWords(row)}</p>
+          <p className="mt-1 text-xs leading-5 text-ink-2">
+            <Sentences
+              plain
+              headline={`Your ${row.currency} holdings: ${formatPercent(row.yoursPct)} since you bought.`}
+              lines={[
+                `The same money in the ${row.index} on the same dates: ${formatPercent(row.indexPct)} (Yahoo Finance, as at ${row.indexDate}).`,
+                row.withDividends ? `Yours includes ${formatCurrency(row.dividends, row.currency)} of dividends since ${dayWords(row.since)}.` : null,
+              ]}
+              facts={[row.skipped > 0 ? `${row.skipped} without a price, a usable purchase date or a checked split left out.` : null]}
+            />
+          </p>
+        </div>
       ))}
       {compared.length > 0 && (
         <p className="mt-1 text-[11px] max-md:text-xs leading-4 text-ink-3">
-          US dollar holdings are set against the S&amp;P 500 and Australian dollar holdings against the ASX 200. Both are price only, with no
-          dividends, so this is not a like-for-like return.
+          US dollar holdings are set against the S&amp;P 500 and Australian dollar holdings against the ASX 200.
+          {compared.some((row) => row.withDividends) ? ' Dividends are before tax and franking credits; the fund puts its own back in.' : null}
+          {compared.some((row) => !row.withDividends) ? ' Where no dividends are named, both are price only, so that is not a like-for-like return.' : null}
+          {' '}Shares you have sold are not counted.
         </p>
       )}
     </section>

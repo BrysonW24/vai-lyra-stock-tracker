@@ -113,6 +113,9 @@ load every setup in the 90d window + stored candles, page by page (the API stops
   v
 label forward returns: 1d / 5d / 20d / 60d  -->  signal_outcomes (upsert; resolved rows
   |                                              never change again - the distilled learning)
+  |   each with its yardsticks: the average scanned name and QQQ over the same hours
+  |   (outcome_baseline.py) --> "Against the market" on /track-record, whose pass mark is in
+  |   src/lib/score-test.ts and was written before any result was seen
   v
 coaching follow-ups (5-day "how did that         send_followups() -> loop 4
 setup actually go" messages, 14d max age,
@@ -346,7 +349,10 @@ in the morning would be amazing - copy this exact structure - this is like the t
 guide". The structure is kept line for line - greeting with the date, Your priorities, Today in the
 market, Loose ends, a coverage line, then "US markets · <session day>, USD" with each holding's
 price and whether it is a closing quote or still preliminary - and filled from what Lyra knows,
-since it cannot see an inbox or a diary:
+since it cannot see an inbox or a diary. One line sits under the greeting (2026-12-22): what the US
+holdings did in the session in percent, beside the S&P 500, and the two that did most of it
+(`portfolio_move`; a lot bought that day, a stale quote or a count from before a split is left out
+and counted):
 
 ```
   portfolio_positions (+ the stops and take-profit levels set)   watchlist_items (+ target levels)
@@ -1133,7 +1139,8 @@ means no code reads it back. A pull request opened before this check is covered 
 | `investor_filings` | 7 | `investor-filings.yml` reads each tracked manager's newest SEC 13F-HR (share lines apart from options, real filing date); the Investor Radar page reads it, keeping the hand-typed list, labelled, for a manager with no stored filing |
 | `filing_summaries` | 7 | `filing-summaries.yml` writes a short summary of each new SEC filing from the scanned companies (open models; each line carries the verbatim passage it came from, kept only if the passage is in the filing and a judge supports it); the opened filing on /filings reads it, and a filing with no row links to EDGAR |
 | `reference_stocks` | 7 | weekly: `reference-stocks.yml` profiles a batch of Finnhub names (oldest first), rows are rewritten in place; read by `/api/reference/stocks` for the type-ahead (bundled seed until migration 089 is applied); logos and size sorting read it next |
-| `crossover_signals` | 7 | nightly: `workers/crossover` finds names (and themes) that two or more independent families (awards, market moves, news, the scan) are unusually active on, each against the name's own history, and rewrites one row per crossover with its sources and links; open half-loop: no screen ranks by it yet and no back-test reads it against `signal_outcomes` |
+| `insider_buys` | 7 | nightly: `workers/insider_buys` keeps one row for each open-market purchase an insider of a scanned US company files with SEC; `workers/crossover` reads it back as its insider family; open half-loop: nothing yet tests whether clusters of buying helped |
+| `crossover_signals` | 7 | nightly: `workers/crossover` finds names (and themes) that two or more independent families (awards, insider purchases, market moves, news, the scan) are unusually active on, each against the name's own history, and rewrites one row per crossover with its sources and links; open half-loop: no screen ranks by it yet and no back-test reads it against `signal_outcomes` |
 | `dividends` | 7 | nightly: `workers/dividends` reads each tracked name's dividend history (no key) into one row per ex-date with source name, URL and time read; open half-loop: no screen reads it yet (portfolio dividends panel is the intended reader) |
 | `company_events` | 7 |  |
 | `event_risks` | 7 | shown on /data (row 543) |

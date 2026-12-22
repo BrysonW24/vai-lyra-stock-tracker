@@ -886,34 +886,64 @@ class SupabaseRepository:
             )
         return candles
 
+    def load_closes_from(self, symbol: str, timeframe: str, start: datetime) -> list[tuple[datetime, float | None]]:
+        """(candle time, close) from `start` onward: only what the yardsticks need, a fraction of a full candle read."""
+        if not self.client:
+            return []
+        rows = _every_row(
+            lambda: self.client.table("stock_candles")
+            .select("candle_time, close")
+            .eq("symbol", symbol)
+            .eq("timeframe", timeframe)
+            .gte("candle_time", start.isoformat())
+            .order("candle_time", desc=False)
+        )
+        return [
+            (datetime.fromisoformat(str(row["candle_time"])), float(row["close"]) if row.get("close") is not None else None)
+            for row in rows
+        ]
+
+    def load_outcomes_without_yardsticks(self) -> list[dict[str, Any]]:
+        """Keys (and the score the table requires) of stored outcomes that carry no scan average yet."""
+        if not self.client:
+            return []
+        rows = _every_row(
+            lambda: self.client.table("signal_outcomes")
+            .select("symbol, signal_candle_time, signal_type, signal_status, signal_score")
+            .is_("scan_return_1d", "null")
+            .order("signal_candle_time", desc=False)
+            .order("id", desc=False)
+        )
+        return [dict(row) for row in rows]
+
     def save_signal_outcomes(self, records: list[dict[str, Any]]) -> int:
         if not self.client or not records:
             return 0
-        # entry_price needs migration 121: until it is applied the batch is written without it (logged once),
-        # so a deploy that lands first costs only the entry price, never the night's labels.
-        keep_entry_price = True
+        # Columns a later migration adds: until it is applied the batch is written without them (logged once), so a
+        # deploy that lands first costs only those columns, never the night's labels.
+        optional = {"entry_price": 121, "scan_return_": 124, "index_return_": 124}
+        dropped: set[str] = set()
         for start in range(0, len(records), _WRITE_BATCH):
             batch = records[start : start + _WRITE_BATCH]
-            if not keep_entry_price:
-                batch = [{k: v for k, v in row.items() if k != "entry_price"} for row in batch]
-            try:
-                self.client.table("signal_outcomes").upsert(
-                    batch,
-                    on_conflict="symbol,signal_candle_time,signal_type,signal_status",
-                    returning=_NO_ECHO,
-                ).execute()
-            except Exception as exc:  # noqa: BLE001 - only the missing-column case is handled; the rest re-raises
-                text = str(exc)
-                missing = str(getattr(exc, "code", "") or "") in ("PGRST204", "42703") or "does not exist" in text or "schema cache" in text
-                if not (keep_entry_price and missing and "entry_price" in text):
-                    raise
-                logger.warning("signal_outcomes.entry_price is not there yet (migration 121 is not applied): writing without it.")
-                keep_entry_price = False
-                self.client.table("signal_outcomes").upsert(
-                    [{k: v for k, v in row.items() if k != "entry_price"} for row in batch],
-                    on_conflict="symbol,signal_candle_time,signal_type,signal_status",
-                    returning=_NO_ECHO,
-                ).execute()
+            while True:
+                rows = [{k: v for k, v in row.items() if not k.startswith(tuple(dropped))} for row in batch]
+                try:
+                    self.client.table("signal_outcomes").upsert(
+                        rows,
+                        on_conflict="symbol,signal_candle_time,signal_type,signal_status",
+                        returning=_NO_ECHO,
+                    ).execute()
+                    break
+                except Exception as exc:  # noqa: BLE001 - only the missing-column case is handled; the rest re-raises
+                    text = str(exc)
+                    missing = str(getattr(exc, "code", "") or "") in ("PGRST204", "42703") or "does not exist" in text or "schema cache" in text
+                    named = [column for column in optional if column in text and column not in dropped]
+                    if not (missing and named):
+                        raise
+                    # One migration adds its columns together, so they are left out together.
+                    migration = optional[named[0]]
+                    dropped |= {column for column, number in optional.items() if number == migration}
+                    logger.warning("signal_outcomes columns from migration %s are not there yet: writing without them.", migration)
         return len(records)
 
     def followup_already_sent(self, symbol: str, signal_candle_time_iso: str) -> bool:
