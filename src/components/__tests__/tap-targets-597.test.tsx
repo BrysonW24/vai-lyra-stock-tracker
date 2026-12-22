@@ -148,7 +148,7 @@ describe('links inside a sentence reach 44px on touch without moving the line', 
 
 describe('/portfolio has no 1px control', () => {
   it('the CSV input covers its 44px label instead of a 1px sr-only box', () => {
-    const { container } = render(<ImportHoldings heldSymbols={[]} />);
+    const { container } = render(<ImportHoldings held={[]} />);
     const input = container.querySelector('input[type="file"]');
     expect(classesOf(input)).not.toContain('sr-only');
     hasAll(input, 'absolute inset-0 h-full w-full opacity-0');

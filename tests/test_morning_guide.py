@@ -299,3 +299,87 @@ def test_a_fund_is_not_counted_as_a_missing_earnings_date():
     line = mg.coverage_line(_inputs(holdings=[mg.Holding("NVDA"), mg.Holding("QQQ")], quotes=quotes, earnings={"NVDA": date(2026, 11, 18)}))
     assert line.startswith("Closing quotes for 2 of 2 holdings; earnings dates from Yahoo for 1 of 1 company.")
 
+
+
+# --- What moved the portfolio ----------------------------------------------------------------
+
+SESSION = date(2026, 10, 6)
+
+
+def _moved(holdings, quotes, **overrides):
+    quotes = {symbol: mg.Quote(symbol, price, pct, day, final) for symbol, (price, pct, day, final) in quotes.items()}
+    return mg.portfolio_move(_inputs(holdings=holdings, quotes=quotes, **overrides))
+
+
+def _held(symbol, shares, bought="2026-01-05", **more):
+    return mg.Holding(symbol, lots=((shares, bought),), **more)
+
+
+def test_the_guide_opens_on_what_moved_the_portfolio_beside_the_index():
+    # Worth $10,000 at the close before: NVDA 50 x $100, AMD 40 x $100, QQQ 10 x $100.
+    holdings = [_held("AMD", 40), _held("NVDA", 50), _held("QQQ", 10)]
+    quotes = {"NVDA": (104.0, 4.0, SESSION, True), "AMD": (97.0, -3.0, SESSION, True), "QQQ": (101.0, 1.0, SESSION, True)}
+    assert _moved(holdings, quotes) == (
+        "Your US holdings rose 0.9% on Tue 6 Oct. The S&P 500 rose 0.6%. "
+        "The most came from NVDA, which added 2.0 percentage points, and QQQ, which added 0.1. AMD took off 1.2."
+    )
+    message = mg.compose_guide(_inputs(holdings=holdings, quotes={s: mg.Quote(s, *q) for s, q in quotes.items()}))
+    first = message.split("\n\n")[0].split("\n")
+    assert first[0].endswith("Sydney time.") and first[1].startswith("Your US holdings rose 0.9% on Tue 6 Oct. The S&amp;P 500")
+    assert "$" not in first[1], "an amount of money is never in the line"
+
+
+def test_a_fall_names_what_took_it_down_and_a_preliminary_quote_says_about():
+    line = _moved([_held("AMD", 50), _held("NVDA", 50)], {"AMD": (90.0, -10.0, SESSION, True), "NVDA": (99.0, -1.0, SESSION, False)})
+    assert line == (
+        "Your US holdings fell about 5.5% on Tue 6 Oct. The S&P 500 rose 0.6%. "
+        "The most came from AMD, which took off 5.0 percentage points, and NVDA, which took off 0.5."
+    )
+
+
+def test_only_the_two_largest_are_named_and_a_flat_day_names_nobody():
+    even = [_held(s, 10) for s in ("AAA", "BBB", "CCC", "DDD", "EEE")]
+    line = _moved(even, {h.symbol: (102.0, 2.0, SESSION, True) for h in even}, facts=None)
+    assert line == "Your US holdings rose 2.0% on Tue 6 Oct. The most came from AAA, which added 0.4 percentage points, and BBB, which added 0.4."
+    assert _moved([_held("AMD", 50), _held("NVDA", 50)], {"AMD": (99.0, -1.0, SESSION, True), "NVDA": (101.0, 1.0, SESSION, True)}, facts=None) == (
+        "Your US holdings ended Tue 6 Oct about where they started."
+    )
+
+
+def test_what_cannot_be_weighed_is_left_out_and_counted():
+    holdings = [
+        _held("AMD", 10),
+        _held("NEW", 10, bought="2026-10-06"),  # bought in the session: not held through all of it
+        _held("OLD", 10),  # last traded the day before
+        _held("SPLIT", 10, uncounted=True),
+        _held("BHP.AX", 1000),  # another currency: no part of a US figure, and not counted as missing
+    ]
+    quotes = {
+        "AMD": (102.0, 2.0, SESSION, True), "NEW": (150.0, 50.0, SESSION, True), "OLD": (50.0, -50.0, date(2026, 10, 5), True),
+        "SPLIT": (50.0, -50.0, SESSION, True), "BHP.AX": (40.0, 5.0, SESSION, True),
+    }
+    assert _moved(holdings, quotes, facts=None) == "Your US holdings rose 2.0% on Tue 6 Oct. 3 holdings are not in this figure."
+    assert _moved([mg.Holding("AMD")], quotes) is None, "no share count, no line"
+    assert _moved([_held("AMD", 10)], {}) is None
+    assert _moved([_held("AMD", 10)], quotes, total_holdings=60) is None, "part of a long book is not its total"
+
+
+def test_shares_are_counted_in_todays_shares_after_a_split():
+    class _Splits:
+        def splits(self, symbol):
+            if symbol == "GONE":
+                raise RuntimeError("no history")
+            return [("2026-06-10", 10.0)] if symbol == "NVDA" else []
+
+        def close_on(self, symbol, day):
+            return 100.0  # restated in today's shares, so $1,000 paid was before the split
+
+    lot = lambda symbol, quantity, price, bought: {"symbol": symbol, "quantity": quantity, "average_buy_price": price, "purchase_date": bought, "created_at": f"{bought}T00:00:00Z"}  # noqa: E731
+    rows = [lot("NVDA", 5, 1000.0, "2026-01-05"), lot("NVDA", 7, 100.0, "2026-08-03"), lot("AMD", 3, 90.0, "2026-01-05"), lot("GONE", 1, 5.0, "2026-01-05")]
+    query = SimpleNamespace(execute=lambda: SimpleNamespace(data=rows))
+    query.select = query.eq = query.limit = lambda *a, **k: query
+    client = SimpleNamespace(table=lambda name: query)
+    held = {h.symbol: h for h in mg.load_holdings(client, "u", _Splits(), MORNING)}
+    assert held["NVDA"].lots == ((50.0, "2026-01-05"), (7.0, "2026-08-03")) and not held["NVDA"].uncounted
+    assert held["AMD"].lots == ((3.0, "2026-01-05"),)
+    assert held["GONE"].uncounted and held["GONE"].lots == () and held["GONE"].unchecked == ()

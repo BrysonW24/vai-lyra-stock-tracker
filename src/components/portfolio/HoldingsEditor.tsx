@@ -238,7 +238,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
     return (
       <div ref={top} tabIndex={-1} className={frame}>
         <PageHeader title="Import from a broker" onBack={back} />
-        <ImportHoldings heldSymbols={rows.map((row) => row.symbol)} onView={back} onSaving={setBusy} />
+        <ImportHoldings held={rows} onView={back} onSaving={setBusy} />
       </div>
     );
   }

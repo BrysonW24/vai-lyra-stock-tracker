@@ -33,6 +33,10 @@ interface EditWatchlistRequest {
   targetPrice?: number | string;
   targetSignalScore?: number | string;
   notes?: string;
+  /** Ask's price alert card and its undo: change the price level alone, and leave the score and note. */
+  levelOnly?: boolean;
+  /** With levelOnly: change it only while the level is still this (null: no level), so an undo never overwrites a later edit. */
+  whileLevel?: number | null;
 }
 
 interface DeleteWatchlistRequest {
@@ -188,6 +192,7 @@ export async function POST(request: NextRequest) {
 
 /** Change a watched name's level, score or note. Nothing else on the row is touched. */
 // A left-out field resets (score to the default, note and level cleared): the form always sends all three.
+// levelOnly is the exception: it changes the price level and nothing else.
 export async function PATCH(request: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -212,20 +217,23 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ ok: false, error: resolvedScore.error }, { status: 400 });
     }
 
-    const { data, error } = await supabase
+    const updated_at = new Date().toISOString();
+    const levelOnly = body.levelOnly === true;
+    let change = supabase
       .from('watchlist_items')
-      .update({ target_price: targetPrice, target_signal_score: resolvedScore.value, notes: body.notes || null, updated_at: new Date().toISOString() })
+      .update(levelOnly ? { target_price: targetPrice, updated_at } : { target_price: targetPrice, target_signal_score: resolvedScore.value, notes: body.notes || null, updated_at })
       .eq('id', body.id)
       .eq('user_id', user.id)
-      .eq('is_active', true)
-      .select()
-      .maybeSingle();
+      .eq('is_active', true);
+    if (levelOnly && body.whileLevel !== undefined) change = body.whileLevel === null ? change.is('target_price', null) : change.eq('target_price', body.whileLevel);
+    const { data, error } = await change.select().maybeSingle();
 
     if (error) {
       return NextResponse.json({ ok: false, error: plain('Could not save that change, try again.', error) }, { status: 400 });
     }
     if (!data) {
-      return NextResponse.json({ ok: false, error: 'That name is no longer on your watchlist.' }, { status: 404 });
+      const gone = levelOnly && body.whileLevel !== undefined ? 'That level has changed since, or the name was removed, so it was left alone.' : 'That name is no longer on your watchlist.';
+      return NextResponse.json({ ok: false, error: gone }, { status: 404 });
     }
     return NextResponse.json({ ok: true, data });
   } catch (err) {

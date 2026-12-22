@@ -154,7 +154,8 @@
         "src/lib/pine/",
         "src/lib/ml/",
         "src/lib/trading/",
-        "src/lib/edge/"
+        "src/lib/edge/",
+        "src/lib/trade-check.ts"
       ],
       "chains": [
         "signal-quality"
@@ -477,6 +478,8 @@
     {
       "section": "Market-intel data libs",
       "paths": [
+        "src/lib/price-context.ts",
+        "src/lib/price-context-live.ts",
         "src/lib/backing-checks.ts",
         "src/lib/calendar.ts",
         "src/lib/calendar-live.ts",

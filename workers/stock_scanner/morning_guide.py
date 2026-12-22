@@ -4,6 +4,7 @@ The founder (2026-10-13) sent a morning note from another assistant and asked fo
 this effect in the morning ... copy this exact structure - this is like the traders daily guide":
 
     Morning, Bryson. Tuesday 13 October, Sydney time.
+    <what the US holdings did in the session, beside the S&P 500, and which two did most of it>
     Your priorities          - what needs attention today
     Today's ... activity     - what is on
     Loose ends               - what is unfinished
@@ -36,6 +37,7 @@ from __future__ import annotations
 import html
 import logging
 import os
+import re
 import sys
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time as clock_time, timedelta, timezone
@@ -95,6 +97,8 @@ JOB_NAME = "morning_guide"
 DEFAULT_SEND_AT = "08:30"
 DEFAULT_QUIET_HOURS = "22-7"
 MAX_PRIORITIES = 5
+FLAT_POINTS = 0.05  # under this a move prints as 0.0%, so it is called flat
+_NON_US = re.compile(r"\.(AX|NZ|L|TO|HK|T|PA|DE|AS)$")  # priced in another currency
 MAX_HOLDINGS = 40  # checked and quoted; a bigger book is named as cut, never silently
 LATE_AFTER = timedelta(minutes=90)  # past the send time by this much, a guide goes out even on an unfinished session
 EARNINGS_SOON_DAYS = 7
@@ -103,7 +107,7 @@ NEAR_LEVEL_PCT = 3.0  # a stop or target this close (on the reader's own level) 
 FINAL_GRACE_SECONDS = 15 * 60  # a quote is a closing quote once the close is this far behind us
 QUOTE_TIMEOUT = 10
 # The layout's version: stored on the record, so a change in the reviews can be traced to it.
-LAYOUT = "morning-guide/1: greeting, priorities, today in the market, loose ends, coverage, US markets"
+LAYOUT = "morning-guide/2: greeting and what moved the book, priorities, today in the market, loose ends, coverage, US markets"
 PROMPT_VERSION = prompt_version(JOB_NAME, LAYOUT)
 
 # NYSE full closures and 1:00pm early closes, as nyse.com lists them (read 2026-10-13). Extend
@@ -153,6 +157,8 @@ class Holding:
     stop_note: str = ""  # said with the stop when a share split converted it
     target_note: str = ""
     unchecked: tuple[str, ...] = ()  # one sentence for each level that cannot be checked
+    lots: tuple[tuple[float, str], ...] = ()  # (shares today, the day they were bought or "")
+    uncounted: bool = False  # a lot's shares could not be read, so the holding is in no total
 
 
 @dataclass(frozen=True)
@@ -484,6 +490,66 @@ def us_markets(inputs: GuideInputs) -> tuple[str, list[str]]:
     return title, lines
 
 
+def _day_change(inputs: GuideInputs) -> tuple[date, dict[str, float], float, bool] | None:
+    """(session, each US holding's dollar change in it, their value before it, every quote final).
+
+    A lot bought on the session's own day was not held through the whole of it, so its change since
+    the close before is not the reader's. A quote from an older session is not in this one's total."""
+    if inputs.total_holdings > len(inputs.holdings):
+        return None  # a long book is quoted in part, and a total of part of it would mislead
+    held = [(h, q) for h in inputs.holdings if not _NON_US.search(h.symbol) and (q := inputs.quotes.get(h.symbol)) and q.session]
+    if not held:
+        return None
+    session = max(q.session for _, q in held)
+    moves: dict[str, float] = {}
+    before, final = 0.0, True
+    for holding, quote in held:
+        if holding.uncounted or quote.session != session or not quote.price or quote.change_pct is None or quote.change_pct <= -100:
+            continue
+        shares = sum(count for count, bought in holding.lots if not bought or bought < session.isoformat())
+        if shares <= 0:
+            continue
+        previous = quote.price / (1 + quote.change_pct / 100)
+        moves[holding.symbol] = shares * (quote.price - previous)
+        before += shares * previous
+        final = final and quote.final
+    return (session, moves, before, final) if before > 0 else None
+
+
+def portfolio_move(inputs: GuideInputs) -> str | None:
+    """What the reader's US holdings did in the last session, beside the index, and which two did most
+    of it. Percentages only: the message can show on a locked phone, and an amount is not needed."""
+    found = _day_change(inputs)
+    if found is None:
+        return None
+    session, moves, before, final = found
+    points = {symbol: change / before * 100 for symbol, change in moves.items()}
+    total = sum(points.values())
+    about = "" if final else "about "
+    if abs(total) < FLAT_POINTS:
+        line = f"Your US holdings ended {short_day(session)} about where they started."
+    else:
+        line = f"Your US holdings {'rose' if total > 0 else 'fell'} {about}{abs(total):.1f}% on {short_day(session)}."
+    index = _number((inputs.facts.macro or {}).get("sp500_change_pct")) if inputs.facts and inputs.facts.session == session else None
+    if index is not None:
+        line += f" The S&P 500 {'was flat' if abs(index) < FLAT_POINTS else f'rose {index:.1f}%' if index > 0 else f'fell {abs(index):.1f}%'}."
+    if len(points) > 1 and abs(total) >= FLAT_POINTS:
+        with_it = sorted((s for s, p in points.items() if p * total > 0), key=lambda s: -abs(points[s]))
+        top = [s for s in with_it[:2] if abs(points[s]) >= FLAT_POINTS]
+        did = "added" if total > 0 else "took off"
+        if top:
+            parts = f"{top[0]}, which {did} {abs(points[top[0]]):.1f} percentage points"
+            parts += "".join(f", and {s}, which {did} {abs(points[s]):.1f}" for s in top[1:])
+            line += f" The most came from {parts}."
+        against = min(points, key=lambda s: points[s] * total)
+        if points[against] * total < 0 and abs(points[against]) >= max(FLAT_POINTS, abs(total) / 2):
+            line += f" {against} {'took off' if total > 0 else 'added'} {abs(points[against]):.1f}."
+    left = sum(1 for h in inputs.holdings if not _NON_US.search(h.symbol) and h.symbol not in moves)
+    if left:
+        line += f" {left} holding{' is' if left == 1 else 's are'} not in this figure."
+    return line
+
+
 def _join(names: list[str]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
@@ -491,8 +557,9 @@ def _join(names: list[str]) -> str:
 def compose_guide(inputs: GuideInputs) -> str:
     greeting = f"Morning, {inputs.first_name}." if inputs.first_name else "Morning."
     title, market_lines = us_markets(inputs)
+    moved = portfolio_move(inputs)
     sections = [
-        f"☀️ <b>{_h(greeting)}</b> {_h(long_day(inputs.today))}, {_h(str(inputs.reader_zone.key).rsplit('/', 1)[-1].replace('_', ' '))} time.",
+        f"☀️ <b>{_h(greeting)}</b> {_h(long_day(inputs.today))}, {_h(str(inputs.reader_zone.key).rsplit('/', 1)[-1].replace('_', ' '))} time." + (f"\n{_h(moved)}" if moved else ""),
         "<b>Your priorities</b>\n" + "\n".join("- " + _h(line) for line in priorities(inputs)),
         "<b>Today in the market</b>\n" + "\n".join("- " + _h(line) for line in market_today(inputs)),
         "<b>Loose ends</b>\n" + "\n".join("- " + _h(line) for line in loose_ends(inputs)),
@@ -526,10 +593,13 @@ def load_holdings(client: Any, user_id: str, history: Any = None, today: date | 
             continue
         current = merged.get(symbol, Holding(symbol))
         stop, target = _number(row.get("stop_loss_price")), _number(row.get("take_profit_price"))
-        notes, lost = ("", ""), ()
-        if history is not None and (stop or target):
+        shares = _number(row.get("quantity"))
+        notes, lost, factor = ("", ""), (), 1.0
+        # Asked for every lot, not only one with a level: a count from before a split is the wrong
+        # number of shares, and what moved the portfolio is weighed by it.
+        if history is not None:
             lot = PortfolioPosition(
-                id=None, symbol=symbol, quantity=_number(row.get("quantity")) or 0.0, average_buy_price=_number(row.get("average_buy_price")),
+                id=None, symbol=symbol, quantity=shares or 0.0, average_buy_price=_number(row.get("average_buy_price")),
                 purchase_date=row.get("purchase_date"), stop_loss_price=stop, take_profit_price=target, created_at=row.get("created_at"),
             )
             say = lambda held, level: unchecked_line(held, level, ask=False)  # noqa: E731 - a stop is not told what to place
@@ -540,7 +610,7 @@ def load_holdings(client: Any, user_id: str, history: Any = None, today: date | 
                 levels, say = None, unread_line
             if levels is None:
                 lost = tuple(say(symbol, level) for level in (stop, target) if level)
-                stop = target = None
+                stop = target = factor = None
             else:
                 factor = levels[2]
                 if factor != 1:
@@ -550,7 +620,11 @@ def load_holdings(client: Any, user_id: str, history: Any = None, today: date | 
         targets = [pair for pair in ((current.target, current.target_note), (target, notes[1])) if pair[0]]
         highest = max(stops, default=(None, ""))
         lowest = min(targets, default=(None, ""))
-        merged[symbol] = replace(current, stop=highest[0], stop_note=highest[1], target=lowest[0], target_note=lowest[1], unchecked=current.unchecked + lost)
+        merged[symbol] = replace(
+            current, stop=highest[0], stop_note=highest[1], target=lowest[0], target_note=lowest[1], unchecked=current.unchecked + lost,
+            lots=current.lots + (((shares * factor, str(row.get("purchase_date") or "")[:10]),) if shares and factor else ()),
+            uncounted=current.uncounted or not (shares and factor),
+        )
     return sorted(merged.values(), key=lambda h: h.symbol)
 
 

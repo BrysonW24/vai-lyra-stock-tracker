@@ -349,7 +349,10 @@ in the morning would be amazing - copy this exact structure - this is like the t
 guide". The structure is kept line for line - greeting with the date, Your priorities, Today in the
 market, Loose ends, a coverage line, then "US markets · <session day>, USD" with each holding's
 price and whether it is a closing quote or still preliminary - and filled from what Lyra knows,
-since it cannot see an inbox or a diary:
+since it cannot see an inbox or a diary. One line sits under the greeting (2026-12-22): what the US
+holdings did in the session in percent, beside the S&P 500, and the two that did most of it
+(`portfolio_move`; a lot bought that day, a stale quote or a count from before a split is left out
+and counted):
 
 ```
   portfolio_positions (+ the stops and take-profit levels set)   watchlist_items (+ target levels)
