@@ -408,6 +408,8 @@ export function parseBrokerFiles(files: { name: string; sources: Source[] }[]): 
   if (rows.length > MAX_IMPORT_ROWS) return { ok: false, error: `That is more than ${MAX_IMPORT_ROWS} lots. Export fewer names at a time.` };
 
   if (isHistory) notes.push(`Only the trades in ${several ? 'these files' : 'this file'} are counted. Check each quantity against your broker before saving.`);
+  const days = once.flatMap(({ purchaseDate }) => purchaseDate ?? []);
+  if (isHistory && days.length) notes.push(`The trades run from ${days[0]} to ${days[days.length - 1]}.`);
   if (repeats) notes.push(`${repeats} trade${repeats === 1 ? ' that was' : 's that were'} in more than one file ${repeats === 1 ? 'is' : 'are'} counted once.`);
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
   if (sold) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
@@ -438,16 +440,21 @@ function oneEach(rows: ImportRow[]): ImportRow[] {
 
 /**
  * The device book plus confirmed rows. A name already held is left alone (so importing twice, or
- * after typing some in, never doubles it) unless the person chose to replace it.
+ * after typing some in, never doubles it) unless the person chose to replace it. Their notes stay.
  */
 export function mergeImported(
   existing: LocalHolding[],
   rows: ImportRow[],
-  ifHeld: IfHeld,
+  replace: string[],
 ): { holdings: LocalHolding[]; added: number; held: string[] } {
   const owned = new Set(existing.map((h) => normaliseSymbol(h.symbol)));
   const held = [...new Set(rows.map((r) => r.symbol).filter((s) => owned.has(s)))];
-  const adding = oneEach(ifHeld === 'replace' ? rows : rows.filter((r) => !owned.has(r.symbol)));
-  const kept = ifHeld === 'replace' ? existing.filter((h) => !held.includes(normaliseSymbol(h.symbol))) : existing;
+  const replaced = new Set(held.filter((symbol) => replace.includes(symbol)));
+  const notes = new Map(existing.map((h) => [normaliseSymbol(h.symbol), h.notes]));
+  const adding = oneEach(rows.filter((r) => !owned.has(r.symbol) || replaced.has(r.symbol))).map((row) => {
+    const note = notes.get(row.symbol);
+    return note ? { ...row, notes: note } : row;
+  });
+  const kept = existing.filter((h) => !replaced.has(normaliseSymbol(h.symbol)));
   return { holdings: [...kept, ...adding], added: adding.length, held };
 }

@@ -31,7 +31,7 @@ afterEach(() => {
 
 describe('import Save says what it waits for (row 583)', () => {
   it('asks for a ticked holding, sends nothing, and drops the words once one is ticked', async () => {
-    render(<ImportHoldings heldSymbols={[]} />);
+    render(<ImportHoldings held={[]} />);
     fireEvent.change(screen.getByLabelText(/choose a file/i), {
       target: { files: [{ name: 'trades.csv', size: FILE.length, text: async () => FILE }] },
     });

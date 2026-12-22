@@ -24,6 +24,7 @@ describe('several broker files', () => {
     const years = [[...STAKE, BUY, JUNE], [...STAKE, SELL]];
     const result = read(files(...(order === 'oldest first' ? years : years.reverse())));
     expect(result.issues).toEqual([]);
+    expect(result.notes).toContain('The trades run from 2025-02-03 to 2025-09-01.');
     expect(result.rows).toEqual([
       { symbol: 'AAPL', quantity: 6, averageBuyPrice: 200, brokerageFee: 1.8, purchaseDate: '2025-02-03' },
       { symbol: 'NVDA', quantity: 5, averageBuyPrice: 100, brokerageFee: 3, purchaseDate: '2025-06-30' },

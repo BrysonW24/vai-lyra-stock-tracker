@@ -40,18 +40,45 @@ interface Outcome {
   saved: number;
   skipped: string[];
   failed: { symbol: string; reason: string }[];
+  /** Replaced names whose lots had different levels, so none was carried over. */
+  checkLevels: string[];
 }
 
-export function ImportHoldings({ heldSymbols, onView, onSaving }: {
-  heldSymbols: string[];
+const count = (quantity: number) => quantity.toLocaleString('en-AU', { maximumFractionDigits: 10 });
+const checkbox = 'h-5 w-5 shrink-0 accent-blue';
+
+/** Replacing is a choice for each share, beside both quantities: a file can cover only part of a holding. */
+function ReplaceChoice({ symbol, now, file, checked, disabled, onChange }: {
+  symbol: string;
+  now: number;
+  file: number;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="mb-3 flex min-h-11 cursor-pointer items-start gap-3 rounded-control bg-accent-tint p-3 text-sub text-ink-2">
+      <input type="checkbox" className={`${checkbox} mt-0.5`} disabled={disabled} checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <span className="min-w-0">
+        <b className="block text-ink">Replace your {symbol}</b>
+        <span className="block">You have {count(now)} now and the file shows {count(file)}</span>
+        {file < now && <span className="block">The file shows fewer, so check that it covers every trade</span>}
+      </span>
+    </label>
+  );
+}
+
+export function ImportHoldings({ held, onView, onSaving }: {
+  /** What is in the book now, one entry a lot. */
+  held: { symbol: string; quantity: number }[];
   onView?: () => void;
   onSaving?: (saving: boolean) => void;
 }) {
   const router = useRouter();
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [unticked, setUnticked] = useState<string[]>([]);
-  // Replacement consent belongs to the exact file and duplicate names on screen.
-  const [replaceKey, setReplaceKey] = useState('');
+  // Consent to replace is given name by name, and only for the files on screen.
+  const [replace, setReplace] = useState<string[]>([]);
   const readId = useRef(0);
   const [reading, setReading] = useState(false);
   const [fileNames, setFileNames] = useState<string[]>([]);
@@ -66,7 +93,7 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
     setReading(false);
     setParsed(null);
     setUnticked([]);
-    setReplaceKey('');
+    setReplace([]);
     setError(null);
     setOutcome(null);
   };
@@ -100,10 +127,9 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
   for (const row of parsed?.rows ?? []) byName.set(row.symbol, [...(byName.get(row.symbol) ?? []), row]);
   const chosen = (parsed?.rows ?? []).filter((row) => !unticked.includes(row.symbol));
   const chosenNames = [...new Set(chosen.map((row) => row.symbol))];
-  const heldNames = new Set(heldSymbols.map(normaliseSymbol));
-  const alreadyHeld = chosenNames.filter((symbol) => heldNames.has(symbol));
-  const duplicateKey = alreadyHeld.join(',');
-  const replace = !!duplicateKey && replaceKey === duplicateKey;
+  const heldNow = new Map<string, number>();
+  for (const lot of held) heldNow.set(normaliseSymbol(lot.symbol), (heldNow.get(normaliseSymbol(lot.symbol)) ?? 0) + lot.quantity);
+  const replacing = chosenNames.filter((symbol) => replace.includes(symbol));
   const wait = chosen.length > 0 ? undefined : parsed?.rows.length
     ? 'Tick at least one holding above to save it.'
     : 'Nothing in this file reads as a holding yet - fix the lines above or pick another file.';
@@ -113,38 +139,38 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
     setSaving(true);
     onSaving?.(true);
     setError(null);
-    const ifHeld = replace ? ('replace' as const) : ('skip' as const);
     try {
       const response = await accountSave('/api/portfolio/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ holdings: chosen, ifHeld }),
+        body: JSON.stringify({ holdings: chosen, ifHeld: 'skip', replace: replacing }),
       });
       const result = (await response.json()) as {
         ok: boolean;
         demo?: boolean;
         held?: string[];
         failed?: Outcome['failed'];
+        checkLevels?: string[];
         error?: string;
       };
-      let held = result.held ?? [];
+      let inBook = result.held ?? [];
       let failed = result.failed ?? [];
       if (result.demo) {
         // No account to write to: this device is the book.
-        const merged = mergeImported(loadLocalHoldings(), chosen, ifHeld);
+        const merged = mergeImported(loadLocalHoldings(), chosen, replacing);
         if (!saveLocalHoldings(merged.holdings)) {
           setError('Could not save on this device. Check browser storage permissions and try again.');
           return;
         }
-        held = merged.held;
+        inBook = merged.held;
         failed = [];
       } else if (!result.ok && !result.failed?.length) {
         setError(result.error || 'Nothing was saved. Try again.');
         return;
       }
-      const skipped = replace ? [] : held;
+      const skipped = inBook.filter((symbol) => !replacing.includes(symbol));
       const missed = new Set([...skipped, ...failed.map((f) => f.symbol)]);
-      setOutcome({ saved: chosenNames.filter((symbol) => !missed.has(symbol)).length, skipped, failed });
+      setOutcome({ saved: chosenNames.filter((symbol) => !missed.has(symbol)).length, skipped, failed, checkLevels: result.checkLevels ?? [] });
       setParsed(null);
       router.refresh();
     } catch {
@@ -156,7 +182,6 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
   };
 
   const small = 'text-xs leading-relaxed text-ink-3';
-  const checkbox = 'h-5 w-5 shrink-0 accent-blue';
   return (
     <div className="grid min-w-0 gap-3 [overflow-wrap:anywhere]">
       <p className="text-sub text-ink-2">
@@ -226,7 +251,7 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
                 <h3 className="text-sub font-semibold text-ink" aria-live="polite">{chosenNames.length} of {names(byName.size)} selected</h3>
                 <TextAction
                   label={chosen.length ? 'Clear all' : 'Select all'} disabled={saving}
-                  onClick={() => { setUnticked(chosen.length ? [...byName.keys()] : []); setReplaceKey(''); }}
+                  onClick={() => { setUnticked(chosen.length ? [...byName.keys()] : []); setReplace([]); }}
                 />
               </div>
               <ul className="divide-y divide-line">
@@ -239,19 +264,19 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
                         disabled={saving}
                         checked={!unticked.includes(symbol)}
                         onChange={() => {
-                          setReplaceKey('');
+                          setReplace((current) => current.filter((s) => s !== symbol));
                           setUnticked((current) => current.includes(symbol) ? current.filter((s) => s !== symbol) : [...current, symbol]);
                         }}
                       />
                       <span className="grid min-w-0 flex-1 gap-2">
                         <span className="flex flex-wrap items-center justify-between gap-x-2">
                           <span className="text-body font-semibold text-ink">{symbol}</span>
-                          {heldNames.has(symbol) && <span className="text-xs font-medium text-ink-2">Already held</span>}
+                          {heldNow.has(symbol) && <span className="text-xs font-medium text-ink-2">Already held</span>}
                         </span>
                         {lots.map((lot) => (
                           <span key={`${lot.purchaseDate}-${lot.averageBuyPrice}`} className="block tabular-nums">
                             <span className="block text-sub text-ink">
-                              {lot.quantity.toLocaleString('en-AU', { maximumFractionDigits: 10 })} at {currencyLabel(tradeCurrency(symbol))}{' '}
+                              {count(lot.quantity)} at {currencyLabel(tradeCurrency(symbol))}{' '}
                               {lot.averageBuyPrice.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 10 })}
                             </span>
                             <span className={small}>
@@ -262,6 +287,16 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
                         ))}
                       </span>
                     </label>
+                    {heldNow.has(symbol) && !unticked.includes(symbol) && (
+                      <ReplaceChoice
+                        symbol={symbol}
+                        now={heldNow.get(symbol)!}
+                        file={lots.reduce((sum, lot) => sum + lot.quantity, 0)}
+                        checked={replace.includes(symbol)}
+                        disabled={saving}
+                        onChange={(checked) => setReplace((current) => checked ? [...current, symbol] : current.filter((s) => s !== symbol))}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -281,15 +316,6 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
               </ul>
             </div>
           )}
-          {alreadyHeld.length > 0 && (
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control bg-accent-tint p-3 text-sub text-ink-2">
-              <input type="checkbox" className={`${checkbox} mt-0.5`} disabled={saving} checked={replace} onChange={(event) => setReplaceKey(event.target.checked ? duplicateKey : '')} />
-              <span>
-                <b className="block text-ink">Replace {alreadyHeld.join(', ')} with the file&apos;s entries</b>
-                Leave this unticked to keep your existing holdings.
-              </span>
-            </label>
-          )}
           <HoldingSubmit busy={saving} label={`Save ${names(chosenNames.length)}`} wait={wait} />
           <Action quiet wide disabled={saving} onClick={reset}>Cancel</Action>
         </form>
@@ -300,6 +326,9 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
           <div role="status" className="space-y-1 text-sub text-ink-2">
             <p className="text-body font-semibold text-ink">Saved {names(outcome.saved)}.</p>
             {outcome.skipped.length > 0 && <p>Left as they were, already held: {outcome.skipped.join(', ')}.</p>}
+            {outcome.checkLevels.length > 0 && (
+              <p>Your lots of {outcome.checkLevels.join(', ')} had different targets or stops, so set those again.</p>
+            )}
             {outcome.failed.map((failure, index) => (
               <p key={`${failure.symbol}-${index}`} className="text-negative-soft">
                 {failure.symbol} was not saved. {failure.reason}
