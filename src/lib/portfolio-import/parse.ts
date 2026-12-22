@@ -30,10 +30,37 @@ export interface ImportIssue {
   reason: string;
 }
 
+/** What a person can say a column holds, for a file whose column names are not known here. */
+export type PickedColumn = 'symbol' | 'quantity' | 'price' | 'date' | 'side' | 'fee';
+export type Picks = Partial<Record<PickedColumn, number>>;
+
+/** A table whose columns could not all be named. `line` is where it starts in that sheet, counted from 0. */
+export interface Unmatched {
+  file: string;
+  sheet: number;
+  line: number;
+  /** False when the first line is already a share, so the columns have no names. */
+  named: boolean;
+  names: string[];
+  /** The first line of shares, to show beside each name. */
+  sample: string[];
+  /** The columns Lyra did know. */
+  known: Picks;
+}
+export type Match = Pick<Unmatched, 'file' | 'sheet' | 'line' | 'named'> & { picks: Picks };
+export type Market = 'ASX' | 'US';
+
+export interface ReadChoices {
+  matches?: Match[];
+  /** Where the codes trade, for files that do not say. */
+  market?: Market;
+}
+
 export type ParseResult =
-  | { ok: true; broker: Broker; rows: ImportRow[]; issues: ImportIssue[]; notes: string[] }
+  /** `unplaced` is the shares whose exchange no file gives. */
+  | { ok: true; broker: Broker; rows: ImportRow[]; issues: ImportIssue[]; notes: string[]; unplaced?: string[] }
   /** `file` names the one file that stopped the read, when it was one file. */
-  | { ok: false; error: string; file?: string };
+  | { ok: false; error: string; file?: string; unmatched?: Unmatched };
 
 export const MAX_IMPORT_ROWS = 500;
 const MAX_FILE_LINES = 5000;
@@ -58,6 +85,7 @@ const COLUMNS = {
 } as const;
 
 type Column = keyof typeof COLUMNS;
+const PICKED: PickedColumn[] = ['symbol', 'quantity', 'price', 'date', 'side', 'fee'];
 interface Table {
   broker: Broker;
   file?: string;
@@ -74,6 +102,12 @@ interface Table {
 export interface Source {
   name?: string;
   lines: string[][];
+}
+
+/** One opened file: a CSV is one source, a workbook one a sheet. */
+export interface BrokerFile {
+  name: string;
+  sources: Source[];
 }
 
 const key = (header: string) => header.toLowerCase().replace(/[^a-z]/g, '');
@@ -231,9 +265,55 @@ function tableIn({ name, lines }: Source): Table | null {
 
 export const parseBrokerCsv = (text: string): ParseResult => parseBrokerFiles([{ name: '', sources: [{ lines: splitCsv(text) }] }]);
 
+const NO_ROWS = 'No share rows found. The file needs a column for the code, the quantity and the price.';
+const isValue = (cell: string) => !Number.isNaN(amount(cell)) || isoDate(cell, 'unknown') !== null;
+
+/** The first thing in a file that looks like a table, for a person to name the columns of. */
+function unmatchedIn(file: string, sources: Source[]): Unmatched | undefined {
+  for (const [sheet, { lines }] of sources.entries()) {
+    const filled = lines.slice(0, 30).map((cells) => cells.filter(Boolean).length);
+    const widest = Math.max(0, ...filled);
+    if (widest < 3) continue;
+    // Titles above a table fill a cell or two; its own first line fills most of them.
+    const line = filled.findIndex((count) => count >= Math.max(3, widest * 0.6));
+    const named = !lines[line].some(isValue);
+    const sample = named ? lines.slice(line + 1).find((cells) => cells.filter(Boolean).length >= 3) : lines[line];
+    if (!sample) continue;
+    const known: Picks = {};
+    if (named) {
+      const columns = columnsOf(lines[line]);
+      for (const column of PICKED) if (columns[column] !== undefined) known[column] = columns[column];
+    }
+    return {
+      file,
+      sheet,
+      line,
+      named,
+      names: Array.from({ length: Math.max(lines[line].length, sample.length) }, (_, i) => (named && lines[line][i]) || `Column ${i + 1}`),
+      sample,
+      known,
+    };
+  }
+  return undefined;
+}
+
+/** The table a person named the columns of. What the file says about currency, market and kind still counts. */
+function matched(sources: Source[], { sheet, line, named, picks }: Match): Table {
+  const { name, lines } = sources[sheet];
+  const { currency, market, assetClass }: Table['columns'] = named ? columnsOf(lines[line]) : {};
+  const from = named ? line + 1 : line;
+  return {
+    broker: 'unknown',
+    sheet: name,
+    columns: { currency, market, assetClass, ...picks },
+    rows: lines.slice(from).map((cells, i) => ({ line: from + i + 1, cells })).filter(({ cells }) => cells.some(Boolean)),
+  };
+}
+
 /** The share tables in one file, or why it has none. */
-function tablesOf(sources: Source[]): Table[] | string {
+function tablesOf(sources: Source[], match?: Match): Table[] | string {
   if (sources.some(({ lines }) => lines.length > MAX_FILE_LINES)) return 'That file is too long. Export a shorter date range.';
+  if (match) return [matched(sources, match)];
 
   const found = sources.map(tableIn).filter((table) => table !== null);
   // CommSec's other CSV is a cash ledger: the trade is a sentence in Details, with no columns to read.
@@ -245,7 +325,7 @@ function tablesOf(sources: Source[]): Table[] | string {
   if (!found.length && sources.some(({ name }) => /dividend/i.test(name ?? ''))) {
     return 'This looks like an income report, so choose the Investment activity report instead.';
   }
-  if (!found.length) return 'No share rows found. The file needs a column for the code, the quantity and the price.';
+  if (!found.length) return NO_ROWS;
   // A list of trades and a list of what is held would count the same shares twice, so trades are used alone.
   const history = found.filter(({ columns }) => columns.side !== undefined);
   return (history.length ? history : found).filter(({ rows }) => rows.length);
@@ -286,23 +366,26 @@ const shares = (rows: ImportRow[]) => round(rows.reduce((sum, { quantity }) => s
  * Reads the chosen files as one history: Stake gives a file a year, and each workbook a sheet a market.
  * One file that cannot be read stops the lot, because the trades in it would be missing from the count.
  */
-export function parseBrokerFiles(files: { name: string; sources: Source[] }[]): ParseResult {
+export function parseBrokerFiles(files: BrokerFile[], { matches = [], market }: ReadChoices = {}): ParseResult {
   const read: Table[] = [];
   for (const { name: file, sources } of files) {
-    const found = tablesOf(sources);
-    if (typeof found === 'string') return { ok: false, error: found, file };
+    const found = tablesOf(sources, matches.find((match) => match.file === file));
+    if (typeof found === 'string') {
+      const unmatched = found === NO_ROWS ? unmatchedIn(file, sources) : undefined;
+      return { ok: false, error: found, file, ...(unmatched ? { unmatched } : {}) };
+    }
     read.push(...found.map((table) => ({ ...table, file, history: table.history && { ...table.history, file } })));
   }
   const several = files.length > 1;
   const newest = newestStatement(read);
-  if (!newest) return count(read, several);
+  if (!newest) return count(read, several, market);
 
   // Trades replace an undated holding only where they add up to it exactly; a transfer or a split would not.
-  const holding = count([newest.held], several);
-  const traded = newest.history.length ? count(newest.history, several) : null;
+  const holding = count([newest.held], several, market);
+  const traded = newest.history.length ? count(newest.history, several, market) : null;
   const names = holding.ok ? byName(holding.rows) : new Map<string, ImportRow[]>();
   const dated = new Map([...(traded?.ok ? byName(traded.rows) : [])].filter(([symbol, lots]) => names.has(symbol) && shares(lots) === shares(names.get(symbol)!)));
-  const result = count(read.filter((table) => !table.statement || table === newest.held), several, dated);
+  const result = count(read.filter((table) => !table.statement || table === newest.held), several, market, dated);
   if (!result.ok) return result;
   const undated = [...names.keys()].filter((symbol) => !dated.has(symbol));
   if (dated.size) result.notes.push('Purchase dates and prices are from your trades, with sales taken off your oldest buys first.');
@@ -310,8 +393,21 @@ export function parseBrokerFiles(files: { name: string; sources: Source[] }[]): 
   return result;
 }
 
+/** Lots of one share bought on one day at one price are one lot, as the book stores them. */
+export function mergeLots(lots: ImportRow[]): ImportRow[] {
+  const merged = new Map<string, ImportRow>();
+  for (const lot of lots) {
+    const id = lotKey(lot.symbol, lot.purchaseDate, lot.averageBuyPrice);
+    const same = merged.get(id);
+    merged.set(id, same
+      ? { ...same, quantity: round(same.quantity + lot.quantity), brokerageFee: round(same.brokerageFee + lot.brokerageFee) }
+      : lot);
+  }
+  return [...merged.values()];
+}
+
 /** Works out what is left from the trades and lists in these tables. `dated` has the lots that stand in for a statement's undated holding. */
-function count(tables: Table[], several: boolean, dated?: Map<string, ImportRow[]>): ParseResult {
+function count(tables: Table[], several: boolean, market?: Market, dated?: Map<string, ImportRow[]>): ParseResult {
   if (!tables.length) return { ok: false, error: `${several ? 'These files have' : 'This file has'} the right columns but no trades in ${several ? 'them' : 'it'}.` };
   const problem = clash(tables);
   if (problem) return { ok: false, error: problem };
@@ -333,7 +429,7 @@ function count(tables: Table[], several: boolean, dated?: Map<string, ImportRow[
   const isHistory = tables.some(isTrades);
   // Dividends, reinvested dividends and the like, by share, so a holding that comes out short can be explained.
   const skipped = new Map<string, number>();
-  let unplaced = false;
+  const placeless = new Set<string>();
 
   for (const table of tables) {
     const { columns, broker: source } = table;
@@ -371,14 +467,15 @@ function count(tables: Table[], several: boolean, dated?: Map<string, ImportRow[
       }
 
       const currency = cell('currency').toUpperCase();
-      const market = cell('market').toUpperCase();
-      const asx = source === 'commsec' || currency === 'AUD' || /^(ASX|AUS|XASX)$/.test(market);
+      const listed = cell('market').toUpperCase();
+      const unsaid = source !== 'commsec' && !currency && !listed && !code.includes('.');
+      const asx = source === 'commsec' || currency === 'AUD' || /^(ASX|AUS|XASX)$/.test(listed) || (unsaid && market === 'ASX');
       if (currency && currency !== 'AUD' && currency !== 'USD') {
         report({ line, symbol: code, reason: `Lyra covers US and ASX listings, not ${currency} ones.` });
         continue;
       }
-      if (!asx && !currency && !market && !code.includes('.')) unplaced = true;
       const symbol = asx && !code.endsWith('.AX') ? `${code}.AX` : code;
+      if (unsaid) placeless.add(symbol);
 
       const date = columns.date === undefined ? null : isoDate(cell('date'), source);
       // Stake lists the GST on its fee in a column of its own; the other brokers include it.
@@ -452,19 +549,7 @@ function count(tables: Table[], several: boolean, dated?: Map<string, ImportRow[
     }
   }
 
-  const merged = new Map<string, ImportRow>();
-  for (const [symbol, held] of lots) {
-    if (broken.has(symbol)) continue;
-    for (const lot of held) {
-      const id = lotKey(symbol, lot.purchaseDate, lot.averageBuyPrice);
-      const same = merged.get(id);
-      if (same) {
-        same.quantity = round(same.quantity + lot.quantity);
-        same.brokerageFee = round(same.brokerageFee + lot.brokerageFee);
-      } else merged.set(id, lot);
-    }
-  }
-  const rows = [...merged.values()];
+  const rows = mergeLots([...lots].flatMap(([symbol, held]) => (broken.has(symbol) ? [] : held)));
   if (rows.length > MAX_IMPORT_ROWS) return { ok: false, error: `That is more than ${MAX_IMPORT_ROWS} lots. Export fewer names at a time.` };
 
   if (isHistory) notes.push(`Only the trades in ${several ? 'these files' : 'this file'} are counted. Check each quantity against your broker before saving.`);
@@ -478,8 +563,9 @@ function count(tables: Table[], several: boolean, dated?: Map<string, ImportRow[
     const more = skipped.size > MAX_SKIPPED_SHOWN ? ` and ${skipped.size - MAX_SKIPPED_SHOWN} more` : '';
     notes.push(`Not counted, as they are not a buy or a sell: ${named.join(', ')}${more}.`);
   }
-  if (unplaced) notes.push('The file does not say which exchange each code is on. Check the codes before saving.');
-  return { ok: true, broker, rows, issues, notes };
+  const unplaced = [...placeless].filter((symbol) => rows.some((row) => row.symbol === symbol));
+  if (unplaced.length && !market) notes.push('The file does not say which exchange each code is on. Check the codes before saving.');
+  return { ok: true, broker, rows, issues, notes, ...(unplaced.length ? { unplaced } : {}) };
 }
 
 export type IfHeld = 'skip' | 'replace';

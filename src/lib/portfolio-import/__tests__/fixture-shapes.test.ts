@@ -53,6 +53,15 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   'Date,Code,Quantity,Price,Currency': {
     broker: 'unknown', verified: false, note: 'generic file for share-class and month-name dates',
   },
+  'Date,Code,Quantity,Price': {
+    broker: 'unknown', verified: false, note: 'generic file that does not say which market its codes are on',
+  },
+  'Company,Units,Paid,Brokerage': {
+    broker: 'unknown', verified: false, note: 'a made-up spreadsheet of a reader\'s own, with some column names Lyra does not know',
+  },
+  'Deal,Holding,Number held,Paid each,Bought on': {
+    broker: 'unknown', verified: false, note: 'a made-up spreadsheet of a reader\'s own, with no column name Lyra knows',
+  },
 };
 
 const root = join(__dirname, '..', '..', '..', '..');
