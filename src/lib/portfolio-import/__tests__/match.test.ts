@@ -61,9 +61,9 @@ describe('codes with no market', () => {
   const lines = ['Date,Code,Quantity,Price', '03/02/2026,BHP,100,45', '03/02/2026,CBA.AX,10,120'];
 
   it('says the market is not given, and adds .AX only when told', () => {
-    expect(read(parse(lines))).toMatchObject({ unplaced: true, rows: [{ symbol: 'BHP' }, { symbol: 'CBA.AX' }] });
+    expect(read(parse(lines))).toMatchObject({ unplaced: ['BHP'], rows: [{ symbol: 'BHP' }, { symbol: 'CBA.AX' }] });
     const asx = read(parse(lines, { market: 'ASX' }));
-    expect(asx).toMatchObject({ unplaced: true, rows: [{ symbol: 'BHP.AX' }, { symbol: 'CBA.AX' }] });
+    expect(asx).toMatchObject({ unplaced: ['BHP.AX'], rows: [{ symbol: 'BHP.AX' }, { symbol: 'CBA.AX' }] });
     expect(asx.notes.some((note) => /which exchange/.test(note))).toBe(false);
     expect(read(parse(lines, { market: 'US' })).rows[0].symbol).toBe('BHP');
   });

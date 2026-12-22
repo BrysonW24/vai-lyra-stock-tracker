@@ -73,6 +73,18 @@ describe('helping Lyra read a file', () => {
     expect(sent[0].holdings.map((row) => row.symbol)).toEqual(['BHP.AX', 'CSL.AX']);
   });
 
+  it('keeps a share unticked when the market is said, and asks only while a share needs it', async () => {
+    await match();
+    fireEvent.click(screen.getByRole('checkbox', { name: /CSL/ }));
+    press('ASX');
+    expect((screen.getByRole('checkbox', { name: /CSL\.AX/ }) as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByRole('checkbox', { name: /BHP\.AX/ }) as HTMLInputElement).checked).toBe(true);
+    cleanup();
+    await match();
+    press('Clear all');
+    expect(screen.queryByText('Which market are these codes on?')).toBeNull();
+  });
+
   it('goes back to the columns with the last choices still made', async () => {
     await match();
     press('Change the columns');

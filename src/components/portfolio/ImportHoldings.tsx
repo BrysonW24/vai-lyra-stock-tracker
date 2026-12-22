@@ -133,6 +133,16 @@ export function ImportHoldings({ held, onView, onSaving }: {
     setUnmatched(table);
     if (table) setAsked((current) => [...current.filter(({ file }) => file !== table.file), table]);
     else if (!result.ok) setError(result.file ? unread(result.file, result.error) : result.error);
+    return result;
+  };
+
+  /** The market can add .AX to a code. A share that was unticked stays unticked under its new code. */
+  const sayMarket = (market: Market) => {
+    if (saving) return;
+    const bare = (symbol: string) => symbol.replace(/\.AX$/, '');
+    const left = new Set(unticked.map(bare));
+    const result = show(opened, { ...choices, market });
+    if (result.ok) setUnticked([...new Set(result.rows.map(({ symbol }) => symbol))].filter((symbol) => left.has(bare(symbol))));
   };
 
   const read = async (list: FileList | undefined | null) => {
@@ -169,8 +179,10 @@ export function ImportHoldings({ held, onView, onSaving }: {
   const heldNow = new Map<string, number>();
   for (const lot of held) heldNow.set(normaliseSymbol(lot.symbol), (heldNow.get(normaliseSymbol(lot.symbol)) ?? 0) + lot.quantity);
   const replacing = chosenNames.filter((symbol) => replace.includes(symbol));
+  // Asked only while a share it matters to is ticked.
+  const askMarket = !choices.market && chosen.some(({ symbol }) => parsed?.unplaced?.includes(symbol));
   const wait = correcting ? `Finish correcting ${correcting} first.`
-    : parsed?.unplaced && !choices.market ? 'Choose which market these codes are on.'
+    : askMarket ? 'Choose which market these codes are on.'
     : chosen.length > 0 ? undefined : parsed?.rows.length
     ? 'Tick at least one holding above to save it.'
     : 'Nothing in this file reads as a holding yet - fix the lines above or pick another file.';
@@ -307,12 +319,12 @@ export function ImportHoldings({ held, onView, onSaving }: {
               ))}
             </div>
           </div>
-          {parsed.unplaced && !corrected.length && (
+          {(askMarket || (choices.market && parsed.unplaced)) && !corrected.length && (
             <div className="grid gap-2">
               <p className="text-sub text-ink">Which market are these codes on?</p>
               <Chips<Market>
                 label="Market" value={choices.market ?? null} options={[{ value: 'ASX', label: 'ASX' }, { value: 'US', label: 'US' }]}
-                onChange={(market) => { if (!saving) show(opened, { ...choices, market }); }}
+                onChange={sayMarket}
               />
               <p className={small}>If one is on the other market, use Correct on it afterwards.</p>
             </div>
@@ -370,7 +382,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
                     </label>
                     {correcting === symbol ? (
                       <CorrectLots symbol={symbol} lots={lots} onDone={(next) => correct(symbol, next)} onCancel={() => setCorrecting(null)} />
-                    ) : !correcting && (!parsed.unplaced || choices.market) && (
+                    ) : !correcting && !askMarket && (
                       <TextAction label="Correct" ariaLabel={`Correct ${symbol}`} disabled={saving} onClick={() => setCorrecting(symbol)} />
                     )}
                     {heldNow.has(symbol) && !unticked.includes(symbol) && correcting !== symbol && (
