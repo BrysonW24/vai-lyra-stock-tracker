@@ -12,6 +12,7 @@ vi.mock('@/lib/supabase/client', async (importOriginal) => ({
 
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
+import { xlsxFile } from '@/lib/portfolio-import/__tests__/xlsx-file';
 
 const FILE = [
   'Date,Reference,Type,Code,Quantity,Unit Price,Brokerage',
@@ -29,7 +30,7 @@ const reply = (body: unknown, status = 200) =>
   });
 
 const choose = (text: string) =>
-  fireEvent.change(screen.getByLabelText(/choose csv file/i), {
+  fireEvent.change(screen.getByLabelText(/choose a file/i), {
     target: { files: [{ name: 'trades.csv', size: text.length, text: async () => text }] },
   });
 const save = () => fireEvent.click(screen.getByRole('button', { name: /^save/i }));
@@ -128,6 +129,21 @@ describe('ImportHoldings', () => {
     expect(screen.queryByRole('button', { name: /^save/i })).toBeNull();
   });
 
+  it('reads an Excel file, and names the sheet of a line it leaves out', async () => {
+    const columns = ['Trade Date', 'Symbol', 'Side', 'Units', 'Avg. Price', 'Currency'];
+    const data = xlsxFile({
+      'Aus Equities': [columns, ['2026-02-03', 'VAS', 'Buy', 37, 100.39, 'AUD']],
+      'Wall St Equities': [columns, ['2026-02-04', 'MSFT', 'Sell', 1, 400, 'USD']],
+    });
+    render(<ImportHoldings heldSymbols={[]} />);
+    fireEvent.change(screen.getByLabelText(/choose a file/i), {
+      target: { files: [{ name: 'activity.xlsx', size: data.byteLength, arrayBuffer: async () => data }] },
+    });
+    expect(await screen.findByText('VAS.AX')).toBeTruthy();
+    expect(screen.getByText('Read as a Stake file.')).toBeTruthy();
+    expect(screen.getByText(/Wall St Equities, line 2: The file sells more MSFT/)).toBeTruthy();
+  });
+
   it('re-reads the same file with fresh selections and no replacement consent', async () => {
     reply({ ok: true, added: 1, held: ['CBA.AX'], failed: [] });
     render(<ImportHoldings heldSymbols={['CBA.AX']} />);
@@ -151,7 +167,7 @@ describe('ImportHoldings', () => {
     const slow = new Promise<string>((done) => { resolve = done; });
     const broken = new Promise<string>((_, fail) => { reject = fail; });
     for (const promise of [slow, broken]) {
-      fireEvent.change(screen.getByLabelText(/choose csv file/i), {
+      fireEvent.change(screen.getByLabelText(/choose a file/i), {
         target: { files: [{ name: 'earlier.csv', size: 12, text: () => promise }] },
       });
     }
