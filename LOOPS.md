@@ -113,6 +113,9 @@ load every setup in the 90d window + stored candles, page by page (the API stops
   v
 label forward returns: 1d / 5d / 20d / 60d  -->  signal_outcomes (upsert; resolved rows
   |                                              never change again - the distilled learning)
+  |   each with its yardsticks: the average scanned name and QQQ over the same hours
+  |   (outcome_baseline.py) --> "Against the market" on /track-record, whose pass mark is in
+  |   src/lib/score-test.ts and was written before any result was seen
   v
 coaching follow-ups (5-day "how did that         send_followups() -> loop 4
 setup actually go" messages, 14d max age,
