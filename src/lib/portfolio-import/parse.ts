@@ -90,6 +90,7 @@ interface Table {
   broker: Broker;
   file?: string;
   sheet?: string;
+  pdf?: true;
   statement?: true;
   /** The last day an Interactive Brokers statement covers. */
   until?: string;
@@ -101,6 +102,8 @@ interface Table {
 /** One CSV, or one sheet of a workbook. */
 export interface Source {
   name?: string;
+  /** Rebuilt from where the words sit on a page, so the reader is told to check it closely. */
+  pdf?: true;
   lines: string[][];
 }
 
@@ -154,6 +157,9 @@ function columnsOf(header: string[]): Table['columns'] {
 const usable = (columns: Table['columns']) =>
   columns.symbol !== undefined && columns.quantity !== undefined && columns.price !== undefined;
 
+/** Whether these are column names a list of shares can be read by. */
+export const namesShares = (header: string[]) => usable(columnsOf(header));
+
 /** An Interactive Brokers activity statement names its section in the first cell of every line. */
 function ibkrSection(lines: string[][], section: string, discriminator: string): Table | null {
   const header = lines.find((cells) => cells[0] === section && cells[1] === 'Header');
@@ -167,6 +173,8 @@ function ibkrSection(lines: string[][], section: string, discriminator: string):
 }
 
 function amount(raw: string | undefined): number {
+  // Two numbers in one cell are never one: "3 0.30" is not 30.30. A space can still mark thousands.
+  if (/\d\s+\d/.test(raw ?? '') && !/^\D*\d{1,3}(\s\d{3})+(\.\d+)?\D*$/.test(raw ?? '')) return NaN;
   const text = (raw ?? '').replace(/[$,\s]/g, '').replace(/^\((.*)\)$/, '-$1');
   return text === '' ? NaN : Number(text);
 }
@@ -239,7 +247,7 @@ function oneLevel(table: Table): Table {
 }
 
 /** The share table in one CSV or one sheet. A table with its columns but no rows yet is still a table. */
-function tableIn({ name, lines }: Source): Table | null {
+function tableIn({ name, pdf, lines }: Source): Table | null {
   if (lines.some((cells) => cells[1] === 'Header')) {
     const held = ibkrSection(lines, 'Open Positions', 'Summary');
     const trades = ibkrSection(lines, 'Trades', 'Order');
@@ -258,6 +266,7 @@ function tableIn({ name, lines }: Source): Table | null {
       : has('side') && (has('symbol') || has('ticker')) ? 'stake'
       : 'unknown',
     sheet: name,
+    pdf,
     columns: columnsOf(lines[at]),
     rows: lines.slice(at + 1, next < 0 ? undefined : next).map((cells, i) => ({ line: at + i + 2, cells })).filter(({ cells }) => cells.some(Boolean)),
   });
@@ -299,12 +308,13 @@ function unmatchedIn(file: string, sources: Source[]): Unmatched | undefined {
 
 /** The table a person named the columns of. What the file says about currency, market and kind still counts. */
 function matched(sources: Source[], { sheet, line, named, picks }: Match): Table {
-  const { name, lines } = sources[sheet];
+  const { name, pdf, lines } = sources[sheet];
   const { currency, market, assetClass }: Table['columns'] = named ? columnsOf(lines[line]) : {};
   const from = named ? line + 1 : line;
   return {
     broker: 'unknown',
     sheet: name,
+    pdf,
     columns: { currency, market, assetClass, ...picks },
     rows: lines.slice(from).map((cells, i) => ({ line: from + i + 1, cells })).filter(({ cells }) => cells.some(Boolean)),
   };
@@ -487,7 +497,9 @@ function count(tables: Table[], several: boolean, market?: Market, dated?: Map<s
         brokerageFee: fee,
         ...(date ? { purchaseDate: date } : {}),
       };
-      const problem = isTrades(table) && columns.date !== undefined && !date ? 'The date is not readable.' : rowProblem(row);
+      const unreadFee = [cell('fee'), source === 'stake' ? cell('gst') : ''].some((text) => /\d/.test(text) && Number.isNaN(amount(text)));
+      const problem = isTrades(table) && columns.date !== undefined && !date ? 'The date is not readable.'
+        : unreadFee ? 'The brokerage is not readable.' : rowProblem(row);
       if (problem) {
         report({ line, symbol, reason: `${problem} ${symbol} is left out so it is not half counted.` });
         broken.add(symbol);
@@ -556,6 +568,7 @@ function count(tables: Table[], several: boolean, market?: Market, dated?: Map<s
   const days = once.flatMap(({ purchaseDate }) => purchaseDate ?? []);
   if (isHistory && days.length) notes.push(`The trades run from ${days[0]} to ${days[days.length - 1]}.`);
   if (repeats) notes.push(`${repeats} trade${repeats === 1 ? ' that was' : 's that were'} in more than one file ${repeats === 1 ? 'is' : 'are'} counted once.`);
+  if (tables.some(({ pdf }) => pdf)) notes.push('A PDF can be misread, so check every row against it before saving.');
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
   if (sold) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
   if (skipped.size) {

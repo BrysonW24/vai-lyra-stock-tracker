@@ -272,11 +272,11 @@ export function ImportHoldings({ held, onView, onSaving }: {
         <Upload size={22} aria-hidden className="shrink-0" />
         <span>
           <span className="block font-semibold">Choose a file or drop it here</span>
-          <span className="text-xs text-ink-3">CSV or Excel, one or several, up to 1 MB each</span>
+          <span className="text-xs text-ink-3">CSV, Excel or PDF, one or several, up to 1 MB each</span>
         </span>
         <input
           type="file" multiple disabled={saving}
-          accept={`.csv,text/csv,.xlsx,${XLSX}`}
+          accept={`.csv,text/csv,.xlsx,${XLSX},.pdf,application/pdf`}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           onChange={(event) => {
             void read(event.target.files);
