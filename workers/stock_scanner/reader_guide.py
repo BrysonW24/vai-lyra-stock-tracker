@@ -58,7 +58,7 @@ MORNING = "morning"
 EVENING = "evening"
 AGENTS = {MORNING: "reader_guide", EVENING: "reader_evening"}
 LAYOUTS = {
-    MORNING: "reader-guide/1: priorities, today in the market, loose ends, coverage, US markets, pilot line",
+    MORNING: "reader-guide/2: what moved the book, priorities, today in the market, loose ends, coverage, US markets, pilot line",
     EVENING: "reader-evening/1: events for your names, the wider calendar, the next open, sources, pilot line",
 }
 DEFAULT_MORNING = clock_time(8, 30)
@@ -70,7 +70,7 @@ _NO_TABLE = {"PGRST205", "42P01"}  # migration 062 not applied
 MAX_NAMES = 30  # keeps a message inside one Telegram bubble
 UPDATE_NAMES = 8  # a short update stays short
 PILOT_LINE = "Lyra is in pilot and covers only the US tech names it scans."
-_NON_US = re.compile(r"\.(AX|NZ|L|TO|HK|T|PA|DE|AS)$")
+_NON_US = mg._NON_US
 # What the live earnings calendar writes (workers/events_worker). Anything else in company_events is a
 # sample row and is never shown to a reader.
 _LIVE_EARNINGS_ID = re.compile(r"^earnings-[A-Z.\-]+-\d{4}-\d{2}-\d{2}$")

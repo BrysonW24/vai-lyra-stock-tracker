@@ -26,6 +26,32 @@ describe('parseBrokerCsv', () => {
     expect(result.notes.join(' ')).toMatch(/oldest buys first/i);
   });
 
+  it('CommSec Confirmations: Security is the share, brokerage is read, and only Confirmed trades count', () => {
+    const result = read(
+      [
+        'Confirmation Number,Order Number,Trade Date,Buy/ Sell,Security,Units,Average Price ($),Brokerage (inc GST.),Net Proceeds ($),Settlement Date,Confirmation Status',
+        '3,N3,9/04/2026,B,A2M,7,8.000,10.00,66.00,13/04/2026,Cancelled',
+        '2,N2,5/03/2026,S,CBA,4,120.000,10.00,470.00,9/03/2026,Confirmed',
+        '1,N1,3/02/2026,B,CBA,10,100.000,10.00,1010.00,5/02/2026,Confirmed',
+        '4,N4,10/04/2026,B,A2M,5,9.000,10.00,55.00,14/04/2026,Confirmed',
+      ].join('\r\n'),
+    );
+    expect(result.broker).toBe('commsec');
+    expect(result.rows).toEqual([
+      { symbol: 'CBA.AX', quantity: 6, averageBuyPrice: 100, brokerageFee: 6, purchaseDate: '2026-02-03' },
+      { symbol: 'A2M.AX', quantity: 5, averageBuyPrice: 9, brokerageFee: 10, purchaseDate: '2026-04-10' },
+    ]);
+    expect(result.issues).toEqual([{ line: 2, symbol: 'A2M', reason: 'This A2M trade is not marked Confirmed, so it is not counted.' }]);
+  });
+
+  it('CommSec account transactions: names the file to download instead', () => {
+    const result = parseBrokerCsv(
+      ['Date,Reference,Details,Debit($),Credit($),Balance($)', '03/02/2026,C1,B 10 CBA @ 100.000000,1010.00,,0'].join('\n'),
+    );
+    expect(result).toMatchObject({ ok: false });
+    expect(result.ok ? '' : result.error).toMatch(/Confirmations/);
+  });
+
   it('a buy and sell file with no date column imports, and says so once', () => {
     const result = read(
       ['Symbol,Side,Units,Price,Currency', 'NVDA,Buy,10,100,USD', 'NVDA,Buy,5,120,USD', 'AMD,Buy,4,90,USD', 'NVDA,Sell,12,130,USD'].join('\n'),
@@ -96,6 +122,33 @@ describe('parseBrokerCsv', () => {
     expect(result.rows).toEqual([{ symbol: 'MSFT', quantity: 1200, averageBuyPrice: 410.25, brokerageFee: 0 }]);
   });
 
+  it.each(['O', 'C', 'O;P', ''])('Interactive Brokers activity statement: a trade mark of "%s" is never the share', (mark) => {
+    const result = read(
+      [
+        'Statement,Header,Field Name,Field Value',
+        'Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Quantity,T. Price,C. Price,Proceeds,Comm/Fee,Basis,Realized P/L,MTM P/L,Code',
+        `Trades,Data,Order,Stocks,USD,AAPL,"2026-02-04, 10:30:00",10,200,200,-2000,-1,2001,0,0,${mark}`,
+        `Trades,Data,Order,Stocks,AUD,BHP,"2026-02-03, 10:30:00",100,45,45,-4500,-6,4506,0,0,${mark}`,
+      ].join('\n'),
+    );
+    expect(result.issues).toEqual([]);
+    expect(result.rows).toEqual([
+      { symbol: 'BHP.AX', quantity: 100, averageBuyPrice: 45, brokerageFee: 6, purchaseDate: '2026-02-03' },
+      { symbol: 'AAPL', quantity: 10, averageBuyPrice: 200, brokerageFee: 1, purchaseDate: '2026-02-04' },
+    ]);
+  });
+
+  it('Interactive Brokers activity statement: open positions with an empty Code column still load', () => {
+    const result = read(
+      [
+        'Statement,Header,Field Name,Field Value',
+        'Open Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Mult,Cost Price,Cost Basis,Close Price,Value,Unrealized P/L,Code',
+        'Open Positions,Data,Summary,Stocks,AUD,BHP,100,1,45.06,4506,46,4600,94,',
+      ].join('\n'),
+    );
+    expect(result.rows).toEqual([{ symbol: 'BHP.AX', quantity: 100, averageBuyPrice: 45.06, brokerageFee: 0 }]);
+  });
+
   it('leaves a whole name out when the file cannot account for it', () => {
     const result = read(
       [
@@ -127,12 +180,14 @@ describe('mergeImported (device book)', () => {
 
   it('does not double a name already held', () => {
     const typed = [{ symbol: 'cba.ax', quantity: 5, averageBuyPrice: 110 }];
-    expect(mergeImported(typed, [row], 'skip')).toEqual({ holdings: typed, added: 0, held: ['CBA.AX'] });
+    expect(mergeImported(typed, [row], [])).toEqual({ holdings: typed, added: 0, held: ['CBA.AX'] });
   });
 
-  it('replaces that name only when asked', () => {
+  it('replaces only the name asked for, and keeps its notes', () => {
     const kept = { symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 };
-    const result = mergeImported([{ symbol: 'CBA.AX', quantity: 99, averageBuyPrice: 1 }, kept], [row], 'replace');
-    expect(result.holdings).toEqual([kept, row]);
+    const mine = { symbol: 'CBA.AX', quantity: 99, averageBuyPrice: 1, notes: 'For the long term' };
+    const result = mergeImported([mine, kept], [row, { ...row, symbol: 'NVDA' }], ['CBA.AX']);
+    expect(result.holdings).toEqual([kept, { ...row, notes: 'For the long term' }]);
+    expect(result.held).toEqual(['CBA.AX', 'NVDA']);
   });
 });
