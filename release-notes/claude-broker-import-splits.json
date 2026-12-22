@@ -1,0 +1,8 @@
+{
+  "title": "Imports count share splits",
+  "highlights": [
+    "Importing from a broker now allows for share splits, so a sale after a split no longer leaves the wrong number of shares.",
+    "The import screen shows how many shares an older purchase comes to today, and says when a purchase date is needed."
+  ],
+  "bump": "patch"
+}

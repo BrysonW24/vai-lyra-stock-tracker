@@ -46,7 +46,7 @@ describe('import Save says what it waits for (row 583)', () => {
     save.focus();
     expect(document.activeElement).toBe(save);
     fireEvent.click(save);
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalledWith('/api/portfolio/import', expect.anything());
 
     fireEvent.click(holding);
     expect(save.getAttribute('aria-disabled')).toBe('false');

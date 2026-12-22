@@ -22,7 +22,12 @@ export interface SplitActions {
   splits: Split[];
   /** Restated closes by day. */
   closes: Record<string, number>;
+  /** False when the splits themselves could not be read, so an empty list is not "none". */
+  splitsKnown?: boolean;
 }
+
+/** The split history to go by, or null when there is none to go by. */
+export const knownSplits = <T extends SplitActions>(actions: T | null | undefined): T | null => (actions && actions.splitsKnown !== false ? actions : null);
 
 export interface HoldingSplit {
   /** 'before': the record is in old shares and is converted. 'unknown': it cannot be told. */

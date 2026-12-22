@@ -41,9 +41,17 @@ const shot = (page: Page, name: string) => page.screenshot({ path: `import-shots
 const choose = (page: Page, ...files: { name: string; mimeType: string; buffer: Buffer }[]) =>
   card(page).locator('input[type="file"]').setInputFiles(files);
 
+const none = { splits: [], closes: {}, dividends: [], currency: null, readAt: '2026-12-01T00:00:00Z' };
+/** What the split look-up answers: made up, so the run does not rest on a live source. */
+const actions = {
+  ...Object.fromEntries(['BHP.AX', 'CSL.AX', 'CBA.AX', 'VAS.AX', 'AAPL', 'BHP', 'CSL'].map((symbol) => [symbol, none])),
+  NVDA: { ...none, splits: [{ date: '2024-06-10', factor: 10, label: '10-for-1' }], closes: { '2024-01-10': 54 } },
+};
+
 async function openImport(page: Page, holdings: Holding[] = []) {
   await asReturningVisitor(page);
   await stubTickerLookup(page);
+  await page.route('**/api/holdings/actions', (route) => route.fulfill({ json: { actions } }));
   await page.addInitScript(([key, book]) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, book);
   }, [KEY, JSON.stringify(holdings)] as const);
@@ -150,6 +158,20 @@ test.describe('import from a broker', () => {
     await expect(box.getByText('Saved 2 names.')).toBeVisible();
     const book = (await readLocal<Holding[]>(page, KEY)) ?? [];
     expect(book.map(({ symbol, quantity }) => `${symbol} ${quantity}`).sort()).toEqual(['BHP.AX 80', 'CSL.AX 5']);
+  });
+
+  test('counts a sale after a share split in new shares', async ({ page }) => {
+    await openImport(page);
+    await choose(page, csv('stake-2024.csv', 'Trade Date,Symbol,Side,Units,Avg. Price,Currency', '2024-01-10,NVDA,Buy,10,540,USD', '2024-08-01,NVDA,Sell,5,120,USD'));
+    await expect(card(page).getByText(/95 shares today, after a share split/)).toBeVisible();
+    await fits(page);
+    await shot(page, '12-split');
+    await card(page).getByRole('button', { name: 'Save 1 name' }).click();
+    await expect(card(page).getByText('Saved 1 name.')).toBeVisible();
+    expect(await readLocal<Holding[]>(page, KEY)).toEqual([expect.objectContaining({ symbol: 'NVDA', quantity: 9.5, averageBuyPrice: 540, purchaseDate: '2024-01-10' })]);
+    await card(page).getByRole('button', { name: 'View holdings' }).click();
+    // Portfolio restates the same record.
+    await expect(page.locator('[data-split-short]').filter({ visible: true }).first()).toBeVisible();
   });
 
   test('reads a CommSec contract note as a PDF, on the device', async ({ page, problems }) => {
