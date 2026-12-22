@@ -38,7 +38,7 @@ describe('Check a trade first', () => {
     expect(facts).toContain('You get');
     expect(facts).toContain('Cost to buy and sell');
     expect(facts).toContain('Gain before tax');
-    expect(facts).toMatch(/capital gains tax discount\. You reach that after \d+ \w{3} \d{4}, 26\d days away\./);
+    expect(facts).toMatch(/capital gains tax discount\.\s*You reach 12 months after \d+ \w{3} \d{4}, 26\d days away\./);
     expect(facts).not.toMatch(/should|recommend/i);
   });
 

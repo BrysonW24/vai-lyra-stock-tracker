@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { KeyValueLine } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
 import { Chips, OpeningRow, TextArea, TextField } from '@/components/ScreenKitForms';
 import { localDayIso } from '@/lib/local-day';
 import { moneyNamed } from '@/lib/money-named';
@@ -29,7 +30,7 @@ export function checkLines(check: TradeCheck, base: string): string[] {
   const sale = check.sale;
   if (sale?.moreThanHeld) lines.push(`You hold ${sale.held.toLocaleString('en-AU', { maximumFractionDigits: 6 })} shares in Lyra, fewer than this sale.`);
   if (sale?.taxDate && !sale.taxDate.past) {
-    lines.push(`Shares held over 12 months can get the capital gains tax discount. You reach that after ${dayWords(sale.taxDate.day)}${sale.taxDate.daysLeft > 0 ? `, ${sale.taxDate.daysLeft} day${sale.taxDate.daysLeft === 1 ? '' : 's'} away` : ''}.`);
+    lines.push('Shares held over 12 months can get the capital gains tax discount.', `You reach 12 months after ${dayWords(sale.taxDate.day)}${sale.taxDate.daysLeft > 0 ? `, ${sale.taxDate.daysLeft} day${sale.taxDate.daysLeft === 1 ? '' : 's'} away` : ''}.`);
   }
   if (sale?.taxDate && sale.severalLots) lines.push('You bought on more than one day, so that date is only for your first shares.');
   return lines;
@@ -107,7 +108,9 @@ export function TradeCheckRow({ holdings, base }: { holdings: PortfolioHolding[]
             input={{ maxLength: REASON_MAX }}
           />
         )}
-        <p className="text-xs text-ink-3">Costs are Lyra&apos;s estimate for a small account, not your broker&apos;s quote. This logs nothing, and it is research, not advice.</p>
+        <p className="text-xs text-ink-3">
+          <Sentences plain headline="Costs are Lyra's estimate for a small account, not your broker's quote." lines={['This logs nothing, and it is research, not advice.']} />
+        </p>
       </div>
     </OpeningRow>
   );
