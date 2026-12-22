@@ -4,7 +4,7 @@
  * into a compact CONTEXT block for the copilot, and derives a response tone from the user's
  * onboarding profile. The model phrases; it never invents a number or gives advice.
  */
-import { currencyOf, isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes } from '@/lib/portfolio-totals';
+import { currencyOf, isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes, onePerName, uniqueNames } from '@/lib/portfolio-totals';
 import { ipoGrounding } from '@/lib/ai/ipo-facts';
 import { calendarGrounding } from '@/lib/ai/calendar-facts';
 import { economyGrounding } from '@/lib/ai/prompts/economy-facts';
@@ -441,12 +441,12 @@ export function buildGrounding(
       .map((t) => `${cardOwnsBook ? '' : `book ${formatCurrency(t.value, t.currency)}, `}P/L ${Number.isFinite(t.pnl) ? formatCurrency(t.pnl, t.currency) : 'not known, no cost saved'}`)
       .join('; ');
     // A total that misses a split holding is not the book: say which name it leaves out.
-    const splitOut = data.portfolio.filter((h) => h.splitNote && !isPriced(h)).map((h) => h.symbol);
+    const splitOut = uniqueNames(data.portfolio.filter((h) => h.splitNote && !isPriced(h)));
     const leftOut = splitOut.length ? `Not in this total, because it may not account for a share split: ${splitOut.join(', ')}` : '';
     lines.push(`HOLDINGS (${[book, leftOut].filter(Boolean).join('. ')}):`);
     const noCost = gainNotes(data.portfolio);
     if (noCost) lines.push(`${noCost} Say so when you state a gain.`);
-    for (const h of data.portfolio.slice(0, 12)) {
+    for (const h of onePerName(data.portfolio).slice(0, 12)) {
       const sig = sigBy.get(h.symbol);
       const weight = !cardOwnsBook && Number.isFinite(h.portfolioWeight) ? `, weight ${Math.round(h.portfolioWeight)}%` : '';
       const unscanned = h.scanned === false ? ', not scanned (price only)' : '';

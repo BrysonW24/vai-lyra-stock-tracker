@@ -27,6 +27,7 @@ from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.models import PortfolioPosition
 from workers.stock_scanner.notification_dispatch import dispatch_notification, log_dispatch_outcome
 from workers.stock_scanner.review_job import format_pct
+from workers.stock_scanner.splits import YahooSplits, adjust_positions_for_splits
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("stock_scanner.cgt_radar")
@@ -143,6 +144,7 @@ def send_cgt_notices(
     repo: SupabaseRepository,
     settings: Settings,
     now: datetime | None = None,
+    split_history: YahooSplits | None = None,
 ) -> int:
     """Dispatch due anniversary notices for every user. Returns fresh sends."""
     if now is None:
@@ -164,6 +166,9 @@ def send_cgt_notices(
             symbol: repo.latest_close(symbol, settings.default_timeframe)
             for symbol in {position.symbol for position in positions}
         }
+        if split_history:
+            # The close is in today's shares: a lot from before a split would read as a loss, and get no notice.
+            positions = adjust_positions_for_splits(positions, latest_closes, split_history, now)
         for notice in cgt_notices_for(positions, latest_closes, sydney_today):
             title, body = compose_cgt_notice(notice)
             result = dispatch_notification(

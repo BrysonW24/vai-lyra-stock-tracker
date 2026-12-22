@@ -1,4 +1,4 @@
-import { bookOf } from '@/lib/portfolio-totals';
+import { bookOf, onePerName } from '@/lib/portfolio-totals';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { formatPercent, formatSessionDay, formatSignedNumber, formatSignedPercent, statusLabel } from '@/lib/format';
@@ -139,8 +139,9 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
 
   // Biggest mover in the book
   if (holdings.length > 0) {
+    const names = onePerName(holdings);
     // A first scan has no change to report, so it is never the book's mover.
-    const moved = holdings.flatMap((h) => (isKnown(h.scoreDelta) && Math.round(h.scoreDelta) !== 0 ? [{ ...h, scoreDelta: h.scoreDelta }] : []));
+    const moved = names.flatMap((h) => (isKnown(h.scoreDelta) && Math.round(h.scoreDelta) !== 0 ? [{ ...h, scoreDelta: h.scoreDelta }] : []));
     const mover = moved.sort((a, b) => Math.abs(b.scoreDelta) - Math.abs(a.scoreDelta))[0];
     if (mover) {
       const rising = mover.scoreDelta > 0;
@@ -152,7 +153,7 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
       });
     }
 
-    const flagged = holdings.filter((holding) => RISK_FLAGS.includes(holding.riskState));
+    const flagged = names.filter((holding) => RISK_FLAGS.includes(holding.riskState));
     if (flagged.length > 0) {
       lines.push({
         label: 'Risk watch',

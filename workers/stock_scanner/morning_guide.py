@@ -583,7 +583,7 @@ def load_first_name(client: Any, user_id: str) -> str:
 def load_holdings(client: Any, user_id: str, history: Any = None, today: date | datetime | None = None) -> list[Holding]:
     """`history` is the split history (splits.YahooSplits); without one the levels are as written."""
     rows = (
-        client.table("portfolio_positions").select("symbol,quantity,average_buy_price,purchase_date,created_at,stop_loss_price,take_profit_price").eq("user_id", user_id).eq("is_active", True).limit(200).execute().data
+        client.table("portfolio_positions").select("symbol,quantity,average_buy_price,purchase_date,created_at,stop_loss_price,take_profit_price").eq("user_id", user_id).eq("is_active", True).limit(1000).execute().data
         or []
     )
     merged: dict[str, Holding] = {}

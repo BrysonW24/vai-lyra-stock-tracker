@@ -15,7 +15,7 @@ import { HoldingIntelSlide, type HoldingIntel } from '@/components/HoldingIntelS
 import { readLine } from '@/components/HoldingsMomentumBoard';
 import { sinceRead } from '@/components/tickers/ScanDeltaPanel';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
-import { NO_COST, currencyOf, hasCost, rowWeightText, splitCaveat } from '@/lib/portfolio-totals';
+import { NO_COST, currencyOf, hasCost, onePerName, rowWeightText, splitCaveat } from '@/lib/portfolio-totals';
 import { changeText, isKnown, NO_SCORE_YET, scoreText } from '@/lib/score-words';
 
 /** Rows on Home: three at most (home-widgets-money.html). The rest are a tap away on Portfolio. */
@@ -214,7 +214,7 @@ export function SimpleHoldings({
 
   const signalBySymbol = new Map(signals.map((signal) => [signal.symbol, signal]));
   const tickerBySymbol = new Map(tickers.map((ticker) => [ticker.symbol, ticker]));
-  const ordered = holdingsByShare(holdings, bookCurrency);
+  const ordered = holdingsByShare(onePerName(holdings), bookCurrency);
   const shown = ordered.slice(0, HOLDINGS_ON_HOME);
   const more = ordered.length - shown.length;
 

@@ -18,6 +18,8 @@ from workers.stock_scanner.daily_read import _number, _parse_time, _truthy
 from workers.stock_scanner.generation_record import Generation, prompt_version, record_generation
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.models import PortfolioPosition
+from workers.stock_scanner.splits import YahooSplits, adjust_positions_for_splits
 
 LOGGER = get_logger("stock_scanner.goal_standing")
 
@@ -34,10 +36,10 @@ def _rows(query: Any) -> list[dict[str, Any]]:
     return query.execute().data or []
 
 
-def _holdings_value(repo: Any, timeframe: str, user_id: str, base: str, now: datetime) -> tuple[float, int] | None:
+def _holdings_value(repo: Any, timeframe: str, user_id: str, base: str, now: datetime, history: YahooSplits | None = None) -> tuple[float, int] | None:
     """(value in the base currency, holdings counted), or None when any one cannot be valued."""
     client = repo.client
-    positions = _rows(client.table("portfolio_positions").select("symbol,quantity,currency").eq("user_id", user_id).eq("is_active", True).limit(500))
+    positions = _rows(client.table("portfolio_positions").select("symbol,quantity,average_buy_price,purchase_date,currency").eq("user_id", user_id).eq("is_active", True).limit(1000))
     total, symbols, rate = 0.0, set(), None
     for row in positions:
         symbol = str(row.get("symbol") or "").upper()
@@ -58,6 +60,13 @@ def _holdings_value(repo: Any, timeframe: str, user_id: str, base: str, now: dat
         seen = _parse_time(latest[0].get("candle_time")) if latest else None
         if not close or close <= 0 or seen is None or now - seen > PRICE_MAX_AGE:
             return None
+        if history:
+            # The close is restated for a split and the saved count is not.
+            lot = PortfolioPosition(id=None, symbol=symbol, quantity=quantity, average_buy_price=_number(row.get("average_buy_price")), purchase_date=row.get("purchase_date"))
+            counted = adjust_positions_for_splits([lot], {symbol: close}, history, now)
+            if not counted:
+                return None
+            quantity = counted[0].quantity
         value = close * quantity
         if currency != base:
             if {currency, base} != {"AUD", "USD"}:
@@ -75,7 +84,7 @@ def _holdings_value(repo: Any, timeframe: str, user_id: str, base: str, now: dat
     return total, len(symbols)
 
 
-def standing(repo: Any, timeframe: str, user_id: str, now: datetime) -> str | None:
+def standing(repo: Any, timeframe: str, user_id: str, now: datetime, history: YahooSplits | None = None) -> str | None:
     """The line for this reader, or None when they set no goal or there is nothing to measure."""
     client = repo.client
     profile = _rows(client.table("operator_profiles").select("goal_target_amount,cash_available").eq("user_id", user_id).limit(1))
@@ -89,7 +98,7 @@ def standing(repo: Any, timeframe: str, user_id: str, now: datetime) -> str | No
         return f"Your goal: {target:,.0f} (your currency is not set, so no total is compared with it)."
     goal = _amount(target, base)
 
-    held = _holdings_value(repo, timeframe, user_id, base, now)
+    held = _holdings_value(repo, timeframe, user_id, base, now, history)
     if held is None:
         return f"Your goal: {goal}. Lyra could not price every holding this time, so no total is compared with it."
     value, count = held
@@ -109,13 +118,13 @@ def standing(repo: Any, timeframe: str, user_id: str, now: datetime) -> str | No
     return f"Your goal: {goal}. Now {_amount(total, base)} ({', '.join(parts)}): {pct}% of the goal, {where}."
 
 
-def add_goal_standing(repo: Any, timeframe: str, user_id: str, body: str, now: datetime) -> str:
+def add_goal_standing(repo: Any, timeframe: str, user_id: str, body: str, now: datetime, history: YahooSplits | None = None) -> str:
     """The message body with the reader's standing before its closing line; unchanged when the switch is
     off, there is no goal, or anything cannot be read."""
     if not _truthy("ENABLE_GOAL_STANDING") or not getattr(repo, "client", None):
         return body
     try:
-        line = standing(repo, timeframe, user_id, now)
+        line = standing(repo, timeframe, user_id, now, history)
     except Exception as exc:  # noqa: BLE001 - the review still goes without this line
         LOGGER.warning("could not work out a goal standing: %s", describe_error(exc))
         return body

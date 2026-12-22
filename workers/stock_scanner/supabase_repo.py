@@ -268,9 +268,10 @@ class SupabaseRepository:
             )
         return sorted(tickers, key=lambda ticker: ticker.symbol)
 
-    def load_alert_baselines(self, table: str, id_column: str, ids: list[str]) -> dict[str, list[str]]:
+    def load_alert_baselines(self, table: str, id_column: str, ids: list[str], unrecorded: list[str] | None = None) -> dict[str, list[str]]:
         """What was already true for each added name, from its latest overlay. An item with no recent
-        one is new again, so a pause never ends in a burst."""
+        one is new again, so a pause never ends in a burst. `unrecorded` stands in for an item whose
+        latest overlay kept none, as every overlay of a scanned holding did before 23 Dec 2026."""
         if not self.client:
             return {}
         since = (datetime.now(timezone.utc) - timedelta(days=BASELINE_DAYS)).isoformat()
@@ -286,7 +287,7 @@ class SupabaseRepository:
                 .execute()
                 .data
             )
-            already = (rows[0].get("explanation") or {}).get("already") if rows else None
+            already = (rows[0].get("explanation") or {}).get("already", unrecorded) if rows else None
             if already is not None:
                 held[item_id] = already
         return held

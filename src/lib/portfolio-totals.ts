@@ -40,7 +40,7 @@ export function hasCost(holding: Pick<PortfolioHolding, 'averagePrice'>): boolea
 
 /** "1 holding has no cost saved: BHP - left out of gain.", or null. Value still counts them. */
 export function noCostNote(holdings: PortfolioHolding[]): string | null {
-  const names = holdings.filter((holding) => isPriced(holding) && !hasCost(holding)).map((holding) => holding.symbol);
+  const names = uniqueNames(holdings.filter((holding) => isPriced(holding) && !hasCost(holding)));
   if (names.length === 0) return null;
   return `${names.length} holding${names.length === 1 ? ' has' : 's have'} no cost saved: ${names.join(', ')} - left out of gain.`;
 }
@@ -69,7 +69,7 @@ export function splitsUnchecked(holdings: PortfolioHolding[]): 'pending' | 'fail
 /** Every reason a figure is missing from, or doubtful in, the gain; null when there is none. */
 export function gainNotes(holdings: PortfolioHolding[]): string | null {
   const named = (check: 'pending' | 'failed') =>
-    holdings.filter((holding) => isPriced(holding) && holding.splitCheck === check).map((holding) => holding.symbol).join(', ');
+    uniqueNames(holdings.filter((holding) => isPriced(holding) && holding.splitCheck === check)).join(', ');
   const pending = named('pending');
   const failed = named('failed');
   return [
@@ -139,7 +139,7 @@ export function splitUnclearNote(holdings: PortfolioHolding[]): string | null {
 }
 
 const notPricedNote = (holdings: PortfolioHolding[]): string | null => {
-  const missing = holdings.filter((holding) => !isPriced(holding) && !holding.splitUnclear).map((holding) => holding.symbol);
+  const missing = uniqueNames(holdings.filter((holding) => !isPriced(holding) && !holding.splitUnclear));
   return missing.length === 0 ? null : `${missing.length} holding${missing.length === 1 ? '' : 's'} not priced: ${missing.join(', ')}`;
 };
 
@@ -285,13 +285,13 @@ export function dayChangeByCurrency(holdings: PortfolioHolding[], quotes: Record
   for (const holding of holdings) {
     const { price, previousClose } = quotes[holding.symbol] ?? {};
     if (!usable(price) || !usable(previousClose) || !usable(holding.quantity)) {
-      leftOut.push(holding.symbol);
+      if (!leftOut.includes(holding.symbol)) leftOut.push(holding.symbol);
       continue;
     }
     const group = groups.get(currencyOf(holding)) ?? { now: 0, before: 0, symbols: [] };
     group.now += price * holding.quantity;
     group.before += previousClose * holding.quantity;
-    group.symbols.push(holding.symbol);
+    if (!group.symbols.includes(holding.symbol)) group.symbols.push(holding.symbol);
     groups.set(currencyOf(holding), group);
   }
   return {
@@ -305,8 +305,49 @@ export function dayChangeByCurrency(holdings: PortfolioHolding[], quotes: Record
   };
 }
 
-/** Weight of each priced holding within its own currency; the worker's weight wins when set. */
+/** A figure over several lots: NaN when any of them has none. */
+const over = (lots: PortfolioHolding[], pick: (lot: PortfolioHolding) => number) => lots.reduce((sum, lot) => sum + pick(lot), 0);
+
+/**
+ * One row a share. A share bought more than once is several rows in an account, each with its own price
+ * and date, but it is one holding to a size limit, a loss line, a list of names and a count of them.
+ * The gain is over what was paid for all of it, so it is not known while any lot has no cost, and the
+ * date is kept only when every lot has the same one.
+ */
+export function onePerName(holdings: PortfolioHolding[]): PortfolioHolding[] {
+  return uniqueNames(holdings).map((symbol) => {
+    const lots = holdings.filter((holding) => holding.symbol === symbol);
+    const [first] = lots;
+    if (lots.length === 1) return first!;
+    const costed = lots.every(hasCost);
+    const quantity = over(lots, (lot) => lot.quantity);
+    const unrealisedPnl = costed ? over(lots, (lot) => lot.unrealisedPnl) : Number.NaN;
+    const unclear = lots.find((lot) => lot.splitUnclear);
+    return {
+      ...first!,
+      id: null,
+      quantity,
+      averagePrice: costed ? over(lots, (lot) => lot.averagePrice * lot.quantity) / quantity : 0,
+      brokerageFee: over(lots, (lot) => lot.brokerageFee ?? 0),
+      marketValue: over(lots, (lot) => lot.marketValue),
+      unrealisedPnl,
+      unrealisedPnlPercent: (unrealisedPnl / over(lots, costOf)) * 100,
+      portfolioWeight: over(lots, (lot) => lot.portfolioWeight),
+      currencyWeight: lots.some((lot) => lot.currencyWeight === undefined) ? undefined : over(lots, (lot) => lot.currencyWeight!),
+      purchaseDate: lots.every((lot) => lot.purchaseDate === first!.purchaseDate) ? first!.purchaseDate : null,
+      splitCheck: (['pending', 'failed'] as const).find((check) => lots.some((lot) => lot.splitCheck === check)),
+      splitUnclear: unclear ? true : undefined,
+      splitNote: (unclear ?? lots.find((lot) => lot.splitNote))?.splitNote,
+    };
+  });
+}
+
+/**
+ * Weight of each priced holding within its own currency. The worker's weights win while every holding has
+ * one: after an import the new holdings have none yet, and the old ones are shares of the book before it.
+ */
 export function withPortfolioWeights(holdings: PortfolioHolding[]): PortfolioHolding[] {
+  const scanned = holdings.every((holding) => !isPriced(holding) || holding.portfolioWeight > 0);
   const totals = new Map(totalsByCurrency(holdings).map((total) => [total.currency, total.value]));
   const mixed = totals.size > 1;
   return holdings.map((holding) => {
@@ -314,7 +355,7 @@ export function withPortfolioWeights(holdings: PortfolioHolding[]): PortfolioHol
     const computed = total > 0 ? (holding.marketValue / total) * 100 : Number.NaN;
     // With two currencies a weight "of the book" is not knowable without FX.
     if (mixed) return { ...holding, portfolioWeight: Number.NaN, currencyWeight: computed };
-    return { ...holding, portfolioWeight: holding.portfolioWeight > 0 ? holding.portfolioWeight : computed, currencyWeight: undefined };
+    return { ...holding, portfolioWeight: scanned && holding.portfolioWeight > 0 ? holding.portfolioWeight : computed, currencyWeight: undefined };
   });
 }
 

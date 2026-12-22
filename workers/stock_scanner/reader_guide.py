@@ -218,7 +218,7 @@ def dedupe_key(slot: str, user_id: str, opens: datetime) -> str:
 def load_book(client: Any, user_id: str, history: Any = None, today: date | datetime | None = None) -> tuple[list[mg.Holding], list[mg.WatchItem], int]:
     """US holdings (with the reader's levels), US watchlist, and how many holdings were left out for
     being priced in another currency - a $ figure under "USD" would be wrong for those."""
-    rows = client.table("portfolio_positions").select("symbol,currency").eq("user_id", user_id).eq("is_active", True).limit(200).execute().data or []
+    rows = client.table("portfolio_positions").select("symbol,currency").eq("user_id", user_id).eq("is_active", True).limit(1000).execute().data or []
     foreign = {str(r.get("symbol") or "").upper() for r in rows if str(r.get("currency") or "USD").upper() != "USD" or _NON_US.search(str(r.get("symbol") or "").upper())}
     holdings = [h for h in mg.load_holdings(client, user_id, history, today) if h.symbol not in foreign]
     watchlist = [w for w in mg.load_watchlist(client, user_id, history, today) if not _NON_US.search(w.symbol)]

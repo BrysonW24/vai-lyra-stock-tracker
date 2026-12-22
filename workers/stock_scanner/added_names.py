@@ -138,7 +138,7 @@ def with_readings(overlays: list, reads: dict[str, AddedRead]) -> list:
 def _condition(decision, overlay) -> str:
     """What is true, finely enough that a change of it is news."""
     if decision.alert_type == "portfolio_risk":
-        return f"portfolio_risk:{overlay.risk_state}"
+        return f"portfolio_risk:{decision.payload.get('risk_state', overlay.risk_state)}"
     if decision.alert_type.startswith("reader_level_"):
         return f"{decision.alert_type}:{overlay.candle_time.isoformat()}"  # a crossing belongs to its bar
     return decision.alert_type
@@ -149,12 +149,31 @@ def after_baseline(overlays: list, held: dict[str, list[str]], decide) -> tuple[
 
     `held` is the baseline each item already has; an item without one is being scored for the first
     time. A condition leaves the baseline once it stops being true, so crossing it again is news.
+    A holding bought on several days is one item: a lot added to it moves the whole, which is not news.
     """
     kept, news = [], []
+    items: dict[tuple, list] = {}
     for overlay in overlays:
-        item_id = getattr(overlay, "position_id", None) or getattr(overlay, "watchlist_item_id", None)
-        now = {_condition(decision, overlay): decision for decision in decide([overlay])}
-        already = set(now) if item_id not in held else set(now) & set(held[item_id])
-        kept.append(replace(overlay, explanation={**overlay.explanation, "already": sorted(already)}))
+        items.setdefault((overlay.user_id, overlay.symbol), []).append(overlay)
+    for group in items.values():
+        ids = [getattr(overlay, "position_id", None) or getattr(overlay, "watchlist_item_id", None) for overlay in group]
+        now = {_condition(decision, group[0]): decision for decision in decide(group)}
+        first = any(item_id not in held for item_id in ids)
+        already = set(now) if first else set(now) & {key for item_id in ids for key in held[item_id]}
+        kept.extend(replace(overlay, explanation={**overlay.explanation, "already": sorted(already)}) for overlay in group)
         news.extend(decision for key, decision in now.items() if key not in already)
     return kept, news
+
+
+def after_first_scan(overlays: list, read_baselines, decide) -> tuple[list, list]:
+    """The same for holdings the shared scan covers: a lot bought years ago and typed in or imported today
+    has passed every step up to its gain, and none of that happened since. A lot that was scanned before
+    baselines were kept has none to go by, so it is told as it always was; so is a row with no id.
+    """
+    told = {(decision.user_id, decision.symbol) for decision in decide(overlays)}
+    # Read only for holdings with something to tell: with nothing true now, nothing was already true.
+    ids = [o.position_id for o in overlays if o.position_id and (o.user_id, o.symbol) in told]
+    held = read_baselines(ids) if ids else {}
+    asked = set(ids)
+    held = {**held, **{o.position_id: [] for o in overlays if o.position_id not in asked}}
+    return after_baseline(overlays, held, decide)
