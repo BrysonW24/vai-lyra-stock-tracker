@@ -21,6 +21,7 @@ import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
 import { explicitlyAsked, isOfferable, offerText } from '@/lib/ai/action-offer';
 import { addReply, addRequest } from '@/lib/ai/add-request';
+import { alertReply, alertRequest } from '@/lib/ai/alert-request';
 import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
@@ -45,7 +46,7 @@ import { parseTradeLogIntent, detectSellLogIntent, detectPriceWithoutAmount } fr
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { loadRecentChatTurns, appendChatTurns } from '@/lib/twin/chat-memory';
 import { soloCloseSetups } from '@/lib/updates/solo-read';
-import { UNIVERSE_TICKERS } from '@/lib/universe';
+import { SEED_ASX_TICKERS, UNIVERSE_TICKERS } from '@/lib/universe';
 import { CHAT_READ_MS, getFundMovesRead } from '@/lib/investor-filings';
 
 type ChatMessage = ChatTurn;
@@ -316,6 +317,30 @@ export async function POST(request: NextRequest) {
           ...(reply.offer ? { action: { ...reply.offer, ...(data ? await cardName(reply.offer.symbol, data) : { score: null }) } } : {}),
         });
       }
+    }
+
+    // "Tell me if NVDA drops below $150" is read the same way, before the model: it becomes the price level
+    // Lyra already checks at each hourly close, offered on a card. The model never sets one.
+    const alerting = last?.role === 'user' ? alertRequest(last.content) : null;
+    if (alerting) {
+      const guest = !authenticated && !soloMode;
+      const data = guest || soloMode ? null : await getDashboardData().catch(() => null);
+      const own = data && data.mode === 'supabase' && !data.unavailable ? data : null;
+      const reply = alertReply(alerting, {
+        guest,
+        solo: soloMode,
+        names: [...(own?.tickers ?? []).map((row) => ({ symbol: row.symbol, name: row.companyName })), ...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS],
+        scanned: own ? new Map(own.signals.filter((row) => !row.sample).map((row) => [row.symbol, row.close])) : null,
+        watching: own?.watchlist ?? [],
+      });
+      if (authenticated) recordQuestionSignal(last.content);
+      return NextResponse.json({
+        ok: true,
+        text: reply.text,
+        suggestions: reply.symbol && own ? [`How does the scan read ${reply.symbol}?`] : [],
+        ...(reply.link ? { link: reply.link } : {}),
+        ...(reply.offer && own ? { action: { ...reply.offer, ...(await cardName(reply.offer.symbol, own)) } } : {}),
+      });
     }
 
     const guide = last?.role === 'user' ? asksForGuide(last.content) : null;
