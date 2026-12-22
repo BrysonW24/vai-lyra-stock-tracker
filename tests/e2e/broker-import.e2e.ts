@@ -63,7 +63,7 @@ test.describe('import from a broker', () => {
   test('shows where each file is, then saves a CommSec one', async ({ page, problems }) => {
     await openImport(page);
     await shot(page, '01-start');
-    await card(page).getByText('CommSec', { exact: true }).click();
+    await card(page).locator('summary', { hasText: 'CommSec' }).click();
     await expect(card(page).getByText('Press Search, then Download CSV')).toBeVisible();
     await fits(page);
     await shot(page, '02-commsec-steps');
