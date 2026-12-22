@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Sentences } from '@/components/Sentences';
 import { formatCurrency, formatPercent } from '@/lib/format';
 import { compareWithIndex, gapWords, spread, type IndexSeries, type Share } from '@/lib/portfolio-frame';
-import { isPriced, splitsUnchecked } from '@/lib/portfolio-totals';
+import { isPriced, splitsUnchecked, uniqueNames } from '@/lib/portfolio-totals';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
 import { dayWords } from '@/lib/track-record';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -71,7 +71,7 @@ export function PortfolioFrame({ holdings, account = false }: { holdings: Portfo
   const { totalAud, byName, byTheme, byCurrency, leftOut } = spread(holdings, known?.audPerUsd ?? null);
   const compared = known ? compareWithIndex(holdings, known.indices, known.funds, actions) : [];
   const unchecked = splitsUnchecked(holdings);
-  const uncheckedNames = holdings.filter((holding) => holding.splitCheck === 'failed' && isPriced(holding)).map((holding) => holding.symbol).join(', ');
+  const uncheckedNames = uniqueNames(holdings.filter((holding) => holding.splitCheck === 'failed' && isPriced(holding))).join(', ');
 
   return (
     <section className="terminal-panel rounded-panel p-3" aria-label="Your portfolio as a whole">

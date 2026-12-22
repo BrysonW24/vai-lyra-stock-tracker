@@ -24,6 +24,12 @@ describe('how the book is spread', () => {
     expect(spread(book, null).totalAud).toBe(750);
     expect(spread(book, null).leftOut).toEqual(['NVDA', 'VOD.L']);
   });
+
+  it('names a share bought on several days once', () => {
+    const twice = [held({}), held({ purchaseDate: '2026-03-05', marketValue: 300 }), held({ symbol: 'VOD.L', currency: 'GBP' }), held({ symbol: 'VOD.L', currency: 'GBP', purchaseDate: '2026-03-05' })];
+    expect(spread(twice, 1.5).leftOut).toEqual(['VOD.L']);
+    expect(spread(twice, 1.5).byName).toEqual([{ name: 'NVDA', percent: 100 }]);
+  });
 });
 
 describe('the same money in an index', () => {
@@ -34,6 +40,15 @@ describe('the same money in an index', () => {
     expect(row).toMatchObject({ index: 'S&P 500', counted: 1, skipped: 0 });
     expect(row!.yoursPct).toBeCloseTo(50);
     expect(row!.indexPct).toBeCloseTo(20);
+  });
+
+  it('sets each purchase of a share against the index from its own day, and counts the share once', () => {
+    const lots = [held({}), held({ purchaseDate: '2026-01-06' })];
+    const [row] = compareWithIndex(lots, { USD: index });
+    expect(row).toMatchObject({ counted: 1, skipped: 0 });
+    expect(row!.indexPct).toBeCloseTo((120 / 100 + 120 / 105) * 50 - 100);
+    const [left] = compareWithIndex([held({}), held({ symbol: 'AMD', purchaseDate: undefined }), held({ symbol: 'AMD', purchaseDate: null })], { USD: index });
+    expect(left).toMatchObject({ counted: 1, skipped: 1 });
   });
 
   it('leaves out a holding with no date, or bought before the series starts', () => {
