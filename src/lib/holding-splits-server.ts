@@ -1,5 +1,5 @@
 /** The account book, read across share splits before any screen or answer uses it. */
-import { holdingSplit, holdingSplitNote, inNewShares, splitNote } from '@/lib/holding-splits';
+import { holdingSplit, holdingSplitNote, inNewShares, knownSplits, splitNote } from '@/lib/holding-splits';
 import { readActions, readHoldingActions, type CorporateActions } from '@/lib/market/corporate-actions';
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
@@ -32,7 +32,7 @@ export async function withSplits(
   let changed = false;
   const rows = await Promise.all(
     portfolio.map(async (holding): Promise<PortfolioHolding> => {
-      const known = (actions as Awaited<ReturnType<typeof readHoldingActions>>)[holding.symbol];
+      const known = knownSplits((actions as Awaited<ReturnType<typeof readHoldingActions>>)[holding.symbol]);
       // History that never came is not "no split": the figure is marked, not trusted.
       if (!known && !retired.has(holding.symbol)) {
         changed = true;

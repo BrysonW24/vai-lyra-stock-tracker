@@ -6,7 +6,7 @@
  */
 import { requestTickerLookup } from '@/lib/request-quote';
 import { useEffect, useState } from 'react';
-import { holdingSplit } from '@/lib/holding-splits';
+import { holdingSplit, knownSplits } from '@/lib/holding-splits';
 import type { LocalQuotes } from '@/lib/local-dashboard';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
@@ -72,8 +72,8 @@ export function useSoloQuotes(signals: SignalRow[], enabled = true): LocalQuotes
       // A split takes effect on its EXCHANGE's session day (New York, Sydney for .AX), never the reader's day.
       const nowStamp = new Date().toISOString();
       for (const holding of held) {
-        const known = actions?.[holding.symbol];
-        const entry = next[holding.symbol] ?? { currency: known?.currency ?? null };
+        const known = knownSplits(actions?.[holding.symbol]);
+        const entry = next[holding.symbol] ?? { currency: actions?.[holding.symbol]?.currency ?? null };
         next[holding.symbol] = { ...entry, splitsRead: known ? 'ok' : 'failed' };
         if (!known) continue;
         const price = scanned.get(holding.symbol) ?? entry.price;

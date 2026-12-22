@@ -35,7 +35,8 @@ async function match() {
 
 beforeEach(() => {
   sent = [];
-  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url === '/api/holdings/actions') return { ok: true, status: 200, json: async () => ({ actions: {} }) };
     sent.push(JSON.parse(String(init.body)));
     return { ok: true, status: 200, json: async () => ({ ok: true, held: [], failed: [] }) };
   });
