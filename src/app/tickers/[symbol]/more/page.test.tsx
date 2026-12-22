@@ -25,6 +25,7 @@ vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: R
 vi.mock('@/components/ScanCoverageLine', () => ({ ScanCoverageLine: () => <p>scan coverage line</p> }));
 vi.mock('@/components/research/SaveButton', () => ({ SaveButton: () => <button type="button">Save for research</button> }));
 vi.mock('@/components/TickerChartView', () => ({ TickerChartView: () => null }));
+vi.mock('@/components/tickers/PriceAgainstOthers', () => ({ PriceAgainstOthers: () => <p>price against others</p> }));
 vi.mock('@/components/tickers/CompanyHealth', () => ({ CompanyHealth: () => <p>company health</p> }));
 vi.mock('@/components/tickers/ResearchSummary', () => ({ ResearchSummary: () => null }));
 vi.mock('@/components/tickers/OutcomeHistoryPanel', () => ({ OutcomeHistoryPanel: () => null }));
@@ -79,6 +80,7 @@ describe('More about a name', () => {
     expect(within(row('insider')).getByRole('heading', { name: 'Insider Form 4 trades' })).toBeTruthy();
     expect(within(row('figures')).getByTestId('ticker-fundamentals')).toBeTruthy();
     expect(within(row('figures')).getByText('company health')).toBeTruthy();
+    expect(within(row('figures')).getByText('price against others')).toBeTruthy();
   });
 
   it('says more were not read when the scan cut its insider read short, shut and open', async () => {
