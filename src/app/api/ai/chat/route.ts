@@ -330,7 +330,7 @@ export async function POST(request: NextRequest) {
         guest,
         solo: soloMode,
         names: [...(own?.tickers ?? []).map((row) => ({ symbol: row.symbol, name: row.companyName })), ...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS],
-        scanned: own ? new Map(own.signals.filter((row) => !row.sample).map((row) => [row.symbol, row.price])) : null,
+        scanned: own ? new Map(own.signals.filter((row) => !row.sample).map((row) => [row.symbol, row.close])) : null,
         watching: own?.watchlist ?? [],
       });
       if (authenticated) recordQuestionSignal(last.content);
