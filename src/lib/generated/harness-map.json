@@ -619,7 +619,9 @@
         "workers/dividends/",
         "supabase/migrations/094_dividends.sql",
         "workers/crossover/",
-        "supabase/migrations/101_crossover_signals.sql"
+        "supabase/migrations/101_crossover_signals.sql",
+        "workers/insider_buys/",
+        "supabase/migrations/125_insider_buys.sql"
       ],
       "chains": [
         "data-integrity"

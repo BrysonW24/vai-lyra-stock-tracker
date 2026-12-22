@@ -185,6 +185,8 @@ jobs:
         run: python -m workers.dividends.main || echo "dividends" >> "$RUNNER_TEMP/worker-failures"
       - name: Scout worker (broad signal -> ideas board)
         run: python -m workers.scout.main || echo "scout" >> "$RUNNER_TEMP/worker-failures"
+      - name: Insider purchases (SEC Form 4 -> insider_buys)
+        run: python -m workers.insider_buys.main || echo "insider_buys" >> "$RUNNER_TEMP/worker-failures"
       - name: Crossover (families unusually active on one name -> crossover_signals)
         run: python -m workers.crossover.main || echo "crossover" >> "$RUNNER_TEMP/worker-failures"
 
