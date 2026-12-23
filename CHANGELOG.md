@@ -6,6 +6,208 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.736.4] - 2026-12-23
+
+One share, counted once.
+
+### Changed
+
+- How your book is split now names a share once when you bought it on several days.
+
+## [0.736.3] - 2026-12-23
+
+Imports count share splits.
+
+### Changed
+
+- Importing from a broker now allows for share splits, so a sale after a split no longer leaves the wrong number of shares.
+- The import screen shows how many shares an older purchase comes to today, and says when a purchase date is needed.
+
+## [0.736.2] - 2026-12-23
+
+Reports count share splits.
+
+### Changed
+
+- The weekly report, monthly review, goal line and 12-month notices now count shares bought before a split in today's shares.
+- A share bought on several days is one position in those reports.
+
+## [0.736.1] - 2026-12-23
+
+One holding, however often you bought it.
+
+### Changed
+
+- A share you bought on several days is now judged as one holding: your size limit, loss line, alerts and Ask Lyra all use the whole of it.
+- Importing or adding a share you have held for years no longer sets off an alert for every step it passed before.
+
+## [0.736.0] - 2026-12-23
+
+Import holdings from a PDF.
+
+### Changed
+
+- Import from a broker now takes PDF files, including CommSec contract notes, and reads them on your device.
+- A PDF Lyra cannot read clearly is refused with a reason, and never guessed at.
+- Two figures that run together in a file are no longer read as one number.
+
+## [0.735.0] - 2026-12-23
+
+Import a file Lyra does not know, and fix a row before saving.
+
+### Changed
+
+- When Lyra does not know a file's column names, you can say which column is which and it reads the rest.
+- If a file does not say which market its codes are on, Lyra asks whether they are ASX or US before you save.
+- Each share in the review now has Correct, so you can fix a code, quantity, price or date before anything is saved.
+
+## [0.734.0] - 2026-12-23
+
+Insiders buying their own shares.
+
+### Changed
+
+- Lyra now keeps a record when an insider of a scanned US company buys its shares on the open market, from SEC filings.
+- Two or more different insiders buying within a fortnight counts as unusual activity, alongside news, awards and market moves.
+
+## [0.733.0] - 2026-12-23
+
+Does the score beat the market?.
+
+### Changed
+
+- How past signals did now compares Strong setups with the average stock Lyra scans and with a Nasdaq-100 fund, over the same days and after costs.
+- Each setup counts once there, however long its stock stays in the band.
+- Lyra says when it is too early to tell, and about when there will be enough history.
+
+## [0.732.0] - 2026-12-23
+
+Check a trade before you make it.
+
+### Changed
+
+- Portfolio has a new row, Check a trade first. Type a buy or a sell to see what it would cost, how much of your holdings it would be, and how near your 12-month tax date is.
+- Write why you want the trade there. Lyra offers it as your reason when you log it.
+
+## [0.731.0] - 2026-12-23
+
+Are you beating an index fund?.
+
+### Changed
+
+- How your book is split now leads with how far your holdings are ahead of or behind an index fund, in points.
+- Dividends count on both sides where Lyra can read them for every holding.
+
+## [0.730.0] - 2026-12-23
+
+Price alerts in plain words.
+
+### Changed
+
+- Type "Tell me if NVDA drops below $150" in Ask Lyra and it offers a price alert on a card. Nothing is saved until you confirm, and you can undo it.
+- If Lyra does not scan the share, or cannot tell which one you mean, it says so and sets nothing.
+
+## [0.729.0] - 2026-12-23
+
+Ask Lyra knows the company, not just the chart.
+
+### Changed
+
+- Ask Lyra about a company and its answer can now use the five health checks from its annual accounts, recent insider trades, and how its price compares with the other names Lyra scans.
+- The company's More page says how many years of profit its price asks for, beside the middle of the other scanned names. It never says a price is right or wrong, and none of this changes the score.
+
+## [0.728.0] - 2026-12-23
+
+Is the company sound?.
+
+### Changed
+
+- Company figures now answers five plain questions from each US company's own annual accounts: profit, cash, debt, sales and share count.
+- They sit beside the score and never change it.
+
+## [0.727.0] - 2026-12-23
+
+What moved your portfolio, at the top of the morning guide.
+
+### Changed
+
+- The morning guide now opens on what your US holdings did in the last session, beside the S&P 500, and names the two that did most of it.
+- It is in percent only, so no amount of money shows on a locked phone.
+
+## [0.726.2] - 2026-12-23
+
+A slow source no longer costs a night of Emerging Winners.
+
+### Changed
+
+- When a government site is slow, the nightly Emerging Winners scan gives up on that one source and still stores the names it read. Before, the whole night could be lost.
+
+## [0.726.1] - 2026-12-23
+
+Where to find your broker file.
+
+### Changed
+
+- Import from a broker now has steps for downloading the right file from CommSec, Stake and Interactive Brokers.
+- Lines that are not a buy or a sell, such as reinvested dividends, are named, so you can see why a quantity is lower than at your broker.
+
+## [0.726.0] - 2026-12-23
+
+Interactive Brokers holdings keep their purchase dates.
+
+### Changed
+
+- An Interactive Brokers statement now gives each holding its purchase dates when your trades add up to what you hold, so the CGT dates on Portfolio work for it.
+- Choose the statements for several years together and Lyra takes the holding from the newest and the dates from all of them.
+- A share whose trades do not add up is still imported, and Lyra says it has no purchase date.
+
+## [0.725.0] - 2026-12-23
+
+Replacing a holding shows both amounts first.
+
+### Changed
+
+- When a broker file has a share you already hold, you choose whether to replace it share by share, with what you have now beside what the file shows.
+- Lyra points out a file that shows fewer shares than you hold, since it may cover only part of your trades.
+- Your stop, target and notes stay with a share when you replace it.
+
+## [0.724.0] - 2026-12-23
+
+Import several broker files together.
+
+### Changed
+
+- Choose several broker files at once, such as a Stake report for each year, and Lyra reads them as one history.
+- A trade that appears in more than one file is counted once, and Lyra tells you how many were repeated.
+- An Interactive Brokers Flex Query that lists orders and executions no longer counts a trade twice.
+
+## [0.723.0] - 2026-12-23
+
+Stake's Excel report loads.
+
+### Changed
+
+- Import from a broker now takes Excel files, so the Investment activity report from Stake loads as it is, ASX and US trades together.
+- The file is still read on your device and is never uploaded.
+
+## [0.722.2] - 2026-12-23
+
+Broker files read the right share.
+
+### Changed
+
+- An Interactive Brokers activity statement now loads the shares you hold; it could read a trade mark as the share code.
+- The Confirmations download from CommSec now loads, with brokerage and trade dates.
+- Choosing the CommSec account transactions file now says which file to use instead.
+
+## [0.722.1] - 2026-12-23
+
+Ask tells AI topics apart from C3.ai.
+
+### Changed
+
+- An answer about AI models no longer adds an unrelated company score. Ask about C3.ai or $AI for the company.
+
 ## [0.722.0] - 2026-12-21
 
 Links follow the repository's new name.
@@ -10272,7 +10474,29 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.722.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.736.4...HEAD
+[0.736.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.736.3...v0.736.4
+[0.736.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.736.2...v0.736.3
+[0.736.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.736.1...v0.736.2
+[0.736.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.736.0...v0.736.1
+[0.736.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.735.0...v0.736.0
+[0.735.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.734.0...v0.735.0
+[0.734.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.733.0...v0.734.0
+[0.733.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.732.0...v0.733.0
+[0.732.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.731.0...v0.732.0
+[0.731.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.730.0...v0.731.0
+[0.730.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.729.0...v0.730.0
+[0.729.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.728.0...v0.729.0
+[0.728.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.727.0...v0.728.0
+[0.727.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.726.2...v0.727.0
+[0.726.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.726.1...v0.726.2
+[0.726.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.726.0...v0.726.1
+[0.726.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.725.0...v0.726.0
+[0.725.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.724.0...v0.725.0
+[0.724.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.723.0...v0.724.0
+[0.723.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.722.2...v0.723.0
+[0.722.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.722.1...v0.722.2
+[0.722.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.722.0...v0.722.1
 [0.722.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.721.0...v0.722.0
 [0.721.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.720.0...v0.721.0
 [0.720.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.719.0...v0.720.0

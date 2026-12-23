@@ -1,8 +1,0 @@
-{
-  "title": "One holding, however often you bought it",
-  "highlights": [
-    "A share you bought on several days is now judged as one holding: your size limit, loss line, alerts and Ask Lyra all use the whole of it.",
-    "Importing or adding a share you have held for years no longer sets off an alert for every step it passed before."
-  ],
-  "bump": "patch"
-}
