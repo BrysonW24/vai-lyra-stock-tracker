@@ -322,6 +322,28 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.736.4  2026-12-23  One share, counted once
+0.736.3  2026-12-23  Imports count share splits
+0.736.2  2026-12-23  Reports count share splits
+0.736.1  2026-12-23  One holding, however often you bought it
+0.736.0  2026-12-23  Import holdings from a PDF
+0.735.0  2026-12-23  Import a file Lyra does not know, and fix a row before saving
+0.734.0  2026-12-23  Insiders buying their own shares
+0.733.0  2026-12-23  Does the score beat the market?
+0.732.0  2026-12-23  Check a trade before you make it
+0.731.0  2026-12-23  Are you beating an index fund?
+0.730.0  2026-12-23  Price alerts in plain words
+0.729.0  2026-12-23  Ask Lyra knows the company, not just the chart
+0.728.0  2026-12-23  Is the company sound?
+0.727.0  2026-12-23  What moved your portfolio, at the top of the morning guide
+0.726.2  2026-12-23  A slow source no longer costs a night of Emerging Winners
+0.726.1  2026-12-23  Where to find your broker file
+0.726.0  2026-12-23  Interactive Brokers holdings keep their purchase dates
+0.725.0  2026-12-23  Replacing a holding shows both amounts first
+0.724.0  2026-12-23  Import several broker files together
+0.723.0  2026-12-23  Stake's Excel report loads
+0.722.2  2026-12-23  Broker files read the right share
+0.722.1  2026-12-23  Ask tells AI topics apart from C3.ai
 0.722.0  2026-12-21  Links follow the repository's new name
 0.721.0  2026-12-21  Ask Lyra puts a score in context
 0.720.0  2026-12-21  A move names the day it is from
@@ -1314,7 +1336,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(991 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(1013 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

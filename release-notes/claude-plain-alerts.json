@@ -1,8 +1,0 @@
-{
-  "title": "Price alerts in plain words",
-  "highlights": [
-    "Type \"Tell me if NVDA drops below $150\" in Ask Lyra and it offers a price alert on a card. Nothing is saved until you confirm, and you can undo it.",
-    "If Lyra does not scan the share, or cannot tell which one you mean, it says so and sets nothing."
-  ],
-  "bump": "minor"
-}

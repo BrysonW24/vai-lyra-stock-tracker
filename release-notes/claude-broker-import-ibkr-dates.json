@@ -1,8 +1,0 @@
-{
-  "title": "Interactive Brokers holdings keep their purchase dates",
-  "highlights": [
-    "An Interactive Brokers statement now gives each holding its purchase dates when your trades add up to what you hold, so the CGT dates on Portfolio work for it.",
-    "Choose the statements for several years together and Lyra takes the holding from the newest and the dates from all of them.",
-    "A share whose trades do not add up is still imported, and Lyra says it has no purchase date."
-  ]
-}

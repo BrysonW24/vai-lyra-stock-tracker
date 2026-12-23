@@ -1,5 +1,0 @@
-{
-  "title": "Ask tells AI topics apart from C3.ai",
-  "highlights": ["An answer about AI models no longer adds an unrelated company score. Ask about C3.ai or $AI for the company."],
-  "bump": "patch"
-}

@@ -1,9 +1,0 @@
-{
-  "title": "Broker files read the right share",
-  "highlights": [
-    "An Interactive Brokers activity statement now loads the shares you hold; it could read a trade mark as the share code.",
-    "The Confirmations download from CommSec now loads, with brokerage and trade dates.",
-    "Choosing the CommSec account transactions file now says which file to use instead."
-  ],
-  "bump": "patch"
-}

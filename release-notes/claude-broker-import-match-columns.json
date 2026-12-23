@@ -1,9 +1,0 @@
-{
-  "title": "Import a file Lyra does not know, and fix a row before saving",
-  "highlights": [
-    "When Lyra does not know a file's column names, you can say which column is which and it reads the rest.",
-    "If a file does not say which market its codes are on, Lyra asks whether they are ASX or US before you save.",
-    "Each share in the review now has Correct, so you can fix a code, quantity, price or date before anything is saved."
-  ],
-  "bump": "minor"
-}
