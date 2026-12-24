@@ -2,7 +2,7 @@
 /** Portfolio's kit pictures (portfolio-v3.html): marks on your line, their legend, a tile a holding, dates along a line, and a dot a check. */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AgainstIndexChart, CheckDots, DatesLine, HoldingTiles, PinKeys, Spark, ThemeMap, type ChartPin } from '@/components/ScreenKitCharts';
+import { AgainstIndexChart, CheckDots, DatesLine, HoldingTiles, NumberDot, PinKeys, Spark, ThemeMap, type ChartPin } from '@/components/ScreenKitCharts';
 
 afterEach(cleanup);
 
@@ -74,6 +74,28 @@ describe('marks on your line', () => {
     render(<AgainstIndexChart label="You, with three marks" own={own} pins={pins} />);
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByRole('img', { name: 'You, with three marks' })).toBeTruthy();
+  });
+});
+
+describe('numbered marks', () => {
+  const numbered: ChartPin[] = [
+    { at: 1, number: 1, title: 'Results · 21 May 2025' },
+    { at: 3, number: 2, title: 'Contract · 2 Sep 2025', detail: 'US$48m' },
+  ];
+
+  it('draws the number on the line, and names the button by its number and its words', () => {
+    const onPin = vi.fn();
+    const { container } = render(<AgainstIndexChart label="You" own={own} pins={numbered} onPin={onPin} />);
+    expect([...container.querySelectorAll('[data-pin="number"]')].map((pin) => pin.textContent)).toEqual(['1', '2']);
+    fireEvent.click(screen.getByRole('button', { name: '2. Contract · 2 Sep 2025, US$48m' }));
+    expect(onPin).toHaveBeenLastCalledWith(1);
+  });
+
+  it('is the same dot a row can lead with, and says nothing aloud itself', () => {
+    const { container } = render(<p><NumberDot number={2} />Contract</p>);
+    const dot = container.querySelector('[data-number-dot="2"]');
+    expect(dot?.textContent).toBe('2');
+    expect(dot?.getAttribute('aria-hidden')).toBe('true');
   });
 });
 

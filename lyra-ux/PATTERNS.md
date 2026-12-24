@@ -304,7 +304,9 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   `DatesLine`: dates along one line, a dot each in its holding's colour, months under it; it shows
   WHEN only, so `ChartKeys` under it says which, what day and how much. `CheckDots`: a dot a check,
   filled for a pass and hollow for one that did not, never red. The money map is `ThemeMap` with a
-  block a holding and `weight` the money held.
+  block a holding and `weight` the money held. A mark can carry a `number` in place of a kind
+  (ticker-v3.html, What is new): a numbered ink dot on the line, and `NumberDot` puts the same dot
+  at the start of its row so a reader can match the two.
 - For figures side by side use `StatTiles`, not the older `phone/StatTile`, which only the gallery draws.
   It (21 Dec, practice-paper-bot.html, practice-simulation.html, economy-chart-pack.html) puts
   two or three figures side by side, each in its own card: a 12px label, the figure at 20px, at most

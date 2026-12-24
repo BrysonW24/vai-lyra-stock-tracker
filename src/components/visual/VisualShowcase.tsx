@@ -8,7 +8,7 @@ import { Action, AlertBell, AlertsLine, AppHeader, CompareTable, EmptyState, End
 import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, StaticChips, StepHeader, SwitchRow, TextArea, TextField } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
 import { AnswerCard, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
-import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
+import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
 import { GitHubMark } from '@/components/GitHubMark';
 import { TelegramLogo } from '@/components/TelegramLogo';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -145,6 +145,7 @@ export function VisualShowcase() {
           <DatesLine label="Example: three dividends between January and April" dots={[{ name: 'EXA', at: 0.27, slot: 0 }, { name: 'EXB', at: 0.46, slot: 1 }, { name: 'EXC', at: 0.71, slot: 2 }]} ticks={[{ text: 'Jan', at: 0 }, { text: 'Feb', at: 1 / 3 }, { text: 'Mar', at: 2 / 3 }, { text: 'Apr', at: 1 }]} />
           <ChartKeys label="Example dividends" keys={[{ name: 'EXA', value: '19 Feb', slot: 0 }, { name: 'EXB', value: '12 Mar', slot: 1 }, { name: 'EXC', value: '3 Apr', slot: 2 }]} />
           <p className="flex items-center gap-2 text-small text-ink-2"><CheckDots passed={5} total={6} quiet />Example: 5 of 6 checks pass</p>
+          <p className="flex items-center gap-2 text-small text-ink-2"><NumberDot number={2} />Example: a numbered mark, as it leads its row</p>
         </div>
       ))}
       {frame('Opening row with a tile, add-row box', <div className="grid gap-3"><ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example dividends line</OpeningRow><OpeningRow name="Example: a value" icon={Briefcase} group="discover" value="$0.80 a year">Example dividends line</OpeningRow></ul><TextField label="Ticker" hideLabel compact placeholder="Ticker" value={tickerTyped} onChange={setTickerTyped} /></div>)}

@@ -505,16 +505,15 @@ export function AgainstIndexChart({
           const lean = left < 25 ? 'left-[10px]' : left > 75 ? 'right-[10px]' : 'left-1/2 -translate-x-1/2';
           const side = down < 35 ? 'top-full mt-[-8px]' : 'bottom-full mb-[-8px]';
           const target = 'grid h-[44px] w-[44px] place-items-center';
+          const shape = pin.number !== undefined ? <NumberDot number={pin.number} /> : pin.kind ? <PinShape kind={pin.kind} /> : null;
           return (
-            <span key={`${pin.kind}-${pin.at}-${place}`} data-pin={pin.kind} className={`absolute -translate-x-1/2 -translate-y-1/2 ${open ? 'z-10' : ''}`} style={{ left: `${left.toFixed(1)}%`, top: `${down.toFixed(1)}%` }}>
+            <span key={`${pin.kind ?? pin.number}-${pin.at}-${place}`} data-pin={pin.kind ?? 'number'} className={`absolute -translate-x-1/2 -translate-y-1/2 ${open ? 'z-10' : ''}`} style={{ left: `${left.toFixed(1)}%`, top: `${down.toFixed(1)}%` }}>
               {onPin ? (
-                <button type="button" aria-label={words} aria-pressed={open} onClick={() => onPin(open ? null : place)} className={`${target} rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus`}>
-                  <PinShape kind={pin.kind} />
+                <button type="button" aria-label={pin.number !== undefined ? `${pin.number}. ${words}` : words} aria-pressed={open} onClick={() => onPin(open ? null : place)} className={`${target} rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus`}>
+                  {shape}
                 </button>
               ) : (
-                <span className={target}>
-                  <PinShape kind={pin.kind} />
-                </span>
+                <span className={target}>{shape}</span>
               )}
               {open ? (
                 <span aria-hidden data-pin-label={down < 35 ? 'under' : 'over'} className={`absolute whitespace-nowrap rounded-control bg-ink px-[8px] py-[4px] text-small text-panel ${side} ${lean}`}>
@@ -615,9 +614,23 @@ export type PinKind = 'buy' | 'sell' | 'dividend' | 'results' | 'insider';
 /**
  * One mark on your line in `AgainstIndexChart`. `at` is the day it happened, as a place in the chart's own
  * list of figures, so a mark always sits on its true date. `title` is the label's bold line ("Bought · 3 Nov
- * 2024") and `detail` the line under it ("20 NVDA at US$141.20").
+ * 2024") and `detail` the line under it ("20 NVDA at US$141.20"). A mark has a `kind`, drawn as that kind's
+ * shape, or a `number`, drawn as a numbered dot whose number leads the matching row in a list under the
+ * chart (`NumberDot`), as ticker-v3.html draws What is new.
  */
-export type ChartPin = { at: number; kind: PinKind; title: string; detail?: string };
+export type ChartPin = { at: number; title: string; detail?: string } & ({ kind: PinKind; number?: undefined } | { number: number; kind?: undefined });
+
+/**
+ * A number on an ink dot, 20px: the mark on the line and the same mark at the start of its row, so a reader
+ * can match the two. One or two digits. It is silent: the row's words, or the mark's button, say the number.
+ */
+export function NumberDot({ number }: { number: number }) {
+  return (
+    <span aria-hidden data-number-dot={number} className="grid h-[20px] min-w-[20px] shrink-0 place-items-center rounded-full border-2 border-panel bg-ink px-[2px] text-small font-semibold leading-none tabular-nums text-panel">
+      {number}
+    </span>
+  );
+}
 
 const PIN_WORD: Record<PinKind, string> = { buy: 'Bought', sell: 'Sold', dividend: 'Dividend', results: 'Results', insider: 'Insider buying' };
 

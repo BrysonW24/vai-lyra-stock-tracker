@@ -3,6 +3,7 @@
   "highlights": [
     "Building blocks for the new Portfolio: marks on your line for a buy, a sale, a dividend, results day and insider buying, each told apart by shape.",
     "A small chart for each holding in its own colour, dividend dates along a line, and a dot for each health check.",
+    "A numbered mark as well, so a point on a stock's chart can be matched to its row in the list under it.",
     "No screen uses them yet, so nothing on your screens changes until Portfolio is rebuilt."
   ]
 }
