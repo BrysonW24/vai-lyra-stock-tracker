@@ -4,7 +4,8 @@ import { BRAND_NAME } from '@/lib/brand';
 import { SUPPORT_MAILTO } from '@/components/LegalLinks';
 
 export const metadata: Metadata = {
-  title: `Disclaimer - ${BRAND_NAME}`,
+  // The layout's template adds the name: "Disclaimer · Lyra", not "Disclaimer - Lyra · Lyra".
+  title: 'Disclaimer',
   description: `${BRAND_NAME} is research software, not financial advice.`,
 };
 

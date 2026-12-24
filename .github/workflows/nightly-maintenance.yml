@@ -93,6 +93,30 @@ jobs:
         shell: bash
         run: node scripts/check-data-economics.mjs --require-db 2>&1 | tee "$RUNNER_TEMP/data-economics.log"
 
+      # The size warning used to be a line in this log and nothing else: at 277 MB on 24 Dec 2026 the only
+      # reason anyone heard was that one table had also passed its own budget. While the database is past
+      # its warning line (250 MB) a person now gets one message a week, with the days left at the present
+      # growth, whether or not anything else failed. Past the act-now line the run is red and pages nightly.
+      # Monday's run (UTC) is Tuesday 9am in Sydney.
+      - name: Weekly size warning
+        id: size
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
+        shell: bash
+        run: |
+          line=$(grep -oE 'RUNWAY: .*' "$RUNNER_TEMP/data-economics.log" 2>/dev/null | head -1 | sed 's/^RUNWAY: //' || true)
+          if grep -qE '^\s+(WARN|FAIL): database ' "$RUNNER_TEMP/data-economics.log" 2>/dev/null && [ "$(date -u +%u)" = "1" ] && [ -n "$line" ]; then
+            echo "text=$line" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Send the size warning
+        if: ${{ !cancelled() && steps.size.outputs.text != '' }}
+        uses: ./.github/actions/notify-failure
+        with:
+          title: 'Lyra database is past its 250 MB warning line'
+          detail: ${{ steps.size.outputs.text }}
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
+
       # And the read side of drift: a column the app names that production does not have turns
       # every dashboard read into a 400 and the app into its demo dataset.
       - name: Every column the app names exists in production
@@ -139,6 +163,8 @@ jobs:
       DEFAULT_USER_ID: ${{ secrets.DEFAULT_USER_ID }}
       APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL }}
       NOTIFICATION_DISPATCH_SECRET: ${{ secrets.NOTIFICATION_DISPATCH_SECRET }}
+      # Delivery recovery, for every worker in this job that sends or records a send. Off unless the founder sets it.
+      DELIVERY_RECOVERY: ${{ vars.DELIVERY_RECOVERY || 'off' }}
       # With reader guides on, holders get the guide instead of the daily digest (reader-guide.yml).
       ENABLE_READER_GUIDE: ${{ vars.ENABLE_READER_GUIDE || 'false' }}
       # The exactly-once queue (migration 077) for every send in this job: the daily digest and the reviews it
@@ -233,7 +259,8 @@ jobs:
 
       # Not `curl -sf`: that exits 22 on any 4xx/5xx while hiding the status, body, and
       # response headers - a 0.2s edge rejection and a 401 from the route look identical.
-      # The response carries no secrets, so print all of it and judge the status explicitly.
+      # This repository is public and so is this log: the app's answer can hold a provider's own words
+      # and message ids, so only its counts are printed. The status is judged explicitly.
       - name: Sweep notification deliveries (release held, retry failed)
         if: ${{ !cancelled() && env.APP_BASE_URL != '' && env.NOTIFICATION_DISPATCH_SECRET != '' }}
         run: |
@@ -243,10 +270,10 @@ jobs:
             -H "x-notification-secret: $NOTIFICATION_DISPATCH_SECRET" \
             --data '{"sweep":true}')
           echo "sweep HTTP $STATUS"
-          cat "$RUNNER_TEMP/sweep-body" || true; echo
+          python3 scripts/sweep-counts.py "$RUNNER_TEMP/sweep-body"
           if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then
-            echo "--- response headers (who rejected us: the route or the edge?) ---"
-            cat "$RUNNER_TEMP/sweep-headers" || true
+            # Who rejected us, the route or the edge: the server's name only.
+            grep -i '^server:' "$RUNNER_TEMP/sweep-headers" || true
             exit 1
           fi
 

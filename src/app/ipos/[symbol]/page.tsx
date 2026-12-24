@@ -77,7 +77,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
   // Listed means trading: a priced or upcoming deal has an expected day, not a listing day.
   const shownStatus = effectiveIpoStatus(ipo, new Date());
   // The ticker page's own test for a name it can score (scan-coverage.ts), with the names retired by hand. Any
-  // other name lands on "We don't cover X yet", so the button is drawn only when that page has a score to open.
+  // other name lands on a page with no score, so the button is drawn only when that page has a score to open.
   const inScan = tickerPageState(ipo.symbol, data);
   const tickerPage = inScan === 'scanned' && (await isRetired(ipo.symbol)) ? 'not-scanned' : inScan;
   // The close Lyra already holds for a company in its scan set, with that close's date. Shown as stored, never turned into a return here.

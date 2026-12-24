@@ -177,6 +177,49 @@ describe('a holding opened on a phone', () => {
   });
 });
 
+describe('the way on from an opened holding to its ticker page', () => {
+  const NOT_SCANNED = 'Lyra does not scan NVDA yet, so it has no score to open.';
+  /** The same book, read with a scan that carries another name and not NVDA. */
+  const outside = (more: Record<string, unknown> = {}) =>
+    ({ ...book(), signals: [{ symbol: 'AMD', companyName: 'AMD', priceChange1d: 1, sample: false }], ...more }) as unknown as DashboardData;
+
+  it('is Open for a name the scan carries, and says nothing about the scan', () => {
+    render(<PortfolioView data={book()} />);
+    const opened = tapRow();
+    expect(within(opened).getByRole('link', { name: 'Open NVDA' }).getAttribute('href')).toBe('/tickers/NVDA');
+    expect(plain(opened)).not.toMatch(/does not scan|cannot say/);
+  });
+
+  it('is not offered for a name the scan does not carry, and the page says why', () => {
+    render(<PortfolioView data={outside()} />);
+    const opened = tapRow();
+    expect(within(opened).queryByRole('link', { name: 'Open NVDA' })).toBeNull();
+    expect(opened.querySelector('a[href="/tickers/NVDA"]')).toBeNull();
+    expect(within(opened).getByText(NOT_SCANNED)).toBeTruthy();
+    // With no Open, no button on the page is the gradient one.
+    expect(gradients()).toEqual([]);
+    // The rest of the page is as it was: its figures and the three actions under them.
+    expect(within(opened).getByRole('link', { name: 'Edit NVDA' })).toBeTruthy();
+    expect(within(opened).getByRole('button', { name: 'Remove NVDA' })).toBeTruthy();
+  });
+
+  it('is not offered for a name Lyra no longer covers, with no second line about the scan', () => {
+    render(<PortfolioView data={book({ retired: true })} />);
+    const opened = tapRow();
+    expect(within(opened).queryByRole('link', { name: 'Open NVDA' })).toBeNull();
+    expect(plain(opened)).toContain('No longer covered, not priced');
+    expect(plain(opened)).not.toMatch(/does not scan|cannot say/);
+  });
+
+  it('claims neither when the scan could not be read', () => {
+    render(<PortfolioView data={outside({ unavailable: true })} />);
+    const opened = tapRow();
+    expect(within(opened).queryByRole('link', { name: 'Open NVDA' })).toBeNull();
+    expect(plain(opened)).not.toMatch(/does not scan/);
+    expect(within(opened).getByText('Data unavailable: Lyra could not read its scan, so it cannot say whether it scans NVDA.')).toBeTruthy();
+  });
+});
+
 describe('the plan of an opened holding', () => {
   it('is written in a sheet that takes the gradient, then read back on its row', async () => {
     render(<PortfolioView data={book()} />);

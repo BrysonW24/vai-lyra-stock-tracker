@@ -48,6 +48,40 @@ describe('several broker files', () => {
     expect(read(files([...STAKE, JUNE], [...STAKE, other])).rows[0].quantity).toBe(10);
   });
 
+  describe('one trade number on two different trades', () => {
+    const leftOut = (id: string, symbol: string) => `Trade number ${id} is on two different trades, so ${symbol} is left out for you to add by hand.`;
+
+    it('in one file: the share is left out and both rows are named, never added together', () => {
+      const result = read(files([...STAKE, BUY, JUNE, stake('2', '2025-06-30', 'NVDA', 'Buy', 7, 100)]));
+      expect(result.rows.map((row) => row.symbol)).toEqual(['AAPL']);
+      expect(result.issues).toEqual([
+        { line: 3, symbol: 'NVDA', reason: leftOut('2', 'NVDA') },
+        { line: 4, symbol: 'NVDA', reason: leftOut('2', 'NVDA') },
+      ]);
+    });
+
+    it('across two files: another price under the number is not taken for a second trade', () => {
+      const result = read(files([...STAKE, BUY, JUNE], [...STAKE, stake('2', '2025-06-30', 'NVDA', 'Buy', 5, 101)]));
+      expect(result.rows.map((row) => row.symbol)).toEqual(['AAPL']);
+      expect(result.issues).toEqual([
+        { file: 'year-1.csv', line: 3, symbol: 'NVDA', reason: leftOut('2', 'NVDA') },
+        { file: 'year-2.csv', line: 2, symbol: 'NVDA', reason: leftOut('2', 'NVDA') },
+      ]);
+    });
+
+    it('on two different shares: both are left out', () => {
+      const result = read(files([...STAKE, BUY, JUNE, stake('2', '2025-06-30', 'MSFT', 'Buy', 5, 100)]));
+      expect(result.rows.map((row) => row.symbol)).toEqual(['AAPL']);
+      expect(result.issues.map(({ line, symbol }) => [line, symbol])).toEqual([[3, 'NVDA'], [4, 'MSFT']]);
+    });
+
+    it('says nothing of rows that agree, or of rows with no number', () => {
+      const unnumbered = stake('', '2025-06-30', 'NVDA', 'Buy', 5, 100);
+      expect(read(files([...STAKE, JUNE, JUNE])).issues).toEqual([]);
+      expect(read(files([...STAKE, unnumbered, stake('', '2025-07-01', 'NVDA', 'Buy', 7, 90)])).issues).toEqual([]);
+    });
+  });
+
   it('adds files from different brokers together', () => {
     const held = [...HELD, 'Open Positions,Data,Summary,Stocks,USD,AAPL,2,1,190'];
     const result = read(files([...STAKE, BUY], held));

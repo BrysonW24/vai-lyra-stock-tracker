@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Upload, X, type LucideIcon } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
 import { Action, ICON, IconTile, Notice, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { useModalDialog } from '@/components/useModalDialog';
 import { Toggle } from '@/components/Toggle';
@@ -949,6 +949,136 @@ export function StepHeader({
           {skipLabel}
         </Action>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * A box to tick beside a name, as portfolio-import.html draws each name a file found: a 24px box on a 4px
+ * corner, blue with a white tick when on (green means up), the name at 16px medium and at most two muted
+ * lines under it. The whole row is the target, 52px or taller. It is a real checkbox, so Space ticks it and a
+ * screen reader hears the name and its lines. For a setting that is on or off, use `SwitchRow`.
+ */
+export function TickRow({
+  name,
+  second,
+  third,
+  checked,
+  onChange,
+  disabled = false,
+}: {
+  name: string;
+  second?: string;
+  third?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <li className="border-b border-line last:border-b-0">
+      <label className={`flex min-h-[52px] items-start gap-[12px] py-[12px] ${disabled ? 'opacity-60' : 'cursor-pointer'}`}>
+        <input
+          type="checkbox"
+          className="peer sr-only"
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <span
+          aria-hidden
+          className={`mt-[2px] grid h-[24px] w-[24px] shrink-0 place-items-center rounded-[4px] border-2 text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-focus ${checked ? 'border-blue bg-blue' : 'border-line-strong'}`}
+        >
+          {checked ? <Check size={ICON.small} strokeWidth={3} /> : null}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-medium text-ink [overflow-wrap:anywhere]">{name}</span>
+          {second ? <span className="block text-small text-ink-3">{second}</span> : null}
+          {third ? <span className="block text-small text-ink-3">{third}</span> : null}
+        </span>
+      </label>
+    </li>
+  );
+}
+
+/**
+ * Where a reader hands Lyra a file, as portfolio-import.html draws it: a dashed box on the card radius, 76px
+ * or taller, an upload tile, a bold blue line that says what to do and a small line that says what it takes.
+ * The whole box opens the file picker, and a file dropped on it is read the same way; while a file is held
+ * over it the dashes turn blue. `onFiles` gets what was chosen, and the same file can be chosen twice in a
+ * row. The box checks nothing itself: the caller says what was wrong with a file, in a `Notice` under it.
+ * `accept` only narrows what the picker offers. A dropped file is NOT held to it, so the caller must check the
+ * kind of every file it is handed before reading it. The hint is read aloud after the box's name.
+ */
+export function FileDrop({
+  title,
+  hint,
+  accept,
+  multiple = false,
+  disabled = false,
+  onFiles,
+}: {
+  title: string;
+  hint?: string;
+  accept?: string;
+  multiple?: boolean;
+  disabled?: boolean;
+  onFiles: (files: File[]) => void;
+}) {
+  const [over, setOver] = useState(false);
+  const hintId = useId();
+  const give = (list: FileList | null | undefined) => {
+    const files = list ? Array.from(list) : [];
+    if (files.length > 0 && !disabled) onFiles(multiple ? files : files.slice(0, 1));
+  };
+  return (
+    <label
+      onDragOver={(event) => {
+        event.preventDefault();
+        if (!disabled) setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setOver(false);
+        give(event.dataTransfer?.files);
+      }}
+      data-over={over ? 'true' : undefined}
+      className={`relative flex min-h-[76px] items-center gap-[12px] rounded-card border border-dashed bg-panel px-[16px] py-[12px] ${FOCUS_ROW} ${over ? 'border-blue' : 'border-line-strong'} ${disabled ? 'opacity-60' : 'cursor-pointer'}`}
+    >
+      <IconTile icon={Upload} row />
+      <span className="min-w-0 flex-1">
+        <span className="block text-body font-semibold text-blue-info">{title}</span>
+        {hint ? <span id={hintId} className="block text-small text-ink-3">{hint}</span> : null}
+      </span>
+      <input
+        type="file"
+        aria-label={title}
+        aria-describedby={hint ? hintId : undefined}
+        accept={accept}
+        multiple={multiple}
+        disabled={disabled}
+        className={`absolute inset-0 h-full w-full opacity-0 ${disabled ? '' : 'cursor-pointer'}`}
+        onChange={(event) => {
+          give(event.target.files);
+          event.target.value = '';
+        }}
+      />
+    </label>
+  );
+}
+
+/**
+ * The line that says something was done, as the price-alert card and Your trades draw it: a tick and the
+ * words in bold ink on the green tint, on the card radius, 52px or taller, with Undo at its end while it can
+ * still be undone. `quiet` is the same line once it has been undone ("Removed"): grey, no tick colour. It is
+ * read aloud when it appears. One line, not a card: what to do next goes under it.
+ */
+export function DoneLine({ children, undo, quiet = false }: { children: ReactNode; undo?: { label?: string; ariaLabel?: string; onClick: () => void; disabled?: boolean }; quiet?: boolean }) {
+  return (
+    <div role="status" data-quiet={quiet ? 'true' : undefined} className={`flex min-h-[52px] items-center gap-[8px] rounded-card px-[16px] ${quiet ? 'bg-well text-ink-3' : 'bg-positive-tint text-positive'}`}>
+      <Check aria-hidden size={ICON.body} strokeWidth={ICON.stroke} className="shrink-0" />
+      <b className={`min-w-0 flex-1 py-[8px] font-semibold ${quiet ? 'text-ink-2' : 'text-ink'}`}>{children}</b>
+      {undo ? <TextAction label={undo.label ?? 'Undo'} ariaLabel={undo.ariaLabel} onClick={undo.onClick} disabled={undo.disabled} /> : null}
     </div>
   );
 }
