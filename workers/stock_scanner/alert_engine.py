@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 from datetime import datetime, timezone
-import math
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -174,38 +173,30 @@ def portfolio_alert_decisions(overlays: list[PortfolioOverlay]) -> list[AlertDec
 RULE_MET_COOLDOWN_HOURS = 12
 
 
-def became_triggered(overlay: WatchlistOverlay, previous_states: dict[str, str] | None) -> bool:
-    """Whether this reading is the change into "triggered". `previous_states` is each rule's state on
-    the bar before this one, by watch id. A rule with no state on record there (new, or back after a
-    pause) has not changed into anything, so it sends nothing. With no map at all the caller compares
-    against its own baseline (added names), and every met rule is put to it."""
+def rule_met_is_news(overlay: WatchlistOverlay, untold: set[str] | None) -> bool:
+    """Whether a met rule is put forward to be told. `untold` holds the watch ids whose present run
+    of being met began with a change on record and has not been told yet (load_untold_rules). The
+    twelve hour cooldown still stands in front of the send, so a change that lands inside it waits:
+    it is put forward again on every scan, and goes once when the cooldown ends, if the rule is still
+    met then. Once told, the run leaves `untold` and nothing more is sent until the rule stops being
+    met and is met again. With no set at all the caller compares against its own baseline (added
+    names), and every met rule is put to it."""
     if overlay.watchlist_trigger_state != "triggered":
         return False
-    if previous_states is None:
-        return True
-    before = previous_states.get(overlay.watchlist_item_id or "")
-    return before is not None and before != "triggered"
-
-
-def _rule_met_cooldown(overlay: WatchlistOverlay, now: datetime) -> int:
-    """The usual twelve hours, or back to the start of this bar when the bar is older than that. The
-    scanner reads the same last bar all night and all weekend; one bar tells a rule once."""
-    return max(RULE_MET_COOLDOWN_HOURS, math.ceil((now - overlay.candle_time).total_seconds() / 3600) + 1)
+    return untold is None or (overlay.watchlist_item_id or "") in untold
 
 
 def watchlist_alert_decisions(
     overlays: list[WatchlistOverlay],
     settings: Settings,
-    previous_states: dict[str, str] | None = None,
-    now: datetime | None = None,
+    untold: set[str] | None = None,
 ) -> list[AlertDecision]:
     if not settings.enable_watchlist_alerts:
         return []
 
-    now = now or datetime.now(timezone.utc)
     decisions: list[AlertDecision] = []
     for overlay in overlays:
-        if became_triggered(overlay, previous_states):
+        if rule_met_is_news(overlay, untold):
             decisions.append(
                 AlertDecision(
                     should_send=True,
@@ -213,7 +204,7 @@ def watchlist_alert_decisions(
                     alert_type="watchlist_upgrade",
                     channel="telegram",
                     reason=f"Watchlist item {overlay.symbol} triggered.",
-                    cooldown_hours=_rule_met_cooldown(overlay, now),
+                    cooldown_hours=RULE_MET_COOLDOWN_HOURS,
                     payload={
                         **overlay.explanation,
                         # One key per rule, alert type and bar: the router tells a key once, for ever.

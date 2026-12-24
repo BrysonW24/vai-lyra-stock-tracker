@@ -293,28 +293,49 @@ class SupabaseRepository:
                 held[item_id] = already
         return held
 
-    def load_states_before(self, watched: dict[str, datetime]) -> dict[str, str]:
-        """Each watch rule's state on its latest bar BEFORE the given one, by watch id. A rule with no
-        overlay in the last week has none: back after a pause it has not "changed" into anything."""
+    def load_untold_rules(self, met: list[WatchlistOverlay]) -> set[str]:
+        """Of these met watch rules, the ids whose present run of being met has not been told.
+
+        The run began after the rule's latest bar on which it was NOT met. A rule with no such bar
+        in the last week (new, back after a pause, or met all week) has no change on record and is
+        left out. A run is told once an accepted "now meets your rule" alert exists from after the
+        last scan of that not-met bar: an alert for an earlier run was always sent before it.
+        """
         if not self.client:
-            return {}
+            return set()
         since = (datetime.now(timezone.utc) - timedelta(days=BASELINE_DAYS)).isoformat()
-        states: dict[str, str] = {}
-        for item_id, bar in watched.items():
+        untold: set[str] = set()
+        for overlay in met:
+            if not overlay.watchlist_item_id:
+                continue
             rows = (
                 self.client.table("watchlist_signal_overlay")
-                .select("watchlist_trigger_state")
-                .eq("watchlist_item_id", item_id)
-                .lt("candle_time", bar.isoformat())
+                .select("candle_time,explanation")
+                .eq("watchlist_item_id", overlay.watchlist_item_id)
+                .neq("watchlist_trigger_state", "triggered")
+                .lt("candle_time", overlay.candle_time.isoformat())
                 .gte("candle_time", since)
                 .order("candle_time", desc=True)
                 .limit(1)
                 .execute()
                 .data
             )
-            if rows and rows[0].get("watchlist_trigger_state"):
-                states[item_id] = rows[0]["watchlist_trigger_state"]
-        return states
+            if not rows:
+                continue
+            run_began_after = (rows[0].get("explanation") or {}).get("scanned_at") or rows[0]["candle_time"]
+            told = (
+                self.client.table("stock_alerts")
+                .select("id")
+                .eq("symbol", overlay.symbol)
+                .eq("alert_type", "watchlist_upgrade")
+                .in_("sent_status", ["sent", "suppressed"])  # as recently_alerted counts them
+                .gt("created_at", run_began_after)
+            )
+            if overlay.user_id is not None:
+                told = told.eq("user_id", overlay.user_id)
+            if not told.limit(1).execute().data:
+                untold.add(overlay.watchlist_item_id)
+        return untold
 
     def save_candles(self, candles: list[Candle]) -> int:
         if not self.client or not candles:

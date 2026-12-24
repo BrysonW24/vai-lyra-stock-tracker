@@ -128,108 +128,169 @@ def test_a_previous_close_with_no_time_on_record_sends_no_crossing() -> None:
 # --- "now meets your rule" ---
 
 SETTINGS = SimpleNamespace(enable_watchlist_alerts=True)
-SOON = BAR + timedelta(minutes=70)
-
-
-def met(previous: dict[str, str] | None, *, state: str = "triggered", bar: datetime = BAR, now: datetime = SOON, item: str = "w1"):
-    found = [d for d in watchlist_alert_decisions([watched(110.0, state=state, bar=bar, item=item)], SETTINGS, previous, now) if d.alert_type == "watchlist_upgrade"]
-    return found
-
-
-@pytest.mark.parametrize("before", ["not_ready", "approaching", "missed", "invalidated"])
-def test_the_change_into_met_is_sent(before) -> None:
-    assert len(met({"w1": before})) == 1
-
-
-def test_a_rule_that_stays_met_sends_nothing_more() -> None:
-    assert met({"w1": "triggered"}) == []
-    assert met({"w1": "triggered"}, bar=BAR + timedelta(hours=1), now=SOON + timedelta(hours=13)) == []
-
-
-def test_a_rule_that_stops_being_met_and_is_met_again_sends_again() -> None:
-    history = ["not_ready", "triggered", "triggered", "approaching", "triggered"]
-    sent = []
-    for index in range(1, len(history)):
-        bar = BAR + timedelta(hours=index)
-        sent.append(len(met({"w1": history[index - 1]}, state=history[index], bar=bar, now=bar + timedelta(minutes=70))))
-    assert sent == [1, 0, 0, 1]
-
-
-def test_a_rule_with_no_earlier_state_on_record_has_not_changed_into_anything() -> None:
-    assert met({}) == []
-    assert met({"other": "not_ready"}) == []
-
-
-def test_a_rule_that_is_not_met_sends_nothing_whatever_it_was_before() -> None:
-    for state in ("not_ready", "approaching", "missed", "invalidated"):
-        assert met({"w1": "triggered"}, state=state) == [] and met({"w1": "not_ready"}, state=state) == []
-
-
-def test_one_bar_gives_one_key_per_rule_and_a_new_bar_or_another_rule_a_new_one() -> None:
-    key = lambda **kw: met({"w1": "not_ready", "w2": "not_ready"}, **kw)[0].payload["dedupe_key"]  # noqa: E731
-    first = key()
-    assert first == key(now=SOON + timedelta(hours=40)), "every scan of the same bar asks under the same key"
-    assert first != key(bar=BAR + timedelta(hours=1), now=SOON + timedelta(hours=1))
-    assert first != key(item="w2")
-    assert first == f"watchlist_upgrade:NVDA:w1:{int(BAR.timestamp())}"
-
-
-class Alerts:
-    """The alert log as recently_alerted reads it: was one sent inside the cooldown?"""
-
-    def __init__(self) -> None:
-        self.sent: list[datetime] = []
-
-    def scan(self, previous: dict[str, str], bar: datetime, now: datetime) -> int:
-        count = 0
-        for decision in met(previous, bar=bar, now=now):
-            if any(now - timedelta(hours=decision.cooldown_hours) <= when for when in self.sent):
-                continue
-            self.sent.append(now)
-            count += 1
-        return count
-
-
-def test_the_same_bar_read_all_weekend_tells_a_rule_once_even_with_no_router() -> None:
-    # Friday's last bar (3:30pm New York) is the newest bar until Monday's open: 65 hourly scans of it.
-    friday = at("2026-12-18T20:30Z")
-    log = Alerts()
-    scans = [log.scan({"w1": "not_ready"}, friday, friday + timedelta(minutes=70) + timedelta(hours=hour)) for hour in range(65)]
-    assert scans[0] == 1 and sum(scans) == 1
-
-
-def test_the_usual_twelve_hours_still_hold_between_two_changes_close_together() -> None:
-    log = Alerts()
-    assert log.scan({"w1": "not_ready"}, BAR, SOON) == 1
-    later = BAR + timedelta(hours=2)
-    assert log.scan({"w1": "approaching"}, later, later + timedelta(minutes=70)) == 0, "met again two hours on: inside twelve hours"
-
-
-def test_added_names_still_put_every_met_rule_to_their_own_baseline() -> None:
-    assert len(met(None)) == 1
-
-
-# --- the state on the bar before, as the scanner reads it ---
 
 
 class Table:
-    def __init__(self, rows): self.rows, self.filters = rows, []
+    """A stored table answering the filters the repository uses."""
+
+    def __init__(self, rows): self.rows, self.filters, self.key, self.desc, self.count = rows, [], None, False, None
     def select(self, *_a): return self
-    def eq(self, key, value): self.filters.append(lambda r: r[key] == value); return self
+    def eq(self, key, value): self.filters.append(lambda r: r.get(key) == value); return self
+    def neq(self, key, value): self.filters.append(lambda r: r.get(key) != value); return self
+    def in_(self, key, values): self.filters.append(lambda r: r.get(key) in values); return self
     def lt(self, key, value): self.filters.append(lambda r: r[key] < value); return self
+    def gt(self, key, value): self.filters.append(lambda r: r[key] > value); return self
     def gte(self, key, value): self.filters.append(lambda r: r[key] >= value); return self
     def order(self, key, desc=False): self.key, self.desc = key, desc; return self
     def limit(self, count): self.count = count; return self
     def execute(self):
-        found = sorted((r for r in self.rows if all(f(r) for f in self.filters)), key=lambda r: r[self.key], reverse=self.desc)
+        found = [r for r in self.rows if all(f(r) for f in self.filters)]
+        if self.key:
+            found.sort(key=lambda r: r[self.key], reverse=self.desc)
         return SimpleNamespace(data=found[: self.count])
 
 
-def test_the_state_before_is_the_latest_bar_before_this_one_never_this_bars_own_row() -> None:
-    now = datetime.now(timezone.utc).replace(minute=30, second=0, microsecond=0)
-    bar = now - timedelta(hours=2)
-    row = lambda item, hours, state: {"watchlist_item_id": item, "candle_time": (bar - timedelta(hours=hours)).isoformat(), "watchlist_trigger_state": state}  # noqa: E731
-    rows = [row("w1", 0, "triggered"), row("w1", 1, "approaching"), row("w1", 2, "triggered"), row("w2", 0, "triggered"), row("w3", 24 * 9, "not_ready")]
-    repository = SupabaseRepository.__new__(SupabaseRepository)
-    repository.client = SimpleNamespace(table=lambda _name: Table(rows))
-    assert repository.load_states_before({"w1": bar, "w2": bar, "w3": bar}) == {"w1": "approaching"}
+class Scanner:
+    """The scanner's own steps for one watch rule, against made-up stored rows: save the bar's
+    overlay, read which met rules are untold, decide, stand the cooldown in front, log the send."""
+
+    def __init__(self, sending: str = "sent") -> None:
+        self.overlays: list[dict] = []
+        self.alerts: list[dict] = []
+        self.sending = sending
+        self.repository = SupabaseRepository.__new__(SupabaseRepository)
+        self.repository.client = SimpleNamespace(table=lambda name: Table(self.overlays if name == "watchlist_signal_overlay" else self.alerts))
+
+    def scan(self, state: str, bar: datetime, minutes_after_close: int = 10, item: str = "w1") -> int:
+        now = bar + timedelta(hours=1, minutes=minutes_after_close)
+        self.overlays[:] = [r for r in self.overlays if not (r["watchlist_item_id"] == item and r["candle_time"] == bar.isoformat())]
+        self.overlays.append({"watchlist_item_id": item, "candle_time": bar.isoformat(), "watchlist_trigger_state": state, "explanation": {"scanned_at": now.isoformat()}})
+        found = [watched(110.0, state=state, bar=bar, item=item)]
+        met = [o for o in found if o.watchlist_trigger_state == "triggered"]
+        untold = self.repository.load_untold_rules(met) if met else set()
+        sent = 0
+        for decision in watchlist_alert_decisions(found, SETTINGS, untold):
+            if decision.alert_type != "watchlist_upgrade":
+                continue
+            cooldown_from = (now - timedelta(hours=decision.cooldown_hours)).isoformat()
+            if any(a["sent_status"] in ("sent", "suppressed") and a["created_at"] >= cooldown_from for a in self.alerts):
+                continue
+            self.alerts.append({"symbol": "NVDA", "alert_type": "watchlist_upgrade", "user_id": "u1", "sent_status": self.sending, "created_at": now.isoformat(), "key": decision.payload["dedupe_key"]})
+            sent += self.sending == "sent"
+        return sent
+
+    def run(self, states: str, start: datetime = None) -> list[int]:
+        """One scan per hourly bar. `m` is met, `.` is not met."""
+        start = start or BAR
+        return [self.scan("triggered" if s == "m" else "not_ready", start + timedelta(hours=i)) for i, s in enumerate(states)]
+
+
+@pytest.mark.parametrize("before", ["not_ready", "approaching", "missed", "invalidated"])
+def test_the_change_into_met_is_sent(before) -> None:
+    scanner = Scanner()
+    assert scanner.scan(before, BAR) == 0
+    assert scanner.scan("triggered", BAR + timedelta(hours=1)) == 1
+
+
+def test_a_rule_that_stays_met_sends_nothing_more_however_long_it_stays_met() -> None:
+    # Main sent this again about every twelve hours. Sixty hours met: one alert.
+    assert sum(Scanner().run("." + "m" * 60)) == 1
+
+
+def test_a_rule_that_stops_being_met_and_is_met_again_sends_again() -> None:
+    sent = Scanner().run(".m" + "." * 14 + "m")
+    assert sent[1] == 1 and sent[16] == 1 and sum(sent) == 2
+
+
+def test_a_change_inside_the_cooldown_is_held_and_sent_once_when_the_cooldown_ends() -> None:
+    # Met at hour 1 (told), not met at hour 3, met again from hour 4 and staying met.
+    sent = Scanner().run(".mm." + "m" * 20)
+    assert sent[1] == 1
+    assert sum(sent[2:14]) == 0, "up to and at twelve hours from the first alert: held"
+    assert sent[14] == 1, "the first scan past twelve hours, and the rule is still met"
+    assert sum(sent[15:]) == 0, "that run has now been told"
+
+
+def test_a_held_change_is_dropped_if_the_rule_is_no_longer_met_when_the_cooldown_ends() -> None:
+    sent = Scanner().run(".mm.mm" + "." * 20)
+    assert sum(sent) == 1
+
+
+def test_a_rule_that_flips_each_hour_sends_at_most_once_in_twelve_hours() -> None:
+    sent = Scanner().run(".m" * 18)
+    times = [index for index, count in enumerate(sent) if count]
+    assert times[0] == 1 and all(later - earlier >= 12 for earlier, later in zip(times, times[1:]))
+    assert len(times) <= 3
+
+
+def test_it_never_sends_more_than_main_did() -> None:
+    # Main: every scan a met rule was put forward, with only the twelve hour cooldown in front.
+    def main_did(states: str) -> int:
+        last, count = None, 0
+        for hour, state in enumerate(states):
+            if state == "m" and (last is None or hour - last > 12):
+                last, count = hour, count + 1
+        return count
+
+    for states in ("." + "m" * 60, ".m" * 30, ".mm." + "m" * 40, ".mmm...." * 8, "." * 5 + "m" * 3 + "." * 30 + "m" * 30):
+        assert sum(Scanner().run(states)) <= main_did(states), states
+
+
+def test_a_rule_with_no_change_on_record_sends_nothing() -> None:
+    # New and already met, or met for the whole of the last week: nothing changed that Lyra saw.
+    assert sum(Scanner().run("m" * 30)) == 0
+
+
+def test_a_change_from_more_than_a_week_ago_is_not_news_now() -> None:
+    scanner = Scanner()
+    scanner.overlays.append({"watchlist_item_id": "w1", "candle_time": (datetime.now(timezone.utc) - timedelta(days=9)).isoformat(), "watchlist_trigger_state": "not_ready", "explanation": {}})
+    now_bar = datetime.now(timezone.utc).replace(minute=30, second=0, microsecond=0) - timedelta(hours=2)
+    assert scanner.scan("triggered", now_bar) == 0
+
+
+def test_the_same_bar_read_all_weekend_tells_a_rule_once() -> None:
+    # Friday's last bar (3:30pm New York) stays the newest bar until Monday's open: 65 hourly scans of it.
+    friday = at("2026-12-18T20:30Z")
+    scanner = Scanner()
+    scanner.scan("not_ready", friday - timedelta(hours=1))
+    scans = [scanner.scan("triggered", friday, minutes_after_close=10 + 60 * hour) for hour in range(65)]
+    assert scans[0] == 1 and sum(scans) == 1
+
+
+def test_a_send_that_failed_is_tried_again_and_a_muted_one_is_not() -> None:
+    failing = Scanner(sending="failed")
+    failing.run(".mmm")
+    assert len(failing.alerts) == 3, "a failed send does not count as told: each scan tries again"
+    muted = Scanner(sending="suppressed")
+    muted.run(".mmm")
+    assert len(muted.alerts) == 1, "accepted and held back by the person's own settings counts as told"
+
+
+def test_one_rules_alert_does_not_tell_another_persons_rule() -> None:
+    scanner = Scanner()
+    scanner.run(".m")
+    scanner.alerts[0]["user_id"] = "someone-else"
+    assert scanner.scan("triggered", BAR + timedelta(hours=2)) == 0, "still inside this symbol's cooldown in the made-up log"
+    scanner.alerts.clear()
+    assert scanner.scan("triggered", BAR + timedelta(hours=3)) == 1
+
+
+def test_one_key_per_rule_alert_type_and_bar() -> None:
+    def key(item: str, bar: datetime) -> str:
+        [decision] = [d for d in watchlist_alert_decisions([watched(110.0, state="triggered", bar=bar, item=item)], SETTINGS, {item}) if d.alert_type == "watchlist_upgrade"]
+        return decision.payload["dedupe_key"]
+
+    assert key("w1", BAR) == f"watchlist_upgrade:NVDA:w1:{int(BAR.timestamp())}"
+    assert key("w1", BAR) != key("w1", BAR + timedelta(hours=1))
+    assert key("w1", BAR) != key("w2", BAR)
+
+
+def test_a_rule_that_is_not_met_sends_nothing_whatever_the_record_says() -> None:
+    for state in ("not_ready", "approaching", "missed", "invalidated"):
+        found = [watched(110.0, state=state)]
+        assert [d for d in watchlist_alert_decisions(found, SETTINGS, {"w1"}) if d.alert_type == "watchlist_upgrade"] == []
+
+
+def test_added_names_still_put_every_met_rule_to_their_own_baseline() -> None:
+    found = [watched(110.0, state="triggered")]
+    assert len([d for d in watchlist_alert_decisions(found, SETTINGS) if d.alert_type == "watchlist_upgrade"]) == 1

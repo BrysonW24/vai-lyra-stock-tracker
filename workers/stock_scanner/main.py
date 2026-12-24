@@ -520,19 +520,19 @@ def main() -> None:
                 LOGGER.error("An account's overlays failed: %s", type(exc).__name__)
 
         # PHASE 4: Per-user alerts with gating
-        # "Now meets your rule" is sent on the change into it: each met rule is compared with its state on
-        # the bar before. If that cannot be read, nothing is taken as a change (fewer alerts, never more).
-        met = {o.watchlist_item_id: o.candle_time for o in all_watchlist_overlays if o.watchlist_trigger_state == "triggered" and o.watchlist_item_id}
+        # "Now meets your rule" is told once per run of being met, not on every scan while it stays met.
+        # If the record cannot be read, nothing is taken as untold (fewer alerts, never more).
+        met = [o for o in all_watchlist_overlays if o.watchlist_trigger_state == "triggered"]
         try:
-            states_before = repository.load_states_before(met) if met else {}
-        except Exception as exc:  # noqa: BLE001 - counted; the next scan compares again
-            states_before = {}
+            untold = repository.load_untold_rules(met) if met else set()
+        except Exception as exc:  # noqa: BLE001 - counted; the next scan reads again
+            untold = set()
             alert_errors += 1
             LOGGER.error("Watch rules' earlier states could not be read: %s", type(exc).__name__)
         all_decisions = (
             reader_level_decisions(all_watchlist_overlays, previous_close_by_symbol, previous_time_by_symbol)
             + holding_decisions
-            + watchlist_alert_decisions(all_watchlist_overlays, settings, states_before)
+            + watchlist_alert_decisions(all_watchlist_overlays, settings, untold)
             + added_decisions
         )
         # One reading sends one alert: of the steps a move passed since the last scan, the deepest.
