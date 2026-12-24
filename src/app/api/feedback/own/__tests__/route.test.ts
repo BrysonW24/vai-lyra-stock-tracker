@@ -41,9 +41,9 @@ describe('the tickers a reader holds or watches', () => {
     expect(await ask()).toEqual({ status: 200, cache: 'private, no-store', body: { ok: true, own: ['NVDA', 'CBA.AX', 'TSLA'] } });
   });
 
-  it('are none for a guest, whose lists are on the device', async () => {
+  it('are not known when the sign-in could not be read, and never an empty list', async () => {
     db = null;
-    expect(await ask()).toEqual({ status: 200, cache: 'private, no-store', body: { ok: true, own: [] } });
+    expect(await ask()).toEqual({ status: 401, cache: 'private, no-store', body: { ok: false } });
   });
 
   it('are none for a reader with nothing held or watched', async () => {

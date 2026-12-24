@@ -1,7 +1,7 @@
 /**
  * The three Sydney reads: morning (8:00), midday (12:00, Monday to Friday) and evening (18:00). One
  * short message each, composed by code from what Lyra stores. No model writes any of it.
- * The 8:00 read for the "briefings only" account is the fuller one in morning-note.ts.
+ * The "briefings only" account has fuller reads of its own, in morning-note.ts and day-note.ts.
  *
  * The world pulse is the health check and comes first; what is new comes next. New means it reached
  * Lyra after the read before and was not sent before, so a later read never repeats an earlier one, and
@@ -128,6 +128,16 @@ interface Context {
   ticker: (symbol: string, name?: string) => string;
 }
 
+/**
+ * Whether a story reached Lyra after the read before. The news worker runs 80 minutes before each read, so a story published
+ * in that gap is stored by the run after: new to the reader, though a little older than the last read. One published hours
+ * earlier is not new, however late it was stored.
+ */
+export function reachedSince(s: { at: string; arrived: string }, since: number, ms: number): boolean {
+  const fresh = (at: string) => Date.parse(at) > since && Date.parse(at) <= ms;
+  return fresh(s.at) || (fresh(s.arrived) && Date.parse(s.at) > since - LATE_STORY);
+}
+
 const sent = (c: Context, item: { keys: string[] }) => item.keys.some((key) => c.input.previous.has(key));
 
 /** A headline that names a company which moved. That it caused the move is not known, so it is not said. */
@@ -146,9 +156,6 @@ function newLines(c: Context, told: Line[]): Line[] {
   const toldKeys = new Set(told.flatMap((l) => l.keys));
   const toldNames = new Set(told.flatMap((l) => l.symbol ?? []));
   const fresh = (at: string | undefined) => !!at && Date.parse(at) > c.since && Date.parse(at) <= c.ms;
-  // The news worker runs 80 minutes before each read. A story published in that gap is stored by the run after: new to the reader, though a little older than the last read.
-  // One published hours earlier is not shown as new, however late it was stored.
-  const reached = (s: Story) => fresh(s.at) || (fresh(s.arrived) && Date.parse(s.at) > c.since - LATE_STORY);
   const yours = new Set([...c.holdings, ...c.watched.map((w) => w.symbol)]);
   const items: Array<Line & { kind: string; rank: number }> = [];
   const add = (kind: string, rank: number, html: string, ...keys: string[]) => {
@@ -156,7 +163,7 @@ function newLines(c: Context, told: Line[]): Line[] {
   };
 
   for (const s of c.stories) {
-    if (reached(s)) add('story', 40 + s.rank + (s.symbols.some((symbol) => yours.has(symbol)) ? 20 : 0), s.html, ...s.keys);
+    if (reachedSince(s, c.since, c.ms)) add('story', 40 + s.rank + (s.symbols.some((symbol) => yours.has(symbol)) ? 20 : 0), s.html, ...s.keys);
   }
   for (const r of c.input.ipos ?? []) {
     if (!r.company_name || !r.ipo_date || r.ipo_date >= c.date || r.ipo_date < addDays(c.date, c.slot === 'morning' ? -7 : 0) || !/priced|recent/i.test(r.status ?? '')) continue;

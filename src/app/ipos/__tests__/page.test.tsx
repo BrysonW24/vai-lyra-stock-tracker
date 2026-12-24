@@ -41,4 +41,14 @@ describe('/ipos with an empty live table', () => {
     render(await IposPage());
     expect(screen.getByText('Data unavailable')).toBeTruthy();
   });
+
+  it('says the failed read in the render\'s words, with Try again and no listing in its place', async () => {
+    getIposLive.mockResolvedValue({ ipos: [], source: 'unavailable', updatedAt: null });
+    render(await IposPage());
+    const frame = screen.getByRole('region', { name: 'Data unavailable' });
+    expect(frame.textContent!.replace(/\s+/g, ' ')).toContain('Lyra could not read the IPO calendar. Nothing is shown in its place.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByText('explorer')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'New listings' })).toBeTruthy();
+  });
 });
