@@ -27,33 +27,21 @@ from workers.stock_scanner.supabase_repo import every_row
 logger = logging.getLogger(__name__)
 
 TABLE = "scout_theme_days"
+STORY_FEEDS = "scout_story_feeds"
 WINDOW_DAYS = 7
 STOPPED_AFTER_DAYS = 30
 
-# The feeds whose stories may be counted for good. Left out: Finnhub, and the 16 feeds whose terms limit automated
-# reading or storing. A feed added to content/scout-sources.jsonl is not counted until its terms are read and it is added here.
+# The only feeds counted, marked, or recounted from stored stories: their terms have been read and allow it (US
+# government work, or an open licence). Any other feed is left out, a new one included, until its terms are settled
+# and it is added here.
 COUNTED = frozenset({
     "rss-cisa-advisories",
-    "rss-cnbc-top-news",
-    "rss-datacenter-dynamics",
-    "rss-dod-news-releases",
-    "rss-eetimes",
     "rss-eia-today-in-energy",
-    "rss-iaea-top-news",
-    "rss-ieee-spectrum",
-    "rss-ieee-spectrum-energy",
-    "rss-ieee-spectrum-robotics",
-    "rss-ieee-spectrum-semiconductors",
-    "rss-krebs-on-security",
-    "rss-mining-com",
     "rss-nasa-news-releases",
-    "rss-nasaspaceflight",
-    "rss-northern-miner",
-    "rss-quantum-computing-report",
     "rss-robohub",
-    "rss-the-robot-report",
-    "rss-world-nuclear-news",
 })
+# The row that holds a day's total over the feeds read that day, each story once.
+ALL_FEEDS = "all"
 
 
 def _utc_day(stamp: datetime | str) -> date:
@@ -67,6 +55,7 @@ def lists_version(exceptions: Iterable[tuple[str, str]] = frozenset()) -> str:
     read = [
         sorted((term, sorted(themes)) for term, themes in build_index().items()),
         sorted(symbol_theme_map().items()), sorted(BROAD_COMPANIES), sorted(ORDINARY_PHRASES), SUMMARY_CHARS, sorted(exceptions),
+        sorted(COUNTED),  # the day's total is over these
     ]
     return f"{LABEL_RULE}-{hashlib.sha256(json.dumps(read).encode()).hexdigest()[:10]}"
 
@@ -84,6 +73,18 @@ def newest_stories(items: Iterable[ScoutItem], today: date) -> dict[str, date]:
     return newest
 
 
+def listings(items: Iterable[ScoutItem], now: datetime) -> set[tuple[str, str]]:
+    """(story id, feed) for each of the last week's stories a counted feed lists: what the count needs stored. A story in
+    two feeds is here twice."""
+    today = _utc_day(now)
+    return {
+        (item.id, item.source_id)
+        for item in items
+        if item.source_id in COUNTED and item.published_at is not None
+        and today - timedelta(days=WINDOW_DAYS - 1) <= _utc_day(item.published_at) <= today
+    }
+
+
 def days_with_new_stories(stories: Iterable[dict[str, Any]]) -> dict[tuple[str, str], date]:
     """The days stored stories prove a feed was read (one of them was first stored that day), and its newest story then."""
     proved: dict[tuple[str, str], date] = {}
@@ -98,28 +99,41 @@ def days_with_new_stories(stories: Iterable[dict[str, Any]]) -> dict[tuple[str, 
 def counted_rows(
     read: dict[tuple[str, str], dict[str, Any]],
     stories: Iterable[dict[str, Any]],
+    listed: dict[str, set[str]],
     exceptions: Iterable[tuple[str, str]] = frozenset(),
 ) -> list[dict[str, Any]]:
-    """The row for each feed and day in `read` ({newest_on, recounted}), with its stories counted by publication day.
-    A story from a day the feed was not read is left out: that day stays missing."""
+    """The row for each feed and day in `read` ({newest_on, recounted}), with its stories counted by publication day,
+    and each day's total. A story counts for every feed in `listed` (story id -> feeds) as well as the one it is stored
+    under, and once in the total. A story from a day the feed was not read is left out: that day stays missing."""
     version = lists_version(exceptions)
+    seen = dict(read)
+    for (day, _), feed in read.items():
+        total = seen.get((day, ALL_FEEDS), feed)
+        seen[day, ALL_FEEDS] = {
+            "newest_on": max(total["newest_on"], feed["newest_on"]), "recounted": total["recounted"] or feed["recounted"],
+        }
     totals: Counter[tuple[str, str]] = Counter()
-    themes: dict[tuple[str, str], Counter[str]] = {key: Counter() for key in read}
+    themes: dict[tuple[str, str], Counter[str]] = {key: Counter() for key in seen}
     for story in stories:
-        key = (_utc_day(story["published_at"]).isoformat(), story["source_id"])
-        if key in read:
-            totals[key] += 1
-            themes[key].update(attach(story["title"], story.get("summary") or "", exceptions=exceptions).matched_themes)
+        day = _utc_day(story["published_at"]).isoformat()
+        feeds = {feed for feed in {story["source_id"], *listed.get(story["id"], ())} if feed in COUNTED and (day, feed) in read}
+        if not feeds:
+            continue
+        labels = attach(story["title"], story.get("summary") or "", exceptions=exceptions).matched_themes
+        for feed in (*feeds, ALL_FEEDS):
+            totals[day, feed] += 1
+            themes[day, feed].update(labels)
     return [
         {"day": day, "source_id": source, "stories": totals[day, source], "themes": dict(sorted(themes[day, source].items())),
-         "lists": version, **seen}
-        for (day, source), seen in sorted(read.items())
+         "lists": version, **row}
+        for (day, source), row in sorted(seen.items())
+        if totals[day, source] or not row["recounted"]  # worked out afterwards, a zero cannot be told from a gap
     ]
 
 
 def record(
     client: Any,
-    items: Iterable[ScoutItem],
+    items: list[ScoutItem],
     now: datetime,
     *,
     count: bool,
@@ -137,6 +151,10 @@ def record(
         client.table(TABLE).upsert(
             marks, on_conflict="day,source_id", ignore_duplicates=True, returning=ReturnMethod.minimal
         ).execute()
+        if listed_now := [{"story_id": story, "source_id": source} for story, source in sorted(listings(items, now))]:
+            client.table(STORY_FEEDS).upsert(
+                listed_now, on_conflict="story_id,source_id", ignore_duplicates=True, returning=ReturnMethod.minimal
+            ).execute()
     except Exception as exc:  # noqa: BLE001 - only "no such table" means "not applied yet"
         if getattr(exc, "code", "") == "PGRST205":
             logger.warning("%s is not there yet (migration 140): nothing counted", TABLE)
@@ -149,17 +167,29 @@ def record(
     first_count = not client.table(TABLE).select("day").eq("lists", lists_version(exceptions)).lt("day", since).limit(1).execute().data
     if first_count:
         since = (today - timedelta(days=held_days - 1)).isoformat()
-    stories = every_row(
-        lambda: client.table("scout_items")
-        .select("source_id,title,summary,published_at,created_at")
-        .in_("source_id", sorted(COUNTED))
-        .gte("published_at", since)
-        .order("published_at")
-        .order("id")
-    )
+    listed: dict[str, set[str]] = {}
+    for row in every_row(
+        lambda: client.table(STORY_FEEDS).select("story_id,source_id").in_("source_id", sorted(COUNTED)).order("story_id").order("source_id")
+    ):
+        listed.setdefault(row["story_id"], set()).add(row["source_id"])
+
+    def held(column: str, values: list[str]) -> list[dict[str, Any]]:
+        return every_row(
+            lambda: client.table("scout_items")
+            .select("id,source_id,title,summary,published_at,created_at")
+            .in_(column, values)
+            .gte("published_at", since)
+            .order("published_at")
+            .order("id")
+        )
+
+    own = held("source_id", sorted(COUNTED))
+    # A story a counted feed listed, stored under a feed that is not counted.
+    elsewhere = sorted(listed.keys() - {story["id"] for story in own})
+    stories = own + [story for start in range(0, len(elsewhere), 100) for story in held("id", elsewhere[start : start + 100])]
     read: dict[tuple[str, str], dict[str, Any]] = {}
     if first_count:
-        read = {key: {"newest_on": day.isoformat(), "recounted": True} for key, day in days_with_new_stories(stories).items() if key[0] >= since}
+        read = {key: {"newest_on": day.isoformat(), "recounted": True} for key, day in days_with_new_stories(own).items() if key[0] >= since}
     marked = every_row(
         lambda: client.table(TABLE).select("day,source_id,newest_on,recounted").gte("day", since).order("day").order("source_id")
     )
@@ -168,7 +198,7 @@ def record(
             read[row["day"], row["source_id"]] = {"newest_on": row["newest_on"], "recounted": row["recounted"]}
     for source, day in newest.items():
         read[today.isoformat(), source] = {"newest_on": day.isoformat(), "recounted": False}
-    rows = counted_rows(read, stories, exceptions)
+    rows = counted_rows(read, stories, listed, exceptions)
     for start in range(0, len(rows), 500):
         client.table(TABLE).upsert(rows[start : start + 500], on_conflict="day,source_id", returning=ReturnMethod.minimal).execute()
     return len(rows)

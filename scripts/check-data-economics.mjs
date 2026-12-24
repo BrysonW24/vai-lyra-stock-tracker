@@ -129,9 +129,11 @@ const MONITORED = [
   // stand-in exists. Pruning shrinks measured history and flips the UI back to "still measuring".
   { table: 'signal_outcomes', ageColumn: 'created_at', horizonDays: null, budgetMb: 60, prunedBy: 'keep', feeds: 'all-time public track record + efficacy (engine correctness) - the distilled learning' },
   { table: 'scout_items', ageColumn: 'created_at', horizonDays: 90, budgetMb: 40, prunedBy: 'worker (scout nightly prune)', feeds: 'ideas board evidence windows (14d drumbeat, 90d retention)' },
-  // Stories per free feed per day, by theme (migration 140, applied by hand): ~20 rows a day of ~200 bytes,
-  // ~7,300 a year (~2-3 MB with the key). Kept: it outlives scout_items, which is the point of it.
-  { table: 'scout_theme_days', ageColumn: 'day', horizonDays: null, budgetMb: 10, prunedBy: 'keep', awaitingApply: true, feeds: 'nothing yet - whether a theme is louder than usual, once the theme page is approved' },
+  // Stories per free feed per day, by theme (migration 140, applied by hand): up to 5 rows a day of ~200 bytes,
+  // ~1,800 a year (under 1 MB with the key). Kept: it outlives scout_items, which is the point of it.
+  { table: 'scout_theme_days', ageColumn: 'day', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'nothing yet - whether a theme is louder than usual, once the theme page is approved' },
+  // Two ids a row, one for each counted feed that listed a story; goes with the story at 90 days (on delete cascade).
+  { table: 'scout_story_feeds', ageColumn: 'listed_at', horizonDays: 90, budgetMb: 5, prunedBy: 'worker (scout nightly prune, with its story)', awaitingApply: true, feeds: 'the nightly count per feed (scout_theme_days)' },
   // KEEP (audited - no safe finite horizon): findings/graph project events with no age bound,
   // and portfolio/watchlist threshold dedupe keys are date-less and holding-lifetime. Held
   // deliveries must live until released. All three are tiny.

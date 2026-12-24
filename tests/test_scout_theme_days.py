@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -76,6 +76,8 @@ class _Query:
         held = self.client.tables[self.table]
         if self.write:
             rows, keys, keep = self.write
+            if self.table == td.STORY_FEEDS:  # the foreign key: a listing is of a story that is stored
+                assert {row["story_id"] for row in rows} <= {story["id"] for story in self.client.tables["scout_items"]}
             for row in rows:
                 old = next((r for r in held if all(r[k] == row[k] for k in keys)), None)
                 if old is None:
@@ -89,22 +91,43 @@ class _Query:
 
 class _Client:
     def __init__(self, stories=(), days=(), missing=False):
-        self.tables = {"scout_items": list(stories), td.TABLE: list(days)}
+        self.tables = {"scout_items": list(stories), td.TABLE: list(days), td.STORY_FEEDS: []}
         self.missing = missing
 
     def table(self, name):
         return _Query(self, name)
 
+    def store(self, items, created):
+        """What the scout does first: one row a story, under the first feed that has it in this run."""
+        first = {i.id: i for i in reversed(items)}
+        held = self.tables["scout_items"]
+        for i in first.values():
+            row = next((r for r in held if r["id"] == i.id), None)
+            if row is None:
+                held.append(row := {"id": i.id, "created_at": f"{created}T22:06:01.123456+00:00"})
+            row.update(source_id=i.source_id, title=i.title, summary=i.summary, published_at=i.published_at.isoformat() if i.published_at else None)
+
     def day(self, day, source):
         return next((r for r in self.tables[td.TABLE] if (r["day"], r["source_id"]) == (day, source)), None)
 
 
-def test_only_agreed_feeds_are_counted_and_each_is_a_real_one():
-    feeds = {source.id for source in load_sources()}
-    assert td.COUNTED <= feeds
-    left_out = feeds - td.COUNTED
-    assert len(left_out) == 17 and "api-finnhub-general" in left_out  # Finnhub and the 16 whose terms limit it
-    assert {"rss-prnewswire-tech", "rss-google-news-critical-minerals", "rss-techcrunch"} <= left_out
+def test_only_the_four_feeds_whose_terms_are_settled_are_counted():
+    """Settle a feed's terms before adding it here: every other feed, a new one included, stays out."""
+    assert td.COUNTED == {NASA, CISA, ROBOHUB, "rss-eia-today-in-energy"}
+    assert td.COUNTED <= {source.id for source in load_sources()}
+    assert td.ALL_FEEDS not in {source.id for source in load_sources()}
+
+
+def test_a_feed_not_on_the_list_is_never_marked_listed_counted_or_recounted():
+    other = "rss-cnbc-top-news"
+    items = [item(NASA, "2026-12-24T09:00:00+00:00"), item(other, "2026-12-24T09:00:00+00:00")]
+    old = {"day": "2026-12-23", "source_id": other, "newest_on": "2026-12-23", "stories": 7, "themes": {}, "lists": "2-before", "recounted": False}
+    client = _Client(stories=[stored(other, "2026-12-01", "2026-12-01")], days=[old])
+    client.store(items, "2026-12-24")
+    td.record(client, items, NOW, count=True, held_days=90)
+    assert {row["source_id"] for row in client.tables[td.STORY_FEEDS]} == {NASA}
+    assert [row for row in client.tables[td.TABLE] if row["source_id"] == other] == [{**old}]
+    assert client.day("2026-12-24", td.ALL_FEEDS)["stories"] == 1
 
 
 def test_a_feed_that_failed_stopped_or_gives_no_dates_is_not_marked_read():
@@ -118,6 +141,7 @@ def test_a_feed_that_failed_stopped_or_gives_no_dates_is_not_marked_read():
 def test_a_daytime_run_marks_a_feed_read_and_does_not_count_or_undo_a_count():
     client = _Client()
     items = [item(NASA, "2026-12-24T10:00:00+00:00")]
+    client.store(items, "2026-12-24")
     assert td.record(client, items, NOW, count=False, held_days=90) == 1
     assert client.day("2026-12-24", NASA)["stories"] is None  # read, not counted yet: not a zero
     client.day("2026-12-24", NASA).update(stories=4, lists=LISTS)
@@ -140,15 +164,62 @@ def test_the_nightly_run_counts_the_week_by_theme_and_leaves_an_unread_day_missi
         ],
     )
     items = [item(NASA, "2026-12-24T09:00:00+00:00"), item(CISA, "2026-12-23T09:00:00+00:00")]
-    assert td.record(client, items, NOW, count=True, held_days=90) == 4
+    client.store(items, "2026-12-24")
+    assert td.record(client, items, NOW, count=True, held_days=90) == 7  # four feed-days and three days' totals
     late = client.day("2026-12-22", NASA)
     assert late["stories"] == 1 and late["themes"] == {"space-economy": 1}  # it arrived two days late
     assert client.day("2026-12-23", NASA)["stories"] == 0  # read, and quiet
     assert client.day("2026-12-24", NASA) == {"day": "2026-12-24", "source_id": NASA, "newest_on": "2026-12-24",
-                                              "stories": 1, "themes": {}, "lists": LISTS, "recounted": False}
+                                              "stories": 2, "themes": {}, "lists": LISTS, "recounted": False}
     assert client.day("2026-12-23", CISA) is None  # missing, though a story from that day turned up
     assert client.day("2026-12-24", CISA)["stories"] == 0
     assert client.day("2026-12-10", NASA)["stories"] == 1  # past the week: left as it was
+
+
+def test_a_story_two_feeds_list_counts_for_each_and_once_in_the_total_whichever_holds_it():
+    """Two nights: on the second the first feed has dropped the story, so it is stored again under the other feed."""
+    def shared(source):
+        return ScoutItem(id="shared", source_id=source, source_kind="rss", url=None, title="Tokamak passes first plasma test",
+                         summary="", published_at=datetime(2026, 12, 22, 10, tzinfo=timezone.utc))
+
+    client = _Client(days=[{"day": "2026-12-10", "source_id": NASA, "newest_on": "2026-12-10", "stories": 1, "themes": {}, "lists": LISTS, "recounted": False}])
+    expected = {NASA: 1, ROBOHUB: 1, td.ALL_FEEDS: 1}
+    for night, items in (
+        (22, [shared(NASA), shared(ROBOHUB)]),
+        (23, [item(NASA, "2026-12-23T09:00:00+00:00", "Another"), shared(ROBOHUB)]),
+        (24, [item(NASA, "2026-12-23T09:00:00+00:00", "Another"), item(ROBOHUB, "2026-12-24T09:00:00+00:00")]),
+    ):
+        client.store(items, f"2026-12-{night}")
+        td.record(client, items, datetime(2026, 12, night, 22, 5, tzinfo=timezone.utc), count=True, held_days=90)
+        rows = {source: client.day("2026-12-22", source) for source in expected}
+        assert {source: row["stories"] for source, row in rows.items()} == expected, night
+        assert all(row["themes"] == {"fusion-energy": 1} for row in rows.values())
+    assert client.tables["scout_items"][0]["source_id"] == ROBOHUB
+
+
+def test_a_story_stored_under_a_feed_that_is_not_counted_still_counts_for_the_one_that_is():
+    items = [ScoutItem(id="shared", source_id=source, source_kind="rss", url=None, title="A story", summary="",
+                       published_at=datetime(2026, 12, 24, 9, tzinfo=timezone.utc)) for source in ("rss-techcrunch", NASA)]
+    client = _Client()
+    client.store(items, "2026-12-24")
+    assert client.tables["scout_items"][0]["source_id"] == "rss-techcrunch"
+    td.record(client, items, NOW, count=True, held_days=90)
+    assert client.day("2026-12-24", NASA)["stories"] == 1
+
+
+def test_the_cap_never_cuts_a_story_the_count_needs(monkeypatch):
+    items = [item("rss-techcrunch", "2026-12-24T09:00:00+00:00", f"Story {n}") for n in range(3)]
+    now = datetime.now(timezone.utc)
+    needed = ScoutItem(id="needed", source_id=NASA, source_kind="rss", url=None, title="Late", summary="", published_at=now - timedelta(days=3))
+    old = ScoutItem(id="old", source_id=NASA, source_kind="rss", url=None, title="Old", summary="", published_at=now - timedelta(days=20))
+    monkeypatch.setattr(scout, "MAX_ITEMS_PER_RUN", 1)
+    monkeypatch.setattr(scout, "active_sources", lambda registry=None: [SimpleNamespace(id=NASA)])
+    monkeypatch.setattr(scout, "fetch_source", lambda source: [*items, needed, old])
+    saved = []
+    monkeypatch.setattr(scout, "_persist_items", lambda repo, rows, attachments: saved.extend(row.id for row in rows) or len(rows))
+    monkeypatch.setattr(scout, "record_theme_days", lambda *args, **how: 1)
+    assert scout.run_scout_worker(object(), SimpleNamespace(client=object()), items_only=True)["status"] == "ok"
+    assert "needed" in saved and "old" not in saved and len(saved) == 2
 
 
 def test_the_first_count_goes_back_over_every_stored_story_and_only_days_proved_read_get_a_row():
@@ -157,9 +228,12 @@ def test_the_first_count_goes_back_over_every_stored_story_and_only_days_proved_
         stored(NASA, "2026-09-01", "2026-09-30"),  # before what is still stored in full
         stored(ROBOHUB, "2026-08-01", "2026-12-21"),  # an old story listed late proves nothing about the feed
     ])
-    td.record(client, [item(NASA, "2026-12-24T09:00:00+00:00")], NOW, count=True, held_days=90)
+    today = [item(NASA, "2026-12-24T09:00:00+00:00")]
+    client.store(today, "2026-12-24")
+    td.record(client, today, NOW, count=True, held_days=90)
     assert {(r["day"], r["source_id"]): (r["stories"], r["recounted"]) for r in client.tables[td.TABLE]} == {
-        ("2026-10-20", NASA): (1, True), ("2026-10-22", NASA): (1, True), ("2026-12-24", NASA): (0, False),
+        ("2026-10-20", NASA): (1, True), ("2026-10-22", NASA): (1, True), ("2026-12-24", NASA): (1, False),
+        ("2026-10-20", td.ALL_FEEDS): (1, True), ("2026-10-22", td.ALL_FEEDS): (1, True), ("2026-12-24", td.ALL_FEEDS): (1, False),
     }
 
 
@@ -168,7 +242,9 @@ def test_changed_lists_recount_what_is_stored_and_keeps_which_days_were_really_r
         stories=[stored(NASA, "2026-12-01", "2026-12-01")],
         days=[{"day": "2026-12-01", "source_id": NASA, "newest_on": "2026-12-01", "stories": 9, "themes": {}, "lists": "2-before", "recounted": False}],
     )
-    td.record(client, [item(NASA, "2026-12-24T09:00:00+00:00")], NOW, count=True, held_days=90)
+    today = [item(NASA, "2026-12-24T09:00:00+00:00")]
+    client.store(today, "2026-12-24")
+    td.record(client, today, NOW, count=True, held_days=90)
     row = client.day("2026-12-01", NASA)
     assert (row["stories"], row["lists"], row["recounted"]) == (1, LISTS, False)
 
@@ -215,5 +291,6 @@ def test_the_scout_run_records_what_answered_and_a_failed_count_turns_it_red(mon
 def test_the_table_keeps_numbers_only():
     sql = (ROOT / "supabase/migrations/140_scout_theme_days.sql").read_text()
     columns = re.findall(r"^  (\w+)\s+(?:date|text|integer|jsonb|smallint|boolean)", sql, re.M)
-    assert columns == ["day", "source_id", "stories", "themes", "newest_on", "lists", "recounted"]
+    assert columns == ["day", "source_id", "stories", "themes", "newest_on", "lists", "recounted", "story_id", "source_id"]
+    assert sql.count("enable row level security") == 2
     assert "enable row level security" in sql and "create policy" not in sql

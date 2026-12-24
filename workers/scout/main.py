@@ -27,7 +27,7 @@ from workers.scout.cluster import IdeaCandidate, cluster_unmapped, drumbeats
 from workers.scout.outcomes import load_attach_exceptions, load_stoplist, stamp_outcomes
 from workers.scout.providers import ScoutItem, demo_items, fetch_source
 from workers.scout.sources import active_sources, gated_sources, load_sources
-from workers.scout.theme_days import record as record_theme_days
+from workers.scout.theme_days import listings, record as record_theme_days
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.supabase_repo import SupabaseRepository, every_row
 
@@ -113,6 +113,9 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
         for item in items:
             seen.setdefault(item.id, item)
         items = fair_share(list(seen.values()), MAX_ITEMS_PER_RUN)
+        # The cap must not cut a story the theme count needs, or its feed would look quieter than it was.
+        kept = {item.id for item in items}
+        items += [seen[story] for story in sorted({story for story, _ in listings(fetched_all, datetime.now(timezone.utc))} - kept)]
         summary["items_fetched"] = len(items)
 
         # Attach each item to the vertical map (deterministic). Accumulated maintainer

@@ -678,7 +678,7 @@ NOTICE (every night)
   v
   persist scout_items (90d retention, nightly prune)
   |
-  +-> scout_theme_days: stories per feed per day, by      theme_days.py (20 feeds; every
+  +-> scout_theme_days: stories per feed per day, by      theme_days.py (4 feeds; every
   |   theme, kept for good. Numbers only. No row = the    run marks who answered, the
   |   feed was not read, never a quiet day                nightly counts the last 7 days)
   |
@@ -1148,6 +1148,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `scout_runs` | 5 |  |
 | `scout_source_scores` | 5 |  |
 | `scout_stoplist` | 5 |  |
+| `scout_story_feeds` | 5, 5b | which counted feeds listed a story, read by the nightly count (migration 140, hand-applied) |
 | `scout_theme_days` | 5, 5b | open half: nothing reads it back yet. It waits for the founder's yes to the theme page (migration 140, hand-applied) |
 | `market_calendar_events` | 6 |  |
 | `market_context_snapshots` | 6 |  |
