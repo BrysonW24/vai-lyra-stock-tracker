@@ -19,7 +19,6 @@ import { moneyNamed } from '@/lib/money-named';
 import { escapeHtml as esc } from '@/lib/notifications/telegram-templates';
 import type { PassMark } from '@/lib/score-test';
 import { tradeCurrency } from '@/lib/symbols';
-import { paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
 import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { sessionLabel } from '@/lib/world/text';
 
@@ -251,6 +250,8 @@ interface Line {
 
 interface Pick {
   symbol: string;
+  /** Where its button goes. */
+  practice: string;
   idea: Idea;
   peer: OwnName | undefined;
   why: Line[];
@@ -270,7 +271,7 @@ const allRead = (input: GoalNoteInput): input is GoalNoteInput & Known => Boolea
 const stem = (symbol: string) => symbol.trim().toUpperCase().replace(/[.-][A-Z]$/, '');
 
 /** The first idea that is new to this reader and has both a reason and a risk, one tied to a name of theirs before any other. */
-function pickIdea(date: string, { own, ideas, past, shown }: Known): Pick | null {
+function pickIdea(date: string, { own, ideas, past, shown }: Known, practice: PracticeLink): Pick | null {
   const plain = (text: string | null | undefined) => (text ?? '').trim().toLowerCase();
   const symbols = new Set(own.map((n) => stem(n.symbol)));
   // Two share classes are one company.
@@ -282,8 +283,9 @@ function pickIdea(date: string, { own, ideas, past, shown }: Known): Pick | null
   const told = new Set([...shown, ...past.filter((p) => !isDay(p.on) || age(p.on, date) < REPEAT_DAYS).map((p) => p.key)]);
 
   const ready = ideas.flatMap((idea): Pick[] => {
-    const symbol = readPaperBotStart({ symbol: idea.symbol })?.symbol;
-    if (!symbol || !idea.company.trim() || symbols.has(stem(symbol)) || companies.has(companyKey(idea.company)) || told.has(ideaKey(idea.company))) return [];
+    const symbol = idea.symbol.trim().toUpperCase();
+    const link = practice(symbol);
+    if (!link || !idea.company.trim() || symbols.has(stem(symbol)) || companies.has(companyKey(idea.company)) || told.has(ideaKey(idea.company))) return [];
     const why: Array<Line & { rank: number }> = [];
     const wrong: Array<Line & { rank: number }> = [];
     let test: (Line & { mark: PassMark }) | null = null;
@@ -305,7 +307,7 @@ function pickIdea(date: string, { own, ideas, past, shown }: Known): Pick | null
     // A score that has not passed its market test is no reason to look on its own.
     if (!(why.length || (test && test.mark !== 'not_passed')) || !wrong.length) return [];
     const peer = own.find((n) => plain(n.industry) && plain(n.industry) === plain(idea.industry));
-    return [{ symbol, idea, peer, why: [...strongest(why, test ? REASONS - 1 : REASONS), ...(test ? [test] : [])], wrong: strongest(wrong, RISKS) }];
+    return [{ symbol, practice: link, idea, peer, why: [...strongest(why, test ? REASONS - 1 : REASONS), ...(test ? [test] : [])], wrong: strongest(wrong, RISKS) }];
   });
   return ready.find((p) => p.peer) ?? ready[0] ?? null;
 }
@@ -323,8 +325,14 @@ function nameLine(pick: Pick, date: string): string {
   return `${mark}${name} ${moneyNamed(p.value, tradeCurrency(pick.symbol))}${move}`;
 }
 
+/**
+ * The page that opens the practice form on a company, from the app's own address, or null when the ticker is not one
+ * it can open. The sender hands it over, because nothing in this folder may reach the trading code, not even for a link.
+ */
+export type PracticeLink = (symbol: string) => string | null;
+
 /** The message for this reader today, or null when there is none to send. */
-export function composeGoalNote(input: GoalNoteInput, app: string): GoalNote | null {
+export function composeGoalNote(input: GoalNoteInput, app: string, practice: PracticeLink): GoalNote | null {
   const { date, goal } = input;
   if (!isDay(date)) return null;
   const head = `🧭 ${bold('Lyra goal')} · ${dayLabel(date)}`;
@@ -346,7 +354,7 @@ export function composeGoalNote(input: GoalNoteInput, app: string): GoalNote | n
   const known = allRead(input);
   // Neither the goal nor a company could be read: there is nothing to tell.
   if (!known && goal.state === 'unread') return null;
-  const pick = known ? pickIdea(date, input) : null;
+  const pick = known ? pickIdea(date, input, practice) : null;
   const standing = goalLine(goal, date);
   const price = pick && priceOf(pick, date);
   // Every figure from closing prices. When they share one close it is said once, at the foot.
@@ -366,7 +374,7 @@ export function composeGoalNote(input: GoalNoteInput, app: string): GoalNote | n
   return {
     kind: 'idea',
     text: said([top, [`💡 ${bold('Worth a look')}`, `${nameLine(pick, date)}${closeOf(price)}`, ...tie, ...why.map(line)], [`⚖️ ${bold('What could go wrong')}`, ...wrong.map(line)], end]),
-    button: { text: 'Try it with pretend money', url: to(paperBotHref(pick.symbol)) },
+    button: { text: 'Try it with pretend money', url: to(pick.practice) },
     idea: pick.symbol,
     keys: [ideaKey(pick.idea.company), ...why.flatMap((l) => l.key ?? [])],
   };

@@ -19,7 +19,7 @@ import { PaperBotView } from '@/components/paper-bot/PaperBotView';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { computeGoalProgress } from '@/lib/goal';
 import { visibleText } from '@/lib/notifications/telegram-templates';
-import { readPaperBotStart } from '@/lib/trading/paper-bot-link';
+import { paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
 import { companyKey, composeGoalNote, ideaKey, REPEAT_DAYS, type GoalNoteInput, type GoalSet, type Idea } from '../goal-note';
 
 afterEach(() => {
@@ -55,7 +55,8 @@ const input: GoalNoteInput = {
   own: [{ symbol: 'QLGT', company: 'Quillgate', industry: 'Security software', held: true }],
   ideas: [idea], past: [], shown: [],
 };
-const compose = (change: Partial<GoalNoteInput> = {}) => composeGoalNote({ ...input, ...change }, APP);
+const practice = (symbol: string) => (readPaperBotStart({ symbol }) ? paperBotHref(symbol) : null);
+const compose = (change: Partial<GoalNoteInput> = {}) => composeGoalNote({ ...input, ...change }, APP, practice);
 const text = (change: Partial<GoalNoteInput> = {}) => visibleText(compose(change)!.text);
 const withIdea = (change: Partial<Idea>) => ({ ideas: [{ ...idea, ...change }] });
 const goalLine = (standing: Partial<NonNullable<GoalSet['standing']>> | null, change: Partial<GoalSet> = {}, date = '2026-12-24') =>
