@@ -80,6 +80,33 @@ describe('quarterly figures', () => {
     expect(after.find((q) => q.periodEnd === '2025-12-31')!.sales!.value).toBe(140);
   });
 
+  it('lists a fourth quarter as restated when a later filing restates its parts, and gives the new figure only when both are on one footing', () => {
+    const fourth = (...later: Fact[]) => quarterlyFigures(company({ Revenues: [...SALES, ...later] })).find((q) => q.periodEnd === '2025-12-31')!.sales!;
+    const months = fact('2025-01-01', '2025-09-30', 300, '2026-11-01', 'A-26-3', 'Q3');
+    const year = fact('2025-01-01', '2025-12-31', 425, '2027-02-10', 'A-27-0', 'FY');
+    // AppLovin's shape: a business sold, so the next year's reports give both parts without it.
+    expect(fourth(months, year)).toMatchObject({
+      value: 140, accession: 'A-26-0',
+      revisions: [{ value: 125, accession: 'A-27-0', filed: '2027-02-10', form: '10-K', derivedFrom: { yearAccession: 'A-27-0', nineMonthsAccession: 'A-26-3' } }],
+    });
+    // The year is given again unchanged after the nine months moved: the quarter took up the difference.
+    expect(fourth(months, { ...year, val: 470 }).revisions).toMatchObject([{ value: 170 }]);
+    // Only one part restated so far: restated, and to what is not known.
+    expect(fourth(months).revisions).toEqual([{ value: null, accession: 'A-26-3', filed: '2026-11-01', form: '10-Q' }]);
+    expect(fourth(year).revisions).toEqual([{ value: null, accession: 'A-27-0', filed: '2027-02-10', form: '10-K' }]);
+    // Both parts given again, unchanged: nothing was restated.
+    expect(fourth({ ...months, val: 330 }, { ...year, val: 470 })).not.toHaveProperty('revisions');
+  });
+
+  it('takes the total when a part of sales is filed under another tag, whichever tag that is', () => {
+    const part = SALES.map((row) => ({ ...row, val: Math.round(row.val / 3) }));
+    const contract = 'RevenueFromContractWithCustomerExcludingAssessedTax';
+    const whole = quarterlyFigures(company({ Revenues: SALES })).map((q) => q.sales);
+    // Affirm's total is under Revenues, NetApp's under contract sales.
+    expect(quarterlyFigures(company({ [contract]: part, Revenues: SALES })).map((q) => q.sales)).toEqual(whole);
+    expect(quarterlyFigures(company({ [contract]: SALES, Revenues: part })).map((q) => q.sales)).toEqual(whole);
+  });
+
   it('lets the tag change between quarters, and reads each measure from its own tags', () => {
     const quarters = quarterlyFigures(company({
       SalesRevenueNet: [fact('2025-01-01', '2025-03-31', 100, '2025-05-01', 'A-25-1', 'Q1')],

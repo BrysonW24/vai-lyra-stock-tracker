@@ -5,7 +5,9 @@
  * appeared in. When a later filing gives the same quarter a different figure (a restated comparative),
  * the first one stays the figure and the later one is listed beside it as a revision: it is never
  * swapped in. A fourth quarter is not filed on its own, so it is the year less the first nine months,
- * both under the same tag and from the same fiscal start. Only US-dollar facts under US accounting rules
+ * both under the same tag and from the same fiscal start. When a later filing restates either part, the
+ * fourth quarter is listed as restated too, with its new figure once both parts are on the new footing.
+ * Sales are the largest figure filed for the quarter: a company can file a part of them under another tag. Only US-dollar facts under US accounting rules
  * are read. No share price, no calendar-quarter guessing, no currency conversion.
  */
 import type { CompanyFacts, FactRow } from './parse';
@@ -13,10 +15,13 @@ import type { CompanyFacts, FactRow } from './parse';
 type Row = FactRow & { accn?: string; fy?: number };
 
 export interface Revision {
-  value: number;
+  /** Null on a worked-out fourth quarter when only one of its parts has been given again: it was restated, and to what is not known. */
+  value: number | null;
   accession: string;
   filed: string;
   form: string;
+  /** A fourth quarter: the later filings its restated figure is worked out from. */
+  derivedFrom?: { yearAccession: string; nineMonthsAccession: string };
 }
 
 export interface QuarterFigure {
@@ -95,12 +100,19 @@ function rowsOf(facts: CompanyFacts, tag: string): Seen[] {
   return out;
 }
 
+interface Reported {
+  first: Seen;
+  /** The newest filing that gives this period, whether or not it changed the figure. */
+  last: Seen;
+  revisions: Revision[];
+}
+
 /**
  * The figure first reported for one period, with what later filings said instead. Null when the first
  * figure is not known: an amendment came first, one filing gives two figures, or two filings of one
  * day disagree and SEC's acceptance times (`accepted`, by accession) do not say which came first.
  */
-function firstReported(rows: Seen[], accepted: Record<string, string>): { first: Seen; revisions: Revision[] } | null {
+function firstReported(rows: Seen[], accepted: Record<string, string>): Reported | null {
   const byFiling = new Map<string, Seen>();
   for (const row of rows) {
     const seen = byFiling.get(row.accession);
@@ -120,7 +132,7 @@ function firstReported(rows: Seen[], accepted: Record<string, string>): { first:
     revisions.push({ value: row.val, accession: row.accession, filed: row.filed, form: row.form });
     last = row.val;
   }
-  return { first, revisions };
+  return { first, last: ordered.at(-1)!, revisions };
 }
 
 interface Found {
@@ -131,9 +143,26 @@ interface Found {
   fp: string;
 }
 
-const figureOf = ({ first, revisions }: { first: Seen; revisions: Revision[] }): QuarterFigure => ({
+const figureOf = ({ first, revisions }: Reported): QuarterFigure => ({
   value: first.val, accession: first.accession, filed: first.filed, form: first.form, ...(revisions.length ? { revisions } : {}),
 });
+
+/**
+ * What later filings did to a worked-out fourth quarter. Its new figure is known only when the year was given
+ * again at or after the nine months' own restatement; a year on one footing less nine months on another is no quarter.
+ */
+function fourthQuarterRevisions(year: Reported, months: Reported): Revision[] {
+  const changed = [...year.revisions, ...months.revisions].sort((a, b) => a.filed.localeCompare(b.filed)).at(-1);
+  if (!changed) return [];
+  const monthsChanged = months.revisions.at(-1);
+  if (!monthsChanged || year.last.filed < monthsChanged.filed) return [{ ...changed, value: null }];
+  const value = year.last.val - months.last.val;
+  if (value === year.first.val - months.first.val) return [];
+  return [{
+    value, accession: year.last.accession, filed: year.last.filed, form: year.last.form,
+    derivedFrom: { yearAccession: year.last.accession, nineMonthsAccession: months.last.accession },
+  }];
+}
 
 /** Every quarter one tag gives, by period end: filed quarters, and fourth quarters worked out from the year. */
 function quartersOf(facts: CompanyFacts, tag: string, accepted: Record<string, string>): Map<string, Found> {
@@ -161,12 +190,14 @@ function quartersOf(facts: CompanyFacts, tag: string, accepted: Record<string, s
     const [months] = nine;
     // Nine months restated before the year was filed: the year is on the new footing and the first figure is not.
     if (months!.revisions.some((revision) => revision.filed <= year.first.filed)) continue;
+    const revisions = fourthQuarterRevisions(year, months!);
     const start = new Date(Date.parse(months!.end) + DAY_MS).toISOString().slice(0, 10);
     put({
       start, end: year.end, fy: year.first.fy, fp: year.first.fp === 'FY' ? 'Q4' : '',
       figure: {
         value: year.first.val - months!.first.val, accession: year.first.accession, filed: year.first.filed, form: year.first.form,
         derivedFrom: { yearAccession: year.first.accession, nineMonthsAccession: months!.first.accession },
+        ...(revisions.length ? { revisions } : {}),
       },
     });
   }
@@ -179,8 +210,13 @@ function quartersOf(facts: CompanyFacts, tag: string, accepted: Record<string, s
  */
 export function quarterlyFigures(facts: CompanyFacts, accepted: Record<string, string> = {}): Quarter[] {
   const found = Object.fromEntries(QUARTER_MEASURES.map((measure) => [measure, TAGS[measure].map((tag) => quartersOf(facts, tag, accepted))])) as Record<QuarterMeasure, Map<string, Found>[]>;
-  /** The tag may change between periods: the first tag in the list that has the period gives it. */
-  const pick = (measure: QuarterMeasure, end: string) => found[measure].map((byEnd) => byEnd.get(end)).find(Boolean) ?? null;
+  /** The tag may change between periods: of the tags that have the period, the first in the list gives it. */
+  const pick = (measure: QuarterMeasure, end: string): Found | null => {
+    const hits = found[measure].flatMap((byEnd) => byEnd.get(end) ?? []);
+    if (measure !== 'sales') return hits[0] ?? null;
+    // Of the sales figures for this same span, the largest is the total; a smaller one is a part of it.
+    return hits.filter((hit) => hit.start === hits[0]!.start).reduce<Found | null>((best, hit) => (!best || hit.figure.value > best.figure.value ? hit : best), null);
+  };
 
   const ends = new Set<string>();
   for (const measure of ['sales', 'netIncome'] as const) for (const byEnd of found[measure]) for (const end of byEnd.keys()) ends.add(end);
