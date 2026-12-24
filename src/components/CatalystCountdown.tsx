@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import { Timer } from 'lucide-react';
 import { DataMark } from '@/components/phone/DataLabel';
 import { PlainRow } from '@/components/ScreenKit';
+import { CalendarRead } from '@/components/calendar/CalendarRead';
 import { SimpleEmpty, SimpleSection } from '@/components/simple/SimpleSection';
-import { CATALYSTS, scoreCatalyst, type CatalystCategory, type DateConfidence, type ScoredCatalyst } from '@/lib/catalysts';
+import { CATALYSTS, CATALYSTS_CURATED_AS_OF, scoreCatalyst, type CatalystCategory, type DateConfidence, type ScoredCatalyst } from '@/lib/catalysts';
 import { macroEventMeta, marketDays, stillOnItsMarketDay, todayInMarketWords, type CalendarEvent } from '@/lib/calendar';
 import { DEFAULT_DAY_ZONE } from '@/lib/local-day';
 import { daysUntilInZone } from '@/lib/market-story/zone';
@@ -238,6 +239,10 @@ export function CatalystCountdown({
           <PlainRow key={moment.id} name={moment.title} second={whenLine(moment)} value={countdownWords(moment, nowMs, readerZone)} href={moment.href} />
         ))}
       </ul>
+      <CalendarRead
+        events={useCalendar ? events.filter((event) => featured.some((moment) => moment.id === event.id)) : []}
+        handKept={featured.some((moment) => curated.includes(moment)) ? CATALYSTS_CURATED_AS_OF : null}
+      />
     </SimpleSection>
   );
 }

@@ -18,7 +18,9 @@ export function practiceChange(account: Pick<PaperAccountSummary, 'equity' | 'st
  * "Practice trading" on Home: pretend money, said as pretend money in US dollars, so it is never read as the real book.
  * How many trades are open and closed is on its page. No trades yet is the header alone and a way into the first one.
  */
-export function SimplePractice({ account }: { account: PaperAccountSummary }) {
+export function SimplePractice({ account }: { account: PaperAccountSummary | null }) {
+  // Not read is not "no trades yet".
+  if (!account) return <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="Could not be read just now" href="/paper-bot" linkLabel="Open practice trading" />;
   const hasTraded = account.fillCount > 0 || account.openPositions > 0;
   if (!hasTraded) {
     return <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="No paper trades yet" href="/paper-bot?tour=true" linkLabel="Start your first paper trade" />;

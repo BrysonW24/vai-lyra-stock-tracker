@@ -3,7 +3,7 @@ import { runPaperBotCommand } from '@/lib/trading/paper-bot-commands';
 import type { AiCreds } from '@/lib/ai/run-agent';
 import { proposalCredentials } from '@/lib/trading/proposal-credentials';
 import { guardAiRoute } from '@/lib/api/ai-guard';
-import { DEMO_OWNER } from '@/lib/trading/notifications-store';
+import { alertOwner, SIGN_IN_UNREAD } from '@/lib/trading/paper-account-repo';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,9 +27,9 @@ export async function POST(req: NextRequest) {
   // only when a command actually asks a model (`propose`); the other commands are engine-only.
   const resolved = proposalCredentials(guard.body.ai);
   const creds: AiCreds = { provider: resolved.provider, apiKey: resolved.apiKey, model: resolved.model, source: resolved.source };
-  // identity scopes the pending-intent state (per-caller); flagOwner scopes the notification feed
-  // (per signed-in user, else the shared demo bucket) so one user's flags never surface to another.
-  const flagOwner = guard.authenticated ? guard.identity : DEMO_OWNER;
-  const result = await runPaperBotCommand(line, creds, guard.identity, flagOwner);
+  // identity scopes the pending-intent state (per-caller); alerts.owner scopes the notification feed.
+  const alerts = await alertOwner(guard);
+  if (alerts === 'unread') return NextResponse.json({ ok: false, kind: 'error', lines: [SIGN_IN_UNREAD] });
+  const result = await runPaperBotCommand(line, creds, guard.identity, alerts.owner);
   return NextResponse.json(result);
 }

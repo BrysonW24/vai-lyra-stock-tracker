@@ -29,7 +29,7 @@ const SETTLE_SECONDS = 30 * 60;
  * A bar from that session's day is finished once the session has ended and settled. Without those times,
  * a bar dated today on the exchange's own clock is taken as still open.
  */
-function lastDayFinished(bars: DailyBars, day: Intl.DateTimeFormat, nowSeconds: number): boolean {
+export function lastDayFinished(bars: DailyBars, day: Intl.DateTimeFormat, nowSeconds: number): boolean {
   const dayOf = (seconds: number) => day.format(new Date(seconds * 1000));
   const last = dayOf(bars.times[bars.times.length - 1]!);
   if (!bars.period) return last !== dayOf(nowSeconds);

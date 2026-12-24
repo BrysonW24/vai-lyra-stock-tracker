@@ -36,7 +36,7 @@ describe('a paper fill made by nobody, on a site with accounts', () => {
     recordPaperFill(fill);
     expect(await persistFillIfAuthed(fill, intent)).toBe(false);
 
-    const account = await getPaperAccountSummaryAuthAware();
+    const account = (await getPaperAccountSummaryAuthAware())!;
     expect(account.signedOut).toBe(true);
     expect(account).toMatchObject({ fillCount: 0, openPositions: 0, positions: [], dataSource: 'demo' });
     expect(account.equity).toBe(account.startingEquity);
@@ -48,7 +48,7 @@ describe('a paper fill made by nobody, on a site with accounts', () => {
     vi.stubEnv('SUPABASE_URL', '');
     recordPaperFill(fill);
 
-    const account = await getPaperAccountSummaryAuthAware();
+    const account = (await getPaperAccountSummaryAuthAware())!;
     expect(account.signedOut).toBeUndefined();
     expect(account.fillCount).toBeGreaterThan(0);
     expect(account.positions.map((position) => position.symbol)).toEqual(['NVDA']);

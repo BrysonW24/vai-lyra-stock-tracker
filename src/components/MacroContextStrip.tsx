@@ -3,6 +3,7 @@
 import type { MacroSnapshot } from '@/lib/macro-context';
 import { TapeNote } from '@/components/TapeNote';
 import { HomeTape, type TapeEntry } from '@/components/HomeTape';
+import { readLine, useReaderZone } from '@/components/useReadClock';
 
 /** The tape's name: the country's, in words, as Home's revision 3 names it. */
 const tapeName = (code: string) => (code === 'AU' ? 'Australia' : `${code} Macro`);
@@ -15,11 +16,13 @@ const nameOn = (label: string, live: boolean) => (live && label === 'Cash rate' 
 
 /**
  * The Australia tape on Home, as revision 3 draws it: the cash rate and the Australian dollar.
- * Each figure opens its source (RBA). Inflation, jobs, growth and wages, with the notes on each,
+ * Each figure opens its source, and a line under the tape gives those sources and their dates.
+ * Inflation, jobs, growth and wages, with the notes on each,
  * are on the economy page, which the tape's name opens; the ASX 200 rides on the Markets tape.
  * A seeded figure says so on itself, so a tape that is partly live never reads as all live.
  */
 export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
+  const zone = useReaderZone();
   const name = tapeName(data.countryCode);
   const shown = ON_THE_TAPE.flatMap((label) => data.indicators.filter((indicator) => indicator.label === label));
 
@@ -39,5 +42,11 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
       sample: !live(indicator.label),
     },
   }));
-  return <HomeTape name={name} href="/economy" entries={entries} />;
+  // Two sources with two clocks: the cash rate is a month's figure, the dollar was read at a time.
+  const read = shown.flatMap(({ label, source, period, readAt }) => {
+    if (!source || !live(label)) return [];
+    const words = period ? `${source}, ${period}` : readLine(source, readAt, zone);
+    return words ? [`${label}: ${words}`] : [];
+  });
+  return <HomeTape name={name} href="/economy" entries={entries} read={read.join(' · ') || null} />;
 }

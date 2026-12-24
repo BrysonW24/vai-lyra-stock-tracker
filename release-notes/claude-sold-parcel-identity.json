@@ -1,7 +1,0 @@
-{
-  "title": "Groundwork: telling one sale from another in a broker file",
-  "highlights": [
-    "Lyra can now tell when a broker file lists a sale it has already read, so importing the file twice can count it once. No screen uses this yet."
-  ],
-  "bump": "patch"
-}
