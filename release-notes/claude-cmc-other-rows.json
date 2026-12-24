@@ -1,0 +1,9 @@
+{
+  "title": "CMC Invest files: a sale is taken off what you hold, whatever else is in the file",
+  "highlights": [
+    "A CMC Invest file with a dividend, a blank or a total line in it is now read as trades, so shares you sold are no longer counted as shares you hold.",
+    "Files that write B and S for buy and sell are read the same way.",
+    "Rows that are not a buy or a sell are named before you save."
+  ],
+  "bump": "patch"
+}
