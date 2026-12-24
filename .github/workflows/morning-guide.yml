@@ -40,7 +40,8 @@ concurrency:
 
 jobs:
   guide:
-    runs-on: ubuntu-24.04
+    # arm64: the pull request checks that fill the queue run on x64, so a busy evening should not hold this job up.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
