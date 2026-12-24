@@ -19,7 +19,7 @@ import { PaperBotView } from '@/components/paper-bot/PaperBotView';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { computeGoalProgress } from '@/lib/goal';
 import { visibleText } from '@/lib/notifications/telegram-templates';
-import { readPaperBotStart } from '@/lib/trading/paper-bot-link';
+import { paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
 import { companyKey, composeGoalNote, ideaKey, REPEAT_DAYS, type GoalNoteInput, type GoalSet, type Idea } from '../goal-note';
 
 afterEach(() => {
@@ -55,7 +55,8 @@ const input: GoalNoteInput = {
   own: [{ symbol: 'QLGT', company: 'Quillgate', industry: 'Security software', held: true }],
   ideas: [idea], past: [], shown: [],
 };
-const compose = (change: Partial<GoalNoteInput> = {}) => composeGoalNote({ ...input, ...change }, APP);
+const practice = (symbol: string) => (readPaperBotStart({ symbol }) ? paperBotHref(symbol) : null);
+const compose = (change: Partial<GoalNoteInput> = {}) => composeGoalNote({ ...input, ...change }, APP, practice);
 const text = (change: Partial<GoalNoteInput> = {}) => visibleText(compose(change)!.text);
 const withIdea = (change: Partial<Idea>) => ({ ideas: [{ ...idea, ...change }] });
 const goalLine = (standing: Partial<NonNullable<GoalSet['standing']>> | null, change: Partial<GoalSet> = {}, date = '2026-12-24') =>
@@ -67,9 +68,9 @@ A$2,300 ahead of your path to A$250,000 by June 2034. Up A$600 on the day.
 💡 Worth a look
 🔺 Harbourline Security (HLSX) US$118.40 (+1.8%)
 Same industry as Quillgate, which you hold
-• 3 insiders bought US$2.6M of shares since 9 Dec (SEC Form 4, 21 Dec)
+• 3 insiders bought US$2.6M of shares, filed since 9 Dec (SEC Form 4, 21 Dec)
 • 12-month revenue up 14% on the year before (Finnhub, 23 Dec)
-• 123 of 212 strong setups like this were up after 20 trading days, not yet shown to beat simply holding (Track Record, 23 Dec)
+• 123 of 212 strong setups like this were up after costs 20 trading days later, not yet shown to beat simply holding (Track Record, 23 Dec)
 
 ⚖️ What could go wrong
 • Results due 27 Jan can move it sharply either way (Finnhub, 23 Dec)
@@ -271,7 +272,7 @@ describe('which company it shows', () => {
   });
 
   it('never shows a company they hold or watch, so no name of theirs is in a web address', () => {
-    const own = [...input.own, { symbol: 'hlsx', company: null, industry: null, held: false }];
+    const own = [...input.own!, { symbol: 'hlsx', company: null, industry: null, held: false }];
     expect(compose({ own })!.kind).toBe('quiet');
     // Another share class of a company they hold.
     expect(compose({ ...withIdea({ symbol: 'QLGT.B', company: 'quillgate ' }) })!.kind).toBe('quiet');
@@ -327,7 +328,7 @@ describe('every figure has a source and a day', () => {
 
   it('leaves out a figure that makes no sense', () => {
     const said = text(withIdea({
-      reasons: [{ ...insiders!, people: 0 } as typeof insiders & object, { kind: 'revenue', pct: -4, ...close }, { ...setup!, score: 140 } as typeof setup & object, idea.reasons[1]!],
+      reasons: [{ ...insiders!, people: 0 } as typeof insiders & object, { kind: 'revenue', pct: -4, ...close }, { ...setup!, score: 140 } as typeof setup & object, idea.reasons[1]!, setup!],
       risks: [{ kind: 'results', due: '2026-12-20', ...close }, { kind: 'results', due: '2028-01-27', ...close }, { kind: 'revenue', pct: -4, source: 'Finnhub', on: '2026-12-23' }],
     }));
     expect(said).not.toMatch(/insider|score|Results due|before \(Yahoo/);
@@ -337,7 +338,7 @@ describe('every figure has a source and a day', () => {
   it('gives the count of a test however small, and always its limit', () => {
     const record = { rose: 1, of: 1, days: 20, worst: 3, mark: 'passed' as const, source: 'Track Record', on: '2026-12-23' };
     const said = text(withIdea({ reasons: [{ kind: 'setup', score: 60, word: 'watch setup', ...close, record }] }));
-    expect(said).toContain('1 of 1 watch setup like this was up after 20 trading days, and past results do not predict the next one');
+    expect(said).toContain('1 of 1 watch setup like this was up after costs 20 trading days later, and past results do not predict the next one');
     expect(said).not.toMatch(/simply holding|The worst/);
   });
 
@@ -346,9 +347,24 @@ describe('every figure has a source and a day', () => {
     if (setup.kind !== 'setup') throw new Error('the third reason is the setup');
     const failed = { ...setup, record: { ...setup.record!, mark: 'not_passed' as const } };
     const said = text(withIdea({ reasons: [idea.reasons[0]!, failed] }));
-    expect(said).toContain('up after 20 trading days, but the score has not passed its market test (Track Record, 23 Dec)');
+    expect(said).toContain('up after costs 20 trading days later, but the score has not passed its market test (Track Record, 23 Dec)');
     expect(said).not.toContain('not yet shown');
     expect(compose(withIdea({ reasons: [failed] }))!.kind).toBe('quiet');
+    // Growing revenue does not bring it back: that is true of most companies on any day.
+    expect(compose(withIdea({ reasons: [idea.reasons[1]!, failed] }))!.kind).toBe('quiet');
+  });
+
+  it('needs something new: revenue alone is never enough, and nor is a filing already shown with it', () => {
+    expect(compose(withIdea({ reasons: [idea.reasons[1]!] }))!.kind).toBe('quiet');
+    expect(compose({ shown: ['https://sec.test/hlsx-4'], ...withIdea({ reasons: [idea.reasons[0]!, idea.reasons[1]!] }) })!.kind).toBe('quiet');
+  });
+
+  it('does not tell a setup whose test is too old to tell, since it may have failed', () => {
+    const setup = idea.reasons[2]!;
+    if (setup.kind !== 'setup') throw new Error('the third reason is the setup');
+    const old = { ...setup, record: { ...setup.record!, on: '2026-12-18' } };
+    expect(compose(withIdea({ reasons: [idea.reasons[1]!, old] }))!.kind).toBe('quiet');
+    expect(text(withIdea({ reasons: [idea.reasons[0]!, old] }))).not.toMatch(/setup|Lyra score/);
   });
 
   it('writes a name as text, never as markup', () => {

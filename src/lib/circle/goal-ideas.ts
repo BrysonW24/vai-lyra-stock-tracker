@@ -46,8 +46,10 @@ export interface GoalIdeaRows {
   fundamentals: FundamentalsRow[] | null;
   /** Results dates still to come, with when each was read. */
   earnings: Array<Earning & { readAt: string | null }> | null;
-  /** Every labelled setup: the same rows the Track Record tests. */
+  /** Every labelled setup, with its yardsticks: the same rows the Track Record tests. */
   outcomes: ScoreTestRow[] | null;
+  /** The day those setups were last labelled. */
+  labelledOn: string | null;
 }
 
 const name = (symbol: string | null | undefined) => (symbol ?? '').trim().toUpperCase();
@@ -87,9 +89,14 @@ export function strongRecord(outcomes: ScoreTestRow[], on: string): SetupRecord 
 
 type Bought = Extract<Reason, { kind: 'insiders' }>;
 
-/** Each company's own insiders who bought on the open market in the last 30 days, each counted once. */
+/**
+ * Each company's own insiders who bought on the open market, from the last 30 days of filings, each counted once.
+ *
+ * A corrected filing is stored beside the one it corrects, with nothing to say which it is. So for one buyer and one
+ * trading day only the newest is kept: the total can come out too small, never too large.
+ */
 function insiderBuys(rows: InsiderRow[], symbols: ReadonlySet<string>, date: string): Map<string, Bought> {
-  const filings = new Map<string, Array<{ owner: string; usd: number; day: string; filed: string; url: string }>>();
+  const filings = new Map<string, Map<string, { owner: string; usd: number; filed: string; url: string }>>();
   for (const row of rows) {
     const read = insiderReason(row, symbols);
     const filed = row.filed_on;
@@ -97,18 +104,21 @@ function insiderBuys(rows: InsiderRow[], symbols: ReadonlySet<string>, date: str
     // A purchase with no value or no buyer cannot be added up or counted, so it is not told.
     if (read?.kind !== 'insider_buy' || read.valueUsd === undefined || !owner || !isDay(filed)) continue;
     if (read.date > filed || daysFrom(filed, date) < 0 || daysFrom(filed, date) > INSIDER_WINDOW_DAYS) continue;
-    const list = filings.get(read.symbol) ?? [];
-    if (!list.some((f) => f.url === read.sourceUrl)) list.push({ owner: String(owner), usd: read.valueUsd, day: read.date, filed, url: read.sourceUrl });
-    filings.set(read.symbol, list);
+    const kept = filings.get(read.symbol) ?? new Map();
+    const same = `${owner}/${read.date}`;
+    const before = kept.get(same);
+    if (!before || `${filed} ${read.sourceUrl}` > `${before.filed} ${before.url}`) kept.set(same, { owner: String(owner), usd: read.valueUsd, filed, url: read.sourceUrl });
+    filings.set(read.symbol, kept);
   }
   return new Map(
-    [...filings].map(([symbol, list]) => {
+    [...filings].map(([symbol, kept]) => {
+      const list = [...kept.values()];
       const newest = list.reduce((a, b) => (b.filed > a.filed ? b : a));
       return [symbol, {
         kind: 'insiders',
         people: new Set(list.map((f) => f.owner)).size,
         usd: list.reduce((sum, f) => sum + f.usd, 0),
-        since: list.reduce((first, f) => (f.day < first ? f.day : first), list[0]!.day),
+        since: list.reduce((first, f) => (f.filed < first ? f.filed : first), newest.filed),
         source: 'SEC Form 4',
         on: newest.filed,
         key: newest.url,
@@ -119,7 +129,9 @@ function insiderBuys(rows: InsiderRow[], symbols: ReadonlySet<string>, date: str
 
 type Read = { [K in keyof GoalIdeaRows]: K extends 'priceSource' ? GoalIdeaRows[K] : NonNullable<GoalIdeaRows[K]> };
 const allRead = (rows: GoalIdeaRows): rows is Read =>
-  [rows.scans, rows.prior, rows.month, rows.companies, rows.insiders, rows.fundamentals, rows.earnings, rows.outcomes].every((part) => part !== null);
+  [rows.scans, rows.prior, rows.month, rows.companies, rows.insiders, rows.fundamentals, rows.earnings, rows.outcomes, rows.labelledOn].every((part) => part !== null) &&
+  // Without the yardstick columns the market test can only answer "too early", which would hide a fail.
+  (!rows.outcomes!.length || rows.outcomes!.some((row) => row.scan_return_20d !== undefined && row.index_return_20d !== undefined));
 
 /** The companies with something new about them, strongest first. Null when any part could not be read. */
 export function goalIdeas(rows: GoalIdeaRows): Idea[] | null {
@@ -132,7 +144,7 @@ export function goalIdeas(rows: GoalIdeaRows): Idea[] | null {
   // The day's last bar opens within the hour before the close. An earlier one is not a closing price.
   const closed = current && lastBar + HOUR >= closeOn(session).getTime();
   const priceSource = sourceName(rows.priceSource);
-  const record = strongRecord(rows.outcomes, date);
+  const record = strongRecord(rows.outcomes, rows.labelledOn);
 
   // With no industry on file it may be a fund, which is not a company to look at.
   const companies = new Map(rows.companies.flatMap((c) => (c.company_name?.trim() && c.industry?.trim() ? [[name(c.symbol), c] as const] : [])));

@@ -3,7 +3,9 @@ import type { Scan } from '@/lib/circle/briefing-edition';
 import { goalIdeas, ownCompanies, strongRecord, type GoalIdeaRows } from '@/lib/circle/goal-ideas';
 import { composeGoalNote } from '@/lib/circle/goal-note';
 import type { ScoreTestRow } from '@/lib/score-test';
+import { paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
 
+const practice = (symbol: string) => (readPaperBotStart({ symbol }) ? paperBotHref(symbol) : null);
 // Every company and figure here is made up. The rows have the shape the database returns: numbers may be text.
 const LAST = '2026-12-23T20:30:00+00:00';
 const BEFORE = '2026-12-22T20:30:00+00:00';
@@ -14,7 +16,7 @@ const buy = (over: Record<string, unknown> = {}) => ({
   symbol: 'HLSX', owner_cik: 1001, role: 'director', traded_on: '2026-12-18', filed_on: '2026-12-21', shares: '1000', value_usd: '1300000', planned: false,
   source_url: 'https://www.sec.gov/Archives/hlsx-1', read_at: '2026-12-22T01:00:00Z', ...over,
 });
-const outcome = (symbol: string, at: string, return_20d: number | null, signal_status = 'strong_setup'): ScoreTestRow => ({ symbol, signal_status, signal_candle_time: at, return_1d: null, return_5d: null, return_20d, return_60d: null });
+const outcome = (symbol: string, at: string, return_20d: number | null, signal_status = 'strong_setup'): ScoreTestRow => ({ symbol, signal_status, signal_candle_time: at, return_1d: null, return_5d: null, return_20d, return_60d: null, scan_return_20d: null, index_return_20d: null });
 
 const rows = {
   date: '2026-12-24',
@@ -39,6 +41,7 @@ const rows = {
     { symbol: 'HLSX', date: '2027-01-06', source: 'Finnhub earnings and economic calendar', readAt: '2026-12-23T01:00:00Z' },
   ],
   outcomes: [outcome('AAAX', '2026-10-01T15:30:00Z', 4), outcome('BBBX', '2026-10-01T15:30:00Z', -9), outcome('CCCX', '2026-10-02T15:30:00Z', 0.2)],
+  labelledOn: '2026-12-23',
 } satisfies GoalIdeaRows;
 const ideas = (over: Partial<GoalIdeaRows> = {}) => goalIdeas({ ...rows, ...over })!;
 const one = (over: Partial<GoalIdeaRows> = {}, symbol = 'HLSX') => ideas(over).find((i) => i.symbol === symbol);
@@ -50,20 +53,20 @@ describe('the companies the goal message may show', () => {
     const note = composeGoalNote({
       date: rows.date, goal: { state: 'unread' }, invited: false, ideas: ideas(), past: [], shown: [],
       own: ownCompanies(['qlgt'], ['DULL'], rows.companies),
-    }, 'https://lyra.test')!;
+    }, 'https://lyra.test', practice)!;
     expect(note.text.replace(/<[^>]+>/g, '')).toBe(`🧭 Lyra goal · Thu 24 Dec
 Your goal could not be read today.
 
 💡 Worth a look
 🔺 Harbourline Security (HLSX) US$118.40 (+1.8%)
 Same industry as Quillgate, which you hold
-• 2 insiders bought US$2.6M of shares since 14 Dec (SEC Form 4, 21 Dec)
+• 2 insiders bought US$2.6M of shares, filed since 16 Dec (SEC Form 4, 21 Dec)
 • 12-month revenue up 14% on the year before (Finnhub, 23 Dec)
-• 1 of 3 strong setups like this were up after 20 trading days, not yet shown to beat simply holding (Track Record, 24 Dec)
+• 1 of 3 strong setups like this were up after costs 20 trading days later, not yet shown to beat simply holding (Track Record, 23 Dec)
 
 ⚖️ What could go wrong
 • Results due 6 Jan can move it sharply either way (Finnhub, 23 Dec)
-• The worst of those 3 fell 9% (Track Record, 24 Dec)
+• The worst of those 3 fell 9% (Track Record, 23 Dec)
 
 Prices: Yahoo Finance, Wed 23 Dec close
 Research, not financial advice · You decide`);
@@ -78,8 +81,13 @@ Research, not financial advice · You decide`);
   });
 
   it('counts each insider once and adds up what they paid', () => {
-    const again = buy({ value_usd: 400_000, filed_on: '2026-12-22', source_url: 'https://www.sec.gov/Archives/hlsx-3' });
-    expect(reason('insiders', { insiders: [...rows.insiders, again] })).toMatchObject({ people: 2, usd: 3_000_000, since: '2026-12-14', on: '2026-12-22', key: 'https://www.sec.gov/Archives/hlsx-3' });
+    const again = buy({ value_usd: 400_000, traded_on: '2026-12-21', filed_on: '2026-12-22', source_url: 'https://www.sec.gov/Archives/hlsx-3' });
+    expect(reason('insiders', { insiders: [...rows.insiders, again] })).toMatchObject({ people: 2, usd: 3_000_000, since: '2026-12-16', on: '2026-12-22', key: 'https://www.sec.gov/Archives/hlsx-3' });
+    // A corrected filing is stored beside the first, at its own address: only the newest counts, in either order.
+    const corrected = buy({ value_usd: 1_100_000, filed_on: '2026-12-22', source_url: 'https://www.sec.gov/Archives/hlsx-1a' });
+    for (const insiders of [[buy(), corrected], [corrected, buy()]]) {
+      expect(reason('insiders', { insiders })).toMatchObject({ people: 1, usd: 1_100_000, since: '2026-12-22', key: 'https://www.sec.gov/Archives/hlsx-1a' });
+    }
     // The same filing read twice is one purchase.
     expect(reason('insiders', { insiders: [buy(), buy()] })).toMatchObject({ people: 1, usd: 1_300_000 });
   });
@@ -107,6 +115,12 @@ describe('a part that could not be read', () => {
   it.each(['scans', 'prior', 'month', 'companies', 'insiders', 'fundamentals', 'earnings', 'outcomes'] as const)('chooses nothing without %s, and does not call it an empty list', (part) => {
     expect(goalIdeas({ ...rows, [part]: null })).toBeNull();
     expect(goalIdeas({ ...rows, [part]: [] })).not.toBeNull();
+  });
+
+  it('chooses nothing without the yardsticks or the day the setups were labelled, either of which could hide a fail', () => {
+    const bare = rows.outcomes.map(({ scan_return_20d: _scan, index_return_20d: _index, ...row }) => row);
+    expect(goalIdeas({ ...rows, outcomes: bare })).toBeNull();
+    expect(goalIdeas({ ...rows, labelledOn: null })).toBeNull();
   });
 });
 
@@ -177,8 +191,10 @@ describe('what strong setups did next', () => {
       scan_return_20d: 9, index_return_20d: 9,
     }));
     expect(strongRecord(behind, '2026-12-24')).toMatchObject({ mark: 'not_passed', of: 480 });
-    const said = composeGoalNote({ date: rows.date, goal: { state: 'unread' }, invited: false, own: [], past: [], shown: [], ideas: ideas({ outcomes: behind, insiders: [] }) }, 'https://lyra.test')!;
-    expect(said.kind).toBe('idea');
+    const note = (over: Partial<GoalIdeaRows>) => composeGoalNote({ date: rows.date, goal: { state: 'unread' }, invited: false, own: [], past: [], shown: [], ideas: ideas({ outcomes: behind, ...over }) }, 'https://lyra.test', practice)!;
+    // HLSX has growing revenue and both are strong setups. With no insider buying, neither is shown.
+    expect(note({ insiders: [] }).kind).toBe('quiet');
+    const said = note({});
     expect(said.idea).toBe('HLSX');
     expect(said.text).toContain('but the score has not passed its market test');
   });
