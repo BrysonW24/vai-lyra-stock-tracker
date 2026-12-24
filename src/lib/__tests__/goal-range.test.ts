@@ -176,6 +176,7 @@ describe('rangeWords', () => {
     const range = replayPlan(history(uneven(240)), wanted);
     expect(rangeWords(wanted, 'USD', range, { status: 'unreadable' })).toEqual(rangeWords(wanted, 'USD', range));
     expect(rangeWords(wanted, 'USD', range).lead).toContain('These amounts are not adjusted for inflation.');
+  });
   it('says which goals it covers when one is too far away', () => {
     expect(words(uneven(1204), plan({ years: 40 }))).toEqual({ lead: ['This range is only worked out for goals 1 to 30 years away.'], about: [] });
   });
