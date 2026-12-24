@@ -128,6 +128,8 @@ export function HoldingPage({
   tradesNote,
   account,
   quiet,
+  canOpen,
+  noOpen,
   onBack,
   onLog,
   onRemove,
@@ -150,6 +152,10 @@ export function HoldingPage({
   account: boolean;
   /** Hands the one gradient to an open sheet's own button. */
   quiet: boolean;
+  /** The ticker page has a score to open: the scan carries the name. Open is drawn only then. */
+  canOpen: boolean;
+  /** Said in Open's place. Left out for a retired name, whose worth already says it is no longer covered. */
+  noOpen?: string | null;
   onBack: () => void;
   onLog?: () => void;
   onRemove: () => void;
@@ -209,7 +215,9 @@ export function HoldingPage({
         <HoldingTradesRow symbol={symbol} read={trades} icon={Clock} note={tradesNote} />
       </ul>
 
-      <Action wide quiet={quiet} href={`/tickers/${symbol}`}>Open {symbol}</Action>
+      {/* A button must lead somewhere: the ticker page only for a name the scan carries. */}
+      {canOpen ? <Action wide quiet={quiet} href={`/tickers/${symbol}`}>Open {symbol}</Action>
+        : noOpen ? <p className="text-sub text-ink-2">{noOpen}</p> : null}
       {/* Three across, as drawn. Under 360px "Log a trade" takes the width it needs. */}
       <div className={`grid gap-[8px] ${onLog ? 'grid-cols-3 max-[359px]:grid-cols-[auto_1fr_1fr]' : 'grid-cols-2'}`}>
         {onLog ? (

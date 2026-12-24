@@ -99,6 +99,8 @@ export const OLD_GOVERNMENT_PARTS = ['awards', 'gov-caps', 'themes'];
 export const GOVERNMENT_WIDGET = 'government';
 
 export interface HomeStacks {
+  /** One or two narrow widgets that lead Home, ahead of the first wide one: side by side on a laptop. */
+  lead: string[];
   top: string[];
   left: string[];
   right: string[];
@@ -106,14 +108,19 @@ export interface HomeStacks {
 }
 
 /**
- * Home on a wide screen, as revision 3's laptop frame draws it: the wide widgets that come before
- * any narrow one across the top, then two stacks side by side, then the other wide widgets across
+ * Home on a wide screen, as revision 3's laptop frame draws it: one or two narrow widgets that lead
+ * the page share the first row, then the wide widgets that come before any other narrow one across the top, then two stacks side by side, then the other wide widgets across
  * the foot. A narrow widget sits in its own stack, or in the shorter one if it has none. A widget
  * this module does not know is treated as wide, as the one-column grid treats it.
  */
 export function homeStacks(shown: string[]): HomeStacks {
-  const stacks: HomeStacks = { top: [], left: [], right: [], bottom: [] };
-  for (const id of shown) {
+  const isWide = (id: string) => !HOME_WIDGETS[id] || Boolean(HOME_WIDGETS[id].wide);
+  // Your book and Needs you come before the Markets tape. They share the first row, so the tape that
+  // follows them still runs across under it instead of dropping to the foot of the page.
+  const firstWide = shown.findIndex(isWide);
+  const lead = firstWide === 1 || firstWide === 2 ? shown.slice(0, firstWide) : [];
+  const stacks: HomeStacks = { lead, top: [], left: [], right: [], bottom: [] };
+  for (const id of shown.slice(lead.length)) {
     const meta = HOME_WIDGETS[id];
     if (!meta || meta.wide) {
       const narrowSeen = stacks.left.length + stacks.right.length > 0;

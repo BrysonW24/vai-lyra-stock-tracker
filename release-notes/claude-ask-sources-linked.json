@@ -1,0 +1,8 @@
+{
+  "title": "Two of Ask Lyra's sources now say where they came from",
+  "highlights": [
+    "The insider trades line in Ask's source list links to the newest SEC filing that carries a trade, so the count can be checked.",
+    "The price comparison line names the source of the company's figures and the day they were stored."
+  ],
+  "bump": "patch"
+}

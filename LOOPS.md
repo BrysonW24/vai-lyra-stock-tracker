@@ -1064,6 +1064,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `morning-guide.yml` | 3e |  |
 | `reader-guide.yml` | 3i | skipped until the repository variable ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES is true |
 | `delivery-canary.yml` | 3j | skipped until the repository variable ENABLE_DELIVERY_CANARY is true |
+| `price-cross-check.yml` | none | skipped until the repository variable PRICE_CROSS_CHECK is on; counts how often Finnhub agrees with Yahoo on a US closing price and prints the counts to its own log. It stores nothing and nothing reads it back yet: a person reads a week of counts to set the limits (lyra-architecture/2026-12-24-price-cross-check.md) |
 | `feedback-digest.yml` | 12b | skipped until the repository variable ENABLE_FEEDBACK_DIGEST is true; a manual run rehearses unless told not to |
 | `rba-decision-alert.yml` | 6 |  |
 | `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |

@@ -1,0 +1,8 @@
+{
+  "title": "A holding offers its ticker page only when Lyra scans the name",
+  "highlights": [
+    "On Portfolio, an opened holding shows Open and the ticker only when the scan carries that name.",
+    "For a name Lyra does not scan, the holding says so in the button's place: there is no score to open.",
+    "When the scan could not be read, it says the data is unavailable and claims neither."
+  ]
+}

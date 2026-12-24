@@ -1,0 +1,256 @@
+/**
+ * CommSec, from the file to the figure. Each file CommSec gives a customer is read, saved to the book on
+ * this device, priced, and set against the ASX 200 the way the portfolio page does it.
+ *
+ * The layouts are CommSec's, taken from public parsers and from the text of real contract notes
+ * (fixture-shapes.test.ts names each source). The trades are made up: no real person's file is here.
+ */
+import { describe, expect, it } from 'vitest';
+import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashboard';
+import { compareWithIndex } from '@/lib/portfolio-frame';
+import { mergeImported, parseBrokerFiles, type ParseResult } from '../parse';
+import { openBrokerFiles } from '../read-file';
+import { lotToday, type SplitHistory } from '../splits';
+import { pdfFile, type Placed } from './pdf-file';
+
+type Read = Extract<ParseResult, { ok: true }>;
+
+const csv = (name: string, lines: string[]) => ({ name, size: 1, text: async () => lines.join('\r\n') }) as unknown as File;
+const pdf = (name: string, words: Placed[]) => {
+  const data = pdfFile([words]);
+  return { name, size: data.byteLength, arrayBuffer: async () => data } as unknown as File;
+};
+
+/** The screen's own read: open the files, then count them with the share splits it looked up. */
+async function read(files: File[], splits?: SplitHistory): Promise<ParseResult> {
+  const opened = await openBrokerFiles(files);
+  return Array.isArray(opened) ? parseBrokerFiles(opened, { splits }) : { ok: false, ...opened };
+}
+async function readOk(files: File[], splits?: SplitHistory): Promise<Read> {
+  const result = await read(files, splits);
+  if (!result.ok) throw new Error(result.error);
+  return result;
+}
+const why = (result: ParseResult) => (result.ok ? 'it was read' : result.error);
+
+/** One trade per row, newest first, as the Confirmations page downloads it. */
+const confirmations = (...rows: string[]) => csv('ConfirmationDetails.csv', [
+  'Confirmation Number,Order Number,Trade Date,Buy/ Sell,Security,Units,Average Price ($),Brokerage (inc GST.),Net Proceeds ($),Settlement Date,Confirmation Status',
+  ...rows,
+]);
+/** The cash account: a trade is a sentence in Details, and its amount has the brokerage in it. */
+const transactions = (name: string, ...rows: string[]) => csv(name, [
+  'Date,Reference,Details,Debit($),Credit($),Balance($)',
+  ...rows,
+]);
+/** The end of year summary: one row per trade, with the brokerage in a column of its own name. */
+const summary = (...rows: string[]) => csv('EOFYTransactions.csv', [
+  'Code,Company,Date,Type,Quantity,Unit Price ($),Trade Value ($),Brokerage+GST ($),GST ($),Contract Note,Total Value ($)',
+  ...rows,
+]);
+
+/** Where the labels and the second column start on a contract note. */
+const LEFT = 40;
+const RIGHT = 430;
+interface Note { id: string; code: string; units: string; price: string; date: string; settles: string; consideration: string; brokerage: string; total: string }
+const top: Placed[] = [[RIGHT, 590, 'TAX INVOICE'], [RIGHT, 578, 'CONFIRMATION'], [LEFT, 574, 'Please retain for taxation purposes']];
+/** A buy, in the order a 2020 note prints it: the code stands alone between the company and the security. */
+const bought = ({ id, code, units, price, date, settles, consideration, brokerage, total }: Note): Placed[] => [
+  [LEFT, 590, 'BUY'], ...top,
+  [LEFT, 560, 'WE HAVE BOUGHT THE FOLLOWING SECURITIES FOR YOU'],
+  [LEFT, 546, 'COMPANY: EXAMPLE HOLDINGS LIMITED'],
+  [RIGHT, 539, code],
+  [LEFT, 532, 'SECURITY: ORDINARY FULLY PAID'],
+  [LEFT, 518, `DATE: ${date}`], [RIGHT, 518, 'UNITS AT PRICE'],
+  [LEFT, 504, `AS AT DATE: ${date}`], [RIGHT, 504, units], [RIGHT + 70, 504, price],
+  [LEFT, 490, `CONFIRMATION NO: ${id}`],
+  [RIGHT, 483, `AVERAGE PRICE: ${price}`],
+  [LEFT, 476, `ORDER NO: N${id}`],
+  [LEFT, 462, 'ACCOUNT NO: 1234567'], [RIGHT, 462, 'PID 1402 HIN 12345678'],
+  [RIGHT, 455, 'ORDER COMPLETED'],
+  [LEFT, 448, `TOTAL UNITS: ${units}`],
+  [LEFT, 434, `CONSIDERATION (AUD): $${consideration}`], [RIGHT, 434, 'CONTRACT COMMENTS:'],
+  [LEFT, 420, `BROKERAGE & COSTS INCL GST: $${brokerage}`], [RIGHT, 420, '55000000 0400000000'],
+  [LEFT, 406, '(may include printed confirmation postal fee)'], [RIGHT, 406, '158'],
+  [LEFT, 392, 'APPLICATION MONEY: $0.00'],
+  [LEFT, 378, `TOTAL COST: $${total}`],
+  [LEFT, 364, 'TOTAL GST: $0.91'],
+  [LEFT, 350, `SETTLEMENT DATE: ${settles}`],
+  [LEFT, 336, 'PAYMENT METHOD - DIRECT DEBIT OF CLEARED'],
+];
+/** A sale, as a 2020 note prints it: no colon after COMPANY or SECURITY, and the code at the end of the security's line. */
+const sold = ({ id, code, units, price, date, settles, consideration, brokerage, total }: Note): Placed[] => [
+  ...top,
+  [LEFT, 560, 'WE HAVE SOLD THE FOLLOWING SECURITIES FOR YOU'], [RIGHT, 560, 'Ex Dividend'],
+  [LEFT, 546, 'COMPANY EXAMPLE HOLDINGS LIMITED'],
+  [LEFT, 532, 'SECURITY ORDINARY FULLY PAID'], [RIGHT, 532, code],
+  [LEFT, 518, `DATE: ${date}`],
+  [LEFT, 504, `AS AT DATE: ${date}`], [RIGHT, 504, 'UNITS AT PRICE'],
+  [LEFT, 490, `CONFIRMATION NO: ${id}`], [RIGHT, 490, units], [RIGHT + 70, 490, price],
+  [LEFT, 476, `ORDER NO: N${id}`],
+  [LEFT, 462, 'ACCOUNT NO: 1234567'], [RIGHT, 462, `AVERAGE PRICE: ${price}`],
+  [LEFT, 448, `TOTAL UNITS: ${units}`],
+  [LEFT, 434, `CONSIDERATION (AUD): $${consideration}`], [RIGHT, 434, 'PID 1402 HIN 12345678'],
+  [LEFT, 420, `BROKERAGE & COSTS INCL GST: $${brokerage}`], [RIGHT, 420, 'ORDER COMPLETED'],
+  [LEFT, 406, '(may include printed confirmation postal fee)'], [RIGHT, 406, 'CONTRACT COMMENTS:'],
+  [LEFT, 392, 'APPLICATION MONEY: $0.00'],
+  [RIGHT, 385, '55000000 0400000000'],
+  [LEFT, 378, `NET PROCEEDS: $${total}`],
+  [LEFT, 364, 'TOTAL GST: $0.91'], [RIGHT, 364, '105'],
+  [LEFT, 350, `SETTLEMENT DATE: ${settles}`],
+  [LEFT, 336, 'PAYMENT METHOD - DIRECT CREDIT TO NOMINATED'],
+];
+
+/** The same three trades in every file: 10 CBA bought, 100 BHP bought, 4 CBA sold. */
+const BOOK = [
+  { symbol: 'CBA.AX', quantity: 6, averageBuyPrice: 100, brokerageFee: 6, purchaseDate: '2026-02-03' },
+  { symbol: 'BHP.AX', quantity: 100, averageBuyPrice: 40, brokerageFee: 19.95, purchaseDate: '2026-03-05' },
+];
+const CONFIRMED = confirmations(
+  '120000004,N150000004,09/11/2026,S,CBA,4,160.000,10.00,630.00,11/11/2026,Confirmed',
+  '120000003,N150000003,5/03/2026,B,BHP,100,40.000,19.95,4019.95,9/03/2026,Confirmed',
+  '120000001,N150000001,03/02/2026,B,CBA,10,100.000,10.00,1010.00,05/02/2026,Confirmed',
+);
+const LEDGER = transactions('Transactions_1234567_01012026_24122026.csv',
+  '11/11/2026,P40000003,Direct Transfer - Payee SAMPLE HOLDER,630.00,,0.00',
+  '09/11/2026,C120000004,S 4 CBA @ 160.000000,,630.00,630.00',
+  '09/03/2026,R40000002,Direct Transfer,,4019.95,0.00',
+  '05/03/2026,C120000003,B 100 BHP @ 40.000000,4019.95,,-4019.95',
+  '05/02/2026,R40000001,Direct Transfer,,1010.00,0.00',
+  '03/02/2026,C120000001,B 10 CBA @ 100.000000,1010.00,,-1010.00',
+);
+
+/** Today's prices, as the quote read gives them for a share outside the scan. */
+const PRICES: LocalQuotes = { 'CBA.AX': { price: 150, currency: 'AUD' }, 'BHP.AX': { price: 45, currency: 'AUD' } };
+/** The ASX 200: up 10% since the February buy and about 4.8% since the March one. */
+const ASX200 = { dates: ['2026-02-03', '2026-03-05', '2026-12-04'], closes: [8000, 8400, 8800] };
+
+/** Saved on this device with nothing held, then priced and set against the index. */
+function saved(result: Read) {
+  const { holdings: local } = mergeImported([], result.rows, []);
+  const holdings = buildLocalPortfolioHoldings(local, [], PRICES);
+  return { local, holdings, against: compareWithIndex(holdings, { AUD: ASX200 }) };
+}
+
+describe('CommSec files, from the file to the return', () => {
+  it('the Confirmations CSV becomes a book, a value and a return against the ASX 200', async () => {
+    const result = await readOk([CONFIRMED]);
+    expect(result.broker).toBe('commsec');
+    expect(result.issues).toEqual([]);
+    expect(result.rows).toEqual(BOOK);
+
+    const { local, holdings, against } = saved(result);
+    expect(local).toEqual(BOOK);
+    expect(holdings.map(({ symbol, currency, marketValue }) => [symbol, currency, marketValue])).toEqual([['CBA.AX', 'AUD', 900], ['BHP.AX', 'AUD', 4500]]);
+    // Paid 606.00 and 4,019.95, brokerage in, and worth 5,400 now. The same money in the index grew 10% and 8800/8400.
+    const cost = 606 + 4019.95;
+    expect(against).toHaveLength(1);
+    expect(against[0]).toMatchObject({ currency: 'AUD', index: 'ASX 200', counted: 2, skipped: 0, since: '2026-02-03', indexDate: '2026-12-04' });
+    expect(against[0].yoursPct).toBeCloseTo((5400 / cost - 1) * 100, 6);
+    expect(against[0].indexPct).toBeCloseTo(((606 * 1.1 + 4019.95 * (8800 / 8400)) / cost - 1) * 100, 6);
+  });
+
+  it('the account Transactions CSV gives the same book, with brokerage worked out from each amount', async () => {
+    const result = await readOk([LEDGER]);
+    expect(result.broker).toBe('commsec');
+    expect(result.issues).toEqual([]);
+    expect(result.rows).toEqual(BOOK);
+    expect(result.notes).toContain('The trades run from 2026-02-03 to 2026-11-09.');
+    expect(saved(result).against[0]).toMatchObject({ counted: 2, skipped: 0 });
+  });
+
+  it('a Transactions CSV with no trade in it says which file has them', async () => {
+    const cash = transactions('Transactions_1234567_01122026_24122026.csv', '11/11/2026,P40000003,Direct Transfer - Payee SAMPLE HOLDER,630.00,,0.00');
+    expect(why(await read([cash]))).toMatch(/no share trades.*Confirmations/);
+  });
+
+  it('the end of year Transaction Summary is read as CommSec, with its brokerage and a sale written as a negative', async () => {
+    const result = await readOk([summary(
+      'CBA,COMMONWEALTH BANK OF AUSTRALIA.,03/02/2026,Buy,10,100.00,1000.00,10.00,0.91,120000001,1010.00',
+      'BHP,BHP GROUP LIMITED,05/03/2026,Buy,100,40.00,4000.00,19.95,1.81,120000003,4019.95',
+      'CBA,COMMONWEALTH BANK OF AUSTRALIA.,09/11/2026,Sell,-4,160.00,-640.00,10.00,0.91,120000004,-630.00',
+    )]);
+    expect(result.broker).toBe('commsec');
+    expect(result.unplaced).toBeUndefined();
+    expect(result.rows).toEqual(BOOK);
+  });
+
+  it('contract notes, a buy and a sale chosen together, give the same book', async () => {
+    const result = await readOk([
+      pdf('120000001.pdf', bought({ id: '120000001', code: 'CBA', units: '10', price: '100.000000', date: '03/02/2026', settles: '05/02/2026', consideration: '1,000.00', brokerage: '10.00', total: '1,010.00' })),
+      pdf('120000003.pdf', bought({ id: '120000003', code: 'BHP', units: '100', price: '40.000000', date: '05/03/2026', settles: '09/03/2026', consideration: '4,000.00', brokerage: '19.95', total: '4,019.95' })),
+      pdf('120000004.pdf', sold({ id: '120000004', code: 'CBA', units: '4', price: '160.000000', date: '09/11/2026', settles: '11/11/2026', consideration: '640.00', brokerage: '10.00', total: '630.00' })),
+    ]);
+    expect(result.broker).toBe('commsec');
+    expect(result.rows).toEqual(BOOK);
+    expect(result.notes).toContain('A PDF can be misread, so check every row against it before saving.');
+    expect(saved(result).against[0]).toMatchObject({ counted: 2, skipped: 0 });
+  });
+
+  it('a sale note with the code beside the security is read, thousands comma and all', async () => {
+    const result = await readOk([
+      pdf('buy.pdf', bought({ id: '120000010', code: 'WTC', units: '1,500', price: '20.000000', date: '03/02/2026', settles: '05/02/2026', consideration: '30,000.00', brokerage: '36.00', total: '30,036.00' })),
+      pdf('sell.pdf', sold({ id: '120000011', code: 'WTC', units: '1,000', price: '28.060000', date: '09/09/2026', settles: '11/09/2026', consideration: '28,060.00', brokerage: '28.06', total: '28,031.94' })),
+    ]);
+    expect(result.rows).toEqual([{ symbol: 'WTC.AX', quantity: 500, averageBuyPrice: 20, brokerageFee: 12, purchaseDate: '2026-02-03' }]);
+  });
+
+  it('a note with no code on it is refused, and a number alone on a lower line is not taken for one', async () => {
+    const words = sold({ id: '120000012', code: '', units: '10', price: '5.000000', date: '09/09/2026', settles: '11/09/2026', consideration: '50.00', brokerage: '10.00', total: '40.00' })
+      .filter(([, , text]) => text !== '');
+    expect(why(await read([pdf('sell.pdf', [...words, [RIGHT, 343, '158']])]))).toMatch(/Part of this contract note could not be read/);
+  });
+});
+
+describe('CommSec files chosen together', () => {
+  it('a trade in both the Confirmations and the Transactions file is counted once', async () => {
+    const result = await readOk([CONFIRMED, LEDGER]);
+    expect(result.rows).toEqual(BOOK);
+    expect(result.notes).toContain('3 trades that were in more than one file are counted once.');
+  });
+
+  it('a trade the two files date two days apart is still one trade, by its confirmation number', async () => {
+    // The cash account is not confirmed to date a trade by the day it traded and not the day it settled.
+    const traded = confirmations('120000030,N150000030,03/02/2026,B,CBA,10,100.000,10.00,1010.00,05/02/2026,Confirmed');
+    const settled = transactions('Transactions_1234567_01012026_24122026.csv', '05/02/2026,C120000030,B 10 CBA @ 100.000000,1010.00,,-1010.00');
+    expect((await readOk([traded, settled])).rows).toEqual([{ symbol: 'CBA.AX', quantity: 10, averageBuyPrice: 100, brokerageFee: 10, purchaseDate: '2026-02-03' }]);
+  });
+
+  it('a low-priced share keeps what was paid, where the listed average price is rounded', async () => {
+    // 50,000 at 1.85 cents is 925.00, and 944.95 with brokerage. The Confirmations file lists the price as 0.019.
+    const rounded = confirmations('120000020,N150000020,03/02/2026,B,ZZZ,50000,0.019,19.95,944.95,05/02/2026,Confirmed');
+    const exact = transactions('Transactions_1234567_01012026_24122026.csv', '03/02/2026,C120000020,B 50000 ZZZ @ 0.018500,944.95,,-944.95');
+    const lot = [{ symbol: 'ZZZ.AX', quantity: 50000, averageBuyPrice: 0.0185, brokerageFee: 19.95, purchaseDate: '2026-02-03' }];
+    expect((await readOk([rounded])).rows).toEqual(lot);
+    expect((await readOk([exact])).rows).toEqual(lot);
+    expect((await readOk([rounded, exact])).rows).toEqual(lot);
+  });
+
+  it('a year of Transactions that sells what an earlier year bought asks for the earlier file', async () => {
+    const later = transactions('Transactions_1234567_01072026_24122026.csv', '09/11/2026,C120000004,S 4 CBA @ 160.000000,,630.00,630.00');
+    const result = await readOk([later]);
+    expect(result.rows).toEqual([]);
+    expect(result.issues.map(({ reason }) => reason).join(' ')).toMatch(/sells more CBA\.AX than it shows bought/);
+  });
+});
+
+describe('a CommSec share that split', () => {
+  // 5-for-1 on 1 July 2025: 50.00 paid in February 2025 reads 10.00 in today's prices.
+  const SPLITS: SplitHistory = { 'EXA.AX': { splits: [{ date: '2025-07-01', factor: 5, label: '5-for-1' }], closes: { '2025-02-03': 10, '2026-03-05': 12 } } };
+  const lots = [{ symbol: 'EXA.AX', quantity: 80, averageBuyPrice: 50, brokerageFee: 8, purchaseDate: '2025-02-03' }];
+
+  it.each([
+    ['Confirmations', confirmations(
+      '120000031,N150000031,05/03/2026,S,EXA,100,12.000,10.00,1190.00,09/03/2026,Confirmed',
+      '120000030,N150000030,03/02/2025,B,EXA,100,50.000,10.00,5010.00,05/02/2025,Confirmed')],
+    ['Transactions', transactions('Transactions_1234567_01012025_24122026.csv',
+      '05/03/2026,C120000031,S 100 EXA @ 12.000000,,1190.00,1190.00',
+      '03/02/2025,C120000030,B 100 EXA @ 50.000000,5010.00,,-5010.00')],
+  ])('%s: a sale after the split comes off the old shares at the split ratio', async (_name, file) => {
+    const result = await readOk([file], SPLITS);
+    expect(result.issues).toEqual([]);
+    // 100 new shares are 20 of the 100 bought, so 80 are left as they were bought: 400 of today's shares at 10.00.
+    expect(result.rows).toEqual(lots);
+    expect(lotToday(result.rows[0], SPLITS)).toMatchObject({ quantity: 400, averageBuyPrice: 10 });
+  });
+});

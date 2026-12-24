@@ -12,6 +12,9 @@ export interface PriceRow {
   pe: number | null;
   /** Market value over the last 12 months of sales. */
   priceToSales: number | null;
+  /** The day these figures were stored, YYYY-MM-DD, and where they came from. Absent on rows kept from before either was read. */
+  asOf?: string;
+  source?: string;
 }
 
 export interface PriceContext {
@@ -24,6 +27,9 @@ export interface PriceContext {
   others: number;
   /** Where it sits among them. */
   place: 'dearer' | 'middle' | 'cheaper';
+  /** This name's own figures: the day they were stored and where they came from. The others' are at most a week old. */
+  asOf?: string;
+  source?: string;
 }
 
 /** Fewer than this and a middle says more about which names are missing. */
@@ -48,7 +54,10 @@ export function priceContext(symbol: string, rows: readonly PriceRow[]): PriceCo
   const middle = others.length % 2 ? others[Math.floor(half)]! : (others[half - 1]! + others[half]!) / 2;
   const below = others.filter((other) => other < value).length / others.length;
   const above = others.filter((other) => other > value).length / others.length;
-  return { measure, value, middle, others: others.length, place: below >= MOST ? 'dearer' : above >= MOST ? 'cheaper' : 'middle' };
+  return {
+    measure, value, middle, others: others.length, place: below >= MOST ? 'dearer' : above >= MOST ? 'cheaper' : 'middle',
+    ...(own.asOf ? { asOf: own.asOf } : {}), ...(own.source ? { source: own.source } : {}),
+  };
 }
 
 const times = (value: number) => (value >= 100 ? value.toFixed(0) : value.toFixed(1));
