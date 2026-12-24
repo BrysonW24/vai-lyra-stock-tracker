@@ -560,6 +560,28 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
     }
   }
 
+  // One trade number on two different trades: the file, or two of the files, contradict each other, and which row is
+  // right is not guessed. CommSec's files round a price differently and may date a trade by another day, so there it
+  // is the share, the side and the quantity under a number that must agree.
+  const numbers = new Map<string, Trade>();
+  const conflicting = new Set<Trade>();
+  for (const trade of trades) {
+    if (trade.id === '') continue;
+    const number = `${trade.table.broker}|${trade.id}`;
+    const first = numbers.get(number);
+    if (!first) {
+      numbers.set(number, trade);
+      continue;
+    }
+    const agree = first.symbol === trade.symbol && first.sell === trade.sell && first.quantity === trade.quantity
+      && (trade.table.broker === 'commsec' || (first.purchaseDate === trade.purchaseDate && first.averageBuyPrice === trade.averageBuyPrice));
+    if (!agree) for (const row of [first, trade]) conflicting.add(row);
+  }
+  for (const { line, table, symbol, id } of conflicting) {
+    broken.add(symbol);
+    issues.push({ line, ...place(table), symbol, reason: `Trade number ${id} is on two different trades, so ${symbol} is left out for you to add by hand.` });
+  }
+
   // Files that overlap list the same trade in each. A file that lists it twice means two trades.
   const counted = new Set<string>();
   const inFile = new Map<string, number>();
