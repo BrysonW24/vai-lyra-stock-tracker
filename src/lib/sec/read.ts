@@ -12,7 +12,7 @@ import { env } from '@/lib/env';
 import { companyNumber, sameCompany, tickerNumbers, type ListedTicker } from './identity';
 import { keptFilingIndex } from './filings-live';
 import { SCANNED_NAMES } from './names';
-import { quarterlyFigures, type Quarter } from './quarters';
+import { newestPeriodEnd, quarterlyFigures, type Quarter } from './quarters';
 import { parseCompanyFacts, type AnnualFigures, type CompanyFacts } from './parse';
 
 const TICKERS_URL = 'https://www.sec.gov/files/company_tickers.json';
@@ -38,6 +38,8 @@ export interface CompanyQuarters {
   cik: number;
   /** Oldest first, at most eight. Empty when SEC holds no US-dollar quarterly figures for the company. */
   quarters: Quarter[];
+  /** The end of the newest period reported, for `againstYearEarlier`: later than the last quarter's when the newest one is not known. */
+  newestEnd: string | null;
 }
 
 /**
@@ -52,7 +54,7 @@ async function keepQuarters(symbol: string, cik: number, readAt: string, facts: 
     const accepted = Object.fromEntries((index?.filings ?? []).flatMap((filing) => (filing.acceptedAt ? [[filing.accession, filing.acceptedAt]] : [])));
     quarters = quarterlyFigures(facts, accepted);
   }
-  await cacheSet(QUARTERS_KEY(symbol), { readAt, cik, quarters } satisfies CompanyQuarters, KEEP_SECONDS);
+  await cacheSet(QUARTERS_KEY(symbol), { readAt, cik, quarters, newestEnd: facts && newestPeriodEnd(facts) } satisfies CompanyQuarters, KEEP_SECONDS);
 }
 
 /** The quarters kept for one scanned name, or null when its company facts have not been read since they began. Never asks SEC. */
