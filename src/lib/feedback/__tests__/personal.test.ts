@@ -17,6 +17,10 @@ describe('what has a shape is taken out of every post', () => {
     ['any other scheme', 'Open tg://resolve?domain=x or ftp://files.example.org/x', `Open ${L} or ${L}`],
     ['one in brackets, which keep their place', 'It broke (https://example.com/a).', `It broke (${L}).`],
     ['one at the end of a sentence, which keeps its full stop', 'Look at https://example.com. Then stop.', `Look at ${L}. Then stop.`],
+    ['one typed with nothing in front', 'It is on mysite.com.au/me, or mysite.com.', `It is on ${L}, or ${L}.`],
+    ['a personal or a short one', 'jo.id.au and linkedin.com/in/jo and bit.ly/abc', `${L} and ${L} and ${L}`],
+    ['an ending that is also a word, with a page after it', 'youtu.be/x and mysite.ai/me', `${L} and ${L}`],
+    ['one with a port or a question in it', 'example.com:3000/x?y=1 fails', `${L} fails`],
   ])('a link: %s', (_what, typed, shown) => {
     expect(out(typed)).toBe(shown);
   });
@@ -68,12 +72,31 @@ describe('what has a shape is taken out of every post', () => {
     'Step 3 of 4, row 12, 5 minutes later',
     'The alert was set at 150',
     'An ordinary sentence. With two parts!',
+    'On some pages, e.g. this one, i.e. Home',
+    'It broke.In the app it is blank',
+    'C3.ai is wrong, page.tsx too, and AIR.NZ, D05.SI or SHOP.TO/RY.TO',
   ])('leaves a number that is not money alone: %s', (typed) => {
     expect(withoutPersonal(typed)).toEqual({ words: typed, takenOut: { link: 0, email: 0, amount: 0, ticker: 0 } });
   });
 });
 
 describe("the reader's own tickers", () => {
+  it.each([
+    ['BRK-B', 'BRK.B is odd, brk.b too', `${T} is odd, ${T} too`],
+    ['BRK-B', 'BRK-B, BRK/B, BRKB and BRK', `${T}, ${T}, ${T} and ${T}`],
+    ['BRK.B', 'BRK-B is odd', `${T} is odd`],
+    ['BTC-USD', 'BTCUSD, btc/usd and BTC.USD', `${T}, ${T} and ${T}`],
+    ['NVDA', 'NVDA.US is wrong. It is NVDA.It broke', `${T}.US is wrong. It is ${T}.It broke`],
+    ['0700.HK', '0700.HK fell, and 0700.50 did not', `${T} fell, and 0700.50 did not`],
+  ])('are taken out however the class, the pair or the exchange is written: held as %s, typed %s', (held, typed, shown) => {
+    expect(out(typed, [held])).toBe(shown);
+  });
+
+  it('take the count of shares with them', () => {
+    expect(out('I have 200 NVDA shares and 1,500 $cba units', OWN)).toBe(`I have ${A} ${T} shares and ${A} ${T} units`);
+    expect(out('The top 5 NVDA rows', OWN)).toBe(`The top 5 ${T} rows`);
+  });
+
   it.each([
     ['in capitals', 'NVDA is wrong', `${T} is wrong`],
     ['in lower case or with one capital', 'my nvda row, and Nvda again', `my ${T} row, and ${T} again`],
@@ -113,6 +136,28 @@ describe("the reader's own tickers", () => {
 
   it('are taken out once inside a link or an address, as the link or the address', () => {
     expect(out('https://example.com/NVDA and nvda@example.com', OWN)).toBe(`${L} and ${E}`);
+  });
+});
+
+describe('long text with no spaces, such as a pasted log', () => {
+  // Read on every key press. Starting again at each letter took many seconds at this length; it now takes a few thousandths.
+  it.each([
+    ['a-', 'a-'],
+    ['words run together', 'word'],
+    ['digits', '7'],
+    ['points', 'a.'],
+    ['parts of an address with no ending', 'abc.'],
+  ])('is read at once: %s', (_what, piece) => {
+    const typed = piece.repeat(40_000 / piece.length);
+    const start = performance.now();
+    expect(out(typed, OWN)).toBe(typed);
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+
+  it('is read at once when a link ends in a run of full stops', () => {
+    const start = performance.now();
+    expect(out(`https://x${'.'.repeat(40_000)}a`)).toBe(L);
+    expect(performance.now() - start).toBeLessThan(2_000);
   });
 });
 

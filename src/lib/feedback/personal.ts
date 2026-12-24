@@ -8,8 +8,8 @@
  * Links, addresses and amounts have a shape, so they are caught on every post: by the box as it draws the
  * post, and again by the server. Tickers need the reader's own list, which the box has, so the box takes
  * them out and sends the result. A company written in words ("Nvidia"), a price with no currency
- * ("at 150") and a ticker that reads as an everyday word ("cost") have no shape to catch: the reader reads
- * the post first for those.
+ * ("at 150"), a web address with a rarer ending and nothing in front, and a ticker that reads as an everyday
+ * word ("cost") have no shape to catch: the reader reads the post first for those.
  *
  * Pure and dependency-free: it runs in the browser and in the route. A second pass changes nothing.
  */
@@ -34,9 +34,21 @@ const CODES = 'AUD|USD|NZD|CAD|GBP|EUR|JPY|HKD|SGD|CHF|CNY|INR';
 
 /** A mark already in the words is left as it is, so nothing is ever read inside one. */
 const KEPT = String.raw`\[(?:link|email|amount|ticker) removed\]`;
-/** Anything with a scheme ("https://", "tg://"), and the two that are links without one. */
-const LINK = String.raw`(?:[a-z][a-z0-9+.-]*:\/\/|(?<![\w.])www\.|(?<![\w.])t\.me\/)[^\s<>"]+`;
-const EMAIL = String.raw`[\w.+-]+@[\w-]+(?:\.[\w-]+)+`;
+/** It starts only where a word does: starting again at every letter made a long line without spaces slow to type. */
+const EMAIL = String.raw`(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+`;
+/**
+ * A web address typed with nothing in front ("mysite.com.au/me"). The ending decides: one that is only ever
+ * an address, or one that is also a word or a name ("C3.ai", "tell.me") when a page follows it. An exchange
+ * ("AIR.NZ"), a file ("page.tsx") and "e.g. this" are not addresses.
+ */
+const BARE_LINK = [
+  String.raw`(?<![\w.-])(?:[a-z0-9][a-z0-9-]{0,62}\.){1,5}(?:`,
+  String.raw`(?:(?:com|net|org|edu|gov|co|ac)\.[a-z]{2}|(?:id|asn)\.au|com|net|org|edu|gov|io|dev|xyz|ly|gg)(?!\w)`,
+  String.raw`|(?:me|be|co|ai|app|info|tv|site|page|link|blog|shop|online)(?=\/\w)`,
+  String.raw`)(?::\d+)?(?:[/?#][^\s<>"]*)?`,
+].join('');
+/** Anything with a scheme ("https://", "tg://"), or "www.", or a bare address. */
+const LINK = String.raw`(?:[a-z][a-z0-9+.-]{0,15}:\/\/|(?<![\w.])www\.)[^\s<>"]+|${BARE_LINK}`;
 /**
  * Money, and how much of something is held: "$5,000", "A$27.50", "US$1.2m", "AUD 500", "500 AUD",
  * "40 dollars", "5k", "200 shares". A bare number is left alone: a score, a date, a time or "1M" on a
@@ -53,10 +65,11 @@ const escaped = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, 
 
 /**
  * The reader's tickers as they may be typed: the symbol itself, and its first part where it has an
- * exchange or a class after it ("CBA" for CBA.AX, "BTC" for BTC-USD). Longest first, so the whole symbol
- * is taken before its first part.
+ * exchange or a class after it ("CBA" for CBA.AX, "BTC" for BTC-USD). Lyra keeps BRK-B and most people
+ * write BRK.B, so a dot, a hyphen and a slash count as the same, and a class or a pair may be typed with
+ * none ("BRKB", "BTCUSD"). Longest first, so the whole symbol is taken before its first part.
  */
-function tickerPattern(tickers: readonly string[]): string | null {
+function formsOf(tickers: readonly string[]): string | null {
   const forms = new Set<string>();
   for (const raw of tickers) {
     const symbol = String(raw).trim().toUpperCase();
@@ -66,8 +79,10 @@ function tickerPattern(tickers: readonly string[]): string | null {
     if (first.length >= 2) forms.add(first);
   }
   if (forms.size === 0) return null;
-  const any = [...forms].sort((a, b) => b.length - a.length).map(escaped).join('|');
-  return String.raw`(?<![\w$.])\$?(?:${any})(?!\w|\.\w)`;
+  return [...forms]
+    .sort((a, b) => b.length - a.length)
+    .map((form) => escaped(form).replace(/\\?[.-]/g, form.includes('-') ? '[./-]?' : '[./-]'))
+    .join('|');
 }
 
 /**
@@ -102,18 +117,18 @@ const INITIALS = new Set('AI AM API ASX ATM AUD CEO CFO CPI CSV EPS ETA ETF EU F
 
 /**
  * Whether what was typed is the ticker and not an ordinary word. A dollar sign in front always makes it one
- * ("$cost"), and so does a digit, a dot or a hyphen ("cba.ax"). Otherwise capitals make it one unless it is
+ * ("$cost"), and so does a digit, a dot, a hyphen or a slash ("cba.ax"). Otherwise capitals make it one unless it is
  * an everyday set of initials ("AI", "ASX"), and lower case makes it one unless it is an everyday word
  * ("cost", "open"). One letter alone is a word ("A", "I").
  */
 function isTicker(typed: string): boolean {
-  if (typed.startsWith('$') || /[\d.-]/.test(typed)) return true;
+  if (typed.startsWith('$') || /[\d./-]/.test(typed)) return true;
   if (typed.length === 1) return false;
   return typed === typed.toUpperCase() ? !INITIALS.has(typed) : !WORDS.has(typed.toLowerCase());
 }
 
 /** Closing punctuation that ends the sentence, not the link: it stays in the words. */
-const AFTER_LINK = /[.,;:!?'")\]}]+$/;
+const AFTER_LINK = /(?<![.,;:!?'")\]}])[.,;:!?'")\]}]+$/;
 
 /**
  * The words with what is personal taken out and marked, and how many of each there were. `tickers` is the
@@ -121,17 +136,20 @@ const AFTER_LINK = /[.,;:!?'")\]}]+$/;
  */
 export function withoutPersonal(words: string, tickers: readonly string[] = []): { words: string; takenOut: TakenOut } {
   const takenOut: TakenOut = { link: 0, email: 0, amount: 0, ticker: 0 };
-  const own = tickerPattern(tickers);
-  const all = new RegExp(`(${KEPT})|(${LINK})|(${EMAIL})|(${AMOUNT})${own ? `|(${own})` : ''}`, 'gi');
+  const forms = formsOf(tickers);
+  // The count in "200 NVDA shares" is how much is held, as it is in "200 shares".
+  const amount = forms ? String.raw`${AMOUNT}|(?<![\w.,])${NUMBER}(?=\s+\$?(?:${forms})\s+(?:shares?|units?)\b)` : AMOUNT;
+  const own = forms ? String.raw`|((?<![\w$.])\$?(?:${forms})(?!\w|\.\d))` : '';
+  const all = new RegExp(`(${KEPT})|(${EMAIL})|(${LINK})|(${amount})${own}`, 'gi');
   const mark = (kind: Removed, after = ''): string => {
     takenOut[kind] += 1;
     return `${MARK[kind]}${after}`;
   };
-  const cleaned = words.replace(all, (found: string, kept?: string, link?: string, email?: string, amount?: string, ticker?: string) => {
+  const cleaned = words.replace(all, (found: string, kept?: string, email?: string, link?: string, money?: string, ticker?: string) => {
     if (kept) return found;
-    if (link) return mark('link', AFTER_LINK.exec(link)?.[0] ?? '');
     if (email) return mark('email');
-    if (amount) return mark('amount');
+    if (link) return mark('link', AFTER_LINK.exec(link)?.[0] ?? '');
+    if (money) return mark('amount');
     if (ticker && isTicker(ticker)) return mark('ticker');
     return found;
   });
