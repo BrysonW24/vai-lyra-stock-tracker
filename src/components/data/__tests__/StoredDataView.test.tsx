@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { STORED_TABLES, type StoredTableData } from '@/lib/stored-tables';
+import { STORED_TABLES, storedIndexNames, type StoredTableData } from '@/lib/stored-tables';
 
 let configured = true;
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => configured }));
@@ -131,5 +131,60 @@ describe('Stored data as tabs and rows', () => {
     render(<StoredDataView tables={down} />);
     expect(screen.getByText('This page did not load.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+});
+
+describe('a market event about an index', () => {
+  // As the market-events job stores it: the bare price-feed code as the subject, filed under its session.
+  const taiex = { session_date: '2026-12-22', subject: '^TWII', region: 'asia', kind: 'index_move', direction: 'down', move_pct: -3.712,
+    detected_at: '2026-12-22T08:10:00Z', source_name: 'Yahoo Finance', source_url: 'https://finance.example/twii', read_at: '2026-12-22T08:10:00Z' };
+  const withIndex = (): StoredTableData[] => {
+    const tables = live(0);
+    tables[0] = { spec: events, rows: [taiex], readAt: '2026-12-22T08:10:00Z', unavailable: false };
+    return tables;
+  };
+
+  it('names the index and its market, never its code, closed and opened', () => {
+    configured = true;
+    const { container } = render(<StoredDataView tables={withIndex()} indexes={storedIndexNames()} />);
+    expect(screen.getByText('Taiex')).toBeTruthy();
+    expect(screen.getByText('Index · Taiwan · One day')).toBeTruthy();
+    expect(screen.getByText('-3.71%')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Taiex/ }));
+    expect(screen.getByText('What moved:').parentElement?.textContent).toBe('What moved: Taiex');
+    expect(screen.getByText('Region:').parentElement?.textContent).toBe('Region: Asia');
+    expect(container.textContent).not.toContain('^TWII');
+    expect(container.textContent).not.toContain('ASIA');
+  });
+
+  it('draws no company logo for an index or a theme', () => {
+    configured = true;
+    const tables = withIndex();
+    tables[0] = { ...tables[0]!, rows: [taiex, move(0)] };
+    // A scan list that happens to hold the code must not turn the index into a company.
+    const { container } = render(<StoredDataView tables={tables} indexes={storedIndexNames()} names={{ '^TWII': { company: 'Not a company' } }} />);
+    // Both rows take the render's tile, and neither a logo.
+    expect(container.querySelectorAll('li button > span[aria-hidden] svg')).toHaveLength(2);
+    expect(container.querySelectorAll('li img')).toHaveLength(0);
+    expect(screen.queryByText(/Not a company/)).toBeNull();
+  });
+});
+
+describe('the frames with nothing to show', () => {
+  const down = () => live(0).map((t) => ({ ...t, unavailable: true }));
+
+  it('ends Solo on its line and the link to How it works', () => {
+    configured = false;
+    render(<StoredDataView tables={down()} />);
+    expect(screen.getByText(/Nothing is shown here until it is real ·/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'How it works' })).toBeTruthy();
+  });
+
+  it('says where a last good read would show when the page did not load', () => {
+    configured = true;
+    render(<StoredDataView tables={down()} />);
+    expect(screen.getByText(/If a last good read is kept, it shows here with its time ·/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'How it works' })).toBeTruthy();
+    expect(screen.queryByText('Newest market event')).toBeNull();
   });
 });
