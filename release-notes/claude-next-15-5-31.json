@@ -1,0 +1,5 @@
+{
+  "title": "Update Next.js to 15.5.31",
+  "highlights": ["Routine upkeep: the framework Lyra runs on moves to its latest 15.5 release. Nothing on any screen changes."],
+  "bump": "patch"
+}

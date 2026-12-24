@@ -1,0 +1,98 @@
+name: No Dead Ends
+
+# Follows every link and presses every button in the app, as a visitor in Look around and as a signed-in reader, at
+# phone and laptop widths. It fails on a page that errors or is not found, a button that does nothing, a link whose
+# value the page it opens ignores, a page or sheet with no way back, and a part that did not visit every page.
+#
+# It is the browser suite's walk (tests/walk), on the same build as the signed-in pictures in e2e-smoke.yml: the
+# app with a made-up database (tests/signed-in/stand-in.mjs). No real account, no secret, nothing to send with and
+# no paid AI. What it will not press is one list, tests/walk/rules.ts, and the report prints every match.
+#
+# It is started by hand for now, and follows the code that is live (tests/walk/live.mjs). It becomes nightly once the
+# faults it found are mended. It gates nothing: a pull request that edits the walk runs it, as its own proof.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/no-dead-ends.yml'
+      - 'playwright.walk.config.ts'
+      - 'tests/walk/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: no-dead-ends-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  which:
+    name: which version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.live.outputs.sha || github.sha }}
+      walked: ${{ steps.live.outputs.walked || 'This is the pull request, not the live version.' }}
+    steps:
+      # The history is needed to find the live version. File contents are fetched only when read.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name != 'pull_request'
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Find the live version
+        id: live
+        if: github.event_name != 'pull_request'
+        run: node tests/walk/live.mjs
+
+  walk:
+    needs: [which]
+    name: ${{ matrix.reader }}, ${{ matrix.width }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        reader: [look around, signed in]
+        width: [phone, laptop]
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54399
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: sample-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: sample-service-key
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.which.outputs.sha }}
+      - uses: ./.github/actions/setup-app
+      - name: Install the browser (version pinned by @playwright/test)
+        run: npx playwright install --with-deps chromium
+      # Up before the build, so a page the build renders ahead of time reads sample rows, not a dead address.
+      - name: Start the stand-in for Supabase
+        run: |
+          node tests/signed-in/stand-in.mjs > stand-in.log 2>&1 &
+          for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:54399/ > /dev/null && exit 0; sleep 1; done
+          cat stand-in.log; exit 1
+      - name: Build (against the stand-in)
+        run: npm run build
+      # The made-up page with one fault of each kind goes with every part, so each run proves it can still see them.
+      - name: Follow every link and press every button
+        env:
+          READER: ${{ matrix.reader }}
+          WIDTH: ${{ matrix.width }}
+        run: npx playwright test -c playwright.walk.config.ts --project "$WIDTH" --grep "^(.* )?(made-up|$READER:) "
+      - name: Report
+        if: always()
+        env:
+          WALKED: ${{ needs.which.outputs.walked }}
+        run: node tests/walk/report.mjs >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: no-dead-ends-${{ strategy.job-index }}
+          path: |
+            walk-report/REPORT.md
+            walk-report/pages
+          if-no-files-found: warn
+          retention-days: 14

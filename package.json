@@ -71,7 +71,7 @@
     "@vercel/speed-insights": "^2.0.0",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.475.0",
-    "next": "^15.5.21",
+    "next": "15.5.31",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -101,7 +101,7 @@
     "fast-uri": "3.1.4",
     "next": {
       "postcss": "8.5.22",
-      "sharp": "0.35.3"
+      "sharp": "0.35.5"
     }
   },
   "engines": {
