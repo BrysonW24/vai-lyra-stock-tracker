@@ -3,7 +3,8 @@ import { asReturningVisitor, expect, test } from './support';
 
 /**
  * Back pressed while the next page is still loading. The reader goes back at once, and the page they left comes
- * in late: it must not take the place of the page they went back to. No # link is involved.
+ * in late: it must not take the place of the page they went back to. The last case uses a # link first, whose
+ * history entry the browser makes itself (see back-after-hash.e2e.ts).
  */
 // It comes and goes, so a pass on a second try would hide it.
 test.describe.configure({ retries: 0 });
@@ -23,16 +24,22 @@ const drawn = (page: Page) => page.evaluate(() => new Promise<void>((done) => {
   next();
 }));
 
-for (const [from, title, to, late] of [
-  ['/radar', "Today's scan", '/', 'Home'],
-  ['/updates', 'Updates', '/portfolio', 'Portfolio'],
+for (const [from, title, to, late, hash] of [
+  ['/radar', "Today's scan", '/', 'Home', ''],
+  ['/updates', 'Updates', '/portfolio', 'Portfolio', ''],
+  ['/radar', "Today's scan", '/', 'Home', '#main'],
 ] as const) {
-  test(`Back from ${to} while it loads stays on ${from} when it comes in late`, async ({ page }) => {
+  test(`Back from ${to} while it loads stays on ${from}${hash} when it comes in late`, async ({ page }) => {
     await asReturningVisitor(page);
     await page.goto(from);
     await expect(heading(page, title)).toBeVisible();
     // React puts its own keys on a node once it has taken it over: before that a link loads the whole page.
     await page.waitForFunction(() => Object.keys(document.querySelector('main') ?? {}).some((key) => key.startsWith('__react')));
+    if (hash) {
+      await page.getByRole('link', { name: 'Skip to content' }).focus();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => new URL(page.url()).hash).toBe(hash);
+    }
     await slow(page, to);
     const answer = page.waitForResponse((response) => new URL(response.url()).pathname === to
       && response.url().includes('_rsc') && !response.request().headers()['next-router-prefetch']);
@@ -45,7 +52,7 @@ for (const [from, title, to, late] of [
 
     await (await answer).finished();
     await drawn(page);
-    expect(new URL(page.url()).pathname).toBe(from);
+    expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe(from + hash);
     await expect(heading(page, title)).toBeVisible();
     await expect(heading(page, late)).toHaveCount(0);
 
