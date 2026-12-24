@@ -1,29 +1,6 @@
-import { readdirSync } from 'node:fs';
-import path from 'node:path';
+import { sampleAddresses } from './addresses';
+import { appRoutes, DYNAMIC } from './routes';
 import { asReturningVisitor, expect, expectNoCrash, test } from './support';
-
-/** Real values for the dynamic segments. A new dynamic route must be added here or the suite fails. */
-const DYNAMIC: Record<string, string> = {
-  // A material of the written catalogue, which needs no database.
-  '/commodities/[slug]': '/commodities/copper',
-  // One economy figure as its own page: inflation is always in the read, fetched or not available.
-  '/economy/[figure]': '/economy/cpi',
-  // A name of the sample run: CI has no database, so the page says the model is not running here.
-  '/emerging-winners/[symbol]': '/emerging-winners/QBIT',
-  '/education/topics/[id]': '/education/topics/rsi',
-  '/education/lesson/[track]/[n]': '/education/lesson/lyra-itself/1',
-  '/education/tracks/[track]': '/education/tracks/lyra-itself',
-  '/filings/[accession]': '/filings/0000000000-26-000000',
-  // The first story of the sample news read, which CI serves with no database.
-  '/intelligence/[story]': '/intelligence/intel-001',
-  '/ipos/[symbol]': '/ipos/SPCX',
-  '/small-caps/[symbol]': '/small-caps/POWL',
-  // A link of the written supply-chain research, which CI serves with no database.
-  '/supply-chain/[link]': '/supply-chain/agi-transformers-switchgear',
-  '/themes/[slug]': '/themes/fusion-energy',
-  '/tickers/[symbol]': '/tickers/NVDA',
-  '/tickers/[symbol]/more': '/tickers/NVDA/more',
-};
 
 /**
  * Bugs found on the 7 Dec 2026 feature walk that are still open. Each entry is narrow on purpose:
@@ -35,22 +12,29 @@ const KNOWN_ERRORS: Record<string, RegExp> = {
 };
 const KNOWN_SIDEWAYS_SCROLL = new Set<string>();
 
-/** Read the page list from the app itself, so a new page is covered the day it lands. */
-function appRoutes(dir = path.join(process.cwd(), 'src', 'app'), prefix = ''): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    if (entry.isDirectory()) {
-      if (entry.name === 'api') return [];
-      const segment = entry.name.startsWith('(') ? '' : `/${entry.name}`;
-      return appRoutes(path.join(dir, entry.name), prefix + segment);
-    }
-    return entry.name === 'page.tsx' ? [prefix || '/'] : [];
-  });
-}
-
 const routes = appRoutes().sort();
 
 test('every dynamic route has a sample value', () => {
   expect(routes.filter((route) => route.includes('[') && !DYNAMIC[route])).toEqual([]);
+});
+
+// A page that is not there answers 200 and draws, so a test that opens one can pass for a week. Each is asked for here.
+test('every sample address in the browser tests opens a real page', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The server gives a phone the same page, so asking once is enough.');
+  test.setTimeout(180_000);
+  await asReturningVisitor(page);
+  const samples = sampleAddresses(routes);
+  expect(samples.length).toBeGreaterThan(routes.length / 2);
+  const read = new Set(samples.map((sample) => sample.address));
+  expect(Object.values(DYNAMIC).filter((address) => !read.has(address)), 'samples this check did not read').toEqual([]);
+  const isThere = async (address: string) => {
+    const answer = await page.request.get(address.split('#')[0], { timeout: 60_000 });
+    return answer.status() < 400 && !(await answer.text()).includes('NEXT_HTTP_ERROR_FALLBACK;404');
+  };
+  expect(await isThere('/ipos/' + 'NO-SUCH-LISTING'), 'this check can still tell a page that is not there').toBe(false);
+  const missing: string[] = [];
+  for (const { address, usedIn } of samples) if (!(await isThere(address))) missing.push(`${address} (${usedIn.join(', ')})`);
+  expect(missing, 'addresses that open no page').toEqual([]);
 });
 
 for (const route of routes) {

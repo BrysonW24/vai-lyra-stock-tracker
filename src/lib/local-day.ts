@@ -46,3 +46,10 @@ export function writtenDay(iso: string): string {
   const month = m ? WRITTEN_MONTHS[Number(m[2]) - 1] : undefined;
   return m && month ? `${Number(m[3])} ${month} ${m[1]}` : iso;
 }
+
+/**
+ * The earliest day a buy can be dated. It refuses a slip and not an old holding: a year typed as "24" is the year 24 in a
+ * date box, and saved it would move the day of a holding that already had a good one.
+ */
+export const EARLIEST_BUY_DAY = '1900-01-01';
+export const TOO_EARLY = 'Check the year, which must be 1900 or later.';
