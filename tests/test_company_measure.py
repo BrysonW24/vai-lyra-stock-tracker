@@ -10,8 +10,10 @@ from workers.company_measure.main import (
     recent_quarters,
     names_agree,
     officers,
+    own_ticker_state,
     submission_facts,
     summarise,
+    ticker_claims,
     usable_reading,
     wikidata_person,
 )
@@ -150,13 +152,13 @@ def test_only_quarters_from_about_the_last_two_years_count_as_recent():
     assert recent_quarters([], TODAY) == 0
 
 
-def company(symbol: str, sic: str | None, sales: int, profit: int) -> dict:
+def company(symbol: str, sic: str | None, sales: int, profit: int, own_ticker: str = "listed") -> dict:
     figures = {
         "annual_sales_years": 3, "annual_profit_years": 3, "newest_quarter_filed_days": 50,
         "quarter_sales_pair": True, "quarter_profit_pair": True, "quarter_eps_pair": False,
         "quarters_sales": sales, "quarters_profit": profit, "quarters_eps": 0,
     }
-    return {"symbol": symbol, "read": True, "sic": sic, "city": "X", "state_or_country": "CA", "annual_form": "10-K",
+    return {"symbol": symbol, "read": True, "own_ticker": own_ticker, "sic": sic, "city": "X", "state_or_country": "CA", "annual_form": "10-K",
             "item_codes": {}, "raising_forms": 0, "insider_filings": 0, "insider_filings_read": 0, "chiefs": [], "figures": figures}
 
 
@@ -174,3 +176,33 @@ def test_an_industry_counts_as_a_peer_group_only_with_three_usable_companies():
     assert counts["8 or more recent quarters: sales"] == 5 and counts["5 or more recent quarters: profit"] == 6
     assert counts["industry codes with 3 or more usable readings"] == 1
     assert counts["names inside an industry code with 3 or more usable readings"] == 3
+
+
+def test_a_ticker_is_claimed_twice_only_by_two_different_company_numbers():
+    listing = {
+        "0": {"cik_str": 1, "ticker": "aaa"}, "1": {"cik_str": 1, "ticker": "AAA"},
+        "2": {"cik_str": 2, "ticker": "BRK-B"}, "3": {"cik_str": 3, "ticker": "brk-b"}, "4": {"ticker": "ZZZ"},
+    }
+    claims = ticker_claims(listing)
+    assert claims == {"AAA": {1}, "BRK-B": {2, 3}}
+    rows = [company("AAA", "1", 8, 8), company("BRK.B", "1", 8, 8, own_ticker="other tickers only"), company("CCC", "1", 8, 8, own_ticker="empty")]
+    summary = summarise(rows, None, TODAY, claims)[0]
+    assert summary["counts"]["ticker listed for two or more company numbers"] == 1
+    assert summary["counts"]["submissions file tickers: empty"] == 1
+    assert summary["counts"]["submissions file tickers: listed"] == 1
+    assert summary["names behind a non-zero identity count"] == {
+        "ticker listed for two or more company numbers": ["BRK.B"],
+        "submissions file lists other tickers only": ["BRK.B"],
+    }
+
+
+def test_the_companys_own_file_may_list_the_ticker_no_ticker_or_only_others():
+    assert own_ticker_state("brk.b", {"tickers": ["BRK-A", "BRK-B"]}) == "listed"
+    assert own_ticker_state("AMD", {"tickers": []}) == "empty"
+    assert own_ticker_state("AMD", {}) == "empty"
+    assert own_ticker_state("AMD", {"tickers": ["XYZ"]}) == "other tickers only"
+
+
+def test_without_sec_ticker_list_the_double_claim_count_is_left_out_not_reported_as_zero():
+    counts = summarise([company("AAA", "1", 8, 8)], None, TODAY)[0]["counts"]
+    assert "ticker listed for two or more company numbers" not in counts

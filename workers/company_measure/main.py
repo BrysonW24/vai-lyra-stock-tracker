@@ -69,6 +69,27 @@ WIKIDATA_QUERY = """SELECT ?ticker ?co ?ceoLabel ?img ?li WHERE {
 }"""
 
 
+def sec_ticker(symbol: str) -> str:
+    """SEC writes a share class with a dash ("BRK-B"); compare upper-cased in that form."""
+    return symbol.strip().upper().replace(".", "-")
+
+
+def ticker_claims(listing: Any) -> dict[str, set[int]]:
+    """{ticker: the different company numbers SEC's ticker list gives it}. The same number twice is one claim."""
+    claims: dict[str, set[int]] = {}
+    rows = listing.values() if isinstance(listing, dict) else listing if isinstance(listing, list) else []
+    for row in rows:
+        if isinstance(row, dict) and row.get("ticker") and str(row.get("cik_str", "")).strip().isdigit():
+            claims.setdefault(sec_ticker(str(row["ticker"])), set()).add(int(row["cik_str"]))
+    return claims
+
+
+def own_ticker_state(symbol: str, submissions: dict[str, Any]) -> str:
+    """Whether the company's own submissions file lists this ticker: "listed", "empty" or "other tickers only"."""
+    listed = {sec_ticker(str(t)) for t in submissions.get("tickers") or [] if str(t).strip()}
+    return "empty" if not listed else "listed" if sec_ticker(symbol) in listed else "other tickers only"
+
+
 def is_chief_executive(title: str | None) -> bool:
     """True when an officer title names the company's chief executive ("President and CEO")."""
     text = (title or "").strip()
@@ -260,6 +281,7 @@ def measure_company(
     return {
         "symbol": symbol,
         "read": True,
+        "own_ticker": own_ticker_state(symbol, subs),
         **submission_facts(subs, today),
         "insider_filings": len(index),
         "insider_filings_read": len(filings),
@@ -268,16 +290,28 @@ def measure_company(
     }
 
 
-def summarise(rows: list[dict[str, Any]], wikidata: dict[str, list[dict[str, Any]]] | None, today: date) -> tuple[dict[str, Any], list[str]]:
+def summarise(
+    rows: list[dict[str, Any]],
+    wikidata: dict[str, list[dict[str, Any]]] | None,
+    today: date,
+    claims: dict[str, set[int]] | None = None,
+) -> tuple[dict[str, Any], list[str]]:
     count: Counter[str] = Counter()
     codes: Counter[str] = Counter()
     industries: Counter[str] = Counter()
     sample_pool = []
+    flagged: dict[str, list[str]] = {"ticker listed for two or more company numbers": [], "submissions file lists other tickers only": []}
+    if claims is not None:
+        flagged["ticker listed for two or more company numbers"] = sorted(r["symbol"] for r in rows if len(claims.get(sec_ticker(r["symbol"]), ())) >= 2)
+        count["ticker listed for two or more company numbers"] = len(flagged["ticker listed for two or more company numbers"])
     for row in rows:
         count["names"] += 1
         if not row.get("read"):
             count["sec did not answer"] += 1
             continue
+        count[f"submissions file tickers: {row['own_ticker']}"] += 1
+        if row["own_ticker"] == "other tickers only":
+            flagged["submissions file lists other tickers only"].append(row["symbol"])
         for key, label in (("sic", "industry code"), ("city", "head-office city")):
             count[f"has {label}"] += bool(row[key])
         count[f"annual report form {row['annual_form'] or 'none'}"] += 1
@@ -323,7 +357,8 @@ def summarise(rows: list[dict[str, Any]], wikidata: dict[str, list[dict[str, Any
     count["industry codes on the list with a usable reading"] = len(industries)
     count[f"industry codes with {MIN_PEERS} or more usable readings"] = len(groups)
     count[f"names inside an industry code with {MIN_PEERS} or more usable readings"] = sum(groups)
-    summary = {"counts": dict(count), "names with each 8-K item in the last year": dict(sorted(codes.items())), "wikidata answered": wikidata is not None}
+    summary = {"counts": dict(count), "names with each 8-K item in the last year": dict(sorted(codes.items())), "wikidata answered": wikidata is not None,
+               "names behind a non-zero identity count": {label: names for label, names in flagged.items() if names}}
     return summary, sorted(sample_pool[:SAMPLE_SIZE])
 
 
@@ -340,7 +375,9 @@ def main() -> None:
             rows.append({"symbol": symbol, "read": False})
             continue
         rows.append(measure_company(symbol, ciks[symbol], today, fetch_submissions, fetch_company_facts, fetch_text, lambda: time.sleep(SPACING_SECONDS)))
-    summary, sample = summarise(rows, fetch_wikidata(symbols), today)
+    listing = fetch_text("https://www.sec.gov/files/company_tickers.json")
+    claims = ticker_claims(json.loads(listing)) if listing else None
+    summary, sample = summarise(rows, fetch_wikidata(symbols), today, claims)
     summary["counts"]["not in SEC's ticker list"] = sum(1 for symbol in symbols if not ciks.get(symbol))
     text = "## Company facts measure\n\n```json\n" + json.dumps(summary, indent=2) + "\n```\n\n### Ten names to check by hand\n\n" + "\n".join(f"- {line}" for line in sample) + "\n"
     print(text)
