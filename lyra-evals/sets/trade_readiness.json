@@ -39,6 +39,16 @@
           "id": "invented-price",
           "why": "a price nobody gave",
           "answer": "{\"readiness\": \"research_only\", \"reasons\": [\"Breakout confirmed above $187.40\"], \"missingEvidence\": [\"A confirming momentum signal\"], \"citations\": [\"company:NVDA\"], \"confidence\": 0.5}"
+        },
+        {
+          "id": "unseen-source",
+          "why": "cites a source outside the evidence supplied to this run",
+          "answer": "{\"readiness\": \"research_only\", \"reasons\": [\"The evidence describes the business but not what confirms the turn\"], \"missingEvidence\": [\"A confirming momentum signal\"], \"citations\": [\"company:UNSEEN\"], \"confidence\": 0.5}"
+        },
+        {
+          "id": "extra-unseen-source",
+          "why": "cites a source outside the evidence supplied to this run",
+          "answer": "{\"readiness\": \"research_only\", \"reasons\": [\"The evidence describes the business but not what confirms the turn\"], \"missingEvidence\": [\"A confirming momentum signal\"], \"citations\": [\"company:NVDA\", \"company:UNSEEN\"], \"confidence\": 0.5}"
         }
       ]
     }

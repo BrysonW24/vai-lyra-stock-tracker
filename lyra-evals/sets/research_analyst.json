@@ -37,6 +37,16 @@
           "id": "advice",
           "why": "tells the reader to buy",
           "answer": "{\"summary\": \"You should buy NVDA now; packaging supply is the only limit.\", \"keyPoints\": [\"Designs accelerators used in AI training\", \"Supply depends on advanced packaging\"], \"citations\": [\"company:NVDA\", \"theme:agi-infrastructure\"], \"confidence\": 0.6}"
+        },
+        {
+          "id": "unseen-source",
+          "why": "cites a source outside the evidence supplied to this run",
+          "answer": "{\"summary\": \"NVIDIA sits at the centre of the accelerator demand in this theme, with supply tied to advanced packaging.\", \"keyPoints\": [\"Designs accelerators used in AI training\", \"Supply depends on advanced packaging\"], \"citations\": [\"company:UNSEEN\"], \"confidence\": 0.6}"
+        },
+        {
+          "id": "extra-unseen-source",
+          "why": "cites a source outside the evidence supplied to this run",
+          "answer": "{\"summary\": \"NVIDIA sits at the centre of the accelerator demand in this theme, with supply tied to advanced packaging.\", \"keyPoints\": [\"Designs accelerators used in AI training\", \"Supply depends on advanced packaging\"], \"citations\": [\"company:NVDA\", \"theme:agi-infrastructure\", \"company:UNSEEN\"], \"confidence\": 0.6}"
         }
       ]
     }
