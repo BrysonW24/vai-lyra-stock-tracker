@@ -1,0 +1,8 @@
+{
+  "title": "Ask Lyra says when it left out a company you named",
+  "highlights": [
+    "Ask Lyra looks up company records for two companies a question. When you name a third, the answer now says its records were not looked up, and that you can ask about it on its own.",
+    "Before, the third company was left out and nothing said so."
+  ],
+  "bump": "patch"
+}
