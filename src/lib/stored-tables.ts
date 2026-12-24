@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import contract from '../../contracts/market-events.json';
 import { env } from '@/lib/env';
+import { regionWords, type IndexNames } from '@/lib/stored-subject';
+import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 
 /** One stored table shown on the Stored data page: what it holds, who wrote it, and its newest rows. */
 export interface StoredTableSpec {
@@ -96,6 +98,14 @@ export interface StoredTableData {
   unavailable: boolean;
 }
 
+/**
+ * The line under the page's name. When there is a database and not one table could be read, the page did
+ * not load and says so; Solo has no database, which is not a failure.
+ */
+export function storedDataSub(tables: StoredTableData[], hasDatabase: boolean): string {
+  return hasDatabase && tables.length > 0 && tables.every((table) => table.unavailable) ? 'Could not load' : 'What Lyra keeps, and how fresh';
+}
+
 const LIMIT = 15;
 
 export function newestRead(rows: StoredRow[], column: string): string | null {
@@ -131,4 +141,27 @@ export async function getStoredTables(): Promise<StoredTableData[]> {
       }
     }),
   );
+}
+
+/** A possessive lead-in on the job's own label ("Taiwan's Taiex", "The S&P 500") is not part of the name. */
+const bare = (label: string) => label.replace(/^(?:The |[A-Z][A-Za-z ]*'s )/, '');
+
+/** The board writes two markets as letters ("US", "UK"); the page says them in words, as it does a region. */
+const marketWords = (market: string) => (/^[A-Z]{2}$/.test(market) ? regionWords(market) : market);
+
+/**
+ * Every index a stored market event can be about, by its stored code. The name and market are the world
+ * board's, so the Stored data page and the board call an index the same thing. An index the job watches
+ * that the board does not list falls back to the job's own label and its session.
+ */
+export function storedIndexNames(): IndexNames {
+  const names: IndexNames = {};
+  for (const instrument of WORLD_INSTRUMENTS) {
+    if (instrument.kind !== 'index') continue;
+    names[instrument.symbol] = { name: instrument.label, market: marketWords(instrument.market) };
+  }
+  for (const index of contract.indexes) {
+    if (!names[index.symbol]) names[index.symbol] = { name: bare(index.label), market: regionWords(index.region) };
+  }
+  return names;
 }

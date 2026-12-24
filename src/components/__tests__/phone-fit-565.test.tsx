@@ -75,11 +75,12 @@ describe('tile labels on a phone', () => {
   it('Commodities: where a material comes from takes its own line, whole', () => {
     const { container } = render(<CommoditiesCard />);
     expect(cutShort(container)).toEqual([]);
-    const origins = [...container.querySelectorAll('span')].filter((el) => classesOf(el).includes('max-md:basis-full'));
+    // The kit's row puts the origin on a line of its own under the name; nothing on it is cut at any width.
+    const origins = [...container.querySelectorAll('li span')].filter((el) => el.children.length === 0 && / · /.test(el.textContent ?? ''));
     expect(origins.length).toBeGreaterThan(3);
     for (const origin of origins) {
-      expect(classesOf(origin)).toEqual(expect.arrayContaining(['md:truncate', 'max-md:text-xs']));
-      expect(classesOf(origin.parentElement as Element)).toContain('max-md:flex-wrap');
+      expect(classesOf(origin)).toContain('block');
+      expect(classesOf(origin).filter((cls) => /truncate|line-clamp/.test(cls))).toEqual([]);
     }
   });
 });

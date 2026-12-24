@@ -16,12 +16,11 @@
  *   table (see docs/integrations/telegram.md - replay and idempotency).
  */
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import { kindOfError, kindOfReply, recoveryOn, RECOVERY_SEND_TIMEOUT_MS } from './delivery-kind';
+import { kindOfError, kindOfReply, recoveryOn, SEND_TIMEOUT_MS } from './delivery-kind';
 import { visibleText } from './telegram-templates';
 import type { DeliveryRecord } from './types';
 
 const TELEGRAM_API_BASE = 'https://api.telegram.org';
-const SEND_TIMEOUT_MS = 8_000;
 /** Telegram counts the characters left once the markup is read, in UTF-16 units. */
 const TELEGRAM_TEXT_LIMIT = 4_096;
 
@@ -73,6 +72,8 @@ export interface SendTelegramOptions {
   parseMode?: 'HTML' | 'MarkdownV2';
   /** Inline buttons under the message (an `inline_keyboard` object). Kept on the plain-text retry. */
   replyMarkup?: unknown;
+  /** How long to wait for Telegram's answer, 8 seconds unless given. A plain-text retry gets the same again. */
+  timeoutMs?: number;
 }
 
 /** Plain text cut to Telegram's limit, never through the middle of an emoji: Telegram refuses half of one. */
@@ -180,9 +181,8 @@ export async function sendTelegramMessage(
 
   // Why the formatted try was refused, kept so a retry that also fails still says so.
   let refused = '';
-  // With recovery on Telegram gets longer to answer: a slow yes or no beats a fast unknown.
   const recovery = recoveryOn();
-  const timeoutMs = recovery ? RECOVERY_SEND_TIMEOUT_MS : SEND_TIMEOUT_MS;
+  const timeoutMs = options.timeoutMs ?? SEND_TIMEOUT_MS;
   try {
     const basePayload = {
       chat_id: chatId,
