@@ -141,6 +141,18 @@ async function listSideways(page: Page, name: string) {
   writeFileSync(`${folder}/${name}.txt`, `${name} scrolls sideways by ${overflow}px. Past the edge: ${wide.join(' | ') || 'nothing that shows'}\n`);
 }
 
+/** A page with nothing on it answers 200 and shows no crash words, so it is asked for its own words. The frame round it does not count. */
+async function expectAScreen(page: Page, wait = 10_000) {
+  await expect.poll(async () => (await page.locator('main').first().innerText({ timeout: 1_000 }).catch(() => '')).trim().length, { message: 'the page has no words of its own', timeout: wait }).toBeGreaterThan(40);
+}
+
+test('a blank page is not passed as a picture of a screen', async ({ page }) => {
+  await page.setContent('<header>Lyra Home Watchlist Portfolio Updates Ask Explore</header><main></main>');
+  await expect(expectAScreen(page, 1_000)).rejects.toThrow('the page has no words of its own');
+  await page.setContent('<main><h1>Watchlist</h1><p>No names yet. Add one and Lyra tells you when it sets up.</p></main>');
+  await expectAScreen(page, 1_000);
+});
+
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {
   for (const width of WIDTHS) {
     for (const theme of themesAt(width)) {
@@ -164,6 +176,7 @@ function picture(folder: string, user: SampleUser, screen: Screen, before?: (pag
         // An iPhone lays its scroll bars over the page. Safari's engine on Linux draws ours instead, as bars that cover the edge.
         if (safari(page)) await page.addStyleTag({ content: '::-webkit-scrollbar { display: none; }' });
         await screen.open?.(page);
+        await expectAScreen(page);
 
         const file = `${folderFor(page)}/${folder}/${screen.name}-${width}-${theme}`;
         await page.screenshot({ path: `${file}.png` });
