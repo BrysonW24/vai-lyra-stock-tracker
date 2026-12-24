@@ -1,0 +1,7 @@
+{
+  "title": "Briefings and filing summaries handle outside text more carefully",
+  "highlights": [
+    "Web pages and company filings now go through the same safety check as the rest of the app before Lyra's models read them. What you see on screen looks the same."
+  ],
+  "bump": "patch"
+}
