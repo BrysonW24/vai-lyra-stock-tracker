@@ -98,6 +98,24 @@ describe('testScore', () => {
     expect(index!.differencePct).toBeCloseTo(1 - ROUND_TRIP_COST_PCT, 10);
   });
 
+  it('gives the gap one stretch at a time, on the setups the verdict rests on', () => {
+    const rows = [
+      setup('A', 0, 5), setup('B', 3, 1),
+      // Back within the stretch: not counted again. Then no yardstick, and a stretch with nothing measured.
+      setup('A', 12, 40), setup('C', 5, 9, null), setup('A', 30, null),
+      setup('A', 57, -2, 1), setup('W', 57, 30, 0, 0, 'watchlist_setup'),
+    ];
+    const { scan, stretches } = month(rows);
+    expect(stretches).toEqual([
+      { from: '2026-06-15', n: 2, differencePct: expect.closeTo(3 - ROUND_TRIP_COST_PCT, 10) },
+      { from: '2026-08-10', n: 1, differencePct: expect.closeTo(-3 - ROUND_TRIP_COST_PCT, 10) },
+    ]);
+    // Together they are the gap and the count shown above them.
+    expect(stretches!.reduce((sum, s) => sum + s.n, 0)).toBe(scan!.n);
+    expect(stretches!.reduce((sum, s) => sum + s.n * s.differencePct, 0) / scan!.n).toBeCloseTo(scan!.differencePct, 10);
+    expect(month(rows, 'watchlist_setup')).not.toHaveProperty('stretches');
+  });
+
   it('says nothing where no row has a yardstick', () => {
     expect(month([setup('A', 0, 4, null, null)])).toMatchObject({ scan: null, index: null });
     expect(testScore([])).toEqual({ bands: [], passMark: 'too_early', waitingOn: null, listBeatFund: false });
@@ -157,6 +175,14 @@ describe('testScore', () => {
     // One setup a day, each a different name, ahead throughout; the market falls only on the days `fell` picks.
     const daily = (fell: (day: number) => boolean) =>
       Array.from({ length: 8 * 28 }, (_, day) => setup(`D${day}`, day, (fell(day) ? -2 : 2) + 6 + (day % 3) * 0.1, fell(day) ? -2 : 2, fell(day) ? -2 : 2));
+
+    it('gives the first counting its own mark, which can differ', () => {
+      expect(testScore(run(3, 3)).firstCounting!.passMark).toBe('passed');
+      // Each stock comes back ten days later at a heavy loss: counted at first, left out now.
+      const rows = run(3, 3);
+      const back = rows.map((row) => ({ ...row, return_20d: row.return_20d! - 12, signal_candle_time: new Date(Date.parse(row.signal_candle_time!) + 10 * DAY).toISOString() }));
+      expect(testScore([...rows, ...back])).toMatchObject({ passMark: 'passed', firstCounting: { passMark: 'not_passed' } });
+    });
 
     it('cannot pass on one falling stretch, however its days sit in the calendar', () => {
       const rows = daily((day) => Math.floor(day / 28) === 4);
