@@ -16,6 +16,19 @@ it('shows the same-run account counts and an explicit unknown state for older ru
   expect(legacy.container.textContent).toContain('unavailable');
 });
 
+it('says when the counted scan finished, in Sydney time first, and nothing when the time was not kept', () => {
+  const coverage = { listed: 5, scored: 2, priceOnly: 1 };
+  const dated = render(<ScanCoverageLine data={{ mode: 'supabase', latestRun: { coverage, finishedAt: '2026-12-23T22:05:00Z' } as never }} />);
+  expect(dated.container.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-23T22:05:00Z');
+  expect(dated.container.textContent).toContain('Prices only: 1. Finished ');
+  dated.unmount();
+  for (const latestRun of [{ coverage }, { finishedAt: '2026-12-23T22:05:00Z' }]) {
+    const bare = render(<ScanCoverageLine data={{ mode: 'supabase', latestRun: latestRun as never }} />);
+    expect(bare.container.textContent).not.toContain('Finished');
+    bare.unmount();
+  }
+});
+
 it('does not borrow account scan counts for Solo, and says what Solo does in plain words', () => {
   const solo = render(<ScanCoverageLine data={{ mode: 'solo', latestRun: { coverage: { listed: 5, scored: 2, priceOnly: 1 } } as never }} />);
   expect(solo.container.textContent).toBe('Solo scores its own list of names from daily prices.');

@@ -216,6 +216,8 @@ describe('/small-caps/<symbol>', () => {
     expect(screen.getByText(detail.sub)).toBeTruthy();
     expect(detail.sub.startsWith('Powell Industries · ')).toBe(true);
     expect(screen.getByText('Research score · June 2026')).toBeTruthy();
+    // Whose research it is, at the foot as on the list.
+    expect(screen.getByText('Lyra research, written June 2026', { exact: false })).toBeTruthy();
     expect(screen.getByText(String(detail.score))).toBeTruthy();
     const scored = within(screen.getByRole('region', { name: 'Research score' }));
     expect(['Fits the theme', 'Sits at a bottleneck', 'Evidence', 'Price momentum', 'Quality', 'Easy to trade'].map((name) => scored.getByText(name).textContent)).toHaveLength(6);

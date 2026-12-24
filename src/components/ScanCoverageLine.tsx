@@ -1,3 +1,4 @@
+import { LocalTime } from '@/components/LocalTime';
 import { scanCoverageText } from '@/lib/scan-coverage';
 import type { DashboardData } from '@/types/scanner';
 
@@ -8,6 +9,7 @@ export function ScanCoverageLine({ data, className = '' }: { data: Pick<Dashboar
       {data.mode === 'supabase'
         ? scanCoverageText(data.latestRun?.coverage)
         : 'Solo scores its own list of names from daily prices.'}
+      {data.mode === 'supabase' && data.latestRun?.coverage && data.latestRun.finishedAt ? <> Finished <LocalTime iso={data.latestRun.finishedAt} />.</> : null}
     </p>
   );
 }
