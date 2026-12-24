@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { demoDashboardData } from '@/lib/demo-data';
 import { researchFor, researchText } from '@/lib/ai/company-research';
-import { addStoredResearch, companyLines, storedLines, usdInWords } from '@/lib/ai/company-research-live';
+import { addStoredResearch, companyLines, NO_ACCOUNTS, storedLines, usdInWords } from '@/lib/ai/company-research-live';
 import { getIntelligenceLive, type IntelligenceDataset } from '@/lib/intelligence-live';
 import { getTickerFundamentals, type FundamentalsRead } from '@/lib/fundamentals-live';
 import type { NewContractList } from '@/lib/ingestion/new-contracts';
@@ -150,12 +150,24 @@ describe('Behind the read', () => {
     expect(line([filing('2026-12-11', 'javascript:alert(1)')])?.url).toBeUndefined();
   });
 
-  it('leaves out another company\'s accounts, a failed read and an old insider read', () => {
+  it('leaves out another company\'s accounts and an old insider read', () => {
     expect(companyLines('AMD', now, { accounts, price: null, insiders: insiders('2026-11-01T00:00:00Z') })).toEqual([]);
-    expect(companyLines('AMD', now, { accounts: { symbol: 'AMD', name: 'AMD', state: 'failed' }, insiders: { status: 'unavailable' } })).toEqual([]);
+    expect(companyLines('AMD', now, { accounts: { symbol: 'NVDA', name: 'Nvidia', state: 'failed' }, insiders: { status: 'unavailable' } })).toEqual([]);
+    expect(companyLines('AMD', now, { accounts: null })).toEqual([]);
   });
 
-  it('answers without the accounts when SEC is slow', async () => {
+  it('says why a company\'s accounts are missing, and never as figures', () => {
+    const missing = (state: 'none' | 'pending' | 'failed' | 'unclear') => companyLines('AMD', now, { accounts: { symbol: 'AMD', name: 'AMD', state }, insiders: { status: 'unavailable' } });
+    expect(missing('failed')).toEqual([{ title: 'SEC annual accounts', detail: 'SEC EDGAR did not answer just now, so the health checks are missing, not empty.' }]);
+    expect(missing('none')).toEqual([{ title: 'SEC annual accounts', detail: 'SEC has no recent US-dollar annual accounts for this company, so its health is not checked.' }]);
+    expect(missing('pending')).toEqual([{ title: 'SEC annual accounts', detail: 'Lyra was still reading them from SEC EDGAR when this was answered, so the health checks are missing, not empty.' }]);
+    // A ticker the SEC lists for two companies: the same sentence the company page shows.
+    expect(missing('unclear')).toEqual([{ title: 'SEC annual accounts', detail: "The SEC's records do not point to one company for this ticker, so its health is not checked." }]);
+    // Nothing here is a number an answer could repeat as a figure.
+    for (const words of Object.values(NO_ACCOUNTS)) expect(words).not.toMatch(/\d/);
+  });
+
+  it('answers without the accounts when SEC is slow, and says they were still being read', async () => {
     vi.useFakeTimers();
     own.accounts.mockReturnValue(new Promise(() => {}));
     own.price.mockResolvedValue({ measure: 'sales', value: 12, middle: 9, others: 60, place: 'middle' });
@@ -165,6 +177,7 @@ describe('Behind the read', () => {
     const text = researchText(await work);
     expect(text).toContain('It made no profit over the last 12 months, and the price is 12.0 times a year of its sales.');
     expect(text).toContain('Operating margin 15.2%');
-    expect(text).not.toContain('SEC annual accounts');
+    expect(text).toContain('SEC annual accounts: Lyra was still reading them from SEC EDGAR when this was answered, so the health checks are missing, not empty.');
+    expect(text).not.toContain('SEC annual accounts, year to');
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Sourced reasons for a list of US names, newest first: an insider's open-market purchase (insider_buys,
  * SEC Form 4) and a government contract award (gov_awards, USAspending). One call for several names, two
- * table reads in all, nothing written.
+ * table reads in all, nothing written. A busy name cannot push a quiet one out: see `readTable`.
  *
  * What is left out, on purpose:
  * - a name with nothing: it is absent from the answer, never an empty placeholder;
@@ -52,7 +52,8 @@ export type SourcedReason =
 type Row = Record<string, unknown>;
 interface Query extends PromiseLike<{ data: unknown; error: unknown }> {
   select(columns: string): Query;
-  in(column: string, values: string[]): Query;
+  in(column: string, values: readonly string[]): Query;
+  eq(column: string, value: boolean): Query;
   overlaps(column: string, values: string[]): Query;
   gte(column: string, value: string): Query;
   order(column: string, options: { ascending: boolean }): Query;
@@ -127,8 +128,33 @@ async function rows(query: () => Query): Promise<Row[]> {
 }
 
 /**
- * {symbol: reasons, newest first}. Reads at most 20 rows a name from each table (two reads in all); a table
- * that cannot be read gives no reasons of its kind and does not fail the other.
+ * One table's reasons for the names. The first read covers them all and is capped at 20 rows a name in total, so
+ * when it comes back full, a busy name may have used a quiet one's share. Only then is each name that is still
+ * short read again on its own, 20 rows at most. A read that is not full has everything, and costs nothing more.
+ */
+async function readTable(
+  names: readonly string[],
+  perName: number,
+  query: (names: readonly string[], limit: number) => Query,
+  toReason: (row: Row) => SourcedReason | null,
+): Promise<SourcedReason[]> {
+  const reasons = (found: Row[]) => found.map(toReason).filter((r): r is SourcedReason => r !== null);
+  const cap = names.length * ROWS_PER_NAME;
+  const first = await rows(() => query(names, cap));
+  const found = reasons(first);
+  if (names.length === 1 || first.length < cap) return found;
+  const perSymbol = names.map((name) => found.filter((r) => r.symbol === name));
+  const settled = await Promise.all(perSymbol.map(async (own, index) => {
+    if (own.length >= perName) return own;
+    const again = reasons(await rows(() => query([names[index]], ROWS_PER_NAME)));
+    return again.length > own.length ? again : own;
+  }));
+  return settled.flat();
+}
+
+/**
+ * {symbol: reasons, newest first}. Two reads in all (more only when one comes back full, see `readTable`); a
+ * table that cannot be read gives no reasons of its kind and does not fail the other.
  */
 export async function readSourcedReasons(db: ReasonsDb | null, symbols: readonly string[], options: ReasonOptions = {}): Promise<Record<string, SourcedReason[]>> {
   const names = usSymbols(symbols);
@@ -137,21 +163,21 @@ export async function readSourcedReasons(db: ReasonsDb | null, symbols: readonly
   const perName = Math.max(1, Math.floor(options.perName ?? DEFAULT_PER_NAME));
   const wanted = new Set(names);
   const since = (days: number) => day(new Date(now.getTime() - days * DAY_MS));
-  const cap = names.length * ROWS_PER_NAME;
+  const [insiderFrom, awardFrom, today] = [since(INSIDER_WINDOW_DAYS), since(AWARD_WINDOW_DAYS), day(now)];
+  const between = (reason: SourcedReason | null, from: string) => (reason && reason.date >= from && reason.date <= today ? reason : null);
   const table = (name: string) => db.from(name) as Query;
-  const [buys, awards] = await Promise.all([
-    rows(() => table('insider_buys')
+  const found = (await Promise.all([
+    readTable(names, perName, (asked, limit) => table('insider_buys')
       .select('symbol, role, traded_on, filed_on, shares, value_usd, planned, source_url, read_at')
-      .in('symbol', names).gte('filed_on', since(INSIDER_WINDOW_DAYS)).order('filed_on', { ascending: false }).limit(cap)),
-    rows(() => table('gov_awards')
+      .in('symbol', asked).in('role', INSIDER_ROLES).eq('planned', false)
+      .gte('filed_on', insiderFrom).order('filed_on', { ascending: false }).limit(limit),
+    (row) => between(insiderReason(row, wanted), insiderFrom)),
+    readTable(names, perName, (asked, limit) => table('gov_awards')
       .select('agency, tickers, amount_usd, award_date, source_url, read_at')
-      .overlaps('tickers', names).gte('award_date', since(AWARD_WINDOW_DAYS)).order('award_date', { ascending: false }).limit(cap)),
-  ]);
-  const today = day(now);
-  const found = [
-    ...buys.map((row) => insiderReason(row, wanted)).filter((r) => r && r.date >= since(INSIDER_WINDOW_DAYS)),
-    ...awards.map((row) => awardReason(row, wanted)),
-  ].filter((r): r is SourcedReason => r !== null && r.date <= today);
+      .overlaps('tickers', [...asked])
+      .gte('award_date', awardFrom).order('award_date', { ascending: false }).limit(limit),
+    (row) => between(awardReason(row, wanted), awardFrom)),
+  ])).flat();
   found.sort((a, b) => b.date.localeCompare(a.date) || b.readAt.localeCompare(a.readAt));
   const out: Record<string, SourcedReason[]> = {};
   for (const reason of found) {

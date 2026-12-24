@@ -35,6 +35,7 @@ class AddedRead:
     latest: IndicatorSnapshot
     signal: SignalResult
     previous_close: float | None  # of the bar before: what a reader's own level is checked against
+    previous_time: datetime | None = None  # when that bar began: a crossing needs it to be the hour just before
 
 
 def _read_one(provider, settings, ticker: Ticker) -> AddedRead | None:
@@ -56,7 +57,7 @@ def _read_one(provider, settings, ticker: Ticker) -> AddedRead | None:
     _, before = calculate_signal(ticker, indicators[-2], indicators[-3], indicators[-4], settings)
     previous = {"signal_score": before.signal_score, "signal_status": before.signal_status}
     _, signal = calculate_signal(ticker, indicators[-1], indicators[-2], indicators[-3], settings, previous)
-    return AddedRead(ticker, indicators[-1], signal, indicators[-2].close)
+    return AddedRead(ticker, indicators[-1], signal, indicators[-2].close, indicators[-2].candle_time)
 
 
 def window(tickers: list[Ticker], run_index: int, size: int = MAX_ADDED_NAMES) -> tuple[list[Ticker], int]:

@@ -1,0 +1,170 @@
+/**
+ * The short Telegram message for one event: a bold line saying what happened, the company by name
+ * and what it does, the figure, and one button that opens the page behind it.
+ *
+ * The record of the event keeps its full title and body, which is what /account/messages shows, so
+ * nothing is lost by the message being short. Every figure here is one the sender stored with the
+ * event; this file formats and never works a number out. An event with no card below, or one whose
+ * figures are not all there, returns null and keeps the longer look in telegram-templates.ts.
+ */
+import { exchangeOf } from '@/lib/market-calendar';
+import { moneyNamed } from '@/lib/money-named';
+import { tradeCurrency } from '@/lib/symbols';
+import { tickerWords } from '@/lib/ticker-words';
+import { RESEARCH_SUFFIX } from './templates';
+import type { NotificationEvent } from './types';
+
+export interface TelegramCard {
+  /** Every line above the closing one, as Telegram HTML. */
+  body: string;
+  /** The closing line, in italics. */
+  footer: string;
+  /** The one button: its words and the page inside Lyra it opens. */
+  button: { label: string; path: string };
+}
+
+type Figures = Record<string, unknown>;
+
+const escape = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const number = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+const words = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
+
+const money = (value: number, symbol: string): string => moneyNamed(value, tradeCurrency(symbol));
+/** A level in a headline drops empty cents: "US$170", and "US$170.50" stays. */
+const roundMoney = (value: number, symbol: string): string => money(value, symbol).replace(/\.00(?= |$)/, '');
+const signed = (pct: number): string => `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
+const arrow = (up: boolean): string => (up ? '🔺' : '🔻');
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function dayIn(ms: number, zone: string): { year: number; month: number; day: number } {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date(ms));
+  const part = (type: string) => Number(parts.find((entry) => entry.type === type)?.value);
+  return { year: part('year'), month: part('month'), day: part('day') };
+}
+
+/**
+ * "2 Dec", with the year once it is not the year the message is sent in. Null when the stamp cannot
+ * be read. A day the reader chose is said in Sydney; a market's day is said on its own exchange (`marketDay`).
+ */
+function shortDay(stamp: unknown, sentAt: string, zone = 'Australia/Sydney'): string | null {
+  const at = typeof stamp === 'string' ? Date.parse(stamp) : NaN;
+  if (!Number.isFinite(at)) return null;
+  const day = dayIn(at, zone);
+  const sent = Date.parse(sentAt);
+  const year = Number.isFinite(sent) && dayIn(sent, zone).year !== day.year ? ` ${day.year}` : '';
+  return `${day.day} ${MONTHS[day.month - 1]}${year}`;
+}
+
+/**
+ * "Tue 15 Dec": the day of a stored market reading on its own exchange. A US close is the next day
+ * in Sydney, and quiet hours can hold an alert overnight, so the card names the day and never says "now".
+ */
+function marketDay(stamp: unknown, event: NotificationEvent, symbol: string): string | null {
+  const zone = exchangeOf(symbol) === 'ASX' ? 'Australia/Sydney' : 'America/New_York';
+  const short = shortDay(stamp, event.createdAt, zone);
+  if (!short) return null;
+  const day = dayIn(Date.parse(stamp as string), zone);
+  return `${WEEKDAYS[new Date(Date.UTC(day.year, day.month - 1, day.day)).getUTCDay()]} ${short}`;
+}
+
+/** "<b>Texas Instruments</b> (TXN) · chips". A name Lyra cannot put words to shows its ticker alone. */
+function companyLine(symbol: string, figures: Figures): string {
+  const shipped = tickerWords(symbol);
+  const name = words(figures.ticker_name) ?? shipped.name;
+  const what = words(figures.ticker_what) ?? shipped.what;
+  const lead = name && name.toUpperCase() !== symbol ? `<b>${escape(name)}</b> (${escape(symbol)})` : `<b>${escape(symbol)}</b>`;
+  return what ? `${lead} · ${escape(what)}` : lead;
+}
+
+const RESEARCH = `<i>${RESEARCH_SUFFIX}</i>`;
+
+function card(head: string, company: string | null, lines: string[], footer: string, button: TelegramCard['button']): TelegramCard {
+  const top = company ? `<b>${escape(head)}</b>\n${company}` : `<b>${escape(head)}</b>`;
+  return { body: `${top}\n\n${lines.join('\n')}`, footer, button };
+}
+
+/*
+ * Each of the three alerts below gives the day its figures were read, on the name's own exchange. One
+ * stored with no time for its reading keeps the longer look, which says no day at all.
+ */
+
+/** A level the reader set on a watched name, crossed at an hourly close. */
+function levelCard(event: NotificationEvent, symbol: string, figures: Figures): TelegramCard | null {
+  const side = /^reader_level:[^:]+:(above|below):/.exec(event.dedupeKey)?.[1];
+  const level = number(figures.target_price);
+  const price = number(figures.current_price);
+  const read = marketDay(figures.candle_time, event, symbol);
+  if (!side || level === null || price === null || !read) return null;
+  const up = side === 'above';
+  const setOn = shortDay(figures.target_price_set_at, event.createdAt);
+  const note = words(figures.level_note);
+  return card(
+    `${up ? 'Rose above' : 'Fell below'} your ${roundMoney(level, symbol)} level`,
+    companyLine(symbol, figures),
+    [
+      `${arrow(up)} <b>${escape(money(price, symbol))}</b> at the hourly close, ${read}`,
+      `You set ${escape(money(level, symbol))}${setOn ? ` on ${setOn}` : ''}.`,
+      ...(note ? [escape(note)] : []),
+    ],
+    RESEARCH,
+    { label: `Open ${symbol}`, path: `/tickers/${encodeURIComponent(symbol)}` },
+  );
+}
+
+/** A holding that has moved a set distance from what was paid for it. */
+function holdingCard(event: NotificationEvent, symbol: string, figures: Figures): TelegramCard | null {
+  const move = number(figures.current_move_pct);
+  const read = marketDay(figures.candle_time, event, symbol);
+  if (move === null || Math.round(Math.abs(move)) === 0 || !read) return null;
+  const up = move > 0;
+  const price = number(figures.current_price);
+  return card(
+    `${Math.round(Math.abs(move))}% ${up ? 'over' : 'under'} what you paid`,
+    companyLine(symbol, figures),
+    [
+      `${arrow(up)} <b>${signed(move)}</b> since you bought`,
+      price === null ? `At the hourly close, ${read}.` : `Price ${escape(money(price, symbol))} at the hourly close, ${read}.`,
+      ...(figures.uncosted_lots === true ? ['Lots with no cost saved are not in this figure.'] : []),
+    ],
+    RESEARCH,
+    { label: 'Open your holding', path: '/portfolio' },
+  );
+}
+
+/** A watched name that has moved a set distance from its price on the day it was added. */
+function watchedCard(event: NotificationEvent, symbol: string, figures: Figures): TelegramCard | null {
+  const move = number(figures.current_move_pct);
+  const read = marketDay(figures.candle_time, event, symbol);
+  if (move === null || Math.round(Math.abs(move)) === 0 || !read) return null;
+  const up = move > 0;
+  return card(
+    `${up ? 'Up' : 'Down'} ${Math.round(Math.abs(move))}% since you added it`,
+    companyLine(symbol, figures),
+    [`${arrow(up)} <b>${signed(move)}</b> since you started watching`, `At the hourly close, ${read}.`],
+    RESEARCH,
+    { label: `Open ${symbol}`, path: '/watchlist' },
+  );
+}
+
+/** The short message for this event, or null when it keeps the longer look. */
+export function telegramCard(event: NotificationEvent): TelegramCard | null {
+  const figures = event.payload;
+  const symbol = event.relatedEntityType === 'symbol' ? event.relatedEntityId?.trim().toUpperCase() : undefined;
+  if (!figures || !symbol) return null;
+  if (event.dedupeKey.startsWith('reader_level:')) return levelCard(event, symbol, figures);
+  if (event.type === 'portfolio_price_move') return holdingCard(event, symbol, figures);
+  if (event.type === 'watchlist_price_move') return watchedCard(event, symbol, figures);
+  return null;
+}
+
+/**
+ * The card as one message. `link` is a line to open the page, for a chat that cannot be given a button.
+ * `note` is said under the figures: that a retried alert is late, and the time it is from.
+ */
+export function cardHtml(shown: TelegramCard, link?: string | null, note?: string | null): string {
+  return [shown.body, note ? escape(note) : null, link, shown.footer].filter(Boolean).join('\n');
+}

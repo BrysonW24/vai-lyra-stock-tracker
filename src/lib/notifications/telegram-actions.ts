@@ -35,6 +35,11 @@ export function actionKeyboard(openUrl: string | null): ActionKeyboard {
   return { inline_keyboard: [[{ text: why, callback_data: `${PREFIX}:why` }, { text: mute, callback_data: `${PREFIX}:mute` }], last] };
 }
 
+/** One button that opens a page, under a short message about one thing. Null when there is no https address to open. */
+export function openKeyboard(label: string, openUrl: string | null): ActionKeyboard | null {
+  return openUrl?.startsWith('https://') ? { inline_keyboard: [[{ text: label, url: openUrl }]] } : null;
+}
+
 /** Under every morning and evening read: one tap turns them off. */
 export function readsStopRow(): Button[] {
   return [{ text: contract.actions.stop_reads, callback_data: `${PREFIX}:noreads` }];

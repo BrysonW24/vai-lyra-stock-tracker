@@ -1,0 +1,54 @@
+name: Restore Drill
+
+# Can a copy of Lyra's database be brought back whole? This builds a database from the migrations, puts
+# made-up rows in every table, backs it up, restores it into a second empty database and compares the
+# two: contents, constraints, policies, grants, functions and triggers (scripts/restore-drill.sh).
+#
+# It never touches the real database: it has no address or key for it, and the script refuses any server
+# that is not on the runner. This repository is public, so its logs are: they show counts and the names
+# of tables, all of it from made-up rows. Nothing is uploaded.
+#
+# It runs when something that could break a restore changes, and by hand. No schedule: with made-up rows
+# the answer changes only when one of these files does.
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'sql/_apply_all_scanner_schema.sql'
+      - 'scripts/supabase-shim.sql'
+      - 'scripts/migrate-from-zero.sh'
+      - 'scripts/db-*'
+      - 'scripts/restore-drill*'
+      - '.github/workflows/restore-drill.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-drill-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Back up made-up rows, restore them, compare
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: bash scripts/restore-drill.sh

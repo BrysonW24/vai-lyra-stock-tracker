@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import io
 import logging
+import re
 import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -84,6 +85,31 @@ def _clean_datetime(value: object) -> datetime:
     return timestamp.tz_convert(timezone.utc).to_pydatetime()
 
 
+def known_timezone(symbol: str) -> str | None:
+    """The exchange timezone of a plain US ("AAPL", "BRK-B") or ASX ("CBA.AX") share, else None (an index, a
+    currency, another exchange): yfinance then asks Yahoo, as it always did."""
+    if re.fullmatch(r"[A-Z0-9]+\.AX", symbol):
+        return "Australia/Sydney"
+    return "America/New_York" if re.fullmatch(r"[A-Z]{1,5}(-[A-Z])?", symbol) else None
+
+
+def supply_timezone(symbol: str) -> None:
+    """Put the timezone where yfinance looks first. Without it, on a machine with no cache (every scan), it asks
+    Yahoo for the timezone before asking for the prices: two requests a stock instead of one. The bars are not
+    timed by it: they use the zone in Yahoo's own answer, and a read by period ("180d") uses no other."""
+    zone = known_timezone(symbol)
+    if zone is None:
+        return
+    try:
+        from yfinance.cache import get_tz_cache
+
+        cache = get_tz_cache()
+        if cache.lookup(symbol) is None:
+            cache.store(symbol, zone)
+    except Exception:  # noqa: BLE001 - without it the read still works, with the extra request
+        logger.debug("yfinance: timezone not supplied for %s", symbol)
+
+
 class YFinanceProvider:
     source = "yfinance"
 
@@ -104,6 +130,7 @@ class YFinanceProvider:
 
         # Ticker.history is what yf.download calls underneath; going to it directly also yields the
         # listing's name and type (see ticker_health) without a second request.
+        supply_timezone(symbol)
         listing = yf.Ticker(symbol)
         frame = download_with_retry(
             lambda: listing.history(period=period, interval=interval, auto_adjust=False, actions=False)
