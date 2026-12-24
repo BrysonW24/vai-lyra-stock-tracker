@@ -14,9 +14,11 @@
 
 # Lyra on your phone
 
-**A stock you follow has fallen for weeks. Today it’s up. What changed?**
+**You have a goal for your money. Which stocks deserve a closer look today, and would acting on them have worked?**
 
-Lyra helps you check whether selling has eased, momentum has shifted and trading volume supports the move. Start with a ranked scan, open a company to see what moved its score, then set a price level you want to watch.
+Lyra helps you find opportunities and test them before you act. Set a goal on Home and see how far your portfolio is from it. Start with a ranked scan of stocks showing early signs of recovery: each row leads with the price and the day’s move, and opening one shows its score and what made it. Then check how past signals did, test a rule or use a practice account with no real money.
+
+Lyra is free to use: there is no paid plan and nothing sits behind a payment. It is research, not advice. It never places a trade for you, and live trading is switched off.
 
 **Solo** keeps your watchlist, holdings and trade log in this browser without a sign-up. **An account** lets you sync across devices and set up [background alerts](docs/walkthroughs/06-alerts-on-your-phone.md).
 
@@ -57,7 +59,17 @@ Lyra is in beta. Ask for a feature, ask for a change or report a bug from inside
 </picture>
 </p>
 
-[Open the slide (PDF)](docs/screens/lyra-capabilities.pdf) · [Phone version](docs/screens/capabilities-mobile.png) · [Browse all 48 in text](docs/screens/README.md#tools-and-views)
+[Open the slide (PDF)](docs/screens/lyra-capabilities.pdf) · [Phone version](docs/screens/capabilities-mobile.png) · [Browse the slide’s 48 in text](docs/screens/README.md#tools-and-views)
+
+The slide was drawn before the menu was regrouped. Today Lyra has 42 pages in five groups, and **Explore** in the bottom bar lists them:
+
+- **Your desk** · what you own and act on. Home, Portfolio, Watchlist, Plan a trade, Your trades and How you trade.
+- **Discover** · find the next opportunity. Today’s scan, Themes, Rising names, Small companies, New listings, Calendar, Latest news, What Lyra found, Well-known investors and Smart Money.
+- **Research** · dig into the evidence. Updates, News that matters, Charts, Compare names, Company figures, Company filings, Insiders and expansion, Government contracts, Who supplies whom, Connections map, Commodities, Australian Economy and Stored data, plus the Evening Brief when it is switched on.
+- **Practice** · test ideas with no real money. How past signals did, Test a rule, What-if tests, Practice account and Calculators.
+- **Learn** · get better, tune the rules. Guides, AI models, Saved, Scan list, Appearance and What’s New. Live trading is listed as switched off.
+
+Themes follows eleven themes, Cybersecurity among them. **Ask** in the bottom bar answers a question about a stock or the scan in plain words, and the [scoring rules](docs/walkthroughs/05-understand-the-score.md) work without it.
 
 ## Inside the running apps
 
