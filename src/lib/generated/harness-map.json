@@ -449,6 +449,7 @@
         "src/lib/data.ts",
         "src/lib/dashboard-columns.json",
         "src/lib/demo-data.ts",
+        "src/lib/sample-book.ts",
         "src/lib/ingestion/",
         "src/lib/market/",
         "src/lib/generated/",
