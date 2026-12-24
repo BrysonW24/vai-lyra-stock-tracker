@@ -1,0 +1,95 @@
+name: Score record
+
+# One line a day that makes a quiet rewrite of the score's past calls show (workers/stock_scanner/score_record.py).
+# Each night, once the UTC day is over, it writes the day, how many setups the score called, and one hash over
+# their symbol, bar time, band and score; then it recomputes every recorded day in the last 125 from the
+# database and fails if a past day's band or score changed, or calls were added to it.
+#
+# WHERE THE LINE GOES: the file score-record.txt on the branch score-record, a branch with no code and no
+# history in common with main. Nothing here commits to main. Each line carries the hash of the line before
+# it, so a line cannot be changed or removed without every later line changing too, and anyone holding an
+# earlier copy of the branch (a clone, a fork, GitHub's own events) can show the difference.
+#
+# WHAT IT READS: counts and a hash of public market readings, with the worker's existing settings. It writes
+# nothing to the database and prints only the line and counts.
+#
+# A NIGHT IT DOES NOT RUN: the next run writes that day as a gap. A gap is never filled in later.
+#
+# 22:40 UTC, every day: a day is hashed only after 22:00 UTC, when the last US bar can no longer be rewritten.
+
+on:
+  schedule:
+    - cron: '40 22 * * *'
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: First run only - also write one line for each earlier day, marked backfilled (ignored once the record has a line)
+        type: boolean
+        default: false
+
+# contents: write is the only permission, and it is what a push to the record branch needs. GitHub cannot
+# narrow a token to one branch, so the steps below are what keep it there: the only push names that branch.
+permissions:
+  contents: write
+
+concurrency:
+  group: score-record
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Open the record branch
+        run: |
+          if git fetch --quiet origin score-record:score-record; then
+            git worktree add --quiet record score-record
+          else
+            # The first run: a branch with no history and one file.
+            git worktree add --quiet --orphan -b score-record record
+            printf '%s\n' '# The score record. One line a day, written by .github/workflows/score-record.yml on main.' \
+              '# day, setups called, sha256 of the calls, recipe version, after:<sha256 of the line before>' > record/README.txt
+          fi
+
+      - name: Check the record and write tonight's line
+        id: line
+        env:
+          SCORE_RECORD_BACKFILL: ${{ inputs.backfill }}
+        run: python -m workers.stock_scanner.score_record --file record/score-record.txt
+
+      # Runs after a failed check too: tonight's line is still written, so a failure never leaves a gap.
+      - name: Keep the line
+        if: ${{ !cancelled() }}
+        working-directory: record
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing new to keep."; exit 0; fi
+          git -c user.name='lyra-score-record' -c user.email='score-record@users.noreply.github.com' commit --quiet -m "record: $(tail -n 1 score-record.txt | cut -d' ' -f1)"
+          # A plain push: it is refused, not forced, if the branch moved under this run.
+          git push --quiet origin score-record
+
+  notify:
+    needs: [record]
+    if: ${{ failure() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra score record FAILED
+          detail: A past day's calls no longer match the recorded hash, the record file was changed, or tonight's line could not be written. The run's log names the days.
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

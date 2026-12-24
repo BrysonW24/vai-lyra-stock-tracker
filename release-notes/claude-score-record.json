@@ -1,0 +1,7 @@
+{
+  "title": "The score's past calls can no longer be changed quietly",
+  "highlights": [
+    "Each night Lyra now records a fingerprint of the setups the score called that day and what it scored them, and checks the last 125 days against it, so a past call that is changed or added after the fact is caught."
+  ],
+  "bump": "patch"
+}
