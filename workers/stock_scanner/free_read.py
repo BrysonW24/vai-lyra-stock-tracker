@@ -18,6 +18,7 @@ publish - joins it when the app's facts route ships.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
 from workers.stock_scanner.ai_read_guard import FactSheet
@@ -64,6 +65,24 @@ How to write it. Every figure already sits in a block printed under your text, s
 PROMPT_VERSION = prompt_version(JOB_NAME, MARKET_READ_PROMPT, READ_REQUEST)
 
 
+# The fact sheet writes a move as "up 3.2%", and a model sometimes puts a verb or "with" straight in front of
+# it: "posting up 3.2%", "led that group with up 6.6%". Only the joining word changes, never a figure or its
+# direction, and the guard reads the text after this.
+_MOVE = r"(?=(?:up|down)\s+\d)"
+_JOINED_RE = re.compile(rf"(?<=[\w%]),?\s+(?:posting|with)\s+{_MOVE}", re.IGNORECASE)
+_OPENING_RE = re.compile(r"(?:^|(?<=[.!?]\s)|(?<=\n))(?:Posting|With)\s+(up|down)(?=\s+\d)")
+_POSTED_RE = re.compile(rf"\b(?:posted|posts)\s+{_MOVE}")
+# "while posting up 3.2%" has no plain form a pattern can be sure of, so it is left as written.
+_LINKING_RE = re.compile(r"\b(?:while|after|before|despite|and|but|or|by|from|along|together)$", re.IGNORECASE)
+
+
+def plain_moves(text: str) -> str:
+    """"led that group with up 6.6%" as "led that group, up 6.6%"."""
+    text = _OPENING_RE.sub(lambda m: m.group(1).capitalize(), text)
+    text = _JOINED_RE.sub(lambda m: m.group(0) if _LINKING_RE.search(text[: m.start()]) else ", ", text)
+    return _POSTED_RE.sub("finished ", text)
+
+
 def narration_from(completion: Completion, sheet: FactSheet) -> Narration:
     """One model's answer as a Narration: guarded text when it wrote something usable, otherwise no
     text and the reason. Free tiers bill nothing, so the cost is zero by construction."""
@@ -78,7 +97,7 @@ def narration_from(completion: Completion, sheet: FactSheet) -> Narration:
     )
     if not completion.ok:
         return replace(base, note=completion.note, reason=completion.reason)
-    return guarded_narration(base, completion.text or "", sheet)
+    return guarded_narration(base, plain_moves(completion.text or ""), sheet)
 
 
 def narrate_open(sheet: FactSheet, targets: list[Target], *, rate_limit_wait: float = 0.0) -> tuple[Narration | None, list[tuple[str, str]]]:

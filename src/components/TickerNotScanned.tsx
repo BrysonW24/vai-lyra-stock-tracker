@@ -81,7 +81,7 @@ export function TickerNotScanned({
           <section aria-label="Price" data-testid="ticker-price" className="terminal-panel rounded-panel p-[16px]">
             <HeadlineFigure label="Price" value={known.figure} />
             <p className="mt-1 text-xs text-ink-3">{known.when}</p>
-            {known.href ? <SourceLink name={known.source} href={known.href} /> : null}
+            {known.href ? <SourceLink name={known.source} href={known.href} className="mt-[8px]" /> : null}
           </section>
         ) : null}
         {!known && !retired && !notFound ? <NotScannedPrice symbol={clean} accountLots={accountLots} initial={priceRead} /> : null}
@@ -157,7 +157,7 @@ function knownPrice(symbol: string, asxClose: MarketQuote | null | undefined, re
   const source = read.source ?? 'Yahoo Finance';
   return {
     figure: formatCurrency(read.price, read.currency),
-    when: read.sessionDate ? `Exchange close, ${dayInWords(read.sessionDate)}` : read.asOf ? <>Market price read, quote timestamp <LocalTime iso={read.asOf} /></> : 'Price date unavailable',
+    when: read.sessionDate ? `Exchange close, ${dayInWords(read.sessionDate)}` : read.asOf ? <>Market price at <LocalTime iso={read.asOf} /></> : 'Price date unavailable',
     source,
     href: source === 'EODHD' ? null : `https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}`,
   };

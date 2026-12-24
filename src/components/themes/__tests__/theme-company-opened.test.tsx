@@ -12,12 +12,12 @@ import { getThemes, scoreCompany, type ScoredCompany, type ThemeCompany } from '
 afterEach(cleanup);
 
 const theme = getThemes().find((t) => t.slug === 'power-grid')!;
-const company = (patch: Partial<ThemeCompany> = {}, momentum?: number): ScoredCompany => {
+const company = (patch: Partial<ThemeCompany> = {}): ScoredCompany => {
   const base: ThemeCompany = {
     symbol: 'ZZGRID', name: 'Zed Grid', theme: 'power-grid', nodes: [], sizeBucket: 'mid', exposure: 'direct', whyItMatters: 'It makes switches.',
     evidence: 55, evidenceSummary: 'Two signed orders.', financialQuality: 61, liquidity: 47, crowding: 36, hypeRisk: 36, dilutionRisk: 36, risks: ['One large customer'], ...patch,
   };
-  return { ...base, score: scoreCompany(base, momentum, []) };
+  return { ...base, score: scoreCompany(base, undefined, []) };
 };
 /** The theme with one company, opened. */
 function open(one: ScoredCompany, tickerPages?: Record<string, TickerPageState>) {
@@ -51,15 +51,9 @@ describe('a company opened inside a theme', () => {
     const opened = open(company(), { ZZGRID: 'scanned' });
     expect(beside(opened, 'Company size')).toBe('Mid-sized');
     expect(beside(opened, 'Tie to the theme')).toBe('Works in it directly');
-    expect(beside(opened, 'Strength of the evidence')).toBe('55 of 100');
+    expect(beside(opened, 'Strength of the evidence')).toBe('55');
     // Crowding, hype and new shares at 36 each take 36 x 0.25 = 9 points off.
     expect(beside(opened, 'Taken off for risk')).toBe('9 points');
     expect(opened.textContent).not.toMatch(/\bmonitor\b|\bdirect\b|penalty|second-order|dilution|-9/i);
-  });
-
-  it('shows Lyra\'s stock score only when the scan measured it, never the 50 kept in its place', () => {
-    expect(within(open(company())).queryByText("Lyra's stock score")).toBeNull();
-    cleanup();
-    expect(beside(open(company({}, 71)), "Lyra's stock score")).toBe('71 of 100');
   });
 });

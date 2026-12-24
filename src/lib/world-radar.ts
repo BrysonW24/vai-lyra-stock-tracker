@@ -624,19 +624,18 @@ export const STATE_WORDS: Record<OpportunityState, string> = {
 };
 
 /**
- * What a company's score is made of, each figure under a name that says what it measures. Lyra's own stock score
- * is left out when the scan did not measure it: the 50 kept in its place is a stand-in, not a reading.
+ * What a company's score is made of, each figure out of 100 under a name that says what it measures. A name the scan
+ * does not cover carries a stand-in 50 for momentum, which is never shown: the words say why, as Small Caps does.
  */
-export function scoreParts(score: OpportunityBreakdown): { label: string; value: string }[] {
-  const of100 = (label: string, value: number) => ({ label, value: `${value} of 100` });
+export function scoreParts(score: OpportunityBreakdown, scanFailed = false): { label: string; value: string }[] {
   return [
-    of100('Fit with the theme', score.themeFit),
-    of100('How hard its part is to replace', score.bottleneck),
-    of100('Strength of the evidence', score.evidence),
-    ...(score.momentumMeasured ? [of100("Lyra's stock score", score.momentum)] : []),
-    of100('Financial strength', score.financialQuality),
-    of100('Money going into the theme', score.capitalFlow),
-    of100('Easy to buy and sell', score.liquidity),
+    { label: 'Fit with the theme', value: String(score.themeFit) },
+    { label: 'How hard its part is to replace', value: String(score.bottleneck) },
+    { label: 'Strength of the evidence', value: String(score.evidence) },
+    { label: 'Momentum', value: score.momentumMeasured ? String(score.momentum) : scanFailed ? 'Data unavailable' : 'Not measured' },
+    { label: 'Financial strength', value: String(score.financialQuality) },
+    { label: 'Money going into the theme', value: String(score.capitalFlow) },
+    { label: 'Easy to buy and sell', value: String(score.liquidity) },
     ...(score.riskPenalty > 0 ? [{ label: 'Taken off for risk', value: `${score.riskPenalty} ${score.riskPenalty === 1 ? 'point' : 'points'}` }] : []),
   ];
 }

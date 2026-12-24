@@ -45,6 +45,8 @@ interface ThemeDossierProps {
   investorsFailed?: boolean;
   /** False on a site with no database: the filings are not connected, which is not the same as none naming this theme. */
   filingsConnected?: boolean;
+  /** True when today's scan could not be read: a company's momentum is then unavailable, not unmeasured. */
+  scanFailed?: boolean;
 }
 
 /** What a manager's filing shows they did - past tense, so it never reads as a step for the reader. */
@@ -186,7 +188,7 @@ function quarterOf(periodEnd: string | undefined): string | null {
 /** How many companies show before Show all, as the render keeps the list short. */
 const TOP_COMPANIES = 5;
 
-export function ThemeDossier({ theme, nodes, companies, events, tickerPages = {}, investors: allInvestors, investorsFailed = false, filingsConnected = true }: ThemeDossierProps) {
+export function ThemeDossier({ theme, nodes, companies, events, tickerPages = {}, investors: allInvestors, investorsFailed = false, filingsConnected = true, scanFailed = false }: ThemeDossierProps) {
   // Only managers whose filing is stored are shown, each with its quarter. A hand-typed list is never passed off as a filing.
   const investors = allInvestors.filter((i) => i.source === 'sec');
   const [openNode, setOpenNode] = useState<string | null>(null);
@@ -232,7 +234,7 @@ export function ThemeDossier({ theme, nodes, companies, events, tickerPages = {}
           <h2 className="text-body font-[650] text-ink">How it scores</h2>
           <HelpDrawer title="What the scores mean" ariaLabel="What the theme scores mean" terms={TERMS}
             intro={`These research scores run from 0 to 100 and were written up to ${RESEARCH_AS_OF}.`}
-            footnote="In a company's score, only Lyra's stock score comes from the scan." />
+            footnote="Only the momentum part of a company score comes from the scanner." />
         </div>
         {/* Crowding and News read in words, as drawn; the bar keeps the level, in the kit's one colour, so Crowding is not drawn as a score. */}
         <FactorMeters label="The six readings" factors={readings.map(({ label, value, word }) => ({ name: label, reading: word ?? String(value), share: value / 100 }))} />
@@ -282,9 +284,9 @@ export function ThemeDossier({ theme, nodes, companies, events, tickerPages = {}
                   <DetailBlock label="Why it matters" body={company.whyItMatters} tone="text-pending" />
                   <DetailBlock label="Evidence" body={company.evidenceSummary} tone="text-positive" />
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">What went into its score</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">What went into its score, each out of 100</p>
                     <div className="mt-1 space-y-1 text-sub">
-                      {scoreParts(company.score).map(({ label, value }) => <KeyValueLine key={label} label={label} value={value} />)}
+                      {scoreParts(company.score, scanFailed).map(({ label, value }) => <KeyValueLine key={label} label={label} value={value} />)}
                     </div>
                   </div>
                   {company.risks.length > 0 && (

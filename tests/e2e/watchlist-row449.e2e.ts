@@ -3,6 +3,8 @@ import { asReturningVisitor, expect, test } from './support';
 test.use({ viewport: { width: 375, height: 812 } });
 
 test('Solo saved rule shows dated price context and opens its level for editing', async ({ page }) => {
+  // The saved close below is Fri 11 Dec. Only that week is it "on Friday"; later it is given by its date.
+  await page.clock.setFixedTime(new Date('2026-12-13T00:00:00Z'));
   await asReturningVisitor(page);
   await page.addInitScript(() => {
     window.localStorage.setItem('lyra.watchlist.items', JSON.stringify([{ symbol: 'BHP.AX', targetBuyPrice: 50, targetSignalScore: 70 }]));

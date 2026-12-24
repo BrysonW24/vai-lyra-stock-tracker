@@ -117,6 +117,50 @@ const MACRO_EVENT_META: Array<{ prefix: string; meta: MacroEventMeta }> = [
         'US rates set the discount rate on every growth stock. Long-duration tech reprices first when the path shifts.',
     },
   },
+  {
+    prefix: 'abs-cpi-',
+    meta: {
+      who: 'ABS',
+      timeLocal: '11:30am Sydney',
+      sourceLabel: 'ABS release calendar',
+      sourceUrl: 'https://www.abs.gov.au/release-calendar/future-releases',
+      framing:
+        'The Reserve Bank aims to keep inflation between 2% and 3%, so this figure feeds its next cash rate decision.',
+    },
+  },
+  {
+    prefix: 'abs-jobs-',
+    meta: {
+      who: 'ABS',
+      timeLocal: '11:30am Sydney',
+      sourceLabel: 'ABS release calendar',
+      sourceUrl: 'https://www.abs.gov.au/release-calendar/future-releases',
+      framing:
+        'Unemployment and hours worked show how tight the jobs market is, which the Reserve Bank weighs beside inflation.',
+    },
+  },
+  {
+    prefix: 'abs-wages-',
+    meta: {
+      who: 'ABS',
+      timeLocal: '11:30am Sydney',
+      sourceLabel: 'ABS release calendar',
+      sourceUrl: 'https://www.abs.gov.au/release-calendar/future-releases',
+      framing:
+        'Wage growth set against inflation shows whether pay is buying more or less than a year ago.',
+    },
+  },
+  {
+    prefix: 'abs-gdp-',
+    meta: {
+      who: 'ABS',
+      timeLocal: '11:30am Sydney',
+      sourceLabel: 'ABS release calendar',
+      sourceUrl: 'https://www.abs.gov.au/release-calendar/future-releases',
+      framing:
+        'The fullest quarterly read of the economy: total output, output per person and what drove it.',
+    },
+  },
 ];
 
 export function macroEventMeta(event: CalendarEvent): MacroEventMeta | null {

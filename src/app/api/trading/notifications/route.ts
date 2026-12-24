@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { listFlags, unreadCount, markAllRead, DEMO_OWNER } from '@/lib/trading/notifications-store';
 import { activeChannels } from '@/lib/trading/notify-delivery';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { nobodySignedIn } from '@/lib/trading/paper-account-repo';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,9 @@ export const dynamic = 'force-dynamic';
 async function resolveFeedOwner(): Promise<{ owner: string } | { denied: NextResponse }> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { owner: DEMO_OWNER }; // demo mode - single operator by definition
-  const { data } = await supabase.auth.getUser();
+  const { data, error } = await supabase.auth.getUser();
+  // Not checked is not signed out: the page asks again after this, and stops for good after a 401.
+  if (!data.user && !nobodySignedIn(error)) return { denied: NextResponse.json({ ok: false }, { status: 503 }) };
   if (!data.user) return { denied: NextResponse.json({ ok: false, error: 'Sign in to view bot notifications.' }, { status: 401 }) };
   return { owner: data.user.id };
 }
