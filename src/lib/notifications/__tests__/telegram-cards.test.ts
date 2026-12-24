@@ -362,6 +362,69 @@ describe('a practice order', () => {
   });
 });
 
+describe('a review of the reader\'s own holdings', () => {
+  const review = (type: NotificationEvent['type'], figures: Record<string, unknown>) =>
+    buildTelegramTextForEvent(
+      event({
+        type,
+        title: 'November 2026 review: portfolio +6.1%',
+        body: 'Portfolio return: +6.1% across 4 measured positions.\nBest: ADBE +12.4%. Toughest: TXN -3.0%.',
+        triggerReason: 'Scheduled monthly review',
+        relatedEntityType: undefined,
+        relatedEntityId: undefined,
+        url: '/portfolio',
+        dedupeKey: 'monthly_review:u1:2026-11',
+        payload: figures,
+      }),
+    );
+  const month = { period: '2026-11', period_label: 'November 2026', performance_pct: 6.1, positions_measured: 4, best: { symbol: 'ADBE', pct: 12.4 }, worst: { symbol: 'TXN', pct: -3 } };
+
+  it('a month reads as the approved message: the return, the best and the hardest name, how many were measured', () => {
+    expect(review('monthly_review', month)).toBe(
+      [
+        '<b>November: your shares rose 6.1%</b>',
+        '',
+        '🔺 <b>Adobe</b> (ADBE, design software) +12.4% · best',
+        '🔻 <b>Texas Instruments</b> (TXN, chips) -3.0% · hardest',
+        '<i>4 shares measured · Research, not advice.</i>',
+      ].join('\n'),
+    );
+  });
+
+  it('a quarter and a year lead with their own words', () => {
+    expect(review('quarterly_review', { ...month, period_label: 'Q4 2026', performance_pct: 9.8 }).split('\n')[0]).toBe('<b>Last 3 months: up 9.8%</b>');
+    expect(review('yearly_review', { ...month, period_label: '2026', performance_pct: 18.3 }).split('\n')[0]).toBe('<b>Your 2026: up 18.3%</b>');
+  });
+
+  it('says a fall and a flat period as plainly as a rise', () => {
+    expect(review('monthly_review', { ...month, performance_pct: -2.14 }).split('\n')[0]).toBe('<b>November: your shares fell 2.1%</b>');
+    expect(review('monthly_review', { ...month, performance_pct: 0.02 }).split('\n')[0]).toBe('<b>November: your shares were flat</b>');
+    expect(review('yearly_review', { ...month, period_label: '2026', performance_pct: -4 }).split('\n')[0]).toBe('<b>Your 2026: down 4.0%</b>');
+  });
+
+  it('names one holding without calling it best, and counts it as one share', () => {
+    const text = review('monthly_review', { ...month, positions_measured: 1, worst: null });
+    expect(text).toContain('\n🔺 <b>Adobe</b> (ADBE, design software) +12.4%\n<i>1 share measured · Research, not advice.</i>');
+  });
+
+  it('says what the return leaves out, so the figure is never read as the whole book', () => {
+    const text = review('monthly_review', { ...month, positions_skipped: 2, left_out: '1 position left out - no cost saved' });
+    expect(text).toContain('· hardest\n2 left out with no stored prices.\n1 position left out - no cost saved.\n<i>4 shares measured');
+  });
+
+  it('uses the words stored with the event for a name the app ships none for', () => {
+    const text = review('monthly_review', { ...month, best: { symbol: 'QQZZ', pct: 5 }, ticker_words: { QQZZ: { name: 'Quartz Co', what: 'mining' } } });
+    expect(text).toContain('🔺 <b>Quartz Co</b> (QQZZ, mining) +5.0% · best');
+    expect(review('monthly_review', { ...month, best: { symbol: 'QQZZ', pct: 5 } })).toContain('🔺 <b>QQZZ</b> +5.0% · best');
+  });
+
+  it('keeps the older message when there is no return to show', () => {
+    for (const figures of [{ period_label: 'November 2026', positions_measured: 0 }, { period_label: 'November 2026', performance_pct: 6.1 }, { performance_pct: 6.1, positions_measured: 4 }]) {
+      expect(review('monthly_review', figures)).toContain('November 2026 review: portfolio +6.1%');
+    }
+  });
+});
+
 describe('the company line', () => {
   it('uses the words stored with the event before the ones that ship with the app', () => {
     const text = watched({ current_move_pct: 11.2, ticker_name: 'Micron', ticker_what: 'computer memory' });
@@ -461,6 +524,28 @@ describe('sent through the dispatcher', () => {
     expect(String(stored.title)).toContain('TXN: your level');
     expect(stored.body).toBe(crossed.body);
     expect((stored.payload as Row).ticker_name).toBe('Texas Instruments');
+  });
+
+  it('sends a review with Why?, Mute a name and Less like this beside the button that opens the portfolio', async () => {
+    const data = tables();
+    await dispatchNotificationEvent(fakeSupabase(data), {
+      userId: 'u1',
+      type: 'monthly_review',
+      title: 'November 2026 review: portfolio +6.1%',
+      body: 'Portfolio return: +6.1% across 4 measured positions.',
+      url: '/portfolio',
+      relevanceScore: 100,
+      performancePct: 6.1,
+      payload: { period: '2026-11', period_label: 'November 2026', performance_pct: 6.1, positions_measured: 4, best: { symbol: 'ADBE', pct: 12.4 }, worst: { symbol: 'TXN', pct: -3 } },
+      dedupeKey: 'monthly_review:u1:2026-11',
+    });
+    const [message] = sent();
+    expect(message!.text.split('\n')[0]).toBe('<b>November: your shares rose 6.1%</b>');
+    const labels = message!.reply_markup!.inline_keyboard.flat().map((button) => button.text);
+    expect(labels).toEqual(['Why?', 'Mute a name', 'Less like this', 'See your portfolio']);
+    expect(message!.reply_markup!.inline_keyboard.flat().at(-1)!.url).toMatch(/^https:\/\/lyra\.example\/portfolio\?nid=.+&ch=telegram$/);
+    // The best and the hardest name are put into words once, when the event is stored.
+    expect((data.notification_events[0]!.payload as Row).ticker_words).toEqual({ ADBE: { name: 'Adobe', what: 'design software' }, TXN: { name: 'Texas Instruments', what: 'chips' } });
   });
 
   it('writes the way in as text when the app has no https address for a button', async () => {

@@ -245,11 +245,62 @@ function practiceCard(event: NotificationEvent, figures: Figures): TelegramCard 
   );
 }
 
+/** "<b>Adobe</b> (ADBE, design software)", for a name inside a list. The words stored with the event answer first. */
+function namedInList(symbol: string, figures: Figures): string {
+  const stored = record(record(figures.ticker_words)?.[symbol]);
+  const shipped = tickerWords(symbol);
+  const name = words(stored?.name) ?? shipped.name;
+  const what = words(stored?.what) ?? shipped.what;
+  if (!name || name.toUpperCase() === symbol) return what ? `<b>${escape(symbol)}</b> (${escape(what)})` : `<b>${escape(symbol)}</b>`;
+  return `<b>${escape(name)}</b> (${escape(symbol)}${what ? `, ${escape(what)}` : ''})`;
+}
+
+/** A month, a quarter or a year of the reader's own holdings: the return, then the best and the hardest name. */
+function reviewCard(event: NotificationEvent, figures: Figures): TelegramCard | null {
+  const move = number(figures.performance_pct);
+  const measured = number(figures.positions_measured);
+  const label = words(figures.period_label);
+  if (move === null || measured === null || measured < 1 || !label) return null;
+  const shown = Number(move.toFixed(1));
+  const size = `${Math.abs(shown).toFixed(1)}%`;
+  const went = shown > 0 ? `up ${size}` : shown < 0 ? `down ${size}` : 'flat';
+  const head =
+    event.type === 'monthly_review'
+      ? `${label.split(' ')[0]}: your shares ${shown > 0 ? `rose ${size}` : shown < 0 ? `fell ${size}` : 'were flat'}`
+      : event.type === 'quarterly_review'
+        ? `Last 3 months: ${went}`
+        : `Your ${label}: ${went}`;
+  const mover = (entry: unknown, tag: string | null): string[] => {
+    const found = record(entry);
+    const symbol = words(found?.symbol)?.toUpperCase();
+    const pct = number(found?.pct);
+    if (!symbol || pct === null) return [];
+    const figure = Number(pct.toFixed(1));
+    return [`${figure === 0 ? '' : `${arrow(figure > 0)} `}${namedInList(symbol, figures)} ${signed(figure)}${tag ? ` · ${tag}` : ''}`];
+  };
+  const worst = mover(figures.worst, 'hardest');
+  const skipped = number(figures.positions_skipped) ?? 0;
+  const leftOut = words(figures.left_out);
+  return card(
+    head,
+    null,
+    [
+      ...mover(figures.best, worst.length ? 'best' : null),
+      ...worst,
+      ...(skipped > 0 ? [`${skipped} left out with no stored prices.`] : []),
+      ...(leftOut ? [`${escape(leftOut)}.`] : []),
+    ],
+    closing(`${measured} ${measured === 1 ? 'share' : 'shares'} measured`),
+    { label: 'See your portfolio', path: '/portfolio' },
+  );
+}
+
 /** The short message for this event, or null when it keeps the longer look. */
 export function telegramCard(event: NotificationEvent): TelegramCard | null {
   const figures = event.payload;
   if (!figures) return null;
   if (event.type === 'macro_event') return rateCard(figures);
+  if (event.type === 'monthly_review' || event.type === 'quarterly_review' || event.type === 'yearly_review') return reviewCard(event, figures);
   if (event.type === 'paper_approval_required' || event.type === 'risk_blocked' || event.type === 'paper_fill') return practiceCard(event, figures);
   const symbol = event.relatedEntityType === 'symbol' ? event.relatedEntityId?.trim().toUpperCase() : undefined;
   if (!symbol) return null;
