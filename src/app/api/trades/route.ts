@@ -4,6 +4,7 @@ import { validTimezone } from '@/lib/timezone';
 import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { NextRequest, NextResponse } from 'next/server';
+import { saveRefused } from '@/lib/api/save-refused';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { lookupMarketQuote, lookupMarketQuoteUncached } from '@/lib/market/quote';
 import { countTradeAfterMessage } from '@/lib/messaging/next-step';
@@ -67,7 +68,7 @@ async function ensureTicker(symbol: string, quote: Awaited<ReturnType<typeof loo
     },
     { onConflict: 'symbol' },
   );
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: saveRefused(error, 'trades.ticker', `Lyra could not add ${symbol} to its list of stocks, so this trade was not logged.`) };
   return { ok: true };
 }
 
@@ -177,7 +178,12 @@ export async function POST(request: NextRequest) {
     });
     // A refusal by the database has a code. With none, its answer was lost on the way back, so the trade may be saved.
     if (error && !error.code) return NextResponse.json({ ok: false, error: 'Lyra could not confirm this was logged, so check your trade log before you try again.' }, { status: 503 });
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+    if (error) {
+      const words = error.code === '23505'
+        ? `This trade was not logged and your cash is as it was, because Lyra already has ${symbol} saved at this price on this day, perhaps from a buy you undid or a holding you removed.`
+        : 'Lyra could not log this trade, so nothing was saved and your cash is as it was.';
+      return NextResponse.json({ ok: false, error: saveRefused(error, 'trades.log', words) }, { status: 400 });
+    }
 
     await countTradeAfterMessage(supabase, user.id);
     return NextResponse.json({ ok: true, data });
@@ -199,7 +205,13 @@ export async function DELETE(request: NextRequest) {
     if (!body.id) return NextResponse.json({ ok: false, error: 'Missing trade log id.' }, { status: 400 });
 
     const { data, error } = await supabase.rpc('undo_trade_log', { p_log_id: body.id });
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+    if (error) {
+      // No code: the answer was lost on the way back, so the trade may be undone.
+      const words = error.code
+        ? 'Lyra could not undo this trade, so nothing was changed.'
+        : 'Lyra could not confirm this was undone, so check your trade log before you try again.';
+      return NextResponse.json({ ok: false, error: saveRefused(error, 'trades.undo', words) }, { status: 400 });
+    }
 
     return NextResponse.json({ ok: true, data });
   } catch (err) {
