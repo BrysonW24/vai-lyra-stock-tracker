@@ -51,6 +51,11 @@ export function reportOf(pages) {
     out.push('', '</details>');
   }
 
+  const stopped = new Map();
+  for (const page of pages) for (const write of page.stopped) stopped.set(write, (stopped.get(write) ?? new Set()).add(page.page));
+  out.push('', `## Asked to save, and stopped in the browser: ${stopped.size}`, '');
+  for (const [write, on] of [...stopped].sort(([a], [b]) => a.localeCompare(b))) out.push(`- ${cell(write)} from ${[...on].slice(0, 3).join(', ')}${on.size > 3 ? ` and ${on.size - 3} more` : ''}`);
+
   const alike = sum(pages, (page) => Object.values(page.alike).reduce((a, b) => a + b, 0));
   out.push('', '## How it counts', '',
     `- A link met on many pages is followed once for each reader and width (${sum(pages, (page) => page.elsewhere)} meetings were repeats).`,

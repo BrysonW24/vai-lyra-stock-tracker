@@ -18,11 +18,12 @@ type Rule = { why: string; name?: RegExp; role?: RegExp; page?: RegExp; except?:
 
 export const NOT_PRESSED: Rule[] = [
   { why: 'signs out', name: /\b(sign|log) ?out\b/i },
+  { why: 'creates an account', name: /^(create (an )?account|sign up)\b/i, page: /^\/auth\// },
   { why: 'deletes or removes', name: /\b(delete|remove|erase|forget|unsubscribe|revoke|unwatch|unfollow|stop (watching|following|tracking))\b/i },
-  { why: 'resets or clears', name: /\b(reset|clear|wipe|start (over|again|fresh))\b/i, except: /\bclear (the )?(search|filters?)\b/i },
+  { why: 'resets or clears', name: /\b(reset|clear|wipe|start (over|again|fresh)|default order)\b/i, except: /\bclear (the )?(search|filters?)\b/i },
   { why: 'sends, posts or invites', name: /^(re-?send|send|post|publish|invite|submit|share|broadcast|test (message|alert))\b/i },
   { why: 'places or confirms', name: /^(place|confirm|execute|approve|buy|sell|close (the |this )?(position|trade))\b/i },
-  { why: 'saves something', name: /^(save|apply|import|record|log (a|this|the)|add (to|it|this))\b/i, except: /^(saved\b|import (from|your)\b|log a trade$)/i },
+  { why: 'saves something', name: /^(save|apply|import|record|log (a|this|the|trade)|add (to|it|this))\b/i, except: /^(saved\b|import (from|your)\b|log a trade$)/i },
   { why: 'connects or disconnects an account', name: /^(connect|disconnect|reconnect|pair|link (my|your))\b/i },
   { why: 'changes a setting', name: /^(turn (on|off)|enable|disable|pause|resume|mute|unmute|snooze)\b/i, except: /\btape$/i },
   { why: 'changes a setting', role: /^(switch|checkbox|radio|menuitemradio|combobox)$/, page: /^\/(account|settings|telegram|onboarding|subscribe)\b/ },

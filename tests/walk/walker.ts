@@ -20,6 +20,8 @@ export type PageReport = {
   /** Further rows of a list whose first rows were pressed. */
   alike: Record<string, number>;
   skipped: { control: string; why: string }[];
+  /** Writes the page asked for when something was pressed. Each was stopped before it left the browser. */
+  stopped: string[];
   faults: Fault[];
   seconds: number;
 };
@@ -176,7 +178,7 @@ export async function ignoredValue(walk: Walk, url: URL): Promise<string | null>
 export async function walkPage(page: Page, start: string, walk: Walk): Promise<PageReport> {
   const began = Date.now();
   const minutes = walk.minutes ?? 9;
-  const report: PageReport = { as: walk.as, width: walk.width, page: start, pressed: [], followed: [], asked: [], elsewhere: 0, alike: {}, skipped: [], faults: [], seconds: 0 };
+  const report: PageReport = { as: walk.as, width: walk.width, page: start, pressed: [], followed: [], asked: [], elsewhere: 0, alike: {}, skipped: [], stopped: [], faults: [], seconds: 0 };
   const now = { path: [start] };
   // A page that has frozen answers nothing, not even a question about itself. It is a fault with a path like any other.
   let bell: NodeJS.Timeout | undefined;
@@ -187,6 +189,7 @@ export async function walkPage(page: Page, start: string, walk: Walk): Promise<P
     report.faults.push({ what: 'not finished', path: [...now.path], detail: `${start} stopped answering` });
   }
   clearTimeout(bell);
+  report.stopped = [...new Set(walk.writes)];
   report.seconds = Math.round((Date.now() - began) / 1000);
   return report;
 }

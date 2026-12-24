@@ -9,12 +9,17 @@ describe('what the walk does not press', () => {
     ['Sign out', 'signs out'], ['Delete account', 'deletes or removes'], ['Remove NVDA from watchlist', 'deletes or removes'],
     ['Stop watching NVDA', 'deletes or removes'], ['Reset setup', 'resets or clears'], ['Send', 'sends, posts or invites'], ['Post idea', 'sends, posts or invites'],
     ['Invite a friend', 'sends, posts or invites'], ['Confirm', 'places or confirms'], ['Place paper order', 'places or confirms'],
-    ['Buy NVDA', 'places or confirms'], ['Connect Telegram', 'connects or disconnects an account'], ['Save changes', 'saves something'],
+    ['Buy NVDA', 'places or confirms'], ['Log trade', 'saves something'], ['Connect Telegram', 'connects or disconnects an account'], ['Save changes', 'saves something'],
     ['Turn off alerts', 'changes a setting'],
   ])('%s', (name, reason) => expect(why(name)).toBe(reason));
 
   it.each(['Clear search', 'Clear filters', 'Saved', 'More', 'Filters', 'What to buy first', 'Details', 'Import from a broker', 'Log a trade', 'Pause the News tape'])('presses "%s"', (name) => {
     expect(why(name)).toBeNull();
+  });
+
+  it('never creates an account', () => {
+    expect(why('Create account', 'button', '/auth/signup')).toBe('creates an account');
+    expect(why('Create an account', 'button', '/visual-library')).toBeNull();
   });
 
   it('opens any summary, whatever its text says', () => expect(why('A failed circle delete now says so', 'summary', '/whats-new')).toBeNull());
