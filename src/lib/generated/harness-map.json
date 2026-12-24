@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 43,
+    "sections": 44,
     "chains": 16,
     "gates": 11,
     "layers": 5
@@ -675,6 +675,17 @@
       ],
       "chains": [
         "scout-intel"
+      ]
+    },
+    {
+      "section": "Coverage rehearsal (hand-started: scores the S&P 500 and the ASX 200 through the added-names path, prints counts, stores nothing)",
+      "paths": [
+        "workers/coverage_rehearsal/",
+        ".github/workflows/coverage-rehearsal.yml"
+      ],
+      "chains": [
+        "data-integrity",
+        "signal-quality"
       ]
     },
     {
