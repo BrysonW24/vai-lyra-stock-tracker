@@ -10,6 +10,7 @@ const row = (over: Partial<IdeaRow> = {}): IdeaRow => ({
   paper_trade_id: '3f6f2a51-6a0e-4a4f-9f6d-0d1c6c1f0a01',
   symbol: 'NVDA',
   bought_at: '2026-11-23T15:04:05.123456+00:00',
+  reason: null,
   currency: 'USD',
   entry_price: 182,
   stop_price: null,
@@ -64,6 +65,12 @@ describe('the day a result is due', () => {
 });
 
 describe('one pretend trade', () => {
+  it("keeps the reader's own reason, and none when they gave none", () => {
+    expect(trade({ reason: 'Data centre orders are growing' }).reason).toBe('Data centre orders are growing');
+    expect(trade().reason).toBeNull();
+    expect(trade({ reason: '  ' }).reason).toBeNull();
+  });
+
   it('shows the price paid and no result before the first one', () => {
     const fresh = trade({ symbol: 'AAPL', bought_at: '2026-12-21T15:00:00Z', entry_price: 198.4 });
     expect(fresh).toMatchObject({ boughtOn: '2026-12-21', boughtPrice: 198.4, latest: null, sold: null });
