@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
@@ -7,8 +7,11 @@ import { expect, expectNoCrash, test } from '../e2e/support';
  * Pictures of signed-in screens on made-up rows, for a person to set beside the mockups.
  *
  * Nothing here judges how a screen looks. A check fails only when a screen will not load: it answers with
- * an error, sends the reader away to sign in, or shows the crash page. Each picture is saved as
- * signed-in-pictures/<account state>/<screen>-<width>-<theme>.png and CI keeps the folder.
+ * an error, sends the reader away to sign in, shows the crash page, or a sheet will not open. CI keeps the folder:
+ *   signed-in-pictures/<account state>/<screen>-<width>-<theme>.png        the screen as it first shows
+ *   signed-in-pictures/<account state>/<screen>-<width>-<theme>-full.png   its whole length
+ *   signed-in-pictures/tap-sizes/<account state>-<screen>-<width>.txt      anything tappable under 44px, as a list
+ * The tap-size list is a report for a person to read. It fails nothing.
  */
 type SampleUser = { id: string; email: string };
 const ROWS = JSON.parse(readFileSync(join(__dirname, 'rows.json'), 'utf8')) as { users: SampleUser[] };
@@ -32,7 +35,7 @@ const SCREENS: Screen[] = [
     // A Briefs only account has no Voice row, so this sheet is pictured with alerts on.
     name: 'account-notifications-voice-sheet', path: '/account/notifications', only: ['alerts-on'],
     open: async (page) => {
-      await page.getByRole('button', { name: 'Voice', exact: true }).click();
+      await page.getByRole('button', { name: /^Voice/ }).click();
       await expect(dialog(page, 'Voice')).toBeVisible();
     },
   },
@@ -101,12 +104,38 @@ async function signIn(page: Page, user: SampleUser) {
   await page.context().addCookies([{ name: 'sb-127-auth-token', value, domain: 'localhost', path: '/' }]);
 }
 
+/**
+ * Everything a finger can press on the screen as it stands, smaller than 44px either way. Written to a file
+ * for a person to read: a link inside a sentence is listed too, and is theirs to judge.
+ */
+async function listSmallTargets(page: Page, name: string) {
+  const small = await page.evaluate(() => {
+    const found: string[] = [];
+    for (const element of document.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [role="button"], [role="switch"], [role="tab"], [role="link"], [role="checkbox"], [role="radio"]')) {
+      const box = element.getBoundingClientRect();
+      const style = window.getComputedStyle(element);
+      if (box.width === 0 || box.height === 0 || style.visibility === 'hidden' || style.display === 'none' || element.closest('[inert], [aria-hidden="true"]')) continue;
+      if (box.width >= 44 && box.height >= 44) continue;
+      const label = (element.getAttribute('aria-label') || element.innerText || element.getAttribute('title') || element.tagName).trim().replace(/\s+/g, ' ').slice(0, 60);
+      found.push(`${Math.round(box.width)} x ${Math.round(box.height)}  ${element.tagName.toLowerCase()}  ${label}`);
+    }
+    return found;
+  });
+  mkdirSync('signed-in-pictures/tap-sizes', { recursive: true });
+  writeFileSync(`signed-in-pictures/tap-sizes/${name}.txt`, small.length ? `${small.join('\n')}\n` : 'Nothing tappable is under 44px.\n');
+}
+
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {
   for (const width of WIDTHS) {
     for (const theme of THEMES) {
       test(`${folder}: ${screen.name} at ${width} in ${theme}`, async ({ page }) => {
-        await page.setViewportSize({ width, height: width < 700 ? 812 : 900 });
-        await page.addInitScript((chosen) => window.localStorage.setItem('lyra-theme', chosen), theme);
+        const height = width < 700 ? 812 : 900;
+        await page.setViewportSize({ width, height });
+        await page.addInitScript((chosen) => {
+          window.localStorage.setItem('lyra-theme', chosen);
+          // The first-visit tour would cover Home. It has its own tests; these pictures are of the screen under it.
+          window.localStorage.setItem('lyra.tourSeen', 'true');
+        }, theme);
         await signIn(page, user);
         await before?.(page);
 
@@ -118,7 +147,14 @@ function picture(folder: string, user: SampleUser, screen: Screen, before?: (pag
         await expectNoCrash(page);
         await screen.open?.(page);
 
-        await page.screenshot({ path: `signed-in-pictures/${folder}/${screen.name}-${width}-${theme}.png`, fullPage: true });
+        const file = `signed-in-pictures/${folder}/${screen.name}-${width}-${theme}`;
+        await page.screenshot({ path: `${file}.png` });
+        if (theme === 'light') await listSmallTargets(page, `${folder}-${screen.name}-${width}`);
+        // The whole length. The window is made as tall as the page first, so a bar fixed to the bottom of the
+        // screen is drawn at the bottom of the picture and not across the middle of it.
+        const length = await page.evaluate(() => document.documentElement.scrollHeight);
+        if (length > height) await page.setViewportSize({ width, height: length });
+        await page.screenshot({ path: `${file}-full.png`, fullPage: true });
       });
     }
   }
