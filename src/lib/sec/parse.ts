@@ -99,13 +99,17 @@ function freshest(facts: CompanyFacts, concepts: string[]): Point[] {
   return best;
 }
 
-/** True when any one annual report gives `other` more than `own` for the same year, however long ago: `own` is a part of it. */
+/**
+ * True when `own` is only a part of `other`: the newest annual report that gives both for one year, however long ago, gives
+ * `other` more. The newest one decides, so two tags that have since come to the same figure are both the total.
+ */
 export function isPart(facts: CompanyFacts, own: string, other: string): boolean {
   const years = (concept: string) =>
-    (facts.facts?.['us-gaap']?.[concept]?.units?.USD ?? []).filter((row) => row.start && row.end && ANNUAL_FORMS.has(row.form ?? '') && days(row.start, row.end) >= 330);
-  const id = (row: FactRow) => `${row.filed}|${row.form}|${row.start}|${row.end}`;
-  const mine = new Map(years(own).map((row) => [id(row), row.val]));
-  return years(other).some((row) => typeof row.val === 'number' && row.val > (mine.get(id(row)) ?? Infinity));
+    (facts.facts?.['us-gaap']?.[concept]?.units?.USD ?? []).filter((row) => row.start && row.end && ANNUAL_FORMS.has(row.form ?? '') && days(row.start, row.end) >= 330 && typeof row.val === 'number');
+  const id = (row: FactRow) => `${row.filed}|${row.end}|${row.form}|${row.start}`;
+  const mine = new Map(years(own).map((row) => [id(row), row.val!]));
+  const newest = years(other).filter((row) => mine.has(id(row))).sort((a, b) => id(a).localeCompare(id(b))).at(-1);
+  return newest !== undefined && newest.val! > mine.get(id(newest))!;
 }
 
 /**

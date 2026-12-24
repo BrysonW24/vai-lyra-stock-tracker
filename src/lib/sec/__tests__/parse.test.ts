@@ -122,6 +122,14 @@ describe('parseCompanyFacts', () => {
     }
   });
 
+  it('reads sales again once a later report gives both tags the same figure', () => {
+    const contract = 'RevenueFromContractWithCustomerExcludingAssessedTax';
+    const both = [year('2023-12-31', 900, '2024-02-01'), year('2024-12-31', 950, '2025-02-01')];
+    const part = [year('2020-12-31', 300, '2021-02-01'), ...both, year('2025-12-31', 1000, '2026-02-03')];
+    const total = [year('2020-12-31', 800, '2021-02-01'), ...both];
+    expect(parseCompanyFacts(facts({ [contract]: part, Revenues: total }), NOW)).toMatchObject({ periodEnd: '2025-12-31', revenue: 1000 });
+  });
+
   it('takes the amended filing of a year', () => {
     const parsed = parseCompanyFacts(facts({ Revenues: [year('2025-12-31', 1000, '2026-02-03'), year('2025-12-31', 990, '2026-05-01', { form: '10-K/A' })] }), NOW)!;
     expect(parsed).toMatchObject({ revenue: 990, filed: '2026-05-01', form: '10-K/A' });

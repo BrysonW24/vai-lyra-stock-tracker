@@ -150,6 +150,10 @@ describe('quarterly figures', () => {
       expect(last(total)).toBeNull();
       // Zscaler's shape: one figure under Revenues, in one report, and never again.
       expect(last(total.slice(0, 1))).toMatchObject({ value: 120 });
+      // A later filing that gives both tags the same figure settles it: they are both the total.
+      const settled = fact('2024-04-01', '2024-06-30', 100, '2024-08-20', 'A-24-9', 'Q2', '10-Q/A');
+      part.push(settled);
+      expect(last([...total, settled])).toMatchObject({ value: 120 });
     });
 
     it('still reads a company that moved its total from one tag to another', () => {
