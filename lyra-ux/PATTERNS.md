@@ -303,6 +303,19 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   their span once in its second line ("lines show 30 days") and gives every line the same span.
   `ThemeMap`: one block a theme, its area by how many names Lyra scans in it, pale under 1% and
   solid from 1%. Here green and red do mean a rise and a fall, and every piece prints the figure.
+- Portfolio's pictures (portfolio-v3.html), same file. Marks on your line: `AgainstIndexChart pins`,
+  each on the day it happened, told apart by shape and never by colour (a triangle up for a buy,
+  down for a sale, a dot for a dividend, a diamond for results day, a ring for insider buying);
+  `PinKeys` under the chart names the shapes it shows. With `onPin` a mark is a 44px button named
+  by its words and the open one shows them above it; the caller keeps which is open and thins marks
+  that would sit closer than 44px. `HoldingTiles`: a small chart a holding, two across, its line in
+  the colour that holding keeps everywhere (`Spark slot`), with its return, price and today's move.
+  `DatesLine`: dates along one line, a dot each in its holding's colour, months under it; it shows
+  WHEN only, so `ChartKeys` under it says which, what day and how much. `CheckDots`: a dot a check,
+  filled for a pass and hollow for one that did not, never red. The money map is `ThemeMap` with a
+  block a holding and `weight` the money held. A mark can carry a `number` in place of a kind
+  (ticker-v3.html, What is new): a numbered ink dot on the line, and `NumberDot` puts the same dot
+  at the start of its row so a reader can match the two.
 - For figures side by side use `StatTiles`, not the older `phone/StatTile`, which only the gallery draws.
   It (21 Dec, practice-paper-bot.html, practice-simulation.html, economy-chart-pack.html) puts
   two or three figures side by side, each in its own card: a 12px label, the figure at 20px, at most
