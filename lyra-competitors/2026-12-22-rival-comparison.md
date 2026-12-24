@@ -181,12 +181,31 @@ The record starts on 15 June, so 20-day results cover about six stretches. That 
 
 ### Two rules that keep the test honest
 
-Added on 24 December 2026. There is no held-back sample: the protection is that the pass mark was written before any result, and that the score may not change before it passes. Setting a third of the history aside would only push the verdict to about April.
+Added on 24 December 2026. There is no held-back sample: the protection is that the pass mark was written before any result, and that the score may not change before it passes. Setting aside the last month of each quarter, a third of the history, would only push the first date a 1-point gap could show from 25 January to about mid May 2027.
 
-- **A changed score starts again.** If the score's formula ever changes, every setup before the change is spent. The test starts again from that date, and Track Record says so.
+- **A changed score starts again.** If the score's formula ever changes, every setup before the change is spent. The test starts again from that date, and Track Record must say so. Nothing on Track Record does this yet: it is to be built with the change.
 - **A finding is judged on later setups only.** Anything found by looking inside the test may be judged only on setups after the day it was found. The data that suggested an idea cannot also confirm it.
 
 The second rule already applies once. On 24 December company health was compared inside the test: eight looks at the same 566 Strong setups, with no clear lift from passing more checks, and one clear result the other way (loss-making setups did better). Eight looks at one sample will often turn up one clear result by chance. So health is judged only on setups after 24 December 2026, and until then it stays beside the score and never in it.
+
+The eight looks, each the gap in 20-day return between the setups picked and the rest, compared inside each four-week stretch after 0.3% costs. A look counts only setups whose filing answers it:
+
+| Picked | Picked, rest | Gap, points | Smallest gap it could show | Clear? |
+| --- | --- | --- | --- | --- |
+| Passes every check answered | 328, 238 | -2.48 | 4.35 | No |
+| Passes 4 or more | 379, 187 | -4.40 | 5.63 | No |
+| Passes 3 or more | 503, 63 | -0.38 | 3.29 | No |
+| Made a profit | 468, 98 | -6.87 | 3.28 | Yes, against |
+| Cash came in | 486, 50 | +8.21 | 13.33 | No |
+| Can cover its debt | 261, 77 | +3.09 | 7.95 | No |
+| Sales grew | 513, 53 | +5.87 | 7.93 | No |
+| Share count steady | 437, 129 | -3.47 | 6.41 | No |
+
+**Where these figures come from:**
+
+- 0.2 points, six stretches and 25 January 2027: the public `/api/track-record` on 24 December, Strong setups over 20 days against the scan average (0.1995 points on 567 measured setups). `src/lib/score-test.ts` works out the date.
+- Mid May 2027: the test needs seven four-week stretches of setups, then four weeks to measure the last. Counted from 15 June 2026 without March, June, September and December, that ends on 13 May 2027.
+- The eight looks and "loss-making setups did better": one run by hand on 24 December, from the public setups list and the companies' SEC filings as they stood on each day. The first three rows are also in pull request 1585. The run rebuilt 594 measured setups where the live test has 567, and 566 of them had a health reading. Its script is not in this repository, so repeating it means writing it again.
 
 ### What going past the 99 would take
 
