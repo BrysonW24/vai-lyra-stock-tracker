@@ -729,6 +729,7 @@
       "paths": [
         "src/lib/findings/",
         "src/lib/next-best-actions.ts",
+        "src/lib/next-rows.ts",
         "src/lib/goal.ts",
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",
