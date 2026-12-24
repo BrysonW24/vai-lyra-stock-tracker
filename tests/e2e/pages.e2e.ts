@@ -25,13 +25,14 @@ test('every sample address in the browser tests opens a real page', async ({ pag
   await asReturningVisitor(page);
   const samples = sampleAddresses(routes);
   expect(samples.length).toBeGreaterThan(routes.length / 2);
-  const missing: string[] = [];
-  for (const { address, usedIn } of samples) {
+  const isThere = async (address: string) => {
     const answer = await page.request.get(address.split('#')[0], { timeout: 60_000 });
-    const found = answer.status() < 400 && !(await answer.text()).includes('NEXT_HTTP_ERROR_FALLBACK;404');
-    if (!found) missing.push(`${address} is not a page (${usedIn.join(', ')})`);
-  }
-  expect(missing).toEqual([]);
+    return answer.status() < 400 && !(await answer.text()).includes('NEXT_HTTP_ERROR_FALLBACK;404');
+  };
+  expect(await isThere('/ipos/' + 'NO-SUCH-LISTING'), 'this check can still tell a page that is not there').toBe(false);
+  const missing: string[] = [];
+  for (const { address, usedIn } of samples) if (!(await isThere(address))) missing.push(`${address} (${usedIn.join(', ')})`);
+  expect(missing, 'addresses that open no page').toEqual([]);
 });
 
 for (const route of routes) {
