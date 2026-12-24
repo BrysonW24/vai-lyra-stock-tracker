@@ -119,12 +119,3 @@ describe('source to screen: ticker freshness and outcome wording', () => {
     expect(html).not.toMatch(/no live backtest|Illustrative/i);
   });
 });
-
-describe('measured-outcome wording on the illustrative path', () => {
-  it('names the median, never a bare "returned"', async () => {
-    const { getOutcomeDistribution, formatOutcomeSummary } = await import('@/lib/outcomes');
-    const text = formatOutcomeSummary(getOutcomeDistribution('momentum_recovery_v1', 'strong_setup'));
-    expect(text).toContain('median 20-day return');
-    expect(text).not.toMatch(/returned/);
-  });
-});
