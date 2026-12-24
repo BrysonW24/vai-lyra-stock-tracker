@@ -68,7 +68,7 @@ import { SceneSlider } from '@/components/activation/SceneSlider';
 import { SetupCompleteBeat } from '@/components/activation/SetupCompleteBeat';
 import { AddToHomeScreenStep } from '@/components/onboarding/AddToHomeScreenStep';
 import { DemoCarryoverConfirm } from '@/components/onboarding/DemoCarryoverConfirm';
-import { saveDemoCarryover, loadDemoCarryover, clearDemoCarryover } from '@/lib/demo-carryover';
+import { addDeviceLists, clearDemoCarryover, loadDemoCarryover, saveDemoCarryover, withDeviceLists } from '@/lib/demo-carryover';
 
 /** Fire-and-forget activation beacon (closed slug set; not sent without an account, server no-ops anon). */
 /**
@@ -416,6 +416,8 @@ export default function OnboardingPage() {
 
     const saved = loadOnboardingProgress();
     const carried = isSupabaseConfigured() ? loadDemoCarryover() : null;
+    // On an account the holdings kept on this device come along. On Look around they stay where they are.
+    const onAccount = isSupabaseConfigured() && !onDemoTour();
     if (saved) {
       // A checkpoint saved before the questions-only first run: the tour and the welcome open on the
       // first question, the trade-snapshot explainer on the question after it, and a finished setup
@@ -431,7 +433,7 @@ export default function OnboardingPage() {
       if (finishedPhase) clearOnboardingProgress();
       const steps = setupQuestionStepsFor(saved.state.path, saved.state.profile?.tradedBefore === 'no', !isSupabaseConfigured());
       const step = finishedPhase ? steps[0] : saved.currentStep === OLD_SUMMARY_STEP ? OLD_SUMMARY_STEP : resumeSetupQuestionStep(saved.currentStep, steps);
-      setState(saved.state);
+      setState(onAccount ? addDeviceLists(saved.state) : saved.state);
       setCurrentStep(step);
       setPhase('questionnaire');
     } else if (carried) {
@@ -440,14 +442,15 @@ export default function OnboardingPage() {
       // a one-tap "save your demo setup to your account" confirmation, instead of replaying the
       // whole questionnaire from scratch.
       // Its amounts were typed beside its own currency, which they keep whatever the account holds.
-      setState(carried.capital ? openMoneyFresh(carried) : carried);
+      const setup = onAccount ? withDeviceLists(carried) : carried;
+      setState(setup.capital ? openMoneyFresh(setup) : setup);
       setPhase('carryover');
       logActivation('demo_carryover_resumed');
     } else {
-      const fresh = createInitialOnboardingState('full_setup');
-      // Legacy fallback: an older demo visitor may carry local holdings/watchlist but no full
-      // carryover snapshot. Prefill those two so finishing still uploads them to the account.
-      if (isSupabaseConfigured()) {
+      // A visitor who kept holdings or names without running setup: they are in the lists, so finishing saves them.
+      const blank = createInitialOnboardingState('full_setup');
+      const fresh = onAccount ? addDeviceLists(blank) : blank;
+      if (isSupabaseConfigured() && !onAccount) {
         const localHoldings = loadLocalHoldings();
         if (localHoldings.length > 0) {
           fresh.portfolio = localHoldings.map((holding) => ({
@@ -906,6 +909,7 @@ export default function OnboardingPage() {
                 // A blank price is sent as no price, never as 0: the account keeps the holding with
                 // no cost saved. (It used to send 0, which the API refused as a free position.)
                 averageBuyPrice: h.averageBuyPrice && h.averageBuyPrice > 0 ? h.averageBuyPrice : null,
+                brokerageFee: h.brokerageFee,
                 purchaseDate: h.purchaseDate,
                 notes: h.notes,
               })),

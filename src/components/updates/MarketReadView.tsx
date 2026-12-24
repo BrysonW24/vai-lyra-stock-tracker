@@ -8,7 +8,7 @@ import { UpdateRow } from '@/components/updates/UpdateRow';
 import { dayLabel, localDayIso } from '@/lib/local-day';
 import { closeOn, isTradingDay, shiftDay, US_MARKET_CALENDAR_END } from '@/lib/market-story/load';
 import { PILOT_OPENING } from '@/lib/pilot';
-import { keepLastWords, splitSentences } from '@/lib/sentences';
+import { splitSentences } from '@/lib/sentences';
 import type { SessionView } from '@/lib/updates/session-view';
 import type { PublishedRead } from '@/lib/updates/store';
 import { paragraphs, SOLO_STALE_READ_NOTE, STALE_READ_NOTE, writerLabel } from '@/lib/updates/view';
@@ -34,14 +34,14 @@ function ReadRow({ read, closed }: { read: PublishedRead; closed: boolean }) {
     <UpdateRow
       name="Lyra's read"
       second={closed ? sentences[0] : undefined}
-      preview={closed ? undefined : <p className="leading-[1.4]">{keepLastWords(preview)}</p>}
+      preview={closed ? undefined : <p className="text-pretty leading-[1.4]">{preview}</p>}
     >
       <div className="space-y-3">
         <AiGeneratedLabel size={12} />
         {/* One sentence a line, as revision 3 opens it. Which model wrote it sits behind How it works in the source line. */}
         <p className="text-sub leading-relaxed text-ink">
           {sentences.map((sentence, index) => (
-            <span key={index} className="block">{keepLastWords(sentence)}</span>
+            <span key={index} className="block text-pretty">{sentence}</span>
           ))}
         </p>
       </div>

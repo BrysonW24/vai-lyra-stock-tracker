@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dispatchNotificationEvent, sweepNotifications } from '../dispatch';
 import { openKeyboard } from '../telegram-actions';
+import { telegramCard } from '../telegram-cards';
 import { buildTelegramTextForEvent } from '../telegram-templates';
 import type { NotificationEvent } from '../types';
 import { fakeSupabase, type Row } from './fake-supabase';
@@ -449,6 +450,17 @@ describe('a practice order', () => {
       ['<b>A practice order was blocked</b>', '<b>Adobe</b> (ADBE) · design software', '', 'A safety check failed, so nothing happened.', '<i>Practice account · Research, not advice.</i>'].join('\n'),
     );
     expect(text).not.toMatch(/deterministic|risk engine|intent/i);
+  });
+
+  it('promises only the page it opens: the order and its checks are kept in the tab that made them', () => {
+    const orders: Array<[NotificationEvent['type'], Record<string, unknown>]> = [
+      ['paper_approval_required', { intent }],
+      ['risk_blocked', { intent }],
+      ['paper_fill', { fill: { ...intent, fillPrice: 412.3 } }],
+    ];
+    for (const [type, payload] of orders) {
+      expect(telegramCard(event({ type, relatedEntityType: 'order_intent', relatedEntityId: 'intent-1', dedupeKey: 'paper:intent-1', payload }))!.button).toEqual({ label: 'Open practice account', path: '/paper-bot' });
+    }
   });
 
   it('keeps the older message when the order did not come with the event', () => {

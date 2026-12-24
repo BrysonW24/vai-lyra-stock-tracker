@@ -25,6 +25,7 @@ export interface StorySignal {
   /** null = a first scan (nothing to compare with). */
   scoreDelta: number | null;
   status: string;
+  /** NaN when the day's move is not known: it is never told as 0.0% and never ranked. */
   priceChange1d: number;
   lastUpdated: string;
   /** Sample data is never told as today's news: a 'sample' signal makes no fact. */
@@ -219,7 +220,7 @@ function focusSymbols(input: StoryInputs): { symbols: string[]; fromBook: boolea
 
 function nameMoveFacts(input: StoryInputs): Fact[] {
   const { symbols, fromBook } = focusSymbols(input);
-  const pool = fromBook ? input.signals.filter((s) => symbols.includes(s.symbol.toUpperCase())) : input.signals;
+  const pool = input.signals.filter((s) => isKnown(s.priceChange1d) && (!fromBook || symbols.includes(s.symbol.toUpperCase())));
   const mover = [...pool].sort((a, b) => Math.abs(b.priceChange1d) - Math.abs(a.priceChange1d))[0];
   if (!mover || Math.abs(mover.priceChange1d) < NAME_MOVE_MIN_PCT) return [];
   const sym = mover.symbol.toUpperCase();
@@ -307,12 +308,12 @@ function yoursFacts(input: StoryInputs): Fact[] {
       id: `name_read:${sym}:${r.lastUpdated}`,
       kind: 'name_read' as const,
       beat: 'yours' as const,
-      text: `${sym} (${held ? 'held' : 'watched'}): ${isKnown(r.score) ? `score ${Math.round(r.score)} (${isKnown(r.scoreDelta) && Math.round(r.scoreDelta) !== 0 ? signed(r.scoreDelta) : changeText(r.scoreDelta, r.score)})` : NO_SCORE_YET}, ${STATUS_WORDS[r.status] ?? r.status.replace(/_/g, ' ')}, ${pct(r.priceChange1d)} on the day.`,
+      text: `${sym} (${held ? 'held' : 'watched'}): ${isKnown(r.score) ? `score ${Math.round(r.score)} (${isKnown(r.scoreDelta) && Math.round(r.scoreDelta) !== 0 ? signed(r.scoreDelta) : changeText(r.scoreDelta, r.score)})` : NO_SCORE_YET}, ${STATUS_WORDS[r.status] ?? r.status.replace(/_/g, ' ')}, ${isKnown(r.priceChange1d) ? `${pct(r.priceChange1d)} on the day` : "day's move not read"}.`,
       values: {
         symbol: sym,
         score: isKnown(r.score) ? Math.round(r.score) : NO_SCORE_YET,
         scoreDelta: isKnown(r.scoreDelta) ? Math.round(r.scoreDelta) : changeText(r.scoreDelta, r.score),
-        change: r.priceChange1d,
+        ...(isKnown(r.priceChange1d) ? { change: r.priceChange1d } : {}),
       },
       observedAt: r.lastUpdated,
       source: { name: 'Lyra scan', url: `/tickers/${sym}` },
