@@ -94,7 +94,7 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
             <SessionOpenNote open={signal.priceFinal === false} behind={signal.priceBehind === true} scoredThrough={signal.scoredThrough} />
           </section>
         </div>
-        <div className="grid min-w-0 gap-[8px] lg:col-start-2 lg:row-start-2">
+        <div className="grid min-w-0 gap-[8px] lg:col-start-2 lg:row-start-2" data-testid="ticker-buttons">
           <TickerActions symbol={signal.symbol} watching={watching} mode={mode} />
           {canTry ? <TryWithPretendMoney key={signal.symbol} symbol={signal.symbol} cameFrom="stock_page" /> : null}
         </div>
