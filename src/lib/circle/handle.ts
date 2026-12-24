@@ -44,7 +44,7 @@ import { learnFrom, noticedNames, noticingOn } from './learning';
 import { personalise, sydneyDate, type ComposedRead, namesBlocks } from './reads';
 import { EVERYONE, fullReadPage, shortReadsOn, withFullRead } from './short-reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
-import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, savedSizesNote, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard, unknownNames } from './ui';
+import { ASK_AGAIN_KEYBOARD, CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, savedSizesNote, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard, unknownNames } from './ui';
 
 export interface CircleConfig {
   inviteCode: string | null;
@@ -211,7 +211,7 @@ function worldNowHtml(snapshot: WorldSnapshot, member: CircleMember | null): str
 }
 
 /** Run slow work after the 200, with a plain reply if it fails. */
-function runLater(io: CircleIo, chatId: string, updateId: number, event: string, work: () => Promise<void>): void {
+function runLater(io: CircleIo, chatId: string, updateId: number | string, event: string, work: () => Promise<void>): void {
   io.later(async () => {
     try {
       await work();
@@ -629,14 +629,16 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
  * `epoch` is the conversation's epoch when the question ARRIVED: a /forget or /leave sent after it -
  * before or during the answer - wins, and the exchange is not saved back.
  */
-async function answer(member: CircleMember, message: InboundMessage, text: string, epoch: number, io: CircleIo): Promise<void> {
+async function answer(member: CircleMember, message: Pick<InboundMessage, 'chatId' | 'updateId' | 'replyTo'>, text: string, epoch: number, io: CircleIo, again?: { key: string }): Promise<void> {
   const { store } = io;
   const started = Date.now();
   await io.typing(message.chatId);
   const history = await store.turns(message.chatId, nowOf(io).getTime()).catch(() => []);
   const question = message.replyTo?.kind === 'read' ? `(Replying to the read ${message.replyTo.readId}) ${text}` : text;
   const result = await converse(member, question, history, io.converseDeps ?? liveConverseDeps);
-  const sent = await io.send(message.chatId, result.text, `circle:answer:${message.updateId}`);
+  // A reply with a layout of its own goes in HTML mode; "Ask again" sits under it only when a second try can help.
+  const layout = result.html ? { parseMode: 'HTML' as const, ...(result.askAgain ? { replyMarkup: ASK_AGAIN_KEYBOARD } : {}) } : undefined;
+  const sent = await io.send(message.chatId, result.html ?? result.text, again?.key ?? `circle:answer:${message.updateId}`, layout);
   if (sent.status === 'sent' || sent.status === 'failed') await io.event?.('question', sent.status === 'sent' ? 'accepted' : 'failed');
   const at = nowOf(io).toISOString();
   const keep = result.outcome !== 'refused' && (await store.epoch(message.chatId)) === epoch && (await store.getMember(message.chatId)) !== null;
@@ -645,14 +647,15 @@ async function answer(member: CircleMember, message: InboundMessage, text: strin
       { role: 'user', text, at },
       { role: 'lyra', text: result.text, at },
     ]);
-    await notice(message, text, io);
+    // A second try of the same question is not a second time they asked about its names.
+    if (!again) await notice(message, text, io);
   }
   // Counts, outcome and timing only - never the question or the answer.
   console.info(JSON.stringify({ at: 'circle', event: 'answer', outcome: result.outcome, model: result.model, sent: sent.status, ms: Date.now() - started, saved: keep }));
 }
 
 /** Count the tickers in a question they asked; offer to add one asked about often. Code only. */
-async function notice(message: InboundMessage, text: string, io: CircleIo): Promise<void> {
+async function notice(message: Pick<InboundMessage, 'chatId' | 'updateId'>, text: string, io: CircleIo): Promise<void> {
   if (!noticingOn()) return;
   // Read again: a /hold or a button may have changed the record while the answer was written.
   const member = await io.store.getMember(message.chatId);
@@ -864,6 +867,20 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
         await io.store.saveMember({ ...member, learning: on, asked: [], noticed: [] });
         await io.answerTap(tap.id, parsed.kind === 'noticed_clear' ? 'Cleared' : on ? 'Noticing is on' : 'Noticing is off');
         if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        return true;
+      }
+      case 'ask_again': {
+        // Nothing travels in the button: the question is the last one they asked in this chat.
+        const turns = ownChat ? await io.store.turns(tap.chatId, nowOf(io).getTime()).catch(() => []) : [];
+        const last = [...turns].reverse().find((turn) => turn.role === 'user');
+        if (!last) {
+          await io.answerTap(tap.id, 'Send your question again.');
+          return true;
+        }
+        await io.answerTap(tap.id);
+        await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        const epoch = await io.store.epoch(tap.chatId);
+        runLater(io, tap.chatId, `tap:${tap.id}`, 'answer_error', () => answer(member, { chatId: tap.chatId, updateId: 0, replyTo: null }, last.text, epoch, io, { key: `circle:answer:tap:${tap.id}` }));
         return true;
       }
       case 'fewer_cues':

@@ -166,6 +166,9 @@ export function understoodText(member: CircleMember): string {
   ].join('\n');
 }
 
+/** Under a reply that could not be written because the free AI was busy: one tap asks the same question again. */
+export const ASK_AGAIN_KEYBOARD = { inline_keyboard: [[{ text: 'Ask again', callback_data: 'cl:aa' }]] };
+
 export const UNDERSTOOD_KEYBOARD = {
   inline_keyboard: [
     [{ text: 'Looks right', callback_data: 'cl:ok' }],
