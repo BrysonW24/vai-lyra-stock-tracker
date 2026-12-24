@@ -68,6 +68,8 @@ export type ParseResult =
 export const MAX_IMPORT_ROWS = 500;
 const MAX_FILE_LINES = 5000;
 const MAX_SKIPPED_SHOWN = 12;
+/** Trades listed twice in one file, named one by one up to this many. */
+const MAX_LISTED_AGAIN_SHOWN = 3;
 
 const COLUMNS = {
   // An Interactive Brokers statement ends with a Code column of trade marks (O opened, C closed), so
@@ -657,32 +659,36 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   }
 
   // One trade number on two different trades: the file, or two of the files, contradict each other, and which row is
-  // right is not guessed. CommSec's files round a price differently and may date a trade by another day, so there it
-  // is the share, the side and the quantity under a number that must agree.
-  const numbers = new Map<string, Trade>();
-  const conflicting = new Set<Trade>();
+  // right is not guessed. Inside one table every figure must agree. CommSec's files round a price differently from each
+  // other and may date a trade by another day, so between two of them it is the share, the side and the quantity.
+  const sameTrade = (a: Trade, b: Trade) => {
+    if (a.symbol !== b.symbol || a.sell !== b.sell || a.quantity !== b.quantity) return false;
+    const priced = a.purchaseDate === b.purchaseDate && a.averageBuyPrice === b.averageBuyPrice;
+    return a.table === b.table ? priced && a.brokerageFee === b.brokerageFee : priced || a.table.broker === 'commsec';
+  };
+  const numbers = new Map<string, Trade[]>();
   for (const trade of trades) {
     if (trade.id === '') continue;
     const number = `${trade.table.broker}|${trade.id}`;
-    const first = numbers.get(number);
-    if (!first) {
-      numbers.set(number, trade);
-      continue;
-    }
-    const agree = first.symbol === trade.symbol && first.sell === trade.sell && first.quantity === trade.quantity
-      && (trade.table.broker === 'commsec' || (first.purchaseDate === trade.purchaseDate && first.averageBuyPrice === trade.averageBuyPrice));
-    if (!agree) for (const row of [first, trade]) conflicting.add(row);
+    const under = numbers.get(number);
+    if (under) under.push(trade);
+    else numbers.set(number, [trade]);
   }
+  // Every row under the number is named, the ones that agree with each other too.
+  const conflicting = [...numbers.values()].filter((under) => under.some((row, i) => under.slice(i + 1).some((other) => !sameTrade(row, other)))).flat();
   for (const { line, table, symbol, id } of conflicting) {
     broken.add(symbol);
     issues.push({ line, ...place(table), symbol, reason: `Trade number ${id} is on two different trades, so ${symbol} is left out for you to add by hand.` });
   }
 
-  // Files that overlap list the same trade in each. A file that lists it twice means two trades.
+  // Files that overlap list the same trade in each. Two equal rows with no number in one file are two trades; under
+  // one trade number they are one trade listed twice, and the review says so.
   const counted = new Set<string>();
   const inFile = new Map<string, number>();
-  const all = trades.length;
-  const once = trades.filter(({ table, id, symbol, sell, purchaseDate, quantity, averageBuyPrice }) => {
+  const listedAgain = new Map<string, { trade: Trade; times: number }>();
+  let repeats = 0;
+  const once = trades.filter((row) => {
+    const { table, id, symbol, sell, purchaseDate, quantity, averageBuyPrice } = row;
     // CommSec numbers a trade the same in each of its files, so the number says which trade it is. Its files do not
     // write the price to the same number of places, and are not known to date a trade by the same day.
     const numbered = table.broker === 'commsec' && id !== '';
@@ -690,11 +696,17 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
     const here = `${table.file}|${trade}`;
     const nth = (inFile.get(here) ?? 0) + 1;
     inFile.set(here, nth);
-    if (counted.has(`${nth}|${trade}`)) return false;
+    if (id !== '' && nth > 1) {
+      listedAgain.set(here, { trade: row, times: nth });
+      return false;
+    }
+    if (counted.has(`${nth}|${trade}`)) {
+      repeats += 1;
+      return false;
+    }
     counted.add(`${nth}|${trade}`);
     return true;
   });
-  const repeats = all - once.length;
 
   // Sales come off the oldest buys; on one day the buy is counted first.
   once.sort((a, b) => (a.purchaseDate ?? '').localeCompare(b.purchaseDate ?? '') || Number(a.sell) - Number(b.sell) || a.line - b.line);
@@ -754,6 +766,17 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   if (isHistory && days.length) notes.push(`The trades run from ${days[0]} to ${days[days.length - 1]}.`);
   if (repeats) notes.push(`${repeats} trade${repeats === 1 ? ' that was' : 's that were'} in more than one file ${repeats === 1 ? 'is' : 'are'} counted once.`);
   for (const { sheet, others } of tables) if (others?.length) notes.push(`Only the ${sheet} sheet is read. Not read: ${others.join(', ')}.`);
+  // A share left out for another reason is not said to be counted.
+  const listed = [...listedAgain.values()].filter(({ trade }) => !broken.has(trade.symbol));
+  for (const { trade, times } of listed.slice(0, MAX_LISTED_AGAIN_SHOWN)) {
+    const what = `${trade.quantity} ${trade.symbol} ${trade.sell ? 'sold' : 'bought'}${trade.purchaseDate ? ` on ${trade.purchaseDate}` : ''}`;
+    notes.push(`Trade ${trade.id} is listed ${times === 2 ? 'twice' : `${times} times`} in ${place(trade.table).file ?? 'this file'}, so it is counted once: ${what}.`);
+  }
+  if (listed.length > MAX_LISTED_AGAIN_SHOWN) {
+    const more = listed.length - MAX_LISTED_AGAIN_SHOWN;
+    notes.push(`${more} more trade${more === 1 ? ' is' : 's are'} listed more than once in one file and counted once.`);
+  }
+  if (listed.length) notes.push('If your broker put one number on two equal trades, add the second by hand.');
   if (tables.some(({ pdf }) => pdf)) notes.push('A PDF can be misread, so check every row against it before saving.');
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
   if (soldNames.size) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
