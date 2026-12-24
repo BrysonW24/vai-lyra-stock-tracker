@@ -26,6 +26,7 @@ import type { DashboardData } from '@/types/scanner';
 import { LegalLinks } from '@/components/LegalLinks';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { scanFreshness, STALE_AFTER_HOURS } from '@/lib/scan-freshness';
+import { ScanAgeStrip } from '@/components/ScanAgeStrip';
 import { APP_VERSION } from '@/lib/version';
 import { DataMark } from '@/components/phone/DataLabel';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -535,6 +536,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             <Sentences headline="Live data is unavailable right now." lines={['Anything missing here is not an empty book.']} />
           </div>
         )}
+
+        {/* The header's scan mark is hidden under 640px: there the same thing is said in words. */}
+        {!signedOut && data.generatedFrom !== 'demo' && !data.unavailable ? <ScanAgeStrip run={data.latestRun} /> : null}
 
         <OfflineBanner />
 
