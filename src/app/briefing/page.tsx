@@ -11,8 +11,10 @@ export const metadata = { title: 'AI Briefing' };
  * push. Every account can read it here whether or not a channel is connected, which is what makes
  * "everyone who has the app gets it" true rather than hoped for.
  */
-export default async function BriefingPage() {
-  const [data, dataset] = await Promise.all([getDashboardData(), getBriefings()]);
+export default async function BriefingPage({ searchParams }: { searchParams?: Promise<{ story?: string | string[] }> }) {
+  const [data, dataset, asked] = await Promise.all([getDashboardData(), getBriefings(), searchParams]);
+  // A headline on Home or Updates names its story.
+  const story = typeof asked?.story === 'string' ? asked.story : undefined;
   // Each row's line under its headline names the company as the reader's list does ("NBIS · Nebius Group · ...").
   const named = new Set(dataset.briefings.flatMap((briefing) => briefing.items.flatMap((item) => item.lyraSymbols)));
   const companies = Object.fromEntries(
@@ -22,7 +24,7 @@ export default async function BriefingPage() {
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:pb-6">
-        <BriefingView briefings={dataset.briefings} source={dataset.source} failed={dataset.failed} companies={companies} book={bookFor(data)} />
+        <BriefingView key={story} story={story} briefings={dataset.briefings} source={dataset.source} failed={dataset.failed} companies={companies} book={bookFor(data)} />
       </div>
     </AppShell>
   );
