@@ -93,13 +93,13 @@ def figures(symbol: str, ciks: set[int], read: Callable[[str], Any | None], spli
         # One listed class (BRK-B): the report's counts and profit a share can be in the other class's shares.
         return neither("share_classes")
     cik = next(iter(ciks))
+    # Without the splits a count from before one would be taken for today's, so failing to read them fails the name.
+    splits = splits_of(symbol)
     facts = read(COMPANY_FACTS_URL.format(cik=cik))
     if facts is None:
         return neither("not_with_sec")
     if str(facts.get("cik", "")).lstrip("0") != str(cik):
         return neither("unclear_company")
-    # Without the splits a count from before one would be taken for today's, so failing to read them fails the name.
-    splits = splits_of(symbol)
     year = rules.years_profit(facts, today)
     if "profit" in year:
         row |= {"profit_usd": year["profit"], "profit_from": year["from"], "profit_to": year["to"]}

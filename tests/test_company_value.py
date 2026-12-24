@@ -1,12 +1,17 @@
 """The year of profit and share counts from SEC company facts, in the shape data.sec.gov returns, and the nightly job."""
+import json
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
+import yfinance
 
 from workers.company_value import main as job
 from workers.company_value import rules
+from workers.stock_scanner.splits import YahooSplits
 
+# conftest.py swaps the reader for one that finds no splits. Two tests here need the real one.
+READ_SPLITS = YahooSplits.splits
 TODAY = "2026-12-24"
 NOW = datetime(2026, 12, 24, 22, 30, tzinfo=timezone.utc)
 REPORTS = [
@@ -114,6 +119,15 @@ def test_values_a_company_on_its_cover_count_only_beside_an_average_within_five_
     assert rules.no_value_reason("foreign_accounts", (100, "2026-09-30"), (100, "2026-10-30")) == "foreign_accounts"
 
 
+def test_never_puts_an_older_average_under_newer_profit() -> None:
+    facts = company()
+    for concept in ("WeightedAverageNumberOfDilutedSharesOutstanding", "EarningsPerShareDiluted"):
+        (rows,) = facts["facts"]["us-gaap"][concept]["units"].values()
+        rows[0].update(REPORTS[2])
+    assert rules.years_profit(facts, TODAY)["to"] == "2026-09-30"
+    assert rules.diluted_average(facts, [], TODAY) is None
+
+
 def test_puts_a_split_since_the_report_on_both_counts_and_an_earlier_one_on_neither() -> None:
     def counts(day):
         return [figure and figure[0] for figure in (rules.diluted_average(company(), [(day, 4.0)], TODAY), rules.cover_count(company(), [(day, 4.0)], TODAY))]
@@ -183,8 +197,8 @@ class Sec:
         return [int(url.split("CIK")[1].split(".")[0]) for url in self.asked if "CIK" in url]
 
 
-def run(database, sec, now=NOW, splits_of=lambda _symbol: []):
-    return job.refresh(database, read=sec.read, splits_of=splits_of, now=lambda: now, clock=lambda: sec.time, sleep=sec.sleep)
+def run(database, sec, now=NOW, **splits):
+    return job.refresh(database, read=sec.read, **splits, now=lambda: now, clock=lambda: sec.time, sleep=sec.sleep)
 
 
 THREE = {"AAA": 20, "BBB": 20, "CCC": 20}
@@ -219,6 +233,67 @@ def test_a_failed_read_moves_only_when_tried() -> None:
         empty = Database({"AAA": 20})
         run(empty, **failure)
         assert empty.rows["AAA"] == {"symbol": "AAA", "tried_at": NOW.isoformat()}
+
+
+class Answer:
+    """One HTTP answer from the price source."""
+
+    def __init__(self, text) -> None:
+        self.text = text
+
+    def json(self):
+        return json.loads(self.text)
+
+
+def price_source(monkeypatch, answer) -> list[str]:
+    """yfinance itself runs; only its web request is stood in for. Returns the addresses asked for."""
+    asked = []
+
+    def get(_self, url, *_args, **_kwargs):
+        asked.append(url)
+        if isinstance(answer, Exception):
+            raise answer
+        return Answer(answer)
+
+    monkeypatch.setattr(YahooSplits, "splits", READ_SPLITS)
+    monkeypatch.setattr(yfinance.data.YfData, "get", get)
+    monkeypatch.setattr(yfinance.data.YfData, "cache_get", get)
+    monkeypatch.setattr(yfinance.Ticker, "_get_ticker_tz", lambda _self, timeout: "America/New_York")
+    return asked
+
+
+def chart(splits):
+    days = [int(datetime(2026, 12, day, 14, 30, tzinfo=timezone.utc).timestamp()) for day in (1, 2, 3)]
+    prices = [20.0, 20.0, 20.0]
+    result = {
+        "meta": {"currency": "USD", "instrumentType": "EQUITY", "exchangeTimezoneName": "America/New_York", "validRanges": ["1y", "max"], "regularMarketTime": days[-1]},
+        "timestamp": days,
+        "events": {"splits": {str(days[1]): {"date": days[1], "numerator": 10, "denominator": 1, "splitRatio": "10:1"}}} if splits else {},
+        "indicators": {"quote": [{**dict.fromkeys(("open", "high", "low", "close"), prices), "volume": [1, 1, 1]}], "adjclose": [{"adjclose": prices}]},
+    }
+    return json.dumps({"chart": {"result": [result], "error": None}})
+
+
+@pytest.mark.parametrize(("splits", "diluted", "cover"), [(True, 1_000, 980), (False, 100, 98)])
+def test_puts_the_splits_yfinance_gives_on_both_counts(monkeypatch, splits, diluted, cover) -> None:
+    database = Database({"AAA": 20})
+    price_source(monkeypatch, chart(splits=splits))
+    run(database, Sec())
+    assert (database.rows["AAA"]["diluted_shares"], database.rows["AAA"]["cover_shares"]) == (diluted, cover)
+
+
+@pytest.mark.parametrize("answer", [ConnectionError("lost"), '{"chart": {"result": null, "error": {"code": "500", "description": "failed"}}}', "<html>502 Bad Gateway</html>", "Will be right back"])
+def test_a_split_read_that_fails_inside_yfinance_fails_the_name(monkeypatch, answer) -> None:
+    database, sec = Database({"AAA": 20}), Sec()
+    run(database, Sec())
+    good = dict(database.rows["AAA"])
+    asked = price_source(monkeypatch, answer)
+    later = NOW + timedelta(days=1)
+    assert "0 read, 1 failed" in run(database, sec, now=later)[0]
+    assert database.rows["AAA"] == {**good, "tried_at": later.isoformat()}
+    assert [url.rsplit("/", 1)[-1] for url in asked] == ["AAA"]
+    # The splits come first, so SEC is not asked for a file that could not be used.
+    assert sec.ciks() == []
 
 
 def test_a_good_read_replaces_a_figure_the_filings_no_longer_support() -> None:

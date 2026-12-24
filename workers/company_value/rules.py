@@ -8,8 +8,8 @@ not filed on its own: it is the year less the first nine months. So the check ca
 quarter, and cannot catch a wrong figure in the yearly report itself.
 
 Two share counts:
-- The newest quarter's diluted average gives the profit a share. It covers the same months as the profit, and is kept
-  only when it accounts for that profit (count x profit a share), so one share class is never taken for the company.
+- The newest quarter's diluted average gives the profit a share. It ends on the same day as the profit, and is kept
+  only when it accounts for its own quarter's profit (count x profit a share), so one share class is never taken for the company.
 - The report's cover page counts every share on a named day. The company is valued on it only when it is within 5% of
   the diluted average. Two counts further apart need a filing to explain them, not a guess.
 """
@@ -197,6 +197,10 @@ def diluted_average(facts: dict[str, Any], splits: Splits, today: str) -> Shares
     start = max(row["start"] for row in rows if row["end"] == end)
     average = _newest([row for row in rows if (row["start"], row["end"]) == (start, end)])
     if not average or average["val"] <= 0 or days(end, today) > RECENT_DAYS:
+        return None
+    # An older average than the newest results: shares issued or bought back since are not in it.
+    newest = newest_period_end(facts)
+    if not newest or abs(days(end, newest)) > 1:
         return None
 
     def in_report(concept: str, unit: str) -> float | None:
