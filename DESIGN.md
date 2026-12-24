@@ -24,15 +24,16 @@ These are the places where Lyra deliberately differs from how such an app is nor
 1. **Type is the device's own.** The Apple system face first, then each platform's own. Held in `src/app/globals.css`, which sets no face of its own on purpose.
 2. **Light is the default theme.** Dark is a choice, and every screen is drawn and checked in both. Held in `src/app/layout.tsx` and `src/lib/theme.ts`.
 3. **Phone first, then the laptop.** Every screen is drawn at phone width first. Founder, 13 Dec 2026: the app is "phone driven".
-4. **Green and red mean a gain or a loss only.** They never decorate. Charts draw in ink, blue and the kit's series colours, and a holding keeps its one colour on every screen (the kit's `seriesSlots`). Held in [lyra-ux/PATTERNS.md](lyra-ux/PATTERNS.md), "Honesty rules".
+4. **Green and red mean up and down only.** They never decorate. A chart draws in ink, blue and the kit's series colours, and a holding keeps its one colour on every screen (`seriesSlots`); green or red only where the value is itself a gain or a loss. Held by `src/components/ScreenKitCharts.tsx`.
 5. **One button style, and at most one primary action on a screen.** Everything else is quiet. Held by the kit's `Action`.
 6. **Each sentence starts its own line.** In every notice, status box, card body and message. Held by `scripts/check-sentence-lines.mjs`.
+7. **A plain hyphen in copy, never an em dash.** Held in `CLAUDE.md`, Conventions.
 
 ## Sizes
 
 Held by `lyra-ux/mobile-measure.mjs` and the browser tests in `tests/e2e/`.
 
-1. **Anything tappable is at least 44px on a phone, and with touch at every width. With a mouse, from 768px up, the floor is 28px.** Because a thumb is not a pointer.
+1. **Anything tappable is at least 44px on a phone, and with touch at every width. With a mouse on a laptop (768px wide and up) the floor is 28px.** Because a thumb is not a pointer. Held by the floor tests in `src/components/__tests__/` (`home-older-floor`, `page-frame-floor`, `phone-button-widths`, `phone-top-bar`).
 2. **No text under 12px, and body text is at least 14px.** Because a friend reads this on a phone, outdoors.
 3. **No sideways scroll of the page, at any width.** Chip rows wrap. A table that must scroll does so inside its own card.
 4. **Tickers and names stay readable.** A long name wraps or shortens with its meaning kept. No label is cut by its box. Held by the label-fit tests in `tests/e2e/label-fit.ts`.
@@ -49,12 +50,11 @@ Held by `lyra-ux/mobile-measure.mjs` and the browser tests in `tests/e2e/`.
 ## The kit
 
 1. **Screens are built from the kit's named pieces only.** Because one owner keeps every screen looking like one app.
-2. **The kit lives in five files** under `src/components/`: `ScreenKit.tsx` (rows, tiles, notices, list cards, the score chip and meter, the one `Action`), `ScreenKitForms.tsx` (page head, fields, switches, chips, sheets, choice lists), `ScreenKitCards.tsx` (stat tiles, answer and step cards, factor meters), `ScreenKitCharts.tsx` (line charts, bars, sparklines, tiles and their loading outlines) and `ScreenKitOpen.tsx` (a row that opens what is behind it). A new piece goes into one of the five.
+2. **The kit lives in five files** under `src/components/`: `ScreenKit.tsx` (rows, tiles, notices, list cards, the score chip and meter, the one `Action`), `ScreenKitForms.tsx` (page head, fields, switches, chips, sheets, choice lists), `ScreenKitCards.tsx` (stat tiles, answer, step, status and lesson cards, the ticker head, the factor meters), `ScreenKitCharts.tsx` (line charts, bars, sparklines, tiles and their loading outlines) and `ScreenKitOpen.tsx` (a row that opens what is behind it). A new piece goes into one of these five. Where the owner lets a pull request carry a file of its own, the owner moves the pieces in afterwards.
 3. **Every piece is shown at `/visual-library`,** and several browser tests measure it there.
 4. **If a screen needs a piece the kit lacks, ask the kit's owner for it.** Do not fork one and do not build a look-alike beside it. Lane rule: one owned kit before many lanes draw.
-5. **A change to a kit piece, or a new one, needs the kit owner's yes,** written as a line on the shared board at the exact head and separate from the reader's line. Because it changes every screen that uses it.
-6. **Made-up companies appear only in the picture library and in tests,** and a label there starts with Example. Because a made-up name on a real screen reads as a real one.
-7. **Copy uses a plain hyphen, never an em dash.**
+5. **A change to a kit piece, or a new one, needs the kit owner's yes,** because it changes every screen that uses it. The yes is a line on the board at the pull request's exact head, and is separate from the reader's MERGE.
+6. **The picture library and the tests use made-up companies only, and a label there starts with Example.** Because a made-up name on a real screen reads as a real one. The sentence check reads those labels as reader copy (`scripts/check-sentence-lines.mjs`).
 
 ## Where the longer guides live
 
