@@ -1,0 +1,7 @@
+{
+  "title": "No more -0.0%",
+  "highlights": [
+    "A small fall that rounds to nothing now reads 0.0%, not -0.0%, on Track Record and wherever Lyra prints a percent through the same formatter.",
+    "In \"Every signal and what happened\", a return that reads 0.0% is no longer coloured as a gain or a loss."
+  ]
+}

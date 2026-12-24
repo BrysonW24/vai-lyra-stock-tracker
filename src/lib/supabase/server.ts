@@ -51,6 +51,17 @@ export async function createSupabaseServerClient() {
   });
 }
 
+/**
+ * The anon key and no sign-in, for reading public rows after a reply has gone. The client above could renew the
+ * reader's sign-in then, with no reply left to carry the new one back.
+ */
+export function createSupabasePublicClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
 /** Convenience: the current authenticated user (or null). */
 export async function getSessionUser() {
   const supabase = await createSupabaseServerClient();
