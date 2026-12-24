@@ -177,6 +177,17 @@ Written on 22 December 2026, before any result was seen. It is a proposal, built
 
 The record starts on 15 June, so 20-day results cover about six stretches. That can only show a large gap. The test works out from the results' own scatter when a gap of 1 point would show, and the page gives the date.
 
+**Where it stands on 24 December 2026:** not enough history. Strong setups are 0.2 points ahead of the average of the 99 over 20 days, which six stretches cannot tell from no gap. A gap of 1 point would show from about 25 January 2027. Track Record says so.
+
+### Two rules that keep the test honest
+
+Added on 24 December 2026. There is no held-back sample: the protection is that the pass mark was written before any result, and that the score may not change before it passes. Setting a third of the history aside would only push the verdict to about April.
+
+- **A changed score starts again.** If the score's formula ever changes, every setup before the change is spent. The test starts again from that date, and Track Record says so.
+- **A finding is judged on later setups only.** Anything found by looking inside the test may be judged only on setups after the day it was found. The data that suggested an idea cannot also confirm it.
+
+The second rule already applies once. On 24 December company health was compared inside the test: eight looks at the same 566 Strong setups, with no clear lift from passing more checks, and one clear result the other way (loss-making setups did better). Eight looks at one sample will often turn up one clear result by chance. So health is judged only on setups after 24 December 2026, and until then it stays beside the score and never in it.
+
 ### What going past the 99 would take
 
 These are estimates from the sizes in `DATA-ECONOMICS.md`, last measured on 18 December.
