@@ -14,6 +14,7 @@ import { useUniverseSearch } from '@/lib/use-universe-search';
 import { addLocalWatchItem, loadLocalWatchlist, WATCHLIST_EDIT_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { TickerLogo } from '@/components/TickerLogo';
 import { checkListing } from '@/lib/listing-check';
+import { watchNumber, watchPrice } from '@/lib/watchlist-rule';
 import { requestTickerLookup } from '@/lib/request-quote';
 import { formatCurrency, formatNumber } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
@@ -140,8 +141,17 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
     if (!/^[A-Z0-9][A-Z0-9.\-]{0,9}$/.test(formData.symbol.trim().toUpperCase())) next.symbol = 'Type a ticker such as AMD or BHP.AX: letters and numbers only, up to 10 characters.';
     const price = formData.targetPrice.trim();
     if (price !== '' && !(Number.isFinite(Number(price)) && Number(price) > 0)) next.targetPrice = 'The alert price must be above 0. Leave it empty for no price level.';
+    else {
+      // The server's own reading: "1e3" is a number to JavaScript, so on this device it was kept as a level of 1000.
+      const read = watchPrice(price, 'The alert price');
+      if ('error' in read) next.targetPrice = read.error;
+    }
     const score = formData.targetSignalScore.trim();
     if (score !== '' && !(Number.isFinite(Number(score)) && Number(score) >= 1 && Number(score) <= 100)) next.targetSignalScore = 'Score must be from 1 to 100. Leave it empty to use ' + WATCH_SCORE + '.';
+    else if (score !== '') {
+      const read = watchNumber(score, 'Score', { min: 1, max: 100 });
+      if ('error' in read) next.targetSignalScore = read.error;
+    }
     setErrors(next);
     if (next.targetSignalScore) setMore(true);
     if (Object.keys(next).length > 0) return;

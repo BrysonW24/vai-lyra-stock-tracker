@@ -15,7 +15,9 @@ permissions:
 
 concurrency:
   group: e2e-${{ github.ref }}
-  cancel-in-progress: true
+  # Only a pull request drops its older run. On main a merge never cuts off the run before it, so a
+  # red main is always seen: the running one finishes, and the newest merge waits its turn.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   e2e:
@@ -106,3 +108,18 @@ jobs:
           path: signed-in-pictures
           if-no-files-found: warn
           retention-days: 14
+
+  # A red browser run on main pages the operator, as ci.yml does. The pictures are not a gate, so they never page.
+  notify:
+    needs: [e2e]
+    if: failure() && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/notify-failure
+        with:
+          title: "Lyra E2E smoke is RED on main (${{ github.sha }})"
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

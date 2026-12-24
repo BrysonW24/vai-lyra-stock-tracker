@@ -11,7 +11,7 @@
  */
 
 import { useState } from 'react';
-import { ChevronRight, OctagonMinus, ShieldCheck } from 'lucide-react';
+import { ChevronDown, ChevronRight, OctagonMinus, ShieldCheck } from 'lucide-react';
 import { Action, HeadlineFigure, ICON, IconTile, ListCard, Notice, Tag } from '@/components/ScreenKit';
 import { PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { LocalTime } from '@/components/LocalTime';
@@ -174,13 +174,14 @@ function firstBlocksFirst(blocks: PreTradeCheck[]): PreTradeCheck[] {
   return blocks.map((check, at) => ({ check, at })).sort((a, b) => rank(a.check) - rank(b.check) || a.at - b.at).map(({ check }) => check);
 }
 
-/** "Show all 11": a row of the list, as drawn, that opens the rest in place. */
+/** "Show all 11": a row of the list, as drawn, that opens the rest in place. Its chevron points down, as
+ *  drawn: the rest opens below it, where a right chevron would promise another page. */
 function ShowAllRow({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <li className="border-b border-line last:border-b-0">
       <button type="button" onClick={onPress} className={`${ROW} transition hover:bg-panel`}>
         <span className={`min-w-0 flex-1 ${NAME}`}>{label}</span>
-        <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+        <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
       </button>
     </li>
   );

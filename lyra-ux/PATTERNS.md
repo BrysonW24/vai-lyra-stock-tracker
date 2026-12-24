@@ -118,6 +118,8 @@ Controls and page furniture (`src/components/ScreenKitForms.tsx`):
   sheet of choices (Sort, Show) and an explainer keep a title and Close.
 - `SwitchRow` (in a `ul`): a setting that is on or off.
 - `TextField`, `SelectField`: label above, one control, at most one hint.
+- `SpanSwitch`: the time a chart covers (1W, 1M, 1Y), a quiet row over the chart with the chosen
+  one on a well. Only spans the data can fill.
 - `Segmented`: two or three choices, one always chosen. `Chips`: filters and days, one row.
   `oneRow` keeps a long set on one line that scrolls sideways (the 13 themes on /small-caps), with no
   scrollbar and the last chip cut at the edge; the chosen chip is drawn first, and Tab reaches every chip.
@@ -165,7 +167,8 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   open sheet. From 1024 wide the six move into the header.
 - Switch: blue when on, the border grey when off. Never green.
 - Sheet: card corners, a grab handle on a phone, a dim backdrop, full-width buttons (`Action wide`).
-- Two or three choices are `Segmented`, chart ranges included. `Chips` are for filters and days.
+- Two or three choices are `Segmented`. The time a chart covers is `SpanSwitch`, over the chart.
+  `Chips` are for filters and days.
 - Score: green from 75, amber from 60, grey below; blue is never a score. `ScoreChip word` adds
   "Strong" from 75 and "Watch" from 60, and no word below 60.
 - Source line: parts joined by a middle dot, no full stops, the link last. The words are "Research,
