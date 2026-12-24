@@ -8,14 +8,18 @@ import { LastMonthLine } from '@/components/tickers/LastMonthLine';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { TickerActions } from '@/components/tickers/TickerActions';
+import { TryWithPretendMoney } from '@/components/practice/TryWithPretendMoney';
 import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { TickerLogo } from '@/components/TickerLogo';
 import { WhyOneToWatch } from '@/components/tickers/WhyOneToWatch';
 import { HeadlineFigure, ICON, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
+import { tradingCurrency } from '@/lib/fx';
+import { markPrice } from '@/lib/mark-price';
+import { isKnown } from '@/lib/score-words';
 import { dayChangeLine, priceNote, priceText, readNotice, unreadPrice } from '@/lib/ticker-screen';
 
 /**
- * The ticker page: who, the price, the two buttons, why it is one to watch with
+ * The ticker page: who, the price, the two buttons with the pretend trade under them, why it is one to watch with
  * Lyra's score (its row opens to the band, the read and what moves it), how it is doing, news, what is new, the reader's book,
  * a row to More about and one source line. What the page leaves off is one tap deeper, on More
  * about (the who row and the last row open it): the setup read with what triggered it, what is missing and the risks, and the
@@ -50,9 +54,11 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
   const change = unread ? null : dayChangeLine(signal, mode);
   // An unread price is said inside the price card, under the last one; any other trouble stays above it.
   const notice = unread ? null : readNotice(signal, mode, now);
+  // The practice account buys on Lyra's own score and price, in dollars it can name (`offerPaperTry`), and refuses the rest.
+  const canTry = isKnown(signal.score) && markPrice(signal) > 0 && tradingCurrency(signal.symbol) !== null;
   return (
     <section className="grid gap-[12px]">
-      {/* ticker-v3.html's order on a phone: who, the price, the two buttons, why it is one to watch with the score,
+      {/* ticker-v3.html's order on a phone: who, the price, the two buttons, the pretend trade, why it is one to watch with the score,
           how it is doing, news, what is new, your position, More about, the source line. That is the DOM order, so
           the keyboard and a screen reader meet it as a phone shows it. On a laptop it is two columns under the
           name: the price and the reading on the left; the buttons, your position, More about and the source line on
@@ -88,8 +94,9 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
             <SessionOpenNote open={signal.priceFinal === false} behind={signal.priceBehind === true} scoredThrough={signal.scoredThrough} />
           </section>
         </div>
-        <div className="min-w-0 lg:col-start-2 lg:row-start-2">
+        <div className="grid min-w-0 gap-[8px] lg:col-start-2 lg:row-start-2">
           <TickerActions symbol={signal.symbol} watching={watching} mode={mode} />
+          {canTry ? <TryWithPretendMoney key={signal.symbol} symbol={signal.symbol} cameFrom="stock_page" /> : null}
         </div>
         <div className="grid min-w-0 gap-[12px] lg:col-start-1 lg:row-start-4" data-testid="ticker-reading">
           <div data-testid="ticker-score" className="min-w-0">
