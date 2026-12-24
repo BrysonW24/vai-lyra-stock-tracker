@@ -40,7 +40,7 @@ describe('a level the reader set, on briefings only', () => {
 
   it('waits out quiet hours, then goes once', async () => {
     const db = fakeSupabase(tablesFor());
-    expect((await dispatchNotificationEvent(db, level(NIGHT))).deliveredChannels).toEqual([]);
+    expect((await dispatchNotificationEvent(db, level(NIGHT))).deliveredChannels).toEqual(['held']);
     await sweepNotifications(db, new Date('2026-12-22T18:00:00Z')); // 5am in Sydney
     expect(sent).not.toHaveBeenCalled();
     await sweepNotifications(db, MORNING);
