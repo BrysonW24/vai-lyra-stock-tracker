@@ -1,0 +1,7 @@
+{
+  "title": "Saved: each row leads with the price and the day's move",
+  "highlights": [
+    "A saved name now shows its latest price with the day's move under it, such as \"+1.2% today\" or \"-0.4% on Friday\". The score is in the opened row, beside the price when you saved it.",
+    "A move that was not read says \"Move not read\". It is never shown as +0.0%."
+  ]
+}

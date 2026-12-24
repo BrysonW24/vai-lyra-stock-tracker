@@ -34,7 +34,7 @@ export interface Parcel {
 export interface ReturnLeftOut {
   symbol: string;
   currency: string;
-  /** Null for shares still held. */
+  /** Null for shares still held, and for a sale with no day: its reason is `day`. */
   soldOn: string | null;
   /** `currency`: in neither US nor Australian dollars. */
   reason: LeftOutReason | SoldLeftOutReason | 'currency';

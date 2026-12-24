@@ -62,4 +62,37 @@ describe('the tap-size list', () => {
     show('<input type="text" aria-label="Search a ticker" data-size="195x28" />');
     expect(smallTargets()).toEqual(['195 x 28  input  Search a ticker']);
   });
+
+  it('measures a field inside its own label by that label, which takes the press for it', () => {
+    show(`
+      <label data-size="371x44"><svg></svg><input type="text" aria-label="Search a ticker" data-size="340x17.3" /></label>
+      <label data-size="371x31.3"><svg></svg><input type="text" aria-label="Find a name" data-size="340x17.3" /></label>
+      <label data-size="200x44">Level <select data-size="90x28"><option>Beginner</option></select></label>
+    `);
+    expect(smallTargets()).toEqual(['371 x 31.3  label  Find a name']);
+  });
+
+  it('does not borrow the size of a label that sits apart from a field in plain sight', () => {
+    show('<label for="price" data-size="200x44">Price</label><input id="price" type="text" data-size="120x28" />');
+    expect(smallTargets()).toEqual(['120 x 28  input  Price']);
+  });
+
+  it('measures a see-through control with no label by its own box: it is the thing pressed', () => {
+    show(`
+      <input type="range" aria-label="Oversold below" data-size="200x30" style="opacity: 0" />
+      <input type="range" aria-label="Overbought above" data-size="200x44" style="opacity: 0" />
+      <input type="checkbox" data-size="1x1" style="opacity: 0" />
+      <input type="range" aria-label="Clipped away" data-size="200x30" style="opacity: 0; position: absolute; clip: rect(0px, 0px, 0px, 0px)" />
+    `);
+    expect(smallTargets()).toEqual(['200 x 30  input  Oversold below']);
+  });
+
+  it('takes a lower floor from a caller reading the screen with a mouse', () => {
+    show(`
+      <a href="/wire" data-size="80x28">Latest news</a>
+      <button data-size="20x20">Close</button>
+    `);
+    expect(smallTargets()).toEqual(['80 x 28  a  Latest news', '20 x 20  button  Close']);
+    expect(smallTargets(24)).toEqual(['20 x 20  button  Close']);
+  });
 });

@@ -1,16 +1,15 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
 import { ActRow } from '@/components/account/ActRow';
 import { MemoryPanel } from '@/components/account/MemoryPanel';
 import { readMemory, type Memory } from '@/lib/knows/memory';
-import { Action as KitAction, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
+import { Action as KitAction, ListCard, Notice, PlainRow, SourceLine, TextAction } from '@/components/ScreenKit';
 import { clearOnDevice, deviceAiSection, deviceSections } from '@/lib/knows/device';
 import type { Action, ClearItem, KnowsSection } from '@/lib/knows/sections';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { SettingsLoading } from '@/components/account/SettingsLoading';
-import { PageHeader, Sheet } from '@/components/ScreenKitForms';
+import { PageHeader, Sheet, SwitchRow } from '@/components/ScreenKitForms';
 
 const button = 'inline-flex min-h-11 items-center justify-center rounded-cell border px-3 text-sm font-semibold disabled:opacity-40';
 
@@ -24,8 +23,18 @@ const LIST_LINK: Record<string, string> = {
   'Edit alerts': 'Alerts',
   'Change or remove': 'Change',
 };
-// A one-word link ("Edit", "Alerts") is narrower than a thumb, so the floor is on both sides.
-const linkClass = 'inline-flex min-h-11 min-w-11 items-center text-sub font-medium text-blue-info';
+
+/** account-knows.html's cards, top to bottom: which sections share one. A section not named here joins the last. */
+const CARDS: { label: string; ids: KnowsSection['id'][] }[] = [
+  { label: 'Setup answers and name', ids: ['setup'] },
+  { label: 'Holdings and watchlist', ids: ['book'] },
+  { label: 'How Lyra messages you', ids: ['messages'] },
+  { label: 'Also kept', ids: ['noticed', 'records', 'ai'] },
+];
+const CARDED = CARDS.flatMap((card) => card.ids);
+
+/** Where the foot line's link goes: each item and where it is kept. */
+export const KNOWS_WHERE_HREF = '/account/knows/where';
 
 /** What a row says about its section, in a few words: the rest is one tap deeper, in its sheet. */
 function summaryOf(section: KnowsSection): string {
@@ -59,16 +68,19 @@ function summaryOf(section: KnowsSection): string {
       const kept = section.facts.some((fact) => fact.value !== 'data unavailable');
       return kept ? 'Kept' : failed ? 'Data unavailable' : 'Nothing yet';
     }
-    case 'ai':
-      return none ? 'None saved' : 'Saved';
+    case 'ai': {
+      // The whole fact fits the row ("Saved for openai, never shown here"), so this row opens nothing.
+      const key = value('Your own key');
+      return none || !key ? 'None saved' : `${key.charAt(0).toUpperCase()}${key.slice(1)}`;
+    }
     default:
       return none ? 'Nothing yet' : 'Kept';
   }
 }
 
-type Loaded = { status: 'ready'; signedIn: boolean; sections: KnowsSection[] } | { status: 'unavailable' } | null;
+export type Loaded = { status: 'ready'; signedIn: boolean; sections: KnowsSection[] } | { status: 'unavailable' } | null;
 
-async function readSections(accounts: boolean): Promise<Loaded> {
+export async function readSections(accounts: boolean): Promise<Loaded> {
   if (!accounts) return { status: 'ready', signedIn: false, sections: deviceSections() };
   try {
     const response = await fetch('/api/account/knows', { cache: 'no-store' });
@@ -148,14 +160,8 @@ export function KnowsView() {
 
   const sectionOf: Record<ClearItem, KnowsSection['id']> = { setup: 'setup', noticed: 'noticed', capture: 'noticed' };
 
-  const takeLines = signedOut
-    ? ['Sign in to download what your account holds, or to delete it.']
-    : accounts
-      ? ['Download what your account holds, or delete the account, in Data and privacy.']
-      : ['Everything here lives in this browser.', 'You can wipe it from Data and privacy.'];
-
-  // account-knows.html: each thing Lyra holds is a card of rows, its edit links as rows under it,
-  // in the Account hub's centred column.
+  // account-knows.html: four cards of rows, each row's few words under its name and its edit links
+  // under it, then one quiet button and the foot line, in the Account hub's centred column.
   return (
     <div className="mx-auto max-w-xl space-y-3">
       <PageHeader backHref="/account" title="What Lyra knows" />
@@ -171,42 +177,42 @@ export function KnowsView() {
         </div>
       )}
 
-      {loaded?.status === 'ready' && (
-        <ListCard label="What Lyra holds">
-          {loaded.sections.map((section) => (
-            <Fragment key={section.id}>
-            <ActRow
-              name={section.title}
-              value={summaryOf(section)}
-              chevron
-              onClick={() => { setNotice(null); setAsking(null); setOpenId(section.id); }}
-              after={
-                section.links.some((link) => LIST_LINK[link.label]) ? (
-                  <div className="flex flex-wrap gap-x-4 pb-1">
-                    {section.links.filter((link) => LIST_LINK[link.label]).map((link) => (
-                      <Link key={link.href} href={link.href} className={linkClass}>{LIST_LINK[link.label]}</Link>
-                    ))}
-                  </div>
-                ) : null
-              }
-            />
-            {section.id === 'setup' && (
-              <>
-            {/* The name and currency the setup answers hold: the account's own when signed in. A plain row, not a button. */}
-            <li className="border-b border-line last:border-b-0">
-              <div className="flex min-h-[52px] items-center justify-between gap-3 py-2">
-                <span className="text-body font-medium text-ink">Name and currency</span>
-                <span className="min-w-0 break-words text-right text-sub text-ink-3">{nameAndCurrency(loaded.sections)}</span>
-              </div>
-              <div className="pb-1"><Link href="/account/profile" className={linkClass}>Edit</Link></div>
-            </li>
-              </>
-            )}
-            </Fragment>
-          ))}
-          <ActRow name="Facts you told Lyra" value={factsSummary(loaded.signedIn, !accounts, memory)} chevron onClick={() => setSheet('facts')} />
-        </ListCard>
-      )}
+      {loaded?.status === 'ready' &&
+        CARDS.map((card, at) => {
+          const last = at === CARDS.length - 1;
+          const sections = loaded.sections.filter((section) => card.ids.includes(section.id) || (last && !CARDED.includes(section.id)));
+          if (sections.length === 0 && !last) return null;
+          return (
+            <ListCard key={card.label} label={card.label}>
+              {sections.map((section) =>
+                section.id === 'ai' ? (
+                  // Drawn with its link at the end: the row says all there is, so it opens nothing.
+                  <SwitchRow key={section.id} name={section.title} second={summaryOf(section)} action={{ label: 'Change', href: '/account/ai' }} />
+                ) : (
+                  <ActRow
+                    key={section.id}
+                    name={section.title}
+                    second={summaryOf(section)}
+                    chevron
+                    onClick={() => { setNotice(null); setAsking(null); setOpenId(section.id); }}
+                    after={
+                      section.links.some((link) => LIST_LINK[link.label]) ? (
+                        <div className="flex flex-wrap gap-x-4 pb-1">
+                          {section.links.filter((link) => LIST_LINK[link.label]).map((link) => (
+                            <TextAction key={link.href} label={LIST_LINK[link.label]} href={link.href} />
+                          ))}
+                        </div>
+                      ) : null
+                    }
+                  />
+                ),
+              )}
+              {/* The name and currency the setup answers hold: the account's own when signed in. A plain row, not a button. */}
+              {card.ids.includes('setup') && <SwitchRow name="Name and currency" second={nameAndCurrency(loaded.sections)} action={{ label: 'Edit', href: '/account/profile' }} />}
+              {last && <ActRow name="Facts you told Lyra" second={factsSummary(loaded.signedIn, !accounts, memory)} chevron onClick={() => setSheet('facts')} />}
+            </ListCard>
+          );
+        })}
 
       {loaded?.status === 'ready' && (() => {
         const section = loaded.sections.find((item) => item.id === openId);
@@ -279,21 +285,21 @@ export function KnowsView() {
         </Sheet>
       )}
 
-      {/* On the account site, nothing is offered until it is known whether anyone is signed in. */}
-      {(!accounts || loaded !== null) && (
-        <ListCard title="Take it or delete it">
-          {signedOut
-            ? <PlainRow name="Sign in" second={takeLines[0]} href="/auth/login" chevron />
-            : accounts
-              ? <PlainRow name="Download or delete" second={takeLines[0]} href="/account/data" chevron />
-              : <PlainRow name="Wipe this device" second={takeLines.join(' ')} href="/account/data" chevron />}
-        </ListCard>
-      )}
+      {/* On the account site, nothing is offered until it is known whether anyone is signed in. Download,
+          delete and the wipe are all on Data and privacy; signed out there is no account's copy to take. */}
+      {(!accounts || loaded !== null) &&
+        (signedOut ? (
+          <KitAction quiet wide href="/auth/login">Sign in</KitAction>
+        ) : (
+          <KitAction quiet wide href="/account/data">{accounts ? 'Download or delete' : 'Wipe this device'}</KitAction>
+        ))}
 
       {loaded?.status === 'ready' && (
-        <p className="text-xs leading-relaxed text-ink-3">
-          {signedOut || !accounts ? 'Kept on this device only.' : ['Kept in your account, private to you.', 'Your AI key stays on this device.'].join(' ')}
-        </p>
+        <SourceLine
+          words={signedOut || !accounts ? 'Kept on this device only.' : 'Kept in your account, private to you.'}
+          href={KNOWS_WHERE_HREF}
+          linkLabel="Where each item lives"
+        />
       )}
     </div>
   );
