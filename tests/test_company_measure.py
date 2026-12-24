@@ -1,0 +1,138 @@
+"""The hand-started company measure: who a filing titles chief executive, and when two sources agree."""
+from datetime import date
+
+from workers.company_measure.main import (
+    chief_executives,
+    figure_facts,
+    insider_index,
+    is_chief_executive,
+    measure_company,
+    names_agree,
+    officers,
+    submission_facts,
+    summarise,
+    wikidata_person,
+)
+
+TODAY = date(2026, 12, 24)
+
+
+def form(name: str, number: str, title: str, officer: str = "1") -> str:
+    return (
+        "<ownershipDocument><reportingOwner><reportingOwnerId>"
+        f"<rptOwnerCik>{number}</rptOwnerCik><rptOwnerName>{name}</rptOwnerName></reportingOwnerId>"
+        f"<reportingOwnerRelationship><isOfficer>{officer}</isOfficer><officerTitle>{title}</officerTitle>"
+        "</reportingOwnerRelationship></reportingOwner></ownershipDocument>"
+    )
+
+
+def test_a_title_names_the_chief_executive_only_when_it_is_the_top_job():
+    assert is_chief_executive("President and CEO")
+    assert is_chief_executive("Chief Executive Officer")
+    assert not is_chief_executive("Chief Financial Officer")
+    assert not is_chief_executive("Former Chief Executive Officer")
+    assert not is_chief_executive("CEO, Cloud Division")
+    assert not is_chief_executive("")
+
+
+def test_a_director_who_is_not_an_officer_is_not_read_as_one():
+    assert officers(form("Doe Jane", "0001", "Chief Executive Officer", officer="0")) == []
+    assert officers("<not xml") == []
+    assert officers(form("Su Lisa T", "0001548760", "President and CEO")) == [
+        {"cik": "1548760", "name": "Su Lisa T", "title": "President and CEO"},
+    ]
+
+
+def test_the_newest_filing_decides_who_is_chief_executive_and_a_predecessor_is_still_listed():
+    old = ("2025-01-10", officers(form("Old Pat", "11", "Chief Executive Officer")))
+    new = ("2026-11-02", officers(form("New Sam Q", "22", "CEO and President")))
+    other = ("2026-12-01", officers(form("Cash Kim", "33", "Chief Financial Officer")))
+    found = chief_executives([old, other, new])
+    assert [person["name"] for person in found] == ["New Sam Q", "Old Pat"]
+    assert found[0]["filed"] == "2026-11-02"
+
+
+def test_names_agree_on_family_name_and_an_initial_not_on_a_family_name_alone():
+    assert names_agree("Su Lisa T", "Lisa Su")
+    assert names_agree("HUANG JEN HSUN", "Jen-Hsun Huang")
+    assert not names_agree("Smith John", "Adam Smith")
+    assert not names_agree("Claure Raul Marcelo", "Tomer Weingarten")
+    assert not names_agree("Smith", "John Smith")
+
+
+def test_wikidata_gives_a_person_only_for_one_company_with_one_chief_executive():
+    one = [{"company": "Q1", "name": "Lisa Su", "photo": True, "linkedin": False}]
+    assert wikidata_person(one)["name"] == "Lisa Su"
+    assert wikidata_person(one + [{"company": "Q2", "name": "Someone Else", "photo": False, "linkedin": False}]) is None
+    assert wikidata_person(one + [{"company": "Q1", "name": "Second Boss", "photo": False, "linkedin": False}]) is None
+    assert wikidata_person([{"company": "Q1", "name": None, "photo": False, "linkedin": False}]) is None
+    assert wikidata_person(None) is None
+
+
+SUBMISSIONS = {
+    "sic": "3674",
+    "addresses": {"business": {"city": "SANTA CLARA", "stateOrCountry": "CA"}},
+    "filings": {"recent": {
+        "form": ["4", "8-K", "3", "4", "10-K", "424B5", "8-K"],
+        "filingDate": ["2026-12-01", "2026-11-20", "2026-06-01", "2024-01-05", "2026-02-01", "2026-03-03", "2025-01-01"],
+        "accessionNumber": ["a-1", "a-2", "a-3", "a-4", "a-5", "a-6", "a-7"],
+        "primaryDocument": ["xslF345X05/f4.xml", "k.htm", "f3.xml", "old.xml", "k10.htm", "p.htm", "k.htm"],
+        "items": ["", "1.01,9.01", "", "", "", "", "2.01"],
+    }},
+}
+
+
+def test_only_insider_filings_inside_two_years_are_read_newest_first():
+    assert [row["accession"] for row in insider_index(SUBMISSIONS, TODAY)] == ["a-1", "a-3"]
+
+
+def test_submission_facts_count_this_years_announcements_and_offerings():
+    facts = submission_facts(SUBMISSIONS, TODAY)
+    assert facts["sic"] == "3674" and facts["city"] == "SANTA CLARA" and facts["annual_form"] == "10-K"
+    assert facts["item_codes"] == {"1.01": 1, "9.01": 1}
+    assert facts["raising_forms"] == 1
+
+
+def quarter(start: str, end: str, filed: str, value: float) -> dict:
+    return {"start": start, "end": end, "filed": filed, "val": value, "form": "10-Q", "fp": "Q3"}
+
+
+def test_a_quarter_counts_only_with_the_same_quarter_a_year_earlier():
+    rows = [quarter("2025-07-01", "2025-09-30", "2025-11-01", 90.0), quarter("2026-07-01", "2026-09-30", "2026-11-01", 100.0)]
+    facts = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": rows}}, "NetIncomeLoss": {"units": {"USD": rows[1:]}}}}}
+    figures = figure_facts(facts, TODAY)
+    assert figures["quarter_sales_pair"] is True
+    assert figures["quarter_profit_pair"] is False
+    assert figures["quarter_eps_pair"] is False
+    assert figures["newest_quarter_filed_days"] == 53
+
+
+def test_one_company_is_measured_without_storing_anything_and_the_summary_counts_it():
+    fetched = []
+
+    def fetch(url: str) -> str:
+        fetched.append(url)
+        return form("Su Lisa T", "1548760", "President and CEO")
+
+    row = measure_company("AMD", 2488, TODAY, lambda cik: SUBMISSIONS, lambda cik: None, fetch, lambda: None)
+    assert fetched == [
+        "https://www.sec.gov/Archives/edgar/data/2488/a1/f4.xml",
+        "https://www.sec.gov/Archives/edgar/data/2488/a3/f3.xml",
+    ]
+    assert row["chiefs"][0]["name"] == "Su Lisa T" and row["figures"] is None
+    wikidata = {"AMD": [{"company": "Q1", "name": "Lisa Su", "photo": True, "linkedin": False}]}
+    summary, sample = summarise([row, {"symbol": "ZZZ", "read": False}], wikidata, TODAY)
+    counts = summary["counts"]
+    assert counts["names"] == 2 and counts["sec did not answer"] == 1
+    assert counts["chief executive named in insider filings"] == 1
+    assert counts["  wikidata names the same person"] == 1
+    assert counts["    same person, with a photo"] == 1 and counts["    same person, with a linkedin id"] == 0
+    assert sample == ["AMD: Su Lisa T | President and CEO | filed 2026-12-01 | wikidata: Lisa Su | agree"]
+
+
+def test_when_wikidata_does_not_answer_the_sec_counts_still_report():
+    row = measure_company("AMD", 2488, TODAY, lambda cik: SUBMISSIONS, lambda cik: None, lambda url: form("Su Lisa T", "1", "CEO"), lambda: None)
+    summary, _ = summarise([row], None, TODAY)
+    assert summary["wikidata answered"] is False
+    assert "  wikidata names the same person" not in summary["counts"]
+    assert summary["counts"]["chief executive named in insider filings"] == 1
