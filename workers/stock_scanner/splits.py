@@ -260,7 +260,8 @@ def adjust_positions_for_splits(
     today: date | datetime | None = None,
 ) -> list[PortfolioPosition]:
     """Positions counted in today's shares. A history that cannot be read leaves the count and cost as they
-    are, with no stop or take-profit to check. `today` is the instant of the run: each holding reads it
+    are, with no stop or take-profit to check, and marks the holding `splits_unread`: today's price must not be
+    set against that count or cost. `today` is the instant of the run: each holding reads it
     on its own exchange session."""
     adjusted: list[PortfolioPosition] = []
     converted = withheld = unread = 0
@@ -276,7 +277,7 @@ def adjust_positions_for_splits(
                     levels = position_levels(position, history, today)
             except Exception:  # noqa: BLE001 - counted below
                 unread += 1
-                adjusted.append(replace(position, stop_loss_price=None, take_profit_price=None))
+                adjusted.append(replace(position, stop_loss_price=None, take_profit_price=None, splits_unread=True))
                 continue
             if levels is None:
                 withheld += 1
@@ -290,7 +291,7 @@ def adjust_positions_for_splits(
                 state, factor = split_state(position, history.splits(position.symbol), history.close_on, as_of(today, position.symbol), current_prices[position.symbol])
         except Exception:  # noqa: BLE001 - counted below; no history is not a reason to drop a holding
             unread += 1
-            adjusted.append(replace(position, stop_loss_price=None, take_profit_price=None))
+            adjusted.append(replace(position, stop_loss_price=None, take_profit_price=None, splits_unread=True))
             continue
         if state == "unknown":
             withheld += 1

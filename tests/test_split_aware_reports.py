@@ -13,7 +13,9 @@ from tests.test_goal_standing import _repo as goal_repo
 from workers.stock_scanner import cgt_radar
 from workers.stock_scanner.digest_job import with_weekly_performance
 from workers.stock_scanner.goal_standing import standing
+from workers.stock_scanner.main import split_adjusted
 from workers.stock_scanner.models import PortfolioPosition
+from workers.stock_scanner.portfolio_engine import calculate_portfolio_overlays
 from workers.stock_scanner.review_job import ReviewTarget, compose_review, portfolio_performance_for_user
 
 NOW = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
@@ -101,3 +103,59 @@ def test_a_lot_from_before_a_split_still_gets_its_12_month_notice(monkeypatch):
 def test_the_anniversary_itself_does_not_move():
     [notice] = cgt_radar.cgt_notices_for([lot(quantity=10, paid=120, bought="2025-12-15")], {"NVDA": 150.0}, date(2026, 12, 11))
     assert (notice.days_left, notice.band) == (4, "7d")
+
+
+class NoAnswer(Splits):
+    """The source answers for every name but NVDA."""
+
+    def splits(self, symbol):
+        if symbol == "NVDA":
+            raise ConnectionError("no split history came back")
+        return []
+
+
+def test_a_return_leaves_out_a_holding_whose_splits_could_not_be_read_and_says_so():
+    """1,200 paid before the split against 110 today would read as a fall of 91%."""
+    beside = performance(lot(), lot("KO", 10, 100, "2026-01-05", "b"), start={"NVDA": 100, "KO": 100}, latest={"NVDA": 110, "KO": 102}, history=NoAnswer())
+    target = ReviewTarget("monthly_review", "2026-11", "November 2026", NOW)
+    assert beside.movers == (("KO", pytest.approx(2.0)),)
+    said = "1 position left out - share split history could not be read"
+    body = compose_review(target, beside)[1]
+    assert "+2.0% across 1 measured position." in body and said in body
+
+    bought_this_week = performance(lot(bought="2026-12-07"), start={"NVDA": 100}, latest={"NVDA": 110}, history=NoAnswer())
+    assert bought_this_week.performance_pct is None
+    assert f"no return to show, {said}" in with_weekly_performance("t", "a\nb", {}, bought_this_week)[1]
+
+
+def test_the_goal_line_gives_no_total_while_the_splits_cannot_be_read():
+    row = {"user_id": "u1", "symbol": "NVDA", "currency": "USD", "is_active": True, "quantity": 10, "average_buy_price": 1200, "purchase_date": "2026-01-05"}
+    candles = [{"symbol": "NVDA", "timeframe": "1h", "close": 130.0, "candle_time": "2026-10-09T19:00:00+00:00"}]
+    line = standing(goal_repo(portfolio_positions=[row], stock_candles=candles), "1h", "u1", GOAL_NOW, NoAnswer())
+    assert "could not price every holding" in line
+
+
+def test_the_scan_saves_no_gain_for_a_holding_whose_splits_could_not_be_read():
+    prices = {"NVDA": SimpleNamespace(symbol="NVDA", close=110.0, candle_time=NOW), "KO": SimpleNamespace(symbol="KO", close=102.0, candle_time=NOW)}
+    signals = {symbol: SimpleNamespace(signal_score=50, signal_status="neutral", action_state="watch") for symbol in prices}
+    lots = [lot(), lot("KO", 10, 100, "2026-01-05", "b")]
+
+    def saved(history):
+        held, _ = split_adjusted(lots, [], {"NVDA": 110.0, "KO": 102.0}, history, "u1", NOW)
+        return {overlay.symbol: round(overlay.unrealised_pl_pct, 1) for overlay in calculate_portfolio_overlays(held, prices, signals)}
+
+    assert saved(Splits()) == {"NVDA": -8.3, "KO": 2.0}
+    assert saved(NoAnswer()) == {"KO": 2.0}
+
+
+def test_no_12_month_notice_is_sent_on_a_gain_that_could_be_from_before_a_split(monkeypatch):
+    sent = MagicMock()
+    monkeypatch.setattr(cgt_radar, "dispatch_notification", sent)
+    repo = SimpleNamespace(
+        load_active_user_ids=lambda: ["u1"],
+        load_portfolio_positions=lambda user_id: [lot(paid=100, bought="2025-12-15")],
+        latest_close=lambda symbol, timeframe: 150.0,
+    )
+    settings = SimpleNamespace(notification_dispatch_enabled=True, default_timeframe="1h", default_user_id=None)
+    cgt_radar.send_cgt_notices(repo, settings, NOW, NoAnswer())
+    assert not sent.called
