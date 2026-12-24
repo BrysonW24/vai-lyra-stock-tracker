@@ -10,12 +10,15 @@ import { AccountMenu } from '@/components/AccountMenu';
 import { AccountHub } from '@/components/account/AccountHub';
 import { ChatWidget } from '@/components/chat/ChatWidget';
 import { FeedbackWidget } from '@/components/FeedbackWidget';
+import { PageOwnerGuard } from '@/components/PageOwnerGuard';
+import { forgetOwner } from '@/lib/device-owner';
 import { forgetDraft } from '@/lib/feedback/draft';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 const push = vi.hoisted(() => vi.fn());
+let pathname = '/';
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/',
+  usePathname: () => pathname,
   useRouter: () => ({ push, replace: () => {}, refresh: () => {}, prefetch: () => {} }),
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -45,6 +48,8 @@ beforeEach(() => {
   forgetDraft();
   clearSignIn();
   push.mockClear();
+  pathname = '/';
+  forgetOwner();
   posts.length = 0;
   renewals.length = 0;
   Element.prototype.scrollTo = () => {};
@@ -150,6 +155,9 @@ describe('signing out here, on purpose', () => {
     fireEvent.click(await screen.findByText('Sign out'));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/welcome'));
     expect(await signedIn()).toBe(false);
+    // The welcome page opens, as the press asked. Until then the old screen posts nothing.
+    pathname = '/welcome';
+    render(<PageOwnerGuard />);
     await draw();
     press(sheet.post);
     await waitFor(() => expect(posts).toHaveLength(1));
