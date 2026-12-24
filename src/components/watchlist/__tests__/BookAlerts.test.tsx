@@ -166,6 +166,38 @@ describe('alerts for a book', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('true');
   });
 
+  it.each([
+    ['is on briefs only, whatever mode was chosen before', { briefingsOnly: true }, {}, 'Briefs only', 'You get briefs only, so no alert about a stock is sent.'],
+    ['is on briefs only with no mode chosen', { briefingsOnly: true }, { perStockPings: false }, 'Briefs only', 'You get briefs only, so no alert about a stock is sent.'],
+    ['has paused alerts', {}, { muteAll: true }, 'Alerts paused', 'Alerts are paused, so none are sent.'],
+    ['has paused alerts, briefs too', { briefingsOnly: true }, { muteAll: true }, 'Alerts paused', 'Alerts are paused, so none are sent.'],
+    ['has nowhere to send them', {}, { pushEnabled: false }, 'Connect alerts', 'No place is connected, so none are sent.'],
+    ['has levels off and no mode chosen', {}, { perStockPings: false, levelAlerts: false }, 'Choose your alerts', 'You have not chosen your alerts, so none are sent.'],
+  ])('never says alerts are on for a reader who %s', async (_who, account, saved, word, sentence) => {
+    vi.stubGlobal('fetch', async () => Response.json({ ok: true, ...account, preferences: { ...preferences, mutedSymbols: [], ...saved } }));
+    watch();
+    fireEvent.click(await screen.findByRole('button', { name: word }));
+    const list = screen.getByRole('dialog', { name: 'Alerts' });
+    expect(list.textContent).toContain(sentence);
+    expect(document.body.textContent).not.toMatch(/Alerts on for/);
+    expect(within(list).queryByRole('button', { name: 'Alert me on all' })).toBeNull();
+    // Each name keeps its saved switch, so a choice can still be made before alerts are back.
+    expect(within(list).getAllByRole('switch').map((toggle) => toggle.getAttribute('aria-checked'))).toEqual(['true', 'true']);
+    fireEvent.click(within(list).getByRole('button', { name: /NVIDIA/ }));
+    expect(screen.getByRole('dialog', { name: 'Alert me about NVIDIA' }).textContent).toContain(sentence);
+  });
+
+  it('lists only the level a reader set when no mode is chosen, which is all that is sent', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ ok: true, preferences: { ...preferences, mutedSymbols: [], strongSetupAlerts: true, perStockPings: false } }));
+    watch();
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose your alerts' }));
+    const list = screen.getByRole('dialog', { name: 'Alerts' });
+    expect(list.textContent).toContain('For now, only a price level you set sends an alert.');
+    const row = (name: string) => screen.getByRole('switch', { name }).closest('li')!.textContent;
+    expect(row('NVDA')).toBe('NVIDIA$140 level');
+    expect(row('AMD')).toBe('Advanced Micro DevicesNo level set');
+  });
+
   it('says a name is off in its own sheet, and turns only that name back on', async () => {
     const writes: unknown[] = [];
     vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
