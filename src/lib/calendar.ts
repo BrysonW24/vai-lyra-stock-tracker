@@ -517,52 +517,6 @@ export function eventTypeLabel(type: EventType): string {
 }
 
 /**
- * Per-type colour class (border + bg + text) for colour-coding the calendar.
- * Distinct hue per event type so the agenda and grid are scannable at a glance.
- */
-export function eventTypeClass(type: EventType): string {
-  const classes: Record<EventType, string> = {
-    earnings: 'border-[#3b5bdb] bg-[#0d1530] text-[#8aa2ff]',
-    ipo: 'border-[#7c3aed] bg-[#160f24] text-[#a78bfa]',
-    product_launch: 'border-[#1d7f55] bg-[#0d251b] text-[#43d18b]',
-    investor_day: 'border-[#854d0e] bg-[#2a1f0f] text-[#f8c46b]',
-    conference: 'border-[#0e7490] bg-[#08222a] text-[#4fd1d9]',
-    macro: 'border-[#9a6a1f] bg-[#2a1f0f] text-[#f3a33a]',
-    options_expiry: 'border-[#475569] bg-[#11161d] text-[#94a3b8]',
-  };
-  return classes[type];
-}
-
-/** Solid dot colour per type for the month grid. */
-export function eventTypeDot(type: EventType): string {
-  const dots: Record<EventType, string> = {
-    earnings: 'bg-[#8aa2ff]',
-    ipo: 'bg-[#a78bfa]',
-    product_launch: 'bg-[#43d18b]',
-    investor_day: 'bg-[#f8c46b]',
-    conference: 'bg-[#4fd1d9]',
-    macro: 'bg-[#f3a33a]',
-    options_expiry: 'bg-[#94a3b8]',
-  };
-  return dots[type];
-}
-
-/** Short badge label: ticker when present, else a type-based code. */
-export function eventBadgeLabel(event: CalendarEvent): string {
-  if (event.ticker) return event.ticker;
-  const codes: Record<EventType, string> = {
-    earnings: 'EARN',
-    ipo: 'IPO',
-    product_launch: 'LAUNCH',
-    investor_day: 'INVDAY',
-    conference: 'CONF',
-    macro: 'MACRO',
-    options_expiry: 'OPEX',
-  };
-  return codes[event.type];
-}
-
-/**
  * Get a tailwind colour class for event risk badge.
  */
 export function eventRiskClass(risk: EventRisk): string {
