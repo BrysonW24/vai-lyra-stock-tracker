@@ -1,0 +1,8 @@
+{
+  "title": "Ones to watch: a small line of the last 30 days",
+  "highlights": [
+    "Lyra can now draw a small line of the last 30 days beside the price of each name on Ones to watch.",
+    "A day with no closing price shows as a break in the line, never a join.",
+    "The lines appear on Home with the release that passes them to the card."
+  ]
+}

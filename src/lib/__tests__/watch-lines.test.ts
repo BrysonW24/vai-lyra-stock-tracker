@@ -1,0 +1,51 @@
+/** The 30-day lines behind Home's Ones to watch: which names are read, in one call, and that a failure never holds the card back. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { demoDashboardData } from '@/lib/demo-data';
+import type { DashboardData, SignalRow, WatchlistRow } from '@/types/scanner';
+
+const read = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/live-signals', () => ({ recentCloses: read }));
+import { readWatchLines, WATCH_LINE_DAYS, WATCH_LINES_READ } from '@/lib/watch-lines';
+
+const NOW = Date.parse('2026-12-23T21:30:00Z');
+const CLOSES = [{ day: '2026-12-22', close: 10 }, { day: '2026-12-23', close: 11 }];
+/** A strong setup with one reason: volume at twice its usual. */
+const one = (symbol: string, score: number, extra: Partial<SignalRow> = {}): SignalRow => ({
+  ...demoDashboardData.signals[0]!, symbol, score, status: 'strong_setup', sample: false, scoredOn: 'daily', volumeRatio: 2, ...extra,
+});
+const account = (signals: SignalRow[], watched: string[] = [], extra: Partial<DashboardData> = {}): DashboardData =>
+  ({ ...demoDashboardData, mode: 'supabase', signals, watchlist: watched.map((symbol): WatchlistRow => ({ ...demoDashboardData.watchlist[0]!, symbol })), ...extra }) as DashboardData;
+
+describe('readWatchLines', () => {
+  beforeEach(() => read.mockReset().mockResolvedValue(CLOSES));
+
+  it('reads 30 days for each one to watch, and nothing for a name the card would not list', async () => {
+    const lines = await readWatchLines(account([one('AAA', 90), one('HAVE', 95), one('PLAIN', 99, { volumeRatio: 1 }), one('WEAK', 40, { status: 'no_signal' })], ['HAVE']), NOW);
+    expect(read.mock.calls).toEqual([['AAA', WATCH_LINE_DAYS, NOW]]);
+    expect(lines).toEqual({ AAA: CLOSES });
+  });
+
+  it('reads the first names in the order the card lists them, and no more than it needs', async () => {
+    await readWatchLines(account(Array.from({ length: 20 }, (_, index) => one(`S${index}`, 60 + index))), NOW);
+    expect(read).toHaveBeenCalledTimes(WATCH_LINES_READ);
+    expect(read.mock.calls[0]?.[0]).toBe('S19');
+  });
+
+  it('leaves out a name that could not be read, and keeps the others', async () => {
+    read.mockImplementation(async (symbol: string) => {
+      if (symbol === 'BAD') throw new Error('no answer');
+      return symbol === 'NONE' ? null : CLOSES;
+    });
+    expect(await readWatchLines(account([one('BAD', 95), one('NONE', 93), one('GOOD', 90)]), NOW)).toEqual({ GOOD: CLOSES });
+  });
+
+  it('asks for nothing when the dashboard itself could not be read', async () => {
+    expect(await readWatchLines(account([one('AAA', 90)], [], { unavailable: true }), NOW)).toEqual({});
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('with no account it takes no notice of a watchlist, which is on the reader’s device', async () => {
+    await readWatchLines(account([one('AAA', 90, { scoredOn: undefined })], ['AAA'], { mode: 'solo' }), NOW);
+    expect(read.mock.calls.map(([symbol]) => symbol)).toEqual(['AAA']);
+  });
+});

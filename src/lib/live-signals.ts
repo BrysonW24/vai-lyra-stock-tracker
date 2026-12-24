@@ -25,7 +25,7 @@ import { isRetired } from '@/lib/retired-symbols';
 import { macdStateOf, plainReadOf, trendStateOf } from '@/lib/engine-read';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 import { PRICE_HISTORY_DAYS } from '@/lib/price-range';
-import { exchangeOf, tradingDaysSkipped } from '@/lib/market-calendar';
+import { exchangeOf, isTradingDayOn, tradingDaysSkipped } from '@/lib/market-calendar';
 
 // One source for the two lines: the wording on every screen is built from the same constants (board row 516, C5).
 const ALERT_THRESHOLD = STRONG_SCORE;
@@ -710,6 +710,58 @@ export async function buildScoreHistory(symbol: string, days = 30, nowMs: number
     out.push({ day, score: Math.round(scoreSnap(snap, snapAt(i - 1)).final) });
   }
   return out.reverse();
+}
+
+/** One day the exchange traded: its finished close, or null when the source sent none for it. */
+export interface DatedClose {
+  /** The exchange's own day, YYYY-MM-DD. */
+  day: string;
+  close: number | null;
+}
+
+/**
+ * A name's finished closes over the last `days` calendar days, oldest first, for a small line beside its price.
+ * They come from the read that already scored the name (one cached answer per name, 10 minutes), so a screen
+ * that shows the score asks for nothing new.
+ *
+ * Every day the exchange traded in the span is there. A day the source sent no close for is null, never left
+ * out, so a line breaks at it and is never joined across it; so is each day before a new listing's first bar,
+ * and a finished day whose close has not been sent yet. A day still trading is not a close and is left out.
+ *
+ * Null when the prices cannot be read, carry no dates, or hold under two closes in the span.
+ */
+export async function recentCloses(symbol: string, days = 30, nowMs: number = Date.now()): Promise<DatedClose[] | null> {
+  if (await isRetired(symbol)) return null;
+  const ohlcv = await fetchOhlcv(symbol);
+  if (!ohlcv) return null;
+
+  const newest = lastBarIsFinal(ohlcv, nowMs) ? ohlcv.close.length - 1 : ohlcv.close.length - 2;
+  const read = sessionDayOf(ohlcv, newest);
+  if (!read) return null;
+  // A finished day sent without its close ends the span, as a day with no close.
+  const unread = sessionBehind(ohlcv, nowMs) ? sessionDayOf({ time: [ohlcv.unreadStamp ?? Number.NaN], zone: ohlcv.zone }, 0) : null;
+  const end = unread && unread > read ? unread : read;
+  const start = new Date(Date.parse(end) - days * 86_400_000).toISOString().slice(0, 10);
+
+  const closeOf = new Map<string, number | null>();
+  for (let index = newest; index >= 0; index--) {
+    const day = sessionDayOf(ohlcv, index);
+    if (day && day < start) break;
+    const close = ohlcv.close[index];
+    if (day && !closeOf.has(day) && Number.isFinite(close) && close > 0) closeOf.set(day, close);
+  }
+  if (closeOf.size < 2) return null;
+
+  // The days it traded with no bar. Past the end of the holiday list a holiday cannot be told from a missing
+  // day (tradingDaysSkipped is null there), so none is claimed.
+  const exchange = exchangeOf(symbol);
+  if (tradingDaysSkipped(start, end, exchange) !== null) {
+    for (const cursor = new Date(`${start}T00:00:00Z`); cursor.toISOString().slice(0, 10) <= end; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+      const day = cursor.toISOString().slice(0, 10);
+      if (!closeOf.has(day) && isTradingDayOn(day, exchange)) closeOf.set(day, null);
+    }
+  }
+  return [...closeOf].sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, close]) => ({ day, close }));
 }
 
 /**

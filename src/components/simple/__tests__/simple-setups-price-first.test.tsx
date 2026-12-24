@@ -88,3 +88,31 @@ it('ends in a row that opens the radar, and says how many names Lyra scores', ()
   const rows = screen.getAllByRole('listitem');
   expect(rows[rows.length - 1]?.contains(radar)).toBe(true);
 });
+
+const day = (n: number, close: number | null) => ({ day: `2026-12-${String(n).padStart(2, '0')}`, close });
+
+it('draws a small line where the closes were read, and says once what span the lines show', () => {
+  const lines = { AAA: [day(1, 10), day(2, 11), day(3, 12)] };
+  const { container } = render(<SimpleSetups data={account([strong('AAA'), strong('BBB', { score: 80 })])} lines={lines} />);
+  const [first, second] = names();
+  expect(first?.querySelectorAll('svg path')).toHaveLength(1);
+  // A name whose closes could not be read keeps its row and has no line.
+  expect(second?.querySelector('svg path')).toBeNull();
+  expect(container.textContent?.match(/lines show 30 days/g)).toHaveLength(1);
+});
+
+it('says nothing about lines when none is drawn', () => {
+  for (const lines of [undefined, {}, { AAA: [day(1, 10), day(2, null)] }]) {
+    const { container } = render(<SimpleSetups data={account([strong('AAA')])} lines={lines} />);
+    expect(container.textContent).not.toContain('lines show');
+    expect(names()[0]?.querySelector('svg path')).toBeNull();
+    cleanup();
+  }
+});
+
+it('breaks the line at a day with no close and never joins across it', () => {
+  render(<SimpleSetups data={account([strong('AAA')])} lines={{ AAA: [day(1, 10), day(2, 11), day(3, null), day(4, 12), day(7, 13)] }} />);
+  const path = names()[0]?.querySelector('svg path')?.getAttribute('d') ?? '';
+  // Two pieces: the pen is lifted once, over the missing day.
+  expect(path.match(/M/g)).toHaveLength(2);
+});
