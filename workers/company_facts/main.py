@@ -210,7 +210,7 @@ def write_sentence(section: str, chain: list[Target], ask: Callable[..., Complet
                     label = "no_judge_answer"
                 break
             label = why
-            missing = ", ".join(sentence.words_not_in(text, quote)[:8])
+            missing = "" if why == "instruction" else ", ".join(sentence.words_not_in(text, quote)[:8])
             hint = f"Your last answer was refused ({why.replace('_', ' ')}{': ' + missing if missing else ''}). Try again.\n\n"
     return None, label
 

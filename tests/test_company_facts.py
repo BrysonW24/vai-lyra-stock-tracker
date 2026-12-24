@@ -117,9 +117,11 @@ def test_a_report_is_material_to_both_models_and_never_an_order():
 
 
 def test_a_passage_that_carries_an_order_is_refused_though_the_report_says_it():
-    models = Models(writer_model=[draft(quote=f"{QUOTE} {ORDER}")] * 2, judge_model=[{"supported": True}])
+    models = Models(writer_model=[draft(ORDER), draft(quote=f"{QUOTE} {ORDER}")], judge_model=[{"supported": True}])
     assert facts.write_sentence(f"{QUOTE} {ORDER} {SECTION}", CHAIN, models) == (None, "instruction")
     assert not any("Passage: " in user for _model, user in models.asked), "it never gets as far as a judge"
+    hint = models.asked[1][1].split("The business section")[0]
+    assert "refused (instruction)" in hint and "reader" not in hint, "its own words are not handed back to it"
 
 
 def test_one_model_alone_never_checks_its_own_sentence():
