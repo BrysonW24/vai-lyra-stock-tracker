@@ -1,0 +1,557 @@
+/**
+ * Kit pictures for visual standard v3 (the founder, 24 Dec 2026: "all owned stocks and like a S&P avg. and
+ * each with it's own colour"), as portfolio-v3.html and home-v3.html draw them: several named lines against
+ * a dashed index, the legend that names them, bars that run up and down from one line, and a bar split into
+ * named parts. Kept apart from ScreenKitCards.tsx so these can land on their own.
+ *
+ * Colour stands for a NAME here, never for good or bad: a holding takes one series colour and keeps it on
+ * every picture. The colour never carries the name alone, so each piece prints the name beside its colour.
+ *
+ * Home's pictures (home-v3.html) are here too: the small line in a row and a market tile, yours against the
+ * index with the space between washed, and the theme map. Those use green and red, because there the
+ * colour does say a rise or a fall, and every one prints its figure beside the colour.
+ */
+import { useId } from 'react';
+import Link from 'next/link';
+import { SKELETON } from '@/components/phone/Figure';
+
+/** Which series colour a named thing takes: 0 to 7 in the kit's fixed order, or the grey of "Other". */
+export type SeriesSlot = number | 'other';
+
+const SERIES = [
+  { bg: 'bg-series-1', stroke: 'stroke-series-1' },
+  { bg: 'bg-series-2', stroke: 'stroke-series-2' },
+  { bg: 'bg-series-3', stroke: 'stroke-series-3' },
+  { bg: 'bg-series-4', stroke: 'stroke-series-4' },
+  { bg: 'bg-series-5', stroke: 'stroke-series-5' },
+  { bg: 'bg-series-6', stroke: 'stroke-series-6' },
+  { bg: 'bg-series-7', stroke: 'stroke-series-7' },
+  { bg: 'bg-series-8', stroke: 'stroke-series-8' },
+] as const;
+const OTHER = { bg: 'bg-ink-3', stroke: 'stroke-ink-3' } as const;
+
+const look = (slot: SeriesSlot) => (typeof slot === 'number' && Number.isInteger(slot) && slot >= 0 && slot < SERIES.length ? SERIES[slot]! : OTHER);
+
+/**
+ * One colour a name, from the whole list in an order that does not change from screen to screen (the order
+ * the holdings were added, say). The first `limit` names take the series colours in the kit's order and the
+ * rest are "Other": a colour is never made up for a ninth name, and never used twice. Build the map once from
+ * every holding and hand its slots to each picture, so a picture that leaves a name out does not recolour
+ * the names it keeps.
+ */
+export function seriesSlots(names: string[], limit = 6): Map<string, SeriesSlot> {
+  const room = Math.max(0, Math.min(SERIES.length, Math.floor(limit)));
+  const slots = new Map<string, SeriesSlot>();
+  for (const name of names) {
+    if (slots.has(name)) continue;
+    slots.set(name, slots.size < room ? slots.size : 'other');
+  }
+  return slots;
+}
+
+/** One line of a `LinesChart`: its figures along the shared days, null where it has none yet. */
+export type ChartLine = { name: string; points: Array<number | null>; slot: SeriesSlot };
+
+const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
+
+/**
+ * The scale every line shares: round gridlines that always include nought, top first, and the two ends of the
+ * plot. A figure a little past the last gridline (under 15% of a step) stretches the plot to itself, so a line
+ * that ends at +41% does not buy an empty band up to +60%; further past, the next gridline is drawn.
+ */
+function scaleFor(low: number, high: number): { marks: number[]; top: number; bottom: number } {
+  const floor = Math.min(low, 0);
+  const ceiling = Math.max(high, 0);
+  const span = ceiling - floor || 1;
+  const step = STEPS.find((size) => span / size <= 4) ?? 10 ** Math.ceil(Math.log10(span / 4));
+  const tidy = (value: number) => Math.round(value * 1000) / 1000;
+  const lastUp = tidy(Math.floor(ceiling / step + 1e-9) * step);
+  const lastDown = tidy(Math.ceil(floor / step - 1e-9) * step);
+  const close = step * 0.15;
+  const firstMark = ceiling - lastUp <= close ? lastUp : tidy(lastUp + step);
+  const lastMark = lastDown - floor <= close ? lastDown : tidy(lastDown - step);
+  const marks: number[] = [];
+  for (let value = firstMark; value >= lastMark - step / 2; value = tidy(value - step)) marks.push(value);
+  return { marks, top: Math.max(firstMark, ceiling), bottom: Math.min(lastMark, floor) };
+}
+
+const signedPercent = (value: number) => `${value > 0 ? '+' : ''}${value}%`;
+const finite = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value);
+
+/**
+ * Several named lines on one scale, as portfolio-v3.html draws each holding against the index: 176px high,
+ * 2px lines in the series colours with a dot where each ends, the index dashed in grey underneath, round
+ * gridlines with their figures down the right edge and the days along the foot. Every line is a change from
+ * the period's start (percent by default), so one scale serves them all: never a second axis.
+ *
+ * A line draws from its first figure, so a share bought part-way starts part-way along. The chart names no
+ * line itself: put `ChartKeys` under it. `label` is what a screen reader hears, in words the caller builds
+ * from the same figures ("Four holdings over six months against the S&P 500: NVDA up 38%, ..."). It brings
+ * its own room for the figures (48px right, 24px under) and no padding. Nothing draws until one line has two
+ * figures.
+ */
+export function LinesChart({
+  lines,
+  index,
+  days = [],
+  label,
+  format = signedPercent,
+}: {
+  lines: ChartLine[];
+  index?: Array<number | null> | null;
+  days?: string[];
+  label: string;
+  format?: (value: number) => string;
+}) {
+  const drawn = lines.filter((line) => line.points.filter(finite).length >= 2);
+  if (drawn.length === 0) return null;
+  const reference = index && index.filter(finite).length >= 2 ? index : null;
+  const every = [...drawn.flatMap((line) => line.points), ...(reference ?? [])].filter(finite);
+  const { marks, top, bottom } = scaleFor(Math.min(...every), Math.max(...every));
+  const length = Math.max(...drawn.map((line) => line.points.length), reference?.length ?? 0);
+  const x = (position: number) => (length > 1 ? (position / (length - 1)) * 100 : 0);
+  const y = (value: number) => ((top - value) / (top - bottom || 1)) * 100;
+  const path = (points: Array<number | null>) => {
+    let open = false;
+    return points
+      .map((value, position) => {
+        if (!finite(value)) {
+          open = false;
+          return '';
+        }
+        const move = open ? 'L' : 'M';
+        open = true;
+        return `${move}${x(position).toFixed(1)} ${y(value).toFixed(1)}`;
+      })
+      .filter(Boolean)
+      .join(' ');
+  };
+  const end = (points: Array<number | null>) => {
+    for (let position = points.length - 1; position >= 0; position -= 1) {
+      const value = points[position];
+      if (finite(value)) return { left: `${x(position).toFixed(1)}%`, top: `${y(value).toFixed(1)}%` };
+    }
+    return null;
+  };
+  return (
+    <div className="pb-[24px] pr-[48px]">
+      <div className="relative h-[176px]">
+        <svg role="img" aria-label={label} viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
+          {marks.map((mark) => (
+            <line key={mark} x1="0" x2="100" y1={y(mark).toFixed(1)} y2={y(mark).toFixed(1)} className="stroke-line" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          ))}
+          {reference ? (
+            <path data-line="index" d={path(reference)} fill="none" className="stroke-ink-3" strokeWidth={1.5} strokeDasharray="6 4" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          ) : null}
+          {drawn.map((line) => (
+            <path key={line.name} data-line={line.name} d={path(line.points)} fill="none" className={look(line.slot).stroke} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          ))}
+        </svg>
+        {drawn.map((line) => {
+          const at = end(line.points);
+          return at ? <span key={line.name} aria-hidden className={`absolute h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel ${look(line.slot).bg}`} style={at} /> : null;
+        })}
+        {marks.map((mark) => (
+          <span key={mark} aria-hidden className="absolute left-full -translate-y-1/2 whitespace-nowrap pl-[10px] text-small tabular-nums text-ink-3" style={{ top: `${y(mark).toFixed(1)}%` }}>
+            {format(mark)}
+          </span>
+        ))}
+        {days.map((day, position) => {
+          const at = days.length > 1 ? (position / (days.length - 1)) * 100 : 0;
+          const lean = at === 0 ? '' : at === 100 ? '-translate-x-full' : '-translate-x-1/2';
+          return (
+            <span key={`${day}-${position}`} aria-hidden className={`absolute top-full mt-[6px] whitespace-nowrap text-small text-ink-3 ${lean}`} style={{ left: `${at}%` }}>
+              {day}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** One name in a chart's legend. `slot="index"` is the dashed index; `value` is its figure, sign included ("+38%"). */
+export type ChartKey = { name: string; value?: string; slot: SeriesSlot | 'index' };
+
+/**
+ * The legend under a chart, as the renders' `.keys` draw it: a dot in the line's colour (a short dashed line
+ * for the index), the name in bold ink and its figure beside it, 12px, wrapping where it must. The words stay
+ * in ink: the dot carries the colour. `label` names the list for a screen reader ("Holdings in the chart").
+ */
+export function ChartKeys({ keys, label }: { keys: ChartKey[]; label: string }) {
+  if (keys.length === 0) return null;
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-2">
+      {keys.map(({ name, value, slot }) => (
+        <li key={name} className="inline-flex min-h-[24px] items-center gap-[6px]">
+          {slot === 'index' ? (
+            <span aria-hidden className="w-[16px] shrink-0 border-t-2 border-dashed border-ink-3" />
+          ) : (
+            <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${look(slot).bg}`} />
+          )}
+          <span className={slot === 'index' ? undefined : 'font-semibold text-ink'}>{name}</span>
+          {value ? <span className="tabular-nums">{value}</span> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One bar of `MoveBars`: `value` sets its side and length, `text` is the figure as printed ("+A$410", "-1.4%"). */
+export type MoveBar = { name: string; value: number; text: string; slot?: SeriesSlot };
+
+/**
+ * Bars that run up and down from one line, as the renders draw "What moved your portfolio today" and "Biggest
+ * moves": one row a name, a rise to the right in green and a fall to the left in red, the figure at the end
+ * of the row in the same green or red. Every bar is on one scale, and the line sits where the largest fall
+ * and the largest rise leave it, so a day with small falls does not waste half the width. A `slot` puts the
+ * name's own colour dot before it. The caller orders the rows and formats each figure. `label` names the
+ * list for a screen reader.
+ */
+export function MoveBars({ rows, label }: { rows: MoveBar[]; label: string }) {
+  const shown = rows.filter((row) => Number.isFinite(row.value));
+  if (shown.length === 0) return null;
+  const rise = Math.max(0, ...shown.map((row) => row.value));
+  const fall = Math.max(0, ...shown.map((row) => -row.value));
+  const span = rise + fall;
+  const nought = span > 0 ? (fall / span) * 100 : 0;
+  return (
+    <ul aria-label={label} className="grid gap-[4px] text-sub">
+      {shown.map(({ name, value, text, slot }) => {
+        const width = span > 0 ? (Math.abs(value) / span) * 100 : 0;
+        const tone = value > 0 ? 'text-positive' : value < 0 ? 'text-negative-soft' : 'text-ink';
+        return (
+          <li key={name} className="grid min-h-[28px] grid-cols-[84px_minmax(0,1fr)_auto] items-center gap-[8px]">
+            <span className="inline-flex min-w-0 items-center gap-[6px] font-semibold text-ink">
+              {slot === undefined ? null : <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${look(slot).bg}`} />}
+              <span className="truncate">{name}</span>
+            </span>
+            <span aria-hidden className="relative block h-[12px]">
+              <span className="absolute bottom-[-6px] top-[-6px] w-px bg-line-strong" style={{ left: `${nought}%` }} />
+              {value > 0 ? <span data-bar="up" className="absolute inset-y-0 min-w-[2px] rounded-r-[4px] bg-positive" style={{ left: `${nought}%`, width: `${width}%` }} /> : null}
+              {value < 0 ? <span data-bar="down" className="absolute inset-y-0 min-w-[2px] rounded-l-[4px] bg-negative" style={{ right: `${100 - nought}%`, width: `${width}%` }} /> : null}
+            </span>
+            <span className={`min-w-[64px] text-right font-semibold tabular-nums ${tone}`}>{text}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** One part of a `SplitBar`. `tone` is its series colour, `'positive'` for a part that passed, or `'off'` for a hollow one. */
+export type SplitPart = { name: string; share: number; tone: SeriesSlot | 'positive' | 'off' };
+
+/**
+ * One bar split into named parts, as the renders draw a book by holding (each part its holding's colour, as
+ * wide as its share) and a company's health checks (a filled green part for a pass, a hollow one for a check
+ * that did not pass: it differs by shape, never by red, the founder, 24 Dec 2026). 8px high, 2px between
+ * parts. The bar names nothing itself, so the rows under it carry the names and figures; `label` says the
+ * same to a screen reader ("NVDA 34%, BHP.AX 27%, ..." or "Passes 4 of 5 checks"). A part with no share is
+ * left out.
+ */
+export function SplitBar({ parts, label }: { parts: SplitPart[]; label: string }) {
+  const shown = parts.filter((part) => Number.isFinite(part.share) && part.share > 0);
+  if (shown.length === 0) return null;
+  return (
+    <div role="img" aria-label={label} className="flex h-[8px] gap-[2px] overflow-hidden rounded-full">
+      {shown.map(({ name, share, tone }) => {
+        const fill = tone === 'off' ? 'border-2 border-line-strong' : tone === 'positive' ? 'bg-positive' : look(tone).bg;
+        return <span key={name} data-part={name} className={`block min-w-[2px] basis-0 ${fill}`} style={{ flexGrow: share }} />;
+      })}
+    </div>
+  );
+}
+
+const pathOf = (points: Array<number | null>, x: (position: number) => number, y: (value: number) => number) => {
+  let open = false;
+  return points
+    .map((value, position) => {
+      if (!finite(value)) {
+        open = false;
+        return '';
+      }
+      const move = open ? 'L' : 'M';
+      open = true;
+      return `${move}${x(position).toFixed(1)} ${y(value).toFixed(1)}`;
+    })
+    .filter(Boolean)
+    .join(' ');
+};
+
+/**
+ * A small line with no axes and no figures, as home-v3.html draws one in a row beside a price (44 by 24) and
+ * under a market tile's words (`wide`: the tile's full width, 36px high). Green when it ends at or above where
+ * it began, red when it ends below. A faint dashed line marks the level it started at, so a reader sees the
+ * change over the span at a glance (the founder's rule 16, 24 Dec 2026: every chart shows its time). The
+ * card says the span once, in its second line ("lines show 30 days"), and every small line in one card covers
+ * the same span. It says nothing to a screen reader: the figure beside it does. In a row it is dropped under
+ * 360px wide, so the price and the move always fit. Fewer than two figures draw nothing.
+ */
+export function Spark({ values, wide = false }: { values: Array<number | null>; wide?: boolean }) {
+  const points = values.filter(finite);
+  if (points.length < 2) return null;
+  const low = Math.min(...points);
+  const high = Math.max(...points);
+  const start = points[0]!;
+  const x = (position: number) => (position / (values.length - 1)) * 100;
+  const y = (value: number) => (high === low ? 50 : 4 + ((high - value) / (high - low)) * 92);
+  const rose = points[points.length - 1]! >= start;
+  return (
+    <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className={wide ? 'block h-[36px] w-full' : 'h-[24px] w-[44px] shrink-0 max-[359px]:hidden'}>
+      <line data-start x1="0" x2="100" y1={y(start).toFixed(1)} y2={y(start).toFixed(1)} className="stroke-line-strong" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+      <path d={pathOf(values, x, y)} fill="none" className={rose ? 'stroke-positive' : 'stroke-negative'} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+const MOVE_TEXT = { up: 'text-positive', down: 'text-negative-soft', flat: 'text-ink' } as const;
+
+/**
+ * One market in `MarketTiles`. `name` is the region ("Asia"); `sub` names what the figure is, under it
+ * ("Nikkei 225"); `move` is the move as printed ("+0.4%"). `values` is its small line over the card's span:
+ * leave it out where there is no real series, and the tile draws no line. `href` opens a page; `onOpen`
+ * makes the tile a button, and `open` says whether what it opens is showing.
+ */
+export type MarketTile = {
+  name: string;
+  sub?: string;
+  move: string;
+  tone: keyof typeof MOVE_TEXT;
+  values?: Array<number | null>;
+  href?: string;
+  onOpen?: () => void;
+  open?: boolean;
+};
+
+/**
+ * Markets side by side, two across, as home-v3.html draws the four regions. Each tile: its region at 14px;
+ * under it what the figure is at 12px, with the move at 16px in green or red beside that; then a small line
+ * across the tile with its dashed start, where the caller has a real series. A tile with `href` opens that
+ * page; one with `onOpen` is a button that opens the rest of its region, which the caller draws. `label`
+ * names the list ("Markets"). The card's second line says the span of the lines once.
+ */
+export function MarketTiles({ tiles, label }: { tiles: MarketTile[]; label: string }) {
+  if (tiles.length === 0) return null;
+  const tileLook = 'grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] text-left';
+  return (
+    <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
+      {tiles.map(({ name, sub, move, tone, values, href, onOpen, open }) => {
+        const inside = (
+          <>
+            <span className="block truncate text-sub font-semibold text-ink">{name}</span>
+            <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-[8px]">
+              {sub ? <span className="min-w-0 truncate text-small text-ink-3">{sub}</span> : null}
+              <span className={`text-body font-semibold tabular-nums ${MOVE_TEXT[tone]}`}>{move}</span>
+            </span>
+            {values ? <Spark values={values} wide /> : null}
+          </>
+        );
+        return (
+          <li key={name} className="flex min-w-0">
+            {href ? (
+              <Link href={href} className={`${tileLook} transition hover:bg-well`}>
+                {inside}
+              </Link>
+            ) : onOpen ? (
+              <button type="button" onClick={onOpen} aria-expanded={open} className={`${tileLook} transition hover:bg-well`}>
+                {inside}
+              </button>
+            ) : (
+              <div className={tileLook}>{inside}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * The grey shape a chart leaves while its figures load: as tall as the plot (`112` for `AgainstIndexChart`,
+ * `176` for `LinesChart`) with the same room under it, so the card does not jump when the chart arrives. It
+ * pulses twice and then holds still. It says nothing aloud: the caller's card carries `aria-busy` and one
+ * line that says what is loading.
+ */
+export function ChartOutline({ tall = 112 }: { tall?: 112 | 176 }) {
+  return (
+    <div aria-hidden className="pb-[24px]">
+      <span data-skeleton className={`block ${tall === 176 ? 'h-[176px]' : 'h-[112px]'} ${SKELETON}`} />
+    </div>
+  );
+}
+
+/**
+ * The grey shapes `MarketTiles` leaves while it loads: `count` tiles, two across, each a tile's height
+ * (`lines={false}` for tiles that will draw no small line). Silent, as `ChartOutline` is.
+ */
+export function TilesOutline({ count = 4, lines = true }: { count?: number; lines?: boolean }) {
+  return (
+    <div aria-hidden className="grid grid-cols-2 gap-[8px]">
+      {Array.from({ length: Math.max(0, Math.floor(count)) }, (_, position) => (
+        <span key={position} data-skeleton className={`block ${lines ? 'h-[108px]' : 'h-[66px]'} ${SKELETON}`} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Yours against the index, as home-v3.html draws "Your portfolio today": your line in ink, the index dashed
+ * in grey, and the space between them washed green wherever you are ahead and red wherever you are behind.
+ * Both are changes from the same start on the same days, on one scale with the same gridlines and figures
+ * as `LinesChart`, 112px high. Put `ChartKeys` under it. `label` is what a screen reader hears. Nothing draws
+ * until your line has two figures; with no index it is your line alone.
+ */
+export function AgainstIndexChart({
+  own,
+  index,
+  days = [],
+  label,
+  format = signedPercent,
+}: {
+  own: Array<number | null>;
+  index?: Array<number | null> | null;
+  days?: string[];
+  label: string;
+  format?: (value: number) => string;
+}) {
+  const id = useId();
+  if (own.filter(finite).length < 2) return null;
+  const reference = index && index.filter(finite).length >= 2 ? index : null;
+  const every = [...own, ...(reference ?? [])].filter(finite);
+  const { marks, top, bottom } = scaleFor(Math.min(...every), Math.max(...every));
+  const length = Math.max(own.length, reference?.length ?? 0);
+  const x = (position: number) => (length > 1 ? (position / (length - 1)) * 100 : 0);
+  const y = (value: number) => ((top - value) / (top - bottom || 1)) * 100;
+  const both = reference ? own.map((value, position) => ({ position, mine: value, theirs: reference[position] })).filter((day): day is { position: number; mine: number; theirs: number } => finite(day.mine) && finite(day.theirs)) : [];
+  const spot = (position: number, value: number) => `${x(position).toFixed(1)} ${y(value).toFixed(1)}`;
+  const between = both.length >= 2 ? `M${both.map((day) => spot(day.position, day.mine)).join(' L')} L${[...both].reverse().map((day) => spot(day.position, day.theirs)).join(' L')} Z` : null;
+  const theirLine = both.map((day) => spot(day.position, day.theirs)).join(' L');
+  const first = both[0]?.position ?? 0;
+  const last = both[both.length - 1]?.position ?? 0;
+  let end: { left: string; top: string } | null = null;
+  for (let position = own.length - 1; position >= 0 && !end; position -= 1) {
+    const value = own[position];
+    if (finite(value)) end = { left: `${x(position).toFixed(1)}%`, top: `${y(value).toFixed(1)}%` };
+  }
+  return (
+    <div className="pb-[24px] pr-[48px]">
+      <div className="relative h-[112px]">
+        <svg role="img" aria-label={label} viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
+          {between ? (
+            <defs>
+              <clipPath id={`${id}-ahead`}>
+                <path d={`M${theirLine} L${x(last).toFixed(1)} -1000 L${x(first).toFixed(1)} -1000 Z`} />
+              </clipPath>
+              <clipPath id={`${id}-behind`}>
+                <path d={`M${theirLine} L${x(last).toFixed(1)} 1000 L${x(first).toFixed(1)} 1000 Z`} />
+              </clipPath>
+            </defs>
+          ) : null}
+          {marks.map((mark) => (
+            <line key={mark} x1="0" x2="100" y1={y(mark).toFixed(1)} y2={y(mark).toFixed(1)} className="stroke-line" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          ))}
+          {between ? (
+            <>
+              <path data-wash="ahead" d={between} clipPath={`url(#${id}-ahead)`} className="fill-positive" opacity={0.16} />
+              <path data-wash="behind" d={between} clipPath={`url(#${id}-behind)`} className="fill-negative" opacity={0.16} />
+            </>
+          ) : null}
+          {reference ? <path data-line="index" d={pathOf(reference, x, y)} fill="none" className="stroke-ink-3" strokeWidth={1.5} strokeDasharray="6 4" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /> : null}
+          <path data-line="own" d={pathOf(own, x, y)} fill="none" className="stroke-ink" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {end ? <span aria-hidden className="absolute h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel bg-ink" style={end} /> : null}
+        {marks.map((mark) => (
+          <span key={mark} aria-hidden className="absolute left-full -translate-y-1/2 whitespace-nowrap pl-[10px] text-small tabular-nums text-ink-3" style={{ top: `${y(mark).toFixed(1)}%` }}>
+            {format(mark)}
+          </span>
+        ))}
+        {days.map((day, position) => {
+          const at = days.length > 1 ? (position / (days.length - 1)) * 100 : 0;
+          const lean = at === 0 ? '' : at === 100 ? '-translate-x-full' : '-translate-x-1/2';
+          return (
+            <span key={`${day}-${position}`} aria-hidden className={`absolute top-full mt-[6px] whitespace-nowrap text-small text-ink-3 ${lean}`} style={{ left: `${at}%` }}>
+              {day}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** One theme in `ThemeMap`: `weight` sets its size (the names Lyra scans in it), `move` its colour, `text` the move as printed. */
+export type ThemeBlock = { name: string; weight: number; move: number; text: string; href?: string };
+
+type Box = { left: number; top: number; width: number; height: number };
+
+/** The map is drawn about 2.6 times as wide as it is high, and a block reads best about twice as wide as high. */
+const MAP_SHAPE = 2.6;
+const BLOCK_SHAPE = 2;
+const offShape = (box: Box) => (box.width > 0 && box.height > 0 ? Math.abs(Math.log((box.width * MAP_SHAPE) / box.height / BLOCK_SHAPE)) : 99);
+
+/**
+ * Splits a box among blocks so each one's area is its share of the weight: the heavier part first, side by side
+ * or one over the other, whichever leaves the two parts nearer the shape a name and a figure fit in.
+ */
+function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; box: Box }>) {
+  if (blocks.length === 0) return;
+  if (blocks.length === 1) {
+    out.push({ block: blocks[0]!, box });
+    return;
+  }
+  const total = blocks.reduce((sum, block) => sum + block.weight, 0);
+  let cut = 1;
+  let head = blocks[0]!.weight;
+  while (cut < blocks.length - 1 && head + blocks[cut]!.weight <= total / 2) {
+    head += blocks[cut]!.weight;
+    cut += 1;
+  }
+  const share = head / total;
+  const beside: [Box, Box] = [{ ...box, width: box.width * share }, { ...box, left: box.left + box.width * share, width: box.width * (1 - share) }];
+  const stacked: [Box, Box] = [{ ...box, height: box.height * share }, { ...box, top: box.top + box.height * share, height: box.height * (1 - share) }];
+  const [firstBox, restBox] = offShape(beside[0]) + offShape(beside[1]) <= offShape(stacked[0]) + offShape(stacked[1]) ? beside : stacked;
+  layOut(blocks.slice(0, cut), firstBox, out);
+  layOut(blocks.slice(cut), restBox, out);
+}
+
+/**
+ * Themes as a map, as home-v3.html draws "Themes this week": one block a theme, its area by `weight` (how many
+ * names Lyra scans in it), green for a rise and red for a fall, pale under 1% and solid from 1%, grey for no
+ * move. Each block prints its name and its move (on one line where the block is wide, the move under the name
+ * where it is narrow), so the colour never says it alone; a block too small for its words still says them to a
+ * screen reader. A block with `href` opens the theme. 120px high. The caller picks
+ * the themes; the heaviest sits first. `label` names the list ("Themes this week").
+ */
+export function ThemeMap({ blocks, label }: { blocks: ThemeBlock[]; label: string }) {
+  const shown = blocks.filter((block) => Number.isFinite(block.weight) && block.weight > 0 && Number.isFinite(block.move)).sort((a, b) => b.weight - a.weight);
+  if (shown.length === 0) return null;
+  const placed: Array<{ block: ThemeBlock; box: Box }> = [];
+  layOut(shown, { left: 0, top: 0, width: 100, height: 100 }, placed);
+  return (
+    <ul aria-label={label} className="relative h-[120px]">
+      {placed.map(({ block, box }) => {
+        const strong = Math.abs(block.move) >= 1;
+        const fill = block.move > 0 ? (strong ? 'bg-positive text-panel' : 'bg-positive-tint text-ink') : block.move < 0 ? (strong ? 'bg-negative text-panel' : 'bg-negative-tint text-ink') : 'bg-well text-ink';
+        const look = `flex h-full w-full flex-wrap content-start gap-x-[6px] overflow-hidden rounded-[4px] px-[6px] py-[4px] text-small leading-[1.3] ${fill}`;
+        const inside = (
+          <>
+            <b className="max-w-full truncate font-semibold">{block.name}</b>
+            <span className="tabular-nums">{block.text}</span>
+          </>
+        );
+        return (
+          <li key={block.name} data-theme-block={block.name} className="absolute p-[1px]" style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%` }}>
+            {block.href ? (
+              <Link href={block.href} aria-label={`${block.name} ${block.text}`} className={look}>
+                {inside}
+              </Link>
+            ) : (
+              <div className={look}>{inside}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

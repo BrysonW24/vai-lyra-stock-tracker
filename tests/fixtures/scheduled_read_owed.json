@@ -1,0 +1,36 @@
+{
+  "about": "One set of made-up readers, run through both rules for 'a scheduled read is owed at this slot': the app's (optedIn in src/lib/circle/send-edition.ts, through sendEdition) and the hourly watch's (reads_wanted in workers/stock_scanner/delivery_watch.py). Both must give the same answer for every case, so the two rules cannot drift apart. Times are absolute UTC instants of Sydney slots on Wed 16 Dec 2026: morning 8am, noon, evening 6pm.",
+  "slots": { "morning": "2026-12-15T21:00:00Z", "noon": "2026-12-16T01:00:00Z", "evening": "2026-12-16T07:00:00Z" },
+  "base": {
+    "frequency": "briefings_only",
+    "timezone": "Australia/Sydney",
+    "mute_all": false,
+    "alert_mode": "custom",
+    "telegram_enabled": true,
+    "muted_until": null,
+    "quiet_hours_enabled": false,
+    "quiet_start": "23:00:00",
+    "quiet_end": "06:00:00"
+  },
+  "cases": [
+    { "name": "a reader on scheduled reads with nothing in the way", "slot": "noon", "readers": [{}], "owed": true },
+    { "name": "everything muted", "slot": "noon", "readers": [{ "mute_all": true }], "owed": false },
+    { "name": "mute-all not recorded either way", "slot": "noon", "readers": [{ "mute_all": null }], "owed": false },
+    { "name": "alert mode set to muted", "slot": "noon", "readers": [{ "alert_mode": "muted" }], "owed": false },
+    { "name": "Telegram switched off", "slot": "noon", "readers": [{ "telegram_enabled": false }], "owed": false },
+    { "name": "Telegram neither on nor off", "slot": "noon", "readers": [{ "telegram_enabled": null }], "owed": false },
+    { "name": "a timed mute still running", "slot": "noon", "readers": [{ "muted_until": "2027-01-01T00:00:00Z" }], "owed": false },
+    { "name": "a timed mute that ended yesterday", "slot": "noon", "readers": [{ "muted_until": "2026-12-15T00:00:00Z" }], "owed": true },
+    { "name": "a timed mute ending exactly at the slot", "slot": "noon", "readers": [{ "muted_until": "2026-12-16T01:00:00Z" }], "owed": true },
+    { "name": "quiet hours covering the slot", "slot": "noon", "readers": [{ "quiet_hours_enabled": true, "quiet_start": "11:00:00", "quiet_end": "13:00:00" }], "owed": false },
+    { "name": "quiet hours that miss the slot", "slot": "morning", "readers": [{ "quiet_hours_enabled": true }], "owed": true },
+    { "name": "quiet hours over midnight covering the morning", "slot": "morning", "readers": [{ "quiet_hours_enabled": true, "quiet_start": "22:00:00", "quiet_end": "09:00:00" }], "owed": false },
+    { "name": "the same quiet hours in the evening", "slot": "evening", "readers": [{ "quiet_hours_enabled": true, "quiet_start": "22:00:00", "quiet_end": "09:00:00" }], "owed": true },
+    { "name": "quiet hours ending exactly at the slot", "slot": "morning", "readers": [{ "quiet_hours_enabled": true, "quiet_start": "22:00:00", "quiet_end": "08:00:00" }], "owed": true },
+    { "name": "a quiet window that is switched off", "slot": "noon", "readers": [{ "quiet_hours_enabled": false, "quiet_start": "11:00:00", "quiet_end": "13:00:00" }], "owed": true },
+    { "name": "a reader whose timezone is not Sydney", "slot": "noon", "readers": [{ "timezone": "Europe/London" }], "owed": false },
+    { "name": "a reader on another frequency", "slot": "noon", "readers": [{ "frequency": "hourly" }], "owed": false },
+    { "name": "two readers on scheduled reads", "slot": "noon", "readers": [{}, {}], "owed": false },
+    { "name": "one reader on scheduled reads beside one who is not", "slot": "evening", "readers": [{}, { "frequency": "hourly" }], "owed": true }
+  ]
+}
