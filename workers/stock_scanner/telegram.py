@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import requests
 
 from workers.stock_scanner.config import Settings
+from workers.stock_scanner.delivery_kind import recovery_on, tag_reason
 from workers.stock_scanner.models import SignalResult, Ticker
 
 
@@ -116,20 +117,49 @@ def send_telegram_message(
     if reply_markup:
         body["reply_markup"] = reply_markup
 
+    recovery = recovery_on()
     try:
-        response = requests.post(endpoint, json=body, timeout=10)
+        # With recovery on Telegram gets longer to answer: a slow yes or no beats a fast unknown.
+        response = requests.post(endpoint, json=body, timeout=20 if recovery else 10)
         response.raise_for_status()
     except requests.HTTPError as exc:
         # NEVER store str(exc): the requests error string embeds the full endpoint URL, which
         # contains the bot token (.../bot<TOKEN>/sendMessage). Store the status code only - that
         # error_message is persisted to the DB, so a raw string would leak the token into a row.
         status = exc.response.status_code if exc.response is not None else "unknown"
+        if recovery:
+            # Telegram's own words say why (blocked, chat not found, too long). They carry no token.
+            said_no, words = _refusal(exc.response)
+            refused = said_no and isinstance(status, int) and 400 <= status < 500
+            kind = ("refused_retry" if status == 429 else "refused_final") if refused else "unknown"
+            reason = f"Telegram API HTTP {status}" + (f": {words}" if words else "")
+            return TelegramResult(sent_status="failed", error_message=tag_reason(kind, _redact_token(reason, settings.telegram_bot_token)))
         return TelegramResult(sent_status="failed", error_message=f"Telegram API HTTP {status}")
     except Exception as exc:
         # Non-HTTP failures (timeout, DNS, connection) do not embed the URL, but redact defensively.
-        return TelegramResult(sent_status="failed", error_message=_redact_token(str(exc), settings.telegram_bot_token))
+        reason = _redact_token(str(exc), settings.telegram_bot_token)
+        if recovery:
+            # Only a connection that never opened proves nothing left. A read timeout or a reset does not.
+            kind = "refused_retry" if isinstance(exc, requests.ConnectTimeout) else "unknown"
+            return TelegramResult(sent_status="failed", error_message=tag_reason(kind, reason))
+        return TelegramResult(sent_status="failed", error_message=reason)
 
-    return TelegramResult(sent_status="sent", message_id=_message_id(response))
+    message_id = _message_id(response)
+    if recovery and message_id is None:
+        # The message number is the only proof of delivery. Without one the outcome is unknown.
+        return TelegramResult(sent_status="failed", error_message=tag_reason("unknown", "Telegram accepted the send without a message number"))
+    return TelegramResult(sent_status="sent", message_id=message_id)
+
+
+def _refusal(response: object) -> tuple[bool, str]:
+    """Whether Telegram's own JSON said no, and its description. A proxy page or a cut-off body is not a refusal."""
+    try:
+        parsed = response.json()  # type: ignore[attr-defined]
+    except Exception:  # noqa: BLE001 - anything unreadable is simply not a refusal
+        return False, ""
+    if not isinstance(parsed, dict) or parsed.get("ok") is not False:
+        return False, ""
+    return True, str(parsed.get("description") or "")[:200]
 
 
 def _message_id(response: object) -> int | None:

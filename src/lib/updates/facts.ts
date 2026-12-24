@@ -12,13 +12,15 @@
  *     stock_signals: [{ candle_time, signal_score, signal_status, volume_ratio }, <the session before>],
  *     stock_candles: [{ candle_time, close }, <the session before>] }
  *
- * Three rules:
+ * Four rules:
  *   * ONLY A SESSION THAT HAS CLOSED. Yahoo's daily series ends with today's moving bar while the
  *     market is open; buildLiveSession steps back to the last finished one.
  *   * ONLY WHAT WAS COMPUTED. A name whose prices could not be fetched has no row. Nothing is
  *     filled in from the authored sample the screen falls back to.
  *   * NOT FROM A HANDFUL. The names must agree on which session it is, and at least 60% of the
  *     listed names must be on it - below that the read would describe a market it did not see.
+ *   * ONE DAY'S MOVE. A name whose prices have no bar for the session before this one has no row:
+ *     its move would be two sessions' under one day's name (sessionSkipped, 23 Dec).
  */
 import { createHash } from 'node:crypto';
 import { demoDashboardData } from '@/lib/demo-data';
