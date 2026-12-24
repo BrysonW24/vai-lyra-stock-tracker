@@ -14,7 +14,7 @@ export default async function PracticePage() {
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-xl pb-28 xl:pb-6">
-        <PracticeView read={read} solo={!client} />
+        <PracticeView read={read} solo={!client || data.lookAround === true} />
       </div>
     </AppShell>
   );
