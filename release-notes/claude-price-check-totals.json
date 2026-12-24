@@ -1,7 +1,0 @@
-{
-  "title": "Price cross-check: the public log never gives a second source's price away",
-  "highlights": [
-    "The nightly check, still switched off, now prints how many stocks fell within each size of gap, and never the gap itself.",
-    "The design page says what each price source's terms allow, and why the check stays off while Finnhub is the second source."
-  ]
-}
