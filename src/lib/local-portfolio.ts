@@ -131,3 +131,12 @@ export function removeLocalHolding(symbol: string): boolean {
   const upper = String(symbol).toUpperCase().trim();
   return persist(loadLocalHoldings().filter((h) => h.symbol !== upper));
 }
+
+/** True once a list of holdings has been kept on this device. One the person has since emptied counts. */
+export function keepsHoldingsHere(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
+}

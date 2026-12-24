@@ -9,7 +9,7 @@ import type {
 } from '@/types/scanner';
 import type { LocalHolding } from '@/lib/local-portfolio';
 import { holdingSplitNote, inNewShares, type HoldingSplit } from '@/lib/holding-splits';
-import { dayChangeOf } from '@/lib/day-change';
+import { dayMove } from '@/lib/day-move';
 import { readLevel, type SplitHistory } from '@/lib/level-splits';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import { tradeCurrency } from '@/lib/symbols';
@@ -257,7 +257,7 @@ export function buildLocalWatchlistRows(
         ...(reading.note ? { levelNote: reading.note } : {}),
         ...(level === null ? { levelUnchecked: true } : {}),
         currentPrice,
-        dayChangePct: dayChangeOf(scanned, signal?.priceChange1d, quotes[item.symbol]?.changePercent),
+        dayChangePct: dayMove(item.symbol, scanned ? { signal } : { quote: quotes[item.symbol] })?.pct ?? null,
         distanceToTarget,
         signalScore: signal ? signal.score : null,
         scoreDelta: signal ? signal.scoreDelta : null,

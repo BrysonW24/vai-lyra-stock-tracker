@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Check, ChevronRight, X } from 'lucide-react';
-import { BrandLogo } from '@/components/BrandLogo';
-import { ICON, SourceLine, Tag } from '@/components/ScreenKit';
+import { BrandBar, ICON, SourceLine, Tag } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import type { Measure } from './cardWords';
 
@@ -13,13 +12,20 @@ const NAME = 'block text-[16px] font-semibold leading-6 text-ink';
 const UNDER = 'block text-xs text-ink-3';
 const LINE = 'border-b border-line last:border-b-0';
 
-/** A page of the system card: the mark, then the title with its back arrow. Public, outside the app shell. */
+/**
+ * A page of the system card, as transparency.html draws every frame: the bar every page outside the
+ * app has (the mark and a plain "Lyra", a link Home), then the title with its back arrow. The screen
+ * has no gradient but the mark. 16px at the sides, 12px between cards and 24px under the last, by
+ * pixels: on the 15px root `px-4` paints 15px.
+ */
 export function CardPage({ title, sub, backHref, children }: { title: string; sub: string; backHref: string; children: ReactNode }) {
   return (
-    <main className="mx-auto max-w-xl space-y-3 px-4 pb-12 pt-[max(12px,env(safe-area-inset-top))] text-ink">
-      <BrandLogo size={32} showWordmark />
-      <PageHeader title={title} sub={sub} backHref={backHref} />
-      {children}
+    <main className="min-h-screen bg-ground pt-[env(safe-area-inset-top)] text-ink">
+      <BrandBar />
+      <div className="mx-auto flex max-w-xl flex-col gap-[12px] px-[16px] pb-[24px] pt-[12px]">
+        <PageHeader title={title} sub={sub} backHref={backHref} />
+        {children}
+      </div>
     </main>
   );
 }
