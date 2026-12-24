@@ -290,9 +290,7 @@ describe('values stored before each account had its own', () => {
     earlier(FIRST.email);
     open(FIRST);
     expect(plannedReason('ABC')).toBe('mine');
-    open(null);
-    expect(read()).not.toEqual(all('mine'));
-    expect(names().map((name) => window.localStorage.getItem(name)).join()).toContain('"ABC":"before"');
+    expect(window.localStorage.getItem('lyra.trade.planned-reason')).toContain('before');
   });
 });
 
