@@ -79,6 +79,7 @@ export function HomeTape({
   entries,
   sample = false,
   still = 'wrap',
+  read,
 }: {
   name: string;
   /** Where the tape's name goes, when the rest of what it once carried is on another page. */
@@ -88,8 +89,10 @@ export function HomeTape({
   sample?: boolean;
   /** How the still row sits under reduced motion: figures wrap, headlines scroll. Held, it is always one line. */
   still?: 'wrap' | 'scroll';
+  /** Where the figures came from and when they were read, on a still line under the tape. Left out when that is not known. */
+  read?: string | null;
 }) {
-  return (
+  const tape = (
     <Tape
       name={name}
       kind={entries.some((entry) => entry.kind === 'headline') ? 'headlines' : 'figures'}
@@ -116,5 +119,12 @@ export function HomeTape({
         ),
       }))}
     />
+  );
+  if (!read) return tape;
+  return (
+    <div>
+      {tape}
+      <p data-tape-read className="mt-[4px] px-[16px] text-xs text-ink-3">{read}</p>
+    </div>
   );
 }

@@ -1,9 +1,0 @@
-{
-  "title": "A public post waits until Lyra has checked it for your tickers",
-  "highlights": [
-    "If Lyra cannot read the names you hold or watch, feedback is no longer posted on GitHub. It stays on your screen, and Lyra says it could not check and to try again.",
-    "The same goes when your sign-in has ended while the page was open: Lyra asks you to sign in again first.",
-    "Before, a post sent at that moment could go up with one of your tickers still in it."
-  ],
-  "bump": "patch"
-}

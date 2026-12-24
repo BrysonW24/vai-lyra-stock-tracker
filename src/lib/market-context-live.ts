@@ -81,7 +81,7 @@ export async function getMarketContextLive(): Promise<MarketContextSnapshot> {
 
     const regime = REGIMES.has(String(row.regime)) ? (row.regime as MarketRegime) : 'neutral';
     return {
-      capturedAt: row.captured_at ?? String(payload.captured_at ?? new Date().toISOString()),
+      capturedAt: row.captured_at ?? String(payload.captured_at ?? ''),
       sp500Price: num(payload, 'sp500_price'),
       sp500ChangePct: num(payload, 'sp500_change_pct'),
       nasdaqPrice: num(payload, 'nasdaq_price'),
@@ -159,6 +159,7 @@ export function macroRowsFromEconomy(indicators: EconomyIndicator[]): {
       source: 'RBA',
       sourceUrl: cash.sourceUrl,
       implication: `${periodLabel(cash.period)} average`,
+      period: periodLabel(cash.period),
     };
     stance =
       cash.direction === 'up'
@@ -323,6 +324,10 @@ export async function getMacroContextLive(
           change: change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}${PERCENT_SINCE_CLOSE}` : undefined,
           changePct: change ?? undefined,
           direction: change === null ? undefined : change > 0 ? ('up' as const) : change < 0 ? ('down' as const) : ('flat' as const),
+          // The live figure is Yahoo's, so it names and opens Yahoo, not the seeded row's source.
+          source: 'Yahoo Finance',
+          sourceUrl: 'https://finance.yahoo.com/quote/AUDUSD%3DX/',
+          readAt: row?.captured_at ?? undefined,
         };
       }
     }
@@ -337,6 +342,10 @@ export async function getMacroContextLive(
           change: change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}${PERCENT_SINCE_CLOSE}` : undefined,
           changePct: change ?? undefined,
           direction: change === null ? undefined : change > 0 ? ('up' as const) : change < 0 ? ('down' as const) : ('flat' as const),
+          // The live figure is Yahoo's, so it names and opens Yahoo, not the seeded row's source.
+          source: 'Yahoo Finance',
+          sourceUrl: 'https://finance.yahoo.com/quote/%5EAXJO/',
+          readAt: row?.captured_at ?? undefined,
         };
       }
     }
