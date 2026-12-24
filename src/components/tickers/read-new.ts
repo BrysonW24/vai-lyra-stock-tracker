@@ -13,6 +13,6 @@ const PER_NAME = 5;
  */
 export const readNew = cache(async (symbol: string): Promise<readonly NewReason[]> => {
   const db = await createSupabaseServerClient().catch(() => null);
-  const found = await readSourcedReasons(db, [symbol], { perName: PER_NAME }).catch(() => ({}) as Record<string, NewReason[]>);
+  const found = await readSourcedReasons(db, [symbol], { perName: PER_NAME, eachKind: true }).catch(() => ({}) as Record<string, NewReason[]>);
   return found[symbol.toUpperCase()] ?? found[symbol] ?? [];
 });
