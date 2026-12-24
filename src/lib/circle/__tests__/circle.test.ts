@@ -91,14 +91,47 @@ const owner = (overrides: Partial<CircleMember> = {}) => member({ chatId: '9000'
 // --- commands ----------------------------------------------------------------------------------
 
 describe('circle commands', () => {
-  it('answers a discovery question with circle-specific help and the command list', async () => {
+  it('answers a discovery question with the short help, and keeps the full command list one tap under it', async () => {
     const h = harness({ appUrl: 'https://lyra.example/updates' });
     await h.store.saveMember(member());
     await handleCircleMessage(message('What can I do?'), h.io);
     expect(h.sent).toHaveLength(1);
-    expect(h.sent[0]?.text).toContain('/topics');
+    expect(h.sent[0]?.text.split('\n')).toEqual([
+      '<b>Just ask, in your own words</b>',
+      '"Why is Korea down?"',
+      '',
+      '/read the latest read · /hold add a share',
+      '/pause stop the reads · STOP stop everything',
+      '<i>Research, not advice.</i>',
+    ]);
+    expect(h.sent[0]?.options).toEqual({ parseMode: 'HTML', replyMarkup: { inline_keyboard: [[{ text: 'All commands', callback_data: 'cl:hc' }]] } });
+
+    expect(await handleCircleTap({ id: 'cmds1', fromId: '1001', chatId: '1001', messageId: 9, data: 'cl:hc' }, h.io)).toBe(true);
+    expect(h.sent).toHaveLength(2);
+    // Every command the long help listed is still there.
+    for (const command of ['/world', '/read', '/me', '/topics', '/sizes', '/tickers', '/pause', '/resume', '/feedback', '/privacy', 'STOP']) expect(h.sent[1]?.text).toContain(command);
+    expect(h.sent[1]?.text).not.toContain('/announce');
+    expect(h.sent[1]?.options?.replyMarkup).toEqual({ inline_keyboard: [[{ text: 'Browse commands', url: 'https://lyra.example/telegram#commands' }]] });
+  });
+
+  it("puts an owner's tools under the full list, and never in a member's", async () => {
+    const h = harness();
+    await h.store.saveMember(owner());
+    await handleCircleMessage(message('/help', '9000', 'Owner'), h.io);
     expect(h.sent[0]?.text).not.toContain('/announce');
-    expect(h.sent[0]?.options?.replyMarkup).toEqual({ inline_keyboard: [[{ text: 'Browse commands', url: 'https://lyra.example/telegram#commands' }]] });
+    await handleCircleTap({ id: 'cmds2', fromId: '9000', chatId: '9000', messageId: 9, data: 'cl:hc' }, h.io);
+    expect(h.sent[1]?.text).toContain('/topics');
+    expect(h.sent[1]?.text).toContain('/announce');
+    expect(h.sent[1]?.text).toContain('/invite');
+    // No page to open without the app's address: the list still comes.
+    expect(h.sent[1]?.options?.replyMarkup).toBeUndefined();
+  });
+
+  it('names only commands the chat understands in the short help', () => {
+    expect(parseCircleMessage('/read').kind).toBe('read');
+    expect(parseCircleMessage('/hold NVDA').kind).toBe('hold');
+    expect(parseCircleMessage('/pause').kind).toBe('pause');
+    expect(parseCircleMessage('STOP').kind).toBe('stop');
   });
 
   it('reads tickers the way people type them, and sets aside what is not one', () => {

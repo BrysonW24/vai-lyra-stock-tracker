@@ -44,7 +44,7 @@ import { learnFrom, noticedNames, noticingOn } from './learning';
 import { personalise, sydneyDate, type ComposedRead, namesBlocks } from './reads';
 import { EVERYONE, fullReadPage, shortReadsOn, withFullRead } from './short-reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
-import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, savedSizesNote, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard, unknownNames } from './ui';
+import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, COMMANDS_TEXT, HELP_HTML, HELP_KEYBOARD, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, savedSizesNote, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard, unknownNames } from './ui';
 
 export interface CircleConfig {
   inviteCode: string | null;
@@ -408,9 +408,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     case 'help':
       // Also gives anyone who joined before the menu existed theirs.
       await io.setMenu?.(message.chatId, member.role);
-      await reply(owner ? `${HELP_TEXT}\n\n${OWNER_TEXT}` : HELP_TEXT, io.appUrl?.startsWith('https://') ? {
-        replyMarkup: { inline_keyboard: [[{ text: 'Browse commands', url: new URL('/telegram#commands', io.appUrl).href }]] },
-      } : undefined);
+      await reply(HELP_HTML, { parseMode: 'HTML', replyMarkup: HELP_KEYBOARD });
       return;
     case 'why':
       await reply(whyThisText(member, await onShortReads(member, io)));
@@ -817,6 +815,16 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
         if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, topicKeyboard(topics));
         return true;
       }
+      case 'all_commands':
+        // The full list Help had before it was shortened, with an owner's tools under it.
+        await io.answerTap(tap.id);
+        await io.send(
+          member.chatId,
+          member.role === 'owner' ? `${COMMANDS_TEXT}\n\n${OWNER_TEXT}` : COMMANDS_TEXT,
+          `circle:commands:${tap.id}`,
+          io.appUrl?.startsWith('https://') ? { replyMarkup: { inline_keyboard: [[{ text: 'Browse commands', url: new URL('/telegram#commands', io.appUrl).href }]] } } : undefined,
+        );
+        return true;
       case 'topics_done':
         await io.answerTap(tap.id, 'Saved');
         if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
