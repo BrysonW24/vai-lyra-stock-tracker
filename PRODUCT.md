@@ -2,38 +2,38 @@
 
 How Lyra is meant to work, written as rules a new lane (a person or an AI agent) can act on.
 
-The founder asked for this file on 24 Dec 2026 so the team and the model work the same way: "share team principles between team members and claude so that the model does things our way rather than the way it assume a product should work".
+It is here so the team and the model work the same way: our way, and not the way such a product is usually assumed to work.
 
 Read this before any product decision. For screens read [DESIGN.md](DESIGN.md). Before touching sign-in, data access, secrets or workflows read [SECURITY.md](SECURITY.md).
 
-A rule here is one line, then why. Where the founder said it, his words and the date follow. A rule with no quote is a lane rule, and says so.
+A rule here is one line, then why.
 
 ## Our way, not the usual way
 
 These are the places where Lyra deliberately differs from how an app like this is normally built. If your instinct says otherwise, the rule wins.
 
-1. **No paywalls, plans, upgrade prompts or entitlement tiers.** Because Lyra is free for the founder's friends and is not sold. Founder, 13 Dec 2026: "this app is free for my friends man - it's not a product for other people".
-2. **Opportunities with their evidence and their risk, not indicator scores.** Because a score alone tells a friend nothing they can act on. Founder, 24 Dec 2026: "it's not just a place or an application that gives scores on MACD and RSI. The whole purpose is to provide genuine opportunities in the market that are ripe and ready for the picking".
-3. **A row leads with the price and its move. The score shows when the row is opened.** Because every figure on a first view has to be useful. Founder, 24 Dec 2026: "I want to make sure every single data point is useful like the stock price or something and the movement not this random score thing, we can show that if it's clicked".
-4. **Lyra speaks first, with one concrete next step, its evidence and its risk.** Because a page that waits to be asked is not doing its job. Founder, 24 Dec 2026: "the idea is super proactive, and super pragmatic".
-5. **A new idea is tried with pretend money before real money.** Because a rule that has not been tested costs real money to learn from. Founder, 24 Dec 2026: "the paper bot simulation should be recommended for new things" and "people can trial things spending fake cash".
-6. **Pictures first, the deep dive one tap down, and no block of explaining text on a first view.** Because he wants to see his holdings, not read them. Founder, 24 Dec 2026: "make it as visual as possible - moving away from heavy wording and numbering - let's make the experience highly visual as much as we can whilst still allowing those deep dive sections".
-7. **Drawing first, then the founder's yes, then the build.** Because a screen built before it is agreed gets built twice. Founder, 13 Dec 2026: "get the mockups from the UX lanes before they build".
-8. **One release at a cut, not one for each change.** Because each release holds every lane while its checks run. Founder, 21 Dec 2026: "line everything up for one deploy - stop wasting tokens on deployment and put it towards build with one final deploy".
-9. **No page is removed or merged away.** Because he wants every page made real, not fewer pages. Founder, 13 Dec 2026: "No, I want to keep all of them, and I want to develop all of them."
+1. **No paywalls, plans, upgrade prompts or entitlement tiers.** Because Lyra is free for the owner's friends and is not sold.
+2. **Opportunities with their evidence and their risk, not indicator scores.** Because a score alone tells a friend nothing they can act on.
+3. **A row leads with the price and its move. The score shows when the row is opened.** Because every figure on a first view has to be useful.
+4. **Lyra speaks first, with one concrete next step, its evidence and its risk.** Because a page that waits to be asked is not doing its job.
+5. **A new idea is tried with pretend money before real money.** Because a rule that has not been tested costs real money to learn from.
+6. **Pictures first, the deep dive one tap down, and no block of explaining text on a first view.** Because a friend wants to see their holdings, not read them.
+7. **Drawing first, then the owner's yes, then the build.** Because a screen built before it is agreed gets built twice.
+8. **One release at a cut, not one for each change.** Because each release holds every lane while its checks run.
+9. **No page is removed or merged away.** Because every page is to be made real, not taken away.
 
 ## What Lyra is for
 
-1. **The goal is to grow stock capital to a set amount.** The figure is the founder's own and is kept out of this public file. Because every choice is ranked by whether it helps find and test a real opportunity toward that goal, not by polish.
+1. **The goal is to grow stock capital to a set amount.** The figure is the owner's own and is not written here. Because every choice is ranked by whether it helps find and test a real opportunity toward that goal, not by polish.
 2. **Lyra finds opportunities and tests them.** It scans, shows what changed and why, and lets a reader check an idea against past signals, a rule test or a practice account before acting.
-3. **Lyra shows evidence and risk. The person decides and places their own trades.** Lane rule, from [the product principles](docs/product/product-principles.md): research, not advice.
-4. **No return is ever promised.** Lane rule. Because none can be, and a tested rule can still lose.
-5. **Trading stays off.** Lyra never places an order. Lane rule, held in code: the pre-trade engine refuses every live mode.
-6. **A claim is only made once it is tested.** Lane rule. Nothing is called an opportunity until the test behind it is shown with it.
+3. **Lyra shows evidence and risk. The person decides and places their own trades.** From [the product principles](docs/product/product-principles.md): research, not advice.
+4. **No return is ever promised.** Because none can be, and a tested rule can still lose.
+5. **Trading stays off.** Lyra never places an order. Held in code: the pre-trade engine refuses every live mode.
+6. **A claim is only made once it is tested.** Nothing is called an opportunity until the test behind it is shown with it.
 
 ## Who it is for
 
-1. **The founder, who uses it every day, and his friends.** Not customers. Write for a friend, in plain words.
+1. **Lyra's owner, who uses it every day, and friends.** Not customers. Write for a friend, in plain words.
 2. **A visitor with no account** can look around a sample and use Solo, which keeps their records in their own browser.
 3. **A friend with an account** gets their own portfolio, watchlist and Telegram reads.
 
@@ -52,7 +52,7 @@ These are the places where Lyra deliberately differs from how an app like this i
 
 ## What is live and what is not
 
-Checked by search on main at `b0b28e583`, 24 Dec 2026. Search again before you repeat a line from here: this table goes out of date.
+Checked by search on main, 24 December 2026. Search again before you repeat a line from here: this table goes out of date.
 
 | On main | Drawn or asked for, not found on main |
 | --- | --- |
@@ -76,14 +76,14 @@ These stay. This file points at them and replaces none of them.
 
 ## Where two sources disagree
 
-Listed for the founder. No lane picks a side.
+Listed for the owner. No lane picks a side.
 
-1. **Recommendations.** The product principles (11 June 2026) forbid buy, sell or hold recommendations and "you should" phrasing. The founder's words of 24 Dec 2026 ask for a proactive app that suggests a next step. The rule in this file keeps to both: a next step is to look, test or practise, never to buy or sell. He has not been asked whether that is the line he wants.
-2. **Made-up tickers.** The lane rule for sample pictures and drawings is made-up companies. A later instruction to lanes reads "made-up tickers never". The kit owner's ruling of 24 Dec 2026 is made-up companies only in the picture library and in tests. No founder quote settles it.
+1. **Recommendations.** The product principles forbid buy, sell or hold recommendations and "you should" phrasing. Rule 4 at the top asks Lyra to speak first with a next step. This file keeps to both: a next step is to look, test or practise, never to buy or sell. The owner has not been asked whether that is the line.
+2. **Made-up tickers.** Sample pictures and drawings use made-up companies. A later instruction to lanes reads "made-up tickers never". The kit owner's ruling is made-up companies only in the picture library and in tests. See [DESIGN.md](DESIGN.md).
 3. **Text size and the bottom bar.** The product principles describe 9px micro-labels and a bottom bar that scrolls sideways. The design rules now set a 12px floor and no sideways scroll. See [DESIGN.md](DESIGN.md).
 
 ## How this file changes
 
-1. **A rule is added or changed only on the founder's word,** with his quote and the date beside it.
+1. **A rule is added or changed only on the owner's word.** The rules above stand as of 24 December 2026.
 2. **A lane does not edit a rule.** It proposes the change in the [backlog](backlog/README.md), with the page, the place on the page and the change it recommends.
 3. **A lane may correct a fact** in "What is live and what is not" after searching main, and says so in its pull request.
