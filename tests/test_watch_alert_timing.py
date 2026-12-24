@@ -167,7 +167,7 @@ class Scanner:
         self.overlays.append({"watchlist_item_id": item, "candle_time": bar.isoformat(), "watchlist_trigger_state": state, "explanation": {"scanned_at": now.isoformat()}})
         found = [watched(110.0, state=state, bar=bar, item=item)]
         met = [o for o in found if o.watchlist_trigger_state == "triggered"]
-        untold = self.repository.load_untold_rules(met) if met else set()
+        untold = self.repository.load_untold_rules(met, now) if met else set()
         sent = 0
         for decision in watchlist_alert_decisions(found, SETTINGS, untold):
             if decision.alert_type != "watchlist_upgrade":
@@ -242,10 +242,13 @@ def test_a_rule_with_no_change_on_record_sends_nothing() -> None:
 
 
 def test_a_change_from_more_than_a_week_ago_is_not_news_now() -> None:
-    scanner = Scanner()
-    scanner.overlays.append({"watchlist_item_id": "w1", "candle_time": (datetime.now(timezone.utc) - timedelta(days=9)).isoformat(), "watchlist_trigger_state": "not_ready", "explanation": {}})
-    now_bar = datetime.now(timezone.utc).replace(minute=30, second=0, microsecond=0) - timedelta(hours=2)
-    assert scanner.scan("triggered", now_bar) == 0
+    def told(days: int) -> int:
+        scanner = Scanner()
+        assert scanner.scan("not_ready", BAR - timedelta(days=days)) == 0
+        return scanner.scan("triggered", BAR)
+
+    assert told(6) == 1, "a change inside the week is news"
+    assert told(9) == 0, "and one from before it is not"
 
 
 def test_the_same_bar_read_all_weekend_tells_a_rule_once() -> None:

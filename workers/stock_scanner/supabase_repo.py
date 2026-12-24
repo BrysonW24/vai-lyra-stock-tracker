@@ -293,17 +293,18 @@ class SupabaseRepository:
                 held[item_id] = already
         return held
 
-    def load_untold_rules(self, met: list[WatchlistOverlay]) -> set[str]:
+    def load_untold_rules(self, met: list[WatchlistOverlay], now: datetime | None = None) -> set[str]:
         """Of these met watch rules, the ids whose present run of being met has not been told.
 
         The run began after the rule's latest bar on which it was NOT met. A rule with no such bar
         in the last week (new, back after a pause, or met all week) has no change on record and is
         left out. A run is told once an accepted "now meets your rule" alert exists from after the
-        last scan of that not-met bar: an alert for an earlier run was always sent before it.
+        last scan of that not-met bar: an alert for an earlier run was always sent before it. `now` is
+        the scan's moment, which the week is counted back from; the scanner leaves it out.
         """
         if not self.client:
             return set()
-        since = (datetime.now(timezone.utc) - timedelta(days=BASELINE_DAYS)).isoformat()
+        since = ((now or datetime.now(timezone.utc)) - timedelta(days=BASELINE_DAYS)).isoformat()
         untold: set[str] = set()
         for overlay in met:
             if not overlay.watchlist_item_id:
