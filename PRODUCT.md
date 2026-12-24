@@ -44,7 +44,7 @@ These are the places where Lyra deliberately differs from how an app like this i
 | Home | Your names first, a goal, ones to watch and one next step. |
 | Portfolio and Watchlist | What you own and what you follow. |
 | A stock page | The price and its move, then why it is worth a look. |
-| Explore | Every page in five groups: Your desk, Discover, Research, Practice and Learn. |
+| Explore | Most pages, in five groups: Your desk, Discover, Research, Practice and Learn. A few open from Settings or the foot of the menu. |
 | Ask | A question about a stock or the scan, answered in plain words from Lyra's own figures. |
 | Practice | How past signals did, Test a rule, What-if tests and a Practice account with no real money. |
 | Telegram reads | Three short reads a day in Sydney time, and personal alerts. |
@@ -60,7 +60,7 @@ Checked by search on main at `b0b28e583`, 24 Dec 2026. Search again before you r
 | Ones to watch and one "Next for you" card on Home | The stock page that opens on five plain answers about the company |
 | Today's scan with price and move first | A fair value estimate on a screen |
 | Themes with eleven themes, Cybersecurity among them | One shared list where lanes recommend the next improvements |
-| A broker file import for CommSec | Scheduled research into what works in apps like this |
+| A broker file import for CommSec, Stake and Interactive Brokers | Scheduled research into what works in apps like this |
 | How past signals did, Test a rule, What-if tests, Practice account | Models that learn from their own results |
 | Ask, and "Ask about this" on a card | |
 | Telegram reads and personal alerts | |
@@ -79,7 +79,7 @@ These stay. This file points at them and replaces none of them.
 Listed for the founder. No lane picks a side.
 
 1. **Recommendations.** The product principles (11 June 2026) forbid buy, sell or hold recommendations and "you should" phrasing. The founder's words of 24 Dec 2026 ask for a proactive app that suggests a next step. The rule in this file keeps to both: a next step is to look, test or practise, never to buy or sell. He has not been asked whether that is the line he wants.
-2. **Made-up tickers.** The lane rule for sample pictures and drawings is made-up companies. A later instruction to lanes reads "made-up tickers never". These may be about different places (a public sample picture, and the app itself), and no founder quote settles it.
+2. **Made-up tickers.** The lane rule for sample pictures and drawings is made-up companies. A later instruction to lanes reads "made-up tickers never". The kit owner's ruling of 24 Dec 2026 is made-up companies only in the picture library and in tests. No founder quote settles it.
 3. **Text size and the bottom bar.** The product principles describe 9px micro-labels and a bottom bar that scrolls sideways. The design rules now set a 12px floor and no sideways scroll. See [DESIGN.md](DESIGN.md).
 
 ## How this file changes

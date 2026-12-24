@@ -24,7 +24,7 @@ These are the places where Lyra deliberately differs from how such an app is nor
 1. **Type is the device's own.** The Apple system face first, then each platform's own. Held in `src/app/globals.css`, which sets no face of its own on purpose.
 2. **Light is the default theme.** Dark is a choice, and every screen is drawn and checked in both. Held in `src/app/layout.tsx` and `src/lib/theme.ts`.
 3. **Phone first, then the laptop.** Every screen is drawn at phone width first. Founder, 13 Dec 2026: the app is "phone driven".
-4. **Green and red mean up and down only.** They never decorate. Charts use ink and blue unless the value is itself a gain or a loss. Held in [lyra-ux/PATTERNS.md](lyra-ux/PATTERNS.md), "Honesty rules".
+4. **Green and red mean a gain or a loss only.** They never decorate. Charts draw in ink, blue and the kit's series colours, and a holding keeps its one colour on every screen (the kit's `seriesSlots`). Held in [lyra-ux/PATTERNS.md](lyra-ux/PATTERNS.md), "Honesty rules".
 5. **One button style, and at most one primary action on a screen.** Everything else is quiet. Held by the kit's `Action`.
 6. **Each sentence starts its own line.** In every notice, status box, card body and message. Held by `scripts/check-sentence-lines.mjs`.
 
@@ -32,7 +32,7 @@ These are the places where Lyra deliberately differs from how such an app is nor
 
 Held by `lyra-ux/mobile-measure.mjs` and the browser tests in `tests/e2e/`.
 
-1. **Anything tappable is at least 44px on a phone.** Because a thumb is not a pointer.
+1. **Anything tappable is at least 44px on a phone, and with touch at every width. With a mouse, from 768px up, the floor is 28px.** Because a thumb is not a pointer.
 2. **No text under 12px, and body text is at least 14px.** Because a friend reads this on a phone, outdoors.
 3. **No sideways scroll of the page, at any width.** Chip rows wrap. A table that must scroll does so inside its own card.
 4. **Tickers and names stay readable.** A long name wraps or shortens with its meaning kept. No label is cut by its box. Held by the label-fit tests in `tests/e2e/label-fit.ts`.
@@ -49,10 +49,12 @@ Held by `lyra-ux/mobile-measure.mjs` and the browser tests in `tests/e2e/`.
 ## The kit
 
 1. **Screens are built from the kit's named pieces only.** Because one owner keeps every screen looking like one app.
-2. **The kit lives in five files** under `src/components/`: `ScreenKit.tsx` (rows, tiles, notices, list cards, the one `Action`), `ScreenKitForms.tsx` (page head, fields, switches, chips, sheets, choice lists), `ScreenKitCards.tsx` (stat tiles, answer and step cards, score and factor meters), `ScreenKitCharts.tsx` (line charts, bars, sparklines, tiles and their loading outlines) and `ScreenKitOpen.tsx` (a row that opens what is behind it).
+2. **The kit lives in five files** under `src/components/`: `ScreenKit.tsx` (rows, tiles, notices, list cards, the score chip and meter, the one `Action`), `ScreenKitForms.tsx` (page head, fields, switches, chips, sheets, choice lists), `ScreenKitCards.tsx` (stat tiles, answer and step cards, factor meters), `ScreenKitCharts.tsx` (line charts, bars, sparklines, tiles and their loading outlines) and `ScreenKitOpen.tsx` (a row that opens what is behind it). A new piece goes into one of the five.
 3. **Every piece is shown at `/visual-library`,** and several browser tests measure it there.
 4. **If a screen needs a piece the kit lacks, ask the kit's owner for it.** Do not fork one and do not build a look-alike beside it. Lane rule: one owned kit before many lanes draw.
-5. **A change to a kit piece needs the kit owner's yes,** because it changes every screen that uses it.
+5. **A change to a kit piece, or a new one, needs the kit owner's yes,** written as a line on the shared board at the exact head and separate from the reader's line. Because it changes every screen that uses it.
+6. **Made-up companies appear only in the picture library and in tests,** and a label there starts with Example. Because a made-up name on a real screen reads as a real one.
+7. **Copy uses a plain hyphen, never an em dash.**
 
 ## Where the longer guides live
 
@@ -60,12 +62,9 @@ Held by `lyra-ux/mobile-measure.mjs` and the browser tests in `tests/e2e/`.
 - [lyra-ux/](lyra-ux/): the phone walk and the measures behind the size floors.
 - [docs/product/mobile-experience.md](docs/product/mobile-experience.md): the phone experience in longer form.
 
-## Asked and not yet confirmed
+## Confirmed by the kit's owner
 
-These were given to this file as rules. No code, check or founder quote was found for them on main, so they wait here until the kit's owner confirms each.
-
-1. **A 24px floor for something clickable with a mouse at laptop width.** The checked floor found in code is 44px on a phone, with a 28px floor for a control as drawn.
-2. **The full list above,** which the kit's owner has been asked to confirm.
+The kit's owner read this list against main on 24 Dec 2026. The sizes, the colour rule and the kit rules above carry that owner's corrections. A 24px floor was asked for and is held nowhere in code, so it is not a rule.
 
 ## Where two sources disagree
 

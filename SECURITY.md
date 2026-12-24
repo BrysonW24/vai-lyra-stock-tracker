@@ -33,8 +33,8 @@ Each rule is one line, then why, then where the code holds it.
 ### Secrets
 
 1. **A secret never goes in a variable the browser can read.** Because everything with the public prefix is bundled into the page and visible to anyone. Only values that are public by design carry that prefix. See `.env.example`.
-2. **Server secrets stay on the server and in the workers.** Because the browser is not a safe place. The privileged database client is server-only and no screen component imports it (`src/lib/supabase/admin.ts`).
-3. **No real environment file is ever committed.** Only the example file with placeholders is. Held by `.gitignore`.
+2. **Server secrets stay on the server and in the workers.** Because the browser is not a safe place. The privileged database client is built from a key the browser is never given, and it is never imported into a screen component (`src/lib/supabase/admin.ts`).
+3. **Never commit a real environment file.** Only the example file with placeholders is committed. `.gitignore` lists the real ones, and that is a help, not a guard.
 4. **Anything that leaks is replaced at once,** at the provider that issued it. Because a leaked key in a public history cannot be taken back.
 5. **A key a person brings for AI is theirs.** It is kept by their own browser, sent with their own request and not stored on the server.
 
@@ -42,17 +42,17 @@ Each rule is one line, then why, then where the code holds it.
 
 1. **The database decides who may read a row, not the page.** Because hiding data in the page is not a control. Row-level rules are switched on table by table in `supabase/migrations/`.
 2. **A person's rows are theirs alone.** They can read and change only rows that carry their own id.
-3. **Shared market data is read-only to a signed-in person.** Only the workers write it.
+3. **Shared market data is written by the server and the workers, never from a page.** A new shared table ships with the page able to read it at most.
 4. **The log of AI runs can be added to and not rewritten** from any page.
 5. **A new table that holds anything about a person ships with its row-level rules in the same migration.** Because a table without them is open the moment it exists.
 6. **No migration is applied, and no existing row is deleted or rewritten, without the release owner's yes.**
 
 ### Sign-in and requests
 
-1. **A visitor with no session is sent to the welcome page.** Held by `src/middleware.ts`. Each API route checks for itself and refuses a request it cannot place.
+1. **When a database is configured, a visitor with no session who asks for a signed-in page is sent to the welcome page.** Held by `src/middleware.ts`. That guard does not cover API routes: a route that reads or changes anything about a person must check the session itself.
 2. **With no database configured, Lyra runs in demo mode on built-in sample data and makes no privileged call.** Demo mode is the safe default, and the recommended way to show the app to someone.
 3. **An inbound message from a chat provider is checked before it is read.** A request that does not prove where it came from is refused, and it is refused when the check is not set up. Held by the routes under `src/app/api/webhooks/`.
-4. **Text from outside is data, never an instruction.** News, filings, documents and inbound chat are fenced before they reach a model. Held by `src/lib/ai/guardrails/injection.ts`.
+4. **Text from outside is data, never an instruction.** News, filings, documents and inbound chat are untrusted. The fence for them is in `src/lib/ai/guardrails/injection.ts`, and any new path that puts outside text in front of a model must go through it.
 
 ### Trading and AI
 
