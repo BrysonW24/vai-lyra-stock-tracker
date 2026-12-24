@@ -11,10 +11,11 @@ export const NO_ORDER_PLACED = 'No order was placed: Lyra cannot place orders.';
 const SENT = String.raw`(?:placed|submitted|executed|sent|put (?:in|through)|confirmed|gone through)`;
 const JUST = String.raw`(?:(?:now|just|already|also|successfully|all|been) )*`;
 const KIND = String.raw`(?:(?:buy|sell|market|limit|stop|purchase) )?(?:order|trade)`;
+const WHO = String.raw`\b(?:I|Lyra)(?:['’]ve| have| has)?`;
 /** The sentence says it of Lyra: "I've placed the order", "I have bought 20 shares", "Lyra has sold your HLDN". */
 const LYRA_DID = [
-  new RegExp(String.raw`\b(?:I|Lyra)(?:['’]ve| have| has)? ${JUST}(?:went ahead and )?${SENT} (?:(?:the|your|an?|that|this) )?(?:[\w$.,]+ ){0,4}${KIND}\b`, 'i'),
-  new RegExp(String.raw`\b(?:I|Lyra)(?:['’]ve| have| has)? ${JUST}(?:went ahead and )?(?:bought|purchased|sold) (?:you )?(?:your |the |another )?(?:\d|[A-Z]{2,5}\b|(?:[\w,]+ )?shares\b)`),
+  new RegExp(String.raw`${WHO} ${JUST}(?:went ahead and )?${SENT} (?:(?:the|your|an?|that|this) )?(?:[\w$.,]+ ){0,4}${KIND}\b`, 'i'),
+  new RegExp(String.raw`${WHO} ${JUST}(?:went ahead and )?(?:bought|purchased|sold) (?:you )?(?:your |the |another )?(?:\d|[A-Z]{2,5}\b|(?:[\w,]+ )?shares\b)`),
 ];
 /** The sentence says it of the order: "Your order for 20 shares has been placed", "Order placed." */
 const ORDER_DONE = [
