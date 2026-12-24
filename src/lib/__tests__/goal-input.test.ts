@@ -132,7 +132,8 @@ describe('a plan as it is saved', () => {
       p_target_date: '2034-06-30',
       p_starting_amount: 82000,
       p_started_on: '2026-12-24',
-      p_monthly_addition: 500, p_addition_day: 15, addition_day: 15,
+      p_monthly_addition: 500,
+      p_addition_day: 15,
       p_currency: 'AUD',
     });
   });
