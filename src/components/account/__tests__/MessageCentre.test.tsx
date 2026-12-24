@@ -70,6 +70,15 @@ describe('the message centre', () => {
     expect(row('Failed one').querySelector('a[href="/account/schedule"]')).toBeTruthy();
   });
 
+  it('tags a level the reader set as theirs', async () => {
+    accounts();
+    const message = { id: 'l', at: '2026-12-07T09:00:00Z', title: 'AMD crossed $150', body: 'b', why: 'rule - a price crossed a level you set', detail: null, outcome: 'sent', channels: ['telegram'], opened: false };
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, messages: [message] })));
+    render(<MessageCentre />);
+    const row = (await screen.findByText('AMD crossed $150')).closest('summary') as HTMLElement;
+    expect(row.textContent).toMatch(/Your level$/);
+  });
+
   it('says a send with no clear answer may not have arrived, and that it was not sent again', async () => {
     accounts();
     const base = { body: 'b', why: 'schedule - your morning and evening read', detail: null, opened: false, at: '2026-12-07T09:00:00Z' };

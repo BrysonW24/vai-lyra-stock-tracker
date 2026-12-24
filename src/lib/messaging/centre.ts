@@ -5,6 +5,7 @@
  * inferred: a message with no delivery on record is left out, and a failed read is `unavailable`.
  */
 import { kindFromStored, taggedKind } from '@/lib/notifications/delivery-kind';
+import { isReaderLevel } from '@/lib/notifications/router';
 import type { NotificationType } from '@/lib/notifications/types';
 
 /** One line per message type, in the words after "Why:". A new type will not compile without one. */
@@ -42,6 +43,9 @@ export const SENT_BY: Record<NotificationType, string> = {
   test_notification: 'you asked for a test message',
 };
 
+/** A level the reader set shares its type with other watchlist alerts, so it is told apart by its key. */
+const LEVEL_WHY = 'rule - a price crossed a level you set';
+
 /** `unsure`: the send got no clear answer, so it may have arrived and may not. */
 export type Outcome = 'sent' | 'waiting' | 'failed' | 'unsure';
 
@@ -71,6 +75,7 @@ export interface EventRow {
   body: string;
   trigger_reason: string | null;
   created_at: string;
+  dedupe_key?: string | null;
 }
 
 export interface DeliveryRow {
@@ -122,7 +127,7 @@ export function toMessages(events: EventRow[], deliveries: DeliveryRow[], opened
         at: event.created_at,
         title: event.title,
         body: event.body,
-        why: SENT_BY[event.type as NotificationType] ?? 'a Lyra alert',
+        why: isReaderLevel({ dedupeKey: event.dedupe_key ?? '' }) ? LEVEL_WHY : (SENT_BY[event.type as NotificationType] ?? 'a Lyra alert'),
         detail: reason && reason !== event.body.trim() ? reason : null,
         outcome,
         channels: outcome === 'sent' ? sent : outcome === 'failed' ? failed : outcome === 'unsure' ? noAnswer : [],
@@ -163,7 +168,7 @@ const missingTable = (code: string | undefined) => code === '42P01' || code === 
 export async function readSentMessages(client: MessageReader, userId: string): Promise<MessageRead> {
   const events = (await client
     .from('notification_events')
-    .select('id, type, title, body, trigger_reason, created_at')
+    .select('id, type, title, body, trigger_reason, created_at, dedupe_key')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .limit(MESSAGE_LIMIT)) as Result<EventRow>;

@@ -69,6 +69,7 @@ function reasonTag(why: string): string | null {
   if (why.startsWith('schedule')) return 'Scheduled';
   if (why.startsWith('you asked')) return 'Test';
   if (!why.startsWith('rule')) return null;
+  if (/a level you set/.test(why)) return 'Your level';
   if (/you hold|holding/.test(why)) return 'You hold it';
   if (/you watch/.test(why)) return 'You watch it';
   return 'Your alerts';
