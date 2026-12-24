@@ -8,6 +8,7 @@
  */
 import { anniversaryOf, cgtStatusFor } from '@/lib/cgt';
 import { computeTradeCost } from '@/lib/edge/costs';
+import { readOwn, writeOwn } from '@/lib/device-owner';
 import { currencyOf, hasCost, isPriced } from '@/lib/portfolio-totals';
 import { changesMoney, tradeCurrency } from '@/lib/symbols';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -142,7 +143,7 @@ const KEY = 'lyra.trade.planned-reason';
 /** The reason written before the trade, kept on this device until the trade's journal takes it. */
 export function plannedReason(symbol: string): string {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
+    const saved = JSON.parse(readOwn(KEY) ?? '{}') as Record<string, unknown>;
     const reason = saved?.[symbol.trim().toUpperCase()];
     return typeof reason === 'string' ? reason : '';
   } catch {
@@ -153,14 +154,13 @@ export function plannedReason(symbol: string): string {
 /** Save, or with an empty reason remove. False when the browser would not store it. */
 export function savePlannedReason(symbol: string, reason: string): boolean {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
+    const saved = JSON.parse(readOwn(KEY) ?? '{}') as Record<string, unknown>;
     const next: Record<string, unknown> = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
     const name = symbol.trim().toUpperCase();
     if (!name) return false;
     if (reason.trim()) next[name] = reason;
     else delete next[name];
-    window.localStorage.setItem(KEY, JSON.stringify(next));
-    return true;
+    return writeOwn(KEY, JSON.stringify(next));
   } catch {
     return false;
   }
