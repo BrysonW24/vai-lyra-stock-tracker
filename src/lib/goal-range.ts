@@ -106,13 +106,16 @@ const monthsIn = (years: number) => Math.round(years * 12);
 const cents = (value: number) => Math.round(value * 100) / 100;
 const isMoney = (value: number) => Number.isFinite(value) && value >= 0;
 
-/** Price levels from the month before the first move, one for each move after it. Null when any is not there. */
+/**
+ * Price levels from the month before the first move, one for each move after it. They may stop before the moves
+ * do, when a month's prices are not in yet. Null when they start too late, cover no move, or hold a broken level.
+ */
 function levelsFor(history: MarketHistory, prices: PriceHistory): number[] | null {
   if (!MONTH.test(prices.firstMonth)) return null;
   const from = monthNumber(history.firstMonth) - 1 - monthNumber(prices.firstMonth);
   if (from < 0) return null;
   const levels = prices.levels.slice(from, from + history.moves.length + 1);
-  return levels.length === history.moves.length + 1 && levels.every((level) => Number.isFinite(level) && level > 0) ? levels : null;
+  return levels.length > 1 && levels.every((level) => Number.isFinite(level) && level > 0) ? levels : null;
 }
 
 /**
@@ -120,12 +123,13 @@ function levelsFor(history: MarketHistory, prices: PriceHistory): number[] | nul
  *
  * With `prices`, every amount is what it would buy at the prices of the month before its stretch began, which is
  * today's money for a plan that starts today. The monthly amount stays the same in plain dollars, as a reader's
- * would, so later ones buy less.
+ * would, so later ones buy less. The replay stops at the last month both histories hold, and `lastMonth` says so.
  */
 export function replayPlan(history: MarketHistory, plan: RangePlan, prices?: PriceHistory): GoalRange {
   const { startAmount, monthlyAmount, years } = plan;
   const months = monthsIn(years);
-  const { firstMonth, moves } = history;
+  const { firstMonth } = history;
+  let { moves } = history;
   if (!isMoney(startAmount) || !isMoney(monthlyAmount) || startAmount + monthlyAmount === 0) return { status: 'unreadable' };
   if (!(months > 0)) return { status: 'unreadable' };
   if (!MONTH.test(firstMonth) || moves.length === 0 || !moves.every((move) => Number.isFinite(move) && move > 0)) return { status: 'unreadable' };
@@ -133,6 +137,7 @@ export function replayPlan(history: MarketHistory, plan: RangePlan, prices?: Pri
   if (months < SHORTEST_RANGE_YEARS * 12 || months > LONGEST_RANGE_YEARS * 12) return { status: 'outside_years' };
   const levels = prices ? levelsFor(history, prices) : null;
   if (prices && !levels) return { status: 'unreadable' };
+  if (levels) moves = moves.slice(0, levels.length - 1);
 
   const separate = Math.floor(moves.length / months);
   const drawn: Drawn = { separate, firstMonth, lastMonth: monthAfter(firstMonth, moves.length - 1) };
@@ -209,7 +214,7 @@ export function rangeWords(plan: RangePlan, planCurrency: string, range: GoalRan
     'This is what happened before, not a forecast.',
   ];
   const about = [
-    `The range uses every ${stretchName(months, false)} from ${monthName(range.firstMonth)} to ${monthName(range.lastMonth)}.`,
+    `The range uses every ${stretchName(months, false)} from ${monthName(main.firstMonth)} to ${monthName(main.lastMonth)}.`,
     'Most of them share months with each other, so they are not separate tries.',
     'Returns are for the whole US share market, in US dollars, with dividends put back in.',
     'They are before costs and tax.',
@@ -217,6 +222,7 @@ export function rangeWords(plan: RangePlan, planCurrency: string, range: GoalRan
   if (other) {
     const last = other.points[other.points.length - 1]!;
     about.push(`${long ? 'Before taking out rising prices' : "In today's money"}, the worst ended at ${money(last.worst)}, the middle one at ${money(last.middle)} and the best at ${money(last.best)}.`);
+    if (other.lastMonth !== main.lastMonth) about.push(`Those three use the months to ${monthName(other.lastMonth)}.`);
     if (plan.monthlyAmount > 0) about.push("The monthly amount stays the same, so in today's money the later ones are worth less.");
     about.push(`Rising prices are measured by US consumer prices${planCurrency === 'USD' ? '' : ', which can differ from prices where you live'}.`);
   } else if (!long) about.push(inflation);

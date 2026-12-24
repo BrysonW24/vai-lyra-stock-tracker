@@ -103,8 +103,15 @@ describe("replayPlan in today's money", () => {
     const early: PriceHistory = { firstMonth: '1989-10', levels: [1, 1, ...levels], readOn: '2026-12-25' };
     expect(replayPlan(history(moves), plan(), early)).toEqual(replayPlan(history(moves), plan(), priced(levels)));
   });
+  it('stops at the last month both histories hold', () => {
+    const moves = uneven(240);
+    const short = replayPlan(history(moves), plan(), priced(rising(240, 1.01)));
+    expect(short).toEqual(replayPlan(history(moves.slice(0, 239)), plan(), priced(rising(241, 1.01))));
+    expect(short).toMatchObject({ status: 'ready', separate: 19, lastMonth: '2009-11' });
+  });
   it.each([
-    ['stop a month short', priced(rising(240, 1.01))],
+    ['stop before the first move', priced([20])],
+    ['have a hole', priced([...rising(100, 1.01), Number.NaN, ...rising(140, 1.01)])],
     ['start too late', { ...priced(rising(400, 1.01)), firstMonth: '1990-01' }],
     ['hold a level of nought', priced([0, ...rising(240, 1.01)])],
   ])('refuses prices that %s', (_, prices) => {
@@ -170,6 +177,29 @@ describe('rangeWords', () => {
     expect(about).toContain("In today's money, the worst ended at $1,000, the middle one at $1,000 and the best at $1,000.");
     expect(about).toContain('Rising prices are measured by US consumer prices.');
     expect(about.join(' ')).not.toContain('monthly amount');
+  });
+  it("keeps leading with today's money when prices are a month behind, and says which months each range uses", () => {
+    const wanted = plan({ years: 10 });
+    const moves = uneven(300);
+    const { lead, about } = rangeWords(wanted, 'USD', replayPlan(history(moves), wanted), replayPlan(history(moves), wanted, priced(rising(300, 1.002))));
+    expect(lead).toContain("These amounts are in today's money: what they would buy at today's prices.");
+    expect(about[0]).toBe('The range uses every 10-year stretch from Jan 1990 to Nov 2014.');
+    expect(about).toContain('Those three use the months to Dec 2014.');
+  });
+  it('leads with plain dollars when the months prices cover hold only one separate stretch', () => {
+    const wanted = plan({ years: 10 });
+    const range = replayPlan(history(uneven(240)), wanted);
+    const real = replayPlan(history(uneven(240)), wanted, priced(rising(240, 1.002)));
+    expect([range.status, real.status]).toEqual(['ready', 'only_one']);
+    expect(rangeWords(wanted, 'USD', range, real)).toEqual(rangeWords(wanted, 'USD', range));
+  });
+  it('counts the separate stretches of the range that leads', () => {
+    const moves = uneven(360);
+    const said = (wanted: RangePlan) => rangeWords(wanted, 'USD', replayPlan(history(moves), wanted), replayPlan(history(moves), wanted, priced(rising(360, 1.002))));
+    expect(said(plan({ years: 10 })).lead).toContain('US market history: 2 separate 10-year stretches since 1990.');
+    expect(said(plan({ years: 10 })).about[0]).toBe('The range uses every 10-year stretch from Jan 1990 to Nov 2019.');
+    expect(said(plan({ years: 5 })).lead).toContain('US market history: 6 separate 5-year stretches since 1990.');
+    expect(said(plan({ years: 5 })).about[0]).toBe('The range uses every 5-year stretch from Jan 1990 to Dec 2019.');
   });
   it('goes back to plain dollars, and says so, when prices could not be read', () => {
     const wanted = plan({ years: 10 });
