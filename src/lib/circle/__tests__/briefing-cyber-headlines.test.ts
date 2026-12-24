@@ -24,6 +24,9 @@ describe('a headline about cybersecurity', () => {
     'Hackers reach Halden Power control systems',
     'Cybersecurity spending rises again, survey finds',
     'Zero-day flaw found in Orrin Networks routers',
+    'Cyber attack hits Halden Ports for a second day',
+    'Cyberattack on Kestrel Health traced abroad',
+    'Hacking group claims the Brightwater Bank theft',
   ])('is placed above a story on no theme: %s', (headline) => {
     // The plain story is handed in first: only the theme can move the other above it.
     expect(ranked(plain, story(headline, 'cyber'))).toEqual([headline, plain.headline]);
@@ -38,6 +41,14 @@ describe('a headline about cybersecurity', () => {
   it.each([
     'Students win the Halden hackathon',
     'Five kitchen hacks for a faster dinner',
+    // "Cyber" in a product or a sale, and the market's own "zero-day" for same-day options.
+    'Tesla recalls Cybertruck over loose trim',
+    // (With "robotaxi" in it this one would be a robotics story, rightly; here it is on no theme.)
+    'Tesla shows its Cybercab in Austin',
+    'Cyber Monday sales hit a record',
+    'Zero-day options volume hits a record',
+    'Traders pile into zero day options',
+    'Growth hacking startup raises funds',
   ])('does not take a word that only looks like one: %s', (headline) => {
     // No theme and no deal in either, and both as new: they stay in the order they came.
     expect(ranked(plain, story(headline, 'lookalike'))).toEqual([plain.headline, headline]);
