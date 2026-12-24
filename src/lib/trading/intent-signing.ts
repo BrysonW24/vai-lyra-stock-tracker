@@ -32,7 +32,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { OrderIntent } from './types';
 
-export type IntentStage = 'proposed' | 'approved';
+/** `checked` is the two-tap path (paper-try.ts). It is its own stage, so its token is no use in the other chain. */
+export type IntentStage = 'proposed' | 'approved' | 'checked';
 
 export interface IntentClaim {
   /** OrderIntent.id - unique per propose. */

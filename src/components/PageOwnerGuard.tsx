@@ -1,0 +1,34 @@
+'use client';
+
+import { useEffect } from 'react';
+import { openedForAnother, ownerHasLeft } from '@/lib/device-owner';
+import { fillFromAccount } from '@/lib/own-from-account';
+
+/**
+ * Loads the page again when it is no longer the page of whoever is here: another account has signed in since it was
+ * opened, or the browser brings it back whole (Back) after its owner signed out. Draws nothing.
+ */
+export function PageOwnerGuard() {
+  useEffect(() => {
+    void fillFromAccount(); // Settles whose page this is as it opens.
+    const loadAgain = () => {
+      document.documentElement.style.visibility = 'hidden';
+      window.location.reload();
+    };
+    const back = (event: PageTransitionEvent) => {
+      if (event.persisted && (openedForAnother() || ownerHasLeft())) loadAgain();
+    };
+    const seen = () => {
+      if (document.visibilityState === 'visible' && openedForAnother()) loadAgain();
+    };
+    window.addEventListener('pageshow', back);
+    window.addEventListener('focus', seen);
+    document.addEventListener('visibilitychange', seen);
+    return () => {
+      window.removeEventListener('pageshow', back);
+      window.removeEventListener('focus', seen);
+      document.removeEventListener('visibilitychange', seen);
+    };
+  }, []);
+  return null;
+}

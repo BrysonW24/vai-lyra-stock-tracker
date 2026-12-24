@@ -1,0 +1,8 @@
+{
+  "title": "Open a stock from its theme",
+  "highlights": [
+    "Open a company inside a theme and go straight to its stock page. If Lyra does not scan it, the row says so.",
+    "The opened company now explains its size, its tie to the theme and its score in plain words."
+  ],
+  "bump": "patch"
+}

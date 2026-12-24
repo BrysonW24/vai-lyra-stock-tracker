@@ -208,7 +208,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       const run = await runClose(symbol, flagOwner);
       if (run.status === 'no_position') return { ok: false, kind: 'no_position', lines: [`No open ${symbol} position to close.`] };
       if (run.status === 'blocked_by_risk') return { ok: false, kind: 'blocked', lines: [`Close blocked by the risk gate for ${symbol}.`] };
-      if (run.status !== 'closed' || !run.fill) return { ok: false, kind: 'error', lines: [run.error ?? `Could not close ${symbol}.`] };
+      if (run.status !== 'closed' || !run.fill) return { ok: false, kind: 'error', lines: (run.error ?? `Could not close ${symbol}.`).split('\n') };
       return { ok: true, kind: 'closed', lines: [`Closed ${run.fill.quantity} ${symbol} @ ${moneyNamed(run.fill.fillPrice, run.fill.currency)} · realised P/L ${run.realisedPnl !== undefined ? signedMoneyNamed(run.realisedPnl, run.fill.currency) : 'n/a'}`] };
     }
 

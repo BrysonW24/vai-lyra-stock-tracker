@@ -264,11 +264,12 @@ export function getIpoBySymbol(symbol: string): IpoCompany | undefined {
 }
 
 /**
- * A blank-check (SPAC) unit: a shell that raised money to buy a company later. Its listing carries no
+ * A blank-cheque (SPAC) unit: a shell that raised money to buy a company later. Its listing carries no
  * revenue, profit or valuation, so it is marked as such and listed after the real companies (row 637).
  */
 export function isSpacUnit(ipo: Pick<IpoCompany, 'symbol' | 'companyName' | 'category' | 'valuationUsdM' | 'proceedsUsdM'>): boolean {
-  if (/\bacquisition\b|blank check|\bspac\b/i.test(ipo.companyName)) return true;
+  // US filings spell it "blank check"; a name may use either.
+  if (/\bacquisition\b|blank (check|cheque)|\bspac\b/i.test(ipo.companyName)) return true;
   return /^[A-Z]{3,4}U$/.test(ipo.symbol) && ipo.category === 'uncategorised' && !Number.isFinite(ipo.valuationUsdM) && !Number.isFinite(ipo.proceedsUsdM);
 }
 
