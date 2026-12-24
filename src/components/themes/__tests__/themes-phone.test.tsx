@@ -41,9 +41,7 @@ const STAGE: Record<string, string> = { early: 'Early', emerging: 'Early', accel
 
 /** The themes list as the page builds it. */
 function radar() {
-  const view = render(<ThemeRadar themes={getThemes()} newest={getCapitalEvents().slice(0, 8)} />);
-  fireEvent.click(view.getByRole('button', { name: `Show all ${getThemes().length}` }));
-  return view;
+  return render(<ThemeRadar themes={getThemes()} newest={getCapitalEvents().slice(0, 8)} />);
 }
 /** One theme's dossier as its page builds it, with every closed row opened. */
 function dossier(slug: string) {
@@ -149,11 +147,13 @@ describe('labels and names that must fit on a phone', () => {
     expect(opened.container.querySelector('a[href="/supply-chain?theme=agi-infrastructure"]')).toBeTruthy();
   });
 
-  it('shows the dossier scores two across and gives a company name its own line', () => {
-    const { container } = dossier('agi-infrastructure');
-    const strip = [...container.querySelectorAll('section.grid')].find((el) => classesOf(el).includes('md:grid-cols-6'));
-    expect(classesOf(strip as Element)).toContain('grid-cols-2');
-    expect(classesOf(strip as Element)).not.toContain('grid-cols-3');
+  it('shows the six readings one to a row, each over its own bar, and gives a company name its own line', () => {
+    const view = dossier('agi-infrastructure');
+    const { container } = view;
+    // explore-themes.html "How it scores": the name and its reading on one line, the bar under them.
+    const rows = within(view.getByRole('region', { name: 'How it scores' })).getAllByRole('listitem');
+    expect(rows.map((row) => row.firstElementChild?.firstElementChild?.textContent)).toEqual(['Price momentum', 'Capital going in', 'Policy support', 'Room for small companies', 'Crowding', 'News']);
+    for (const row of rows) expect(row.querySelectorAll(':scope > [aria-hidden]')).toHaveLength(1);
     const names = [...container.querySelectorAll('button[aria-expanded] span.min-w-0')].filter((el) => classesOf(el).includes('max-md:basis-full'));
     expect(names.length).toBeGreaterThan(2);
     for (const name of names) {
@@ -161,6 +161,21 @@ describe('labels and names that must fit on a phone', () => {
       expect(classesOf(name).some((cls) => /truncate|line-clamp/.test(cls))).toBe(false);
       expect(classesOf(name.parentElement as Element)).toContain('max-md:flex-wrap');
     }
+  });
+
+  it('keeps the words for a screen reader out of the box that shows a reading, so the reading fits it', () => {
+    // The browser check measures every box that has words of its own, hidden words inside it included
+    // (tests/e2e/label-fit.ts). "90, 90 of 100" in the box of "90" measured 93px in 18px.
+    const view = dossier('agi-infrastructure');
+    const rows = within(view.getByRole('region', { name: 'How it scores' })).getAllByRole('listitem');
+    const ownWords = (el: Element) => [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim());
+    for (const row of rows) {
+      const hidden = [...row.querySelectorAll('.sr-only')];
+      expect(hidden.length).toBe(1);
+      for (const el of hidden) expect(ownWords(el.parentElement as Element), row.textContent ?? '').toBe(false);
+    }
+    // The row still reads in order: the name, the reading, then the bar in words.
+    expect(rows[0].textContent).toBe(`Price momentum${getThemes().find((t) => t.slug === 'agi-infrastructure')!.momentum}, ${getThemes().find((t) => t.slug === 'agi-infrastructure')!.momentum} of 100`);
   });
 
   it('every theme card says its scores run 0 to 100 and when they were written (V4-061)', () => {
@@ -195,7 +210,7 @@ describe('labels and names that must fit on a phone', () => {
   });
 });
 
-it('ranks six themes by the selected reading and keeps the order when expanded', () => {
+it('lists every theme by the selected reading with no tap, so none is hidden in any order', () => {
   const themes = getThemes();
   const view = render(<ThemeRadar themes={themes} />);
   const paths = () => [...view.container.querySelectorAll('a[href^="/themes/"]')].map((a) => a.getAttribute('href'));
@@ -205,10 +220,11 @@ it('ranks six themes by the selected reading and keeps the order when expanded',
     ['Least crowded', (a, b) => a.crowdingRisk - b.crowdingRisk],
   ] as [string, (a: typeof themes[number], b: typeof themes[number]) => number][]) {
     fireEvent.click(view.getByRole('button', { name: button }));
-    expect(paths()).toEqual([...themes].sort(compare).slice(0, 6).map((t) => `/themes/${t.slug}`));
+    expect(paths()).toEqual([...themes].sort(compare).map((t) => `/themes/${t.slug}`));
+    // Cybersecurity is eighth by capital and tenth by crowding: it is on the first view all the same.
+    expect(view.getByRole('link', { name: /^Cybersecurity/ }).getAttribute('href')).toBe('/themes/cybersecurity');
   }
-  fireEvent.click(view.getByRole('button', { name: `Show all ${themes.length}` }));
-  expect(paths()).toEqual([...themes].sort((a, b) => a.crowdingRisk - b.crowdingRisk).map((t) => `/themes/${t.slug}`));
+  expect(view.queryByRole('button', { name: /^Show all/ })).toBeNull();
 });
 
 it('renders compact US amounts without a trailing decimal on whole millions', () => {
@@ -316,12 +332,17 @@ describe('an opened theme as explore-themes.html draws it', () => {
 
   it('reads Crowding and News in words, keeps the bar, and leaves what crowding means to the help', () => {
     const grid = theme('power-grid');
-    const { container } = dossier('power-grid');
-    const reading = (label: string) => [...container.querySelectorAll('section.grid > div')].find((row) => row.firstElementChild?.textContent === label) as HTMLElement;
-    expect(reading('Crowding').lastElementChild?.textContent).toBe(crowdingWord(grid.crowdingRisk));
-    expect(reading('News').lastElementChild?.textContent).toBe(newsWord(grid.newsVelocity));
-    expect(reading('Price momentum').lastElementChild?.textContent).toBe(String(grid.momentum));
+    const view = dossier('power-grid');
+    const { container } = view;
+    const card = within(view.getByRole('region', { name: 'How it scores' }));
+    const reading = (label: string) => card.getByText(label).closest('li') as HTMLElement;
+    // Each row reads its name, then its reading, then the level in words for a screen reader.
+    expect(reading('Crowding').textContent).toBe(`Crowding${crowdingWord(grid.crowdingRisk)}, ${grid.crowdingRisk} of 100`);
+    expect(reading('News').textContent).toBe(`News${newsWord(grid.newsVelocity)}, ${grid.newsVelocity} of 100`);
+    expect(reading('Price momentum').textContent).toBe(`Price momentum${grid.momentum}, ${grid.momentum} of 100`);
     expect((reading('Crowding').querySelector('[aria-hidden] span') as HTMLElement).style.width).toBe(`${grid.crowdingRisk}%`);
+    // Crowding runs the other way, so its bar is drawn like every other and not in a score's colour.
+    expect(new Set(card.getAllByRole('listitem').map((row) => (row.querySelector('[aria-hidden] span') as HTMLElement).className)).size).toBe(1);
     expect(container.textContent).not.toContain('Higher crowding means');
   });
 

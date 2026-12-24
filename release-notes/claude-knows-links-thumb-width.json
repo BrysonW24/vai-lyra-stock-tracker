@@ -1,7 +1,0 @@
-{
-  "title": "What Lyra knows: short links are thumb-sized",
-  "highlights": [
-    "On a phone, the Edit and Alerts links on What Lyra knows were narrower than a thumb. Each link on that list is now at least 44px wide as well as 44px tall."
-  ],
-  "bump": "patch"
-}

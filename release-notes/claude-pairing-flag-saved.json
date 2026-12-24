@@ -1,6 +1,0 @@
-{
-  "title": "Connecting Telegram no longer says connected when the switch could not be saved",
-  "highlights": [
-    "If Lyra cannot turn your Telegram messages on while you connect, the chat now says so and the same link works when you tap it again. Before, it said connected and no message would ever arrive."
-  ]
-}

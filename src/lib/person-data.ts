@@ -44,6 +44,8 @@ export const PERSON_TABLES: readonly PersonTable[] = [
     'confirmed_changes',
     // Migration 123 (Your feedback), applied by hand; a missing table is skipped.
     'feedback_issues',
+    // Migration 128 (what an account has sold), applied by hand; a missing table is skipped.
+    'sold_lots',
   ),
   // Migration 069, not applied yet; a missing table is skipped.
   { table: 'people', column: 'auth_user_id', erase: 'cascade' },

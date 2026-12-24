@@ -24,3 +24,17 @@ export interface Commodity {
 export const COMMODITIES_NOTES_SAMPLE = true;
 
 export const COMMODITIES: Commodity[] = commoditiesData as Commodity[];
+
+/** A material's place in an address: "Crude oil" opens at /commodities/crude-oil. */
+export function commoditySlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** The material an address names, whatever its case. Undefined for a name Lyra does not track. */
+export function commodityBySlug(slug: string): Commodity | undefined {
+  const wanted = slug.toLowerCase();
+  return COMMODITIES.find((commodity) => commoditySlug(commodity.name) === wanted);
+}

@@ -41,15 +41,13 @@ const OPTIONS: { value: Sort; label: string }[] = [
 
 export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: CapitalEvent[] }) {
   const [sort, setSort] = useState<Sort>('confidence');
-  const [all, setAll] = useState(false);
   const [allNews, setAllNews] = useState(false);
   const sorted = [...themes].sort((a, b) => sort === 'crowdingRisk' ? a[sort] - b[sort] : b[sort] - a[sort]);
   const label = sort === 'crowdingRisk' ? 'Crowding' : sort === 'capitalFlow' ? 'Capital' : 'Confidence';
-  const count = 6;
   // With nothing read there is no count to give, so the head has no sub line.
   if (!themes.length) return (
     <>
-      <PageHeader title={TITLE} />
+      <PageHeader title={TITLE} backHref="/" />
       <Notice kind="trouble" icon={CircleAlert} headline="Data unavailable" lines={['Lyra could not read the themes.', 'Nothing is shown in its place.']} />
       <Action quiet wide onClick={() => window.location.reload()}>
         <RotateCw aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />
@@ -60,7 +58,8 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
   return (
     <>
       {/* What each score means now sits by How it scores on the opened theme, where all six are shown. */}
-      <PageHeader title={TITLE} sub={themesSub(themes.length)} />
+      {/* The render heads the list with a back arrow, as the other Discover lists have: it goes Home. */}
+      <PageHeader title={TITLE} sub={themesSub(themes.length)} backHref="/" />
       {/* One sentence to a line, the house rule (lyra-ux/PATTERNS.md): the render runs the two together. */}
       <Notice kind="caution" icon={CalendarClock} headline={`Written research to ${RESEARCH_AS_OF}`} lines={['Not a live feed.', 'Theme scores are research scores.']} />
       <div className="min-w-0 overflow-x-auto pb-1 [&>div]:flex-nowrap [&_button]:shrink-0 [&_button]:px-[10px]">
@@ -69,7 +68,12 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
       <div className="grid min-w-0 grid-cols-1 items-start gap-[12px] lg:grid-cols-2">
         <div className="min-w-0 space-y-[12px]">
           <ListCard label={`Themes by ${label.toLowerCase()}`}>
-            {sorted.slice(0, all ? undefined : count).map((theme) => {
+            {/*
+              Every theme, with no "Show all": the render stops at six, which hid a theme whenever the chosen order
+              put it seventh or later (Cybersecurity under Most capital and Least crowded). The founder asked for it
+              to be there (24 Dec 2026), and eleven rows are one short list.
+            */}
+            {sorted.map((theme) => {
               const companies = getThemeCompanies(theme.slug).length;
               return (
                 <li key={theme.slug} className="border-b border-line last:border-0">
@@ -88,7 +92,6 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
               );
             })}
           </ListCard>
-          {themes.length > count && <Action quiet wide onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${themes.length}`}</Action>}
         </div>
         <div className="min-w-0 space-y-[12px]">
         <ListCard title="Newest capital news">

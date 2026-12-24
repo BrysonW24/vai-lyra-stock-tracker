@@ -1,8 +1,0 @@
-{
-  "title": "A scheduled read cannot be sent to you twice",
-  "highlights": [
-    "The morning and evening reads on Telegram are now marked as sent in two places before they go, so a fault in one of them can no longer send you the same read a second time.",
-    "Nothing changes in what you receive or when."
-  ],
-  "bump": "patch"
-}

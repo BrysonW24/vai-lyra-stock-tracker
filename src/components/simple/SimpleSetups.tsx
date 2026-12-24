@@ -7,11 +7,13 @@ import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfoli
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { Action, EmptyState, Notice, PlainRow, TickerRow } from '@/components/ScreenKit';
+import { Spark } from '@/components/ScreenKitCharts';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { formatSignedPercent } from '@/lib/format';
 import { companyLine, latestSession, moveDayWords } from '@/lib/home-words';
 import { isKnown } from '@/lib/score-words';
 import { priceText } from '@/lib/ticker-screen';
+import type { WatchLines } from '@/lib/watch-lines';
 import { onesToWatch } from '@/lib/watch-reasons';
 
 /** How many names the card lists. The rest are on the radar, one tap from the card's last row. */
@@ -37,11 +39,12 @@ function dayMove(signal: SignalRow): { text: string; tone: 'up' | 'down' | 'flat
  * is left out only when no real scored row exists yet (examples only, or no scan), where neither state
  * would be true.
  *
- * Not drawn yet, each for want of a true source on Home: the 30-day small line in a row (no daily
- * closes for a scanned name are read here), so the second line does not say "lines show 30 days"; and
- * the contract and insider reasons (see watch-reasons.ts).
+ * `lines` are the 30-day closes behind the small line in a row (`readWatchLines`, on the server). A name whose
+ * closes could not be read has no line, and the second line says "lines show 30 days" only when one is drawn.
+ *
+ * Not drawn yet for want of a true source on Home: the contract and insider reasons (see watch-reasons.ts).
  */
-export function SimpleSetups({ data }: { data: DashboardData }) {
+export function SimpleSetups({ data, lines }: { data: DashboardData; lines?: WatchLines }) {
   const solo = data.mode === 'solo';
   const [local, setLocal] = useState<string[] | null>(null);
   useEffect(() => {
@@ -58,7 +61,7 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
 
   const mine = solo ? local : [...data.watchlist, ...data.portfolio].map((row) => row.symbol);
   if (mine === null) return null;
-  const card = (sub: string | undefined, children: React.ReactNode) => (
+  const card = (sub: React.ReactNode, children: React.ReactNode) => (
     <SimpleSection title="Ones to watch" icon={Target} group="research" sub={sub} rows={!data.unavailable}>
       {children}
     </SimpleSection>
@@ -82,12 +85,20 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
   const session = latestSession(data);
   // "today" while the session is open, else the day it closed: "3 today", "3 on Friday".
   const day = session ? (session.open ? 'today' : `on ${session.day}`) : null;
-  return card(day ? `${ones.length} ${day}` : undefined, (
+  const shown = ones.slice(0, SHOWN);
+  const lineOf = (symbol: string) => {
+    const closes = lines?.[symbol]?.map(({ close }) => close) ?? [];
+    return closes.filter((close) => close !== null).length > 1 ? closes : null;
+  };
+  // The small line is dropped under 360px wide (Spark), so the words that name its span go with it.
+  const span = shown.some(({ signal }) => lineOf(signal.symbol)) ? <span className="max-[359px]:hidden">{day ? ' · ' : ''}lines show 30 days</span> : null;
+  return card(day || span ? <>{day ? `${ones.length} ${day}` : null}{span}</> : undefined, (
     <>
       {data.mode === 'demo' && <DataLabel kind="sample" phrase="Some of these are examples, not today's" />}
       <ul>
-        {ones.slice(0, SHOWN).map(({ signal, reasons }) => {
+        {shown.map(({ signal, reasons }) => {
           const move = dayMove(signal);
+          const line = lineOf(signal.symbol);
           return (
             <TickerRow
               key={signal.symbol}
@@ -99,6 +110,7 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
               href={`/tickers/${signal.symbol}`}
               prefetch={false}
               reasons={reasons}
+              spark={line ? <Spark values={line} /> : undefined}
             />
           );
         })}

@@ -84,7 +84,9 @@ test.describe('new screens on a phone', () => {
         },
       }));
     await page.goto('/track-record');
-    const against = page.getByRole('region', { name: 'Against the market after 20 days' });
+    // The verdict card: the answer first, then both yardsticks.
+    const against = page.getByRole('region', { name: 'Does the score beat simply holding?' });
+    await expect(against).toContainText(/Too early to say|Not passed|Passed so far/);
     await expect(against).toContainText('Average scanned stock');
     await expect(against).toContainText('96 setups');
     await fits(page);

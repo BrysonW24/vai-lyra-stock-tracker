@@ -24,6 +24,8 @@ import {
 } from '@/lib/world-radar';
 import { tierWord } from '@/lib/chain-tier';
 import { COMMODITIES, type Commodity } from '@/lib/commodities';
+import { dayMove } from '@/lib/day-move';
+import type { SignalRow } from '@/types/scanner';
 
 /** A raw material consumed by a node, enriched with catalogue data when it is a tradeable commodity. */
 export interface RawMaterial {
@@ -195,6 +197,44 @@ export function rawMaterialExposure(materialName: string): RawMaterialExposure {
   }
 
   return { material, nodes: nodesConsuming, smallCaps: [...downstream.values()] };
+}
+
+/** A company on a supply-chain link that uses a material, with the link it sits on. */
+export interface ExposedCompany {
+  symbol: string;
+  name: string;
+  /** The first of the company's links that uses the material: "Grid storage and batteries". */
+  link: string;
+}
+
+/**
+ * Every company in Lyra's own supply-chain research that sits on a link using this material, in the
+ * research's order, each once. Authored research, not read from a filing: the page says so.
+ */
+export function companiesExposedTo(materialName: string): ExposedCompany[] {
+  const wanted = materialName.toLowerCase();
+  const out: ExposedCompany[] = [];
+  for (const company of getThemeCompanies()) {
+    const link = company.nodes.map((id) => getNode(id)).find((node) => node?.commodities.some((c) => c.toLowerCase() === wanted));
+    if (link) out.push({ symbol: company.symbol, name: company.name, link: link.name });
+  }
+  return out;
+}
+
+/** An exposed company that is in the scan, with the scan's close and the day's move (null when it was not read). */
+export interface ScannedExposure extends ExposedCompany {
+  close: number;
+  movePct: number | null;
+}
+
+/** The exposed companies the scan holds a price for, in the research's order. A name not scanned is left out. */
+export function scannedCompaniesExposedTo(materialName: string, signals: readonly SignalRow[]): ScannedExposure[] {
+  const bySymbol = new Map(signals.map((signal) => [signal.symbol, signal]));
+  return companiesExposedTo(materialName).flatMap((company) => {
+    const signal = bySymbol.get(company.symbol);
+    if (!signal || !Number.isFinite(signal.close) || signal.close <= 0) return [];
+    return [{ ...company, close: signal.close, movePct: dayMove(company.symbol, { signal })?.pct ?? null }];
+  });
 }
 
 function groupSmallCapsByNode(): Map<string, ThemeCompany[]> {

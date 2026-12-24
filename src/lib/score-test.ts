@@ -4,8 +4,8 @@
  * The totals above it count every hourly signal, so a name that stays strong for a week is counted dozens of
  * times, and they never say what the market did meanwhile. This test fixes both:
  *
- * - ONE COUNT PER SETUP. A name's first signal in a band counts; later ones in that band do not until the name has
- *   been out of it for NEW_SETUP_AFTER_DAYS. Strong and Watchlist are counted apart.
+ * - ONE COUNT PER STOCK PER STRETCH. A name's first signal in a band counts once in each four-week stretch, the
+ *   stretches running from the first signal in the record. Strong and Watchlist are counted apart.
  * - SAME HOURS, TWO YARDSTICKS. The nightly job stores what the average scanned name and the Nasdaq-100 returned
  *   over each setup's own window (workers/stock_scanner/outcome_baseline.py). A setup without its yardstick is not
  *   compared with it.
@@ -19,6 +19,19 @@
  * fell. How much history that takes is worked out from how far setups scatter, not picked: `detectablePct` is the
  * smallest gap this many spells would show four times in five, and `enoughFrom` is when a gap of
  * MEANINGFUL_EDGE_PCT would show at the pace so far. Until then a missing edge reads "too early", never "failed".
+ *
+ * THE COUNTING CHANGED ONCE, on 24 December 2026 at 8:13pm Sydney, AFTER SOME RESULTS HAD BEEN SEEN. It first counted a
+ * name again whenever it came back after NEW_SETUP_AFTER_DAYS out of its band. "Each stock counted once" was written
+ * as the goal at 12:34pm that day. The published figures under the first counting had been seen by then, and the
+ * once-per-stretch gap itself was seen that evening, shortly before this was built. So `firstCounting` keeps the first figure, and the two are always reported together. The pass
+ * mark, the costs, the yardsticks and the date formula did not change.
+ *
+ * A COUNTING FAULT WAS FIXED on 24 December 2026, also after some results had been seen. The spells in a rising and in
+ * a falling market were counted from 1 January 1970, not from the first signal as the verdict's are, so one stretch
+ * could count as two: a history with a single falling stretch could pass. Both now start where the verdict starts.
+ * MIN_SPELLS_EACH_WAY did not change.
+ *
+ * The rows are the worker's own scores, made from HOURLY bars. Screens show a score remade from daily bars.
  *
  * Pure: it only averages rows the worker already labelled.
  */
@@ -46,6 +59,13 @@ export interface ScoreTestRow {
 export const YARDSTICK_COLUMNS = HORIZONS.flatMap((h) => [`scan_return_${h}`, `index_return_${h}`]).join(', ');
 
 export const NEW_SETUP_AFTER_DAYS = 7;
+/** Calendar days in the stretch a stock counts once in. */
+export const STRETCH_DAYS = 28;
+/**
+ * The day (YYYY-MM-DD) the score's formula last changed, or null while it never has. Setups before it are spent and
+ * the test starts again from it, so set it in the pull request that changes the formula.
+ */
+export const SCORE_CHANGED_ON: string | null = null;
 /** A round trip, in percent: the same figure a win has to clear. */
 export const ROUND_TRIP_COST_PCT = WIN_THRESHOLD_PCT;
 /** Fewer spells than this cannot tell skill from one good or bad stretch. */
@@ -92,12 +112,22 @@ export interface MarketSide {
 
 export type PassMark = 'passed' | 'not_passed' | 'too_early';
 
+/** One four-week stretch: how many setups in it carry the scan yardstick, and their average gap to it after costs. */
+export interface StretchGap {
+  /** The stretch's first day, YYYY-MM-DD. */
+  from: string;
+  n: number;
+  differencePct: number;
+}
+
 export interface ScoreTestHorizon {
   horizon: Horizon;
   scan: YardstickComparison | null;
   index: YardstickComparison | null;
   rising: MarketSide | null;
   falling: MarketSide | null;
+  /** Strong setups at 20 days only: the gap to the average scanned stock in each stretch, oldest first. */
+  stretches?: StretchGap[];
 }
 
 export interface ScoreTestBand {
@@ -116,7 +146,23 @@ export interface WaitingOn {
   enoughFrom: string;
 }
 
+/** Strong setups over 20 days as the test first counted them: once per setup, not once per stretch. */
+export interface FirstCounting {
+  setups: number;
+  scan: YardstickComparison | null;
+  index: YardstickComparison | null;
+  /** The pass mark this counting would give. When it differs from the test's own, the page must say so first. */
+  passMark?: PassMark;
+}
+
 export interface ScoreTest {
+  /** The bars the tested score was made from. This and the three below are absent from an empty or older cached reply. */
+  basis?: 'hourly';
+  /** The day (YYYY-MM-DD) of the first setup counted. */
+  startedOn?: string;
+  /** The day the test last started again because the score changed; null when it never has. */
+  restartedOn?: string | null;
+  firstCounting?: FirstCounting;
   bands: ScoreTestBand[];
   passMark: PassMark;
   /** While the mark is "too early": the comparison that cannot be told yet, the later one when both wait. */
@@ -142,14 +188,25 @@ export function oncePerSetup<T extends ScoreTestRow>(rows: readonly T[]): T[] {
   return kept;
 }
 
+/** Each name's first signal in a band in each four-week stretch, the stretches counted from `from`. Oldest first. */
+export function oncePerStretch<T extends ScoreTestRow>(rows: readonly T[], from: number): T[] {
+  const dated = rows.filter((row) => row.symbol && Number.isFinite(timeOf(row))).sort((a, b) => timeOf(a) - timeOf(b));
+  const first = new Map<string, T>();
+  for (const row of dated) {
+    const key = `${row.symbol}|${row.signal_status}|${Math.floor((timeOf(row) - from) / (STRETCH_DAYS * DAY_MS))}`;
+    if (!first.has(key)) first.set(key, row);
+  }
+  return [...first.values()];
+}
+
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
 type Judgement = Pick<YardstickComparison, 'spells' | 'verdict' | 'detectablePct' | 'enoughFrom'>;
 
-/** Whether the average difference is clear of zero once setups from the same spell are treated as one stretch. */
-function judge(differences: Array<{ at: number; value: number }>, horizon: Horizon): Judgement {
+/** Whether the average difference is clear of zero once setups from the same spell are treated as one stretch. Spells run from `from`, or from the first difference. */
+function judge(differences: Array<{ at: number; value: number }>, horizon: Horizon, from?: number): Judgement {
   const spellMs = SPELL_DAYS[horizon] * DAY_MS;
-  const first = Math.min(...differences.map((d) => d.at));
+  const first = from ?? Math.min(...differences.map((d) => d.at));
   const average = mean(differences.map((d) => d.value));
   const strayBySpell = new Map<number, number>();
   for (const { at, value } of differences) {
@@ -175,7 +232,7 @@ function judge(differences: Array<{ at: number; value: number }>, horizon: Horiz
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
-function compare(setups: ScoreTestRow[], horizon: Horizon, yardstick: 'scan' | 'index'): YardstickComparison | null {
+function compare(setups: ScoreTestRow[], horizon: Horizon, yardstick: 'scan' | 'index', from?: number): YardstickComparison | null {
   const pairs: Array<{ at: number; setup: number; held: number; value: number }> = [];
   for (const row of setups) {
     const setup = row[`return_${horizon}`];
@@ -188,12 +245,25 @@ function compare(setups: ScoreTestRow[], horizon: Horizon, yardstick: 'scan' | '
     setupPct: mean(pairs.map((p) => p.setup)),
     yardstickPct: mean(pairs.map((p) => p.held)),
     differencePct: mean(pairs.map((p) => p.value)),
-    ...judge(pairs, horizon),
+    ...judge(pairs, horizon, from),
   };
 }
 
-/** The setups whose market rose, or fell, while they ran. */
-function marketSide(setups: ScoreTestRow[], horizon: Horizon, rose: boolean): MarketSide | null {
+/** The scan gap one stretch at a time, on the same setups and stretches as the verdict, so the two cannot disagree. */
+function stretchGaps(setups: ScoreTestRow[], from: number): StretchGap[] {
+  const byStretch = new Map<number, number[]>();
+  for (const row of setups) {
+    if (!isNumber(row.return_20d) || !isNumber(row.scan_return_20d)) continue;
+    const stretch = Math.floor((timeOf(row) - from) / (STRETCH_DAYS * DAY_MS));
+    byStretch.set(stretch, [...(byStretch.get(stretch) ?? []), row.return_20d - ROUND_TRIP_COST_PCT - row.scan_return_20d]);
+  }
+  return [...byStretch.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([stretch, gaps]) => ({ from: new Date(from + stretch * STRETCH_DAYS * DAY_MS).toISOString().slice(0, 10), n: gaps.length, differencePct: mean(gaps) }));
+}
+
+/** The setups whose market rose, or fell, while they ran. Spells run from `from`, the same start as the verdict's. */
+function marketSide(setups: ScoreTestRow[], horizon: Horizon, rose: boolean, from: number): MarketSide | null {
   const gaps: Array<{ at: number; scan: number; index: number }> = [];
   for (const row of setups) {
     const setup = row[`return_${horizon}`];
@@ -207,7 +277,7 @@ function marketSide(setups: ScoreTestRow[], horizon: Horizon, rose: boolean): Ma
   const spellMs = SPELL_DAYS[horizon] * DAY_MS;
   return {
     n: gaps.length,
-    spells: new Set(gaps.map((gap) => Math.floor(gap.at / spellMs))).size,
+    spells: new Set(gaps.map((gap) => Math.floor((gap.at - from) / spellMs))).size,
     scanDifferencePct: mean(gaps.map((gap) => gap.scan)),
     indexDifferencePct: mean(gaps.map((gap) => gap.index)),
   };
@@ -238,20 +308,41 @@ function markOf(month: ScoreTestHorizon | undefined): PassMark {
   return ahead(rising) && ahead(falling) ? 'passed' : 'not_passed';
 }
 
-export function testScore(rows: readonly ScoreTestRow[]): ScoreTest {
+export function testScore(rows: readonly ScoreTestRow[], restartedOn: string | null = SCORE_CHANGED_ON): ScoreTest {
+  const since = restartedOn ? Date.parse(restartedOn) : -Infinity;
+  const live = rows.filter((row) => row.symbol && timeOf(row) >= since);
+  if (!live.length) return { bands: [], passMark: 'too_early', waitingOn: null, listBeatFund: false };
+  const from = live.reduce((earliest, row) => Math.min(earliest, timeOf(row)), Infinity);
   const byBand = new Map<string, ScoreTestRow[]>();
-  for (const row of oncePerSetup(rows)) byBand.set(row.signal_status, [...(byBand.get(row.signal_status) ?? []), row]);
+  for (const row of oncePerStretch(live, from)) byBand.set(row.signal_status, [...(byBand.get(row.signal_status) ?? []), row]);
   const bands = [...byBand.entries()]
     .map(([signalStatus, setups]) => ({
       signalStatus,
       setups: setups.length,
-      horizons: HORIZONS.map((horizon) => ({ horizon, scan: compare(setups, horizon, 'scan'), index: compare(setups, horizon, 'index'), rising: marketSide(setups, horizon, true), falling: marketSide(setups, horizon, false) })),
+      horizons: HORIZONS.map((horizon) => ({ horizon, scan: compare(setups, horizon, 'scan', from), index: compare(setups, horizon, 'index', from), rising: marketSide(setups, horizon, true, from), falling: marketSide(setups, horizon, false, from), ...(signalStatus === 'strong_setup' && horizon === '20d' ? { stretches: stretchGaps(setups, from) } : {}) })),
     }))
     .sort((a, b) => a.signalStatus.localeCompare(b.signalStatus));
   const month = bands.find((band) => band.signalStatus === 'strong_setup')?.horizons.find((row) => row.horizon === '20d');
   const passMark = markOf(month);
   const listBeatFund = Boolean(month?.scan && month.index && month.index.verdict === 'ahead' && month.scan.verdict !== 'ahead' && month.scan.yardstickPct > month.index.yardstickPct);
-  return { bands, passMark, waitingOn: passMark === 'too_early' ? waitingOnOf(month) : null, listBeatFund };
+  const asFirstCounted = oncePerSetup(live.filter((row) => row.signal_status === 'strong_setup'));
+  const firstMonth: ScoreTestHorizon = {
+    horizon: '20d',
+    scan: compare(asFirstCounted, '20d', 'scan'),
+    index: compare(asFirstCounted, '20d', 'index'),
+    rising: marketSide(asFirstCounted, '20d', true, from),
+    falling: marketSide(asFirstCounted, '20d', false, from),
+  };
+  return {
+    basis: 'hourly',
+    startedOn: new Date(from).toISOString().slice(0, 10),
+    restartedOn,
+    firstCounting: { setups: asFirstCounted.length, scan: firstMonth.scan, index: firstMonth.index, passMark: markOf(firstMonth) },
+    bands,
+    passMark,
+    waitingOn: passMark === 'too_early' ? waitingOnOf(month) : null,
+    listBeatFund,
+  };
 }
 
 /** The result in one plain sentence, for the 20-day row the page leads with. */
