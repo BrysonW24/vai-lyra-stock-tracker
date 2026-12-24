@@ -179,7 +179,7 @@ function Reflect({ trade }: { trade: HoldingTrade }) {
       {saved === 'saved' ? <Notice kind="good" headline="Saved on this device." /> : null}
       {saved === 'failed' ? <Notice kind="trouble" headline="This browser would not save it." /> : null}
       {/* The drawing says "kept with the trade"; the answers are kept in this browser, so the line says that. */}
-      <p className="text-xs text-ink-3">Only you see this. It is kept on this device only.</p>
+      <p className="text-xs text-ink-3">Only you see this; it is kept on this device only.</p>
     </div>
   );
 }
@@ -282,7 +282,7 @@ export function PracticeView({ read, solo }: { read: PracticeRead; solo: boolean
           <PlainRow name="Reflect on a trade" second={trades.state === 'ready' ? 'After you log one' : trades.state === 'unavailable' ? 'Your trades could not be read just now' : undefined} icon={Book} group="learn" />
         )}
       </ListCard>
-      <SourceLine words="Past data only. Practice is not advice." />
+      <SourceLine words="Past data only; practice is not advice." />
     </div>
   );
 }

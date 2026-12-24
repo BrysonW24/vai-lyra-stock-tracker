@@ -166,7 +166,7 @@ describe('the Practice page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(loadReflections()['local-1']).toMatchObject({ plan: 'none', feeling: 'rushed' });
     expect(screen.getByText('Saved on this device.')).toBeTruthy();
-    expect(screen.getByText('Only you see this. It is kept on this device only.')).toBeTruthy();
+    expect(screen.getByText('Only you see this; it is kept on this device only.')).toBeTruthy();
   });
 
   it('draws the three practice rows with a tile each, and ends on the two plain sentences', async () => {
@@ -185,7 +185,7 @@ describe('the Practice page', () => {
     // A compass, a flask and a book, as drawn; each row with its arrow.
     expect(rows.map((row) => row.querySelector('svg')?.getAttribute('class')?.match(/lucide-[a-z-]+/)?.[0])).toEqual(['lucide-compass', 'lucide-flask-conical', 'lucide-book']);
     for (const row of rows) expect(row.querySelector('svg.lucide-chevron-right')).toBeTruthy();
-    expect(screen.getByText(/Past data only\. Practice is not advice\./)).toBeTruthy();
+    expect(screen.getByText(/Past data only; practice is not advice\./)).toBeTruthy();
   });
 
   // An account whose trade log could not be read may well have logged trades: "After you log one" would be untrue.
