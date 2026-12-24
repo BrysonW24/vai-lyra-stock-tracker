@@ -124,6 +124,7 @@
         "src/lib/day-move.ts",
         "src/lib/engine-read.ts",
         "src/lib/outcomes.ts",
+        "src/lib/signal-history.ts",
         "src/lib/prime-setups.ts",
         "src/lib/strong-setups.ts",
         "src/lib/setup-changes.ts",
