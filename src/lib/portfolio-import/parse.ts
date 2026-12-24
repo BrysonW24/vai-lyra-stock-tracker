@@ -729,7 +729,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
   if (soldNames.size) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
   const feeless = [...otherFee].filter((symbol) => rows.some((row) => row.symbol === symbol));
-  if (feeless.length) notes.push(`The brokerage on ${feeless.join(', ')} is in another currency than the share, so it is not in the cost.`);
+  if (feeless.length) notes.push(`The brokerage on ${feeless.join(', ')} is in another currency than the share, or the file does not say which, so it is not in the cost.`);
   if (skipped.size) {
     const named = [...skipped].slice(0, MAX_SKIPPED_SHOWN).map(([what, times]) => (times > 1 ? `${what} x ${times}` : what));
     const more = skipped.size > MAX_SKIPPED_SHOWN ? ` and ${skipped.size - MAX_SKIPPED_SHOWN} more` : '';

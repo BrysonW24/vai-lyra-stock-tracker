@@ -105,7 +105,7 @@ describe('Sharesight, All Trades', () => {
       { symbol: 'CBA.AX', quantity: 1, averageBuyPrice: 150, brokerageFee: 0, purchaseDate: '2025-09-26' },
       { symbol: 'FOO', quantity: 3, averageBuyPrice: 250, brokerageFee: 0, purchaseDate: '2025-03-05' },
     ]);
-    expect(result.notes).toContain('The brokerage on FOO is in another currency than the share, so it is not in the cost.');
+    expect(result.notes).toContain('The brokerage on FOO is in another currency than the share, or the file does not say which, so it is not in the cost.');
     expect(result.notes).toContain('Not counted, as they are not a buy or a sell: CBA (Split).');
   });
 });
