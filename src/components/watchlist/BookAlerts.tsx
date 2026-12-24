@@ -49,7 +49,7 @@ async function readAlerts(signal?: AbortSignal) {
 
 const BellContext = createContext<(symbol: string) => ReactNode>(() => undefined);
 const SheetOpenContext = createContext(false);
-type LevelHeld = string | null;
+type LevelHeld = { line: string; settings: boolean } | null;
 const LevelHeldContext = createContext<LevelHeld>(null);
 
 export function useBookBell() {
@@ -167,7 +167,9 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     : setup === 'Connect alerts' ? 'No place is connected, so none are sent.'
     : levelsOnly ? 'For now, only a price level you set sends an alert.'
     : 'You have not chosen your alerts, so none are sent.';
-  const levelHeld: LevelHeld = paused ? LEVEL_HELD.paused : !connected ? 'No place is connected, so no alert will be sent.' : prefs.levelAlerts === false ? LEVEL_HELD.off : null;
+  const why = paused ? LEVEL_HELD.paused : !connected ? 'No place is connected, so no alert will be sent.' : prefs.levelAlerts === false ? LEVEL_HELD.off : null;
+  // On briefs only, Notifications shows neither the level switch nor the account's alerts switch, so no link goes there for them.
+  const levelHeld: LevelHeld = why === null ? null : { line: why, settings: !briefsOnly || (prefs.instantAlerts && !connected) };
   const selected = unique.find((name) => name.symbol === open?.symbol);
   const portfolio = kind === 'portfolio';
   const movement = portfolio ? 'portfolioMovementAlerts' : 'watchlistMovementAlerts';

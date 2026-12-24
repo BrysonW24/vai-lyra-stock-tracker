@@ -295,7 +295,9 @@ describe('alerts for a book', () => {
   // A saved level that sends nothing looks the same as one that does, so the form says which it is.
   it.each([
     ['briefs only, when a level sends', { briefingsOnly: true }, {}, null, false],
-    ['briefs only with level alerts off', { briefingsOnly: true }, { levelAlerts: false }, 'Lyra saves this price, but your price level alerts are off, so no alert will be sent.', true],
+    ['briefs only with level alerts off', { briefingsOnly: true }, { levelAlerts: false }, 'Lyra saves this price, but your price level alerts are off, so no alert will be sent.', false],
+    ['briefs only with the account\'s alerts off', { briefingsOnly: true }, { instantAlerts: false }, 'Lyra saves this price, but your alerts are paused, so no alert will be sent.', false],
+    ['briefs only and muted, which that page can undo', { briefingsOnly: true }, { muteAll: true }, 'Lyra saves this price, but your alerts are paused, so no alert will be sent.', true],
     ['paused', {}, { muteAll: true }, 'Lyra saves this price, but your alerts are paused, so no alert will be sent.', true],
     ['level alerts off', {}, { levelAlerts: false }, 'Lyra saves this price, but your price level alerts are off, so no alert will be sent.', true],
     ['alerts that do come', {}, {}, null, false],

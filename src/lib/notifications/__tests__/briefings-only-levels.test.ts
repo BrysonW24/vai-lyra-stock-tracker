@@ -12,6 +12,7 @@ import { baseTables, fakeSupabase, type Row } from './fake-supabase';
 const DAY = new Date('2026-12-22T00:00:00Z');
 const NIGHT = new Date('2026-12-22T12:30:00Z');
 const MORNING = new Date('2026-12-22T20:00:00Z');
+const SWEEP = new Date('2026-12-22T22:30:00Z'); // 9:30am
 const KEY = 'reader_level:NVDA:below:120.00:2026-12-21';
 
 const level = (now: Date, dedupeKey = KEY): Parameters<typeof dispatchNotificationEvent>[1] => ({
@@ -28,7 +29,10 @@ describe('a level the reader set, on briefings only', () => {
     sent = vi.fn(async () => new Response('ok', { status: 200 }));
     vi.stubGlobal('fetch', sent);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
 
   it('is sent once, however often the same crossing is given', async () => {
     const db = fakeSupabase(tablesFor());
@@ -38,13 +42,32 @@ describe('a level the reader set, on briefings only', () => {
     expect(sent).toHaveBeenCalledTimes(1);
   });
 
+  // The message may have arrived before the time ran out, so a second copy is worse than none.
+  it.each([['off', undefined], ['on', 'on']])('is not sent again by the sweep when the first send timed out, with recovery %s', async (_name, recovery) => {
+    vi.stubEnv('DELIVERY_RECOVERY', recovery);
+    sent.mockRejectedValueOnce(Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' }));
+    const db = fakeSupabase(tablesFor());
+    expect((await dispatchNotificationEvent(db, level(DAY))).deliveredChannels).toEqual([]);
+    expect(await sweepNotifications(db, MORNING)).toMatchObject({ retried: 0 });
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the sweep\'s one retry as it was for an account that is not on briefings only', async () => {
+    sent.mockRejectedValueOnce(new Error('timeout'));
+    const db = fakeSupabase(tablesFor({ frequency: 'instant' }));
+    await dispatchNotificationEvent(db, level(DAY));
+    expect(await sweepNotifications(db, MORNING)).toMatchObject({ retried: 1 });
+    expect(sent).toHaveBeenCalledTimes(2);
+  });
+
   it('waits out quiet hours, then goes once', async () => {
     const db = fakeSupabase(tablesFor());
     expect((await dispatchNotificationEvent(db, level(NIGHT))).deliveredChannels).toEqual(['held']);
     await sweepNotifications(db, new Date('2026-12-22T18:00:00Z')); // 5am in Sydney
     expect(sent).not.toHaveBeenCalled();
-    await sweepNotifications(db, MORNING);
-    await sweepNotifications(db, MORNING);
+    // The full sweep runs once a weekday, from 9:05am in summer; an hour later here, to be past it.
+    await sweepNotifications(db, SWEEP);
+    await sweepNotifications(db, SWEEP);
     expect(sent).toHaveBeenCalledTimes(1);
   });
 
