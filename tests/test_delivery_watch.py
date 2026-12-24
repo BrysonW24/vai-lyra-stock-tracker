@@ -476,3 +476,20 @@ def test_the_sweep_print_survives_an_answer_that_is_not_what_it_expects() -> Non
     assert _sweep_counts("[1, 2]") == "sweep: the answer was not a JSON object"
     assert _sweep_counts('{"ok": true, "skipped": "delivery recovery is off"}').startswith("sweep: ok=yes skipped=yes users=0")
     assert "errors=0" in _sweep_counts('{"ok": true, "errors": "a string, not a list", "retried": "7"}')
+
+
+# --- the watch's rule and the app's rule are one rule ---
+
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+_OWED = json.loads((Path(__file__).parent / "fixtures" / "scheduled_read_owed.json").read_text())
+
+
+@pytest.mark.parametrize("case", _OWED["cases"], ids=lambda case: case["name"])
+def test_the_watch_gives_the_same_answer_as_the_app_for_every_shared_reader(case) -> None:
+    """The same file is run through the app's sendEdition in src/lib/circle/__tests__/briefing-edition.test.ts."""
+    readers = [{**_OWED["base"], **patch, "user_id": f"u{i}"} for i, patch in enumerate(case["readers"])]
+    at = datetime.fromisoformat(_OWED["slots"][case["slot"]].replace("Z", "+00:00"))
+    prefs = watch._prefs(FakeClient(user_alert_preferences=readers))
+    assert watch.reads_wanted(prefs, at) is case["owed"]
