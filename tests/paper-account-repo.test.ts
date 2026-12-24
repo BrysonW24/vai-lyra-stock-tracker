@@ -39,6 +39,7 @@ describe('paper-account-repo pure mapping', () => {
       startingCash: 100000,
       equityCurve: [100000, 99996.87],
       fillCount: 1,
+      currency: 'USD',
     });
     // (205.19-205.4)*10 - 1.03 = -2.1 - 1.03 = -3.13
     expect(s.unrealisedPnl).toBe(-3.13);
@@ -58,6 +59,7 @@ describe('paper-account-repo pure mapping', () => {
       startingCash: 100000,
       equityCurve: [],
       fillCount: 2,
+      currency: 'USD',
     });
     const sumPos = Math.round(s.positions.reduce((a, p) => a + p.unrealisedPnl, 0) * 100) / 100;
     expect(s.unrealisedPnl).toBe(sumPos);
@@ -73,6 +75,7 @@ describe('paper-account-repo pure mapping', () => {
       startingCash: 100000,
       equityCurve: [100000],
       fillCount: 3,
+      currency: 'USD',
     });
     expect(s.openPositions).toBe(0);
   });
