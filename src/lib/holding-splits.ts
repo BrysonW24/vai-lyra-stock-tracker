@@ -57,18 +57,21 @@ function closeOn(closes: Record<string, number>, day: string): number | undefine
 
 /** What splits mean for one holding, or null when none concerns it. `today` is YYYY-MM-DD. */
 export function holdingSplit(
-  record: { purchaseDate?: string | null; averagePrice: number },
+  record: { purchaseDate?: string | null; averagePrice: number; countedOn?: string | null },
   actions: SplitActions,
   today: string,
   currentPrice?: number,
 ): HoldingSplit | null {
   const bought = record.purchaseDate || null;
+  // Known to be in the shares of that day, so only a split since then is missing from it, whatever the price looks like.
+  const counted = record.countedOn || null;
   const splits = actions.splits
-    .filter((split) => split.date <= today && (bought ? split.date > bought : true))
+    .filter((split) => split.date <= today && (counted ? split.date > counted : bought ? split.date > bought : true))
     .sort((a, b) => a.date.localeCompare(b.date));
   const factor = splits.reduce((product, split) => product * split.factor, 1);
   if (!splits.length || !(factor > 0) || Math.abs(Math.log(factor)) <= SMALL) return null;
 
+  if (counted) return { state: 'before', factor, splits };
   if (!bought) {
     // No purchase date: a split of any age may be missing from the record. Only a price paid close to today's
     // price says the record is in today's shares; anything else cannot be checked.

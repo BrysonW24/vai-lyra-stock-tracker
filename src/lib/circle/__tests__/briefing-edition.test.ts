@@ -548,12 +548,12 @@ describe('private delivery', () => {
     expect(everyWord(io)).not.toContain('Quarry Labs');
   });
 
-  it('prices each of the reader’s names in the morning only, and goes on without prices or the economy when they fail', async () => {
+  it('prices each of the reader’s names in every read, and goes on without prices or the economy when they fail', async () => {
     const { io } = setup();
     const prices = vi.fn().mockRejectedValue(new Error('not read'));
     const economy = vi.fn().mockRejectedValue(new Error('not read'));
     for (const at of [morning, noon, night]) expect(await sendEdition({ ...io, now: () => at, prices, economy })).toBe('sent');
-    expect(prices.mock.calls).toEqual([[['KSTL', 'BWCL', 'HQB.AX', 'NVRB', 'TLWS']]]);
+    expect(prices.mock.calls).toEqual(Array(3).fill([['KSTL', 'BWCL', 'HQB.AX', 'NVRB', 'TLWS']]));
     expect(economy).toHaveBeenCalledOnce();
     // The scan's own close stands in, and a name it does not cover says that no price was read.
     expect(everyWord(io)).toContain('US$48.20 · -2.1%');

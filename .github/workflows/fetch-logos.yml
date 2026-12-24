@@ -1,14 +1,19 @@
 name: Fetch ticker logos
 
-# Manual only. Fetches the unsuffixed US hand-map's company logos once from Finnhub with the repository secret.
-# This does not enumerate the ASX reference list or grant rights to self-host EODHD logos.
-# self-hosts it under public/logos and opens a pull request with the files and the manifest.
-# Nobody handles the key: it never leaves the runner. Re-run to add new tickers or pass force.
+# Manual only. Fetches company logos once from Logo.dev with the repository secret LOGO_DEV_SECRET_KEY,
+# stores them under public/logos and opens a pull request with the files and the two lists.
+# Logo.dev's docs allow every plan to store the images its API returns and serve them itself.
+# Nobody handles the key: it never leaves the runner. A run looks up at most 200 names, inside the free month.
+# Leave "tickers" empty for the US hand-map; name ASX ones as BHP.AX. A name already held costs nothing.
 on:
   workflow_dispatch:
     inputs:
-      force:
-        description: 'Re-download logos that are already stored'
+      tickers:
+        description: 'Names to fetch, with commas (BHP.AX for an ASX one). Empty: the US hand-map'
+        type: string
+        default: ''
+      refresh:
+        description: 'Ask again for logos already held from Logo.dev (costs credits)'
         type: boolean
         default: false
 
@@ -32,9 +37,13 @@ jobs:
           node-version: 20
       - name: Fetch logos
         env:
-          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
-        run: node scripts/fetch-ticker-logos.mjs ${{ inputs.force && '--force' || '' }}
+          LOGO_DEV_SECRET_KEY: ${{ secrets.LOGO_DEV_SECRET_KEY }}
+          # Read from the environment and checked by the script, never pasted into the command line.
+          LOGO_TICKERS: ${{ inputs.tickers }}
+        run: node scripts/fetch-ticker-logos.mjs ${{ inputs.refresh && '--refresh' || '' }}
       - name: Open a pull request with the result
+        # Also after a run that stopped early (the month's credit ran out): what it saved is kept.
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -47,11 +56,11 @@ jobs:
           git checkout -b "$branch"
           # Credentials are configured here only, for the push.
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git add public/logos src/lib/generated/ticker-logo-manifest.json
+          git add public/logos src/lib/generated/ticker-logo-manifest.json src/lib/generated/ticker-logo-sources.json
           git commit -m "chore(logos): self-host company logos fetched by the workflow"
           git push origin "$branch"
           # Actions cannot open pull requests unless the repo setting allows it; the branch is pushed either way.
           gh pr create --base "${GITHUB_REF_NAME}" --head "$branch" \
             --title "chore(logos): self-hosted company logos" \
-            --body "Fetched by the Fetch ticker logos workflow with the repository secret. Adds public/logos and the manifest; a name with no logo keeps its letter badge. Needs a RELEASES entry pushed by a person (which also starts CI)." \
+            --body "Fetched from Logo.dev by the Fetch ticker logos workflow with the repository secret. Adds public/logos and the two lists; a name with no logo keeps its letters. Needs a release note pushed by a person (which also starts CI)." \
             || echo "::warning::Could not open the pull request. Branch $branch is pushed: open it by hand."

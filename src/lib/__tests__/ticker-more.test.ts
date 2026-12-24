@@ -12,6 +12,8 @@ describe('the More about screen addresses', () => {
 
   it('names the open panels in the screen order, each once', () => {
     expect(openPanels('insider,figures,insider')).toEqual(['figures', 'insider']);
+    // The setup read and the figures behind the score, moved here from the stock page, come after the company's rows.
+    expect(openPanels('chart,metrics,read,research')).toEqual(['research', 'read', 'metrics', 'chart']);
   });
 
   it('opens the chart for a full-setup link', () => {

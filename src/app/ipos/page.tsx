@@ -1,6 +1,8 @@
 import { PageHeader } from '@/components/ScreenKitForms';
 import { AppShell } from '@/components/AppShell';
-import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
+import { NothingSyncedYet } from '@/components/DataUnavailable';
+import { Notice } from '@/components/ScreenKit';
+import { TryAgain } from '@/components/TryAgain';
 import { IpoExplorer } from '@/components/ipos/IpoExplorer';
 import { getDashboardData } from '@/lib/data';
 import { getIposLive } from '@/lib/ipos-live';
@@ -21,7 +23,11 @@ export default async function IposPage() {
           <PageHeader title="New listings" sub="Recent and coming listings" />
         )}
         {ipoData.source === 'unavailable' ? (
-          <DataUnavailable what="the IPO calendar" />
+          // The render's failed frame, in its words: what could not be read, and that nothing stands in for it.
+          <section aria-label="Data unavailable" className="space-y-3">
+            <Notice kind="trouble" headline="Data unavailable" lines={['Lyra could not read the IPO calendar.', 'Nothing is shown in its place.']} />
+            <TryAgain />
+          </section>
         ) : ipoData.ipos.length === 0 ? (
           <NothingSyncedYet what="IPO listings" checkedAt={ipoData.updatedAt} next={{ href: '/calendar', label: 'Back to Calendar' }} />
         ) : (

@@ -139,6 +139,14 @@ describe('/emerging-winners/[symbol], a name opened', () => {
     expect(screen.getByRole('region', { name: 'Data unavailable' })).toBeTruthy();
   });
 
+  it('says it in the render\'s words on an opened name too, with Try again', async () => {
+    q.value = { queue: [], generated_at: null, engine_version: '', demo: false, unavailable: true };
+    await open(first.symbol);
+    const frame = screen.getByRole('region', { name: 'Data unavailable' });
+    expect(frame.textContent!.replace(/\s+/g, ' ')).toContain('Lyra could not read the Emerging Winner run. Nothing is shown in its place.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
   it('never shows a sample name as if it were a run', async () => {
     q.value = { ...DEMO_QUEUE, demo: true };
     const { container } = await open(first.symbol);
