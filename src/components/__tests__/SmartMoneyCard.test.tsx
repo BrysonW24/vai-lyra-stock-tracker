@@ -163,6 +163,12 @@ describe('SmartMoneyCard as explore-smart-money.html draws it', () => {
     expect(tickerLinks()).toEqual(['/tickers/RKLB']);
   });
 
+  it('gives the close the score counts to, only where the scan kept one for that name', () => {
+    expect(wordsOf(openEvent({ scores: { RKLB: 82 }, scoredDays: { RKLB: '2026-12-11' } }))).toContain('Score at last scan82At the Fri 11 Dec close');
+    cleanup();
+    expect(wordsOf(openEvent({ scores: { RKLB: 82 }, scoredDays: { IONQ: '2026-12-11' } }))).not.toContain('close');
+  });
+
   it('leaves the score out when Lyra does not score the name, never a 0', () => {
     expect(openEvent().textContent).not.toContain('Score at last scan');
   });

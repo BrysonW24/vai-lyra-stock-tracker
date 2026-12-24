@@ -64,7 +64,7 @@ def _holdings_value(repo: Any, timeframe: str, user_id: str, base: str, now: dat
             # The close is restated for a split and the saved count is not.
             lot = PortfolioPosition(id=None, symbol=symbol, quantity=quantity, average_buy_price=_number(row.get("average_buy_price")), purchase_date=row.get("purchase_date"))
             counted = adjust_positions_for_splits([lot], {symbol: close}, history, now)
-            if not counted:
+            if not counted or counted[0].splits_unread:
                 return None
             quantity = counted[0].quantity
         value = close * quantity

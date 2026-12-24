@@ -58,7 +58,9 @@ test.describe('new screens on a phone', () => {
     await page.getByLabel('Shares', { exact: true }).last().fill('4');
     await page.getByLabel('Price per share', { exact: true }).last().fill('100');
     const facts = page.getByRole('region', { name: 'What this trade would do' });
-    await expect(facts).toContainText('Gain before tax');
+    await expect(facts).toContainText('Gain after costs, before tax');
+    // 4 bought at US$80 and sold at US$100 gain US$80. The A$7.56 to sell is US$5.04 at 1.5, which leaves US$74.96.
+    await expect(facts).toContainText('US$74.96');
     await expect(facts).toContainText('You reach 12 months after');
     await fits(page);
     await shot(page, '2-check-a-trade');

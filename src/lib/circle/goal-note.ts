@@ -155,7 +155,7 @@ export interface GoalNote {
 
 const DAY = 86_400_000;
 const at = (day: string) => Date.parse(`${day}T12:00:00Z`);
-const isDay = (day: unknown): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(at(day)) && new Date(at(day)).toISOString().startsWith(day);
+export const isDay = (day: unknown): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(at(day)) && new Date(at(day)).toISOString().startsWith(day);
 const age = (on: string, date: string) => Math.round((at(date) - at(on)) / DAY);
 const dated = (f: Dated, date: string, most: number) => Boolean(f.source?.trim()) && isDay(f.on) && age(f.on, date) >= 0 && age(f.on, date) <= most;
 const count = (n: number) => Number.isInteger(n) && n > 0;

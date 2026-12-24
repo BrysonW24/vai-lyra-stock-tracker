@@ -131,3 +131,49 @@ export function computeTradeCost(input: TradeCostInput): TradeCost {
     effectiveSlippagePct: effSlip,
   };
 }
+
+export interface StopLossInput {
+  entryPrice: number;
+  /** Below the entry: a long trade. */
+  stopPrice: number;
+  crossCurrency?: boolean;
+  liquidity?: number;
+  model?: CostModel;
+}
+
+/**
+ * What a trade loses if its stop is hit: the fall in price, plus the whole cost to buy and to sell. The one
+ * sum every screen that states a loss at a stop reads, so no two can disagree.
+ */
+export function lossAtStop(shares: number, input: StopLossInput): { loss: number; cost: TradeCost } {
+  const cost = computeTradeCost({ notional: shares * input.entryPrice, crossCurrency: input.crossCurrency, liquidity: input.liquidity, model: input.model });
+  return { loss: round2(shares * (input.entryPrice - input.stopPrice) + cost.roundTripCost), cost };
+}
+
+/** Down to a step of a share. The hair over keeps a size that is exact on paper from losing a step to floating point. */
+export const floorShares = (shares: number, step: number) => {
+  const perShare = Math.round(1 / step);
+  return Math.floor(Math.max(0, shares) * perShare + 1e-7) / perShare;
+};
+
+/**
+ * The most shares whose loss at the stop, costs included, stays inside a risk limit; 0 when not even one step
+ * fits. Costs are a share of the trade plus brokerage, which is a rate or a minimum fee, whichever is more, so
+ * the limit has to hold for both. `most` is any other limit on the size (cash, the most in one name).
+ */
+export function sizeWithinRisk(riskDollars: number, input: StopLossInput, { most = Infinity, step = 1 }: { most?: number; step?: number } = {}): { exact: number; shares: number } {
+  const distance = input.entryPrice - input.stopPrice;
+  if (!(distance > 0) || !(riskDollars > 0)) return { exact: 0, shares: 0 };
+  const model = input.model ?? DEFAULT_COST_MODEL;
+  const slipAndFx = (2 * (effectiveSlippagePct(model.baseSlippagePct, input.liquidity) + (input.crossCurrency ? model.fxSpreadPct : 0))) / 100;
+  const fitting = (limit: number) =>
+    Math.max(0, Math.min(
+      (limit - 2 * model.minCommission) / (distance + input.entryPrice * slipAndFx),
+      limit / (distance + input.entryPrice * (slipAndFx + (2 * model.commissionRatePct) / 100)),
+    ));
+  const exact = fitting(riskDollars);
+  const sized = (limit: number) => floorShares(Math.min(fitting(limit), most), step);
+  const shares = sized(riskDollars);
+  // Each part of the cost is rounded to the cent, which can carry a size that fits exactly a cent or two over.
+  return { exact, shares: shares > 0 && lossAtStop(shares, input).loss > riskDollars ? sized(riskDollars - 0.03) : shares };
+}
