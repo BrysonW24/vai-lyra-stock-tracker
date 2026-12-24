@@ -89,6 +89,19 @@ describe('parseCompanyFacts', () => {
     expect(parsed.grossMargin).toBe(60);
   });
 
+  it('takes total sales, not the part filed under another tag, for sales, growth and margins', () => {
+    const contract = 'RevenueFromContractWithCustomerExcludingAssessedTax';
+    const total = [year('2024-12-31', 800, '2025-02-01'), year('2025-12-31', 1000, '2026-02-03')];
+    const part = [year('2024-12-31', 300, '2025-02-01'), year('2025-12-31', 330, '2026-02-03')];
+    const profit = { OperatingIncomeLoss: [year('2025-12-31', 250, '2026-02-03')] };
+    const right = { revenue: 1000, revenueGrowth: 25, operatingMargin: 25 };
+    // Affirm's total is under Revenues, NetApp's under contract sales.
+    expect(parseCompanyFacts(facts({ [contract]: part, Revenues: total, ...profit }), NOW)).toMatchObject(right);
+    expect(parseCompanyFacts(facts({ [contract]: total, Revenues: part, ...profit }), NOW)).toMatchObject(right);
+    // An older, larger figure under a tag no longer used does not win over the newest year.
+    expect(parseCompanyFacts(facts({ SalesRevenueNet: [year('2023-12-31', 5000, '2024-02-01')], Revenues: total, ...profit }), NOW)).toMatchObject(right);
+  });
+
   it('takes the amended filing of a year', () => {
     const parsed = parseCompanyFacts(facts({ Revenues: [year('2025-12-31', 1000, '2026-02-03'), year('2025-12-31', 990, '2026-05-01', { form: '10-K/A' })] }), NOW)!;
     expect(parsed).toMatchObject({ revenue: 990, filed: '2026-05-01', form: '10-K/A' });
