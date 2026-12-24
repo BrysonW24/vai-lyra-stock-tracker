@@ -29,7 +29,7 @@ describe('readPersistedSummary with a sample signal', () => {
     const summary = await readPersistedSummary(
       fakeClient([{ symbol: 'NVDA', quantity: 10, average_price: 100 }]),
       'u1',
-      { id: 'a1', starting_cash: 10000 },
+      { id: 'a1', starting_cash: 10000, currency: 'USD' },
     );
     expect(summary?.positions[0].currentPrice).toBe(100);
     expect(summary?.unrealisedPnl).toBe(0);
@@ -40,7 +40,7 @@ describe('readPersistedSummary with a sample signal', () => {
     const summary = await readPersistedSummary(
       fakeClient([{ symbol: 'NVDA', quantity: 10, average_price: 100 }]),
       'u1',
-      { id: 'a1', starting_cash: 10000 },
+      { id: 'a1', starting_cash: 10000, currency: 'USD' },
     );
     expect(summary?.positions[0].currentPrice).toBe(120);
   });
