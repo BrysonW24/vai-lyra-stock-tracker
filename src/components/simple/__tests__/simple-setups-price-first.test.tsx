@@ -11,6 +11,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData, SignalRow } from '@/types/scanner';
+import type { WatchLines } from '@/lib/watch-lines';
 
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 afterEach(cleanup);
@@ -108,7 +109,8 @@ it('draws a small line where the closes were read, and says once what span the l
 });
 
 it('says nothing about lines when none is drawn', () => {
-  for (const lines of [undefined, {}, { AAA: [day(1, 10), day(2, null)] }]) {
+  const none: (WatchLines | undefined)[] = [undefined, {}, { AAA: [day(1, 10), day(2, null)] }];
+  for (const lines of none) {
     const { container } = render(<SimpleSetups data={account([strong('AAA')])} lines={lines} />);
     expect(container.textContent).not.toContain('lines show');
     expect(names()[0]?.querySelector('svg path')).toBeNull();

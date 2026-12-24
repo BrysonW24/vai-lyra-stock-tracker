@@ -9,9 +9,9 @@ import { readWatchLines, WATCH_LINE_DAYS, WATCH_LINES_READ } from '@/lib/watch-l
 
 const NOW = Date.parse('2026-12-23T21:30:00Z');
 const CLOSES = [{ day: '2026-12-22', close: 10 }, { day: '2026-12-23', close: 11 }];
-/** A strong setup with one reason: volume at twice its usual. */
+/** A strong setup with one reason: volume at twice its usual. Far from its low and under its 50-day line, so neither is a reason. */
 const one = (symbol: string, score: number, extra: Partial<SignalRow> = {}): SignalRow => ({
-  ...demoDashboardData.signals[0]!, symbol, score, status: 'strong_setup', sample: false, scoredOn: 'daily', volumeRatio: 2, ...extra,
+  ...demoDashboardData.signals[0]!, symbol, score, status: 'strong_setup', sample: false, scoredOn: 'daily', volumeRatio: 2, distanceFromLow: 30, priceVsSma50: -4, ...extra,
 });
 const account = (signals: SignalRow[], watched: string[] = [], extra: Partial<DashboardData> = {}): DashboardData =>
   ({ ...demoDashboardData, mode: 'supabase', signals, watchlist: watched.map((symbol): WatchlistRow => ({ ...demoDashboardData.watchlist[0]!, symbol })), ...extra }) as DashboardData;
@@ -23,6 +23,17 @@ describe('readWatchLines', () => {
     const lines = await readWatchLines(account([one('AAA', 90), one('HAVE', 95), one('PLAIN', 99, { volumeRatio: 1 }), one('WEAK', 40, { status: 'no_signal' })], ['HAVE']), NOW);
     expect(read.mock.calls).toEqual([['AAA', WATCH_LINE_DAYS, NOW]]);
     expect(lines).toEqual({ AAA: CLOSES });
+  });
+
+  it('reads nothing for a name the reader holds: the card leaves those out as it does a watched name', async () => {
+    const held = [{ ...demoDashboardData.portfolio[0]!, symbol: 'HELD' }];
+    await readWatchLines(account([one('AAA', 90), one('HELD', 95)], [], { portfolio: held }), NOW);
+    expect(read.mock.calls.map(([symbol]) => symbol)).toEqual(['AAA']);
+  });
+
+  it('reads the names of a visitor with nothing held or watched, as Production returns them', async () => {
+    await readWatchLines(account([one('AAA', 90), one('BBB', 80)], [], { portfolio: [] }), NOW);
+    expect(read.mock.calls.map(([symbol]) => symbol)).toEqual(['AAA', 'BBB']);
   });
 
   it('reads the first names in the order the card lists them, and no more than it needs', async () => {

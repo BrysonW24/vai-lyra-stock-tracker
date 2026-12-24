@@ -6,8 +6,9 @@ import { onesToWatch } from '@/lib/watch-reasons';
 export const WATCH_LINE_DAYS = 30;
 
 /**
- * Lines are read for this many names, though the card shows three. With no account the watchlist is on the
- * reader's device, so the server cannot know which three will be left once the watched ones are taken out.
+ * Lines are read for this many names, though the card shows three. With no account the watchlist and the
+ * holdings are on the reader's device, so the server cannot know which three will be left once those are
+ * taken out.
  */
 export const WATCH_LINES_READ = 8;
 
@@ -22,8 +23,9 @@ export type WatchLines = Record<string, DatedClose[]>;
 export async function readWatchLines(data: DashboardData, nowMs: number = Date.now()): Promise<WatchLines> {
   if (data.unavailable) return {};
   const solo = data.mode === 'solo';
-  const watched = solo ? [] : data.watchlist.map((row) => row.symbol);
-  const symbols = onesToWatch(data.signals, watched, solo).ones.slice(0, WATCH_LINES_READ).map(({ signal }) => signal.symbol);
+  // The card leaves out what the reader watches or holds (SimpleSetups), so no line is read for those.
+  const mine = solo ? [] : [...data.watchlist, ...data.portfolio].map((row) => row.symbol);
+  const symbols = onesToWatch(data.signals, mine, solo).ones.slice(0, WATCH_LINES_READ).map(({ signal }) => signal.symbol);
   const read = await Promise.all(symbols.map((symbol) => recentCloses(symbol, WATCH_LINE_DAYS, nowMs).catch(() => null)));
   const lines: WatchLines = {};
   symbols.forEach((symbol, index) => {
