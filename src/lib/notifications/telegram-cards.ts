@@ -255,11 +255,11 @@ function practiceCard(event: NotificationEvent, figures: Figures): TelegramCard 
       company,
       [`A ${side} order for ${shares(count)}, practice money only.`, 'Nothing happens until you approve it.'],
       PRACTICE,
-      { label: 'Review the order', path: '/paper-bot' },
+      { label: 'Open practice account', path: '/paper-bot' },
     );
   }
   if (event.type === 'risk_blocked') {
-    return card('A practice order was blocked', company, ['A safety check failed, so nothing happened.'], PRACTICE, { label: 'See which check', path: '/paper-bot' });
+    return card('A practice order was blocked', company, ['A safety check failed, so nothing happened.'], PRACTICE, { label: 'Open practice account', path: '/paper-bot' });
   }
   const price = number(order.fillPrice);
   if (price === null) return null;
