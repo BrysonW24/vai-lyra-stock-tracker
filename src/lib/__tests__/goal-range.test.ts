@@ -52,9 +52,15 @@ describe('replayPlan', () => {
     expect(replayPlan(history(uneven(480)), plan({ years: 20 }))).toMatchObject({ status: 'ready', separate: 2 });
     expect(replayPlan(history(uneven(239)), plan({ years: 20 }))).toMatchObject({ status: 'too_short', separate: 0 });
   });
+  it('gives a goal too near or too far its own answer', () => {
+    for (const years of [0.5, 11.4 / 12, 30.05, 100]) expect(replayPlan(history(uneven(1204)), plan({ years }))).toEqual({ status: 'outside_years' });
+  });
+  it('holds its limits to the nearest month, as it does the replay', () => {
+    expect(replayPlan(history(uneven(1204)), plan({ years: 0.999 }))).toEqual(replayPlan(history(uneven(1204)), plan({ years: 1 })));
+    expect(replayPlan(history(uneven(1204)), plan({ years: 30.001 }))).toEqual(replayPlan(history(uneven(1204)), plan({ years: 30 })));
+  });
   it.each([
-    ['under a year', { years: 0.9 }],
-    ['over thirty years', { years: 30.1 }],
+    ['no time left', { years: 0 }],
     ['a length that is not a number', { years: Number.NaN }],
     ['nothing to replay', { startAmount: 0 }],
     ['money below nought', { monthlyAmount: -1 }],
@@ -97,6 +103,7 @@ describe('rangeWords', () => {
     const line = 'These amounts are not adjusted for inflation.';
     const long = words(uneven(240), plan({ years: 10 }));
     const short = words(uneven(240), plan({ years: 9.5 }));
+    expect(words(uneven(240), plan({ years: 9.97 }))).toEqual(long);
     expect([long.lead.includes(line), long.about.includes(line)]).toEqual([true, false]);
     expect([short.lead.includes(line), short.about.includes(line)]).toEqual([false, true]);
   });
@@ -108,6 +115,9 @@ describe('rangeWords', () => {
   });
   it('says there is only one to go on', () => {
     expect(words(uneven(300), plan({ years: 20 }))).toEqual({ lead: ["Only one separate 20-year stretch to go on, so there's no range to draw."], about: [] });
+  });
+  it('says which goals it covers when one is too far away', () => {
+    expect(words(uneven(1204), plan({ years: 40 }))).toEqual({ lead: ['This range is only worked out for goals 1 to 30 years away.'], about: [] });
   });
   it('gives no rate, no odds and no promise', () => {
     const said = [words(steady(240, 1.01), plan()), words(uneven(240), plan({ years: 10 })), words(uneven(60), plan({ years: 10 })), words([], plan())];
