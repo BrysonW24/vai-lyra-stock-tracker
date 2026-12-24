@@ -31,7 +31,11 @@ const DIRECTION: Record<string, string> = { up: 'Up', down: 'Down', flat: 'Flat'
 const NUMBERS = new Set(['move_pct', 'market_cap', 'revenue_growth_yoy', 'gross_margin', 'pe_ratio', 'price_to_sales', 'rule_of_40']);
 /** One stored value as the opened row says it: codes in words, numbers rounded like the row above. */
 function cell(table: StoredTableData['spec']['table'], key: string, value: unknown, region: unknown, subject: unknown): string {
-  if (table === 'market_events' && key === 'subject') return subjectParts(subject, region).name;
+  if (table === 'market_events' && key === 'subject') {
+    const part = subjectParts(subject, region);
+    // The opened row keeps the stored code beside the name, so the row can still be matched to its source.
+    return part.code ? `${part.name} (${part.code})` : part.name;
+  }
   if (table === 'market_events' && key === 'region') return regionWords(region) || '-';
   if (key === 'direction' && typeof value === 'string') return DIRECTION[value.toLowerCase()] ?? value.charAt(0).toUpperCase() + value.slice(1).replace(/[_-]+/g, ' ');
   if (NUMBERS.has(key) && typeof value === 'number') return String(round(value) + 0);

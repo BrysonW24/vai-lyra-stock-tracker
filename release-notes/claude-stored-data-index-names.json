@@ -1,0 +1,8 @@
+{
+  "title": "Stored data names an index instead of printing its code",
+  "highlights": [
+    "A market event about an index now reads \"Taiex\" with \"Index - Asia\" under it, where it used to print the raw code \"^TWII\" over \"ASIA\".",
+    "Open the row and the stored code is still there beside the name."
+  ],
+  "bump": "patch"
+}
