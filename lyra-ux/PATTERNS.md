@@ -350,6 +350,17 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   block a holding and `weight` the money held. A mark can carry a `number` in place of a kind
   (ticker-v3.html, What is new): a numbered ink dot on the line, and `NumberDot` puts the same dot
   at the start of its row so a reader can match the two.
+- Plan a trade's pictures (desk-plan-check-v3b.html), `src/components/ScreenKitPlan.tsx`. `PlanLine`:
+  a plan on one price line, a dot each for the stop, the buy and the target in its true place, the
+  loss side red and the gain side green with its figure printed in it; a side too narrow for its
+  figure prints it under the picture, and a longer figure needs a wider side. A tick marks the price
+  that covers costs, named in a key. The words under the buy sit under its dot while there is room
+  and stop beside an end's words when there is not. Nothing is drawn on the wrong side of the buy.
+  `RangeBar`: a share on a track under its name and value, fills end to end (what is there in grey,
+  what is added in the accent) and an ink mark at a limit, with a key; no fills draws the empty
+  track for a share that is not known. `SpanDashes`: a word at each end with four dashes between,
+  for a date that is ahead; no dash is on or off, because nothing is in progress. Each is one image
+  by its `label`, with its heading and keys as plain text. The caller formats every figure.
 - For figures side by side use `StatTiles`, not the older `phone/StatTile`, which only the gallery draws.
   It (21 Dec, practice-paper-bot.html, practice-simulation.html, economy-chart-pack.html) puts
   two or three figures side by side, each in its own card: a 12px label, the figure at 20px, at most

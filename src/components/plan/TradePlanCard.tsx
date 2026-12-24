@@ -2,8 +2,8 @@
 import { ChevronRight, Search } from 'lucide-react';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, Tag } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet, SwitchRow, TextField } from '@/components/ScreenKitForms';
-import { DatesLine } from '@/components/ScreenKitCharts';
-import { PlanLine, RangeBar } from '@/components/ScreenKitPlan';
+import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
+import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
 import { companyLine } from '@/lib/group-names';
 import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
@@ -530,7 +530,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
     gain !== null ? `target ${cur(plan.targetPrice)}` : null,
   ].filter(Boolean).join(', ');
   const sideWords = [lossText ? `If the stop is hit ${lossText}` : null, gainText ? `at the target ${gainText}` : null].filter(Boolean).join(', ');
-  const planLineLabel = `${lineWords.charAt(0).toUpperCase()}${lineWords.slice(1)}.${sideWords ? ` ${sideWords}.` : ''}${costsAt === null ? '' : ` Costs covered at ${cur(costsAt)}.`}`;
+  const planLineLabel = `${lineWords.charAt(0).toUpperCase()}${lineWords.slice(1)}.${sideWords ? ` ${sideWords}.` : ''}`;
   // The size as a bar: what is held of this name, then this trade, against the limit at the middle.
   const limitPct = oneNameLimit(planNumber(maxPositionPct)).pct;
   const onTrack = (pct: number) => pct / (limitPct / LIMIT_AT);
@@ -657,8 +657,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                     {holdsName && (
                       <Link prefetch={false} href={tradeCheckHref(symbol, 'sell')} className="flex min-h-[48px] items-center gap-3 py-2 text-sub">
                         <span className="min-w-0 flex-1">
-                          <b className="block font-semibold text-ink">Selling instead?</b>
-                          <span className="block text-xs text-ink-3">Check a sale of {symbol} on Portfolio</span>
+                          <Sentences headline="Selling instead?" headlineClassName="text-ink" facts={[`Check a sale of ${symbol} on Portfolio`]} />
                         </span>
                         <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
                       </Link>
@@ -668,9 +667,10 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
               </ListCard>
               {/* Goal F7: the check before any planned trade. Its size against the limit and the tax date, as pictures; its cost is the tick on the line above. */}
               <ListCard title="Check this trade first" titleLook="label">
-                <li className="border-b border-line pb-[10px] last:border-b-0">
-                  <Row label={sizeLabel} value={sizeWords} plain />
+                <li className="border-b border-line py-[12px] last:border-b-0">
                   <RangeBar
+                    name={sizeLabel}
+                    value={sizeWords}
                     fills={!sizeCheck ? [] : [
                       { name: 'Held', share: onTrack(sizeCheck.beforePct), tone: 'quiet' },
                       { name: 'This trade', share: onTrack(sizeCheck.afterPct - sizeCheck.beforePct), tone: 'accent' },
@@ -681,13 +681,9 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                   {!sizeCheck && <p className="mt-[6px] text-small text-ink-2">{sizeNotKnown}</p>}
                 </li>
                 {taxDay && (
-                  <li className="border-b border-line last:border-b-0">
-                    <p className="pt-[12px] text-sub text-ink-2">12-month tax discount</p>
-                    <DatesLine
-                      dots={[{ name: 'Today', at: 0, slot: 0 }, { name: taxDay, at: 1, slot: 0 }]}
-                      ticks={[{ text: 'Today', at: 0 }, { text: taxDay, at: 1 }]}
-                      label={`Bought today, held 12 months after ${taxDay}`}
-                    />
+                  <li className="border-b border-line py-[12px] last:border-b-0">
+                    <p className="mb-[6px] text-sub text-ink-2">12-month tax discount</p>
+                    <SpanDashes from="Today" to={taxDay} label={`The 12-month tax discount starts ${taxDay}`} />
                   </li>
                 )}
               </ListCard>
@@ -734,12 +730,12 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
 }
 
 /** A figure row. `sub` sits under the value, as drawn for "0.6% of the account". `plain` is the quiet label over a picture. */
-function Row({ label, value, sub, loss = false, plain = false }: { label: string; value: string; sub?: string; loss?: boolean; plain?: boolean }) {
-  const tone = loss ? 'text-negative-soft' : plain ? 'font-semibold text-ink' : 'text-ink-2';
+function Row({ label, value, sub, loss = false }: { label: string; value: string; sub?: string; loss?: boolean }) {
+  const tone = loss ? 'text-negative-soft' : 'text-ink-2';
   return (
     // The label gives way and wraps between words; a figure is never split ("97.56" over "%" at 320).
-    <div className={`flex items-center justify-between gap-3 text-sub ${plain ? 'min-h-[40px] py-[6px]' : 'min-h-[48px] py-2'}`}>
-      <span className={`min-w-0 ${plain ? 'text-ink-2' : 'font-semibold text-ink'}`}>{label}</span>
+    <div className="flex min-h-[48px] items-center justify-between gap-3 py-2 text-sub">
+      <span className="min-w-0 font-semibold text-ink">{label}</span>
       {sub ? (
         <span className="text-right">
           <span className={`block whitespace-nowrap tabular-nums ${tone}`}>{value}</span>

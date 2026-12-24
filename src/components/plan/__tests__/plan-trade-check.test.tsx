@@ -42,9 +42,11 @@ const size = (label: string) => [check().getByText(label).nextElementSibling?.te
 /** How much of the track each fill of the size bar takes, by name. The track runs to twice the limit. */
 const fills = () => Object.fromEntries(Array.from(document.querySelectorAll<HTMLElement>('[data-range-fill]'), (fill) => [fill.dataset.rangeFill, fill.style.width]));
 /** The words under the size bar: the key, or why there is no bar. */
-const underBar = () => Array.from(document.querySelectorAll('[data-range-bar] p span.inline-flex, [data-range-bar] + p'), (part) => part.textContent);
-const taxLine = () => check().getByRole('img', { name: /^Bought today/ }).getAttribute('aria-label');
+const underBar = () => Array.from(document.querySelectorAll('[data-range-bar] li, [data-range-bar] + p'), (part) => part.textContent);
+const taxLine = () => check().getByRole('img', { name: /^The 12-month tax discount/ }).getAttribute('aria-label');
 const planLine = () => document.querySelector('[data-plan-line]');
+/** All a screen reader hears of the plan's picture. The keys under it are plain text. */
+const planHeard = () => planLine()?.querySelector('[role="img"]')?.getAttribute('aria-label');
 const stopAt = (price: string) => fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: price } });
 const at = (instant: string) => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -65,7 +67,7 @@ describe('the check before a planned trade', () => {
     // One fill needs no key: only the mark is named.
     expect(underBar()).toEqual(['Limit 10%']);
     expect(check().getByText('12-month tax discount')).toBeTruthy();
-    expect(taxLine()).toBe('Bought today, held 12 months after 24 Dec 2027');
+    expect(taxLine()).toBe('The 12-month tax discount starts 24 Dec 2027');
     expect(check().getByText('24 Dec 2027')).toBeTruthy();
     // Nothing of this name is held, so there is no sale to check and no warning about what is held.
     expect(screen.queryByRole('link', { name: /Selling instead\?/ })).toBeNull();
@@ -77,7 +79,7 @@ describe('the check before a planned trade', () => {
     at('2026-12-24T14:30:00Z');
     card();
     pick();
-    expect(taxLine()).toBe('Bought today, held 12 months after 25 Dec 2027');
+    expect(taxLine()).toBe('The 12-month tax discount starts 25 Dec 2027');
   });
 
   it('counts shares of the name already held, and says when that takes it over the limit', () => {
@@ -222,7 +224,7 @@ describe('the plan as one price line', () => {
     expect(side('gain')?.textContent?.startsWith('+')).toBe(true);
     expect(side('loss')?.textContent).toBe('');
     expect(planLine()?.querySelector('[data-plan-key="loss"]')?.textContent).toMatch(/^-\$[\d,]+\.\d\d at the stop$/);
-    expect(planLine()?.getAttribute('aria-label')).toMatch(/^Stop \$95\.00, buy \$100\.00, target \$115\.00\. If the stop is hit -\$[\d,.]+\d, at the target \+\$[\d,.]+\d\. Costs covered at \$100\.\d\d\.$/);
+    expect(planHeard()).toMatch(/^Stop \$95\.00, buy \$100\.00, target \$115\.00\. If the stop is hit -\$[\d,.]+\d, at the target \+\$[\d,.]+\d\.$/);
   });
 
   it('prints the loss in its side when the side has room', () => {
@@ -252,7 +254,7 @@ describe('the plan as one price line', () => {
     expect(dots()).toEqual([['buy', '50%']]);
     expect(side('loss')).toBeNull();
     expect(side('gain')).toBeNull();
-    expect(planLine()?.getAttribute('aria-label')).toMatch(/^Buy \$100\.00\. Costs covered at \$100\.\d\d\.$/);
+    expect(planHeard()).toBe('Buy $100.00.');
   });
 
   it('with a stop and no target, shades the loss and leaves the other side plain', () => {
