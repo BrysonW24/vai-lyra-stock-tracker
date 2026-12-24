@@ -97,8 +97,9 @@ describe('/plan for a visitor on Look around', () => {
     fireEvent.click(screen.getByRole('button', { name: /^LIVE1/ }));
     // $9,200 cash and 20 shares at the $40 close: a $10,000 account, 8% of it in LIVE1 already.
     const check = within(screen.getByRole('region', { name: 'Check this trade first' }));
-    expect(check.getByText('LIVE1 in your account').nextElementSibling?.textContent).toBe('8.0% to 18.0%Your limit 10%');
-    expect(screen.getByText('With what you hold, over your 10% limit')).toBeTruthy();
+    expect(check.getByText('LIVE1 in your account').nextElementSibling?.textContent).toBe('8.0% to 18.0%');
+    expect(check.getByRole('img', { name: 'LIVE1 in your account: 8.0% to 18.0%, your limit 10%' })).toBeTruthy();
+    expect(screen.getByText('Over your 10% limit')).toBeTruthy();
   });
 });
 

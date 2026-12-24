@@ -1,7 +1,9 @@
 'use client';
-import { ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, Tag } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { DatesLine } from '@/components/ScreenKitCharts';
+import { PlanLine, RangeBar } from '@/components/ScreenKitPlan';
 import { TickerLogo } from '@/components/TickerLogo';
 import { companyLine } from '@/lib/group-names';
 import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
@@ -38,7 +40,10 @@ import {
  * surfaces honest risk flags. Research only: it shows sizing and cost math, never a buy/sell call.
  * All math is the pure `buildTradePlan`, run live in the browser - no server round trip.
  *
- * Laid out as mockups/desk-plan.html. The account is the whole account, cash plus what the reader
+ * Laid out as mockups/desk-plan-check-v3b.html (the founder, 24 Dec 2026: "approved"): the plan is a picture
+ * first. Its prices sit on one line with the loss and the gain shaded, this name's share of the account is a
+ * bar against the reader's limit, and the tax date is a short line. The figures a picture replaced are one
+ * tap down, in More. The start and the states with no size are as mockups/desk-plan.html. The account is the whole account, cash plus what the reader
  * holds (20 Dec ruling): with money on file it starts there and the plan only spends the cash; with
  * none it starts from an example amount, says so, and counts only this plan.
  */
@@ -118,6 +123,8 @@ const WARNING_ORDER: PlanWarning[] = (Object.keys(WARNINGS) as TradePlanFlag[]).
 const NO_NAMES: readonly string[] = [];
 /** The source line where no price is shown: the start, and a ticker Lyra has no price for. */
 const SUMS = 'Sums from your numbers, never a recommendation';
+/** The size bar runs from nought to twice the reader's limit, so the limit is always its middle. */
+const LIMIT_AT = 0.5;
 const ALL_NAMES_HREF = '/plan?names=all';
 
 /** Reward to risk, or the half it still needs. A target at or under the entry is no target for a buy. */
@@ -471,8 +478,9 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
 
   const stamp = { stamp: ctx?.lastUpdated, symbol, priceDay: ctx?.priceDay, priceFinal: ctx?.priceFinal };
   const mark = barPriceAsOf(stamp);
-  // Under the price, as drawn: "last close"; its day is in the source line. An open session keeps its time.
-  const priceWords = !mark ? 'scan price' : mark.label.startsWith('close, ') ? 'last close' : mark.label;
+  // A close is named once, in the source line ("Fri close"), as drawn. Words sit under the price only when they
+  // add to that: an open session's time, a price with no day, or a close that is stale.
+  const priceWords = !mark ? 'scan price' : mark.label.startsWith('close, ') ? (mark.stale ? 'last close' : null) : mark.label;
   const priceTime = ctx ? sourceTimeWords(stamp) : null;
   const source = ctx ? `Prices: Yahoo Finance${priceTime ? `, ${priceTime}` : ''}` : SUMS;
   const rateTime = audRate ? sourceTimeWords({ symbol: 'AUDUSD=X', priceDay: audRate.session, priceFinal: true }) : null;
@@ -491,13 +499,13 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
       ? heldTyped
       : held === undefined ? undefined : soloMode ? (soloBook?.byName.get(nameKey) ?? 0) : (heldByName?.[nameKey] ?? 0);
   const sizeCheck = planSizeCheck({ positionValue: plan.positionValue, heldOfName, account: planNumber(accountSize), limitPct: oneNameLimit(planNumber(maxPositionPct)).pct });
-  const sizeNotKnown = !capitalOnFile && !soloMode ? 'Needs your cash in setup' : 'A holding could not be valued';
+  const sizeNotKnown = !capitalOnFile && !soloMode ? 'Needs your cash in setup' : 'Could not be valued';
   const flags = WARNING_ORDER.filter((flag) => (flag === 'held-over-limit' ? sizeCheck?.over === true : plan.flags.includes(flag)));
   const [first, ...rest] = flags;
   const warning = (flag: PlanWarning) => flag === 'over-concentration'
     ? `Held to your ${maxPositionPct}% limit`
     : flag === 'held-over-limit'
-      ? `With what you hold, over your ${maxPositionPct}% limit`
+      ? `Over your ${maxPositionPct}% limit`
       : WARNINGS[flag];
   const limitsInvalid = Boolean(problems.account || problems.riskPct || problems.maxPositionPct);
   const fits = planReady && plan.shares > 0;
@@ -507,9 +515,28 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   // The book's figures are the reader's own only with money on file; the example counts this plan alone.
   const showBook = capitalOnFile && plan.portfolioHeatPct !== null;
   const showTheme = capitalOnFile && plan.themeExposurePct !== null;
-  const moreWords = [rest.length ? `${rest.length} more warning${rest.length === 1 ? '' : 's'}` : null, showBook ? 'Invested across your book' : null, 'average result']
+  const moreWords = [rest.length ? `${rest.length} more warning${rest.length === 1 ? '' : 's'}` : null, showBook ? 'Costs and your book' : 'Costs and the average result']
     .filter(Boolean)
     .join(' · ');
+  // The plan as a picture: the engine's own prices and figures, placed on one line.
+  const priced = (price: number | null) => (price === null ? null : { price, text: cur(price) });
+  const gain = plan.gainAtTargetDollars;
+  const lossText = stopLoss === null ? undefined : `-${cur(stopLoss)}`;
+  const gainText = gain === null ? undefined : `${gain < 0 ? '-' : '+'}${cur(Math.abs(gain))}`;
+  const costsAt = plan.costsCoveredPrice;
+  const lineWords = [
+    stopSet ? `Stop ${cur(plan.stopPrice)}` : null,
+    `buy ${cur(plan.entryPrice)}`,
+    gain !== null ? `target ${cur(plan.targetPrice)}` : null,
+  ].filter(Boolean).join(', ');
+  const sideWords = [lossText ? `If the stop is hit ${lossText}` : null, gainText ? `at the target ${gainText}` : null].filter(Boolean).join(', ');
+  const planLineLabel = `${lineWords.charAt(0).toUpperCase()}${lineWords.slice(1)}.${sideWords ? ` ${sideWords}.` : ''}${costsAt === null ? '' : ` Costs covered at ${cur(costsAt)}.`}`;
+  // The size as a bar: what is held of this name, then this trade, against the limit at the middle.
+  const limitPct = oneNameLimit(planNumber(maxPositionPct)).pct;
+  const onTrack = (pct: number) => pct / (limitPct / LIMIT_AT);
+  const sizeWords = !sizeCheck ? 'Not known' : sizeCheck.beforePct > 0 ? `${sizeCheck.beforePct.toFixed(1)}% to ${sizeCheck.afterPct.toFixed(1)}%` : `${sizeCheck.afterPct.toFixed(1)}%`;
+  const sizeLabel = `${symbol} in ${exampleInUse ? 'the example' : 'your'} account`;
+  const taxDay = today ? dayWords(anniversaryOf(today)) : null;
   const accountWords = `${whole(planNumber(accountSize))}${exampleInUse ? ' example' : ''} account`;
   const limitWords = `${accountWords} · ${riskPct}% at risk · ${maxPositionPct}% in one name`;
   const buttonLabel = `Your limits, ${limitsInvalid ? 'needs attention' : limitWords.replaceAll(' · ', ', ')}`;
@@ -545,7 +572,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
             {ctx && (
               <span className="max-w-[45%] text-right">
                 <b className="block font-mono text-sub tabular-nums">{localCurrency === 'unknown' ? formatNumber(ctx.close, 2) : formatCurrency(ctx.close, localCurrency)}</b>
-                <span className="block text-xs text-ink-3">{priceWords}</span>
+                {priceWords && <span className="block text-xs text-ink-3">{priceWords}</span>}
                 {/* On its own line, so "stale" never widens the price column. */}
                 {mark?.stale && <span className="block text-xs text-accent">stale</span>}
               </span>
@@ -594,68 +621,75 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                 {first && first !== 'stop-missing' && <div className="mt-2"><Tag kind="caution">{warning(first)}</Tag></div>}
               </section>
               <ListCard label="Plan figures">
-                <li className="border-b border-line last:border-b-0">
-                  <Row
-                    label="If the stop is hit"
-                    value={stopLoss === null ? 'Add a stop' : `-${cur(stopLoss)}`}
-                    sub={stopLoss === null ? undefined : `${(100 * stopLoss / planNumber(accountSize)).toFixed(1)}% of the account`}
-                    loss={stopLoss !== null}
-                  />
-                </li>
-                <li className="border-b border-line last:border-b-0">
+                <li className="border-b border-line">
                   <Row label="Reward to risk" value={rewardToRisk(plan)} />
+                  <div className="pb-[12px]">
+                    <PlanLine
+                      buy={{ price: plan.entryPrice, text: cur(plan.entryPrice) }}
+                      stop={priced(plan.stopPrice)}
+                      target={gain === null ? null : priced(plan.targetPrice)}
+                      costs={costsAt === null ? null : { price: costsAt, text: `Costs covered: ${cur(costsAt)}` }}
+                      loss={lossText}
+                      gain={gainText}
+                      label={planLineLabel}
+                    />
+                  </div>
                 </li>
-                {/* As the No stop frame: cost and More wait for a stop, unless More holds a warning. */}
-                {stopSet && (
-                  <li className="border-b border-line">
-                    <details className="group">
-                      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-2 text-sub [&::-webkit-details-marker]:hidden">
-                        <b className="font-semibold">Cost to buy and sell</b>
-                        <span className="ml-auto min-w-0 break-words text-right tabular-nums">{cur(plan.cost.roundTripCost)}</span>
-                        <ChevronDown aria-hidden className="shrink-0 text-ink-3 group-open:rotate-180" size={16} />
-                      </summary>
-                      <Row label="Brokerage" value={cur(plan.cost.commission)} />
-                      <Row label="Currency" value={cur(plan.cost.fx)} />
-                      <Row label="Price slip" value={cur(plan.cost.slippage)} />
-                    </details>
-                  </li>
-                )}
-                {(stopSet || rest.length > 0) && (
-                  <OpeningRow name="More" second={`${moreWords.charAt(0).toUpperCase()}${moreWords.slice(1)}`}>
-                    <div className="divide-y divide-line">
-                      {rest.map((flag) => <p key={flag} className="py-2 font-medium text-accent">{warning(flag)}</p>)}
-                      {showBook && <Row label="Invested across your book, after" value={`${plan.portfolioHeatPct}%`} />}
-                      {showTheme && <Row label="In this theme" value={`${plan.themeExposurePct}%`} />}
-                      <Link prefetch={false} href="/track-record" className="flex min-h-[48px] items-center gap-3 py-2 text-sub">
+                {/* The figures the picture replaced, one tap down: the loss as a share of the account, the cost in its parts, the book, the average result. */}
+                <OpeningRow name="More" second={`${moreWords.charAt(0).toUpperCase()}${moreWords.slice(1)}`}>
+                  <div className="divide-y divide-line">
+                    {rest.map((flag) => <p key={flag} className="py-2 font-medium text-accent">{warning(flag)}</p>)}
+                    {stopLoss !== null && <Row label="If the stop is hit" value={`-${cur(stopLoss)}`} sub={`${(100 * stopLoss / planNumber(accountSize)).toFixed(1)}% of the account`} loss />}
+                    <Row label="Cost to buy and sell" value={cur(plan.cost.roundTripCost)} />
+                    <Row label="Brokerage" value={cur(plan.cost.commission)} />
+                    <Row label="Currency" value={cur(plan.cost.fx)} />
+                    <Row label="Price slip" value={cur(plan.cost.slippage)} />
+                    {showBook && <Row label="Invested across your book, after" value={`${plan.portfolioHeatPct}%`} />}
+                    {showTheme && <Row label="In this theme" value={`${plan.themeExposurePct}%`} />}
+                    <Link prefetch={false} href="/track-record" className="flex min-h-[48px] items-center gap-3 py-2 text-sub">
+                      <span className="min-w-0 flex-1">
+                        <b className="block font-semibold text-ink">Average result per trade</b>
+                        <span className="block text-xs text-ink-3">Measured from past signals</span>
+                      </span>
+                      <span className="min-w-0 break-words text-right tabular-nums text-ink-2">{measured ?? 'Not measured yet'}</span>
+                      <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
+                    </Link>
+                    {holdsName && (
+                      <Link prefetch={false} href={tradeCheckHref(symbol, 'sell')} className="flex min-h-[48px] items-center gap-3 py-2 text-sub">
                         <span className="min-w-0 flex-1">
-                          <b className="block font-semibold text-ink">Average result per trade</b>
-                          <span className="block text-xs text-ink-3">Measured from past signals</span>
+                          <b className="block font-semibold text-ink">Selling instead?</b>
+                          <span className="block text-xs text-ink-3">Check a sale of {symbol} on Portfolio</span>
                         </span>
-                        <span className="min-w-0 break-words text-right tabular-nums text-ink-2">{measured ?? 'Not measured yet'}</span>
                         <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
                       </Link>
-                    </div>
-                  </OpeningRow>
-                )}
+                    )}
+                  </div>
+                </OpeningRow>
               </ListCard>
-              {/* Goal F7: the check before any planned trade. Its cost, its size and the tax date, from this plan's own sums. */}
-              <ListCard title="Check this trade first" titleLook="label" foot={['Shares held over 12 months can get the capital gains tax discount.']}>
-                <li className="border-b border-line last:border-b-0">
-                  <Row label="Rise needed to cover costs" value={`${plan.cost.breakEvenMovePct}%`} />
-                </li>
-                <li className="border-b border-line last:border-b-0">
-                  <Row
-                    label={`${symbol} in ${exampleInUse ? 'the example' : 'your'} account`}
-                    value={!sizeCheck ? 'Not known' : sizeCheck.beforePct > 0 ? `${sizeCheck.beforePct.toFixed(1)}% to ${sizeCheck.afterPct.toFixed(1)}%` : `${sizeCheck.afterPct.toFixed(1)}%`}
-                    sub={!sizeCheck ? sizeNotKnown : `Your limit ${maxPositionPct}%`}
+              {/* Goal F7: the check before any planned trade. Its size against the limit and the tax date, as pictures; its cost is the tick on the line above. */}
+              <ListCard title="Check this trade first" titleLook="label">
+                <li className="border-b border-line pb-[10px] last:border-b-0">
+                  <Row label={sizeLabel} value={sizeWords} plain />
+                  <RangeBar
+                    fills={!sizeCheck ? [] : [
+                      { name: 'Held', share: onTrack(sizeCheck.beforePct), tone: 'quiet' },
+                      { name: 'This trade', share: onTrack(sizeCheck.afterPct - sizeCheck.beforePct), tone: 'accent' },
+                    ]}
+                    mark={{ at: LIMIT_AT, name: `Limit ${maxPositionPct}%` }}
+                    label={!sizeCheck ? `${sizeLabel}: not known` : `${sizeLabel}: ${sizeWords}, your limit ${maxPositionPct}%`}
                   />
+                  {!sizeCheck && <p className="mt-[6px] text-small text-ink-2">{sizeNotKnown}</p>}
                 </li>
-                {today && (
+                {taxDay && (
                   <li className="border-b border-line last:border-b-0">
-                    <Row label="Held 12 months after" value={dayWords(anniversaryOf(today))} sub="if bought today" />
+                    <p className="pt-[12px] text-sub text-ink-2">12-month tax discount</p>
+                    <DatesLine
+                      dots={[{ name: 'Today', at: 0, slot: 0 }, { name: taxDay, at: 1, slot: 0 }]}
+                      ticks={[{ text: 'Today', at: 0 }, { text: taxDay, at: 1 }]}
+                      label={`Bought today, held 12 months after ${taxDay}`}
+                    />
                   </li>
                 )}
-                {holdsName && <PlainRow name="Selling instead?" second={`Check a sale of ${symbol} on Portfolio`} href={tradeCheckHref(symbol, 'sell')} chevron />}
               </ListCard>
             </>
           )}
@@ -699,13 +733,13 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   );
 }
 
-/** A figure row. `sub` sits under the value, as drawn for "0.6% of the account". */
-function Row({ label, value, sub, loss = false }: { label: string; value: string; sub?: string; loss?: boolean }) {
-  const tone = loss ? 'text-negative-soft' : 'text-ink-2';
+/** A figure row. `sub` sits under the value, as drawn for "0.6% of the account". `plain` is the quiet label over a picture. */
+function Row({ label, value, sub, loss = false, plain = false }: { label: string; value: string; sub?: string; loss?: boolean; plain?: boolean }) {
+  const tone = loss ? 'text-negative-soft' : plain ? 'font-semibold text-ink' : 'text-ink-2';
   return (
     // The label gives way and wraps between words; a figure is never split ("97.56" over "%" at 320).
-    <div className="flex min-h-[48px] items-center justify-between gap-3 py-2 text-sub">
-      <span className="min-w-0 font-semibold text-ink">{label}</span>
+    <div className={`flex items-center justify-between gap-3 text-sub ${plain ? 'min-h-[40px] py-[6px]' : 'min-h-[48px] py-2'}`}>
+      <span className={`min-w-0 ${plain ? 'text-ink-2' : 'font-semibold text-ink'}`}>{label}</span>
       {sub ? (
         <span className="text-right">
           <span className={`block whitespace-nowrap tabular-nums ${tone}`}>{value}</span>

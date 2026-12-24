@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
- * Goal F7: the check before any planned trade. Under a plan's figures: what the price must rise to cover
- * its cost, how much of the account the name would be once what is already held counts, and the day the
- * shares reach 12 months. It is a check: nothing here logs or places anything.
+ * Goal F7: the check before any planned trade, as mockups/desk-plan-check-v3b.html draws it. Under the plan's
+ * price line: how much of the account the name would be once what is already held counts, as a bar against
+ * the reader's limit, and the day the shares reach 12 months, as a short line. The price that covers the
+ * cost is the tick on the plan's line. It is a check: nothing here logs or places anything.
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,11 +37,14 @@ const card = (over: Partial<CardProps> = {}) =>
   render(<TradePlanCard symbols={names} defaultAccountSize={20000} baseCurrency="USD" defaultMaxPositionPct={10} crossCurrencyDefault={false} hasCapitalOnFile heldValue={0} heldByName={{}} heldNames={[]} {...over} />);
 const pick = (symbol = 'KESTR') => fireEvent.click(screen.getByRole('button', { name: new RegExp('^' + symbol) }));
 const check = () => within(screen.getByRole('region', { name: 'Check this trade first' }));
-/** The figure and the small line under it, for the row with this label. */
-const row = (label: string) => {
-  const value = check().getByText(label).nextElementSibling;
-  return Array.from(value?.children.length ? value.children : [value], (part) => part?.textContent);
-};
+/** The size as the card says it: the figure beside the label, then what a screen reader hears for the bar. */
+const size = (label: string) => [check().getByText(label).nextElementSibling?.textContent, check().getByRole('img', { name: new RegExp('^' + label) }).getAttribute('aria-label')];
+/** How much of the track each fill of the size bar takes, by name. The track runs to twice the limit. */
+const fills = () => Object.fromEntries(Array.from(document.querySelectorAll<HTMLElement>('[data-range-fill]'), (fill) => [fill.dataset.rangeFill, fill.style.width]));
+/** The words under the size bar: the key, or why there is no bar. */
+const underBar = () => Array.from(document.querySelectorAll('[data-range-bar] p span.inline-flex, [data-range-bar] + p'), (part) => part.textContent);
+const taxLine = () => check().getByRole('img', { name: /^Bought today/ }).getAttribute('aria-label');
+const planLine = () => document.querySelector('[data-plan-line]');
 const stopAt = (price: string) => fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: price } });
 const at = (instant: string) => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -48,19 +52,24 @@ const at = (instant: string) => {
 };
 
 describe('the check before a planned trade', () => {
-  it('shows the cost to cover, the size and the tax date under the plan', () => {
+  it('draws the size against the limit and the tax date under the plan', () => {
     at('2026-12-24T03:00:00Z');
     card();
     pick();
     // 10% of $20,000 at $100 a share: 20 shares, $2,000.
     expect(screen.getByText('20 shares')).toBeTruthy();
-    expect(row('Rise needed to cover costs')[0]).toMatch(/^\d+(\.\d+)?%$/);
-    expect(row('KESTR in your account')).toEqual(['10.0%', 'Your limit 10%']);
-    expect(row('Held 12 months after')).toEqual(['24 Dec 2027', 'if bought today']);
-    expect(check().getByText('Shares held over 12 months can get the capital gains tax discount.')).toBeTruthy();
+    expect(size('KESTR in your account')).toEqual(['10.0%', 'KESTR in your account: 10.0%, your limit 10%']);
+    // The track runs to twice the limit, so 10% fills half of it, up to the mark.
+    expect(fills()).toEqual({ 'This trade': '50%' });
+    expect(document.querySelector<HTMLElement>('[data-range-mark]')?.style.left).toBe('50%');
+    // One fill needs no key: only the mark is named.
+    expect(underBar()).toEqual(['Limit 10%']);
+    expect(check().getByText('12-month tax discount')).toBeTruthy();
+    expect(taxLine()).toBe('Bought today, held 12 months after 24 Dec 2027');
+    expect(check().getByText('24 Dec 2027')).toBeTruthy();
     // Nothing of this name is held, so there is no sale to check and no warning about what is held.
-    expect(check().queryByRole('link')).toBeNull();
-    expect(screen.queryByText(/With what you hold/)).toBeNull();
+    expect(screen.queryByRole('link', { name: /Selling instead\?/ })).toBeNull();
+    expect(screen.queryByText(/^Over your/)).toBeNull();
   });
 
   it('reads the day where Lyra reads days, not on the machine or in GMT', () => {
@@ -68,7 +77,7 @@ describe('the check before a planned trade', () => {
     at('2026-12-24T14:30:00Z');
     card();
     pick();
-    expect(row('Held 12 months after')[0]).toBe('25 Dec 2027');
+    expect(taxLine()).toBe('Bought today, held 12 months after 25 Dec 2027');
   });
 
   it('counts shares of the name already held, and says when that takes it over the limit', () => {
@@ -76,12 +85,16 @@ describe('the check before a planned trade', () => {
     pick();
     stopAt('95');
     // $1,600 held and $2,000 planned, of $20,000.
-    expect(row('KESTR in your account')).toEqual(['8.0% to 18.0%', 'Your limit 10%']);
-    expect(screen.getByText('With what you hold, over your 10% limit')).toBeTruthy();
+    expect(size('KESTR in your account')).toEqual(['8.0% to 18.0%', 'KESTR in your account: 8.0% to 18.0%, your limit 10%']);
+    // Held to 40% of the track, this trade the next 50%: past the mark at the middle.
+    expect(fills()).toEqual({ Held: '40%', 'This trade': '50%' });
+    expect(underBar()).toEqual(['Held', 'This trade', 'Limit 10%']);
+    expect(screen.getByText('Over your 10% limit')).toBeTruthy();
     // The plan was also held to the limit: both are said, one as the tag and the other behind More.
     expect(screen.getByText('Held to your 10% limit')).toBeTruthy();
-    // A sale of a held name is checked on Portfolio, where its own tax date is.
-    expect(check().getByRole('link', { name: /Selling instead\?/ }).getAttribute('href')).toBe('/portfolio#check-sell-KESTR');
+    // A sale of a held name is checked on Portfolio, where its own tax date is. It sits in More.
+    const more = within(screen.getByRole('region', { name: 'Plan figures' }));
+    expect(more.getByRole('link', { name: /Selling instead\?/ }).getAttribute('href')).toBe('/portfolio#check-sell-KESTR');
   });
 
   it('follows the limit the reader types', () => {
@@ -93,23 +106,37 @@ describe('the check before a planned trade', () => {
     stopAt('95');
     // 1% of $20,000 at risk, $5 a share to the stop: 40 shares, $4,000, inside 25% until what is held counts.
     expect(screen.getByText('40 shares')).toBeTruthy();
-    expect(row('KESTR in your account')).toEqual(['8.0% to 28.0%', 'Your limit 25%']);
+    expect(size('KESTR in your account')).toEqual(['8.0% to 28.0%', 'KESTR in your account: 8.0% to 28.0%, your limit 25%']);
+    // Of a track that now runs to 50%: 8% is 16% of it, the 20% planned is 40%.
+    expect(fills()).toEqual({ Held: '16%', 'This trade': '40%' });
+    expect(underBar()).toEqual(['Held', 'This trade', 'Limit 25%']);
     expect(screen.queryByText(/^Held to your/)).toBeNull();
-    expect(screen.getByText('With what you hold, over your 25% limit')).toBeTruthy();
+    expect(screen.getByText('Over your 25% limit')).toBeTruthy();
   });
 
-  it('says the share is not known when the book could not be valued in full', () => {
+  it('stops the bar at the end of the track when the name is far past the limit', () => {
+    card({ heldValue: 5000, heldByName: { KESTR: 5000 }, heldNames: ['KESTR'] });
+    pick();
+    // $5,000 held is 25% of the account, past the end of a track that runs to 20%.
+    expect(size('KESTR in your account')[0]).toBe('25.0% to 35.0%');
+    expect(fills()).toEqual({ Held: '100%', 'This trade': '0%' });
+  });
+
+  it('says the share is not known, with an empty bar, when the book could not be valued in full', () => {
     card({ heldValue: undefined, heldByName: {}, heldNames: ['MARLO'], unvaluedHoldings: 1 });
     pick();
-    expect(row('KESTR in your account')).toEqual(['Not known', 'A holding could not be valued']);
-    expect(screen.queryByText(/With what you hold/)).toBeNull();
+    expect(size('KESTR in your account')).toEqual(['Not known', 'KESTR in your account: not known']);
+    expect(fills()).toEqual({});
+    expect(document.querySelector('[data-range-mark]')).toBeNull();
+    expect(underBar()).toEqual(['Could not be valued']);
+    expect(screen.queryByText(/^Over your/)).toBeNull();
   });
 
   it('counts no holding against the example amount, and says the account is an example', () => {
     card({ hasCapitalOnFile: false, defaultAccountSize: 5000, heldValue: undefined, heldByName: undefined, heldNames: [] });
     pick();
     // 10% of the example $5,000 at $100 a share: 5 shares.
-    expect(row('KESTR in the example account')).toEqual(['10.0%', 'Your limit 10%']);
+    expect(size('KESTR in the example account')).toEqual(['10.0%', 'KESTR in the example account: 10.0%, your limit 10%']);
   });
 
   it('on this device, counts the holdings kept here: Solo, and a visitor on Look around', () => {
@@ -123,9 +150,10 @@ describe('the check before a planned trade', () => {
     act(() => {});
     pick();
     // $14,400 cash, 16 KESTR at its $100 close and 80 MARLO at its $50 close: a $20,000 account.
-    expect(row('KESTR in your account')).toEqual(['8.0% to 18.0%', 'Your limit 10%']);
-    expect(screen.getByText('With what you hold, over your 10% limit')).toBeTruthy();
-    expect(check().getByRole('link', { name: /Selling instead\?/ })).toBeTruthy();
+    expect(size('KESTR in your account')[0]).toBe('8.0% to 18.0%');
+    expect(fills()).toEqual({ Held: '40%', 'This trade': '50%' });
+    expect(screen.getByText('Over your 10% limit')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Selling instead\?/ })).toBeTruthy();
   });
 
   // lyra-wave10's case: a typed account is "your account", so what is held of the name must count in it.
@@ -141,26 +169,28 @@ describe('the check before a planned trade', () => {
     act(() => {});
     pick();
     // The example first: only this plan, and the row says so.
-    expect(row('KESTR in the example account')).toEqual(['10.0%', 'Your limit 10%']);
+    expect(size('KESTR in the example account')[0]).toBe('10.0%');
     typeAccount('20000');
     // 16 KESTR at its $100 close is $1,600 held; $2,000 planned; of the $20,000 typed.
-    expect(row('KESTR in your account')).toEqual(['8.0% to 18.0%', 'Your limit 10%']);
-    expect(screen.getByText('With what you hold, over your 10% limit')).toBeTruthy();
+    expect(size('KESTR in your account')[0]).toBe('8.0% to 18.0%');
+    expect(screen.getByText('Over your 10% limit')).toBeTruthy();
   });
 
   it('for an account with holdings and no cash on file, says a held name is not known, never the purchase alone', () => {
     card({ hasCapitalOnFile: false, defaultAccountSize: 5000, heldValue: undefined, heldByName: {}, heldNames: ['KESTR'] });
     pick();
     typeAccount('20000');
-    expect(row('KESTR in your account')).toEqual(['Not known', 'Needs your cash in setup']);
-    expect(screen.queryByText(/With what you hold/)).toBeNull();
+    expect(size('KESTR in your account')[0]).toBe('Not known');
+    expect(underBar()).toEqual(['Needs your cash in setup']);
+    expect(screen.queryByText(/^Over your/)).toBeNull();
   });
 
   it('with a typed account and no cash on file, a name that is not held is the purchase alone', () => {
     card({ hasCapitalOnFile: false, defaultAccountSize: 5000, heldValue: undefined, heldByName: {}, heldNames: ['MARLO'] });
     pick();
     typeAccount('20000');
-    expect(row('KESTR in your account')).toEqual(['10.0%', 'Your limit 10%']);
+    expect(size('KESTR in your account')[0]).toBe('10.0%');
+    expect(fills()).toEqual({ 'This trade': '50%' });
   });
 
   it('is gone with the size when no share fits', () => {
@@ -168,6 +198,82 @@ describe('the check before a planned trade', () => {
     pick();
     expect(screen.getByText('No whole share fits.')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Check this trade first' })).toBeNull();
+    expect(planLine()).toBeNull();
+  });
+});
+
+describe('the plan as one price line', () => {
+  const targetAt = (price: string) => fireEvent.change(screen.getByLabelText(/^Hope to sell at/), { target: { value: price } });
+  const side = (name: string) => planLine()?.querySelector<HTMLElement>(`[data-plan-side="${name}"]`);
+  const dots = () => Array.from(planLine()?.querySelectorAll<HTMLElement>('[data-plan-dot]') ?? [], (dot) => [dot.dataset.planDot, dot.style.left]);
+  const money = /^[-+]\$[\d,]+\.\d\d$/;
+
+  it('puts the stop, the buy and the target in their true places, with the loss and the gain on their sides', () => {
+    card();
+    pick();
+    stopAt('95');
+    targetAt('115');
+    // $95 to $115: the $100 buy is a quarter of the way along.
+    expect(dots()).toEqual([['stop', '0%'], ['buy', '25%'], ['target', '100%']]);
+    expect(side('loss')?.style.width).toBe('25%');
+    expect(side('gain')?.style.width).toBe('75%');
+    // The gain has room for its figure. The loss side is too narrow, so its figure is under the picture.
+    expect(side('gain')?.textContent).toMatch(money);
+    expect(side('gain')?.textContent?.startsWith('+')).toBe(true);
+    expect(side('loss')?.textContent).toBe('');
+    expect(planLine()?.querySelector('[data-plan-key="loss"]')?.textContent).toMatch(/^-\$[\d,]+\.\d\d at the stop$/);
+    expect(planLine()?.getAttribute('aria-label')).toMatch(/^Stop \$95\.00, buy \$100\.00, target \$115\.00\. If the stop is hit -\$[\d,.]+\d, at the target \+\$[\d,.]+\d\. Costs covered at \$100\.\d\d\.$/);
+  });
+
+  it('prints the loss in its side when the side has room', () => {
+    card();
+    pick();
+    stopAt('95');
+    targetAt('110');
+    // $95 to $110: the buy is a third of the way along.
+    expect(side('loss')?.textContent).toMatch(/^-\$/);
+    expect(planLine()?.querySelector('[data-plan-key="loss"]')).toBeNull();
+  });
+
+  it('marks the price that covers the cost of buying and selling, just past the buy', () => {
+    card();
+    pick();
+    stopAt('95');
+    targetAt('115');
+    const tick = Number.parseFloat(planLine()?.querySelector<HTMLElement>('[data-plan-costs]')?.style.left ?? '');
+    expect(tick).toBeGreaterThan(25);
+    expect(tick).toBeLessThan(30);
+    expect(planLine()?.querySelector('[data-plan-key="costs"]')?.textContent).toMatch(/^Costs covered: \$100\.\d\d$/);
+  });
+
+  it('with no stop and no target, holds only the buy price and shades nothing', () => {
+    card();
+    pick();
+    expect(dots()).toEqual([['buy', '50%']]);
+    expect(side('loss')).toBeNull();
+    expect(side('gain')).toBeNull();
+    expect(planLine()?.getAttribute('aria-label')).toMatch(/^Buy \$100\.00\. Costs covered at \$100\.\d\d\.$/);
+  });
+
+  it('with a stop and no target, shades the loss and leaves the other side plain', () => {
+    card();
+    pick();
+    stopAt('95');
+    // The line runs as far past the buy as the stop is before it.
+    expect(dots()).toEqual([['stop', '0%'], ['buy', '50%']]);
+    expect(side('loss')?.textContent).toMatch(/^-\$/);
+    expect(side('gain')).toBeNull();
+  });
+
+  it('keeps the figures the line replaced one tap down, in More', () => {
+    card();
+    pick();
+    stopAt('95');
+    const more = within(screen.getByRole('region', { name: 'Plan figures' }));
+    const valueOf = (label: string) => more.getByText(label).parentElement?.lastElementChild?.textContent;
+    expect(valueOf('If the stop is hit')).toMatch(/^-\$[\d,.]+\d\.\d% of the account$/);
+    for (const label of ['Cost to buy and sell', 'Brokerage', 'Currency', 'Price slip']) expect(valueOf(label)).toMatch(/^\$[\d,]+\.\d\d$/);
+    expect(more.getByRole('link', { name: /^Average result per trade/ })).toBeTruthy();
   });
 });
 
