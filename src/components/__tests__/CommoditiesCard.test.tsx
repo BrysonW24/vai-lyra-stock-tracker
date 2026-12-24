@@ -76,11 +76,12 @@ describe('CommoditiesCard', () => {
     render(<CommoditiesCard prices={PRICES} monthly={MONTHLY} />);
     fireEvent.click(screen.getByRole('button', { name: `Show all ${COMMODITIES.length}` }));
     expect(within(rowOf('Nickel')).getByText('$15,646')).toBeTruthy();
-    expect(within(rowOf('Nickel')).getByText('November average')).toBeTruthy();
+    expect(rowOf('Nickel').textContent).toContain('November average, per tonne');
     expect(within(rowOf('Uranium')).getByText('$73.20')).toBeTruthy();
     // A move over a month is not the day's move the rows above it give.
     for (const name of ['Nickel', 'Uranium', 'Rare earths']) expect(rowOf(name).textContent).not.toMatch(/%/);
-    expect(rowOf('Rare earths').textContent).toContain('Price of rare earth carbonate');
+    expect(rowOf('Rare earths').textContent).toContain('November average, per tonne of rare earth carbonate');
+    expect(rowOf('Gold').textContent).toContain('per troy ounce');
     expect(rowOf('Gold').textContent).not.toContain('average');
     const notice = within(screen.getByRole('status'));
     expect(notice.getByText(`Prices for 5 of ${COMMODITIES.length} so far.`)).toBeTruthy();

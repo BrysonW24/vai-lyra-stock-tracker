@@ -47,6 +47,8 @@ const monthBefore = (month: string) => {
   const [year, number] = month.split('-').map(Number) as [number, number];
   return monthName(number === 1 ? `${year - 1}-12` : `${year}-${String(number - 1).padStart(2, '0')}`);
 };
+/** "per pound", or "per tonne of lithium metal" where the price is for one form of the material. */
+const unitOf = (average: MonthlyPrice) => `per ${average.per}${average.product ? ` of ${average.product}` : ''}`;
 const monthlyOf = (read?: MonthlyPrices): Record<string, MonthlyPrice> => (read?.status === 'ok' ? read.prices : {});
 
 /** The render's third frame: one red notice, Try again, and nothing that could be out of date. */
@@ -106,10 +108,15 @@ export function CommoditiesCard({ prices = {}, monthly }: { prices?: Record<stri
               icon={iconOf(c.name)}
               group="research"
               name={c.name}
-              // The notice gives the newest close; a price from an earlier one says so itself.
-              second={price && price.session !== session ? `${c.from} · Close ${formatSessionDay(price.session)}` : average?.product ? `${c.from} · Price of ${average.product}` : c.from}
+              // The unit, then the month of an average. The notice gives the newest close; a price from an earlier one says so itself.
+              second={[
+                c.from,
+                price ? `per ${price.per}` : average ? `${monthName(average.month)} average, ${unitOf(average)}` : '',
+                price && price.session !== session ? `Close ${formatSessionDay(price.session)}` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               value={price ? [commodityPrice(price.price), price.dayPct === null ? '' : formatSignedPercent(price.dayPct)].filter(Boolean).join(' ') : average ? commodityPrice(average.price) : undefined}
-              valueNote={average ? `${monthName(average.month)} average` : undefined}
               tone={price ? toneOf(price.dayPct) : 'flat'}
               href={`/commodities/${commoditySlug(c.name)}`}
             />
@@ -180,7 +187,7 @@ export function CommodityOpened({
       ) : average ? (
         <div className="terminal-panel rounded-panel p-[16px]">
           <HeadlineFigure
-            label={`Price per ${average.per}${average.product ? ` of ${average.product}` : ''}`}
+            label={`Price ${unitOf(average)}`}
             value={commodityPrice(average.price)}
             change={average.monthPct === null ? undefined : `${formatSignedPercent(average.monthPct)} on ${monthBefore(average.month)}`}
             tone={toneOf(average.monthPct)}

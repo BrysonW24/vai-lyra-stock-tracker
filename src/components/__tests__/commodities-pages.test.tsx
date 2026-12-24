@@ -75,7 +75,7 @@ describe('a material with no future', () => {
   it('has its monthly average on the list and on its own page', async () => {
     serve(visitor([]), { status: 'ok', prices: { Gold: GOLD } }, URANIUM);
     render(await CommoditiesPage());
-    expect(screen.getByText('November average')).toBeTruthy();
+    expect(screen.getByText(/November average, per pound$/)).toBeTruthy();
     cleanup();
     render(await open('uranium'));
     expect(screen.getByText('Price per pound')).toBeTruthy();
