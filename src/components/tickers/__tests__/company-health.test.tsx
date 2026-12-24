@@ -57,7 +57,7 @@ describe('the health checks on a stock\'s own page', () => {
   });
 
   it('say why there are none for a US fund, instead of showing nothing', async () => {
-    expect(await shown('ZZF')).toContain('SEC has no recent US-dollar annual accounts under this ticker, so its health is not checked.');
+    expect(await shown('ZZF')).toContain('SEC has no recent US-dollar annual accounts for this company, so its health is not checked.');
   });
 
   it('are left out for a stock listed in Australia, and SEC is not asked', async () => {
