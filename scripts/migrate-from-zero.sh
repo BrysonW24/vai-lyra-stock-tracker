@@ -59,6 +59,8 @@ echo "migrate-from-zero: asserting recent views and searches are capped and prun
 $PSQL -f scripts/recent-tickers-prune.sql
 echo "migrate-from-zero: asserting stored chat turns are capped (scripts/chat-turns-prune.sql)"
 $PSQL -f scripts/chat-turns-prune.sql
+echo "migrate-from-zero: asserting a sale saved twice counts once and only its owner can read it (scripts/sold-lots.sql)"
+$PSQL -f scripts/sold-lots.sql
 
 tables=$($PSQL -t -A -c "select count(*) from information_schema.tables where table_schema = 'public'")
 echo ""

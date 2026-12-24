@@ -44,7 +44,7 @@ interface NotificationTestResult {
 
 type Panel = Channel | 'Voice' | 'More alerts' | 'Minimum score' | 'How alerts work';
 const channels = { telegram: 'Telegram', whatsapp: 'WhatsApp', slack: 'Slack' };
-const voices = { analyst: 'Neutral', coach: 'Warm and direct', minimal: 'No introduction', narrator: 'Story style' };
+const voices = { analyst: 'Precise and neutral', coach: 'Warm and direct', minimal: 'Just the numbers', narrator: 'Told as a story' };
 const moreAlerts = [
   ['instantAlerts', 'Instant alerts'],
   ['orderApprovalAlerts', 'Order approval alerts'],
@@ -145,7 +145,7 @@ export function PushNotificationSetup() {
   }, []);
 
   function open(next: Panel) {
-    // How alerts work is words only, so it opens for anyone; signed out, it is where signing in is offered.
+    // How alerts work is words only, so it opens for anyone.
     if (waiting || !(ready || next === 'How alerts work')) return;
     if (next === 'whatsapp' || next === 'slack') {
       setDestination(savedChannel(account, next)?.destination ?? '');
@@ -407,7 +407,7 @@ export function PushNotificationSetup() {
         {account.briefingsOnly && !panel && feedback}
       </fieldset>
       )}
-      {/* Outside the form, so a signed-out reader can open it: signing in is offered there. */}
+      {/* Outside the form, so a signed-out reader can open it. */}
       {status !== 'loading' && !account.briefingsOnly && (
         <p className="text-center text-xs text-ink-3">
           Each channel stays off until you turn it on.{' '}
@@ -450,7 +450,11 @@ export function PushNotificationSetup() {
                 choices={VOICE_PRESETS.map(({ id, name }) => ({ value: id, label: name, second: voices[id] }))}
                 onChange={(voice) => updatePrefs({ voice })} />
               <VoicePreview voice={prefs.voice} firstName={account.voiceFirstName} />
-              <p className="text-xs text-ink-3">Voice changes the introduction on Telegram and Slack, while WhatsApp uses fixed wording.</p>
+              <p className="text-xs text-ink-3">The numbers never change, only the wording.</p>
+              <details className="text-xs text-ink-3">
+                <summary className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center text-blue-info underline underline-offset-2 [&::-webkit-details-marker]:hidden">More</summary>
+                <p>Voice changes the introduction on Telegram and Slack, while WhatsApp uses fixed wording.</p>
+              </details>
             </>
           )}
           {panel === 'How alerts work' && (

@@ -9,6 +9,7 @@ import { companyLine } from '@/lib/group-names';
 import { tradeCurrency } from '@/lib/symbols';
 import { priceSinceSaved, splitSinceSaved } from '@/lib/saved-price-since';
 import { sharedCloseDay, sourceTimeWords } from '@/lib/price-as-of';
+import { moveDayWords } from '@/lib/home-words';
 import type { Split } from '@/lib/holding-splits';
 import type { DashboardData } from '@/types/scanner';
 import { formatCurrency, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
@@ -22,6 +23,8 @@ export interface CurrentSnapshot {
   /** null = a first scan. */
   scoreDelta: number | null;
   close: number;
+  /** The latest session's move in percent. null or absent = not read, which is never shown as 0. */
+  dayChangePct?: number | null;
   /** When the close was read. A split is counted only if it took effect by that session. */
   closeAt?: string;
   /** The exchange's session day (YYYY-MM-DD) of that close and whether the session had finished: the day every page names it by. */
@@ -122,6 +125,7 @@ export function ResearchQueueView({ current, watchlist, mode }: { current: Recor
           const priceNotChecked = Boolean(cur && item.savedPrice) && splitReadEnded && history === null;
           const day = shortDay(item.savedAt);
           const company = cur?.companyName || item.label;
+          const head = cur ? rowHead(item.symbol, cur) : null;
           return (
             <TickerRow
               key={item.symbol}
@@ -129,8 +133,10 @@ export function ResearchQueueView({ current, watchlist, mode }: { current: Recor
               company={companyLine(company === item.symbol ? null : company, cur?.group)}
               href={`/tickers/${item.symbol}/more?view=setup`}
               prefetch={false}
-              score={cur && isKnown(cur.score) ? cur.score : undefined}
-              word="inside"
+              // The row leads with the price and the day's move; the score is in the opened row.
+              value={head?.price}
+              sub={head?.move.text}
+              subTone={head?.move.tone}
               below={
                 <>
                   <p className="mt-[8px] text-sub text-ink-2">
@@ -168,6 +174,21 @@ export function ResearchQueueView({ current, watchlist, mode }: { current: Recor
       <SourceLine words={`${ON_THIS_DEVICE} ${closeDay ? `Scores at the last close, ${closeDay}.` : 'Scores from the latest available scan.'}`} href={howItWorks('watchlistPortfolio')} />
     </>
   );
+}
+
+/** A row's second figure when the day's move was not read: said in words, never as +0.0%. */
+export const MOVE_NOT_READ = 'Move not read';
+
+/**
+ * What a saved row leads with: the latest price and the day's move, "+1.2% today" while the session is
+ * open and "-0.4% on Friday" once it has closed. A name with no usable price gives a dash.
+ */
+function rowHead(symbol: string, cur: CurrentSnapshot): { price: string; move: { text: string; tone: 'up' | 'down' | 'flat' } } {
+  const price = Number.isFinite(cur.close) && cur.close > 0 ? formatCurrency(cur.close, tradeCurrency(symbol)) : '-';
+  const pct = cur.dayChangePct;
+  if (typeof pct !== 'number' || !Number.isFinite(pct)) return { price, move: { text: MOVE_NOT_READ, tone: 'flat' } };
+  const day = moveDayWords([{ symbol, priceDay: cur.priceDay, priceFinal: cur.priceFinal, lastUpdated: cur.closeAt }]);
+  return { price, move: { text: `${formatSignedPercent(pct)} ${day}`, tone: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat' } };
 }
 
 /** Saved is kept on the device whether or not the reader is signed in. */

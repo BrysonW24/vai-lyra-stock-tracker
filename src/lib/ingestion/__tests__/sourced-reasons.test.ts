@@ -156,4 +156,38 @@ describe('sourced reasons for a list of names', () => {
     expect(usSymbols(['brk-b', 'BRK-B', 'CBA.AX'])).toEqual(['BRK-B']);
     expect(usSymbols(Array.from({ length: 40 }, (_, n) => `T${n}`))).toHaveLength(MAX_NAMES);
   });
+
+  it('says what was bought in the record\'s own words, and nothing when the record does not say', async () => {
+    const { db } = fakeDb({
+      insider_buys: [],
+      gov_awards: [
+        won({ summary: 'WAREHOUSE ROBOTS FOR THE US ARMY' }),
+        won({ id: 'usa-2', award_date: '2026-11-01', summary: 'See statement of work' }),
+        won({ id: 'usa-3', award_date: '2026-10-31', summary: null }),
+        won({ id: 'usa-4', award_date: '2026-10-30', kind: 'contract', source_url: 'https://www.usaspending.gov/award/CONT_AWD_4', summary: 'Department of Energy contract award to NVIDIA CORPORATION.' }),
+      ],
+    });
+    const { NVDA } = await readSourcedReasons(db, ['NVDA'], { now: NOW, perName: 5 });
+    expect(NVDA.map((r) => (r.kind === 'gov_award' ? r.purpose : 'not an award'))).toEqual(['Warehouse robots for the US army', undefined, undefined, undefined]);
+    expect(NVDA.filter((r) => 'purpose' in r)).toHaveLength(1);
+  });
+
+  it('says when the date is the day work starts, and lists a contract stored twice once, by its signing date', async () => {
+    const { db } = fakeDb({
+      insider_buys: [],
+      gov_awards: [
+        won({ id: 'usa-nvda-1', kind: 'contract', award_date: '2026-11-20' }),
+        won({ id: 'new-1', award_date: '2026-11-02' }),
+        won({ id: 'usa-nvda-2', kind: 'contract', award_date: '2026-10-05', source_url: 'https://www.usaspending.gov/award/CONT_AWD_2' }),
+      ],
+    });
+    const { NVDA } = await readSourcedReasons(db, ['NVDA'], { now: NOW, perName: 5 });
+    expect(NVDA.map((r) => [r.date, r.kind === 'gov_award' && r.dateIs])).toEqual([['2026-11-02', undefined], ['2026-10-05', 'started']]);
+  });
+
+  it('keeps every award that links only to the source\'s front page', async () => {
+    const front = { source_url: 'https://www.usaspending.gov/' };
+    const { db } = fakeDb({ insider_buys: [], gov_awards: [won({ ...front }), won({ ...front, id: 'usa-9', kind: 'contract', award_date: '2026-10-05' })] });
+    expect((await readSourcedReasons(db, ['NVDA'], { now: NOW })).NVDA).toHaveLength(2);
+  });
 });
