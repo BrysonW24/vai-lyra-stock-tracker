@@ -11,6 +11,7 @@
  */
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { archiveUrl, secCikMap, secGetter, SecRefused, submissionsUrl, SPACING_MS, type Submissions } from './client';
+import { companyNumber, sameCompany } from './identity';
 
 const READ_KEY = (symbol: string) => `sec:form4:v1:${symbol}`;
 const READ_KEEP_SECONDS = 6 * 3_600;
@@ -43,6 +44,8 @@ export type Form4Read =
       notRead: number;
     }
   | { status: 'not-us' }
+  /** SEC's records do not point to one company for the ticker, so no trades are shown. */
+  | { status: 'unclear' }
   | { status: 'unavailable' };
 
 export interface Form4Options {
@@ -143,12 +146,22 @@ export async function readForm4FromSec(symbol: string, options: Form4Options = {
   try {
     const ciks = await secCikMap(get);
     if (!ciks) return { status: 'unavailable' };
-    const cik = ciks[ticker];
-    if (!cik) return { status: 'not-us' };
+    const company = companyNumber(ciks, ticker);
+    if (company.state === 'two') return { status: 'unclear' };
+    if (company.state === 'none') return { status: 'not-us' };
+    const { cik } = company;
 
     const index = await get(submissionsUrl(cik));
     if (!index.ok) return { status: 'unavailable' };
-    const window = form4InWindow((await index.json()) as Submissions, nowMs);
+    const submissions = (await index.json()) as Submissions;
+    // An index for another company, or one that does not list this ticker, is not this stock's. The answer is
+    // kept like a good read, so SEC is not asked again on every view.
+    if (!sameCompany(submissions, cik, ticker)) {
+      const unclear: Form4Read = { status: 'unclear' };
+      await cacheSet(READ_KEY(ticker), unclear, READ_KEEP_SECONDS);
+      return unclear;
+    }
+    const window = form4InWindow(submissions, nowMs);
 
     const filings: Form4Filing[] = [];
     let read = 0;

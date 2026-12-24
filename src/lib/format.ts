@@ -1,4 +1,5 @@
-import { formatDistanceToNowStrict } from 'date-fns';
+// The function's own file: 'date-fns' itself loads 304 files, and almost half the test files reach this one.
+import { formatDistanceToNowStrict } from 'date-fns/formatDistanceToNowStrict';
 import type { SignalStatus } from '@/types/scanner';
 import { tradeCurrency } from '@/lib/symbols';
 

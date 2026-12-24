@@ -64,7 +64,7 @@ function secFetch(calls: string[]): typeof fetch {
     calls.push(url);
     if (url.endsWith('company_tickers.json')) return Response.json({ 0: { cik_str: 1045810, ticker: 'NVDZ' } });
     if (url.includes('/submissions/')) {
-      return Response.json({ filings: { recent: { form: ['4'], filingDate: ['2026-12-05'], accessionNumber: ['0001045810-26-000123'], primaryDocument: ['xslF345X05/wk-form4.xml'] } } });
+      return Response.json({ cik: '0001045810', tickers: ['NVDZ'], filings: { recent: { form: ['4'], filingDate: ['2026-12-05'], accessionNumber: ['0001045810-26-000123'], primaryDocument: ['xslF345X05/wk-form4.xml'] } } });
     }
     if (url.includes('/Archives/')) return new Response(FORM4, { status: 200 });
     return new Response('', { status: 404 });

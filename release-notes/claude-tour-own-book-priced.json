@@ -1,0 +1,9 @@
+{
+  "title": "Look around shows and prices the holdings you add",
+  "highlights": [
+    "On Look around, a holding you type or a broker file you load now shows on Portfolio, where the page went on saying there were no holdings.",
+    "Portfolio reads a price for each of them, so an ASX share you add there has a value, a gain and a return beside an index fund.",
+    "While those prices are read, Portfolio says so and shows your cost as you entered it.",
+    "A signed-in account is read exactly as before."
+  ]
+}
