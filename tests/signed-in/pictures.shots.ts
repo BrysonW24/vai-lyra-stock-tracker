@@ -70,6 +70,14 @@ const SCREENS: Screen[] = [
   { name: 'updates', path: '/updates' },
   // Only its bell differs between the two account states, so it is pictured once.
   { name: 'stock-page', path: '/tickers/NVDA', only: ['alerts-on'] },
+  {
+    // One reader has kept four pretend trades, the other none.
+    name: 'track-record-pretend-trades', path: '/track-record',
+    open: async (page) => {
+      await page.getByText('Your pretend trades', { exact: true }).click();
+      await expect(page.getByText(/^(Against the index, same days|No pretend trades yet)$/)).toBeVisible();
+    },
+  },
 ];
 
 /**
@@ -81,6 +89,16 @@ const pairing = (lastsMs: number) => async (page: Page) => {
     route.fulfill({ json: { ok: true, url: 'https://t.me/sample_lyra_bot?start=sample-token', expiresAt: new Date(Date.now() + lastsMs).toISOString() } }));
   await page.addInitScript(() => { window.open = () => null; });
 };
+/** A public track record with results in it, so the card is pictured where it sits: under Lyra's own rows. Made up. */
+const measuredRecord = async (page: Page) => {
+  const horizons = ['1d', '5d', '20d', '60d'].map((horizon) => ({ horizon, n: 96, winRatePct: 50, avgReturnPct: 0.3, medianReturnPct: 0.2, bestPct: 9, worstPct: -8 }));
+  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+  await page.route('**/api/track-record', (route) => route.fulfill({ json: {
+    ok: true, provenance: 'measured', totalOutcomes: 96, signalTypes: ['oversold_recovery'], window: { from: day(120), to: day(1) },
+    groups: [{ signalStatus: 'strong_setup', totalRows: 96, oldest: day(120), newest: day(1), horizons }],
+  } }));
+};
+const trades = (page: Page) => page.getByRole('list', { name: 'Your pretend trades, newest first' });
 const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promise<void> })[] = [
   { name: 'telegram-not-connected', path: '/telegram', user: reader('new-reader@example.test') },
   {
@@ -95,6 +113,19 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
     open: async (page) => {
       await page.getByRole('button', { name: 'Connect Telegram' }).click();
       await expect(page.getByText('That 10-minute link has run out.')).toBeVisible({ timeout: 30_000 });
+    },
+  },
+  {
+    name: 'track-record-pretend-trades-closed', path: '/track-record', user: reader('alerts-reader@example.test'), before: measuredRecord,
+    open: async (page) => { await expect(page.getByText('4 ideas kept')).toBeVisible(); },
+  },
+  {
+    name: 'track-record-pretend-trade-opened', path: '/track-record', user: reader('alerts-reader@example.test'), before: measuredRecord,
+    open: async (page) => {
+      await page.getByText('Your pretend trades', { exact: true }).click();
+      await trades(page).locator('summary').filter({ hasText: 'NVDA' }).click();
+      await expect(page.getByRole('list', { name: 'NVDA pretend trade' })).toBeVisible();
+      await page.getByRole('list', { name: 'NVDA pretend trade' }).scrollIntoViewIfNeeded();
     },
   },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },

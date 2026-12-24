@@ -19,7 +19,7 @@ export const RESULT_DAYS = [5, 20, 60] as const;
 export type ResultDays = (typeof RESULT_DAYS)[number];
 
 const COLUMNS =
-  'paper_trade_id, symbol, bought_at, currency, entry_price, stop_price, target_price, index_symbol, index_entry_price, index_exit_price, ' +
+  'paper_trade_id, symbol, bought_at, reason, currency, entry_price, stop_price, target_price, index_symbol, index_entry_price, index_exit_price, ' +
   'stop_reached_on, target_reached_on, levels_checked_to, return_5d, return_20d, return_60d, index_return_5d, index_return_20d, index_return_60d, ' +
   'paper_trades(entry_price, exit_time, exit_price)';
 
@@ -34,6 +34,7 @@ export interface IdeaRow {
   paper_trade_id: string;
   symbol: string;
   bought_at: string;
+  reason: string | null;
   currency: string | null;
   entry_price: number | null;
   stop_price: number | null;
@@ -82,6 +83,8 @@ export interface Level {
 export interface PretendTrade {
   id: string;
   symbol: string;
+  /** Why they made it, in their own words. Null when they gave none. */
+  reason: string | null;
   currency: string | null;
   /** The exchange's own day, which the result days are counted from. */
   boughtOn: string;
@@ -174,6 +177,7 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
   return {
     id: row.paper_trade_id,
     symbol: row.symbol,
+    reason: row.reason?.trim() || null,
     currency: row.currency,
     boughtOn,
     boughtPrice,
