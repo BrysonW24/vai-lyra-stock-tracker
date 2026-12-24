@@ -1,7 +1,7 @@
 import type { DayRow, Run, SummaryRow } from '../read';
-import type { ChartEntry, FundEntry } from '../registry';
+import type { ChartEntry } from '../registry';
 
-/** A small registry of the same shape: two markets, one of them cut in two, and three funds. */
+/** A small registry of the same shape: two markets, one of them cut in two. */
 export const chart = (id: string, name: string, more: Partial<ChartEntry> = {}): ChartEntry => ({ id, name, class: 'shares', source: 'yahoo', series: id, unit: 'percent', kind: 'index', exchange: 'US', ...more });
 export const charts = [
   chart('A', 'Alpha index', { short: 'Alpha' }),
@@ -11,11 +11,6 @@ export const charts = [
   chart('E', 'Yuan', { class: 'currencies', kind: 'fx', exchange: null }),
 ];
 export const classes = ['shares', 'currencies', 'bonds_rates'];
-export const funds: FundEntry[] = [
-  { id: 'F1', name: 'Alpha fund', series: 'ALP', exchange: 'US', unit: 'percent', same_as: 'A' },
-  { id: 'F2', name: 'Beta fund', series: 'BET', exchange: 'US', unit: 'percent', same_as: null },
-  { id: 'F3', name: 'Gamma fund', series: 'GAM.AX', exchange: 'AU', unit: 'percent', same_as: null },
-];
 
 export const row = (chart_id: string, more: Partial<DayRow> = {}): DayRow => ({
   chart_id, as_of: '2026-12-24', close: 100, unit: 'percent', trend_d: 'up', trend_w: 'flat', trend_m: 'down', vs50: 'above', vs200: 'below', gap50: 0.3, gap200: -2, from_high: -5,

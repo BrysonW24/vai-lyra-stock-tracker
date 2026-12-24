@@ -1,20 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import registry from '../../../../lyra-harness/indicators.json';
-import { CHARTS, FUNDS } from '../registry';
-import { factsOf, nextRead, worldOf } from '../world';
+import { CHARTS } from '../registry';
+import { factsOf, nextRead, sourcesDown, worldOf } from '../world';
 import { averageWords, changeWords, highWords, levelWords, moveWords, recordNotice, recordWords } from '../words';
-import { chart, charts, classes, funds, record, row, run, summary } from './fixtures';
+import { chart, charts, classes, record, row, run, summary } from './fixtures';
 
-const build = (...given: Parameters<typeof run>) => worldOf(run(...given), charts, funds, classes);
-const tiles = (world: ReturnType<typeof worldOf>) => Object.fromEntries([...world.markets, ...world.fundMarkets].flatMap(({ groups }) => groups.flatMap((group) => group.tiles)).map((tile) => [tile.id, tile]));
+const build = (...given: Parameters<typeof run>) => worldOf(run(...given), charts, classes);
+const tiles = (world: ReturnType<typeof worldOf>) => Object.fromEntries(world.markets.flatMap(({ groups }) => groups.flatMap((group) => group.tiles)).map((tile) => [tile.id, tile]));
 const change = (event: string, dir: 'up' | 'down' = 'up', verdict = 'no_better_than_usual') => ({ event, dir, record: record(verdict) });
 
 describe('the world today', () => {
   it('counts what the registry holds', () => {
     const world = worldOf(run([]));
-    expect([world.charts, world.funds]).toEqual([registry.charts.length, registry.etfs.length]);
+    expect(world.charts).toBe(registry.charts.length);
     expect(world.markets.flatMap(({ groups }) => groups.flatMap((group) => group.tiles)).map(({ id }) => id).sort()).toEqual(CHARTS.map(({ id }) => id).sort());
-    expect(world.fundMarkets.flatMap(({ groups }) => groups[0]!.tiles)).toHaveLength(FUNDS.length);
   });
 
   it('groups by market, and cuts the US sectors out of shares', () => {
@@ -30,9 +29,14 @@ describe('the world today', () => {
     expect(['A', 'B', 'D', 'E'].map((id) => [shown[id]!.state, shown[id]!.trends.w])).toEqual([['ok', 'flat'], ['none', null], ['late', null], ['stuck', null]]);
   });
 
-  it('gives a fund its chart’s day, and calls one late when its exchange has moved on', () => {
-    const shown = tiles(build([row('A'), row('F2', { as_of: '2026-12-21' }), row('F3')]));
-    expect(['F1', 'F2', 'F3'].map((id) => [shown[id]!.short, shown[id]!.state])).toEqual([['ALP', 'ok'], ['BET', 'late'], ['GAM', 'ok']]);
+  it('takes a reason it does not know, or none at all, as late', () => {
+    const shown = tiles(build([row('A'), row('B', { stale: 'a_later_reason' }), row('C'), row('E')], summary({}, { not_current: [{ chart: 'Alpha index', why: 'not_read' }, { chart: 'US energy fund' }] })));
+    expect(['A', 'B', 'C', 'E'].map((id) => [shown[id]!.state, shown[id]!.trends.w])).toEqual([['late', null], ['late', null], ['late', null], ['ok', 'flat']]);
+  });
+
+  it('names a source that could not be read, and says nothing on a normal day or for a summary stored earlier', () => {
+    expect(sourcesDown(summary({}, { sources_down: [{ source: 'European Central Bank', charts: 20 }, { source: 'RBA', charts: 1 }] }))).toBe('Could not be read: European Central Bank (20 charts), RBA (1 chart).');
+    expect([sourcesDown(summary({}, { sources_down: [] })), sourcesDown(summary())]).toEqual([null, null]);
   });
 
   it('lists only what turned in this run: a shut exchange keeps yesterday’s turn', () => {
@@ -73,7 +77,7 @@ describe('the world today', () => {
 });
 
 describe('one chart', () => {
-  const facts = (id: string, ...given: Parameters<typeof run>) => factsOf(id, run(...given), charts, funds)!;
+  const facts = (id: string, ...given: Parameters<typeof run>) => factsOf(id, run(...given), charts)!;
 
   it('says its figure, its direction, what turned and where it sits', () => {
     expect(facts('A', [row('A', { close: 7430.93, changed_today: [change('crossed_above_50d')] })])).toMatchObject({
@@ -89,9 +93,9 @@ describe('one chart', () => {
     expect(late).toMatchObject({ state: 'late', day: '2026-12-16', level: '4.668%', move: null, changes: [], gaps: [], publisher: 'RBA', source: 'Source: RBA 2026' });
   });
 
-  it('has a page for every chart and fund, stored or not, and for nothing else', () => {
-    for (const { id } of [...CHARTS, ...FUNDS]) expect(factsOf(id, null)).toMatchObject({ id, state: 'none', level: null });
-    expect(factsOf('nope', null)).toBeNull();
+  it('has a page for every chart, stored or not, and for nothing else', () => {
+    for (const { id } of CHARTS) expect(factsOf(id, null)).toMatchObject({ id, state: 'none', level: null });
+    expect(['nope', ...registry.etfs.map(({ id }) => id)].filter((id) => factsOf(id, null))).toEqual([]);
   });
 
   it('says who published the figures behind Lyra’s own sums', () => {

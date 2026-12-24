@@ -4,7 +4,7 @@
  * Production: a figure that is not known is absent, and a made-up company.
  */
 import { describe, expect, it } from 'vitest';
-import { sourcedWatchReasons, usdShort, whatIsNew, type AwardReason } from '@/components/tickers/what-is-new';
+import { sourcedWatchReasons, usdShort, sourcesOf, whatIsNew, type AwardReason } from '@/components/tickers/what-is-new';
 import { whereADotSits } from '@/components/tickers/where-a-dot-sits';
 import type { SourcedReason } from '@/lib/ingestion/sourced-reasons';
 
@@ -63,6 +63,18 @@ describe('the rows', () => {
     expect(whatIsNew([awarded({ purpose: 'Warehouse robots and sorting arms' })])[0]!.purpose).toBe('Warehouse robots and sorting arms');
     expect(whatIsNew([awarded()])[0]).not.toHaveProperty('purpose');
     expect(whatIsNew([awarded({ purpose: '  ' })])[0]).not.toHaveProperty('purpose');
+  });
+
+  it('a contract says who bought, then what, as drawn', () => {
+    const title = (purpose?: string) => whatIsNew([awarded({ agency: 'US Army', ...(purpose === undefined ? {} : { purpose }) })])[0]!.title;
+    expect(title('Warehouse robots')).toBe('US Army, warehouse robots');
+    // A code, a short form or a name keeps its capitals.
+    expect(title('MH-60T spare parts')).toBe('US Army, MH-60T spare parts');
+    expect(title('IT support')).toBe('US Army, IT support');
+    expect(title('Red Hat licences')).toBe('US Army, Red Hat licences');
+    // With no words of its own the row says who bought and nothing more.
+    expect(title()).toBe('US Army');
+    expect(title('  ')).toBe('US Army');
   });
 
   it('a contract dated by the day its work starts is never worded as signed, and has no dot', () => {
@@ -144,5 +156,14 @@ describe('the reasons added to "Why it is one to watch"', () => {
   it('a name with nothing sourced adds no reason', () => {
     expect(sourcedWatchReasons([])).toEqual([]);
     expect(sourcedWatchReasons(undefined)).toEqual([]);
+  });
+});
+
+describe('the sources the page names', () => {
+  it('names each source that has a row, the filings first, and no source that has none', () => {
+    expect(sourcesOf(whatIsNew([awarded(), bought()]))).toEqual(['Filings: SEC', 'Contracts: USAspending']);
+    expect(sourcesOf(whatIsNew([bought()]))).toEqual(['Filings: SEC']);
+    expect(sourcesOf(whatIsNew([awarded()]))).toEqual(['Contracts: USAspending']);
+    expect(sourcesOf([])).toEqual([]);
   });
 });

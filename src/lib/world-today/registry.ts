@@ -1,5 +1,5 @@
 /**
- * The charts and funds of "The world today", from the same registry the weekday job reads
+ * The charts of "The world today", from the same registry the weekday job reads
  * (lyra-harness/indicators.json), so the page and the job cannot disagree on what there is or how many.
  * Server only: the file is large, and a screen is handed the tiles it draws.
  */
@@ -23,18 +23,7 @@ export interface ChartEntry {
   members?: string | string[];
 }
 
-export interface FundEntry {
-  id: string;
-  name: string;
-  series: string;
-  exchange: string;
-  unit: string;
-  /** The chart whose stored day stands for this fund. */
-  same_as: string | null;
-}
-
 export const CHARTS = registry.charts as ChartEntry[];
-export const FUNDS = registry.etfs as FundEntry[];
 
 const CLASS_TITLES: Record<string, string> = {
   shares: 'Shares',
@@ -61,14 +50,6 @@ export function marketsOf(charts: ChartEntry[] = CHARTS, classes: string[] = reg
     return { key, title, short: CLASS_SHORT[key] ?? title, groups: groups.filter((group) => group.charts.length > 0) };
   }).filter((market) => market.groups.length > 0);
 }
-
-export const FUND_MARKETS = [
-  { key: 'US', title: 'United States', short: 'United States' },
-  { key: 'AU', title: 'ASX', short: 'ASX' },
-];
-
-/** A fund goes by its ticker, without the exchange's ending. */
-export const fundTicker = (fund: Pick<FundEntry, 'series'>) => fund.series.replace(/\.[A-Z]+$/, '');
 
 const PUBLISHERS: Record<string, string> = { yahoo: 'Yahoo', treasury: 'US Treasury', treasury_real: 'US Treasury', rba: 'RBA' };
 

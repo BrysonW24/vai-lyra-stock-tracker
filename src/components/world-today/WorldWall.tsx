@@ -61,22 +61,16 @@ function Key() {
  */
 export function WorldWall({ world }: { world: World }) {
   const [frame, setFrame] = useState<Frame>('w');
-  const [book, setBook] = useState<'charts' | 'funds'>('charts');
   const [open, setOpen] = useState<string | null>(null);
-  const markets = book === 'charts' ? world.markets : world.fundMarkets;
   const frameName = FRAMES.find(({ value }) => value === frame)!.label;
-  const { changed } = world;
-  const books = (charts: string, funds: string) => <Segmented label="Charts or funds" value={book} onChange={setBook} options={[{ value: 'charts', label: charts }, { value: 'funds', label: funds }]} />;
+  const { changed, markets } = world;
   const frames = <Segmented label="Trend shown" value={frame} onChange={setFrame} options={FRAMES} />;
   return (
     <div className="grid gap-[12px] xl:grid-cols-[minmax(0,734fr)_minmax(0,394fr)] xl:items-start xl:gap-[16px]">
       <div className="grid gap-[12px] xl:hidden">
-        {books('Charts', 'Funds')}
-        {book === 'charts' ? (
-          <ListCard label="What changed">
-            <HeadlineRow href="/world/changed" title={changed.charts === 0 ? 'Nothing turned today' : `${changed.charts} ${changed.charts === 1 ? 'chart' : 'charts'} changed`} meta={changed.lead ?? undefined} />
-          </ListCard>
-        ) : null}
+        <ListCard label="What changed">
+          <HeadlineRow href="/world/changed" title={changed.charts === 0 ? 'Nothing turned today' : `${changed.charts} ${changed.charts === 1 ? 'chart' : 'charts'} changed`} meta={changed.lead ?? undefined} />
+        </ListCard>
         {frames}
       </div>
       <div className="grid gap-[12px] xl:gap-[16px]">
@@ -117,24 +111,12 @@ export function WorldWall({ world }: { world: World }) {
           })}
           <Key />
         </section>
-        {book === 'charts' ? (
-          <ListCard label="Your stocks">
-            <HeadlineRow href="/updates" title="Today's full read" meta="Your stocks, one by one" />
-          </ListCard>
-        ) : null}
+        <ListCard label="Your stocks">
+          <HeadlineRow href="/updates" title="Today's full read" meta="Your stocks, one by one" />
+        </ListCard>
       </div>
-      <div className="hidden xl:grid xl:content-start xl:gap-[16px]">
-        {books(`${world.charts} charts`, `${world.funds} funds`)}
-        {book === 'charts' ? (
-          <WhatChanged world={world} />
-        ) : (
-          <section aria-label="Funds by direction" className="terminal-panel rounded-card pb-[12px]">
-            <h2 className="px-[16px] pb-[8px] pt-[12px] text-body font-[650] text-ink">{`${frameName} trend`}</h2>
-            <div className="grid gap-[12px] px-[16px]">
-              {markets.map((market) => <MarketBar key={market.key} market={market} frame={frame} />)}
-            </div>
-          </section>
-        )}
+      <div className="hidden xl:block">
+        <WhatChanged world={world} />
       </div>
     </div>
   );

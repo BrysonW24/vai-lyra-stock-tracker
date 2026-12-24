@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, useMemo, type ReactNode } from 'react';
 import { Clock, PieChart, Trophy } from 'lucide-react';
-import { tradeCurrency } from '@/lib/symbols';
+import { changesMoney, tradeCurrency } from '@/lib/symbols';
 import type { PortfolioHolding, SignalRow } from '@/types/scanner';
 import {
   calculateScenarioOutcomes,
@@ -295,7 +295,9 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
       }
     : null;
 
-  const crossCurrency = activeCurrency !== '' && pricedIn !== 'unknown' && pricedIn !== activeCurrency;
+  // With no currency saved, the figures are in the share's own money and none is changed.
+  const paysToChange = activeCurrency === '' ? false : changesMoney(heldHere?.currency ?? pricedIn, activeCurrency);
+  const crossCurrency = paysToChange ?? false;
 
   // Full analysis (recomputed on every input change)
   const analysis = useMemo(() => {
@@ -471,6 +473,9 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
               </section>
 
               <p className="text-small text-ink-3">{`Every result counts about ${cur(analysis.sizing.tradeCost)} to buy and sell.`}</p>
+              {paysToChange === null && (
+                <p className="text-small text-ink-2">{`No currency cost is counted: Lyra can't tell which currency ${symbol} is priced in.`}</p>
+              )}
 
               {/* Bull, base and bear in that order, each with the price it ends at. A row says how it ends only
                   where it reaches the stop or target. */}

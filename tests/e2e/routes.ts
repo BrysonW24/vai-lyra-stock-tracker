@@ -1,0 +1,39 @@
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+
+/** Real values for the dynamic segments. A new dynamic route must be added here or the suite fails. */
+export const DYNAMIC: Record<string, string> = {
+  // A material of the written catalogue, which needs no database.
+  '/commodities/[slug]': '/commodities/copper',
+  // One economy figure as its own page: inflation is always in the read, fetched or not available.
+  '/economy/[figure]': '/economy/cpi',
+  // A name of the sample run: CI has no database, so the page says the model is not running here.
+  '/emerging-winners/[symbol]': '/emerging-winners/QBIT',
+  '/education/topics/[id]': '/education/topics/rsi',
+  '/education/lesson/[track]/[n]': '/education/lesson/lyra-itself/1',
+  '/education/tracks/[track]': '/education/tracks/lyra-itself',
+  '/filings/[accession]': '/filings/0000000000-26-000000',
+  // The first story of the sample news read, which CI serves with no database.
+  '/intelligence/[story]': '/intelligence/intel-001',
+  '/ipos/[symbol]': '/ipos/MRDC9',
+  '/small-caps/[symbol]': '/small-caps/POWL',
+  // A link of the written supply-chain research, which CI serves with no database.
+  '/supply-chain/[link]': '/supply-chain/agi-transformers-switchgear',
+  '/themes/[slug]': '/themes/fusion-energy',
+  '/tickers/[symbol]': '/tickers/NVDA',
+  '/tickers/[symbol]/more': '/tickers/NVDA/more',
+  // A chart of the registry: CI has no database, so the page says it has no figure.
+  '/world/[chart]': '/world/EQ01',
+};
+
+/** Read the page list from the app itself, so a new page is covered the day it lands. */
+export function appRoutes(dir = path.join(process.cwd(), 'src', 'app'), prefix = ''): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isDirectory()) {
+      if (entry.name === 'api') return [];
+      const segment = entry.name.startsWith('(') ? '' : `/${entry.name}`;
+      return appRoutes(path.join(dir, entry.name), prefix + segment);
+    }
+    return entry.name === 'page.tsx' ? [prefix || '/'] : [];
+  });
+}

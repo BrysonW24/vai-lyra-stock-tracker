@@ -8,7 +8,7 @@ import { getDashboardData } from '@/lib/data';
 import { dayLabel, localDayIso } from '@/lib/local-day';
 import { readWorldToday, isFull } from '@/lib/world-today/read';
 import { CHARTS } from '@/lib/world-today/registry';
-import { closesTo, nextRead, worldOf } from '@/lib/world-today/world';
+import { closesTo, nextRead, sourcesDown, worldOf } from '@/lib/world-today/world';
 
 const TITLE = 'The world today';
 export const metadata = { title: TITLE, description: "The world's markets by direction, from each day's closes: shares, commodities, currencies, bonds and Australia." };
@@ -27,6 +27,7 @@ export default async function WorldPage() {
   const latest = read.status === 'ok' ? read.latest.summary : null;
   const few = latest !== null && !isFull(latest);
   const quiet = latest !== null && Date.parse(today) - Date.parse(latest.as_of) >= QUIET_DAYS * 86_400_000;
+  const down = latest && sourcesDown(latest);
   const sunday = new Date(`${today}T12:00:00Z`).getUTCDay() === 0;
   const closes = run && `Closes to ${dayLabel(closesTo(run))}`;
   const next = run && !quiet ? nextRead(now) : null;
@@ -52,8 +53,9 @@ export default async function WorldPage() {
             />
           </section>
         ) : null}
-        {few ? <Notice kind="caution" headline={`Only ${latest.current} of ${latest.charts} charts arrived`} lines={['Too few for a fair picture.', ...(world ? ['The last full read is below.'] : [])]} /> : null}
+        {few ? <Notice kind="caution" headline={`Only ${latest.current} of ${latest.charts} charts arrived`} lines={['Too few for a fair picture.', ...(down ? [down] : []), ...(world ? ['The last full read is below.'] : [])]} /> : null}
         {few && run ? <GroupLabel>{`${dayLabel(closesTo(run))} · ${run.summary.current} of ${run.summary.charts} charts`}</GroupLabel> : null}
+        {down && !few ? <Notice kind="caution" headline="Some charts are missing" lines={[down]} /> : null}
         {quiet && run ? <Notice kind="caution" headline="Waiting on a newer read" lines={[`The last one closes to ${dayLabel(closesTo(run))}.`]} /> : null}
         {next ? <p className="text-small text-ink-3">{sunday && !few ? `${closes}. ${next}` : next}</p> : null}
         {world ? <WorldWall world={world} /> : null}

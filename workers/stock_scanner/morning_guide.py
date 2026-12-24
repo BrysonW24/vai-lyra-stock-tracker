@@ -158,6 +158,7 @@ class Holding:
     target_note: str = ""
     unchecked: tuple[str, ...] = ()  # one sentence for each level that cannot be checked
     lots: tuple[tuple[float, str], ...] = ()  # (shares today, the day they were bought or "")
+    undated: tuple[tuple[float, str], ...] = ()  # lots with no buy day: (shares today, New York's day when they were saved or "")
     uncounted: bool = False  # a lot's shares could not be read, so the holding is in no total
 
 
@@ -490,11 +491,25 @@ def us_markets(inputs: GuideInputs) -> tuple[str, list[str]]:
     return title, lines
 
 
+def _saved_day(created_at: Any) -> str:
+    """New York's day when a lot was saved, to set beside a US session; "" when the stamp cannot be read."""
+    try:
+        stamp = datetime.fromisoformat(str(created_at or "").replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    return (stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)).astimezone(ZoneInfo("America/New_York")).date().isoformat()
+
+
+def _day_unknown(holding: Holding, session: date) -> bool:
+    """Some of it has no buy day and was saved on the session's own day or since, so it may not have been held."""
+    return any(saved >= session.isoformat() for _, saved in holding.undated if saved)
+
+
 def _day_change(inputs: GuideInputs) -> tuple[date, dict[str, float], float, bool] | None:
     """(session, each US holding's dollar change in it, their value before it, every quote final).
 
     A lot bought on the session's own day was not held through the whole of it, so its change since
-    the close before is not the reader's. A quote from an older session is not in this one's total."""
+    the close before is not the reader's. A lot with no buy day counts when it was saved before that day. A quote from an older session is not in this one's total."""
     if inputs.total_holdings > len(inputs.holdings):
         return None  # a long book is quoted in part, and a total of part of it would mislead
     held = [(h, q) for h in inputs.holdings if not _NON_US.search(h.symbol) and (q := inputs.quotes.get(h.symbol)) and q.session]
@@ -507,6 +522,7 @@ def _day_change(inputs: GuideInputs) -> tuple[date, dict[str, float], float, boo
         if holding.uncounted or quote.session != session or not quote.price or quote.change_pct is None or quote.change_pct <= -100:
             continue
         shares = sum(count for count, bought in holding.lots if not bought or bought < session.isoformat())
+        shares += sum(count for count, saved in holding.undated if not saved or saved < session.isoformat())
         if shares <= 0:
             continue
         previous = quote.price / (1 + quote.change_pct / 100)
@@ -544,7 +560,10 @@ def portfolio_move(inputs: GuideInputs) -> str | None:
         against = min(points, key=lambda s: points[s] * total)
         if points[against] * total < 0 and abs(points[against]) >= max(FLAT_POINTS, abs(total) / 2):
             line += f" {against} {'took off' if total > 0 else 'added'} {abs(points[against]):.1f}."
-    left = sum(1 for h in inputs.holdings if not _NON_US.search(h.symbol) and h.symbol not in moves)
+    unknown = [h.symbol for h in inputs.holdings if not _NON_US.search(h.symbol) and _day_unknown(h, session)]
+    if unknown:
+        line += f" {_join(unknown)} {'has' if len(unknown) == 1 else 'have'} shares with no buy day saved, so they are not in this figure."
+    left = sum(1 for h in inputs.holdings if not _NON_US.search(h.symbol) and h.symbol not in moves and h.symbol not in unknown)
     if left:
         line += f" {left} holding{' is' if left == 1 else 's are'} not in this figure."
     return line
@@ -594,6 +613,7 @@ def load_holdings(client: Any, user_id: str, history: Any = None, today: date | 
         current = merged.get(symbol, Holding(symbol))
         stop, target = _number(row.get("stop_loss_price")), _number(row.get("take_profit_price"))
         shares = _number(row.get("quantity"))
+        bought = str(row.get("purchase_date") or "")[:10]
         notes, lost, factor = ("", ""), (), 1.0
         # Asked for every lot, not only one with a level: a count from before a split is the wrong
         # number of shares, and what moved the portfolio is weighed by it.
@@ -622,7 +642,8 @@ def load_holdings(client: Any, user_id: str, history: Any = None, today: date | 
         lowest = min(targets, default=(None, ""))
         merged[symbol] = replace(
             current, stop=highest[0], stop_note=highest[1], target=lowest[0], target_note=lowest[1], unchecked=current.unchecked + lost,
-            lots=current.lots + (((shares * factor, str(row.get("purchase_date") or "")[:10]),) if shares and factor else ()),
+            lots=current.lots + (((shares * factor, bought),) if shares and factor and bought else ()),
+            undated=current.undated + (((shares * factor, _saved_day(row.get("created_at"))),) if shares and factor and not bought else ()),
             uncounted=current.uncounted or not (shares and factor),
         )
     return sorted(merged.values(), key=lambda h: h.symbol)

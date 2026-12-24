@@ -42,7 +42,9 @@ describe('the drawn position', () => {
   });
 
   it('names the day once the session has closed, as the price card does', () => {
-    expect(yourPosition([lot()], 'NWR', { signal: { ...signal, priceFinal: true } })!.today!.label).toBe('On Wednesday');
+    // A day goes by its weekday for a week and by its date after that, so this is read the next morning in Sydney.
+    const now = new Date('2026-12-23T22:00:00Z');
+    expect(yourPosition([lot()], 'NWR', { signal: { ...signal, priceFinal: true }, now })!.today!.label).toBe('On Wednesday');
   });
 
   it('a fall is a minus in money and in percent', () => {

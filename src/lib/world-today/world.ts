@@ -4,8 +4,8 @@
  */
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { chartedInstruments } from '@/lib/world/charted';
-import { CHARTS, FUNDS, FUND_MARKETS, fundTicker, madeByLyra, marketsOf, publisherOf, publishers, type ChartEntry, type FundEntry } from './registry';
-import { storedBy, type DayRow, type PastRecord, type Run, type StoredChange, type Trend } from './read';
+import { CHARTS, madeByLyra, marketsOf, publisherOf, publishers, type ChartEntry } from './registry';
+import { storedBy, type DayRow, type PastRecord, type Run, type StoredChange, type SummaryRow, type Trend } from './read';
 import { averageWords, changeWords, highWords, kindOf, levelLabel, levelWords, moveWords, type Frame } from './words';
 
 /** `late`: a newer figure was due. `stuck`: the source keeps sending the same one. `none`: nothing stored yet. */
@@ -58,9 +58,7 @@ export interface World {
   /** The session the figures close to. */
   day: string;
   charts: number;
-  funds: number;
   markets: Market[];
-  fundMarkets: Market[];
   changed: Changed;
   moves: Move[];
   /** Two charts that moved against their usual link, and whether that link is to lean the same way. */
@@ -76,34 +74,13 @@ export function closesTo({ summary }: Run): string {
   return summary.summary.exchanges_closed?.find((shut) => shut.exchange === 'US')?.last_session ?? summary.as_of;
 }
 
-const weekdaysBetween = (from: string, to: string) => {
-  let count = 0;
-  for (const day = new Date(`${from}T12:00:00Z`); day.toISOString().slice(0, 10) < to; ) {
-    day.setUTCDate(day.getUTCDate() + 1);
-    if (day.getUTCDay() % 6 !== 0) count += 1;
-  }
-  return count;
-};
-
-/** Each chart's state and day. The summary names the charts that are not current; a day stored earlier cannot know it. */
-export function daysOf(run: Run, charts: ChartEntry[] = CHARTS, funds: FundEntry[] = FUNDS) {
-  const why = new Map((run.summary.summary.not_current ?? []).map((entry) => [entry.chart, entry.why]));
+/** Each chart's state and day. The summary names the charts that are not current; a day stored earlier cannot know it. A reason not known here counts as late. */
+export function daysOf(run: Run, charts: ChartEntry[] = CHARTS) {
+  const why = new Map((run.summary.summary.not_current ?? []).map((entry) => [entry.chart, entry.why ?? 'behind']));
   const days = new Map<string, { state: TileState; row: DayRow | null }>();
   for (const chart of charts) {
     const row = run.rows.get(chart.id) ?? null;
     days.set(chart.id, { row, state: row ? stateOf(why.get(chart.name) ?? row.stale) : 'none' });
-  }
-  // The summary does not name funds, so a fund is late when its exchange's other prices are over a weekday ahead, as the job counts it.
-  const newest = new Map<string, string>();
-  for (const entry of [...charts, ...funds]) {
-    const day = run.rows.get(entry.id)?.as_of;
-    if (day && entry.exchange && day > (newest.get(entry.exchange) ?? '')) newest.set(entry.exchange, day);
-  }
-  for (const fund of funds) {
-    const same = fund.same_as ? days.get(fund.same_as) : undefined;
-    const row = run.rows.get(fund.id) ?? null;
-    const late = row !== null && weekdaysBetween(row.as_of, newest.get(fund.exchange) ?? row.as_of) > 1;
-    days.set(fund.id, same ?? { row, state: row ? stateOf(row.stale ?? (late ? 'behind' : null)) : 'none' });
   }
   return days;
 }
@@ -114,8 +91,8 @@ const rankOf = (event: string) => {
   return kind?.group === 'trend' || kind?.group === 'average' ? RANK.indexOf(kind.of) : kind?.group === 'yearly' ? 2 : 9;
 };
 
-export function worldOf(run: Run, charts: ChartEntry[] = CHARTS, funds: FundEntry[] = FUNDS, classes?: string[]): World {
-  const days = daysOf(run, charts, funds);
+export function worldOf(run: Run, charts: ChartEntry[] = CHARTS, classes?: string[]): World {
+  const days = daysOf(run, charts);
   const alone = (chart: ChartEntry) => chart.alone ?? chart.short ?? chart.name;
   const tile = (entry: { id: string; name: string }, short: string): Tile => {
     const { state, row } = days.get(entry.id)!;
@@ -163,14 +140,18 @@ export function worldOf(run: Run, charts: ChartEntry[] = CHARTS, funds: FundEntr
   return {
     day: closesTo(run),
     charts: charts.length,
-    funds: funds.length,
     markets: marketsOf(charts, classes).map((market) => ({ ...market, groups: market.groups.map((group) => ({ title: group.title, part: group.part, tiles: group.charts.map((chart) => tile(chart, chart.short ?? chart.name)) })) })),
-    fundMarkets: FUND_MARKETS.map((market) => ({ ...market, groups: [{ title: market.title, tiles: funds.filter((fund) => fund.exchange === market.key).map((fund) => tile(fund, fundTicker(fund))) }] })),
     changed: { charts: new Set(turns.map(({ chart }) => chart.id)).size, lead: first ? `${first.chart.name}: ${leadWords}` : null, groups, better: judged('better_than_usual'), worse: judged('worse_than_usual') },
     moves,
     pair: apart ? { same: apart.link.corr > 0, moves: [move(apart.chart, apart.row.chg20!), move(apart.other.chart, apart.other.row.chg20!)] } : null,
     publishers: publishers(charts),
   };
+}
+
+/** "Could not be read: European Central Bank (20 charts).", as the day's own message says it. Null on a normal day. */
+export function sourcesDown({ summary }: SummaryRow): string | null {
+  const down = (summary.sources_down ?? []).map(({ source, charts }) => `${source} (${charts} ${charts === 1 ? 'chart' : 'charts'})`);
+  return down.length ? `Could not be read: ${down.join(', ')}.` : null;
 }
 
 const lower = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
@@ -199,13 +180,12 @@ export interface ChartFacts {
 }
 
 /** One chart's page. Null when the registry has no such chart. `run` is null when nothing could be read or is stored. */
-export function factsOf(id: string, run: Run | null, charts: ChartEntry[] = CHARTS, funds: FundEntry[] = FUNDS): ChartFacts | null {
-  const fund = funds.find((entry) => entry.id === id);
-  const chart: ChartEntry | undefined = charts.find((entry) => entry.id === (fund?.same_as ?? id)) ?? (fund && { ...fund, class: '', source: 'yahoo', kind: 'fund' });
+export function factsOf(id: string, run: Run | null, charts: ChartEntry[] = CHARTS): ChartFacts | null {
+  const chart = charts.find((entry) => entry.id === id);
   if (!chart) return null;
-  const { state, row } = (run && daysOf(run, charts, funds).get(id)) || { state: 'none' as const, row: null };
+  const { state, row } = (run && daysOf(run, charts).get(id)) || { state: 'none' as const, row: null };
   const publisher = publisherOf(chart, charts);
-  const group = fund ? FUND_MARKETS.find(({ key }) => key === fund.exchange)?.title ?? '' : marketsOf(charts).flatMap(({ groups }) => groups).find((some) => some.charts.includes(chart))?.title ?? '';
+  const group = marketsOf(charts).flatMap(({ groups }) => groups).find((some) => some.charts.includes(chart))?.title ?? '';
   const ok = state === 'ok' ? row : null;
   const gaps: ChartFacts['gaps'] = [];
   if (ok?.gap50 != null && ok.vs50) gaps.push({ name: '50 day average', value: averageWords(ok.gap50, ok.vs50, chart) });
@@ -213,7 +193,7 @@ export function factsOf(id: string, run: Run | null, charts: ChartEntry[] = CHAR
   if (ok?.from_high != null) gaps.push({ name: 'Yearly high', value: highWords(ok.from_high, chart) });
   return {
     id,
-    name: fund ? `${fundTicker(fund)} · ${fund.name}` : chart.name,
+    name: chart.name,
     group,
     state,
     publisher,
