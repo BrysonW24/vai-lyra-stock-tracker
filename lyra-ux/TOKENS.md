@@ -1,7 +1,7 @@
 # Lyra Design Tokens
 
 ```
-version: 1.5.0
+version: 1.6.0
 date: 2026-12-14
 mirrors: src/styles/lyra-tokens.css · tailwind.config.ts (both carry this version)
 check:   node lyra-ux/check-tokens.mjs
@@ -54,6 +54,14 @@ translucent gradients in `globals.css`) carry their own light overrides there.
 | `--lyra-pending-tint` | `pending-tint` | `#161c3a` | `#e7e6fb` | Violet tint fill: the Research group's tile |
 | `--lyra-teal` | `teal` | `#5cc8dc` | `#0b6b82` | Teal: the Learn group's icon tile. A group colour, never a status |
 | `--lyra-teal-tint` | `teal-tint` | `#0c2a31` | `#dcf3f7` | Teal tint fill |
+| `--lyra-series-1` | `series-1` | `#338ced` | `#257de0` | Series 1 (blue): the first named thing in a chart. An identity, never a status |
+| `--lyra-series-2` | `series-2` | `#e76624` | `#f47230` | Series 2 (orange): the second named thing in a chart. An identity, never a status |
+| `--lyra-series-3` | `series-3` | `#00a888` | `#00b894` | Series 3 (aqua): the third named thing in a chart. An identity, never a status |
+| `--lyra-series-4` | `series-4` | `#d28e05` | `#f2a600` | Series 4 (yellow): the fourth named thing in a chart. An identity, never a status |
+| `--lyra-series-5` | `series-5` | `#e24d8b` | `#ee7fac` | Series 5 (pink): the fifth named thing in a chart. An identity, never a status |
+| `--lyra-series-6` | `series-6` | `#0aac23` | `#008a17` | Series 6 (green): the sixth named thing in a chart. An identity, never a status |
+| `--lyra-series-7` | `series-7` | `#9887ef` | `#6a4ce2` | Series 7 (violet): the seventh named thing in a chart. An identity, never a status |
+| `--lyra-series-8` | `series-8` | `#eb6263` | `#ec4647` | Series 8 (red): the eighth named thing in a chart. An identity, never a status |
 | `--lyra-blue` | `blue` | `#1e63ff` | `#2563eb` | Primary blue |
 | `--lyra-blue-deep` | `blue-deep` | `#3b5bdb` | `#1d4ed8` | Deep blue |
 | `--lyra-blue-info` | `blue-info` | `#7fb0ff` | `#1d4ed8` | Info text blue |
@@ -101,6 +109,12 @@ chip vocabulary, ONE gradient CTA - expressed through THESE tokens.
 
 ## Changelog
 
+- **1.6.0 (2026-12-24)** - Eight series colours, `series-1` to `series-8`, for the pictures of visual
+  standard v3 (the founder, 24 Dec: every holding "with it's own colour"). A holding takes one and keeps
+  it on every chart and screen. They are taken in order and never cycled; a name past the limit folds
+  into "Other". Each set was checked on its own card colour (`#ffffff`, `#0d141c`) for colour-blind
+  separation between neighbours. On white, orange, aqua, yellow and pink are under 3:1 against the
+  card, so a series colour never carries meaning alone: the name is always printed beside it.
 - **1.5.0 (2026-12-15)** - The token pass against the renders. `rounded-panel` and `rounded-cell` are
   now the renders' 14px and 10px (they painted 11.25px and 7.5px on the 15px root), so every card and
   control on every screen takes its drawn corner. Light `blue-tint` takes the renders' `#e3ecff`. New

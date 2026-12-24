@@ -28,6 +28,9 @@ vi.mock('@/lib/ai/audit', () => ({ recordAiRun: vi.fn(), hashInput: () => 'hash'
 vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => null, buildConstraintsBlock: () => '' }));
 vi.mock('@/lib/ai/question-signals', async (original) => ({ ...(await original<object>()), recordQuestionSignal: () => {} }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => mocks.data }));
+// A company named in a question has its accounts and insider trades read: never from the network in a test.
+vi.mock('@/lib/sec/read', async (original) => ({ ...(await original<object>()), readSecCompany: async () => null }));
+vi.mock('@/lib/emerging-winner/insider-filings', async (original) => ({ ...(await original<object>()), getInsiderFilingsKept: async () => null }));
 vi.mock('@/lib/market-context-live', async () => {
   const { demoMarketContext } = await import('@/lib/market-context');
   return { getMarketContextLive: async () => ({ ...demoMarketContext, source: 'sample' }) };

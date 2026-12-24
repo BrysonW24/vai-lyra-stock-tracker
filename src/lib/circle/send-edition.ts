@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BRIEFINGS_ONLY, SYDNEY } from '@/lib/notifications/briefing-mode';
 import { withProvenTelegram } from '@/lib/notifications/chat-proof';
+import { recoveryOn, taggedKind, tagReason } from '@/lib/notifications/delivery-kind';
 import { isWithinQuietHours } from '@/lib/notifications/router';
 import type { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { visibleText } from '@/lib/notifications/telegram-templates';
@@ -128,6 +129,22 @@ export async function sydneyReadGone(client: SupabaseLike, slot: 'morning' | 'ev
   }
 }
 
+/**
+ * Whether a claimed slot may be tried once more: its one and only delivery row is a refusal that is
+ * safe to retry. An unknown outcome, a second row of any kind, or a failed lookup all mean no.
+ */
+async function refusedOnce(client: SupabaseLike, eventId: string): Promise<boolean> {
+  try {
+    const tries = await rows<{ channel: string; status: string; error_message: string | null }>(
+      client.from('notification_deliveries').select('channel,status,error_message').eq('event_id', eventId).limit(5),
+    );
+    const only = tries[0];
+    return tries.length === 1 && only?.channel === 'telegram' && only.status === 'failed' && taggedKind(only.error_message) === 'refused_retry';
+  } catch {
+    return false;
+  }
+}
+
 export async function sendEdition(io: IO) {
   const ms = io.now();
   const window = currentEdition(ms);
@@ -138,7 +155,10 @@ export async function sendEdition(io: IO) {
   const user = reader.pref.user_id;
   const key = `sydney-read/${window.date}/${window.slot}`;
   const recent = await recentReads(client, user, ms);
-  if (recent.some((r) => r.dedupe_key === key)) return 'already_claimed';
+  const claimed = recent.find((r) => r.dedupe_key === key);
+  const recovery = recoveryOn();
+  // The slot claim is never given back. The ten-past firing may adopt it once, only after a refusal.
+  if (claimed && !(recovery && (await refusedOnce(client, claimed.id)))) return 'already_claimed';
   const previous = new Set((await delivered(client, recent)).flatMap((r) => r.payload?.editionKeys ?? []));
   // Only the morning has room for company moves and contracts, and they are its slowest read.
   const [market, scan, company, own] = await Promise.all([
@@ -167,6 +187,15 @@ export async function sendEdition(io: IO) {
   // The unique (user_id, dedupe_key) index is the cross-instance claim. Never
   // release it on a timeout: Telegram may already have delivered the message.
   const body = visibleText(edition.html);
+  const replyMarkup = {
+    inline_keyboard: [
+      [
+        { text: 'Full read', url: `${io.app}/updates/read` },
+        { text: 'Explore themes', url: `${io.app}/themes` },
+      ],
+    ],
+  };
+  if (claimed) return retryEdition(io, claimed.id, user, confirmed.chat, edition, body, replyMarkup);
   const { data: event, error } = await client
     .from('notification_events')
     .insert({
@@ -185,19 +214,8 @@ export async function sendEdition(io: IO) {
     .single();
   if (error?.code === '23505') return 'already_claimed';
   if (error || !event?.id) throw new Error('claim_failed');
-  const sent = await io.send(confirmed.chat, edition.html, `${event.id}:telegram`, {
-    userId: user,
-    eventId: event.id,
-    parseMode: 'HTML',
-    replyMarkup: {
-      inline_keyboard: [
-        [
-          { text: 'Full read', url: `${io.app}/updates/read` },
-          { text: 'Explore themes', url: `${io.app}/themes` },
-        ],
-      ],
-    },
-  });
+  const attemptedAt = new Date(io.now()).toISOString();
+  const sent = await io.send(confirmed.chat, edition.html, `${event.id}:telegram`, { userId: user, eventId: event.id, parseMode: 'HTML', replyMarkup });
   // Why it failed: the sender has already taken the bot token out of its reason.
   const failure = sent.status === 'sent' ? null : (sent.errorMessage ?? sent.status).slice(0, ERROR_CHARS);
   const { error: logError } = await client.from('notification_deliveries').insert({
@@ -205,10 +223,56 @@ export async function sendEdition(io: IO) {
     user_id: user,
     channel: 'telegram',
     status: failure === null ? 'sent' : 'failed',
-    error_message: failure,
+    error_message: failure === null || !recovery ? failure : tagReason(sent.failureKind ?? 'unknown', failure),
     idempotency_key: 'sydney-read/' + event.id + ':telegram',
     delivered_at: failure === null ? new Date(io.now()).toISOString() : null,
+    // The message number is the only proof of delivery Lyra can hold.
+    ...(recovery ? { provider_message_id: sent.providerMessageId ?? null, attempt: 1, attempted_at: attemptedAt } : {}),
   });
+  if (logError || failure !== null) throw new Error('check_delivery');
+  return 'sent';
+}
+
+/**
+ * The one second try of a slot whose first try Telegram refused. The retry row is written before the
+ * send and its key is unique per slot, so of two firings exactly one sends. It starts as "unknown":
+ * a row left unfinished never reads as delivered, and never as safe to try a third time.
+ */
+async function retryEdition(
+  io: IO,
+  eventId: string,
+  user: string,
+  chat: string,
+  edition: { html: string; label: string; keys: string[] },
+  body: string,
+  replyMarkup: unknown,
+) {
+  const { client } = io;
+  const retryKey = 'sydney-read/' + eventId + ':telegram:retry1';
+  const { error: claimError } = await client.from('notification_deliveries').insert({
+    event_id: eventId,
+    user_id: user,
+    channel: 'telegram',
+    status: 'retrying',
+    error_message: tagReason('unknown', 'second try started, outcome not recorded'),
+    idempotency_key: retryKey,
+    attempt: 2,
+    attempted_at: new Date(io.now()).toISOString(),
+  });
+  if (claimError) return 'already_claimed';
+  // What this try shows, so the next read does not repeat it. Losing this write loses nothing sent.
+  await client.from('notification_events').update({ title: edition.label, body, payload: { editionKeys: edition.keys } }).eq('id', eventId);
+  const sent = await io.send(chat, edition.html, `${eventId}:telegram:retry1`, { userId: user, eventId, parseMode: 'HTML', replyMarkup, attempt: 2 });
+  const failure = sent.status === 'sent' ? null : (sent.errorMessage ?? sent.status).slice(0, ERROR_CHARS);
+  const { error: logError } = await client
+    .from('notification_deliveries')
+    .update({
+      status: failure === null ? 'sent' : 'failed',
+      error_message: failure === null ? null : tagReason(sent.failureKind ?? 'unknown', failure),
+      provider_message_id: sent.providerMessageId ?? null,
+      delivered_at: failure === null ? new Date(io.now()).toISOString() : null,
+    })
+    .eq('idempotency_key', retryKey);
   if (logError || failure !== null) throw new Error('check_delivery');
   return 'sent';
 }

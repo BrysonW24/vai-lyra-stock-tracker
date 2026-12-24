@@ -106,8 +106,8 @@ def test_after_that_only_what_is_new_is_sent(monkeypatch) -> None:
     repo.load_alert_baselines.side_effect = lambda table, column, ids: {i: ["portfolio_price_move_up_5", "portfolio_price_move_up_10"] for i in ids}
     _run(monkeypatch, repo, settings=_on())
 
-    assert "portfolio_price_move_up_15" in _alerted(repo)
-    assert not {"portfolio_price_move_up_5", "portfolio_price_move_up_10"} & set(_alerted(repo))
+    # Past 15 and 20 since the baseline: one reading sends one alert, for the deepest step it passed.
+    assert [kind for kind in _alerted(repo) if "price_move" in kind] == ["portfolio_price_move_up_20"]
 
 
 def test_a_readers_level_is_checked_from_the_second_score_on(monkeypatch) -> None:
