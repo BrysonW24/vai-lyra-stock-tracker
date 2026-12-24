@@ -6,6 +6,7 @@ import { BookOpen, Plus } from 'lucide-react';
 import { Action, ICON, IconTile, Tag, TextAction } from '@/components/ScreenKit';
 import { ConfirmSheet, Sheet } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
+import Link from 'next/link';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { clockTime, formatCurrency, formatNumber, formatSessionDay, formatShares, formatWholeCurrency } from '@/lib/format';
 import { LoggedWords, LogTradeForm, type LoggedTrade } from '@/components/trades/LogTradeForm';
@@ -398,6 +399,7 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
           <p>Tap a trade to record your reason and to see when you logged it.</p>
           <p>Each trade shows the day you gave.<br />With none, it says so, and the days are counted from when you logged it.</p>
           <p>Once 30 and 90 days have passed, your reason shows how far the price moved since that day&apos;s close.</p>
+          {!demo && <p>What you log comes off the cash saved in your account.<br />To record a sale, <Link href="/holdings" prefetch={false} className="text-blue-info underline underline-offset-2">change the holding</Link>.</p>}
           <p>Undo restores your position and any saved cash balance.<br />Undo the newest trade for a ticker first.</p>
         </div>
       </details>
@@ -413,8 +415,10 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
             else void load();
             setLogged(result);
             setReversed(null);
-            closeForm();
+            if (!result.stay) closeForm();
           }}
+          onDone={closeForm}
+          onOpenLog={() => { closeForm(); void load(); }}
         />
       </Sheet>
       {pending && (
