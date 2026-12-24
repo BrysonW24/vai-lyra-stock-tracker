@@ -111,6 +111,23 @@ describe('a renewal that lands after Sign out', () => {
     expect([...jar.keys()].filter((name) => name.startsWith('sb-'))).toEqual([]);
   });
 
+  it('is dropped when the service was busy at first and answered a later try', async () => {
+    signIn('first', 1);
+    let tries = 0;
+    renew = async () => ((tries += 1) < 4 ? new Response(null, { status: 503 }) : Response.json(session('first', LATER)));
+    const page = ask('/portfolio');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(tries).toBe(1);
+    const press = signOut(new Request('https://app.test/auth/signout', { method: 'POST' }));
+    // The press renews for itself too, so it is the busy page's own later try that lands.
+    await vi.advanceTimersByTimeAsync(30_000);
+    await press;
+    arrives(await page);
+    expect(tries).toBeGreaterThanOrEqual(4);
+    expect(jar.has(NAME)).toBe(true);
+    expect((await ask('/portfolio')).headers.get('location')).toContain('/welcome');
+  });
+
   it('does not stand in the way of signing in again', async () => {
     await pressedWhileRenewing();
     signIn('second');

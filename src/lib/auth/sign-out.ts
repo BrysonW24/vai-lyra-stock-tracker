@@ -5,7 +5,7 @@
  */
 import { createServerClient } from '@supabase/ssr';
 import { removeAiKey } from '@/lib/account';
-import { forgetOwner } from '@/lib/device-owner';
+import { closeForOwner } from '@/lib/device-owner';
 import { forgetDraft } from '@/lib/feedback/draft';
 import { SIGNED_OUT, SIGNED_OUT_SECONDS, readSavedSignIn, renamed, savedSignIn, sessionOf } from '@/lib/auth/saved-sign-in';
 import { stopAlertsHere } from '@/lib/push/client';
@@ -77,7 +77,7 @@ export function signOutOfThisDevice(auth: { signOut: (options: { scope: 'local' 
   // With nothing saved this asks the service nothing. It tells the rest of the app, and other open tabs.
   void (async () => auth.signOut({ scope: 'local' }))().catch(() => undefined);
   void tellService(saved, alerts);
-  forgetOwner();
+  closeForOwner();
   // The router keeps the pages already opened in this tab. Back loads the address again instead of showing one.
   window.addEventListener('popstate', loadAgain, { capture: true });
 }

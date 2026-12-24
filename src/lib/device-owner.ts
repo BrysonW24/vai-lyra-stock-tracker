@@ -43,9 +43,12 @@ function savedAccount(): Account | null | 'unknown' {
 
 /** Who this page was opened for: an account's id, or null for nobody. Undefined until it is first asked. */
 let page: string | null | undefined;
+/** Sign out was pressed and its screen is still up: what is typed there is nobody's to keep. */
+let closing = false;
 
 /** The page's owner, or 'unknown' when nothing may be read or written. */
 function owner(): string | null | 'unknown' {
+  if (closing) return 'unknown';
   const saved = savedAccount();
   if (saved === 'unknown') return page ?? 'unknown';
   if (page === undefined) {
@@ -60,10 +63,23 @@ function owner(): string | null | 'unknown' {
 /** For signing in or out without a new page load: the next read asks again who is here. */
 export function forgetOwner(): void {
   page = undefined;
+  closing = false;
 }
 
+/** For Sign out: this page reads and saves nothing from here until the welcome page opens or someone signs in. */
+export function closeForOwner(): void {
+  owner();
+  closing = true;
+}
+
+/** True from Sign out until the welcome page opens or someone signs in. */
+export const isClosing = (): boolean => closing;
+
 /** True when another account has signed in since this page was opened. */
-export const openedForAnother = (): boolean => page !== undefined && owner() === 'unknown' && savedAccount() !== 'unknown';
+export function openedForAnother(): boolean {
+  const saved = savedAccount();
+  return page !== undefined && saved !== null && saved !== 'unknown' && saved.id !== page;
+}
 
 /** True when this page was opened for an account and nobody is signed in now. */
 export const ownerHasLeft = (): boolean => typeof page === 'string' && savedAccount() === null;

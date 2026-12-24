@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountMenu } from '@/components/AccountMenu';
 import { AccountHub } from '@/components/account/AccountHub';
+import { DEFAULT_PROFILE, loadProfile, saveProfile } from '@/lib/account';
 import { forgetOwner, isVisitor } from '@/lib/device-owner';
 import { keepDraft, readDraft } from '@/lib/feedback/draft';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -210,6 +211,16 @@ describe.each(['Account', 'the account menu'])('what else leaves with Sign out i
     expect(JSON.parse(window.localStorage.getItem('lyra.account.ai:u1')!)).toEqual({ mode: 'byo', provider: 'openai', apiKey: '', model: 'm' });
     expect(window.localStorage.getItem('lyra.trade.planned-reason:u1')).toBe('{"ABC":"why"}');
     expect(readDraft().message).toBe('');
+  });
+
+  it('keeps nothing typed or saved on the old screen after the press', async () => {
+    await press(where, TROUBLE[3][1]);
+    keepDraft({ type: 'idea', message: 'typed late' });
+    saveProfile({ ...DEFAULT_PROFILE, displayName: 'saved late' });
+    expect(readDraft().message).toBe('');
+    forgetOwner();
+    expect(loadProfile().displayName).not.toBe('saved late');
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain('saved late');
   });
 
   it('never lets Back show a page the router kept', async () => {
