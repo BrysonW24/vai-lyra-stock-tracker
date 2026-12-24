@@ -9,14 +9,15 @@ import { whereADotSits, type ChartSessions } from '@/components/tickers/where-a-
  *
  * - The five newest items that have a place on the line, numbered from 1 (the oldest) to the newest. Where an item
  *   sits is `whereADotSits`; one it cannot place keeps its row and has no number.
- * - Dots that would touch share one, on the newest item's day and with its number, and their rows carry that number.
+ * - Dots too close to press one without the other share one, on the newest item's day and with its number, and their
+ *   rows carry that number.
  * - Numbers are worked out once, on the longest span, so a row's number does not change with the span. A shorter
  *   span shows the dots that fall in it.
  * - A dot says what happened and when, and never that the price moved because of it.
  */
 const MOST = 5;
-/** A dot is 20px wide, and the line is 263px on a 375px phone: closer than this share of the line and two dots touch. */
-const TOUCHING = 20 / 263;
+/** A press area is 44px, and the line is 206px on the narrowest phone, 320px wide: closer than this share of the line and two dots share one. */
+const TOO_CLOSE = 44 / 206;
 
 export interface NumberedDot {
   number: number;
@@ -59,7 +60,7 @@ export function numberDots(items: readonly NewItem[], longest: DoingView | undef
   const rows: Record<string, number> = {};
   placed.forEach(({ item, session, place }, index) => {
     const newer = dots[dots.length - 1];
-    if (newer && (newer.place - place) / (longest.own.length - 1) < TOUCHING) {
+    if (newer && (newer.place - place) / (longest.own.length - 1) < TOO_CLOSE) {
       rows[item.id] = newer.number;
       return;
     }

@@ -473,10 +473,10 @@ const PRESS_AREA =
  * closer together than 44px would sit on each other, so the caller thins them first. A pin on a day with
  * no figure is left out.
  *
- * Numbered marks may sit closer than that, down to a dot's own width (20px), and none is dropped for it. Each
- * press area is 44px tall and up to 44px wide, and stops halfway to the next dot; a press opens the dot whose
- * centre is nearest. The 44px floor gives way only here (Lyra-comms, 25 Dec 2026), because the numbered row
- * under the chart holds the same words at full size: number a mark only when it has such a row. The
+ * Numbered marks keep the same 44px floor, with no exception (Lyra-comms, 25 Dec 2026): the caller lets marks
+ * that would sit closer than 44px on a 320px phone share one number (`numberDots`). As a safeguard, an area
+ * stops halfway to the next dot and a press opens the dot whose centre is nearest, so no press is ever taken
+ * by the wrong mark. Number a mark only when a row under the chart says the same words at full size. The
  * keyboard reaches the numbered marks in date order.
  */
 export function AgainstIndexChart({

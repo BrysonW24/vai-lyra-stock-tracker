@@ -44,23 +44,35 @@ describe('the numbers on the line and on the rows', () => {
 
   it('marks the five newest that have a place, and leaves the older rows without', () => {
     const items = whatIsNew(['2026-12-10', '2026-10-28', '2026-09-11', '2026-07-22', '2026-06-03', '2026-04-14'].map((day) => buy(day)));
-    expect(down(items)).toEqual([5, 4, 3, 2, 1, null]);
+    // 28 Oct is too close to 10 Dec to have a dot of its own, and 22 Jul to 11 Sep: those rows carry the newer number.
+    expect(down(items)).toEqual([5, 5, 3, 3, 1, null]);
   });
 
-  it('dots that would touch share one, on the newest day and with its number, and both rows carry it', () => {
+  it('dots too close to press apart share one, on the newest day and with its number, and both rows carry it', () => {
     const items = whatIsNew([buy('2026-12-10'), buy('2026-12-02', 330_000), award('2026-09-11')]);
     expect(down(items)).toEqual([3, 3, 1]);
     expect(numbered(items).dots.map((dot) => [dot.number, dot.session])).toEqual([[1, '2026-09-11'], [3, '2026-12-10']]);
   });
 
   it('a third item far enough from the shared dot keeps its own, however near it is to the second', () => {
-    // 10 Dec to 20 Nov is under 20 days of trading, and to 6 Nov is over: the second joins the first and the third does not.
-    const items = whatIsNew([buy('2026-12-10'), buy('2026-11-20'), buy('2026-11-06')]);
+    // 10 Dec to 28 Oct is under 54 days of trading, and to 11 Sep is over: the second joins the first and the third does not.
+    const items = whatIsNew([buy('2026-12-10'), buy('2026-10-28'), buy('2026-09-11')]);
     expect(down(items)).toEqual([3, 3, 1]);
   });
 
+  it('leaves every two dots a full press area apart on the narrowest phone, on every span', () => {
+    const everyMonth = ['2026-12-22', '2026-11-20', '2026-10-28', '2026-09-11', '2026-08-13', '2026-07-22', '2026-06-03', '2026-04-14', '2026-02-10'];
+    for (let from = 0; from < everyMonth.length - 1; from += 1) {
+      const { dots } = numbered(whatIsNew(everyMonth.slice(from).map((day) => buy(day))));
+      for (const view of VIEWS) {
+        const at = pinsOn(view, dots, dates).map((pin) => (pin.at / (view.own.length - 1)) * 206);
+        at.slice(1).forEach((x, place) => expect(x - at[place]!).toBeGreaterThanOrEqual(44));
+      }
+    }
+  });
+
   it('keeps the numbers of the longest span on a shorter one, and shows only the dots that fall in it', () => {
-    const items = whatIsNew([buy('2026-12-10'), award('2026-10-28'), buy('2026-04-14')]);
+    const items = whatIsNew([buy('2026-12-22'), award('2026-10-02'), buy('2026-04-14')]);
     const { dots } = numbered(items);
     const shown = VIEWS.map((view) => pinsOn(view, dots, dates));
     expect(VIEWS.map((view) => view.span)).toEqual(['1M', '3M', '1Y']);
