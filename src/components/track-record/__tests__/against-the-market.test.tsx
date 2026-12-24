@@ -200,6 +200,14 @@ describe('The score verdict', () => {
       expect(plain(card())).toContain(`Each bar is four weeks, in points after costs, the latest ${STRETCHES_SHOWN} of ${STRETCHES_SHOWN + 2}.`);
     });
 
+    it('shows four weeks with no Strong setup as a dated row with no bar, so a gap in time is seen', () => {
+      // The test leaves an empty stretch out of its list: 13 Jul and 10 Aug are missing here.
+      show(withStretches([{ from: '2026-06-15', n: 20, differencePct: 1.2 }, { from: '2026-09-07', n: 20, differencePct: -0.8 }]));
+      const rows = within(bars()).getAllByRole('listitem');
+      expect(rows.map((row) => row.textContent)).toEqual(['15 Jun+1.2', '13 Julnone', '10 Augnone', '7 Sep-0.8']);
+      expect(rows.map((row) => row.querySelector('[data-bar]')?.getAttribute('data-bar') ?? null)).toEqual(['up', null, null, 'down']);
+    });
+
     it('leaves out a stretch with no setups, and draws no picture from a reply without stretches', () => {
       show(withStretches([{ from: '2026-06-15', n: 0, differencePct: 0 }, { from: '2026-07-13', n: 20, differencePct: 0.9 }]));
       expect(within(bars()).getAllByRole('listitem')).toHaveLength(1);

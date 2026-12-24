@@ -133,13 +133,35 @@ function points(gap: number): { value: number; text: string } {
   return { value, text: `${value > 0 ? '+' : ''}${value.toFixed(1)}` };
 }
 
+const DAY_MS = 86_400_000;
+const STRETCH_MS = 28 * DAY_MS;
+
+/**
+ * The stretches in order with the empty ones put back. The test leaves out a stretch with nothing measured, so
+ * two bars can be more than four weeks apart: each missing stretch gets its own row, named by its first day,
+ * with no bar. `gap` is null on those.
+ */
+function withEmptyStretches(gaps: StretchGap[]): Array<{ from: string; gap: number | null }> {
+  const counted = gaps.filter((gap) => gap.n > 0 && Number.isFinite(gap.differencePct)).sort((a, b) => a.from.localeCompare(b.from));
+  const rows: Array<{ from: string; gap: number | null }> = [];
+  for (const [i, stretch] of counted.entries()) {
+    if (i > 0) {
+      const last = Date.parse(counted[i - 1].from);
+      const missing = Math.round((Date.parse(stretch.from) - last) / STRETCH_MS) - 1;
+      for (let step = 1; step <= missing; step++) rows.push({ from: new Date(last + step * STRETCH_MS).toISOString().slice(0, 10), gap: null });
+    }
+    rows.push({ from: stretch.from, gap: stretch.differencePct });
+  }
+  return rows;
+}
+
 /** One bar for each four weeks: right is ahead of the average scanned stock, left is behind. */
 function StretchBars({ gaps }: { gaps: StretchGap[] }) {
-  const counted = gaps.filter((gap) => gap.n > 0 && Number.isFinite(gap.differencePct));
-  if (counted.length === 0) return null;
-  const shown = counted.slice(-STRETCHES_SHOWN);
+  const all = withEmptyStretches(gaps);
+  if (all.length === 0) return null;
+  const shown = all.slice(-STRETCHES_SHOWN);
   // The year is said only when the bars cross one, so two stretches never share a name.
-  const years = new Set(shown.map((gap) => gap.from.slice(0, 4)));
+  const years = new Set(shown.map((row) => row.from.slice(0, 4)));
   const name = (day: string): string => {
     const [year, month, date] = day.split('-').map(Number);
     return `${date} ${MONTHS[month - 1]}${years.size > 1 ? ` ${String(year).slice(2)}` : ''}`;
@@ -149,9 +171,12 @@ function StretchBars({ gaps }: { gaps: StretchGap[] }) {
       <h3 className="text-body font-[650] text-ink">Strong setups against the average scanned stock</h3>
       {/* One sentence: the bars are signed and coloured, so which side is ahead needs no words. */}
       <p className="mb-[8px] mt-[2px] text-xs text-ink-3">
-        Each bar is four weeks, in points after costs{counted.length > shown.length ? `, the latest ${shown.length} of ${counted.length}` : ''}.
+        Each bar is four weeks, in points after costs{all.length > shown.length ? `, the latest ${shown.length} of ${all.length}` : ''}.
       </p>
-      <MoveBars label="Strong setups against the average scanned stock, four weeks to a bar" rows={shown.map((gap) => ({ name: name(gap.from), ...points(gap.differencePct) }))} />
+      <MoveBars
+        label="Strong setups against the average scanned stock, four weeks to a bar"
+        rows={shown.map((row) => ({ name: name(row.from), ...(row.gap === null ? { value: 0, text: 'none' } : points(row.gap)) }))}
+      />
     </li>
   );
 }
