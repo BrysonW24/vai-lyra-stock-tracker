@@ -1,9 +1,0 @@
-{
-  "title": "No buy day is said, not guessed",
-  "highlights": [
-    "Your trade log shows the day you gave for a trade. When you gave none it says so, instead of showing the day you logged it as the day you traded.",
-    "Weekly and monthly returns, and the morning read, leave out shares you saved part way through with no buy day, and say so.",
-    "Without an account, the return on shares you sold no longer uses the day you logged a purchase as the day you bought."
-  ],
-  "bump": "patch"
-}
