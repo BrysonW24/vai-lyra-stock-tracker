@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 44,
+    "sections": 45,
     "chains": 16,
     "gates": 12,
     "layers": 5
@@ -586,6 +586,15 @@
       ]
     },
     {
+      "section": "True return (what a sale sold and its tax dates, and the return with sold shares, dividends and currency counted)",
+      "paths": [
+        "src/lib/true-return/"
+      ],
+      "chains": [
+        "data-integrity"
+      ]
+    },
+    {
       "section": "World markets (the shared instrument list, the recorded sessions job and the store-first board read)",
       "paths": [
         "workers/world_sessions/",
@@ -729,6 +738,7 @@
       "paths": [
         "src/lib/findings/",
         "src/lib/next-best-actions.ts",
+        "src/lib/next-rows.ts",
         "src/lib/goal.ts",
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",

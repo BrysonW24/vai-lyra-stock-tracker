@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { claimReload, clearAfterGoodLoad, isChunkLoadError, MAX_RELOADS, resetChunkReloadForTests } from '../chunk-reload';
 
 const memory = () => {
@@ -45,6 +45,23 @@ describe('reloading a page whose files are gone', () => {
     expect(claimReload(missing, blocked)).toBe(false);
     const forgets = () => ({ getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
     expect(claimReload(missing, forgets)).toBe(false);
+  });
+
+  describe('with no connection', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('keeps the page, and spends nothing: once back online the one reload is still there', () => {
+      const store = memory();
+      vi.stubGlobal('navigator', { onLine: false });
+      expect(claimReload(missing, store)).toBe(false);
+      vi.stubGlobal('navigator', { onLine: true });
+      expect(claimReload(missing, store)).toBe(true);
+    });
+
+    it('reloads as before when the browser does not say', () => {
+      vi.stubGlobal('navigator', {});
+      expect(claimReload(missing, memory())).toBe(true);
+    });
   });
 
   it('leaves other errors to the error page', () => {
