@@ -20,7 +20,7 @@ import type { NotificationPreferences } from '@/lib/notifications/types';
 
 type Name = { movementAlertPcts?: number[]; id?: string; symbol: string; targetSignalScore?: number; notes?: string; companyName?: string; targetBuyZone?: number | null; levelUnchecked?: boolean };
 type Book = { kind: 'portfolio' | 'watchlist'; names: Name[]; solo: boolean };
-type Setting = Pick<NotificationPreferences, 'mutedSymbols' | 'watchlistMovementAlerts' | 'portfolioMovementAlerts' | 'strongSetupAlerts'>;
+type Setting = Pick<NotificationPreferences, 'mutedSymbols' | 'watchlistMovementAlerts' | 'portfolioMovementAlerts' | 'strongSetupAlerts' | 'levelAlerts'>;
 const settings = '/account/notifications';
 const endpoint = '/api/notifications';
 
@@ -155,6 +155,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   const level = selected?.targetBuyZone;
   const levelText = selected?.levelUnchecked ? 'Level not checked' : level && Number.isFinite(level)
     ? formatCurrency(level, tradeCurrency(selected!.symbol)) : 'No level set';
+  const hasLevel = !!level && Number.isFinite(level) && !selected?.levelUnchecked;
   function description(name: Name) {
     if (muted.has(name.symbol)) return 'Off';
     const parts: string[] = [];
@@ -208,7 +209,13 @@ export function useBookAlerts({ kind, names, solo }: Book) {
               <p className="text-sm text-ink-2">Off. <TextAction label="Settings" href={settings} /></p>
             )}
             <ul>
-              <SwitchRow name="Crosses my price level" second={levelText} action={levelAction} />
+              {/* A switch, as drawn. Nothing is kept for one name alone (a level has no armed or fired record), so
+                  the switch is the account's level alerts, said as "all names"; it is off and still while this name
+                  has no level. The level itself is changed from the link under it. */}
+              <SwitchRow name="Crosses my price level" second={hasLevel ? `${levelText} \u00b7 all names` : levelText}
+                checked={hasLevel && prefs.levelAlerts !== false} disabled={busy || !hasLevel}
+                onChange={(levelAlerts) => void save(() => ({ levelAlerts }))} />
+              <li className="flex justify-end border-b border-line"><TextAction {...levelAction} /></li>
               {typeof prefs.strongSetupAlerts === 'boolean' ? (
                 <SwitchRow name="Strong setup" second={`Score reaches ${STRONG_SCORE} · all names`}
                   checked={prefs.strongSetupAlerts} disabled={busy} onChange={(strongSetupAlerts) => void save(() => ({ strongSetupAlerts }))} />

@@ -165,6 +165,32 @@ describe('alerts for a book', () => {
     expect(writes).toEqual([{ preferences: { mutedSymbols: ['BHP.AX'] } }]);
   });
 
+  it('draws the price level as a switch for every name, still when this name has no level', async () => {
+    const writes: unknown[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      if (init.method === 'GET') return Response.json({ ok: true, preferences: { ...preferences, mutedSymbols: [] } });
+      writes.push(JSON.parse(String(init.body)));
+      return Response.json({ ok: true });
+    });
+    watch();
+    fireEvent.click(await screen.findByRole('button', { name: 'Alerts for NVDA' }));
+    const level = screen.getByRole('switch', { name: 'Crosses my price level' });
+    expect(level.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('$140.00 \u00b7 all names')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
+    fireEvent.click(level);
+    await waitFor(() => expect(level.getAttribute('aria-checked')).toBe('false'));
+    expect(writes).toEqual([{ preferences: { levelAlerts: false } }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    // AMD has no level: the switch is off and cannot be turned, and Set level is the way on.
+    fireEvent.click(screen.getByRole('button', { name: 'Alerts for AMD' }));
+    const none = screen.getByRole('switch', { name: 'Crosses my price level' }) as HTMLButtonElement;
+    expect(none.getAttribute('aria-checked')).toBe('false');
+    expect(none.disabled).toBe(true);
+    expect(screen.getByText('No level set')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Set level' })).toBeTruthy();
+  });
+
   it('never assumes all names are enabled when the initial read fails', async () => {
     vi.stubGlobal('fetch', async () => Response.json({ ok: false }, { status: 500 }));
     watch();
