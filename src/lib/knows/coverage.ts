@@ -27,6 +27,7 @@ export const KEPT_GROUPS: readonly KeptGroup[] = [
   { label: 'Shares you sold', tables: ['sold_lots'] },
   // No page shows the plan yet (the date, the starting amount, the monthly amount); its figure is the Money goal above.
   { label: 'Your goal as a plan', tables: ['account_goals'] },
+  { label: 'What you said about your monthly amount', tables: ['account_deposits'] },
   {
     label: 'Paper trading records',
     tables: ['paper_accounts', 'paper_equity_snapshots', 'paper_positions', 'paper_trades'],

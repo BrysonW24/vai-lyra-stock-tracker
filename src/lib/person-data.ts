@@ -48,6 +48,8 @@ export const PERSON_TABLES: readonly PersonTable[] = [
     'sold_lots',
     // Migration 132 (the goal as a plan), applied by hand; a missing table is skipped.
     'account_goals',
+    // Migration 133 (the monthly amount), applied by hand; a missing table is skipped.
+    'account_deposits',
   ),
   // Migration 069, not applied yet; a missing table is skipped.
   { table: 'people', column: 'auth_user_id', erase: 'cascade' },
@@ -84,6 +86,7 @@ const NO_TABLE = new Set(['PGRST205', '42P01']);
 const ORDER_COLUMNS: Record<string, string[]> = {
   preference_profiles: ['user_id'],
   account_goals: ['user_id'],
+  account_deposits: ['month'],
   holding_plans: ['symbol'],
   trade_reasons: ['trade_log_id'],
   send_queue: ['kind', 'slot', 'slot_date'],

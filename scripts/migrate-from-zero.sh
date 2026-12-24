@@ -63,6 +63,8 @@ echo "migrate-from-zero: asserting a sale saved twice counts once and only its o
 $PSQL -f scripts/sold-lots.sql
 echo "migrate-from-zero: asserting a goal plan is its owner's alone and moves with the Money goal figure (scripts/account-goals-owner-only.sql)"
 $PSQL -f scripts/account-goals-owner-only.sql
+echo "migrate-from-zero: asserting a monthly history is its owner's alone (scripts/account-deposits-owner-only.sql)"
+$PSQL -f scripts/account-deposits-owner-only.sql
 
 tables=$($PSQL -t -A -c "select count(*) from information_schema.tables where table_schema = 'public'")
 echo ""
