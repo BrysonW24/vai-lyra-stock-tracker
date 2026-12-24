@@ -10,7 +10,10 @@ import { changesSince, setupChanges } from '@/lib/setup-changes';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('Events that could move a name', () => {
   const today = new Date();
@@ -87,6 +90,7 @@ describe('Recent setup changes', () => {
 
   it('measures "no changes" from the day the filled card names, never from another scan', () => {
     const daily = { scoredOn: 'daily' as const, scoredDay: '2026-12-21', sample: false };
+    vi.useFakeTimers({ now: new Date('2026-12-22T02:00:00Z'), toFake: ['Date'] });
     render(<SimpleSignals data={data({ signals: scored([[line - 20, -19]], daily) })} />);
     expect(screen.getByText('No changes since Friday')).toBeTruthy();
     cleanup();
@@ -103,12 +107,14 @@ describe('Recent setup changes', () => {
   it('names the trading day the change is from only when every score is a daily one', () => {
     const daily = (scoredDay: string) => ({ scoredOn: 'daily' as const, scoredDay });
     // Friday 18 December against Thursday; Monday 21 December against Friday.
-    expect(changesSince([daily('2026-12-18')])).toBe('Since Thursday');
-    expect(changesSince([daily('2026-12-21')])).toBe('Since Friday');
+    expect(changesSince([daily('2026-12-18')], new Date('2026-12-19T02:00:00Z'))).toBe('Since Thursday');
+    expect(changesSince([daily('2026-12-21')], new Date('2026-12-22T02:00:00Z'))).toBe('Since Friday');
     // Monday 28 December against Thursday the 24th: Christmas Day is a holiday.
-    expect(changesSince([daily('2026-12-28')])).toBe('Since Thursday');
+    expect(changesSince([daily('2026-12-28')], new Date('2026-12-29T02:00:00Z'))).toBe('Since Thursday');
     expect(changesSince([daily('2026-12-18'), { scoredOn: 'hourly', scoredDay: null }])).toBe('Since the last scan');
     expect(changesSince([])).toBe('Since the last scan');
+    // Scores that stopped weeks ago give the date.
+    expect(changesSince([daily('2026-12-18')], new Date('2027-01-08T02:00:00Z'))).toBe('Since Thu 17 Dec');
   });
 
   it('says so when the read failed, and shows no changes', () => {

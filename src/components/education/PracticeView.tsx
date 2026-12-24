@@ -273,7 +273,7 @@ export function PracticeView({ read, solo }: { read: PracticeRead; solo: boolean
       {/* The drawn rows: a tile each (a compass, a flask, a book), in the kit's own row. */}
       <ListCard label="More practice">
         {first ? <PlainRow name="What would you do?" second="A past setup, then what happened" icon={Compass} group="learn" onClick={() => open('setup')} chevron /> : null}
-        <PlainRow name="Try it with fake money" second="Opens the Paper Bot" icon={FlaskConical} group="research" href="/paper-bot" chevron />
+        <PlainRow name="Try it with pretend money" second="Opens the Paper Bot" icon={FlaskConical} group="research" href="/paper-bot" chevron />
         {latest ? (
           <PlainRow name="Reflect on a trade" second={`Your ${latest.symbol} trade, ${tradeDay(latest)}`} icon={Book} group="learn" onClick={() => open('reflect')} chevron />
         ) : (

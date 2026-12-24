@@ -8,7 +8,7 @@ import { CHART_PACK } from '@/lib/economy/chart-pack-map';
 import { periodLabel } from '@/lib/economy/period';
 import { economySeriesById, publicationOf } from '@/lib/economy/series';
 import type { EconomyIndicator } from '@/lib/economy/types';
-import { available, labelOf, monthlyIndex, observation, shortLabel } from './figure-words';
+import { labelOf, monthlyIndex, observation, readable, shortLabel } from './figure-words';
 
 export const externalClass = 'inline-flex min-h-11 items-center gap-1 text-sub font-medium text-blue-info underline underline-offset-2';
 
@@ -41,7 +41,7 @@ export function IndicatorChart({ indicator: i, tiny = false, opened = false }: {
 }) {
   // Frame 3 draws the chart at 3 years; a shorter history shows all of it.
   const [range, setRange] = useState('3');
-  if (!available(i)) return null;
+  if (!readable(i)) return null;
   const history = (i.chartHistory ?? i.history).filter((item) => Number.isFinite(item.value));
   if (history.length < 2) return tiny ? null : <p className="text-sub text-ink-3">Not enough readings to draw a trend.</p>;
   const last = history[history.length - 1];

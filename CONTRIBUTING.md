@@ -88,6 +88,12 @@ npm run build          # production build, must pass
 npm run test           # if your change touches tested logic
 ```
 
+### Pictures of the signed-in screens
+
+A pull request does not take these by itself. Add the label `pictures` and only that job starts; the
+other checks are not run again. While the label is on, each new push takes them again. Download
+`signed-in-pictures` from the run's page. They use made-up accounts, and no merge waits for them.
+
 ## Filing a good issue
 
 - Say what you expected, what actually happened, and the smallest reproduction you have.

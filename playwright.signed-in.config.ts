@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
  * Pictures of signed-in screens (tests/signed-in). Not the smoke suite and not a gate: it asserts nothing
  * about looks and fails only when a screen will not load. It runs against a build whose Supabase address
  * is the stand-in in tests/signed-in/stand-in.mjs, so no real account, secret or database is involved.
- * CI builds first and starts the stand-in; see the signed-in-pictures job in .github/workflows/e2e-smoke.yml.
+ * CI builds first and starts the stand-in; see .github/workflows/signed-in-pictures.yml.
  */
 const PORT = 3044;
 export const STAND_IN = 'http://127.0.0.1:54399';
