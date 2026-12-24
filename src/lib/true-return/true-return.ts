@@ -36,7 +36,8 @@ export interface ReturnLeftOut {
   currency: string;
   /** Null for shares still held. */
   soldOn: string | null;
-  reason: LeftOutReason | SoldLeftOutReason;
+  /** `currency`: in neither US nor Australian dollars. */
+  reason: LeftOutReason | SoldLeftOutReason | 'currency';
 }
 
 export interface Parcels {
@@ -48,11 +49,13 @@ export interface Parcels {
 export interface ReturnPart {
   /** Paid, fees included. */
   cost: number;
-  /** Made on the price: what the shares are worth, or sold for, less what was paid. */
+  /** Made on the price: what the shares are worth, or sold for, less what was paid. In Australian dollars, at the rate of the day it is worth or was sold. */
   price: number;
+  /** Made by the exchange rate moving on the money paid. Zero for shares bought in the currency of the return. */
+  currency: number;
   /** Dividends while held, before tax. Zero when they count on neither side. */
   dividends: number;
-  /** `price` and `dividends` together. */
+  /** `price`, `currency` and `dividends` together. */
   gain: number;
   /** What the same money, over the same days, made in the fund. */
   indexGain: number;
@@ -60,8 +63,8 @@ export interface ReturnPart {
 
 export interface TrueReturn {
   currency: ReturnCurrency;
-  /** What the money is set against: a fund when dividends count on both sides, else the bare index. */
-  index: string;
+  /** What the money is set against: funds when dividends count on both sides, else the bare indices. One for each currency counted. */
+  indices: string[];
   held: ReturnPart;
   sold: ReturnPart;
   total: ReturnPart;
@@ -73,7 +76,7 @@ export interface TrueReturn {
   withDividends: boolean;
   /** The earliest purchase day counted. */
   since: string;
-  /** The day of the latest index figure used. */
+  /** The day of the latest index figure used, the earlier one when two indices end on different days. */
   indexDate: string;
   /** Each name counted, once. */
   counted: string[];
@@ -132,21 +135,22 @@ export function parcelsOf(holdings: PortfolioHolding[], sold: SoldShares): Parce
 }
 
 /**
- * Dividends the shares went ex on after the day they were bought, up to the day they were sold or `until`. Shares
- * bought on the ex-date do not get that dividend; shares sold on it do. Null when not known.
+ * Dividends the shares went ex on after the day they were bought, up to the day they were sold or `until`, each at
+ * its own day's rate. Shares bought on the ex-date do not get that dividend; shares sold on it do. Null when not known.
  */
-function dividendsOf(parcel: Parcel, until: string, actions: ActionsBySymbol): number | null {
+function dividendsOf(parcel: Parcel, until: string, actions: ActionsBySymbol, rateOn: (day: string) => number): number | null {
   const known = actions[parcel.symbol];
   if (!known || (known.dividends.length > 0 && known.currency !== parcel.currency)) return null;
   const end = parcel.soldOn ?? until;
-  return known.dividends.reduce((sum, { exDate, amount }) => (exDate > parcel.boughtOn && exDate <= end ? sum + amount * parcel.sharesToday : sum), 0);
+  return known.dividends.reduce((sum, { exDate, amount }) => (exDate > parcel.boughtOn && exDate <= end ? sum + amount * parcel.sharesToday * rateOn(exDate) : sum), 0);
 }
 
-const nothing = (): ReturnPart => ({ cost: 0, price: 0, dividends: 0, gain: 0, indexGain: 0 });
+const nothing = (): ReturnPart => ({ cost: 0, price: 0, currency: 0, dividends: 0, gain: 0, indexGain: 0 });
 
 const together = (a: ReturnPart, b: ReturnPart): ReturnPart => ({
   cost: a.cost + b.cost,
   price: a.price + b.price,
+  currency: a.currency + b.currency,
   dividends: a.dividends + b.dividends,
   gain: a.gain + b.gain,
   indexGain: a.indexGain + b.indexGain,
@@ -159,33 +163,61 @@ const together = (a: ReturnPart, b: ReturnPart): ReturnPart => ({
  */
 export function trueReturn({ parcels, leftOut }: Parcels, currency: ReturnCurrency, market: ReturnMarket, actions: ActionsBySymbol | null): TrueReturn | null {
   const mine: Parcels = { parcels: parcels.filter((parcel) => parcel.currency === currency), leftOut: leftOut.filter((row) => row.currency === currency) };
-  const fund = market.funds?.[currency];
-  return (fund && actions && against(mine, currency, fund, actions)) || against(mine, currency, market.indices[currency], null);
+  return best(mine, currency, market, actions, null);
 }
 
-function against({ parcels, leftOut }: Parcels, currency: ReturnCurrency, series: IndexSeries | null | undefined, actions: ActionsBySymbol | null): TrueReturn | null {
-  if (!series?.closes.length) return null;
-  const indexDate = series.dates[series.dates.length - 1]!;
+/**
+ * One return in Australian dollars for the whole book. US shares are counted at the rate of the day they were bought
+ * and the day they were sold, or the latest rate while held, so the move in the dollar is in the figure and given as
+ * its own part. Each purchase is set against the fund of its own market, whose US figures move with the dollar too.
+ *
+ * `audPerUsd` is the daily rate, Australian dollars for one US dollar, oldest first. Null when it is needed and was
+ * not read, or as `trueReturn` is null.
+ */
+export function trueReturnInAud({ parcels, leftOut }: Parcels, market: ReturnMarket, actions: ActionsBySymbol | null, audPerUsd: IndexSeries | null): TrueReturn | null {
+  const known = parcels.filter(({ currency }) => currency === 'USD' || currency === 'AUD');
+  const other = parcels.filter((parcel) => !known.includes(parcel)).map(({ symbol, currency, soldOn }): ReturnLeftOut => ({ symbol, currency, soldOn, reason: 'currency' }));
+  if (!audPerUsd?.closes.length && known.some(({ currency }) => currency === 'USD')) return null;
+  return best({ parcels: known, leftOut: [...leftOut, ...other] }, 'AUD', market, actions, audPerUsd);
+}
+
+/** With dividends on both sides where they are known for every share counted, else on neither. */
+function best(book: Parcels, currency: ReturnCurrency, market: ReturnMarket, actions: ActionsBySymbol | null, rates: IndexSeries | null): TrueReturn | null {
+  return (market.funds && actions && against(book, currency, market.funds, actions, rates)) || against(book, currency, market.indices, null, rates);
+}
+
+function against({ parcels, leftOut }: Parcels, currency: ReturnCurrency, figures: ByCurrency, actions: ActionsBySymbol | null, rates: IndexSeries | null): TrueReturn | null {
   const held = nothing();
   const sold = nothing();
   const counted: Parcel[] = [];
   const missing = [...leftOut];
+  const used = new Map<ReturnCurrency, IndexSeries>();
   for (const parcel of parcels) {
     const { symbol, cost, worth, boughtOn, soldOn } = parcel;
+    const own = parcel.currency as ReturnCurrency;
+    const series = figures[own];
+    if (!series?.closes.length) return null;
+    const rateOn = (day: string) => (own === currency ? 1 : closeOn(rates!, day));
     const start = closeOn(series, boughtOn);
-    if (start === null) {
-      missing.push({ symbol, currency, soldOn, reason: 'early' });
+    const rateThen = rateOn(boughtOn);
+    if (start === null || rateThen === null) {
+      missing.push({ symbol, currency: own, soldOn, reason: 'early' });
       continue;
     }
-    const dividends = actions ? dividendsOf(parcel, indexDate, actions) : 0;
+    const indexDate = series.dates[series.dates.length - 1]!;
+    // The rate reaches back to the purchase, so it reaches every later day too.
+    const rateNow = soldOn ? rateOn(soldOn)! : own === currency ? 1 : rates!.closes[rates!.closes.length - 1]!;
+    const dividends = actions ? dividendsOf(parcel, indexDate, actions, (day) => rateOn(day)!) : 0;
     if (dividends === null) return null;
     const part = soldOn ? sold : held;
-    part.cost += cost;
-    part.price += worth - cost;
+    part.cost += cost * rateThen;
+    part.price += (worth - cost) * rateNow;
+    part.currency += cost * (rateNow - rateThen);
     part.dividends += dividends;
-    part.gain += worth - cost + dividends;
-    part.indexGain += cost * (closeOn(series, soldOn ?? indexDate)! / start - 1);
+    part.gain += worth * rateNow - cost * rateThen + dividends;
+    part.indexGain += cost * ((closeOn(series, soldOn ?? indexDate)! / start) * rateNow - rateThen);
     counted.push(parcel);
+    used.set(own, series);
   }
   if (!counted.length) return null;
   const total = together(held, sold);
@@ -193,7 +225,7 @@ function against({ parcels, leftOut }: Parcels, currency: ReturnCurrency, series
   const indexPct = (total.indexGain / total.cost) * 100;
   return {
     currency,
-    index: actions ? FUND[currency].name : INDEX_NAME[currency],
+    indices: [...used.keys()].map((own) => (actions ? FUND[own].name : INDEX_NAME[own])),
     held,
     sold,
     total,
@@ -202,7 +234,7 @@ function against({ parcels, leftOut }: Parcels, currency: ReturnCurrency, series
     gapPts: yoursPct - indexPct,
     withDividends: actions !== null,
     since: counted.reduce((first, { boughtOn }) => (boughtOn < first ? boughtOn : first), counted[0]!.boughtOn),
-    indexDate,
+    indexDate: [...used.values()].map(({ dates }) => dates[dates.length - 1]!).sort()[0]!,
     counted: [...new Set(counted.map(({ symbol }) => symbol))],
     leftOut: missing,
   };
