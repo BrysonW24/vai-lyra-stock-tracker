@@ -56,6 +56,18 @@ describe('the source line', () => {
     expect((await line()).match(/Filings: SEC/g)).toHaveLength(1);
   });
 
+  it.each(['runs', 'insiders'])('names it when only %s is on the page', async (fact) => {
+    mocks.money.mockResolvedValue({ state: 'none', symbol: 'NWR' });
+    mocks.company.mockResolvedValue({ facts: { [fact]: {} } });
+    expect(await line()).toContain('Filings: SEC');
+  });
+
+  it('reads no US filings for an ASX company', async () => {
+    expect(await line('HGD.AX')).not.toContain('SEC');
+    expect(mocks.company).not.toHaveBeenCalled();
+    expect(mocks.money).not.toHaveBeenCalled();
+  });
+
   it('does not name it when nothing on the page came from there, or the stored read failed', async () => {
     mocks.money.mockResolvedValue({ state: 'failed', symbol: 'NWR' });
     expect(await line()).not.toContain('SEC');

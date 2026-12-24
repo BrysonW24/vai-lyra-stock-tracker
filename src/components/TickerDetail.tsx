@@ -40,7 +40,8 @@ interface TickerDetailProps {
   series?: DailyPriceSeries;
   /** What the company does (ticker-v3.html), read by the page; absent for a sample row. */
   whatItDoes?: ReactNode;
-  /** The "How it makes money" card. On a phone it follows what the company does; on a laptop it is in the right column. */
+  /** The "Who runs it" and "How it makes money" cards. On a phone they follow what the company does; on a laptop they are in the right column. */
+  whoRunsIt?: ReactNode;
   money?: ReactNode;
   /** The "How it is doing" card (ticker-v3.html), read by the page; absent for a sample row, which has no real closes. */
   doing?: ReactNode;
@@ -52,7 +53,7 @@ interface TickerDetailProps {
   sourceLine?: ReactNode;
 }
 
-export function TickerDetail({ signal, intel, book, watching = false, now, series, whatItDoes, money, doing, whatIsNew, watchTags, sourceLine }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, now, series, whatItDoes, whoRunsIt, money, doing, whatIsNew, watchTags, sourceLine }: TickerDetailProps) {
   const mode = intel.pageMode;
   const unread = unreadPrice(signal, mode);
   const change = unread ? null : dayChangeLine(signal, mode);
@@ -63,9 +64,9 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
   return (
     <section className="grid gap-[12px]">
       {/* ticker-v3.html's order on a phone: who, the price, the two buttons, the pretend trade, why it is one to watch with the score,
-          what the company does, how it makes money, how it is doing, news, what is new, your position, More about, the source line. That is the DOM order, so
+          what the company does, who runs it, how it makes money, how it is doing, news, what is new, your position, More about, the source line. That is the DOM order, so
           the keyboard and a screen reader meet it as a phone shows it. On a laptop it is two columns under the
-          name: the price and the reading on the left; the buttons, your position, how it makes money, More about and the source line on
+          name: the price and the reading on the left; the buttons, your position, who runs it, how it makes money, More about and the source line on
           the right. The price card spans the buttons' row and the one under it, so a tall price card grows that
           row and never the buttons', and each column's cards stay 12px apart. */}
       <div
@@ -107,7 +108,8 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
             <WhyOneToWatch signal={signal} mode={mode} tags={watchTags} />
           </div>
           {whatItDoes}
-          {/* The drawing puts this card in the left order on a phone and in the right column on a laptop: one is always hidden. */}
+          {/* The drawing puts these two in the left order on a phone and in the right column on a laptop: one copy is always hidden. */}
+          {whoRunsIt ? <div className="min-w-0 empty:hidden lg:hidden" data-testid="ticker-who-runs-phone">{whoRunsIt}</div> : null}
           {money ? <div className="min-w-0 empty:hidden lg:hidden" data-testid="ticker-money-phone">{money}</div> : null}
           {doing}
           <TickerNews signal={signal} {...intel} />
@@ -115,6 +117,7 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
         </div>
         <div className="grid min-w-0 gap-[12px] lg:col-start-2 lg:row-span-2 lg:row-start-3" data-testid="ticker-yours">
           <div data-book className="min-w-0 empty:hidden">{book}</div>
+          {whoRunsIt ? <div className="min-w-0 empty:hidden max-lg:hidden" data-testid="ticker-who-runs-laptop">{whoRunsIt}</div> : null}
           {money ? <div className="min-w-0 empty:hidden max-lg:hidden" data-testid="ticker-money-laptop">{money}</div> : null}
           <div data-testid="ticker-about-row">
             <ListCard label={`More about ${signal.symbol}`}>

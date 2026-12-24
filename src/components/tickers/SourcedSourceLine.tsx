@@ -1,3 +1,4 @@
+import { tradingCurrency } from '@/lib/fx';
 import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { readMoneyOnce } from '@/components/tickers/MoneyOnPage';
 import { readCompany } from '@/components/tickers/read-company';
@@ -8,11 +9,13 @@ const FILINGS = 'Filings: SEC';
 
 /**
  * The source line with the sources of the cards above it, once their reads are back: What is new's rows, the sentence
- * on what the company does, and its accounts. Each is the card's own read, so nothing is asked for twice.
+ * on what the company does, who runs it, and its accounts. Each is the card's own read, so nothing is asked for twice.
+ * Those three are US filings, so none is read for any other name.
  */
 export async function SourcedSourceLine({ symbol, readAt }: { symbol: string; readAt: string | null }) {
-  const [rows, company, money] = await Promise.all([readNewRows(symbol), readCompany(symbol).catch(() => null), readMoneyOnce(symbol)]);
+  const [rows, company, money] = await Promise.all([readNewRows(symbol), tradingCurrency(symbol) === 'USD' ? readCompany(symbol).catch(() => null) : null, readMoneyOnce(symbol)]);
   const also = sourcesOf(rows);
-  const filed = Boolean(company?.facts.does) || money?.state === 'ok';
+  const facts = company?.facts;
+  const filed = Boolean(facts?.does || facts?.runs || facts?.insiders) || money?.state === 'ok';
   return <PriceSourceLine readAt={readAt} also={filed && !also.includes(FILINGS) ? [FILINGS, ...also] : also} />;
 }

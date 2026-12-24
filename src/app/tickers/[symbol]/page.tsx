@@ -8,6 +8,7 @@ import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsD
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { WhatIsNew } from '@/components/tickers/WhatIsNew';
 import { WhatItDoes, WhatItDoesLoading } from '@/components/tickers/WhatItDoes';
+import { WhoRunsIt, WhoRunsItLoading } from '@/components/tickers/WhoRunsIt';
 import { MoneyLoading, MoneyOnPage } from '@/components/tickers/MoneyOnPage';
 import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { SourcedSourceLine } from '@/components/tickers/SourcedSourceLine';
@@ -114,6 +115,14 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             data.mode === 'supabase' && signal.sample !== true ? (
               <Suspense fallback={<WhatItDoesLoading />}>
                 <WhatItDoes symbol={signal.symbol} />
+              </Suspense>
+            ) : undefined
+          }
+          // US filings only: an ASX name has neither card, so it has no loading card either.
+          whoRunsIt={
+            data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
+              <Suspense fallback={<WhoRunsItLoading />}>
+                <WhoRunsIt symbol={signal.symbol} companyName={signal.companyName} />
               </Suspense>
             ) : undefined
           }
