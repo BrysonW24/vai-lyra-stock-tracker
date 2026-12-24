@@ -1,0 +1,30 @@
+-- 140_scout_theme_days.sql
+-- How many stories each free feed published on a day, in all and by theme (workers/scout/theme_days.py), so a
+-- theme can one day be called louder than usual from real figures. scout_items is deleted after 90 days; this is kept.
+--
+-- One row per feed per day, and a row means the feed was read that day:
+--   no row          the feed was not read, or it stopped: missing, never a quiet day
+--   stories null    read, not counted yet (the nightly run counts)
+--   stories 0       read and counted, and it published nothing: a quiet day
+-- newest_on is the feed's newest story when it was read, so a feed that answers but has stopped publishing can be seen.
+-- recounted rows were worked out afterwards from stored stories: only days the feed gave something new could be
+-- proved read, so a quiet day has no row there. rule is the version of the label rule (workers/scout/attach.py):
+-- never compare days counted under different rules. Days are UTC days of publication.
+--
+-- Numbers only: no title, link or words of a publisher's are kept. About 20 rows a day.
+-- No policy: only the service role reads or writes until a screen needs it. Until this is applied the worker says
+-- so and carries on. Idempotent + additive.
+create table if not exists public.scout_theme_days (
+  day        date not null,
+  source_id  text not null check (char_length(source_id) between 1 and 80),
+  stories    integer check (stories >= 0),
+  -- {"space-economy": 3, ...}: a story can be under more than one theme, or none.
+  themes     jsonb not null default '{}'::jsonb check (jsonb_typeof(themes) = 'object'),
+  newest_on  date not null,
+  rule       smallint,
+  recounted  boolean not null default false,
+  primary key (day, source_id),
+  constraint scout_theme_days_counted check ((stories is null) = (rule is null))
+);
+
+alter table public.scout_theme_days enable row level security;

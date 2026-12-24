@@ -27,6 +27,7 @@ from workers.scout.cluster import IdeaCandidate, cluster_unmapped, drumbeats
 from workers.scout.outcomes import load_attach_exceptions, load_stoplist, stamp_outcomes
 from workers.scout.providers import ScoutItem, demo_items, fetch_source
 from workers.scout.sources import active_sources, gated_sources, load_sources
+from workers.scout.theme_days import record as record_theme_days
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.supabase_repo import SupabaseRepository, every_row
 
@@ -80,6 +81,7 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
         "idea_candidates": 0,
         "ideas_filed": 0,
         "window_saturated": False,
+        "theme_days": 0,
         "error": None,
     }
     try:
@@ -106,6 +108,7 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
             used_demo_fallback = True
 
         # Dedupe by deterministic id (same story from two feeds keeps first-seen).
+        fetched_all = items
         seen: dict[str, ScoutItem] = {}
         for item in items:
             seen.setdefault(item.id, item)
@@ -128,6 +131,7 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
                 summary["items_persisted"] = _persist_items(repo, items, attachments)
                 if not summary["items_persisted"]:
                     raise RuntimeError(f"fetched {len(items)} items but persisted 0")
+                summary["theme_days"] = record_theme_days(repo.client, fetched_all, datetime.now(timezone.utc), count=False, held_days=RETENTION_DAYS)
             summary["status"] = "ok"
             return summary
 
@@ -205,6 +209,12 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
             raise RuntimeError(
                 f"clustered {summary['idea_candidates']} idea candidates but filed 0 - "
                 "every community_ideas upsert was rejected (see the errors above)"
+            )
+
+        # Last, so a count that fails costs nothing above it and still turns the run red.
+        if persist_live:
+            summary["theme_days"] = record_theme_days(
+                repo.client, fetched_all, datetime.now(timezone.utc), count=True, held_days=RETENTION_DAYS, exceptions=exceptions
             )
 
         summary["status"] = "ok"
