@@ -383,6 +383,9 @@ const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 
 const EXPOSURE_FIT: Record<ExposureType, number> = { direct: 90, supplier: 72, 'second-order': 52 };
 
+/** The Lyra score that counts as momentum confirmed here. Under the app's strong line of 75, so its words never say strong. */
+const CONFIRMED_SCORE = 70;
+
 /**
  * Deterministic opportunity score. Rewards evidence and bottleneck exposure; penalises
  * hype, dilution and crowding. `momentum` joins the existing signal engine's 0-100 score
@@ -425,7 +428,7 @@ export function scoreCompany(
   else if (company.evidence < 40) state = 'Early but unproven';
   else if (company.evidence >= 60 && company.crowding >= 70) state = 'High quality but crowded';
   else if (total >= 72) state = 'Deep research candidate';
-  else if (momentumMeasured && mom >= 70 && company.evidence >= 50) state = 'Momentum confirmed';
+  else if (momentumMeasured && mom >= CONFIRMED_SCORE && company.evidence >= 50) state = 'Momentum confirmed';
   else if (total >= 58) state = 'Watchlist candidate';
   else state = 'Monitor';
 
@@ -615,7 +618,7 @@ export const EXPOSURE_WORDS: Record<ExposureType, string> = {
 export const STATE_WORDS: Record<OpportunityState, string> = {
   'Deep research candidate': 'One of the stronger cases',
   'Watchlist candidate': 'A fair case so far',
-  'Momentum confirmed': 'Fair evidence, and a strong Lyra score',
+  'Momentum confirmed': `Fair evidence, and a Lyra score of ${CONFIRMED_SCORE} or more`,
   'High quality but crowded': 'Strong evidence, but widely held',
   'Early but unproven': 'Early, with little evidence yet',
   'Interesting but risky': 'Little evidence, and a lot of hype',

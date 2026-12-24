@@ -7,7 +7,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh:
 
 import { ThemeDossier } from '@/components/themes/ThemeDossier';
 import type { TickerPageState } from '@/lib/scan-coverage';
-import { getThemes, scoreCompany, type ScoredCompany, type ThemeCompany } from '@/lib/world-radar';
+import { STRONG_SCORE } from '@/lib/score-bands';
+import { getThemes, scoreCompany, STATE_WORDS, type ScoredCompany, type ThemeCompany } from '@/lib/world-radar';
 
 afterEach(cleanup);
 
@@ -45,6 +46,12 @@ describe('a company opened inside a theme', () => {
     expect(within(opened).queryByRole('link')).toBeNull();
     expect(opened.textContent).toContain('could not read its scan');
     expect(opened.textContent).not.toContain('does not scan');
+  });
+
+  it('never calls a Lyra score strong below the strong line every other screen uses', () => {
+    const wordsAt = (score: number) => STATE_WORDS[scoreCompany(company(), score, []).state];
+    expect(wordsAt(70)).toBe('Fair evidence, and a Lyra score of 70 or more');
+    for (let score = 0; score < STRONG_SCORE; score += 1) expect(wordsAt(score)).not.toMatch(/strong Lyra score/i);
   });
 
   it('writes the size, the tie to the theme and the research in words, with no raw label left', () => {

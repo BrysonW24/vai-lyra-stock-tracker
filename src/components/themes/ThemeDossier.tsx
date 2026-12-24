@@ -284,7 +284,7 @@ export function ThemeDossier({ theme, nodes, companies, events, tickerPages = {}
                   <DetailBlock label="Why it matters" body={company.whyItMatters} tone="text-pending" />
                   <DetailBlock label="Evidence" body={company.evidenceSummary} tone="text-positive" />
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">What went into its score, each out of 100</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">The main parts of its score, each out of 100</p>
                     <div className="mt-1 space-y-1 text-sub">
                       {scoreParts(company.score, scanFailed).map(({ label, value }) => <KeyValueLine key={label} label={label} value={value} />)}
                     </div>
