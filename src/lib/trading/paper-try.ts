@@ -13,7 +13,7 @@
 import { getDashboardData } from '@/lib/data';
 import { tradingCurrency } from '@/lib/fx';
 import { markPrice } from '@/lib/mark-price';
-import { barPriceAsOf } from '@/lib/price-as-of';
+import { lastFinishedSession, priceDayOf } from '@/lib/price-as-of';
 import { isKnown } from '@/lib/score-words';
 import { signClaim, verifyClaim, type IntentClaim } from './intent-signing';
 import { buildPaperOrderIntent } from './order-intent-builder';
@@ -47,9 +47,13 @@ const claimOf = (order: { id: string; symbol: string; quantity: number }, caller
   id: order.id, symbol: order.symbol, side: 'buy', quantity: order.quantity, owner: caller, stage: 'checked', tour: false,
 });
 
+/** "26 Oct" for a plain YYYY-MM-DD day. */
+const dayAndMonth = (day: string) => new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+
 /**
  * Build the order from Lyra's own scan, or say why there is not one. `orderedAt` is the first tap, which the
- * order's id is made from. `now` is this tap, which the price's age is measured to.
+ * order's id is made from. `now` is this tap: the price must be from
+ * the exchange's current session or its last finished one, so a weekend or a holiday never refuses a good close.
  */
 async function buildOrder(symbol: string, quantity: number, orderedAt: Date, now: Date): Promise<{ intent: OrderIntent; price: number; currency: 'USD' | 'AUD' } | string> {
   const name = symbol.trim().toUpperCase();
@@ -59,12 +63,12 @@ async function buildOrder(symbol: string, quantity: number, orderedAt: Date, now
   if (!isKnown(signal.score)) return `${name} has no score yet, so there is nothing to check it on.`;
   const price = markPrice(signal);
   if (!price) return `Lyra has no price for ${name} right now.`;
-  const from = barPriceAsOf({ ...signal, stamp: signal.lastUpdated }, now);
-  if (!from) return `Lyra can't tell when its price for ${name} is from, so it can't be used.`;
-  if (from.stale) return `Lyra's last price for ${name} is from ${from.label.replace('close, ', '')}, which is too old to buy at.`;
   const currency = tradingCurrency(name);
   if (!currency) return `${name} trades in a currency Lyra can't name yet, so it can't go in the practice account.`;
-  const intent = buildPaperOrderIntent({ userId: 'local', symbol: name, side: 'buy', quantity, referencePrice: price, signalSnapshot: snapshotOf(signal), evidenceRefs: [], now: orderedAt });
+  const priceDay = priceDayOf(signal);
+  if (!priceDay) return "Lyra can't tell which day its price for this is from, so it can't be tried yet.";
+  if (priceDay < lastFinishedSession(name, now)) return `The latest price Lyra has for this is from ${dayAndMonth(priceDay)}, so it can't be tried yet.`;
+  const intent = buildPaperOrderIntent({ userId: 'local', symbol: name, side: 'buy', quantity, referencePrice: price, signalSnapshot: { ...snapshotOf(signal), priceDay }, evidenceRefs: [], now: orderedAt });
   return { intent, price, currency };
 }
 

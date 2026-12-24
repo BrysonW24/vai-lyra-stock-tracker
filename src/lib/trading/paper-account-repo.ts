@@ -518,7 +518,7 @@ async function newestSales(supabase: ServerClient, accountId: string, symbol: st
  * delete the position, then the sell line and a point on the equity curve. Answers false when there is
  * no account to save to. Never throws. A saved close carries its realised P/L, from the reader's own rows.
  */
-export async function persistCloseIfAuthed(symbol: string, exitPrice: number, exitFee: number): Promise<false | Exclude<SaveOutcome, 'saved'> | { realisedPnl: number; exitPrice: number }> {
+export async function persistCloseIfAuthed(symbol: string, exitPrice: number, exitFee: number, priceDay: string | null): Promise<false | Exclude<SaveOutcome, 'saved'> | { realisedPnl: number; exitPrice: number }> {
   let started = false;
   try {
     const writer = await resolveWriter();
@@ -567,7 +567,7 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
     if (orderErr) console.warn(JSON.stringify({ event: 'lyra.paper_order_line_failed', code: orderErr.code ?? 'unknown' }));
     await snapshotEquity(supabase, userId, account);
     // Last, because it can wait on an outside price and the sale is already kept.
-    await noteIndexAtSale({ tradeIds: open.map((trade) => trade.id), userId, symbol: sym });
+    await noteIndexAtSale({ tradeIds: open.map((trade) => trade.id), userId, symbol: sym, priceDay });
     return {
       realisedPnl: round2(realisedRows.reduce((sum, pnl) => sum + pnl, earlier.realisedPnl)),
       // One price for the whole close: the average, when part of it was sold earlier at another one.

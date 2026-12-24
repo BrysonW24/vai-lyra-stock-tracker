@@ -13,6 +13,8 @@ import { DEFAULT_TRADING_SETTINGS } from './types';
 import type { OrderIntent, PreTradeCheck, PreTradeContext, PreTradeReport, TradingSettings } from './types';
 import { commissionFor, PAPER_SLIPPAGE_RATE } from '@/lib/edge/costs';
 import { getDashboardData } from '@/lib/data';
+import { markPrice } from '@/lib/mark-price';
+import { priceDayOf } from '@/lib/price-as-of';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import type { SignalRow } from '@/types/scanner';
 import { recordPaperFill, closePaperPosition } from './paper-account-store';
@@ -271,7 +273,7 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   if (!report.passed) return { status: 'blocked_by_risk', symbol: sym, report };
 
   const simulated = simulatePaperFill(intent, referencePrice);
-  const kept = await persistCloseIfAuthed(sym, simulated.fillPrice, simulated.simulatedFee); // durable if authed
+  const kept = await persistCloseIfAuthed(sym, simulated.fillPrice, simulated.simulatedFee, markPrice(signal) ? priceDayOf(signal!) : null); // durable if authed
   if (typeof kept === 'string') return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT[kept] };
   if (!kept && siteHasAccounts()) return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT.not_saved };
   // The price the account kept, which is an earlier one when this finished an earlier close.

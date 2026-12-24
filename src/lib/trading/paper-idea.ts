@@ -8,9 +8,10 @@ import { z } from 'zod';
 import { getDashboardData } from '@/lib/data';
 import { tradingCurrency } from '@/lib/fx';
 import { markPrice } from '@/lib/mark-price';
-import { barPriceAsOf } from '@/lib/price-as-of';
+import { priceDayOf } from '@/lib/price-as-of';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
-import { describeHolding } from '@/lib/world/fetch';
+import { cleanBars } from '@/lib/world/compute';
+import { fetchDailyBars } from '@/lib/world/fetch';
 import type { PaperFill } from './paper-bot';
 
 /** The same list and limits as the table's own rules. Anything else in the request is refused, not ignored. */
@@ -36,30 +37,30 @@ export function indexFor(symbol: string): 'STW.AX' | 'QQQ' | null {
 }
 
 /**
- * The index fund's price: from the same scan as the share where Lyra scans it, else its latest daily close.
- * An old price would set the trade against the wrong days, so it is not used and the index stays empty.
+ * The index fund's price on the day the share's own price is from, so both are measured over the same days: from
+ * the scan where Lyra scans the fund, else that day's close. Null when neither has that day.
  */
-async function indexPrice(symbol: string): Promise<number | null> {
-  const now = new Date();
+async function indexPriceOn(day: string, symbol: string): Promise<number | null> {
   const data = await getDashboardData();
   const row = data.signals.find((signal) => signal.symbol === symbol);
   const scanned = markPrice(row);
-  if (row && scanned > 0 && barPriceAsOf({ ...row, stamp: row.lastUpdated }, now)?.stale === false) return scanned;
-  const move = await describeHolding(symbol, now.getTime());
-  return move && move.last > 0 && barPriceAsOf({ symbol, priceDay: move.session }, now)?.stale === false ? move.last : null;
+  if (row && scanned > 0 && priceDayOf(row) === day) return scanned;
+  const bars = await fetchDailyBars(symbol);
+  const { closes, days } = bars ? cleanBars(bars) : { closes: [], days: [] };
+  return closes[days.indexOf(day)] ?? null;
 }
 
 /**
  * The index fund's price when a pretend trade is sold, so its result can be set against the index for the
- * same days. Written the same way as the rest of Lyra's part, and a failure never undoes the sale. A trade
- * with no index price from its buy has nothing to compare, so it is left alone.
+ * same days. `priceDay` is the day the sale's own price is from. Written the same way as the rest of Lyra's
+ * part, and a failure never undoes the sale. A trade with no index price from its buy is left alone.
  */
-export async function noteIndexAtSale(input: { tradeIds: string[]; userId: string; symbol: string }): Promise<void> {
+export async function noteIndexAtSale(input: { tradeIds: string[]; userId: string; symbol: string; priceDay: string | null }): Promise<void> {
   const index = indexFor(input.symbol);
-  if (!index || input.tradeIds.length === 0) return;
+  if (!index || !input.priceDay || input.tradeIds.length === 0) return;
   try {
     const service = createSupabaseServiceClient();
-    const at = service ? await indexPrice(index) : null;
+    const at = service ? await indexPriceOn(input.priceDay, index) : null;
     if (!service || !at) return;
     const { error } = await service
       .from('paper_trade_ideas')
@@ -83,7 +84,8 @@ export async function noteLyrasReading(input: { tradeId: string; userId: string;
     const service = createSupabaseServiceClient();
     if (!service) return;
     const index = indexFor(input.fill.symbol);
-    const at = index ? await indexPrice(index).catch(() => null) : null;
+    const priceDay = input.signal?.priceDay;
+    const at = index && typeof priceDay === 'string' ? await indexPriceOn(priceDay, index).catch(() => null) : null;
     const score = input.signal?.score;
     const status = input.signal?.status;
     const { error } = await service

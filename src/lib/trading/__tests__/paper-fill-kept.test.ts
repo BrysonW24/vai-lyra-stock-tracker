@@ -93,9 +93,9 @@ vi.mock('@/lib/supabase/server', () => ({
     rpc: async (_name: string, args: Record<string, unknown>) => db.saveStep?.(args) ?? { data: null, error: { code: 'PGRST202' } },
   }),
 }));
-/** The index fund's latest daily close, read on Thursday 24 December after New York has shut. */
-const index = vi.hoisted(() => ({ session: '2026-12-24', onRead: () => {} }));
-vi.mock('@/lib/world/fetch', async (original) => ({ ...(await original<object>()), describeHolding: async () => (index.onRead(), { last: 612.5, session: index.session }) }));
+/** The index fund's daily closes. The demo scan's prices are from 2 June 2026. */
+const index = vi.hoisted(() => ({ closes: {} as Record<string, number>, onRead: () => {} }));
+vi.mock('@/lib/world/fetch', async (original) => ({ ...(await original<object>()), fetchDailyBars: async () => (index.onRead(), { closes: Object.values(index.closes), times: Object.keys(index.closes).map((day) => Date.parse(`${day}T17:00:00Z`) / 1000), timezone: 'America/New_York', period: null }) }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => demoDashboardData }));
 const fx = vi.hoisted(() => ({ rate: null as null | { rate: number; from: string; to: string; session: string } }));
 vi.mock('@/lib/fx', async (original) => ({ ...(await original<typeof import('@/lib/fx')>()), fxRate: async () => fx.rate }));
@@ -686,16 +686,12 @@ describe('a saved account that also holds an Australian share', () => {
 });
 
 describe('an idea kept beside a pretend trade', () => {
-  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T23:00:00Z') }));
-  afterEach(() => {
-    vi.useRealTimers();
-    Object.assign(index, { session: '2026-12-24', onRead: () => {} });
-  });
+  beforeEach(() => void Object.assign(index, { closes: { '2026-06-02': 590, '2026-12-24': 612.5 }, onRead: () => {} }));
 
-  it('keeps no index price at the sale when the only one is old, and the trade is still sold', async () => {
+  it('keeps no index price at the sale when the fund has none for that day, and the trade is still sold', async () => {
     await executeBotRun(order(2), owner);
     db.tables.paper_trade_ideas = [{ user_id: 'reader-a', paper_trade_id: trades()[0]!.id, index_symbol: 'QQQ', index_entry_price: 600 }];
-    index.session = '2026-12-14';
+    index.closes = { '2026-12-24': 612.5 };
     expect((await runClose(NAME, owner)).status).toBe('closed');
     expect(db.tables.paper_trade_ideas[0]).not.toHaveProperty('index_exit_price');
   });
@@ -709,14 +705,14 @@ describe('an idea kept beside a pretend trade', () => {
     expect(keptByThen).toHaveLength(1);
   });
 
-  it('gets the index price when that trade is sold, and no other idea is touched', async () => {
+  it('gets the index price from the same day as the price it was sold at, and no other idea is touched', async () => {
     await executeBotRun(order(2), owner);
     const sold = trades()[0]!.id;
     const kept = (over: Row): Row => ({ user_id: 'reader-a', index_symbol: 'QQQ', index_entry_price: 600, ...over });
     db.tables.paper_trade_ideas = [kept({ paper_trade_id: sold }), kept({ paper_trade_id: 'another-trade' })];
     expect((await runClose(NAME, owner)).status).toBe('closed');
     const [mine, other] = db.tables.paper_trade_ideas;
-    expect(mine!.index_exit_price).toBeGreaterThan(0);
+    expect(mine!.index_exit_price).toBe(590);
     expect(other).not.toHaveProperty('index_exit_price');
   });
 
