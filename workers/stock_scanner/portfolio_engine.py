@@ -26,6 +26,8 @@ def calculate_portfolio_overlays(
     latest_by_symbol: dict[str, IndicatorSnapshot],
     signal_by_symbol: dict[str, SignalResult],
 ) -> list[PortfolioOverlay]:
+    # A count that may be from before a split has no value today, so it is not measured until it can be read.
+    positions = [position for position in positions if not position.splits_unread]
     # Every lot counts: two lots of one name are two positions, not one value written twice.
     total_value = sum(
         position.quantity * (latest_by_symbol[position.symbol].close or 0)
