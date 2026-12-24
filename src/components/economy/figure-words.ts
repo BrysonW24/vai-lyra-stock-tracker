@@ -2,7 +2,7 @@
  * An economy figure in the page's words: its name, its value, its period and what it moved by. No React and no
  * 'use client', so the page and what Ask Lyra is given (src/lib/ai/prompts/economy-facts.ts) say each figure the same way.
  */
-import { periodEndMonth, periodLabel } from '@/lib/economy/period';
+import { earlierPeriod, gapPeriod, periodEndMonth, periodLabel, periodsApart } from '@/lib/economy/period';
 import { THRESHOLDS } from '@/lib/economy/read';
 import { economySeriesById } from '@/lib/economy/series';
 import type { EconomyIndicator } from '@/lib/economy/types';
@@ -65,7 +65,12 @@ export function shownValue(i: EconomyIndicator) {
 
 /** The period in short words: "Oct 2026", "Sep qtr 2026". */
 export function shortPeriod(i: EconomyIndicator) {
-  return periodLabel(i.period).replace(/^(\w{3})\w+/, '$1').replace('quarter', 'qtr');
+  return shortLabel(i.period);
+}
+
+/** A period in the tile's short form: "Sep 2026", "Jun qtr 2026". */
+export function shortLabel(period: string) {
+  return periodLabel(period).replace(/^(\w{3})\w+/, '$1').replace('quarter', 'qtr');
 }
 
 export function when(i: EconomyIndicator) {
@@ -131,18 +136,19 @@ function moveLine(i: EconomyIndicator, show: (i: EconomyIndicator, value: number
   }
   if (!Number.isFinite(i.previous)) return { text: '', move: 0 };
   const before = show(i, i.previous);
-  if (before === show(i, i.value)) return { text: 'No change', move: 0 };
+  // When the agency left a period out, the reading before is older than it looks: the line names its period.
+  const gap = gapPeriod(i);
+  const since = gap ? ` since ${shortLabel(gap)}` : '';
+  if (before === show(i, i.value)) return { text: `No change${since}`, move: 0 };
   const move = sign(i.value - i.previous);
   const way = move > 0 ? 'Up' : 'Down';
   // A growth rate moves from one rate to another ("Up from +0.4%").
-  if (!LEVELS.has(i.id)) return { text: `${way} from ${before}`, move };
+  if (!LEVELS.has(i.id)) return { text: `${way} from ${before}${gap ? ` in ${shortLabel(gap)}` : ''}`, move };
   // A level moves by the difference of the two figures as shown, so the words add up on screen.
   const places = TWO_PLACES.has(i.id) ? 2 : 1;
   const points = Math.abs(Number(i.value.toFixed(places)) - Number(i.previous.toFixed(places))).toFixed(places);
-  const { history } = i;
-  const prior = history.length > 1 && history[history.length - 1].period === i.period ? history[history.length - 2].period : '';
-  const overAMonth = i.id === 'bondYield10' && /^\d{4}-\d{2}$/.test(prior) && monthlyIndex(i.period) - monthlyIndex(prior) === 1;
-  return { text: `${way} ${points} pts${overAMonth ? ' in a month' : ''}`, move };
+  const overAMonth = i.id === 'bondYield10' && /^\d{4}-\d{2}$/.test(i.period) && periodsApart(earlierPeriod(i), i.period) === 1;
+  return { text: `${way} ${points} pts${overAMonth ? ' in a month' : since}`, move };
 }
 
 /**

@@ -74,7 +74,7 @@ def record(client: Any, contract: dict[str, Any], now: datetime, fetch: Callable
         try:
             chart = fetch(symbol)
             market = contract["markets"][instrument["exchange"]] if instrument["exchange"] else None
-            sessions, zone = completed_sessions(chart, market, now, contract["settle_minutes"])
+            sessions, zone = completed_sessions(chart, market, now, contract["settle_minutes"], us_calendar=instrument["exchange"] == "US")
             if not sessions:
                 unread.append(symbol)
                 continue

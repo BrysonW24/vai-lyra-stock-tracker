@@ -493,3 +493,61 @@ def test_the_watch_gives_the_same_answer_as_the_app_for_every_shared_reader(case
     at = datetime.fromisoformat(_OWED["slots"][case["slot"]].replace("Z", "+00:00"))
     prefs = watch._prefs(FakeClient(user_alert_preferences=readers))
     assert watch.reads_wanted(prefs, at) is case["owed"]
+
+
+# --- two readers on scheduled reads: the app sends to nobody, and that is a fault ---
+
+
+def _claim(slot: str, at: str) -> list[dict]:
+    """A read claimed and delivered for `slot`, as two rows."""
+    made = datetime.fromisoformat(at).replace(tzinfo=timezone.utc).isoformat()
+    event = {"id": slot, "user_id": "u1", "type": "market_read", "dedupe_key": f"sydney-read/{slot}", "created_at": made}
+    return [event, {"event_id": slot, "user_id": "u1", "channel": "telegram", "status": "sent", "error_message": None, "idempotency_key": slot, "created_at": made}]
+
+
+def _two(events: list[dict] = (), deliveries: list[dict] = ()):
+    return FakeClient(user_alert_preferences=[_on(), _on()], notification_events=list(events), notification_deliveries=list(deliveries))
+
+
+AFTER_MORNING = datetime(2026, 12, 23, 22, 7, tzinfo=timezone.utc)  # 9:07am Sydney, Thu 24 Dec
+AFTER_NOON = datetime(2026, 12, 24, 2, 7, tzinfo=timezone.utc)
+AFTER_EVENING = datetime(2026, 12, 24, 8, 7, tzinfo=timezone.utc)
+
+
+def test_two_readers_is_paged_as_its_own_kind_at_the_days_first_missed_read(tmp_path, monkeypatch) -> None:
+    out = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    assert watch.run_hourly(_two(), AFTER_MORNING) == 1
+    assert out.read_text() == "detail=not delivered: refused_retry=0 refused_final=0 unknown=0 two_readers=1 slots=2026-12-24/morning\n"
+
+
+def test_two_readers_is_paged_once_a_sydney_day_not_at_every_slot(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+    client = _two()
+    assert [watch.run_hourly(client, at) for at in (AFTER_MORNING, AFTER_NOON, AFTER_EVENING)] == [1, 0, 0]
+    assert watch.run_hourly(client, AFTER_MORNING + timedelta(days=1)) == 1, "and again the next Sydney day"
+
+
+def test_two_readers_starting_mid_day_is_paged_at_the_first_read_it_costs(tmp_path, monkeypatch) -> None:
+    out = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    event, delivery = _claim("2026-12-24/morning", "2026-12-23T21:00:05")
+    client = _two([event], [delivery])
+    assert watch.run_hourly(client, AFTER_NOON) == 1
+    assert "two_readers=1 slots=2026-12-24/noon" in out.read_text()
+    assert watch.run_hourly(client, AFTER_EVENING) == 0
+
+
+def test_two_readers_with_no_read_due_and_one_reader_with_a_miss_are_not_two_readers(tmp_path, monkeypatch) -> None:
+    out = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    assert watch.run_hourly(_two(), datetime(2026, 12, 24, 3, 7, tzinfo=timezone.utc)) == 0, "no slot fell in that hour"
+    assert watch.run_hourly(FakeClient(user_alert_preferences=[_on()]), AFTER_NOON) == 1
+    assert "two_readers" not in out.read_text() and "no_claim=1" in out.read_text()
+
+
+def test_the_first_miss_of_a_day_skips_the_weekend_midday_slot() -> None:
+    # Saturday 26 Dec has no midday read, so the evening follows the morning directly.
+    assert watch.first_missed_today(["2026-12-26/evening"], {"2026-12-26/morning"}) == ["2026-12-26/evening"]
+    assert watch.first_missed_today(["2026-12-26/evening"], set()) == []
+    assert watch.first_missed_today(["2026-12-24/evening"], {"2026-12-24/morning"}) == []

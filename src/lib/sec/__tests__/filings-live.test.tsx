@@ -22,6 +22,8 @@ beforeEach(() => store.clear());
 const NOW = Date.parse('2026-12-13T00:00:00Z');
 
 const SUBMISSIONS = {
+  cik: '0001045810',
+  tickers: ['NVDA'],
   filings: {
     recent: {
       form: ['8-K', '4', '10-Q', '8-K', '10-K'],
