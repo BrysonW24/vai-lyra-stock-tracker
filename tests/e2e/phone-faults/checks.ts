@@ -64,6 +64,8 @@ export function phoneFaults() {
         await start.scrollIntoViewIfNeeded();
         expect((await box(start)).height).toBeGreaterThanOrEqual(44);
         await fits(page, width);
+        // Clear of the bottom menu, so the picture shows it.
+        await start.evaluate((button) => button.scrollIntoView({ block: 'center' }));
         await shot(page, browserName, 'learning');
       });
 
