@@ -1,0 +1,7 @@
+{
+  "title": "A watch rule is saved only with plain numbers",
+  "highlights": [
+    "An alert price such as 12abc or 1e3 is now refused with a message naming the field. It used to be saved as 12.",
+    "The same check covers the RSI bounds, the volume ratio and the reference price, when a rule is added and when its level is edited."
+  ]
+}
