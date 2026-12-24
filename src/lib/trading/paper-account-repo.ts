@@ -34,7 +34,7 @@ const PAPER_ACCOUNT_NAME = 'Lyra Paper';
 // being saved, waits for that answer and adds nothing. Keyed by account and order. Not by the intent's
 // idempotencyKey, which is the same for every buy of a name on one day: a second buy that day was
 // taken for a retry, saved nowhere and still called filled.
-const fillSaves = new Map<string, Promise<SaveOutcome | FillRefused>>();
+const fillSaves = new Map<string, Promise<SaveOutcome | 'already_filled' | FillRefused>>();
 
 /**
  * What became of a write to the signed-in reader's practice account.
@@ -362,7 +362,7 @@ async function refusedForCash(supabase: ServerClient, userId: string, account: P
 }
 
 /** The trade, then the averaged position, then the order line and a point on the equity curve. */
-async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: string }, fill: PaperFill, intent: OrderIntent): Promise<SaveOutcome | FillRefused> {
+async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: string }, fill: PaperFill, intent: OrderIntent): Promise<SaveOutcome | 'already_filled' | FillRefused> {
   let started = false;
   try {
     const account = await getOrCreateAccount(supabase, userId);
@@ -392,7 +392,9 @@ async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: 
       if (!error) {
         const kept = (data as Array<{ already_saved: boolean }> | null)?.[0];
         if (!kept) return 'unsure';
-        if (!kept.already_saved) await snapshotEquity(supabase, userId, account);
+        // Another server, or this one before a restart, saved it. Telling it as a new fill would name a new price.
+        if (kept.already_saved) return 'already_filled';
+        await snapshotEquity(supabase, userId, account);
         return 'saved';
       }
       // Until 134 is applied the function is not there, nothing was written, and the steps below save it.
