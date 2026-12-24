@@ -7,11 +7,13 @@ import { HOW_IT_WORKS_ANCHOR } from '@/lib/how-it-works-links';
 import { SCORE_BANDS_SENTENCE, STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 import { MAX_PORTFOLIO_HEAT_PCT } from '@/lib/edge/trade-plan';
+import { ONE_NAME_PCT } from '@/lib/trade-check';
+import { BROKER_STEPS } from '@/components/portfolio/BrokerSteps';
 import { Action, ICON, IconTile, kitLabelClass, PlainRow, Tag } from '@/components/ScreenKit';
 import { GitHubMark } from '@/components/GitHubMark';
 import { HowFeedbackWorks } from '@/components/feedback/HowFeedbackWorks';
 import { HowItWorksHashOpener } from '@/components/HowItWorksHashOpener';
-import { Briefcase, Building2, Calculator, ChevronDown, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target, type LucideIcon } from 'lucide-react';
+import { Briefcase, Building2, Calculator, ChevronDown, ClipboardCheck, Cpu, FileUp, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target, type LucideIcon } from 'lucide-react';
 
 /**
  * In-app "How Lyra works", as account-how-it-works.html draws it: the one rule as the headline, then
@@ -90,6 +92,9 @@ function Section({
     </details>
   );
 }
+
+/** The first broker on the import screen, and the one most readers here use: its steps are given in full. */
+const COMMSEC = BROKER_STEPS[0];
 
 export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitHub issue here, so the page says how that works, first. */ feedback?: boolean } = {}) {
   return (
@@ -361,6 +366,40 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
           <p>Solo sends no alerts.</p>
           <p>On Solo, scores are recomputed from daily prices.</p>
           <p>{SOLO_NOT_SCORED_NOTE}</p>
+        </Section>
+
+        <Section id={HOW_IT_WORKS_ANCHOR.brokerImport} icon={FileUp} title="Import from a broker" second="Your trades, from the broker's own file">
+          <p>On Portfolio, choose Add holding, then Import from a broker.</p>
+          <p>Lyra reads CommSec, Stake and Interactive Brokers files, and other files by their column names.</p>
+          <p>A file can be CSV, Excel or PDF, and you can choose several at once.</p>
+          <p>Choose every year you traded, so sales and earlier purchases are counted.</p>
+          <p>To get your file from {COMMSEC.broker}:</p>
+          <ol aria-label={`Getting your file from ${COMMSEC.broker}`} className="list-decimal space-y-1 pl-5">
+            {COMMSEC.steps.map((step) => <li key={step}>{step}</li>)}
+          </ol>
+          <p>The import screen lists the same steps for Stake and Interactive Brokers.</p>
+          <p>Your file is read on this device and is never uploaded.</p>
+          <p>Its share codes are looked up for share splits, with no quantity, price or date.</p>
+          <p>You see every holding the file makes before anything is saved, and you tick the ones to keep.</p>
+          <p>Only the rows you tick are sent when you press Save in an account.</p>
+          <p>On Solo they are saved in this browser.</p>
+          <p>Check each row against your broker before you rely on it.</p>
+          <p>For tax, use your broker&apos;s own statements.</p>
+        </Section>
+
+        <Section id={HOW_IT_WORKS_ANCHOR.tradeCheck} icon={ClipboardCheck} title="Check a trade first" second="Its cost, its size and your tax date">
+          <p>On Portfolio, open Check a trade first.</p>
+          <p>Choose Buying or Selling, then type the ticker, the shares and the price per share.</p>
+          <p>Lyra shows what you pay or get, and about what it costs to buy and later sell.</p>
+          <p>It shows the share of your holdings that name is now, and what it would become.</p>
+          <p>Over {ONE_NAME_PCT}% in one name, it says so.</p>
+          <p>For a sale, it shows the gain or loss before tax on those shares.</p>
+          <p>It also gives the date your shares reach 12 months, when the capital gains tax discount can apply.</p>
+          <p>You can write why you are making the trade.</p>
+          <p>That reason is kept on this device and offered when you log the trade.</p>
+          <p>Costs are Lyra&apos;s estimate for a small account, not your broker&apos;s quote.</p>
+          <p>The check logs nothing and places no order.</p>
+          <p>It is research, not advice.</p>
         </Section>
 
         <Section id={HOW_IT_WORKS_ANCHOR.plan} icon={Calculator} title="Plan a trade" second="Sizing from your own numbers">
