@@ -10,6 +10,8 @@ import {
   createTableColumns,
   parseMigrationSchema,
   normalizePgType,
+  databaseRunway,
+  runwayLine,
 } from '../gate-logic.mjs';
 
 /**
@@ -172,5 +174,36 @@ describe('check-schema-drift: normalizePgType (type-drift base-type mapping)', (
     expect(normalizePgType('text[]')).toBeNull();
     expect(normalizePgType('my_custom_enum not null')).toBeNull();
     expect(normalizePgType('')).toBeNull();
+  });
+});
+
+describe('check-data-economics: how long the database has', () => {
+  const MB = 1024 * 1024;
+  // 277 MB today. One table adds 700 rows a week at 10 kB a row (1 MB a day); one adds nothing.
+  const tables = [
+    { bytes: 100 * MB, rows: 100 * 1024 / 10, rows_7d: 7 * 1024 / 10 },
+    { bytes: 50 * MB, rows: 1000, rows_7d: 0 },
+    { bytes: 0, rows: 0, rows_7d: 0 },
+  ];
+
+  it('counts the days to the act-now line and to the limit from the last week of rows', () => {
+    const runway = databaseRunway(277 * MB, tables, 300, 500);
+    expect(runway.mbPerDay).toBeCloseTo(1, 5);
+    expect(runway).toMatchObject({ daysToFail: 23, daysToLimit: 223 });
+    expect(runwayLine(277, runway, 300, 500)).toBe(
+      'database 277 MB of 500 MB, growing about 1.0 MB a day before trims: about 23 days to the 300 MB act-now line, about 223 days to the 500 MB limit',
+    );
+  });
+
+  it('says a line is passed, never a negative count', () => {
+    const runway = databaseRunway(310 * MB, tables, 300, 500);
+    expect(runway.daysToFail).toBe(0);
+    expect(runwayLine(310, runway, 300, 500)).toContain('past the 300 MB act-now line, about 190 days to the 500 MB limit');
+  });
+
+  it('gives no date when nothing was added, never a made-up one', () => {
+    const still = databaseRunway(277 * MB, [{ bytes: 50 * MB, rows: 1000, rows_7d: 0 }], 300, 500);
+    expect(still).toEqual({ mbPerDay: 0, daysToFail: null, daysToLimit: null });
+    expect(runwayLine(277, still, 300, 500)).toBe('database 277 MB of 500 MB; nothing was added in the last 7 days, so no date to give');
   });
 });

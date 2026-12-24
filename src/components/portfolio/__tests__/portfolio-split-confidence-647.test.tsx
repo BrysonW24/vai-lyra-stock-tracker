@@ -117,8 +117,9 @@ it('keeps the dated holding in the total when the other currency has an unresolv
   ]);
   const { container } = render(<PortfolioView data={{ ...dashboard, fx: { asOf: '10 Dec', usdPer: { AUD: 0.65 } } }} firstView showDividends />);
   const headline = screen.getByRole('region', { name: 'Portfolio total' });
-  const gain = container.querySelector('[data-book-stats]')!;
   await screen.findByText(/left out of value, cost and gain/i);
+  // The list is drawn once the prices are read, so it is looked up after the wait.
+  const gain = container.querySelector('[data-book-stats]')!;
   expect(headline.textContent).toContain(formatWholeCurrency(450, 'USD'));
   expect(gain.textContent).toContain(formatWholeCurrency(90, 'USD'));
   expect(headline.textContent).not.toContain(formatWholeCurrency(450, 'AUD'));

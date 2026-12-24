@@ -220,7 +220,7 @@ describe('a Solo book on first open', () => {
     });
     const labels = [...document.querySelectorAll('[data-book-stats] dt')].map((dt) => dt.textContent);
     await waitFor(() => expect([...document.querySelectorAll('[data-book-stats] dd')].map((dd) => dd.textContent)).toContain('A$405.00'));
-    expect(labels).toEqual(['Holdings', 'Cost basis', 'Last trade']);
+    expect(labels).toEqual(['Holdings', 'Since you bought', 'Cost basis', 'Last trade']);
     // On a phone the list is one column and no figure is cut short.
     const list = document.querySelector('[data-book-stats]') as HTMLElement;
     expect(list.className.split(' ')).toContain('grid-cols-1');

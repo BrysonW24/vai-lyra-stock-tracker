@@ -59,7 +59,7 @@ export function HoldingDividends({ holding, account }: { holding: PortfolioHoldi
   const words = yearlyDividendWords(holding, useHoldingActions([holding], account));
   return (
     <OpeningRow name="Dividends" second={words.text} icon={CircleDollarSign} group="discover" chevron="right">
-      {words.counted && <p className="mb-2 text-ink-3">The last 12 months of dividends, on the {formatShares(holding.quantity)} shares you hold now.</p>}
+      {words.counted && <p className="mb-2 text-ink-3">The last 12 months of dividends, on the {formatShares(holding.quantity)} shares you hold now, before tax.</p>}
       <DividendsPanel data={{ mode: account ? 'supabase' : 'solo', portfolio: [holding] }} />
     </OpeningRow>
   );
@@ -100,7 +100,7 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
         <>
           <p className="text-xs leading-relaxed text-ink-3">
             {sourceLabels.join(' and ') || 'Dividend and split history'}
-            {readAt ? `, read ${stored ? readDay(readAt) : clockTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares.
+            {readAt ? `, read ${stored ? readDay(readAt) : clockTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares, before tax.
           </p>
           {Object.values(loaded).some((entry) => entry?.splitsKnown === false) && (
             <p className="text-xs leading-relaxed text-ink-muted">Splits could not be read this time, so a recent split may not be shown.</p>

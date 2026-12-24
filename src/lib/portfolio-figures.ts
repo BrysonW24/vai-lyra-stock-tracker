@@ -23,13 +23,28 @@ const MAX_NAMED = 3;
 
 type Held = Pick<PortfolioHolding, 'symbol' | 'quantity' | 'splitCheck' | 'splitUnclear'>;
 
-/** Ex-dividend dates are New York dates, so upcoming and recent split on the New York day, not the UTC day. */
+/** The first and last ex-date of a window this far apart are the same payment of the year, a year on. */
+const SAME_PAYMENT_DAYS = 350;
+
+/**
+ * The dividends of the last 12 months, newest first, those still to come, and the splits. Each share is read on its
+ * own market's day: Sydney's for an ASX share, else New York's, where ex-dividend dates are stated.
+ *
+ * Many shares go ex-dividend 364 days apart, so for a day or two a year the window holds one payment twice: five
+ * quarters, or a yearly dividend doubled. When the oldest and the newest are that far apart the oldest is left out.
+ */
 export function yearOfDividends(known: HoldingActions | null | undefined, symbol: string, now: Date) {
-  const today = symbol.endsWith('.AX') ? localDayIso(now, 'Australia/Sydney') : localDayIso(now, EX_DATE_ZONE);
-  const yearAgo = localDayIso(new Date(now.getTime() - 365 * DAY_MS), EX_DATE_ZONE);
+  const zone = symbol.endsWith('.AX') ? 'Australia/Sydney' : EX_DATE_ZONE;
+  const today = localDayIso(now, zone);
+  const yearAgo = localDayIso(new Date(now.getTime() - 365 * DAY_MS), zone);
+  const inWindow = known?.dividends.filter((d) => d.exDate <= today && d.exDate >= yearAgo) ?? [];
+  const days = inWindow.map((d) => d.exDate).sort();
+  const oldest = days[0];
+  const newest = days.at(-1);
+  const twice = oldest !== undefined && newest !== undefined && (Date.parse(newest) - Date.parse(oldest)) / DAY_MS >= SAME_PAYMENT_DAYS;
   return {
     upcoming: known?.dividends.filter((d) => d.exDate > today) ?? [],
-    recent: known?.dividends.filter((d) => d.exDate <= today && d.exDate >= yearAgo).reverse() ?? [],
+    recent: (twice ? inWindow.filter((d) => d.exDate !== oldest) : inWindow).reverse(),
     splits: known?.splits.filter((split) => split.date >= yearAgo) ?? [],
   };
 }

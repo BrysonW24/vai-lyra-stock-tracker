@@ -18,10 +18,21 @@ export interface MarketQuote {
   asOf?: string | null;
   /** Exchange calendar day when the provider supplies a closing price without an instant. */
   sessionDate?: string;
+  /**
+   * Set when the close for `expectedSession` could not be checked: `price` is the last close that was, under its
+   * own `sessionDate`. An older figure, to be said as one.
+   */
+  olderClose?: { expectedSession: string };
   /** Who the price came from, as the reader is told (the trade card names it). */
   source?: string;
   /** Set when Lyra no longer covers the name: the source was not asked. */
   retired?: boolean;
+  /**
+   * Set only when the price source answered that it has nothing under this symbol (a 404), for every symbol asked.
+   * A source that did not answer (a timeout, a refusal, an error of its own) leaves it unset, so a read that
+   * failed is never told as a missing listing.
+   */
+  notFound?: boolean;
   error?: string;
 }
 
@@ -44,7 +55,14 @@ interface YahooChart {
   indicators?: { quote?: Array<{ close?: Array<number | null> }> };
 }
 
-async function yahooChart(symbol: string, range: '1d' | '5d'): Promise<YahooChart | null> {
+/** One chart request: the chart, or whether the source answered that it has nothing under the symbol. */
+interface ChartRead {
+  chart: YahooChart | null;
+  /** The source's own "not found" (404). False for a chart, and for a source that did not answer. */
+  missing: boolean;
+}
+
+async function yahooChart(symbol: string, range: '1d' | '5d'): Promise<ChartRead> {
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`;
     // Never Next's saved answer: after its window Next serves the old answer once more, however old,
@@ -54,11 +72,13 @@ async function yahooChart(symbol: string, range: '1d' | '5d'): Promise<YahooChar
       cache: 'no-store',
       signal: AbortSignal.timeout(8_000),
     });
-    if (!res.ok) return null;
+    // A 404 is the source saying it has nothing under this symbol. A 429, a 5xx or anything else is no answer.
+    if (!res.ok) return { chart: null, missing: res.status === 404 };
     const json = (await res.json()) as { chart?: { result?: YahooChart[] } };
-    return json.chart?.result?.[0] ?? null;
+    return { chart: json.chart?.result?.[0] ?? null, missing: false };
   } catch {
-    return null;
+    // A timeout or a request that never left: no answer either.
+    return { chart: null, missing: false };
   }
 }
 
@@ -113,10 +133,15 @@ export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQu
   }
   if (await isRetired(raw)) return notCovered(raw);
   let resolved = raw;
-  let chart = await yahooChart(raw, '1d');
+  let read = await yahooChart(raw, '1d');
+  let chart = read.chart;
+  // True only while every symbol asked for came back as one the source has nothing under.
+  let missing = read.missing;
   if (!chart && !raw.includes('.')) {
     resolved = `${raw}.AX`;
-    chart = await yahooChart(resolved, '1d');
+    read = await yahooChart(resolved, '1d');
+    chart = read.chart;
+    missing = missing && read.missing;
   }
   const regularPrice = chart?.meta?.regularMarketPrice;
   const regularTime = chart?.meta?.regularMarketTime;
@@ -124,7 +149,7 @@ export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQu
     && regularPrice > 0 && typeof regularTime === 'number' && Number.isFinite(regularTime);
   let close = hasDatedRegularPrice ? null : latestDatedClose(chart ?? {}, resolved);
   if (!hasDatedRegularPrice && !close) {
-    chart = await yahooChart(resolved, '5d') ?? chart;
+    chart = (await yahooChart(resolved, '5d')).chart ?? chart;
     close = latestDatedClose(chart ?? {}, resolved);
   }
   if ((!hasDatedRegularPrice && !close) || !chart?.meta?.currency) {
@@ -132,7 +157,10 @@ export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQu
       const asxClose = await readAsxQuote(resolved);
       if (asxClose) return asxClose;
     }
-    return { valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null, error: `No dated market price found for ${raw}.` };
+    return {
+      valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null,
+      error: `No dated market price found for ${raw}.`, ...(missing ? { notFound: true } : {}),
+    };
   }
 
   const meta = chart.meta;

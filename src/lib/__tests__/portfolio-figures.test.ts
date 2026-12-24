@@ -60,6 +60,28 @@ describe('a year of dividends on the shares held now', () => {
     expect(yearPaid(held({ symbol: 'CBA.AX', quantity: 86 }), { 'CBA.AX': year }, NOW)).toEqual({ times: 2, amount: 4.75 * 86, currency: 'AUD' });
   });
 
+  it('counts four quarters on the days the window holds five', () => {
+    const quarters: Array<[string, number]> = [['2025-11-10', 1], ['2026-02-09', 1], ['2026-05-11', 1], ['2026-08-10', 1], ['2026-11-09', 1]];
+    for (const day of ['2026-11-08', '2026-11-09', '2026-11-10', '2026-11-11']) {
+      const year = yearPaid(held({ quantity: 10 }), { NVDA: paid('USD', quarters) }, new Date(`${day}T17:00:00Z`));
+      expect(year, day).toEqual({ times: 4, amount: 40, currency: 'USD' });
+    }
+  });
+
+  it('counts a yearly dividend once and a monthly one twelve times on its anniversary', () => {
+    const yearly = paid('USD', [['2025-12-23', 3], ['2026-12-22', 3.2]]);
+    expect(yearPaid(held({ quantity: 10 }), { NVDA: yearly }, NOW)).toEqual({ times: 1, amount: 32, currency: 'USD' });
+    const months = Array.from({ length: 13 }, (_, at): [string, number] => [new Date(Date.UTC(2025, 11 + at, 23)).toISOString().slice(0, 10), 1]);
+    expect(yearPaid(held({ quantity: 10 }), { NVDA: paid('USD', months) }, NOW)).toMatchObject({ times: 12, amount: 120 });
+  });
+
+  it('starts the year on Sydney’s day for an ASX share and New York’s for the rest', () => {
+    // 24 Dec 2pm in Sydney is still 23 Dec in New York; a year back is 24 Dec there and 23 Dec here.
+    const once = paid('AUD', [['2025-12-23', 1]]);
+    expect(yearPaid(held({ symbol: 'CBA.AX' }), { 'CBA.AX': once }, NOW)).toMatchObject({ times: 0 });
+    expect(yearPaid(held({}), { NVDA: once }, NOW)).toMatchObject({ times: 1 });
+  });
+
   it('tells none paid, which is known, from not read, which is not', () => {
     const actions = { NVDA: paid('USD', []), AMD: null };
     expect(yearPaid(held({}), actions, NOW)).toEqual({ times: 0, amount: 0, currency: 'USD' });
