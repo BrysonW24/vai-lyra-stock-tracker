@@ -26,6 +26,11 @@
  * once-per-stretch gap itself was seen that evening, shortly before this was built. So `firstCounting` keeps the first figure, and the two are always reported together. The pass
  * mark, the costs, the yardsticks and the date formula did not change.
  *
+ * A COUNTING FAULT WAS FIXED on 24 December 2026, also after some results had been seen. The spells in a rising and in
+ * a falling market were counted from 1 January 1970, not from the first signal as the verdict's are, so one stretch
+ * could count as two: a history with a single falling stretch could pass. Both now start where the verdict starts.
+ * MIN_SPELLS_EACH_WAY did not change.
+ *
  * The rows are the worker's own scores, made from HOURLY bars. Screens show a score remade from daily bars.
  *
  * Pure: it only averages rows the worker already labelled.
@@ -107,12 +112,22 @@ export interface MarketSide {
 
 export type PassMark = 'passed' | 'not_passed' | 'too_early';
 
+/** One four-week stretch: how many setups in it carry the scan yardstick, and their average gap to it after costs. */
+export interface StretchGap {
+  /** The stretch's first day, YYYY-MM-DD. */
+  from: string;
+  n: number;
+  differencePct: number;
+}
+
 export interface ScoreTestHorizon {
   horizon: Horizon;
   scan: YardstickComparison | null;
   index: YardstickComparison | null;
   rising: MarketSide | null;
   falling: MarketSide | null;
+  /** Strong setups at 20 days only: the gap to the average scanned stock in each stretch, oldest first. */
+  stretches?: StretchGap[];
 }
 
 export interface ScoreTestBand {
@@ -136,6 +151,8 @@ export interface FirstCounting {
   setups: number;
   scan: YardstickComparison | null;
   index: YardstickComparison | null;
+  /** The pass mark this counting would give. When it differs from the test's own, the page must say so first. */
+  passMark?: PassMark;
 }
 
 export interface ScoreTest {
@@ -232,8 +249,21 @@ function compare(setups: ScoreTestRow[], horizon: Horizon, yardstick: 'scan' | '
   };
 }
 
-/** The setups whose market rose, or fell, while they ran. */
-function marketSide(setups: ScoreTestRow[], horizon: Horizon, rose: boolean): MarketSide | null {
+/** The scan gap one stretch at a time, on the same setups and stretches as the verdict, so the two cannot disagree. */
+function stretchGaps(setups: ScoreTestRow[], from: number): StretchGap[] {
+  const byStretch = new Map<number, number[]>();
+  for (const row of setups) {
+    if (!isNumber(row.return_20d) || !isNumber(row.scan_return_20d)) continue;
+    const stretch = Math.floor((timeOf(row) - from) / (STRETCH_DAYS * DAY_MS));
+    byStretch.set(stretch, [...(byStretch.get(stretch) ?? []), row.return_20d - ROUND_TRIP_COST_PCT - row.scan_return_20d]);
+  }
+  return [...byStretch.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([stretch, gaps]) => ({ from: new Date(from + stretch * STRETCH_DAYS * DAY_MS).toISOString().slice(0, 10), n: gaps.length, differencePct: mean(gaps) }));
+}
+
+/** The setups whose market rose, or fell, while they ran. Spells run from `from`, the same start as the verdict's. */
+function marketSide(setups: ScoreTestRow[], horizon: Horizon, rose: boolean, from: number): MarketSide | null {
   const gaps: Array<{ at: number; scan: number; index: number }> = [];
   for (const row of setups) {
     const setup = row[`return_${horizon}`];
@@ -247,7 +277,7 @@ function marketSide(setups: ScoreTestRow[], horizon: Horizon, rose: boolean): Ma
   const spellMs = SPELL_DAYS[horizon] * DAY_MS;
   return {
     n: gaps.length,
-    spells: new Set(gaps.map((gap) => Math.floor(gap.at / spellMs))).size,
+    spells: new Set(gaps.map((gap) => Math.floor((gap.at - from) / spellMs))).size,
     scanDifferencePct: mean(gaps.map((gap) => gap.scan)),
     indexDifferencePct: mean(gaps.map((gap) => gap.index)),
   };
@@ -289,18 +319,25 @@ export function testScore(rows: readonly ScoreTestRow[], restartedOn: string | n
     .map(([signalStatus, setups]) => ({
       signalStatus,
       setups: setups.length,
-      horizons: HORIZONS.map((horizon) => ({ horizon, scan: compare(setups, horizon, 'scan', from), index: compare(setups, horizon, 'index', from), rising: marketSide(setups, horizon, true), falling: marketSide(setups, horizon, false) })),
+      horizons: HORIZONS.map((horizon) => ({ horizon, scan: compare(setups, horizon, 'scan', from), index: compare(setups, horizon, 'index', from), rising: marketSide(setups, horizon, true, from), falling: marketSide(setups, horizon, false, from), ...(signalStatus === 'strong_setup' && horizon === '20d' ? { stretches: stretchGaps(setups, from) } : {}) })),
     }))
     .sort((a, b) => a.signalStatus.localeCompare(b.signalStatus));
   const month = bands.find((band) => band.signalStatus === 'strong_setup')?.horizons.find((row) => row.horizon === '20d');
   const passMark = markOf(month);
   const listBeatFund = Boolean(month?.scan && month.index && month.index.verdict === 'ahead' && month.scan.verdict !== 'ahead' && month.scan.yardstickPct > month.index.yardstickPct);
   const asFirstCounted = oncePerSetup(live.filter((row) => row.signal_status === 'strong_setup'));
+  const firstMonth: ScoreTestHorizon = {
+    horizon: '20d',
+    scan: compare(asFirstCounted, '20d', 'scan'),
+    index: compare(asFirstCounted, '20d', 'index'),
+    rising: marketSide(asFirstCounted, '20d', true, from),
+    falling: marketSide(asFirstCounted, '20d', false, from),
+  };
   return {
     basis: 'hourly',
     startedOn: new Date(from).toISOString().slice(0, 10),
     restartedOn,
-    firstCounting: { setups: asFirstCounted.length, scan: compare(asFirstCounted, '20d', 'scan'), index: compare(asFirstCounted, '20d', 'index') },
+    firstCounting: { setups: asFirstCounted.length, scan: firstMonth.scan, index: firstMonth.index, passMark: markOf(firstMonth) },
     bands,
     passMark,
     waitingOn: passMark === 'too_early' ? waitingOnOf(month) : null,

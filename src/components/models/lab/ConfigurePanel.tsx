@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ChevronRight, Database, FlaskConical, Globe2, Info, Shapes, Target, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Database, FlaskConical, Info, List, Tag as TagIcon, Target, type LucideIcon } from 'lucide-react';
 import { Action, IconTile, ICON, Tag, kitLabelClass, ListCard } from '@/components/ScreenKit';
 import { Sheet } from '@/components/ScreenKitForms';
 import { LabSelect, LabOptionList, type LabOption } from '@/components/models/lab/LabSelect';
@@ -237,9 +237,10 @@ export function ConfigurePanel({
       <ListCard title="The question" titleLook="label">
         <QuestionRow icon={FlaskConical} group="research" name="Model" value={model.name} onOpen={() => setSheet('model')} />
         <QuestionRow icon={Target} group="research" name="Outcome" value={outcome.label} onOpen={() => setSheet('outcome')} />
-        <QuestionRow icon={Shapes} group="learn" name={themeName} value={themeValue} onOpen={() => setSheet('theme')} />
+        {/* The drawn tiles: a tag for the theme, a list for the universe. */}
+        <QuestionRow icon={TagIcon} group="learn" name={themeName} value={themeValue} onOpen={() => setSheet('theme')} />
         <QuestionRow
-          icon={Globe2}
+          icon={List}
           group="research"
           name="Universe"
           value={universeValue}

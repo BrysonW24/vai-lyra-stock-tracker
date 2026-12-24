@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** /ipos rows write the day out, older listings sit under "Earlier", and the drawer reads status and unknown profit honestly. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/ipos' }));
@@ -41,7 +41,8 @@ describe('/ipos rows and drawer', () => {
   it('opens the listing on its own page, which reads the calendar status and leaves unknown profit out', () => {
     view([make({ status: 'upcoming', ipoDate: '2020-01-02', profitable: null, netIncomeUsdM: undefined }, 'ZZZ')]);
     fireEvent.click(screen.getByRole('radio', { name: 'Upcoming' }));
-    const row = screen.getByText('ZZZ Co', { selector: '.md\\:hidden p' }).closest('a');
+    const row = within(screen.getByRole('list', { name: 'Listing rows' })).getByRole('link');
+    expect(row.textContent).toContain('ZZZ Co');
     expect(row?.getAttribute('href')).toBe('/ipos/ZZZ');
     expect(row?.textContent).not.toMatch(/Not yet/);
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
@@ -52,11 +53,11 @@ describe('/ipos rows and drawer', () => {
     const fresh = (s: string, v: number, extra: Record<string, unknown> = {}) => make({ ipoDate: daysAgo(3), valuationUsdM: v, ...extra }, s);
     // The old company has the biggest value, so a sort by value puts it first; a recent blank-check shell comes after real companies.
     const ipos = [old('OLDBIG', 9000), fresh('NEW1', 100), fresh('NEW2', 50), fresh('SPAC1', 10, { companyName: 'Acme Acquisition Corp', category: 'uncategorised', isSpac: true }), old('OLD2', 80), fresh('NEW3', 70), fresh('NEW4', 60), fresh('NEW5', 40)];
-    const { container } = view(ipos);
+    view(ipos);
     fireEvent.change(screen.getByDisplayValue('Sort: Date'), { target: { value: 'valuationUsdM' } });
     fireEvent.click(screen.getByRole('button', { name: /^Show all/ }));
-    const list = container.querySelector('.md\\:hidden.divide-y')!;
-    const order = [...list.children].map((el) => (el.tagName === 'P' ? 'EARLIER' : el.textContent ?? ''));
+    const list = screen.getByRole('list', { name: 'Listing rows' });
+    const order = [...list.children].map((el) => (el.textContent === 'Earlier' ? 'EARLIER' : el.textContent ?? ''));
     expect(order.filter((x) => x === 'EARLIER')).toHaveLength(1);
     const at = order.indexOf('EARLIER');
     expect(order.slice(0, at).some((x) => /OLD/.test(x))).toBe(false);
