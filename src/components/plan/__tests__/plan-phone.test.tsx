@@ -28,7 +28,7 @@ const names = (provenance: 'illustrative' | 'measured'): PlanSymbolContext[] => 
   { symbol: 'NVDA', name: 'Nvidia', close: 200, status: 'strong_setup', outcome, provenance },
 ];
 const card = (props: Partial<Parameters<typeof TradePlanCard>[0]> = {}) =>
-  render(<TradePlanCard symbols={names('illustrative')} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile {...props} />);
+  render(<TradePlanCard symbols={names('illustrative')} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} hasCapitalOnFile {...props} />);
 const ticker = (symbol: string) => screen.getByRole('button', { name: new RegExp('^' + symbol) });
 const pick = (symbol = 'ADBE') => fireEvent.click(ticker(symbol));
 const picked = () => [screen.getByRole('button', { name: /Change ticker/ }).querySelector('b')?.textContent, (screen.getByLabelText(/^Price you would buy at/) as HTMLInputElement).value];

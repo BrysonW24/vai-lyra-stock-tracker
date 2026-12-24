@@ -17,6 +17,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/lib/data', () => ({ getDashboardData: vi.fn() }));
 vi.mock('@/lib/world/commodity-prices', () => ({ readCommodityPrices: vi.fn() }));
+vi.mock('@/lib/world/monthly-prices', () => ({ readMonthlyPrices: vi.fn() }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <>{children}</> }));
 
 import CommoditiesPage from '@/app/commodities/page';
@@ -25,6 +26,7 @@ import { getDashboardData } from '@/lib/data';
 import { demoDashboardData } from '@/lib/demo-data';
 import { companiesExposedTo } from '@/lib/value-chain';
 import { readCommodityPrices, type CommodityPrices } from '@/lib/world/commodity-prices';
+import { readMonthlyPrices, type MonthlyPrices } from '@/lib/world/monthly-prices';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 
 afterEach(cleanup);
@@ -33,7 +35,8 @@ const FIGURE = /\$\s?\d|[+-]\d+(\.\d+)?%/;
 /** What Production hands a visitor: mode supabase, an empty portfolio, stored scan rows that are not the sample. */
 const stored = (symbol: string, over: Partial<SignalRow>): SignalRow => ({ ...demoDashboardData.signals[0]!, sample: undefined, symbol, companyName: `${symbol} Corp`, ...over });
 const visitor = (signals: SignalRow[], over: Partial<DashboardData> = {}): DashboardData => ({ ...demoDashboardData, mode: 'supabase', portfolio: [], signals, ...over });
-const serve = (data: DashboardData, prices: CommodityPrices) => {
+const serve = (data: DashboardData, prices: CommodityPrices, monthly: MonthlyPrices = { status: 'none' }) => {
+  vi.mocked(readMonthlyPrices).mockResolvedValue(monthly);
   vi.mocked(getDashboardData).mockResolvedValue(data);
   vi.mocked(readCommodityPrices).mockResolvedValue(prices);
 };
@@ -63,6 +66,27 @@ describe('/commodities', () => {
     expect(within(screen.getByRole('alert')).getByText('This page did not load.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.queryByText('Copper')).toBeNull();
+  });
+});
+
+const URANIUM: MonthlyPrices = { status: 'ok', prices: { Uranium: { price: 73.2, monthPct: 0.43, month: '2026-11', per: 'pound' } } };
+
+describe('a material with no future', () => {
+  it('has its monthly average on the list and on its own page', async () => {
+    serve(visitor([]), { status: 'ok', prices: { Gold: GOLD } }, URANIUM);
+    render(await CommoditiesPage());
+    expect(screen.getByText(/November average, per pound$/)).toBeTruthy();
+    cleanup();
+    render(await open('uranium'));
+    expect(screen.getByText('Price per pound')).toBeTruthy();
+    expect(screen.getByText('+0.4% on October')).toBeTruthy();
+  });
+
+  it('keeps its page when only the recorded closes did not load', async () => {
+    serve(visitor([]), { status: 'failed' }, URANIUM);
+    render(await open('uranium'));
+    expect(screen.getByText('$73.20')).toBeTruthy();
+    expect(screen.queryByText('Could not load')).toBeNull();
   });
 });
 

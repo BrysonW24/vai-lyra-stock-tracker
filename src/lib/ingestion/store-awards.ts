@@ -16,7 +16,8 @@ export function awardRow(award: GovAward, readAt: string) {
     summary: award.summary,
     source_name: award.source.name,
     source_url: award.source.url,
-    read_at: readAt,
+    // Each company is read on its own, so a row carries its own time.
+    read_at: award.readAt ?? readAt,
   };
 }
 

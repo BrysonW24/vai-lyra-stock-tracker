@@ -143,6 +143,41 @@ describe('the shares a sale sold', () => {
   });
 });
 
+describe('a purchase logged with no day given', () => {
+  it('has no purchase day, so its sale is named and not costed, and the day it was logged is never used', () => {
+    const logs = book([
+      { side: 'buy', shares: 10, price: 100 },
+      { side: 'sell', shares: 10, price: 150, on: '2026-12-20' },
+    ]);
+    const { parcels, leftOut } = soldShares(logs, read);
+    expect(parcels).toEqual([]);
+    expect(leftOut).toEqual([{ symbol: 'NVDA', currency: 'USD', soldOn: '2026-12-20', shares: 10, reason: 'date' }]);
+  });
+
+  it('leaves the purchases that do have a day costed when every share was sold', () => {
+    const logs = book([
+      { side: 'buy', shares: 10, price: 100, on: '2025-03-03' },
+      { side: 'buy', shares: 5, price: 200 },
+      { side: 'sell', shares: 15, price: 300, on: '2026-12-20' },
+    ]);
+    const { parcels, leftOut } = soldShares(logs, read);
+    expect(parcels.map(({ boughtOn, shares, cost }) => ({ boughtOn, shares, cost }))).toEqual([{ boughtOn: '2025-03-03', shares: 10, cost: 1000 }]);
+    expect(leftOut.map(({ shares, reason }) => ({ shares, reason }))).toEqual([{ shares: 5, reason: 'date' }]);
+  });
+
+  it('does not say which shares went when only some were sold, and what is kept still adds up', () => {
+    const logs = book([
+      { side: 'buy', shares: 10, price: 100, on: '2025-03-03' },
+      { side: 'buy', shares: 10, price: 200 },
+      { side: 'sell', shares: 10, price: 300, on: '2026-12-20' },
+    ]);
+    const { parcels, leftOut, kept } = soldShares(logs, read);
+    expect(parcels).toEqual([]);
+    expect(leftOut.map(({ shares, reason }) => ({ shares, reason }))).toEqual([{ shares: 10, reason: 'date' }]);
+    expect(kept.NVDA).toEqual([{ boughtOn: null, shares: 10, cost: 1500 }]);
+  });
+});
+
 describe('a holding the reader edited between trades', () => {
   it('goes by the edited holding from then on', () => {
     const logs = book([

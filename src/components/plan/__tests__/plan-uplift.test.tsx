@@ -23,7 +23,7 @@ const names: PlanSymbolContext[] = [
   { symbol: 'LOSS', name: 'Loser', close: 50, status: 'strong_setup', outcome: { winRatePct: 30, avgWinPct: 2, avgLossPct: 6 }, provenance: 'measured' },
 ];
 const card = (accountSize: number) =>
-  render(<TradePlanCard symbols={names} defaultAccountSize={accountSize} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
+  render(<TradePlanCard symbols={names} defaultAccountSize={accountSize} baseCurrency="USD" defaultMaxPositionPct={20} hasCapitalOnFile />);
 const pick = (symbol = 'ADBE') => fireEvent.click(screen.getByRole('button', { name: new RegExp('^' + symbol) }));
 
 describe('the plan, as drawn', () => {

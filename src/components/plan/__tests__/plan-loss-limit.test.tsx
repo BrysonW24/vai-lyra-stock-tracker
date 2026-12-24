@@ -21,7 +21,7 @@ afterEach(() => {
 
 const nvda: PlanSymbolContext = { symbol: 'NVDA', name: 'Nvidia', close: 140, status: 'watchlist_setup', liquidity: 100, outcome: null };
 const plan = (account: number) => {
-  render(<TradePlanCard symbols={[nvda]} defaultAccountSize={account} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
+  render(<TradePlanCard symbols={[nvda]} defaultAccountSize={account} baseCurrency="USD" defaultMaxPositionPct={20} hasCapitalOnFile />);
   fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '130' } });
   fireEvent.change(screen.getByLabelText(/^Hope to sell at/), { target: { value: '160' } });
 };
