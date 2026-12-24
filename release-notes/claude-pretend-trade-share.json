@@ -1,0 +1,7 @@
+{
+  "title": "See how big a pretend trade is",
+  "highlights": [
+    "When you try a share with pretend money, Lyra now says how much of your practice account it would be, counting any you already hold."
+  ],
+  "bump": "patch"
+}

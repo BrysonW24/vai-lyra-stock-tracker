@@ -260,6 +260,11 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
   const count = shares ? shares.count : size?.shares ?? 0;
   const able = Boolean(size) && count !== null && size?.shares !== 0 && (!size?.refused || pricing);
 
+  // Under the amounts, so nothing above it moves. The old figure is not shown while a new count is worked out.
+  const ofAccount = size && count !== null && size.accountShare != null
+    ? <p data-account-share className="mt-2 text-xs text-ink-3">{offer.symbol} would be {pricing ? '...' : percentWords(size.accountShare)} of your practice account.</p>
+    : null;
+
   const body = () => {
     if (!size) {
       return (
@@ -351,6 +356,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
             onChange={shares.onType}
             error={shares.count === null ? `Enter a whole number from 1 to ${PAPER_BOT_MAX_SHARES.toLocaleString('en-AU')}.` : undefined}
           />
+          {ofAccount}
         </div>
       ) : size ? (
         <div>
@@ -361,12 +367,16 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
             onChange={(amount) => onPick(Number(amount))}
             options={offer.sizes.map(({ amount }) => ({ value: String(amount), label: whole(amount ?? 0) }))}
           />
+          {ofAccount}
         </div>
       ) : null}
       {body()}
     </PinnedFoot>
   );
 }
+
+/** "19%". A small part is never called 0%. */
+const percentWords = (percent: number) => (percent < 1 ? 'less than 1%' : `${Math.round(percent)}%`);
 
 /** One share costs more than the amount: said plainly. The smallest amount that does buy one is the button below. */
 function TooDear({ offer, amount, whole }: { offer: PaperTryOffer; amount: number; whole: (amount: number) => string }) {
