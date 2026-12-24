@@ -47,7 +47,8 @@ export default async function TickerLoading() {
           <Bar className="h-11 flex-1 rounded-control" />
         </div>
       </div>
-      <main aria-busy="true" className="px-[16px] py-[12px] md:px-5 md:py-4">
+      {/* The shell's own column (AppShellClient): 1120px centred, so the cards do not jump sideways when the page arrives. */}
+      <main aria-busy="true" className="mx-auto w-full max-w-[1120px] px-[16px] py-[12px] md:px-[24px] md:py-4">
         <DemoConversionCta start={start} />
         <div className="grid gap-[12px] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-x-[16px]">
           <div aria-hidden data-testid="loading-who" className="flex items-center gap-[12px] lg:col-span-2">

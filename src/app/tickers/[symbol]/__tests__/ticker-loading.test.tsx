@@ -58,6 +58,11 @@ describe('the ticker loading frame', () => {
     expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true');
   });
 
+  it('sits in the shell\'s own column: 1120px, centred, with the same space at the sides', async () => {
+    await draw();
+    expect([...screen.getByRole('main').classList]).toEqual(expect.arrayContaining(['mx-auto', 'max-w-[1120px]', 'px-[16px]', 'md:px-[24px]']));
+  });
+
   // The shell's 72px rail from 1280 up shows everywhere but the daily view (simple, not short): the frame
   // leaves the same room, so the cards do not jump sideways when the page arrives (Lyra-comms review, 17 Dec).
   it.each([
