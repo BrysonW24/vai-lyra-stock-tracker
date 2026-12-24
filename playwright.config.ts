@@ -31,6 +31,8 @@ export default defineConfig({
   projects: [
     { name: 'phone', use: { ...devices['Pixel 7'] } },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testMatch: '**/pages.e2e.ts' },
+    // Safari's engine, for what differs there: how the browser keeps its history.
+    { name: 'iphone', use: { ...devices['iPhone 15'] }, testMatch: '**/back-after-hash.e2e.ts' },
   ],
   webServer: {
     command: `npx next start -p ${PORT}`,
