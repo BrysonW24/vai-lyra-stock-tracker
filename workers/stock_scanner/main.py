@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from math import isfinite
 
@@ -17,6 +17,7 @@ from workers.stock_scanner.alert_engine import (
 )
 from workers.stock_scanner.reader_day import reader_date
 from workers.stock_scanner.candle_persistence import candles_to_persist, exchange_zone, previous_signal_time
+from workers.stock_scanner.day_move import reading_figures
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.indicators import calculate_indicators
 from workers.stock_scanner.log_safety import describe_error
@@ -63,6 +64,8 @@ class _TickerScan:
     not_scored: str | None = None
     previous_close: float | None = None
     previous_time: datetime | None = None
+    # The day's move at this reading and whether the day had closed: `day_move.reading_figures`.
+    reading_figures: dict = field(default_factory=dict)
 
 
 
@@ -125,7 +128,8 @@ def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Tic
     score, signal = calculate_signal(ticker, latest, previous, two_periods_ago, settings, previous_signal)
     repository.save_signal_score(score)
     signal_id = repository.save_signal(signal)
-    return _TickerScan(candles_saved, indicators_saved, True, latest, signal, signal_id, previous_signal, previous_close=previous.close, previous_time=previous.candle_time)
+    figures = reading_figures([(candle.candle_time, candle.close) for candle in priced_candles if candle.candle_time <= latest.candle_time], exchange_zone(ticker.symbol))
+    return _TickerScan(candles_saved, indicators_saved, True, latest, signal, signal_id, previous_signal, previous_close=previous.close, previous_time=previous.candle_time, reading_figures=figures)
 
 
 def _may_use_operator_chat(user_id: str | None, settings) -> bool:
@@ -414,6 +418,8 @@ def main() -> None:
                     previous_score_raw = previous_signal.get("signal_score") if previous_signal else None
                     previous_score = float(previous_score_raw) if previous_score_raw is not None else None
                     message = _message_for_signal(signal, ticker, previous_score, decision.alert_type)
+                    # The day's move and whether the day had closed, for the short message. Not stored with every signal.
+                    decision = replace(decision, payload={**decision.payload, **scan.reading_figures})
                     alerts_sent += _route_signal_alert(repository, settings, scan.signal_id, ticker, signal, decision, message)
             except Exception as exc:  # noqa: BLE001 - counted: the run goes red once every ticker is done
                 alert_errors += 1

@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from workers.stock_scanner.day_move import day_move, read_to_the_close
+from workers.stock_scanner.day_move import day_move, read_to_the_close, reading_figures
 
 NEW_YORK = ZoneInfo("America/New_York")
 SYDNEY = ZoneInfo("Australia/Sydney")
@@ -89,3 +89,13 @@ def test_the_last_bar_of_a_session() -> None:
     assert read_to_the_close(at(12, 24, 17), NEW_YORK)  # Christmas Eve closes at 1pm
     assert read_to_the_close(at(7, 14, 19), NEW_YORK)  # 3:30pm in summer time
     assert read_to_the_close(at(12, 15, 4, 0), SYDNEY) and not read_to_the_close(at(12, 15, 3, 0), SYDNEY)
+
+
+def test_an_alert_in_the_middle_of_a_day_says_the_move_so_far_and_that_the_day_is_open() -> None:
+    friday, monday = (at(12, 11, 20), 100.0), (at(12, 14, 17), 103.4)
+    assert reading_figures([friday, monday], NEW_YORK) == {"session_closed": False, "day_change_pct": 3.4}
+    assert reading_figures([friday, (at(12, 14, 20), 98.0)], NEW_YORK) == {"session_closed": True, "day_change_pct": -2.0}
+    # Friday is missing, or not stored to its close: there is no day's move to give.
+    assert reading_figures([(at(12, 10, 20), 100.0), monday], NEW_YORK) == {"session_closed": False}
+    assert reading_figures([(at(12, 11, 19), 100.0), monday], NEW_YORK) == {"session_closed": False}
+    assert reading_figures([], NEW_YORK) == {}
