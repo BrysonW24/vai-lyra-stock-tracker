@@ -6,7 +6,7 @@
  * paper_positions/paper_trades table backs it durably once configured (migration 020 exists).
  *
  * This is the "why" of the paper bot: practise the exact AI-explained, risk-gated, deterministic
- * pipeline with fake money + real prices, building an auditable track record before any real money.
+ * pipeline with pretend money + real prices, building an auditable track record before any real money.
  */
 import { markPrice } from '@/lib/mark-price';
 import { getDashboardData } from '@/lib/data';

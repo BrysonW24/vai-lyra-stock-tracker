@@ -13,6 +13,7 @@
 import { addedSymbol } from '@/lib/ai/add-request';
 import { moneyNamed } from '@/lib/money-named';
 import { tradeCurrency } from '@/lib/symbols';
+import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
 export interface AlertRequest {
   /** The name, in the reader's words. */
@@ -156,7 +157,7 @@ export function alertReply(request: AlertRequest, reader: AlertReader): AlertRep
   const past = price > 0 && (request.side === 'below' ? price < request.level : request.side === 'above' ? price > request.level : false);
   if (past) lines.push(`It is already ${request.side} that, at ${moneyNamed(price, currency)}, so you would hear when it next crosses.`);
   else if (price > 0) lines.push(`It was ${moneyNamed(price, currency)} at the last check.`);
-  if (!watched) lines.push(`This also adds ${symbol} to your watchlist, with its usual move alerts.`);
+  if (!watched) lines.push(`This also adds ${symbol} to your watchlist${WATCHLIST_ALERTS_SENT ? ', with its usual move alerts' : ''}.`);
   else if (watched.targetBuyZone) lines.push(`It replaces the ${moneyNamed(watched.targetBuyZone, currency)} level you set.`);
   lines.push('Confirm below and it is done - you can undo it.');
   return {

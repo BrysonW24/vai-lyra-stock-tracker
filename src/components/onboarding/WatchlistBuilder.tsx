@@ -7,6 +7,7 @@ import { displaySymbol } from '@/lib/format';
 import { X } from 'lucide-react';
 import { kitLabelClass } from '@/components/ScreenKit';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
 interface WatchlistBuilderProps {
   watchlist: WatchlistItem[];
@@ -119,6 +120,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
                   </div>
                 )}
 
+                {canNotify && !WATCHLIST_ALERTS_SENT && <p className="mt-1.5 text-xs text-ink-3">These are not sent yet.</p>}
                 {canNotify && alerts.length > 0 && item.lastPrice != null && (
                   <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs">
                     <span className="text-ink-dim">Notify at</span>

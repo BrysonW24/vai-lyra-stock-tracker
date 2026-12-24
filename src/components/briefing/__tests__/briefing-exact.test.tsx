@@ -215,4 +215,13 @@ describe('no edition', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.queryByText('No briefing yet.')).toBeNull();
   });
+
+  it('ends the failed frame on the render\'s last line and the way to How it works, after Try again', () => {
+    const { container } = render(<BriefingView briefings={[]} source="none" failed book={none} />);
+    const text = container.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('If a last good read is kept, it shows here with its time · How it works');
+    expect(text.indexOf('Try again')).toBeLessThan(text.indexOf('If a last good read'));
+    expect(screen.getByRole('link', { name: 'How it works' })).toBeTruthy();
+    expect(text).not.toContain('Research, not advice');
+  });
 });
