@@ -8,6 +8,7 @@ import { OpeningRow } from '@/components/ScreenKitForms';
 import { DataMark } from '@/components/phone/DataLabel';
 import { dayLabel, localDayIso } from '@/lib/local-day';
 import { daysUntil, eventRiskForTicker, macroEventMeta, stillOnItsMarketDay, todayInMarketWords, type CalendarEvent, type MarketDays } from '@/lib/calendar';
+import { scoredAtWords } from '@/lib/score-words';
 import type { SignalRow } from '@/types/scanner';
 import { companyRowLine, marketRowLine, openedTitle, plainDescription, quarterOf, sourceWords, type CalendarNames } from './words';
 
@@ -59,7 +60,7 @@ export function CalendarEventDrawer({
       <ListCard label={event.type === 'earnings' ? 'Earnings detail' : 'Event details'}>
         <PlainRow name="When" value={dayLabel(event.date)} second={`${label} · ${time ?? macro?.timeLocal ?? 'Time not supplied'}`} />
         {quarter && <PlainRow name="Quarter" value={quarter} />}
-        {scored && <PlainRow name="Score at last scan" value={String(signal.score)} />}
+        {scored && <PlainRow name="Score at last scan" value={String(signal.score)} second={scoredAtWords(signal.scoredDay)} />}
         {(held || watched) && <PlainRow name="In your book" value={held && watched ? 'Held, on your watchlist' : held ? 'Held' : 'On your watchlist'} />}
       </ListCard>
       {about && <p className="text-sub leading-relaxed text-ink-2">{about}</p>}

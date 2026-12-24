@@ -44,8 +44,14 @@ describe('The score verdict', () => {
     // Two words and one sentence, and nothing more ("why so much writing", the same day).
     expect(answer()).toBe(`${QUESTION}Not passedThe Strong list is a reading list, not a reason to buy.`);
     expect(words.indexOf('reading list')).toBeLessThan(words.indexOf('Average scanned stock'));
-    expect(within(card()).getByText('Average scanned stock').closest('li')?.textContent).toContain('40 setups');
-    expect(within(card()).getByText('Nasdaq-100 fund').closest('li')?.textContent).toMatch(/40 setups -\d\.\d% less costs · holding \+1\.0%/);
+    // Each row: the gap and what it rests on. What each side returned was the same Strong figure twice, so it is one tap down.
+    expect(within(card()).getByText('Average scanned stock').closest('li')?.textContent).toMatch(/^Average scanned stock[+-]\d\.\d%40 setups$/);
+    expect(within(card()).getByText('Nasdaq-100 fund').closest('li')?.textContent).toMatch(/^Nasdaq-100 fund-\d\.\d%40 setups$/);
+    expect(plain(card())).not.toMatch(/less costs|holding \+/);
+    // The setups' figure is before costs: only the gap has the 0.3% taken off, and that line sits beside these.
+    expect(said()).toMatch(/Nasdaq-100 fund: 40 setups -\d\.\d% before costs, holding \+1\.0%\./);
+    expect(said()).toMatch(/Average scanned stock: 40 setups -\d\.\d% before costs, holding [+-]?\d\.\d%\./);
+    expect(said()).not.toContain('less costs');
     // One tap down, the same result in whole sentences, with the rules.
     expect(said()).toContain('The score has not passed its market test.');
     expect(said()).toContain('So far Strong setups have done worse than a Nasdaq-100 fund.');
@@ -180,6 +186,24 @@ describe('The score verdict', () => {
     expect(words).not.toMatch(/%|[+-]\d+\.\d/);
   });
 
+  it('never prints a yardstick figure that rounds to nothing as a fall', () => {
+    // lyra-reader-2, 24 Dec 2026: a gap of -0.04 printed as "-0.0%". The bars already rounded first; the rows now do too.
+    const test = testScore(setups(5, 8, -2, 1));
+    const level: ScoreTest = {
+      ...test,
+      bands: test.bands.map((band) => ({
+        ...band,
+        horizons: band.horizons.map((row) =>
+          band.signalStatus === 'strong_setup' && row.horizon === '20d' && row.scan ? { ...row, scan: { ...row.scan, differencePct: -0.04, yardstickPct: -0.02 } } : row,
+        ),
+      })),
+    };
+    show(level);
+    expect(within(card()).getByText('Average scanned stock').closest('li')?.textContent).toBe('Average scanned stock0.0%40 setups');
+    expect(said()).toMatch(/Average scanned stock: 40 setups -\d\.\d% before costs, holding 0\.0%\./);
+    expect(plain(document.body)).not.toContain('-0.0');
+  });
+
   describe('the picture', () => {
     const withStretches = (stretches: StretchGap[]): ScoreTest => {
       const test = testScore(levelWithList);
@@ -194,8 +218,8 @@ describe('The score verdict', () => {
       const rows = within(bars()).getAllByRole('listitem');
       expect(rows.map((row) => row.textContent)).toEqual(['15 Jun+1.2', '13 Jul-0.8', '10 Aug+1.2']);
       expect(rows.map((row) => row.querySelector('[data-bar]')?.getAttribute('data-bar'))).toEqual(['up', 'down', 'up']);
-      expect(plain(card())).toContain('Each bar is four weeks, in points after costs.');
-      expect(plain(card())).not.toMatch(/the latest|Right is ahead/);
+      expect(plain(card())).toContain('Against the average scanned stockFour weeks a bar, points after costs.');
+      expect(plain(card())).not.toMatch(/Latest|Right is ahead/);
     });
 
     it('never prints a gap that rounds to nothing as a fall', () => {
@@ -205,13 +229,19 @@ describe('The score verdict', () => {
       expect(level.querySelector('[data-bar]')).toBeNull();
     });
 
-    it('shows the latest year of stretches, says how many there are, and names the year once they cross one', () => {
-      show(withStretches(fourWeekly(STRETCHES_SHOWN + 2)));
+    it('shows the latest six stretches, says how many there are, and names the year once they cross one', () => {
+      // 14 stretches from 15 Jun 2026: the last six run 25 Jan to 14 Jun 2027; the eight before them are not drawn.
+      show(withStretches(fourWeekly(14)));
       const rows = within(bars()).getAllByRole('listitem');
-      expect(rows).toHaveLength(STRETCHES_SHOWN);
-      expect(rows[0].textContent).toContain('10 Aug 26');
-      expect(rows[rows.length - 1].textContent).toContain('14 Jun 27');
-      expect(plain(card())).toContain(`Each bar is four weeks, in points after costs, the latest ${STRETCHES_SHOWN} of ${STRETCHES_SHOWN + 2}.`);
+      expect(STRETCHES_SHOWN).toBe(6);
+      expect(rows.map((row) => row.textContent?.replace(/[+-]\d\.\d$/, ''))).toEqual(['25 Jan', '22 Feb', '22 Mar', '19 Apr', '17 May', '14 Jun']);
+      expect(plain(card())).toContain('Latest 6 of 14 four-week bars, points after costs.');
+      cleanup();
+      // Nine from 15 Jun 2026 end on 25 Jan 2027: the six shown cross the new year, so each name carries its year.
+      show(withStretches(fourWeekly(9)));
+      const crossing = within(bars()).getAllByRole('listitem');
+      expect(crossing[0].textContent).toContain('7 Sep 26');
+      expect(crossing[crossing.length - 1].textContent).toContain('25 Jan 27');
     });
 
     it('shows four weeks with no Strong setup as a dated row with no bar, so a gap in time is seen', () => {
@@ -233,7 +263,7 @@ describe('The score verdict', () => {
       expect(older.bands.some((band) => band.horizons.some((row) => 'stretches' in row))).toBe(false);
       show(older);
       expect(within(card()).queryByRole('list', { name: /four weeks to a bar/ })).toBeNull();
-      expect(plain(card())).not.toContain('Each bar is four weeks');
+      expect(plain(card())).not.toMatch(/four-week bars|Four weeks a bar/);
     });
   });
 });

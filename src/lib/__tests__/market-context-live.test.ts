@@ -49,6 +49,21 @@ describe('getMarketContextLive', () => {
     state.client = true;
   });
 
+  it("reads each figure's own trading day", async () => {
+    state.row = liveRow({ sp500_price: 6100, us_session_date: '2026-12-23', session_dates: { sp500: '2026-12-23', dow: '2026-12-23', axjo: '2026-12-24', gold: 'soon' } });
+    const { days } = await getMarketContextLive();
+    expect(days).toMatchObject({ sp500: '2026-12-23', dow: '2026-12-23', axjo: '2026-12-24' });
+    // A day that is not a date is not a day, and one that was not stored stays unknown.
+    expect(days?.gold).toBeUndefined();
+    expect(days?.ndx).toBeUndefined();
+  });
+
+  it("gives an older snapshot's one day to the S&P 500 and to nothing else", async () => {
+    state.row = liveRow({ sp500_price: 6100, axjo_price: 9027, gold_price: 3654, us_session_date: '2026-12-23' });
+    const { days } = await getMarketContextLive();
+    expect(Object.entries(days ?? {}).filter(([, day]) => day)).toEqual([['sp500', '2026-12-23']]);
+  });
+
   it('maps a live snapshot and marks it live', async () => {
     state.row = liveRow({
       sp500_price: 6100.5,

@@ -54,9 +54,19 @@ describe('the whole scan in one list', () => {
     expect(list!.rows.map((row) => Math.round(row.threeMonthMove! * 1e6) / 1e6)).toEqual([20, -20, 0]);
   });
 
-  it('says why there is no profit figure or company value yet', async () => {
+  it('gives each name its profit figure and company value from the filings last read, at the row\'s own price', async () => {
+    store.tables.company_values = [
+      {
+        symbol: 'NVDA', read_at: '2026-12-23T22:30:00+00:00', price_at_read: 190, profit_usd: 1_920, profit_from: '2025-10-27', profit_to: '2026-10-25', no_profit_reason: null,
+        diluted_shares: 1_000, cover_shares: 1_000, cover_on: '2026-11-13', no_value_reason: null,
+      },
+    ];
+    expect(await rowOf(signal('NVDA', 192))).toMatchObject({
+      pricePerDollarOfProfit: { value: 100, from: '2025-10-27', to: '2026-10-25', readAt: '2026-12-23T22:30:00+00:00' },
+      companyValue: { value: 192_000, shares: { count: 1_000, date: '2026-11-13' } },
+    });
     const none = { value: null, reason: 'not_read_yet' };
-    expect(await rowOf(signal('NVDA', 192))).toMatchObject({ pricePerDollarOfProfit: none, companyValue: none });
+    expect(await rowOf(signal('SNOW', 200))).toMatchObject({ pricePerDollarOfProfit: none, companyValue: none });
   });
 
   it('gives null, never 0, for a move that is not known, and 0 for a flat day', async () => {
@@ -81,7 +91,7 @@ describe('the whole scan in one list', () => {
     expect(query.getAll('older.candle_time')).toEqual(['lte.2026-09-24T22:00:00.000Z', 'gte.2026-09-17T22:00:00.000Z']);
     expect([query.get('older.order'), query.get('older.limit'), query.get('newest.order'), query.get('newest.limit')]).toEqual(['candle_time.desc', '1', 'candle_time.desc', '1']);
     expect([query.get('older.timeframe'), query.get('newest.timeframe'), query.get('is_active')]).toEqual(['eq.1h', 'eq.1h', 'eq.true']);
-    expect(store.asked).toHaveLength(1);
+    expect(store.asked.filter((url) => url.pathname.endsWith('/stock_tickers'))).toHaveLength(1);
   });
 
   it('keeps a good read for the next reader, and never a failed or empty one', async () => {
@@ -93,9 +103,10 @@ describe('the whole scan in one list', () => {
     expect(await readScanList([signal('NVDA', 192)], now)).toBeNull();
     store.tables.stock_tickers = tickers;
     expect((await readScanList([signal('NVDA', 192)], now))!.rows).toHaveLength(1);
-    const requests = store.asked.length;
+    const priceReads = () => store.asked.filter((url) => url.pathname.endsWith('/stock_tickers')).length;
+    const before = priceReads();
     expect((await readScanList([signal('SNOW', 200)], now))!.rows[0]!.symbol).toBe('SNOW');
-    expect(store.asked).toHaveLength(requests);
+    expect(priceReads()).toBe(before);
   });
 });
 
