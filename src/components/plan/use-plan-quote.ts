@@ -37,7 +37,9 @@ function answerOf(asked: string, body: Partial<MarketQuote> | null): Answer {
  * The price of a name outside the scan, from the same read its own page uses. The ticker goes in the request's
  * body, never in a web address. Pass null for a name the scan has priced: nothing is asked.
  */
-export function usePlanQuote(symbol: string | null, account: boolean): { quote: PlanQuote | null; why: string | null } {
+export function usePlanQuote(symbol: string | null, account: boolean): { quote: PlanQuote | null; why: string | null; reading: boolean; retry: () => void } {
+  const [tries, setTries] = useState(0);
+  const retry = () => setTries((count) => count + 1);
   const [answer, setAnswer] = useState<Answer | null>(null);
   useEffect(() => {
     if (!symbol) return;
@@ -50,8 +52,8 @@ export function usePlanQuote(symbol: string | null, account: boolean): { quote: 
         if (!controller.signal.aborted) setAnswer(answerOf(symbol, body));
       });
     return () => controller.abort();
-  }, [symbol, account]);
-  if (!symbol) return { quote: null, why: null };
+  }, [symbol, account, tries]);
+  if (!symbol) return { quote: null, why: null, reading: false, retry };
   // An answer for the name before this one is not this name's price.
-  return answer?.asked === symbol ? answer : { quote: null, why: `Reading the price of ${symbol}...` };
+  return answer?.asked === symbol ? { quote: answer.quote, why: answer.why, reading: false, retry } : { quote: null, why: `Reading the price of ${symbol}...`, reading: true, retry };
 }

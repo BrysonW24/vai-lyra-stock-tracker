@@ -34,7 +34,7 @@ const names: PlanSymbolContext[] = [
 type CardProps = Parameters<typeof TradePlanCard>[0];
 /** An account: $20,000 of cash and holdings on file in US dollars, 10% the most in one name. */
 const card = (over: Partial<CardProps> = {}) =>
-  render(<TradePlanCard symbols={names} defaultAccountSize={20000} baseCurrency="USD" defaultMaxPositionPct={10} crossCurrencyDefault={false} hasCapitalOnFile heldValue={0} heldByName={{}} heldNames={[]} {...over} />);
+  render(<TradePlanCard symbols={names} defaultAccountSize={20000} baseCurrency="USD" defaultMaxPositionPct={10} hasCapitalOnFile heldValue={0} heldByName={{}} heldNames={[]} {...over} />);
 const pick = (symbol = 'KESTR') => fireEvent.click(screen.getByRole('button', { name: new RegExp('^' + symbol) }));
 const check = () => within(screen.getByRole('region', { name: 'Check this trade first' }));
 /** The size as the card says it: the figure beside the label, then what a screen reader hears for the bar. */

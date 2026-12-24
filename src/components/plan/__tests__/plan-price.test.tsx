@@ -50,7 +50,7 @@ afterEach(() => {
 });
 
 const card = (baseCurrency: string | null, soloMode = false) =>
-  render(<TradePlanCard symbols={scanned} defaultAccountSize={10000} baseCurrency={baseCurrency} defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile={baseCurrency !== null} soloMode={soloMode} />);
+  render(<TradePlanCard symbols={scanned} defaultAccountSize={10000} baseCurrency={baseCurrency} defaultMaxPositionPct={20} hasCapitalOnFile={baseCurrency !== null} soloMode={soloMode} />);
 const pick = (ticker: string) => {
   const box = screen.queryByLabelText('Ticker or company');
   if (!box) fireEvent.click(screen.getByRole('button', { name: /^Change ticker/ }));

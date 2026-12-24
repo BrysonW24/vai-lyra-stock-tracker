@@ -34,7 +34,7 @@ const type = (label: RegExp | string, value: string) => {
 describe('trade plan', () => {
   const symbols: PlanSymbolContext[] = [{ symbol: 'NVDA', name: 'Nvidia', close: 200, status: 'strong_setup', outcome: null }];
   const plan = () =>
-    render(<TradePlanCard symbols={symbols} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
+    render(<TradePlanCard symbols={symbols} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} hasCapitalOnFile />);
 
   it('ties every label to its box', () => {
     plan();

@@ -28,7 +28,7 @@ const names: PlanSymbolContext[] = [
   { symbol: 'NVDA', name: 'Nvidia', close: 200, status: 'strong_setup', outcome, provenance: 'illustrative' },
 ];
 const card = () =>
-  render(<TradePlanCard symbols={names} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
+  render(<TradePlanCard symbols={names} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} hasCapitalOnFile />);
 const chooseAmd = () => fireEvent.click(screen.getByRole('button', { name: /^AMD/ }));
 const entryBox = () => screen.getByLabelText(/^Price you would buy at/) as HTMLInputElement;
 
@@ -96,7 +96,7 @@ describe('the result explains itself (V4-040, V4-042)', () => {
 
 it('starts an AUD plan with a blank entry until a dated rate arrives', () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-  render(<TradePlanCard symbols={names} defaultAccountSize={10000} baseCurrency="AUD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
+  render(<TradePlanCard symbols={names} defaultAccountSize={10000} baseCurrency="AUD" defaultMaxPositionPct={20} hasCapitalOnFile />);
   chooseAmd();
   expect(entryBox().value).toBe('');
   expect(screen.getByText('Enter a buy price in AUD: no exchange rate was available.')).toBeTruthy();
@@ -106,7 +106,7 @@ it('starts an AUD plan with a blank entry until a dated rate arrives', () => {
 it('prefills an editable AUD entry from the dated USD close and leaves a manual edit alone', async () => {
   let answer!: (response: Response) => void;
   vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; })));
-  render(<TradePlanCard symbols={names} defaultAccountSize={10000} baseCurrency="AUD" defaultMaxPositionPct={20} crossCurrencyDefault hasCapitalOnFile />);
+  render(<TradePlanCard symbols={names} defaultAccountSize={10000} baseCurrency="AUD" defaultMaxPositionPct={20} hasCapitalOnFile />);
   chooseAmd();
   const session = new Date().toISOString().slice(0, 10);
   answer(new Response(JSON.stringify({ audPerUsd: 1.5, rateSession: session })));
