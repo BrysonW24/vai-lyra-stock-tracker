@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser, Page, Request } from '@playwright/test';
 import { pageAsRead, readControls, startWatching, whatHappened, type Reading, type Seen } from './in-page';
-import { ANOTHER_VALUE, kindOfLink, valueWasUsed, whyNotFollowed, whyNotPressed } from './rules';
+import { ANOTHER_VALUE, isSampleButton, isSamplePage, kindOfLink, maySendOn, valueWasUsed, whyNotFollowed, whyNotPressed } from './rules';
 
 export type Fault = { what: string; path: string[]; detail: string };
 export type PageReport = {
@@ -20,6 +20,8 @@ export type PageReport = {
   /** Further rows of a list whose first rows were pressed. */
   alike: Record<string, number>;
   skipped: { control: string; why: string }[];
+  /** Buttons that do nothing on the page of sample parts, each named in rules.ts. */
+  samples: string[];
   /** Writes the page asked for when something was pressed. Each was stopped before it left the browser. */
   stopped: string[];
   faults: Fault[];
@@ -39,6 +41,8 @@ export type Walk = {
   /** Makes a page of the same reader with nothing remembered, for reading an address on its own. */
   freshPage: () => Promise<Page>;
   minutes?: number;
+  /** Which buttons are samples. Only the walk's own check gives another answer. */
+  sample?: typeof isSampleButton;
   /** Asks for an address on its own. Only the walk's own check (catches.walk.ts) gives another way. */
   ask?: (url: URL) => Promise<string | null>;
 };
@@ -178,7 +182,7 @@ export async function ignoredValue(walk: Walk, url: URL): Promise<string | null>
 export async function walkPage(page: Page, start: string, walk: Walk): Promise<PageReport> {
   const began = Date.now();
   const minutes = walk.minutes ?? 9;
-  const report: PageReport = { as: walk.as, width: walk.width, page: start, pressed: [], followed: [], asked: [], elsewhere: 0, alike: {}, skipped: [], stopped: [], faults: [], seconds: 0 };
+  const report: PageReport = { as: walk.as, width: walk.width, page: start, pressed: [], followed: [], asked: [], elsewhere: 0, alike: {}, skipped: [], samples: [], stopped: [], faults: [], seconds: 0 };
   const now = { path: [start] };
   // A page that has frozen answers nothing, not even a question about itself. It is a fault with a path like any other.
   let bell: NodeJS.Timeout | undefined;
@@ -222,13 +226,21 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
       return { key: `${base}|${nth}`, control };
     });
   };
+  const leadsToSamples = (href: string) => {
+    const url = URL.canParse(href, page.url()) ? new URL(href, page.url()) : null;
+    return url !== null && url.origin === walk.origin && isSamplePage(url.pathname);
+  };
   const look = async () => {
     const reading = await read(page);
     const now = keyed(reading);
     for (const { key, control } of now) {
       const before = known.get(key);
       if (before) before.control = { ...control, name: before.control.name };
-      else known.set(key, { control, steps: opened ? [...known.get(opened)!.steps, opened] : [], state: 'todo', tries: 0 });
+      else if (control.href !== undefined && !isSamplePage(here.pathname) && leadsToSamples(control.href)) {
+        // Judged here, where every link of every page is met, and not where a link is followed once in a run.
+        fault('leads to sample parts', [...pathTo(opened), control.name], `${label(control)} on ${here.pathname}: readers reach the page of sample parts, so its exception in rules.ts ends`);
+      }
+      if (!before) known.set(key, { control, steps: opened ? [...known.get(opened)!.steps, opened] : [], state: 'todo', tries: 0 });
     }
     return { reading, now };
   };
@@ -293,6 +305,8 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     const now = new URL(page.url());
     const wrong = await wrongWith(page);
     if (wrong) return fault(wrong === 'is not found' ? 'not found' : 'error', path, `${now.pathname}${now.search} ${wrong}`);
+    // A link that leads there has been named already, in look(). This is a button that does.
+    if (!wanted && isSamplePage(now.pathname) && !isSamplePage(new URL(start, walk.origin).pathname)) fault('leads to sample parts', path, `${start} leads readers to ${now.pathname}, so its exception in rules.ts ends`);
     if (wanted && /^\/(welcome|auth\/login)$/.test(now.pathname) && now.pathname !== wanted.pathname) return fault('sent away', path, `${wanted.pathname} sends the reader to ${now.pathname}`);
     const wayOut = ({ controls }: Reading) => controls.some((control) =>
       control.href !== undefined ? whyNotFollowed(control.href, walk.origin) === null && new URL(control.href, now.href).pathname !== now.pathname : control.closes || /\b(back|home|close|skip|not now|done)\b/i.test(control.name));
@@ -338,14 +352,18 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     const errors = walk.problems.length;
     const samePlace = url.href === from || (url.pathname + url.search === new URL(from).pathname + new URL(from).search && Boolean(url.hash));
     const before = await page.evaluate(pageAsRead);
-    let did = await press(control);
     const moves = !control.newTab && !samePlace;
-    // A page can take a while to answer. Until it has had its fifteen seconds, nothing yet is not nothing.
-    if (moves && did?.length === 0) await page.waitForURL((now) => now.href !== from, { timeout: 15_000 }).then(() => did?.push('moved'), () => undefined);
+    const pressLink = async (link: Seen) => {
+      const result = await press(link);
+      // A page can take a while to answer. Until it has had its fifteen seconds, nothing yet is not nothing.
+      if (moves && result?.length === 0) await page.waitForURL((now) => now.href !== from, { timeout: 15_000 }).then(() => result.push('moved'), () => undefined);
+      return result;
+    };
+    let did = await pressLink(control);
     if (did === null || (did.length === 0 && url.href !== from)) {
       // Once more on a page just opened, so one slow moment is not called a fault.
       const again = (await open(known.get(key)!.steps)) ? keyed(await read(page)).find((one) => one.key === key) : undefined;
-      did = again ? await press(again.control) : did;
+      did = again ? await pressLink(again.control) : did;
     }
     report.followed.push(address);
     if (did === null) return fault('cannot be pressed', path, `${label(control)}: something is over it, or it moved away`);
@@ -413,8 +431,9 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
   report.pressed = [];
   const here = new URL(page.url());
   if (here.pathname !== new URL(start, walk.origin).pathname) {
-    // It is another page's address, and that page has a walk of its own.
+    // It is another page's address, and that page has a walk of its own. Only the pages named in rules.ts may do this.
     report.sentTo = here.pathname;
+    if (!maySendOn(walk.as, start, here.pathname)) fault('sent away', [start], `${start} sends the ${walk.as} reader to ${here.pathname}`);
     return;
   }
 
@@ -465,7 +484,9 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     const path = pathTo(key);
     if (did === null) { fault('cannot be pressed', path, `${label(control)}: something is over it, or it moved away`); continue; }
     if (did.length === 0) {
-      if (!errorsSince(errorsBefore, path)) fault('does nothing', path, `${label(control)}: nothing changed`);
+      if (errorsSince(errorsBefore, path)) continue;
+      if ((walk.sample ?? isSampleButton)(start, control)) report.samples.push(control.name);
+      else fault('does nothing', path, `${label(control)}: nothing changed`);
       continue;
     }
     await page.waitForTimeout(400);

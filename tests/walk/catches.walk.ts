@@ -15,6 +15,8 @@ const PAGES: Record<string, string> = {
     `<h1>Start</h1>
      <button onclick="document.querySelector('#out').textContent='Pressed'">Works</button><p id="out"></p>
      <button>Dead button</button>
+     <button>Sample button</button>
+     <a href="/visual-library">The sample parts</a>
      <button onclick="throw new Error('made-up fault')">Breaks</button>
      <button onclick="fetch('/api/walk-check', { method: 'POST' })">Keeps it</button>
      <button onclick="document.title='gone'">Delete everything</button>
@@ -30,6 +32,7 @@ const PAGES: Record<string, string> = {
      <div role="dialog" aria-label="Good sheet" id="good" hidden><p>Hello</p><button onclick="this.parentElement.hidden=true">Close</button></div>
      <div role="dialog" aria-label="Stuck sheet" id="bad" hidden><p>Hello</p><button>Close</button></div>`,
   ),
+  '/visual-library': page(`<h1>Sample parts</h1>${back}`),
   [`${HOME}/sound`]: page(`<h1>Sound</h1>${back}`),
   [`${HOME}/alone`]: page('<h1>Alone</h1>'),
   [`${HOME}/reads`]: page(`<h1>Reads</h1><p id="who"></p>${back}`, `document.querySelector('#who').textContent = new URLSearchParams(location.search).get('name') ?? 'Everyone'`),
@@ -38,7 +41,7 @@ const PAGES: Record<string, string> = {
 
 test('the walk names every kind of fault on a made-up page, and nothing that is sound', async ({ page: tab, problems, browser, baseURL }, info) => {
   const serve = (target: typeof tab) =>
-    target.context().route(`**${HOME}**`, (route) => {
+    target.context().route((url) => url.pathname.startsWith(HOME) || url.pathname === '/visual-library', (route) => {
       const body = PAGES[new URL(route.request().url()).pathname];
       return route.fulfill({ status: body ? 200 : 404, contentType: 'text/html', body: body ?? page('<h1>That page does not exist</h1>') });
     });
@@ -54,6 +57,7 @@ test('the walk names every kind of fault on a made-up page, and nothing that is 
       await serve(fresh);
       return fresh;
     },
+    sample: (_page, control) => control.name === 'Sample button',
     // The made-up pages live in the browser, so the server cannot be asked for them.
     ask: async (url) => (PAGES[url.pathname] ? null : 'is not found'),
   };
@@ -62,16 +66,26 @@ test('the walk names every kind of fault on a made-up page, and nothing that is 
   expect(found).toEqual([
     'does nothing: Dead button',
     'error: Breaks',
+    'leads to sample parts: The sample parts',
     'no way back: A page with no way on',
     'no way out: Open a stuck sheet',
     'not found: A page that is not there',
     'value ignored: A place that is not on the page',
     'value ignored: A value that is ignored',
   ].sort());
+  expect(report.samples).toEqual(['Sample button']);
   expect(writes).toEqual(['POST /api/walk-check']);
   expect(report.skipped).toEqual(expect.arrayContaining([
     { control: 'button "Delete everything"', why: 'deletes or removes' },
     { control: 'link "Somewhere else" (https://example.com/)', why: 'leaves Lyra' },
   ]));
   expect(claim('made up', info.project.name, 'link', `${HOME}/sound`), 'a link is followed once in a run').toBe(false);
+});
+
+test('a made-up page that sends the reader to the front door is a fault, not a page with nothing on it', async ({ page: tab, problems, browser, baseURL }, info) => {
+  await tab.context().route((url) => url.pathname.startsWith(HOME) || url.pathname === '/welcome', (route) =>
+    route.fulfill({ contentType: 'text/html', body: page(`<h1>Welcome</h1>${back}`, `if (location.pathname !== '/welcome') location.replace('/welcome')`) }));
+  const walk: Walk = { as: 'signed in', width: info.project.name, origin: baseURL!, routes: [], problems, writes: [], browser, freshPage: async () => tab };
+  const report = await walkPage(tab, HOME, walk);
+  expect(report.faults).toEqual([{ what: 'sent away', path: [HOME], detail: `${HOME} sends the signed in reader to /welcome` }]);
 });

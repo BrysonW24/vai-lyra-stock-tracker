@@ -2,7 +2,7 @@
 /**
  * Joins the pages the walk wrote (walk-report/pages) into one report a person can read: pages visited, controls
  * pressed, controls not pressed with why, and each fault with the path that led to it. CI puts it on the run's page.
- * It judges nothing: the walk's own tests are what turn red. It does fail when there is nothing to report.
+ * The walk's own tests judge the pages. This fails only when a part did not visit every page, or there is nothing to report.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -10,8 +10,16 @@ import { pathToFileURL } from 'node:url';
 const cell = (text) => String(text).replace(/\s+/g, ' ').replace(/\|/g, '\\|').replace(/</g, '&lt;');
 const sum = (pages, count) => pages.reduce((total, page) => total + count(page), 0);
 
-export function reportOf(pages) {
+/** Each part (one reader at one width) that did not report every page the app has, in words. */
+export function missingPages(pages, wanted) {
+  const parts = new Map();
+  for (const page of pages) parts.set(`${page.as}, ${page.width}`, (parts.get(`${page.as}, ${page.width}`) ?? 0) + 1);
+  return [...parts].filter(([, count]) => count < wanted).map(([part, count]) => `${part}: ${count} of ${wanted} pages were visited`);
+}
+
+export function reportOf(pages, walked = '') {
   const out = ['# No dead ends', ''];
+  if (walked) out.push(walked, '');
   const groups = [...new Set(pages.map((page) => `${page.as}, ${page.width}`))].sort();
   out.push('| Reader and width | Pages opened | Pages that send you on | Controls pressed | Links followed | More links asked for | Not pressed | Faults |', '| --- | --- | --- | --- | --- | --- | --- | --- |');
   for (const group of groups) {
@@ -51,6 +59,10 @@ export function reportOf(pages) {
     out.push('', '</details>');
   }
 
+  const samples = [...new Set(pages.flatMap((page) => page.samples.map((name) => `${cell(name)} on ${page.page}`)))].sort();
+  out.push('', `## Sample parts, wired to nothing on purpose: ${samples.length}`, '', 'Only these, by name, on these pages (SAMPLE_BUTTONS in tests/walk/rules.ts). Any other button that does nothing is a fault.', '');
+  for (const sample of samples) out.push(`- ${sample}`);
+
   const stopped = new Map();
   for (const page of pages) for (const write of page.stopped) stopped.set(write, (stopped.get(write) ?? new Set()).add(page.page));
   out.push('', `## Asked to save, and stopped in the browser: ${stopped.size}`, '');
@@ -72,7 +84,14 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.error('No page was walked, so there is nothing to report.');
     process.exit(1);
   }
-  const report = reportOf(files.sort().map((name) => JSON.parse(readFileSync(`${folder}/${name}`, 'utf8'))));
+  const pages = files.sort().map((name) => JSON.parse(readFileSync(`${folder}/${name}`, 'utf8')));
+  const wanted = 'walk-report/wanted.json';
+  const missing = existsSync(wanted) ? missingPages(pages, JSON.parse(readFileSync(wanted, 'utf8')).pages) : ['the walk did not say how many pages the app has'];
+  const report = [reportOf(pages, process.env.WALKED), ...missing.map((line) => `**Not complete.** ${line}.`)].join('\n');
   writeFileSync('walk-report/REPORT.md', report);
   console.log(report);
+  if (missing.length) {
+    console.error(missing.join('\n'));
+    process.exitCode = 1;
+  }
 }

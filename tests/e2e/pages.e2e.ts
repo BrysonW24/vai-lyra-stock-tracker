@@ -1,3 +1,4 @@
+import { sampleAddresses } from './addresses';
 import { appRoutes, DYNAMIC } from './routes';
 import { asReturningVisitor, expect, expectNoCrash, test } from './support';
 
@@ -15,6 +16,22 @@ const routes = appRoutes().sort();
 
 test('every dynamic route has a sample value', () => {
   expect(routes.filter((route) => route.includes('[') && !DYNAMIC[route])).toEqual([]);
+});
+
+// A page that is not there answers 200 and draws, so a test that opens one can pass for a week. Each is asked for here.
+test('every sample address in the browser tests opens a real page', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The server gives a phone the same page, so asking once is enough.');
+  test.setTimeout(180_000);
+  await asReturningVisitor(page);
+  const samples = sampleAddresses(routes);
+  expect(samples.length).toBeGreaterThan(routes.length / 2);
+  const missing: string[] = [];
+  for (const { address, usedIn } of samples) {
+    const answer = await page.request.get(address.split('#')[0], { timeout: 60_000 });
+    const found = answer.status() < 400 && !(await answer.text()).includes('NEXT_HTTP_ERROR_FALLBACK;404');
+    if (!found) missing.push(`${address} is not a page (${usedIn.join(', ')})`);
+  }
+  expect(missing).toEqual([]);
 });
 
 for (const route of routes) {

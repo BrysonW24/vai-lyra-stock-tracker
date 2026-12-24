@@ -3,11 +3,17 @@ import type { Page } from '@playwright/test';
 import { appRoutes, DYNAMIC } from '../e2e/routes';
 import { expect, stubTickerLookup, test } from '../e2e/support';
 import { reader, signIn } from '../signed-in/session';
+import { PAGES_AT_LEAST } from './rules';
 import { stopWrites, walkPage, type Walk } from './walker';
 
 /**
  * Follows every link and presses every button, as a visitor who chose Look around and as a signed-in reader, at phone
  * and laptop widths. What it will not press, and why, is one list in rules.ts, and each match is printed in the report.
+ *
+ * ONE EXCEPTION, by ruling: 28 buttons on /visual-library, the team's page of sample parts, do nothing on purpose. They
+ * are named one by one in rules.ts (SAMPLE_BUTTONS), pressed all the same, and listed in the report. A new one is a red.
+ * Links there are followed, the page must open without errors, and the exception ends, as a red, the day any page of the
+ * app leads there. It covers no other page.
  *
  * It runs against the build of the signed-in pictures: the unchanged app with a made-up database, so there is no real
  * account, no secret, nothing to send with and no paid AI. A red here is a fault on a screen. It goes to the lane that
@@ -30,6 +36,13 @@ async function ready(page: Page, as: keyof typeof READERS, writes: string[]) {
 }
 
 for (const as of Object.keys(READERS) as (keyof typeof READERS)[]) {
+  test(`${as}: no page has dropped out of the walk`, () => {
+    expect(ROUTES.length, 'fewer pages than PAGES_AT_LEAST in rules.ts').toBeGreaterThanOrEqual(PAGES_AT_LEAST);
+    // For report.mjs, which fails when a part reports fewer pages than the app has.
+    mkdirSync('walk-report', { recursive: true });
+    writeFileSync('walk-report/wanted.json', JSON.stringify({ pages: ROUTES.length }));
+  });
+
   for (const route of ROUTES) {
     test(`${as}: ${route}`, async ({ page, problems, browser, baseURL }, info) => {
       const writes: string[] = [];

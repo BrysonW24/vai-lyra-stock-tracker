@@ -2,7 +2,7 @@
  * What the walk does not press or follow, and why. This is the whole list: the report prints every control it matched,
  * with the reason, so nothing is left out quietly.
  *
- * It is about SAFETY, never about faults. A control that is broken is not added here: the fault goes to the lane that
+ * It is about SAFETY, never about faults. A control that is broken is not added to it: the fault goes to the lane that
  * owns the screen. Nothing it presses could do harm either: the build has no secret, its database is the made-up one
  * in tests/signed-in, and the walk stops every write in the browser (walker.ts).
  */
@@ -28,6 +28,46 @@ export const NOT_PRESSED: Rule[] = [
   { why: 'changes a setting', name: /^(turn (on|off)|enable|disable|pause|resume|mute|unmute|snooze)\b/i, except: /\btape$/i },
   { why: 'changes a setting', role: /^(switch|checkbox|radio|menuitemradio|combobox)$/, page: /^\/(account|settings|telegram|onboarding|subscribe)\b/ },
 ];
+
+/**
+ * The one exception for faults, ruled on 25 Dec 2026. /visual-library is the team's page of sample parts: no page of the
+ * app links to it, and its buttons are drawn to be looked at. Each button there that does nothing is named here, by the
+ * exact address of its page. They are still pressed, and the report lists them. One that is not named turns the walk red
+ * until somebody adds it on purpose. Links there are followed like any other, and the page must open without an error.
+ *
+ * It ends by itself: if a page outside SAMPLE_PAGES ever leads there, the walk fails, because then readers use it.
+ */
+export const SAMPLE_PAGES = '/visual-library';
+export const SAMPLE_BUTTONS: Record<string, readonly string[]> = {
+  '/visual-library': [
+    'AMD Example: tap to open', 'Add a name', 'Add holding', 'Alert me on all', 'Alerts off for NVDA', 'Alerts on for MSFT',
+    'Ask about this Example: why did NVDA move today?', 'Back', 'Change icon', 'Close: Get Lyra on Telegram', 'Create an account',
+    'Edit level', 'Example question', 'Example quiet', 'Example: add to watchlist', 'Example: answer 2 questions',
+    'Example: ask Lyra about this', 'MSFT details', 'NVDA Example: tap to open', 'Not now',
+    'Not now: Example: KSL reports in 6 days', 'Not now: Example: Telegram is not connected', 'Search ticker', 'Set alert',
+    'Sign in', 'Skip', 'Skip for now', 'Undo',
+  ],
+};
+export const isSamplePage = (pathname: string) => pathname === SAMPLE_PAGES || pathname.startsWith(`${SAMPLE_PAGES}/`);
+export const isSampleButton = (page: string, control: Control) =>
+  control.role === 'button' && Object.hasOwn(SAMPLE_BUTTONS, page) && SAMPLE_BUTTONS[page].includes(control.name);
+
+/**
+ * The only pages that may send a reader somewhere else, and where. Any other page that does is a fault: if the made-up
+ * sign-in stopped working, every page would send the reader to /welcome, and the walk would pass having seen nothing.
+ */
+export const SENDS_ON: Record<string, Record<string, string>> = {
+  'look around': { '/today': '/', '/paper': '/paper-bot', '/onboarding/activation': '/onboarding' },
+  // A signed-in reader has done the setup already.
+  'signed in': { '/today': '/', '/paper': '/paper-bot', '/onboarding/activation': '/', '/onboarding': '/' },
+};
+export const maySendOn = (as: string, from: string, to: string) => Object.hasOwn(SENDS_ON, as) && Object.hasOwn(SENDS_ON[as], from) && SENDS_ON[as][from] === to;
+
+/**
+ * How many pages the app has. Every part of a run must report at least this many, so a page that quietly stops being
+ * walked is a red. Raise it when pages are added; lower it only when one is taken out on purpose.
+ */
+export const PAGES_AT_LEAST = 104;
 
 /**
  * A second value for a key whose first one may be what the page shows without it: /supply-chain opens on one theme, and

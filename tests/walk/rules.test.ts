@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kindOfLink, valueWasUsed, whyNotPressed } from './rules';
+import { isSampleButton, isSamplePage, kindOfLink, maySendOn, valueWasUsed, whyNotPressed } from './rules';
 
 const ORIGIN = 'http://localhost:3044';
 const why = (name: string, role = 'button', page = '/portfolio') => whyNotPressed({ name, role }, page, ORIGIN);
@@ -37,6 +37,31 @@ describe('what the walk does not press', () => {
     expect(link('Download', '/api/portfolio/export')).toBe('an address that acts or downloads');
     expect(link('SEC', 'https://www.sec.gov/')).toBe('leaves Lyra');
     expect(link('Email', 'mailto:help@example.test')).toBe('opens another app (mailto)');
+  });
+});
+
+describe('a page that sends the reader somewhere else', () => {
+  it('is a fault unless it is named, for that reader and that place', () => {
+    expect(maySendOn('signed in', '/today', '/')).toBe(true);
+    expect(maySendOn('signed in', '/onboarding', '/')).toBe(true);
+    expect(maySendOn('look around', '/onboarding', '/')).toBe(false);
+    expect(maySendOn('signed in', '/today', '/welcome')).toBe(false);
+    expect(maySendOn('signed in', '/portfolio', '/welcome')).toBe(false);
+  });
+});
+
+describe('the exception for sample parts', () => {
+  const button = (name: string, role = 'button') => ({ name, role });
+  it('covers a named button on its own page only', () => {
+    expect(isSampleButton('/visual-library', button('Undo'))).toBe(true);
+    expect(isSampleButton('/visual-library', button('A new one'))).toBe(false);
+    expect(isSampleButton('/visual-library/calendar', button('Undo'))).toBe(false);
+    expect(isSampleButton('/portfolio', button('Undo'))).toBe(false);
+    expect(isSampleButton('/visual-library', button('Undo', 'link'))).toBe(false);
+  });
+  it('knows its pages by address, not by a likeness', () => {
+    expect(['/visual-library', '/visual-library/calendar'].every(isSamplePage)).toBe(true);
+    expect(['/', '/visual-library-2', '/tickers/visual-library'].some(isSamplePage)).toBe(false);
   });
 });
 
