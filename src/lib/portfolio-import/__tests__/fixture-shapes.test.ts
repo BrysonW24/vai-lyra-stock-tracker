@@ -23,6 +23,9 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   'Date,Reference,Type,Code,Quantity,Unit Price,Brokerage': {
     broker: 'commsec', verified: false, note: 'CommSec with Description and Net Amount dropped; no real export is this narrow',
   },
+  'Confirmation Number,Order Number,Trade Date,Buy/ Sell,Security,Units,Average Price ($),Settlement Date,Confirmation Status': {
+    broker: 'commsec', verified: false, note: 'the Confirmations file with its brokerage column taken out, to check that the review says so',
+  },
   'Confirmation Number,Order Number,Trade Date,Buy/ Sell,Security,Units,Average Price ($),Brokerage (inc GST.),Net Proceeds ($),Settlement Date,Confirmation Status': {
     broker: 'commsec', verified: true, source: 'a CommSec Confirmations file pasted into a public import sheet (stockprofit.au/import/commsec), and screenshots of the page from 2021 and 2025',
   },
@@ -38,6 +41,9 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   'Date,Code,Comment,Deal,Quantity,Price': {
     broker: 'unknown', verified: false, note: 'a made-up trades file with a comment before its Buy and Sell column',
   },
+  'Symbol,Trade Date,Side,Quantity,Price': {
+    broker: 'unknown', verified: false, note: 'a reader\'s own list of trades with no currency or market column, made up to check the day of a time in UTC',
+  },
   'Symbol,Side,Units,Price,Currency': {
     broker: 'stake', verified: false, note: 'Stake-like file with no date column',
   },
@@ -46,6 +52,9 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   },
   'Trade Date,Settlement Date,Symbol,Name,Side,Trade Identifier,Units,Avg. Price,Value,Fees,GST,Total Value,Currency': {
     broker: 'stake', verified: false, note: 'Stake Investment activity workbook, column and sheet names from two public parsers that differ on Name',
+  },
+  'Trade Date,Symbol,Side,Trade Identifier,Units,Avg. Price (AUD),Fees (AUD),GST (AUD)': {
+    broker: 'stake', verified: false, note: 'the Australian sheet with (AUD) after its amounts, which a public parser accepts; not confirmed that Stake writes it',
   },
   'Payment Date,Symbol,Units,Dividend/Share,Total Amount': {
     broker: 'stake', verified: false, note: 'Stake Investment income workbook with columns dropped, refused with the right report named',
@@ -103,6 +112,15 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   },
   'Deal,Holding,Number held,Paid each,Bought on': {
     broker: 'unknown', verified: false, note: 'a made-up spreadsheet of a reader\'s own, with no column name Lyra knows',
+  },
+  'Trade ID,Trade date,Instrument code,Instrument name,Market code,Quantity,Price,Transaction type,Currency,Amount,Transaction fee,Transaction method,Portfolio,Initiated by': {
+    broker: 'unknown', verified: false, note: 'Sharesies Transaction Report, from one public made-up fixture (nz-fif) that says it matches a real layout; another public parser lists a different version',
+  },
+  'Symbol,Exchange,Trade Date,Trade Type,Quantity,Price,Brokerage Fee': {
+    broker: 'unknown', verified: false, note: 'Pearler historical trades: the names are from an import guide (ShareSync), their order is a guess',
+  },
+  'Sample Portfolio - All Trades Report between 2025-01-01 and 2025-12-24,,,,,,,,,,,,': {
+    broker: 'unknown', verified: false, note: 'Sharesight All Trades Report: the title line above its columns, as in a public sample file (cgt-calc)',
   },
 };
 

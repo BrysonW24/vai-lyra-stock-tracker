@@ -36,8 +36,10 @@ const company = (over: Partial<CompanyInput> = {}): CompanyInput => ({
   splits: [],
   ...over,
 });
+/** A made-up ticker, letters only as US ones are: PA, PB, PC. */
+const ticker = (n: number) => `P${String.fromCharCode(64 + n)}`;
 const peer = (n: number, price: number, over: Partial<CompanyInput> = {}) =>
-  company({ symbol: `P${n}`, name: `Peer ${n}`, cik: 100 + n, prices: { dates: [TODAY], closes: [price] }, ...over });
+  company({ symbol: ticker(n), name: `Peer ${n}`, cik: 100 + n, prices: { dates: [TODAY], closes: [price] }, ...over });
 const shown = (value: FairValue) => {
   if (value.state !== 'shown') throw new Error(`no estimate: ${value.reason}`);
   return value;
@@ -92,8 +94,12 @@ describe('splits', () => {
     expect(shown(fairValue(split, [], TODAY)).ownPast).toEqual(shown(fairValue(company(), [], TODAY)).ownPast);
   });
 
-  it('gives no estimate when a spin-off sits in the price history as a split', () => {
-    expect(fairValue(company({ splits: [{ date: '2025-02-24', factor: 1.323 }] }), [], TODAY)).toMatchObject({ state: 'none', reason: 'share_count' });
+  it.each([1.323, 1.25, 1.2, 4 / 3])('gives no estimate when a spin-off sits in the price history as a split of %f', (factor) => {
+    expect(fairValue(company({ splits: [{ date: '2025-02-24', factor }] }), [], TODAY)).toMatchObject({ state: 'none', reason: 'share_count' });
+  });
+
+  it.each([2, 10, 1.5, 2.5, 1 / 10])('reads a split of %f as a split', (factor) => {
+    expect(fairValue(company({ splits: [{ date: '2025-02-24', factor }] }), [], TODAY).state).toBe('shown');
   });
 
   it('drops the years before a jump in the share count that no split explains', () => {
@@ -118,7 +124,7 @@ describe('similar companies', () => {
   it('names five at most, while the range uses all of them', () => {
     const many = [1, 2, 3, 4, 5, 6, 7].map((n) => peer(n, 40, { accounts: accounts({}, () => ({ sales: 1_000 * n })) }));
     const got = fairValue(company(), many, TODAY).peers;
-    expect(got.named.map((row) => row.symbol)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5']);
+    expect(got.named.map((row) => row.symbol)).toEqual(['PA', 'PB', 'PC', 'PD', 'PE']);
     expect(got.found).toBe(7);
     expect(got.middle.sales?.peers).toBe(7);
   });
@@ -135,6 +141,16 @@ describe('similar companies', () => {
     expect(got.peers.found).toBe(3);
   });
 
+  it('never sets a US company beside a price in another currency, nor an Australian stock beside US ones', () => {
+    expect(fairValue(company(), [...three, peer(4, 50, { symbol: 'RMD.AX' })], TODAY).peers.found).toBe(3);
+    expect(fairValue(company({ symbol: 'RMD.AX' }), three, TODAY).peers).toMatchObject({ own: null, named: [], found: 0 });
+  });
+
+  it.each(['BF.B', 'BF-B'])('reads %s, a US share class, as a US stock and as a similar company', (symbol) => {
+    expect(shown(fairValue(company({ symbol }), three, TODAY)).peers.found).toBe(3);
+    expect(fairValue(company(), [...three, peer(4, 50, { symbol })], TODAY).peers.found).toBe(4);
+  });
+
   it('ignores other industries, and has no peers without a recorded one', () => {
     expect(fairValue(company(), three.map((other) => ({ ...other, industry: '3674' })), TODAY).peers.found).toBe(0);
     const got = shown(fairValue(company({ industry: null }), three.map((other) => ({ ...other, industry: null })), TODAY));
@@ -145,7 +161,7 @@ describe('similar companies', () => {
   it('uses a peer’s year before when its newest ended over three months after this company’s', () => {
     const later = accounts({ years: [year('2025-09-30', { sales: 500 }), year('2026-09-30', { sales: 2_000 })] });
     const got = fairValue(company(), [...three.slice(1), peer(1, 20, { accounts: later })], TODAY);
-    expect(got.peers.named.find((row) => row.symbol === 'P1')).toMatchObject({ periodEnd: '2025-09-30', sales: 500 });
+    expect(got.peers.named.find((row) => row.symbol === 'PA')).toMatchObject({ periodEnd: '2025-09-30', sales: 500 });
   });
 });
 
@@ -211,7 +227,13 @@ describe('when there is no estimate', () => {
     ['no_free_cash', { accounts: accounts({}, () => ({ freeCash: -10 })) }],
     ['financial', { industry: '6021' }],
     ['financial', { industry: '6798' }],
+    ['financial', { symbol: 'BRK.B', industry: '6331' }],
+    ['financial', { symbol: 'BRK-B', industry: '6331' }],
     ['foreign_report', { accounts: accounts({ form: '20-F' }) }],
+    ['australian', { symbol: 'BHP.AX', cik: null, industry: null, accounts: null }],
+    // ResMed is on the ASX and files US accounts: its price is in Australian dollars and its accounts are not.
+    ['australian', { symbol: 'RMD.AX' }],
+    ['not_us', { symbol: 'VOD.L' }],
     ['no_accounts', { accounts: null }],
     ['stale', { accounts: accounts({ years: [year('2024-12-31')] }) }],
     ['no_price', { prices: { dates: ['2026-11-01'], closes: [45] } }],

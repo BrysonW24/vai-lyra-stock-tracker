@@ -1,6 +1,6 @@
 import type { GovAward } from '@/lib/gov-awards';
 
-/** The row stored for one award (migration 095): as read, with its source, link and time read. */
+/** The row stored for one award (migrations 095 and 122): as read, with its source, link and time read. */
 export function awardRow(award: GovAward, readAt: string) {
   return {
     id: award.id,
@@ -11,6 +11,7 @@ export function awardRow(award: GovAward, readAt: string) {
     tickers: award.tickers,
     theme: award.theme,
     amount_text: award.amount,
+    amount_usd: award.amountUsd ?? null,
     award_date: /^\d{4}-\d{2}-\d{2}$/.test(award.date) && award.date > '1971-01-01' ? award.date : null,
     summary: award.summary,
     source_name: award.source.name,

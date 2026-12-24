@@ -318,7 +318,7 @@ export function PaperBotView({ isTour, guest = false, start }: {
         )}
       </PaperAccountPanel>
     </>}
-    <p className="text-center text-xs text-ink-3">Fake money, real prices. No broker, no real orders.{' '}
+    <p className="text-center text-xs text-ink-3">Pretend money, real prices. No broker, no real orders.{' '}
       <button className="min-h-[44px] text-blue-info underline" type="button" onClick={() => setShowHow(true)}>How it works</button></p>
     <Sheet open={showHow} title="How it works" onClose={() => setShowHow(false)}>
       <div className="space-y-3">

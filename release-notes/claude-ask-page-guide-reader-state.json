@@ -1,0 +1,8 @@
+{
+  "title": "Ask knows whether you are signed in when it explains a page",
+  "highlights": [
+    "Ask is no longer told to say \"sign in\" about the Trade log to someone who already is. It is told that you log a buy by telling Lyra in chat, and that a sale cannot be logged yet.",
+    "If you are looking around without an account, Ask is told which pages keep things on your device and which need an account.",
+    "Ask's notes on Your holdings, Saved, Calendar and Australia's economy now match what those pages do."
+  ]
+}

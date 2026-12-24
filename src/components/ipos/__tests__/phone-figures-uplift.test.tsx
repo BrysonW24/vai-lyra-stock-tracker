@@ -1,31 +1,77 @@
 // @vitest-environment jsdom
-/** A phone listing prints only the figures Lyra has: each missing one is left out, never shown as a dash. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+/** A phone listing row leads with the move since listing over the day; a figure Lyra does not hold is left out, never shown as a dash. */
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/ipos' }));
 
 import { IpoExplorer } from '@/components/ipos/IpoExplorer';
-import { getIpos } from '@/lib/ipos';
+import { getIpos, listingRows } from '@/lib/ipos';
 import { writtenDay } from '@/lib/local-day';
 
 afterEach(cleanup);
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 const first = (patch: Record<string, unknown>) => [{ ...getIpos()[0]!, status: 'recent', ipoDate: daysAgo(5), valuationUsdM: Number.NaN, proceedsUsdM: Number.NaN, returnSinceIpoPct: undefined, ...patch }] as ReturnType<typeof getIpos>;
-const line = (ipos: ReturnType<typeof getIpos>) => {
-  const { container } = render(<IpoExplorer ipos={ipos} source="live" updatedAt="2026-12-09T00:00:00Z" />);
-  return container.querySelector('.md\\:hidden a p.mt-2')?.textContent ?? null;
+/** The listing's row on a phone: the link inside the phone list. */
+const row = (ipos: ReturnType<typeof getIpos>) => {
+  render(<IpoExplorer ipos={ipos} source="live" updatedAt="2026-12-09T00:00:00Z" />);
+  return within(screen.getByRole('list', { name: 'Listing rows' })).getByRole('link');
 };
+/** A day as the row writes it: "4 Dec", with the year after it only when it is not this year. */
+const dayOnRow = (iso: string) => writtenDay(iso).replace(/ \d{4}$/, '');
 
-describe('phone listing figures', () => {
-  it('prints no line when there are no figures', () => expect(line(first({}))).toBeNull());
-  it('prints only the return when that is all there is', () => expect(line(first({ returnSinceIpoPct: 12.5 }))).toBe('+12.5%'));
-  it('prints the figures it has, in order, with no dashes', () => {
-    const text = line(first({ proceedsUsdM: 1200, returnSinceIpoPct: -3 }));
-    expect(text).toMatch(/^Raised .+ · -3\.0%$/);
-    expect(text).not.toContain('Val');
-    expect(text).not.toMatch(/ - /);
+describe('phone listing row, as explore-ipos.html draws it', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('shows the day alone when no return is held: no figure and no dash', () => {
+    const link = row(first({}));
+    expect(within(link).getByText(new RegExp(`^Listed ${dayOnRow(daysAgo(5))}`))).toBeTruthy();
+    expect(within(link).queryByText(/%/)).toBeNull();
+    expect(link.textContent).not.toMatch(/ - |-$/);
+  });
+
+  it('leads with the move since listing when it is held, up or down', () => {
+    expect(within(row(first({ returnSinceIpoPct: 12.5 }))).getByText('+12.5%').className).toContain('text-positive');
+    cleanup();
+    expect(within(row(first({ returnSinceIpoPct: -3 }))).getByText('-3.0%').className).toContain('text-negative');
+  });
+
+  it('keeps the raise and the value off the row: they are on the listing\'s own page, one tap down', () => {
+    const ipos = first({ proceedsUsdM: 1200, valuationUsdM: 19300, returnSinceIpoPct: -3 });
+    const link = row(ipos);
+    expect(link.getAttribute('href')).toBe(`/ipos/${ipos[0]!.symbol}`);
+    expect(link.textContent).not.toMatch(/Raised|Val|\$/);
+    // The page that link opens lists both, from the same record.
+    const opened = listingRows(ipos[0]!, { status: 'recent', figure: true }).map(([name]) => name);
+    expect(opened).toEqual(expect.arrayContaining(['Raised', 'Value at listing']));
+  });
+
+  it('puts the ticker over the company and its sector, and leaves the sector out when it is not known', () => {
+    const named = first({ symbol: 'ZZTOP', companyName: 'Zed Top Robotics', category: 'software' });
+    expect(within(row(named)).getByText('ZZTOP')).toBeTruthy();
+    expect(screen.getByText('Zed Top Robotics · Software')).toBeTruthy();
+    cleanup();
+    row(first({ symbol: 'ZZTOP', companyName: 'Zed Top Robotics', category: 'uncategorised' }));
+    expect(screen.getByText('Zed Top Robotics', { selector: 'span' })).toBeTruthy();
+    expect(screen.queryByText(/Not categorised/, { selector: 'li span' })).toBeNull();
+  });
+
+  it('writes the day without the year this year and with it for another year, and says Expected for a deal that has not traded', () => {
+    // A fixed clock: 9 Dec 2026 in every time zone, so the year rule cannot turn with the calendar.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-09T03:00:00Z'));
+    expect(within(row(first({ ipoDate: '2026-12-04' }))).getByText('Listed 4 Dec')).toBeTruthy();
+    cleanup();
+    render(<IpoExplorer ipos={first({ ipoDate: '2025-11-03' })} source="live" updatedAt="2026-12-09T00:00:00Z" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 1' }));
+    expect(within(screen.getByRole('list', { name: 'Listing rows' })).getByText('Listed 3 Nov 2025')).toBeTruthy();
+    cleanup();
+    render(<IpoExplorer ipos={[...first({ symbol: 'UPC', status: 'upcoming', ipoDate: '2026-12-20' }), ...first({ symbol: 'PRC', status: 'priced', ipoDate: '2026-12-12' })]} source="live" updatedAt="2026-12-09T00:00:00Z" />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Upcoming' }));
+    const list = within(screen.getByRole('list', { name: 'Listing rows' }));
+    expect(list.getByText('Expected 20 Dec')).toBeTruthy();
+    expect(list.getByText('Priced, expected 12 Dec')).toBeTruthy();
   });
 });
 
