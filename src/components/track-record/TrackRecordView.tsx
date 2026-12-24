@@ -8,7 +8,7 @@ import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { DataMark } from '@/components/phone/DataLabel';
 import { ShareButton } from '@/components/native/ShareButton';
 import { howItWorks } from '@/lib/how-it-works-links';
-import { NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, type ScoreTest, type ScoreTestHorizon, type YardstickComparison } from '@/lib/score-test';
+import { MEANINGFUL_EDGE_PCT, NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, type ScoreTest, type ScoreTestHorizon, type YardstickComparison } from '@/lib/score-test';
 import { gapShowsFrom, scoreVerdict, strongMonth } from '@/lib/score-verdict';
 import { SignalList } from './SignalList';
 import {
@@ -25,6 +25,8 @@ interface TrackRecordResponse extends TrackRecord {
   ok: boolean;
   demo?: boolean;
   window: { from: string; to: string } | null;
+  /** When these figures were worked out. The page is given the last good answer while a new one is measured. */
+  measuredAt?: string;
   /** Left out of replies cached before the test existed. */
   scoreTest?: ScoreTest | null;
 }
@@ -40,12 +42,13 @@ const STATUS_LABEL: Record<string, string> = {
 /** A count with thousands separators: 12688 reads as 12,688. */
 export const withCommas = (n: number): string => n.toLocaleString('en-US');
 
-const signals = (n: number): string => `${withCommas(n)} signal${n === 1 ? '' : 's'}`;
+/** Every count in a status group is setups: the route counts a stock once in four weeks. */
+const setups = (n: number): string => `${withCommas(n)} setup${n === 1 ? '' : 's'}`;
 
 /**
- * When the Strong tier's 20-day average is not above the Watchlist tier's, say so in plain words:
- * the word "Strong" is a score band, not a measured promise of better returns (row 433, V4-062).
- * Returns null when both are not measured or Strong does beat Watchlist.
+ * Until the Strong tier's 20-day average leads the Watchlist tier's by a point (`MEANINGFUL_EDGE_PCT`), say
+ * so in plain words: the word "Strong" is a score band, not a measured promise of better returns (row 433,
+ * V4-062). Returns null when either is not measured or the lead is that clear.
  */
 export function tierComparisonLines(groups: Array<{ signalStatus: string; horizons: HorizonStat[] }>): [string, string] | null {
   const avg = (status: string) => groups.find((g) => g.signalStatus === status)?.horizons.find((h) => h.horizon === '20d');
@@ -53,9 +56,11 @@ export function tierComparisonLines(groups: Array<{ signalStatus: string; horizo
   const watch = avg('watchlist_setup');
   // Two averages are compared only when each rests on enough results to read.
   if (!strong || !watch || strong.n < MIN_SAMPLE_FOR_CONFIDENCE || watch.n < MIN_SAMPLE_FOR_CONFIDENCE || strong.avgReturnPct === null || watch.avgReturnPct === null) return null;
-  if (strong.avgReturnPct > watch.avgReturnPct) return null;
+  // To two places, so a lead of exactly a point is not lost to how decimals are stored (2.3 less 1.3).
+  const lead = Number((strong.avgReturnPct - watch.avgReturnPct).toFixed(2));
+  if (lead >= MEANINGFUL_EDGE_PCT) return null;
   return [
-    `So far the Strong tier has not done better than the Watchlist tier over 20 days (average ${formatPct(strong.avgReturnPct)} against ${formatPct(watch.avgReturnPct)}).`,
+    `So far the Strong tier ${lead > 0 ? 'is not clearly ahead of' : 'has not done better than'} the Watchlist tier over 20 days (average ${formatPct(strong.avgReturnPct)} against ${formatPct(watch.avgReturnPct)}).`,
     'Strong means a higher score, not a measured edge.',
   ];
 }
@@ -70,8 +75,8 @@ function statusLabel(status: string): string {
 }
 
 /**
- * One holding period as the drawing's row: how long, how many signals it rests on, the win rate and its
- * bar. No rate where no signal has got that far, and none under the same minimum a group needs: two
+ * One holding period as the drawing's row: how long, how many setups it rests on, the win rate and its
+ * bar. No rate where no setup has got that far, and none under the same minimum a group needs: two
  * results must never read as 100%. `full` adds the average and middle return, under By score band.
  */
 function HorizonRow({ stat, full = false }: { stat: HorizonStat; full?: boolean }) {
@@ -79,11 +84,11 @@ function HorizonRow({ stat, full = false }: { stat: HorizonStat; full?: boolean 
   const name = `${days} day${days === 1 ? '' : 's'}`;
   if (stat.n === 0) return <PlainRow name={name} second="Not measured yet" />;
   if (stat.n < MIN_SAMPLE_FOR_CONFIDENCE || stat.winRatePct === null) {
-    return <PlainRow name={name} second={`${signals(stat.n)}, too few to read yet`} />;
+    return <PlainRow name={name} second={`${setups(stat.n)}, too few to read yet`} />;
   }
   const second = full
-    ? `${signals(stat.n)} · average ${formatPct(stat.avgReturnPct)} · middle ${formatPct(stat.medianReturnPct)}`
-    : signals(stat.n);
+    ? `${setups(stat.n)} · average ${formatPct(stat.avgReturnPct)} · middle ${formatPct(stat.medianReturnPct)}`
+    : setups(stat.n);
   // The rate and its bar stay neutral: tinting a rate by the sign of its average once painted a sub-50%
   // rate green (2026-08-11 audit).
   return <PlainRow name={name} value={`${stat.winRatePct.toFixed(0)}%`} second={second} progress={stat.winRatePct / 100} />;
@@ -92,7 +97,7 @@ function HorizonRow({ stat, full = false }: { stat: HorizonStat; full?: boolean 
 /** The win rate in a line, for the closed row: the figure itself is one tap down. */
 function roseWords(month: HorizonStat | undefined): string {
   if (!month || month.n === 0) return 'Not measured yet';
-  if (month.n < MIN_SAMPLE_FOR_CONFIDENCE || month.winRatePct === null) return `${signals(month.n)}, too few to read yet`;
+  if (month.n < MIN_SAMPLE_FOR_CONFIDENCE || month.winRatePct === null) return `${setups(month.n)}, too few to read yet`;
   return `${month.winRatePct.toFixed(0)}% after 20 days`;
 }
 
@@ -137,17 +142,16 @@ export interface StretchGap {
 
 const stretchesOf = (month: ScoreTestHorizon): StretchGap[] => (month as ScoreTestHorizon & { stretches?: StretchGap[] }).stretches ?? [];
 
-/** The most bars the picture draws: about a year of four-week stretches. */
-/** About half a year: six rows keep the picture and both yardstick rows on a phone's first view. */
+/** The most bars the picture draws, about half a year: six rows keep the picture and both yardstick rows on a phone's first view. */
 export const STRETCHES_SHOWN = 6;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** A gap in points to one place, signed, and never "-0.0". */
 /** A percent to one place that never reads "-0.0%": a figure that rounds to nothing is on neither side. */
 function pct(value: number): string {
   return `${points(value).text}%`;
 }
 
+/** A gap in points to one place, signed, and never "-0.0". */
 function points(gap: number): { value: number; text: string } {
   const value = Math.round(gap * 10) / 10 || 0;
   return { value, text: `${value > 0 ? '+' : ''}${value.toFixed(1)}` };
@@ -332,7 +336,8 @@ export function TrackRecordView() {
       {state === 'ready' && data && !measured && (
         <>
           <section aria-label="Not measured yet" className="terminal-panel rounded-panel">
-            <EmptyState icon={Clock} line="Not measured yet." />
+            {/* Signals but no group: the score has just changed, and the count started again with it. */}
+            <EmptyState icon={Clock} line={data.provenance === 'measured' && !data.demo ? 'No results since the score last changed.' : 'Not measured yet.'} />
           </section>
           <SourceLine words={data.demo ? 'Solo has no outcome history connected.' : 'Lyra never shows a rate it has not measured.'} href={howItWorks('trackRecord')} />
         </>
@@ -360,7 +365,7 @@ export function TrackRecordView() {
                           <HeadlineFigure
                             label="Strong setups above costs after 20 days"
                             value={`${strongMonth.winRatePct.toFixed(0)}%`}
-                            unit={`of ${signals(strongMonth.n)}`}
+                            unit={`of ${withCommas(strongMonth.n)}`}
                             note={since ? `Measured since ${dayWords(since)}.` : undefined}
                           />
                         </div>
@@ -381,6 +386,7 @@ export function TrackRecordView() {
                       {data.demo ? <DataMark kind="sample" /> : null}
                       <span>
                         {withCommas(data.totalOutcomes)} signals recorded{data.window ? `, ${dayWords(data.window.from)} to ${dayWords(data.window.to)}` : ''}.
+                        {data.measuredAt ? ` Measured ${dayWords(new Date(data.measuredAt).toLocaleDateString('en-CA'))}.` : ''}
                       </span>
                     </p>
                     {tier ? <Notice kind="caution" headline={tier[0]} lines={[tier[1]]} /> : null}
@@ -392,14 +398,14 @@ export function TrackRecordView() {
                           <h3 className="flex items-baseline justify-between gap-3 text-sub font-semibold text-ink">
                             <span>{label}</span>
                             <span className="shrink-0 text-xs font-normal text-ink-3">
-                              {signals(group.totalRows)}
+                              {setups(group.totalRows)}
                               {thin ? ' · still measuring' : ''}
                             </span>
                           </h3>
-                          {group.newest ? <p className="mt-0.5 text-xs text-ink-3">Newest signal counted here: {dateWithAge(group.newest)}.</p> : null}
+                          {group.newest ? <p className="mt-0.5 text-xs text-ink-3">Newest signal here: {dateWithAge(group.newest)}.</p> : null}
                           {thin ? (
                             <div className="mt-1 text-sub text-ink-2">
-                              <p>Below {MIN_SAMPLE_FOR_CONFIDENCE} measured signals, too few to read as a rate yet.</p>
+                              <p>Below {MIN_SAMPLE_FOR_CONFIDENCE} setups, too few to read as a rate yet.</p>
                               <p>Lyra shows the count and no rate.</p>
                             </div>
                           ) : (

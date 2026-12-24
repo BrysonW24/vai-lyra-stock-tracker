@@ -55,6 +55,11 @@ async function say(words: string) {
 }
 const card = () => screen.findByRole('group', { name: 'What goes on GitHub' });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+/**
+ * The card asks for the reader's tickers just after it is drawn. A press in that gap starts a read of its own and the
+ * card then starts another, so a test that answers one of them has to let the card ask first, and press after.
+ */
+const listAsked = () => waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/feedback/own', expect.anything()));
 const { link: L, amount: A, ticker: T } = MARK;
 
 describe('a post Ask draws', () => {
@@ -100,12 +105,11 @@ describe('a post Ask draws', () => {
     render(<ChatWidget open onClose={() => {}} />);
     await say('Report a bug: the NVDA page is blank');
     expect((await card()).textContent).toContain('NVDA page is blank');
+    await listAsked();
     press('Post it');
     // The press is answered at once, and nothing leaves while the list is still on its way.
     expect(screen.getByRole('button', { name: 'Posting' })).toBeTruthy();
     expect(posts).toEqual([]);
-    // land() hands the list over, so it does nothing until the app has asked for it.
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/feedback/own', expect.anything()));
     land(Response.json({ ok: true, own: ['NVDA'] }));
     await waitFor(async () => expect((await card()).textContent).toContain(`${T} page is blank`));
     await screen.findByRole('button', { name: 'Post it' });
@@ -126,10 +130,9 @@ describe('a post Ask draws', () => {
     render(<ChatWidget open onClose={() => {}} />);
     await say('Report a bug: the NVDA page is blank');
     await card();
+    await listAsked();
     press('Post it');
     expect(screen.getByRole('button', { name: 'Posting' })).toBeTruthy();
-    // land() hands the list over, so it does nothing until the app has asked for it.
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/feedback/own', expect.anything()));
     land(Response.json({ ok: true, own: ['TSLA'] }));
     await screen.findByText('It is issue #12.');
     expect(posts).toHaveLength(1);
@@ -151,8 +154,8 @@ describe('a post Ask draws', () => {
     render(<ChatWidget open onClose={() => {}} />);
     await say('Report a bug: the NVDA page is blank');
     await card();
+    await listAsked();
     press('Post it');
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/feedback/own', expect.anything()));
     expect(timeout).toHaveBeenCalledWith(5_000);
     end(limit, answer);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Posting' })).toBeNull());

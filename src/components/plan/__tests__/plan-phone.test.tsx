@@ -28,7 +28,7 @@ const names = (provenance: 'illustrative' | 'measured'): PlanSymbolContext[] => 
   { symbol: 'NVDA', name: 'Nvidia', close: 200, status: 'strong_setup', outcome, provenance },
 ];
 const card = (props: Partial<Parameters<typeof TradePlanCard>[0]> = {}) =>
-  render(<TradePlanCard symbols={names('illustrative')} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile {...props} />);
+  render(<TradePlanCard symbols={names('illustrative')} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} hasCapitalOnFile {...props} />);
 const ticker = (symbol: string) => screen.getByRole('button', { name: new RegExp('^' + symbol) });
 const pick = (symbol = 'ADBE') => fireEvent.click(ticker(symbol));
 const picked = () => [screen.getByRole('button', { name: /Change ticker/ }).querySelector('b')?.textContent, (screen.getByLabelText(/^Price you would buy at/) as HTMLInputElement).value];
@@ -127,10 +127,14 @@ describe('the plan, in plain words', () => {
     // The loss is on the line's red side, and in More with its share of the account.
     expect(screen.getByRole('img', { name: /^Stop \$400\.00, buy \$420\.00, target \$460\.00\. If the stop is hit -\$/ })).toBeTruthy();
     expect(valueOf('If the stop is hit')).toMatch(/^-\$[\d,.]+\d\.\d% of the account$/);
+    // 4 shares, $14.74 to buy and sell: they lose $80 + $14.74 = $94.74 and make $160 - $14.74 = $145.26, which is 1.53.
+    expect(valueOf('Reward to risk')).toBe('1.5 to 1');
+    // A whole ratio stays whole: $204.24 - $14.74 = $189.50 on the same loss.
+    fireEvent.change(screen.getByLabelText(/^Hope to sell at/), { target: { value: '471.06' } });
     expect(valueOf('Reward to risk')).toBe('2 to 1');
-    // One decimal, as drawn: $42.40 of reward on $20 of risk is 2.12, shown "2.1 to 1".
-    fireEvent.change(screen.getByLabelText(/^Hope to sell at/), { target: { value: '462.4' } });
-    expect(valueOf('Reward to risk')).toBe('2.1 to 1');
+    // $2 more a share makes $8, less than the $14.74.
+    fireEvent.change(screen.getByLabelText(/^Hope to sell at/), { target: { value: '422' } });
+    expect(valueOf('Reward to risk')).toBe('Costs use up the target');
   });
 
   it('writes the size out in words and names the copy button for what it copies', () => {

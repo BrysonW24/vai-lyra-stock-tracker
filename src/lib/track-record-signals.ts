@@ -10,6 +10,7 @@
  * - A win is a return strictly above WIN_THRESHOLD_PCT, the same rule as the totals. A horizon that has not
  *   resolved yet is "not yet", never a zero.
  */
+import { dateWords } from '@/lib/date-words';
 import { exchangeOf } from '@/lib/market-calendar';
 import { HORIZONS, WIN_THRESHOLD_PCT, type Horizon } from '@/lib/track-record';
 
@@ -68,10 +69,8 @@ const placeOf = (symbol: string) => (exchangeOf(symbol) === 'ASX' ? 'Sydney' : '
 
 /** The signal's instant in its exchange's zone, in words. */
 export function exchangeTime(iso: string, symbol: string): string {
-  const at = new Date(iso);
-  if (!Number.isFinite(at.getTime())) return iso;
-  const text = new Intl.DateTimeFormat('en-AU', { timeZone: zoneOf(symbol), weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(at).replaceAll(',', '');
-  return `${text} ${placeOf(symbol)}`;
+  const at = dateWords(new Date(iso), zoneOf(symbol));
+  return at ? `${at.weekday} ${at.day} ${at.month} ${at.clock24} ${placeOf(symbol)}` : iso;
 }
 
 const newestFirst = (a: SignalOutcomeDbRow, b: SignalOutcomeDbRow) =>

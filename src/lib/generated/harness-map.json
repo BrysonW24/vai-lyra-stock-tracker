@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 45,
+    "sections": 46,
     "chains": 16,
     "gates": 12,
     "layers": 5
@@ -392,6 +392,7 @@
         "src/lib/local-portfolio.ts",
         "src/lib/holding-plans.ts",
         "src/lib/local-trades.ts",
+        "src/lib/account-trade.ts",
         "src/lib/demo-carryover.ts",
         "src/lib/come-along.ts",
         "src/lib/activation/"
@@ -682,6 +683,18 @@
       ]
     },
     {
+      "section": "Company facts (what a company does, who runs it, where it sits, its insiders' year; for the stock page)",
+      "paths": [
+        "workers/company_facts/",
+        ".github/workflows/company-facts.yml",
+        "supabase/migrations/129_company_facts.sql"
+      ],
+      "chains": [
+        "ai-quality",
+        "data-integrity"
+      ]
+    },
+    {
       "section": "Reference stock list (weekly Finnhub list for type-ahead, logos, company size)",
       "paths": [
         "workers/reference_stocks/",
@@ -732,6 +745,8 @@
         "src/lib/env.ts",
         "src/lib/ratelimit.ts",
         "src/lib/account.ts",
+        "src/lib/device-owner.ts",
+        "src/lib/own-from-account.ts",
         "src/lib/account-delete-prompt.ts",
         "src/lib/account-save.ts",
         "src/lib/goal-target-amount.ts",
@@ -889,6 +904,9 @@
         "src/lib/action-state-facts.ts",
         "src/lib/brand.ts",
         "src/lib/price-as-of.ts",
+        "src/lib/date-words.ts",
+        "src/lib/looking-around.ts",
+        "src/lib/looking-around-server.ts",
         "src/lib/price-range.ts",
         "src/lib/market-calendar.ts",
         "src/lib/tape.ts",
@@ -946,7 +964,9 @@
         "src/lib/group-names.ts",
         "src/lib/how-it-works-links.ts",
         "src/lib/ticker-screen.ts",
-        "src/lib/ticker-more.ts"
+        "src/lib/ticker-more.ts",
+        "src/lib/ones-to-watch-example.ts",
+        "src/lib/hand-over.ts"
       ],
       "chains": [
         "ux-surface"

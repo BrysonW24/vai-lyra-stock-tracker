@@ -97,6 +97,8 @@ export interface SoldShares {
 
 interface Lot {
   boughtOn: string | null;
+  /** Logged as a purchase with no day given: it was bought by the day it was logged, and nothing says when. */
+  dayNotGiven?: boolean;
   shares: number;
   price: number;
   /** The day the shares were last known to be counted right, when the holding or a trade says so. */
@@ -128,7 +130,7 @@ export function soldTax(boughtOn: string, soldOn: string): SoldTax {
  * shares left are known to be from another day no day is given: they would read as held for longer than they were.
  * A day the reader changed since the last trade (`left`) is their own word for it, and stands.
  */
-function openingLots(holding: LocalHolding | null, lots: Lot[] | null, left: LocalHolding | null | undefined, daysBought: string[]): Lot[] {
+function openingLots(holding: LocalHolding | null, lots: Lot[] | null, left: LocalHolding | null | undefined, daysBought: Array<string | null>): Lot[] {
   if (!holding) return [];
   const saved = holding.purchaseDate || null;
   const daysLeft = lots ? [...new Set(lots.map((lot) => lot.boughtOn))] : daysBought;
@@ -152,7 +154,7 @@ function costsTheSame(lots: Lot[], holding: LocalHolding): boolean {
 /**
  * `holdings` is what this device holds now. `splits` is each share's split record, null while it is still being
  * read; a share missing from it, or with null, could not be read. `today` is YYYY-MM-DD. `zone` is the reader's
- * own, for a trade saved without a day.
+ * own, for a sale saved without a day. A purchase saved without one has no purchase day: the day it was logged is not it.
  */
 export function soldShares(logs: LocalTradeLog[], holdings: LocalHolding[], splits: Record<string, SplitActions | null> | null, today: string, zone?: string | null): SoldShares {
   const out: SoldShares = { parcels: [], leftOut: [], kept: {} };
@@ -170,7 +172,7 @@ export function soldShares(logs: LocalTradeLog[], holdings: LocalHolding[], spli
     let left: LocalHolding | null | undefined;
     /** Sales out of the lots as they stand, held back until it is known that what is left still adds up. */
     let sold: SoldParcel[] = [];
-    const daysBought: string[] = [];
+    const daysBought: Array<string | null> = [];
     /** The holding is now `now`, not what the last trade left. Sales count only if the shares kept still cost what the lots say. */
     const settle = (now: LocalHolding | null) => {
       if (!now || (lots && (left === null || (left && costsTheSame(lots, left))))) out.parcels.push(...sold);
@@ -194,8 +196,9 @@ export function soldShares(logs: LocalTradeLog[], holdings: LocalHolding[], spli
       if (log.split_factor && log.holding_before && lots) inNewCount(lots, log.holding_before.quantity, log.split_factor);
       if (log.counted_on) for (const lot of lots ?? []) lot.countedOn = log.counted_on;
       if (log.side !== 'sell') {
-        daysBought.push(day);
-        lots?.push({ boughtOn: day, shares, price: log.fill_price, fee: log.fee ?? 0, ...(log.counted_on ? { countedOn: log.counted_on } : {}) });
+        const boughtOn = log.traded_on ?? null;
+        daysBought.push(boughtOn);
+        lots?.push({ boughtOn, ...(boughtOn ? {} : { dayNotGiven: true }), shares, price: log.fill_price, fee: log.fee ?? 0, ...(log.counted_on ? { countedOn: log.counted_on } : {}) });
         left = after;
         continue;
       }
@@ -204,6 +207,11 @@ export function soldShares(logs: LocalTradeLog[], holdings: LocalHolding[], spli
         // Dated before some of the shares it sold. Which are kept cannot be told, so no part of the sale is costed.
         settle(after);
         out.leftOut.push({ symbol, currency: sale.currency, soldOn: day, shares, reason: 'record' });
+        lots = null;
+      } else if (lots && lots.length > 1 && lots.some((lot) => lot.dayNotGiven) && lots.reduce((sum, lot) => sum + lot.shares, 0) > shares + TINY) {
+        // One of several purchases has no day, so which came first, and so which were sold, cannot be told.
+        settle(after ?? null);
+        out.leftOut.push({ symbol, currency: sale.currency, soldOn: day, shares, reason: 'date' });
         lots = null;
       } else {
         sold.push(...takeSale(out.leftOut, sale, lots, splits, today));

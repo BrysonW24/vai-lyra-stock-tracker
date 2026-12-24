@@ -794,7 +794,8 @@ type TickerRowBase = {
   /**
    * Why this name is one to watch, as home-v3.html draws a row of Ones to watch: up to three plain grey
    * tags under the logo and name, across the full width. They sit inside the row's link or button, so
-   * the whole row is one tap and a screen reader hears them with the name. See `ReasonTags`.
+   * the whole row is one tap and a screen reader hears them with the name. See `ReasonTags`. In a row with
+   * no bell and nothing to open, the company takes the full width too on a phone, with `spark` at its end.
    */
   reasons?: Reason[];
 };
@@ -963,13 +964,31 @@ export function TickerRow({
   // Truthy, not `!= null`: `below={open && <More />}` passes false when shut, and must keep the one-line row.
   const extra = Boolean(facts?.length) || Boolean(factsTag) || Boolean(below);
   const look = 'flex min-h-[52px] min-w-0 items-center gap-[12px] py-1.5';
-  // With reasons the head is a block: the row as ever, then the reasons 6px under the logo, 12px above
-  // the line, all inside the one link or button.
+  // With reasons the head is a block, all inside the one link or button. From 640px it is the row as drawn: the
+  // company under the symbol, the small line before the price. On a phone the company had under 50px there and its
+  // words broke in the middle, so it takes the full width under the symbol and price, with the small line at its end.
+  // Then the reasons, 12px above the line.
   const frame = why.length ? 'block min-w-0 pb-[12px]' : look;
   const body = why.length ? (
     <>
-      <span className={look}>{inside}</span>
-      <span data-reasons className={`-mt-[2px] ${REASONS}`}>
+      {/* The symbol keeps its whole width: where both do not fit, the day of the move goes to a second line. */}
+      <span className="grid min-w-0 grid-cols-[auto_minmax(min-content,1fr)_minmax(0,auto)] items-center gap-x-[12px] gap-y-[4px] py-1.5 sm:gap-y-0">
+        <span className="flex sm:row-span-2">
+          <LogoTile symbol={symbol} name={company} />
+        </span>
+        <span className="col-start-2 row-start-1 min-w-0 truncate text-body font-semibold text-ink">{symbol}</span>
+        {company || note || (spark && score === undefined) ? (
+          <span data-company className="col-span-full row-start-2 flex min-h-[24px] min-w-0 items-center gap-[12px] sm:col-span-1 sm:col-start-2">
+            <span className="min-w-0 flex-1 text-xs text-ink-3">
+              {company ? <span className="block break-words">{company}</span> : null}
+              {note}
+            </span>
+            {score === undefined ? spark : null}
+          </span>
+        ) : null}
+        <span className="col-start-3 row-start-1 min-w-0 text-right sm:row-span-2">{figure}</span>
+      </span>
+      <span data-reasons className={REASONS}>
         {why.map((reason) => <ReasonTag key={reason.short} {...reason} />)}
       </span>
     </>

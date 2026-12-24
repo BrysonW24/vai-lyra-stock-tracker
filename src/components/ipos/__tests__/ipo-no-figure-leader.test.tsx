@@ -26,9 +26,7 @@ const text = (ipos: IpoCompany[]) => render(<IpoExplorer ipos={ipos} source="liv
 describe('largest tiles', () => {
   it('name no company when no figure is held', () => {
     const shown = text([row('AAA', Number.NaN), row('BBB', Number.NaN)]);
-    expect(shown).toContain('No raise figures held');
-    expect(shown).toContain('No valuations held');
-    expect(shown).not.toMatch(/(Largest raise|Biggest ahead)(AAA|BBB)/);
+    expect(shown).not.toMatch(/Largest raise|Total raised|Average raise|Biggest ahead|Top valuation/);
   });
 
   it('name the company that holds the biggest figure', () => {

@@ -1,0 +1,56 @@
+name: Company Facts
+
+# Fills company_facts (migration 129) for the stock page: what a scanned US company does, who runs it, where it sits,
+# and twelve months of insider buying and selling as monthly totals. Sources: SEC EDGAR, Wikidata, Wikimedia Commons.
+#
+# Slow on purpose: at most 20 names a run, each name about once a week. SEC saying "too many requests" ends the run and
+# nothing is asked again until the next day. Until migration 129 is applied the job prints a notice and stops green.
+# Open models only (component company_sentence in src/lib/ai/ai-components.json); the writer and the checker are always
+# two different models. Logs are public: counts and labels only.
+
+on:
+  schedule:
+    - cron: '35 6 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: company-facts
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      COMPANY_SENTENCE_CHAIN: ${{ vars.COMPANY_SENTENCE_CHAIN || vars.OPEN_MODEL_CHAIN || 'groq:openai/gpt-oss-120b,cloudflare:@cf/google/gemma-4-26b-a4b-it' }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Read company facts
+        run: python -m workers.company_facts.main
+
+  notify:
+    needs: [read]
+    if: ${{ failure() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra company facts FAILED
+          detail: read=${{ needs.read.result }} - SEC refused or stopped answering, or the job crashed. The page keeps the last good facts until they are too old.
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

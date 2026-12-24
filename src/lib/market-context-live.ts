@@ -82,6 +82,15 @@ function daysOf(payload: Record<string, unknown>): NonNullable<MarketContextSnap
   };
 }
 
+/** When each unfinished figure last traded. Undefined on a snapshot from before the times were kept. */
+function movingOf(payload: Record<string, unknown>): MarketContextSnapshot['movingAt'] {
+  const stored = payload.moving_at;
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return undefined;
+  const all = stored as Record<string, unknown>;
+  const at = (value: unknown) => (typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : undefined);
+  return { sp500: at(all.sp500), nasdaq: at(all.nasdaq), ndx: at(all.ndx), dow: at(all.dow), axjo: at(all.axjo), gold: at(all.gold) };
+}
+
 /** Latest hourly snapshot, mapped to the frontend shape. */
 export async function getMarketContextLive(): Promise<MarketContextSnapshot> {
   const supabase = await createSupabaseServerClient();
@@ -103,6 +112,7 @@ export async function getMarketContextLive(): Promise<MarketContextSnapshot> {
     return {
       capturedAt: row.captured_at ?? String(payload.captured_at ?? ''),
       days: daysOf(payload),
+      movingAt: movingOf(payload),
       sp500Price: num(payload, 'sp500_price'),
       sp500ChangePct: num(payload, 'sp500_change_pct'),
       nasdaqPrice: num(payload, 'nasdaq_price'),
