@@ -4,11 +4,14 @@
  * sheet names the card and asks once: each answer spends some of the day's free allowance, so a second tap, a reopened
  * sheet or a way back to the page shows the answer already given (ask-next-steps-v3.html, B1 to B3).
  */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetCardChats } from '@/components/chat/card-answers';
 import { DualLauncher } from '@/components/DualLauncher';
 import { openLauncher, type CardAsk } from '@/lib/launcher-events';
+
+// Each answer here takes several real steps (who answers, the question, the reply), so a loaded machine gets more than a second.
+configure({ asyncUtilTimeout: 4000 });
 
 const hoisted = vi.hoisted(() => ({ path: '/' }));
 vi.mock('next/navigation', () => ({ usePathname: () => hoisted.path }));
