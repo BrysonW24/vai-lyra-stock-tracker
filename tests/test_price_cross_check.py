@@ -114,3 +114,82 @@ def test_on_without_a_key_fails_in_words(monkeypatch, capsys):
 def test_the_list_is_us_names_only():
     symbols = check.us_symbols()
     assert "AAPL" in symbols and all("." not in s for s in symbols)
+
+
+# --- what the operator is told ---
+
+import re  # noqa: E402
+
+
+def _results(disagreed: int = 0, agreed: int = 0, silent: int = 0, other_day: int = 0) -> dict[str, check.Comparison]:
+    out: dict[str, check.Comparison] = {}
+    for i in range(disagreed):
+        out[f"D{i:02d}"] = check.Comparison(check.DISAGREED, 1.0 + i, 0.0)
+    for i in range(agreed):
+        out[f"A{i:02d}"] = check.Comparison(check.AGREED, 0.1, 0.0)
+    for i in range(silent):
+        out[f"S{i:02d}"] = check.Comparison(check.SECOND_SILENT)
+    for i in range(other_day):
+        out[f"O{i:02d}"] = check.Comparison(check.DIFFERENT_DAY)
+    return out
+
+
+def test_a_night_where_everything_checked_agrees_pages_nobody():
+    assert check.page_line(_results(agreed=5, silent=2, other_day=1)) is None
+    assert check.page_line({}) is None
+
+
+def test_a_disagreement_is_told_as_counts_and_tickers_and_never_a_price():
+    line = check.page_line(_results(disagreed=2, agreed=95, silent=1, other_day=2))
+    assert line == (
+        "price cross-check: the two sources disagree on 2 of 97 names checked: D01, D00;"
+        " not checked 3 (second source silent 1, first source silent 0, different day 2)"
+    )
+    assert "%" not in line and "$" not in line and not re.search(r"\d\.\d", line), "no price and no gap"
+
+
+def test_a_long_list_names_the_worst_ten_and_counts_the_rest():
+    line = check.page_line(_results(disagreed=13, agreed=1))
+    assert "13 of 14 names checked: D12, D11, D10, D09, D08, D07, D06, D05, D04, D03 and 3 more;" in line
+
+
+def test_nothing_compared_is_its_own_line():
+    line = check.page_line(_results(silent=4, other_day=1))
+    assert line == (
+        "price cross-check: nothing could be compared across 5 names;"
+        " not checked 5 (second source silent 4, first source silent 0, different day 1)"
+    )
+
+
+def _run_main(monkeypatch, tmp_path, results):
+    out = tmp_path / "out"
+    monkeypatch.setenv(check.SWITCH, "on")
+    monkeypatch.setenv("FINNHUB_API_KEY", "k")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    monkeypatch.setattr(check, "YFinanceProvider", lambda: None)
+    if isinstance(results, Exception):
+        def boom(*_a):
+            raise results
+        monkeypatch.setattr(check, "run", boom)
+    else:
+        monkeypatch.setattr(check, "run", lambda *_a: results)
+    return check.main(), out.read_text() if out.exists() else ""
+
+
+def test_the_job_fails_and_hands_the_line_to_the_pager_when_sources_disagree(monkeypatch, tmp_path, capsys):
+    code, handed = _run_main(monkeypatch, tmp_path, _results(disagreed=1, agreed=3))
+    assert code == 1
+    assert handed == "detail=price cross-check: the two sources disagree on 1 of 4 names checked: D00; not checked 0 (second source silent 0, first source silent 0, different day 0)\n"
+    assert "::error::price cross-check: the two sources disagree" in capsys.readouterr().out
+
+
+def test_the_job_passes_and_hands_over_nothing_when_all_agree(monkeypatch, tmp_path):
+    assert _run_main(monkeypatch, tmp_path, _results(agreed=4, silent=1)) == (0, "")
+
+
+def test_a_refused_key_and_a_night_with_nothing_compared_both_page(monkeypatch, tmp_path):
+    code, handed = _run_main(monkeypatch, tmp_path, FinnhubKeyRefused("refused"))
+    assert code == 1 and handed == "detail=price cross-check: the second source refused its key, so nothing was checked\n"
+    (tmp_path / "second").mkdir()
+    code, handed = _run_main(monkeypatch, tmp_path / "second", _results(silent=3))
+    assert code == 1 and "nothing could be compared across 3 names" in handed
