@@ -145,6 +145,18 @@ export const ROUTES: Route[] = [
     ],
   },
   {
+    id: 'pretend', name: 'Trying it with pretend money', state: 'working',
+    steps: [
+      { kind: 'you', title: 'You press Try it', line: 'Under a plan that fits your limits' },
+      { kind: 'code', title: 'Works out the cost', line: 'And the practice cash you would have left', stop: 'Not enough practice cash: nothing to buy' },
+      { kind: 'you', title: 'You press Buy', line: 'The second of two taps', stop: 'Not pressed: nothing is bought' },
+      { kind: 'code', title: 'Checks it again, then buys', line: 'Pretend money, never a real order', stop: 'A check fails: nothing is bought' },
+      { kind: 'clock', title: 'After 5, 20 and 60 trading days', line: 'Three results, not one' },
+      { kind: 'code', title: 'Compares it with an index fund', line: 'Over the same days' },
+      { kind: 'out', title: 'On your Track Record', line: 'Good or bad, it is kept' },
+    ],
+  },
+  {
     id: 'speaks-first', name: 'It speaks first', state: 'planned', first: 'idea-record',
     steps: [
       { kind: 'clock', title: 'Each morning', line: 'Before you ask anything' },
@@ -192,17 +204,6 @@ export const ROUTES: Route[] = [
       { kind: 'model', title: 'Writes both sides', line: 'What backs your worry, and what does not', stop: 'No model free: the evidence only' },
       { kind: 'check', title: 'No push to trade', line: 'It never says buy or sell', stop: 'Found one: the draft is dropped' },
       { kind: 'out', title: 'Comes back with what it found', line: 'With no trade button' },
-    ],
-  },
-  {
-    id: 'pretend', name: 'Trying it with pretend money', state: 'planned', first: 'idea-record',
-    steps: [
-      { kind: 'you', title: 'You press Try it on an idea', line: 'No real money' },
-      { kind: 'code', title: 'Fills in the practice trade', line: 'The name, the price and how many' },
-      { kind: 'you', title: 'You approve it', line: 'It shows you the trade first', stop: 'Not approved: nothing starts' },
-      { kind: 'clock', title: '20 trading days', line: 'About a month' },
-      { kind: 'code', title: 'Compares it with the average name', line: 'Over the same days' },
-      { kind: 'out', title: 'The result, good or bad', line: 'One trial is not proof' },
     ],
   },
 ];
