@@ -22,6 +22,8 @@ export interface PaperRisk {
 export interface RiskFacts {
   /** The next results on or before `checkDay`, and who gave the date. */
   results: { day: string; source: string | null } | null;
+  /** Today at the share's own exchange, not the day of its latest price: results from between the two are out. */
+  today: string;
   /** The day of Lyra's first check. */
   checkDay: string | null;
   /** The latest annual accounts, in US dollars. */
@@ -74,7 +76,9 @@ function fallRisk(prices: DailyPriceSeries | null): PaperRisk | null {
 }
 
 /** The one line, from what was read. Pure. */
-export function riskLine({ results, checkDay, year, sale, prices }: RiskFacts): PaperRisk {
+export function riskLine({ results, today, checkDay, year, sale, prices }: RiskFacts): PaperRisk {
+  // Only the day is known, not the hour, so on the day itself they may be out.
+  if (results && results.day === today) return { fact: 'It reports results today.', from: `They may already be out${results.source ? ` (${results.source})` : ''}.` };
   if (results && checkDay && results.day <= checkDay) {
     return {
       fact: `Its next results are due ${dayInWords(results.day)}.`,
@@ -140,5 +144,5 @@ export async function readPaperRisk(input: { symbol: string; today: string; chec
     inTime(lastYear(symbol)),
     inTime(newestSale(symbol)),
   ]);
-  return riskLine({ results, checkDay, year, sale, prices });
+  return riskLine({ results, today, checkDay, year, sale, prices });
 }

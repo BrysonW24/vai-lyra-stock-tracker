@@ -21,7 +21,7 @@ import { getDashboardData } from '@/lib/data';
 import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
 import { tradingCurrency } from '@/lib/fx';
 import { ideaForSave, noteIndexAtSale, noteLyrasReading, type PaperIdea } from './paper-idea';
-import { isOverCash, paperRates, practiceRoom, ratesFrom, type PaperRates } from './paper-money';
+import { beforeCurrencyCost, currencyCostOn, isOverCash, paperRates, paysCurrencyCost, practiceRoom, ratesFrom, type BeforeCurrencyCost, type PaperRates } from './paper-money';
 import { getPaperAccountSummary as getInMemorySummary, emptyPaperAccountSummary, computeTradeAnalytics, type PaperAccountSummary } from './paper-account-store';
 import type { OrderIntent } from './types';
 import type { PaperFill } from './paper-bot';
@@ -35,7 +35,7 @@ const PAPER_ACCOUNT_NAME = 'Lyra Paper';
 // being saved, waits for that answer and adds nothing. Keyed by account and order. Not by the intent's
 // idempotencyKey, which is the same for every buy of a name on one day: a second buy that day was
 // taken for a retry, saved nowhere and still called filled.
-const fillSaves = new Map<string, Promise<SaveOutcome | 'already_filled' | FillRefused>>();
+const fillSaves = new Map<string, Promise<KeptFill | FillNotKept>>();
 
 /**
  * What became of a write to the signed-in reader's practice account.
@@ -54,6 +54,12 @@ export type SaveOutcome = 'saved' | 'not_saved' | 'unsure';
  *  - no_rate: Lyra has no rate for the share's currency, so it cannot tell what it costs the account
  */
 export type FillRefused = 'no_currency' | 'over_cash' | 'no_rate';
+
+/** A buy the account kept, with the currency cost it was charged. */
+export interface KeptFill {
+  fill: PaperFill;
+}
+export type FillNotKept = Exclude<SaveOutcome, 'saved'> | 'already_filled' | FillRefused;
 
 /** An answer from the database refused the write. With no code, the write may have landed and only the answer was lost. */
 const afterError = (error: { code?: string }): Exclude<SaveOutcome, 'saved'> => (error.code ? 'not_saved' : 'unsure');
@@ -83,10 +89,11 @@ export function averageIn(
 
 /**
  * Realised P/L for each open buy row when a symbol is closed in full: its own price move less its
- * entry fees, less its share of the exit fee (by quantity). The rows sum to the whole round trip.
+ * entry fees, less its share of the exit fee (by quantity), less its own currency cost on the way out.
+ * The rows sum to the whole round trip.
  */
 export function realisedForClose(
-  rows: Array<{ entry_price: number; quantity: number; fees: number | null }>,
+  rows: Array<{ entry_price: number; quantity: number; fees: number | null; exitCurrencyCost?: number }>,
   exitPrice: number,
   exitFee: number,
 ): number[] {
@@ -94,7 +101,7 @@ export function realisedForClose(
   return rows.map((r) => {
     const qty = Number(r.quantity);
     const share = totalQty > 0 ? (exitFee * qty) / totalQty : 0;
-    return round2((exitPrice - Number(r.entry_price)) * qty - Number(r.fees ?? 0) - share);
+    return round2((exitPrice - Number(r.entry_price)) * qty - Number(r.fees ?? 0) - share - (r.exitCurrencyCost ?? 0));
   });
 }
 
@@ -129,6 +136,10 @@ export function rollupPersisted(input: {
   /** One figure per closed trade, already in the account's currency. */
   closedRealisedPnls?: number[];
   rates?: PaperRates;
+  /** For each share held, the buys still open, with the note each was kept with. */
+  openRows?: Array<{ symbol: string; quantity: number; risk_snapshot?: unknown }>;
+  /** Closed trades with shares bought before practice trades paid the currency cost. */
+  closedBeforeCurrencyCost?: number;
   /** Shares already sold that no rate could be found for. */
   closedNotCounted?: string[];
 }): PaperAccountSummary {
@@ -146,6 +157,10 @@ export function rollupPersisted(input: {
       const mv = currentPrice * p.quantity * (rate ?? 1);
       const fees = input.feesBySymbol[p.symbol] ?? 0;
       const unrealisedPnl = round2(mv - cost - fees * (rate ?? 1));
+      const buys = (input.openRows ?? []).filter((row) => row.symbol === p.symbol);
+      const before = beforeCurrencyCost(p.symbol, buys, input.currency);
+      const paying = buys.filter(paysCurrencyCost).reduce((sum, row) => sum + Number(row.quantity), 0);
+      const saleCurrencyCost = currencyCostOn(currentPrice * paying, p.symbol, input.currency);
       if (rate === null) notCounted.add(p.symbol);
       else {
         totalInvested += cost;
@@ -166,6 +181,8 @@ export function rollupPersisted(input: {
         ...(input.priceOf(p.symbol) ? {} : { priceMissing: true }),
         currency: tradingCurrency(p.symbol),
         ...(rate === null ? { notCounted: true } : {}),
+        ...(before ? { beforeCurrencyCost: before } : {}),
+        ...(saleCurrencyCost ? { saleCurrencyCost } : {}),
       };
     });
   const unrealisedPnl = round2(totalPnl);
@@ -191,6 +208,7 @@ export function rollupPersisted(input: {
     dataSource: 'persisted',
     currency: input.currency,
     ...(rates.used.length ? { rates: rates.used } : {}),
+    ...(input.closedBeforeCurrencyCost ? { closedBeforeCurrencyCost: input.closedBeforeCurrencyCost } : {}),
     ...(notCounted.size ? { notCounted: [...notCounted].sort() } : {}),
   };
 }
@@ -329,22 +347,23 @@ async function snapshotEquity(supabase: ServerClient, userId: string, account: P
 
 /**
  * Save a simulated fill for a signed-in reader, once for each order. Answers false when there is no
- * account to save to, and `already_filled` for an order that was saved before. Never throws.
+ * account to save to, and `already_filled` for an order that was saved before. A kept fill comes back with
+ * its currency cost, worked out here because only the account knows its own currency. Never throws.
  */
-export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent, idea?: PaperIdea): Promise<false | SaveOutcome | 'already_filled' | FillRefused> {
+export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent, idea?: PaperIdea): Promise<false | KeptFill | FillNotKept> {
   const writer = await resolveWriter().catch(() => 'not_saved' as const);
   if (!writer || writer === 'not_saved') return writer;
   const key = `${writer.userId}:${intent.id}`;
   const first = fillSaves.get(key);
   if (first) {
     const outcome = await first;
-    return outcome === 'saved' ? 'already_filled' : outcome;
+    return typeof outcome === 'object' ? 'already_filled' : outcome;
   }
   const save = saveFill(writer, fill, intent, idea);
   fillSaves.set(key, save);
   const outcome = await save;
   // Nothing was kept, so the same order can be tried again. An unsure one is not: it could buy twice.
-  if (outcome !== 'saved' && outcome !== 'unsure') fillSaves.delete(key);
+  if (typeof outcome === 'string' && outcome !== 'unsure') fillSaves.delete(key);
   return outcome;
 }
 
@@ -364,12 +383,17 @@ async function refusedForCash(supabase: ServerClient, userId: string, account: P
 }
 
 /** The trade, then the averaged position, then the order line and a point on the equity curve. */
-async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: string }, fill: PaperFill, intent: OrderIntent, idea?: PaperIdea): Promise<SaveOutcome | 'already_filled' | FillRefused> {
+async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: string }, simulated: PaperFill, intent: OrderIntent, idea?: PaperIdea): Promise<KeptFill | FillNotKept> {
   let started = false;
   try {
     const account = await getOrCreateAccount(supabase, userId);
     if (!account) return 'not_saved';
     if (account === 'no_currency') return account;
+    const fill: PaperFill = { ...simulated, currencyCost: currencyCostOn(simulated.notional, simulated.symbol, account.currency) };
+    // One column holds every cost of the buy. The currency part is also noted beside it, which is how a trade
+    // that pays it is told from one made before practice trades did.
+    const fees = round2(fill.simulatedFee + (fill.currencyCost ?? 0));
+    const risk = { ...intent.riskSnapshot, currency_cost: fill.currencyCost };
     if (fill.side === 'buy') {
       const refused = await refusedForCash(supabase, userId, account, fill, intent.id);
       if (refused) return refused;
@@ -384,11 +408,11 @@ async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: 
         p_symbol: fill.symbol,
         p_quantity: fill.quantity,
         p_fill_price: fill.fillPrice,
-        p_fee: fill.simulatedFee,
+        p_fee: fees,
         p_slippage: fill.simulatedSlippage,
         p_reason_code: intent.reasonCode,
         p_signal: intent.signalSnapshot ?? null,
-        p_risk: intent.riskSnapshot ?? null,
+        p_risk: risk,
         p_thesis: intent.aiExplanation ? { ai_explanation: intent.aiExplanation } : null,
         ...(idea ? { p_idea: ideaForSave(idea) } : {}),
       });
@@ -399,7 +423,7 @@ async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: 
         if (kept.already_saved) return 'already_filled';
         await snapshotEquity(supabase, userId, account);
         if (idea) await noteLyrasReading({ tradeId: kept.saved_trade_id, userId, fill, signal: intent.signalSnapshot });
-        return 'saved';
+        return { fill };
       }
       // Until 134 is applied the function is not there, nothing was written, and the steps below save it.
       if (error.code !== 'PGRST202' && error.code !== '42883') return afterError(error);
@@ -435,10 +459,10 @@ async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: 
           entry_time: now,
           entry_price: fill.fillPrice,
           quantity: fill.quantity,
-          fees: fill.simulatedFee,
+          fees,
           slippage: fill.simulatedSlippage,
           signal_snapshot: intent.signalSnapshot ?? null,
-          risk_snapshot: intent.riskSnapshot ?? null,
+          risk_snapshot: risk,
           thesis_snapshot: intent.aiExplanation ? { ai_explanation: intent.aiExplanation } : null,
         },
       ])
@@ -485,23 +509,31 @@ async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: 
     // The code only: a message could carry a name into the logs.
     if (orderErr) console.warn(JSON.stringify({ event: 'lyra.paper_order_line_failed', code: orderErr.code ?? 'unknown' }));
     await snapshotEquity(supabase, userId, account);
-    return 'saved';
+    return { fill };
   } catch {
     return started ? 'unsure' : 'not_saved';
   }
 }
 
+interface SoldRow {
+  quantity: number;
+  exit_price: number | null;
+  realised_pnl: number | null;
+  exit_time: string | null;
+  risk_snapshot?: unknown;
+}
+
 /** The newest sales of a name that add up to `quantity` shares, at the price and profit that were saved. */
-async function newestSales(supabase: ServerClient, accountId: string, symbol: string, quantity: number): Promise<{ quantity: number; proceeds: number; realisedPnl: number } | 'unread'> {
-  const sold = { quantity: 0, proceeds: 0, realisedPnl: 0 };
+async function newestSales(supabase: ServerClient, accountId: string, symbol: string, quantity: number): Promise<{ quantity: number; proceeds: number; realisedPnl: number; rows: SoldRow[] } | 'unread'> {
+  const sold = { quantity: 0, proceeds: 0, realisedPnl: 0, rows: [] as SoldRow[] };
   if (!(quantity > 1e-9)) return sold;
   const { data, error } = await supabase
     .from('paper_trades')
-    .select('quantity, exit_price, realised_pnl, exit_time')
+    .select('quantity, exit_price, realised_pnl, exit_time, risk_snapshot')
     .eq('paper_account_id', accountId)
     .eq('symbol', symbol);
   if (error) return 'unread';
-  const closed = ((data ?? []) as Array<{ quantity: number; exit_price: number | null; realised_pnl: number | null; exit_time: string | null }>)
+  const closed = ((data ?? []) as SoldRow[])
     .filter((row) => row.exit_time)
     .sort((a, b) => Date.parse(b.exit_time ?? '') - Date.parse(a.exit_time ?? ''));
   for (const row of closed) {
@@ -509,6 +541,7 @@ async function newestSales(supabase: ServerClient, accountId: string, symbol: st
     sold.quantity += Number(row.quantity);
     sold.proceeds += Number(row.quantity) * Number(row.exit_price);
     sold.realisedPnl += Number(row.realised_pnl ?? 0);
+    sold.rows.push(row);
   }
   return sold;
 }
@@ -517,8 +550,9 @@ async function newestSales(supabase: ServerClient, accountId: string, symbol: st
  * Save a full close for a signed-in reader: mark the open trade rows closed with their realised P/L,
  * delete the position, then the sell line and a point on the equity curve. Answers false when there is
  * no account to save to. Never throws. A saved close carries its realised P/L, from the reader's own rows.
+ * Shares bought before practice trades paid the currency cost do not pay it on the way out either.
  */
-export async function persistCloseIfAuthed(symbol: string, exitPrice: number, exitFee: number, priceDay: string | null): Promise<false | Exclude<SaveOutcome, 'saved'> | { realisedPnl: number; exitPrice: number }> {
+export async function persistCloseIfAuthed(symbol: string, exitPrice: number, exitFee: number, priceDay: string | null): Promise<false | Exclude<SaveOutcome, 'saved'> | { realisedPnl: number; exitPrice: number; currencyCost: number | null; beforeCurrencyCost?: BeforeCurrencyCost }> {
   let started = false;
   try {
     const writer = await resolveWriter();
@@ -531,13 +565,13 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
 
     const { data: openTrades, error } = await supabase
       .from('paper_trades')
-      .select('id, entry_price, quantity, fees')
+      .select('id, entry_price, quantity, fees, risk_snapshot')
       .eq('paper_account_id', account.id)
       .eq('symbol', sym)
       .is('exit_time', null);
     if (error) return 'not_saved';
 
-    const open = (openTrades ?? []) as Array<{ id: string; entry_price: number; quantity: number; fees: number | null }>;
+    const open = (openTrades ?? []) as Array<{ id: string; entry_price: number; quantity: number; fees: number | null; risk_snapshot?: unknown }>;
     const openQty = open.reduce((sum, t) => sum + Number(t.quantity), 0);
     const { data: held, error: heldErr } = await supabase.from('paper_positions').select('quantity').eq('paper_account_id', account.id).eq('symbol', sym).maybeSingle();
     if (heldErr) return 'not_saved';
@@ -546,7 +580,9 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
     const earlier = await newestSales(supabase, account.id, sym, Number(held?.quantity ?? 0) - openQty);
     if (earlier === 'unread') return 'not_saved';
     const totalQty = openQty + earlier.quantity;
-    const realisedRows = realisedForClose(open, exitPrice, totalQty > 0 ? (exitFee * openQty) / totalQty : exitFee);
+    const saleCost = (row: { quantity: number; risk_snapshot?: unknown }, price: number) => (paysCurrencyCost(row) ? currencyCostOn(price * Number(row.quantity), sym, account.currency) : 0);
+    const charged = open.map((row) => ({ ...row, exitCurrencyCost: saleCost(row, exitPrice) ?? 0 }));
+    const realisedRows = realisedForClose(charged, exitPrice, totalQty > 0 ? (exitFee * openQty) / totalQty : exitFee);
     for (const [i, t] of open.entries()) {
       const { error: rowErr } = await supabase
         .from('paper_trades')
@@ -568,7 +604,10 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
     await snapshotEquity(supabase, userId, account);
     // Last, because it can wait on an outside price and the sale is already kept.
     await noteIndexAtSale({ tradeIds: open.map((trade) => trade.id), userId, symbol: sym, priceDay });
+    const before = beforeCurrencyCost(sym, [...open, ...earlier.rows], account.currency);
     return {
+      currencyCost: round2(charged.reduce((sum, row) => sum + row.exitCurrencyCost, 0) + earlier.rows.reduce((sum, row) => sum + (saleCost(row, Number(row.exit_price)) ?? 0), 0)),
+      ...(before ? { beforeCurrencyCost: before } : {}),
       realisedPnl: round2(realisedRows.reduce((sum, pnl) => sum + pnl, earlier.realisedPnl)),
       // One price for the whole close: the average, when part of it was sold earlier at another one.
       exitPrice: earlier.quantity ? Math.round(((earlier.proceeds + openQty * exitPrice) / totalQty) * 10_000) / 10_000 : exitPrice,
@@ -588,7 +627,7 @@ export async function readPersistedSummary(
 
   const [posRes, tradeRes, snapRes] = await Promise.all([
     supabase.from('paper_positions').select('symbol, quantity, average_price').eq('paper_account_id', account.id),
-    supabase.from('paper_trades').select('symbol, fees, exit_time, realised_pnl').eq('paper_account_id', account.id),
+    supabase.from('paper_trades').select('symbol, quantity, fees, exit_time, realised_pnl, risk_snapshot').eq('paper_account_id', account.id),
     supabase
       .from('paper_equity_snapshots')
       .select('equity, captured_at')
@@ -600,7 +639,7 @@ export async function readPersistedSummary(
   // that looks like data loss.
   if (posRes.error || tradeRes.error) return null;
   const posRows = posRes.data;
-  const tradeRows = (tradeRes.data ?? []) as Array<{ symbol: string; fees: number | null; exit_time: string | null; realised_pnl: number | null }>;
+  const tradeRows = (tradeRes.data ?? []) as Array<{ symbol: string; quantity: number; fees: number | null; exit_time: string | null; realised_pnl: number | null; risk_snapshot?: unknown }>;
   const snapRows = snapRes.data;
 
   // Fees on still-OPEN entries reduce unrealised P/L; closed entries' fees are already in realised_pnl.
@@ -625,6 +664,8 @@ export async function readPersistedSummary(
     equityCurve: ((snapRows ?? []) as Array<{ equity: number }>).map((s) => Number(s.equity)),
     fillCount: tradeRows.length,
     closedRealisedPnls: closedRoundTrips(inOwnCurrency),
+    openRows: tradeRows.filter((t) => !t.exit_time),
+    closedBeforeCurrencyCost: new Set(closed.filter((t) => beforeCurrencyCost(t.symbol, [t], currency)).map((t) => `${t.symbol}|${t.exit_time}`)).size,
     closedNotCounted: closed.filter((t) => rates.perUnit(t.symbol) === null).map((t) => t.symbol),
     rates,
     currency,

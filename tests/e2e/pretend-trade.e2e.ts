@@ -6,7 +6,7 @@ import { asReturningVisitor, expect, test } from './support';
  * The loop through the real server, to the trade on Track Record, is tests/signed-in/pretend-trade.shots.ts.
  */
 const size = (amount: number | null, shares: number) => ({
-  amount, shares, cost: shares * 131, costOwn: shares * 85.15, cashLeft: 10_000 - shares * 131, mostShares: false, token: shares ? `sample-${shares}` : null,
+  amount, shares, cost: shares * 131, costOwn: shares * 85.15, currencyCost: shares * 0.26, cashLeft: 10_000 - shares * 131, mostShares: false, token: shares ? `sample-${shares}` : null,
 });
 const offer = {
   ok: true, id: 'intent_NWR_1', symbol: 'NWR', company: 'Northwind Robotics International Holdings', price: 84.1, currency: 'USD', move: { text: '+1.8% today', tone: 'up' },

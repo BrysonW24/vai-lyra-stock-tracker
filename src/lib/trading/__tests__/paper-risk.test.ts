@@ -3,7 +3,7 @@ import { biggestFall, riskLine, type RiskFacts } from '@/lib/trading/paper-risk'
 
 const point = (date: string, value: number) => ({ date, value });
 const YEAR = { currency: 'USD', points: [point('2025-12-26', 80), point('2026-07-14', 96.4), point('2026-10-09', 74.2), point('2026-12-23', 84.1)] };
-const FACTS: RiskFacts = { results: null, checkDay: '2027-01-04', year: null, sale: null, prices: YEAR };
+const FACTS: RiskFacts = { results: null, today: '2026-12-24', checkDay: '2027-01-04', year: null, sale: null, prices: YEAR };
 const LOSS = { netIncome: -310_000_000, end: '2025-12-31' };
 const SALE = { usd: 1_200_000, day: '2026-12-10' };
 
@@ -14,6 +14,10 @@ describe('what could go wrong', () => {
       from: "Before Lyra's first check on Mon 4 Jan (Finnhub).",
     });
     expect(riskLine({ ...FACTS, results: { day: '2027-01-04', source: null } }).from).toBe("The day of Lyra's first check on Mon 4 Jan.");
+  });
+
+  it('says results dated today may already be out', () => {
+    expect(riskLine({ ...FACTS, year: LOSS, results: { day: '2026-12-24', source: 'Finnhub' } })).toEqual({ fact: 'It reports results today.', from: 'They may already be out (Finnhub).' });
   });
 
   it('then a loss last year, then a sale by an insider', () => {

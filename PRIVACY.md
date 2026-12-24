@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated 24 December 2026_
+_Last updated 25 December 2026_
 
 Lyra (Stock Momentum Radar) is research software for tracking US technology-stock momentum.
 It is **not a broker**, does not hold funds, and never places trades. This policy explains
@@ -26,6 +26,12 @@ page at `/privacy`.
   for a holding (reason, price level, review date) and your reason for a trade. Those notes are kept
   in your account where that is switched on, and otherwise only on your device. Other users cannot read them.
   The people who run Lyra can read the ones kept in your account, to run the service.
+- **Pretend trades, if you make one:** the share, how many, the price, the fee, the time, your stop
+  and target, which screen you came from, and what Lyra's reading of the share was. They are kept in
+  your account until you delete it, and they are in your data export. Other users cannot see them;
+  the people who run Lyra can, to run the service. When you use AI assistance, a short summary of
+  how you trade can go to the AI model that answers. It is worked out partly from your pretend
+  trades and can name a share.
 - **Things you ask Lyra to remember** (optional): short notes only you can add and
   forget. Lyra stops reading each one after a year. Other users cannot see them; the people
   who run Lyra can, to run the service. They are in your data export.

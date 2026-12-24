@@ -6,7 +6,7 @@ import { TryWithPretendMoney, type PlanToTry } from '@/components/practice/TryWi
 import type { PaperTryOffer, PaperTrySize } from '@/lib/trading/paper-try';
 
 const size = (amount: number | null, shares: number, cost: number, over: Partial<PaperTrySize> = {}): PaperTrySize => ({
-  amount, shares, cost, costOwn: Math.round((cost / 1.5385) * 100) / 100, cashLeft: 10_000 - cost, mostShares: false, token: shares ? `token-${shares}` : null, ...over,
+  amount, shares, cost, costOwn: Math.round((cost / 1.5385) * 100) / 100, currencyCost: 0, cashLeft: 10_000 - cost, mostShares: false, token: shares ? `token-${shares}` : null, ...over,
 });
 const OFFER: PaperTryOffer = {
   ok: true, id: 'intent_NWR_1798153200000', symbol: 'NWR', company: 'Northwind Robotics', price: 84.1, currency: 'USD',
@@ -60,6 +60,15 @@ describe('the first tap', () => {
       expect(sheet.getByText(text)).toBeTruthy();
     }
     expect(buyButton(sheet)?.textContent).toBe('Buy 7 with pretend money');
+  });
+
+  it('gives the cost of changing money its own line, and none when no money is changed', async () => {
+    const sheet = await open({ ...OFFER, sizes: [size(1000, 7, 911.19, { currencyCost: 1.82 })] });
+    expect(sheet.getByText('Currency cost').closest('li, div')!.parentElement!.textContent).toContain('A$1.82');
+    cleanup();
+    expect((await open()).queryByText('Currency cost')).toBeNull();
+    cleanup();
+    expect((await open({ ...OFFER, sizes: [size(1000, 7, 911.19, { currencyCost: null })] })).getByText('Not counted')).toBeTruthy();
   });
 
   it('changes with the amount', async () => {
@@ -197,6 +206,20 @@ describe('from a plan', () => {
     expect(await sheet.findByText('A$522')).toBeTruthy();
     expect(buyButton(sheet)).toHaveProperty('disabled', false);
     expect(sent[1].body).toEqual({ action: 'offer', symbol: 'NWR', shares: 4 });
+  });
+
+  it('stays on what was bought when the number is typed over while it is buying', async () => {
+    const sheet = await open(planned(2, 263.64), PLAN);
+    let answer: (value: { body: unknown }) => void = () => {};
+    answers.push(new Promise((done) => { answer = done; }), { body: planned(4, 522.3) });
+    fireEvent.click(buyButton(sheet)!);
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Shares, from your plan' }), { target: { value: '4' } });
+    await act(async () => { await new Promise((rest) => setTimeout(rest, 600)); });
+    await act(async () => answer({ body: { ...BOUGHT, order: { symbol: 'NWR', quantity: 2 } } }));
+    await act(async () => { await new Promise((rest) => setTimeout(rest, 600)); });
+    expect(sheet.getByText('2 NWR bought with pretend money')).toBeTruthy();
+    expect(buyButton(sheet)).toBeNull();
+    expect(sent.map(({ body }) => body.action)).toEqual(['offer', 'buy']);
   });
 
   it('says when it costs more than the practice cash', async () => {

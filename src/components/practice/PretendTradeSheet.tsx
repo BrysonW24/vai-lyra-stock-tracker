@@ -133,6 +133,8 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
 
   const buy = async (offer: PaperTryOffer, size: PaperTrySize) => {
     if (buying || !size.token) return;
+    // An offer still being read is for the sheet as it was, and must not take the place of what comes back.
+    asked.current += 1;
     setBuying(true);
     setTrouble(null);
     const [stopPrice, targetPrice] = [levelOf(stop), levelOf(target)];
@@ -182,8 +184,8 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
         <Ready
           offer={step.offer}
           picked={picked}
-          onPick={(amount) => { setPicked(amount); setTrouble(null); }}
-          shares={planned ? { typed, count, onType: (text) => { setTyped(text); setTrouble(null); } } : null}
+          onPick={(amount) => { if (!buying) { setPicked(amount); setTrouble(null); } }}
+          shares={planned ? { typed, count, onType: (text) => { if (!buying) { setTyped(text); setTrouble(null); } } } : null}
           levels={{ stop, target, setStop, setTarget }}
           buying={buying}
           trouble={trouble}
@@ -266,6 +268,9 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, trouble
       <>
         <ListCard label={shares ? 'What it costs' : 'What it buys'}>
           <KeyValueRow label={shares ? 'You pay' : `Buys ${sharesWords(size.shares)}`} value={pricing ? '...' : whole(size.cost)} second={pricing ? undefined : cost(size)} />
+          {pricing || size.currencyCost === 0 ? null : (
+            <KeyValueRow label="Currency cost" value={size.currencyCost === null ? 'Not counted' : moneyNamed(size.currencyCost, account)} second={size.currencyCost === null ? undefined : 'For changing money, included above'} />
+          )}
           <KeyValueRow label="Practice cash left" value={pricing ? '...' : whole(size.cashLeft)} />
         </ListCard>
         <div>

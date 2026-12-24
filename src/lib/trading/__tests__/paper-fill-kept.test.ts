@@ -710,6 +710,100 @@ describe('a saved account that also holds an Australian share', () => {
   });
 });
 
+/** Both shares close at 40, so a buy of 100 fills at 40.04: 4,004 in the share's own money, with a fee of 4. */
+describe('the currency cost of a pretend trade', () => {
+  const RATE = { USD: { rate: 1.5, from: 'USD', to: 'AUD', session: '2026-12-24' }, AUD: { rate: 0.65, from: 'AUD', to: 'USD', session: '2026-12-24' } };
+  const open = (currency: 'USD' | 'AUD', cash = 100_000) => {
+    db.tables.paper_accounts = [{ id: 'acct', user_id: 'reader-a', starting_cash: cash, currency }];
+    fx.rate = currency === 'AUD' ? RATE.USD : RATE.AUD;
+    scan.change = (row) => (row.symbol === NAME ? [row, { ...row, symbol: 'ZZT', close: 40 }, { ...row, symbol: 'ZZT.AX', close: 40 }] : [row]);
+  };
+  const buy = (symbol: string, quantity = 100) => ({
+    ...buildPaperOrderIntent({ userId: 'local', symbol, side: 'buy', quantity, referencePrice: 40, signalSnapshot: {}, evidenceRefs: [], now: new Date((clock += 1000)) }),
+    status: 'approved' as const,
+  });
+  /** A buy kept before practice trades paid the cost: the same row, with no note of one. */
+  const older = (symbol: string, quantity = 100) => {
+    (db.tables.paper_trades ??= []).push({ id: `old-${symbol}`, paper_account_id: 'acct', user_id: 'reader-a', symbol, entry_price: 40.04, quantity, fees: 4, risk_snapshot: {}, exit_time: null });
+    (db.tables.paper_positions ??= []).push({ id: `held-${symbol}`, paper_account_id: 'acct', user_id: 'reader-a', symbol, quantity, average_price: 40.04 });
+  };
+  const held = async (symbol: string) => (await getPaperAccountSummaryAuthAware())!.positions.find((row) => row.symbol === symbol)!;
+
+  it.each([
+    ['USD', 'ZZT', 0],
+    ['USD', 'ZZT.AX', 20.02],
+    ['AUD', 'ZZT', 20.02],
+    ['AUD', 'ZZT.AX', 0],
+  ] as const)('%s account, %s: %s on the buy, and on the sale at the sale price', async (currency, symbol, cost) => {
+    open(currency);
+    const run = await executeBotRun(buy(symbol), owner);
+    expect(run.fill).toMatchObject({ notional: 4004, simulatedFee: 4, currencyCost: cost });
+    expect(trades()[0]).toMatchObject({ fees: 4 + cost, risk_snapshot: { currency_cost: cost } });
+    expect((await held(symbol)).beforeCurrencyCost).toBeUndefined();
+    // Sold at 39.96: 8 lost on the price, 4 in fees each way, and the cost of changing 3,996 back.
+    const saleCost = cost ? 19.98 : 0;
+    const sale = await runClose(symbol, owner);
+    expect(sale).toMatchObject({ status: 'closed', fill: { fillPrice: 39.96, currencyCost: saleCost } });
+    expect(sale.realisedPnl).toBeCloseTo(-8 - 4 - 4 - cost - saleCost, 2);
+    expect(sale.beforeCurrencyCost).toBeUndefined();
+    expect((await getPaperAccountSummaryAuthAware())!.closedBeforeCurrencyCost).toBeUndefined();
+  });
+
+  it('is sent to the one-step save inside the fee, with its own note', async () => {
+    open('AUD');
+    const step = vi.fn((_args: Record<string, unknown>) => ({ data: [{ saved_trade_id: 't1', already_saved: false }], error: null }));
+    db.saveStep = step;
+    await executeBotRun(buy('ZZT'), owner);
+    db.saveStep = null;
+    expect(step.mock.calls[0]![0]).toMatchObject({ p_fee: 24.02, p_risk: { currency_cost: 20.02 } });
+  });
+
+  it('counts against the cash: a buy that fits without it is refused', async () => {
+    // US$4,028.02 with both costs is A$6,042.03.
+    open('AUD', 6042.02);
+    expect(await executeBotRun(buy('ZZT'), owner)).toMatchObject({ status: 'error', saved: 'over_cash' });
+    open('AUD', 6042.03);
+    expect((await executeBotRun(buy('ZZT'), owner)).status).toBe('paper_executed');
+  });
+
+  it('is in the proposal, before anything is approved', async () => {
+    open('AUD');
+    vi.mocked(runTradeReadiness).mockReset().mockResolvedValue({ ok: true, result: { readiness: 'paper_trade_eligible', reasons: [] }, evidenceIds: [] } as never);
+    const run = await proposeBotRun({ symbol: 'ZZT', quantity: 100, creds: {} as AiCreds, owner });
+    expect(run).toMatchObject({ status: 'proposed', costs: { simulatedFee: 4, currencyCost: 20.02, currency: 'USD' } });
+  });
+
+  it('is never added to shares bought before it was counted, whose rows stay as they were', async () => {
+    open('AUD');
+    older('ZZT');
+    const stored = structuredClone(trades());
+    expect(await held('ZZT')).toMatchObject({ beforeCurrencyCost: 'all', totalFees: 4 });
+    expect((await held('ZZT')).saleCurrencyCost).toBeUndefined();
+    expect(trades()).toEqual(stored);
+    const sale = await runClose('ZZT', owner);
+    expect(sale).toMatchObject({ beforeCurrencyCost: 'all', fill: { currencyCost: 0 } });
+    expect(sale.realisedPnl).toBeCloseTo(-16, 2);
+    expect(trades()[0]).toMatchObject({ entry_price: 40.04, fees: 4, risk_snapshot: {} });
+    expect((await getPaperAccountSummaryAuthAware())!.closedBeforeCurrencyCost).toBe(1);
+  });
+
+  it('is paid only by the newer shares when old and new are sold together', async () => {
+    open('AUD');
+    older('ZZT', 300);
+    await executeBotRun(buy('ZZT'), owner);
+    // 100 newer shares at 40 is 4,000, so changing it back is 20.
+    expect(await held('ZZT')).toMatchObject({ quantity: 400, beforeCurrencyCost: 'some', saleCurrencyCost: 20 });
+    expect(await runClose('ZZT', owner)).toMatchObject({ beforeCurrencyCost: 'some', fill: { quantity: 400, currencyCost: 19.98 } });
+  });
+
+  it('says nothing about an older trade that would pay none today', async () => {
+    open('USD');
+    older('ZZT');
+    expect((await held('ZZT')).beforeCurrencyCost).toBeUndefined();
+    expect((await runClose('ZZT', owner)).beforeCurrencyCost).toBeUndefined();
+  });
+});
+
 describe('an idea kept beside a pretend trade', () => {
   beforeEach(() => void Object.assign(index, { closes: { '2026-06-02': 590, '2026-12-24': 612.5 }, onRead: () => {} }));
 
