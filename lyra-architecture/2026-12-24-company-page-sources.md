@@ -66,6 +66,7 @@ Recommendation: the model-written sentence from the company's own annual report,
 
 **Keeping the name and title on insider filings (not written; migration numbers are Lyra-comms')**
 
+- **This reverses a choice made on purpose.** The table's own note says the buyer is kept as SEC's number, not a name. The names are public officers in public filings, so it is allowed, but it is a decision to make, not a tidy-up. Codex's unpushed insider reader does not keep the name or title either, so it is new on both sides.
 - Columns on `insider_buys`: owner's name and officer title, both as filed. About 60 bytes a row more.
 - To show insiders "by name, role, shares, dollars and date" the table must also take sales, which it drops today. Large technology companies' insiders mostly sell, so rows go from a few hundred a year to roughly 30 to 60 a company a year: about 3,000 to 6,000 rows, 1 to 2 MB a year at 99 names. That estimate is not measured; the run's count of insider filings in two years will firm it.
 - A backfill: one hand-started run with the lookback set to 400 days (the worker already takes `INSIDER_BUYS_LOOKBACK_DAYS` up to 400).
