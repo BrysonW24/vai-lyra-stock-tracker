@@ -322,6 +322,43 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.932.0  2026-12-25  Figures say where they come from
+0.931.0  2026-12-25  Track Record says less on its first screen
+0.930.0  2026-12-25  Why a stock is one to watch, on its own page
+0.929.4  2026-12-25  A share split history that can't be read is no longer taken as no splits
+0.929.3  2026-12-25  Pretend trades add up in one currency
+0.929.2  2026-12-25  A pretend trade is saved once, and in one go
+0.929.1  2026-12-25  A typed practice order stays with the page that made it
+0.928.1  2026-12-25  A loss at your stop now counts the full cost
+0.928.0  2026-12-25  An old day shows its date
+0.927.0  2026-12-25  Made-up win rates are gone from the preset strategies
+0.925.0  2026-12-25  A goal's past range in today's money
+0.924.0  2026-12-25  A corrected insider filing replaces the first one
+0.923.0  2026-12-25  Feedback checks your tickers once
+0.922.0  2026-12-25  Economy keeps its last figures, and the Calendar shows the ABS dates
+0.920.4  2026-12-25  Getting ready to compare a stock with its sector
+0.920.3  2026-12-25  Getting ready to show what each company is worth
+0.920.2  2026-12-25  Ask keeps more true answers about your watchlist
+0.920.1  2026-12-25  Ask is stricter about what is on your watchlist
+0.920.0  2026-12-25  Track Record says when two score bands are too close to tell apart
+0.919.0  2026-12-25  Facts on the Paper Bot now say where they come from
+0.918.0  2026-12-25  The sums behind a goal's past range
+0.917.0  2026-12-25  Lyra can choose the company for the daily goal message
+0.916.0  2026-12-25  Three figures that were fixed in the code now say what Lyra knows
+0.915.0  2026-12-25  Compare names says which day a move is from, and the market story tells reading a date from the date itself
+0.914.0  2026-12-25  The daily goal message is written, and is not sent yet
+0.913.0  2026-12-25  Past setups are counted one stock at a time
+0.912.0  2026-12-25  Three figures now name the right source and day
+0.909.0  2026-12-25  What is new on a stock's page
+0.906.0  2026-12-25  Saved leaves a price out when it has none to show
+0.904.2  2026-12-25  A pretend trade says so if it was not saved
+0.904.1  2026-12-25  A practice account that can't be read says so
+0.904.0  2026-12-25  Past results are always real, or Lyra says there are none
+0.903.0  2026-12-25  Home says where its figures come from
+0.902.1  2026-12-25  Groundwork for knowing when your shares go backwards
+0.902.0  2026-12-25  Delete my account stays open while the delete runs
+0.901.2  2026-12-25  Groundwork for setting a goal
+0.901.1  2026-12-25  Groundwork for your own monthly amount
 0.901.0  2026-12-25  Track Record can now count past flags by their score
 0.900.0  2026-12-25  A sample portfolio is ready for Look around
 0.899.3  2026-12-25  Each day's open, high, low, close and shares traded
@@ -1587,7 +1624,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(1264 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(1301 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated 24 December 2026_
+_Last updated 25 December 2026_
 
 Lyra (Stock Momentum Radar) is research software for tracking US technology-stock momentum.
 It is **not a broker**, does not hold funds, and never places trades. This policy explains
