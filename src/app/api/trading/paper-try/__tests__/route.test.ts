@@ -23,6 +23,8 @@ const db = vi.hoisted(() => ({
   indexCloses: {} as Record<string, number>,
   /** The account's currency for one unit of the share's own, or none. */
   rate: 1.5 as number | null,
+  /** The day of the name's results. */
+  results: null as string | null,
   year: { currency: 'USD', points: [{ date: '2025-12-26', value: 100 }, { date: '2026-07-14', value: 120 }, { date: '2026-10-09', value: 90 }, { date: '2026-12-23', value: 110 }] },
 }));
 const model = vi.hoisted(() => vi.fn(() => Promise.reject(new Error('a model was asked'))));
@@ -35,10 +37,12 @@ function client(log: Call[], failure: () => { code: string } | null) {
     auth: { getUser: async () => ({ data: { user: signedIn() }, error: db.signInError }) },
     from: (table: string) => {
       const call: Call = { table, action: 'select', where: {} };
+      const days = { from: '', to: '9999' };
       let one = false;
       const settle = async () => {
         log.push(call);
         if (failure()) return { data: null, error: failure() };
+        if (table === 'company_events') return { data: db.results && db.results >= days.from && db.results <= days.to ? [{ event_date: db.results, source_name: 'Finnhub' }] : [], error: null };
         const account = { id: 'acct', starting_cash: db.cash, currency: db.currency };
         return { data: table === 'paper_accounts' ? (one ? account : [account]) : one ? null : [], error: null };
       };
@@ -50,6 +54,8 @@ function client(log: Call[], failure: () => { code: string } | null) {
         delete: () => (Object.assign(call, { action: 'delete' }), query),
         eq: (column: string, value: unknown) => ((call.where[column] = value), query),
         is: () => query,
+        gte: (_column: string, day: string) => ((days.from = day), query),
+        lte: (_column: string, day: string) => ((days.to = day), query),
         order: () => query,
         limit: () => query,
         maybeSingle: () => ((one = true), query),
@@ -98,7 +104,7 @@ const ask = async (body: unknown) => {
   const answer = (await response.json()) as Record<string, unknown> & { ok: boolean; blocking?: Array<{ id: string }>; order: { id: string; symbol: string; quantity: number; price: number }; token: string };
   return { ...answer, status: response.status };
 };
-type Size = { amount: number | null; shares: number; cost: number; costOwn: number; cashLeft: number; token: string | null; mostShares: boolean; refused?: { headline: string; line: string } };
+type Size = { amount: number | null; shares: number; cost: number; costOwn: number; currencyCost: number | null; cashLeft: number; token: string | null; mostShares: boolean; refused?: { headline: string; line: string } };
 type Offer = { ok: boolean; status: number; reason?: string; id: string; symbol: string; account: string; cash: number; oneCosts: number; smallest: number; rate: unknown; risk: unknown; currency: string; price: number; sizes: Size[] };
 const offer = async (over: object = {}) => (await ask({ action: 'offer', symbol: NAME, ...over })) as unknown as Offer;
 /** The first tap for a set number of shares, as a plan makes it: the one order it allows. */
@@ -116,7 +122,7 @@ const outside = vi.fn(() => Promise.reject(new Error('the network was used')));
 
 beforeEach(() => {
   visit += 1;
-  Object.assign(db, { user: `reader-${visit}`, signInError: null, cash: 5000, signInsLeft: Infinity, saves: [], own: [], service: [], serviceError: null, currency: 'USD', scanned: '2026-12-24T18:00:00Z', rate: 1.5, indexCloses: { '2026-12-23': 600, '2026-12-24': 612.5 }, answer: { data: [{ saved_trade_id: 'trade-1', already_saved: false }], error: null } });
+  Object.assign(db, { user: `reader-${visit}`, signInError: null, cash: 5000, signInsLeft: Infinity, saves: [], own: [], service: [], serviceError: null, currency: 'USD', scanned: '2026-12-24T18:00:00Z', rate: 1.5, results: null, indexCloses: { '2026-12-23': 600, '2026-12-24': 612.5 }, answer: { data: [{ saved_trade_id: 'trade-1', already_saved: false }], error: null } });
   model.mockClear();
   outside.mockClear();
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
@@ -364,6 +370,7 @@ describe('what each amount buys', () => {
       expect(size.cost + answer.price * 1.01).toBeGreaterThan(size.amount!);
       expect(size.cashLeft).toBeCloseTo(5000 - size.cost, 2);
     }
+    expect(answer.sizes.map((size) => size.currencyCost)).toEqual([0, 0, 0]);
     db.cash = 1500;
     expect((await offer()).sizes.map((size) => size.amount)).toEqual([500, 1000]);
     db.cash = 400;
@@ -377,6 +384,7 @@ describe('what each amount buys', () => {
     for (const size of answer.sizes) {
       expect(size.cost).toBeLessThanOrEqual(size.amount!);
       expect(size.cost).toBeCloseTo(size.costOwn * 1.5, 1);
+      expect(size.currencyCost).toBeGreaterThan(0);
     }
     db.rate = null;
     expect(await offer()).toMatchObject({ ok: false, reason: `Lyra has no exchange rate for ${NAME} right now, so try again.` });
@@ -398,8 +406,30 @@ describe('what each amount buys', () => {
     expect(db.saves).toHaveLength(1);
   });
 
+  it('takes from the practice cash what the sheet said, currency cost and all', async () => {
+    db.currency = 'AUD';
+    const { id, sizes } = await offer();
+    const size = sizes[1];
+    const order = { action: 'buy', id, symbol: NAME, quantity: size.shares, token: size.token, idea };
+    expect(await ask({ ...order, upTo: size.costOwn - 0.01 })).toMatchObject({ ok: false, checkAgain: true });
+    expect(await ask({ ...order, upTo: size.costOwn })).toMatchObject({ ok: true });
+    const saved = db.saves[0] as { p_fee: number; p_fill_price: number; p_quantity: number };
+    expect(saved.p_fill_price * saved.p_quantity + saved.p_fee).toBeCloseTo(size.costOwn, 2);
+  });
+
+  it('never calls results due once their day has passed, even when the price is from before them', async () => {
+    db.scanned = '2026-12-24T18:00:00Z';
+    db.results = '2026-12-28';
+    expect((await offer()).risk).toMatchObject({ fact: 'Its next results are due Mon 28 Dec.' });
+    // Results on the 24th, after the close. It is now Boxing Day, and the latest price is still from the 24th.
+    db.results = '2026-12-24';
+    expect((await offer()).risk).toEqual({ fact: 'It reports results today.', from: 'They may already be out (Finnhub).' });
+    vi.setSystemTime(new Date('2026-12-26T17:00:00Z'));
+    expect((await offer()).risk).toMatchObject({ fact: 'Its biggest fall in the past year was 25%, July to October.' });
+  });
+
   it('says what could go wrong before anything is bought', async () => {
-    expect((await offer()).risk).toEqual({ fact: 'Its biggest fall in the past year was 25%.', from: 'US$120.00 on 14 July to US$90.00 on 9 Oct (Yahoo).' });
+    expect((await offer()).risk).toEqual({ fact: 'Its biggest fall in the past year was 25%, July to October.', from: 'US$120.00 on 14 July to US$90.00 on 9 Oct (Yahoo).' });
     expect(db.saves).toEqual([]);
   });
 });

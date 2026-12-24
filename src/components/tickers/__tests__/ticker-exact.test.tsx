@@ -242,7 +242,7 @@ describe('trying it with pretend money', () => {
   });
 
   it('says a buy came from the stock page', async () => {
-    const size = { amount: 1000, shares: 3, cost: 850, costOwn: 552, cashLeft: 9150, mostShares: false, token: 't' };
+    const size = { amount: 1000, shares: 3, cost: 850, costOwn: 552, currencyCost: 5.52, cashLeft: 9150, mostShares: false, token: 't' };
     const offer: PaperTryOffer = {
       ok: true, id: 'i', symbol: 'NVDA', company: 'NVIDIA Corporation', price: 182.4, currency: 'USD', move: { text: '+1.2% today', tone: 'up' }, reasons: [],
       risk: { fact: 'Its biggest fall in the past year was 23%.', from: 'US$212.40 on 14 July to US$163.50 on 9 Oct (Yahoo).' },

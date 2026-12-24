@@ -12,10 +12,11 @@
  */
 import { getDashboardData } from '@/lib/data';
 import { formatSignedPercent } from '@/lib/format';
+import { MARKET_DAY_ZONE } from '@/lib/calendar';
 import { tradingCurrency } from '@/lib/fx';
 import { moveDayWords } from '@/lib/home-words';
 import type { DailyPriceSeries } from '@/lib/live-signals';
-import { dayInWords } from '@/lib/local-day';
+import { dayInWords, localDayIso } from '@/lib/local-day';
 import { markPrice } from '@/lib/mark-price';
 import { exchangeOf } from '@/lib/market-calendar';
 import { lastFinishedSession, priceDayOf } from '@/lib/price-as-of';
@@ -25,7 +26,7 @@ import type { SignalRow } from '@/types/scanner';
 import { signClaim, verifyClaim, type IntentClaim } from './intent-signing';
 import { buildPaperOrderIntent } from './order-intent-builder';
 import { PAPER_BOT_MAX_SHARES } from './paper-bot-link';
-import { checkPracticeBuy, executeBotRun, readRoom, simulatePaperFill, snapshotOf, type BotRun } from './paper-fills';
+import { checkPracticeBuy, executeBotRun, readRoom, simulatePaperFill, snapshotOf, type BotRun, type PaperFill } from './paper-fills';
 import { indexFor, type PaperIdea } from './paper-idea';
 import { costIn, paperRates, type PracticeRoom } from './paper-money';
 import { readPaperRisk, type PaperRisk } from './paper-risk';
@@ -56,6 +57,8 @@ export interface PaperTrySize {
   cost: number;
   /** The same cost in the share's own currency. */
   costOwn: number;
+  /** The part of `cost` that is for changing money. 0: the share is in the account's currency. Null: Lyra can't tell, so none is counted. */
+  currencyCost: number | null;
   cashLeft: number;
   /** The amount would have bought more, but this is the most shares one pretend trade can hold. */
   mostShares: boolean;
@@ -79,7 +82,7 @@ export interface PaperTryOffer {
   account: string;
   cash: number;
   rate: { rate: number; day: string } | null;
-  /** What one share costs, fee included. */
+  /** What one share costs, with its fee and currency cost. */
   oneCosts: number;
   /** The smallest amount there is. With less practice cash than that, `sizes` is empty. */
   smallest: number;
@@ -148,9 +151,12 @@ export const amountsIn = (currency: string): number[] => [500, 1000, 2000].map((
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
-/** The most whole shares whose whole cost, fee included, stays inside the amount. */
+/** What a buy costs with its fee and the cost of changing money, in the share's own currency. */
+const ownCost = (fill: PaperFill) => fill.notional + fill.simulatedFee + (fill.currencyCost ?? 0);
+
+/** The most whole shares whose whole cost, fee and currency cost included, stays inside the amount. */
 function sharesFor(amount: number, built: BuiltOrder, room: PracticeRoom): number {
-  const costs = (shares: number) => costIn(room, simulatePaperFill({ ...built.intent, quantity: shares }, built.price));
+  const costs = (shares: number) => costIn(room, simulatePaperFill({ ...built.intent, quantity: shares }, built.price, room.accountCurrency));
   let shares = Math.min(PAPER_BOT_MAX_SHARES, Math.floor(amount / (built.price * room.perUnit)));
   while (shares > 0 && costs(shares) > amount) shares -= 1;
   return shares;
@@ -158,13 +164,14 @@ function sharesFor(amount: number, built: BuiltOrder, room: PracticeRoom): numbe
 
 function sizeOf(shares: number, amount: number | null, built: BuiltOrder, room: PracticeRoom, caller: string): PaperTrySize {
   const intent: OrderIntent = { ...built.intent, quantity: shares, notionalValue: round2(shares * built.price) };
-  const fill = simulatePaperFill(intent, built.price);
+  const fill = simulatePaperFill(intent, built.price, room.accountCurrency);
   const cost = costIn(room, fill);
   const size = {
-    amount, shares, cost: round2(cost), costOwn: round2(fill.notional + fill.simulatedFee), cashLeft: round2(Math.max(0, room.cash - cost)),
+    amount, shares, cost: round2(cost), costOwn: round2(ownCost(fill)), cashLeft: round2(Math.max(0, room.cash - cost)),
+    currencyCost: fill.currencyCost === null ? null : round2(fill.currencyCost * room.perUnit),
     mostShares: amount !== null && shares === PAPER_BOT_MAX_SHARES,
   };
-  if (shares === 0) return { ...size, cost: 0, costOwn: 0, cashLeft: round2(room.cash), token: null };
+  if (shares === 0) return { ...size, cost: 0, costOwn: 0, currencyCost: 0, cashLeft: round2(room.cash), token: null };
   const report = checkPracticeBuy(intent, fill, room);
   if (report.passed) return { ...size, token: signClaim(claimOf({ id: intent.id, symbol: intent.symbol, quantity: shares }, caller)) };
   const stopped = report.blocking[0];
@@ -183,13 +190,13 @@ export async function offerPaperTry(input: { symbol: string; shares?: number; ca
   const first = checkDays(intent.symbol, priceDay)[0]?.on ?? null;
   const [room, risk] = await Promise.all([
     readRoom(intent.symbol),
-    readPaperRisk({ symbol: intent.symbol, today: priceDay, checkDay: first, prices: built.prices }),
+    readPaperRisk({ symbol: intent.symbol, today: localDayIso(now, exchangeOf(intent.symbol) === 'ASX' ? MARKET_DAY_ZONE.au : MARKET_DAY_ZONE.us), checkDay: first, prices: built.prices }),
   ]);
   if (typeof room === 'string') return { ok: false, reason: room };
   const used = (await paperRates([intent.symbol], room.currency)).used[0];
   const move = signal.priceChange1d;
   const known = Number.isFinite(move);
-  const one = simulatePaperFill({ ...intent, quantity: 1 }, price);
+  const one = simulatePaperFill({ ...intent, quantity: 1 }, price, room.accountCurrency);
   return {
     ok: true,
     id: intent.id,
@@ -212,7 +219,7 @@ export async function offerPaperTry(input: { symbol: string; shares?: number; ca
 }
 
 /** The second tap: the same order, checked again and filled on paper, with the idea kept beside it. */
-export async function fillPaperTry(input: { id: string; symbol: string; quantity: number; token: unknown; caller: string; idea: PaperIdea; /** The most it may cost with its fee, in the share's own currency. */ upTo?: number; now?: Date }): Promise<PaperTryFill> {
+export async function fillPaperTry(input: { id: string; symbol: string; quantity: number; token: unknown; caller: string; idea: PaperIdea; /** The most it may cost with its fee and currency cost, in the share's own currency. */ upTo?: number; now?: Date }): Promise<PaperTryFill> {
   const checkedAt = Number(/_(\d{13})$/.exec(input.id)?.[1]);
   if (!verifyClaim(claimOf(input, input.caller), input.token) || !Number.isFinite(checkedAt)) {
     return { ok: false, reason: 'This order was not checked, so nothing was bought.', checkAgain: true };
@@ -228,8 +235,9 @@ export async function fillPaperTry(input: { id: string; symbol: string; quantity
   if (targetPrice !== undefined && targetPrice <= built.price) return { ok: false, reason: 'Your target needs to be above the price.' };
 
   if (input.upTo !== undefined) {
-    const now = simulatePaperFill(built.intent, built.price);
-    if (now.notional + now.simulatedFee - input.upTo >= 0.005) {
+    const room = await readRoom(built.intent.symbol);
+    if (typeof room === 'string') return { ok: false, reason: room };
+    if (ownCost(simulatePaperFill(built.intent, built.price, room.accountCurrency)) - input.upTo >= 0.005) {
       return { ok: false, reason: 'Nothing was bought because the price has gone up since you checked.', checkAgain: true };
     }
   }

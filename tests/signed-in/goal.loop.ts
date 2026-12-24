@@ -57,7 +57,7 @@ test('signed in: a goal, an idea, two taps and a result', async ({ page }) => {
     await goal.getByLabel('Your goal amount').fill('50000');
     await goal.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(goal.getByText(/^Towards .*50,000$/)).toBeVisible();
-    // Home keeps this card under Customise until a reader adds it (Home's first cards, 24 Dec), so the next visit opens it
+    // Home keeps this card under Customise until a reader adds it, so the next visit opens it
     // by the address the app's own "change your goal" links use.
     await page.goto('/?goal=1');
     await expect(page.locator('#goal').getByText(/^Towards .*50,000$/)).toBeVisible();
