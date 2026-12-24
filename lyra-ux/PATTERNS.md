@@ -159,6 +159,13 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - Company logos: the app shows the real logo (`TickerLogo`). Where there is none, and in every
   mockup, the two letters sit on one neutral fill. Nobody picks a colour for a company. Names are
   written as the exchange lists them ("NVIDIA Corporation").
+- The logo box is `LogoTile` (`@/components/LogoTile`): `symbol` for a company, `broker` for
+  CommSec, Stake or Interactive Brokers. Four sizes only: `small` 20 where several sit in a line,
+  `tile` 28 in a holding tile or a mover, `row` 36 in a list row, `head` 48 on a page about one
+  company. The letters are always in the box and the mark is laid over them, so the box is the same
+  with a mark, without one, while it loads and after it fails. Every mark is one of Lyra's own files:
+  the browser never asks another site for a logo. A broker shows its letters until that broker has
+  said yes in writing to its mark being shown.
 - Bottom bar: six tabs in this order: Home, Watchlist, Portfolio, Updates, Ask, Explore. The current
   one is blue text, with no ring or fill. On a phone every page keeps the bar, inner pages too, with
   the tab it belongs to lit; Account lights none. It is hidden only during first setup and behind an

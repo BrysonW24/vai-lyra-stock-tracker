@@ -87,6 +87,33 @@ export function tickerLogoUrl(symbol: string, size = 32): string | null {
   return tickerLogoSources(symbol, size)[0] ?? null;
 }
 
+/**
+ * The letters a logo box shows when Lyra holds no mark for a ticker: the first two of the ticker
+ * itself, without its exchange ending ("CBA.AX" gives "CB", "BRK-B" gives "BR").
+ */
+export function logoLetters(symbol: string): string {
+  return symbol.toUpperCase().split('.')[0].replace(/[^A-Z0-9]/g, '').slice(0, 2);
+}
+
+/** A broker Lyra reads a file from, as `src/lib/portfolio-import/parse.ts` names it. */
+export type LogoBroker = 'commsec' | 'stake' | 'ibkr';
+
+/** The letters a broker's box shows while Lyra holds no mark for it. */
+export const BROKER_LETTERS: Record<LogoBroker, string> = { commsec: 'CS', stake: 'ST', ibkr: 'IB' };
+
+/**
+ * A broker's own mark, as one of Lyra's files under /public/logos. Empty on purpose: none of the
+ * three publishes terms that allow showing its mark, so a file goes in here only with that broker's
+ * written yes. Until then the box shows the broker's letters.
+ */
+const BROKER_LOGOS: Partial<Record<LogoBroker, string>> = {};
+
+/** Ordered logo files for a broker, best first. Empty when Lyra holds none. */
+export function brokerLogoSources(broker: LogoBroker): string[] {
+  const hosted = BROKER_LOGOS[broker];
+  return hosted ? [hosted] : [];
+}
+
 /** The full set of known ticker symbols, sorted - for autocomplete / suggestions. */
 export function allTickerSymbols(): string[] {
   return Object.keys(TICKER_DOMAINS).sort();
