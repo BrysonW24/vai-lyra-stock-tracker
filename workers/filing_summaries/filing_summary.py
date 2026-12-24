@@ -41,13 +41,14 @@ from typing import Any, Callable
 from workers.filing_summaries.guard import MAX_LINES, MIN_LINES, Line, keep, parse_lines
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.open_model import Completion, Target, chain_from_env, complete, parse_json_object
+from workers.stock_scanner.outside_text import fence, repeats_an_order, screen
 from workers.stock_scanner.universe import NASDAQ_TECH_UNIVERSE
 
 LOGGER = get_logger("filing_summaries")
 
 TABLE = "filing_summaries"
 COMPONENT = "filing_summary"
-PROMPT_VERSION = "filing-summary-v1"
+PROMPT_VERSION = "filing-summary-v2"
 FORMS = ("8-K", "10-Q", "10-K", "20-F", "6-K", "S-1", "S-3")  # src/lib/sec/filings-live.ts FORM_WORDS
 LOOKBACK_DAYS = 7
 FIRST_RUN_DAYS = 3
@@ -197,7 +198,7 @@ def pick_judge(chain: list[Target], writer: Target) -> tuple[list[Target], bool]
 
 
 def write_lines(chain: list[Target], filing: Filing, text: str, ask: Callable[..., Completion]) -> tuple[list[Line], Target | None]:
-    user = f"Form {filing.form} filed {filing.filed} by {filing.symbol}. The filing text:\n\n{text}"
+    user = f"Form {filing.form} filed {filing.filed} by {filing.symbol}. The filing text:\n\n{fence(screen(text).text)}"
     for target in chain:
         answer = ask(target, system=WRITER_SYSTEM, user=user, max_tokens=1200, temperature=0.1, schema=WRITER_SCHEMA, schema_name="filing_summary")
         lines = parse_lines(parse_json_object(answer.text)) if answer.ok else []
@@ -211,7 +212,7 @@ def judge_lines(judges: list[Target], lines: list[Line], ask: Callable[..., Comp
     """The lines the judge supports, and who judged; (no lines, None) when no judge gave a usable verdict."""
     numbered = "\n\n".join(f"{i + 1}. Line: {line.text}\n   Passage: {line.quote}" for i, line in enumerate(lines))
     for target in judges:
-        answer = ask(target, system=JUDGE_SYSTEM, user=numbered, max_tokens=300, temperature=0.0, schema=JUDGE_SCHEMA, schema_name="filing_summary_judge")
+        answer = ask(target, system=JUDGE_SYSTEM, user=fence(numbered), max_tokens=300, temperature=0.0, schema=JUDGE_SCHEMA, schema_name="filing_summary_judge")
         verdict = parse_json_object(answer.text) if answer.ok else None
         flags = verdict.get("supported") if isinstance(verdict, dict) else None
         if isinstance(flags, list) and len(flags) == len(lines) and all(isinstance(f, bool) for f in flags):
@@ -227,7 +228,11 @@ def summarise(filing: Filing, raw: bytes, chain: list[Target], ask: Callable[...
     drafted, writer = write_lines(chain, filing, text, ask)
     if writer is None:
         return None, "writer_unavailable"
-    kept, dropped = keep(drafted, text)
+    # Checked against the filing as filed, so a passage with something taken out of it is not a passage.
+    honest = [line for line in drafted if not repeats_an_order(line.text, line.quote)]
+    kept, dropped = keep(honest, text)
+    if len(honest) < len(drafted):
+        dropped["instruction"] = len(drafted) - len(honest)
     if dropped:
         LOGGER.info("filing summary %s %s: guard dropped %s", filing.symbol, filing.form, dict(sorted(dropped.items())))
     if len(kept) < MIN_LINES:

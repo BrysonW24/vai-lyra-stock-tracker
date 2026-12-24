@@ -83,7 +83,7 @@ from workers.stock_scanner.free_daily_read import DEFAULT_APP_URL, DEFAULT_CHAIN
 from workers.stock_scanner.fun_facts import fact_for
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.open_model import Target, chain_from_env, parse_chain
-from workers.stock_scanner.page_text import PageText, fetch_page
+from workers.stock_scanner.page_text import PageText, fetch_page, one_line
 from workers.stock_scanner.run_score import page_chain, report, score_briefing
 from workers.stock_scanner.universe import NASDAQ_TECH_UNIVERSE
 
@@ -118,6 +118,7 @@ SOURCE_CHECKS: tuple[tuple[str, str], ...] = (
     ("figure not in source", "Every figure is printed in its own source"),
     ("ticker not in source", "Its ticker is printed on the source page"),
     ("already covered", "No source was cited in a recent briefing"),
+    ("instruction", "It repeats nothing a page says to a model"),
 )
 WORDING_CHECKS: tuple[tuple[str, str], ...] = (
     ("advice", "No advice"),
@@ -368,7 +369,7 @@ class SetAside:
 
 
 def article_from_page(candidate: Candidate, page: PageText) -> Article:
-    return Article(candidate.url, page.final_url, page.title or candidate.item.title, article_window(page.text), candidate.source.name)
+    return Article(candidate.url, page.final_url, page.title or one_line(candidate.item.title), article_window(page.text), candidate.source.name)
 
 
 def write_items(
