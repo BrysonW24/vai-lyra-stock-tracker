@@ -239,8 +239,8 @@ export function SecFundamentalsView({ rows, industries = {} }: { rows: Fundament
           </OpeningRow>
         ) : null}
         {unclear.length ? (
-          <OpeningRow name="Tickers the SEC lists twice">
-            <p className="pb-3 text-sub leading-relaxed text-ink-2">The SEC lists each of these for two companies, so Lyra shows no figures for them: {unclear.join(', ')}.</p>
+          <OpeningRow name="Tickers the SEC does not tie to one company">
+            <p className="pb-3 text-sub leading-relaxed text-ink-2">The SEC lists each of these for two companies, or answered with another company&apos;s file, so Lyra shows no figures for them: {unclear.join(', ')}.</p>
           </OpeningRow>
         ) : null}
       </ListCard>

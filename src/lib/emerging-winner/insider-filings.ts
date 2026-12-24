@@ -14,7 +14,7 @@ export type InsiderFilingsRead =
       notRead?: number;
     }
   | { status: 'not-us' }
-  | { status: 'two-companies' }
+  | { status: 'unclear' }
   | { status: 'unavailable' };
 
 /** The latest stored scan for this symbol, when it kept the filing details. Older payloads lack them. */

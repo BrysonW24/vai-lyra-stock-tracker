@@ -44,8 +44,8 @@ export type Form4Read =
       notRead: number;
     }
   | { status: 'not-us' }
-  /** SEC lists the ticker for two companies, so neither one's trades are shown. */
-  | { status: 'two-companies' }
+  /** SEC's records do not point to one company for the ticker, so no trades are shown. */
+  | { status: 'unclear' }
   | { status: 'unavailable' };
 
 export interface Form4Options {
@@ -147,15 +147,20 @@ export async function readForm4FromSec(symbol: string, options: Form4Options = {
     const ciks = await secCikMap(get);
     if (!ciks) return { status: 'unavailable' };
     const company = companyNumber(ciks, ticker);
-    if (company.state === 'two') return { status: 'two-companies' };
+    if (company.state === 'two') return { status: 'unclear' };
     if (company.state === 'none') return { status: 'not-us' };
     const { cik } = company;
 
     const index = await get(submissionsUrl(cik));
     if (!index.ok) return { status: 'unavailable' };
     const submissions = (await index.json()) as Submissions;
-    // An index for another company, or one that does not list this ticker, is not this stock's.
-    if (!sameCompany(submissions, cik, ticker)) return { status: 'unavailable' };
+    // An index for another company, or one that does not list this ticker, is not this stock's. The answer is
+    // kept like a good read, so SEC is not asked again on every view.
+    if (!sameCompany(submissions, cik, ticker)) {
+      const unclear: Form4Read = { status: 'unclear' };
+      await cacheSet(READ_KEY(ticker), unclear, READ_KEEP_SECONDS);
+      return unclear;
+    }
     const window = form4InWindow(submissions, nowMs);
 
     const filings: Form4Filing[] = [];

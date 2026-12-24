@@ -34,13 +34,13 @@ export interface CompanyReading {
   figures: AnnualFigures | null;
   /** SEC's company number, for the filing list. Readings cached before 21 Dec 2026 have none. */
   cik?: number;
-  /** SEC lists the ticker for two companies, so neither was read. */
-  twoCompanies?: true;
+  /** SEC's records do not point to one company: the ticker is listed for two, or the file was another company's. */
+  unclear?: true;
 }
 
 export type FundamentalsRow =
   | { symbol: string; name: string; state: 'ok'; readAt: string; figures: AnnualFigures; cik?: number }
-  /** `unclear`: SEC lists the ticker for two companies, so no figures are shown for it. */
+  /** `unclear`: SEC's records do not point to one company for the ticker, so no figures are shown for it. */
   | { symbol: string; name: string; state: 'none' | 'pending' | 'failed' | 'unclear' };
 
 export interface FundamentalsBoard {
@@ -122,7 +122,7 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
         const readAt = new Date(nowMs).toISOString();
         const company = companyNumber(ciks, symbol);
         if (company.state !== 'one') {
-          kept[symbol] = { readAt, figures: null, ...(company.state === 'two' ? { twoCompanies: true as const } : {}) };
+          kept[symbol] = { readAt, figures: null, ...(company.state === 'two' ? { unclear: true as const } : {}) };
           continue;
         }
         const { cik } = company;
@@ -132,9 +132,9 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
           if (res.status === 404) kept[symbol] = { readAt, figures: null };
           else if (res.ok) {
             const facts = (await res.json()) as CompanyFacts & { cik?: unknown };
-            // Another company's file is not this company's figures: nothing is kept from it.
-            if (sameCompany(facts, cik, symbol)) kept[symbol] = { readAt, cik, figures: parseCompanyFacts(facts, nowMs) };
-            else failed.add(symbol);
+            // Another company's file is not this company's figures. It is kept as unclear, so SEC is asked again
+            // after a day like any other reading, not on every view.
+            kept[symbol] = sameCompany(facts, cik, symbol) ? { readAt, cik, figures: parseCompanyFacts(facts, nowMs) } : { readAt, figures: null, unclear: true };
           } else failed.add(symbol);
         } catch (error) {
           if (error instanceof Refused) refused = true;
@@ -155,7 +155,7 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
     const reading = kept[symbol];
     const number = numbers ? companyNumber(numbers, symbol) : null;
     if (reading?.figures) return { symbol, name, state: 'ok', readAt: reading.readAt, figures: reading.figures, cik: reading.cik ?? (number?.state === 'one' ? number.cik : undefined) };
-    if (reading) return { symbol, name, state: reading.twoCompanies ? 'unclear' : 'none' };
+    if (reading) return { symbol, name, state: reading.unclear ? 'unclear' : 'none' };
     return { symbol, name, state: failed.has(symbol) ? 'failed' : 'pending' };
   });
   return { rows, pending: rows.filter((row) => row.state === 'pending').length };
@@ -171,8 +171,8 @@ export async function readSecCompany(symbol: string, { nowMs = Date.now(), fetch
   const listed = SCANNED_NAMES.find(([ticker]) => ticker === symbol.toUpperCase());
   if (!listed) return null;
   const [ticker, name] = listed;
-  const rowOf = ({ readAt, figures, cik, twoCompanies }: CompanyReading): FundamentalsRow =>
-    figures ? { symbol: ticker, name, state: 'ok', readAt, figures, cik } : { symbol: ticker, name, state: twoCompanies ? 'unclear' : 'none' };
+  const rowOf = ({ readAt, figures, cik, unclear }: CompanyReading): FundamentalsRow =>
+    figures ? { symbol: ticker, name, state: 'ok', readAt, figures, cik } : { symbol: ticker, name, state: unclear ? 'unclear' : 'none' };
   const known = [await cacheGet<CompanyReading>(COMPANY_KEY(ticker)), (await cacheGet<Readings>(CACHE_KEY))?.[ticker]]
     .filter((reading): reading is CompanyReading => Boolean(reading))
     .sort((a, b) => b.readAt.localeCompare(a.readAt))[0];
@@ -195,15 +195,14 @@ export async function readSecCompany(symbol: string, { nowMs = Date.now(), fetch
     }
     const company = companyNumber(ciks, ticker);
     const readAt = new Date(nowMs).toISOString();
-    let reading: CompanyReading = { readAt, figures: null, ...(company.state === 'two' ? { twoCompanies: true as const } : {}) };
+    let reading: CompanyReading = { readAt, figures: null, ...(company.state === 'two' ? { unclear: true as const } : {}) };
     if (company.state === 'one') {
       const { cik } = company;
       const res = await get(FACTS_URL(cik));
       if (!res.ok && res.status !== 404) throw new Error(`SEC ${res.status}`);
       if (res.ok) {
         const facts = (await res.json()) as CompanyFacts & { cik?: unknown };
-        if (!sameCompany(facts, cik, ticker)) throw new Error('SEC answered for another company');
-        reading = { readAt, cik, figures: parseCompanyFacts(facts, nowMs) };
+        reading = sameCompany(facts, cik, ticker) ? { readAt, cik, figures: parseCompanyFacts(facts, nowMs) } : { readAt, figures: null, unclear: true };
       }
     }
     await cacheSet(COMPANY_KEY(ticker), reading, KEEP_SECONDS);

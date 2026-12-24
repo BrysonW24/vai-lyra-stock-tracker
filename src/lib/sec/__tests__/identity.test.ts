@@ -70,16 +70,19 @@ describe('which company a ticker is', () => {
 describe('insider trades for a ticker SEC lists twice', () => {
   it('says so and asks SEC for neither company', async () => {
     const fetchImpl = sec({ 0: { cik_str: 11, ticker: 'ZZ' }, 1: { cik_str: 22, ticker: 'ZZ' } }, () => index(11, ['ZZ']));
-    expect(await readForm4FromSec('ZZ', { nowMs: NOW, fetchImpl, spacingMs: 0 })).toEqual({ status: 'two-companies' });
+    expect(await readForm4FromSec('ZZ', { nowMs: NOW, fetchImpl, spacingMs: 0 })).toEqual({ status: 'unclear' });
     expect(asked(fetchImpl)).toEqual([]);
   });
 
-  it('does not use an index that is another company\'s or does not list the ticker', async () => {
+  it('does not use an index that is another company\'s or does not list the ticker, and does not keep asking', async () => {
     for (const reply of [index(22, ['ZZ']), index(11, ['QQ'])]) {
       store.clear();
       const fetchImpl = sec({ 0: { cik_str: 11, ticker: 'ZZ' } }, () => reply);
-      expect(await readForm4FromSec('ZZ', { nowMs: NOW, fetchImpl, spacingMs: 0 })).toEqual({ status: 'unavailable' });
+      expect(await readForm4FromSec('ZZ', { nowMs: NOW, fetchImpl, spacingMs: 0 })).toEqual({ status: 'unclear' });
       // Only the index was asked for: no filing of the other company was opened.
+      expect(asked(fetchImpl)).toHaveLength(1);
+      // A second view gets the same answer without another request: never the wrong company, never a loop.
+      expect(await readForm4FromSec('ZZ', { nowMs: NOW + 60_000, fetchImpl, spacingMs: 0 })).toEqual({ status: 'unclear' });
       expect(asked(fetchImpl)).toHaveLength(1);
     }
   });
@@ -102,11 +105,28 @@ describe('company figures for a ticker SEC lists twice', () => {
     expect(asked(fetchImpl)).toEqual([]);
   });
 
-  it('keeps nothing from a file that is another company\'s', async () => {
+  it('keeps no figure from a file that is another company\'s, and asks again only after a day', async () => {
     const fetchImpl = sec({ 0: { cik_str: 11, ticker: FIRST } }, () => facts(22));
     const board = await readSecFundamentals({ nowMs: NOW, fetchImpl, spacingMs: 0 });
-    expect(board.rows[0]).toMatchObject({ symbol: FIRST, state: 'failed' });
-    expect(await readSecCompany(FIRST, { nowMs: NOW, fetchImpl })).toMatchObject({ symbol: FIRST, state: 'failed' });
+    expect(board.rows[0]).toMatchObject({ symbol: FIRST, state: 'unclear' });
+    expect(board.rows[0]).not.toHaveProperty('figures');
+    expect(asked(fetchImpl)).toHaveLength(1);
+
+    // Views inside the day, on the list and on the company's own page, ask SEC nothing more.
+    await readSecFundamentals({ nowMs: NOW + 3_600_000, fetchImpl, spacingMs: 0 });
+    expect(await readSecCompany(FIRST, { nowMs: NOW + 3_600_000, fetchImpl })).toMatchObject({ symbol: FIRST, state: 'unclear' });
+    expect(asked(fetchImpl)).toHaveLength(1);
+
+    // A day on it is read again, once, and a right answer is then used.
+    const right = sec({ 0: { cik_str: 11, ticker: FIRST } }, () => facts(11));
+    expect(await readSecCompany(FIRST, { nowMs: NOW + 25 * 3_600_000, fetchImpl: right })).toMatchObject({ symbol: FIRST, state: 'ok', cik: 11 });
+  });
+
+  it('says unclear on the company\'s own page when that page is the first to read the wrong file', async () => {
+    const fetchImpl = sec({ 0: { cik_str: 11, ticker: FIRST } }, () => facts(22));
+    expect(await readSecCompany(FIRST, { nowMs: NOW, fetchImpl })).toMatchObject({ symbol: FIRST, state: 'unclear' });
+    expect(await readSecCompany(FIRST, { nowMs: NOW + 60_000, fetchImpl })).toMatchObject({ symbol: FIRST, state: 'unclear' });
+    expect(asked(fetchImpl)).toHaveLength(1);
   });
 });
 
@@ -118,15 +138,19 @@ describe('the filings list for a ticker SEC lists twice', () => {
       () => index(44, [SECOND]),
     );
     const board = await readSecFilings({ nowMs: NOW, fetchImpl, spacingMs: 0 });
-    expect(board.twoCompanies).toEqual([FIRST]);
+    expect(board.unclear).toEqual([FIRST, SECOND]);
     expect(board.rows).toEqual([]);
     expect(asked(fetchImpl).some((url) => /CIK0*(11|22)\.json/.test(url))).toBe(false);
+    // The wrong index is not asked for again on the next view.
+    const once = asked(fetchImpl).length;
+    await readSecFilings({ nowMs: NOW + 60_000, fetchImpl, spacingMs: 0 });
+    expect(asked(fetchImpl)).toHaveLength(once);
   });
 
   it('lists the filing when the index is this company\'s and names this ticker', async () => {
     const fetchImpl = sec({ 0: { cik_str: 33, ticker: SECOND } }, () => index(33, [SECOND]));
     const board = await readSecFilings({ nowMs: NOW, fetchImpl, spacingMs: 0 });
-    expect(board.twoCompanies).toBeUndefined();
+    expect(board.unclear).toBeUndefined();
     expect(board.rows.map((row) => row.symbol)).toEqual([SECOND]);
   });
 });
