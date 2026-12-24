@@ -132,6 +132,7 @@
         "src/lib/track-record.ts",
         "src/lib/track-record-signals.ts",
         "src/lib/score-test.ts",
+        "src/lib/flag-calibration.ts",
         "src/lib/score-verdict.ts",
         "src/lib/signal-events.ts",
         "src/lib/signal-intelligence.ts",
@@ -390,6 +391,7 @@
         "src/lib/holding-plans.ts",
         "src/lib/local-trades.ts",
         "src/lib/demo-carryover.ts",
+        "src/lib/come-along.ts",
         "src/lib/activation/"
       ],
       "chains": [
@@ -447,6 +449,7 @@
         "src/lib/data.ts",
         "src/lib/dashboard-columns.json",
         "src/lib/demo-data.ts",
+        "src/lib/sample-book.ts",
         "src/lib/ingestion/",
         "src/lib/market/",
         "src/lib/generated/",
@@ -535,7 +538,8 @@
         "src/lib/request-holding-closes.ts",
         "src/lib/request-portfolio-frame.ts",
         "src/lib/portfolio-first-card.ts",
-        "src/lib/portfolio-figures.ts"
+        "src/lib/portfolio-figures.ts",
+        "src/lib/fair-value/"
       ],
       "chains": [
         "data-integrity"
@@ -891,6 +895,7 @@
         "src/lib/home-account.ts",
         "src/lib/home-gradient.ts",
         "src/lib/home-words.ts",
+        "src/lib/watch-lines.ts",
         "src/lib/watch-reasons.ts",
         "src/lib/education.ts",
         "src/lib/lessons.ts",

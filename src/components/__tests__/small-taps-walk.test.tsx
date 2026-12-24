@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
 /**
  * Small taps Lyra-walk measured on 0.388.0: the chart tool toggles (BB 29px, RSI 32px wide at 375) and the
- * 404 bar's Lyra mark (32px wide) are 44px both ways, the chart tools read at the 12px floor, and the More
- * detail row (18px at 1280) is at least 28px for a mouse.
+ * 404 bar's Lyra mark (32px wide) are 44px both ways, and the chart tools read at the 12px floor. The More
+ * detail row (18px at 1280) left the stock page on 24 Dec 2026 for two rows on More about; their height is
+ * checked with that page (src/app/tickers/[symbol]/more/page.test.tsx).
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TickerChartView } from '@/components/TickerChartView';
 import { SystemBar } from '@/components/SystemMessage';
-import { TickerDetail } from '@/components/TickerDetail';
-import { demoDashboardData } from '@/lib/demo-data';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
@@ -32,15 +31,6 @@ describe('small taps from the 0.388.0 walk', () => {
     }
     const tiny = [...container.querySelectorAll('[class]')].filter((el) => /text-\[(?:[0-9]|1[01])px\]/.test(el.getAttribute('class') ?? ''));
     expect(tiny.map((el) => el.textContent)).toEqual([]);
-  });
-
-  it('keeps the More detail row 44px tall on a phone and at least 28px for a mouse', () => {
-    const intel = { news: [], newsSource: 'live' as const, pageMode: 'supabase' as const };
-    const { container } = render(<TickerDetail signal={demoDashboardData.signals[0]!} intel={intel} book={<div />} />);
-    const classes = container.querySelector('[data-testid="ticker-more"] > summary')!.className.split(/\s+/);
-    expect(classes).toContain('min-h-[44px]');
-    expect(classes).toContain('sm:min-h-[28px]');
-    expect(classes).not.toContain('sm:min-h-0');
   });
 
   it('gives the 404 bar\'s Lyra mark a 44px square tap', () => {

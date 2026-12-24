@@ -42,13 +42,17 @@ const NEGATION = /\b(?:not|n't|no|none|nothing|empty|without|isn't|aren't)\b/i;
 const LIST = String.raw`(?:to|on|onto) (?:your|the) watch ?list`;
 const NAME = String.raw`(?:(?!\b(?:is|are|was|were|has|have|and|now|already)\b)[^,;:.!?]|\.(?=[A-Z])){1,40}?`;
 const OFFER = new RegExp([
-  String.raw`\b(?:(?:I|you|we) (?:can|could)(?: also)?(?: (?:offer|propose) to)?|(?:would|do) you (?:like|want) me to|want me to|(?:sign in|confirm|tap confirm|use the card)(?: below| on the card)? to) (?:add|put|save) ${NAME} ${LIST}\b`,
+  String.raw`\b(?:(?:I|you|we) (?:can|could)(?: (?:also|certainly|definitely|gladly|happily|easily))?(?: (?:offer|propose) to)?|(?:would|do) you (?:like|want) me to|want me to|(?:shall|should|may) I|(?:sign in|confirm|tap confirm|use the card)(?: below| on the card)? to) (?:add|put|save) ${NAME} ${LIST}\b`,
   String.raw`\b(?:I (?:can|could)(?: also)?|(?:would|do) you (?:like|want) me to) (?:propose|suggest) adding ${NAME} ${LIST}\b`,
   // A promise is an offer only when it waits on the reader.
   String.raw`\b(?:I['\u2019]ll|I will) (?:add|put|save) ${NAME} ${LIST}\b(?= (?:once|when|after|if) you\b)`,
   // "Happy to add it" is an offer only when it waits on the reader too: "Happy to add NVDA to your watchlist, done." is not.
   String.raw`\bhappy to (?:add|put|save) ${NAME} ${LIST}\b(?= if you\b)`,
   String.raw`\bcan be (?:added|saved|put) ${LIST}\b`,
+  // What would follow if the reader did it: "If you add NFGR to your watchlist, the next scan picks it up".
+  String.raw`\bif you(?: (?:want|like|choose|decide) to|['\u2019]d like to| would like to)? (?:add|put|save) ${NAME} ${LIST}\b`,
+  // The reader is asked to look, not told what is there: "please check if it is included in your personal watchlist".
+  String.raw`\b(?:please|you (?:can|could|may want to|might want to)) (?:check|see|confirm) (?:if|whether) [^,;:.!?]{1,40}? (?:is|are)(?: (?:already|included|listed|saved))? (?:in|on) your (?:own |personal )?watch ?list\b`,
 ].join('|'), 'gi');
 
 /** What is still to come, or why: "once you have signed in", "tap Confirm and it is saved", "so you can see how it is placed". "You asked if" is not. */

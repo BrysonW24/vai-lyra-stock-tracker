@@ -256,7 +256,12 @@ describe('The score verdict', () => {
       show(withStretches([{ from: '2026-06-15', n: 0, differencePct: 0 }, { from: '2026-07-13', n: 20, differencePct: 0.9 }]));
       expect(within(bars()).getAllByRole('listitem')).toHaveLength(1);
       cleanup();
-      show(testScore(levelWithList));
+      // A reply cached before the test listed its stretches: the row has no `stretches` at all. The test itself
+      // now always lists them, so the older shape is made by hand here.
+      const test = testScore(levelWithList);
+      const older: ScoreTest = { ...test, bands: test.bands.map((band) => ({ ...band, horizons: band.horizons.map(({ stretches: _dropped, ...row }) => row) })) };
+      expect(older.bands.some((band) => band.horizons.some((row) => 'stretches' in row))).toBe(false);
+      show(older);
       expect(within(card()).queryByRole('list', { name: /four weeks to a bar/ })).toBeNull();
       expect(plain(card())).not.toMatch(/four-week bars|Four weeks a bar/);
     });

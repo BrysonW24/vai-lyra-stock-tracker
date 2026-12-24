@@ -64,7 +64,7 @@ describe('Paper Bot uplift', () => {
     await screen.findByText('$5,199');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Practice account');
     expect(screen.getByText('Paper account')).toBeTruthy();
-    expect(screen.getByText(/^Fake money, real prices\./)).toBeTruthy();
+    expect(screen.getByText(/^Pretend money, real prices\./)).toBeTruthy();
     // Two closed trades are too few for a rate: the count, and no win rate, averages or expectancy.
     expect(screen.getByText('2 closed · too few to read yet')).toBeTruthy();
     expect(screen.getByText('Lyra shows a win rate, averages and expectancy after 20 closed trades.')).toBeTruthy();
@@ -116,7 +116,7 @@ describe('Practice account, with no trades yet', () => {
     serve(empty);
     render(<PaperBotView />);
     expect(await screen.findByText('$5,000')).toBeTruthy();
-    expect(screen.getByText('Fake money to practise with.')).toBeTruthy();
+    expect(screen.getByText('Pretend money to practise with.')).toBeTruthy();
     expect(screen.getByText('No paper trades yet.')).toBeTruthy();
     expect(screen.getByText('Propose one and approve it yourself.')).toBeTruthy();
     const propose = screen.getAllByRole('button', { name: 'Propose a paper trade' });
