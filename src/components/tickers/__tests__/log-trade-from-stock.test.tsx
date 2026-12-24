@@ -159,6 +159,29 @@ describe('Log a trade on a stock page', () => {
     await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ tradedOn: '2026-12-18', timezone: 'Australia/Sydney' })]));
   });
 
+  it('refuses a year typed as 24, says so once the box is left, and keeps an old holding\'s day', async () => {
+    await follow();
+    const form = await screen.findByRole('dialog', { name: 'Log a trade' });
+    const box = within(form).getByLabelText(new RegExp(`^${DAY}`));
+    // What a date box holds on the way to 2024: nothing is wrong yet, and nothing is promised about the day either.
+    fireEvent.change(box, { target: { value: '0024-03-08' } });
+    expect(within(form).queryByRole('alert')).toBeNull();
+    expect(form.textContent).not.toContain('count from this day');
+    fireEvent.blur(box);
+    expect(within(form).getByRole('alert').textContent).toBe('Check the year, which must be 1900 or later.');
+    await fillAndLog('0024-03-08');
+    expect(within(form).getByRole('alert').textContent).toBe('Check the year, which must be 1900 or later.');
+    expect(sent()).toEqual([]);
+    await fillAndLog('1974-03-08');
+    await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ tradedOn: '1974-03-08' })]));
+  });
+
+  it('takes a Saturday as typed: a Friday buy in New York is a Saturday in Sydney', async () => {
+    await follow();
+    await fillAndLog('2026-12-05');
+    await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ tradedOn: '2026-12-05' })]));
+  });
+
   it('never saves a half-typed day as a day that is not known', async () => {
     await follow();
     const dialog = await screen.findByRole('dialog', { name: 'Log a trade' });
@@ -166,6 +189,21 @@ describe('Log a trade on a stock page', () => {
     const form = await fillAndLog('');
     expect(within(form).getByRole('alert').textContent).toBe('Choose a whole day, or clear it.');
     expect(sent()).toEqual([]);
+  });
+
+  it('brings the way out into view when the answer is lost, since a short phone hides it below the sheet', async () => {
+    const seen: Element[] = [];
+    const before = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { seen.push(this); };
+    try {
+      save = () => 'lost';
+      await follow();
+      const form = await fillAndLog();
+      const out = await within(form).findByText('Open your trade log');
+      expect(seen.some((part) => part.contains(out))).toBe(true);
+    } finally {
+      Element.prototype.scrollIntoView = before;
+    }
   });
 
   it('saves once on a double tap', async () => {

@@ -6,7 +6,7 @@ import { Action, ICON, KeyValueLine, Notice } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
 import { Chips, fieldLabelClass } from '@/components/ScreenKitForms';
 import { formatSessionDay } from '@/lib/format';
-import { localDayIso, writtenDay } from '@/lib/local-day';
+import { EARLIEST_BUY_DAY, localDayIso, TOO_EARLY, writtenDay } from '@/lib/local-day';
 import { currencyWords, moneyNamed } from '@/lib/money-named';
 import { tradeCurrency } from '@/lib/symbols';
 import { deviceTimezone } from '@/lib/timezone';
@@ -32,6 +32,8 @@ const NOT_YET = 'That day has not happened yet.';
 const UNFINISHED_DAY = 'Choose a whole day, or clear it.';
 /** A half-typed date reads as empty, so it would be saved as a day the reader does not know. Only the browser can say. */
 const unfinishedDay = (box: HTMLInputElement | null): boolean => !!box?.validity?.badInput;
+/** "2024" goes through the years 2, 20 and 202 while it is typed, so this is said once the box is left, or on the save. */
+const tooEarly = (day: string): boolean => !!day && day < EARLIEST_BUY_DAY;
 
 /** What the preview says about the saved cash, before the reader confirms: what comes off, at which rate and day, or why nothing does. */
 function cashWords(preview: CashPreview, side: 'buy' | 'sell'): string {
@@ -98,6 +100,9 @@ export function LogTradeForm({
   const dayBox = useRef<HTMLInputElement>(null);
   /** The answer was lost: the trade may be saved, so it is not offered again. */
   const [unsure, setUnsure] = useState(false);
+  const wayOut = useRef<HTMLDivElement>(null);
+  // On a short phone the notice pushes its button below the sheet's edge, and the button is the only way on.
+  useEffect(() => { if (unsure) wayOut.current?.scrollIntoView?.({ block: 'nearest' }); }, [unsure]);
   /** Saved to the account with no day. */
   const [undated, setUndated] = useState<{ symbol: string; shares: number; price: string; holdingHasDay: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -120,6 +125,7 @@ export function LogTradeForm({
     else if (!PLAIN_NUMBER.test(price)) found.price = 'Write the price in digits, such as 120.50.';
     if (account && unfinishedDay(dayBox.current)) found.day = UNFINISHED_DAY;
     else if (account && day > readersToday()) found.day = NOT_YET;
+    else if (account && tooEarly(day)) found.day = TOO_EARLY;
     setDone(null);
     if (Object.keys(found).length > 0) {
       setErrors(found);
@@ -261,7 +267,10 @@ export function LogTradeForm({
           value={day}
           disabled={busy}
           onChange={(event) => { setDay(event.target.value); setErrors((now) => ({ ...now, day: undefined })); }}
-          onBlur={(event) => { if (unfinishedDay(event.target)) setErrors((now) => ({ ...now, day: UNFINISHED_DAY })); }}
+          onBlur={(event) => {
+            const wrong = unfinishedDay(event.target) ? UNFINISHED_DAY : tooEarly(event.target.value) ? TOO_EARLY : undefined;
+            if (wrong) setErrors((now) => ({ ...now, day: wrong }));
+          }}
           aria-invalid={dayError ? true : undefined}
           aria-describedby={DAY_NOTE_ID}
         />
@@ -271,7 +280,7 @@ export function LogTradeForm({
         <Calendar aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="pointer-events-none absolute right-[12px] top-1/2 -translate-y-1/2 text-ink-3" />
       </span>
       <span id={DAY_NOTE_ID} role={dayError ? 'alert' : undefined} className={`mt-1 block text-xs ${dayError ? 'text-negative-soft' : 'text-ink-3'}`}>
-        {dayError ?? (day ? 'Your return and tax date count from this day.' : "Leave it empty if you don't know.")}
+        {dayError ?? (day && !tooEarly(day) ? 'Your return and tax date count from this day.' : "Leave it empty if you don't know.")}
       </span>
     </label>
   );
@@ -336,10 +345,10 @@ export function LogTradeForm({
       {errors.form && <p role="alert" className="text-sub text-negative-soft">{errors.form}</p>}
       {errors.form && fix && <Action quiet wide href={fix.href}>{fix.label}</Action>}
       {unsure ? (
-        <>
+        <div ref={wayOut} className="grid scroll-mb-[16px] gap-[12px]">
           <Notice kind="trouble" headline="Lyra can't tell if this saved" lines={['Check your trade log before you log it again.']} />
           <Action wide {...(onOpenLog ? { onClick: onOpenLog } : { href: '/trades' })}>Open your trade log</Action>
-        </>
+        </div>
       ) : (
         <Action wide type="submit" disabled={busy} waits={overCash ? TOO_BIG_ID : undefined}>
           {busy ? 'Logging...' : 'Log trade'}

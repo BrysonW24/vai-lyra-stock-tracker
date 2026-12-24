@@ -1,5 +1,5 @@
 import { latestDayAnywhere } from '@/lib/latest-day-anywhere';
-import { localDayIso } from '@/lib/local-day';
+import { EARLIEST_BUY_DAY, localDayIso, TOO_EARLY } from '@/lib/local-day';
 import { validTimezone } from '@/lib/timezone';
 import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { isTypedPair } from '@/lib/trading/trade-intent';
@@ -134,6 +134,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ ok: false, error: 'The day must be a real date, as YYYY-MM-DD.' }, { status: 400 });
         }
         if (day > (validTimezone(body.timezone) ? localDayIso(new Date(), body.timezone) : latestDayAnywhere())) return NextResponse.json({ ok: false, error: 'A trade cannot be dated in the future.' }, { status: 400 });
+        if (day < EARLIEST_BUY_DAY) return NextResponse.json({ ok: false, error: TOO_EARLY }, { status: 400 });
         tradedOn = day;
       }
     }
@@ -181,6 +182,10 @@ export async function POST(request: NextRequest) {
     });
     // A refusal by the database has a code. With none, its answer was lost on the way back, so the trade may be saved.
     if (error && !error.code) return NextResponse.json({ ok: false, error: 'Lyra could not confirm this was logged, so check your trade log before you try again.' }, { status: 503 });
+    // The database has no such function yet (migration 138): nothing ran, so nothing was saved, and its own words mean nothing to a reader.
+    if (error && dayUnknown && (error.code === 'PGRST202' || error.code === '42883')) {
+      return NextResponse.json({ ok: false, error: "Lyra couldn't save this without a day, so nothing was saved." }, { status: 400 });
+    }
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
 
     await countTradeAfterMessage(supabase, user.id);
