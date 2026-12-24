@@ -1,0 +1,9 @@
+{
+  "title": "CommSec: a reversed trade is never counted",
+  "highlights": [
+    "In a CommSec Transactions file, a trade that was reversed or corrected leaves that share out and says so, where the shares could still show as held before.",
+    "Shares from a dividend plan or a float are named as not counted, so you know to add them.",
+    "A line whose amount does not match its shares and price, as with an option, is named instead of showing a wrong brokerage."
+  ],
+  "bump": "patch"
+}
