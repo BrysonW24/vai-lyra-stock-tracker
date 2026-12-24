@@ -1,5 +1,6 @@
 import 'server-only';
 import { watchMoveSteps } from '@/lib/watchlist-rule';
+import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
 import { alertFactsFromRow, alertStatus, type AlertStatusRow, type AlertStatusWord } from '@/lib/alert-status';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -12,8 +13,10 @@ export interface HomeAccount {
   /**
    * The reader's alerts as the worker would send them now: switched off, muted, or on for this many
    * distinct names. Null when signed out or when any of it could not be read: no count is guessed.
+   * `levels` is there while the scanner sends no moves: the count is then of price levels alone, and this
+   * says why it is 0.
    */
-  alerts: { state: 'off' } | { state: 'muted' } | { state: 'on'; names: number } | null;
+  alerts: { state: 'off' } | { state: 'muted' } | { state: 'on'; names: number; levels?: 'on' | 'none' | 'off' | 'muted' } | null;
 }
 
 const UNKNOWN: HomeAccount = { telegramConnected: null, alerts: null };
@@ -55,14 +58,15 @@ export interface NameMuteRow {
  * alerts switched off, every alert muted, the level or move kind switched off, the name turned off
  * by the reader (`muted_symbols`, matched without regard to capitals, as the router does), or the name
  * muted until a later time in the older per-name table, which the worker still honours. Held names'
- * automatic alerts are not counted: they are not set by the reader.
+ * automatic alerts are not counted: they are not set by the reader. Nor is a name with only move steps
+ * while the scanner sends no moves.
  */
-export function alertsNow(rows: WatchAlertRow[], prefs: AlertPrefsRow | null, mutes: NameMuteRow[], now = new Date()): NonNullable<HomeAccount['alerts']> {
+export function alertsNow(rows: WatchAlertRow[], prefs: AlertPrefsRow | null, mutes: NameMuteRow[], now = new Date(), movesSent = WATCHLIST_ALERTS_SENT): NonNullable<HomeAccount['alerts']> {
   if (prefs?.alerts_enabled === false) return { state: 'off' };
   const snoozed = prefs?.muted_until && Date.parse(prefs.muted_until) > now.getTime();
   if (prefs?.mute_all || snoozed || prefs?.alert_mode === 'muted') return { state: 'muted' };
   const levels = prefs?.level_alerts !== false;
-  const moves = prefs?.watchlist_movement_alerts !== false;
+  const moves = movesSent && prefs?.watchlist_movement_alerts !== false;
   const key = (symbol: string) => symbol.trim().toUpperCase();
   const muted = new Set([
     ...(Array.isArray(prefs?.muted_symbols) ? prefs.muted_symbols : []).filter((symbol): symbol is string => typeof symbol === 'string').map(key),
@@ -73,7 +77,9 @@ export function alertsNow(rows: WatchAlertRow[], prefs: AlertPrefsRow | null, mu
       .filter((row) => !muted.has(key(row.symbol)) && ((levels && row.target_price !== null) || (moves && watchMoveSteps(row).length > 0)))
       .map((row) => row.symbol),
   );
-  return { state: 'on', names: names.size };
+  if (movesSent) return { state: 'on', names: names.size };
+  const set = rows.some((row) => row.target_price !== null);
+  return { state: 'on', names: names.size, levels: names.size ? 'on' : !set ? 'none' : levels ? 'muted' : 'off' };
 }
 
 type AccountClient = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;

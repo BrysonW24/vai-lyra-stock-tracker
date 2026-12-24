@@ -19,7 +19,7 @@ const now = new Date('2026-12-15T00:00:00Z');
 describe('Your alerts: the names an alert would go out for now', () => {
   it('keeps a name with the default 20% move still ahead after the smaller sizes have passed', () => {
     const watched = row('AMD', { movement_alert_pcts: null, move_steps_already_past: [-15, -10, -5, 5, 10, 15] });
-    expect(alertsNow([watched], null, [], now)).toEqual({ state: 'on', names: 1 });
+    expect(alertsNow([watched], null, [], now, true)).toEqual({ state: 'on', names: 1 });
   });
 
   it('counts each name once, by a level or a move step, with no saved steps meaning the default ones', () => {
@@ -31,28 +31,53 @@ describe('Your alerts: the names an alert would go out for now', () => {
       row('NONE'),
       row('PAST', { movement_alert_pcts: [5], move_steps_already_past: [5] }),
     ];
-    expect(alertsNow(rows, null, [], now)).toEqual({ state: 'on', names: 3 });
+    expect(alertsNow(rows, null, [], now, true)).toEqual({ state: 'on', names: 3 });
+  });
+
+  it('says it counts price levels while the scanner sends no moves, never that no alerts are on', () => {
+    const rows = [row('TXN', { target_price: 170 }), row('NVDA', { movement_alert_pcts: null }), row('AMD', { movement_alert_pcts: [5] })];
+    expect(alertsLine(alertsNow(rows, null, [], now))).toBe('Price levels on 1 name');
+    expect(alertsLine(alertsNow([...rows, row('MSFT', { target_price: 400 })], null, [], now))).toBe('Price levels on 2 names');
+    // Holdings and strong setups still send to this reader.
+    expect(alertsLine(alertsNow(rows.slice(1), null, [], now))).toBe('No price levels set');
+  });
+
+  it('says why no price level is on: switched off, or on a muted name', () => {
+    const rows = [row('TXN', { target_price: 170 })];
+    expect(alertsLine(alertsNow(rows, { level_alerts: false }, [], now))).toBe('Price level alerts are off');
+    expect(alertsLine(alertsNow([], { level_alerts: false }, [], now))).toBe('No price levels set');
+    const mutes = [{ symbol: 'TXN', is_muted: true, muted_until: '2026-12-20T00:00:00Z' }];
+    expect(alertsLine(alertsNow(rows, null, mutes, now))).toBe('Price levels are muted');
+  });
+
+  it('keeps the words for every alert once moves are sent', () => {
+    const rows = [row('NVDA', { movement_alert_pcts: [5] })];
+    expect(alertsLine(alertsNow(rows, null, [], now, true))).toBe('On for 1 name');
+    expect(alertsLine(alertsNow([], null, [], now, true))).toBe('No alerts on yet');
   });
 
   it('follows the reader switching a kind off, and a name muted until later', () => {
     const rows = [row('TXN', { target_price: 170 }), row('NVDA', { movement_alert_pcts: [5] })];
-    expect(alertsNow(rows, { level_alerts: false }, [], now)).toEqual({ state: 'on', names: 1 });
-    expect(alertsNow(rows, { level_alerts: false, watchlist_movement_alerts: false }, [], now)).toEqual({ state: 'on', names: 0 });
+    expect(alertsNow(rows, { level_alerts: false }, [], now, true)).toEqual({ state: 'on', names: 1 });
+    expect(alertsNow(rows, { level_alerts: false, watchlist_movement_alerts: false }, [], now, true)).toEqual({ state: 'on', names: 0 });
     const mutes = [
       { symbol: 'TXN', is_muted: true, muted_until: '2026-12-20T00:00:00Z' },
       { symbol: 'NVDA', is_muted: true, muted_until: '2026-12-01T00:00:00Z' },
     ];
-    expect(alertsNow(rows, null, mutes, now)).toEqual({ state: 'on', names: 1 });
+    expect(alertsNow(rows, null, mutes, now, true)).toEqual({ state: 'on', names: 1 });
   });
 
   it('leaves out a name the reader turned off, however its letters were saved', () => {
     const rows = [row('TXN', { target_price: 170 }), row('NVDA', { movement_alert_pcts: [5] }), row('AMD', { target_price: 90 })];
-    expect(alertsLine(alertsNow(rows, { muted_symbols: ['NVDA'] }, [], now))).toBe('On for 2 names');
-    expect(alertsLine(alertsNow(rows, { muted_symbols: [' txn ', 'nvda'] }, [], now))).toBe('On for 1 name');
-    expect(alertsLine(alertsNow(rows, { muted_symbols: ['TXN', 'NVDA', 'AMD'] }, [], now))).toBe('No alerts on yet');
+    expect(alertsLine(alertsNow(rows, { muted_symbols: ['NVDA'] }, [], now, true))).toBe('On for 2 names');
+    expect(alertsLine(alertsNow(rows, { muted_symbols: [' txn ', 'nvda'] }, [], now, true))).toBe('On for 1 name');
+    expect(alertsLine(alertsNow(rows, { muted_symbols: ['TXN', 'NVDA', 'AMD'] }, [], now, true))).toBe('No alerts on yet');
     // A name turned off that is not watched changes nothing, and an account with no such column counts every name.
-    expect(alertsLine(alertsNow(rows, { muted_symbols: ['TSLA'] }, [], now))).toBe('On for 3 names');
-    expect(alertsLine(alertsNow(rows, { muted_symbols: null }, [], now))).toBe('On for 3 names');
+    expect(alertsLine(alertsNow(rows, { muted_symbols: ['TSLA'] }, [], now, true))).toBe('On for 3 names');
+    expect(alertsLine(alertsNow(rows, { muted_symbols: null }, [], now, true))).toBe('On for 3 names');
+    // While the scanner sends no moves the count is of price levels, less the names turned off.
+    expect(alertsLine(alertsNow(rows, { muted_symbols: [' txn '] }, [], now))).toBe('Price levels on 1 name');
+    expect(alertsLine(alertsNow(rows, { muted_symbols: ['TXN', 'AMD'] }, [], now))).toBe('Price levels are muted');
   });
 
   it('counts from where a turned-off name is really saved: the reader\'s own alert settings row', async () => {
@@ -85,14 +110,15 @@ describe('Your alerts: the names an alert would go out for now', () => {
     };
     client.mockResolvedValueOnce(session);
     const account = await getHomeAccount();
-    expect(account.alerts).toEqual({ state: 'on', names: 2 });
-    expect(alertsLine(account.alerts!)).toBe('On for 2 names');
+    // AMD has only a move step, which is not sent, so TXN's level is the one that counts.
+    expect(account.alerts).toEqual({ state: 'on', names: 1, levels: 'on' });
+    expect(alertsLine(account.alerts!)).toBe('Price levels on 1 name');
     expect(asked).toContain('user_alert_preferences');
 
-    // The same account with nothing turned off counts all three, so the row above is what took NVDA out.
+    // The same account with nothing turned off counts both levels, so the row above is what took NVDA out.
     tables.user_alert_preferences = { data: { alerts_enabled: true, muted_symbols: [] } };
     client.mockResolvedValueOnce(session);
-    expect((await getHomeAccount()).alerts).toEqual({ state: 'on', names: 3 });
+    expect((await getHomeAccount()).alerts).toEqual({ state: 'on', names: 2, levels: 'on' });
   });
 
   it('says off or muted for the whole account, never a count that is not sent', () => {
@@ -100,9 +126,9 @@ describe('Your alerts: the names an alert would go out for now', () => {
     expect(alertsLine(alertsNow(rows, { alerts_enabled: false }, [], now))).toBe('Off for every name');
     expect(alertsLine(alertsNow(rows, { mute_all: true }, [], now))).toBe('Muted for every name');
     expect(alertsLine(alertsNow(rows, { alert_mode: 'muted' }, [], now))).toBe('Muted for every name');
-    expect(alertsLine(alertsNow(rows, null, [], now))).toBe('On for 1 name');
-    expect(alertsLine(alertsNow([row('NONE')], null, [], now))).toBe('No alerts on yet');
-    expect(alertsLine(alertsNow([], null, [], now))).toBe('No alerts on yet');
+    expect(alertsLine(alertsNow(rows, null, [], now))).toBe('Price levels on 1 name');
+    expect(alertsLine(alertsNow([row('NONE')], null, [], now))).toBe('No price levels set');
+    expect(alertsLine(alertsNow([], null, [], now))).toBe('No price levels set');
   });
 
   it('is left out only when nothing is added at all; holdings alone keep it, as on the first day', () => {
@@ -120,8 +146,8 @@ describe('Your alerts: the names an alert would go out for now', () => {
     const rows = [row('TXN', { target_price: 170 })];
     const prefs = { muted_until: '2026-12-15T11:01:00+11:00' };
     expect(alertsLine(alertsNow(rows, prefs, [], now))).toBe('Muted for every name');
-    expect(alertsLine(alertsNow(rows, prefs, [], new Date('2026-12-15T00:01:00Z')))).toBe('On for 1 name');
-    expect(alertsLine(alertsNow(rows, { muted_until: 'bad' }, [], now))).toBe('On for 1 name');
+    expect(alertsLine(alertsNow(rows, prefs, [], new Date('2026-12-15T00:01:00Z')))).toBe('Price levels on 1 name');
+    expect(alertsLine(alertsNow(rows, { muted_until: 'bad' }, [], now))).toBe('Price levels on 1 name');
   });
 
   it('reads only the verified Telegram channel for Updates, withholding the offer on failure', async () => {

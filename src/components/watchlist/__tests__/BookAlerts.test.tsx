@@ -55,6 +55,7 @@ describe('alerts for a book', () => {
     // The moves group is a label here, as drawn: its switch is one setting for every name, in Notifications.
     expect(screen.getByText('Moves since you added it')).toBeTruthy();
     expect(screen.queryByRole('switch', { name: 'Moves since you added it' })).toBeNull();
+    expect(screen.getByText('These are not sent yet.')).toBeTruthy();
     expect(screen.queryByRole('switch', { name: 'Alerts for NVDA' })).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(1);
   });
@@ -122,6 +123,22 @@ describe('alerts for a book', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(writes).toEqual([]);
+  });
+
+  it('lists only what is sent for a watched name: its level and strong setups, never the unsent moves', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ ok: true, preferences: { ...preferences, mutedSymbols: [] } }));
+    render(<WatchlistAlerts names={[{ ...names[0], movementAlertPcts: [5, -5, 10] }]}><WatchBells /></WatchlistAlerts>);
+    fireEvent.click(await screen.findByRole('button', { name: /^Alerts on for 1 of 1/ }));
+    const row = screen.getByRole('switch', { name: 'NVDA' }).closest('li')!;
+    expect(row.textContent).toContain('$140 level');
+    expect(row.textContent).not.toMatch(/moves/);
+  });
+
+  it('still lists the moves of a holding, which are sent', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ ok: true, preferences }));
+    render(<Portfolio />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Alerts for NVDA' }));
+    expect(screen.queryByText('These are not sent yet.')).toBeNull();
   });
 
   it('says the moves are off for a book whose movement alerts are off, with the way to Settings', async () => {
