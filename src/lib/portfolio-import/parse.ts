@@ -74,9 +74,12 @@ const COLUMNS = {
   // Code is the share only when nothing better is there. CommSec Confirmations call the share Security.
   symbol: ['symbol', 'ticker', 'stockcode', 'securitycode', 'asxcode', 'code', 'security'],
   quantity: ['quantity', 'qty', 'units', 'volume'],
-  price: ['unitprice', 'tradeprice', 'tprice', 'averageprice', 'avgprice', 'costprice', 'costbasisprice', 'price'],
-  date: ['tradedate', 'contractdate', 'datetime', 'opendatetime', 'date'],
-  side: ['buysell', 'side', 'type', 'action', 'activity'],
+  // Bell Direct calls the price Average Transacted Price and dates a trade under Date Completed.
+  price: ['unitprice', 'tradeprice', 'tprice', 'averageprice', 'avgprice', 'averagetransactedprice', 'costprice', 'costbasisprice', 'price'],
+  date: ['tradedate', 'contractdate', 'datetime', 'opendatetime', 'date', 'transactiondate', 'datecompleted'],
+  // Superhero writes Buy and Sell under Transaction Type. Order Type is not here on purpose: in an Interactive
+  // Brokers file it is the kind of order (LMT, MKT). CMC Invest's Order Type is found by what its cells say.
+  side: ['buysell', 'side', 'type', 'action', 'activity', 'transactiontype'],
   // CommSec's end of year summary calls it Brokerage+GST, and numbers each trade under Contract Note.
   fee: ['brokerage', 'brokerageincgst', 'brokeragegst', 'ibcommission', 'commfee', 'commission', 'fees', 'fee'],
   currency: ['currencyprimary', 'currency'],
@@ -101,6 +104,10 @@ interface Table {
   until?: string;
   /** The trades that came with a list of what is held. They can give it purchase dates, never quantities. */
   history?: Table;
+  /** The GST on the fee has a column of its own, and the fee column does not say it is included. */
+  gstApart?: true;
+  /** The file names its codes as ASX codes. */
+  asx?: true;
   columns: Partial<Record<Column, number>>;
   rows: { line: number; cells: string[] }[];
 }
@@ -283,6 +290,20 @@ function ledgerTrades(lines: string[][]): Table | null {
   return rows.length ? { broker: 'commsec', columns: { date: 0, id: 1, side: 2, symbol: 3, quantity: 4, price: 5, fee: 6 }, rows } : null;
 }
 
+/**
+ * A Buy and Sell column under a name Lyra does not know (CMC Invest's is Order Type): every row with a code says
+ * one or the other in it. Without this the file reads as a list of what is held, and a sale is counted as a holding.
+ */
+function dealColumn(rows: Table['rows'], columns: Table['columns']): number | undefined {
+  const dealt = rows.filter(({ cells }) => (cells[columns.symbol!] ?? '').trim());
+  const named = new Set(Object.values(columns));
+  const width = Math.max(0, ...dealt.map(({ cells }) => cells.length));
+  for (let column = 0; dealt.length && column < width; column += 1) {
+    if (!named.has(column) && dealt.every(({ cells }) => /^(buy|sell|bought|sold)$/i.test((cells[column] ?? '').trim()))) return column;
+  }
+  return undefined;
+}
+
 /** The share table in one CSV or one sheet. A table with its columns but no rows yet is still a table. */
 function tableIn({ name, pdf, lines }: Source): Table | null {
   if (lines.some((cells) => cells[1] === 'Header')) {
@@ -299,15 +320,26 @@ function tableIn({ name, pdf, lines }: Source): Table | null {
   const has = (column: string) => names.includes(column);
   // A Flex Query file can hold several sections, each with its own header. Only the first is this table.
   const next = lines.findIndex((cells, i) => i > at && !!names[0] && key(cells[0] ?? '') === names[0]);
+  const columns = columnsOf(lines[at]);
+  const rows = lines.slice(at + 1, next < 0 ? undefined : next).map((cells, i) => ({ line: at + i + 2, cells })).filter(({ cells }) => cells.some(Boolean));
+  if (columns.side === undefined) {
+    const deal = dealColumn(rows, columns);
+    if (deal !== undefined) columns.side = deal;
+  }
+  // A fee column that says it has the GST in it (CommSec's Brokerage+GST) is the whole fee. Beside a plain
+  // Brokerage or Fees column, a GST column is the rest of it (Stake, CMC Invest, Superhero).
+  const gstApart = columns.gst !== undefined && !(columns.fee !== undefined && names[columns.fee].includes('gst'));
   return oneLevel({
     broker: has('ibcommission') || has('currencyprimary') ? 'ibkr'
-      : (has('code') && has('reference')) || (has('confirmationnumber') && has('security')) || (has('code') && has('contractnote')) ? 'commsec'
+      : (has('code') && has('reference') && has('type')) || (has('confirmationnumber') && has('security')) || (has('code') && has('contractnote')) ? 'commsec'
       : has('side') && (has('symbol') || has('ticker')) ? 'stake'
       : 'unknown',
     sheet: name,
     pdf,
-    columns: columnsOf(lines[at]),
-    rows: lines.slice(at + 1, next < 0 ? undefined : next).map((cells, i) => ({ line: at + i + 2, cells })).filter(({ cells }) => cells.some(Boolean)),
+    ...(gstApart ? { gstApart: true as const } : {}),
+    ...(names[columns.symbol!] === 'asxcode' ? { asx: true as const } : {}),
+    columns,
+    rows,
   });
 }
 
@@ -524,8 +556,8 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
 
       const currency = cell('currency').toUpperCase();
       const listed = cell('market').toUpperCase();
-      const unsaid = source !== 'commsec' && !currency && !listed && !code.includes('.');
-      const asx = source === 'commsec' || currency === 'AUD' || /^(ASX|AUS|XASX)$/.test(listed) || (unsaid && market === 'ASX');
+      const unsaid = source !== 'commsec' && !table.asx && !currency && !listed && !code.includes('.');
+      const asx = source === 'commsec' || !!table.asx || currency === 'AUD' || /^(ASX|AUS|XASX)$/.test(listed) || (unsaid && market === 'ASX');
       if (currency && currency !== 'AUD' && currency !== 'USD') {
         report({ line, symbol: code, reason: `Lyra covers US and ASX listings, not ${currency} ones.` });
         continue;
@@ -534,8 +566,8 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
       if (unsaid) placeless.add(symbol);
 
       const date = columns.date === undefined ? null : isoDate(cell('date'), source);
-      // Stake lists the GST on its fee in a column of its own; the other brokers include it.
-      const fee = round(Math.abs(amount(cell('fee')) || 0) + (source === 'stake' ? Math.abs(amount(cell('gst')) || 0) : 0));
+      // Stake, CMC Invest and Superhero list the GST on the fee in a column of its own.
+      const fee = round(Math.abs(amount(cell('fee')) || 0) + (table.gstApart ? Math.abs(amount(cell('gst')) || 0) : 0));
       // CommSec lists an average price rounded to three places. What the trade came to, less its brokerage, says it exactly.
       const quoted = amount(cell('price'));
       const net = source === 'commsec' ? amount(cell('net')) : Number.NaN;
@@ -547,7 +579,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
         brokerageFee: fee,
         ...(date ? { purchaseDate: date } : {}),
       };
-      const unreadFee = [cell('fee'), source === 'stake' ? cell('gst') : ''].some((text) => /\d/.test(text) && Number.isNaN(amount(text)));
+      const unreadFee = [cell('fee'), table.gstApart ? cell('gst') : ''].some((text) => /\d/.test(text) && Number.isNaN(amount(text)));
       const problem = isTrades(table) && columns.date !== undefined && !date ? 'The date is not readable.'
         : unreadFee ? 'The brokerage is not readable.' : rowProblem(row);
       if (problem) {
