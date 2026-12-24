@@ -29,6 +29,11 @@ insert into public.paper_trades (user_id, paper_account_id, symbol, quantity, en
   ('13400000-0000-4000-8000-00000000000a', '13400000-0000-4000-8000-0000000000aa', 'OLD', 1, 5),
   ('13400000-0000-4000-8000-00000000000a', '13400000-0000-4000-8000-0000000000aa', 'OLD', 1, 5);
 
+-- What Supabase grants a signed-in account on every public table; the plain database here has to be told.
+-- The ideas table is not in this list: 134 sets its own, narrower rights.
+grant select on public.paper_accounts to authenticated;
+grant select, insert, update, delete on public.paper_trades, public.paper_positions, public.paper_orders to authenticated;
+
 set role authenticated;
 
 -- B saves first, with the same order id A will use.
