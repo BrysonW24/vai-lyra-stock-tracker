@@ -103,6 +103,21 @@ describe('paper-bot route approval gate (signed capability, not client state)', 
   });
 });
 
+describe('a fill the account did not keep', () => {
+  afterEach(() => (createSupabaseServerClient as unknown as Mock).mockResolvedValue(null));
+
+  it('is answered as a failure in words, with no fill to show and no message sent', async () => {
+    (createSupabaseServerClient as unknown as Mock).mockResolvedValue({ auth: { getUser: async () => ({ data: { user: { id: 'reader-1' } } }) } });
+    (proposeBotRun as unknown as Mock).mockResolvedValueOnce({ status: 'proposed', intent: INTENT, report: { passed: true, requiresApproval: true }, verdict: {}, requiresApproval: true });
+    const proposed = await post({ action: 'propose', symbol: 'NVDA', quantity: 10, ai: { provider: 'anthropic', apiKey: 'k' }, tour: false });
+    const approved = await post({ action: 'approve', intent: proposed.intent, token: proposed.token, tour: false });
+    const words = 'Nothing was bought because Lyra could not save it, so try again.';
+    (executeBotRun as unknown as Mock).mockResolvedValueOnce({ status: 'error', saved: 'not_saved', error: words });
+    expect(await post({ action: 'execute', intent: approved.intent, token: approved.token, tour: false })).toEqual({ ok: false, reason: words });
+    expect(dispatchNotificationEvent).not.toHaveBeenCalled();
+  });
+});
+
 describe('what a signed-in reader is messaged about a practice order', () => {
   const signedIn = () => (createSupabaseServerClient as unknown as Mock).mockResolvedValue({ auth: { getUser: async () => ({ data: { user: { id: 'reader-1' } } }) } });
   const sent = () => (dispatchNotificationEvent as unknown as Mock).mock.calls.map(([, event]) => event.type);

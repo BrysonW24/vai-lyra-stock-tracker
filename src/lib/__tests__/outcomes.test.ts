@@ -1,49 +1,29 @@
-import { describe, it, expect } from 'vitest';
-import { getOutcomeDistribution, formatOutcomeSummary, expectancyFromOutcome } from '../outcomes';
+import { describe, expect, it } from 'vitest';
+import { countedHistory, formatMeasuredOutcome, historyShort, historyWords, type SignalHistory } from '../outcomes';
 
-describe('outcomes honesty', () => {
-  it('stamps demo distributions as illustrative, never measured', () => {
-    const dist = getOutcomeDistribution('momentum_recovery_v1', 'strong_setup');
-    expect(dist).not.toBeNull();
-    expect(dist?.provenance).toBe('illustrative');
+describe('how past signals turned out, in words', () => {
+  const cases: Array<[SignalHistory, string, string]> = [
+    [countedHistory(0, 0), 'No past signal like this has a 20-day result yet', 'None yet'],
+    [countedHistory(1, 1), 'The one past signal like this rose above costs after 20 trading days', '1 of 1 rose'],
+    [countedHistory(1, 0), 'The one past signal like this did not rise above costs after 20 trading days', '0 of 1 rose'],
+    [countedHistory(6, 4), '4 of 6 past signals like this rose above costs after 20 trading days', '4 of 6 rose'],
+    [countedHistory(1587, 803), '803 of 1,587 past signals like this rose above costs after 20 trading days', '803 of 1,587 rose'],
+    [{ state: 'unread' }, 'Lyra could not read how past signals like this turned out', 'Could not be read'],
+    [{ state: 'not_kept' }, 'Solo keeps no past results', 'Not kept in Solo'],
+  ];
+  it.each(cases)('%j', (history, words, short) => {
+    expect(historyWords(history)).toBe(words);
+    expect(historyShort(history)).toBe(short);
+    expect(words + short).not.toContain('%');
   });
 
-  it('labels an illustrative summary so it is not mistaken for measured history', () => {
-    const dist = getOutcomeDistribution('momentum_recovery_v1', 'strong_setup');
-    const summary = formatOutcomeSummary(dist);
-    expect(summary.toLowerCase()).toContain('illustrative');
-    expect(summary.toLowerCase()).toContain('no measured history');
+  it('a failed read never reads as nought or as none', () => {
+    expect(historyWords({ state: 'unread' }) + historyShort({ state: 'unread' })).not.toMatch(/\b0\b|\bnone\b|\bno past\b/i);
   });
 
-  it('co-displays expectancy so a high win rate is not read as edge on its own', () => {
-    const dist = getOutcomeDistribution('momentum_recovery_v1', 'strong_setup');
-    const summary = formatOutcomeSummary(dist);
-    expect(summary.toLowerCase()).toContain('expectancy');
-  });
-
-  it('gives no expectancy figure on illustrative rates, and the figure on measured ones', () => {
-    const dist = getOutcomeDistribution('momentum_recovery_v1', 'strong_setup');
-    if (!dist) throw new Error('no demo distribution');
-    const illustrative = formatOutcomeSummary(dist);
-    expect(illustrative).toContain('Expectancy: not enough history yet.');
-    expect(illustrative).not.toMatch(/Expectancy about -?[\d.]+% per trade/);
-    const measured = formatOutcomeSummary({ ...dist, provenance: 'measured' });
-    expect(measured).toMatch(/Expectancy about -?[\d.]+% per trade\./);
-    expect(measured).not.toContain('not enough history yet');
-  });
-
-  it('derives expectancy inputs from the distribution as a documented proxy', () => {
-    const dist = getOutcomeDistribution('momentum_recovery_v1', 'strong_setup');
-    const exp = expectancyFromOutcome(dist);
-    expect(exp).not.toBeNull();
-    expect(exp?.winRatePct).toBe(dist?.return20dWinRate);
-    expect(exp?.avgWinPct).toBe(dist?.maxUpsideMedian);
-    expect(exp?.avgLossPct).toBe(Math.abs(dist?.worstDrawdownMin ?? 0));
-  });
-
-  it('returns null for an unknown signal key', () => {
-    expect(getOutcomeDistribution('nope', 'nope')).toBeNull();
-    expect(formatOutcomeSummary(null)).toBe('Insufficient historical data.');
-    expect(expectancyFromOutcome(null)).toBeNull();
+  it('the full sentence names the median, never a bare "returned"', () => {
+    const text = formatMeasuredOutcome({ count: 25, median: 1.2, mean: 0.8, winRatePct: 56, newestNote: '', caveat: '' });
+    expect(text).toContain('median 20-day return');
+    expect(text).not.toMatch(/returned/);
   });
 });

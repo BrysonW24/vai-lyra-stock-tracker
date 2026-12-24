@@ -81,6 +81,23 @@ describe('an item with a date and no time is not placed by guess', () => {
   });
 });
 
+describe('a date the calendar does not have is unreadable, never rolled over to the next month', () => {
+  // lyra-reader-1, 24 Dec: 30 February was read as 2 March.
+  it('a published item, an event and a day alone', () => {
+    const march: ChartSessions = { dates: ['2026-02-27', '2026-03-02', '2026-03-03'] };
+    expect(published('2026-02-30T15:30:00Z', march)).toEqual(none('unreadable'));
+    expect(event('2026-02-30', march)).toEqual(none('unreadable'));
+    expect(event('2026-13-01', march)).toEqual(none('unreadable'));
+    expect(whereADotSits({ kind: 'published', day: '2026-02-30' }, march, 'NWR')).toEqual(none('unreadable'));
+  });
+
+  it('a real last day of February is still read', () => {
+    const leap: ChartSessions = { dates: ['2028-02-28', '2028-02-29', '2028-03-01'] };
+    expect(event('2028-02-29', leap)).toEqual(on('2028-02-29'));
+    expect(published('2028-02-29T15:30:00Z', leap)).toEqual(on('2028-02-29'));
+  });
+});
+
 describe('an event with its own date sits on that date', () => {
   it('an insider trade or an award dated on a session sits on that session', () => {
     expect(event('2026-12-10')).toEqual(on('2026-12-10'));
