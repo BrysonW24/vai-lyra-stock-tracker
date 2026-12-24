@@ -9,8 +9,17 @@ import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
+// A site with accounts: without one there is no visitor, only this device's own book.
+vi.mock('@/lib/supabase/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/supabase/client')>()),
+  isSupabaseConfigured: () => true,
+}));
 vi.mock('@/components/portfolio/AddHoldingForm', () => ({ AddHoldingForm: () => null }));
-vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({}) }));
+// One object, as the real hook keeps it: Portfolio reads its holdings again when the quotes change, so a new one on each draw never settles.
+vi.mock('@/lib/use-solo-quotes', () => {
+  const quotes = {};
+  return { useSoloQuotes: () => quotes };
+});
 
 beforeEach(() => {
   installMemoryStorage();
@@ -56,7 +65,7 @@ describe('the trade check on Portfolio', () => {
 
   it('uses the setup answer on this device for a visitor looking around', async () => {
     answered(10);
-    expect(await checked({ mode: 'demo' })).toContain('over the 10% you chose');
+    expect(await checked({ mode: 'demo', generatedFrom: 'sample' })).toContain('over the 10% you chose');
   });
 });
 
