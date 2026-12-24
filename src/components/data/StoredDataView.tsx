@@ -9,7 +9,7 @@ import { LocalTime } from '@/components/LocalTime';
 import { SourceLink } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { regionWords, subjectParts, type IndexNames } from '@/lib/stored-subject';
+import { subjectParts, type IndexNames } from '@/lib/stored-subject';
 import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
 import type { StoredRow, StoredTableData } from '@/lib/stored-tables';
 
@@ -32,7 +32,8 @@ const NUMBERS = new Set(['move_pct', 'market_cap', 'revenue_growth_yoy', 'gross_
 /** One stored value as the opened row says it: codes in words, numbers rounded like the row above. */
 function cell(table: StoredTableData['spec']['table'], key: string, value: unknown, region: unknown, subject: unknown, indexes: IndexNames): string {
   if (table === 'market_events' && key === 'subject') return subjectParts(subject, region, indexes).name;
-  if (table === 'market_events' && key === 'region') return regionWords(region) || '-';
+  // The same region the row's own line gives: an index reads its market ("Taiwan"), never the session it is filed under.
+  if (table === 'market_events' && key === 'region') return subjectParts(subject, region, indexes).region || '-';
   if (key === 'direction' && typeof value === 'string') return DIRECTION[value.toLowerCase()] ?? value.charAt(0).toUpperCase() + value.slice(1).replace(/[_-]+/g, ' ');
   if (NUMBERS.has(key) && typeof value === 'number') return String(round(value) + 0);
   return text(value);

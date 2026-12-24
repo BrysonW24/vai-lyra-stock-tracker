@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import contract from '../../../contracts/market-events.json';
-import { subjectParts } from '@/lib/stored-subject';
+import { regionWords, subjectParts, subjectWords } from '@/lib/stored-subject';
 import { STORED_TABLES, storedDataSub, storedIndexNames, type StoredTableData } from '@/lib/stored-tables';
 
 describe('an index stored under its price-feed code', () => {
@@ -25,6 +25,15 @@ describe('an index stored under its price-feed code', () => {
   it('keeps the code of an index nobody listed, and still calls it an index in its session', () => {
     expect(subjectParts('^NOTLISTED', 'asia', names)).toEqual({ name: '^NOTLISTED', kind: 'Index', region: 'Asia' });
     expect(subjectParts('^NOTLISTED', 'europe')).toEqual({ name: '^NOTLISTED', kind: 'Index', region: 'Europe' });
+  });
+
+  it('does not take a subject spelled like something every object has for an index, a kind or a region', () => {
+    for (const word of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+      expect(subjectParts(word, 'us', names), word).toEqual({ name: word, kind: '', region: 'United States' });
+      expect(subjectParts(`${word}:semiconductors:us`, 'us', names).kind, word).toBe('');
+      expect(subjectWords(`${word}:semiconductors:us`), word).toBe(`${word}:semiconductors:us`);
+      expect(regionWords(word), word).toBe(word.toUpperCase());
+    }
   });
 
   it('leaves a company and a theme as they were', () => {

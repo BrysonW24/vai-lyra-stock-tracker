@@ -152,7 +152,8 @@ describe('a market event about an index', () => {
     expect(screen.getByText('-3.71%')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Taiex/ }));
     expect(screen.getByText('What moved:').parentElement?.textContent).toBe('What moved: Taiex');
-    expect(screen.getByText('Region:').parentElement?.textContent).toBe('Region: Asia');
+    // Opened, the region is the one the line above gave: the index's market, not the session it is filed under.
+    expect(screen.getByText('Region:').parentElement?.textContent).toBe('Region: Taiwan');
     expect(container.textContent).not.toContain('^TWII');
     expect(container.textContent).not.toContain('ASIA');
   });
