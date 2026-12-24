@@ -50,8 +50,15 @@ export interface LocalTradeLog {
    */
   holding_before?: LocalHolding | null;
   holding_after?: LocalHolding | null;
+  /**
+   * Set when the holding was saved before a share split and this sale was made after it: how many of today's
+   * shares each saved share was counted as. holding_before is as it was saved, holding_after in today's shares.
+   */
+  split_factor?: number;
 }
 
+import { holdingSplit, inNewShares, knownSplits, splitDays, type SplitActions } from '@/lib/holding-splits';
+import { requestHoldingActions } from '@/lib/request-holding-actions';
 import { NOT_COVERED, requestTickerLookup } from '@/lib/request-quote';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import {
@@ -120,8 +127,15 @@ function applyTradeToLocalHoldings(log: LocalTradeLog): boolean {
   return next ? addLocalHolding(next) : removeLocalHolding(log.symbol);
 }
 
+/** A holding saved before a split, in the shares it is now. What was paid, its fee and its day stay. */
+function inTodaysShares(held: LocalHolding, factor: number): LocalHolding {
+  const { quantity, averagePrice } = inNewShares(held.quantity, held.averageBuyPrice, { state: 'before', factor, splits: [] });
+  return { ...held, quantity, averageBuyPrice: averagePrice };
+}
+
 /** The holding a trade leaves (null = none), worked from the holding it found. Pure: nothing is saved. */
-function holdingAfterTrade(log: LocalTradeLog, existing: LocalHolding | undefined): LocalHolding | null {
+function holdingAfterTrade(log: LocalTradeLog, saved: LocalHolding | undefined): LocalHolding | null {
+  const existing = saved && log.split_factor ? inTodaysShares(saved, log.split_factor) : saved;
   const q0 = existing?.quantity ?? 0;
   const a0 = existing?.averageBuyPrice ?? 0;
   const q1 = q0 + log.quantity_delta;
@@ -230,6 +244,21 @@ async function readRate(from: string, to: string): Promise<{ rate: number; sessi
   })();
   try {
     return await Promise.race([read, timedOut]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The share's splits, or null when they could not be read in time: the sale then goes by the saved count, as typed. */
+async function readSplits(symbol: string): Promise<SplitActions | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), RATE_TIMEOUT_MS);
+  });
+  try {
+    return knownSplits((await Promise.race([requestHoldingActions(symbol), late]))?.[symbol]);
+  } catch {
+    return null;
   } finally {
     clearTimeout(timer);
   }
@@ -379,22 +408,34 @@ export async function addLocalTradeLog(input: {
   if (!symbol || !Number.isFinite(notional) || notional <= 0) return null;
 
   const side = input.side === 'sell' ? 'sell' : 'buy';
+  const tradedOn = typed && input.tradedOn && /^\d{4}-\d{2}-\d{2}$/.test(input.tradedOn) ? input.tradedOn : undefined;
   // A sale cannot be bigger than the position: the store refuses it, not only a form in front of it.
-  // Checked before any network call when the reader typed the shares.
-  const heldNow = loadLocalHoldings().find((h) => h.symbol === symbol)?.quantity ?? 0;
+  const held = loadLocalHoldings().find((h) => h.symbol === symbol);
+  // A holding saved before a split is in the shares of that day, and a sale made since is in today's.
+  const splits = side === 'sell' && held ? await readSplits(symbol) : null;
+  const split = splits && held ? holdingSplit({ purchaseDate: held.purchaseDate, averagePrice: held.averageBuyPrice }, splits, deviceToday()) : null;
+  const soldBefore = splits && tradedOn && typed ? holdingSplit({ purchaseDate: tradedOn, averagePrice: typed.price }, splits, deviceToday()) : null;
+  let factor = split?.state === 'before' && (!soldBefore || soldBefore.state === 'after') ? split.factor : undefined;
   const refuseSale = (quantity: number): boolean => {
     if (side !== 'sell') return false;
+    const heldNow = held ? (factor ? inTodaysShares(held, factor) : held).quantity : 0;
     if (heldNow <= 1e-9) {
       input.onRefused?.(`You do not hold ${symbol} here, so there is nothing to sell.`, 'symbol');
       return true;
     }
     if (quantity > heldNow + 1e-9) {
-      input.onRefused?.(`You hold ${heldNow} ${symbol}, so you cannot sell ${quantity}.`, 'shares');
+      input.onRefused?.(
+        split?.state === 'unknown'
+          ? `You have ${heldNow} ${symbol} saved, and ${symbol} split ${splitDays(split)}. Lyra can't tell if your saved shares are from before that. Check them on Portfolio, then log this sale.`
+          : `You hold ${heldNow} ${symbol}, so you cannot sell ${quantity}.`,
+        'shares',
+      );
       return true;
     }
     return false;
   };
-  if (typed && refuseSale(typed.shares)) return null;
+  // Settled before the price is read, unless the price has to say which side of a split the sale is on.
+  if (typed && !factor && refuseSale(typed.shares)) return null;
 
   let price = 0;
   let quoted: string | undefined;
@@ -416,10 +457,11 @@ export async function addLocalTradeLog(input: {
   if (price <= 0) return null;
   const fillPrice = typed?.price ?? price;
   const quantity = typed?.shares ?? notional / price;
-  if (!typed && refuseSale(quantity)) return null;
+  // A sale with no day is taken as today's, unless its price is nearer the price from before the split.
+  if (factor && !tradedOn && Math.abs(Math.log(fillPrice / price)) > Math.abs(Math.log(factor)) / 2) factor = undefined;
+  if (refuseSale(quantity)) return null;
 
   const fee = typed && typeof input.fee === 'number' && input.fee > 0 ? Math.round(input.fee * 100) / 100 : 0;
-  const tradedOn = typed && input.tradedOn && /^\d{4}-\d{2}-\d{2}$/.test(input.tradedOn) ? input.tradedOn : undefined;
   // A unit that is not a currency code (London's pence) is left unnamed, never read as dollars.
   const currency = tradeCurrency(symbol, quoted);
   const cashDelta = (side === 'buy' ? -1 : 1) * (notional + fee);
@@ -446,6 +488,7 @@ export async function addLocalTradeLog(input: {
     undone_at: null,
     ...(fee ? { fee } : {}),
     ...(tradedOn ? { traded_on: tradedOn } : {}),
+    ...(factor ? { split_factor: factor } : {}),
   };
   // The copies undo checks against: the holding as found, and as this trade leaves it.
   const before = snapshotHolding(symbol);
@@ -474,7 +517,12 @@ export async function addLocalTradeLog(input: {
     else input.onRefused?.(NOT_SAVED);
     return null;
   }
-  if (plan.note) input.onNotice?.(plan.note);
+  const notes = plan.note ? [plan.note] : [];
+  if (split && factor && before) {
+    const now = inTodaysShares(before, factor).quantity;
+    notes.push(`${symbol} split ${splitDays(split)}, after you bought, so your ${formatShares(before.quantity)} saved shares were counted as ${formatShares(now)}. You hold ${formatShares(log.holding_after?.quantity ?? 0)} now.`);
+  }
+  if (notes.length) input.onNotice?.(notes.join(' '));
   return log;
 }
 
