@@ -66,10 +66,19 @@ describe('scoreVerdict', () => {
   });
 
   it('calls it a reading list when enough history shows no gap worth having', () => {
-    const said = verdictOf(run(0.1, 0.1));
+    // After costs: a little ahead when the market rose, a little behind when it fell, level on average.
+    const said = verdictOf(run(0.6, 0));
     expect(said.mark).toBe('not_passed');
     expect(said.lines[0]).toBe(READING_LIST);
     expect(said.lines).toContain('So far there is no clear difference between Strong setups and the average stock Lyra scans.');
+    expect(said.lines).toContain('So far there is no clear difference between Strong setups and a Nasdaq-100 fund.');
+  });
+
+  it('calls it a reading list when costs eat the edge', () => {
+    const said = verdictOf(run(0.1, 0.1));
+    expect(said.mark).toBe('not_passed');
+    expect(said.lines[0]).toBe(READING_LIST);
+    expect(said.lines).toContain('So far Strong setups have done worse than the average stock Lyra scans.');
   });
 
   it('names the kind of market a lead was lost in', () => {
