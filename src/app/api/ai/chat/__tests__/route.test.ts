@@ -28,6 +28,10 @@ const mocks = vi.hoisted(() => ({
   closeSetups: null as unknown,
   /** The economy pages' own reader (src/lib/economy/live.ts). */
   economyRead: vi.fn(),
+  /** SEC's annual accounts for one company (src/lib/sec/read.ts), as the company page reads them. Never the network here. */
+  accounts: vi.fn(),
+  /** The insider trades already read for a name (src/lib/emerging-winner/insider-filings.ts). */
+  insiders: vi.fn(),
 }));
 
 vi.mock('@/lib/api/ai-guard', () => ({
@@ -57,12 +61,18 @@ vi.mock('@/lib/twin/chat-memory', () => ({ loadRecentChatTurns: async () => [], 
 vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: async () => mocks.quote }));
 vi.mock('@/lib/updates/solo-read', () => ({ soloCloseSetups: async () => mocks.closeSetups }));
 vi.mock('@/lib/economy/live', () => ({ getEconomyRead: mocks.economyRead }));
+vi.mock('@/lib/sec/read', async (original) => ({ ...(await original<object>()), readSecCompany: mocks.accounts }));
+vi.mock('@/lib/emerging-winner/insider-filings', async (original) => ({ ...(await original<object>()), getInsiderFilingsKept: mocks.insiders }));
 
 import { demoDashboardData } from '@/lib/demo-data';
 import { madeUpCard } from '@/lib/ai/__tests__/fixtures/context-card';
 import { FIGURES_ONLY_LEADS } from '@/lib/ai/figures-answer';
 import { JUNE_2026 } from '@/lib/economy/__tests__/fixtures';
 import { readEconomy } from '@/lib/economy/read';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { CompanyHealth } from '@/components/tickers/CompanyHealth';
+import { companyHealth, healthWords } from '@/lib/sec/health';
+import { insiderLine } from '@/lib/ticker-more';
 import { POST } from '../route';
 
 const AI = { mode: 'hosted', provider: 'openai', apiKey: '' };
@@ -80,6 +90,7 @@ interface Reply {
   action?: { type: string; symbol: string };
   doStep?: { type: string; symbol: string; label: string };
   goStep?: { label: string; href: string };
+  research?: Array<{ symbol: string; lines: Array<{ title: string; detail: string; url?: string }> }>;
 }
 
 const ask = async (question: string, extra: Record<string, unknown> = {}): Promise<Reply> => {
@@ -756,5 +767,89 @@ describe("POST /api/ai/chat and the reader's card", () => {
     await ask('How is my book?');
     expect(mocks.loadReaderCard).not.toHaveBeenCalled();
     expect(shown()).not.toContain('THEIR CARD');
+  });
+});
+
+/**
+ * Solo has no database, and its company page still shows a company's health checks and insider trades: it reads SEC
+ * itself. Ask on Solo told a reader it had neither, one tap from the page that showed both (seen live, 24 Dec 2026).
+ */
+describe('Ask on Solo is given what the company page shows', () => {
+  const figures = { periodEnd: '2026-01-25', filed: '2026-02-25', form: '10-K', revenue: 200, revenueGrowth: -3, grossMargin: 70, operatingMargin: 60, netIncome: 100, freeCashFlow: 90, cash: 50, longTermDebt: null, sharesGrowth: 0.5 };
+  const accounts = { symbol: 'NVDA', name: 'Nvidia', state: 'ok' as const, readAt: '2026-12-24T01:00:00Z', cik: 1045810, figures };
+  const QUESTION = 'Is NVDA financially healthy, going by its accounts? Are insiders buying or selling?';
+  // Read an hour ago: Ask leaves out an insider read older than two weeks, whatever the clock or zone.
+  const trades = () => ({ status: 'available' as const, predictedAt: new Date(Date.now() - 3_600_000).toISOString(), origin: 'sec' as const, filings: [] });
+  const nvda = { ...live, symbol: 'NVDA', companyName: 'NVIDIA Corporation', sample: false } as SignalRow;
+  /** Solo as the site builds it (src/lib/local-dashboard.ts): the sample file's shell, the mode stamped, rows it read itself. */
+  const solo = (): DashboardData => ({ ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [], signals: [nvda] });
+
+  beforeEach(() => {
+    mocks.data = solo();
+    mocks.answerWith.mockReset();
+    mocks.answerWith.mockResolvedValue({ ok: true, text: 'It passes most of its checks.', provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
+    mocks.accounts.mockReset();
+    mocks.insiders.mockReset();
+    mocks.accounts.mockResolvedValue(accounts);
+    mocks.insiders.mockImplementation(async () => trades());
+  });
+  afterEach(() => {
+    mocks.accounts.mockReset();
+    mocks.insiders.mockReset();
+  });
+
+  it('is Solo: no database address, and data that does not come from one', () => {
+    expect(env.NEXT_PUBLIC_SUPABASE_URL).toBeFalsy();
+    expect(solo().generatedFrom).not.toBe('supabase');
+  });
+
+  it('gives the model the health checks the page shows, check for check', async () => {
+    await ask(QUESTION);
+    const page = renderToStaticMarkup(await CompanyHealth({ symbol: 'NVDA' }));
+    const health = companyHealth(figures);
+    expect(page).toContain(healthWords(health));
+    expect(shown()).toContain(`SEC annual accounts, year to 2026-01-25: ${healthWords(health)}.`);
+    const answer = { pass: ['Yes', 'yes'], fail: ['No', 'no'], unknown: ['Not in the filing', 'not in the filing'] };
+    expect(health.checks.length).toBeGreaterThan(3);
+    for (const check of health.checks) {
+      const [onPage, toModel] = answer[check.result];
+      expect(page).toMatch(new RegExp(`>${check.name}</dt><dd[^>]*>${onPage}</dd>`));
+      expect(shown()).toContain(`${check.name}: ${toModel}.`);
+    }
+  });
+
+  it('gives the model the insider trades in the words the page uses', async () => {
+    // One read, and the date is taken from it: just after midnight UTC a read made an hour ago carries yesterday's date.
+    const read = trades();
+    mocks.insiders.mockResolvedValue(read);
+    await ask(QUESTION);
+    expect(shown()).toContain(`SEC insider filings, read ${read.predictedAt.slice(0, 10)}: ${insiderLine(read)}.`);
+  });
+
+  it('lists SEC as a source under the answer, with its link', async () => {
+    const reply = await ask(QUESTION);
+    expect(reply.text).toBe('It passes most of its checks.');
+    const lines = reply.research?.find((entry) => entry.symbol === 'NVDA')?.lines ?? [];
+    expect(lines).toContainEqual(expect.objectContaining({ title: 'SEC annual accounts, year to 2026-01-25', url: 'https://www.sec.gov/edgar/browse/?CIK=1045810' }));
+    expect(lines.map((line) => line.title)).toContainEqual(expect.stringMatching(/^SEC insider filings, read /));
+  });
+
+  it('still answers when SEC does not: the reader loses the accounts, not the answer', async () => {
+    mocks.accounts.mockRejectedValue(new Error('SEC EDGAR did not answer'));
+    mocks.insiders.mockRejectedValue(new Error('cache down'));
+    const reply = await ask(QUESTION);
+    expect(reply).toMatchObject({ ok: true, text: 'It passes most of its checks.' });
+    expect(shown()).not.toContain('SEC annual accounts');
+    expect(shown()).not.toContain('SEC insider filings');
+  });
+
+  it('reads nothing for the sample dashboard: an example row is not a company Lyra has read', async () => {
+    mocks.data = { ...solo(), mode: 'demo' };
+    await ask(QUESTION);
+    mocks.data = { ...solo(), signals: [{ ...nvda, sample: true }] };
+    await ask(QUESTION);
+    expect(mocks.accounts).not.toHaveBeenCalled();
+    expect(mocks.insiders).not.toHaveBeenCalled();
+    for (const call of mocks.answerWith.mock.calls) expect((call[2] as { system: string }).system).not.toContain('SEC annual accounts');
   });
 });
