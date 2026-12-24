@@ -103,17 +103,42 @@ function headingAt(rows: Row[], at: number): { headings: Cell[]; lines: number }
 /** CommSec contract notes: one trade, written as labels with their values beside them. */
 const NOTE_COLUMNS = 'Confirmation Number,Trade Date,Buy/ Sell,Security,Units,Average Price ($),Brokerage (inc GST.)'.split(',');
 
-function contractNotes(text: string): Source | null {
-  const notes = text.split(/(?=WE HAVE (?:BOUGHT|SOLD) THE FOLLOWING SECURITIES)/).filter((part) => part.startsWith('WE HAVE '));
-  if (!notes.length) return null;
-  const lines = notes.map((note) => {
+const NOTE_STARTS = /WE HAVE (BOUGHT|SOLD) THE FOLLOWING SECURITIES/;
+const NOTE_CODE = /^[A-Z0-9]{3,6}$/;
+
+/**
+ * The share code on a note has no label. A buy prints it alone on a line under the company. A sale can print
+ * it out to the right of the company or the security, so there it is taken only when it stands apart from the
+ * words before it. Nothing below the dates is looked at: a number alone on a line there is not a code.
+ */
+function noteCode(rows: string[][]): string {
+  const from = rows.findIndex(([first]) => /^COMPANY\b/.test(first ?? ''));
+  if (from < 0) return '';
+  const until = rows.findIndex(([first], i) => i > from && /^(?:AS AT )?DATE\b/.test(first ?? ''));
+  const named = rows.slice(from, until < 0 ? undefined : until);
+  const alone = named.slice(1).find((cells) => cells.length === 1 && NOTE_CODE.test(cells[0]));
+  if (alone) return alone[0];
+  for (const cells of named) {
+    const last = cells.at(-1) ?? '';
+    const before = cells.slice(0, -1).join(' ').replace(/^(?:COMPANY|SECURITY)\s*:?\s*/, '');
+    if (before && NOTE_CODE.test(last)) return last;
+  }
+  return '';
+}
+
+/** `rows` are the lines of every page, each as the pieces set apart on it. */
+function contractNotes(rows: string[][]): Source | null {
+  const text = rows.map((cells) => cells.join(' '));
+  const starts = text.flatMap((line, i) => (NOTE_STARTS.test(line) ? [i] : []));
+  if (!starts.length) return null;
+  const lines = starts.map((start, n) => {
+    const note = text.slice(start, starts[n + 1]).join('\n');
     const value = (label: RegExp) => new RegExp(`${label.source}\\s*:?\\s*(?:\\(AUD\\))?\\s*:?\\s*\\$?\\s*([\\d,./]+)`).exec(note)?.[1] ?? '';
-    const code = /\bCOMPANY\b[\s\S]*?\n\s*([A-Z0-9]{3,6})\s*\n/.exec(note)?.[1] ?? '';
     const line = [
       value(/CONFIRMATION NO\.?/),
       value(/(?<!AS AT )(?<!SETTLEMENT )DATE/),
-      note.startsWith('WE HAVE BOUGHT') ? 'B' : 'S',
-      code,
+      NOTE_STARTS.exec(note)?.[1] === 'BOUGHT' ? 'B' : 'S',
+      noteCode(rows.slice(start, starts[n + 1])),
       value(/TOTAL UNITS/),
       value(/AVERAGE PRICE/),
       value(/BROKERAGE[^\n:]*/),
@@ -130,7 +155,7 @@ export function sourcesOnPages(pages: Word[][]): Source[] {
   const text = read.map((rows) => rows.map(({ cells }) => cells.map((cell) => cell.text).join(' ')).join('\n')).join('\n');
   if (!text.trim()) throw new PdfError(`That PDF is a picture of a page with no words in it to read, ${INSTEAD}`);
 
-  const notes = contractNotes(text);
+  const notes = contractNotes(read.flatMap((rows) => rows.map(({ cells }) => cells.map((cell) => cell.text))));
   if (notes) return [notes];
   // One of its statements lists each share more than once: held, traded and again by result.
   if (/interactive brokers/i.test(text)) throw new PdfError(`An Interactive Brokers PDF lists the same shares several times, ${INSTEAD}`);
