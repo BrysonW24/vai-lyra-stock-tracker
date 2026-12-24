@@ -135,14 +135,16 @@ export function homeStacks(shown: string[]): HomeStacks {
 /**
  * Home on a wide screen for any set of cards. The cards that still stand in Lyra's order, from the top, keep her two
  * stacks. Whatever follows them (cards added in Customise, or moved) is drawn after them, in the reader's own order.
- * Null when that leaves nothing for one of the stacks, or puts Your book in one (the Markets tape is off): the book is
- * so tall that the other stack would end far above it. The whole of Home is then in the reader's order.
+ * Null when that leaves nothing for one of the stacks, or when Home would open on the stacks with Your book in one (the
+ * Markets tape is off): the book is so tall that the other stack would end far above it. All of Home is then in the
+ * reader's order.
  */
 export function stacksThenRest(shown: string[], known: string[]): { stacks: HomeStacks; rest: string[] } | null {
   const outOfOrder = shown.findIndex((id, at) => !HOME_WIDGETS[id]?.on || (at > 0 && known.indexOf(id) < known.indexOf(shown[at - 1])));
   const end = outOfOrder === -1 ? shown.length : outOfOrder;
   const stacks = homeStacks(shown.slice(0, end));
-  return stacks.left.length && stacks.right.length && !stacks.left.includes('book') ? { stacks, rest: shown.slice(end) } : null;
+  const opensOnBook = !stacks.lead.length && !stacks.top.length && stacks.left[0] === 'book';
+  return stacks.left.length && stacks.right.length && !opensOnBook ? { stacks, rest: shown.slice(end) } : null;
 }
 
 export function widgetLabel(id: string): string {
