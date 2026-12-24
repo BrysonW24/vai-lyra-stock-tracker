@@ -84,9 +84,11 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
   }
   // Every strong setup in the scan, counted as the Daily brief counts them (daily-brief.ts): by the
   // engine's own status, a row kept from the authored sample left out, never just the three rows shown
-  // (Lyra-walk, 20 Dec: it read 3 while 17 were strong).
+  // (Lyra-walk, 20 Dec: it read 3 while 17 were strong). The line is the number and the day under the
+  // card's own title, "17 on Friday": the founder, 24 Dec 2026, of this card: "the numbers and strong is
+  // kind of meaningless".
   const real = data.signals.filter((signal) => !signal.sample);
-  const count = watched.length === 0 && day ? `${strongSetups(real, (signal) => signal.status).length} strong ${day}` : undefined;
+  const count = watched.length === 0 && day ? `${strongSetups(real, (signal) => signal.status).length} ${day}` : undefined;
   return card(count, (
     <>
       {data.mode === 'demo' && <DataLabel kind="sample" phrase="Some scores are examples, not today's" />}
