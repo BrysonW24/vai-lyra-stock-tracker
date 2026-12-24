@@ -50,7 +50,7 @@ export type SaveOutcome = 'saved' | 'not_saved' | 'unsure';
 /**
  * Why a buy was refused before anything was written:
  *  - no_currency: they have no account yet, and have not said which currency they use
- *  - over_cash: it costs more than the account's cash, fee included
+ *  - over_cash: it costs more than the account's cash, fee and currency cost included
  *  - no_rate: Lyra has no rate for the share's currency, so it cannot tell what it costs the account
  */
 export type FillRefused = 'no_currency' | 'over_cash' | 'no_rate';
