@@ -68,6 +68,15 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   'Date,Code,View,Quantity,Price': {
     broker: 'unknown', verified: false, note: 'a made-up list of holdings with a column that says Buy on one row and Hold on another',
   },
+  'Opened,Company,Deal,Held,Paid': {
+    broker: 'unknown', verified: false, note: 'a made-up spreadsheet of trades whose reader named every column but the buy and sell one',
+  },
+  'Code,Class,Quantity,Price': {
+    broker: 'unknown', verified: false, note: 'a made-up list of holdings with no dates and a column of single letters',
+  },
+  'CurrencyPrimary,Symbol,OrderType,Quantity,CostBasisPrice': {
+    broker: 'ibkr', verified: false, note: 'Interactive Brokers Flex Query field names, a made-up choice of them',
+  },
   'Date,Code,Quantity,Price,Currency': {
     broker: 'unknown', verified: false, note: 'generic file for share-class and month-name dates',
   },
