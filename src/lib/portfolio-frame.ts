@@ -234,6 +234,95 @@ function against(rows: PortfolioHolding[], currency: 'USD' | 'AUD', series: Inde
   };
 }
 
+export interface SameMoneyLines {
+  /** YYYY-MM-DD, oldest first: the index's days from the first counted purchase to its latest figure. */
+  days: string[];
+  /** Your return on the money you had put in by each day, in percent. Null on a day a counted share has no close read. */
+  yours: Array<number | null>;
+  /** What the same money had made in the index or fund by each day, in percent. */
+  index: number[];
+}
+
+/** A series read along other days: the close on each day, or the last one before it. Null until its first close. */
+function closesAlong(series: IndexSeries, days: string[]): Array<number | null> {
+  const out: Array<number | null> = [];
+  let next = 0;
+  let last: number | null = null;
+  for (const day of days) {
+    while (next < series.dates.length && series.dates[next]! <= day) last = series.closes[next++]!;
+    out.push(last);
+  }
+  return out;
+}
+
+/**
+ * The comparison of `compareWithIndex` drawn over time: on each day, your return on the money you had put in by
+ * then, and what the same money had made in the index or fund. The same purchases are counted as in `row`, against
+ * the same series, with dividends on both sides or on neither as `row` has them, so the two lines end on the row's
+ * own two figures. A purchase adds money that has earned nothing yet, so both lines step towards nought on its day:
+ * that is what "the same money" means. A week, a month and a year ask another question and are worked out another
+ * way (`timeWeightedLine`).
+ *
+ * `closes` is each holding's daily closes (/api/holdings/closes). Null when a counted holding has none, or the
+ * row's series was not passed: a line for some of the money would not be the figure beside it.
+ */
+export function sameMoneyLines(
+  holdings: PortfolioHolding[],
+  row: Comparison,
+  closes: Record<string, IndexSeries | null | undefined>,
+  indices: ByCurrency,
+  funds: ByCurrency = {},
+  actions: ActionsBySymbol | null = null,
+): SameMoneyLines | null {
+  const series = row.withDividends ? funds[row.currency] : indices[row.currency];
+  const paidOut = row.withDividends ? actions : null;
+  if (!series?.closes.length || (row.withDividends && !paidOut)) return null;
+  const counted = holdings.filter((holding) => currencyOf(holding) === row.currency && whyLeftOut(holding, series) === null);
+  if (counted.length === 0 || counted.some((holding) => !closes[holding.symbol]?.closes.length)) return null;
+  if (paidOut && counted.some((holding) => dividendsSince(holding, row.currency, row.indexDate, paidOut) === null)) return null;
+
+  // The index's last figure on or before the first purchase is where that money went in, so the lines start there.
+  const since = counted.map((holding) => holding.purchaseDate!).reduce((first, day) => (day < first ? day : first));
+  let start = 0;
+  while (start + 1 < series.dates.length && series.dates[start + 1]! <= since) start++;
+  const days = series.dates.slice(start);
+  const lots = counted.map((holding) => {
+    let from = 0;
+    while (from + 1 < series.dates.length && series.dates[from + 1]! <= holding.purchaseDate!) from++;
+    return {
+      holding,
+      paid: holding.averagePrice * holding.quantity + (holding.brokerageFee ?? 0),
+      // The day this money went into the index, and the index's level then: the same pair `compareWithIndex` uses.
+      from: series.dates[from]!,
+      then: series.closes[from]!,
+      close: closesAlong(closes[holding.symbol]!, days),
+    };
+  });
+
+  const yours: Array<number | null> = [];
+  const index: number[] = [];
+  days.forEach((day, at) => {
+    let cost = 0;
+    let value = 0;
+    let same = 0;
+    let unread = false;
+    for (const lot of lots) {
+      if (lot.from > day) continue;
+      cost += lot.paid;
+      same += lot.paid * (series.closes[start + at]! / lot.then);
+      const close = lot.close[at];
+      if (close === null || close === undefined) unread = true;
+      else value += close * lot.holding.quantity + (paidOut ? dividendsSince(lot.holding, row.currency, day, paidOut)! : 0);
+    }
+    index.push((same / cost - 1) * 100);
+    yours.push(unread ? null : (value / cost - 1) * 100);
+  });
+  // The last day is the page's own figure: a price newer than the last close still ends the line on the headline.
+  yours[yours.length - 1] = row.yoursPct;
+  index[index.length - 1] = row.indexPct;
+  return { days, yours, index };
+}
+
 /**
  * The currencies with holdings and no comparison, and why. A figure that is missing is said, never just absent:
  * a book with no purchase dates would otherwise show nothing here and give no reason.
