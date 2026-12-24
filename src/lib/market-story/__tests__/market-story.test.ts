@@ -221,24 +221,6 @@ describe('the join guard', () => {
     expect(guardJoinedSentences([mapped], facts).rejected.map((x) => x.reason)).toEqual([reason]);
   });
 
-  it.each([
-    ['a rise', 'up 6.6%', 'AMD led, up 6.6%.'],
-    ['a fall', 'down 6.6%', 'AMD led, down 6.6%.'],
-    ['a flat day', 'flat', 'AMD led, flat.'],
-  ])('keeps a sentence whose move only needs rewording, on %s', (_n, move, reads) => {
-    const fact = { ...facts[0]!, id: 'amd', text: `AMD led its group, ${move}.`, symbols: ['AMD'], quote: undefined };
-    const r = guardJoinedSentences([{ text: `AMD led with ${move}.`, factIds: ['amd'] }], [fact]);
-    expect(r.rejected).toEqual([]);
-    expect(r.accepted.map((s) => s.text)).toEqual([reads]);
-  });
-
-  it("never rewords an outlet's own words", () => {
-    const quote = 'AMD led with up 6.6%';
-    const fact = { ...facts.find((f) => f.kind === 'headline')!, id: 'amd', text: `Reported: “${quote}”.`, symbols: ['AMD'], quote };
-    const r = guardJoinedSentences([{ text: `Reported: “${quote}”.`, factIds: ['amd'] }], [fact]);
-    expect(r.accepted.map((s) => s.text)).toEqual([`Reported: “${quote}”.`]);
-  });
-
   it('allows a cause only when it quotes the attached headline', () => {
     const h = facts.find((f) => f.kind === 'headline')!;
     const ok = guardJoinedSentences([{ text: `Reported: “${h.quote}”.`, factIds: [h.id] }], facts);

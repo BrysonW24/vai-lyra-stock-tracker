@@ -1,5 +1,4 @@
 import { adviceFindings } from '@/lib/ai/guardrails/engine';
-import { moveWording } from '@/lib/ai/guardrails/move-wording';
 import { guardProse } from '@/lib/ai/guardrails/prose';
 import type { Fact } from './types';
 
@@ -50,7 +49,7 @@ export function guardJoinedSentences(sentences: JoinedSentence[], facts: Fact[])
     const guarded = guardProse(text, grounding);
     if (adviceFindings(text).length > 0) { reject(sentence, 'advice'); continue; }
     if (!guarded.ok) { reject(sentence, 'new_number'); continue; }
-    if (guarded.strippedFigures.length > 0 || guarded.text !== moveWording(text)) { reject(sentence, 'new_number'); continue; }
+    if (guarded.strippedFigures.length > 0 || guarded.text !== text) { reject(sentence, 'new_number'); continue; }
 
     const groundText = grounding.join(' ') + ' ' + usedFacts.flatMap((f) => f.symbols).join(' ');
     // A cause may only be the outlet's own quoted words. Take every quote out of the sentence: if a
@@ -75,9 +74,7 @@ export function guardJoinedSentences(sentences: JoinedSentence[], facts: Fact[])
     });
     if (newName) { reject(sentence, 'new_name'); continue; }
 
-    // Judged as the model wrote it, shown with its move put right. An outlet's own words are never touched.
-    const quoting = usedFacts.some((f) => f.quote && text.includes(f.quote));
-    accepted.push(quoting ? sentence : { ...sentence, text: moveWording(text) });
+    accepted.push(sentence);
   }
   return { accepted, rejected };
 }

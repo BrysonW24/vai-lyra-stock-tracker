@@ -977,7 +977,8 @@ def narrate(sheet: FactSheet, *, model: str, effort: str) -> Narration:
 def guarded_narration(base: Narration, text: str, sheet: FactSheet) -> Narration:
     """What a writer's text becomes once the guard has read it - the same step whichever model
     wrote it. Nothing a model writes is trusted before this."""
-    verdict = guard_ai_read(text, sheet)
+    # The wording first, so the guard judges the words a reader gets.
+    verdict = guard_ai_read(move_wording(text), sheet)
     if verdict.removed:
         LOGGER.warning("guard removed %d sentence(s): %s", len(verdict.removed), ", ".join(sorted(set(verdict.categories))))
     if not verdict.ok:
@@ -987,8 +988,7 @@ def guarded_narration(base: Narration, text: str, sheet: FactSheet) -> Narration
             reason="guard_blocked",
             guard_removed=len(verdict.removed),
         )
-    # Last, so the guard read what the model wrote.
-    return replace(base, text=move_wording(verdict.text), guard_removed=len(verdict.removed))
+    return replace(base, text=verdict.text, guard_removed=len(verdict.removed))
 
 
 # --------------------------------------------------------------------------------------------
