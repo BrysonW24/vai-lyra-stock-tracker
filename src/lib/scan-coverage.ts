@@ -62,7 +62,7 @@ export type TickerPageState = 'scanned' | 'not-scanned' | 'unread';
 
 /**
  * The ticker page's own test for a name it can score: the scan carries the ticker and has not retired it. Any
- * other name lands on "We don't cover X yet", so a screen draws "Open X" only for 'scanned'. The names retired by
+ * other name lands on a page with no score, so a screen draws "Open X" only for 'scanned'. The names retired by
  * hand are asked of isRetired() by the page, which is server code and so is kept out of this file.
  */
 export function tickerPageState(
