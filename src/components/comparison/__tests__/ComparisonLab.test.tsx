@@ -66,9 +66,9 @@ describe('Compare names', () => {
   });
 
   it('prints "-" for a move that was not read, never +0.0%, and for a price that is not one', () => {
-    // A stored scan row with no day change, as Production returns it: a placeholder 0 marked as not read.
+    // A stored scan row with no day change, as Production returns it: the move is NaN, never a placeholder 0.
     holds('AAA', 'BBB');
-    render(<ComparisonLab data={{ ...data, signals: [signal('AAA', 40, 70, { close: 20, priceChange1d: 0, dayChangeUnread: true }), signal('BBB', 60, 50, { close: 0, priceChange1d: 0 })] }} />);
+    render(<ComparisonLab data={{ ...data, signals: [signal('AAA', 40, 70, { close: 20, priceChange1d: Number.NaN }), signal('BBB', 60, 50, { close: 0, priceChange1d: 0 })] }} />);
     expect(columns()).toEqual(['BBB', 'AAA']);
     expect(within(screen.getByRole('row', { name: /^Today/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['+0.0%', '-']);
     expect(within(screen.getByRole('row', { name: /^Price/ })).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['-', '$20.00']);

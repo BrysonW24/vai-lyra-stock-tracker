@@ -30,8 +30,8 @@ const shownScore = (s: SignalRow) => (known(s.score) ? Math.round(s.score) : nul
 
 type Measure = { name: string; read: (s: SignalRow) => number | null; format: (value: number, s: SignalRow) => string; signed?: boolean };
 
-/** The day's move, or not known: a stored row with no day change holds a placeholder 0, which is not a flat day. */
-const dayChange = (s: SignalRow) => (s.dayChangeUnread ? null : s.priceChange1d);
+/** The day's move. A stored row whose move was not read holds NaN, never 0: it prints "-" and sorts last, and is not a flat day. */
+const dayChange = (s: SignalRow) => s.priceChange1d;
 /** A price that is not above zero is not a price. */
 const price = (s: SignalRow) => (known(s.close) && s.close > 0 ? s.close : null);
 
