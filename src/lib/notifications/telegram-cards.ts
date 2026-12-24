@@ -226,7 +226,7 @@ function practiceCard(event: NotificationEvent, figures: Figures): TelegramCard 
     return card(
       'A practice order is waiting for you',
       company,
-      [`${side === 'buy' ? 'Buy' : 'Sell'} ${shares(count)}, practice money only.`, 'Nothing happens until you approve it.'],
+      [`A ${side} order for ${shares(count)}, practice money only.`, 'Nothing happens until you approve it.'],
       PRACTICE,
       { label: 'Review the order', path: '/paper-bot' },
     );
