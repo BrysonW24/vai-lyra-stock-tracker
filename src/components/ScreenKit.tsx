@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowUpRight, ChevronRight, Search, User, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Search, Sparkles, User, type LucideIcon } from 'lucide-react';
 import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { GitHubMark } from '@/components/GitHubMark';
@@ -287,6 +287,25 @@ export function PlainRow({
 }
 
 /**
+ * The row at the foot of a card that asks Lyra about it, as ask-next-steps-v3.html draws it: "Ask about
+ * this" with the question written out under it ("Why did NVDA move today?"), so a reader sees what will be
+ * asked before the tap. The whole row is one button, 52px or taller; a long question wraps and is never cut.
+ * `onAsk` is handed the question exactly as it is shown, to open Ask with it:
+ * `onAsk={(question) => openLauncher('chat', question)}`. One a card, last in it. It is its own list with a
+ * line above it, so it sits under rows, a chart or a legend alike. With no question there is no row: a card
+ * never offers to ask something it cannot name.
+ */
+export function AskRow({ question, onAsk }: { question: string; onAsk: (question: string) => void }) {
+  const asked = question.trim();
+  if (!asked) return null;
+  return (
+    <ul className="border-t border-line">
+      <PlainRow icon={Sparkles} group="research" name="Ask about this" second={asked} onClick={() => onAsk(asked)} chevron />
+    </ul>
+  );
+}
+
+/**
  * The one small line at the bottom of a screen: where the figures came from, that this is research,
  * and the single link to how it works. Method and builder talk live behind that link.
  */
@@ -453,12 +472,64 @@ export function ScoreChip({
 }
 
 // `muted` is the renders' .tag.mut (the well, ink-2: 6.45:1 light, 9.26:1 dark): Not met, Inactive, Sample.
-const TAG = { info: 'bg-blue-tint text-blue-info', good: 'bg-positive-tint text-positive', caution: 'bg-accent-tint text-accent', muted: 'bg-well text-ink-2' } as const;
+// `plain` is the render kit's .tag.plain (kit v1.3): the same well and ink-2 with a hairline round it, for
+// words that are read and never tapped, such as a reason. The hairline keeps it a chip on a panel in dark.
+const TAG = {
+  info: 'bg-blue-tint text-blue-info',
+  good: 'bg-positive-tint text-positive',
+  caution: 'bg-accent-tint text-accent',
+  muted: 'bg-well text-ink-2',
+  plain: 'bg-well text-ink-2 ring-1 ring-inset ring-line-strong',
+} as const;
 export type TagKind = keyof typeof TAG;
 
 /** A short label, never a sentence. */
 export function Tag({ children, kind = 'info' }: { children: string; kind?: keyof typeof TAG }) {
   return <span className={`inline-block rounded-full px-[10px] py-[2px] text-xs font-semibold ${TAG[kind]}`}>{children}</span>;
+}
+
+/**
+ * "Sample", beside a page's title, as look-around-v3.html and ask-next-steps-v3.html draw it: the amber tag, on
+ * every page that shows the sample portfolio and not the reader's own. `PageHeader sample` draws it for a page
+ * with that header; a page that draws its own title puts this straight after the title's words. One a page.
+ * A single figure or card that is a sample keeps `DataMark` (phone/DataLabel.tsx), as now.
+ */
+export function SampleTag() {
+  return (
+    <span data-page-sample className="inline-flex shrink-0">
+      <Tag kind="caution">Sample</Tag>
+    </span>
+  );
+}
+
+/** The most reasons a row or a card shows, as home-v3.html and ticker-v3.html draw them. */
+export const REASONS_SHOWN = 3;
+
+/** The reasons a piece draws: no empty one, none twice, three at most, in the caller's order. */
+const shownReasons = (reasons: string[] | undefined) => [...new Set((reasons ?? []).map((reason) => reason.trim()).filter(Boolean))].slice(0, REASONS_SHOWN);
+
+const REASONS = 'flex flex-wrap gap-[6px]';
+
+/**
+ * Why a name is one to watch, as home-v3.html and ticker-v3.html draw it: plain grey tags that wrap,
+ * 6px apart. A reason is read and never tapped, so it is grey; blue stays for what can be tapped. Each
+ * is a fact the caller holds, with its number where there is one ("Volume 2x usual"); a reason with no
+ * true fact is left out by the caller, never filled. Three at most, in the caller's order; none draws
+ * nothing. `label` names the list for a screen reader. Under a row, use `TickerRow reasons` instead,
+ * so the whole row stays one tap.
+ */
+export function ReasonTags({ reasons, label = 'Reasons' }: { reasons: string[]; label?: string }) {
+  const shown = shownReasons(reasons);
+  if (!shown.length) return null;
+  return (
+    <ul aria-label={label} className={REASONS}>
+      {shown.map((reason) => (
+        <li key={reason} className="flex">
+          <Tag kind="plain">{reason}</Tag>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 const TEXT_ACTION = 'inline-flex min-h-11 min-w-11 justify-center shrink-0 items-center text-sub font-medium hover:underline';
@@ -642,6 +713,12 @@ type TickerRowBase = {
    * a tag line under a holding takes `mt-[6px]`.
    */
   below?: ReactNode;
+  /**
+   * Why this name is one to watch, as home-v3.html draws a row of Ones to watch: up to three plain grey
+   * tags under the logo and name, across the full width. They sit inside the row's link or button, so
+   * the whole row is one tap and a screen reader hears them with the name. See `ReasonTags`.
+   */
+  reasons?: string[];
 };
 
 type TickerRowProps = TickerRowBase &
@@ -697,11 +774,13 @@ export function TickerRow({
   factsTag,
   subTone,
   below,
+  reasons,
   bell,
   opened,
   openLabel,
   onOpen,
 }: TickerRowProps) {
+  const why = shownReasons(reasons);
   const figure =
     score !== undefined ? (
       sub ? (
@@ -760,7 +839,17 @@ export function TickerRow({
             <FactLine facts={facts ?? []} join={factsJoin} end={factsTag} />
           </div>
         ) : null}
-        {below ? <div className="col-span-full row-start-3 min-w-0">{below}</div> : null}
+        {why.length || below ? (
+          <div className="col-span-full row-start-3 min-w-0">
+            {/* Under the row's own button, so a tap on a reason opens the row as a tap on its name does. */}
+            {why.length ? (
+              <span data-reasons className={`mt-[6px] ${REASONS}`}>
+                {why.map((reason) => <Tag key={reason} kind="plain">{reason}</Tag>)}
+              </span>
+            ) : null}
+            {below}
+          </div>
+        ) : null}
         {score !== undefined ? <span className={corner}>{figure}</span> : null}
         {bell ? <span className="relative z-10 col-start-4 row-start-1 -my-[4px] -ml-[4px] -mr-[12px] flex">{bell}</span> : null}
         {opened !== undefined ? (
@@ -794,16 +883,29 @@ export function TickerRow({
   // Truthy, not `!= null`: `below={open && <More />}` passes false when shut, and must keep the one-line row.
   const extra = Boolean(facts?.length) || Boolean(factsTag) || Boolean(below);
   const look = 'flex min-h-[52px] min-w-0 items-center gap-[12px] py-1.5';
+  // With reasons the head is a block: the row as ever, then the reasons 6px under the logo, 12px above
+  // the line, all inside the one link or button.
+  const frame = why.length ? 'block min-w-0 pb-[12px]' : look;
+  const body = why.length ? (
+    <>
+      <span className={look}>{inside}</span>
+      <span data-reasons className={`-mt-[2px] ${REASONS}`}>
+        {why.map((reason) => <Tag key={reason} kind="plain">{reason}</Tag>)}
+      </span>
+    </>
+  ) : (
+    inside
+  );
   const head = onOpen ? (
-    <button type="button" onClick={onOpen} className={`${look} w-full text-left transition hover:bg-panel`}>
-      {inside}
+    <button type="button" onClick={onOpen} className={`${frame} w-full text-left transition hover:bg-panel`}>
+      {body}
     </button>
   ) : href ? (
-    <Link href={href} prefetch={prefetch} className={`${look} transition hover:bg-panel`}>
-      {inside}
+    <Link href={href} prefetch={prefetch} className={`${frame} transition hover:bg-panel`}>
+      {body}
     </Link>
   ) : (
-    <div className={look}>{inside}</div>
+    <div className={frame}>{body}</div>
   );
   // The line between rows sits on the li: on the head, the row's only child, `last:` always matched it.
   if (!extra) return <li className="border-b border-line last:border-b-0">{head}</li>;
@@ -901,7 +1003,8 @@ export function ListCard({
 }
 
 const NOTICE = { info: 'bg-blue-tint', good: 'bg-positive-tint', caution: 'bg-accent-tint', trouble: 'bg-negative-tint' } as const;
-const NOTICE_LINK = 'inline-block min-w-11 py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink';
+/** A link inside a small line: blue and underlined, 44px to tap without making the line taller. */
+export const NOTICE_LINK = 'inline-block min-w-11 py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink';
 
 /**
  * A notice: one sentence to a line, the first bold, dates small below. Trouble is announced at once.

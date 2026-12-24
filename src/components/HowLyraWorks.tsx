@@ -395,7 +395,7 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
           <p>Choose Buying or Selling, then type the ticker, the shares and the price per share.</p>
           <p>Lyra shows what you pay or get, and about what it costs to buy and later sell.</p>
           <p>It shows the share of your holdings that name is now, and what it would become.</p>
-          <p>Over {ONE_NAME_PCT}% in one name, it says so.</p>
+          <p>When a buy would take one name over {ONE_NAME_PCT}% of your holdings, it says so.</p>
           <p>For a sale, it shows the gain or loss before tax on those shares.</p>
           <p>It also gives the date your shares reach 12 months, when the capital gains tax discount can apply.</p>
           <p>You can write why you are making the trade.</p>
