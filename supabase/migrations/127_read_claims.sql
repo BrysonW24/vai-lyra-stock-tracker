@@ -7,9 +7,8 @@
 -- keys first loses exactly the claims, and the next firing of the slot sends everyone a second copy.
 -- The claim is now written here before the send, with the cache key kept as the fast path.
 --
--- What a row holds: a SHA-256 of the claim key, whether it is held or was given back, and when. No
--- message text, no chat id, no account id, nothing about a person. The hash cannot be turned back
--- into the key.
+-- What a row holds: a SHA-256 of the claim key, whether it is held or was given back, and when. The
+-- row does not hold a chat id, an account id or any message text.
 --
 -- A claim given back (the send failed and cannot have arrived) is marked 'released', never deleted,
 -- so the retry firing can take it again. Service role only: no policy is created.

@@ -6,11 +6,16 @@
  * account's stop reached neither. This asks the account, for one chat, at the moment of sending.
  *
  * - No account has this chat as its active Telegram link: nothing to ask, the friends list decides.
- * - The account stopped (Telegram off, everything muted, alerts muted, a timed mute still running,
- *   or the reads switched off, which is what the Stop button under a read does): held, `stopped`.
+ * - The account stopped (everything muted, alerts muted, a timed mute still running, or the reads
+ *   switched off, which is what the Stop button under a read does): held, `stopped`. The stored
+ *   Telegram flag is NOT read: false is only its default, and the person's own settings screen shows
+ *   Telegram on whenever the link is active. The active link decides; a real disconnect removes it.
  * - The account is inside its quiet hours right now: held, `quiet`. A later firing sends it if the
  *   quiet hours have ended by then, as the account read waits for them to end.
- * - Any of it cannot be read: held, `unreadable`. A stop that cannot be read is not taken as "go".
+ * - Any of it cannot be read: `unreadable`. `holdWithMemory` then answers from the last lookup
+ *   that worked (kept three days in the shared store: which chats had stopped, nothing else), so a
+ *   database fault does not cost every friend their read. Only with no such answer either is the
+ *   copy held, and the caller makes that visible.
  *
  * It can only make sends fewer.
  */
@@ -32,7 +37,7 @@ async function rows(query: PromiseLike<unknown>): Promise<Row[]> {
 }
 
 function stopped(pref: Row, profile: unknown, nowMs: number): boolean {
-  return pref.telegram_enabled === false || pref.mute_all === true || pref.alert_mode === 'muted' || Date.parse(text(pref.muted_until)) > nowMs || !marketReadsOf(profile).on;
+  return pref.mute_all === true || pref.alert_mode === 'muted' || Date.parse(text(pref.muted_until)) > nowMs || !marketReadsOf(profile).on;
 }
 
 function quiet(pref: Row, nowMs: number): boolean {
@@ -46,7 +51,7 @@ export async function accountHold(client: SupabaseLike, chatId: string, nowMs: n
     const ids = [...new Set(links.map((row) => text(row.user_id)).filter(Boolean))];
     if (!ids.length) return null;
     const [prefs, profiles] = await Promise.all([
-      rows(client.from('user_alert_preferences').select('user_id, telegram_enabled, mute_all, alert_mode, muted_until, quiet_hours_enabled, quiet_start, quiet_end, timezone').in('user_id', ids)),
+      rows(client.from('user_alert_preferences').select('user_id, mute_all, alert_mode, muted_until, quiet_hours_enabled, quiet_start, quiet_end, timezone').in('user_id', ids)),
       rows(client.from('preference_profiles').select('user_id, profile').in('user_id', ids)),
     ]);
     const of = (list: Row[], userId: string): Row => list.find((row) => row.user_id === userId) ?? {};
@@ -57,4 +62,29 @@ export async function accountHold(client: SupabaseLike, chatId: string, nowMs: n
   } catch {
     return 'unreadable';
   }
+}
+
+/** What the hold check needs of the shared store. CircleStore is one. */
+export interface StopMemory {
+  rememberStop(chatId: string, stopped: boolean): Promise<void>;
+  lastKnownStop(chatId: string): Promise<boolean | null>;
+}
+
+/**
+ * The hold check with a memory. A lookup that works is the answer, and is remembered. When the
+ * database cannot be read, the last remembered answer stands in: a chat that had stopped is held, any
+ * other chat is sent as before (quiet hours are not remembered). `unreadable` is answered only when
+ * there is no remembered answer either.
+ */
+export function holdWithMemory(client: SupabaseLike, memory: StopMemory) {
+  return async (chatId: string, nowMs: number): Promise<AccountHold | null> => {
+    const hold = await accountHold(client, chatId, nowMs);
+    if (hold !== 'unreadable') {
+      await memory.rememberStop(chatId, hold === 'stopped').catch(() => undefined);
+      return hold;
+    }
+    const known = await memory.lastKnownStop(chatId).catch(() => null);
+    if (known === null) return 'unreadable';
+    return known ? 'stopped' : null;
+  };
 }

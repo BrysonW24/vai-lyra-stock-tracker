@@ -3,7 +3,7 @@ import { getBriefings } from '@/lib/briefing-live';
 import { cuesOn, eventsFromBriefing } from '@/lib/circle/cues';
 import { z } from 'zod';
 import { sendAccountReads } from '@/lib/circle/account-reads';
-import { accountHold } from '@/lib/circle/account-hold';
+import { holdWithMemory } from '@/lib/circle/account-hold';
 import { durableReadClaims } from '@/lib/circle/read-claims';
 import { sendCircleRead } from '@/lib/circle/broadcast';
 import { shortReadsIo } from '@/lib/circle/short-reads';
@@ -130,7 +130,7 @@ export async function POST(request: NextRequest) {
         groupChatId: config.groupChatId,
         updatesUrl: updatesUrl(request),
         short: shortReads(request, accounts, body.rehearsal === true && body.short === true),
-        held: accounts ? (chatId, nowMs) => accountHold(accounts, chatId, nowMs) : undefined,
+        held: accounts ? holdWithMemory(accounts, friendsStore) : undefined,
         cues: cuesOn()
           ? {
               events: async () => eventsFromBriefing((await getBriefings(1)).briefings[0]),
