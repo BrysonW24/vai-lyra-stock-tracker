@@ -3,6 +3,7 @@ import { ChevronRight, Search } from 'lucide-react';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, Tag } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet, SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { PlanLine, RangeBar, SpanDashes } from '@/components/ScreenKitPlan';
+import { TryWithPretendMoney } from '@/components/practice/TryWithPretendMoney';
 import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
 import { companyLine } from '@/lib/group-names';
@@ -528,6 +529,9 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const lossText = stopLoss === null ? undefined : `-${cur(stopLoss)}`;
   const gainText = gain === null ? undefined : `${gain < 0 ? '-' : '+'}${cur(Math.abs(gain))}`;
   const costsAt = plan.costsCoveredPrice;
+  // The plan's levels in the share's own currency, which a pretend trade keeps them in. Left out when there is no rate back.
+  const ownLevel = (price: number | null) =>
+    price === null ? undefined : sameCurrency ? price : converts && audRate ? Math.round((price / audRate.rate) * 100) / 100 : undefined;
   const lineWords = [
     stopSet ? `Stop ${cur(plan.stopPrice)}` : null,
     `buy ${cur(plan.entryPrice)}`,
@@ -719,6 +723,8 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
             <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
           </button>
           {(fits || problemCount > 0) && <Action wide disabled={!fits} onClick={copyTicket}>{copied ? 'Copied' : 'Copy these numbers'}</Action>}
+          {/* A pretend trade is whole shares at Lyra's own price, so it needs a scan of the name. */}
+          {fits && ctx && <TryWithPretendMoney key={symbol} symbol={symbol} cameFrom="plan" plan={{ shares: Math.floor(plan.shares) || undefined, stop: ownLevel(plan.stopPrice), target: ownLevel(gain === null ? null : plan.targetPrice) }} />}
           <SourceLine source={source} href={howItWorks('plan')} />
         </div>
       </div>

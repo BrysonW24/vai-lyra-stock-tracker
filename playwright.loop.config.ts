@@ -1,17 +1,17 @@
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import { STAND_IN } from './playwright.signed-in.config';
-// @ts-expect-error a plain Node file, loaded as it is before the app's server starts
-import day from './tests/signed-in/fixed-day.cjs';
 
 /**
  * The goal's whole loop in a real browser (tests/signed-in/goal.loop.ts): set a goal, see an idea with its evidence
  * and its risk, try it with pretend money in two taps, see its result in Track Record. It runs on the build the
  * signed-in pictures use, on one fixed day with made-up prices (fixed-day.cjs), against the stand-in for Supabase
- * started to keep what it is sent (keeps.mjs). No real account, secret, database or price source is involved.
+ * with its own rows (loop-rows.json). The app and the stand-in both run on that day. No real account, secret, database or price source is involved.
  * The build points at one stand-in address, so the pictures' stand-in must be stopped first.
  */
 const PORT = 3045;
+/** Puts the fixed day in place in a server before it starts. */
+const FIXED_DAY = { LYRA_FIXED_DAY: '1', NODE_OPTIONS: `--require ${join(__dirname, 'tests/signed-in/fixed-day.cjs')}` };
 
 export default defineConfig({
   testDir: './tests/signed-in',
@@ -41,7 +41,7 @@ export default defineConfig({
       command: 'node tests/signed-in/stand-in.mjs',
       url: `${STAND_IN}/`,
       reuseExistingServer: false,
-      env: { ROWS_FILE: 'loop-rows.json', KEEP_WRITES: '1', STARTS_AT: day.STARTS_AT, REQUEST_LOG: 'signed-in-pictures/loop-requests.txt' },
+      env: { ...FIXED_DAY, ROWS_FILE: 'loop-rows.json', REQUEST_LOG: 'signed-in-pictures/loop-requests.txt' },
     },
     {
       command: `npx next start -p ${PORT}`,
@@ -52,8 +52,7 @@ export default defineConfig({
         NEXT_PUBLIC_SUPABASE_URL: STAND_IN,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sample-anon-key',
         SUPABASE_SERVICE_ROLE_KEY: 'sample-service-key',
-        LYRA_FIXED_DAY: '1',
-        NODE_OPTIONS: `--require ${join(__dirname, 'tests/signed-in/fixed-day.cjs')}`,
+        ...FIXED_DAY,
       },
     },
   ],

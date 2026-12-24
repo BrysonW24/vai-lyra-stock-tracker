@@ -223,6 +223,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: python -m workers.stock_scanner.outcome_job
 
+      # Tonight's results are in, so the Track Record is asked for: the site answers with what it has kept and measures
+      # again behind that reply, so the first person to open the page never waits. The script asks again to see that
+      # it did, prints when, and warns when that is over two days ago. It never turns the run red.
+      - name: Have the Track Record measured before anyone opens it
+        if: ${{ !cancelled() && steps.outcomes.outcome == 'success' && env.APP_BASE_URL != '' }}
+        continue-on-error: true
+        timeout-minutes: 8
+        run: node scripts/track-record-measured.mjs
+
       - name: Send daily digest (weekly report on Fridays)
         if: ${{ !cancelled() }}
         run: python -m workers.stock_scanner.digest_job

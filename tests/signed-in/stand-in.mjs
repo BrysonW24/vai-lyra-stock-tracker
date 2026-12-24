@@ -10,14 +10,15 @@
  *   - who the reader is (/auth/v1/user), from the made-up session the test puts in a cookie
  *   - table reads (/rest/v1/<table>), from rows.json, with the plain filters the app uses
  *   - everything else with an empty answer, so a write or an unknown call does nothing
- * It never keeps a write, unless it is started to (KEEP_WRITES=1, for the loop test: keeps.mjs). Every request is
- * listed in REQUEST_LOG, so a screen that asks for a table with no sample rows can be seen.
+ * It keeps two kinds of write for as long as it runs: a pretend buy with Lyra's note on it, and a goal's figure.
+ * pretend-trade.shots.ts buys one and then looks for it on Track Record, and goal.loop.ts starts from a goal, with
+ * its own rows (ROWS_FILE) and a fresh start before each test (/start-again). Every request is listed in REQUEST_LOG, so a screen that asks for a table
+ * with no sample rows can be seen.
  */
 import { createServer } from 'node:http';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { call, knows, write } from './keeps.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const STAND_IN_PORT = 54399;
@@ -101,6 +102,38 @@ export function read(rows, params) {
   return out.slice(offset, limit === null ? undefined : offset + Number(limit));
 }
 
+/**
+ * What `save_paper_fill` does (migration 134), as far as the app can see: the trade, the position and the idea in one
+ * step, and the same order never twice. The idea carries its trade, as the app's own read of it embeds one.
+ */
+function savePretendBuy(tables, userId, asked) {
+  const before = tables.paper_trades.find((trade) => trade.user_id === userId && trade.source_order_id === asked.p_order_id);
+  if (before) return [{ saved_trade_id: before.id, already_saved: true }];
+  const trade = {
+    id: `90000000-0000-4000-8000-${String(tables.paper_trades.length + 1).padStart(12, '0')}`, user_id: userId, paper_account_id: asked.p_account_id,
+    source_order_id: asked.p_order_id, symbol: asked.p_symbol, quantity: asked.p_quantity, entry_price: asked.p_fill_price, fees: asked.p_fee,
+    exit_time: null, exit_price: null, realised_pnl: null,
+  };
+  tables.paper_trades.push(trade);
+  tables.paper_positions.push({ paper_account_id: asked.p_account_id, user_id: userId, symbol: asked.p_symbol, quantity: asked.p_quantity, average_price: asked.p_fill_price });
+  if (asked.p_idea) {
+    const unread = Object.fromEntries(['index_exit_price', 'stop_reached_on', 'target_reached_on', 'levels_checked_to', ...[5, 20, 60].flatMap((days) => [`return_${days}d`, `index_return_${days}d`])].map((column) => [column, null]));
+    tables.paper_trade_ideas.push({
+      paper_trade_id: trade.id, user_id: userId, symbol: trade.symbol, bought_at: new Date().toISOString(), currency: null, entry_price: null, index_symbol: null, index_entry_price: null,
+      ...unread, ...asked.p_idea, paper_trades: trade,
+    });
+  }
+  return [{ saved_trade_id: trade.id, already_saved: false }];
+}
+
+/** What `set_goal_figure` does (migration 132): the goal's figure, on the reader's own profile. */
+function saveGoal(tables, userId, { p_amount: amount }) {
+  const mine = tables.operator_profiles.find((row) => row.user_id === userId);
+  if (mine) mine.goal_target_amount = amount;
+  else tables.operator_profiles.push({ user_id: userId, goal_target_amount: amount });
+  return null;
+}
+
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
@@ -108,7 +141,7 @@ const CORS = {
   'access-control-expose-headers': 'content-range',
 };
 
-export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows.json'), logFile = process.env.REQUEST_LOG, keep = false, now = () => new Date().toISOString() } = {}) {
+export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows.json'), logFile = process.env.REQUEST_LOG } = {}) {
   // "@now-2h" in a sample row is a time that long before the run, so "Today" and "Yesterday" stay true.
   const started = Date.now();
   const UNIT = { m: 60_000, h: 3_600_000, d: 86_400_000 };
@@ -123,25 +156,18 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
   }
   const note = (line) => logFile && appendFileSync(logFile, `${line}\n`);
 
-  const sentBy = async (request) => {
-    const parts = [];
-    for await (const part of request) parts.push(part);
-    const text = Buffer.concat(parts).toString();
-    return text ? JSON.parse(text) : {};
-  };
-
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, `http://${request.headers.host}`);
     const send = (status, body, headers = {}) => {
       response.writeHead(status, { 'content-type': 'application/json', ...CORS, ...headers });
       response.end(request.method === 'HEAD' || body === undefined ? undefined : JSON.stringify(body));
     };
-    const sent = keep && request.method !== 'GET' && request.method !== 'HEAD' ? await sentBy(request).catch(() => ({})) : null;
-    request.resume();
+    let body = '';
+    for await (const part of request) body += part;
+    const reader = userIdIn(request.headers.authorization);
     if (request.method === 'OPTIONS') return send(204);
     if (url.pathname === '/') return send(200, { standIn: true });
-    // The sample rows again, as they were at the start: each loop test, and each second try of one, begins there.
-    if (keep && url.pathname === '/start-again') {
+    if (url.pathname === '/start-again') {
       data = sample();
       return send(200, { startedAgain: true });
     }
@@ -158,10 +184,13 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
 
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
       const name = url.pathname.slice('/rest/v1/rpc/'.length);
-      if (keep && knows(name)) {
-        const answer = call(data, name, userIdIn(request.headers.authorization), sent, now());
-        note(`rpc ${name} kept, answered ${answer.status}`);
-        return send(answer.status, answer.body);
+      if (name === 'save_paper_fill') {
+        note(`rpc ${name} kept`);
+        return send(200, savePretendBuy(data.tables, reader, JSON.parse(body)));
+      }
+      if (name === 'set_goal_figure' && reader) {
+        note(`rpc ${name} kept`);
+        return send(200, saveGoal(data.tables, reader, JSON.parse(body)));
       }
       const known = name in (data.rpc ?? {});
       note(`rpc ${name} ${known ? 'sample' : 'NO SAMPLE, answered null'}`);
@@ -171,17 +200,17 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     if (url.pathname.startsWith('/rest/v1/')) {
       const table = url.pathname.slice('/rest/v1/'.length);
       const known = table in data.tables;
-      if (keep && sent) {
-        const wrote = write(data, table, request.method, sent, request.method === 'PATCH' ? read(data.tables[table] ?? [], url.searchParams) : []);
-        note(`write ${request.method} ${table} kept, ${wrote.length} rows`);
-        const one = (request.headers.accept ?? '').includes('vnd.pgrst.object');
-        return send(request.method === 'POST' ? 201 : 200, one ? wrote[0] : wrote);
+      if (request.method === 'PATCH' && table === 'paper_trade_ideas') {
+        const rows = read(data.tables[table], url.searchParams);
+        for (const row of rows) Object.assign(row, JSON.parse(body));
+        note(`write ${table} (kept, ${rows.length})`);
+        return send(204);
       }
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         note(`write ${request.method} ${table} (not kept)`);
         return send(request.method === 'POST' ? 201 : 200, []);
       }
-      const rows = read(data.tables[table] ?? [], url.searchParams);
+      const rows = read((data.tables[table] ?? []).filter((row) => !row.only_for || row.only_for === reader), url.searchParams);
       note(`read ${table} ${url.search} -> ${rows.length} of ${(data.tables[table] ?? []).length}${known ? '' : ' NO SAMPLE ROWS'}`);
       const range = { 'content-range': `${rows.length ? `0-${rows.length - 1}` : '*'}/${rows.length}` };
       if ((request.headers.accept ?? '').includes('vnd.pgrst.object')) {
@@ -198,9 +227,7 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { ROWS_FILE, KEEP_WRITES, STARTS_AT } = process.env;
-  // With STARTS_AT its clock begins there, as the app's does (fixed-day.cjs), so a trade is stamped on the same day.
-  const ahead = STARTS_AT ? Date.parse(STARTS_AT) - Date.now() : 0;
-  await startStandIn({ ...(ROWS_FILE ? { rowsFile: join(HERE, ROWS_FILE) } : {}), keep: KEEP_WRITES === '1', now: () => new Date(Date.now() + ahead).toISOString() });
+  const { ROWS_FILE } = process.env;
+  await startStandIn(ROWS_FILE ? { rowsFile: join(HERE, ROWS_FILE) } : {});
   console.log(`stand-in for Supabase on http://127.0.0.1:${STAND_IN_PORT}`);
 }
