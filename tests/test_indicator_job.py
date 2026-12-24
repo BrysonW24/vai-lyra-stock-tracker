@@ -565,6 +565,96 @@ def test_a_source_that_answered_with_old_figures_or_in_part_is_not_down_and_neit
     assert yahoo["current"] == 179 and yahoo["enough_for_a_read"] is False
 
 
+class KeptSummaries(FakeClient):
+    """A database holding these days' summaries, answering the filters, order and limit it is asked for."""
+
+    def __init__(self, days: dict[str, list[str] | None]):
+        super().__init__()
+        self.days = [{"as_of": day, "summary": {} if down is None else {"sources_down": [{"source": s} for s in down]}}
+                     for day, down in days.items()]
+
+    def table(self, name):
+        table = FakeTable(self, name)
+        if name != job.SUMMARIES_TABLE:
+            return table
+        asked = {"desc": False, "limit": None}
+        run_it = table.execute
+
+        def order(_, desc=False):
+            asked["desc"] = desc
+            return table
+
+        def limit(count):
+            asked["limit"] = count
+            return table
+
+        def execute():
+            answer = run_it()
+            if table.op == "select":
+                keep = {"lt": lambda a, b: a < b, "gte": lambda a, b: a >= b}
+                rows = [row for row in self.days if all(keep[op](row[column], value) for op, column, value in table.filters)]
+                answer.data = sorted(rows, key=lambda row: row["as_of"], reverse=asked["desc"])[: asked["limit"]]
+            return answer
+
+        table.order, table.limit, table.execute = order, limit, execute
+        return table
+
+
+BANK, NORGES = "European Central Bank", "Norges Bank"
+
+
+@pytest.mark.parametrize("days, stuck", [
+    ({"2026-12-09": [BANK], "2026-12-10": [BANK]}, [BANK]),
+    ({"2026-12-10": [BANK]}, []),  # the second day in a row
+    ({"2026-12-08": [BANK], "2026-12-09": [BANK], "2026-12-10": []}, []),  # it came back yesterday
+    ({"2026-12-09": [NORGES], "2026-12-10": [BANK]}, []),  # not the same one each day
+    ({"2026-12-10": [BANK], "2026-12-11": [BANK]}, []),  # the day being run again is not another day
+    ({"2026-11-05": [BANK], "2026-11-06": [BANK]}, []),  # weeks ago is not in a row
+    ({"2026-12-09": None, "2026-12-10": None}, []),  # summaries from before this was recorded
+])
+def test_a_publisher_missing_a_third_day_in_a_row_is_named(days, stuck):
+    result = job.run(KeptSummaries(days), FRIDAY_RUN, fetch=a_day_without(*ECB))
+    assert result["as_of"] == "2026-12-11" and result["sources_stuck"] == stuck
+    assert result["enough_for_a_read"] is True  # the day itself is still good
+
+
+def test_a_day_with_every_publisher_read_names_none_whatever_came_before():
+    result = job.run(KeptSummaries({"2026-12-09": [BANK], "2026-12-10": [BANK]}), FRIDAY_RUN, fetch=everything_fresh)
+    assert result["sources_stuck"] == []
+
+
+@pytest.mark.parametrize("days, status", [({"2026-12-10": [BANK]}, "success"), ({"2026-12-09": [BANK], "2026-12-10": [BANK]}, "failed")])
+def test_the_third_day_fails_the_run_so_it_pages_and_the_day_is_still_stored(monkeypatch, capsys, days, status):
+    client, finished = KeptSummaries(days), []
+
+    class Repo:
+        enabled = True
+
+        def __init__(self, _):
+            self.client = client
+
+        def create_run(self, *_):
+            return "run-1"
+
+        def finish_run(self, _, **told):
+            finished.append(told["status"])
+
+    real_run = job.run
+    monkeypatch.setattr(job, "SupabaseRepository", Repo)
+    monkeypatch.setattr(job, "load_settings", lambda: None)
+    monkeypatch.setattr(job, "run", lambda c, _: real_run(c, FRIDAY_RUN, fetch=a_day_without(*ECB)))
+    if status == "failed":
+        with pytest.raises(SystemExit) as stopped:
+            job.main()
+        assert stopped.value.code == 1
+        assert "::error::nothing could be read from European Central Bank for 3 days in a row" in capsys.readouterr().out
+    else:
+        job.main()
+        assert "::error::" not in capsys.readouterr().out
+    assert finished == [status]
+    assert {name for name, op, *_ in client.calls if op == "upsert"} == {job.DAYS_TABLE, job.SUMMARIES_TABLE}
+
+
 def test_the_newest_stored_session_is_right_when_a_page_ends_inside_a_day():
     charts = [f"C{n:03}" for n in range(600)]
     rows = [{"chart_id": chart, "as_of": day, "close": 1.0} for day in ("2026-12-10", "2026-12-11") for chart in charts]
