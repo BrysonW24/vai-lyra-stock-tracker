@@ -58,6 +58,13 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+/** A link's own minimum height in px, read from its class: min-h-11 is 44, min-h-[52px] is 52, none is 0. */
+const minHeight = (className: string) => {
+  const exact = /(?:^|\s)min-h-\[(\d+)px\]/.exec(className);
+  const step = /(?:^|\s)min-h-(\d+)(?:\s|$)/.exec(className);
+  return exact ? Number(exact[1]) : step ? Number(step[1]) * 4 : 0;
+};
+
 describe('Simple home leads with the reader’s names', () => {
   it('orders the book, watched names, setups and coming up before broader discovery, which waits in Customise', () => {
     const { container } = render(<HomeFrame {...props} />);
@@ -106,7 +113,8 @@ describe('Simple home leads with the reader’s names', () => {
     expect(classes.match(/text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/g) ?? []).toEqual([]);
     for (const figure of container.querySelectorAll('[data-figure]')) expect(figure.className).not.toMatch(/truncate|overflow-hidden/);
     for (const name of [/Open radar/, /Open portfolio/, /Open calendar/, /All awards/]) {
-      for (const link of screen.getAllByRole('link', { name })) expect(link.className).toContain('min-h-11');
+      // The tap floor is 44px. A header arrow is min-h-11 (44); the row that opens the radar is min-h-[52px].
+      for (const link of screen.getAllByRole('link', { name })) expect(minHeight(link.className)).toBeGreaterThanOrEqual(44);
     }
   });
 });

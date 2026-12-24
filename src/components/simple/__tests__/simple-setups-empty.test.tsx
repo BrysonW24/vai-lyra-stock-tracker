@@ -43,10 +43,11 @@ it('says the same when every one is already on the watchlist: none of them is ne
 it('says the list could not be read, and that nothing has changed, when scores are unavailable', () => {
   render(<SimpleSetups data={{ ...account([sig('AAA', 90, 'strong_setup')]), unavailable: true }} />);
   expect(screen.getByRole('heading', { name: 'Ones to watch' })).toBeTruthy();
-  const alert = screen.getByRole('alert');
-  expect(alert.textContent).toContain('The list could not be read just now.');
-  expect(alert.textContent).toContain('Nothing here has changed.');
-  expect(alert.textContent).toContain('Try again in a minute.');
+  // The kit keeps a sentence's last words on one line with a no-break space, so the words are read with plain spaces.
+  const said = screen.getByRole('alert').textContent?.replace(/\u00a0/g, ' ') ?? '';
+  expect(said).toContain('The list could not be read just now.');
+  expect(said).toContain('Nothing here has changed.');
+  expect(said).toContain('Try again in a minute.');
   expect(screen.queryByText('AAA')).toBeNull();
 });
 
