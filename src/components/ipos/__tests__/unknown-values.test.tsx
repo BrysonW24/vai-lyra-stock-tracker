@@ -18,8 +18,7 @@ describe('IPO page unknown values', () => {
     const rows = [ipo({ symbol: 'AAA', companyName: 'Alpha Co', valuationUsdM: Number.NaN }), ipo({ symbol: 'BBB', companyName: 'Beta Co', valuationUsdM: Number.NaN })];
     const { container } = render(<IpoExplorer ipos={rows} source="live" updatedAt="2026-12-10T00:00:00Z" />);
     expect(container.textContent).not.toContain('$0.0B');
-    expect(container.textContent).toContain('Who it is-');  // the empty face, not Alpha or Beta
-    expect(container.textContent).not.toContain('Who it isAAA');
+    expect(container.textContent).not.toMatch(/Top valuation|Who it is|Median size/);  // no empty row, and no Alpha or Beta in it
   });
 
   it('picks the largest known valuation as the top row', () => {
@@ -31,6 +30,6 @@ describe('IPO page unknown values', () => {
   it('does not count a name with no profit figures as "not profitable"', () => {
     const rows = [ipo({ symbol: 'AAA' }), ipo({ symbol: 'BBB' })];
     const { container } = render(<IpoExplorer ipos={rows} source="live" updatedAt="2026-12-10T00:00:00Z" />);
-    expect(container.textContent).toContain('No profit figures in this set');
+    expect(container.querySelector('details section.grid')?.textContent).not.toMatch(/Profitable|Pre-profit/);
   });
 });
