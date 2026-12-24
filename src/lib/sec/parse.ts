@@ -100,7 +100,7 @@ function freshest(facts: CompanyFacts, concepts: string[]): Point[] {
 }
 
 /** True when one annual report about a year near `end` gives `other` more than `own` for the same year: `own` is a part of it. */
-function isPart(facts: CompanyFacts, own: string, other: string, end: string): boolean {
+export function isPart(facts: CompanyFacts, own: string, other: string, end: string): boolean {
   const near = (concept: string) =>
     (facts.facts?.['us-gaap']?.[concept]?.units?.USD ?? []).filter((row) => row.start && row.end && ANNUAL_FORMS.has(row.form ?? '') && days(row.start, row.end) >= 330 && Math.abs(days(row.end, end)) <= 400);
   const id = (row: FactRow) => `${row.filed}|${row.form}|${row.start}|${row.end}`;
