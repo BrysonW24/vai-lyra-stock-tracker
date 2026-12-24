@@ -2,11 +2,12 @@
  * Resumable onboarding. We checkpoint the in-progress onboarding (the chosen path, every answer
  * entered, the current step, and the phase) to localStorage on each change, so a user who leaves
  * and comes back picks up exactly where they left off instead of starting over. Cleared on
- * completion. Per-device (localStorage); the durable per-user mirror is the Supabase
+ * completion. Per account on this device (localStorage); the durable per-user mirror is the Supabase
  * onboarding_progress row written at finish.
  */
 import type { OnboardingState } from './onboarding';
 import { SETUP_PATHS } from './onboarding';
+import { readOwn, removeOwn, writeOwn } from './device-owner';
 
 const KEY = 'lyra.onboarding.progress';
 
@@ -20,12 +21,7 @@ export interface OnboardingProgress {
 }
 
 export function saveOnboardingProgress(progress: OnboardingProgress): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(progress));
-  } catch {
-    /* storage unavailable - ignore */
-  }
+  writeOwn(KEY, JSON.stringify(progress));
 }
 
 /**
@@ -34,9 +30,8 @@ export function saveOnboardingProgress(progress: OnboardingProgress): void {
  * path (so a removed step - e.g. the AI step we moved out - never strands a returning user).
  */
 export function loadOnboardingProgress(): OnboardingProgress | null {
-  if (typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = readOwn(KEY);
     if (!raw) return null;
     const p = JSON.parse(raw) as OnboardingProgress;
     if (!p?.state || p.phase === 'complete') return null;
@@ -50,10 +45,5 @@ export function loadOnboardingProgress(): OnboardingProgress | null {
 }
 
 export function clearOnboardingProgress(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(KEY);
-  } catch {
-    /* ignore */
-  }
+  removeOwn(KEY);
 }
