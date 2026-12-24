@@ -151,11 +151,15 @@ export interface DayPush {
   symbol: string;
   /** This holding's part of the book's move on the day, in percentage points. */
   points: number;
+  /** The same change in Australian dollars, at the one rate used for the whole book. */
+  aud: number;
 }
 
 export interface DayPushes {
   /** The book's move on the day, in percent: the pushes added together. */
   totalPct: number;
+  /** The same move in Australian dollars: the pushes' dollars added together. */
+  totalAud: number;
   /** The largest lift first, the largest drag last. */
   pushes: DayPush[];
   /** Holdings with no move read, no price, or a currency with no rate here. They are not counted as unmoved. */
@@ -184,8 +188,13 @@ export function dayPushes(holdings: PortfolioHolding[], moveOf: (holding: Portfo
     changes.set(holding.symbol, (changes.get(holding.symbol) ?? 0) + holding.marketValue * rate - was);
   }
   if (changes.size === 0 || !(before > 0)) return null;
-  const pushes = [...changes].map(([symbol, change]) => ({ symbol, points: (change / before) * 100 })).sort((a, b) => b.points - a.points || a.symbol.localeCompare(b.symbol));
-  return { totalPct: pushes.reduce((sum, push) => sum + push.points, 0), pushes, leftOut: leftOut.filter((name) => !changes.has(name)) };
+  const pushes = [...changes].map(([symbol, change]) => ({ symbol, points: (change / before) * 100, aud: change })).sort((a, b) => b.points - a.points || a.symbol.localeCompare(b.symbol));
+  return {
+    totalPct: pushes.reduce((sum, push) => sum + push.points, 0),
+    totalAud: pushes.reduce((sum, push) => sum + push.aud, 0),
+    pushes,
+    leftOut: leftOut.filter((name) => !changes.has(name)),
+  };
 }
 
 /**
