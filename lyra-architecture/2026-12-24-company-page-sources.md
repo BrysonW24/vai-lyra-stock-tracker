@@ -67,7 +67,7 @@ Recommendation: the model-written sentence from the company's own annual report,
 - **Does the provider send them? Not shown, and probably not.** The repo holds no recorded reply from the news provider; the tests build their own small samples. The worker reads five fields. Finnhub's published reply for company news lists a category, a time, a headline, an id, an image link, the related ticker, a source label, a summary and a link, and none of the four wanted fields. That is from its documentation, not from a recorded reply.
 - **To settle it without a build:** have one news run log the set of field names it received, names only, and read the log.
 - **What can be kept regardless:** the time Lyra fetched the story (main already has it as the row's own time) and the related ticker the provider sends, which the worker ignores today.
-- **Cost if the fields did exist:** about 150 bytes a story in the spare `payload` column. `news_items` is pruned at 10 days and sits near 2.4 MiB, so roughly 0.2 MiB more at today's volume.
+- **Cost if the fields did exist:** about 150 bytes a story in the spare `payload` column. `news_items` is pruned at 10 days and holds about 2,560 stories in 2.4 MiB, so roughly 0.4 MiB more at today's volume (150 bytes on 2,560 stories).
 - An event time cannot come from this provider. For filings it can: the filing's own date is exact, which is a reason to put filings, not headlines, on the chart.
 
 **Matching a company to awards without a typed register.** Award records carry the recipient's government id and its parent's name and id. No free public list maps a ticker or SEC number to that id. So the only free automatic route is the one main uses: match the parent name once, then keep the parent's id and use the id from then on. What goes wrong: one company has many records ("Lockheed Martin" returns 272), spellings vary, and similar names collide. A match on an exact cleaned name, with a short list of blocked namesakes, is the honest floor; anything looser should not ship.
@@ -76,7 +76,9 @@ Recommendation: the model-written sentence from the company's own annual report,
 
 - **This reverses a choice made on purpose.** The table's own note says the buyer is kept as SEC's number, not a name. The names are public officers in public filings, so it is allowed, but it is a decision to make, not a tidy-up. Codex's unpushed insider reader does not keep the name or title either, so it is new on both sides.
 - Columns on `insider_buys`: owner's name and officer title, both as filed. About 60 bytes a row more.
-- To show insiders "by name, role, shares, dollars and date" the table must also take sales, which it drops today. Large technology companies' insiders mostly sell, so rows go from a few hundred a year to roughly 30 to 60 a company a year: about 3,000 to 6,000 rows, 1 to 2 MB a year at 99 names. That estimate is not measured; the run's count of insider filings in two years will firm it.
+- To show insiders "by name, role, shares, dollars and date" Lyra must also keep sales, which `insider_buys` drops today. **Sales must not go into `insider_buys` as it is.** It has no column that says bought or sold, `workers/crossover` counts every row in it as a buyer, and it holds one row a filing, where one filing can report a purchase and a sale. So sales need either a table of their own, or a bought-or-sold column with `workers/crossover` filtered to purchases first, in that order.
+- **Size, and why it needs a keep rule.** Large technology companies' insiders mostly sell, so rows would go from a few hundred a year to roughly 30 to 60 a company a year: about 3,000 to 6,000 rows, 1 to 2 MB a year at 99 names (not measured; the run's count of insider filings in two years will firm it). `insider_buys` has a 2 MB budget and nothing trims it, so trades kept one row each pass that budget within two years at 99 names, and at 700 names they add 7 to 14 MB a year. Whatever holds sales needs a rule for how long a row is kept, written with the table.
+- **What is being built instead** (branch `claude/company-facts`, migration 129, not applied): a new `company_facts` table that holds, for each company, twelve monthly totals by role, bought and sold, and the newest trade of each kind, rewritten in place each week. No person is kept, and `insider_buys` is not touched. It cannot grow with time. Measured on a throwaway database with 500 US and 200 ASX names after 13 weekly rewrites: 1.74 MB with busy insiders, and 2.27 MB if every role at every company both bought and sold in every month.
 - A backfill: one hand-started run with the lookback set to 400 days (the worker already takes `INSIDER_BUYS_LOOKBACK_DAYS` up to 400).
 - The chief executive for the card comes from the same parse: the newest filing whose title names the chief executive.
 
@@ -86,7 +88,8 @@ Recommendation: the model-written sentence from the company's own annual report,
 | --- | --- | --- |
 | Company card: sentence, city, country, industry code, chief executive, photo file name and credit, LinkedIn id, sources and dates | one a company | about 1 kB, so 0.1 MB at 99 and 0.7 MB at 700 |
 | Years and quarters of sales, profit, earnings per share | none new | already in the shared cache, about 1.5 kB a stock |
-| Insider names and sales | see above | 1 to 2 MB a year |
+| Insider names and sales, one row a trade | see above | 1 to 2 MB a year at 99 names, 7 to 14 MB a year at 700; over `insider_buys`' 2 MB budget within two years, so it needs a keep rule |
+| Insider totals by month and role, in `company_facts` | one a company | 1.74 MB at 700 names, measured; 2.27 MB at the most |
 
 Weekly read for 99 names: about 200 SEC requests (two a name, under a minute at SEC's limit), one Wikidata request, up to 99 Wikipedia requests at one a second. Row security must be on from the table's first migration, and a card whose read is older than a set age (say 35 days) shows nothing.
 
@@ -118,7 +121,7 @@ This is the list the paid Australian data decision rests on. "Permitted" means t
 
 So for ASX names, free and permitted gives: a description, a head office, and government contracts. A price, a score, dividends and basic results exist only through Yahoo, whose terms bar automated reading (the same footing as every price Lyra shows today). Who runs it, directors' trades, large holders, announcements, deals and news per stock need paid Australian data.
 
-**A finding for the founder.** Main's weekly reference job reads the ASX's company file by program (`ASX_FILE` in `workers/reference_stocks/main.py`), and this measure read it once. The ASX terms ban that without written consent. It is a small public file, but the terms are plain: either ask the ASX, or take the list from the paid directory the app already supports.
+**The ASX's company file: the code can read it, and it is off.** Main's weekly reference job can read the ASX's company file by program (`ASX_FILE` in `workers/reference_stocks/main.py`), but only when the repository variable `REFERENCE_STOCKS_ASX_FILE` is `1`. That switch stays off until the founder confirms the ASX's terms allow it, and Lyra-data read the last weekly run (20 December): it was blank, so the file was not read. This measure read the file once by hand. The ASX terms ban reading it by program without written consent, so before the switch is ever turned on: either ask the ASX, or take the list from the paid directory the app already supports.
 
 ## What could not be confirmed
 
