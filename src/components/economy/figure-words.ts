@@ -170,6 +170,16 @@ export function companionOf(i: EconomyIndicator, indicators: EconomyIndicator[])
   return named && available(other) ? { label: named.label, indicator: other } : undefined;
 }
 
+/**
+ * A figure's companion series that was read and did not load. It has no tile of its own, so the figure's own
+ * detail is the one place that can say so.
+ */
+export function companionMissing(i: EconomyIndicator, indicators: EconomyIndicator[]) {
+  const named = COMPANION[i.id];
+  const other = named ? indicators.find(({ id }) => id === named.id) : undefined;
+  return named && other && !available(other) ? { label: named.label, indicator: other } : undefined;
+}
+
 /** The companion series in words ("Trimmed mean 3.6%"), or what the figure is ("Standard variable rate"); empty for the rest. */
 export function companionWords(i: EconomyIndicator, indicators: EconomyIndicator[]) {
   const companion = companionOf(i, indicators);

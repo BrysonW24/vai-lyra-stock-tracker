@@ -13,7 +13,7 @@ import { CHART_PACK_EDITION, CHART_PACK_PDF } from '@/lib/economy/chart-pack-map
 import { openLauncher } from '@/lib/launcher-events';
 import { GROUPS, IndicatorChart, externalClass, packPlace } from './IndicatorCharts';
 import {
-  RBA_AIM, available, changeLine, companionOf, companionWords, drawnAmount, drawnObservation, labelOf, observation, secondLine,
+  RBA_AIM, available, changeLine, companionMissing, companionOf, companionWords, drawnAmount, drawnObservation, labelOf, observation, secondLine,
   shortPeriod, shownValue, when, type SecondLine,
 } from './figure-words';
 import { periodLabel } from '@/lib/economy/period';
@@ -237,10 +237,10 @@ function Finding({ indicators, living }: { indicators: EconomyIndicator[]; livin
     : <Notice headline={lines[0]} lines={lines.slice(1)} />;
 }
 
-/** Number words for a count read at a glance ("Two figures"), digits past ten. */
 /** The page carries the name the menu opens it by (nav-pages.ts). explore-economy.html heads it "Australia's economy". */
 const ECONOMY_TITLE = 'Australian Economy';
 
+/** Number words for a count read at a glance ("Two figures"), digits past ten. */
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
 function PackCard({ today }: { today?: string }) {
@@ -383,6 +383,7 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
   const period = when(i);
   const change = changeLine(i, drawnObservation);
   const companion = companionOf(i, indicators);
+  const gone = companionMissing(i, indicators);
   const words = companionWords(i, indicators);
   const aim = i.id === 'cpi' ? RBA_AIM : '';
   return (
@@ -404,7 +405,7 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
         </div>
       )}
       {/* A figure that did not load still has its companion and its next release date. */}
-      {(available(i) || companion || next) && (
+      {(available(i) || companion || gone || next) && (
         <ListCard label="The parts">
           {available(i) ? <PlainRow name={i.id === 'cpi' ? 'Headline' : i.id === 'cashRate' ? 'Monthly average' : labelOf(i)} value={drawnAmount(i)} /> : null}
           {companion ? (
@@ -414,6 +415,8 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
               second={companion.indicator.period === i.period ? undefined : when(companion.indicator)}
             />
           ) : null}
+          {/* A companion that did not load has no tile to say so, so its row says it here, with the reason. */}
+          {gone ? <PlainRow name={gone.label} value="Not available" second={unavailableReason(gone.indicator, today)} /> : null}
           {/* With the figure itself missing, the date would read as the row above's, so it is named. */}
           {next ? <PlainRow name={available(i) ? 'Next figures' : nextName(i)} value={`${next.agency} · ${next.date}`} /> : null}
         </ListCard>

@@ -127,6 +127,20 @@ it('says the cash rate is the month\'s average, on its label, in its parts and i
   expect(document.body.textContent).not.toContain('Cash Rate Target');
 });
 
+it.each([
+  ['cpi', 'cpiTrimmed', 'Trimmed mean'],
+  ['gdpPerCapita', 'population', 'Population'],
+  ['jobsGrowth', 'hoursWorked', 'Hours worked'],
+])('says in the detail of %s that its companion %s did not load, since it has no tile of its own', (id, companion, label) => {
+  const read = readEconomy(JUNE_2026.map((i) => i.id === companion ? indicator(companion, { provenance: 'unavailable' }) : i));
+  render(<EconomyFigure read={read} id={id} today="2027-02-11" />);
+  const rows = within(screen.getByRole('region', { name: 'The parts' })).getAllByRole('listitem').map((row) => row.textContent);
+  // The figure itself loaded and is still drawn; the companion's row says what is missing and why.
+  expect(rows).toContain(`${label}Not availableABS figure did not load. Tried 11 Feb.`);
+  // Nothing on the page starts a line with a figure for it, as the headline's note does when it loaded.
+  expect(screen.queryByText(new RegExp(`^${label} [+-]?\\d`))).toBeNull();
+});
+
 it('names a figure that could not be fetched, and says so when nothing could be', () => {
   const read = readEconomy(JUNE_2026.map((i) => i.id === 'cashRate' ? indicator('cashRate', { provenance: 'unavailable' }) : i));
   const one = render(<EconomyFigure read={read} id="cashRate" today="2027-02-11" />);
