@@ -237,7 +237,10 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const splitHistory = useSplitHistory([...planRead.plans.values()].filter((plan) => plan.level !== null).map((plan) => plan.symbol));
   const statusFor = (h: PortfolioHolding) => planStatus(planRead, h.symbol, h.currentPrice, currencyOf(h), todayIso, splitHistory(h.symbol));
 
-  const quotes = useSoloQuotes(data.signals, soloMode);
+  // A book kept on this device is priced by the public lookup. Solo's always is; on a tour it is the
+  // visitor's own holdings, which no scan carries and no account holds.
+  const ownPrices = soloMode || demo;
+  const quotes = useSoloQuotes(data.signals, ownPrices);
   const deviceCurrency = useDeviceCurrency(soloMode);
   // The trade log, read once for every opened holding's Trades row.
   const tradeRead = useTradeLogs(soloMode, bookRead && holdings.length > 0);
@@ -280,14 +283,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   useEffect(() => {
     function sync() {
       const local = loadLocalHoldings();
-      if (soloMode) setSavedHoldings(local);
+      if (ownPrices) setSavedHoldings(local);
       // Solo's local book is authoritative even when it is empty. Falling back to the sample
       // portfolio after a user removes/undoes their final holding makes fictitious positions
       // reappear and then leak into the AI's answer.
       const activeHoldings = soloMode
         ? buildLocalPortfolioHoldings(local, data.signals, quotes, { awaitSplits: soloMode })
         : demo && local.length > 0
-          ? buildLocalPortfolioHoldings(local, data.signals, quotes, { awaitSplits: soloMode })
+          ? buildLocalPortfolioHoldings(local, data.signals, quotes, { awaitSplits: true })
           : data.portfolio;
       setHoldings(activeHoldings);
       const dates = activeHoldings.map((h) => h.purchaseDate).filter((d): d is string => Boolean(d)).sort();
@@ -297,7 +300,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     sync();
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, sync);
     return () => window.removeEventListener(PORTFOLIO_CHANGED_EVENT, sync);
-  }, [demo, soloMode, data.portfolio, data.signals, quotes]);
+  }, [demo, soloMode, ownPrices, data.portfolio, data.signals, quotes]);
 
   // Per-row remove (audit V4 fix - the page used to have no remove/edit affordance, so a Supabase
   // user who fat-fingered a holding could not correct it here). A row with a DB id is an
@@ -382,9 +385,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const unclearFix = splitUnclearFix(holdings.filter(splitUnresolved), holdings);
   const money = (pick: (t: CurrencyTotal) => number) =>
     totals.length === 0 ? formatWholeCurrency(unresolvedNames.length ? Number.NaN : 0) : totals.map((t) => formatWholeCurrency(pick(t), t.currency)).join(' + ');
-  // A holding has no price until Solo's first read ends: say so, never "$0.00" or "not priced".
+  // A holding kept on this device has no price until its first read ends: say so, never "$0.00" or "not priced".
   const reading = useSoloPricesReading();
-  const waitingFor = (h: PortfolioHolding) => soloMode && reading && !isPriced(h) && !h.retired;
+  const waitingFor = (h: PortfolioHolding) => ownPrices && reading && !isPriced(h) && !h.retired;
   const pricesPending = holdings.some(waitingFor);
   const pendingSymbols = new Set(holdings.filter(waitingFor).map((holding) => holding.symbol));
   const pendingCosts = savedHoldings.filter((holding) => pendingSymbols.has(holding.symbol));
@@ -408,13 +411,13 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   function moveSource(holding: PortfolioHolding) {
     const scanned = moves.get(holding.symbol);
     if (scanned && Number.isFinite(scanned.priceChange1d)) return scanned;
-    const quote = soloMode ? quotes[holding.symbol] : undefined;
+    const quote = ownPrices ? quotes[holding.symbol] : undefined;
     return { symbol: holding.symbol, sessionDate: quote?.sessionDate, asOf: quote?.asOf };
   }
   function sessionMove(holding: PortfolioHolding) {
     if (holding.retired || holding.splitCheck || holding.splitUnclear || !isPriced(holding)) return null;
     const scanned = moves.get(holding.symbol)?.priceChange1d;
-    const move = Number.isFinite(scanned) ? scanned : soloMode ? quotes[holding.symbol]?.changePercent : undefined;
+    const move = Number.isFinite(scanned) ? scanned : ownPrices ? quotes[holding.symbol]?.changePercent : undefined;
     return typeof move === 'number' && Number.isFinite(move) && move > -100 ? move : null;
   }
   const mood = (amount: number) => amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat';
@@ -488,7 +491,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const counted = holdings.filter((holding) => !splitUnresolved(holding));
   if (dayBasis && counted.length > 0 && counted.every((holding) => sessionMove(holding) !== null)) {
     const dayWords = moveDayWords(counted.map(moveSource));
-    const change = bookDayChange(data, counted, soloMode ? quotes : {}, dayBasis);
+    const change = bookDayChange(data, counted, ownPrices ? quotes : {}, dayBasis);
     if (change) {
       const sign = change.money < 0 ? '-' : '+';
       headline.push({
