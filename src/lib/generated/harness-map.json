@@ -641,6 +641,8 @@
         "supabase/migrations/101_crossover_signals.sql",
         "workers/insider_buys/",
         "supabase/migrations/125_insider_buys.sql",
+        "workers/company_value/",
+        "supabase/migrations/135_company_values.sql",
         "workers/company_measure/",
         ".github/workflows/company-facts-measure.yml"
       ],
