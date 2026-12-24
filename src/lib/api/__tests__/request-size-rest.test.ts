@@ -26,6 +26,9 @@ vi.mock('@/lib/notifications/whatsapp', async (actual) => ({ ...(await actual<ob
 vi.mock('@/lib/updates/store', async (actual) => ({ ...(await actual<object>()), updatesAvailable: () => true }));
 vi.mock('@/lib/circle/store', async (actual) => ({ ...(await actual<object>()), circleStoreConfigured: () => true }));
 
+import { POST as explain } from '@/app/api/ai/explain-signal/route';
+import { POST as actions } from '@/app/api/holdings/actions/route';
+import { POST as closes } from '@/app/api/holdings/closes/route';
 import { POST as activation } from '@/app/api/activation/route';
 import { POST as broadcast } from '@/app/api/circle/broadcast/route';
 import { DELETE as removeFeedback } from '@/app/api/feedback/mine/route';
@@ -43,7 +46,7 @@ import { POST as publish } from '@/app/api/updates/publish/route';
 import { POST as whatsapp } from '@/app/api/webhooks/whatsapp/route';
 import { guardAiRoute } from '@/lib/api/ai-guard';
 import { SETTINGS_SAVE_BYTES } from '@/lib/api/body';
-import { readTextCapped } from '@/lib/api/size-limit';
+import { readTextCapped, readTextWithin } from '@/lib/api/size-limit';
 import { resetRateLimits } from '@/lib/ratelimit';
 import { SUBSCRIBE_TOPICS } from '@/lib/subscribe';
 import { SIGNATURE_HEADER, signatureHeader } from '@/lib/updates/publish-auth';
@@ -135,10 +138,24 @@ describe.each(routes)('$name', ({ send, method, limit, status, words, biggest })
   });
 });
 
-describe('a trade\'s prices', () => {
-  it('are not looked up for two dots, which are not a ticker', async () => {
-    expect((await prices(ask('POST', '{"symbol":".."}'))).status).toBe(400);
+describe('dots and dashes on their own', () => {
+  const notTickers = ['..', '.', '-'];
+
+  it.each([['daily closes', closes], ['dividends and splits', actions]])('are left out of %s, and no price source is asked', async (_, send) => {
+    const response = await send(ask('POST', JSON.stringify({ symbols: notTickers })));
+    expect([response.status, Object.values((await response.json()) as object)]).toEqual([200, [{}]]);
     expect(app.touched).toBe(0);
+  });
+
+  it('are refused for a trade\'s prices', async () => {
+    for (const symbol of notTickers) expect((await prices(ask('POST', JSON.stringify({ symbol })))).status).toBe(400);
+    expect(app.touched).toBe(0);
+  });
+
+  it('are refused for an explained signal, as is a ticker over ten characters', async () => {
+    const reason = async (symbol: string) => ((await (await explain(ask('POST', JSON.stringify({ symbol, ai: { mode: 'free', provider: 'openai', apiKey: '' } })))).json()) as { reason: string }).reason;
+    for (const symbol of [...notTickers, 'LONGCODE.AX']) expect(await reason(symbol)).toBe('disabled');
+    expect(await reason('LONGCOD.AX')).not.toBe('disabled');
   });
 });
 
@@ -244,5 +261,16 @@ describe('reading the exact text', () => {
     const text = '{ "note" :  "株 and £" }\n';
     expect(await readTextCapped(ask('POST', text), text.length)).toBe(text);
     expect(await readTextCapped(ask('POST', text), text.length - 1)).toBeNull();
+  });
+
+  it('gives back nothing of one that broke off part way', async () => {
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent++) return controller.error(new Error('the line dropped'));
+        controller.enqueue(new TextEncoder().encode('{"half":'));
+      },
+    });
+    expect(await readTextWithin(ask('POST', body), 1_000)).toBe('');
   });
 });

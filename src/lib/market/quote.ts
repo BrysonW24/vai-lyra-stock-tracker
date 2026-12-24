@@ -1,4 +1,5 @@
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { isTickerSymbol } from '@/lib/recent-tickers';
 import { NOT_COVERED } from '@/lib/request-quote';
 import { isRetired } from '@/lib/retired-symbols';
 import { canReadAsxFeed, isAsxSymbol, readAsxQuote } from './eodhd-asx';
@@ -126,7 +127,7 @@ const notCovered = (symbol: string): MarketQuote => ({
 
 export async function lookupMarketQuote(rawSymbol: string): Promise<MarketQuote> {
   const raw = rawSymbol.toUpperCase().trim();
-  if (!raw || !/^[A-Z0-9.\-]{1,12}$/.test(raw)) {
+  if (!isTickerSymbol(raw)) {
     return { valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null, error: 'Enter a ticker symbol.' };
   }
 
@@ -147,7 +148,7 @@ export async function lookupMarketQuote(rawSymbol: string): Promise<MarketQuote>
 /** Cache-bypassing lookup for the paths where staleness matters (logging a fill price). */
 export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQuote> {
   const raw = rawIn.toUpperCase().trim();
-  if (!raw || !/^[A-Z0-9.\-]{1,12}$/.test(raw)) {
+  if (!isTickerSymbol(raw)) {
     return { valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null, error: 'Enter a ticker symbol.' };
   }
   if (await isRetired(raw)) return notCovered(raw);

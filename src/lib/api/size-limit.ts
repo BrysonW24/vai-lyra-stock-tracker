@@ -1,16 +1,16 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { readJsonCapped } from '@/lib/api/body';
+import { readBodyText } from '@/lib/api/body';
 
 /** The answer to a request over its limit, in the words of the thing it was asking for. */
 export const tooLargeAnswer = (error: string) => NextResponse.json({ ok: false, error }, { status: 413 });
 
 /**
  * The exact text that was sent, for a route that checks a signature over it. Null when it is over
- * `maxBytes`. The shared reader counts a copy first, so an oversized one stops part way.
+ * `maxBytes`. One that broke off part way is empty, which no signature matches and no route accepts.
  */
 export async function readTextWithin(request: NextRequest, maxBytes: number): Promise<string | null> {
-  const { tooLarge } = await readJsonCapped(request.clone() as NextRequest, maxBytes);
-  return tooLarge ? null : request.text();
+  const { text = '', tooLarge } = await readBodyText(request, maxBytes);
+  return tooLarge ? null : text;
 }
 
 /**
