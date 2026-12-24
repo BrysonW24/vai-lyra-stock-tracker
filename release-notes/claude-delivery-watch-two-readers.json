@@ -1,8 +1,0 @@
-{
-  "title": "Delivery recovery: a setup fault that silences the read is noticed",
-  "highlights": [
-    "Still switched off, so nothing changes for anyone yet.",
-    "When it is on, the operator is told once a day if two accounts are set for the scheduled read, because the app then sends it to nobody."
-  ],
-  "bump": "patch"
-}

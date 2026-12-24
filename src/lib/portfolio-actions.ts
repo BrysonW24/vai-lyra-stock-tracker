@@ -15,6 +15,7 @@
 import { NO_COST, hasCost, isPriced, onePerName } from '@/lib/portfolio-totals';
 import type { ActionState, PortfolioHolding } from '@/types/scanner';
 import { FIRST_SCAN, isKnown, NO_SCORE_YET, SCORE_UNTESTED } from '@/lib/score-words';
+import { oneNameLimit } from '@/lib/size-limit';
 
 export type PortfolioActionKind =
   | 'exit_invalidated'
@@ -64,7 +65,7 @@ export function thresholdsForRisk(riskComfort?: string | null, maxPositionPct?: 
   return {
     cutLossPct: conservative ? -6 : aggressive ? -12 : -8,
     takeProfitPct: conservative ? 12 : aggressive ? 25 : 18,
-    maxPositionPct: typeof maxPositionPct === 'number' && maxPositionPct > 0 ? maxPositionPct : 20,
+    maxPositionPct: oneNameLimit(maxPositionPct).pct,
     idleCashPct: 25,
   };
 }
@@ -140,7 +141,7 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
   const words = (fact: Words, call: Words): Words => (input.direct ? call : fact);
   const lineOwner = input.riskComfort ? 'for your risk setting' : "by Lyra's default";
   const capLine =
-    input.maxPositionPct && input.maxPositionPct > 0 ? `the ${t.maxPositionPct}% single-position cap you set` : `Lyra's default ${t.maxPositionPct}% single-position mark`;
+    oneNameLimit(input.maxPositionPct).own ? `the ${t.maxPositionPct}% single-position cap you set` : `Lyra's default ${t.maxPositionPct}% single-position mark`;
 
   // A pre-split holding is valued in old shares until its splits are read, which moves every weight
   // and cash share beside it. No such notice is drawn from a book with one in it.

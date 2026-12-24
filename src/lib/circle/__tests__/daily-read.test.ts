@@ -291,13 +291,14 @@ describe('a name’s move carries its day', () => {
     expect(text(eightAm('2026-12-28'), { ...watching(), world: board('2026-12-24') })).toContain('• Kestrel Micro +6.5% on Fri, 18 Dec: no news found');
   });
 
-  it('says the day once for a reader who holds names', () => {
+  it('says the day on a held name’s move too, not only on the count above it', () => {
     // Only the reader's own names, so every one of their lines has room.
     const { scans, prior, holdings, watched, companies } = monday();
     const words = text(MON, { ...quiet(board('2026-12-18')), scans, prior, holdings, watched, companies });
     expect(words).toContain('Your names\n1 up and 1 down on Friday');
-    expect(words).toContain('• Kestrel Micro +6.5%: no news found');
-    expect(words.match(/on Friday/g)).toHaveLength(1);
+    // The count can be dropped for room while the move is kept, so the move does not lean on it.
+    expect(words).toContain('• Kestrel Micro +6.5% on Friday: no news found');
+    expect(words).not.toMatch(/Kestrel Micro \+6\.5%:/);
   });
 });
 
@@ -354,21 +355,31 @@ describe('a company line the room cannot take', () => {
     expect(next(new Set(out.keys))).not.toContain('Pennyworth Labs +14.2%');
   });
 
-  it('says its day on a held name’s move cut to the move alone, whatever became of the line above it', () => {
-    // The first line of Your names gives the day, and a move under it leaves the day out. Cut to the move
-    // alone, the line can be kept where that first line is not, so it says the day itself.
-    // One held name, so its move is the section's second line, and a coverage note one character longer
-    // each time, so the room left for that line shrinks one character at a time.
-    const cut = new Set<string>();
-    const whole = new Set<string>();
-    for (let length = 0; length <= 400; length += 1) {
-      const input: Inputs = { ...base, holdings: ['KSTL'], watched: [], earnings: [], govContracts: { ...base.govContracts!, covers: 'x'.repeat(length) } };
-      const mine = visibleText(read(MON, input)!.html).split('\n').find((l) => l.startsWith('• Kestrel Micro +6.5%'));
-      if (mine) (mine.includes(':') ? whole : cut).add(mine);
-    }
-    // With room, the line carries its story and leaves the day to the line above it.
-    expect([...whole]).toEqual(['• Kestrel Micro +6.5% · In the news: Kestrel Micro signs a five-year supply deal with a European carmaker (Example Wire)']);
+  // One held name, so its move is the second line of Your names, and a coverage note one character longer
+  // each time, until the note is too long to print: the room left for the section shrinks to nothing.
+  const squeezed = (more: Partial<Inputs>) =>
+    Array.from({ length: 701 }, (_, length) => {
+      const input: Inputs = { ...base, holdings: ['KSTL'], watched: [], earnings: [], govContracts: { ...base.govContracts!, covers: 'x'.repeat(length) }, ...more };
+      const lines = visibleText(read(MON, input)!.html).split('\n');
+      return { count: lines.includes('1 up and 0 down on Friday'), move: lines.find((l) => /^• \S.* \+6\.5%/.test(l)) ?? null };
+    });
+
+  it('says its day on a held name’s move, whole or cut to the move alone', () => {
+    const moves = squeezed({}).flatMap((r) => r.move ?? []);
+    const whole = new Set(moves.filter((l) => l.includes('·')));
+    const cut = new Set(moves.filter((l) => !l.includes('·')));
+    expect([...whole]).toEqual(['• Kestrel Micro +6.5% on Friday · In the news: Kestrel Micro signs a five-year supply deal with a European carmaker (Example Wire)']);
     expect([...cut]).toEqual(['• Kestrel Micro +6.5% on Friday']);
+  });
+
+  it('still says the day when the count above the move is dropped for room and the move is kept', () => {
+    // With no company name on file the move is shorter than the count, so a room a few characters wide takes it alone.
+    const reads = squeezed({ companies: [] });
+    const alone = reads.filter((r) => !r.count && r.move);
+    expect(alone.length).toBeGreaterThan(0);
+    expect(new Set(alone.map((r) => r.move))).toEqual(new Set(['• KSTL +6.5% on Friday']));
+    // And in every room, whatever else is shown, the move never appears without its day.
+    expect(reads.flatMap((r) => r.move ?? []).every((l) => l.includes(' on Friday'))).toBe(true);
   });
 
   it('says nothing about news it did not show', () => {

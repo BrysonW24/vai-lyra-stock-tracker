@@ -144,6 +144,11 @@ export function resetRecordedClosesForTests(): void {
   recordedMemo.clear();
 }
 
+/** How many reads are being kept, for tests. */
+export function recordedClosesKeptForTests(): number {
+  return recordedMemo.size;
+}
+
 /**
  * The last fortnight of recorded closes for a few symbols (Home's World markets card asks for each
  * region's indices), in one small read. Unlike readStoredSessions it says when the read failed, so
@@ -176,6 +181,8 @@ export async function readRecordedCloses(
     const rows = (await res.json()) as unknown;
     if (!Array.isArray(rows)) return { status: 'failed' };
     const series = toSeries(rows as Row[]);
+    // A read too old to be handed back is dropped, so the kept reads never outgrow the questions asked lately.
+    for (const [question, read] of recordedMemo) if (nowMs - read.at >= MEMO_MS || nowMs - read.at < 0) recordedMemo.delete(question);
     recordedMemo.set(memoKey, { at: nowMs, series });
     return { status: 'ok', series };
   } catch {

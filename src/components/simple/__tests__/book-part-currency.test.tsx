@@ -3,9 +3,9 @@
  * US$10 must never print as A$10 because the only holding read is the American one.
  */
 import { describe, expect, it } from 'vitest';
-import { bookPartMove } from '@/components/simple/SimpleBook';
+import { bookDayChange, bookPartMove } from '@/components/simple/SimpleBook';
 import { demoDashboardData } from '@/lib/demo-data';
-import { fxFromAudUsd } from '@/lib/portfolio-totals';
+import { bookOf, fxFromAudUsd } from '@/lib/portfolio-totals';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 
 const held = (symbol: string, currency: string, marketValue: number, dayChangePct: number | null): PortfolioHolding =>
@@ -39,5 +39,34 @@ describe("the part of the book's move that was read", () => {
     expect(bookPartMove(book([unread, up10usd], { fx: null }), [unread, up10usd], {}, 'AUD')).toBeNull();
     // A reader who saved no currency has nothing converted, in the total or here.
     expect(bookPartMove(book([unread, up10usd], { baseCurrency: null }), [unread, up10usd], {}, 'AUD')).toBeNull();
+  });
+
+  it('counts as read only the names whose money is in the figure', () => {
+    const holdings = [unread, up10usd, held('BHP.AX', 'AUD', 105, 5)];
+    const part = bookPartMove(book(holdings, { baseCurrency: null }), holdings, {}, 'AUD');
+    expect(part?.money).toBeCloseTo(5);
+    expect(part).toMatchObject({ read: 1, of: 3, unread: ['CBA.AX'] });
+  });
+});
+
+describe("the whole book's move", () => {
+  // A$1,000 of BHP.AX after a rise of A$10, and US$500 of NVDA after a rise of US$10.
+  const holdings = [held('BHP.AX', 'AUD', 1000, (10 / 990) * 100), held('NVDA', 'USD', 500, (10 / 490) * 100)];
+  const move = (over: Partial<DashboardData>) => {
+    const data = book(holdings, over);
+    const total = bookOf(data);
+    return { currency: total.currency, ...bookDayChange(data, holdings, {}, total)! };
+  };
+
+  it('converts nothing on either day for a reader who saved no currency', () => {
+    const { currency, money, pct } = move({ baseCurrency: null });
+    expect(currency).toBe('AUD');
+    expect(money).toBeCloseTo(10);
+    expect(pct).toBeCloseTo((10 / 990) * 100);
+  });
+
+  it('converts both days for a reader who saved one', () => {
+    expect(move({ baseCurrency: 'AUD' }).money).toBeCloseTo(30);
+    expect(move({ baseCurrency: 'USD' }).money).toBeCloseTo(15);
   });
 });

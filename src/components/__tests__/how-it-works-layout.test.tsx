@@ -189,7 +189,10 @@ describe("How Lyra works", () => {
     const { container } = render(<HowLyraWorks />);
     const text = shown(container.querySelector<HTMLDetailsElement>(`details:has(> #${HOW_IT_WORKS_ANCHOR.tradeCheck})`)!);
     expect(text).toContain("On Portfolio, open Check a trade first.");
-    expect(text).toContain("Over 20% in one name, it says so.");
+    // True for a buy only (trade-check.ts: overLimit needs side "buy"), so the help says a buy.
+    expect(text).toContain("When a buy would take one name over your size limit, it says so.");
+    expect(text).toContain("the maximum position size you chose in setup, or 20% of your holdings if you chose none.");
+    expect(text).not.toContain("Over 20% in one name, it says so.");
     expect(text).toContain("the date your shares reach 12 months");
     expect(text).toContain("The check logs nothing and places no order.");
   });

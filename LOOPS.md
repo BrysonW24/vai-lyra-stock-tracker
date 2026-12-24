@@ -1068,6 +1068,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `price-cross-check.yml` | none | skipped until the repository variable PRICE_CROSS_CHECK is counts or on; counts how often Finnhub agrees with Yahoo on a US closing price and prints the counts to its own log. Set to counts it records the counts in the run's summary and pages nobody about a disagreement. Set to on, when the two disagree on any name, or nothing could be compared, the run fails and the operator is paged with counts and tickers, never a price. It stores nothing and nothing reads it back yet: a person reads a week of counts to set the limits (lyra-architecture/2026-12-24-price-cross-check.md) |
 | `feedback-digest.yml` | 12b | skipped until the repository variable ENABLE_FEEDBACK_DIGEST is true; a manual run rehearses unless told not to |
 | `rba-decision-alert.yml` | 6 |  |
+| `company-facts-measure.yml` | none | hand-started measure: prints counts of what SEC's free feeds say about each scanned company and stores nothing, so there is no loop to close |
 | `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |
 | `filing-summaries.yml` | 7 | nightly; summarises at most 12 new SEC filings from the scanned companies on open models, each line checked against its passage; does nothing until migration 117 is applied |
 | `reference-stocks.yml` | 7 | weekly; does nothing until migration 089 is applied |
@@ -1082,6 +1083,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `sync-solo-branch.yml` | 11 |  |
 | `model-eval-cadence.yml` | 13 | monthly; results are run artifacts |
 | `ops-alert-test.yml` | none | hand-started test of the failure pager |
+| `coverage-rehearsal.yml` | none | hand-started rehearsal: scores the S&P 500 and the ASX 200 through the added-names path and prints counts to its own run page; it is given no database, so there is no loop to close |
 | `langfuse-smoke.yml` | none | hand-started proof that Langfuse tracing works: creates missing score configs, sends one synthetic metadata-only trace and fails unless it reads it back; nothing else reads it |
 | `free-content-review.yml` | 3l | scheduled runs are off until the variable FREE_CONTENT_REVIEW_ENABLED is 1; `mode: eval` checks the free judges against reference verdicts |
 | `fetch-logos.yml` | none | hand-started (a manual run starts it); fetches each ticker's logo from the provider, then opens the logos pull request (images and manifest); it closes when that pull request is merged, and nothing reads it back after that |
@@ -1122,6 +1124,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `notification_events` | 4 |  |
 | `message_log` | 4 | open half-loop: written at each send, no screen reads it yet (`readMessageLog` is ready) |
 | `message_events` | 4 | `delivered` at each send; `rated`, `stopped` and `muted` from the Telegram webhook (a thumb, STOP, or a mute button: a name, the daily summary or the weekly report). A mute set on the web settings page is tied to no message and is not logged |
+| `read_claims` | 4 | written before each copy of a friends read or an account read is sent; read back by the next firing of the same slot, so a cache that lost its claim keys cannot send a second copy (`src/lib/circle/read-claims.ts`). A hash and a state: no chat, no account, no text |
 | `outbound_messages` | 4 | audit rows from the app; nothing reads them |
 | `push_subscriptions` | 4 |  |
 | `ticker_alert_preferences` | 4 | read by the worker, nothing writes it |

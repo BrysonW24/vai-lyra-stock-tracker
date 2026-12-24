@@ -1,0 +1,63 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createClient } from '@supabase/supabase-js';
+import type { Server } from 'node:http';
+// @ts-expect-error a plain Node module, run as it is by the picture job
+import { read, startStandIn, tokenFor } from './stand-in.mjs';
+
+/** The stand-in has to answer the real Supabase client the way the app uses it, or the pictures show nothing true. */
+const PORT = 54398;
+const ALERTS = '00000000-0000-4000-8000-00000000a1e7';
+const BRIEFS = '00000000-0000-4000-8000-0000000b71ef';
+let server: Server;
+
+const as = (userId: string) =>
+  createClient(`http://127.0.0.1:${PORT}`, 'sample-anon-key', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${tokenFor(userId)}` } },
+  });
+
+beforeAll(async () => {
+  server = (await startStandIn({ port: PORT })) as Server;
+});
+afterAll(() => new Promise((done) => server.close(done)));
+
+describe('the stand-in for Supabase', () => {
+  it('says who the reader is from the made-up session, and nobody without one', async () => {
+    const known = await as(ALERTS).auth.getUser(tokenFor(ALERTS));
+    expect(known.data.user).toMatchObject({ id: ALERTS, user_metadata: { onboarded: true } });
+    const unknown = await as(ALERTS).auth.getUser('not-a-session');
+    expect(unknown.data.user).toBeNull();
+  });
+
+  it('gives each reader their own row: one with stock alerts, one in Briefs only', async () => {
+    const alerts = await as(ALERTS).from('user_alert_preferences').select('*').eq('user_id', ALERTS).maybeSingle();
+    const briefs = await as(BRIEFS).from('user_alert_preferences').select('*').eq('user_id', BRIEFS).maybeSingle();
+    expect(alerts.data?.frequency).toBe('hourly');
+    expect(briefs.data?.frequency).toBe('briefings_only');
+  });
+
+  it('answers a missing single row, a count and an unknown table the way the client expects', async () => {
+    const none = await as(ALERTS).from('profiles').select('display_name').eq('id', 'nobody').maybeSingle();
+    expect(none).toMatchObject({ data: null, error: null });
+    const counted = await as(ALERTS).from('notification_channels').select('id', { count: 'exact', head: true }).eq('user_id', ALERTS).eq('is_active', true);
+    expect(counted.count).toBe(1);
+    const unknown = await as(ALERTS).from('a_table_with_no_sample_rows').select('*');
+    expect(unknown).toMatchObject({ data: [], error: null });
+  });
+
+  it('keeps no write', async () => {
+    await as(ALERTS).from('profiles').update({ display_name: 'Changed' }).eq('id', ALERTS);
+    const after = await as(ALERTS).from('profiles').select('display_name').eq('id', ALERTS).maybeSingle();
+    expect(after.data?.display_name).toBe('Sample Reader');
+  });
+
+  it('filters, orders and limits rows', () => {
+    const rows = [{ n: 1, kind: 'a', at: null }, { n: 3, kind: 'b', at: '2026-01-02' }, { n: 2, kind: 'a', at: '2026-01-01' }];
+    const ask = (query: string) => read(rows, new URLSearchParams(query)).map((row: { n: number }) => row.n);
+    expect(ask('kind=eq.a&order=n.desc')).toEqual([2, 1]);
+    expect(ask('kind=in.(a,b)&n=gte.2&order=n.asc&limit=1')).toEqual([2]);
+    expect(ask('at=is.null')).toEqual([1]);
+    expect(ask('at=not.is.null&order=at.asc')).toEqual([2, 3]);
+    expect(ask('missing_column=eq.x&order=n.asc')).toEqual([1, 2, 3]);
+  });
+});

@@ -59,7 +59,31 @@ describe('marks on your line', () => {
     const labels = container.querySelectorAll('[data-pin-label]');
     expect(labels).toHaveLength(1);
     expect(labels[0]!.textContent).toBe('Sold · 4 Mar 2026' + '10 CSL.AX at A$262.40');
-    expect(labels[0]!.closest('[data-pin]')?.getAttribute('data-pin')).toBe('sell');
+    // The words sit in the plot beside their mark, not inside it, so the plot's width can hold them.
+    expect(labels[0]!.previousElementSibling?.getAttribute('data-pin')).toBe('sell');
+  });
+
+  it('keeps the open words over their mark and inside the plot, so a long line wraps inside the card', () => {
+    const long: ChartPin[] = [
+      { at: 0, kind: 'buy', title: 'Bought · 3 Nov 2024', detail: 'A long line of words that would run off a narrow card if it could not wrap' },
+      { at: 1, kind: 'results', title: 'Results day · 12 Feb 2026' },
+      { at: 4, kind: 'sell', title: 'Sold · 4 Mar 2026' },
+    ];
+    // The room left in the plot is shared either side of the words in the mark's own proportion along it.
+    const room = (place: number) => {
+      const { container } = render(<AgainstIndexChart label="You" own={own} pins={long} onPin={() => undefined} openPin={place} />);
+      const label = container.querySelector<HTMLElement>('[data-pin-label]')!;
+      const shares = ['before', 'after'].map((side) => Number(label.querySelector<HTMLElement>(`[data-pin-room="${side}"]`)!.style.flexGrow));
+      const nowrap = /whitespace-nowrap/.test(label.innerHTML);
+      cleanup();
+      return { shares, nowrap };
+    };
+    // At the left edge they start at the plot's edge, a quarter along they sit a quarter in, at the right edge they end at it.
+    expect(room(0).shares).toEqual([0, 100]);
+    expect(room(1).shares).toEqual([25, 75]);
+    expect(room(2).shares).toEqual([100, 0]);
+    // Nothing forces them onto one line.
+    expect(room(0).nowrap).toBe(false);
   });
 
   it('opens the words under a mark near the top of the plot, so they never cover what is above the chart', () => {
@@ -67,6 +91,9 @@ describe('marks on your line', () => {
     const { container, rerender } = render(<AgainstIndexChart label="You" own={own} pins={pins} onPin={() => undefined} openPin={2} />);
     expect(container.querySelector('[data-pin-label]')?.getAttribute('data-pin-label')).toBe('under');
     rerender(<AgainstIndexChart label="You" own={own} pins={pins} onPin={() => undefined} openPin={0} />);
+    expect(container.querySelector('[data-pin-label]')?.getAttribute('data-pin-label')).toBe('over');
+    // The side with more room: a mark a sixth of the way up the scale is in the lower half, so its words open over it.
+    rerender(<AgainstIndexChart label="You" own={own} pins={pins} onPin={() => undefined} openPin={1} />);
     expect(container.querySelector('[data-pin-label]')?.getAttribute('data-pin-label')).toBe('over');
   });
 
@@ -156,6 +183,23 @@ describe('HoldingTiles', () => {
     const { container } = render(<HoldingTiles label="Your holdings" tiles={[]} />);
     expect(container.firstChild).toBeNull();
   });
+
+  it('draws a tile for each of two holdings of one symbol, with no complaint from React', () => {
+    const complaint = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(
+      <HoldingTiles
+        label="Your holdings"
+        tiles={[
+          { symbol: 'CBA.AX', since: '+22.0%', sinceTone: 'up', price: 'A$158.20', slot: 0 },
+          { symbol: 'CBA.AX', since: '+4.1%', sinceTone: 'up', price: 'A$158.20', slot: 0 },
+        ]}
+      />,
+    );
+    const tiles = within(screen.getByRole('list', { name: 'Your holdings' })).getAllByRole('listitem');
+    expect(tiles.map((tile) => tile.textContent)).toEqual([expect.stringContaining('+22.0%'), expect.stringContaining('+4.1%')]);
+    expect(complaint).not.toHaveBeenCalled();
+    complaint.mockRestore();
+  });
 });
 
 describe('DatesLine', () => {
@@ -182,6 +226,27 @@ describe('DatesLine', () => {
     rerender(<DatesLine label="Dates" dots={[{ name: 'A', at: Number.NaN, slot: 0 }]} ticks={[{ text: 'Jan', at: 0 }]} />);
     expect(container.firstChild).toBeNull();
   });
+
+  it('steps a second date on the same day up, so the two do not sit on one spot', () => {
+    const { container } = render(
+      <DatesLine
+        label="Three dividends"
+        ticks={[{ text: 'Jan', at: 0 }]}
+        dots={[{ name: 'CBA.AX', at: 0.5, slot: 0 }, { name: 'BHP.AX', at: 0.5, slot: 1 }, { name: 'WES.AX', at: 0.51, slot: 2 }, { name: 'CSL.AX', at: 0.9, slot: 3 }]}
+      />,
+    );
+    const dots = [...container.querySelectorAll<HTMLElement>('[data-date-dot]')];
+    expect(dots.map((dot) => dot.getAttribute('data-level'))).toEqual(['0', '1', '2', '0']);
+    // Every dot is on its own day across, and no two that share a spot share a height.
+    expect(dots.map((dot) => Number.parseFloat(dot.style.left))).toEqual([50, 50, 51, 90]);
+    expect(new Set(dots.slice(0, 3).map((dot) => dot.style.top)).size).toBe(3);
+    expect(dots[0]!.style.top).toBe(dots[3]!.style.top);
+  });
+
+  it('keeps every date on the line when none are close together', () => {
+    const { container } = render(<DatesLine label="Two dividends" ticks={[]} dots={[{ name: 'CBA.AX', at: 0.2, slot: 0 }, { name: 'BHP.AX', at: 0.6, slot: 1 }]} />);
+    expect([...container.querySelectorAll('[data-date-dot]')].map((dot) => dot.getAttribute('data-level'))).toEqual(['0', '0']);
+  });
 });
 
 describe('CheckDots', () => {
@@ -204,6 +269,16 @@ describe('CheckDots', () => {
     expect(screen.getByRole('img', { name: '0 of 3 checks pass' })).toBeTruthy();
     rerender(<CheckDots passed={1} total={0} />);
     expect(container.firstChild).toBeNull();
+  });
+
+  it('draws nothing, and says nothing, for a count that is not a number', () => {
+    for (const [passed, total] of [[Number.NaN, 6], [5, Number.NaN], [Number.NaN, Number.NaN], [5, Number.POSITIVE_INFINITY]] as const) {
+      const { container } = render(<CheckDots passed={passed} total={total} />);
+      expect(container.textContent).toBe('');
+      expect(container.querySelector('[data-check]')).toBeNull();
+      expect(container.innerHTML).not.toContain('NaN');
+      cleanup();
+    }
   });
 });
 

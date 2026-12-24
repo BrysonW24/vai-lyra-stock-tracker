@@ -314,6 +314,8 @@ export interface DashboardData {
   /** The currency the reader saved; null when signed in with none saved (never assumed to be US dollars). */
   baseCurrency?: string | null;
   cashAvailable?: number;
+  /** The most of the book one name may be, as the account saved it. Read it through lib/size-limit. */
+  maxPositionPct?: number;
   /**
    * Explicit render mode so surfaces stop re-deriving Solo from isSupabaseConfigured() alone
    * (audit V2): 'demo' = no keys / sample book, 'solo' = device-local (Supabase absent, user's own
@@ -324,6 +326,9 @@ export interface DashboardData {
   /** Live mode only: a read failed, so every list is empty and surfaces must say "data
    *  unavailable" - never "you have none", and never sample rows. */
   unavailable?: boolean;
+  /** Live mode only: a visitor on Look around, with no account. The market is real and `portfolio` is empty:
+   *  what they hold is kept on their device, so a surface reads it there. */
+  lookAround?: true;
   latestRun: ScannerRun;
   signals: SignalRow[];
   alerts: AlertRow[];

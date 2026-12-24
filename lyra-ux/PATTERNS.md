@@ -73,6 +73,22 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 - `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `under` adds a quiet
   action below the words, outside the row's link (feedback.html's "Remove from this list").
   `GroupLabel`: a day or section name above a card.
+- `AskRow` (ask-next-steps-v3.html): the last row of a card, "Ask about this" with the question written
+  out under it, the whole row one button. `onAsk` gets the question as shown and opens Ask with it
+  (`openLauncher('chat', question)`). One a card; no question, no row. The question comes from the one
+  function that writes them, never typed on a card.
+- `NextStepRow` (`ScreenKitCards.tsx`, same render): a row of "Next for you" in a `ul`: a dot, one line of
+  fact, one small line with its date, one quiet button, "Not now". The dot is blue for set-up, amber for a
+  fact about a name, red for something that failed, and the words say it too. At most three. The fact is
+  what Lyra holds; the button names a place or a set-up task, never what to do with a holding.
+- `SampleTag` and `PageHeader sample` (ask-next-steps-v3.html, look-around-v3.html): amber "Sample" beside a
+  page's title, on every page that shows the sample and not the reader's own. One a page. A single figure
+  or card that is a sample keeps `DataMark`.
+- `ActionCard` (`ScreenKitCards.tsx`, same render): a card in Ask that offers one thing: what it is, one line
+  saying what will happen, the main button, "Not now" under it. `name`, `children` and `foot` hold a ticker
+  row, typed figures and "You confirm", so a trade, a holding and a price alert are one card, not three.
+- `AnswerSources` (same file): what an answer was read from, each source with its date. A line breaks
+  between two sources, never inside a date. `href` opens the filing itself.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
   The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
@@ -318,11 +334,14 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   down for a sale, a dot for a dividend, a diamond for results day, a ring for insider buying);
   `PinKeys` under the chart names the shapes it shows. With `onPin` a mark is a 44px button named
   by its words and the open one shows them above it; the caller keeps which is open and thins marks
-  that would sit closer than 44px. `HoldingTiles`: a small chart a holding, two across, its line in
-  the colour that holding keeps everywhere (`Spark slot`), with its return, price and today's move.
-  `DatesLine`: dates along one line, a dot each in its holding's colour, months under it; it shows
-  WHEN only, so `ChartKeys` under it says which, what day and how much. `CheckDots`: a dot a check,
-  filled for a pass and hollow for one that did not, never red. The money map is `ThemeMap` with a
+  that would sit closer than 44px. The open words are held to the room the plot has on that side,
+  so a long line wraps inside the card at 320 wide. `HoldingTiles`: a small chart a holding, two
+  across, its line in the colour that holding keeps everywhere (`Spark slot`), with its return,
+  price and today's move; a symbol given twice gets two tiles. `DatesLine`: dates along one line, a
+  dot each in its holding's colour, months under it; it shows WHEN only, so `ChartKeys` under it
+  says which, what day and how much; two dates on one spot stack, the later one a dot up.
+  `CheckDots`: a dot a check, filled for a pass and hollow for one that did not, never red, and
+  nothing at all for a count that is not a number. The money map is `ThemeMap` with a
   block a holding and `weight` the money held. A mark can carry a `number` in place of a kind
   (ticker-v3.html, What is new): a numbered ink dot on the line, and `NumberDot` puts the same dot
   at the start of its row so a reader can match the two.

@@ -6,7 +6,7 @@ import type { PortfolioHolding } from '@/types/scanner';
 const held = (patch: Partial<PortfolioHolding>): PortfolioHolding =>
   ({ symbol: 'NVDA', quantity: 10, averagePrice: 80, marketValue: 1000, currency: 'USD', purchaseDate: '2026-02-01', ...patch }) as PortfolioHolding;
 const check = (patch: Partial<TradeCheckInput>) =>
-  checkTrade({ side: 'buy', symbol: 'nvda', shares: 10, price: 100, holdings: [], base: 'AUD', audPerUsd: 1.5, today: '2026-12-22', ...patch });
+  checkTrade({ side: 'buy', symbol: 'nvda', shares: 10, price: 100, holdings: [], base: 'AUD', audPerUsd: 1.5, today: '2026-12-22', limitPct: 20, ...patch });
 
 describe('what it costs', () => {
   it('charges a US buy in Australian dollars, with both currency changes', () => {
@@ -34,6 +34,11 @@ describe('how big it makes one name', () => {
     expect(share!.beforePct).toBeCloseTo(25);
     expect(share!.afterPct).toBeCloseTo(40);
     expect(share!.overLimit).toBe(true);
+  });
+
+  it('is over the limit it was given, not a fixed one', () => {
+    expect(check({ holdings: book, limitPct: 40.1 }).share!.overLimit).toBe(false);
+    expect(check({ holdings: book, limitPct: 39.9 }).share!.overLimit).toBe(true);
   });
 
   it('falls to nothing when all of it is sold, and never flags a sale as too big', () => {
