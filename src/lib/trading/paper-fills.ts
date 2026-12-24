@@ -238,6 +238,7 @@ export interface CloseRun {
   fill?: PaperFill;
   realisedPnl?: number;
   report?: PreTradeReport;
+  /** Each sentence is on its own line. */
   error?: string;
 }
 
@@ -256,14 +257,16 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   if (!pos || pos.quantity <= 0) return { status: 'no_position', symbol: sym };
 
   const signal = data.signals.find((s) => s.symbol === sym);
-  const referencePrice = signal?.close ?? pos.currentPrice ?? pos.avgEntryPrice;
+  // A sale at the price paid would be kept as a trade that broke even, which nobody measured. A sample price is not a price.
+  const referencePrice = markPrice(signal);
+  if (!signal || !referencePrice) return { status: 'error', symbol: sym, error: "Lyra has no price for this share right now, so it can't be sold yet.\nYour holding is unchanged." };
   const intent = buildPaperOrderIntent({
     userId: 'local',
     symbol: sym,
     side: 'sell',
     quantity: pos.quantity,
     referencePrice,
-    signalSnapshot: signal ? snapshotOf(signal) : { symbol: sym },
+    signalSnapshot: snapshotOf(signal),
     evidenceRefs: [],
     aiExplanation: 'Manual position close',
   });
@@ -273,7 +276,7 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   if (!report.passed) return { status: 'blocked_by_risk', symbol: sym, report };
 
   const simulated = simulatePaperFill(intent, referencePrice);
-  const kept = await persistCloseIfAuthed(sym, simulated.fillPrice, simulated.simulatedFee, markPrice(signal) ? priceDayOf(signal!) : null); // durable if authed
+  const kept = await persistCloseIfAuthed(sym, simulated.fillPrice, simulated.simulatedFee, priceDayOf(signal)); // durable if authed
   if (typeof kept === 'string') return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT[kept] };
   if (!kept && siteHasAccounts()) return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT.not_saved };
   // The price the account kept, which is an earlier one when this finished an earlier close.

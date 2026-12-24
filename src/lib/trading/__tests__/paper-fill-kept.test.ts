@@ -93,10 +93,12 @@ vi.mock('@/lib/supabase/server', () => ({
     rpc: async (_name: string, args: Record<string, unknown>) => db.saveStep?.(args) ?? { data: null, error: { code: 'PGRST202' } },
   }),
 }));
+/** What the scan has for a name, when a test says it is something other than the demo row. */
+const scan = vi.hoisted(() => ({ change: null as null | ((row: SignalRow) => SignalRow[]) }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => (scan.change ? { ...demoDashboardData, signals: demoDashboardData.signals.flatMap(scan.change) } : demoDashboardData) }));
 /** The index fund's daily closes. The demo scan's prices are from 2 June 2026. */
 const index = vi.hoisted(() => ({ closes: {} as Record<string, number>, onRead: () => {} }));
 vi.mock('@/lib/world/fetch', async (original) => ({ ...(await original<object>()), fetchDailyBars: async () => (index.onRead(), { closes: Object.values(index.closes), times: Object.keys(index.closes).map((day) => Date.parse(`${day}T17:00:00Z`) / 1000), timezone: 'America/New_York', period: null }) }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => demoDashboardData }));
 const fx = vi.hoisted(() => ({ rate: null as null | { rate: number; from: string; to: string; session: string } }));
 vi.mock('@/lib/fx', async (original) => ({ ...(await original<typeof import('@/lib/fx')>()), fxRate: async () => fx.rate }));
 vi.mock('@/lib/cache', async (original) => ({
@@ -116,6 +118,7 @@ import { getPaperAccountSummary as sessionStore, recordPaperFill } from '../pape
 import { executeBotRun, proposeBotRun, runClose } from '../paper-bot';
 import { runPaperBotCommand } from '../paper-bot-commands';
 import { runTradeReadiness, type AiCreds } from '@/lib/ai/run-agent';
+import type { SignalRow } from '@/types/scanner';
 
 vi.mock('@/lib/ai/run-agent', async (original) => ({ ...(await original<object>()), runTradeReadiness: vi.fn() }));
 
@@ -139,6 +142,7 @@ const inDollars = () => ['reader-a', 'reader-b', 'alerts-a', 'alerts-b', owner].
 
 beforeEach(() => {
   owner = `reader-${count++}`;
+  scan.change = null;
   fx.rate = null;
   Object.assign(db, { user: 'reader-a', signInError: null, nextSignIns: [], tables: { profiles: inDollars() }, fail: {} });
   for (const name of SECRETS) vi.stubEnv(name, '');
@@ -252,6 +256,25 @@ describe('a pretend buy by nobody', () => {
 });
 
 describe('closing a pretend position', () => {
+  it.each([
+    ['is not in the scan', () => []],
+    ['has only a sample price', (row: SignalRow) => [{ ...row, sample: true }]],
+    ['has no price', (row: SignalRow) => [{ ...row, close: 0 }]],
+  ])('sells nothing and records nothing when the share %s, and sells once there is a price', async (_why, change) => {
+    await executeBotRun(order(2), owner);
+    const before = structuredClone(db.tables);
+    const told = flags();
+    scan.change = change;
+    const refused = ["Lyra has no price for this share right now, so it can't be sold yet.", 'Your holding is unchanged.'];
+    expect(await runClose(NAME, owner)).toEqual({ status: 'error', symbol: NAME, error: refused.join('\n') });
+    expect(await runPaperBotCommand(`close ${NAME}`, { source: 'none' } as unknown as AiCreds, owner, owner)).toMatchObject({ ok: false, lines: refused });
+    expect(db.tables).toEqual(before);
+    expect(flags()).toEqual(told);
+
+    scan.change = null;
+    expect((await runClose(NAME, owner)).status).toBe('closed');
+  });
+
   it('is closed when the account kept it', async () => {
     await executeBotRun(order(2), owner);
     expect((await runClose(NAME, owner)).status).toBe('closed');
@@ -679,8 +702,10 @@ describe('a saved account that also holds an Australian share', () => {
 
   it('can still be sold when no rate can be read, with the result in its own currency', async () => {
     seed();
+    // It has a price and only the exchange rate is missing, so this is a real sale. No price at all is a different case: see "sells nothing" above.
+    scan.change = (row) => (row.symbol === NAME ? [row, { ...row, symbol: 'ZZT.AX', close: 42 }] : [row]);
     const closed = await runClose('ZZT.AX', owner);
-    expect(closed).toMatchObject({ status: 'closed', fill: { currency: 'AUD' } });
+    expect(closed).toMatchObject({ status: 'closed', fill: { currency: 'AUD', fillPrice: 41.96 } });
     expect(flags()[0].message).toContain('A$');
   });
 });
