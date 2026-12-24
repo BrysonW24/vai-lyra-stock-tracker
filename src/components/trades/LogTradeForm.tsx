@@ -265,7 +265,7 @@ export function LogTradeForm({
           aria-invalid={dayError ? true : undefined}
           aria-describedby={DAY_NOTE_ID}
         />
-        <span aria-hidden className={`pointer-events-none absolute inset-y-0 left-[12px] flex items-center text-body peer-focus:hidden ${day ? 'text-ink' : 'text-ink-3'}`}>
+        <span aria-hidden className={`pointer-events-none absolute inset-y-0 left-[13px] flex items-center text-body peer-focus:hidden ${day ? 'text-ink' : 'text-ink-3'}`}>
           {day ? writtenDay(day) : 'Choose a day'}
         </span>
         <Calendar aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="pointer-events-none absolute right-[12px] top-1/2 -translate-y-1/2 text-ink-3" />
