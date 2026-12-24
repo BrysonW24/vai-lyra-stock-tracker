@@ -132,6 +132,13 @@ describe.each(routes)('$name', ({ send, method, limit, status, words, biggest })
   });
 });
 
+describe('a trade\'s prices', () => {
+  it('are not looked up for two dots, which are not a ticker', async () => {
+    expect((await prices(ask('POST', '{"symbol":".."}'))).status).toBe(400);
+    expect(app.touched).toBe(0);
+  });
+});
+
 describe('what was opened or searched', () => {
   it('is still answered 200 whatever its size, and an oversized one is not kept', async () => {
     const { state, body } = pieces(5_000);

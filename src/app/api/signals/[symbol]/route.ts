@@ -15,7 +15,7 @@ import { clientIp } from '@/lib/api/ai-guard';
  * numbers, not the page-load snapshot.
  */
 
-const SYMBOL_RE = /^[A-Z0-9.\-]{1,10}$/;
+const SYMBOL_RE = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/;
 // The averages and the rate are caveated as low-confidence until the sample is comfortably large.
 const LOW_CONFIDENCE_BELOW = 40;
 

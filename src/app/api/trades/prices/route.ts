@@ -3,6 +3,7 @@ import { readJsonCapped, SETTINGS_SAVE_BYTES } from '@/lib/api/body';
 import { tooLargeAnswer } from '@/lib/api/size-limit';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { rateLimitShared } from '@/lib/ratelimit';
+import { isTickerSymbol } from '@/lib/recent-tickers';
 import { clientIp } from '@/lib/api/ai-guard';
 import { parseChart } from '@/lib/world/fetch';
 import type { PriceSeries } from '@/lib/trade-journal';
@@ -11,7 +12,6 @@ import type { PriceSeries } from '@/lib/trade-journal';
 
 export const dynamic = 'force-dynamic';
 
-const SYMBOL_RE = /^[A-Z0-9.-]{1,12}$/;
 const KEEP_SECONDS = 6 * 3600;
 
 /** The app asks by POST, so a ticker is not kept in host logs as part of a web address. */
@@ -29,7 +29,7 @@ async function closes(request: NextRequest, asked: string) {
   const limited = await rateLimitShared(`ip:${clientIp(request)}`, { scope: 'trade-prices', capacity: 60, windowMs: 60_000 });
   if (!limited.allowed) return NextResponse.json({ ok: false }, { status: 429 });
   const symbol = asked.toUpperCase().trim();
-  if (!SYMBOL_RE.test(symbol)) return NextResponse.json({ ok: false }, { status: 400 });
+  if (!isTickerSymbol(symbol)) return NextResponse.json({ ok: false }, { status: 400 });
 
   const key = `trades:closes:${symbol}`;
   const kept = await cacheGet<PriceSeries>(key);
