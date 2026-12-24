@@ -44,33 +44,29 @@ export default async function TickerLoading() {
         </div>
       </div>
       <main aria-busy="true" className="px-[16px] py-[12px] md:px-5 md:py-4">
-        <div className="grid gap-[12px] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-[16px]">
-          <div className="contents lg:col-start-1 lg:row-start-1 lg:grid lg:min-w-0 lg:gap-[12px]">
-            <div aria-hidden data-testid="loading-who" className="flex items-center gap-[12px]">
-              <Bar className="h-11 w-11 rounded-full" />
-              <div className="grid flex-1 gap-[6px]">
-                <Bar className="h-5 w-24" />
-                <Bar className="h-3 w-36" />
-              </div>
+        <div className="grid gap-[12px] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-x-[16px]">
+          <div aria-hidden data-testid="loading-who" className="flex items-center gap-[12px] lg:col-span-2">
+            <Bar className="h-11 w-11 rounded-full" />
+            <div className="grid flex-1 gap-[6px]">
+              <Bar className="h-5 w-24" />
+              <Bar className="h-3 w-36" />
             </div>
-            <Card label="price">
-              <Bar className="h-9 w-40" />
-              <Bar className="h-4 w-44" />
-              <Bar className="h-3 w-32" />
-            </Card>
           </div>
-          <div className="contents lg:col-start-2 lg:row-start-1 lg:grid lg:min-w-0 lg:gap-[12px]">
-            <div aria-hidden data-testid="loading-actions" className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-[8px]">
-              <Bar className="h-11 rounded-control" />
-              <Bar className="h-11 rounded-control" />
+          <Card label="price">
+            <Bar className="h-9 w-40" />
+            <Bar className="h-4 w-44" />
+            <Bar className="h-3 w-32" />
+          </Card>
+          <div aria-hidden data-testid="loading-actions" className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-[8px]">
+            <Bar className="h-11 rounded-control" />
+            <Bar className="h-11 rounded-control" />
+          </div>
+          <Card label="score">
+            <div className="flex min-h-[52px] items-center justify-between gap-[12px]">
+              <Bar className="h-4 w-32" />
+              <Bar className="h-[28px] w-11 rounded-[8px]" />
             </div>
-            <Card label="score">
-              <div className="flex min-h-[52px] items-center justify-between gap-[12px]">
-                <Bar className="h-4 w-32" />
-                <Bar className="h-[28px] w-11 rounded-[8px]" />
-              </div>
-            </Card>
-          </div>
+          </Card>
         </div>
         {/* The one line a screen reader hears, and the reload help if the wait runs long (as src/app/loading.tsx). */}
         <div className="mt-[16px] grid justify-items-center gap-2">
