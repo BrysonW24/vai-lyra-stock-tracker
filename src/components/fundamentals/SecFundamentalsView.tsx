@@ -126,7 +126,7 @@ export function SecFundamentalsView({ rows, industries = {} }: { rows: Fundament
     row.figures.revenue !== null && (best === null || row.figures.revenue > (best.figures.revenue ?? -Infinity)) ? row : best, null);
   const oldestRead = sorted.map((row) => row.readAt).sort()[0] ?? null;
   const oneReadDay = oldestRead !== null && sorted.every((row) => formatDay(row.readAt, zone) === formatDay(oldestRead, zone));
-  const [none, failed, pending] = [names(shown, 'none'), names(shown, 'failed'), names(shown, 'pending')];
+  const [none, failed, pending, unclear] = [names(shown, 'none'), names(shown, 'failed'), names(shown, 'pending'), names(shown, 'unclear')];
   const pick = (column: number) => setSort((current) => ({ column, down: current.column === column ? !current.down : true }));
 
   const metric = COLUMNS[sort.column]!;
@@ -236,6 +236,11 @@ export function SecFundamentalsView({ rows, industries = {} }: { rows: Fundament
         {none.length ? (
           <OpeningRow name="Names without figures">
             <p className="pb-3 text-sub leading-relaxed text-ink-2">No recent US-dollar annual figures at SEC for: {none.join(', ')}.</p>
+          </OpeningRow>
+        ) : null}
+        {unclear.length ? (
+          <OpeningRow name="Tickers the SEC does not tie to one company">
+            <p className="pb-3 text-sub leading-relaxed text-ink-2">The SEC lists each of these for two companies, or answered with another company&apos;s file, so Lyra shows no figures for them: {unclear.join(', ')}.</p>
           </OpeningRow>
         ) : null}
       </ListCard>

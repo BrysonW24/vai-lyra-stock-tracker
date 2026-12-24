@@ -1,13 +1,13 @@
 import { scanCoverageText } from '@/lib/scan-coverage';
 import type { DashboardData } from '@/types/scanner';
 
-/** Public scanner coverage. Solo's daily-price universe has a different producer. */
+/** Public scanner coverage. Solo's scores have a different producer, with no such counts: it says so in plain words. */
 export function ScanCoverageLine({ data, className = '' }: { data: Pick<DashboardData, 'mode'> & { latestRun?: DashboardData['latestRun'] }; className?: string }) {
   return (
     <p className={`text-xs leading-relaxed text-ink-3 ${className}`} data-scan-coverage>
       {data.mode === 'supabase'
         ? scanCoverageText(data.latestRun?.coverage)
-        : 'Solo uses a separate daily-session list; its price-only count is unavailable.'}
+        : 'Solo scores its own list of names from daily prices.'}
     </p>
   );
 }

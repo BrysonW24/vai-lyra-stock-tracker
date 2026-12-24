@@ -83,6 +83,11 @@ function annualFromLevels(levels: EconomyObservation[]): { annual: number; span:
   };
 }
 
+/**
+ * `previous` is the row before the latest by position. The ABS parser drops a row published as null,
+ * so across a gap it is older than the period just before: every line that compares the two reads
+ * `gapPeriod` (period.ts) and names the earlier period when they are not neighbours.
+ */
 function buildIndicator(def: EconomySeriesDef, series: EconomyObservation[], levels: EconomyObservation[]): EconomyIndicator {
   const latest = series[series.length - 1];
   const prior = series[series.length - 2];

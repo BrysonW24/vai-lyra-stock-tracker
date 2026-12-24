@@ -62,5 +62,11 @@ describe('the message centre', () => {
     expect(line('Opened one')).toMatch(/m, Telegram, Slack$/);
     expect(screen.getByText('Not sent yet - waiting for quiet hours or your hourly limit.')).toBeTruthy();
     expect(screen.getByText('Sent by Telegram, Slack - opened.')).toBeTruthy();
+    // Only the row Telegram refused offers the way to connect again.
+    const row = (title: string) => screen.getByText(title).closest('li') as HTMLElement;
+    expect(row('Failed one').querySelector('a[href="/telegram"]')?.textContent).toBe('Reconnect Telegram');
+    expect(row('Held one').querySelector('a[href="/telegram"]')).toBeNull();
+    expect(row('Opened one').querySelector('a[href="/telegram"]')).toBeNull();
+    expect(row('Failed one').querySelector('a[href="/account/schedule"]')).toBeTruthy();
   });
 });

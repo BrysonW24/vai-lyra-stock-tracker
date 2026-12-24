@@ -80,13 +80,17 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
   if (setups.length === 0) {
     if (!data.signals.some((signal) => !signal.sample && isKnown(signal.score))) return null;
     const anyStrong = newSetups(data, []).length > 0;
-    return card(anyStrong ? 'All on your watchlist' : day ? `No strong setups ${day}` : 'No strong setups in the last scan', null);
+    // "None on Friday", under the card's own title: the same shape as the count, and no "strong" (the founder,
+    // 24 Dec 2026). This replaces the render's "No strong setups today" (home-widgets-extras.html).
+    return card(anyStrong ? 'All on your watchlist' : day ? `None ${day}` : 'None in the last scan', null);
   }
   // Every strong setup in the scan, counted as the Daily brief counts them (daily-brief.ts): by the
   // engine's own status, a row kept from the authored sample left out, never just the three rows shown
-  // (Lyra-walk, 20 Dec: it read 3 while 17 were strong).
+  // (Lyra-walk, 20 Dec: it read 3 while 17 were strong). The line is the number and the day under the
+  // card's own title, "17 on Friday": the founder, 24 Dec 2026, of this card: "the numbers and strong is
+  // kind of meaningless".
   const real = data.signals.filter((signal) => !signal.sample);
-  const count = watched.length === 0 && day ? `${strongSetups(real, (signal) => signal.status).length} strong ${day}` : undefined;
+  const count = watched.length === 0 && day ? `${strongSetups(real, (signal) => signal.status).length} ${day}` : undefined;
   return card(count, (
     <>
       {data.mode === 'demo' && <DataLabel kind="sample" phrase="Some scores are examples, not today's" />}
