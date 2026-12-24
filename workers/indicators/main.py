@@ -9,9 +9,10 @@ Until migration 120 is applied it exits with a notice and writes nothing.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Callable
 
-from workers.indicators.compile import compile_day
+from workers.indicators.compile import build_series, compile_day
+from workers.indicators.connections import compile_connections, load_connections
 from workers.indicators.registry import load_registry
 from workers.indicators.sources import fetch_all
 from workers.stock_scanner.config import load_settings
@@ -24,6 +25,7 @@ LOGGER = get_logger("indicators")
 
 DAYS_TABLE = "indicator_days"
 SUMMARIES_TABLE = "indicator_summaries"
+CONNECTIONS_TABLE = "indicator_connections"
 KEEP_DAYS = 35
 KEEP_SUMMARIES = 400
 SETTLE_MINUTES = 5  # the run is 10 minutes after the winter US close; the close is final by then
@@ -79,8 +81,23 @@ def prune(client: Any, as_of: date) -> None:
     client.table(SUMMARIES_TABLE).delete().lt("as_of", (as_of - timedelta(days=KEEP_SUMMARIES)).isoformat()).execute()
 
 
-def run(client: Any, now: datetime, *, fetch=fetch_all) -> dict[str, Any]:
-    """One pass. Returns what the run ledger records."""
+def store_connections(client: Any, registry: dict[str, Any], raw: dict[str, Any], members: list[str],
+                      contract: dict[str, Any], as_of: str) -> dict[str, Any]:
+    """How the charts connect and what tended to follow (connections.py), one row each, replaced in place. It
+    comes after the day's facts are stored and never costs them: a fault here is reported, not raised."""
+    try:
+        if table_missing(client, CONNECTIONS_TABLE):
+            return {"connections": "table missing"}
+        rows = compile_connections(load_connections(registry), registry, build_series(registry, raw, members), contract, as_of)
+        written = datetime.now(timezone.utc).isoformat()
+        client.table(CONNECTIONS_TABLE).upsert([{**row, "written_at": written} for row in rows], on_conflict="kind,id").execute()
+        return {"connections": len(rows)}
+    except Exception as exc:  # noqa: BLE001 - the day's facts are already stored and must stand
+        return {"connections": f"failed: {describe_error(exc)}"}
+
+
+def run(client: Any, now: datetime, *, fetch=fetch_all, then: Callable[..., dict[str, Any]] | None = None) -> dict[str, Any]:
+    """One pass. Returns what the run ledger records. `then` runs last on the same fetched prices."""
     registry = load_registry()
     contract = load_contract()
     members = scan_list(client)
@@ -92,7 +109,9 @@ def run(client: Any, now: datetime, *, fetch=fetch_all) -> dict[str, Any]:
     settle = summary.pop("settle")  # the run's own check; the read is not handed it
     store(client, rows, summary)
     prune(client, date.fromisoformat(summary["as_of"]))
+    extra = then(client, registry, raw, members, contract, summary["as_of"]) if then else {}
     return {
+        **extra,
         "as_of": summary["as_of"],
         "current": summary["current"],
         "charts": summary["charts"],
@@ -115,12 +134,16 @@ def main() -> None:
         return
     run_id = repo.create_run("indicators", "1d")
     try:
-        result = run(repo.client, datetime.now(timezone.utc))
+        result = run(repo.client, datetime.now(timezone.utc), then=store_connections)
     except Exception as exc:
         repo.finish_run(run_id, status="failed", error_message=describe_error(exc))
         LOGGER.error("Indicators failed: %s", describe_error(exc))
         raise SystemExit(1) from None
     LOGGER.info("indicators: %s of %s charts current, %s rows written", result["current"], result["charts"], result["rows_written"])
+    if result["connections"] == "table missing":
+        print("::notice::indicator_connections does not exist yet (migration 141 not applied), so the connections were not worked out.")
+    elif not isinstance(result["connections"], int):
+        print(f"::warning::connections {result['connections']}")
     settle = result["settle"]
     LOGGER.info("indicators settle check: %s of %s stored closes differ from today's fetch", settle["differs"], settle["checked"])
     if settle["differs"]:

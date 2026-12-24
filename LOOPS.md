@@ -41,7 +41,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 12 | Agent learning | every incident / verifier kill | `harness-incidents.jsonl`, `.claude/content-rules.jsonl` | next session, next draft workflow | `check:ledgers` |
 | 12b | Reader feedback (GitHub issues; the digest is OFF until `ENABLE_FEEDBACK_DIGEST`) | a reader posts from the feedback box, or approves the post Ask draws from their own words; `feedback-digest.yml` at 21:23 UTC every day | GitHub issues labelled `beta`; one comment a day on the pinned "Feedback digest" issue, none on a day with nothing | `/feedback-loop`, which starts from the digest and closes each issue with the version that fixes it; the reader, on the issue itself | `feedback-digest.test.mjs`, the workflow's failure pager |
 | 13 | Emerging Winner model lifecycle (shadow-live) | nightly 22:05 UTC (score + monitor); manual/periodic retrain | `emerging_winner_runs`, `emerging_winner_predictions`, `emerging_winner_outcomes`, frozen `emerging-winner-model.json` | `classify()` inference, `monitor.py` (drift-guard + live calibration), `assemble_training_rows` retrain, Emerging Winners surface | worker-failures reporter, append-only ledger trigger, drift guard (frozen == served), shadow gate, `check:data-economics` |
-| 14 | Indicators (deterministic facts for 100 market charts and 60 funds, and a checked daily read) | `indicators.yml` at 21:10 UTC Mon-Fri | `indicator_days` (one row per chart per new bar, kept 35 days), `indicator_summaries` (the day's compiled summary and its read, kept 400 days), `stock_scanner_runs` rows with `job_name = indicators` (current count, rows written, charts not current or not read) | the next run (each chart's last stored session, so a change is reported once); the read step (the summary, once a day); no screen or message reads `read_text` yet | `test_indicator_facts.py`, `test_indicator_registry.py`, `test_indicator_job.py`, `test_indicator_read.py`, `check:data-economics` (both budgets), the workflow's failure pager |
+| 14 | Indicators (deterministic facts for 100 market charts and 60 funds, and a checked daily read) | `indicators.yml` at 21:10 UTC Mon-Fri | `indicator_days` (one row per chart per new bar, kept 35 days), `indicator_summaries` (the day's compiled summary and its read, kept 400 days), `indicator_connections` (how the charts connect, 47 rows replaced in place), `stock_scanner_runs` rows with `job_name = indicators` (current count, rows written, charts not current or not read) | the next run (each chart's last stored session, so a change is reported once); the read step (the summary, once a day); no screen or message reads `read_text` yet | `test_indicator_facts.py`, `test_indicator_registry.py`, `test_indicator_job.py`, `test_indicator_read.py`, `check:data-economics` (both budgets), the workflow's failure pager |
 
 Loops 1-2-3-4 are one circle (scan -> label -> coach -> deliver -> engage). Loop 5 is its own
 circle. Loops 10-11-12 are the meta-circle that keeps the first nine honest.
@@ -1016,6 +1016,10 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                        store: new bars only -> indicator_days; the summary -> indicator_summaries
                        prune: indicator_days older than 35 days, indicator_summaries older than 400
                        under 90 current charts: stored anyway, then the run fails -> failure pager
+                       connections (connections.py, lyra-harness/connections.json): fixed links and routes,
+                         rank strength by day, week and month, times out of times against the usual rate,
+                         Holm's correction over every step -> indicator_connections, replaced in place;
+                         a fault here is reported and never costs the day's facts
                      -> workers/indicators/indicator_read.py (same job, next step, runs even then;
                         OFF until ENABLE_INDICATOR_READ is 'true': the coverage standard comes first)
                        the day's summary -> numbered facts, written by code    read_guard.py
@@ -1228,6 +1232,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `paper_trade_ideas` | none | reader state: why a pretend buy was made (where the idea came from, the reader's own reason, stop and target), saved with the trade by `save_paper_fill`; the server fills the price, score and index at the buy, and the nightly outcome job fills the 5, 20 and 60 day price moves of the share and the index; no job fills the days a stop or target was reached yet, and no screen reads any of it yet; nothing is sent from it (migration 134, hand-applied; one row a pretend buy, and it goes with the trade or the account) |
 | `indicator_days` | 14 | one row per chart per new bar (100 charts, 44 funds); the job keeps 35 days (migration 120, hand-applied) |
 | `indicator_summaries` | 14 | the day's compiled summary and its checked read; the job keeps 400 days (migration 120, hand-applied) |
+| `indicator_connections` | 14 | how the charts connect and what tended to follow: 47 rows, replaced in place each weekday (migration 141, hand-applied) |
 <!-- loops-tables:end -->
 
 ---
