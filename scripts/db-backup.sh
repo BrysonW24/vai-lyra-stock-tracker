@@ -4,7 +4,8 @@
 # What a plain dump of the public schema would lose, and this keeps:
 #   - the accounts (auth.users, auth.identities): nearly every table hangs off them;
 #   - Lyra's own sign-up trigger, which sits on auth.users and so is not part of the public schema.
-#     Without it a restored database looks whole and every new sign-up gets no profile.
+#     Without it a restored database looks whole and every new sign-up gets no profile;
+#   - the rights a new table, function or sequence is given (default-rights.sql), for the next migration.
 # Everything is read at one instant, so a sign-up during the copy cannot leave a row without its account.
 #
 # It only reads. It prints counts and sizes: never the address, a name or a value.
@@ -61,6 +62,17 @@ join pg_proc p on p.oid = t.tgfoid
 join pg_namespace f on f.oid = p.pronamespace
 where not t.tgisinternal and n.nspname = 'auth' and f.nspname = 'public'
 order by t.tgname;
+
+\set rights :out '/default-rights.sql'
+\o :rights
+select distinct format('alter default privileges in schema public grant %s on %s to %s%s;', e.privilege_type,
+  case d.defaclobjtype when 'r' then 'tables' when 'S' then 'sequences' when 'f' then 'functions' when 'T' then 'types' end,
+  case when e.grantee = 0 then 'public' else e.grantee::regrole::text end,
+  case when e.is_grantable then ' with grant option' else '' end)
+from pg_default_acl d join pg_namespace n on n.oid = d.defaclnamespace, aclexplode(d.defaclacl) e
+where n.nspname = 'public' and e.grantee <> d.defaclrole
+  and d.defaclrole in (select relowner from pg_class c where c.relnamespace = n.oid and c.relkind in ('r', 'p'))
+order by 1;
 
 \set facts :out '/fingerprint.txt'
 \o :facts

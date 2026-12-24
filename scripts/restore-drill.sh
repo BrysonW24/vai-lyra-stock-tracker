@@ -6,11 +6,16 @@
 #   3. back it up (scripts/db-backup.sh)
 #   4. restore it into a second, empty database (scripts/db-restore.sh), as a role that is NOT a superuser,
 #      because a new Supabase project does not give one
-#   5. compare the two: contents of every table, constraints, policies, grants, functions, triggers
+#   5. compare the two: contents of every table, constraints, policies, grants, functions, triggers, and
+#      the rights a new table is given
 #   6. use the restored one: a new sign-up gets its profile, and one reader still cannot see another's rows
 #
-# It also proves the checks can fail: a backup cut short is refused and writes nothing, a database in use is
-# refused, and each kind of damage (a lost row, a changed value, a missing policy ...) shows in the comparison.
+# Both databases give the API roles every right on whatever is created next, as Supabase does. A dump says who
+# has a right, never who lost one, so without this the drill passes while closed functions come back open.
+#
+# It also proves the checks can fail: a backup cut short is refused and writes nothing, one that does not
+# compare the same writes nothing, a database in use is refused, and each kind of damage (a lost row, a
+# changed value, a missing policy, a closed function opened ...) shows in the comparison.
 #
 # What it does NOT prove: anything about the real database. It never connects to it, and this script refuses
 # any server that is not on this machine. The same two scripts are what a real backup would use.
@@ -30,6 +35,8 @@ TARGET=lyra_drill_restored
 ROLE=lyra_drill_restorer
 ROLE_PASSWORD="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 work="$(mktemp -d)"
+# Every database here is thrown away, so nothing waits for the disk. For this script's own connections only.
+export PGOPTIONS="-c synchronous_commit=off"
 
 admin() { psql -X -q -At -v ON_ERROR_STOP=1 "$@"; }
 clean() {
@@ -38,11 +45,23 @@ clean() {
 trap 'clean || true; rm -rf "$work"' EXIT
 restore() { PGUSER="$ROLE" PGPASSWORD="$ROLE_PASSWORD" DATABASE_URL="dbname=$TARGET" bash scripts/db-restore.sh "$1"; }
 fail() { echo "restore-drill FAILED: $1" >&2; exit 1; }
+# What Supabase sets for the role that creates Lyra's tables: anon may use the next one unless a migration says no.
+supabase_default_rights() {
+  local kind
+  for kind in tables functions sequences; do
+    admin -d "$1" -c "alter default privileges for role $2 in schema public grant all on $kind to anon, authenticated, service_role"
+  done
+}
+target_is_empty() {
+  [ "$(admin -d "$TARGET" -c "select (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public') + (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')) + (select count(*) from auth.users)")" = "0" ]
+}
 
 clean
 admin -d postgres -c "create database $SOURCE" -c "create role $ROLE login bypassrls password '$ROLE_PASSWORD'" -c "create database $TARGET owner $ROLE"
 
 echo "restore-drill 1: building the source from the migrations"
+admin -d "$SOURCE" -f scripts/supabase-shim.sql
+supabase_default_rights "$SOURCE" current_user
 DATABASE_URL="dbname=$SOURCE" bash scripts/migrate-from-zero.sh > "$work/build.log" 2>&1 || { tail -20 "$work/build.log" >&2; fail "the schema did not build"; }
 tail -1 "$work/build.log"
 
@@ -55,14 +74,21 @@ DATABASE_URL="dbname=$SOURCE" bash scripts/db-backup.sh "$work/backup"
 echo "restore-drill 4: an empty database with only what a new Supabase project has"
 admin -d "$TARGET" -f scripts/supabase-shim.sql
 admin -d "$TARGET" -c "grant usage, create on schema auth to $ROLE" -c "grant all on auth.users to $ROLE"
+supabase_default_rights "$TARGET" "$ROLE"
 
 cp -R "$work/backup" "$work/cut-short"
 size=$(wc -c < "$work/backup/public.dump")
 head -c $((size * 2 / 3)) "$work/backup/public.dump" > "$work/cut-short/public.dump"
 if restore "$work/cut-short" > "$work/cut-short.log" 2>&1; then fail "a backup cut short was accepted"; fi
-left=$(admin -d "$TARGET" -c "select (select count(*) from pg_tables where schemaname = 'public') + (select count(*) from auth.users)")
-[ "$left" = "0" ] || fail "a backup cut short left something behind"
+target_is_empty || fail "a backup cut short left something behind"
 echo "  a backup cut short is refused, and the target is still empty"
+
+cp -R "$work/backup" "$work/not-the-same"
+echo "rows|public.a_table_that_is_not_there|1|none" >> "$work/not-the-same/fingerprint.txt"
+if restore "$work/not-the-same" > "$work/not-the-same.log" 2>&1; then fail "a restore that does not match its backup was accepted"; fi
+grep -q 'NOT THE SAME' "$work/not-the-same.log" || fail "a restore that does not match was refused for the wrong reason"
+target_is_empty || fail "a restore that does not match its backup was kept"
+echo "  a restore that does not match its backup is refused, and the target is still empty"
 
 began=$(date +%s)
 restore "$work/backup"
@@ -93,6 +119,9 @@ damage "row security switched off" "row security" "alter table public.portfolio_
 damage "a missing foreign key" "constraint" "do \$\$ begin execute (select format('alter table %s drop constraint %I', conrelid::regclass, conname) from pg_constraint where contype = 'f' and conrelid = 'public.portfolio_positions'::regclass order by 1 limit 1); end \$\$"
 damage "a missing index" "index" "do \$\$ begin execute (select format('drop index public.%I', indexname) from pg_indexes i where schemaname = 'public' and not exists (select 1 from pg_constraint c where c.conname = i.indexname) order by 1 limit 1); end \$\$"
 damage "a right given to everyone" "grant" "grant select on public.portfolio_positions to anon"
+damage "a closed function opened" "grant" "do \$\$ begin execute (select format('grant execute on function %s to anon', p.oid::regprocedure) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef and not has_function_privilege('anon', p.oid, 'execute') order by 1 limit 1); end \$\$"
+damage "a sequence set back" "sequence" "alter sequence public.scout_runs_id_seq restart with 1"
+damage "no rights on the next table" "default right" "alter default privileges for role $ROLE in schema public revoke all on tables from anon, authenticated, service_role"
 damage "the sign-up trigger gone" "trigger" "drop trigger on_auth_user_created on auth.users"
 
 echo "restore-drill 6: using the restored database"
@@ -105,6 +134,18 @@ do $$ begin
 end $$;
 SQL
 echo "  a new sign-up gets its profile"
+admin -d "$TARGET" <<SQL
+begin;
+set local role $ROLE;
+create table public.the_next_migration (id int);
+do \$\$ begin
+  if not has_table_privilege('service_role', 'public.the_next_migration', 'insert') then
+    raise exception 'the next table made in the restored database cannot be written by the server';
+  end if;
+end \$\$;
+rollback;
+SQL
+echo "  the next table gets the rights it would have had"
 admin -d "$TARGET" -f scripts/rls-tenant-fence.sql > /dev/null
 echo "  one reader still cannot see another's rows"
 

@@ -438,7 +438,7 @@
         <tr>
           <td class="gname">Restore drill</td>
           <td><code>scripts/restore-drill.sh</code></td>
-          <td>a copy of the database can be brought back whole. Made-up rows in every table, backed up (scripts/db-backup.sh), restored into an empty database as a role that is not a superuser (scripts/db-restore.sh), then compared: contents, constraints, policies, grants, functions, triggers. It also damages the copy eight ways and fails if the comparison misses one. A new table that no made-up row fits fails it by name. It never connects to the real database, so it does not say a backup of it exists</td>
+          <td>a copy of the database can be brought back whole. Made-up rows in every table, backed up (scripts/db-backup.sh), restored into an empty database as a role that is not a superuser (scripts/db-restore.sh), then compared: contents, constraints, policies, grants, functions, triggers, and the rights a new table is given. Both databases open whatever is created next to the API roles, as Supabase does. It also damages the copy eleven ways and fails if the comparison misses one. A new table that no made-up row fits fails it by name. It never connects to the real database, so it does not say a backup of it exists</td>
           <td class="gruns">restore-drill workflow, when a migration or a backup script changes</td>
         </tr>
         <tr>

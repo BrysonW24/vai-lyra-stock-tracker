@@ -23,8 +23,14 @@ where c.relkind in ('r', 'p') and (n.nspname = 'public' or (n.nspname = 'auth' a
 order by n.nspname, c.relname
 \gexec
 
-select format('select ''sequence|%1$s|'' || last_value || ''|'' || is_called from public.%1$I;', c.relname)
+-- A sequence moves outside every transaction, so on a database in use its number may have gone on since the
+-- instant the rows were read. What must hold is that the next number it gives is not already taken.
+select case when a.attname is null then format('select ''sequence|%1$s|no column'';', c.relname)
+  else format('select ''sequence|%1$s|%2$s.%3$s|'' || case when s.last_value + s.is_called::int > coalesce((select max(%3$I) from public.%2$I), 0) then ''next number is free'' else ''next number is taken'' end from public.%1$I s;', c.relname, t.relname, a.attname) end
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+left join pg_depend d on d.classid = 'pg_class'::regclass and d.objid = c.oid and d.refclassid = 'pg_class'::regclass and d.deptype in ('a', 'i') and d.refobjsubid > 0
+left join pg_class t on t.oid = d.refobjid
+left join pg_attribute a on a.attrelid = d.refobjid and a.attnum = d.refobjsubid
 where c.relkind = 'S' and n.nspname = 'public'
 order by c.relname
 \gexec
@@ -94,4 +100,11 @@ with held as (
 select held.object || '|' || case when e.grantee = 0 then 'everyone' else e.grantee::regrole::text end || '|' || e.privilege_type || case when e.is_grantable then ' with grant' else '' end
 from held, aclexplode(held.acl) e
 where e.grantee <> held.owner
+order by 1;
+
+-- What the next table, function or sequence will be open to: set for the role that owns the tables.
+select distinct 'default right|' || d.defaclobjtype::text || '|' || case when e.grantee = 0 then 'everyone' else e.grantee::regrole::text end || '|' || e.privilege_type || case when e.is_grantable then ' with grant' else '' end
+from pg_default_acl d join pg_namespace n on n.oid = d.defaclnamespace, aclexplode(d.defaclacl) e
+where n.nspname = 'public' and e.grantee <> d.defaclrole
+  and d.defaclrole in (select relowner from pg_class c where c.relnamespace = n.oid and c.relkind in ('r', 'p'))
 order by 1;
