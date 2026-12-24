@@ -14,7 +14,7 @@
  */
 import type { CompanyFacts, FactRow } from './parse';
 
-type Row = FactRow & { accn?: string; fy?: number };
+type Row = FactRow & { fy?: number };
 
 export interface Revision {
   /** Null on a worked-out fourth quarter when only one of its parts has been given again: it was restated, and to what is not known. */
@@ -67,19 +67,19 @@ const TAGS: Record<QuarterMeasure, string[]> = {
 
 export const MAX_QUARTERS = 8;
 const DAY_MS = 86_400_000;
-const QUARTER_DAYS = [80, 100] as const;
+export const QUARTER_DAYS = [80, 100] as const;
 const NINE_MONTH_DAYS = [260, 285] as const;
-const YEAR_DAYS = [350, 380] as const;
+export const YEAR_DAYS = [350, 380] as const;
 /** A report for a quarter is filed within this of its end; a figure first seen later than that came as a comparative. */
 const TIMELY_DAYS = 100;
 
 const ORIGINAL_FORMS = new Set(['10-Q', '10-K']);
 const READ_FORMS = new Set(['10-Q', '10-K', '10-Q/A', '10-K/A']);
 const isDay = (day: unknown): day is string => typeof day === 'string' && /^\d{4}-\d\d-\d\d$/.test(day) && Number.isFinite(Date.parse(day));
-const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
-const within = (n: number, [low, high]: readonly [number, number]) => n >= low && n <= high;
+export const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
+export const within = (n: number, [low, high]: readonly [number, number]) => n >= low && n <= high;
 
-interface Seen {
+export interface Seen {
   start: string;
   end: string;
   val: number;
@@ -90,10 +90,10 @@ interface Seen {
   fp: string;
 }
 
-/** One tag's US-dollar rows that carry a period, a figure and the filing they came from. */
-function rowsOf(facts: CompanyFacts, tag: string): Seen[] {
+/** One tag's rows, in US dollars unless `unit` says otherwise, that carry a period, a figure and the filing they came from. */
+export function rowsOf(facts: CompanyFacts, tag: string, unit = 'USD'): Seen[] {
   const out: Seen[] = [];
-  for (const row of (facts.facts?.['us-gaap']?.[tag]?.units?.USD ?? []) as Row[]) {
+  for (const row of (facts.facts?.['us-gaap']?.[tag]?.units?.[unit] ?? []) as Row[]) {
     const { start, end, val, filed, form = '', accn } = row;
     if (!isDay(start) || !isDay(end) || !isDay(filed) || typeof val !== 'number' || !Number.isFinite(val)) continue;
     if (!READ_FORMS.has(form) || typeof accn !== 'string' || !accn) continue;
