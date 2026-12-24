@@ -167,8 +167,12 @@ function columnsOf(header: string[]): Table['columns'] {
     const index = COLUMNS[column].map((alias) => names.indexOf(alias)).find((i) => i >= 0);
     if (index !== undefined) found[column] = index;
   }
+  if (listsCommsecHoldings(names)) Object.assign(found, { quantity: names.indexOf('availunits'), price: names.indexOf('purchase') });
   return found;
 }
+
+/** CommSec's list of what is held: Code, Avail Units and Purchase($). The names are from one public parser, not from a real file. */
+const listsCommsecHoldings = (names: string[]) => ['code', 'availunits', 'purchase'].every((name) => names.includes(name));
 
 const usable = (columns: Table['columns']) =>
   columns.symbol !== undefined && columns.quantity !== undefined && columns.price !== undefined;
@@ -270,25 +274,32 @@ function oneLevel(table: Table): Table {
  * interest and dividends are other lines, and are not trades.
  */
 const LEDGER = ['date', 'reference', 'details', 'debit', 'credit'];
-const LEDGER_TRADE = /^([BS])\s+(\d[\d,]*)\s+([A-Z0-9]{3,6})\s*@\s*(\d[\d,]*(?:\.\d+)?)$/;
+/** Loose on purpose: a line that starts as a trade and cannot be read is named and its share left out, never passed over. */
+const LEDGER_TRADE = /^([BS])\s+(\d[\d,.]*)\s+([A-Z0-9]+)\b\s*(?:@\s*)?(.*)$/i;
+const LEDGER_TRANSFER = /transfer|tsfer/i;
 
+/** An older file calls the column Detail. */
+const ledgerNames = (cells: string[]) => cells.map((cell) => key(cell).replace(/^detail$/, 'details'));
 /** The line a ledger's column names are on, or -1. */
-const ledgerAt = (lines: string[][]) => lines.slice(0, 30).findIndex((cells) => LEDGER.every((name) => cells.map(key).includes(name)));
+const ledgerAt = (lines: string[][]) => lines.slice(0, 30).findIndex((cells) => LEDGER.every((name) => ledgerNames(cells).includes(name)));
 
 /** The trades in a ledger, set out as a table of trades. Null when it is not a ledger, or has no trade in it. */
 function ledgerTrades(lines: string[][]): Table | null {
   const at = ledgerAt(lines);
   if (at < 0) return null;
-  const names = lines[at].map(key);
+  const names = ledgerNames(lines[at]);
   const [date, reference, details, debit, credit] = LEDGER.map((name) => names.indexOf(name));
   const rows = lines.slice(at + 1).flatMap((cells, i) => {
-    const trade = LEDGER_TRADE.exec((cells[details] ?? '').trim());
+    const detail = (cells[details] ?? '').trim();
+    const trade = LEDGER_TRADE.exec(detail);
     if (!trade) return [];
-    const [, way, units, code, price] = trade;
+    const [, letter, units, code, price] = trade;
+    // Shares moved in or out start the same way. They are not a buy or a sell, and the reader is told so.
+    const way = LEDGER_TRANSFER.test(detail) ? 'Transfer' : letter.toUpperCase();
     const worth = amount(units) * amount(price);
     const moved = amount(cells[way === 'B' ? debit : credit]);
     // There is no brokerage column: it is what a buy cost over the shares at their price, or a sale paid under it.
-    const fee = Number.isNaN(moved) ? '' : String(Math.max(0, Math.round((way === 'B' ? moved - worth : worth - moved) * 100) / 100));
+    const fee = Number.isNaN(moved) || Number.isNaN(worth) ? '' : String(Math.max(0, Math.round((way === 'B' ? moved - worth : worth - moved) * 100) / 100));
     return [{ line: at + i + 2, cells: [cells[date] ?? '', cells[reference] ?? '', way, code, units, price, fee] }];
   });
   return rows.length ? { broker: 'commsec', columns: { date: 0, id: 1, side: 2, symbol: 3, quantity: 4, price: 5, fee: 6 }, rows } : null;
@@ -392,7 +403,9 @@ function tableIn({ name, pdf, lines }: Source): Table | null {
   // A Flex Query file can hold several sections, each with its own header. Only the first is this table.
   const next = lines.findIndex((cells, i) => i > at && !!names[0] && key(cells[0] ?? '') === names[0]);
   const columns = columnsOf(lines[at]);
-  const rows = lines.slice(at + 1, next < 0 ? undefined : next).map((cells, i) => ({ line: at + i + 2, cells })).filter(({ cells }) => cells.some(Boolean));
+  const rows = lines.slice(at + 1, next < 0 ? undefined : next).map((cells, i) => ({ line: at + i + 2, cells }))
+    // A total under a list is not a share. It gives no quantity.
+    .filter(({ cells }) => cells.some(Boolean) && !(/^total$/i.test(cells[columns.symbol!] ?? '') && !cells[columns.quantity!]));
   if (columns.side === undefined) {
     const deal = dealColumn(rows, columns, names);
     if (deal !== undefined) columns.side = deal;
@@ -402,7 +415,7 @@ function tableIn({ name, pdf, lines }: Source): Table | null {
   const gstApart = columns.gst !== undefined && !(columns.fee !== undefined && names[columns.fee].includes('gst'));
   return oneLevel({
     broker: has('ibcommission') || has('currencyprimary') ? 'ibkr'
-      : (has('code') && has('reference') && has('type')) || (has('confirmationnumber') && has('security')) || (has('code') && has('contractnote')) ? 'commsec'
+      : (has('code') && has('reference') && has('type')) || (has('confirmationnumber') && has('security')) || (has('code') && has('contractnote')) || listsCommsecHoldings(names) ? 'commsec'
       : has('side') && (has('symbol') || has('ticker')) ? 'stake'
       : 'unknown',
     sheet: name,
