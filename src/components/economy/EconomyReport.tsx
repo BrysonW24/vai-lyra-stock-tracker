@@ -445,6 +445,8 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
         <PlainRow icon={Sparkles} group="research" name={`Ask Lyra about ${asked(i)}`} onClick={() => ask(askAbout(i))} chevron />
         <OpeningRow name="What this measures" openGroup={`economy-${i.id}`}>
           <p className="text-sub text-ink-2">{i.measures}</p>
+          {/* The chart's credit names the publication, as drawn; the agency's own key for the series is kept here. */}
+          <p className="break-words text-xs text-ink-3">Series: {i.seriesKey}</p>
           <div className="flex flex-wrap gap-x-4">
             {i.sourceUrl && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={i.sourceUrl}>{i.agency} release <ArrowUpRight size={14} /></a>}
             {next && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={next.url}>{next.agency === 'RBA' ? 'RBA schedule' : 'ABS calendar'} <ArrowUpRight size={14} /></a>}

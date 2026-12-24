@@ -28,7 +28,10 @@ describe('AgainstTheMarket', () => {
     expect(within(list).getByText('Nasdaq-100 fund').closest('li')?.textContent).toMatch(/40 setups -\d\.\d% less costs · holding \+1\.0%/);
     // Sentences keeps the last two words of a line together with a no-break space.
     const words = screen.getByRole('status').textContent?.replace(/\u00a0/g, ' ');
-    expect(words).toContain('The score does not pass its market test yet.');
+    expect(words).toContain('The score has not passed its market test.');
+    // The founder, 24 Dec 2026: a score that fails its test is a reading list, said before which comparison it lost.
+    expect(words).toContain('So the Strong list is a reading list, not a reason to buy.');
+    expect(words!.indexOf('reading list')).toBeLessThan(words!.indexOf('done worse than'));
     expect(words).toContain('So far Strong setups have done worse than a Nasdaq-100 fund.');
     expect(words).toContain('0.3% comes off for trading costs.');
   });
@@ -38,7 +41,9 @@ describe('AgainstTheMarket', () => {
     render(<AgainstTheMarket test={testScore(rows)} />);
     // Sentences keeps the last two words of a line together with a no-break space.
     const words = screen.getByRole('status').textContent?.replace(/\u00a0/g, ' ');
-    expect(words).toContain('There is not enough history yet to say whether the score passes.');
+    expect(words).toContain('It is too early to say whether the score passes its market test.');
+    expect(words).toContain('Until it does, the score is not shown to beat simply holding.');
+    expect(words).not.toContain('reading list');
     expect(words).toMatch(/A gap of 1 point would show from about \d+ \w{3} \d{4}\./);
   });
 
@@ -57,7 +62,9 @@ describe('AgainstTheMarket', () => {
   it('gives the date from the comparison still undecided, and says the lead over the fund is the list\'s', () => {
     render(<AgainstTheMarket test={testScore(levelWithList)} today="2026-12-24" />);
     const words = said();
-    expect(words).toContain('There is not enough history yet to say whether the score passes.');
+    expect(words).toContain('It is too early to say whether the score passes its market test.');
+    expect(words).toContain('Until it does, the score is not shown to beat simply holding.');
+    expect(words).not.toContain('reading list');
     expect(words).toContain('So far there is no clear difference between Strong setups and the average stock Lyra scans.');
     expect(words).toContain('The average scanned stock beat the fund too, so that lead comes from the list, not the score.');
     expect(words).toMatch(/Against the average scanned stock, the history so far could only show a gap of about 1\.\d points\./);
@@ -85,8 +92,9 @@ describe('AgainstTheMarket', () => {
       };
     });
     render(<AgainstTheMarket test={testScore(rows)} today="2026-12-24" />);
-    expect(said()).toContain('The score passes its market test.');
-    expect(said()).not.toMatch(/would show from|comes from the list/);
+    expect(said()).toContain('The score passes its market test so far.');
+    expect(said()).toContain('A pass is a record of the past, not a promise.');
+    expect(said()).not.toMatch(/would show from|comes from the list|reading list|not shown to beat/);
   });
 
   it('gives no figure on a handful of setups', () => {

@@ -37,6 +37,21 @@ function lastDayFinished(bars: DailyBars, day: Intl.DateTimeFormat, nowSeconds: 
 }
 
 /**
+ * How long a read of daily figures may be kept, in seconds. Hours once the last session is over, but never past the
+ * start of the next one: a read made before the bell would otherwise stand as the latest for hours of trading.
+ * Minutes from the bell until the day has settled, whether or not the day's own bar has arrived yet.
+ */
+export function keepSeconds(bars: DailyBars, nowSeconds: number): number {
+  if (!bars.period) {
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: bars.timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    return lastDayFinished(bars, day, nowSeconds) ? KEEP_SECONDS : OPEN_KEEP_SECONDS;
+  }
+  const { start, end } = bars.period;
+  if (nowSeconds < start) return Math.min(KEEP_SECONDS, Math.max(60, Math.ceil(start - nowSeconds)));
+  return nowSeconds < end + SETTLE_SECONDS ? OPEN_KEEP_SECONDS : KEEP_SECONDS;
+}
+
+/**
  * Null when the source did not answer, or had under two closes. A failed read is not kept, so it is tried again.
  * `now` is the clock in milliseconds, passed in by tests.
  */
@@ -60,7 +75,7 @@ export async function readDailyCloses(symbol: string, range: ClosesRange, fetchI
       closes: bars.closes.map((close) => Number(close.toFixed(4))),
       lastDayFinished: finished,
     };
-    await cacheSet(key, series, finished ? KEEP_SECONDS : OPEN_KEEP_SECONDS);
+    await cacheSet(key, series, keepSeconds(bars, now() / 1000));
     return series;
   } catch {
     return null;
