@@ -40,7 +40,7 @@ export const NIGHT_JOBS: Job[] = [
   { id: 'market-read', name: 'Market read', line: 'After each US close', order: ['gpt-oss-120b', 'small-gemma'], none: 'Figures only', state: 'working' },
   { id: 'evening-news', name: 'Evening news', line: 'One item from each page', order: ['gpt-oss-120b', 'small-gemma'], none: 'Page skipped', state: 'working' },
   { id: 'filing-summaries', name: 'Filing summaries', line: 'A second model checks each line', order: ['gpt-oss-120b', 'gemma-4'], none: 'No summary', state: 'working' },
-  { id: 'what-it-does', name: 'What a company does', line: 'One sentence, from its yearly report', order: ['gpt-oss-120b', 'gemma-4'], none: 'No sentence', state: 'off' },
+  { id: 'what-it-does', name: 'What a company does', line: 'One sentence, and no page shows it yet', order: ['gpt-oss-120b', 'gemma-4'], none: 'No sentence', state: 'partly' },
   { id: 'second-look', name: 'Second look', line: 'Marks the market read', order: ['small-gemma'], none: 'No mark', state: 'working' },
   { id: 'chart-read', name: '100-chart read', line: 'A few lines on 100 market charts', order: ['gpt-oss-120b', 'gemma-4'], none: 'No read', state: 'off' },
 ];
