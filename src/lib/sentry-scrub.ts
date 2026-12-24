@@ -140,12 +140,18 @@ export function scrubSentryEvent<T extends object>(sent: T): T {
   return sent;
 }
 
-/** Every report travels in an envelope whose header names the page or the pressed element, out of reach of the steps above. */
-export const plainEnvelopes = {
-  name: 'PlainEnvelopes',
-  setup(client: { on(hook: 'createDsc', change: (header: { transaction?: string }) => void): unknown }) {
-    client.on('createDsc', (header) => {
-      delete header.transaction;
-    });
-  },
-};
+type HeaderClient = { on(hook: 'createDsc', change: (header: { transaction?: string }) => void): unknown };
+
+/**
+ * Every report also travels with a short header that names the page or button, and beforeSend never sees it. This
+ * empties the name. The last hook added has the last word, and on the server Sentry adds one of its own once it has
+ * started: there, call this after Sentry.init.
+ */
+export function plainHeaders(client: HeaderClient | undefined): void {
+  client?.on('createDsc', (header) => {
+    delete header.transaction;
+  });
+}
+
+/** The same, as the browser takes it: a part added while Sentry starts. */
+export const plainEnvelopes = { name: 'PlainEnvelopes', setup: plainHeaders };
