@@ -1,6 +1,6 @@
 {
   "version": "2026-12-25",
-  "description": "How a move reads in a sentence a model wrote. The facts say a move as 'up 3.2%', 'down 0.8%' or 'flat', and a model can paste that after its own verb: 'posting up 3.2%', 'led that group with up 6.6%'. Each rule names the words before the move and what the two become; the figure and its direction never change. {n} is the figure, {b} the words before it, {w} the word 'flat' or 'unchanged'. Rules run in order. A direction with no entry is left alone. 'tail: average' takes in an 'on average' that follows, so it is not said twice. Read by workers/stock_scanner/move_wording.py and src/lib/ai/guardrails/move-wording.ts, in the regex both read the same way; both are tested on 'cases' and 'same'.",
+  "description": "How a move reads in a sentence a model wrote. The facts say a move as 'up 3.2%', 'down 0.8%' or 'flat', and a model can paste that after its own verb: 'posting up 3.2%', 'led that group with up 6.6%'. Each rule names the words before the move and what the two become; the figure and its direction never change. {n} is the figure, {b} the words before it, {w} the word 'flat' or 'unchanged'. Rules run in order. A direction with no entry is left alone, and so is a share of something ('up 60% of names'). 'tail: average' takes in an 'on average' that follows, so it is not said twice. Read by workers/stock_scanner/move_wording.py and src/lib/ai/guardrails/move-wording.ts, in the regex both read the same way; both are tested on 'cases' and 'same'.",
   "rules": [
     {
       "why": "averaging up 3.2%",
@@ -38,6 +38,13 @@
       "up": "up {n}",
       "down": "down {n}",
       "flat": "{w}"
+    },
+    {
+      "why": "led that group - with up 6.6%",
+      "before": ",?\\s+-\\s+with",
+      "up": " - up {n}",
+      "down": " - down {n}",
+      "flat": " - {w}"
     },
     {
       "why": "led that group with up 6.6%",
@@ -84,7 +91,11 @@
       "why": "a median move of down 7.7%",
       "before": "(?:of|at|to|from|by)",
       "up": "{b} +{n}",
-      "down": "{b} -{n}",
+      "down": "{b} -{n}"
+    },
+    {
+      "why": "a median move of flat",
+      "before": "(?:[Mm]edian|[Aa]verage) move (?:of|at|to)",
       "flat": "{b} about zero"
     }
   ],
@@ -228,6 +239,26 @@
     {
       "wrote": "In a weak group, NVDA led at down 0.3%.",
       "reads": "In a weak group, NVDA led, down 0.3%."
+    },
+    {
+      "wrote": "That left the median move at flat.",
+      "reads": "That left the median move at about zero."
+    },
+    {
+      "wrote": "A late rally took the average move to flat.",
+      "reads": "A late rally took the average move to about zero."
+    },
+    {
+      "wrote": "AMD led that group - with up 6.6%.",
+      "reads": "AMD led that group - up 6.6%."
+    },
+    {
+      "wrote": "NOW weighed on that group - with down 6.6%.",
+      "reads": "NOW weighed on that group - down 6.6%."
+    },
+    {
+      "wrote": "AMD led that group - with flat.",
+      "reads": "AMD led that group - flat."
     }
   ],
   "same": [
@@ -239,6 +270,11 @@
     "The session ended with flat volume.",
     "Eight names finished up, and prices rose with 6.6% more names above their average.",
     "Mega-cap platforms were weighed down by MSFT down 3.6%.",
-    "Setups went from flat to forming."
+    "Setups went from flat to forming.",
+    "The group finished close to flat.",
+    "Setups went from forming to flat.",
+    "The number of setups went from six to unchanged.",
+    "The Fed left rates at unchanged.",
+    "It was a session with up 60% of names rising."
   ]
 }

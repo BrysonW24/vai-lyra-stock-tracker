@@ -11,7 +11,8 @@ from pathlib import Path
 
 CONTRACT_PATH = Path(__file__).resolve().parents[2] / "contracts" / "guardrails" / "move-wording.json"
 
-_MOVE = r"(up|down)\s+([0-9]+(?:\.[0-9]+)?%)"
+# "up 60% of names" is a share of something, not a move.
+_MOVE = r"(up|down)\s+([0-9]+(?:\.[0-9]+)?%)(?!\s+of\b)"
 # "flat" is a move only where the thought ends there: "flat volume" is about something else.
 _FLAT = r"(flat|unchanged)(?=[.,;:!?)]|$|\s+on average)"
 

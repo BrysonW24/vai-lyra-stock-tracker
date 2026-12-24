@@ -14,7 +14,8 @@ interface Rule {
   flat?: string;
 }
 
-const MOVE = String.raw`(up|down)\s+([0-9]+(?:\.[0-9]+)?%)`;
+/** "up 60% of names" is a share of something, not a move. */
+const MOVE = String.raw`(up|down)\s+([0-9]+(?:\.[0-9]+)?%)(?!\s+of\b)`;
 /** "flat" is a move only where the thought ends there: "flat volume" is about something else. */
 const FLAT = String.raw`(flat|unchanged)(?=[.,;:!?)]|$|\s+on average)`;
 
