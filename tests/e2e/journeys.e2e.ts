@@ -150,9 +150,12 @@ test.describe('someone already set up', () => {
 
   test('opens a ticker and says so honestly for one it does not scan', async ({ page }) => {
     await page.goto('/tickers/NVDA');
-    // The indicator detail sits under "More detail": closed on arrival, one tap to open.
-    await expect(page.getByText(/current metrics/i)).toBeHidden();
-    await page.getByTestId('ticker-more').locator('summary').click();
+    // The indicator detail is one tap down, on More about (the who row opens it): shut there until its row is tapped.
+    await expect(page.getByText(/current metrics/i)).toHaveCount(0);
+    await page.getByTestId('ticker-who').click();
+    await expect(page).toHaveURL(/\/tickers\/NVDA\/more/);
+    await expect(page.getByText(/current metrics/i)).toHaveCount(0);
+    await page.getByTestId('more-row-metrics').getByRole('link').first().click();
     await expect(page.getByText(/current metrics/i)).toBeVisible();
     await page.goto('/tickers/ZZZZQQ');
     // Which of the two the page says depends on the price source answering this runner, so the check holds for

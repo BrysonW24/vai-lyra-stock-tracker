@@ -19,8 +19,8 @@ const CARD: BriefingCard = {
   generatedAt: '2026-12-17T09:40:00.000Z',
   count: 5,
   items: [
-    { headline: 'Chip maker wins a large order', company: 'Nvidia', ticker: 'NVDA', label: 'Chips' },
-    { headline: 'Cloud spending rises again', company: '', ticker: '', label: 'Cloud' },
+    { story: '2026-12-17.a1', headline: 'Chip maker wins a large order', company: 'Nvidia', ticker: 'NVDA', label: 'Chips' },
+    { story: '2026-12-17.b2', headline: 'Cloud spending rises again', company: '', ticker: '', label: 'Cloud' },
   ],
 };
 
@@ -68,7 +68,7 @@ describe('Evening briefing on Home', () => {
     const card = document.querySelector('[data-widget="evening-briefing"]') as HTMLElement;
     expect(card.textContent).toContain('Chip maker wins a large order');
     expect(card.textContent).toContain('NVDA · Nvidia · Chips');
-    expect(card.querySelectorAll('li a[href="/briefing"]')).toHaveLength(2);
+    expect([...card.querySelectorAll('li a')].map((link) => link.getAttribute('href'))).toEqual(['/briefing?story=2026-12-17.a1', '/briefing?story=2026-12-17.b2']);
   });
 
   it('says it could not read, never that none is published, and Try again asks again', async () => {

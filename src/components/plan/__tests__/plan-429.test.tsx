@@ -82,10 +82,11 @@ describe('the result explains itself (V4-040, V4-042)', () => {
     card();
     chooseAmd();
     expect(screen.getByText('No stop set.').closest('[role="status"]')?.textContent?.replace(/\s+/g, ' ')).toContain('Nothing here limits the loss.');
-    expect(screen.getByText('If the stop is hit').parentElement?.lastElementChild?.textContent).toBe('Add a stop');
+    expect(screen.getByText('Reward to risk').parentElement?.lastElementChild?.textContent).toBe('Add a stop and a target');
+    expect(screen.queryByText('If the stop is hit')).toBeNull();
     fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '144' } });
     expect(screen.queryByText('No stop set.')).toBeNull();
-    // The loss, and under it, as drawn, its share of the account.
+    // The loss, and under it its share of the account: one tap down in More, since the line shows the loss.
     const value = screen.getByText('If the stop is hit').parentElement?.lastElementChild;
     expect(value?.firstElementChild?.textContent).toMatch(/^-\$[\d,.]+$/);
     expect(value?.lastElementChild?.textContent).toMatch(/^\d+\.\d% of the account$/);

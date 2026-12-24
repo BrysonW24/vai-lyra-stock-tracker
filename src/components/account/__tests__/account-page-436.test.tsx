@@ -4,7 +4,7 @@
  * exist, and the red "Clear local data" sat one button along from "Download a copy". The lock now
  * names one PIN, and the clear has a panel of its own.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountSettings } from '@/components/AccountSettings';
 import { DOWNLOAD_COPY_LABEL } from '@/components/account/ClearLocalDataSheet';
@@ -30,7 +30,11 @@ describe('Solo account screens (row 436)', () => {
     render(<AccountSettings section="advanced" />);
     const lock = panelOf(screen.getByText('Device lock'));
     expect(lock.textContent).not.toMatch(/sign-in PIN/i);
-    expect(lock.textContent).toContain('A light lock for this browser only.');
+    // The row is the name and its state; the sheet it opens says what the lock covers.
+    fireEvent.click(screen.getByRole('button', { name: 'Device lock' }));
+    const sheet = screen.getByRole('dialog', { name: 'Device lock' });
+    expect(sheet.textContent).not.toMatch(/sign-in PIN/i);
+    expect(sheet.textContent).toContain('Locks this browser only.');
   });
 
   it('keeps "Clear local data" in its own panel, away from "Download a copy"', () => {
@@ -39,7 +43,9 @@ describe('Solo account screens (row 436)', () => {
     const clear = screen.getByRole('button', { name: CLEAR_LOCAL_LABEL });
     expect(panelOf(clear)).not.toBe(panelOf(download));
     expect(panelOf(clear).textContent).toContain('Clear this device');
-    expect(panelOf(clear).textContent).toContain('Download a copy first if you may want it back.');
+    // account-data.html: the row says where the book lives; the warning to copy it first is in the sheet it
+    // opens (account-data-layout.test.tsx holds that).
+    expect(panelOf(clear).textContent).toContain('This browser is the only place your Solo book lives');
     // The copy comes first on the page, the clear after it.
     expect(download.compareDocumentPosition(clear) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

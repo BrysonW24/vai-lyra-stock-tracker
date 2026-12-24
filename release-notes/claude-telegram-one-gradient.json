@@ -1,6 +1,0 @@
-{
-  "title": "One main button on the Telegram page when signed in, on Start and Alerts",
-  "highlights": [
-    "Signed in, the step button on Start and Alerts is now plain, so Connect Telegram in your own card is the only main button. The Commands tab is unchanged."
-  ]
-}
