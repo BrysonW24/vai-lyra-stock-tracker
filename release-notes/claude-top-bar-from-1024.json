@@ -1,0 +1,8 @@
+{
+  "title": "The laptop bar on smaller laptop windows",
+  "highlights": [
+    "In the simple view, a window from 1024 wide now gets the laptop bar, with Home, Watchlist, Portfolio, Updates, Ask and Explore along the top. Before, one under 1280 got an older bar and the phone's bottom menu.",
+    "In those windows, the Simple and Full switch, Latest news, What's new and Change my setup are in the account menu."
+  ],
+  "bump": "patch"
+}
