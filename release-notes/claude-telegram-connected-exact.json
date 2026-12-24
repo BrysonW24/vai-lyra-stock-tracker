@@ -1,7 +1,0 @@
-{
-  "title": "Message times always shows on a connected Telegram card",
-  "highlights": [
-    "On Telegram setup and in Notifications, a connected Telegram card always has Message times, which opens Schedule.",
-    "Before, it showed only when the morning and evening read could be sent to the account."
-  ]
-}
