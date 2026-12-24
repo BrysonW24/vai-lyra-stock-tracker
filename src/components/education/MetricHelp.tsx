@@ -90,6 +90,10 @@ export function MetricHelp({ moduleId, text, label, size = 12 }: MetricHelpProps
             className={`absolute top-7 z-50 block w-60 max-w-[calc(100vw-1.5rem)] rounded-cell border border-line-strong bg-chrome p-2.5 text-left normal-case tracking-normal shadow-2xl ${alignRight ? 'right-0' : 'left-0'}`}
           >
             <span className="block text-xs leading-snug text-ink-2">{body}</span>
+            {!text && moduleEntry && <>
+              <span className="mt-1 block text-xs leading-snug text-ink-2"><strong className="block">Why it matters</strong><span className="block">{moduleEntry.whyItMatters}</span></span>
+              {moduleEntry.limitations && <span className="mt-1 block text-xs leading-snug text-ink-2"><strong className="block">Limits</strong><span className="block">{moduleEntry.limitations}</span></span>}
+            </>}
             <Link
               href={getModuleHref(moduleId)}
               className="mt-1.5 inline-flex min-h-11 items-center gap-1 font-mono text-xs uppercase tracking-[0.1em] text-blue-info transition hover:text-blue-focus"

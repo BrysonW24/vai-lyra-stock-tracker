@@ -253,7 +253,7 @@ export function buildTelegramTextForEvent(
   const card = telegramCard(event);
   if (card) {
     const url = options.linkPath ? safeUrl(options.linkPath) : null;
-    return cardHtml(card, url ? `<a href="${escapeHtml(url)}">${escapeHtml(card.button.label)}</a>` : null);
+    return cardHtml(card, url ? `<a href="${escapeHtml(url)}">${escapeHtml(card.button.label)}</a>` : null, event.delayNote);
   }
   // The reader's own rule reads as exactly that: no framing, score meter or action line around it.
   if (isReaderLevel(event)) {

@@ -135,7 +135,7 @@ describe('what it reads', () => {
 describe('Ask Lyra', () => {
   it("reads the free chain's names and hosts from the pool, in the pool's order", () => {
     const chain = freeModels(parsePool(DEFAULT_POOL));
-    expect(chain.map((model) => `${model.host.name} ${model.name}`)).toEqual(['Cloudflare Gemma 4', 'Groq GPT-OSS 120B', 'Groq Qwen 3.8', 'Groq GPT-OSS 20B']);
+    expect(chain.map((model) => `${model.host.name} ${model.name}`)).toEqual(['Cloudflare Gemma 4', 'Groq Qwen 3.8', 'Groq GPT-OSS 120B', 'Groq GPT-OSS 20B']);
     for (const model of chain) expect(inPublic(model.host.logo!.slice(1)), model.host.name).toBe(true);
   });
 

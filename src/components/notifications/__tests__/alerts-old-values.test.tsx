@@ -80,6 +80,7 @@ describe('each stored alert setting on the Notifications page', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'On' }).hasAttribute('disabled')).toBe(false));
 
     expect(pressedChoice()).toEqual(row.shows ? [row.shows] : []);
+    fireEvent.click(screen.getByRole('button', { name: 'How alerts work' }));
     fireEvent.click(screen.getByRole('button', { name: 'More alerts' }));
     const toggle = screen.getByRole('switch', { name: 'Only the important ones' });
     expect(toggle.getAttribute('aria-checked')).toBe(String(row.important));

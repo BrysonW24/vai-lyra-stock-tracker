@@ -64,6 +64,8 @@ def test_the_short_message_gets_the_level_price_and_set_date_as_figures_of_their
     assert decision.payload["current_price"] == 118.4
     assert decision.payload["target_price_set_at"] == "2026-12-02T20:00:00+00:00"
     assert decision.payload["level_note"] == ""
+    # The hour that was read rides with the figures, so a message held overnight can say its day.
+    assert decision.payload["candle_time"] == one.candle_time.isoformat()
     # No date held: the figure is empty, never a guess.
     [undated] = reader_level_decisions([overlay(118.4)], {"NVDA": 121.0})
     assert undated.payload["target_price_set_at"] is None

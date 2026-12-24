@@ -21,10 +21,13 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
     broker: 'commsec', verified: false, note: 'CommSec with Description and Net Amount dropped; no real export is this narrow',
   },
   'Confirmation Number,Order Number,Trade Date,Buy/ Sell,Security,Units,Average Price ($),Brokerage (inc GST.),Net Proceeds ($),Settlement Date,Confirmation Status': {
-    broker: 'commsec', verified: false, note: 'CommSec Confirmations download, column names from a public export guide and three public parsers',
+    broker: 'commsec', verified: true, source: 'a CommSec Confirmations file pasted into a public import sheet (stockprofit.au/import/commsec), and screenshots of the page from 2021 and 2025',
   },
   'Date,Reference,Details,Debit($),Credit($),Balance($)': {
-    broker: 'commsec', verified: false, note: 'CommSec account transactions (a cash ledger), refused with the right file named',
+    broker: 'commsec', verified: false, note: 'CommSec account Transactions (a cash ledger): three public parsers built on real files agree on it, though no whole real file is public',
+  },
+  'Code,Company,Date,Type,Quantity,Unit Price ($),Trade Value ($),Brokerage+GST ($),GST ($),Contract Note,Total Value ($)': {
+    broker: 'commsec', verified: false, note: 'CommSec end of year Transaction Summary, from one public parser only; which download it is has not been confirmed',
   },
   'Symbol,Side,Units,Price,Currency': {
     broker: 'stake', verified: false, note: 'Stake-like file with no date column',
@@ -49,6 +52,21 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   },
   'Statement,Header,Field Name,Field Value': {
     broker: 'ibkr', verified: false, note: 'Interactive Brokers activity statement, two sections only',
+  },
+  'Trade Date,Settlement Date,Action,Reference,Code,Name,Units,Average Price,Consideration,Brokerage,Total': {
+    broker: 'unknown', verified: false, note: 'SelfWealth Movements: two public parsers agree on the header, one says it was checked against four real files; rows here are made up',
+  },
+  'Account Number,Account Name,AsxCode,Confirmation Number,Order Type,As at Date,Trade Date,Settlement Date,Avg Price,Exch Rate,Price,Quantity,Brokerage,GST,Stampduty,Application Fee,OtherCharge,Fee,Discount,Consideration,Reverse Confirmation Number': {
+    broker: 'unknown', verified: false, note: 'CMC Invest Confirmations, from one public sample file (investalens test-data); its Consideration shows the GST is not in Brokerage',
+  },
+  'Date,Confirmation No.,Code,Quantity,Action,Avg. price,Fees,Settl. value': {
+    broker: 'unknown', verified: false, note: 'nabtrade Confirmations, read from a screenshot of the opened file in a public import guide; quoting and any title line are not known',
+  },
+  'Date,Code,Deal,Quantity,Price': {
+    broker: 'unknown', verified: false, note: 'a made-up file whose Buy and Sell column has a name Lyra does not know',
+  },
+  'Date,Code,View,Quantity,Price': {
+    broker: 'unknown', verified: false, note: 'a made-up list of holdings with a column that says Buy on one row and Hold on another',
   },
   'Date,Code,Quantity,Price,Currency': {
     broker: 'unknown', verified: false, note: 'generic file for share-class and month-name dates',

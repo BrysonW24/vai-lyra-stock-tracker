@@ -1,6 +1,6 @@
 /** The calendar's plain words: what a row and an opened event say about a stored date, and what they leave out. */
 import { describe, expect, it } from 'vitest';
-import { companyRowLine, marketRowLine, openedTitle, plainDescription, quarterOf, readWords } from '@/components/calendar/words';
+import { SHEET_ORDER, TYPES, companyRowLine, marketRowLine, openedTitle, plainDescription, quarterOf, readWords, sourceWords } from '@/components/calendar/words';
 import type { CalendarEvent } from '@/lib/calendar';
 
 const NAMES = { ADBE: { company: 'Adobe', group: 'Software' }, ZZZ: { company: 'ZZZ', group: null } };
@@ -77,5 +77,25 @@ describe('the source line', () => {
   it('says only when the calendar was read with nothing listed, and that no read time is recorded without one', () => {
     expect(readWords([], '2026-12-18T22:10:00Z', zone)).toBe('Calendar read Sat 19 Dec');
     expect(readWords([], null, zone)).toBe('Event source read time not recorded');
+  });
+});
+
+describe('the source line under an opened event', () => {
+  const finnhub = { name: 'Finnhub earnings and economic calendar', url: 'https://finnhub.io/docs/api/earnings-calendar', readAt: '2026-12-18T22:10:00Z' };
+  it('names the one Finnhub calendar the event came from', () => {
+    expect(sourceWords(event({ source: finnhub }))).toBe('Finnhub earnings calendar');
+    expect(sourceWords(event({ type: 'macro', ticker: null, source: finnhub }))).toBe('Finnhub economic calendar');
+    expect(sourceWords(event({ type: 'ipo', source: finnhub }))).toBe('Finnhub calendar');
+  });
+  it('keeps any other source by its stored name, and says nothing for an event with no source', () => {
+    expect(sourceWords(event({ type: 'macro', ticker: null, source: { name: 'RBA published schedule', url: 'https://www.rba.gov.au/schedules-events/', readAt: '2026-12-07T00:00:00Z', dayOnly: true } }))).toBe('RBA published schedule');
+    expect(sourceWords(event({}))).toBeNull();
+  });
+});
+
+describe('the Show sheet', () => {
+  it('lists every kind once, in the render\'s order, with Listings last', () => {
+    expect(SHEET_ORDER.map((type) => TYPES[type])).toEqual(['Earnings', 'Economy', 'Conferences', 'Product launches', 'Investor days', 'Options expiry', 'Listings']);
+    expect([...SHEET_ORDER].sort()).toEqual(Object.keys(TYPES).sort());
   });
 });

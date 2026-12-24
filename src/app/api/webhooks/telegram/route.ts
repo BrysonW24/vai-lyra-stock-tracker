@@ -56,7 +56,7 @@ import { circleConfigFromEnv, handleCircleMessage, handleCircleTap, type CircleI
 import { CircleStore } from '@/lib/circle/store';
 import { parseMessage, type ParsedMessage } from '@/lib/notifications/telegram-commands';
 import { answerCallbackQuery, editMessageReplyMarkup, sendChatAction, sendTelegramMessage, setChatCommands } from '@/lib/notifications/telegram';
-import { accountAnswer, UNREAD_ACCOUNT } from '@/lib/notifications/telegram-account-replies';
+import { accountAnswer, connectedReply, UNREAD_ACCOUNT, type ConnectedReply } from '@/lib/notifications/telegram-account-replies';
 import { guideReply, type GuidePage } from '@/lib/notifications/telegram-guide';
 import { menuFor } from '@/lib/notifications/telegram-menu';
 import { parseActionData, runAction } from '@/lib/notifications/telegram-actions';
@@ -242,8 +242,8 @@ async function startReply(args: string, ctx: ReplyContext): Promise<string> {
   return guide(ctx, 'invalid', 'unknown');
 }
 
-/** The confirming tap: connect the chat to the code's owner and say what that means. */
-async function confirmConnect(code: string, chatId: string): Promise<string> {
+/** The confirming tap: connect the chat to the code's owner and say what that means. A string is a plain refusal. */
+async function confirmConnect(code: string, chatId: string, base: string): Promise<string | ConnectedReply> {
   const client = createSupabaseServiceClient();
   if (!client) return NO_DATABASE;
   const { outcome, userId } = await completeTelegramPairing(client, code, chatId, new Date());
@@ -253,8 +253,7 @@ async function confirmConnect(code: string, chatId: string): Promise<string> {
   // Told here, so no announcement follows. A save that fails only means one extra message.
   const reads = accountReadsOn();
   if (reads && userId) await saveMarketReads(client, userId, { toldAt: new Date().toISOString() });
-  const arrives = reads ? 'A morning and an evening read at your message times, and alerts on your names, will arrive in this chat.' : 'Lyra alerts for your account will arrive in this chat.';
-  return `If you did not just tap Connect Telegram in your own Lyra account, reply STOP now.\n\nConnected. ${arrives} Manage them under Account > Notifications; reply STOP to disconnect. That account can also download and delete what Lyra holds under this chat.`;
+  return connectedReply(base, reads);
 }
 
 function guide(ctx: ReplyContext, page: GuidePage, account: 'unknown' | 'paired' | 'unpaired'): string {
@@ -612,8 +611,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         const chatId = query.message ? String(query.message.chat.id) : String(query.from.id);
         await answerCallbackQuery(query.id);
         if (chatId !== String(query.from.id) || !allowMessage(chatId, Date.now())) return NextResponse.json({ ok: true });
-        const text = await confirmConnect(query.data.slice(CONNECT_CONFIRM_PREFIX.length), chatId);
-        await sendTelegramMessage(chatId, text, `connect:${query.id}`);
+        const reply = await confirmConnect(query.data.slice(CONNECT_CONFIRM_PREFIX.length), chatId, appBaseUrl(request));
+        if (typeof reply === 'string') await sendTelegramMessage(chatId, reply, `connect:${query.id}`);
+        else await sendTelegramMessage(chatId, reply.text, `connect:${query.id}`, { parseMode: 'HTML', ...(reply.keyboard ? { replyMarkup: reply.keyboard } : {}) });
         return NextResponse.json({ ok: true });
       }
       // The buttons under a scheduled message. Only in the reader's own private chat.

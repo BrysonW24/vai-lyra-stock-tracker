@@ -1,7 +1,7 @@
 import { OpeningRow } from '@/components/ScreenKitForms';
 
 /** Where each broker keeps the file the import reads, from the brokers' own help pages and public export guides. */
-const STEPS: { broker: string; steps: string[] }[] = [
+export const BROKER_STEPS: { broker: string; steps: string[] }[] = [
   {
     broker: 'CommSec',
     steps: [
@@ -33,7 +33,7 @@ export function BrokerSteps() {
     <section aria-label="How to get your file">
       <h3 className="text-sub font-semibold text-ink">How to get your file</h3>
       <ul>
-        {STEPS.map(({ broker, steps }) => (
+        {BROKER_STEPS.map(({ broker, steps }) => (
           <OpeningRow key={broker} name={broker} openGroup="broker-steps">
             <ol className="list-decimal space-y-1 pl-5">
               {steps.map((step) => <li key={step}>{step}</li>)}
