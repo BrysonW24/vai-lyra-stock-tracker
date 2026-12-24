@@ -1,0 +1,68 @@
+name: Economy Figures
+
+# Once a day: the app reads every ABS figure and keeps it, so the Economy page opens with stored
+# figures and no visitor waits on the ABS (docs/runbooks/economy-figures.md).
+#
+# The app does the reading (POST /api/ingestion/economy), because the app owns the store. A read that
+# fails changes nothing: the last copy stays, for up to 120 days. Free runner, no AI, no database, and
+# nothing personal: the ABS is asked for public figures only.
+#
+# Red when the ABS answers nothing on a day it should. Not red inside the shutdown it announced
+# (ABS_SWITCHED_OFF in src/lib/economy/release-dates.ts).
+#
+# This repository is public, so its logs are: counts only.
+on:
+  schedule:
+    # 12:50pm Sydney in summer, 11:50am in winter: after the ABS's 11:30am releases all year.
+    - cron: '50 1 * * *'
+  workflow_dispatch:
+
+# Least privilege. `actions: write` is only for the keepalive step (see its action for why).
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: economy-figures
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: Production
+    env:
+      APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL }}
+      NOTIFICATION_DISPATCH_SECRET: ${{ secrets.NOTIFICATION_DISPATCH_SECRET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read the ABS figures and keep them
+        run: |
+          if [ -z "$APP_BASE_URL" ] || [ -z "$NOTIFICATION_DISPATCH_SECRET" ]; then
+            echo "::error::APP_BASE_URL or NOTIFICATION_DISPATCH_SECRET is not set, so nothing was read."
+            exit 1
+          fi
+          STATUS=$(curl -s -m 90 -o "$RUNNER_TEMP/economy-body" -w '%{http_code}' \
+            -X POST "$APP_BASE_URL/api/ingestion/economy" \
+            -H "x-notification-secret: $NOTIFICATION_DISPATCH_SECRET") || true
+          echo "economy figures HTTP $STATUS"
+          # Named counts only, never the answer itself.
+          jq -c '{series, read, held, throughRba, switchedOff}' "$RUNNER_TEMP/economy-body" 2>/dev/null || echo "no counts in the answer"
+          if [ "$STATUS" != "200" ]; then exit 1; fi
+
+      - name: Keepalive (reset the 60-day cron auto-disable clock)
+        if: always()
+        uses: ./.github/actions/keepalive
+        with:
+          token: ${{ github.token }}
+
+      - name: Page the operator
+        if: failure()
+        uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra economy figures - the daily read failed
+          detail: The last copies stay. Runbook - docs/runbooks/economy-figures.md
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

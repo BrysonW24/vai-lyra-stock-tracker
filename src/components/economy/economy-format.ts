@@ -50,7 +50,16 @@ export function dayMonth(iso: string) {
 /** Said after a kept figure's own period, one sentence each: when it was read, and a newer release that was due since. */
 export function keptWords(i: EconomyIndicator): string[] {
   if (!i.kept) return [];
-  const { readAt, newerDue } = i.kept;
+  const { readAt, newerDue, via } = i.kept;
+  if (via) {
+    // The RBA republishes a release the day after, and the ABS can itself be late: neither is a figure Lyra missed.
+    return [
+      `Kept: the ${i.agency} did not answer.`,
+      `Read ${dayMonth(localDayIso(new Date(readAt)))}.`,
+      `${i.agency}, through the RBA.`,
+      ...(newerDue ? [`The ${i.agency}'s ${dayMonth(newerDue)} figure is not here yet.`] : []),
+    ];
+  }
   return [
     "Couldn't be refreshed.",
     `Last read ${dayMonth(localDayIso(new Date(readAt)))}.`,
@@ -59,11 +68,17 @@ export function keptWords(i: EconomyIndicator): string[] {
   ];
 }
 
+/** The link to where a figure was published: the agency's release, or the RBA's tables when it was read there. */
+export function sourceLinkWords(i: EconomyIndicator): string {
+  return i.kept?.via ? 'RBA tables' : `${i.agency} release`;
+}
+
 /** The quieter second line: when, and what it was before - or the quarter's own move. */
 export function secondaryFigure(i: EconomyIndicator): string {
   if (i.provenance === 'unavailable' || !Number.isFinite(i.value)) return 'Could not be loaded just now';
   const when = periodLabel(i.period);
-  if (i.kept) return `${when}. ${keptWords(i).join(' ')}`;
+  // The RBA gives growth over the year where Lyra's own series is the quarter's, so its row says which it is.
+  if (i.kept) return `${i.kept.via && i.unit === 'yearChange' ? `Year to the ${when.replace(/^the /, '')}` : when}. ${keptWords(i).join(' ')}`;
   if (Number.isFinite(i.annual)) return `${signed(i.value)}% in the ${when}`;
   if (i.unit === 'percentChange' || i.unit === 'points') return when;
   if (!Number.isFinite(i.previous)) return when;
