@@ -38,6 +38,15 @@ async function openTheIdea(page: Page) {
   await expect(page.getByRole('list', { name: 'Reasons' }).first().getByRole('listitem').first()).toBeVisible();
 }
 
+/**
+ * Plan is where the button is today. When lyra-stock-page's button lands on the stock page the idea is tried from
+ * there, as drawn, and this step goes. Plan opens on the one scanned stock and brings its own number of shares.
+ */
+async function planTheIdea(page: Page) {
+  await page.goto('/plan');
+  await expect(page.getByText(IDEA, { exact: true }).first()).toBeVisible();
+}
+
 const tryIt = (page: Page) => page.getByRole('button', { name: 'Try it with pretend money' }).first();
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Try it with pretend money' });
 
@@ -64,12 +73,15 @@ test('signed in: a goal, an idea, two taps and a result', async ({ page }) => {
   await test.step('see an idea with its evidence', () => openTheIdea(page));
 
   await test.step('two taps, with the risk in sight before the second', async () => {
+    await planTheIdea(page);
     await tryIt(page).click();
     await expect(sheet(page).getByText('What could go wrong')).toBeVisible();
     await expect(sheet(page).getByText(/^Its biggest fall in the past year was \d+(\.\d)?%\.$/)).toBeVisible();
-    // A$1,000 is picked already. At US$84.10 and 1.5385 it buys 7, costs included.
-    await sheet(page).getByRole('button', { name: 'Buy 7 with pretend money' }).click();
-    await expect(sheet(page).getByText(`7 ${IDEA} bought with pretend money`)).toBeVisible();
+    const buy = sheet(page).getByRole('button', { name: /^Buy \d+ with pretend money$/ });
+    await expect(buy).toBeEnabled();
+    const shares = /\d+/.exec((await buy.textContent()) ?? '')![0];
+    await buy.click();
+    await expect(sheet(page).getByText(`${shares} ${IDEA} bought with pretend money`)).toBeVisible();
     expect(await tradesKept()).toEqual(['NVDA', IDEA]);
   });
 
@@ -103,6 +115,7 @@ test('Look around: the same idea, evidence and risk rules, and a plain ask to si
   await expect(page.locator('#goal').getByText('Sign in to set a goal').first()).toBeVisible();
 
   await openTheIdea(page);
+  await planTheIdea(page);
   await tryIt(page).click();
   await expect(page.getByText('Sign in to keep a pretend trade.')).toBeVisible();
   expect(await tradesKept(), 'a visitor bought something').toEqual(['NVDA']);

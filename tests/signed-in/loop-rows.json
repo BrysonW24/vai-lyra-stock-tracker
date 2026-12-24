@@ -58,7 +58,7 @@
             "action_state": "watch",
             "lifecycle_state": "improving",
             "explanation": null,
-            "raw_payload": null
+            "raw_payload": { "close": 84.1, "rsi_14": 44, "previous_rsi_14": 39, "rsi_delta": 5, "macd_histogram": -0.1, "previous_macd_histogram": -0.3, "macd_histogram_slope": 0.2, "macd_state": "Improving", "volume_ratio": 2.1, "price_vs_sma_20": -1.2, "price_vs_sma_50": -6 }
           }
         ]
       }
