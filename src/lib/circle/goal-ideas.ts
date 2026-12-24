@@ -15,7 +15,7 @@
  * more often a share split than a move.
  */
 import { finite, nameDays, type Company, type Earning, type Scan } from '@/lib/circle/briefing-edition';
-import type { Idea, OwnName, Reason, Risk, SetupRecord } from '@/lib/circle/goal-note';
+import { isDay, type Idea, type OwnName, type Reason, type Risk, type SetupRecord } from '@/lib/circle/goal-note';
 import type { FundamentalsRow } from '@/lib/fundamentals-live';
 import { INSIDER_WINDOW_DAYS, insiderReason } from '@/lib/ingestion/sourced-reasons';
 import { closeOn } from '@/lib/market-calendar';
@@ -54,7 +54,6 @@ export interface GoalIdeaRows {
 }
 
 const name = (symbol: string | null | undefined) => (symbol ?? '').trim().toUpperCase();
-const isDay = (day: unknown): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day);
 const daysFrom = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY);
 const sydneyDay = (at: string | null) => (at && !Number.isNaN(Date.parse(at)) ? new Date(at).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }) : null);
 
