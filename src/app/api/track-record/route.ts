@@ -1,7 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { aggregateTrackRecord, type OutcomeRow, type TrackRecord } from '@/lib/track-record';
-import { testScore, YARDSTICK_COLUMNS, type ScoreTest, type ScoreTestRow } from '@/lib/score-test';
+import { flagCalibration, type FlagCalibration, type FlagRow } from '@/lib/flag-calibration';
+import { testScore, YARDSTICK_COLUMNS, type ScoreTest } from '@/lib/score-test';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
 import { SIGNAL_OUTCOMES_MAX_PAGES, fetchAllRows } from '@/lib/supabase/paging';
@@ -33,11 +34,12 @@ const CACHE_TTL_SECONDS = 300;
 // PostgREST returns at most 1000 rows whatever the limit says (see lib/supabase/paging). This
 // route asked for 5000, silently received 1000 of 1,587, and reported that as the whole history.
 
-type WindowRow = OutcomeRow & ScoreTestRow & { signal_candle_time: string | null };
+type WindowRow = OutcomeRow & FlagRow & { signal_candle_time: string | null };
 
-const SELECT = 'symbol, signal_type, signal_status, return_1d, return_5d, return_20d, return_60d, signal_candle_time';
+const SELECT = 'symbol, signal_type, signal_status, signal_score, return_1d, return_5d, return_20d, return_60d, signal_candle_time';
 
-type Reply = TrackRecord & { window: { from: string; to: string } | null; scoreTest: ScoreTest | null };
+/** `calibration` is left out of a reply cached before it existed: read it as missing, never as no flags. */
+type Reply = TrackRecord & { window: { from: string; to: string } | null; scoreTest: ScoreTest | null; calibration?: FlagCalibration | null };
 
 /** Only the one case migration 124 explains: its columns are not there yet. Any other failure is a failure. */
 function yardsticksMissing(error: unknown): boolean {
@@ -65,6 +67,7 @@ export async function GET(request: NextRequest) {
     groups: [],
     window: null,
     scoreTest: null,
+    calibration: null,
   };
 
   const supabase = await createSupabaseServerClient();
@@ -102,7 +105,7 @@ export async function GET(request: NextRequest) {
       ? { from: times[0].slice(0, 10), to: times[times.length - 1].slice(0, 10) }
       : null;
 
-    const reply: Reply = { ...record, window, scoreTest: rows.length ? testScore(rows) : null };
+    const reply: Reply = { ...record, window, scoreTest: rows.length ? testScore(rows) : null, calibration: flagCalibration(rows) };
 
     // Only a measured record is kept: a failed or empty read is asked again next time.
     if (record.provenance === 'measured') await cacheSet(CACHE_KEY, reply, CACHE_TTL_SECONDS);

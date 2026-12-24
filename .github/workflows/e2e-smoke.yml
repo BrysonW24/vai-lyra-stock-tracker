@@ -27,11 +27,7 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: 'npm'
-      - run: npm ci
+      - uses: ./.github/actions/setup-app
       - name: Install the browser (version pinned by @playwright/test)
         run: npx playwright install --with-deps chromium
       - name: Build (demo mode)
@@ -71,11 +67,7 @@ jobs:
       REQUEST_LOG: signed-in-pictures/requests.txt
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: 'npm'
-      - run: npm ci
+      - uses: ./.github/actions/setup-app
       - name: Install the browser (version pinned by @playwright/test)
         run: npx playwright install --with-deps chromium
       # Up before the build, so a page the build renders ahead of time reads sample rows, not a dead address.
