@@ -194,6 +194,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       ),
     },
     { id: 'markets-tape', node: <MarketContextStrip data={marketContext} /> },
+    calmWidget('moved'),
     calmWidget('watching'),
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },

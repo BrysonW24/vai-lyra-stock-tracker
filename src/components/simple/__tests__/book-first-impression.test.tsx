@@ -116,7 +116,7 @@ describe('the index figure', () => {
       const { container } = render(<SimpleBook data={book} market={live} />);
       await waitFor(() => expect(container.textContent).toContain('$10,000'));
       expect(container.textContent).toMatch(/over each holding's latest session/);
-      expect(container.textContent).toMatch(/2 of 3 holdings · no price move for IVV(?! (today|on ))/);
+      expect(container.textContent).toMatch(/2 of 3 holdings · no move read for IVV(?! (today|on ))/);
     });
 
     it('counts the unread names when there are many, and never lists them all', async () => {

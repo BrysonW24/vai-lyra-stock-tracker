@@ -2,17 +2,13 @@
 
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { moveSide } from '@/lib/updates/flat-band';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Briefcase } from 'lucide-react';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
-import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
-import { WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
-import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashboard';
-import { useSoloQuotes } from '@/lib/use-solo-quotes';
-import { useDeviceCurrency } from '@/lib/use-device-currency';
 import Link from 'next/link';
-import { addPurchaseDateHref, bookOf, isPriced, splitUnclearFix, splitUnclearNote, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
-import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { bookDayChange, bookMoveSources, bookPartMove } from '@/lib/home-book';
+import { addPurchaseDateHref, splitUnclearFix, splitUnclearNote, uniqueNames } from '@/lib/portfolio-totals';
+import { useHomeBook, type PriorQuote } from '@/lib/use-home-book';
 import { HeadlineFigure, Notice } from '@/components/ScreenKit';
 import { SKELETON } from '@/components/phone/Figure';
 import { SimpleSection } from '@/components/simple/SimpleSection';
@@ -20,11 +16,12 @@ import { moveDayWords } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { formatCurrency, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
 
+// The sums and the reading moved to their own files; the pages that already ask here still find them.
+export { bookDayChange, bookMoveSources, bookPartMove } from '@/lib/home-book';
+export { PRICE_WAIT_MS } from '@/lib/use-home-book';
+
 /** Past this many unread names the card gives their count, not a list. */
 const MAX_NAMED = 3;
-
-/** How long a Solo price read may take before the book says what it could not read. */
-export const PRICE_WAIT_MS = 8000;
 
 /** "BHP.AX's price", or "prices for BHP.AX, CBA.AX". */
 function priceOf(rows: PortfolioHolding[]): string {
@@ -53,93 +50,6 @@ function BookCard({ sub, children }: { sub?: string; children?: ReactNode }) {
   );
 }
 
-/** Each holding as it stood before its latest session's move, or null where no move was read for it. */
-function beforeMove(data: DashboardData, holdings: PortfolioHolding[], quotes: LocalQuotes): (PortfolioHolding | null)[] {
-  const signals = new Map(data.signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
-  return holdings.map((holding) => {
-    const signal = signals.get(holding.symbol);
-    // A stored signal with no day change holds a placeholder 0: that is not known, never a flat day.
-    const scanned = signal?.dayChangeUnread ? undefined : signal?.priceChange1d;
-    // The scan's own change first, then this device's quote (Solo), then the change the server's quote carried.
-    const move = scanned !== undefined && Number.isFinite(scanned) ? scanned : (quotes[holding.symbol]?.changePercent ?? holding.dayChangePct);
-    return typeof move === 'number' && Number.isFinite(move) && move > -100
-      ? { ...holding, marketValue: holding.marketValue / (1 + move / 100) }
-      : null;
-  });
-}
-
-/**
- * Where each read move is dated: the scan's own session for a scanned name, else the session or time of the quote
- * the move came from. An ASX name, or a US name over a holiday, can be on another day than the rest of the book.
- */
-export function bookMoveSources(data: DashboardData, holdings: PortfolioHolding[], quotes: LocalQuotes) {
-  const signals = new Map(data.signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
-  const before = beforeMove(data, holdings, quotes);
-  return holdings.filter((_, index) => before[index] !== null).map((holding) => {
-    const signal = signals.get(holding.symbol);
-    if (signal && !signal.dayChangeUnread && Number.isFinite(signal.priceChange1d)) return signal;
-    const quote = quotes[holding.symbol];
-    return { symbol: holding.symbol, sessionDate: quote?.sessionDate ?? holding.priceSessionDate, asOf: quote?.asOf ?? holding.priceAsOf };
-  });
-}
-
-/**
- * The book's move over the latest session, in the total's currency, or null when any holding in the
- * total has no move read: a change over only part of the book is not the book's change.
- */
-export function bookDayChange(
-  data: DashboardData,
-  holdings: PortfolioHolding[],
-  quotes: LocalQuotes,
-  book: { value: number; currency: string },
-): { money: number; pct: number } | null {
-  const before = beforeMove(data, holdings, quotes);
-  if (before.length === 0 || before.some((holding) => holding === null)) return null;
-  const then = bookOf({ ...data, baseCurrency: book.currency }, before as PortfolioHolding[]).value;
-  return then > 0 ? { money: book.value - then, pct: (book.value / then - 1) * 100 } : null;
-}
-
-/**
- * When some holdings have a move and some do not: the money moved by the part that was read, how many names that is
- * of how many, and which were not read. It is said as a part, never as the book's own move. Null when every name was
- * read (bookDayChange has the whole) or none was.
- */
-export function bookPartMove(
-  data: DashboardData,
-  holdings: PortfolioHolding[],
-  quotes: LocalQuotes,
-  currency: string,
-): { money: number; read: number; of: number; unread: string[] } | null {
-  const before = beforeMove(data, holdings, quotes);
-  const unread = uniqueNames(holdings.filter((_, index) => before[index] === null));
-  const names = uniqueNames(holdings);
-  const known = holdings.filter((holding) => !unread.includes(holding.symbol));
-  if (unread.length === 0 || known.length === 0) return null;
-  const scope = { ...data, baseCurrency: currency };
-  const now = bookOf(scope, known).value;
-  const then = bookOf(scope, before.filter((holding): holding is PortfolioHolding => holding !== null && !unread.includes(holding.symbol))).value;
-  return Number.isFinite(now) && then > 0 ? { money: now - then, read: names.length - unread.length, of: names.length, unread } : null;
-}
-
-/**
- * "Your book" on Home: one total and its move over the latest session. The holdings, their price
- * dates and split checks are on Portfolio.
- *
- * Solo keeps holdings in this browser, so this is a client component that layers local holdings
- * exactly as PortfolioView does.
- *
- * Nothing is stated before it is known (phone standard 3a): until this device's copy has been read,
- * and in Solo until the first price read has ended, the card shows its reading state. A total is
- * never built with a price missing: the card names what could not be read instead.
- */
-type PriorQuote = { symbol: string; price: number; currency: string; asOf?: string | null; sessionDate?: string; source?: string };
-
-function datedQuote(symbol: string, quote?: LocalQuotes[string]): PriorQuote | null {
-  if (!quote || !Number.isFinite(quote.price) || (quote.price ?? 0) <= 0 || !quote.currency) return null;
-  if (!(quote.asOf && Number.isFinite(Date.parse(quote.asOf))) && !(quote.sessionDate && /^\d{4}-\d{2}-\d{2}$/.test(quote.sessionDate))) return null;
-  return { symbol, price: quote.price!, currency: quote.currency, asOf: quote.asOf, sessionDate: quote.sessionDate, source: quote.source };
-}
-
 /**
  * The S&P 500's move over its latest session, to set beside the book's own. Only a figure that was
  * read counts: the bundled example figures show on the demo tour alone, and say they are a sample.
@@ -152,87 +62,20 @@ export function indexMove(market: Pick<MarketContextSnapshot, 'sp500ChangePct' |
   return typeof pct === 'number' && Number.isFinite(pct) ? { pct, sample: market.source === 'sample' } : null;
 }
 
+/**
+ * "Your book" on Home: one total and its move over the latest session. The holdings, their price
+ * dates and split checks are on Portfolio.
+ *
+ * Solo keeps holdings in this browser, so this is a client component: `useHomeBook` reads them.
+ *
+ * Nothing is stated before it is known (phone standard 3a): until this device's copy has been read,
+ * and in Solo until the first price read has ended, the card shows its reading state. A total is
+ * never built with a price missing: the card names what could not be read instead.
+ */
 export function SimpleBook({ data, market }: { data: DashboardData; /** The page's market read, for the S&P 500's move beside the book's. */ market?: MarketContextSnapshot }) {
-  const soloMode =
-    data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
-  // A signed-in read is the truth as rendered; anything else waits for this device's copy.
-  const serverIsTruth = !soloMode && data.generatedFrom === 'supabase';
-  /** This device's holdings; null until they have been read. */
-  const [local, setLocal] = useState<LocalHolding[] | null>(null);
-  const [waitedLongEnough, setWaitedLongEnough] = useState(false);
+  const { state, soloMode, localRead, refreshing, priorRows, quotes, holdings, counted, unresolved, unpriced, book } = useHomeBook(data);
 
-  const quotes = useSoloQuotes(data.signals, soloMode);
-  const deviceCurrency = useDeviceCurrency(soloMode);
-  const quotesRef = useRef(quotes);
-  quotesRef.current = quotes;
-  const [refreshing, setRefreshing] = useState(false);
-  const [prior, setPrior] = useState<Record<string, PriorQuote>>({});
-  const refreshStart = useRef<LocalQuotes | null>(null);
-
-  useEffect(() => {
-    if (!soloMode) return;
-    const start = () => {
-      const previous = quotesRef.current;
-      const held = loadLocalHoldings();
-      setPrior((before) => {
-        const next: Record<string, PriorQuote> = {};
-        for (const holding of held) {
-          const retained = datedQuote(holding.symbol, previous[holding.symbol]) ?? before[holding.symbol];
-          if (retained) next[holding.symbol] = retained;
-        }
-        return next;
-      });
-      refreshStart.current = previous;
-      setRefreshing(true);
-    };
-    window.addEventListener(PORTFOLIO_CHANGED_EVENT, start);
-    window.addEventListener(WATCHLIST_CHANGED_EVENT, start);
-    return () => {
-      window.removeEventListener(PORTFOLIO_CHANGED_EVENT, start);
-      window.removeEventListener(WATCHLIST_CHANGED_EVENT, start);
-    };
-  }, [soloMode]);
-
-  useEffect(() => {
-    if (refreshStart.current && quotes !== refreshStart.current) {
-      refreshStart.current = null;
-      setRefreshing(false);
-    }
-  }, [quotes]);
-
-  useEffect(() => {
-    const sync = () => setLocal(loadLocalHoldings());
-    sync();
-    window.addEventListener(PORTFOLIO_CHANGED_EVENT, sync);
-    return () => window.removeEventListener(PORTFOLIO_CHANGED_EVENT, sync);
-  }, []);
-
-  const localRead = serverIsTruth || local !== null;
-  const visibleQuotes = useMemo(() => {
-    if (!refreshing || !local) return quotes;
-    const next = { ...quotes };
-    for (const holding of local) delete next[holding.symbol];
-    return next;
-  }, [quotes, refreshing, local]);
-  const priorRows = (local ?? []).map((holding) => prior[holding.symbol]).filter((row): row is PriorQuote => Boolean(row));
-  const holdings = useMemo<PortfolioHolding[]>(
-    () =>
-      local && (soloMode || (data.generatedFrom !== 'supabase' && local.length > 0))
-        ? buildLocalPortfolioHoldings(local, data.signals, visibleQuotes, { awaitSplits: soloMode })
-        : data.portfolio,
-    [local, soloMode, data.portfolio, data.signals, data.generatedFrom, visibleQuotes],
-  );
-
-  useEffect(() => {
-    if (!soloMode) return;
-    const timer = window.setTimeout(() => setWaitedLongEnough(true), PRICE_WAIT_MS);
-    return () => window.clearTimeout(timer);
-  }, [soloMode]);
-
-  // The quote read writes an entry for every held name when it ends, priced or not.
-  const pricesPending = soloMode && !waitedLongEnough && (local ?? []).some((holding) => !visibleQuotes[holding.symbol]);
-
-  if (data.unavailable) {
+  if (state === 'unavailable') {
     return (
       <BookCard>
         <Notice kind="trouble" headline="Your book did not load." lines={['This is not an empty book.']} />
@@ -240,9 +83,7 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
     );
   }
 
-  // A share count still being checked is waited for, but never past the price wait.
-  const splitsPending = !waitedLongEnough && soloMode && holdings.some((h) => h.splitCheck === 'pending');
-  if (!localRead || pricesPending || refreshing || splitsPending) {
+  if (state === 'reading') {
     return (
       <BookCard>
         <div aria-busy="true" className="space-y-2">
@@ -254,15 +95,10 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
     );
   }
 
-  if (holdings.length === 0) return <BookCard sub="Nothing added yet" />;
+  if (state === 'empty') return <BookCard sub="Nothing added yet" />;
 
-  // A holding whose share count is unclear after a split has no value. It is left out and named, and
-  // the rest of the book keeps its total and its change: one unclear holding does not blank them.
-  const unresolved = holdings.filter(splitUnresolved);
-  const counted = holdings.filter((h) => !splitUnresolved(h));
-  const unpriced = counted.filter((h) => !isPriced(h));
-  if (unpriced.length > 0 || counted.length === 0) {
-    const reading = unpriced.filter((h) => soloMode && !h.retired && !visibleQuotes[h.symbol]);
+  if (state === 'unvalued') {
+    const reading = unpriced.filter((h) => soloMode && !h.retired && !quotes[h.symbol]);
     const retired = unpriced.filter((h) => h.retired);
     const failed = unpriced.filter((h) => !h.retired && !h.splitUnclear && !reading.includes(h));
     const unclear = splitUnclearNote(holdings);
@@ -280,21 +116,20 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
               Add purchase date for {symbol}
             </Link>
           ))}
-          <PriorPrices rows={priorRows.filter((row) => !visibleQuotes[row.symbol]?.price)} refreshing={refreshing} />
+          <PriorPrices rows={priorRows.filter((row) => !quotes[row.symbol]?.price)} refreshing={refreshing} />
         </div>
       </BookCard>
     );
   }
 
-  const book = bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, counted);
-  const change = bookDayChange(data, counted, soloMode ? visibleQuotes : {}, book);
+  const change = bookDayChange(data, counted, quotes, book);
   // Some names read and some not: the part that was read is shown as a part, with the rest named.
-  const part = change ? null : bookPartMove(data, counted, soloMode ? visibleQuotes : {}, book.currency);
+  const part = change ? null : bookPartMove(data, counted, quotes, book.currency);
   const moved = change?.money ?? part?.money ?? 0;
   const unclearNote = unresolved.length ? splitUnclearNote(unresolved) : null;
   const unclearFix = splitUnclearFix(unresolved, holdings);
   // One day is named only when every move in the figure is from that day; otherwise no single date is claimed.
-  const day = moveDayWords(bookMoveSources(data, counted, soloMode ? visibleQuotes : {}));
+  const day = moveDayWords(bookMoveSources(data, counted, quotes));
   const oneDay = day !== 'last session';
   const when = oneDay ? day : "over each holding's latest session";
   const sign = moved < 0 ? '-' : '+';

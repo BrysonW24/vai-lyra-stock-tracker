@@ -8,6 +8,7 @@ import type { MarketContextSnapshot } from '@/lib/market-context';
 import { SimpleGovernment } from '@/components/simple/SimpleGovernment';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { SimpleBook } from '@/components/simple/SimpleBook';
+import { SimpleMoved } from '@/components/simple/SimpleMoved';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
@@ -76,7 +77,7 @@ export interface SimpleHomeProps {
 
 /**
  * The calm cards, each as one Home widget, in their default order. Which are on before the reader
- * has chosen is set in `HOME_WIDGETS` (book, names you watch, setups, movers, next dates).
+ * has chosen is set in `HOME_WIDGETS` (book, what moved it, names you watch, setups, movers, next dates).
  */
 export function homeWidgets({
   data,
@@ -100,6 +101,7 @@ export function homeWidgets({
 
   return [
     { id: 'book', node: <CardErrorBoundary><SimpleBook data={data} market={market} /></CardErrorBoundary> },
+    { id: 'moved', node: <CardErrorBoundary><SimpleMoved data={data} /></CardErrorBoundary> },
     { id: 'watching', node: <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary> },
     { id: 'setups', node: <CardErrorBoundary><SimpleSetups data={data} /></CardErrorBoundary> },
     {
