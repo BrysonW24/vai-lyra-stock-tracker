@@ -4,33 +4,14 @@ import { statusLabel } from '@/lib/format';
 /**
  * Strategy rule evaluation framework.
  * Each strategy is a pure set of deterministic predicates over SignalRow fields.
- * Results are illustrative/demo; not financial advice.
+ * No preset carries a win rate or a return: none has been measured. Real results are on /track-record.
+ * Not financial advice.
  */
 
 export interface StrategyRule {
   field: keyof SignalRow;
   operator: 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte' | 'between';
   value: number | number[] | string;
-}
-
-/**
- * ILLUSTRATIVE preset stats. These are hand-authored EXAMPLE figures to show the SHAPE of a
- * strategy (roughly how selective, roughly what a good/bad month looks like) - they are NOT
- * measured, NOT backtested, and must never be presented as a real track record. An earlier
- * comment on these claimed they were "derived from historical simulation": that was false, and
- * the real measured numbers were nothing like them (the flagship preset's invented 67% win rate
- * was inverted from the ~44% the live signal actually posts). The measured record lives at
- * /track-record, aggregated from real signal_outcomes. Any UI that shows these MUST label them
- * illustrative. See src/lib/track-record.ts for the honest numbers.
- */
-export interface StrategyBacktestStats {
-  /** ILLUSTRATIVE win rate % - an example, not a measured result. */
-  winRate: number;
-  avgReturn: number; // illustrative average return % per trade
-  medianReturn: number; // illustrative median return % per trade
-  maxDrawdown: number; // illustrative worst drawdown %
-  bestSector: string; // illustrative sector tilt
-  sampleSize: number; // illustrative - NOT a real evaluated-trade count
 }
 
 export interface Strategy {
@@ -43,7 +24,6 @@ export interface Strategy {
   /** The same in one sentence, over the rules themselves. */
   about: string;
   rules: StrategyRule[];
-  backtestStats: StrategyBacktestStats;
   riskLevel: 'low' | 'medium' | 'high'; // based on strategy selectivity
 }
 
@@ -86,8 +66,6 @@ export function matchStrategy(strategy: Strategy, signals: SignalRow[]): SignalR
 
 /**
  * Preset strategies: ~7 research-grade oversold-recovery and mean-reversion patterns.
- * The backtestStats on each are ILLUSTRATIVE example figures, NOT measured or simulated -
- * see the StrategyBacktestStats doc comment above and use /track-record for real numbers.
  * NOT financial advice.
  *
  * UNIT NOTE: distanceFromLow, priceVsSma20/50/200 and priceChange1d are already
@@ -113,14 +91,6 @@ export const PRESET_STRATEGIES: Strategy[] = [
       { field: 'distanceFromLow', operator: 'lte', value: 12 },
       { field: 'volumeRatio', operator: 'gte', value: 0.9 },
     ],
-    backtestStats: {
-      winRate: 67,
-      avgReturn: 4.8,
-      medianReturn: 3.2,
-      maxDrawdown: -8.5,
-      bestSector: 'Technology',
-      sampleSize: 284,
-    },
     riskLevel: 'medium',
   },
 
@@ -135,14 +105,6 @@ export const PRESET_STRATEGIES: Strategy[] = [
       { field: 'volumeRatio', operator: 'gte', value: 1.2 },
       { field: 'priceVsSma20', operator: 'lt', value: -8 },
     ],
-    backtestStats: {
-      winRate: 72,
-      avgReturn: 6.3,
-      medianReturn: 4.1,
-      maxDrawdown: -12.0,
-      bestSector: 'Consumer',
-      sampleSize: 156,
-    },
     riskLevel: 'high',
   },
 
@@ -158,14 +120,6 @@ export const PRESET_STRATEGIES: Strategy[] = [
       { field: 'priceVsSma200', operator: 'gt', value: 2 },
       { field: 'volumeRatio', operator: 'gte', value: 1.0 },
     ],
-    backtestStats: {
-      winRate: 61,
-      avgReturn: 3.9,
-      medianReturn: 2.8,
-      maxDrawdown: -6.2,
-      bestSector: 'Technology',
-      sampleSize: 312,
-    },
     riskLevel: 'low',
   },
 
@@ -181,14 +135,6 @@ export const PRESET_STRATEGIES: Strategy[] = [
       { field: 'volumeRatio', operator: 'gte', value: 1.1 },
       { field: 'priceVsSma50', operator: 'lt', value: 5 },
     ],
-    backtestStats: {
-      winRate: 58,
-      avgReturn: 5.2,
-      medianReturn: 3.5,
-      maxDrawdown: -9.8,
-      bestSector: 'Financials',
-      sampleSize: 228,
-    },
     riskLevel: 'medium',
   },
 
@@ -203,14 +149,6 @@ export const PRESET_STRATEGIES: Strategy[] = [
       { field: 'rsiDelta', operator: 'lt', value: 0 },
       { field: 'histDelta', operator: 'lt', value: 0 },
     ],
-    backtestStats: {
-      winRate: 54,
-      avgReturn: -1.2,
-      medianReturn: -0.8,
-      maxDrawdown: -5.5,
-      bestSector: 'Utilities',
-      sampleSize: 421,
-    },
     riskLevel: 'high',
   },
 
@@ -228,14 +166,6 @@ export const PRESET_STRATEGIES: Strategy[] = [
       { field: 'status', operator: 'eq', value: 'watchlist_setup' },
       { field: 'rsiDelta', operator: 'between', value: [-5, 5] },
     ],
-    backtestStats: {
-      winRate: 49,
-      avgReturn: 1.8,
-      medianReturn: 0.5,
-      maxDrawdown: -11.2,
-      bestSector: 'Healthcare',
-      sampleSize: 173,
-    },
     riskLevel: 'high',
   },
 
@@ -251,14 +181,6 @@ export const PRESET_STRATEGIES: Strategy[] = [
       { field: 'volumeRatio', operator: 'lt', value: 1.0 },
       { field: 'status', operator: 'ne', value: 'strong_setup' },
     ],
-    backtestStats: {
-      winRate: 52,
-      avgReturn: 2.1,
-      medianReturn: 1.2,
-      maxDrawdown: -7.8,
-      bestSector: 'Communications',
-      sampleSize: 195,
-    },
     riskLevel: 'medium',
   },
 ];
@@ -273,12 +195,11 @@ export function getStrategyById(id: string): Strategy | undefined {
 /**
  * Get all strategy names and brief descriptions for selector UI.
  */
-export function getStrategyList(): Array<{ id: string; name: string; description: string; winRate: number; riskLevel: string }> {
+export function getStrategyList(): Array<{ id: string; name: string; description: string; riskLevel: string }> {
   return PRESET_STRATEGIES.map((s) => ({
     id: s.id,
     name: s.name,
     description: s.description,
-    winRate: s.backtestStats.winRate,
     riskLevel: s.riskLevel,
   }));
 }
