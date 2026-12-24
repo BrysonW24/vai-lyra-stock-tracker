@@ -54,7 +54,7 @@ export function tierComparisonLines(groups: Array<{ signalStatus: string; horizo
   const watch = avg('watchlist_setup');
   // Two averages are compared only when each rests on enough results to read.
   if (!strong || !watch || strong.n < MIN_SAMPLE_FOR_CONFIDENCE || watch.n < MIN_SAMPLE_FOR_CONFIDENCE || strong.avgReturnPct === null || watch.avgReturnPct === null) return null;
-  // To two places, as both are printed, so a lead of exactly a point is not lost to rounding.
+  // To two places, so a lead of exactly a point is not lost to how decimals are stored (2.3 less 1.3).
   const lead = Number((strong.avgReturnPct - watch.avgReturnPct).toFixed(2));
   if (lead >= MEANINGFUL_EDGE_PCT) return null;
   return [
