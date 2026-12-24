@@ -4,7 +4,8 @@ import { readScannerHealth } from '@/app/api/health/scanner';
 import { ScanHealthPanel } from '@/components/data/ScanHealthPanel';
 import { StoredDataView } from '@/components/data/StoredDataView';
 import { getDashboardData } from '@/lib/data';
-import { getStoredTables } from '@/lib/stored-tables';
+import { env } from '@/lib/env';
+import { getStoredTables, storedDataSub, storedIndexNames } from '@/lib/stored-tables';
 import { savedZone } from '@/lib/local-day-server';
 
 export const metadata = { title: 'Stored data' };
@@ -18,9 +19,10 @@ export default async function StoredDataPage() {
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:pb-6">
-        <PageHeader title="Stored data" sub="What Lyra keeps, and how fresh" />
+        <PageHeader title="Stored data" sub={storedDataSub(tables, Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY))} />
+        <StoredDataView tables={tables} zone={zone} names={names} indexes={storedIndexNames()} />
+        {/* Not in explore-data.html: the scan check came after the render, so it follows the drawn page. */}
         <ScanHealthPanel scan={scan} />
-        <StoredDataView tables={tables} zone={zone} names={names} />
       </div>
     </AppShell>
   );
