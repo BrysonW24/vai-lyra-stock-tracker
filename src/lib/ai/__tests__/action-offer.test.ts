@@ -113,6 +113,28 @@ describe('tradeOfferText: a buy the model proposed logging, with no words of its
     expect(tradeOfferText('Log my HLDN trade', { ...BUY, notional: undefined }, NO_WORDS)).toBeNull();
   });
 
+  it.each<[string, number]>([
+    // A count of shares, and the price of one.
+    ['Log my HLDN buy, 500 shares', 500], ['Log my HLDN buy, 500 units', 500], ['Log my buy of 500 HLDN', 500], ['Log my buy of 500 of HLDN', 500],
+    ['Log my HLDN buy, 20 shares at 500', 500], ['Log my HLDN buy, 20 shares at 500', 20], ['Log my HLDN buy, 20 shares at $500', 500],
+    ['Log my HLDN buy at 500', 500], ['Log my HLDN buy @ 500', 500], ['Log my HLDN buy @$500', 500],
+    ['Log my HLDN buy, $25 each', 25], ['Log my HLDN buy, 25 per share', 25], ['Log my HLDN buy, 25 a share', 25],
+    // A date, a time, and a share of the book.
+    ['Log my HLDN buy on 12 Dec', 12], ['Log my HLDN buy on Dec 12', 12], ['Log my HLDN buy from December 2026', 2026],
+    ['Log my HLDN buy at 9 am', 9], ['Log my HLDN buy made at 10 pm', 10], ['Log my HLDN buy at 9:30', 9], ['Log my HLDN buy at 9:30', 30],
+    ['Log my HLDN buy, 5% of my book', 5], ['Log my HLDN buy, 5 percent of my book', 5],
+  ])('is never offered for a number of the reader\'s that is not a total: %s (%d)', (question, notional) => {
+    // The card says "in all": a count or a price there would be a wrong total in Lyra's own words.
+    expect(tradeOfferText(question, { ...BUY, notional }, NO_WORDS)).toBeNull();
+  });
+
+  it.each<[string, number]>([
+    ['Log my buy of 500 dollars of HLDN on 12 Dec at 9 am', 500], ['Log my $500 buy of HLDN from 3 December', 500],
+    ['Note that I bought HLDN on Dec 12, 500 dollars in all', 500], ['Log my HLDN buy: US$500', 500], ['Log my HLDN buy of A$1,500 at 9:30', 1500],
+  ])('still reads the total beside a date, a time or a currency sign: %s', (question, notional) => {
+    expect(tradeOfferText(question, { ...BUY, notional }, NO_WORDS)).toContain(`${notional.toLocaleString('en-US')} in all`);
+  });
+
   it('is never offered after advice or a made-up figure was stopped', () => {
     const question = 'Could you note down my HLDN trade from this morning? It came to 500 dollars.';
     expect(tradeOfferText(question, BUY, 'guardrail_block: instruction to trade a named stock')).toBeNull();

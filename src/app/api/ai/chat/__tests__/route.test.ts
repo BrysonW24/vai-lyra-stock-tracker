@@ -515,6 +515,11 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(wrongAmount.text).toContain('research-only guardrails');
     expect(wrongAmount.action).toBeUndefined();
 
+    // The reader's number is a count of shares, not a total: the card is never offered as "500 in all".
+    says('ACTION: log_trade || BUY || NVDA || 500');
+    const aCount = await ask('Could you note down my NVDA trade from this morning? It was 500 shares.', { agentActions: true });
+    expect(aCount.text ?? '').not.toContain('as a buy, 500 in all');
+
     // Advice the guard stopped: no card follows it, even for the amount the reader gave.
     says('Buy more NVDA now, it is a strong buy.\nACTION: log_trade || BUY || NVDA || 500');
     const afterAdvice = await ask(question, { agentActions: true });

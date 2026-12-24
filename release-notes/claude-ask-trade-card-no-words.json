@@ -2,7 +2,7 @@
   "title": "Ask Lyra no longer answers a request to note a trade with a refusal",
   "highlights": [
     "Ask a model to note down a trade you made and it sometimes proposed the right record but wrote no words. Ask then showed its stopped-answer message and no card. It now shows the card, with the amount you gave.",
-    "The card is only offered when your own message names the share, asks for a trade of yours to be written down and gives the amount. It is never offered after advice was stopped, and never with an amount a model worked out."
+    "The card is only offered when your own message names the share, asks for a trade of yours to be written down and gives the total. A share count, a price for one share, a date or a time is never read as the total. It is never offered after advice was stopped, and never with an amount a model worked out."
   ],
   "bump": "patch"
 }

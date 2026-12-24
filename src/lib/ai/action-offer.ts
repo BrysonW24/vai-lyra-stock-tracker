@@ -83,16 +83,37 @@ const A_SALE = /\b(?:SELL|SELLING|SOLD|SALE|SHORT|SHORTED|TRIM|TRIMMED)\b/;
 /** The reason the answer check gives when a reply had no words left to show (src/lib/ai/prompts/chat.ts). */
 const NO_WORDS = /empty after strip$/;
 
-/** Every amount in the reader's words: "500 dollars", "$1,500", "2k". */
-function amountsIn(asked: string): number[] {
-  return [...asked.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(K|THOUSAND)?\b/g)].map(([, digits, thousand]) => Number(digits!.replaceAll(',', '')) * (thousand ? 1000 : 1));
+const MONTH = '(?:JAN(?:UARY)?|FEB(?:RUARY)?|MAR(?:CH)?|APR(?:IL)?|MAY|JUNE?|JULY?|AUG(?:UST)?|SEPT?(?:EMBER)?|OCT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?)';
+const MONEY_SIGN = /\$\s*$/;
+/** What stands before a number that is not a total: "at" or "@" (the price of one share), a month, a clock's colon. */
+const BEFORE_NOT_A_TOTAL = new RegExp(`(?:\\bAT|@)\\s*(?:(?:US|AU?)?\\$\\s*)?$|\\b${MONTH}\\.?\\s+$|:$`);
+/** What stands after one: a count of shares, a price for one, a time of day, a share of something, a month. */
+const AFTER_NOT_A_TOTAL = new RegExp(`^\\s*(?:(?:SHARES?|UNITS?|SHS|EACH|APIECE|PER\\s+SHARE|A\\s+SHARE|AM|PM|PERCENT|${MONTH})\\b|%)|^:\\d`);
+
+/**
+ * Every total in the reader's words: "500 dollars", "$1,500", "2k". A number is left out when the words around it
+ * say it is something else: a count ("500 shares", "500 HLDN"), the price of one share ("at 500", "$25 each"),
+ * a date ("12 Dec") or a time ("9 am"). The card says "in all", so a count or a price must never reach it.
+ */
+function totalsIn(asked: string, symbol: string): number[] {
+  const count = new RegExp(`^\\s+(?:OF\\s+)?${literal(symbol)}(?![A-Z0-9])`);
+  const totals: number[] = [];
+  for (const found of asked.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(K|THOUSAND)?\b/g)) {
+    const at = found.index ?? 0;
+    const before = asked.slice(0, at);
+    const after = asked.slice(at + found[0].trimEnd().length);
+    if (BEFORE_NOT_A_TOTAL.test(before) || AFTER_NOT_A_TOTAL.test(after)) continue;
+    if (!MONEY_SIGN.test(before) && count.test(after)) continue;
+    totals.push(Number(found[1]!.replaceAll(',', '')) * (found[2] ? 1000 : 1));
+  }
+  return totals;
 }
 
 /**
  * The words for a trade card when the model proposed logging a buy and wrote nothing itself, or null
  * when code may not offer it. It is offered only when no advice was stopped (the reply had no words),
  * and the reader's own message names the ticker, asks for a trade to be written down, gives this
- * amount, and speaks of no sale. The amount is never one the model worked out.
+ * amount as a total, and speaks of no sale. The amount is never one the model worked out.
  */
 export function tradeOfferText(question: string, action: { type: string; symbol: string; side?: string; notional?: number } | null | undefined, refusal: string): string | null {
   if (!action || action.type !== 'log_trade' || action.side !== 'buy' || !NO_WORDS.test(refusal)) return null;
@@ -101,6 +122,6 @@ export function tradeOfferText(question: string, action: { type: string; symbol:
   const asked = question.toUpperCase().replaceAll('\u2019', "'");
   if (NOT_A_REQUEST.test(asked) || A_SALE.test(asked) || !WRITE_IT_DOWN.test(asked) || !A_TRADE.test(asked)) return null;
   const named = new RegExp(`(?<![A-Z0-9.])${literal(action.symbol)}(?![A-Z0-9])`).test(asked);
-  if (!named || !amountsIn(asked).includes(amount)) return null;
+  if (!named || !totalsIn(asked, action.symbol.toUpperCase()).includes(amount)) return null;
   return `I can log your ${action.symbol.toUpperCase()} trade as a buy, ${amount.toLocaleString('en-US')} in all.\nEnter the shares and the price you paid on the card, then confirm.`;
 }
