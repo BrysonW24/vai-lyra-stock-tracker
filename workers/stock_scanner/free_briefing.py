@@ -36,6 +36,7 @@ from workers.stock_scanner.briefing_guard import (
 )
 from workers.stock_scanner.generation_record import prompt_version
 from workers.stock_scanner.open_model import Completion, Target, complete, parse_json_object
+from workers.stock_scanner.outside_text import NOTICE, fence, repeats_an_order, screen
 
 JOB_NAME = "free_briefing"
 # What the model is shown of a page. News puts what happened first; 6,000 characters is about
@@ -106,7 +107,7 @@ ITEM_SCHEMA: dict[str, Any] = {
     ],
 }
 
-PROMPT_VERSION = prompt_version(JOB_NAME, ITEM_PROMPT, ITEM_SCHEMA)
+PROMPT_VERSION = prompt_version(JOB_NAME, ITEM_PROMPT, ITEM_SCHEMA, NOTICE)
 _ITEM_FIELDS = tuple(name for name in ITEM_SCHEMA["properties"] if name != "skip")
 
 _SPACE_RE = re.compile(r"[ \t\r\f\v]+")
@@ -130,8 +131,9 @@ class Article:
 
     @property
     def shown(self) -> str:
-        """Everything of the page the model reads - and so everything the guard checks against."""
-        return f"{self.title.strip()}\n\n{self.text}".strip()
+        """Everything of the page the model reads - and so everything the guard checks against. What the page says
+        to a model rather than to a reader is taken out first (outside_text.py)."""
+        return screen(f"{self.title.strip()}\n\n{self.text}").text.strip()
 
 
 @dataclass(frozen=True)
@@ -174,7 +176,7 @@ def ticker_printed(ticker: str, shown: str) -> bool:
 
 
 def item_brief(article: Article, universe: list[str]) -> str:
-    lines = ["<page>", article.shown, "</page>"]
+    lines = [fence(f"<page>\n{article.shown}\n</page>")]
     if universe:
         lines += ["", "Lyra's scanned universe (use only these in lyra_symbols): " + ", ".join(universe)]
     lines += ["", "Write the item as one JSON object, or skip."]
@@ -201,6 +203,8 @@ def item_from_answer(answer: dict[str, Any] | None, article: Article, *, covered
     cleaned, reasons = check_item(item, seen=seen, fetched=fetched, covered=covered, universe=universe)
     if item.listed and item.ticker and not ticker_printed(item.ticker, article.shown):
         reasons.append("ticker not in source: the page does not print this ticker")
+    if repeats_an_order(*(value for value in raw.values() if isinstance(value, str))):
+        reasons.append("instruction: the item repeats something the page says to a model")
     if reasons:
         return ItemOutcome(None, "removed", tuple(reasons))
     return ItemOutcome(cleaned, "kept")

@@ -118,6 +118,7 @@ SOURCE_CHECKS: tuple[tuple[str, str], ...] = (
     ("figure not in source", "Every figure is printed in its own source"),
     ("ticker not in source", "Its ticker is printed on the source page"),
     ("already covered", "No source was cited in a recent briefing"),
+    ("instruction", "It repeats nothing a page says to a model"),
 )
 WORDING_CHECKS: tuple[tuple[str, str], ...] = (
     ("advice", "No advice"),
