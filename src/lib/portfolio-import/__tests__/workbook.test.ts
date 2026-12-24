@@ -57,6 +57,17 @@ describe('Stake Investment activity', () => {
     Disclaimers: [['Notes'], ['Figures are for information only.']],
   };
 
+  it('says the cost is without brokerage where a sheet has lost its fees, and whether that is one sheet or all', async () => {
+    const lose = (rows: Parameters<typeof xlsxFile>[0][string]) => rows.map((row, i) => (i ? row : row.map((name) => (name === 'Fees' ? 'Unknown' : name))));
+    const one = { ...workbook, 'Aus Equities': lose(workbook['Aus Equities']) };
+    const both = { ...one, 'Wall St Equities': lose(workbook['Wall St Equities']) };
+    const about = async (sheets: Parameters<typeof xlsxFile>[0]) =>
+      read(parseBrokerWorkbook(await readWorkbook(xlsxFile(sheets)))).notes.filter((note) => note.includes('brokerage'));
+    expect(await about(workbook)).toEqual([]);
+    expect(await about(one)).toEqual(['One sheet of this file does not list brokerage, so it is not in the cost.']);
+    expect(await about(both)).toEqual(['This file does not list brokerage, so it is not in the cost.']);
+  });
+
   it('reads the ASX and US sheets together, with GST in the fee and either way of writing the share', async () => {
     const result = read(parseBrokerWorkbook(await readWorkbook(xlsxFile(workbook))));
     expect(result.broker).toBe('stake');
