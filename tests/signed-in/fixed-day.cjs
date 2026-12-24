@@ -5,7 +5,7 @@
  * same day and the same figures whenever it runs, and never waits on Yahoo. Any other outside address answers
  * 503, as a source that is down does. The stand-in for Supabase, on this machine, is reached as it is.
  */
-/** Thu 24 Dec 2026, 9:00am in Sydney: the US market closed on Wed 23 Dec two hours ago. */
+/** Thu 24 Dec 2026, 10:00am in Sydney: the US market closed on Wed 23 Dec two hours ago. */
 const STARTS_AT = '2026-12-23T23:00:00Z';
 const LAST_DAY = '2026-12-23';
 /** The days the US market was shut in the year these prices cover. */
