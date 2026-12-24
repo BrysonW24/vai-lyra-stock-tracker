@@ -186,8 +186,11 @@ export function PlainRow({
   tall = false,
   valueNote,
   mark,
+  uncounted = false,
 }: {
   name: string;
+  /** A press on this row is left out of the usage counts, for a row whose own words say something private. */
+  uncounted?: boolean;
   /** Leave out for a menu row, which names a place and has no value. */
   value?: string;
   /**
@@ -298,7 +301,7 @@ export function PlainRow({
   );
   const look = `flex ${big ? 'min-h-[52px]' : 'min-h-11'} py-1.5 ${rowish ? 'items-center gap-3' : 'flex-col justify-center'}`;
   return (
-    <li className="border-b border-line last:border-b-0">
+    <li data-usage={uncounted ? 'off' : undefined} className="border-b border-line last:border-b-0">
       {href ? (
         <Link href={href} prefetch={loadsAhead(href)} className={`${look} transition hover:bg-panel`}>
           {inside}

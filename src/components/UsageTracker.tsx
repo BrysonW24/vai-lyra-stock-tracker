@@ -14,6 +14,7 @@ import { hide, input, show, startClock, take, type ActiveClock, type Step } from
  *  2. VERCEL Web Analytics (owner-side aggregate): default pageviews are captured by <Analytics/>;
  *     this adds `page_time` and `ui_click` custom events (visible in the Vercel dashboard). `track()`
  *     is a safe no-op until Vercel Analytics is enabled, and custom events may require the Pro plan.
+ *     Nothing pressed inside `data-usage="off"` is sent: there a label would say what a person sold.
  *
  * No PII, no content, no cookies - only the route + a visible label. Both layers are best-effort and
  * never block the app.
@@ -75,7 +76,7 @@ export function UsageTracker() {
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       const el = target?.closest('button, a[href]') as HTMLElement | null;
-      if (!el) return;
+      if (!el || el.closest('[data-usage="off"]')) return;
       const label =
         el.getAttribute('aria-label') ||
         (el.textContent || '').trim().slice(0, 40) ||

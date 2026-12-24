@@ -9,7 +9,7 @@ import { planSales, type SalesPlan, type SoldLot, type StoredLot } from '@/lib/t
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
 
-interface Row {
+export interface Row {
   id: string;
   symbol: string;
   currency: string;
@@ -23,7 +23,7 @@ interface Row {
   piece: number;
 }
 
-const fromRow = (row: Row): StoredLot => ({
+export const fromRow = (row: Row): StoredLot => ({
   id: row.id,
   symbol: row.symbol,
   currency: row.currency,
@@ -53,7 +53,7 @@ const toRow = (lot: SoldLot, userId: string) => ({
 });
 
 /** Ids go in the address of the request, which has a length limit. */
-const IDS_AT_ONCE = 100;
+export const IDS_AT_ONCE = 100;
 
 async function markUndone(supabase: Client, userId: string, ids: string[], at: string | null): Promise<boolean> {
   for (let from = 0; from < ids.length; from += IDS_AT_ONCE) {
