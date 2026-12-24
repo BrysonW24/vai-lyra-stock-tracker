@@ -27,6 +27,7 @@ export function SimpleEconomy({ read }: { read: EconomyRead }) {
     <SimpleSection
       title={TITLE}
       icon={Globe} group="discover"
+      sub="ABS and RBA figures"
       href="/economy"
       linkLabel="See what is behind it"
       // Monthly and quarterly national figures are never "live": say which period they are as of, and when some could not be read.
