@@ -137,10 +137,16 @@ export type RecordedCloses = { status: 'unconfigured' } | { status: 'failed' } |
 /** Two weeks of calendar days: at least two recorded sessions for every market, holidays included. */
 const RECORDED_WINDOW_DAYS = 14;
 
-let recordedMemo: { at: number; key: string; series: Map<string, StoredSeries> } | null = null;
+/** One kept read per question asked (the symbols and how far back): the card's fortnight and the tiles' 30 sessions do not push each other out. */
+const recordedMemo = new Map<string, { at: number; series: Map<string, StoredSeries> }>();
 
 export function resetRecordedClosesForTests(): void {
-  recordedMemo = null;
+  recordedMemo.clear();
+}
+
+/** How many reads are being kept, for tests. */
+export function recordedClosesKeptForTests(): number {
+  return recordedMemo.size;
 }
 
 /**
@@ -155,13 +161,14 @@ export async function readRecordedCloses(
   fetchImpl: typeof fetch = fetch,
   url: string | undefined = env.NEXT_PUBLIC_SUPABASE_URL,
   key: string | undefined = env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  /** How many calendar days back to read. The card needs two sessions; a 30-session line asks for more. */
+  windowDays: number = RECORDED_WINDOW_DAYS,
 ): Promise<RecordedCloses> {
   if (!url || !key) return { status: 'unconfigured' };
-  const memoKey = symbols.join(',');
-  if (recordedMemo && recordedMemo.key === memoKey && nowMs - recordedMemo.at >= 0 && nowMs - recordedMemo.at < MEMO_MS) {
-    return { status: 'ok', series: recordedMemo.series };
-  }
-  const since = new Date(nowMs - RECORDED_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const memoKey = `${windowDays}:${symbols.join(',')}`;
+  const kept = recordedMemo.get(memoKey);
+  if (kept && nowMs - kept.at >= 0 && nowMs - kept.at < MEMO_MS) return { status: 'ok', series: kept.series };
+  const since = new Date(nowMs - windowDays * 86_400_000).toISOString().slice(0, 10);
   const list = encodeURIComponent(`(${symbols.map((symbol) => `"${symbol}"`).join(',')})`);
   const query = `select=symbol,session_date,close&symbol=in.${list}&session_date=gte.${since}&order=symbol,session_date&limit=${PAGE}`;
   try {
@@ -174,7 +181,9 @@ export async function readRecordedCloses(
     const rows = (await res.json()) as unknown;
     if (!Array.isArray(rows)) return { status: 'failed' };
     const series = toSeries(rows as Row[]);
-    recordedMemo = { at: nowMs, key: memoKey, series };
+    // A read too old to be handed back is dropped, so the kept reads never outgrow the questions asked lately.
+    for (const [question, read] of recordedMemo) if (nowMs - read.at >= MEMO_MS || nowMs - read.at < 0) recordedMemo.delete(question);
+    recordedMemo.set(memoKey, { at: nowMs, series });
     return { status: 'ok', series };
   } catch {
     return { status: 'failed' };

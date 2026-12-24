@@ -190,6 +190,24 @@ describe('a failed send', () => {
   });
 });
 
+describe('one gradient a screen', () => {
+  const gradients = () => [...document.querySelectorAll('a, button')].filter((el) => el.className.includes('lyra-brand-gradient')).map((el) => el.textContent?.trim());
+
+  it('leaves the gradient to the card when signed in: Connect Telegram, with a quiet step button', async () => {
+    serve({ 'GET /api/notifications': { body: account } });
+    open();
+    await screen.findByRole('button', { name: 'Connect Telegram' });
+    expect(gradients()).toEqual(['Connect Telegram']);
+    expect(screen.getByRole('link', { name: 'Open Telegram' }).getAttribute('href')).toBe('https://t.me/lyra_test_bot');
+  });
+
+  it('keeps the gradient on the step for a visitor with no session', () => {
+    serve({});
+    open({ signedIn: false });
+    expect(gradients()).toEqual(['Open Telegram']);
+  });
+});
+
 describe('signed out, Solo and a failed read', () => {
   it('offers sign-in to a visitor with no session, without reading any account', () => {
     serve({});

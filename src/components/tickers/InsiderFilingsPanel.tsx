@@ -19,6 +19,8 @@ export function InsiderFilingsPanel({ read }: { read: InsiderFilingsRead }) {
       <p className="mt-1 text-xs text-ink-3">Open-market purchases and sales by company insiders, from up to six Form 4 filings in the last 90 days. Grants, option exercises, tax withholding and gifts are left out.</p>
       {read.status === 'not-us' ? (
         <p className="mt-2 text-xs text-ink-3">Form 4 is a US filing. SEC EDGAR holds no insider trades for this name.</p>
+      ) : read.status === 'unclear' ? (
+        <p className="mt-2 text-xs text-ink-3">The SEC&apos;s records do not point to one company for this ticker, so Lyra shows no insider trades for it.</p>
       ) : read.status === 'unavailable' ? (
         <p className="mt-2 text-xs text-ink-3">SEC EDGAR could not be read just now, so no Form 4 trades are shown. Nothing is filled in.</p>
       ) : (

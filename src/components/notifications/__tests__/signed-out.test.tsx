@@ -29,9 +29,17 @@ describe('notification settings, signed out', () => {
     const notice = await screen.findByRole('status');
     expect(notice.textContent).toContain('Sign in to set up notifications.');
     expect(within(notice).getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
+    // Creating an account is as easy from here as signing in.
+    expect(within(notice).getByRole('link', { name: /Create an account/ }).getAttribute('href')).toBe('/auth/signup');
     const settings = screen.getByRole('group', { name: 'Notification settings' });
     // The notice sits before the settings in the page, not after them.
     expect(notice.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText(/Sign in to set up notifications/).length).toBe(1);
+    // How alerts work opens for anyone; signed out it offers no switch and no More alerts.
+    fireEvent.click(screen.getByRole('button', { name: 'How alerts work' }));
+    const sheet = screen.getByRole('dialog', { name: 'How alerts work' });
+    expect(within(sheet).queryByRole('button', { name: 'More alerts' })).toBeNull();
+    expect(within(sheet).queryByRole('switch')).toBeNull();
     expect(screen.getAllByText(/Sign in to set up notifications/).length).toBe(1);
   });
 
@@ -44,23 +52,23 @@ describe('notification settings, signed out', () => {
     // One gradient on the page, and it is Connect Telegram: Sign in is the quiet button.
     const gradient = (el: Element) => el.className.includes('lyra-brand-gradient');
     expect(gradient(within(card).getByRole('link', { name: 'Connect Telegram' }))).toBe(true);
+    expect([...screen.getAllByRole('link'), ...screen.getAllByRole('button')].filter(gradient)).toHaveLength(1);
     expect(gradient(screen.getByRole('link', { name: 'Sign in' }))).toBe(false);
-    expect(screen.getAllByRole('link').filter(gradient)).toHaveLength(1);
   });
 
   it('switches every control off, so nothing looks like it will be saved', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, error: 'Sign in to set up notifications.' }), { status: 401 }));
     render(<PushNotificationSetup />);
-    await screen.findByRole('status');
 
-    const settings = screen.getByRole('group', { name: 'Notification settings' }) as HTMLFieldSetElement;
+    const settings = (await screen.findByRole('group', { name: 'Notification settings' })) as HTMLFieldSetElement;
     const controls = controlsIn(settings);
     expect(controls.length).toBeGreaterThan(10);
     expect(controls.filter((control) => !control.matches(':disabled')).map((control) => control.textContent || control.getAttribute('aria-label'))).toEqual([]);
     const switches = within(settings).getAllByRole('switch');
-    // Four categories remain in view. The other switches are in the signed-in More alerts sheet.
-    expect(switches.map((toggle) => toggle.getAttribute('aria-label'))).toEqual(['My holdings', 'My watchlist', 'Price levels I set', 'Paper bot']);
-    fireEvent.click(screen.getByRole('button', { name: 'More alerts' }));
+    // This phone and the four categories are in view, as drawn. The other switches are in the signed-in More alerts sheet.
+    expect(switches.map((toggle) => toggle.getAttribute('aria-label'))).toEqual(['This phone', 'My holdings', 'My watchlist', 'Price levels I set', 'Paper bot']);
+    expect(screen.queryByRole('button', { name: 'More alerts' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Voice' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(switches.every((control) => control.getAttribute('aria-checked') === 'false')).toBe(true);
     expect(switches.every((control) => !control.className.includes('bg-positive'))).toBe(true);
@@ -81,7 +89,7 @@ describe('notification settings, signed out, what the notice says', () => {
   it('shows no "Telegram off" or "WhatsApp off" pills, which read as the reader\'s own state', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, error: 'Sign in to set up notifications.' }), { status: 401 }));
     const { container } = render(<PushNotificationSetup />);
-    await screen.findByRole('status');
+    await screen.findByRole('group', { name: 'Notification settings' });
     expect(container.querySelector('[data-pills]')).toBeNull();
     expect(screen.getAllByRole('switch').every((control) => control.getAttribute('aria-checked') === 'false')).toBe(true);
     for (const pill of ['Push off', 'Telegram off', 'WhatsApp off', 'Slack off']) expect(screen.queryByText(pill), pill).toBeNull();
@@ -104,7 +112,8 @@ describe('notification settings, before the first load has answered', () => {
     const settings = (await screen.findByRole('group', { name: 'Notification settings' })) as HTMLFieldSetElement;
     await waitFor(() => expect(settings.disabled).toBe(false));
     expect(screen.getByRole('button', { name: 'Connect Telegram' })).toBeTruthy();
-    fireEvent.click(within(settings).getByRole('button', { name: 'More alerts' }));
+    fireEvent.click(screen.getByRole('button', { name: 'How alerts work' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More alerts' }));
     expect(screen.getByRole('switch', { name: 'Instant alerts' }).getAttribute('aria-checked')).toBe('true');
   });
 
@@ -127,7 +136,7 @@ describe('notification settings on Solo, where there are no accounts', () => {
   it('never shows "Sign in": the answer there is "demo", not "signed out", and no delivery controls appear', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, demo: true, error: 'Supabase not configured - running in demo mode.' }), { status: 200 }));
     render(<PushNotificationSetup />);
-    expect(await screen.findByText('No notification delivery in Solo')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Solo shows changes while Lyra is open.' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Notification settings' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
     expect(screen.queryByText(/Sign in to set up notifications/)).toBeNull();
@@ -146,6 +155,7 @@ describe('notification settings, signed in', () => {
     await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false));
     expect(screen.queryByRole('status')).toBeNull();
     expect((screen.getByRole('group', { name: 'Notification settings' }) as HTMLFieldSetElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'How alerts work' }));
     fireEvent.click(screen.getByRole('button', { name: 'More alerts' }));
     expect(screen.getByRole('switch', { name: 'Instant alerts' }).getAttribute('aria-checked')).toBe('true');
   });

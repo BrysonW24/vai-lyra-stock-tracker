@@ -80,6 +80,14 @@ describe('with dividends on both sides', () => {
     expect(screen.getByText(/of dividends since 5 Jan 2026\./)).toBeTruthy();
   });
 
+  it('says the fund figures start too late for a purchase before them', async () => {
+    const none = { currency: 'USD', dividends: [], splits: [], readAt: '2026-12-04T00:00:00Z', closes: {} };
+    answer({ KO: none, MCD: none });
+    render(<PortfolioFrame holdings={[holding('KO', 'USD'), { ...holding('MCD', 'USD'), purchaseDate: '2019-01-01' }]} />);
+    expect(await screen.findByText('Left out: MCD (bought before the fund figures start, 2 Jan 2026).')).toBeTruthy();
+    expect(screen.queryByText(/index figures/)).toBeNull();
+  });
+
   it('counts dividends on neither side when one holding\'s could not be read', async () => {
     answer({ PEP: null });
     render(<PortfolioFrame holdings={[holding('PEP', 'USD')]} />);

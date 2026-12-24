@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated 21 December 2026_
+_Last updated 24 December 2026_
 
 Lyra (Stock Momentum Radar) is research software for tracking US technology-stock momentum.
 It is **not a broker**, does not hold funds, and never places trades. This policy explains
@@ -48,7 +48,11 @@ page at `/privacy`.
 - **Message log.** Where it is switched on, Lyra also keeps a log in your account of the messages a channel accepted for you: when, what kind, which channel, which rule or schedule sent it and why in a few words, which can name a share you hold or watch. It never holds the message itself. Other users cannot read it; the people who run Lyra can, to run the service. It is kept until you delete your account.
 - **Linked record (not in the database today).** A database change that is not applied yet lets Lyra keep one record for each person that joins the ways of reaching them: an account, a Telegram chat and an email address. They are joined only on proof, such as a chat connected with the app's own link or a confirmed sign-in address; something merely typed in is not enough. As soon as that change is applied, every account gets a record, and so does each active briefing subscriber, with or without an account, and existing accounts have their confirmed sign-in address added. A further switch, also off today, is what adds a chat you connect in the app, an address confirmed at a later sign-in and a circle member's chat when they join; a circle member saved to the database (see the circle section) gets a record without it. The record holds reference numbers, the chat id or email address, and when each was added. It does not hold your holdings, watchlist, preferences or messages. Other users cannot read it; the people who run Lyra can, to run the service. Deleting your account deletes the record joined to it, including a briefing subscription filed under it. A record not joined to an account is removed, with the chat id or email address on it, when its briefing subscription ends by the unsubscribe link or STOP, except that it can be kept while that chat is still a circle member; /leave removes a circle chat's record when nothing else is attached to it. The subscription itself stays, marked as ended. Replying STOP in a chat also takes that chat off your account's record. The data download includes the record joined to your account, and one not joined to any account that holds your confirmed sign-in address; deleting your account removes that one too. A record holding only a Telegram chat id and joined to no account is not in the download.
 - **Feedback you post to GitHub, if you choose to.** Where that is switched on, the feedback box, or Ask when you
-  ask it to send feedback, shows you the exact title, words and labels before anything is sent. They become a public issue in Lyra's code repository on GitHub,
+  ask it to send feedback, shows you the exact title, words and labels before anything is sent. Before it shows them, Lyra
+  takes out links, email addresses, money amounts and the tickers you hold or watch, and marks where each one was. It
+  cannot catch everything, such as a company written by its name, so read the post before you post it. To find those
+  tickers the box reads the names you hold and watch; that list goes only to your own browser and is not kept or
+  posted. They become a public issue in Lyra's code repository on GitHub,
   where anyone can read them. Nothing else about you is posted. Lyra keeps a list of the issues you posted so you can
   find them again: on your account if you are signed in, otherwise on this device. You can remove any of them from that
   list, and deleting your account deletes all of it. The issue itself stays on GitHub; email us to have it removed.

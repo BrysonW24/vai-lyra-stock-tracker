@@ -57,6 +57,11 @@ export interface SignalRow {
   close: number;
   priceChange1h: number;
   priceChange1d: number;
+  /**
+   * Set when the stored signal carried no day change, so `priceChange1d` is a placeholder 0 and not a flat day.
+   * Read by the book's move, where not known must never count as zero.
+   */
+  dayChangeUnread?: true;
   rsi: number;
   previousRsi: number;
   rsiDelta: number;
@@ -208,6 +213,11 @@ export interface PortfolioHolding {
   priceFinal?: boolean;
   priceSessionDate?: string;
   priceSource?: string;
+  /**
+   * The change over the name's latest session, in percent, from the quote that priced a name the scan does not
+   * cover. Null or absent is not known, never 0. A scanned name's change is on its signal.
+   */
+  dayChangePct?: number | null;
   /** Lyra no longer covers the name, so the row has no price and no value. */
   retired?: boolean;
   riskState: 'low_risk' | 'neutral' | 'watch' | 'elevated_risk' | 'invalidated' | 'overextended' | 'opportunity';
@@ -318,6 +328,9 @@ export interface DashboardData {
   /** Live mode only: a read failed, so every list is empty and surfaces must say "data
    *  unavailable" - never "you have none", and never sample rows. */
   unavailable?: boolean;
+  /** Live mode only: a visitor on Look around, with no account. The market is real and `portfolio` is empty:
+   *  what they hold is kept on their device, so a surface reads it there. */
+  lookAround?: true;
   latestRun: ScannerRun;
   signals: SignalRow[];
   alerts: AlertRow[];

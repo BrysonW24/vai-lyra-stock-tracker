@@ -16,7 +16,12 @@ name: Free Daily Read
 # than its own ten minutes, so that no longer happens. The firings after it are plain retries, for a
 # failed run or a late bar: 22:35 and 23:35 UTC Monday to Friday (09:35 and 10:35 Sydney in AEDT).
 # They fall on the session's own UTC day, so a Friday session never spills into Saturday. The rest
-# are retries: 09:05 UTC (20:05 Sydney in AEDT, the hour the paid read used to go out) and 15:05 UTC
+# are retries too. 02:35 UTC Tuesday to Saturday (13:35 Sydney in AEDT, 12:35 in AEST) is the early
+# afternoon one: the price source can send a session's bar with a blank close for some hours, and
+# when that outlasts the 23:35 firing no read is written; without this firing the page would hold the
+# session before, true and dated, until 09:05 UTC. Like every retry it stops at the check step when
+# the session has its read, and it is well inside 11 hours of the close, so it never rewrites one.
+# Then 09:05 UTC (20:05 Sydney in AEDT, the hour the paid read used to go out) and 15:05 UTC
 # (02:05 Sydney), every day, so a Friday's session has the whole weekend. A session that has its
 # read is left alone, so one read is published per session whichever firing gets there first, and
 # written once more if the final volume changes the facts (the first firing 11h or more after the
@@ -45,6 +50,7 @@ on:
   schedule:
     - cron: '35 21 * * 1-5'
     - cron: '35 22,23 * * 1-5'
+    - cron: '35 2 * * 2-6'
     - cron: '5 9 * * *'
     - cron: '5 15 * * *'
   workflow_dispatch:

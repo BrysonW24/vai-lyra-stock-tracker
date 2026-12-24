@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Upload, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
-import { Action, ICON, IconTile, Notice, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, Notice, SampleTag, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
 import { useModalDialog } from '@/components/useModalDialog';
 import { Toggle } from '@/components/Toggle';
 
@@ -105,7 +105,8 @@ export function BackRow({ label, href, onBack }: { label: string } & ({ href: st
  * Back, the page's name, and one muted line. A page outside the app shell shows the Lyra mark before its name.
  * `large` puts the name on its own line under the back arrow and the mark, at 34px: the renders' .q, for sign
  * in, create account and the setup steps. `onBack` is a back button for a step inside one page (a form's
- * second state), in place of a link.
+ * second state), in place of a link. `sample` puts the Sample tag after the name, on a page that shows the
+ * sample and not the reader's own.
  */
 export function PageHeader({
   title,
@@ -116,9 +117,12 @@ export function PageHeader({
   onBack,
   mark,
   large = false,
+  sample = false,
 }: {
   title: string;
   sub?: string;
+  /** The page shows the sample portfolio: "Sample" beside its name. */
+  sample?: boolean;
   backHref?: string;
   /**
    * `false` stops the back link loading its page ahead of a tap (next/link prefetches by default).
@@ -146,6 +150,16 @@ export function PageHeader({
       <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
     </Link>
   ) : null;
+  /** The tag sits after the name and drops under a long one. It is outside the h1, so the page's name stays its name. */
+  const name = (look: string, above = '') =>
+    sample ? (
+      <div className={`flex flex-wrap items-center gap-x-[8px] gap-y-[4px] ${above}`}>
+        <h1 className={look}>{title}</h1>
+        <SampleTag />
+      </div>
+    ) : (
+      <h1 className={`${above} ${look}`}>{title}</h1>
+    );
   if (large) {
     return (
       <div>
@@ -155,7 +169,7 @@ export function PageHeader({
             {mark ? <span className="inline-flex shrink-0">{mark}</span> : null}
           </div>
         ) : null}
-        <h1 className={`${back || mark ? 'mt-[12px]' : ''} text-figure font-bold leading-[1.1] tracking-[-0.02em] text-ink`}>{title}</h1>
+        {name('text-figure font-bold leading-[1.1] tracking-[-0.02em] text-ink', back || mark ? 'mt-[12px]' : '')}
         {sub ? <p className="mt-[12px] text-sub text-ink-2">{sub}</p> : null}
       </div>
     );
@@ -165,7 +179,7 @@ export function PageHeader({
       {back}
       {mark ? <span className="mr-1 inline-flex shrink-0">{mark}</span> : null}
       <div className="min-w-0">
-        <h1 className="text-title font-bold leading-tight tracking-[-0.01em] text-ink">{title}</h1>
+        {name('text-title font-bold leading-tight tracking-[-0.01em] text-ink')}
         {sub ? <p className="text-sm text-ink-3">{sub}</p> : null}
       </div>
     </div>
@@ -986,7 +1000,7 @@ export function TickRow({
         />
         <span
           aria-hidden
-          className={`mt-[2px] grid h-[24px] w-[24px] shrink-0 place-items-center rounded-[4px] border-2 text-panel peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-focus ${checked ? 'border-blue bg-blue' : 'border-line-strong'}`}
+          className={`mt-[2px] grid h-[24px] w-[24px] shrink-0 place-items-center rounded-[4px] border-2 text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-focus ${checked ? 'border-blue bg-blue' : 'border-line-strong'}`}
         >
           {checked ? <Check size={ICON.small} strokeWidth={3} /> : null}
         </span>
@@ -1006,6 +1020,8 @@ export function TickRow({
  * The whole box opens the file picker, and a file dropped on it is read the same way; while a file is held
  * over it the dashes turn blue. `onFiles` gets what was chosen, and the same file can be chosen twice in a
  * row. The box checks nothing itself: the caller says what was wrong with a file, in a `Notice` under it.
+ * `accept` only narrows what the picker offers. A dropped file is NOT held to it, so the caller must check the
+ * kind of every file it is handed before reading it. The hint is read aloud after the box's name.
  */
 export function FileDrop({
   title,
@@ -1023,6 +1039,7 @@ export function FileDrop({
   onFiles: (files: File[]) => void;
 }) {
   const [over, setOver] = useState(false);
+  const hintId = useId();
   const give = (list: FileList | null | undefined) => {
     const files = list ? Array.from(list) : [];
     if (files.length > 0 && !disabled) onFiles(multiple ? files : files.slice(0, 1));
@@ -1039,16 +1056,18 @@ export function FileDrop({
         setOver(false);
         give(event.dataTransfer?.files);
       }}
+      data-over={over ? 'true' : undefined}
       className={`relative flex min-h-[76px] items-center gap-[12px] rounded-card border border-dashed bg-panel px-[16px] py-[12px] ${FOCUS_ROW} ${over ? 'border-blue' : 'border-line-strong'} ${disabled ? 'opacity-60' : 'cursor-pointer'}`}
     >
       <IconTile icon={Upload} row />
       <span className="min-w-0 flex-1">
         <span className="block text-body font-semibold text-blue-info">{title}</span>
-        {hint ? <span className="block text-small text-ink-3">{hint}</span> : null}
+        {hint ? <span id={hintId} className="block text-small text-ink-3">{hint}</span> : null}
       </span>
       <input
         type="file"
         aria-label={title}
+        aria-describedby={hint ? hintId : undefined}
         accept={accept}
         multiple={multiple}
         disabled={disabled}
@@ -1070,7 +1089,7 @@ export function FileDrop({
  */
 export function DoneLine({ children, undo, quiet = false }: { children: ReactNode; undo?: { label?: string; ariaLabel?: string; onClick: () => void; disabled?: boolean }; quiet?: boolean }) {
   return (
-    <div role="status" className={`flex min-h-[52px] items-center gap-[8px] rounded-card px-[16px] ${quiet ? 'bg-well text-ink-3' : 'bg-positive-tint text-positive'}`}>
+    <div role="status" data-quiet={quiet ? 'true' : undefined} className={`flex min-h-[52px] items-center gap-[8px] rounded-card px-[16px] ${quiet ? 'bg-well text-ink-3' : 'bg-positive-tint text-positive'}`}>
       <Check aria-hidden size={ICON.body} strokeWidth={ICON.stroke} className="shrink-0" />
       <b className={`min-w-0 flex-1 py-[8px] font-semibold ${quiet ? 'text-ink-2' : 'text-ink'}`}>{children}</b>
       {undo ? <TextAction label={undo.label ?? 'Undo'} ariaLabel={undo.ariaLabel} onClick={undo.onClick} disabled={undo.disabled} /> : null}

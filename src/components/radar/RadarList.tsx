@@ -97,7 +97,7 @@ function pushedHere(state: unknown): boolean {
   return typeof (state as { radarName?: unknown } | null)?.radarName === 'string';
 }
 
-/** The list's choices as they stood when a name was opened. They are kept on that name's history entry. */
+/** The list's choices. They are kept on the list's own history entry, and on the entry of a name opened from it. */
 interface Choices {
   show: Show;
   only: Only;
@@ -107,6 +107,7 @@ interface Choices {
   band: ScoreBand | null;
   all: boolean;
 }
+const CHOICES: ReadonlyArray<keyof Choices> = ['show', 'only', 'prime', 'setupsFromHome', 'sort', 'band', 'all'];
 
 /** The choices a history entry carries, or null when it carries none that this list offers. */
 function choicesIn(state: unknown): Choices | null {
@@ -300,12 +301,17 @@ export function RadarList({
   // had made and the row they opened, so the next Back returns to the list as they left it. This runs after the
   // effect above, which would otherwise spend the place before the name is drawn.
   const restored = useRef(false);
+  // Whether this entry already carried the reader's choices when the list was drawn: a return, not a first visit.
+  const returned = useRef(false);
+  const [canKeep, setCanKeep] = useState(false);
   useEffect(() => {
     if (restored.current) return;
     restored.current = true;
+    setCanKeep(true);
     if (!from.current) from.current = placeIn(window.history.state);
     const kept = choicesIn(window.history.state);
     if (!kept) return;
+    returned.current = true;
     setShow(kept.show);
     setOnly(kept.only);
     setPrime(kept.prime);
@@ -314,6 +320,17 @@ export function RadarList({
     setBand(bandEdges ? kept.band : null);
     setAll(kept.all);
   }, [bandEdges]);
+  // The list's own entry carries the choices too, so leaving for another page and pressing Back returns to the
+  // list as it was, not only after a name was opened. It waits for the restore above, so a return is never
+  // overwritten by the choices the list starts with, and it leaves a name's entry as it was opened. It looks
+  // after every draw and writes only on a difference, because a refresh of the page drops what an entry carried.
+  useEffect(() => {
+    if (!canKeep || opened || nameInAddress()) return;
+    const radarList: Choices = { show, only, prime, setupsFromHome, sort, band, all };
+    const kept = choicesIn(window.history.state);
+    if (kept && CHOICES.every((choice) => kept[choice] === radarList[choice])) return;
+    window.history.replaceState({ ...(window.history.state as Record<string, unknown> | null), radarList }, '');
+  });
   const openName = (symbol: string, row: number) => {
     const place: Place = { row, top: document.documentElement.scrollTop };
     from.current = place;
@@ -362,7 +379,8 @@ export function RadarList({
   useEffect(() => {
     const chosen = loadDeviceProfile().capTiers;
     setChosenSizes(chosen);
-    if (chosen.includes('penny')) setSort('mine');
+    // On a first visit only: a reader who comes back keeps the sort they had chosen.
+    if (chosen.includes('penny') && !returned.current) setSort('mine');
   }, []);
   // Sizes come from the weekly reference list, asked for only when the reader sorts by them.
   const { tiers, usdPer } = useCompanyTiers(sort === 'size' || sort === 'mine' ? signals.map((signal) => signal.symbol) : []);
@@ -380,7 +398,8 @@ export function RadarList({
       if (prime && !inSetups.has(signal.symbol)) return false;
       return KEEPS[only](signal);
     });
-    const sorted = shown.sort((a, b) => {
+    // By ticker first, so names level on the chosen sort always come out in the same order, however the scan listed them.
+    const sorted = shown.sort((a, b) => a.symbol.localeCompare(b.symbol)).sort((a, b) => {
       // Biggest rise first; a first scan has no change, so it goes last.
       if (sort === 'change') return byChangeDesc(a, b);
       if (sort === 'ticker') return a.symbol.localeCompare(b.symbol);

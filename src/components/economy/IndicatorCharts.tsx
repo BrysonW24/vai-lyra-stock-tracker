@@ -25,7 +25,17 @@ export const GROUPS = [
 
 /** The underlying history records quarter-on-quarter moves even for a tile
  * headlined by an annual comparison. Always name the series actually drawn. */
-export function IndicatorChart({ indicator: i, tiny = false }: { indicator: EconomyIndicator; tiny?: boolean }) {
+export function IndicatorChart({ indicator: i, tiny = false, opened = false }: {
+  indicator: EconomyIndicator;
+  tiny?: boolean;
+  /**
+   * In an opened figure, as explore-economy.html frame 3 draws its chart card: the chart, the ranges under
+   * it, the credit. The measure is named only when the chart draws another one than the figure above it
+   * (a year's growth is drawn quarter by quarter), and the two end readings only when no range says how
+   * far back the chart goes. Every reading stays one tap down, in View readings.
+   */
+  opened?: boolean;
+}) {
   // Frame 3 draws the chart at 3 years; a shorter history shows all of it.
   const [range, setRange] = useState('3');
   if (!available(i)) return null;
@@ -45,18 +55,25 @@ export function IndicatorChart({ indicator: i, tiny = false }: { indicator: Econ
   const basis = i.unit === 'yearChange' ? 'Change over the year' : i.unit === 'percentChange' ? 'Quarterly change' : i.unit === 'points' ? 'Contribution in percentage points' : i.id === 'cashRate' ? 'Monthly average' : labelOf(i);
   const label = `${basis} from ${observation(i, first.value)} in ${periodLabel(first.period)} to ${observation(i, last.value)} in ${periodLabel(last.period)}`;
   if (tiny) return <span aria-hidden className="block w-full [&>svg]:h-[22px] [&_polyline]:stroke-[1.6px]"><LineChart values={values} label={label} /></span>;
+  const chips = ranges.length > 1 ? <Chips label={`Range for ${labelOf(i)}`} options={ranges} value={chosen} onChange={setRange} /> : null;
+  const spanSaid = chips !== null && chosen !== 'all';
+  // The key leads with its agency ("RBA f11.1 FXRUSD"), which the credit has just named.
+  const key = i.seriesKey.startsWith(`${i.agency} `) ? i.seriesKey.slice(i.agency.length + 1) : i.seriesKey;
   return (
     <figure className="min-w-0 space-y-2">
-      <p className="text-sub font-semibold text-ink">{basis}</p>
-      {ranges.length > 1 && <Chips label={`Range for ${labelOf(i)}`} options={ranges} value={chosen} onChange={setRange} />}
+      {opened && basis === labelOf(i) ? null : <p className="text-sub font-semibold text-ink">{basis}</p>}
+      {opened ? null : chips}
       <LineChart values={values} label={label} />
-      <div className="flex flex-wrap justify-between gap-2 text-xs tabular-nums text-ink-2">
-        <span>{periodLabel(first.period)} · {observation(i, first.value)}</span>
-        <span>{periodLabel(last.period)} · {observation(i, last.value)}</span>
-      </div>
+      {opened ? chips : null}
+      {opened && spanSaid ? null : (
+        <div className="flex flex-wrap justify-between gap-2 text-xs tabular-nums text-ink-2">
+          <span>{periodLabel(first.period)} · {observation(i, first.value)}</span>
+          <span>{periodLabel(last.period)} · {observation(i, last.value)}</span>
+        </div>
+      )}
       <figcaption className="break-words text-xs text-ink-3">
         {/* Frame 3's credit, one sentence to a line. The render names the publication; Lyra holds its series key. */}
-        <Sentences plain headline={`Lyra's chart from ${i.agency} data.`} lines={[`Source: ${i.agency}, ${i.seriesKey}, ${periodLabel(last.period)}.`]} />
+        <Sentences plain headline={`Lyra's chart from ${i.agency} data.`} lines={[`Source: ${i.agency}, ${opened ? key : i.seriesKey}, ${periodLabel(last.period)}.`]} />
       </figcaption>
       <details>
         <summary className="min-h-11 cursor-pointer py-3 text-sub text-blue-info">View readings</summary>
