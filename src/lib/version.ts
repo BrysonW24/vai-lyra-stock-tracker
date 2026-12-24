@@ -258,8 +258,8 @@ export const RELEASES: Release[] = [
     title: 'Look around keeps a holding you add or import on this device',
     highlights: [
       'On Look around, a holding you type or a broker file you load is now kept on this device, where it used to stop at a message asking you to sign in.',
-      'Your own holdings then take the place of the sample book on Portfolio.',
-      'A file you load on Look around is checked against what you hold, not against the sample book.',
+      'On the site with accounts, Portfolio does not show those holdings yet.',
+      'A file you load leaves a holding you already keep on this device as it was, and says which one after you save.',
       'Adding a name you already keep on this device asks whether to add to it or replace it.',
     ],
   },
