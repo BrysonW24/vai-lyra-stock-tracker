@@ -195,9 +195,11 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
     setSavedCurrency('reading');
     fetch('/api/account', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
-      .then((body: { account?: { profile?: { base_currency?: string | null } | null } } | null) => {
+      .then((body: { account?: { profile?: { base_currency?: string | null; display_name?: string | null } | null } } | null) => {
         if (!live) return;
         if (!body?.account) return setSavedCurrency('unreadable');
+        const name = body.account.profile?.display_name;
+        if (name && !touched.current.has('displayName')) setProfile((now) => ({ ...now, displayName: now.displayName || name }));
         const code = body.account.profile?.base_currency;
         if (code && /^[A-Z]{3}$/.test(code)) {
           setSavedCurrency(code);
@@ -675,6 +677,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     ? `Free open model - grab a free key from ${PROVIDER_META[ai.provider].keyHost} (no card needed). It's saved only in this browser and sent with each question.`
                     : `It's saved only in this browser and sent with each question, and only used for ${PROVIDER_META[ai.provider].label} requests.`}
               </p>
+              {!soloMode && <p className="text-xs leading-snug text-ink-dim">Signing out removes this key from this device.</p>}
 
                 </div>
               </details>

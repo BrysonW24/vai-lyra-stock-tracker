@@ -733,6 +733,8 @@
         "src/lib/env.ts",
         "src/lib/ratelimit.ts",
         "src/lib/account.ts",
+        "src/lib/device-owner.ts",
+        "src/lib/own-from-account.ts",
         "src/lib/account-delete-prompt.ts",
         "src/lib/account-save.ts",
         "src/lib/goal-target-amount.ts",

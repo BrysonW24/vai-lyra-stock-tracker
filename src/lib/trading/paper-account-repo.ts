@@ -20,6 +20,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getDashboardData } from '@/lib/data';
 import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
 import { tradingCurrency } from '@/lib/fx';
+import { ideaForSave, noteIndexAtSale, noteLyrasReading, type PaperIdea } from './paper-idea';
 import { isOverCash, paperRates, practiceRoom, ratesFrom, type PaperRates } from './paper-money';
 import { getPaperAccountSummary as getInMemorySummary, emptyPaperAccountSummary, computeTradeAnalytics, type PaperAccountSummary } from './paper-account-store';
 import type { OrderIntent } from './types';
@@ -330,7 +331,7 @@ async function snapshotEquity(supabase: ServerClient, userId: string, account: P
  * Save a simulated fill for a signed-in reader, once for each order. Answers false when there is no
  * account to save to, and `already_filled` for an order that was saved before. Never throws.
  */
-export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent): Promise<false | SaveOutcome | 'already_filled' | FillRefused> {
+export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent, idea?: PaperIdea): Promise<false | SaveOutcome | 'already_filled' | FillRefused> {
   const writer = await resolveWriter().catch(() => 'not_saved' as const);
   if (!writer || writer === 'not_saved') return writer;
   const key = `${writer.userId}:${intent.id}`;
@@ -339,7 +340,7 @@ export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent):
     const outcome = await first;
     return outcome === 'saved' ? 'already_filled' : outcome;
   }
-  const save = saveFill(writer, fill, intent);
+  const save = saveFill(writer, fill, intent, idea);
   fillSaves.set(key, save);
   const outcome = await save;
   // Nothing was kept, so the same order can be tried again. An unsure one is not: it could buy twice.
@@ -363,7 +364,7 @@ async function refusedForCash(supabase: ServerClient, userId: string, account: P
 }
 
 /** The trade, then the averaged position, then the order line and a point on the equity curve. */
-async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: string }, fill: PaperFill, intent: OrderIntent): Promise<SaveOutcome | 'already_filled' | FillRefused> {
+async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: string }, fill: PaperFill, intent: OrderIntent, idea?: PaperIdea): Promise<SaveOutcome | 'already_filled' | FillRefused> {
   let started = false;
   try {
     const account = await getOrCreateAccount(supabase, userId);
@@ -389,17 +390,21 @@ async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: 
         p_signal: intent.signalSnapshot ?? null,
         p_risk: intent.riskSnapshot ?? null,
         p_thesis: intent.aiExplanation ? { ai_explanation: intent.aiExplanation } : null,
+        ...(idea ? { p_idea: ideaForSave(idea) } : {}),
       });
       if (!error) {
-        const kept = (data as Array<{ already_saved: boolean }> | null)?.[0];
+        const kept = (data as Array<{ saved_trade_id: string; already_saved: boolean }> | null)?.[0];
         if (!kept) return 'unsure';
         // Another server, or this one before a restart, saved it. Telling it as a new fill would name a new price.
         if (kept.already_saved) return 'already_filled';
         await snapshotEquity(supabase, userId, account);
+        if (idea) await noteLyrasReading({ tradeId: kept.saved_trade_id, userId, fill, signal: intent.signalSnapshot });
         return 'saved';
       }
       // Until 134 is applied the function is not there, nothing was written, and the steps below save it.
       if (error.code !== 'PGRST202' && error.code !== '42883') return afterError(error);
+      // The older steps have nowhere to keep an idea. Saving the trade without it would lose the reader's reason in silence.
+      if (idea) return 'not_saved';
       started = false;
     }
 
@@ -513,7 +518,7 @@ async function newestSales(supabase: ServerClient, accountId: string, symbol: st
  * delete the position, then the sell line and a point on the equity curve. Answers false when there is
  * no account to save to. Never throws. A saved close carries its realised P/L, from the reader's own rows.
  */
-export async function persistCloseIfAuthed(symbol: string, exitPrice: number, exitFee: number): Promise<false | Exclude<SaveOutcome, 'saved'> | { realisedPnl: number; exitPrice: number }> {
+export async function persistCloseIfAuthed(symbol: string, exitPrice: number, exitFee: number, priceDay: string | null): Promise<false | Exclude<SaveOutcome, 'saved'> | { realisedPnl: number; exitPrice: number }> {
   let started = false;
   try {
     const writer = await resolveWriter();
@@ -561,6 +566,8 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
     ]);
     if (orderErr) console.warn(JSON.stringify({ event: 'lyra.paper_order_line_failed', code: orderErr.code ?? 'unknown' }));
     await snapshotEquity(supabase, userId, account);
+    // Last, because it can wait on an outside price and the sale is already kept.
+    await noteIndexAtSale({ tradeIds: open.map((trade) => trade.id), userId, symbol: sym, priceDay });
     return {
       realisedPnl: round2(realisedRows.reduce((sum, pnl) => sum + pnl, earlier.realisedPnl)),
       // One price for the whole close: the average, when part of it was sold earlier at another one.

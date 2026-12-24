@@ -57,12 +57,10 @@ describe('the IPO page does not dress blank shells as companies (row 637)', () =
     expect(symbols().map((row) => ['BIG', 'SMALL', 'UNKNOWN', 'JUDYU'].find((symbol) => row.includes(symbol)))).toEqual(['BIG', 'SMALL', 'UNKNOWN', 'JUDYU']);
   });
 
-  it('counts missing profit as not available, not zero, and does not say 1 sectors', () => {
+  it('leaves missing profit out of the summary, never as zero, and does not say 1 sectors', () => {
     const { container } = render(<IpoExplorer ipos={spacs} source="live" updatedAt={null} />);
-    expect(container.textContent).toContain('Not available - no profit figures yet');
-    expect(container.textContent).not.toMatch(/Pre-profit\s*0/i);
-    expect(container.textContent).not.toMatch(/Profitable\s*0/);
-    expect(container.textContent).toContain('Profitable-No profit figures in this set');
+    const summary = container.querySelector('details section.grid') as HTMLElement;
+    expect(summary.textContent).not.toMatch(/Pre-profit|Profitable|Top grower/);
     expect(container.textContent).not.toMatch(/\b1 sectors/);
     expect(container.textContent).toContain('No sector data yet');
     expect(container.textContent).toContain('3 are SPAC units');

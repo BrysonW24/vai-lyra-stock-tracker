@@ -6,17 +6,28 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const world = vi.hoisted(() => ({
   tables: {} as Record<string, unknown>,
+  failed: [] as string[],
   constraints: null as null | Record<string, unknown>,
   rates: {} as Record<string, number>,
   asked: [] as string[],
+  calls: [] as unknown[][],
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'reader-1' } } }) },
     from: (table: string) => {
-      const answer = (none: unknown) => Promise.resolve({ data: world.tables[table] ?? none, error: null });
-      const chain = { select: () => chain, eq: () => chain, order: () => chain, limit: () => answer([]), maybeSingle: () => answer(null) };
+      const answer = (none: unknown) => Promise.resolve(world.failed.includes(table)
+        ? { data: null, error: { message: 'the read failed' } }
+        : { data: world.tables[table] ?? none, error: null });
+      const note = (...call: unknown[]) => { world.calls.push([table, ...call]); };
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        order: (...by: unknown[]) => { note('order', ...by); return chain; },
+        limit: (count: number) => { note('limit', count); return answer([]); },
+        maybeSingle: () => { note('maybeSingle'); return answer(null); },
+      };
       return chain;
     },
   }),
@@ -42,14 +53,16 @@ const trade = (symbol: string, entry_price: number, quantity: number, day = '202
   realised_pnl: closed?.pnl ?? null,
   signal_snapshot: {},
 });
-const account = (starting_cash: number, currency: string) => { world.tables.paper_accounts = { starting_cash, currency }; };
+const account = (starting_cash: number, currency: string) => { world.tables.paper_accounts = [{ starting_cash, currency }]; };
 const factors = async () => (await loadTwinReflection(NOW))?.reconciliation.factors ?? [];
 
 afterEach(() => {
   world.tables = {};
+  world.failed = [];
   world.constraints = null;
   world.rates = {};
   world.asked = [];
+  world.calls = [];
 });
 
 describe('average position, in the currency the cash is in', () => {
@@ -92,13 +105,56 @@ describe('average position, in the currency the cash is in', () => {
     world.constraints = { cashAvailable: 10_000, baseCurrency: 'AUD', maxPositionSizePct: 10 };
     world.rates = { USDAUD: 1.5 };
     world.tables.paper_trades = [trade('NVDA', 100, 10), trade('AMD', 100, 10), trade('MSFT', 100, 10)];
-    expect(await factors()).toEqual(['Average position ~15% of capital vs your 10% stated cap.']);
+    expect(await factors()).toEqual(['Average position ~15% of the cash you saved in setup (you have no practice account yet) vs your 10% stated cap.']);
   });
 
   it('shows no percentage of cash saved without a currency', async () => {
     world.constraints = { cashAvailable: 10_000, baseCurrency: null };
     world.tables.paper_trades = [trade('NVDA', 100, 10), trade('AMD', 100, 10), trade('MSFT', 100, 10)];
     expect(await factors()).toEqual([]);
+  });
+});
+
+describe('a practice account that could not be read', () => {
+  const UNREAD = "Lyra could not read your practice account just now, so your average position isn't counted here.";
+  // A$10,000 in practice and A$50,000 saved in setup: the fallback turned 15% into 3%.
+  const saved = { cashAvailable: 50_000, baseCurrency: 'AUD', maxPositionSizePct: 10, riskComfort: 'conservative' };
+  const trades = [trade('BHP.AX', 50, 30), trade('CBA.AX', 100, 15), trade('WES.AX', 50, 30)];
+
+  it('gives no percentage of the cash saved in setup, and says why', async () => {
+    world.constraints = saved;
+    world.tables.paper_trades = trades;
+    world.failed = ['paper_accounts'];
+    const twin = await loadTwinReflection(NOW);
+    expect(twin?.reconciliation.factors).toEqual([UNREAD]);
+    // Ask reads the observations, and the summary keeps to what was read.
+    expect(twin?.observations).toContain(UNREAD);
+    expect(twin?.reconciliation.summary).not.toContain('could not read');
+  });
+
+  it('uses the practice cash, not the setup cash, when it was read', async () => {
+    world.constraints = saved;
+    world.tables.paper_trades = trades;
+    account(10_000, 'AUD');
+    expect(await factors()).toEqual(['Average position ~15% of capital vs your 10% stated cap.']);
+  });
+
+  it('says nothing about it when there is no practice trade to measure', async () => {
+    world.constraints = saved;
+    world.tables.watchlist_items = [{ symbol: 'NVDA' }, { symbol: 'AMD' }, { symbol: 'MSFT' }];
+    world.failed = ['paper_accounts'];
+    const twin = await loadTwinReflection(NOW);
+    expect(twin?.hasEnoughData).toBe(true);
+    expect(twin?.reconciliation.factors).toEqual([]);
+    expect(twin?.observations).not.toContain(UNREAD);
+  });
+
+  it('reads one account, the oldest, so a person with two is not told theirs could not be read', async () => {
+    account(10_000, 'AUD');
+    world.tables.paper_trades = trades;
+    await loadTwinReflection(NOW);
+    expect(world.calls).toEqual(expect.arrayContaining([['paper_accounts', 'order', 'created_at', { ascending: true }], ['paper_accounts', 'limit', 1]]));
+    expect(world.calls.filter(([table, call]) => table === 'paper_accounts' && call === 'maybeSingle')).toEqual([]);
   });
 });
 
