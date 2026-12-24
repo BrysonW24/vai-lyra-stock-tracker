@@ -115,6 +115,8 @@ def clock(chart: dict[str, Any], contract: dict[str, Any]) -> float:
     if chart.get("kind") == "crypto":
         return 24.0
     market = contract["markets"].get(chart.get("exchange") or "US")
+    if not market:
+        raise ConnectionsError(f"{chart['id']} ({chart['name']}) trades on {chart['exchange']}, which the market contract does not list")
     hour, minute = map(int, market["close"].split(":"))
     local = datetime(2026, 1, 15, hour, minute, tzinfo=ZoneInfo(market["timezone"]))
     return (local.astimezone(timezone.utc) - datetime(2026, 1, 15, tzinfo=timezone.utc)) / timedelta(hours=1)
@@ -326,12 +328,21 @@ def after_18_months(target: Series, unit: str, at: list[int]) -> list[dict[str, 
     return out
 
 
+def used(connections: dict[str, Any]) -> list[str]:
+    """Every chart a link or a route reads, once each."""
+    ids = [cid for pair in connections["links"] for cid in pair]
+    for route in connections["routes"]:
+        ids += [route["chart"], route["after_18_months"], *(step["chart"] for step in route["steps"] + route["slow"])]
+    return list(dict.fromkeys(ids))
+
+
 def compile_connections(connections: dict[str, Any], registry: dict[str, Any], built: dict[str, Series | None],
                         contract: dict[str, Any], today: str) -> list[dict[str, Any]]:
     """One row per link and per route. `built`: compile.build_series's answer. A pair or step whose chart was
     not read this run is said to be missing, never dropped in silence."""
     charts = {c["id"]: c for c in registry["charts"]}
-    clocks = {cid: clock(chart, contract) for cid, chart in charts.items()}
+    # Only the charts in use: many others trade where the market contract lists no hours, and none of them is measured here.
+    clocks = {cid: clock(charts[cid], contract) for cid in used(connections)}
     rows: list[dict[str, Any]] = []
     errors = margin(len(connections["links"]) * len(VIEWS))
     for a, b in connections["links"]:
