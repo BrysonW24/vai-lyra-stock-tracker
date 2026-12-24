@@ -7,7 +7,7 @@ import { formatMarketCap } from '@/lib/format';
  * are named in the address (?open=figures,insider), so the server draws, and reads data for, only what
  * is open; nothing is open when the screen loads. Pure, so it is tested without a page.
  */
-export const MORE_PANELS = ['earnings', 'figures', 'insider', 'research', 'chart', 'prices', 'outcomes'] as const;
+export const MORE_PANELS = ['earnings', 'figures', 'insider', 'research', 'read', 'metrics', 'chart', 'prices', 'outcomes'] as const;
 export type MorePanel = (typeof MORE_PANELS)[number];
 
 /** The panels the address names, in the screen's own order, each once; unknown words are dropped. */
