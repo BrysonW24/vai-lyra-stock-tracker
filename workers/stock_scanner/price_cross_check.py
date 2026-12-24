@@ -12,12 +12,15 @@ way: with the last trade on session D, `pc` is the close of the session before D
 bars give the same figure. `c` against Yahoo's close of D is counted separately, and that count is
 the answer to the after-hours question.
 
-OFF unless PRICE_CROSS_CHECK is `on`. This repository is public, so its logs are: the built-in US
-list is public, and nothing else is printed but counts and percentages.
+OFF unless PRICE_CROSS_CHECK is `counts` or `on`. This repository is public, so its logs are: the
+built-in US list is public, and nothing else is printed but counts and percentages.
 
-When the two sources disagree on any name the job fails and the operator is paged with one line:
-how many disagreed, which tickers, and how many could not be checked. Counts and tickers only, never
-a price. The same line is used when nothing could be compared or the second source's key is refused.
+Two settings, because the limit is only a proposal until a week of counts is in:
+  counts  records the counts in the run's summary and pages nobody about a disagreement. The run
+          fails only when the second source's key is missing or refused.
+  on      as `counts`, and also: when the two sources disagree on any name, or nothing could be
+          compared, the job fails and the operator is paged with one line - how many disagreed, which
+          tickers, and how many could not be checked. Counts and tickers only, never a price.
 """
 from __future__ import annotations
 
@@ -62,8 +65,27 @@ class Comparison:
     last_price_gap_percent: float | None = None
 
 
+COUNTS, PAGING = "counts", "on"
+
+
+def mode() -> str | None:
+    """`counts`, `on`, or None for off. Anything else is off."""
+    value = os.getenv(SWITCH, "").strip().lower()
+    return value if value in (COUNTS, PAGING) else None
+
+
 def is_on() -> bool:
-    return os.getenv(SWITCH, "").strip().lower() == "on"
+    return mode() is not None
+
+
+def _record(lines: list[str]) -> None:
+    """Print the counts and put them in the run's summary, where a person reads a week of them."""
+    for line in lines:
+        print(line)
+    path = os.getenv("GITHUB_STEP_SUMMARY", "").strip()
+    if path:
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write("### Price cross-check\n\n" + "".join(f"- {line}\n" for line in lines))
 
 
 def us_symbols() -> list[str]:
@@ -198,7 +220,8 @@ def run(
 
 
 def main() -> int:
-    if not is_on():
+    setting = mode()
+    if setting is None:
         print(f"::notice::Price cross-check skipped: {SWITCH} is not on.")
         return 0
     api_key = os.getenv("FINNHUB_API_KEY", "").strip()
@@ -216,9 +239,12 @@ def main() -> int:
         print(f"Price cross-check: {error}")
         _page("price cross-check: the second source refused its key, so nothing was checked")
         return 1
-    for line in summarise(results):
-        print(line)
     line = page_line(results)
+    if setting == COUNTS:
+        # Counts only: a disagreement is recorded, never paged and never a failed run.
+        _record(summarise(results) + ([f"not paged (counts only): {line}"] if line else []))
+        return 0
+    _record(summarise(results))
     if line:
         _page(line)
         return 1

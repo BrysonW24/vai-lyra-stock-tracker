@@ -193,3 +193,46 @@ def test_a_refused_key_and_a_night_with_nothing_compared_both_page(monkeypatch, 
     (tmp_path / "second").mkdir()
     code, handed = _run_main(monkeypatch, tmp_path / "second", _results(silent=3))
     assert code == 1 and "nothing could be compared across 3 names" in handed
+
+
+# --- counts only: a week of counts before anyone is paged ---
+
+
+def _counts_only(monkeypatch, tmp_path, results):
+    summary = tmp_path / "summary"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    code, handed = _run_main(monkeypatch, tmp_path, results)
+    return code, handed, summary.read_text() if summary.exists() else ""
+
+
+def test_counts_only_records_a_disagreement_and_neither_fails_nor_pages(monkeypatch, tmp_path):
+    monkeypatch.setattr(check, "mode", lambda: check.COUNTS)
+    code, handed, summary = _counts_only(monkeypatch, tmp_path, _results(disagreed=2, agreed=3))
+    assert (code, handed) == (0, ""), "the run passes and nothing is handed to the pager"
+    assert "- names 5 | checked 5 | agreed 3 | disagreed 2" in summary
+    assert "- not paged (counts only): price cross-check: the two sources disagree on 2 of 5 names checked: D01, D00;" in summary
+
+
+def test_counts_only_does_not_fail_when_nothing_could_be_compared(monkeypatch, tmp_path):
+    monkeypatch.setattr(check, "mode", lambda: check.COUNTS)
+    code, handed, summary = _counts_only(monkeypatch, tmp_path, _results(silent=3))
+    assert (code, handed) == (0, "") and "nothing could be compared across 3 names" in summary
+
+
+def test_counts_only_still_fails_for_a_refused_or_missing_key(monkeypatch, tmp_path):
+    monkeypatch.setattr(check, "mode", lambda: check.COUNTS)
+    code, handed, _ = _counts_only(monkeypatch, tmp_path, FinnhubKeyRefused("refused"))
+    assert code == 1 and "refused its key" in handed
+    monkeypatch.delenv("FINNHUB_API_KEY")
+    assert check.main() == 1
+
+
+def test_the_paging_setting_records_the_counts_too(monkeypatch, tmp_path):
+    code, _, summary = _counts_only(monkeypatch, tmp_path, _results(disagreed=1, agreed=3))
+    assert code == 1 and "- names 4 | checked 4 | agreed 3 | disagreed 1" in summary and "not paged" not in summary
+
+
+@pytest.mark.parametrize(("value", "expected"), [("counts", "counts"), (" Counts ", "counts"), ("on", "on"), ("off", None), ("true", None), ("", None)])
+def test_the_switch_has_two_settings_and_anything_else_is_off(monkeypatch, value, expected):
+    monkeypatch.setenv(check.SWITCH, value)
+    assert check.mode() == expected

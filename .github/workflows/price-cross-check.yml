@@ -4,10 +4,14 @@ name: Price Cross-Check
 # the built-in US names (workers/stock_scanner/price_cross_check.py). Counts only: it reads no
 # database, writes nothing, and changes no screen, score or message.
 #
-# When the two sources disagree on any name, or nothing could be compared, the job fails and the
-# operator is paged with one line: counts and tickers, never a price. Nobody else is told anything.
+# The repository variable PRICE_CROSS_CHECK has two settings:
+#   counts  the counts go in the run's summary; a disagreement pages nobody and the run passes.
+#           The run fails only when the second source's key is missing or refused.
+#   on      as counts, and when the two sources disagree on any name, or nothing could be compared,
+#           the job fails and the operator is paged with one line: counts and tickers, never a price.
+# Nobody else is ever told anything.
 #
-# OFF until the repository variable PRICE_CROSS_CHECK is 'on'. A job of its own, so its Finnhub
+# OFF until the repository variable PRICE_CROSS_CHECK is 'counts' or 'on'. A job of its own, so its Finnhub
 # calls (one a name, paced to the free tier) never eat into the nightly job's time limit.
 #
 # This repository is public, so its logs are: the worker prints counts, percentages and the public
@@ -28,7 +32,7 @@ concurrency:
 
 jobs:
   count:
-    if: vars.PRICE_CROSS_CHECK == 'on'
+    if: vars.PRICE_CROSS_CHECK == 'on' || vars.PRICE_CROSS_CHECK == 'counts'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
