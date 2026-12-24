@@ -272,6 +272,22 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   tone="range"` for the ticker page's price card, green when the range ends up and red when down,
   2px, with a dashed line-strong line at `level`. Its `label` is the words a screen reader hears,
   built by the caller from the same numbers. The line keeps its width however wide the card is.
+- Pictures for visual standard v3 live in `ScreenKitCharts.tsx` (portfolio-v3.html, home-v3.html). A
+  holding takes one of the eight series colours (`series-1` to `series-8`) and keeps it on every
+  picture: build one map with `seriesSlots(names)` from every holding, in an order that does not
+  change between screens, and hand its slots to each piece. Six names take a colour by default and
+  the rest are "Other" in grey. A series colour is an identity, never a status, and never carries a
+  name alone: the name is always printed beside it.
+- `LinesChart`: several named lines against a dashed index on ONE scale, each a change from the
+  period's start. 176px, gridlines with their figures down the right, days along the foot, a dot
+  where each line ends. Never a second axis. Put `ChartKeys` under it: a dot, the name in bold ink,
+  its figure. `LineChart` stays the bare single line.
+- `MoveBars`: up and down bars from one line ("What moved your portfolio today", "Biggest moves"),
+  green right and red left, the figure at the row's end. The caller orders the rows and formats
+  each figure.
+- `SplitBar`: one 8px bar in named parts. A book by holding takes each holding's colour; health
+  checks take `positive` for a pass and `off`, a hollow part, for one that did not pass. A part
+  that did not pass differs by shape, never by red (the founder, 24 Dec 2026).
 - For figures side by side use `StatTiles`, not the older `phone/StatTile`, which only the gallery draws.
   It (21 Dec, practice-paper-bot.html, practice-simulation.html, economy-chart-pack.html) puts
   two or three figures side by side, each in its own card: a 12px label, the figure at 20px, at most

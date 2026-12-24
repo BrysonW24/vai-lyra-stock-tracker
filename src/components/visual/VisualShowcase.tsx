@@ -8,6 +8,7 @@ import { Action, AlertBell, AlertsLine, AppHeader, CompareTable, EmptyState, End
 import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, StaticChips, StepHeader, SwitchRow, TextArea, TextField, TickRow } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
 import { AnswerCard, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
+import { ChartKeys, LinesChart, MoveBars, SplitBar, seriesSlots } from '@/components/ScreenKitCharts';
 import { GitHubMark } from '@/components/GitHubMark';
 import { TelegramLogo } from '@/components/TelegramLogo';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -118,6 +119,27 @@ export function VisualShowcase() {
       {frame('Holding row, watch row', <ul><TickerRow symbol="MSFT" company="Example Software" value="$4,399" sub="+0.6% today" subTone="up" /><TickerRow symbol="NVDA" company="Example Semiconductors" score={68} word facts={[{ text: '$439.91', strong: true }, { text: '+0.6% today', tone: 'up' }]} factsJoin="space" factsTag={<Tag kind="caution">Near your level</Tag>} /></ul>)}
       {frame('Opening row with a tile, add-row box', <div className="grid gap-3"><ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example dividends line</OpeningRow><OpeningRow name="Example: a value" icon={Briefcase} group="discover" value="$0.80 a year">Example dividends line</OpeningRow></ul><TextField label="Ticker" hideLabel compact placeholder="Ticker" value={tickerTyped} onChange={setTickerTyped} /></div>)}
       {frame('The two ends of a scale', <EndsLine left="Below 30 oversold" right="Above 70 overbought" />)}
+      {frame('Lines against an index, their legend, a split bar and up and down bars', (() => {
+        const slot = seriesSlots(['EXA', 'EXB', 'EXC']);
+        return (
+          <div className="grid gap-3">
+            <LinesChart
+              label="Example: three names over six months against an index, with EXA up 38%, EXB up 3%, EXC down 9% and the index up 11%"
+              days={['Jul', 'Sep', 'Nov', 'Dec']}
+              index={[0, 2, 3, 5, 6, 8, 9, 11]}
+              lines={[
+                { name: 'EXA', slot: slot.get('EXA')!, points: [0, 6, 4, 14, 22, 30, 34, 38] },
+                { name: 'EXB', slot: slot.get('EXB')!, points: [0, -2, 1, -1, 2, 1, 4, 3] },
+                { name: 'EXC', slot: slot.get('EXC')!, points: [null, null, 0, -4, -7, -5, -10, -9] },
+              ]}
+            />
+            <ChartKeys label="Example names in the chart" keys={[{ name: 'EXA', value: '+38%', slot: slot.get('EXA')! }, { name: 'EXB', value: '+3%', slot: slot.get('EXB')! }, { name: 'EXC', value: '-9%', slot: slot.get('EXC')! }, { name: 'Example index', value: '+11%', slot: 'index' }]} />
+            <SplitBar label="Example: EXA 50%, EXB 30%, EXC 20%" parts={[{ name: 'EXA', share: 50, tone: slot.get('EXA')! }, { name: 'EXB', share: 30, tone: slot.get('EXB')! }, { name: 'EXC', share: 20, tone: slot.get('EXC')! }]} />
+            <SplitBar label="Example: passes 4 of 5 checks" parts={[...[1, 2, 3, 4].map((check) => ({ name: `Check ${check}`, share: 1, tone: 'positive' as const })), { name: 'Check 5', share: 1, tone: 'off' as const }]} />
+            <MoveBars label="Example: what moved today" rows={[{ name: 'EXA', value: 410, text: '+$410', slot: slot.get('EXA')! }, { name: 'EXB', value: 265, text: '+$265', slot: slot.get('EXB')! }, { name: 'EXC', value: -115, text: '-$115', slot: slot.get('EXC')! }]} />
+          </div>
+        );
+      })())}
       {frame('Rows that open, alert bells, short level bar', <div className="grid gap-3"><AlertsLine line="Example: alerts on for 1 of 2" action={{ label: 'Alert me on all', onClick: () => undefined }} /><ul><TickerRow symbol="MSFT" company="Example Software" href="/visual-library" score={68} word="inside" facts={[{ text: '$439.91', strong: true }, { text: '+0.6% today', tone: 'up' }]} factsJoin="space" below={<LevelBar short current={439.91} level={430} currency="USD" asOf={now} />} bell={<AlertBell on label="Alerts on for MSFT" onClick={() => undefined} />} opened={<><KeyValueLine label="RSI" value="48" /><p>Example reason line.</p><RowActions><TextAction label="Edit level" onClick={() => undefined} /><TextAction label="Remove" danger onClick={() => undefined} /></RowActions></>} /><TickerRow symbol="NVDA" company="Example Semiconductors" href="/visual-library" value="$2,551" sub="+1.6% today" subTone="up" below={<p className="mt-[8px] text-sub text-ink-3">Example: 25% of book</p>} bell={<AlertBell on={false} label="Alerts off for NVDA" onClick={() => undefined} />} opened={<><KeyValueLine label="You hold" value="20 at $120.20" /><RowActions><TextAction label="Edit" onClick={() => undefined} /></RowActions></>} /></ul><AlertsLine line="Example: alerts need an account." /></div>)}
       {frame('Send to rows', <ul><SwitchRow name="This phone" icon={Smartphone} checked={on} onChange={setOn} /><SwitchRow name="Telegram" mark={<ChannelLogo channel="telegram" />} action={{ label: 'Connect', onClick: () => undefined }} /></ul>)}
       {frame('A file to hand over, names to tick, and what was done', <div className="grid gap-3"><FileDrop title="Choose a file or drop it here" hint="Example: CSV, one or several" accept=".csv" multiple onFiles={() => undefined} /><ul><TickRow name="Example name" second="Example: 20 shares at $120.20" checked={on} onChange={setOn} /><TickRow name="Example: not ticked" checked={false} onChange={() => undefined} /></ul><DoneLine undo={{ onClick: () => undefined }}>Example: alert set</DoneLine><DoneLine quiet>Example: removed</DoneLine></div>)}
