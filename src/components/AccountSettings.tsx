@@ -1,6 +1,6 @@
 'use client';
 
-import { Action, IconTile, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { Action, IconTile, ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { Toggle } from '@/components/Toggle';
 import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -295,7 +295,9 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
       return;
     }
     if (!saveProfile(profile)) {
-      setProfileSaveError('Could not save on this device. Check browser storage permissions and try again.');
+      setProfileSaved(false);
+      // The notice's headline says it was not saved; this is what to do about it.
+      setProfileSaveError('Check browser storage permissions and try again.');
       return;
     }
     // Also sync to backend if Supabase is configured (non-blocking, resilient to errors).
@@ -374,15 +376,18 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
 
       <div className="space-y-2.5">
         {section === 'profile' && (
-        // account-profile.html: the form alone in one card, the page title above it, one primary button.
+        // account-profile.html: the form alone in one card, the page title above it, then the one primary
+        // button and the line that says where it is saved, both under the card.
+        <>
         <section aria-label="Profile" className="terminal-panel rounded-panel p-4">
           <div className="space-y-2.5">
             <div>
-              <div className="flex flex-col items-center gap-1.5 text-center">
+              {/* The render's .who: the 56px icon, then Change icon beside it. */}
+              <div className="flex items-center gap-[12px]">
                 {/* The circle IS the picker: a <label> wraps a real (transparent) input so a tap
                     natively focuses it and opens the device keyboard - no text box to type into.
                     A <label> is the most reliable keyboard trigger on iOS. */}
-                <label className="relative grid h-16 w-16 shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-panel text-3xl">
+                <label className="relative grid h-[56px] w-[56px] shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-well text-[28px]">
                   <span aria-hidden>{profile.avatarEmoji || '🦎'}</span>
                   <input
                     id="acct-emoji"
@@ -467,15 +472,19 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 </select>
               </div>
             </div>
-            <div className="grid gap-1 pt-1">
-              <Action block onClick={commitProfile}>Save</Action>
-              <SavedTick show={profileSaved} />
-            </div>
-            {profileSaveError && <p role="alert" className="text-xs text-negative-soft">{profileSaveError}</p>}
-            {/* Until the sign-in check answers, nothing is said about where it is saved: the line would change under the reader. */}
-            {(deviceOnly || signedIn !== null) && <SourceLine words={signedIn === true ? 'Saved to your account.' : 'Saved on this device.'} />}
           </div>
         </section>
+        {/* A save that failed, as drawn: the red notice, Try again, and a foot line that says nothing changed. */}
+        {profileSaveError && <Notice kind="trouble" headline="Not saved" lines={[profileSaveError]} />}
+        <div className="grid gap-1">
+          <Action block onClick={commitProfile}>{profileSaveError ? 'Try again' : 'Save'}</Action>
+          <SavedTick show={profileSaved} />
+        </div>
+        {/* Until the sign-in check answers, nothing is said about where it is saved: the line would change under the reader. */}
+        {(deviceOnly || signedIn !== null) && (
+          <SourceLine words={profileSaveError ? 'Nothing was changed.' : signedIn === true ? 'Saved to your account.' : 'Saved on this device.'} />
+        )}
+        </>
         )}
 
 
