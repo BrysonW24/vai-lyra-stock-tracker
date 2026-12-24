@@ -75,24 +75,27 @@ const MAX_UNNAMED_SHOWN = 3;
 const COLUMNS = {
   // An Interactive Brokers statement ends with a Code column of trade marks (O opened, C closed), so
   // Code is the share only when nothing better is there. CommSec Confirmations call the share Security.
-  symbol: ['symbol', 'ticker', 'stockcode', 'securitycode', 'asxcode', 'code', 'security'],
+  symbol: ['symbol', 'ticker', 'stockcode', 'securitycode', 'asxcode', 'instrumentcode', 'code', 'security'],
   quantity: ['quantity', 'qty', 'units', 'volume'],
   // Bell Direct calls the price Average Transacted Price and dates a trade under Date Completed.
   price: ['unitprice', 'tradeprice', 'tprice', 'averageprice', 'avgprice', 'averagetransactedprice', 'costprice', 'costbasisprice', 'price'],
   date: ['tradedate', 'contractdate', 'datetime', 'opendatetime', 'date', 'transactiondate', 'datecompleted'],
   // Superhero writes Buy and Sell under Transaction Type. Order Type is not here on purpose: in an Interactive
   // Brokers file it is the kind of order (LMT, MKT). dealColumn finds CMC Invest's.
-  side: ['buysell', 'side', 'type', 'action', 'activity', 'transactiontype'],
+  side: ['buysell', 'side', 'type', 'action', 'activity', 'transactiontype', 'tradetype'],
   // CommSec's end of year summary calls it Brokerage+GST, and numbers each trade under Contract Note.
-  fee: ['brokerage', 'brokerageincgst', 'brokeragegst', 'ibcommission', 'commfee', 'commission', 'fees', 'fee'],
-  currency: ['currencyprimary', 'currency'],
-  market: ['listingexchange', 'market', 'exchange'],
+  fee: ['brokerage', 'brokerageincgst', 'brokeragegst', 'ibcommission', 'commfee', 'commission', 'fees', 'fee', 'brokeragefee', 'transactionfee'],
+  feeCurrency: ['brokeragecurrency', 'ibcommissioncurrency'],
+  currency: ['currencyprimary', 'currency', 'instrumentcurrency', 'pricecurrency'],
+  market: ['listingexchange', 'market', 'marketcode', 'exchange'],
   assetClass: ['assetclass', 'assetcategory'],
   status: ['confirmationstatus'],
   gst: ['gst'],
   id: ['confirmationnumber', 'contractnote', 'tradeidentifier', 'tradeid'],
   level: ['levelofdetail'],
   net: ['netproceeds'],
+  // CMC Invest writes 0 here on an ordinary trade.
+  reversal: ['reverseconfirmationnumber'],
 } as const;
 
 type Column = keyof typeof COLUMNS;
@@ -103,6 +106,8 @@ interface Table {
   sheet?: string;
   pdf?: true;
   statement?: true;
+  /** What the fees are in, where the file gives it once for every row. */
+  feesIn?: string;
   /** The last day an Interactive Brokers statement covers. */
   until?: string;
   /** The trades that came with a list of what is held. They can give it purchase dates, never quantities. */
@@ -195,7 +200,10 @@ function ibkrSection(lines: string[][], section: string, discriminator: string):
   const rows = lines
     .map((cells, index) => ({ line: index + 1, cells }))
     .filter(({ cells }) => cells[0] === section && cells[1] === 'Data' && (kind < 0 || cells[kind] === discriminator));
-  return usable(columns) && rows.length ? { broker: 'ibkr', statement: true, columns, rows } : null;
+  // Beside a Price Currency column the commission is in the account's own currency, which another line of the file may name.
+  const base = lines.find((cells) => cells[1] === 'Data' && key(cells[2] ?? '') === 'basecurrency')?.[3]?.trim().toUpperCase();
+  const feesIn = header.map(key).includes('pricecurrency') ? { feesIn: base || 'not said' } : {};
+  return usable(columns) && rows.length ? { broker: 'ibkr', statement: true, ...feesIn, columns, rows } : null;
 }
 
 function amount(raw: string | undefined): number {
@@ -224,6 +232,22 @@ function isoDate(raw: string, broker: Broker): string | null {
   const [year, month, day] = parts;
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date.toISOString().slice(0, 10) : null;
+}
+
+/** A time a file gives in UTC. Any other time is taken to be on the day it says. */
+const UTC_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?\s*(?:\(?UTC\)?|Z|\+00:?00)$/i;
+
+/**
+ * The day of a trade where it was made: 11pm UTC in March is already the next day in Sydney. Exactly midnight UTC is
+ * how some files write a day with no time, so it stays the day it says. In Sydney that is the same day anyway.
+ */
+function tradeDay(raw: string, broker: Broker, asx: boolean): string | null {
+  const utc = UTC_TIME.exec(raw.trim());
+  if (!utc) return isoDate(raw, broker);
+  if (/^00:00(:00)?$/.test(utc[2])) return isoDate(utc[1], broker);
+  const at = new Date(`${utc[1]}T${utc[2]}Z`);
+  if (Number.isNaN(at.getTime()) || !isoDate(utc[1], broker)) return null;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: asx ? 'Australia/Sydney' : 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
 }
 
 /** Why a row cannot be saved, or null. The import route applies the same rule to what it is sent. */
@@ -455,7 +479,8 @@ function tableIn({ name, pdf, lines: written }: Source): Table | null {
   if (lines.some((cells) => cells[1] === 'Header')) {
     const held = ibkrSection(lines, 'Open Positions', 'Summary');
     const trades = ibkrSection(lines, 'Trades', 'Order');
-    const table = held ? { ...held, history: trades ?? undefined } : trades;
+    // Its Transaction History file has the same shape, with dividends and transfers among the trades.
+    const table = held ? { ...held, history: trades ?? undefined } : trades ?? ibkrSection(lines, 'Transaction History', '');
     return table && { ...table, until: periodEnd(lines) };
   }
   const ledger = ledgerTrades(lines);
@@ -563,6 +588,9 @@ function tablesOf(sources: Source[], match?: Match): Table[] | string {
     return `Lyra cannot read the ${unread.join(' or ')} sheet, so nothing from this file is loaded until you save each sheet as a CSV and choose those instead.`;
   }
   if (!found.length) return NO_ROWS;
+  // Sharesight's workbook lists every trade on a Combined sheet and again on a sheet for each market.
+  const combined = found.find(({ sheet }) => /^combined$/i.test(sheet?.trim() ?? ''));
+  if (combined?.rows.length) return [combined];
   // A list of trades and a list of what is held would count the same shares twice, so trades are used alone.
   const history = found.filter(({ columns }) => columns.side !== undefined);
   return (history.length ? history : found).filter(({ rows }) => rows.length);
@@ -676,6 +704,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   // Dividends, reinvested dividends and the like, by share, so a holding that comes out short can be explained.
   const skipped = new Map<string, number>();
   const placeless = new Set<string>();
+  const otherFee = new Set<string>();
 
   for (const table of tables) {
     const { columns, broker: source } = table;
@@ -699,6 +728,8 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
       if (columns.side !== undefined) {
         if (/^(s|sell|sold)\b/.test(side)) sell = true;
         else if (/^(b|buy|bought)\b/.test(side)) sell = false;
+        // Sharesight lists shares from a reinvested dividend, and those held before its records start, with what they cost.
+        else if (/^(reinvestment|opening balance)$/.test(side) && quantity > 0 && amount(cell('price')) > 0) sell = false;
         else {
           const what = `${code} (${cell('side').slice(0, 30) || 'blank'})`;
           skipped.set(what, (skipped.get(what) ?? 0) + 1);
@@ -723,9 +754,13 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
       const symbol = asx && !code.endsWith('.AX') ? `${code}.AX` : code;
       if (unsaid) placeless.add(symbol);
 
-      const date = columns.date === undefined ? null : isoDate(cell('date'), source);
+      const date = columns.date === undefined ? null : tradeDay(cell('date'), source, symbol.endsWith('.AX'));
       // Stake, CMC Invest and Superhero list the GST on the fee in a column of its own.
-      const fee = round(Math.abs(amount(cell('fee')) || 0) + (table.gstApart ? Math.abs(amount(cell('gst')) || 0) : 0));
+      const charged = round(Math.abs(amount(cell('fee')) || 0) + (table.gstApart ? Math.abs(amount(cell('gst')) || 0) : 0));
+      // A fee in another currency than the share cannot be added to its cost.
+      const feeIn = cell('feeCurrency').toUpperCase() || (table.feesIn ?? '');
+      const fee = currency && feeIn && feeIn !== currency ? 0 : charged;
+      if (fee !== charged) otherFee.add(symbol);
       // CommSec lists an average price rounded to three places. What the trade came to, less its brokerage, says it exactly.
       const quoted = amount(cell('price'));
       const net = source === 'commsec' ? amount(cell('net')) : Number.NaN;
@@ -740,6 +775,11 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
       const unreadFee = [cell('fee'), table.gstApart ? cell('gst') : ''].some((text) => /\d/.test(text) && Number.isNaN(amount(text)));
       const problem = why ?? (!sell && quantity < 0 ? 'A buy in it has a negative quantity.' : undefined) ?? (isTrades(table) && columns.date !== undefined && !date ? 'The date is not readable.'
         : unreadFee ? 'The brokerage is not readable.' : rowProblem(row));
+      if (/[1-9]/.test(cell('reversal'))) {
+        report({ line, symbol, reason: `This ${symbol} trade is marked as reversed, so ${symbol} is left out for you to add by hand.` });
+        broken.add(symbol);
+        continue;
+      }
       if (problem) {
         report({ line, symbol, reason: `${problem} ${symbol} is left out so it is not half counted.` });
         broken.add(symbol);
@@ -885,6 +925,8 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   }
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
   if (soldNames.size) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
+  const otherCurrency = [...otherFee].filter((symbol) => rows.some((row) => row.symbol === symbol));
+  if (otherCurrency.length) notes.push(`The brokerage on ${otherCurrency.join(', ')} is in another currency than the share, or the file does not say which, so it is not in the cost.`);
   if (skipped.size) {
     const named = [...skipped].slice(0, MAX_SKIPPED_SHOWN).map(([what, times]) => (times > 1 ? `${what} x ${times}` : what));
     const more = skipped.size > MAX_SKIPPED_SHOWN ? ` and ${skipped.size - MAX_SKIPPED_SHOWN} more` : '';
