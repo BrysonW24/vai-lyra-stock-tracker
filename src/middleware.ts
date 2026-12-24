@@ -51,7 +51,7 @@ function isPublicPath(pathname: string): boolean {
 }
 
 /** A saved sign-in, as @supabase/ssr names its cookies. A visitor on the read-only tour has none. */
-const holdsSignIn = (request: NextRequest): boolean => request.cookies.getAll().some(({ name }) => /^sb-.+-auth-token/.test(name));
+const holdsSignIn = (request: NextRequest): boolean => request.cookies.getAll().some(({ name }) => /^sb-.+-auth-token(\.\d+)?$/.test(name));
 
 /** The sign-in could not be checked, so no page is served and no one is called signed out: this same address says so. */
 function unchecked(kept: NextResponse): NextResponse {
@@ -110,6 +110,8 @@ export async function middleware(request: NextRequest) {
   // FAIL SAFE: API/public paths pass through (they enforce their own auth), and an app page is
   // not served. Only a clear "nobody is signed in" goes to the public landing; a check with no
   // answer says so at the same address (503), so a signed-in person is never taken for a visitor.
+  let renewed = false;
+  const heldSignIn = holdsSignIn(request);
   const signIn = await checkSignIn<{ user_metadata?: Record<string, unknown> }>(() => {
     const supabase = createServerClient(url, key, {
       cookies: {
@@ -117,6 +119,7 @@ export async function middleware(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
+          renewed = cookiesToSet.some(({ value }) => value !== '');
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           response = NextResponse.next({ request });
           cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
@@ -126,9 +129,12 @@ export async function middleware(request: NextRequest) {
     return supabase.auth.getUser();
   });
   if (signIn.state === 'unknown') {
+    // The sign-in library empties the saved sign-in when a renewal is refused, even for too many requests. With no
+    // clear answer that must not reach the browser, or the page behind: only a renewed sign-in is passed on.
+    const kept = renewed ? response : NextResponse.next();
     // A visitor on the read-only tour has no sign-in to check, so the tour stays open.
-    if (isPublic || (request.cookies.get('lyra_demo')?.value === '1' && !holdsSignIn(request))) return response;
-    return unchecked(response);
+    if (isPublic || (request.cookies.get('lyra_demo')?.value === '1' && !heldSignIn)) return kept;
+    return unchecked(kept);
   }
   const user = signIn.state === 'in' ? signIn.user : null;
 

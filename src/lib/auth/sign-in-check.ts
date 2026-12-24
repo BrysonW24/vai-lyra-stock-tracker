@@ -16,13 +16,24 @@ export function nobodySignedIn(error: CheckError): boolean {
   return error.name === 'AuthApiError' && status >= 400 && status < 500 && status !== 429;
 }
 
-/** Never throws: a check that throws is a check with no answer. */
+/** A usual check takes well under a second. The sign-in library sets no limit of its own. */
+export const SIGN_IN_CHECK_MS = 5_000;
+
+/** Never throws and never hangs: a check that throws, or takes too long, is a check with no answer. */
 export async function checkSignIn<User>(ask: () => Promise<{ data: { user: User | null }; error?: CheckError }>): Promise<SignInCheck<User>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const { data, error } = await ask();
+    const limit = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), SIGN_IN_CHECK_MS);
+    });
+    const answer = await Promise.race([ask(), limit]);
+    if (!answer) return { state: 'unknown' };
+    const { data, error } = answer;
     if (data.user) return { state: 'in', user: data.user };
     return { state: nobodySignedIn(error) ? 'nobody' : 'unknown' };
   } catch {
     return { state: 'unknown' };
+  } finally {
+    clearTimeout(timer);
   }
 }

@@ -24,7 +24,10 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key');
   auth.getUser = fails(LOST);
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
 
 describe('an app page when the sign-in could not be checked', () => {
   it.each([
@@ -42,6 +45,28 @@ describe('an app page when the sign-in could not be checked', () => {
     // An empty address is the page it is on, so it goes back to what was asked for. No script, so it never does so by itself.
     expect(page).toContain('<a href="">Try again</a>');
     expect(page).not.toMatch(/<script|http-equiv/i);
+  });
+
+  it.each(['/', '/portfolio', '/tickers/NVDA', '/watchlist', '/account', '/settings', '/onboarding'])('never opens %s, whichever way the check fails', async (path) => {
+    const ways = [fails(LOST), fails(new AuthApiError('slow down', 429, 'over_request_rate_limit')), async () => { throw new Error('unreachable'); }];
+    for (const way of ways) {
+      auth.getUser = way;
+      const res = await open(path, { 'sb-x-auth-token': 'mine' });
+      expect(res.status).toBe(503);
+      // This header is how the middleware lets a page through.
+      expect(res.headers.get('x-middleware-next')).toBeNull();
+    }
+  });
+
+  it('comes in five seconds when the check never answers', async () => {
+    vi.useFakeTimers();
+    auth.getUser = () => new Promise(() => {});
+    const said = vi.fn();
+    void open('/portfolio', { 'sb-x-auth-token': 'mine' }).then((res) => said(res.status));
+    await vi.advanceTimersByTimeAsync(4_900);
+    expect(said).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(said).toHaveBeenCalledWith(503);
   });
 
   it('shows nothing of the address or the reason', async () => {
