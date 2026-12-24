@@ -122,4 +122,90 @@ describe('lookupMarketQuote cache integration', () => {
     expect((await lookupMarketQuoteUncached('NVDA')).price).toBe(141.22);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  describe('a symbol with no listing, kept apart from a source that did not answer', () => {
+    const notFound = () =>
+      new Response(JSON.stringify({ chart: { result: null, error: { code: 'Not Found', description: 'No data found, symbol may be delisted' } } }), { status: 404 });
+    /** Stands in for the price source: answers each symbol asked for, and keeps the symbols in the order asked. */
+    const source = (answer: (symbol: string) => Response) => {
+      const asked: string[] = [];
+      vi.stubGlobal('fetch', async (url: string) => {
+        const symbol = decodeURIComponent(String(url).split('/chart/')[1]!.split('?')[0]!);
+        asked.push(symbol);
+        return answer(symbol);
+      });
+      return asked;
+    };
+
+    it('says so when the source answers that it has nothing under the symbol, as typed and as an ASX code', async () => {
+      const asked = source(notFound);
+      const quote = await lookupMarketQuote('ZZZZ');
+      expect(quote.valid).toBe(false);
+      expect(quote.notFound).toBe(true);
+      expect(new Set(asked)).toEqual(new Set(['ZZZZ', 'ZZZZ.AX']));
+    });
+
+    it('says so for a symbol that already names its market, from the one answer', async () => {
+      source(notFound);
+      expect((await lookupMarketQuote('ZZZ.AX')).notFound).toBe(true);
+    });
+
+    it.each([429, 500, 502, 503])('does not call a %i from the source a missing listing', async (status) => {
+      source(() => new Response('not now', { status }));
+      const quote = await lookupMarketQuote('CBA.AX');
+      expect(quote.valid).toBe(false);
+      expect(quote.notFound).toBeUndefined();
+    });
+
+    it('does not call a request that timed out, or never left, a missing listing', async () => {
+      source(() => {
+        throw new Error('The operation timed out.');
+      });
+      const quote = await lookupMarketQuote('CBA.AX');
+      expect(quote.valid).toBe(false);
+      expect(quote.notFound).toBeUndefined();
+    });
+
+    it('needs every answer: not found as typed, with no answer for the ASX code, is not a missing listing', async () => {
+      source((symbol) => (symbol.endsWith('.AX') ? new Response('not now', { status: 503 }) : notFound()));
+      const quote = await lookupMarketQuote('CBA');
+      expect(quote.valid).toBe(false);
+      expect(quote.notFound).toBeUndefined();
+    });
+
+    it('nor is no answer as typed, with the ASX code not found', async () => {
+      source((symbol) => (symbol.endsWith('.AX') ? notFound() : new Response('not now', { status: 503 })));
+      const quote = await lookupMarketQuote('CBA');
+      expect(quote.valid).toBe(false);
+      expect(quote.notFound).toBeUndefined();
+    });
+
+    it('still finds an ASX name typed without .AX once the bare symbol is not found', async () => {
+      source((symbol) => (symbol === 'CBA.AX' ? new Response(yahooBody('CBA.AX', 150)) : notFound()));
+      const quote = await lookupMarketQuote('CBA');
+      expect(quote.valid).toBe(true);
+      expect(quote.price).toBe(150);
+      expect(quote.notFound).toBeUndefined();
+    });
+
+    it('makes no claim about a symbol it never asked the source for', async () => {
+      const asked = source(notFound);
+      for (const lookup of [lookupMarketQuote, lookupMarketQuoteUncached]) {
+        const quote = await lookup('ZZ$Z');
+        expect(quote.valid).toBe(false);
+        expect(quote.notFound).toBeUndefined();
+      }
+      expect(asked).toEqual([]);
+    });
+
+    it('never keeps a not-found answer, so a name that lists later is found', async () => {
+      let listed = false;
+      source(() => (listed ? new Response(yahooBody('NEWCO', 12)) : notFound()));
+      expect((await lookupMarketQuote('NEWCO')).notFound).toBe(true);
+      listed = true;
+      const quote = await lookupMarketQuote('NEWCO');
+      expect(quote.valid).toBe(true);
+      expect(quote.price).toBe(12);
+    });
+  });
 });

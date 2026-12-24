@@ -84,12 +84,13 @@ export function TelegramConnectedControls({
 }) {
   return (
     <>
-      {!account.briefingsOnly && account.marketReads && (
-        <ul>
+      {/* Message times always shows (ruled 24 Dec); the read switch only once reads can be sent to this account. */}
+      <ul>
+        {!account.briefingsOnly && account.marketReads && (
           <SwitchRow name="Morning and evening read" checked={account.marketReads.on} onChange={onReads} disabled={disabled} />
-          <PlainRow name="Message times" href="/account/schedule" chevron />
-        </ul>
-      )}
+        )}
+        <PlainRow name="Message times" href="/account/schedule" chevron />
+      </ul>
       <TelegramConnect account={account} onPaired={onPaired} reconnect disabled={disabled} />
       <p className="text-xs text-ink-3">You can also reply STOP in Telegram to disconnect.</p>
     </>

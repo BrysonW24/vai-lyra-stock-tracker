@@ -111,7 +111,7 @@ describe('the free pool', () => {
     expect(first.ok && first.result.costUsd).toBe(0);
     expect(first.tried).toEqual([
       { target: 'cloudflare:@cf/google/gemma-4-26b-a4b-it', reason: 'provider_rate_limited' },
-      { target: 'groq:openai/gpt-oss-120b', reason: 'ok' },
+      { target: 'groq:qwen/qwen3.8-27b', reason: 'ok' },
     ]);
     expect(sent[0].url).toBe('https://api.cloudflare.com/client/v4/accounts/acct123/ai/v1/chat/completions');
     expect(sent[0].headers.authorization).toBe('Bearer cf-free-token');

@@ -228,7 +228,9 @@ async function work(): Promise<SoloRead | null> {
   // short), until a few hours after the close, when a name that never arrives (halted, delisted) stops holding it.
   const settling = current && result.ok && (result.waiting?.length ?? 0) > 0 && Date.now() < closeOf(result.facts) + SETTLE_LIMIT_MS;
   const pin = current && !settling;
-  const early = pin && Date.now() < closeOn(session).getTime() + SETTLE_MS;
+  // Early by the clock, or because the price source still holds a name's prices from before the volume settled:
+  // a first read made hours after the close can be handed those, and is worked out once more like any other.
+  const early = pin && (Date.now() < closeOn(session).getTime() + SETTLE_MS || (result.ok && (result.early?.length ?? 0) > 0));
   await cacheSet(key, shown === null ? { failed: true } : pin ? (early ? { ...shown, early } : shown) : { behind: shown }, pin ? TTL : RETRY_AFTER);
   if (pin) await cacheSet(LAST_KEY, shown, TTL);
   return shown;

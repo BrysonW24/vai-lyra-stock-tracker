@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 /*
- * Tailwind mirror of the LYRA DESIGN TOKENS - v1.5.0 (2026-12-15).
+ * Tailwind mirror of the LYRA DESIGN TOKENS - v1.6.0 (2026-12-24).
  * Source of truth: lyra-ux/TOKENS.md + src/styles/lyra-tokens.css (same version).
  * v1.1.0 THEMING: colours reference the token RGB-channel vars via
  * `rgb(var(--lyra-x-rgb) / <alpha-value>)` - this keeps opacity modifiers (bg-panel/60)
@@ -69,6 +69,17 @@ const config: Config = {
         pending: {
           DEFAULT: 'rgb(var(--lyra-pending-rgb) / <alpha-value>)',
           tint: 'rgb(var(--lyra-pending-tint-rgb) / <alpha-value>)',
+        },
+        // A named thing's colour in a chart (a holding): series-1 to series-8, in that order, never a status.
+        series: {
+          1: 'rgb(var(--lyra-series-1-rgb) / <alpha-value>)',
+          2: 'rgb(var(--lyra-series-2-rgb) / <alpha-value>)',
+          3: 'rgb(var(--lyra-series-3-rgb) / <alpha-value>)',
+          4: 'rgb(var(--lyra-series-4-rgb) / <alpha-value>)',
+          5: 'rgb(var(--lyra-series-5-rgb) / <alpha-value>)',
+          6: 'rgb(var(--lyra-series-6-rgb) / <alpha-value>)',
+          7: 'rgb(var(--lyra-series-7-rgb) / <alpha-value>)',
+          8: 'rgb(var(--lyra-series-8-rgb) / <alpha-value>)',
         },
         blue: {
           DEFAULT: 'rgb(var(--lyra-blue-rgb) / <alpha-value>)',

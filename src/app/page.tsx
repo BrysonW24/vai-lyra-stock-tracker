@@ -155,6 +155,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       governmentBacked: governmentBackedCount(),
       leadingThemes: leadingThemes(),
       setupStatus,
+      market: marketContext,
       economySlot: (
         <Suspense fallback={<SimpleEconomyPending />}>
           <SimpleEconomyLoader />
@@ -171,7 +172,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // The order here is the DEFAULT order; the reader reorders, adds and removes in Customise.
   // First the widgets that are on before the reader has chosen, then the ones that wait there.
   const sections: CommandSectionNode[] = [
-    { id: 'markets-tape', node: <MarketContextStrip data={marketContext} /> },
+    // Your own money first, then what needs you, then the market (founder, 24 Dec).
     calmWidget('book'),
     {
       id: 'needs-you',
@@ -192,6 +193,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         </>
       ),
     },
+    { id: 'markets-tape', node: <MarketContextStrip data={marketContext} /> },
     calmWidget('watching'),
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} primary={gradientHolder !== 'setup'} /> : null },
@@ -247,10 +249,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     afterHeader: (
       <>
         <AlertsMutedNotice alerts={setupStatus.alerts} />
-        <GettingStartedBanner status={setupStatus} waitForTour />
-        {issuesOn ? <FeedbackCard /> : null}
       </>
     ),
+    // The setup row sits under Your book, as the slim row it is.
+    afterBook: <GettingStartedBanner status={setupStatus} waitForTour />,
   };
 
   return (
@@ -270,6 +272,9 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         ) : (
           <CommandLayout sections={availableSections} asked={asked} gradientHolder={gradientHolder} {...header} />
         )}
+
+        {/* The beta row is the last thing on Home: kept, slim, and still put away with its close button. */}
+        {issuesOn ? <FeedbackCard /> : null}
 
         <HomeFootLink data={data} />
       </div>

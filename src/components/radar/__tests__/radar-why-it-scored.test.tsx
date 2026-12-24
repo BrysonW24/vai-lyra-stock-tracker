@@ -83,7 +83,7 @@ describe('a name opened on the radar', () => {
       'Long-term trendAbove 200-day, 80 of 100',
     ]);
     // The score it is measured against is this one less its change.
-    expect(words(screen.getByText('The scan before').closest('li'))).toBe('The scan before82');
+    expect(words(screen.getByText('Last scan').closest('li'))).toBe('Last scan82');
     expect(screen.getByRole('link', { name: 'Open NVDA' }).getAttribute('href')).toBe('/tickers/NVDA');
     expect([...document.querySelectorAll('[class*="lyra-brand-gradient"]')].map(words)).toEqual(['Open NVDA']);
     expect(screen.getByText('See the track record').closest('a')?.getAttribute('href')).toBe('/track-record');
@@ -125,7 +125,8 @@ describe('a name opened on the radar', () => {
 
   it('says how setups with the same status did over 20 trading days, with the count and the date', () => {
     render(<WhyItScored signal={signal} record={ready([group(6558, 61)])} />);
-    expect(words(screen.getByText('Setups like this before').closest('li'))).toBe('Setups like this before61 of 100 roseOver 20 days · 6,558 in Track Record');
+    expect(words(screen.getByText('Setups like this before').closest('li'))).toBe('Setups like this before61 of 100 roseOver 20 days · Track Record');
+    // The count is one tap deeper, in the sentence that says how the rate is counted.
     expect(screen.getByText('61% of 6,558 strong setups rose more than 0.3% within 20 trading days.')).toBeTruthy();
     expect(screen.getByText('One stock can signal more than once, so the count overlaps.')).toBeTruthy();
     expect(screen.getByText(/^Signals to 10 Dec 2026/)).toBeTruthy();
@@ -297,7 +298,7 @@ describe('guards on the opened name (#1107)', () => {
     const { container } = render(<WhyItScored signal={{ ...signal, score: null, scoreDelta: null }} record={null} />);
     expect(scoreLine()).toBe('-No score yet');
     expect(partLines()).toEqual([]);
-    expect(container.textContent).not.toMatch(/\b0 of 100|since the last scan|The scan before/);
+    expect(container.textContent).not.toMatch(/\b0 of 100|since the last scan|Last scan/);
   });
 
   it('names a missing score on the row and the opened name, not "scored 0"', () => {
@@ -367,7 +368,7 @@ describe('guards on the opened name (#1107)', () => {
   it('on Solo says the change is since the previous trading day, since Solo reads daily prices and keeps no scan', () => {
     render(<WhyItScored signal={{ ...signal, scoreDelta: 37 }} record={null} solo />);
     expect(screen.getByText('Strong · up 37 since the previous trading day')).toBeTruthy();
-    expect(screen.queryByText('The scan before')).toBeNull();
+    expect(screen.queryByText('Last scan')).toBeNull();
     expect(screen.queryByText(/since the last scan/)).toBeNull();
   });
 
@@ -375,7 +376,7 @@ describe('guards on the opened name (#1107)', () => {
     render(<WhyItScored signal={{ ...signal, sample: true }} record={null} example />);
     expect(screen.getByText('Strong')).toBeTruthy();
     expect(screen.queryByText(/up 6/)).toBeNull();
-    expect(screen.queryByText('The scan before')).toBeNull();
+    expect(screen.queryByText('Last scan')).toBeNull();
   });
 
   it('says Solo keeps no results, and reads nothing', () => {

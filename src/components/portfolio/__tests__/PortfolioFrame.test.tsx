@@ -26,6 +26,43 @@ describe('the index line', () => {
   });
 });
 
+describe('a figure that does not cover every holding', () => {
+  const series = { dates: ['2026-01-02', '2026-12-04'], closes: [100, 120] };
+  const frame = () => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: 1.5, rateSession: '2026-12-04', indices: { USD: series, AUD: series } }))));
+  const undated = (symbol: string): PortfolioHolding => ({ ...holding(symbol, 'USD'), purchaseDate: undefined, marketValue: 500 });
+
+  it('says it is for part of the holdings, in the lead line too, and names what it left out and why', async () => {
+    frame();
+    render(<PortfolioFrame holdings={[holding('NVDA', 'USD'), undated('AMD')]} />);
+    // 1,500 counted of 2,000 held; the return is the counted holding's alone.
+    expect(await screen.findByText('Part of your USD holdings (75% of their value): 50.0% since you bought.')).toBeTruthy();
+    expect(screen.getByText('Left out: AMD (no purchase date).')).toBeTruthy();
+    expect(screen.getByText(/^30\.0 points ahead of the S&P 500/).textContent).toBe('30.0 points ahead of the S&P 500 - part of your holdings');
+  });
+
+  it('leaves the lead line alone when every holding is counted', async () => {
+    frame();
+    render(<PortfolioFrame holdings={[holding('NVDA', 'USD')]} />);
+    expect((await screen.findByText(/^30\.0 points ahead of the S&P 500/)).textContent).toBe('30.0 points ahead of the S&P 500');
+    expect(screen.queryByText(/^Left out:/)).toBeNull();
+  });
+
+  it('tells a book with no purchase dates why it has no comparison, and names the holdings', async () => {
+    frame();
+    render(<PortfolioFrame holdings={[undated('NVDA'), undated('AMD')]} />);
+    expect(await screen.findByText('No return against the S&P 500 for your USD holdings: none could be counted.')).toBeTruthy();
+    expect(screen.getByText('Left out: NVDA and AMD (no purchase date).')).toBeTruthy();
+    expect(screen.queryByText(/since you bought/)).toBeNull();
+  });
+
+  it('says so when the index figures could not be read at all', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    render(<PortfolioFrame holdings={[holding('NVDA', 'USD'), holding('BHP.AX', 'AUD')]} />);
+    expect(await screen.findByText('The S&P 500 could not be read, so your USD holdings are not set against it.')).toBeTruthy();
+    expect(screen.getByText('The ASX 200 could not be read, so your AUD holdings are not set against it.')).toBeTruthy();
+  });
+});
+
 describe('with dividends on both sides', () => {
   const series = { dates: ['2026-01-02', '2026-12-04'], closes: [100, 120] };
   const fund = { dates: ['2026-01-02', '2026-12-04'], closes: [100, 125] };
@@ -41,6 +78,14 @@ describe('with dividends on both sides', () => {
     expect(screen.getByText('Your USD holdings: 55.0% since you bought.')).toBeTruthy();
     expect(screen.getByText(/^The same money in the .*fund \(SPY\) on the same dates: 25\.0%/)).toBeTruthy();
     expect(screen.getByText(/of dividends since 5 Jan 2026\./)).toBeTruthy();
+  });
+
+  it('says the fund figures start too late for a purchase before them', async () => {
+    const none = { currency: 'USD', dividends: [], splits: [], readAt: '2026-12-04T00:00:00Z', closes: {} };
+    answer({ KO: none, MCD: none });
+    render(<PortfolioFrame holdings={[holding('KO', 'USD'), { ...holding('MCD', 'USD'), purchaseDate: '2019-01-01' }]} />);
+    expect(await screen.findByText('Left out: MCD (bought before the fund figures start, 2 Jan 2026).')).toBeTruthy();
+    expect(screen.queryByText(/index figures/)).toBeNull();
   });
 
   it('counts dividends on neither side when one holding\'s could not be read', async () => {
