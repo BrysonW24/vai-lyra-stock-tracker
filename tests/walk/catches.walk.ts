@@ -55,7 +55,10 @@ const PAGES: Record<string, string> = {
 test('the walk names every kind of fault on a made-up page, and nothing that is sound', async ({ page: tab, problems, browser, baseURL }, info) => {
   const serve = (target: typeof tab) =>
     target.context().route((url) => url.pathname.startsWith(HOME) || ['/visual-library', '/api/walk-down'].includes(url.pathname), async (route) => {
-      if (route.request().url().endsWith('/slow')) await new Promise((later) => setTimeout(later, 3_000)); // Longer than a press is watched for.
+      if (route.request().url().endsWith('/slow')) {
+        await new Promise((later) => setTimeout(later, 3_000)); // Longer than a press is watched for.
+        return route.fulfill({ contentType: 'text/html', body: page('<h1>Arrived</h1>') });
+      }
       if (route.request().url().endsWith('/api/walk-down')) return route.fulfill({ status: 503, json: {} });
       const body = PAGES[new URL(route.request().url()).pathname];
       return route.fulfill({ status: body ? 200 : 404, contentType: 'text/html', body: body ?? page('<h1>That page does not exist</h1>') });
