@@ -106,6 +106,94 @@ def test_gold_and_oil_reach_the_snapshot_as_not_known_never_zero(monkeypatch) ->
     assert stored["oil_change_pct"] is None
 
 
+# --- US names: the market calendar decides, both ways ---
+
+
+def test_us_a_holiday_returned_as_an_empty_bar_does_not_blank_the_next_move() -> None:
+    # Fri 25 December 2026 is a full close. The source returns it as a weekday bar with no close.
+    bars = [("2026-12-23T14:30", 4000.0), ("2026-12-24T14:30", 4040.0), ("2026-12-25T14:30", None), ("2026-12-28T14:30", 4080.4)]
+    assert round(_session_change(reply(bars, 4080.4), us_calendar=True)["change_pct"], 4) == 1.0
+    # Judged by the returned bars alone, the same reply cannot be told from a hole.
+    assert _session_change(reply(bars, 4080.4))["change_pct"] is None
+
+
+def test_us_a_trading_day_missing_from_the_reply_is_a_gap() -> None:
+    # Wed 9 December 2026 traded, and the reply has no bar for it at all.
+    bars = [("2026-12-08T14:30", 4000.0), ("2026-12-10T14:30", 4080.4)]
+    change = _session_change(reply(bars, 4080.4), us_calendar=True)
+    assert change["change_pct"] is None and change["measured_from"] == "2026-12-08"
+    # Without a calendar an absent day reads as a holiday, so the move is still measured across it.
+    assert round(_session_change(reply(bars, 4080.4))["change_pct"], 4) == 2.01
+
+
+def test_us_a_weekend_and_a_clean_run_keep_their_move() -> None:
+    clean = [("2026-12-10T14:30", 4000.0), ("2026-12-11T14:30", 4040.0), ("2026-12-14T14:30", 4080.4)]
+    assert round(_session_change(reply(clean, 4080.4), us_calendar=True)["change_pct"], 4) == 1.0
+
+
+def test_us_past_the_calendar_s_last_year_the_returned_bars_decide() -> None:
+    # The calendar lists to the end of 2028. Mon 1 January 2029 is absent: not known to be a holiday, so not a gap.
+    bars = [("2028-12-29T14:30", 4040.0), ("2029-01-02T14:30", 4080.4)]
+    assert round(_session_change(reply(bars, 4080.4), us_calendar=True)["change_pct"], 4) == 1.0
+
+
+def test_the_strip_uses_the_calendar_for_us_indexes_and_not_for_gold(monkeypatch) -> None:
+    # Every symbol gets the same reply, with Wed 9 December absent.
+    holed = reply([("2026-12-08T14:30", 4000.0), ("2026-12-10T14:30", 4080.4)], 4080.4)
+
+    class Answer:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"chart": {"result": [holed]}}
+
+    monkeypatch.setattr(market_context.requests, "get", lambda url, **_: Answer())
+    monkeypatch.setattr(market_context, "_fetch_crypto_btc", lambda: {"price": None, "change_pct": None})
+    monkeypatch.setattr(market_context, "_fetch_fear_greed", lambda: (None, None))
+    stored = market_context.build_market_context().to_dict()
+    for key in ("sp500_change_pct", "nasdaq_change_pct", "ndx_change_pct", "dow_change_pct", "vix_change_pct"):
+        assert stored[key] is None, key
+    for key in ("gold_change_pct", "oil_change_pct", "yield_10y_change_pct", "axjo_change_pct", "audusd_change_pct"):
+        assert round(stored[key], 4) == 2.01, key
+
+
+def test_the_morning_guide_quote_follows_the_calendar_for_a_us_stock() -> None:
+    from workers.stock_scanner.morning_guide import quote_from_chart
+
+    now = datetime(2026, 12, 11, 12, tzinfo=timezone.utc)
+    us = {"exchangeTimezoneName": "America/New_York", "instrumentType": "EQUITY"}
+    missing = reply([("2026-12-08T14:30", 100.0), ("2026-12-10T14:30", 102.0)], 102.0)
+    missing["meta"].update(us)
+    quote = quote_from_chart("AAA", missing, now)
+    assert quote.price == 102.0 and quote.change_pct is None
+    whole = reply([("2026-12-09T14:30", 100.0), ("2026-12-10T14:30", 102.0)], 102.0)
+    whole["meta"].update(us)
+    assert round(quote_from_chart("AAA", whole, now).change_pct, 4) == 2.0
+
+
+def test_bitcoin_with_no_24_hour_change_is_not_known_never_zero(monkeypatch) -> None:
+    class Answer:
+        def __init__(self, body: dict) -> None:
+            self.body = body
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return self.body
+
+    monkeypatch.setattr(market_context.requests, "get", lambda url, **_: Answer({"bitcoin": {"usd": 91000.0}}))
+    assert market_context._fetch_crypto_btc() == {"price": 91000.0, "change_pct": None}
+    monkeypatch.setattr(market_context.requests, "get", lambda url, **_: Answer({"bitcoin": {"usd": 91000.0, "usd_24h_change": None}}))
+    assert market_context._fetch_crypto_btc()["change_pct"] is None
+    # A real move, and a real flat day, are kept as they are.
+    monkeypatch.setattr(market_context.requests, "get", lambda url, **_: Answer({"bitcoin": {"usd": 91000.0, "usd_24h_change": -1.25}}))
+    assert market_context._fetch_crypto_btc()["change_pct"] == -1.25
+    monkeypatch.setattr(market_context.requests, "get", lambda url, **_: Answer({"bitcoin": {"usd": 91000.0, "usd_24h_change": 0.0}}))
+    assert market_context._fetch_crypto_btc()["change_pct"] == 0.0
+
+
 # --- stored world sessions ---
 
 TOKYO = load_contract()["markets"]["JP"]
@@ -151,3 +239,51 @@ def test_stored_sessions_an_empty_weekend_bar_is_not_a_gap() -> None:
 def test_stored_sessions_dates_are_the_market_s_own() -> None:
     sessions, _ = completed_sessions(tokyo_chart([8, 9, 10], [100.0, None, 121.0]), TOKYO, LATER, 30)
     assert [(s.session_date, s.after_gap) for s in sessions] == [(date(2026, 12, 8), False), (date(2026, 12, 10), True)]
+
+
+SP500 = {"symbol": "^GSPC", "kind": "index", "exchange": "US"}
+NEW_YORK_MARKET = load_contract()["markets"]["US"]
+
+
+def us_moves(days: list[int], closes: list[float | None]) -> list[tuple]:
+    zone = ZoneInfo("America/New_York")
+    stamps = [int(datetime(2026, 12, d, 10, tzinfo=zone).timestamp()) for d in days]
+    chart = {"meta": {}, "timestamp": stamps, "indicators": {"quote": [{"close": closes}]}}
+    sessions, name = completed_sessions(chart, NEW_YORK_MARKET, datetime(2026, 12, 30, tzinfo=timezone.utc), 30, us_calendar=True)
+    return [(r["session_date"], r["previous_close"], r["change"]) for r in rows_for(SP500, sessions, name, None, LATER)]
+
+
+def test_stored_us_sessions_christmas_is_not_a_gap_and_a_missing_trading_day_is() -> None:
+    # Thu 24, an empty Fri 25 (closed), Mon 28: Monday is measured from Thursday.
+    assert us_moves([24, 25, 28], [100.0, None, 110.0])[-1] == ("2026-12-28", 100.0, 10.0)
+    # Tue 8, then Thu 10 with Wed 9 absent: Thursday is not measured from Tuesday.
+    assert us_moves([8, 10, 11], [100.0, 121.0, 110.0])[1:] == [("2026-12-10", None, None), ("2026-12-11", 121.0, round((110.0 / 121.0 - 1) * 100, 4))]
+
+
+def test_the_world_job_reads_us_names_by_the_calendar() -> None:
+    from types import SimpleNamespace
+
+    from workers.world_sessions import main as job
+
+    class Table:
+        def __init__(self, store: list) -> None:
+            self.store = store
+
+        def __getattr__(self, name):
+            return lambda *args, **kwargs: self
+
+        def upsert(self, rows, **kwargs):
+            self.store.extend(rows)
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=[])
+
+    store: list = []
+    client = SimpleNamespace(table=lambda name: Table(store))
+    zone = ZoneInfo("America/New_York")
+    stamps = [int(datetime(2026, 12, d, 10, tzinfo=zone).timestamp()) for d in (8, 10)]
+    chart = {"meta": {}, "timestamp": stamps, "indicators": {"quote": [{"close": [100.0, 121.0]}]}}
+    contract = {"settle_minutes": 30, "markets": {"US": NEW_YORK_MARKET}, "instruments": [SP500]}
+    job.record(client, contract, datetime(2026, 12, 30, tzinfo=timezone.utc), fetch=lambda symbol: chart)
+    assert [(r["session_date"], r["previous_close"], r["change"]) for r in store] == [("2026-12-08", None, None), ("2026-12-10", None, None)]

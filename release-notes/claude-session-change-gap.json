@@ -1,7 +1,8 @@
 {
   "title": "A day's move is no longer stretched over a session the price source left out",
   "highlights": [
-    "Gold, oil and the index figures measure a session against the close before it. When the source returns a weekday with no close in between, Lyra now shows the price with no move, in place of a two-session move labelled as one day's.",
-    "Stored world sessions follow the same rule: the session after a missing one carries no previous close and no change. A weekend or a holiday is not treated as missing."
+    "Every market figure measures a session against the close before it. When a session in between is missing, Lyra now shows the price with no move, in place of a two-session move labelled as one day's.",
+    "US indexes and US holdings are checked against the market calendar: a holiday never blanks the next day's move, and a trading day the source left out always does. Gold, oil, the 10-year yield, the ASX 200 and the Australian dollar are judged by the bars that came back.",
+    "Bitcoin with no 24-hour change from the source now shows no move, not 0%."
   ]
 }
