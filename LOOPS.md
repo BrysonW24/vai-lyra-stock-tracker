@@ -1083,6 +1083,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `tests-ahead.yml` | 11 | nightly 17:20 UTC; the unit and worker tests with the clock a day and a week ahead, so a test that fails on a coming date is found before it turns every pull request red; gates nothing; pages the operator on a red; no secret, no database |
 | `deploy-smoke.yml` | 11 |  |
 | `e2e-smoke.yml` | 11 | browser smoke tests of the built app; pages the operator when it is red on main |
+| `signed-in-pictures.yml` | 11 | pictures of signed-in screens with made-up accounts, for a person to look at; main, batch branches and pull requests with the label `pictures`; not a gate, pages nobody |
 | `worker-tests-arm.yml` | 11 | the worker tests on the ARM machines the scan runs on; pull requests that change the scan's workflow, its Python setup or `requirements.txt` |
 | `restore-drill.yml` | 11 | runs when a migration or a backup script changes, and by hand; backs up a database of made-up rows, restores it into an empty one and compares the two. It has no address for the real database, stores nothing and uploads nothing |
 | `sync-solo-branch.yml` | 11 |  |
