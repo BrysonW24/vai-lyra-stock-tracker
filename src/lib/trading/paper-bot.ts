@@ -18,6 +18,7 @@ import { DEFAULT_TRADING_SETTINGS } from './types';
 import type { OrderIntent, PreTradeContext, PreTradeReport, TradingSettings } from './types';
 import { commissionFor, PAPER_SLIPPAGE_RATE } from '@/lib/edge/costs';
 import { getDashboardData } from '@/lib/data';
+import { markPrice } from '@/lib/mark-price';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import type { SignalRow } from '@/types/scanner';
 import { recordPaperFill, closePaperPosition } from './paper-account-store';
@@ -266,7 +267,9 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   if (!pos || pos.quantity <= 0) return { status: 'no_position', symbol: sym };
 
   const signal = data.signals.find((s) => s.symbol === sym);
-  const referencePrice = signal?.close ?? pos.currentPrice ?? pos.avgEntryPrice;
+  // A sale at the price paid would be kept as a trade that broke even, which nobody measured. A sample price is not a price.
+  const referencePrice = markPrice(signal);
+  if (!referencePrice) return { status: 'error', symbol: sym, error: "Lyra has no price for this share right now, so it can't be sold yet. Your holding is unchanged." };
   const intent = buildPaperOrderIntent({
     userId: 'local',
     symbol: sym,

@@ -90,7 +90,9 @@ vi.mock('@/lib/supabase/server', () => ({
     rpc: async (_name: string, args: Record<string, unknown>) => db.saveStep?.(args) ?? { data: null, error: { code: 'PGRST202' } },
   }),
 }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => demoDashboardData }));
+/** What the scan has for a name, when a test says it is something other than the demo row. */
+const scan = vi.hoisted(() => ({ change: null as null | ((row: SignalRow) => SignalRow[]) }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => (scan.change ? { ...demoDashboardData, signals: demoDashboardData.signals.flatMap(scan.change) } : demoDashboardData) }));
 const fx = vi.hoisted(() => ({ rate: null as null | { rate: number; from: string; to: string; session: string } }));
 vi.mock('@/lib/fx', async (original) => ({ ...(await original<typeof import('@/lib/fx')>()), fxRate: async () => fx.rate }));
 vi.mock('@/lib/cache', async (original) => ({
@@ -110,6 +112,7 @@ import { getPaperAccountSummary as sessionStore, recordPaperFill } from '../pape
 import { executeBotRun, runClose } from '../paper-bot';
 import { runPaperBotCommand } from '../paper-bot-commands';
 import type { AiCreds } from '@/lib/ai/run-agent';
+import type { SignalRow } from '@/types/scanner';
 
 const cheapest = [...demoDashboardData.signals].filter((s) => s.close > 0).sort((a, b) => a.close - b.close)[0];
 const NAME = cheapest.symbol;
@@ -129,6 +132,7 @@ const flags = () => listFlags(owner, 20).filter((flag) => flag.kind === 'fill');
 beforeEach(() => {
   Object.assign(db, { user: 'reader-a', signInError: null, nextSignIns: [], tables: {}, fail: {} });
   owner = `reader-${count++}`;
+  scan.change = null;
   for (const name of SECRETS) vi.stubEnv(name, '');
   vi.stubEnv('PAPER_BOT_INTENT_SECRET', 'practice-test-secret');
 });
@@ -240,6 +244,25 @@ describe('a pretend buy by nobody', () => {
 });
 
 describe('closing a pretend position', () => {
+  it.each([
+    ['is not in the scan', () => []],
+    ['has only a sample price', (row: SignalRow) => [{ ...row, sample: true }]],
+    ['has no price', (row: SignalRow) => [{ ...row, close: 0 }]],
+  ])('sells nothing and records nothing when the share %s, and sells once there is a price', async (_why, change) => {
+    await executeBotRun(order(2), owner);
+    const before = structuredClone(db.tables);
+    const told = flags();
+    scan.change = change;
+    const refused = "Lyra has no price for this share right now, so it can't be sold yet. Your holding is unchanged.";
+    expect(await runClose(NAME, owner)).toEqual({ status: 'error', symbol: NAME, error: refused });
+    expect(await runPaperBotCommand(`close ${NAME}`, { source: 'none' } as unknown as AiCreds, owner, owner)).toMatchObject({ ok: false, lines: [refused] });
+    expect(db.tables).toEqual(before);
+    expect(flags()).toEqual(told);
+
+    scan.change = null;
+    expect((await runClose(NAME, owner)).status).toBe('closed');
+  });
+
   it('is closed when the account kept it', async () => {
     await executeBotRun(order(2), owner);
     expect((await runClose(NAME, owner)).status).toBe('closed');
