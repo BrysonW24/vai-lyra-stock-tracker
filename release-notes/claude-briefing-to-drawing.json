@@ -1,7 +1,0 @@
-{
-  "title": "AI Briefing: the did-not-load page ends as drawn",
-  "highlights": [
-    "When the briefing cannot be read, the page now ends on one plain line and a link to How it works, under Try again."
-  ],
-  "bump": "patch"
-}

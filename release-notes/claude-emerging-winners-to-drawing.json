@@ -1,8 +1,0 @@
-{
-  "title": "Rising names says plainly when its run cannot be read",
-  "highlights": [
-    "When the model's run cannot be read, the page keeps its heading and says so in one line: Lyra could not read the Emerging Winner run. Nothing is shown in its place.",
-    "An opened name says the same, and both have Try again."
-  ],
-  "bump": "patch"
-}

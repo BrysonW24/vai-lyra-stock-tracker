@@ -1,8 +1,0 @@
-{
-  "title": "Smart Money says plainly when the headlines cannot be read",
-  "highlights": [
-    "When the latest headlines cannot be read, the page says so in one line: Lyra could not read the latest headlines. Nothing is shown in its place.",
-    "Try again sits under that line, and no figure or event is drawn in its place."
-  ],
-  "bump": "patch"
-}
