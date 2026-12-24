@@ -4,6 +4,7 @@ import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Smartphone } from 'lucide-react';
 import { Action, AlertBell, AlertsLine, GroupLabel, TextAction } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
 import { Sheet, StaticChips, SwitchRow } from '@/components/ScreenKitForms';
 import { PhoneRow, TelegramConnect, usePhonePush, verifiedDestination, type NotificationApiState } from '@/components/notifications/DeliveryChannels';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -159,10 +160,13 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     const parts: string[] = [];
     const sizes = moveLabels(portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : name.movementAlertPcts ?? []);
     if (prefs?.[movement] && sizes.length) parts.push(`${sizes.join(', ')} moves`);
-    if (prefs?.levelAlerts && name.targetBuyZone && !name.levelUnchecked) parts.push(`${formatCurrency(name.targetBuyZone, tradeCurrency(name.symbol))} level`);
-    if (prefs?.strongSetupAlerts) parts.push('Strong setup');
+    // A whole-dollar level reads "$430 level", as the list is drawn; cents stay when the level has them.
+    if (prefs?.levelAlerts && name.targetBuyZone && !name.levelUnchecked) parts.push(`${formatCurrency(name.targetBuyZone, tradeCurrency(name.symbol)).replace(/\.00$/, '')} level`);
+    if (prefs?.strongSetupAlerts) parts.push('strong setup');
     return parts.join(' · ') || name.symbol;
   }
+  // The names that are off come last, as the list is drawn; each group keeps the book's own order.
+  const listed = [...unique.filter(({ symbol }) => !muted.has(symbol)), ...unique.filter(({ symbol }) => muted.has(symbol))];
   const clearMutes = () => setEnabled(unique.map(({ symbol }) => symbol), true);
   const levelAction = selected?.id ? {
     label: level ? 'Edit' : 'Set level',
@@ -187,22 +191,23 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     <AlertBell on={!setup && !muted.has(symbol)} label={`Alerts for ${symbol}`} onClick={() => setOpen({ symbol })} />
   );
   const sheet = (
-    <Sheet open={!!open} title={selected ? `Alert me about ${selected.companyName || selected.symbol}` : portfolio ? 'Portfolio alerts' : 'Watchlist alerts'} onClose={close}>
+    <Sheet open={!!open} title={selected ? `Alert me about ${selected.companyName || selected.symbol}` : 'Alerts'} onClose={close}>
       <div className="space-y-3">
         {setup && <p className="text-sm text-ink-2">{setup}. <TextAction label="Settings" href={settings} /></p>}
         {selected ? (
           <>
+            {/* A name is turned off in the list, one tap back. A name that is off says so here, with the way back on. */}
+            {muted.has(selected.symbol) && (
+              <p className="text-sm text-ink-2">Alerts are off for {selected.symbol}. <TextAction label="Turn on" disabled={busy} onClick={() => setEnabled([selected.symbol], true)} /></p>
+            )}
+            {/* The moves switch is one setting for every name, so it lives in Notifications; here it is a label. */}
+            <GroupLabel>{portfolio ? 'Moves since you bought' : 'Moves since you added it'}</GroupLabel>
+            {chips.length > 0 ? (
+              <StaticChips items={chips} label={`Move sizes for ${selected.symbol}, up or down unless a plus or minus sign specifies the direction`} />
+            ) : !muted.has(selected.symbol) && (
+              <p className="text-sm text-ink-2">Off. <TextAction label="Settings" href={settings} /></p>
+            )}
             <ul>
-              <SwitchRow name={`Alerts for ${selected.symbol}`} checked={!muted.has(selected.symbol)} disabled={busy}
-                onChange={(on) => setEnabled([selected.symbol], on)} />
-              <SwitchRow name={portfolio ? 'Moves since you bought' : 'Moves since you added it'}
-                second={portfolio ? 'All holdings' : 'All watchlist names'} checked={prefs[movement]}
-                disabled={busy} onChange={(on) => void save(() => ({ [movement]: on }))} />
-              {chips.length > 0 && (
-                <li className="border-b border-line py-[12px]">
-                  <StaticChips items={chips} label={`Move sizes for ${selected.symbol}, up or down unless a plus or minus sign specifies the direction`} />
-                </li>
-              )}
               <SwitchRow name="Crosses my price level" second={levelText} action={levelAction} />
               {typeof prefs.strongSetupAlerts === 'boolean' ? (
                 <SwitchRow name="Strong setup" second={`Score reaches ${STRONG_SCORE} · all names`}
@@ -215,7 +220,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
             <AlertsLine line={`Alerts on for ${count} of ${unique.length}`}
               action={!setup && count < unique.length ? { label: 'Alert me on all', onClick: clearMutes, disabled: busy } : undefined} />
             <ul>
-              {unique.map((name) => (
+              {listed.map((name) => (
                 <li key={name.symbol} className="flex items-center gap-3 border-b border-line py-1.5 last:border-0">
                   <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
                     onClick={() => setOpen({ symbol: name.symbol })}>
@@ -251,11 +256,12 @@ export function useBookAlerts({ kind, names, solo }: Book) {
           )}
         </ul>
         {saveError}
-        <Action block onClick={close}>Done</Action>
-        <div className="text-center text-xs text-ink-3">
-          {selected && <p>Lyra reports the move.</p>}
-          <p>{selected ? 'It never says what to do.' : 'Tap a name to change its alerts.'} <TextAction href={settings} label="How alerts work" /></p>
-        </div>
+        {/* The one-name sheet closes on Done. The list has no button of its own: it closes from its head. */}
+        {selected && <Action block onClick={close}>Done</Action>}
+        <p className="text-center text-xs text-ink-3">
+          {selected ? <Sentences plain headline="Lyra reports the move." lines={['It never says what to do.']} /> : 'Tap a name to change what it alerts on.'}
+          {' '}<TextAction href={settings} label="How alerts work" />
+        </p>
       </div>
     </Sheet>
   );
