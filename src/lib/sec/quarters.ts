@@ -215,15 +215,17 @@ function quartersOf(facts: CompanyFacts, tag: string, accepted: Record<string, s
 /**
  * True when `hit`, from one sales tag, may be only a part of the quarter's sales, because another tag that gives no
  * figure for the quarter is larger. Either that tag has a larger figure filed for this quarter, or for the year it
- * closes, that could not be used; or a filing about a period within a year of this one gives it the larger of the two.
+ * closes, that could not be used; or one filing gives it the larger of the two for the same period. Within a year of this
+ * quarter one such period is enough. Further back it takes two: Zscaler once filed a single wrong figure as Revenues, in 2018.
  */
 function mayBePart(hit: Found, own: Seen[], other: Seen[]): boolean {
   const largest = (rows: Seen[], span: readonly [number, number]) => Math.max(...rows.filter((row) => row.end === hit.end && within(days(row.start, row.end), span)).map((row) => row.val));
   if (largest(other, QUARTER_DAYS) > hit.figure.value) return true;
   const ownYear = largest(own, YEAR_DAYS);
   if (Number.isFinite(ownYear) && largest(other, YEAR_DAYS) > ownYear) return true;
-  const near = new Map(own.filter((row) => Math.abs(days(row.end, hit.end)) <= YEAR_DAYS[1]).map((row) => [`${row.accession}|${row.start}|${row.end}`, row.val]));
-  return other.some((row) => row.val > (near.get(`${row.accession}|${row.start}|${row.end}`) ?? Infinity));
+  const same = new Map(own.map((row) => [`${row.accession}|${row.start}|${row.end}`, row.val]));
+  const larger = other.filter((row) => row.val > (same.get(`${row.accession}|${row.start}|${row.end}`) ?? Infinity));
+  return larger.some((row) => Math.abs(days(row.end, hit.end)) <= YEAR_DAYS[1]) || new Set(larger.map((row) => row.end)).size > 1;
 }
 
 /**
