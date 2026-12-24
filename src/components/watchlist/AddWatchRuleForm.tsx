@@ -255,7 +255,7 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
     <form onSubmit={handleSubmit} noValidate className="grid gap-[8px]">
       {/* One line: the ticker, an optional price level and Add. The boxes name themselves; their labels
           are kept for screen readers. The score and the note sit behind More. */}
-      <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_auto] items-start gap-[8px]">
+      <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(98px,1fr)_auto] items-start gap-[8px]">
         <TextField
           label="Ticker"
           placeholder="Ticker"
