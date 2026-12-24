@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { testScore, type ScoreTestRow } from '../score-test';
+import { testScore, type PassMark, type ScoreTest, type ScoreTestRow } from '../score-test';
 import { gapShowsFrom, LIST_BEAT_FUND, NOT_SHOWN_YET, READING_LIST, RECORD_NOT_PROMISE, scoreVerdict } from '../score-verdict';
 
 /**
@@ -161,6 +161,47 @@ describe('the verdict in short', () => {
     const said = shortOf([]);
     expect(said.short).toBe('Too early to say');
     expect(said.detail).toEqual([]);
+  });
+});
+
+/**
+ * Lyra-comms's condition for keeping the first count one tap down (24 December 2026): if the two counts ever
+ * give different verdicts, the first view's one sentence says so.
+ */
+describe('when the two counts disagree', () => {
+  /** A reply whose first count carries its own mark, as the test returns it. */
+  const firstCounted = (rows: ScoreTestRow[], passMark: PassMark): ScoreTest => {
+    const test = testScore(rows);
+    return { ...test, firstCounting: { ...test.firstCounting!, passMark } as ScoreTest['firstCounting'] };
+  };
+
+  it('says a pass did not pass as first counted, in the same one sentence', () => {
+    const test = firstCounted(run(3, 3), 'not_passed');
+    expect(test.passMark).toBe('passed');
+    expect(scoreVerdict(test).say).toBe('Strong setups have beaten the average scanned stock and a Nasdaq-100 fund, after costs, though the score did not pass as the test first counted setups.');
+    expect(scoreVerdict(test).short).toBe('Passed so far');
+  });
+
+  it('keeps the reading-list sentence on a fail, and adds that the first count passed', () => {
+    const test = firstCounted(run(-3, -3), 'passed');
+    expect(test.passMark).toBe('not_passed');
+    expect(scoreVerdict(test).say).toBe('The Strong list is a reading list, not a reason to buy, though the score passed as the test first counted setups.');
+  });
+
+  it('says so while it is too early now and was not at first, and the other way round', () => {
+    expect(scoreVerdict(firstCounted(levelWithList, 'passed')).say).toBe('Until it passes, the Strong list is a reading list, not a reason to buy, though the score passed as the test first counted setups.');
+    expect(scoreVerdict(firstCounted(run(-3, -3), 'too_early')).say).toBe('The Strong list is a reading list, not a reason to buy, though it was too early to say as the test first counted setups.');
+  });
+
+  it('says nothing when both counts give the same verdict, or the reply carries no first mark', () => {
+    for (const [rows, mark] of [[run(3, 3), 'passed'], [run(-3, -3), 'not_passed'], [levelWithList, 'too_early']] as const) {
+      const same = firstCounted(rows, mark);
+      expect(same.passMark).toBe(mark);
+      expect(scoreVerdict(same).say).toBe(scoreVerdict(testScore(rows)).say);
+      expect(scoreVerdict(same).say).not.toContain('first counted');
+    }
+    // One sentence, whatever is said.
+    expect(scoreVerdict(firstCounted(run(3, 3), 'not_passed')).say.match(/\./g)).toHaveLength(1);
   });
 });
 

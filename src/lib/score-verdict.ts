@@ -12,7 +12,7 @@
  *
  * Pure words over the test's own result: no figure is worked out here.
  */
-import { MEANINGFUL_EDGE_PCT, MIN_SPELLS_EACH_WAY, verdictWords, type MarketSide, type PassMark, type ScoreTest, type ScoreTestHorizon } from '@/lib/score-test';
+import { MEANINGFUL_EDGE_PCT, MIN_SPELLS_EACH_WAY, verdictWords, type FirstCounting, type MarketSide, type PassMark, type ScoreTest, type ScoreTestHorizon } from '@/lib/score-test';
 import { dayWords } from '@/lib/track-record';
 
 /** What Lyra calls the Strong list when the score has not passed. */
@@ -48,6 +48,34 @@ export const VERDICT_SAY: Record<PassMark, string> = {
   too_early: 'Until it passes, the Strong list is a reading list, not a reason to buy.',
 };
 
+/**
+ * The one sentence when the two counts give different verdicts. The counting changed after some results had
+ * been seen (24 December 2026), and Lyra-comms allowed the first count one tap down on this condition: if its
+ * verdict ever differs from this one, the first view says so. Keyed by the FIRST count's mark.
+ */
+const AS_FIRST_COUNTED: Record<PassMark, string> = {
+  passed: 'though the score passed as the test first counted setups',
+  not_passed: 'though the score did not pass as the test first counted setups',
+  too_early: 'though it was too early to say as the test first counted setups',
+};
+
+/**
+ * The first count's own mark. Only the two marks are compared: a single row can differ between the counts
+ * (the fund's did) without the verdict differing. A reply from before the test returned it carries none, and
+ * then nothing is said.
+ */
+export function firstCountMark(test: ScoreTest): PassMark | null {
+  // Lyra-data adds `passMark` to FirstCounting on claude/score-stretch-gaps; once that is on main this reads it plainly.
+  return (test.firstCounting as (FirstCounting & { passMark?: PassMark }) | undefined)?.passMark ?? null;
+}
+
+/** What the verdict means, in one sentence, with the first count's verdict worked in when it differs. */
+function sayOf(test: ScoreTest): string {
+  const first = firstCountMark(test);
+  const say = VERDICT_SAY[test.passMark];
+  return first && first !== test.passMark ? `${say.replace(/\.$/, '')}, ${AS_FIRST_COUNTED[first]}.` : say;
+}
+
 export interface ScoreVerdictWords {
   passMark: PassMark;
   headline: string;
@@ -55,7 +83,7 @@ export interface ScoreVerdictWords {
   lines: string[];
   /** The verdict in two or three words. */
   short: string;
-  /** What it means for a reader, in one sentence. */
+  /** What it means for a reader, in one sentence. It also says when the first count's verdict differs. */
   say: string;
   /** What makes it true, one sentence to a line: which comparison, which kind of market. Never repeats `say`. */
   detail: string[];
@@ -109,7 +137,7 @@ export function scoreVerdict(test: ScoreTest): ScoreVerdictWords {
     lines.push(NOT_SHOWN_YET, ...detail);
   }
 
-  return { passMark, headline: VERDICT_HEADLINE[passMark], lines, kind: passMark === 'not_passed' ? 'caution' : 'info', short: VERDICT_SHORT[passMark], say: VERDICT_SAY[passMark], detail };
+  return { passMark, headline: VERDICT_HEADLINE[passMark], lines, kind: passMark === 'not_passed' ? 'caution' : 'info', short: VERDICT_SHORT[passMark], say: sayOf(test), detail };
 }
 
 const DAY_MS = 86_400_000;

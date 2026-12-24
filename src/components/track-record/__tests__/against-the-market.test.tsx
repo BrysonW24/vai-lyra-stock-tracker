@@ -144,6 +144,18 @@ describe('The score verdict', () => {
     expect(said()).toContain('The score on your screens comes from daily prices.');
   });
 
+  // Lyra-comms, 24 Dec 2026: the first count may sit one tap down only if the first view says when its verdict differs.
+  it('says on the first view, in its one sentence, when the first count gave a different verdict', () => {
+    const test = testScore(levelWithList);
+    const firstPassed: ScoreTest = { ...test, firstCounting: { ...test.firstCounting!, passMark: 'passed' } as ScoreTest['firstCounting'] };
+    show(firstPassed);
+    expect(answer()).toBe(`${QUESTION}Too early to sayUntil it passes, the Strong list is a reading list, not a reason to buy, though the score passed as the test first counted setups.`);
+    cleanup();
+    // The same verdict from both counts: nothing is added, even though a row's gap differs between them.
+    show({ ...test, firstCounting: { ...test.firstCounting!, passMark: 'too_early' } as ScoreTest['firstCounting'] });
+    expect(answer()).toBe(`${QUESTION}Too early to sayUntil it passes, the Strong list is a reading list, not a reason to buy.`);
+  });
+
   it('describes a reply kept from before the change the way it was counted', () => {
     const { basis: _basis, startedOn: _startedOn, restartedOn: _restartedOn, firstCounting: _firstCounting, ...older } = testScore(levelWithList);
     show(older);
