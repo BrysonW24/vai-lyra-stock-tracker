@@ -4,7 +4,7 @@ import { ChevronRight, FileCheck } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
 import type { TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
 import { TickerNews } from '@/components/tickers/TickerNews';
-import { TickerPriceChart } from '@/components/tickers/TickerPriceChart';
+import { LastMonthLine } from '@/components/tickers/LastMonthLine';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { TickerActions } from '@/components/tickers/TickerActions';
@@ -32,21 +32,20 @@ interface TickerDetailProps {
   watching?: boolean;
   /** The clock the notes are read against; a test passes a fixed one. */
   now?: Date;
-  /** The live engine's year of daily closes for the price card's chart; absent when it was not read. */
+  /** The live engine's year of daily closes, for the price card's last month; absent when it was not read. */
   series?: DailyPriceSeries;
-  /** The account's checked watch level for the chart's dashed line (Solo reads its own in the browser). */
-  accountLevel?: number;
   /** The "How it is doing" card (ticker-v3.html), read by the page; absent for a sample row, which has no real closes. */
   doing?: ReactNode;
   /** The "What is new" card (ticker-v3.html), read by the page; it draws nothing when the name has no dated item. */
   whatIsNew?: ReactNode;
   /** The tags of "Why it is one to watch" with a contract and an insider's purchase put first; without it the scan's own show. */
   watchTags?: ReactNode;
+  /** The source line with the sources of What is new's rows added; without it the line names the prices only. */
+  sourceLine?: ReactNode;
 }
 
-export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel, doing, whatIsNew, watchTags }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, now, series, doing, whatIsNew, watchTags, sourceLine }: TickerDetailProps) {
   const mode = intel.pageMode;
-  const solo = mode === 'solo';
   const change = dayChangeLine(signal, mode);
   const notice = readNotice(signal, mode, now);
   return (
@@ -73,9 +72,13 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
         <div className="grid min-w-0 gap-[12px] lg:col-start-1 lg:row-span-2 lg:row-start-2" data-testid="ticker-quote">
           {notice ? <Notice kind="trouble" headline={notice.headline} facts={notice.facts} /> : null}
           <section aria-label="Price" data-testid="ticker-price" className="terminal-panel rounded-panel p-[16px]">
-            <HeadlineFigure label="Price" value={priceText(signal, mode)} change={change.text} tone={change.tone} note={priceNote(signal, mode, now) ?? undefined} />
+            <div className="flex items-end justify-between gap-[12px]">
+              <div className="min-w-0">
+                <HeadlineFigure label="Price" value={priceText(signal, mode)} change={change.text} tone={change.tone} note={priceNote(signal, mode, now) ?? undefined} />
+              </div>
+              <LastMonthLine symbol={signal.symbol} series={series} />
+            </div>
             <SessionOpenNote open={signal.priceFinal === false} behind={signal.priceBehind === true} scoredThrough={signal.scoredThrough} />
-            <TickerPriceChart symbol={signal.symbol} series={series} solo={solo} accountLevel={accountLevel} />
           </section>
         </div>
         <div className="min-w-0 lg:col-start-2 lg:row-start-2">
@@ -97,7 +100,7 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
             </ListCard>
           </div>
           <div data-testid="ticker-source" className="min-w-0">
-            <PriceSourceLine readAt={signal.sample === true ? null : signal.lastUpdated} now={now} />
+            {sourceLine ?? <PriceSourceLine readAt={signal.sample === true ? null : signal.lastUpdated} now={now} />}
           </div>
         </div>
       </div>
