@@ -88,6 +88,8 @@ export function inNewShares(quantity: number, averagePrice: number, split: Holdi
 }
 
 const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+/** Each split concerned and its day: "10-for-1 on 10 June 2024". */
+export const splitDays = (split: HoldingSplit) => split.splits.map((event) => `${event.label} on ${longDate(event.date)}`).join(', then ');
 const shares = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 4 });
 
 /**
@@ -97,16 +99,14 @@ const shares = (value: number) => value.toLocaleString('en-US', { maximumFractio
 export function holdingSplitNote(symbol: string, recordedQuantity: number, split: HoldingSplit | null | undefined): string | null {
   const note = splitNote(symbol, recordedQuantity, split);
   if (note || split?.state !== 'after') return note;
-  const events = split.splits.map((event) => `${event.label} on ${longDate(event.date)}`).join(', then ');
-  return `${symbol} split ${events}, after you bought. The price you saved looks like today's shares, so your shares and price are used as saved.`;
+  return `${symbol} split ${splitDays(split)}, after you bought. The price you saved looks like today's shares, so your shares and price are used as saved.`;
 }
 
 /** What the reader is told about a split that changed, or hid, a holding's figures. */
 export function splitNote(symbol: string, recordedQuantity: number, split: HoldingSplit | null | undefined): string | null {
   if (!split || split.state === 'after') return null;
-  const events = split.splits.map((event) => `${event.label} on ${longDate(event.date)}`).join(', then ');
   if (split.state === 'before') {
-    return `${symbol} split ${events}, after you bought. Your ${shares(recordedQuantity)} shares are counted as ${shares(recordedQuantity * split.factor)}; your saved record is unchanged.`;
+    return `${symbol} split ${splitDays(split)}, after you bought. Your ${shares(recordedQuantity)} shares are counted as ${shares(recordedQuantity * split.factor)}; your saved record is unchanged.`;
   }
-  return `${symbol} split ${events}. Lyra cannot tell whether your quantity and price are from before it, so no value or gain is shown. Add the holding again in today's shares and price.`;
+  return `${symbol} split ${splitDays(split)}. Lyra cannot tell whether your quantity and price are from before it, so no value or gain is shown. Add the holding again in today's shares and price.`;
 }
