@@ -68,7 +68,7 @@ export function yearPaid(holding: Held, actions: ActionsBySymbol | null, now: Da
 export interface PartFigure {
   currency: string;
   money: number;
-  /** Names counted, and names there are. */
+  /** Names counted, and names there are. With none counted `money` is no figure: only `leftOut` is to be said. */
   read: number;
   of: number;
   leftOut: string[];
@@ -76,7 +76,7 @@ export interface PartFigure {
 
 /**
  * The holdings' last 12 months of dividends on the shares held now, in `currency`. A holding whose dividends were not
- * read, or cannot be put in that currency, is left out and named. Null when none could be counted.
+ * read, or cannot be put in that currency, is left out and named.
  */
 export function bookDividends(
   holdings: Held[],
@@ -84,7 +84,7 @@ export function bookDividends(
   currency: string,
   into: (amount: number, from: string) => number | null,
   now: Date = new Date(),
-): PartFigure | null {
+): PartFigure {
   const names = [...new Set(holdings.map((holding) => holding.symbol))];
   const paid = holdings.map((holding) => {
     const year = yearPaid(holding, actions, now);
@@ -92,7 +92,6 @@ export function bookDividends(
     return year.amount === 0 ? 0 : into(year.amount, year.currency);
   });
   const leftOut = names.filter((name) => holdings.some((holding, at) => holding.symbol === name && paid[at] === null));
-  if (leftOut.length === names.length) return null;
   const money = holdings.reduce((sum, holding, at) => (leftOut.includes(holding.symbol) ? sum : sum + (paid[at] ?? 0)), 0);
   return { currency, money, read: names.length - leftOut.length, of: names.length, leftOut };
 }
@@ -104,20 +103,20 @@ export interface DayFigure extends PartFigure {
   when: string;
 }
 
-/** The same sum as the bars of what moved, in the currency the total is printed in. Null when no move was read. */
+/** The same sum as the bars of what moved, in the currency the total is printed in. With no move read, every name is left out. */
 export function dayFigure(
   holdings: PortfolioHolding[],
   moveOf: (holding: PortfolioHolding) => number | null,
   currency: string,
   audPerUsd: number | null,
   whenOf: (counted: PortfolioHolding[]) => string,
-): DayFigure | null {
+): DayFigure {
   const names = uniqueNames(holdings);
   // A name with one lot that cannot be read is out whole: half a holding's move is nobody's figure.
   const unread = names.filter((name) => holdings.some((holding) => holding.symbol === name && moveOf(holding) === null));
   const counted = holdings.filter((holding) => !unread.includes(holding.symbol));
   const pushes = dayPushes(counted, moveOf, audPerUsd, currency);
-  if (!pushes) return null;
+  if (!pushes) return { currency, money: 0, pct: null, read: 0, of: names.length, leftOut: names, when: '' };
   const leftOut = [...unread, ...pushes.leftOut];
   return {
     currency,
@@ -133,7 +132,9 @@ export function dayFigure(
 export interface BookFigures {
   /** One for each currency held; one in all when the day's rate puts them together. Empty when nothing is priced. */
   worth: Array<{ currency: string; value: number }>;
-  /** One for each entry of `worth` a move was read for. */
+  /** No total because every share count is unclear after a split, though a price was read. */
+  countUnclear?: boolean;
+  /** One for each entry of `worth`, a currency with no move read included, so its holdings are named. */
   days: DayFigure[];
   /** 'reading' until the read ends, null when it failed, undefined when it is not asked for. */
   dividends: PartFigure[] | 'reading' | null | undefined;
@@ -145,14 +146,15 @@ const toneOf = (money: number): StatTile['tone'] => (Math.round(money) > 0 ? 'up
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** The tiles in the drawing's order, and the sentences that go under them, each on a line of its own. */
-export function figureTiles({ worth, days, dividends }: BookFigures): { tiles: StatTile[]; notes: string[] } {
+export function figureTiles({ worth, countUnclear, days, dividends }: BookFigures): { tiles: StatTile[]; notes: string[] } {
   // Two currencies with no rate between them are never added: each figure names its own.
   const label = (words: string, currency: string) => (worth.length > 1 ? `${words}, ${currency}` : words);
   const tiles: StatTile[] = worth.map(({ currency, value }) => ({ label: label('Worth now', currency), figure: formatWholeCurrency(value, currency) }));
   const notes: string[] = [];
-  if (worth.length === 0) notes.push('No total until a price is read.');
+  if (worth.length === 0) notes.push(countUnclear ? 'No total until the share count is clear.' : 'No total until a price is read.');
 
-  for (const day of days) {
+  const moved = days.filter((day) => day.read > 0);
+  for (const day of moved) {
     tiles.push({
       label: label(capital(day.when), day.currency),
       figure: signed(day.money, day.currency),
@@ -161,12 +163,12 @@ export function figureTiles({ worth, days, dividends }: BookFigures): { tiles: S
     });
   }
   const unmoved = [...new Set(days.flatMap((day) => day.leftOut))];
-  if (unmoved.length) notes.push(`The day's move leaves out ${named(unmoved)}.`);
-  if (worth.length > 0 && days.length === 0) notes.push('Latest move not known.');
+  if (moved.length > 0 && unmoved.length) notes.push(`The day's move leaves out ${named(unmoved)}.`);
+  if (worth.length > 0 && moved.length === 0) notes.push('Latest move not known.');
 
   if (dividends === 'reading') tiles.push({ label: 'Dividends, 12 months', figure: 'Reading' });
-  else if (dividends?.length) {
-    for (const paid of dividends) {
+  else if (dividends?.some((paid) => paid.read > 0)) {
+    for (const paid of dividends.filter((each) => each.read > 0)) {
       tiles.push({
         label: label('Dividends, 12 months', paid.currency),
         figure: paid.money > 0 ? formatWholeCurrency(paid.money, paid.currency) : 'None',

@@ -20,7 +20,7 @@ describe('the day’s move under the total', () => {
   it('adds each holding’s move in the currency the total is printed in', () => {
     // CBA.AX: A$1,010 up 1% is A$10. NVDA: US$110 up 10% is US$10, A$20 at 0.5.
     const book = [held({ symbol: 'CBA.AX', currency: 'AUD', marketValue: 1010 }), held({ marketValue: 110 })];
-    const day = dayFigure(book, moves({ 'CBA.AX': 1, NVDA: 10 }), 'AUD', 2, thursday)!;
+    const day = dayFigure(book, moves({ 'CBA.AX': 1, NVDA: 10 }), 'AUD', 2, thursday);
     expect(day.money).toBeCloseTo(30, 6);
     // From A$1,200 to A$1,230.
     expect(day.pct).toBeCloseTo(2.5, 6);
@@ -29,27 +29,27 @@ describe('the day’s move under the total', () => {
 
   it('keeps the total’s currency when only the other currency’s holding was read', () => {
     const book = [held({ symbol: 'CBA.AX', currency: 'AUD', marketValue: 1000 }), held({ marketValue: 110 })];
-    const day = dayFigure(book, moves({ NVDA: 10 }), 'AUD', 2, thursday)!;
+    const day = dayFigure(book, moves({ NVDA: 10 }), 'AUD', 2, thursday);
     // US$10 is A$20, never "A$10".
     expect(day.money).toBeCloseTo(20, 6);
     expect(day.leftOut).toEqual(['CBA.AX']);
   });
 
   it('gives no percent for a part, and says how many holdings it is for', () => {
-    const day = dayFigure([held({}), held({ symbol: 'AMD' })], moves({ NVDA: 10 }), 'USD', null, thursday)!;
+    const day = dayFigure([held({}), held({ symbol: 'AMD' })], moves({ NVDA: 10 }), 'USD', null, thursday);
     expect(day).toMatchObject({ pct: null, read: 1, of: 2, leftOut: ['AMD'] });
   });
 
   it('leaves out a share whole when one of its lots cannot be read', () => {
     const lots = [held({}), held({ splitCheck: 'pending' }), held({ symbol: 'AMD', marketValue: 220 })];
-    const day = dayFigure(lots, (holding) => (holding.splitCheck ? null : 10), 'USD', null, thursday)!;
+    const day = dayFigure(lots, (holding) => (holding.splitCheck ? null : 10), 'USD', null, thursday);
     expect(day.money).toBeCloseTo(20, 6);
     expect(day.leftOut).toEqual(['NVDA']);
   });
 
-  it('needs no exchange rate for a book in one currency, and is nothing when no move was read', () => {
-    expect(dayFigure([held({})], moves({ NVDA: 10 }), 'USD', null, thursday)!.money).toBeCloseTo(100, 6);
-    expect(dayFigure([held({})], moves({}), 'USD', null, thursday)).toBeNull();
+  it('needs no exchange rate for a book in one currency, and names every holding when no move was read', () => {
+    expect(dayFigure([held({})], moves({ NVDA: 10 }), 'USD', null, thursday).money).toBeCloseTo(100, 6);
+    expect(dayFigure([held({})], moves({}), 'USD', null, thursday)).toMatchObject({ read: 0, of: 1, leftOut: ['NVDA'], pct: null });
   });
 });
 
@@ -102,8 +102,8 @@ describe('a year of dividends on the shares held now', () => {
     expect(bookDividends(book, actions, 'AUD', into('AUD', null), NOW)).toEqual({ currency: 'AUD', money: 250, read: 1, of: 2, leftOut: ['MSFT'] });
   });
 
-  it('is nothing when no holding’s dividends were read', () => {
-    expect(bookDividends([held({})], { NVDA: null }, 'USD', into('USD', null), NOW)).toBeNull();
+  it('names every holding when no dividends were read', () => {
+    expect(bookDividends([held({})], { NVDA: null }, 'USD', into('USD', null), NOW)).toMatchObject({ read: 0, of: 1, leftOut: ['NVDA'] });
   });
 });
 
@@ -124,7 +124,7 @@ describe('the tiles', () => {
   it('says a part is a part, in the tile and in a sentence that names the rest', () => {
     const drawn = tiles({
       days: [{ currency: 'AUD', money: -40, pct: null, read: 2, of: 4, leftOut: ['BHP.AX', 'AMD'], when: 'last session' }],
-      dividends: [{ currency: 'AUD', money: 90, read: 0, of: 4, leftOut: ['A', 'B', 'C', 'D'] }],
+      dividends: [{ currency: 'AUD', money: 90, read: 1, of: 5, leftOut: ['A', 'B', 'C', 'D'] }],
     });
     expect(drawn.tiles[1]).toEqual({ label: 'Last session', figure: '-A$40', second: '2 of 4 holdings', tone: 'down' });
     expect(drawn.notes).toEqual(["The day's move leaves out BHP.AX and AMD.", 'Dividends are on the shares you hold now, without 4 holdings.']);
@@ -156,5 +156,23 @@ describe('the tiles', () => {
       days: [{ currency: 'AUD', money: 5, pct: 1, read: 1, of: 1, leftOut: [], when: 'today' }, { currency: 'USD', money: -3, pct: -1, read: 1, of: 1, leftOut: [], when: 'on Wednesday' }],
     });
     expect(drawn.tiles.map((tile) => `${tile.label}: ${tile.figure}`)).toEqual(['Worth now, AUD: A$500', 'Worth now, USD: $300', 'Today, AUD: +A$5', 'On Wednesday, USD: -$3']);
+  });
+
+  it('names the holdings of a currency nothing was read for, and gives it no tile', () => {
+    const none = { currency: 'USD', money: 0, read: 0, of: 1, leftOut: ['NVDA'] };
+    const drawn = tiles({
+      worth: [{ currency: 'AUD', value: 500 }, { currency: 'USD', value: 300 }],
+      days: [{ currency: 'AUD', money: 5, pct: 1, read: 1, of: 1, leftOut: [], when: 'today' }, { ...none, pct: null, when: '' }],
+      dividends: [{ currency: 'AUD', money: 20, read: 1, of: 1, leftOut: [] }, none],
+    });
+    expect(drawn.tiles.map((tile) => tile.label)).toEqual(['Worth now, AUD', 'Worth now, USD', 'Today, AUD', 'Dividends, 12 months, AUD']);
+    expect(drawn.notes).toEqual(["The day's move leaves out NVDA.", 'Dividends are on the shares you hold now, without NVDA.']);
+    // Nothing read at all is said as that, not as a list of every holding.
+    const all = tiles({ days: [{ ...none, pct: null, when: '' }], dividends: [none] });
+    expect(all.notes).toEqual(['Latest move not known.', 'Dividends could not be read just now.']);
+  });
+
+  it('says it is the share count, not the price, that is missing when that is so', () => {
+    expect(tiles({ worth: [], countUnclear: true }).notes).toEqual(['No total until the share count is clear.']);
   });
 });

@@ -492,9 +492,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   };
   // The day's move of what the total counts, in the total's currency. A part of it is said as a part.
   const audPerUsd = data.fx?.usdPer.AUD ? 1 / data.fx.usdPer.AUD : null;
-  const days = worth.flatMap(({ currency }) => {
+  const days = worth.map(({ currency }) => {
     const rows = worth.length === 1 ? holdings : holdings.filter((holding) => currencyOf(holding) === currency);
-    return dayFigure(rows, sessionMove, currency, audPerUsd, (counted) => moveDayWords(counted.map(moveSource))) ?? [];
+    return dayFigure(rows, sessionMove, currency, audPerUsd, (counted) => moveDayWords(counted.map(moveSource)));
   });
   // The gain since you bought, one line for each figure of worth. It sits one tap in, beside what was paid.
   const gainStats = gainLines.map((t): [string, string, string] => {
@@ -675,7 +675,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
             </div>
           )}
           {/* What the one figure puts together, at which rate and from which day. */}
-          {!pricesPending && converted?.note && <p className="mt-2 px-1 text-small text-ink-2" data-testid="book-together">{converted.note}</p>}
+          {!pricesPending && convertedTotal?.note && <p className="mt-2 px-1 text-small text-ink-2" data-testid="book-together">{convertedTotal.note}</p>}
         </section>
         {alerts.line}
         {!pricesPending && unresolvedNames.length > 0 && (

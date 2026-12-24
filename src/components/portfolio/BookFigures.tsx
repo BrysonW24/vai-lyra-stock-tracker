@@ -3,7 +3,7 @@
 import { StatTiles } from '@/components/ScreenKitCards';
 import { useHoldingActions } from '@/components/portfolio/DividendsPanel';
 import { bookDividends, figureTiles, type DayFigure } from '@/lib/portfolio-figures';
-import { convert, currencyOf, type FxRates } from '@/lib/portfolio-totals';
+import { convert, currencyOf, splitUnresolved, uniqueNames, type FxRates } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
 
 /** The figures under the first card (portfolio-v3.html): worth now, the day's move, and a year of dividends. */
@@ -26,14 +26,20 @@ export function BookFigures({
 }) {
   const actions = useHoldingActions(dividends ? holdings : [], account);
   const inOne = worth.length === 1;
+  // A holding with no price may be the only one in its currency: no total, but its dividends must not go unsaid.
+  const others = inOne ? [] : uniqueNames(holdings.filter((holding) => !worth.some(({ currency }) => currency === currencyOf(holding))));
   const paid = !dividends || worth.length === 0 ? undefined
     : actions === 'loading' ? ('reading' as const)
     : actions === null ? null
-    : worth.flatMap(({ currency }) => {
-        const held = inOne ? holdings : holdings.filter((holding) => currencyOf(holding) === currency);
-        return bookDividends(held, actions, currency, (amount, from) => convert(amount, from, currency, inOne ? fx : null)) ?? [];
-      });
-  const { tiles, notes } = figureTiles({ worth, days, dividends: paid });
+    : [
+        ...worth.map(({ currency }) => {
+          const held = inOne ? holdings : holdings.filter((holding) => currencyOf(holding) === currency);
+          return bookDividends(held, actions, currency, (amount, from) => convert(amount, from, currency, inOne ? fx : null));
+        }),
+        ...(others.length ? [{ currency: '', money: 0, read: 0, of: others.length, leftOut: others }] : []),
+      ];
+  const countUnclear = holdings.length > 0 && holdings.every(splitUnresolved);
+  const { tiles, notes } = figureTiles({ worth, countUnclear, days, dividends: paid });
   return (
     <>
       {tiles.length > 0 && <StatTiles tiles={tiles} />}
