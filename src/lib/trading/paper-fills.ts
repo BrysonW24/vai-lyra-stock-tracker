@@ -120,7 +120,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 /** What a reader is told when their practice account did not keep the trade. Never "filled" or "closed". */
 const FILL_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'> | 'already_filled' | FillRefused, string> = {
   no_currency: "Nothing was bought because your currency isn't set, so set it in Your money first.",
-  over_cash: 'Nothing was bought because it costs more than your practice cash, fee included.',
+  over_cash: 'Nothing was bought because it costs more than your practice cash, with the fee and any currency cost.',
   no_rate: 'Nothing was bought because Lyra has no exchange rate for it right now, so try again.',
   already_filled: 'This order was filled before, so nothing more was bought.',
   not_saved: 'Nothing was bought because Lyra could not save it, so try again.',

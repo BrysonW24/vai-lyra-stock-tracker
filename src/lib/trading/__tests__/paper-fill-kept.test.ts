@@ -796,6 +796,67 @@ describe('the currency cost of a pretend trade', () => {
     expect(await runClose('ZZT', owner)).toMatchObject({ beforeCurrencyCost: 'some', fill: { quantity: 400, currencyCost: 19.98 } });
   });
 
+  it('counts an older sold trade only while it is in the total: with no rate, it is not said of the one that is', async () => {
+    open('AUD');
+    older('ZZT');
+    older('ZZT.AX');
+    for (const symbol of ['ZZT', 'ZZT.AX']) expect((await runClose(symbol, owner)).status).toBe('closed');
+    expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ closedTrades: 2, closedBeforeCurrencyCost: 1 });
+    fx.rate = null;
+    const summary = (await getPaperAccountSummaryAuthAware())!;
+    expect(summary).toMatchObject({ closedTrades: 1, notCounted: ['ZZT'] });
+    expect(summary.closedBeforeCurrencyCost).toBeUndefined();
+  });
+
+  describe('when a sale stopped part way and is closed again', () => {
+    const soldFor = () => trades().reduce((sum, row) => sum + Number(row.realised_pnl), 0);
+    /** Both shares now close at 50, so a sale fills at 49.95. */
+    const priceMoves = () => {
+      const before = scan.change!;
+      scan.change = (row) => before(row).map((share) => (share.symbol.startsWith('ZZT') ? { ...share, close: 50 } : share));
+    };
+
+    it('between two new buys: each part pays on the price it was sold at', async () => {
+      open('AUD');
+      await executeBotRun(buy('ZZT'), owner);
+      await executeBotRun(buy('ZZT', 200), owner);
+      db.fail['paper_trades.update'] = { code: '42501', after: 1 };
+      expect((await runClose('ZZT', owner)).status).toBe('error');
+      const first = { ...trades()[0] };
+      priceMoves();
+      const sale = await runClose('ZZT', owner);
+      // 19.98 on 100 at 39.96, and 49.95 on 200 at 49.95.
+      expect(sale).toMatchObject({ status: 'closed', fill: { quantity: 300, currencyCost: 69.93 } });
+      expect(sale.beforeCurrencyCost).toBeUndefined();
+      expect(trades()[0]).toEqual(first);
+      expect(sale.realisedPnl).toBeCloseTo(soldFor(), 2);
+    });
+
+    it('between an old buy and a new one: only the new shares pay', async () => {
+      open('AUD');
+      older('ZZT');
+      await executeBotRun(buy('ZZT'), owner);
+      db.fail['paper_trades.update'] = { code: '42501', after: 1 };
+      expect((await runClose('ZZT', owner)).status).toBe('error');
+      const sale = await runClose('ZZT', owner);
+      expect(sale).toMatchObject({ status: 'closed', beforeCurrencyCost: 'some', fill: { quantity: 200, currencyCost: 19.98 } });
+      expect(sale.realisedPnl).toBeCloseTo(soldFor(), 2);
+    });
+
+    it('with every buy sold and only the holding left: the cost already kept', async () => {
+      open('AUD');
+      await executeBotRun(buy('ZZT'), owner);
+      db.fail['paper_positions.delete'] = { code: '42501' };
+      expect((await runClose('ZZT', owner)).status).toBe('error');
+      const kept = structuredClone(trades());
+      priceMoves();
+      const sale = await runClose('ZZT', owner);
+      expect(sale).toMatchObject({ status: 'closed', fill: { quantity: 100, fillPrice: 39.96, currencyCost: 19.98 } });
+      expect(trades()).toEqual(kept);
+      expect(sale.realisedPnl).toBeCloseTo(soldFor(), 2);
+    });
+  });
+
   it('says nothing about an older trade that would pay none today', async () => {
     open('USD');
     older('ZZT');
@@ -860,7 +921,7 @@ describe('the cash in a practice account', () => {
     vi.mocked(runTradeReadiness).mockReset().mockResolvedValue({ ok: true, result: { readiness: 'paper_trade_eligible', reasons: ['Early turn.'] }, evidenceIds: [] } as never);
     return proposeBotRun({ symbol: NAME, quantity, creds: {} as AiCreds, owner });
   };
-  const OVER = { status: 'error', saved: 'over_cash', error: 'Nothing was bought because it costs more than your practice cash, fee included.' };
+  const OVER = { status: 'error', saved: 'over_cash', error: 'Nothing was bought because it costs more than your practice cash, with the fee and any currency cost.' };
 
   it('buys nothing over it, fee included, and buys when it is exactly enough', async () => {
     account(priced * 2 + 2.99);

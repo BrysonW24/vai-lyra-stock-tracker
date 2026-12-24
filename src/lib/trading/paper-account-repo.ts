@@ -50,7 +50,7 @@ export type SaveOutcome = 'saved' | 'not_saved' | 'unsure';
 /**
  * Why a buy was refused before anything was written:
  *  - no_currency: they have no account yet, and have not said which currency they use
- *  - over_cash: it costs more than the account's cash, fee included
+ *  - over_cash: it costs more than the account's cash, fee and currency cost included
  *  - no_rate: Lyra has no rate for the share's currency, so it cannot tell what it costs the account
  */
 export type FillRefused = 'no_currency' | 'over_cash' | 'no_rate';
@@ -138,7 +138,7 @@ export function rollupPersisted(input: {
   rates?: PaperRates;
   /** For each share held, the buys still open, with the note each was kept with. */
   openRows?: Array<{ symbol: string; quantity: number; risk_snapshot?: unknown }>;
-  /** Closed trades with shares bought before practice trades paid the currency cost. */
+  /** Closed trades in the total with shares bought before practice trades paid the currency cost. A trade left out for want of a rate is not one. */
   closedBeforeCurrencyCost?: number;
   /** Shares already sold that no rate could be found for. */
   closedNotCounted?: string[];
@@ -665,7 +665,7 @@ export async function readPersistedSummary(
     fillCount: tradeRows.length,
     closedRealisedPnls: closedRoundTrips(inOwnCurrency),
     openRows: tradeRows.filter((t) => !t.exit_time),
-    closedBeforeCurrencyCost: new Set(closed.filter((t) => beforeCurrencyCost(t.symbol, [t], currency)).map((t) => `${t.symbol}|${t.exit_time}`)).size,
+    closedBeforeCurrencyCost: new Set(inOwnCurrency.filter((t) => beforeCurrencyCost(t.symbol, [t], currency)).map((t) => `${t.symbol}|${t.exit_time}`)).size,
     closedNotCounted: closed.filter((t) => rates.perUnit(t.symbol) === null).map((t) => t.symbol),
     rates,
     currency,
