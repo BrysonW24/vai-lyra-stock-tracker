@@ -11,6 +11,14 @@ describe('price against the other scanned names', () => {
     expect(priceContext('MID', [{ symbol: 'MID', pe: 20.5, priceToSales: 1 }, ...others(21)])?.place).toBe('middle');
   });
 
+  it("carries the name's own date and source, and not another name's", () => {
+    const rows = [{ symbol: 'NVDA', pe: 60, priceToSales: 20, asOf: '2026-12-19', source: 'Finnhub company profile and metrics' }, ...others(21).map((row) => ({ ...row, asOf: '2026-12-14', source: 'Another source' }))];
+    expect(priceContext('NVDA', rows)).toMatchObject({ asOf: '2026-12-19', source: 'Finnhub company profile and metrics' });
+    const bare = priceContext('NVDA', [{ symbol: 'NVDA', pe: 60, priceToSales: 20 }, ...rows.slice(1)])!;
+    expect('asOf' in bare).toBe(false);
+    expect('source' in bare).toBe(false);
+  });
+
   it('uses sales only for a company that made a loss, never for a missing profit figure', () => {
     const loss = priceContext('LOSS', [{ symbol: 'LOSS', pe: -4, priceToSales: 3 }, ...others(25)]);
     expect(loss).toMatchObject({ measure: 'sales', value: 3, middle: 13 });

@@ -7,11 +7,14 @@ import { macroEventMeta, namesItsCompany, type CalendarEvent, type EventType } f
 import { companyLine } from '@/lib/group-names';
 import { dayLabel, localDayIso } from '@/lib/local-day';
 
-/** The kinds as the chips and the Show sheet list them. */
+/** The kinds by their chip and Show sheet names. */
 export const TYPES: Record<EventType, string> = {
   earnings: 'Earnings', macro: 'Economy', ipo: 'Listings', conference: 'Conferences',
   product_launch: 'Product launches', investor_day: 'Investor days', options_expiry: 'Options expiry',
 };
+
+/** The Show sheet's order, as the render lists it: Listings last. */
+export const SHEET_ORDER: readonly EventType[] = ['earnings', 'macro', 'conference', 'product_launch', 'investor_day', 'options_expiry', 'ipo'];
 
 /** One event's kind, at the end of its row. */
 export const KIND: Record<EventType, string> = {
@@ -80,4 +83,16 @@ export function readWords(listed: readonly CalendarEvent[], updatedAt: string | 
   if (sources.length) return [...new Set(sources.map((source) => `${source.name}, checked ${dayLabel(source.readAt.slice(0, 10))}`))].join(' · ');
   const at = updatedAt ? new Date(updatedAt) : null;
   return at && Number.isFinite(at.getTime()) ? `Calendar read ${dayLabel(localDayIso(at, zone))}` : 'Event source read time not recorded';
+}
+
+/**
+ * The one source line under an opened event, as the render writes it: "Finnhub earnings calendar". Finnhub's stored
+ * name covers both of its calendars, so the event's own kind says which; any other source keeps its stored name.
+ * Null when the event has no stored source.
+ */
+export function sourceWords(event: Pick<CalendarEvent, 'type' | 'source'>): string | null {
+  const name = event.source?.name;
+  if (!name) return null;
+  if (!name.startsWith('Finnhub')) return name;
+  return event.type === 'earnings' ? 'Finnhub earnings calendar' : event.type === 'macro' ? 'Finnhub economic calendar' : 'Finnhub calendar';
 }

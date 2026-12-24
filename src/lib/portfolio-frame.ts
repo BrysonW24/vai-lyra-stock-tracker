@@ -4,6 +4,7 @@
  * market index. Figures only - it says what is, never what to do.
  */
 import { currencyOf, hasCost, isPriced, uniqueNames } from '@/lib/portfolio-totals';
+import { dayWords } from '@/lib/track-record';
 import { WORLD_INSTRUMENTS, WORLD_THEMES } from '@/lib/world/instruments';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -62,6 +63,16 @@ export interface IndexSeries {
   closes: number[];
 }
 
+/** Why a purchase is not in the comparison: the first of these that holds, in this order. */
+export type LeftOutReason = 'price' | 'split' | 'cost' | 'date' | 'early';
+
+export interface LeftOut {
+  symbol: string;
+  reason: LeftOutReason;
+  /** Another purchase of the same share is counted, so only part of the holding is missing. */
+  partly: boolean;
+}
+
 export interface Comparison {
   currency: 'USD' | 'AUD';
   /** What the money is set against: a fund when dividends count on both sides, else the bare index. */
@@ -81,6 +92,25 @@ export interface Comparison {
   counted: number;
   /** Names with a purchase left out: in this currency but without a price, a purchase date, or a date the series reaches. */
   skipped: number;
+  /** Each of those names once, with why. Empty when the figure covers every holding in this currency. */
+  leftOut: LeftOut[];
+  /**
+   * How much of this currency's value the figure covers, in percent. Null when a holding left out has no price, so
+   * the share cannot be worked out.
+   */
+  coveredPct: number | null;
+  /** The first day the index figures reach. A purchase before it is left out. */
+  seriesFrom: string;
+}
+
+/** A currency with holdings and no comparison at all. */
+export interface NotCompared {
+  currency: 'USD' | 'AUD';
+  index: string;
+  /** The index figures could not be read, so no holding in this currency was looked at. */
+  unread: boolean;
+  leftOut: LeftOut[];
+  seriesFrom: string | null;
 }
 
 const INDEX_NAME = { USD: 'S&P 500', AUD: 'ASX 200' } as const;
@@ -94,6 +124,30 @@ function closeAt(series: IndexSeries, date: string): number | null {
   let found: number | null = null;
   for (let i = 0; i < series.dates.length && series.dates[i]! <= date; i++) found = series.closes[i]!;
   return found;
+}
+
+function whyLeftOut(holding: PortfolioHolding, series: IndexSeries): LeftOutReason | null {
+  if (!isPriced(holding)) return 'price';
+  if (holding.splitCheck) return 'split';
+  if (!hasCost(holding)) return 'cost';
+  if (!holding.purchaseDate) return 'date';
+  return closeAt(series, holding.purchaseDate) ? null : 'early';
+}
+
+interface Skipped {
+  holding: PortfolioHolding;
+  why: LeftOutReason;
+}
+
+/** Each name once, with the reason of its first purchase left out. */
+function namedLeftOut(skipped: Skipped[], counted: PortfolioHolding[]): LeftOut[] {
+  const kept = new Set(counted.map((holding) => holding.symbol));
+  const out: LeftOut[] = [];
+  for (const { holding, why } of skipped) {
+    if (out.some((row) => row.symbol === holding.symbol)) continue;
+    out.push({ symbol: holding.symbol, reason: why, partly: kept.has(holding.symbol) });
+  }
+  return out;
 }
 
 /**
@@ -136,15 +190,16 @@ function against(rows: PortfolioHolding[], currency: 'USD' | 'AUD', series: Inde
   let indexValue = 0;
   let dividends = 0;
   const counted: PortfolioHolding[] = [];
-  const skipped: PortfolioHolding[] = [];
+  const skipped: Skipped[] = [];
   let since = '';
   for (const holding of rows) {
     const paid = holding.averagePrice * holding.quantity + (holding.brokerageFee ?? 0);
-    const then = holding.purchaseDate ? closeAt(series, holding.purchaseDate) : null;
-    if (!isPriced(holding) || !then || !hasCost(holding) || holding.splitCheck) {
-      skipped.push(holding);
+    const why = whyLeftOut(holding, series);
+    if (why) {
+      skipped.push({ holding, why });
       continue;
     }
+    const then = closeAt(series, holding.purchaseDate!)!;
     if (actions) {
       const due = dividendsSince(holding, currency, indexDate, actions);
       if (due === null) return null;
@@ -157,6 +212,7 @@ function against(rows: PortfolioHolding[], currency: 'USD' | 'AUD', series: Inde
     counted.push(holding);
   }
   if (!counted.length) return null;
+  const held = rows.reduce((sum, holding) => sum + holding.marketValue, 0);
   const yoursPct = ((value + dividends) / cost - 1) * 100;
   const indexPct = (indexValue / cost - 1) * 100;
   return {
@@ -171,8 +227,30 @@ function against(rows: PortfolioHolding[], currency: 'USD' | 'AUD', series: Inde
     indexDate,
     // A share bought on several days is several rows and one holding.
     counted: uniqueNames(counted).length,
-    skipped: uniqueNames(skipped).length,
+    skipped: uniqueNames(skipped.map(({ holding }) => holding)).length,
+    leftOut: namedLeftOut(skipped, counted),
+    coveredPct: skipped.some(({ why }) => why === 'price') || !(held > 0) ? null : (value / held) * 100,
+    seriesFrom: series.dates[0]!,
   };
+}
+
+/**
+ * The currencies with holdings and no comparison, and why. A figure that is missing is said, never just absent:
+ * a book with no purchase dates would otherwise show nothing here and give no reason.
+ */
+export function notCompared(holdings: PortfolioHolding[], compared: Comparison[], indices: ByCurrency): NotCompared[] {
+  const out: NotCompared[] = [];
+  for (const currency of ['USD', 'AUD'] as const) {
+    const rows = holdings.filter((holding) => currencyOf(holding) === currency);
+    if (rows.length === 0 || compared.some((row) => row.currency === currency)) continue;
+    const series = indices[currency]?.closes.length ? indices[currency]! : null;
+    const skipped = series ? rows.flatMap((holding) => {
+      const why = whyLeftOut(holding, series);
+      return why ? [{ holding, why }] : [];
+    }) : [];
+    out.push({ currency, index: INDEX_NAME[currency], unread: !series, leftOut: namedLeftOut(skipped, []), seriesFrom: series?.dates[0] ?? null });
+  }
+  return out;
 }
 
 /** Under half a point either way reads as level: day-to-day price moves are bigger than that. */
@@ -182,4 +260,45 @@ const LEVEL_PTS = 0.5;
 export function gapWords(row: Comparison): string {
   if (Math.abs(row.gapPts) < LEVEL_PTS) return `About level with the ${row.index}`;
   return `${Math.abs(row.gapPts).toFixed(1)} points ${row.gapPts > 0 ? 'ahead of' : 'behind'} the ${row.index}`;
+}
+
+/**
+ * Whose return the figure is: every holding in the currency, or the part that could be counted. A figure for part
+ * of a book never reads as the whole: "Part of your AUD holdings (62% of their value)".
+ */
+export function coverWords(row: Comparison): string {
+  if (row.leftOut.length === 0) return `Your ${row.currency} holdings`;
+  if (row.coveredPct === null) return `Part of your ${row.currency} holdings`;
+  const share = Math.floor(row.coveredPct);
+  return `Part of your ${row.currency} holdings (${share < 1 ? 'under 1' : share}% of their value)`;
+}
+
+const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+/**
+ * The names left out and why, as one sentence, or null when nothing was:
+ * "Left out: CBA.AX and BHP.AX (no purchase date); part of NVDA (bought before the index figures start, 4 Jan 2022)."
+ */
+export function leftOutWords(leftOut: LeftOut[], seriesFrom: string | null): string | null {
+  if (leftOut.length === 0) return null;
+  const why: Record<LeftOutReason, string> = {
+    price: 'no price',
+    split: 'split not checked',
+    cost: 'no cost saved',
+    date: 'no purchase date',
+    early: seriesFrom ? `bought before the index figures start, ${dayWords(seriesFrom)}` : 'bought before the index figures start',
+  };
+  const groups: Array<{ reason: LeftOutReason; partly: boolean; names: string[] }> = [];
+  for (const row of leftOut) {
+    const group = groups.find((g) => g.reason === row.reason && g.partly === row.partly);
+    if (group) group.names.push(row.symbol);
+    else groups.push({ reason: row.reason, partly: row.partly, names: [row.symbol] });
+  }
+  return `Left out: ${groups.map((g) => `${g.partly ? 'part of ' : ''}${list(g.names)} (${why[g.reason]})`).join('; ')}.`;
+}
+
+/** Why a currency has no comparison, in one sentence. */
+export function notComparedWords(row: NotCompared): string {
+  if (row.unread) return `The ${row.index} could not be read, so your ${row.currency} holdings are not set against it.`;
+  return `No return against the ${row.index} for your ${row.currency} holdings: none could be counted.`;
 }

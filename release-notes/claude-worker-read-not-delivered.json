@@ -1,0 +1,8 @@
+{
+  "title": "A read that fails to send is kept on the record",
+  "highlights": [
+    "Still switched off with delivery recovery, so nothing changes for anyone yet.",
+    "When it is on, an evening read, briefing or morning guide that could not be sent is recorded as not delivered, with whether it may still have arrived. It is never counted as a message you were sent, and it does not stop the read from being tried again that day."
+  ],
+  "bump": "patch"
+}

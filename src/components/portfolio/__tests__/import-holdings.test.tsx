@@ -58,6 +58,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  document.cookie = 'lyra_demo=; max-age=0';
 });
 
 describe('ImportHoldings', () => {
@@ -117,6 +118,19 @@ describe('ImportHoldings', () => {
     save();
     expect((await screen.findByRole('alert')).textContent).toMatch(/sign in to save/i);
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('on Look around keeps the names on this device, and asks the account nothing', async () => {
+    document.cookie = 'lyra_demo=1';
+    reply({ ok: false, error: 'Sign in to save your portfolio.' }, 401);
+    render(<ImportHoldings held={[]} />);
+    choose(FILE);
+    await screen.findByText('CBA.AX');
+    save();
+    await screen.findByText(/saved 2 names/i);
+    expect(loadLocalHoldings().map((row) => row.symbol)).toEqual(['CBA.AX', 'BHP.AX']);
+    expect(sent).toEqual([]);
+    expect(screen.queryByText(/sign in to save/i)).toBeNull();
   });
 
   it('without an account keeps one holding per name on the device', async () => {

@@ -1,0 +1,107 @@
+name: Delivery Watch
+
+# Once an hour: give a refused message its one more try, then check that every message of the hour
+# before was delivered (lyra-architecture/2026-12-24-delivery-recovery.md).
+#
+#   1. Asks the app for its retries only. The app retries a message Telegram refused with "not now",
+#      once, inside an hour for an alert and a day for a digest. It never retries a message whose
+#      outcome is unknown, and it answers "skipped" unless its own DELIVERY_RECOVERY is on.
+#   2. Reads the delivery log (workers/stock_scanner/delivery_watch.py). Green and silent when every
+#      message was delivered. Otherwise the job fails and the operator's alert chat gets one page:
+#      counts by kind and which read slot. Never a friend's chat.
+#
+# OFF until the repository variable DELIVERY_RECOVERY is 'on'. The app has its own switch of the same
+# name in its environment; both are the founder's.
+#
+# A manual start is the rehearsal, and only the rehearsal: it replays the last days of the delivery
+# log through the rule and prints what it would have done. It reads only, runs with the switch off,
+# retries nothing and pages nobody.
+#
+# This repository is public, so its logs are: counts, kinds and slot names only.
+on:
+  schedule:
+    - cron: '7 * * * *'   # every hour, seven days: a weekend failure is seen like any other
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Rehearsal - how many days of the delivery log to replay (1 to 90)
+        type: number
+        default: 14
+
+# Least privilege. `actions: write` is only for the keepalive step (see its action for why).
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: delivery-watch
+  cancel-in-progress: false
+
+jobs:
+  rehearsal:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      # Passed through the environment, never written into the command.
+      REHEARSAL_DAYS: ${{ inputs.days }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Replay the delivery log through the recovery rule (reads only)
+        run: python -m workers.stock_scanner.delivery_watch --rehearsal --days "${REHEARSAL_DAYS:-14}"
+
+  watch:
+    if: github.event_name == 'schedule' && vars.DELIVERY_RECOVERY == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL }}
+      NOTIFICATION_DISPATCH_SECRET: ${{ secrets.NOTIFICATION_DISPATCH_SECRET }}
+      DELIVERY_RECOVERY: ${{ vars.DELIVERY_RECOVERY || 'off' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      # This log is public: only the counts in the app's answer are printed, never the answer itself.
+      - name: Retry what was refused
+        if: ${{ env.APP_BASE_URL != '' && env.NOTIFICATION_DISPATCH_SECRET != '' }}
+        run: |
+          STATUS=$(curl -s -m 120 -o "$RUNNER_TEMP/retry-body" -w '%{http_code}' \
+            -X POST "$APP_BASE_URL/api/notifications/dispatch" \
+            -H "content-type: application/json" \
+            -H "x-notification-secret: $NOTIFICATION_DISPATCH_SECRET" \
+            --data '{"sweep":true,"retriesOnly":true}')
+          echo "retry pass HTTP $STATUS"
+          python3 scripts/sweep-counts.py "$RUNNER_TEMP/retry-body"
+          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then exit 1; fi
+
+      - name: Check the hour's messages were delivered
+        id: watch
+        if: ${{ !cancelled() }}
+        run: python -m workers.stock_scanner.delivery_watch
+
+      - name: Keepalive (reset the 60-day cron auto-disable clock)
+        if: always()
+        uses: ./.github/actions/keepalive
+        with:
+          token: ${{ github.token }}
+
+      - name: Page the operator
+        if: failure()
+        uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra delivery watch - a message was not delivered
+          detail: ${{ steps.watch.outputs.detail || 'the retry pass or the check itself failed' }}
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

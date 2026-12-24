@@ -8,7 +8,7 @@ import { localDayIso } from '@/lib/local-day';
 
 /** The tab says what the head says: explore-economy.html frame 3 heads a figure with the page it belongs to. */
 export const metadata = {
-  title: "Australia's economy",
+  title: 'Australian Economy',
   description: 'One official ABS or RBA figure: its chart, its parts, when the next figures come and what it means.',
 };
 
