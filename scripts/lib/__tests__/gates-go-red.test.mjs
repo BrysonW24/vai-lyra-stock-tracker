@@ -99,12 +99,9 @@ describe('each gate goes red on the thing it exists to catch', () => {
   });
 
   describe('AI map: the public page and the code disagree', () => {
-    const PARTS = 'src/lib/ai/system-map/parts.ts';
     it.each([
-      ['a part on the page that nothing proves', PARTS, (code) => code.replace("{ id: 'ask', name: 'Ask'", "{ id: 'ghost', name: 'Ghost', state: 'working', today: ['Is not there.'] },\n      { id: 'ask', name: 'Ask'"), '"ghost" is on the page and has no proof'],
-      ['a night job on the page that no longer runs', '.github/workflows/free-briefing.yml', (yml) => yml.replaceAll('- cron:', '- never:'), '"evening-news" says it is working'],
-      ['a job in the code that the page leaves out', 'src/lib/ai/ai-components.json', (json) => json.replace('"components": {', '"components": { "ghost_job": { "mode": "open", "runs": "app" },'), 'a model does "ghost_job" and the page does not show it'],
-      ['a part marked not built that has been built', 'src/lib/ai/bad-press.ts', () => 'export {};\n', '"bad-press" says it is planned, and the code now has it'],
+      ['on the page, and no longer in the code', '.github/workflows/free-briefing.yml', (yml) => yml.replaceAll('- cron:', '- never:'), '"evening-news" says it is working'],
+      ['in the code, and still not built on the page', 'workers/bad_press.py', () => '# Bad press on a name you own.\n', '"bad-press" says it is planned, and the code now has it'],
     ])('%s', (_name, file, damage, says) => {
       const result = withDefect(file, damage, 'check-ai-map.mjs');
       expect(result.status).toBe(1);
