@@ -4,7 +4,8 @@
  *
  * - a marker is set before reloading; while it is there, no second reload;
  * - the marker is cleared only after a page has stayed up for a while with no such error;
- * - whatever happens, a tab reloads itself at most MAX_RELOADS times.
+ * - whatever happens, a tab reloads itself at most MAX_RELOADS times;
+ * - it never reloads itself while the browser says there is no connection.
  *
  * Without sessionStorage there is nothing to remember a reload by, so none happens.
  */
@@ -31,10 +32,17 @@ export function isChunkLoadError(error: unknown): boolean {
   return name === 'ChunkLoadError' || (typeof message === 'string' && CHUNK_MESSAGE.test(message));
 }
 
+/**
+ * With no connection a reload cannot fetch the missing file. It swaps the page for the browser's own error page and
+ * loses whatever was typed, so the page stays and offers Reload instead. Only a plain "no" from the browser counts.
+ */
+const offline = (): boolean => typeof navigator !== 'undefined' && navigator.onLine === false;
+
 /** True once per broken page: the caller should reload now. */
 export function claimReload(error: unknown, storage: () => Store = () => window.sessionStorage): boolean {
   if (!isChunkLoadError(error)) return false;
   failedThisLoad = true;
+  if (offline()) return false;
   try {
     const store = storage();
     const used = Number(store.getItem(COUNT) ?? 0);
@@ -76,7 +84,7 @@ b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483647;display:
 var t=d.createElement('span');t.textContent=${JSON.stringify(UPDATED_TITLE + ' - ' + UPDATED_HINT)};var k=d.createElement('button');k.type='button';k.textContent=${JSON.stringify(UPDATED_BUTTON)};
 k.style.cssText='padding:0 18px;min-height:44px;min-width:44px;border-radius:8px;border:1px solid #9a6a1f;background:#f3a33a;color:#07090c;font:inherit;font-weight:600;cursor:pointer';k.onclick=function(){W.location.reload()};
 b.appendChild(t);b.appendChild(k);(d.body||d.documentElement).appendChild(b)}
-function hit(){W.__lyraChunkFailed=true;if(claim())W.location.reload();else bar()}
+function hit(){W.__lyraChunkFailed=true;if(!(W.navigator&&W.navigator.onLine===false)&&claim())W.location.reload();else bar()}
 W.addEventListener('error',function(e){var t=e&&e.target;if(t&&(t.tagName==='SCRIPT'||t.tagName==='LINK')){var u=String(t.src||t.href||'');if(u.indexOf('/_next/static/')>-1)hit();return}
 if(e&&e.message&&RE.test(String(e.message)))hit()},true);
 W.addEventListener('unhandledrejection',function(e){var r=(e&&e.reason)||{};if(r.name==='ChunkLoadError'||RE.test(String(r.message||'')))hit()});

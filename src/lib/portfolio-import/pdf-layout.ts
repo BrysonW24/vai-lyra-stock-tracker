@@ -105,11 +105,13 @@ const NOTE_COLUMNS = 'Confirmation Number,Trade Date,Buy/ Sell,Security,Units,Av
 
 const NOTE_STARTS = /WE HAVE (BOUGHT|SOLD) THE FOLLOWING SECURITIES/;
 const NOTE_CODE = /^[A-Z0-9]{3,6}$/;
+/** A security is described up to FULLY PAID, so one word after that is the code, unless it still describes the security. */
+const NOTE_CODE_AFTER = /^SECURITY\b.*\bFULLY PAID (?!(?:CDI|CDIS|UNIT|UNITS|NEW|DEF|PREF|NOTES|CLASS|RIGHTS)$)([A-Z0-9]{3,6})$/;
 
 /**
  * The share code on a note has no label. A buy prints it alone on a line under the company. A sale can print
  * it out to the right of the company or the security, so there it is taken only when it stands apart from the
- * words before it. Nothing below the dates is looked at: a number alone on a line there is not a code.
+ * words before it, or when it is the one word after FULLY PAID. Nothing below the dates is looked at: a number alone on a line there is not a code.
  */
 function noteCode(rows: string[][]): string {
   const from = rows.findIndex(([first]) => /^COMPANY\b/.test(first ?? ''));
@@ -122,6 +124,8 @@ function noteCode(rows: string[][]): string {
     const last = cells.at(-1) ?? '';
     const before = cells.slice(0, -1).join(' ').replace(/^(?:COMPANY|SECURITY)\s*:?\s*/, '');
     if (before && NOTE_CODE.test(last)) return last;
+    const after = NOTE_CODE_AFTER.exec(cells.join(' '))?.[1];
+    if (after) return after;
   }
   return '';
 }
