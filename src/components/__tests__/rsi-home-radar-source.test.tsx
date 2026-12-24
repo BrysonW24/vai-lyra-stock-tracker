@@ -23,7 +23,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const base = demoDashboardData.signals[0];
-const daily: SignalRow = { ...base, scoredOn: 'daily', sample: undefined, status: 'strong_setup', lastUpdated: new Date(Date.now() - 60_000).toISOString() };
+// Volume at twice its usual: Ones to watch lists a name only with a reason, and this file reads that card.
+const daily: SignalRow = { ...base, scoredOn: 'daily', sample: undefined, status: 'strong_setup', volumeRatio: 2, lastUpdated: new Date(Date.now() - 60_000).toISOString() };
 const stored: SignalRow = { ...base, scoredOn: undefined, sample: undefined, status: 'strong_setup' };
 const sample: SignalRow = { ...base, scoredOn: undefined, sample: true };
 const homeProps = (signal: SignalRow, mode: 'solo' | 'supabase' = 'supabase'): SimpleHomeProps => ({
@@ -35,7 +36,7 @@ const homeProps = (signal: SignalRow, mode: 'solo' | 'supabase' = 'supabase'): S
 describe('A08 on Home and Radar', () => {
   it('shows no RSI figure on Home, so no figure there is left without its source', () => {
     render(<AllWidgets {...homeProps(daily)} />);
-    const section = screen.getByRole('heading', { name: 'Setups turning up' }).closest('section') as HTMLElement;
+    const section = screen.getByRole('heading', { name: 'Ones to watch' }).closest('section') as HTMLElement;
     expect(section.textContent).not.toContain('RSI');
     expect(within(section).queryByRole('button', { name: 'Where RSI comes from' })).toBeNull();
   });

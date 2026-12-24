@@ -65,7 +65,9 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   grey with a hairline round it, for words that are read and never tapped.
 - `ReasonTags` and `TickerRow reasons`: why a name is one to watch (home-v3.html, ticker-v3.html), as
   plain tags, three at most, each a fact the caller holds with its number where there is one; a reason
-  with no true fact is left out, never filled. Blue stays for what can be tapped, so a reason is never
+  with no true fact is left out, never filled. Give a reason as `{ short, long }` and the chip shows the
+  short words while a screen reader hears the long ones, which name the span and the number
+  (`watchReasons` in `src/lib/watch-reasons.ts` writes both). Blue stays for what can be tapped, so a reason is never
   blue. Under a row use `TickerRow reasons`: the tags sit inside the row's own link or button, so the
   whole row is one tap. On a card use `ReasonTags`.
 - `IconTile`: an icon in a soft tile, coloured by group.

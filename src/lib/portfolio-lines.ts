@@ -17,8 +17,12 @@ export type ClosesBySymbol = Record<string, Closes | null | undefined>;
 export const LINE_SPANS = ['1W', '1M', '1Y', 'Bought'] as const;
 export type LineSpan = (typeof LINE_SPANS)[number];
 
-/** How far back the closes must reach for a period. A year covers the three fixed ones. */
-export const rangeFor = (span: LineSpan): ClosesRange => (span === 'Bought' ? '5y' : '1y');
+/** The periods your one line can cover. Home draws 30 days; Portfolio's switch draws a week, a month and a year. */
+export const PERIOD_SPANS = ['1W', '30D', '1M', '1Y'] as const;
+export type PeriodSpan = (typeof PERIOD_SPANS)[number];
+
+/** How far back the closes must reach for a period. A year covers every fixed one. */
+export const rangeFor = (span: LineSpan | PeriodSpan): ClosesRange => (span === 'Bought' ? '5y' : '1y');
 
 export interface ChangeLine {
   /** One for each day asked for: the change from `base`, in percent. Null before the line starts. */
@@ -49,9 +53,9 @@ export interface HoldingLines {
 }
 
 /** The day that long before another. A day the earlier month does not have becomes that month's last day. */
-function startOf(span: Exclude<LineSpan, 'Bought'>, end: string): string {
+function startOf(span: PeriodSpan, end: string): string {
   const [year, month, date] = end.split('-').map(Number) as [number, number, number];
-  if (span === '1W') return new Date(Date.UTC(year, month - 1, date - 7)).toISOString().slice(0, 10);
+  if (span === '1W' || span === '30D') return new Date(Date.UTC(year, month - 1, date - (span === '1W' ? 7 : 30))).toISOString().slice(0, 10);
   const back = new Date(Date.UTC(year, month - 1 - (span === '1M' ? 1 : 12), date));
   if (back.getUTCDate() !== date) back.setUTCDate(0);
   return back.toISOString().slice(0, 10);
@@ -206,4 +210,120 @@ export function latestMove(series: Closes | null | undefined): { changePct: numb
   if (!series || count < 2) return null;
   const [was, now] = [series.closes[count - 2]!, series.closes[count - 1]!];
   return was > 0 ? { changePct: (now / was - 1) * 100, session: series.dates[count - 1]!, finished: series.lastDayFinished !== false } : null;
+}
+
+/** Why a holding is not in your line: the first of these that holds, in this order. */
+export type NotInLine = 'price' | 'rate' | 'closes' | 'new';
+
+export interface TimeWeightedLine {
+  span: PeriodSpan;
+  /** YYYY-MM-DD, oldest first: every day of the period one of the holdings has a close on. */
+  days: string[];
+  /** Your holdings, one for each day: the change since `from`, in percent. Null before `from`. */
+  points: Array<number | null>;
+  /** The change on the last day. Null when the holdings were held on under two of the days: too short for a line. */
+  changePct: number | null;
+  /** The day both lines stand at 0%: the period's first day, or the first day a holding was held when that is later. Null when none was held by the last close. */
+  from: string | null;
+  /** The index over the same days, measured from `from` too, so the two lines cover the same days. Null when it was not read or there is no line. */
+  index: { points: Array<number | null>; changePct: number } | null;
+  /** Holdings with no purchase day saved. They are counted as held for the whole period, and the screen says so. */
+  undated: string[];
+  /** Holdings with nothing in the line, each with why: no price, a currency with no rate here, no closes read, or bought on the last day. */
+  leftOut: Array<{ symbol: string; reason: NotInLine }>;
+  /** True when the last point is of a day still trading as it was read: the day so far, not a close. */
+  lastDayOpen: boolean;
+}
+
+/**
+ * Your holdings over a period as ONE line, time weighted, with the index over the same days. Each day's move is
+ * the move of what was held at the close before it, weighed by what each holding was worth then, and the days
+ * are chained. A purchase counts from the close of the day it was made, so money put in never looks like a gain
+ * and a share's move before it was bought is not in the line. This is the question for a week, a month and a year;
+ * "since bought" is a different one (the same money in the index, `compareWithIndex`).
+ *
+ * What it is not: shares sold in the period are not here, since only what is held now is known. Price moves only,
+ * so a dividend is in neither line. Each share moves in its own currency and one rate weighs them, so a currency's
+ * own move is not in it. Null when no holding has both a price and closes.
+ */
+export function timeWeightedLine(
+  holdings: PortfolioHolding[],
+  closes: ClosesBySymbol,
+  index: IndexSeries | null | undefined,
+  audPerUsd: number | null,
+  span: PeriodSpan,
+): TimeWeightedLine | null {
+  const priced = holdings.filter((holding) => isPriced(holding) && holding.quantity > 0);
+  // A book in one currency needs no rate: every weight is in the same money.
+  const oneCurrency = new Set(priced.map(currencyOf)).size === 1;
+  const why = new Map<string, NotInLine>();
+  const read: Array<{ holding: PortfolioHolding; rate: number; series: Closes }> = [];
+  for (const holding of holdings) {
+    const rate = oneCurrency ? 1 : rateOf(currencyOf(holding), audPerUsd);
+    const series = closes[holding.symbol];
+    if (!priced.includes(holding)) why.set(holding.symbol, why.get(holding.symbol) ?? 'price');
+    else if (rate === null) why.set(holding.symbol, why.get(holding.symbol) ?? 'rate');
+    else if (!series || series.closes.length < 2) why.set(holding.symbol, why.get(holding.symbol) ?? 'closes');
+    else read.push({ holding, rate, series });
+  }
+  if (read.length === 0) return null;
+
+  const end = read.map(({ series }) => series.dates[series.dates.length - 1]!).reduce((latest, day) => (day > latest ? day : latest));
+  const start = startOf(span, end);
+  const days = [...new Set(read.flatMap(({ series }) => series.dates.filter((day) => day >= start && day <= end)))].sort();
+  const last = days.length - 1;
+
+  // One a purchase: what it was worth at each close, and the day it was bought.
+  const lots = read.map(({ holding, rate, series }) => ({
+    symbol: holding.symbol,
+    since: holding.purchaseDate ? holding.purchaseDate.slice(0, 10) : null,
+    worth: along(series, days).map((close) => (close === null ? null : close * holding.quantity * rate)),
+  }));
+  type Lot = (typeof lots)[number];
+  const heldAt = (lot: Lot, place: number) => lot.worth[place] !== null && (lot.since === null || lot.since <= days[place]!);
+
+  const points: Array<number | null> = [];
+  let level: number | null = null;
+  let from: string | null = null;
+  for (let place = 0; place <= last; place++) {
+    if (level !== null) {
+      // Only what was held at the close before moves the line today; a purchase today joins at today's close.
+      let before = 0;
+      let after = 0;
+      for (const lot of lots) {
+        if (!heldAt(lot, place - 1)) continue;
+        before += lot.worth[place - 1]!;
+        after += lot.worth[place]!;
+      }
+      if (before > 0) level *= after / before;
+    } else if (lots.some((lot) => heldAt(lot, place))) {
+      level = 1;
+      from = days[place]!;
+    }
+    points.push(level === null ? null : (level - 1) * 100);
+  }
+
+  // A purchase has a move to show once it was held at the close before the last day.
+  const moved = (lot: Lot) => last > 0 && heldAt(lot, last - 1);
+  const inLine = new Set(lots.filter(moved).map((lot) => lot.symbol));
+  for (const lot of lots) if (!inLine.has(lot.symbol) && !why.has(lot.symbol)) why.set(lot.symbol, 'new');
+  const changePct = inLine.size > 0 ? points[last]! : null;
+
+  const place = from === null ? -1 : days.indexOf(from);
+  const indexAlong = index && index.closes.length > 1 && changePct !== null ? along(index, days) : null;
+  const base = indexAlong?.[place] ?? null;
+  const indexPoints = indexAlong && base ? indexAlong.map((value, at) => (at < place || value === null ? null : (value / base - 1) * 100)) : null;
+  const indexChange = indexPoints?.[last] ?? null;
+
+  return {
+    span,
+    days,
+    points,
+    changePct,
+    from,
+    index: indexPoints && indexChange !== null ? { points: indexPoints, changePct: indexChange } : null,
+    undated: [...new Set(lots.filter((lot) => lot.since === null && moved(lot)).map((lot) => lot.symbol))],
+    leftOut: [...why].filter(([symbol]) => !inLine.has(symbol)).map(([symbol, reason]) => ({ symbol, reason })),
+    lastDayOpen: read.some(({ series }) => series.lastDayFinished === false),
+  };
 }

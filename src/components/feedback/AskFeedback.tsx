@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { ArrowUpRight, Loader2 } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
 import { Action, GroupLabel, ICON, Notice, TextAction } from '@/components/ScreenKit';
@@ -46,7 +46,8 @@ export function AskFeedback({ draft, main, onChange, onDismiss, onChangeWords }:
   /** The button was pressed and its post has not been sent yet: a second press starts nothing. */
   const pressed = useRef(false);
   const cleaned = withoutPersonal(plainWords(message), own?.tickers ?? []);
-  useEffect(() => {
+  // In the same step as the words arrive, so there is no moment when the reader sees them and focus is nowhere.
+  useLayoutEffect(() => {
     if (before.current === 'posting' && status !== 'posting') outcome.current?.focus();
     before.current = status;
   }, [status]);
