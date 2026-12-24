@@ -10,7 +10,7 @@ import { asReturningVisitor, expect, expectNoCrash, test } from './support';
 
 const NOTE = 'You are looking around.';
 
-for (const route of ['/updates', '/tickers/NVDA', '/tickers/NVDA/more', '/ipos/SPCX', '/radar']) {
+for (const route of ['/updates', '/tickers/NVDA', '/tickers/NVDA/more', '/ipos/MRDC9', '/radar']) {
   test(`draws the server's page without a mismatch: ${route}`, async ({ page, problems }) => {
     await page.addInitScript(() => {
       const joined = (text: string) => text.replace(/, (?=\d{1,2}:\d{2})/, ' at ');
