@@ -1,0 +1,8 @@
+{
+  "title": "The last month beside the price",
+  "highlights": [
+    "A stock's page now shows the last month as one small line beside the price, with a dashed line where the month began.",
+    "The week, month, three month and year chart, with your own price level on it, has moved to More about, under Daily prices."
+  ],
+  "bump": "minor"
+}

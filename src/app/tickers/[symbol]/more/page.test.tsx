@@ -10,7 +10,9 @@ import type { FundamentalsRead } from '@/lib/fundamentals-live';
 import type { InsiderFilingsRead } from '@/lib/emerging-winner/insider-filings';
 import MorePage from './page';
 
-const mocks = vi.hoisted(() => ({ figures: vi.fn(), insider: vi.fn(), insiderKept: vi.fn(), quote: vi.fn(), retired: vi.fn(), data: { mode: 'demo' as 'demo' | 'solo' | 'supabase', amd: {} as Record<string, unknown> } }));
+const series = { currency: 'USD', points: Array.from({ length: 60 }, (_, i) => ({ date: new Date(Date.UTC(2026, 9, 13 + i)).toISOString().slice(0, 10), value: 100 + i })) };
+
+const mocks = vi.hoisted(() => ({ figures: vi.fn(), insider: vi.fn(), insiderKept: vi.fn(), quote: vi.fn(), retired: vi.fn(), data: { mode: 'demo' as 'demo' | 'solo' | 'supabase', amd: {} as Record<string, unknown>, series: null as unknown } }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }), usePathname: () => '/tickers/AMD/more' }));
 vi.mock('@/lib/data', async () => {
   const { demoDashboardData } = await import('@/lib/demo-data');
@@ -18,7 +20,7 @@ vi.mock('@/lib/data', async () => {
   const visitor = () => (mocks.data.mode === 'supabase' ? { mode: 'supabase' as const, portfolio: [], watchlist: [] } : {});
   // `mocks.data.amd` shapes AMD's row for one case: a stored scan, a daily read, an example row.
   const signals = () => demoDashboardData.signals.map((signal) => (signal.symbol === 'AMD' ? { ...signal, ...mocks.data.amd } : signal));
-  return { getDashboardData: async () => ({ ...demoDashboardData, signals: signals(), ...visitor(), ...(mocks.data.mode === 'solo' ? { mode: 'solo' as const } : {}), latestRun: { ...demoDashboardData.latestRun, coverage: { listed: 62, scored: 9, priceOnly: 0 } } }) };
+  return { getDashboardData: async (history?: { receive?: (read: unknown) => void }) => (mocks.data.series && history?.receive?.(mocks.data.series), { ...demoDashboardData, signals: signals(), ...visitor(), ...(mocks.data.mode === 'solo' ? { mode: 'solo' as const } : {}), latestRun: { ...demoDashboardData.latestRun, coverage: { listed: 62, scored: 9, priceOnly: 0 } } }) };
 });
 vi.mock('@/lib/calendar-live', () => ({ getCalendarEventsLive: async () => ({ events: [], source: 'live', unavailable: false }) }));
 vi.mock('@/lib/retired-symbols', () => ({ isRetired: mocks.retired }));
@@ -60,6 +62,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.data.mode = 'demo';
   mocks.data.amd = {};
+  mocks.data.series = null;
   mocks.figures.mockResolvedValue(OK_FIGURES);
   mocks.insiderKept.mockResolvedValue(TWO_SALES);
   mocks.insider.mockResolvedValue(TWO_SALES);
@@ -139,6 +142,19 @@ describe('More about a name', () => {
     expect(screen.queryByText('scan coverage line')).toBeNull();
     // The score's rows sit in the wide left column, under the company's, so their tables keep their room.
     expect(screen.getByRole('region', { name: 'The score' }).parentElement).toBe(screen.getByRole('region', { name: 'Coming up' }).parentElement);
+  });
+
+  // The stock page keeps one small line beside the price (mockups/ticker-v3.html), so its ranges live here.
+  it('holds the price chart with its week to a year switch in the Daily prices row, once it is open', async () => {
+    mocks.data.mode = 'supabase';
+    mocks.data.series = series;
+    await open();
+    expect(row('prices').textContent).toContain('Daily prices');
+    expect(within(row('prices')).queryByRole('radiogroup')).toBeNull();
+    cleanup();
+    await open({ open: 'prices' });
+    const range = within(row('prices')).getByRole('radiogroup', { name: 'Price range' });
+    expect(within(range).getAllByRole('radio').map((option) => option.textContent)).toEqual(['1W', '1M', '3M', '1Y']);
   });
 
   // The stock page's "More detail" block moved here on 24 Dec 2026 (mockups/ticker-v3.html), as two rows of its own.

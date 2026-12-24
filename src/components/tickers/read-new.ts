@@ -1,6 +1,9 @@
 import { cache } from 'react';
-import type { NewReason } from '@/components/tickers/what-is-new';
+import { resultsItem } from '@/components/tickers/results-item';
+import { whatIsNew, type NewItem, type NewReason } from '@/components/tickers/what-is-new';
 import { readSourcedReasons } from '@/lib/ingestion/sourced-reasons';
+import { keptFilingIndex } from '@/lib/sec/filings-live';
+import { keptQuarters } from '@/lib/sec/read';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 /** How many of a name's newest items the page asks for, of each kind. */
@@ -15,4 +18,16 @@ export const readNew = cache(async (symbol: string): Promise<readonly NewReason[
   const db = await createSupabaseServerClient().catch(() => null);
   const found = await readSourcedReasons(db, [symbol], { perName: PER_NAME, eachKind: true }).catch(() => ({}) as Record<string, NewReason[]>);
   return found[symbol.toUpperCase()] ?? found[symbol] ?? [];
+});
+
+/** The name's latest results, from the accounts already kept: SEC is never asked here. None when they have not been read. */
+const readResults = cache(async (symbol: string): Promise<NewItem | null> => {
+  const [quarters, index] = await Promise.all([keptQuarters(symbol).catch(() => null), keptFilingIndex(symbol).catch(() => null)]);
+  return resultsItem(quarters, index?.filings ?? [], new Date());
+});
+
+/** The rows under What is new, which the source line reads too: the stored items and the latest results. */
+export const readNewRows = cache(async (symbol: string): Promise<readonly NewItem[]> => {
+  const [reasons, results] = await Promise.all([readNew(symbol), readResults(symbol).catch(() => null)]);
+  return whatIsNew(reasons, results);
 });

@@ -32,7 +32,7 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
 import { SKELETON } from '@/components/phone/Figure';
-import { bookTotals, isPriced } from '@/lib/portfolio-totals';
+import { bookTotals, currencyNotSetLines, isPriced } from '@/lib/portfolio-totals';
 import { soloCurrency } from '@/lib/solo-currency';
 import {
   loadOnboardingSummary,
@@ -133,9 +133,8 @@ export function SoloCommandLayout({
   // One currency, priced holdings only; whatever that leaves out is said beside the total.
   // No saved currency means none: the notice says so and the cash is left out (never counted as US dollars).
   const baseCurrency = bookRead ? soloCurrency(summary) : (capital?.baseCurrency ?? null);
-  const currencyNotice = !baseCurrency && (
-    <CurrencyNotSet holdings={holdings} hasCash={(capital?.cashAvailable ?? 0) > 0} />
-  );
+  const hasCash = (capital?.cashAvailable ?? 0) > 0;
+  const currencyNotice = !baseCurrency && <CurrencyNotSet holdings={holdings} hasCash={hasCash} />;
   const book = bookTotals(holdings, baseCurrency, cashAvailable, sourceData.fx ?? null);
   const inBase = book.currency === baseCurrency;
   const equity = book.value + cashAvailable;
@@ -169,24 +168,25 @@ export function SoloCommandLayout({
   const [nowIso] = useState(() => new Date().toISOString());
   const needsReading = !bookRead || (pricesReading && holdings.some((holding) => !isPriced(holding) && !holding.retired));
 
+  const needsYou = (
+    <SimpleNeedsYou
+      key="solo-needs"
+      mode="solo"
+      reading={needsReading}
+      holdings={holdings}
+      watchlist={watchRows}
+      watchedSymbols={localWatchlist.map((item) => item.symbol)}
+      signals={sourceData.signals}
+      riskComfort={summary?.riskComfort ?? null}
+      maxPositionPct={capital?.maxPositionSizePct ?? null}
+      nowIso={nowIso}
+    />
+  );
+  const saysCurrency = bookRead && !baseCurrency && currencyNotSetLines(holdings, hasCash).length > 0;
+
   const replacements = new Map<string, ReactNode>([
-    [
-      'needs-you',
-      <div key="solo-needs" className="space-y-3">
-        {bookRead && currencyNotice}
-        <SimpleNeedsYou
-          mode="solo"
-          reading={needsReading}
-          holdings={holdings}
-          watchlist={watchRows}
-          watchedSymbols={localWatchlist.map((item) => item.symbol)}
-          signals={sourceData.signals}
-          riskComfort={summary?.riskComfort ?? null}
-          maxPositionPct={capital?.maxPositionSizePct ?? null}
-          nowIso={nowIso}
-        />
-      </div>,
-    ],
+    // The box is only there with the notice in it: round nothing it is still a box, and Home then keeps half a row for it.
+    ['needs-you', saysCurrency ? <div key="solo-needs" className="space-y-3">{currencyNotice}{needsYou}</div> : needsYou],
     [
       'goal-cockpit',
       !bookRead || (pricesReading && holdings.some((holding) => !isPriced(holding) && !holding.retired)) ? (
