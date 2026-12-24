@@ -1,0 +1,18 @@
+import { Notice } from '@/components/ScreenKit';
+import { takenOutLine, type TakenOut } from '@/lib/feedback/personal';
+
+/**
+ * Under a post that is about to be public: what Lyra took out of it, and what it could not check. Nothing
+ * is drawn when nothing was taken out and the reader's own tickers were read.
+ */
+export function TakenOutNotice({ takenOut, unchecked }: { takenOut: TakenOut; /** The reader's own tickers could not be read. */ unchecked: boolean }) {
+  const line = takenOutLine(takenOut);
+  return (
+    <>
+      {line ? <Notice headline={line} lines={['The post shows where each one was.']} /> : null}
+      {unchecked ? (
+        <Notice kind="caution" headline="Lyra could not check for tickers you hold or watch." lines={['Take them out of your words if you want them kept private.']} />
+      ) : null}
+    </>
+  );
+}

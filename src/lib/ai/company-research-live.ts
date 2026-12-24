@@ -26,6 +26,19 @@ function original(href?: string) {
   } catch { return; }
 }
 
+/**
+ * "US$38 million" to stand beside "US$38,000,000". An answer that says an award the short way had its sentence cut
+ * as an invented number, and the award went with it; the figure check only knows the forms it was sent. One
+ * decimal, and "about" when that rounds. Null under a million, where the full figure is how it is said.
+ */
+export function usdInWords(amount: number): string | null {
+  if (!Number.isFinite(amount) || amount < 1e6) return null;
+  const billions = amount >= 999.95e6;
+  const unit = billions ? 1e9 : 1e6;
+  const short = Math.round((amount / unit) * 10) / 10;
+  return (Math.round(short * unit) === Math.round(amount) ? '' : 'about ') + 'US$' + short + (billions ? ' billion' : ' million');
+}
+
 /** What the company page shows of the business itself, so Ask can answer from the same facts. */
 export interface CompanyFacts {
   accounts?: FundamentalsRow | null;
@@ -93,9 +106,10 @@ export function storedLines(symbol: string, now: number, news?: IntelligenceData
     c.tickers.includes(symbol) && fromWeek(c.awardedOn, now) && sourceText(c.agency, 110) &&
     /^\d{4}-\d\d-\d\d$/.test(c.awardedOn) && Number.isFinite(c.amountUsd) && c.amountUsd > 0 &&
     original(c.sourceUrl) && /(^|\.)usaspending\.gov$/.test(new URL(c.sourceUrl).hostname));
+  const words = contract ? usdInWords(contract.amountUsd) : null;
   if (contract) lines.push({
     title: 'USAspending, ' + contract.awardedOn,
-    detail: contract.agency + ' contract for US$' + contract.amountUsd.toLocaleString('en-US') + '. Award value is separate from revenue.',
+    detail: contract.agency + ' contract for US$' + contract.amountUsd.toLocaleString('en-US') + (words ? ' (' + words + ')' : '') + '. Award value is separate from revenue.',
     url: original(contract.sourceUrl),
   });
   const item = news?.source === 'live' && news.feed

@@ -32,10 +32,11 @@ import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import { describeHoldings, getWorldSnapshot, YAHOO_SUFFIXES } from '@/lib/world/fetch';
 import { instrumentsMentioned } from '@/lib/world/instruments';
 import { ipoCalendar, marketHeadlines, newsFactsText, type Headline, type IpoListing } from '@/lib/world/news';
-import { dayFact, formatChange, formatLevel, PULSE_WORDS, themeFactsText, worldFactsText } from '@/lib/world/text';
+import { dayFact, formatChange, formatLevel, themeFactsText, worldFactsText } from '@/lib/world/text';
 import { parseSymbols } from './commands';
+import { figuresCard, type CannotWrite, type FiguresCard } from './figures-card';
 import type { CircleMember, Turn } from './store';
-import { NOT_ADVICE, topicsLine } from './ui';
+import { topicsLine } from './ui';
 
 /** How many earlier turns are replayed to the model (and screened). */
 const HISTORY_TURNS = 8;
@@ -103,6 +104,10 @@ export type ConverseOutcome = 'answered' | 'figures' | 'refused' | 'limited' | '
 
 export interface ConverseResult {
   text: string;
+  /** The same reply for Telegram's HTML mode, when it has a layout of its own. `text` is what is kept as the turn. */
+  html?: string;
+  /** The reply offers a second try: no answer could be written because the free AI was busy. */
+  askAgain?: boolean;
   outcome: ConverseOutcome;
   /** `provider:model` of the open model that answered, for the log. */
   model: string | null;
@@ -187,24 +192,22 @@ export function stripFeedbackLines(answer: string): string {
     .trim();
 }
 
-const FIGURES_LEAD: Record<'off' | 'busy' | 'used_up', string> = {
-  off: "Lyra's free AI isn't switched on yet, so here are the figures:",
-  busy: 'The free AI is busy right now, so here are the figures:',
-  used_up: "Today's free answers are used up for everyone - they come back at 11am Sydney (10am in winter). Here are the figures:",
-};
-
-/** The figures for what they asked about, when no model can write - nothing invented, nothing left out silently. */
-export function figuresOnly(question: string, snapshot: WorldSnapshot | null, holdings: Array<{ symbol: string; line: string }>, why: 'off' | 'busy' | 'used_up'): string {
-  const lines = [FIGURES_LEAD[why]];
-  const asked = snapshot ? instrumentsMentioned(question).map((instrument) => snapshot.moves.find((move) => move.symbol === instrument.symbol)).filter((move): move is InstrumentMove => Boolean(move)) : [];
-  for (const move of asked.slice(0, 6)) lines.push(`- ${move.label} ${formatLevel(move)}: ${dayFact(move)}, 5 sessions ${formatChange(move.change5d, move.unit)} (${move.session})`);
-  for (const holding of holdings.slice(0, 6)) lines.push(holding.line);
-  if (snapshot && snapshot.techPulse.level !== 'unknown') {
-    lines.push(`- Tech: ${PULSE_WORDS[snapshot.techPulse.level]} - ${snapshot.techPulse.down5d} of ${snapshot.techPulse.count} names down over five sessions (average ${formatChange(snapshot.techPulse.avg5d)})`);
-  }
-  if (lines.length === 1) lines.push('- /world shows every market right now.');
-  lines.push(NOT_ADVICE);
-  return lines.join('\n');
+/**
+ * The figures for what they asked about, when no model can write - nothing invented. A market or a company
+ * they named comes first; with none named, the names they hold, so "how are mine?" still gets its figures.
+ * What it no longer carries (their other holdings, the tech line) is in /read and /world.
+ */
+export function figuresOnly(
+  question: string,
+  snapshot: WorldSnapshot | null,
+  named: Array<InstrumentMove | null>,
+  held: Array<InstrumentMove | null>,
+  why: CannotWrite,
+): FiguresCard {
+  const asked = snapshot ? instrumentsMentioned(question).map((instrument) => snapshot.moves.find((move) => move.symbol === instrument.symbol)) : [];
+  const read = (moves: Array<InstrumentMove | null | undefined>) => moves.filter((move): move is InstrumentMove => Boolean(move));
+  const about = read([...asked, ...named]);
+  return figuresCard(about.length ? about : read(held), why);
 }
 
 function clock(): number {
@@ -245,8 +248,14 @@ export async function converse(
   // Lyra's own score only for the US names its engine was built for, and only the ones in play.
   const engineReads = await Promise.all(priced.map((symbol) => (US_UNIVERSE.has(symbol) ? deps.engine(symbol).catch(() => null) : Promise.resolve(null))));
   const holdingLines = priced.map((symbol, index) => ({ symbol, line: holdingLine(symbol, moves[index] ?? null, engineReads[index] ?? null) }));
+  // For the reply when no model can write: the moves of the names they asked about, and of the ones they hold.
+  const movesOf = (symbols: string[]) => priced.map((symbol, index) => (symbols.includes(symbol) ? (moves[index] ?? null) : null));
+  const figures = (why: CannotWrite): ConverseResult => {
+    const card = figuresOnly(question, snapshot, movesOf(named), movesOf(member.holdings), why);
+    return { text: card.text, html: card.html, ...(card.askAgain ? { askAgain: true } : {}), outcome: 'figures', model: null };
+  };
 
-  if (!deps.poolReady()) return { text: figuresOnly(question, snapshot, holdingLines, 'off'), outcome: 'figures', model: null };
+  if (!deps.poolReady()) return figures('off');
 
   // Everything that is the same for every member comes first and the member's own lines last: the
   // board is shared for ten minutes, so two friends asking in that window send the same long prefix,
@@ -282,7 +291,7 @@ export async function converse(
       };
     }
     // The ceiling everyone shares: used up for the day, not busy.
-    return { text: figuresOnly(question, snapshot, holdingLines, caps.reason === 'free_pool_exhausted' ? 'used_up' : 'busy'), outcome: 'figures', model: null };
+    return figures(caps.reason === 'free_pool_exhausted' ? 'used_up' : 'busy');
   }
 
   const left = Math.max(3_000, Math.min(POOL_DEADLINE_MS, budgetMs - (clock() - startedAt)));
@@ -291,7 +300,7 @@ export async function converse(
   );
   if (!completion.ok) {
     void countAiOutcome('circle_chat', 'pool', 'n/a', 'fell_figures');
-    return { text: figuresOnly(question, snapshot, holdingLines, 'busy'), outcome: 'figures', model: null };
+    return figures('busy');
   }
 
   const answer = stripFeedbackLines(completion.text.replace(/^\s*(?:Lyra|Assistant)\s*:\s*/i, '').trim());
