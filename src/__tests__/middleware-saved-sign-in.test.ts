@@ -36,9 +36,22 @@ describe('a saved sign-in when the service says too many requests', () => {
   });
 });
 
+it.each(['/welcome', '/api/holdings'])('a sign-in another request has already renewed is not emptied on %s', async (path) => {
+  service(400, 'refresh_token_already_used');
+  const res = await open(path);
+  expect(res.status).toBe(200);
+  expect(res.headers.getSetCookie()).toEqual([]);
+});
+
+it('a sign-in another request has already renewed does not open a page by itself', async () => {
+  service(400, 'refresh_token_already_used');
+  const res = await open('/portfolio');
+  expect(res.headers.get('location')).toBe('https://app.test/welcome');
+  expect(res.cookies.get(NAME)).toBeUndefined();
+});
+
 it('a sign-in the service refuses is still emptied, as before', async () => {
   service(400, 'refresh_token_not_found');
-  const res = await open('/welcome');
-  expect(res.cookies.get(NAME)?.value).toBe('');
+  for (const path of ['/welcome', '/api/holdings']) expect((await open(path)).cookies.get(NAME)?.value).toBe('');
   expect((await open('/portfolio')).headers.get('location')).toBe('https://app.test/welcome');
 });

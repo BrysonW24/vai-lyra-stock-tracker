@@ -111,8 +111,9 @@ export async function middleware(request: NextRequest) {
   // not served. Only a clear "nobody is signed in" goes to the public landing; a check with no
   // answer says so at the same address (503), so a signed-in person is never taken for a visitor.
   let renewed = false;
+  let renewedElsewhere = false;
   const heldSignIn = holdsSignIn(request);
-  const signIn = await checkSignIn<{ user_metadata?: Record<string, unknown> }>(() => {
+  const signIn = await checkSignIn<{ user_metadata?: Record<string, unknown> }>(async () => {
     const supabase = createServerClient(url, key, {
       cookies: {
         getAll() {
@@ -126,7 +127,9 @@ export async function middleware(request: NextRequest) {
         },
       },
     });
-    return supabase.auth.getUser();
+    const answer = await supabase.auth.getUser();
+    renewedElsewhere = answer.error?.code === 'refresh_token_already_used';
+    return answer;
   });
   if (signIn.state === 'unknown') {
     // The sign-in library empties the saved sign-in when a renewal is refused, even for too many requests. With no
@@ -136,6 +139,9 @@ export async function middleware(request: NextRequest) {
     if (isPublic || (request.cookies.get('lyra_demo')?.value === '1' && !heldSignIn)) return kept;
     return unchecked(kept);
   }
+  // Another request has already renewed this sign-in, and the browser may hold the newer one by now. This answer is
+  // about the older one, so it must not empty what is saved.
+  if (renewedElsewhere && !renewed) response = NextResponse.next();
   const user = signIn.state === 'in' ? signIn.user : null;
 
   if (!user && !isPublic) {
