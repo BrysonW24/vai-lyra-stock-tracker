@@ -45,7 +45,7 @@ describe('InvestorRadar', () => {
     render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={['BBB']} />);
     expect(counts()).toBe('2 filings read · 1 new position · 1 small cap held');
     expect(screen.getByText('2 of 2')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Held by several' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Held by several' })).toBeTruthy();
     open('Manager a');
     topHoldings();
     expect(screen.getAllByText('Small cap')).toHaveLength(1);
@@ -126,7 +126,7 @@ describe('InvestorRadar - the filing link', () => {
   it('makes "read from the SEC filing" a 44px link to the filing', () => {
     const url = 'https://www.sec.gov/Archives/edgar/data/1067983/000095012325011557/0000950123-25-011557-index.htm';
     render(<InvestorRadar investors={[sec({ filingUrl: url })]} themesBySlug={{}} smallCapSymbols={[]} />);
-    open(/Manager/);
+    open(/Manager l/);
     const link = screen.getByTestId('filing-link');
     expect(link.getAttribute('href')).toBe(url);
     expect(link.getAttribute('rel')).toContain('noopener');
@@ -136,7 +136,7 @@ describe('InvestorRadar - the filing link', () => {
 
   it('keeps the plain words, and no link, when the filing has no usable accession', () => {
     render(<InvestorRadar investors={[sec({})]} themesBySlug={{}} smallCapSymbols={[]} />);
-    open(/Manager/);
+    open(/Manager l/);
     expect(screen.queryByTestId('filing-link')).toBeNull();
     expect(screen.getByText(/read from the SEC filing/)).toBeTruthy();
   });
@@ -303,5 +303,34 @@ describe('InvestorRadar as explore-investors.html draws it', () => {
     show([{ ...coatue([]), source: 'hand-typed' }], { filingsConnected: false });
     expect(document.body.textContent).toContain('Typed by hand from 13F filings');
     expect(document.body.textContent).not.toContain('SEC 13F filings');
+  });
+});
+
+describe('InvestorRadar - the frame explore-investors.html draws', () => {
+  const two = () => [
+    read('a', [{ symbol: 'AAA', name: 'Triple A', action: 'new' }]),
+    read('b', [{ symbol: 'AAA', name: 'Triple A', action: 'increase' }]),
+  ];
+  /** The view a reader sees: the other one stays in the page, hidden. */
+  const shownPanel = () => [...document.querySelectorAll('div[hidden]')].length;
+
+  it('switches Managers and Held by several with chips, the chosen one pressed', () => {
+    render(<InvestorRadar investors={two()} themesBySlug={{}} smallCapSymbols={[]} />);
+    const chips = screen.getByRole('group', { name: 'View filings' });
+    expect(within(chips).getByRole('button', { name: 'Managers' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('region', { name: 'Managers' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Held by several managers' })).toBeNull();
+    fireEvent.click(within(chips).getByRole('button', { name: 'Held by several' }));
+    expect(within(chips).getByRole('button', { name: 'Held by several' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('region', { name: 'Held by several managers' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Managers' })).toBeNull();
+    expect(shownPanel()).toBe(1);
+  });
+
+  it('ends on the source and How it works, in the screen\'s own words', () => {
+    render(<InvestorRadar investors={two()} themesBySlug={{}} smallCapSymbols={[]} />);
+    const link = screen.getAllByRole('link', { name: 'How it works' }).at(-1)!;
+    expect(wordsOf(link.closest('p')!)).toBe('SEC 13F filings, newest filed 15 May · How it works');
+    expect(document.body.textContent).not.toMatch(/Research,\s+not\s+advice/);
   });
 });
