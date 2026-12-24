@@ -68,15 +68,6 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   'Date,Code,View,Quantity,Price': {
     broker: 'unknown', verified: false, note: 'a made-up list of holdings with a column that says Buy on one row and Hold on another',
   },
-  'Trade ID,Trade date,Instrument code,Instrument name,Market code,Quantity,Price,Transaction type,Currency,Amount,Transaction fee,Transaction method,Portfolio,Initiated by': {
-    broker: 'unknown', verified: false, note: 'Sharesies Transaction Report, from one public made-up fixture (nz-fif) that says it matches a real layout; another public parser lists a different version',
-  },
-  'Symbol,Exchange,Trade Date,Trade Type,Quantity,Price,Brokerage Fee': {
-    broker: 'unknown', verified: false, note: 'Pearler historical trades: the names are from an import guide (ShareSync), their order is a guess',
-  },
-  'Sample Portfolio - All Trades Report between 2025-01-01 and 2025-12-24,,,,,,,,,,,,': {
-    broker: 'unknown', verified: false, note: 'Sharesight All Trades Report: the title line above its columns, as in a public sample file (cgt-calc)',
-  },
   'Date,Code,Quantity,Price,Currency': {
     broker: 'unknown', verified: false, note: 'generic file for share-class and month-name dates',
   },
@@ -88,6 +79,15 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   },
   'Deal,Holding,Number held,Paid each,Bought on': {
     broker: 'unknown', verified: false, note: 'a made-up spreadsheet of a reader\'s own, with no column name Lyra knows',
+  },
+  'Trade ID,Trade date,Instrument code,Instrument name,Market code,Quantity,Price,Transaction type,Currency,Amount,Transaction fee,Transaction method,Portfolio,Initiated by': {
+    broker: 'unknown', verified: false, note: 'Sharesies Transaction Report, from one public made-up fixture (nz-fif) that says it matches a real layout; another public parser lists a different version',
+  },
+  'Symbol,Exchange,Trade Date,Trade Type,Quantity,Price,Brokerage Fee': {
+    broker: 'unknown', verified: false, note: 'Pearler historical trades: the names are from an import guide (ShareSync), their order is a guess',
+  },
+  'Sample Portfolio - All Trades Report between 2025-01-01 and 2025-12-24,,,,,,,,,,,,': {
+    broker: 'unknown', verified: false, note: 'Sharesight All Trades Report: the title line above its columns, as in a public sample file (cgt-calc)',
   },
 };
 
