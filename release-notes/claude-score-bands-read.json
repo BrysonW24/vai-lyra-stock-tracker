@@ -1,8 +1,0 @@
-{
-  "title": "Track Record can now count past flags by their score",
-  "highlights": [
-    "The Track Record read now counts how many past flags paid at each score, from 75 up to 90 and over.",
-    "Each count comes with a likely range and how often those flags did better than the average name.",
-    "No screen shows it yet: the chart that uses it comes next."
-  ]
-}
