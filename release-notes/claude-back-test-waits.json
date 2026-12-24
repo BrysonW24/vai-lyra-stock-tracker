@@ -1,0 +1,5 @@
+{
+  "title": "A steadier check on Back",
+  "highlights": ["One of our own browser checks on the Back button now waits for the page to arrive first. Nothing on any screen changes."],
+  "bump": "patch"
+}
