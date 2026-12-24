@@ -71,7 +71,7 @@ it('hands the page the How it is doing card for a stored row, and not for a samp
   const symbol = demoDashboardData.signals[0]!.symbol;
   mocks.news.mockResolvedValue({ source: 'live', feed: [] });
   // What Production returns to a visitor: mode 'supabase', a stored row with no day change, an empty portfolio.
-  const stored = { ...demoDashboardData.signals[0]!, sample: false, priceChange1d: null };
+  const stored = { ...demoDashboardData.signals[0]!, sample: false, priceChange1d: 0, dayChangeUnread: true as const };
   mocks.dashboard.mockResolvedValueOnce({ ...demoDashboardData, mode: 'supabase', signals: [stored], portfolio: [], watchlist: [] });
   render(await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) }));
   const handed = mocks.detail.mock.calls.at(-1)?.[0].doing as { props: { children: { props: { symbol: string } } } };
