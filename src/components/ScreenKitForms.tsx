@@ -632,7 +632,11 @@ export function SheetHead({ title, sub, onBack, backRef }: { title: string; sub?
   );
 }
 
-/** A panel over the page: from the bottom on a phone, in the middle on a wide screen. Escape closes it. */
+/**
+ * A panel over the page: from the bottom on a phone, in the middle on a wide screen. Escape closes it.
+ * It is drawn where it is opened from, so it sets its own left alignment: a button inside a centred empty
+ * state would otherwise centre everything in the sheet. A line that should be centred says so itself.
+ */
 export function Sheet({ open, title, onClose, children, wide }: {
   open: boolean;
   title: string;
@@ -664,8 +668,8 @@ export function Sheet({ open, title, onClose, children, wide }: {
         data-sheet={wide}
         className={
           side
-            ? 'relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:max-h-none md:w-[420px] md:rounded-none md:border-y-0 md:border-r-0 md:pt-[max(1rem,env(safe-area-inset-top))] md:shadow-2xl'
-            : `relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-panel${wide === 'columns' ? ' md:max-w-[min(760px,calc(100%-32px))]' : ''}`
+            ? 'relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 text-left pb-[max(1rem,env(safe-area-inset-bottom))] md:max-h-none md:w-[420px] md:rounded-none md:border-y-0 md:border-r-0 md:pt-[max(1rem,env(safe-area-inset-top))] md:shadow-2xl'
+            : `relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 text-left pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-panel${wide === 'columns' ? ' md:max-w-[min(760px,calc(100%-32px))]' : ''}`
         }
       >
         <span aria-hidden className={side ? 'mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong md:hidden' : 'mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong sm:hidden'} />

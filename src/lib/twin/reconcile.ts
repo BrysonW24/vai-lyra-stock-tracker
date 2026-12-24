@@ -69,6 +69,9 @@ export function leavingOut(count: number | undefined): string {
   return count ? `, leaving out ${count} ${count === 1 ? 'trade' : 'trades'} Lyra has no exchange rate for` : '';
 }
 
+/** For the reader whose practice account could not be read: a missing figure is explained, never filled in. */
+export const ACCOUNT_UNREAD = "Lyra could not read your practice account just now, so your average position isn't counted here.";
+
 function buildFactors(r: RevealedRisk, maxPositionSizePct?: number | null): string[] {
   const factors: string[] = [];
   if (r.avgSizePctOfCap !== null) {
@@ -76,7 +79,8 @@ function buildFactors(r: RevealedRisk, maxPositionSizePct?: number | null): stri
       typeof maxPositionSizePct === 'number' && maxPositionSizePct > 0
         ? ` vs your ${maxPositionSizePct}% stated cap`
         : '';
-    factors.push(`Average position ~${r.avgSizePctOfCap}% of capital${cap}${leavingOut(r.sizeLeftOut)}.`);
+    const capital = r.capitalFrom === 'setup' ? 'the cash you saved in setup (you have no practice account yet)' : 'capital';
+    factors.push(`Average position ~${r.avgSizePctOfCap}% of ${capital}${cap}${leavingOut(r.sizeLeftOut)}.`);
   }
   if (r.lateStageChasePct !== null) {
     factors.push(`${r.lateStageChasePct}% of your entries were late-stage (scaling/crowded).`);
@@ -121,6 +125,9 @@ export function reconcileStatedVsRevealed(
         ? 'Not enough trading history yet to compare your stated posture with how you actually trade.'
         : 'Your stated risk posture is not set, so there is nothing to compare your behaviour against yet.';
   }
+
+  // After the lead is chosen: this explains a gap in the reasons and is not one of them.
+  if (revealed.capitalFrom === 'unread') factors.push(ACCOUNT_UNREAD);
 
   return { statedRisk, revealedRisk: revealed_, gap, summary, factors };
 }

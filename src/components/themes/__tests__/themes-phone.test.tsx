@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeDossier } from '@/components/themes/ThemeDossier';
 import { ThemeRadar } from '@/components/themes/ThemeRadar';
 import { demoDashboardData } from '@/lib/demo-data';
-import { capitalEventSource, crowdingWord, getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemeCompanies, getThemes, newsWord, scoreThemeCompanies } from '@/lib/world-radar';
+import { capitalEventSource, crowdingWord, getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemeCompanies, getThemes, newsWord, scoreThemeCompanies, STATE_WORDS } from '@/lib/world-radar';
 import { writtenDay } from '@/lib/local-day';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -363,7 +363,7 @@ describe('an opened theme as explore-themes.html draws it', () => {
     fireEvent.click(row);
     expect(row.getAttribute('aria-expanded')).toBe('true');
     const opened = row.nextElementSibling as HTMLElement;
-    expect(opened.textContent).toContain(first.score.action);
+    expect(opened.textContent).toContain(STATE_WORDS[first.score.state]);
     expect(opened.textContent).toContain(first.whyItMatters);
     fireEvent.click(view.getByRole('button', { name: `Show all ${companies.length}` }));
     expect(rows()).toHaveLength(companies.length);

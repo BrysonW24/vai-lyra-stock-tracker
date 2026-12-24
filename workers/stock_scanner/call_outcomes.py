@@ -51,11 +51,12 @@ def exchange_day(symbol: str, when: datetime) -> str:
     return when.astimezone(ZoneInfo("Australia/Sydney" if symbol.endswith(".AX") else "America/New_York")).date().isoformat()
 
 
-def outcome_for(row: dict[str, Any], history: History, now: datetime) -> dict[str, Any]:
-    """The horizons that have closed and are not yet kept. Empty when there is nothing new."""
+def outcome_for(row: dict[str, Any], history: History, now: datetime, price_day: str | None = None) -> dict[str, Any]:
+    """The horizons that have closed and are not yet kept. Empty when there is nothing new. `price_day` is the day the
+    price is from, when that is known and is not the day of the call."""
     symbol = str(row["symbol"])
     called = datetime.fromisoformat(str(row["called_at"]).replace("Z", "+00:00"))
-    day = exchange_day(symbol, called)
+    day = price_day or exchange_day(symbol, called)
     today = exchange_day(symbol, now)
     # Today's bar is still forming.
     closes = [(stamp, close) for stamp, close in history.daily_closes(symbol, day) if day < stamp < today]
