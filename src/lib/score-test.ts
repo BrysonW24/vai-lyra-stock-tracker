@@ -151,6 +151,8 @@ export interface FirstCounting {
   setups: number;
   scan: YardstickComparison | null;
   index: YardstickComparison | null;
+  /** The pass mark this counting would give. When it differs from the test's own, the page must say so first. */
+  passMark?: PassMark;
 }
 
 export interface ScoreTest {
@@ -324,11 +326,18 @@ export function testScore(rows: readonly ScoreTestRow[], restartedOn: string | n
   const passMark = markOf(month);
   const listBeatFund = Boolean(month?.scan && month.index && month.index.verdict === 'ahead' && month.scan.verdict !== 'ahead' && month.scan.yardstickPct > month.index.yardstickPct);
   const asFirstCounted = oncePerSetup(live.filter((row) => row.signal_status === 'strong_setup'));
+  const firstMonth: ScoreTestHorizon = {
+    horizon: '20d',
+    scan: compare(asFirstCounted, '20d', 'scan'),
+    index: compare(asFirstCounted, '20d', 'index'),
+    rising: marketSide(asFirstCounted, '20d', true, from),
+    falling: marketSide(asFirstCounted, '20d', false, from),
+  };
   return {
     basis: 'hourly',
     startedOn: new Date(from).toISOString().slice(0, 10),
     restartedOn,
-    firstCounting: { setups: asFirstCounted.length, scan: compare(asFirstCounted, '20d', 'scan'), index: compare(asFirstCounted, '20d', 'index') },
+    firstCounting: { setups: asFirstCounted.length, scan: firstMonth.scan, index: firstMonth.index, passMark: markOf(firstMonth) },
     bands,
     passMark,
     waitingOn: passMark === 'too_early' ? waitingOnOf(month) : null,

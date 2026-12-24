@@ -176,6 +176,14 @@ describe('testScore', () => {
     const daily = (fell: (day: number) => boolean) =>
       Array.from({ length: 8 * 28 }, (_, day) => setup(`D${day}`, day, (fell(day) ? -2 : 2) + 6 + (day % 3) * 0.1, fell(day) ? -2 : 2, fell(day) ? -2 : 2));
 
+    it('gives the first counting its own mark, which can differ', () => {
+      expect(testScore(run(3, 3)).firstCounting!.passMark).toBe('passed');
+      // Each stock comes back ten days later at a heavy loss: counted at first, left out now.
+      const rows = run(3, 3);
+      const back = rows.map((row) => ({ ...row, return_20d: row.return_20d! - 12, signal_candle_time: new Date(Date.parse(row.signal_candle_time!) + 10 * DAY).toISOString() }));
+      expect(testScore([...rows, ...back])).toMatchObject({ passMark: 'passed', firstCounting: { passMark: 'not_passed' } });
+    });
+
     it('cannot pass on one falling stretch, however its days sit in the calendar', () => {
       const rows = daily((day) => Math.floor(day / 28) === 4);
       expect(month(rows)).toMatchObject({ scan: { spells: 8, verdict: 'ahead' }, rising: { spells: 7 }, falling: { spells: 1 } });
