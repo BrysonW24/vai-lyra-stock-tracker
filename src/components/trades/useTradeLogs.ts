@@ -2,7 +2,7 @@
 
 /**
  * The reader's trade log, read once for a screen that shows it per holding (Portfolio's opened row).
- * Solo and demo read this device's log; an account reads /api/trades, the same rows /trades lists.
+ * Solo, demo and a visitor on Look around read this device's log; an account reads /api/trades, the same rows /trades lists.
  * A failed read is "unavailable", never an empty log shown as the reader's own.
  */
 import { useEffect, useState } from 'react';

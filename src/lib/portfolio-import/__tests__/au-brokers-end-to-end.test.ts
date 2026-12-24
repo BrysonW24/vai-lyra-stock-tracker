@@ -114,6 +114,45 @@ describe('the other Australian brokers, each from its own file to the same book'
     expect(against.indexPct).toBeCloseTo(((606.6 * 1.1 + 4011 * (8800 / 8400)) / cost - 1) * 100, 6);
   });
 
+  // One row that is not a buy or a sell once put the whole file back to a list of what is held: 10 and 4 CBA, where 6 are.
+  const CMC_HEADER = 'Account Number,Account Name,AsxCode,Confirmation Number,Order Type,As at Date,Trade Date,Settlement Date,Avg Price,Exch Rate,Price,Quantity,Brokerage,GST,Stampduty,Application Fee,OtherCharge,Fee,Discount,Consideration,Reverse Confirmation Number';
+  const cmcRow = (code: string, id: string, side: string, date: string, price: string, quantity: string) =>
+    `0000000,SAMPLE HOLDER,${code},${id},${side},,${date},,${price},1.000000,${price},${quantity},10.00,1.00,0.00,0.00,0.00,0.00,0.00,0,0`;
+  const cmc = (buy: string, sell: string, ...others: string[]) => csv('Confirmations.csv', [
+    CMC_HEADER,
+    cmcRow('CBA', '30000004', sell, '2025-11-09', '160', '4'),
+    ...others,
+    cmcRow('BHP', '30000003', buy, '2025-03-05', '40', '100'),
+    cmcRow('CBA', '30000001', buy, '2025-02-03', '100', '10'),
+  ]);
+
+  it.each([
+    ['a dividend', cmcRow('CBA', '30000005', 'Dividend', '2025-09-26', '2.25', '10'), 'CBA (Dividend)'],
+    ['a row with no side', cmcRow('CBA', '30000005', '', '2025-09-26', '2.25', '10'), 'CBA (blank)'],
+    ['a total line', ',,Total,,,,,,,,,114,30.00,3.00,0.00,0.00,0.00,0.00,0.00,5651,', 'TOTAL (blank)'],
+  ])('CMC Invest: %s among the trades is named as not counted, and the sale still comes off the buy', async (_, row, named) => {
+    const result = await read(cmc('Buy', 'Sell', row));
+    expect(result.issues).toEqual([]);
+    expect(result.rows).toEqual(book(11));
+    expect(result.notes).toContain(`Not counted, as they are not a buy or a sell: ${named}.`);
+  });
+
+  it('CMC Invest: a dividend beside buys alone is not counted as shares held', async () => {
+    const result = await read(csv('Confirmations.csv', [
+      CMC_HEADER,
+      cmcRow('CBA', '30000005', 'Dividend', '2025-09-26', '2.25', '10'),
+      cmcRow('CBA', '30000001', 'Buy', '2025-02-03', '100', '10'),
+    ]));
+    expect(result.rows).toEqual([{ symbol: 'CBA.AX', quantity: 10, averageBuyPrice: 100, brokerageFee: 11, purchaseDate: '2025-02-03' }]);
+    expect(result.notes).toContain('Not counted, as they are not a buy or a sell: CBA (Dividend).');
+  });
+
+  it('CMC Invest: sides written B and S are a buy and a sale', async () => {
+    const result = await read(cmc('B', 'S'));
+    expect(result.issues).toEqual([]);
+    expect(result.rows).toEqual(book(11));
+  });
+
   it('Superhero: Buy and Sell are read from Transaction Type, the day from Transaction Date, and the GST is added', async () => {
     const result = await read(SUPERHERO, { market: 'ASX' });
     expect(result.issues).toEqual([]);
@@ -160,6 +199,80 @@ describe('a file whose Buy and Sell column has a name Lyra does not know', () =>
       '09/11/2025,CBA,Sell,4,160',
     ]), { market: 'ASX' });
     expect(result.rows).toEqual([{ symbol: 'CBA.AX', quantity: 6, averageBuyPrice: 100, brokerageFee: 0, purchaseDate: '2025-02-03' }]);
+  });
+
+  const HELD_SIX = [{ symbol: 'CBA.AX', quantity: 6, averageBuyPrice: 100, brokerageFee: 0, purchaseDate: '2025-02-03' }];
+
+  it.each([
+    ['a dividend among them', 'Buy', 'Sell', '26/09/2025,CBA,Dividend,10,2.25'],
+    ['more than one word', 'Buy - Market', 'Sell - Market', ''],
+    ['single letters', 'B', 'S', ''],
+    ['single letters and a dividend', 'B', 'S', '26/09/2025,CBA,Dividend,10,2.25'],
+  ])('is read as trades with %s', async (_, buy, sell, other) => {
+    const result = await read(csv('trades.csv', [
+      'Date,Code,Deal,Quantity,Price',
+      `03/02/2025,CBA,${buy},10,100`,
+      other,
+      `09/11/2025,CBA,${sell},4,160`,
+    ]), { market: 'ASX' });
+    expect(result.rows).toEqual(HELD_SIX);
+    expect(result.notes.some((note) => note.includes('CBA (Dividend)'))).toBe(other !== '');
+  });
+
+  it('is read as trades when the reader named the other columns and left Buy or sell out', async () => {
+    const lines = ['Opened,Company,Deal,Held,Paid', '03/02/2025,CBA,Buy,10,100', '09/11/2025,CBA,Sell,4,160'];
+    const picks = { date: 0, symbol: 1, quantity: 3, price: 4 };
+    const result = await read(csv('trades.csv', lines), { market: 'ASX', matches: [{ file: 'trades.csv', sheet: 0, line: 0, named: true, picks }] });
+    expect(result.rows).toEqual(HELD_SIX);
+  });
+
+  it.each([
+    ['read by its column names', undefined],
+    ['with its columns named by hand', { date: 0, symbol: 1, quantity: 2, price: 3 }],
+  ])('a note that starts with Sell is not taken for one, in a list %s', async (_, picks) => {
+    const result = await read(csv('held.csv', [
+      'Date,Code,Quantity,Price,Notes',
+      '03/02/2025,CBA,10,100,',
+      '05/03/2025,BHP,100,40,Sell above 50',
+      '06/03/2025,WES,20,60,long term',
+    ]), { market: 'ASX', ...(picks ? { matches: [{ file: 'held.csv', sheet: 0, line: 0, named: true, picks }] } : {}) });
+    expect(result.issues).toEqual([]);
+    expect(result.rows.map(({ symbol, quantity }) => [symbol, quantity])).toEqual([['CBA.AX', 10], ['BHP.AX', 100], ['WES.AX', 20]]);
+  });
+
+  it.each([
+    ['Sold early', ''],
+    ['Sell', 'Buy more later'],
+  ])('is found when a comment before it says %s', async (onSale, onBuy) => {
+    const result = await read(csv('trades.csv', [
+      'Date,Code,Comment,Deal,Quantity,Price',
+      `03/02/2025,CBA,${onBuy},Buy,10,100`,
+      '26/09/2025,CBA,,Dividend,10,2.25',
+      `09/11/2025,CBA,${onSale},Sell,4,160`,
+      '10/11/2025,BHP,,Buy,100,40',
+    ]), { market: 'ASX' });
+    expect(result.issues).toEqual([]);
+    expect(result.rows.map(({ symbol, quantity }) => [symbol, quantity])).toEqual([['CBA.AX', 6], ['BHP.AX', 100]]);
+  });
+
+  it('a sale and a dividend with no buy in the file are never counted as shares held', async () => {
+    const opened = await openBrokerFiles([csv('trades.csv', [
+      'Date,Code,Deal,Quantity,Price',
+      '26/09/2025,CBA,Dividend,10,2.25',
+      '09/11/2025,CBA,Sell,4,160',
+    ])]);
+    if (!Array.isArray(opened)) throw new Error(opened.error);
+    expect(parseBrokerFiles(opened, { market: 'ASX' })).toMatchObject({ ok: true, rows: [], issues: [{ symbol: 'CBA.AX' }] });
+  });
+
+  it('single letters in a list with no dates are not taken for one', async () => {
+    const result = await read(csv('held.csv', ['Code,Class,Quantity,Price', 'CBA,S,10,100', 'BHP,S,100,40']), { market: 'ASX' });
+    expect(result.rows.map(({ symbol, quantity }) => [symbol, quantity])).toEqual([['CBA.AX', 10], ['BHP.AX', 100]]);
+  });
+
+  it('the kind of order in an Interactive Brokers file is not taken for one', async () => {
+    const result = await read(csv('flex.csv', ['CurrencyPrimary,Symbol,OrderType,Quantity,CostBasisPrice', 'USD,MSFT,LMT,4,400']));
+    expect(result.rows.map(({ symbol, quantity }) => [symbol, quantity])).toEqual([['MSFT', 4]]);
   });
 
   it('a column that only sometimes says Buy or Sell is not taken for one', async () => {

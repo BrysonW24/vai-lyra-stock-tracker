@@ -132,6 +132,7 @@
         "src/lib/track-record.ts",
         "src/lib/track-record-signals.ts",
         "src/lib/score-test.ts",
+        "src/lib/score-verdict.ts",
         "src/lib/signal-events.ts",
         "src/lib/signal-intelligence.ts",
         "src/lib/simulation.ts",
@@ -531,7 +532,10 @@
         "src/lib/source-urls.ts",
         "src/lib/recent-tickers.ts",
         "src/lib/ticker-words.ts",
-        "src/lib/request-holding-closes.ts"
+        "src/lib/request-holding-closes.ts",
+        "src/lib/request-portfolio-frame.ts",
+        "src/lib/portfolio-first-card.ts",
+        "src/lib/portfolio-figures.ts"
       ],
       "chains": [
         "data-integrity"
@@ -738,6 +742,7 @@
       "paths": [
         "src/lib/findings/",
         "src/lib/next-best-actions.ts",
+        "src/lib/next-rows.ts",
         "src/lib/goal.ts",
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",

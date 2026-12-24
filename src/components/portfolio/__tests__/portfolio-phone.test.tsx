@@ -136,7 +136,7 @@ describe('a Solo book on first open', () => {
     expect(screen.getByText('No holdings yet.')).toBeTruthy();
     const page = document.body.textContent ?? '';
     // No zero total in any form: book money is drawn in whole dollars now.
-    for (const words of ['Total value', '$0', 'Strong', 'Risky', 'Scan timeframe', 'Cost basis']) expect(page).not.toContain(words);
+    for (const words of ['Total value', 'Worth now', '$0', 'Strong', 'Risky', 'Scan timeframe', 'Cost basis']) expect(page).not.toContain(words);
   });
 
   it('brings a selected broker holding back to the empty book with its cost and real quote', async () => {
@@ -220,7 +220,7 @@ describe('a Solo book on first open', () => {
     });
     const labels = [...document.querySelectorAll('[data-book-stats] dt')].map((dt) => dt.textContent);
     await waitFor(() => expect([...document.querySelectorAll('[data-book-stats] dd')].map((dd) => dd.textContent)).toContain('A$405.00'));
-    expect(labels).toEqual(['Holdings', 'Cost basis', 'Last trade']);
+    expect(labels).toEqual(['Holdings', 'Since you bought', 'Cost basis', 'Last trade']);
     // On a phone the list is one column and no figure is cut short.
     const list = document.querySelector('[data-book-stats]') as HTMLElement;
     expect(list.className.split(' ')).toContain('grid-cols-1');
