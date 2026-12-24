@@ -360,7 +360,7 @@ export function TrackRecordView() {
                           <HeadlineFigure
                             label="Strong setups above costs after 20 days"
                             value={`${strongMonth.winRatePct.toFixed(0)}%`}
-                            unit={`of ${withCommas(strongMonth.n)}`}
+                            unit={`of ${signals(strongMonth.n)}`}
                             note={since ? `Measured since ${dayWords(since)}.` : undefined}
                           />
                         </div>

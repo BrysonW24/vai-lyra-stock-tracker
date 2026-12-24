@@ -71,7 +71,8 @@ describe('Track record uplift', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How past signals did');
     expect(headline.textContent).toContain('Strong setups above costs after 20 days');
     expect(headline.textContent).toContain('60%');
-    expect(headline.textContent).toContain('of 30');
+    // Every hourly flag counts here, so it says signals: 30 of them can be far fewer than 30 setups.
+    expect(headline.textContent).toContain('of 30 signals');
     // Since the first Strong setup it counts (every row here is today's), not the record's first signal.
     expect(headline.textContent).toContain(`Measured since ${dayWords(today)}.`);
     expect(headline.textContent).not.toContain('3 Jun 2026');
