@@ -1,8 +1,0 @@
-{
-  "title": "A ticker Lyra cannot find says so",
-  "highlights": [
-    "A ticker page for a symbol with no market listing now says \"No market listing found\" and asks you to check the spelling or search for the company. It used to read as a real name whose price was late, under a card titled \"Price only\".",
-    "When the price source does not answer, the page says neither: it asks again in your browser.",
-    "On Solo, the line under a name with no score now reads \"Solo scores its own list of names from daily prices.\" in place of a line written for developers."
-  ]
-}

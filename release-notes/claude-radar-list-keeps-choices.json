@@ -1,8 +1,0 @@
-{
-  "title": "Today's scan keeps your filters and sort when you come back",
-  "highlights": [
-    "Leave Today's scan for another page and press Back: the filters and the sort you had chosen are still there. Before, they were kept only after a name had been opened.",
-    "If you ticked penny shares at setup, your sizes still come first on a first visit, and the list no longer switches back to that order when you return with another sort chosen.",
-    "Names level on the chosen sort now always come out in the same order, by ticker."
-  ]
-}

@@ -1,7 +1,0 @@
-{
-  "title": "Broker files are checked every night",
-  "highlights": [
-    "Made-up CommSec, Stake and Interactive Brokers files are now loaded every night, and the holdings, sold shares, splits and return read from them are checked, so a file layout that stops loading is caught the same night."
-  ],
-  "bump": "patch"
-}
