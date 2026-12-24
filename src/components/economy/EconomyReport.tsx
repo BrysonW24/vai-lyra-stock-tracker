@@ -16,7 +16,7 @@ import {
   RBA_AIM, amount, available, changeLine, companionOf, companionWords, labelOf, observation, secondLine, shortPeriod,
   shownValue, when, type SecondLine,
 } from './figure-words';
-import { periodLabel } from '@/lib/economy/period';
+import { gapPeriod, periodLabel } from '@/lib/economy/period';
 import { dateWords, nextFigures } from '@/lib/economy/release-dates';
 import type { EconomyIndicator, EconomyQuestion, EconomyRead, EconomyVerdict } from '@/lib/economy/types';
 import { VerdictChip } from '@/components/economy/VerdictChip';
@@ -281,9 +281,11 @@ function Digest({ indicators }: { indicators: EconomyIndicator[] }) {
         const label = i.id === 'gdp' ? 'Quarterly GDP growth' : i.id === 'cashRate' ? 'Average cash rate' : labelOf(i);
         // The RBA's cash rate chart draws its target; this figure is the month's average, so it is not given the chart's name.
         const from = i.id === 'cashRate' ? 'RBA monthly average' : packPlace(i.id)?.chart ?? i.agency;
+        // "The last figures" may be older than the period just before: across a left-out period the line names it.
+        const gap = gapPeriod(i);
         const words = prior === latest
-          ? `${label} held at ${latest}.`
-          : `${label} ${i.value > i.previous ? 'rose' : 'fell'} to ${latest}, from ${prior}.`;
+          ? gap ? `${label} is ${latest}, as it was in ${periodLabel(gap)}.` : `${label} held at ${latest}.`
+          : `${label} ${i.value > i.previous ? 'rose' : 'fell'} to ${latest}, from ${prior}${gap ? ` in ${periodLabel(gap)}` : ''}.`;
         return (
           <li key={i.id} className="border-b border-line py-[10px] last:border-b-0">
             <p className="text-[15px] text-ink">{words}</p>
