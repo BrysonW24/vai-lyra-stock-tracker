@@ -13,14 +13,14 @@ import { CHART_PACK_EDITION, CHART_PACK_PDF } from '@/lib/economy/chart-pack-map
 import { openLauncher } from '@/lib/launcher-events';
 import { GROUPS, IndicatorChart, externalClass, packPlace } from './IndicatorCharts';
 import {
-  RBA_AIM, available, changeLine, companionMissing, companionOf, companionWords, drawnAmount, drawnObservation, labelOf, observation, secondLine,
+  RBA_AIM, available, changeLine, companionMissing, companionOf, companionWords, drawnAmount, drawnObservation, labelOf, observation, readable, secondLine,
   shortPeriod, shownValue, when, type SecondLine,
 } from './figure-words';
 import { gapPeriod, periodLabel } from '@/lib/economy/period';
 import { dateWords, nextFigures } from '@/lib/economy/release-dates';
 import type { EconomyIndicator, EconomyQuestion, EconomyRead, EconomyVerdict } from '@/lib/economy/types';
 import { VerdictChip } from '@/components/economy/VerdictChip';
-import { QUESTION_SHORT, primaryFigure, secondaryFigure } from '@/components/economy/economy-format';
+import { QUESTION_SHORT, dayMonth, keptWords, primaryFigure, secondaryFigure } from '@/components/economy/economy-format';
 
 const CONTRIBUTION_IDS = new Set([
   'contribHousehold',
@@ -50,7 +50,7 @@ const ROW = 'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5';
 
 /** A related figure. Every one but the figure whose detail this is opens as its own figure. */
 function IndicatorRow({ indicator, current, open }: { indicator: EconomyIndicator; current?: string; open?: OpenFigure }) {
-  const unavailable = indicator.provenance !== 'live';
+  const unavailable = !readable(indicator);
   const body = (
     <>
       <div className="min-w-0 flex-1 basis-56">
@@ -134,13 +134,6 @@ function RelatedFigures({ question, current, open }: { question: EconomyQuestion
   );
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** "2026-12-13" as "13 Dec". */
-function dayMonth(iso: string) {
-  const [, month, day] = iso.split('-').map(Number);
-  return `${day} ${MONTHS[(month ?? 1) - 1]}`;
-}
-
 /** Why a tile has no figure. A fetched figure says when it was tried: a failed fetch is never cached, so it was this visit. */
 function unavailableReason(i: EconomyIndicator, today?: string) {
   if (i.id === 'realWages') return 'No matching wages and prices.';
@@ -165,6 +158,9 @@ function toneOf(i: EconomyIndicator, line: SecondLine) {
 /** explore-economy.html's .et: label, figure, the line under it, a 22px trend line, the period. */
 const TILE = 'terminal-panel flex min-h-11 min-w-0 flex-col items-start gap-[1px] rounded-card px-[12px] pb-[8px] pt-[10px] text-left transition hover:border-blue/50';
 const TILE_LABEL = 'w-full break-words text-small font-medium text-ink-3';
+const TILE_FIGURE = 'w-full break-words font-mono text-[22px] font-bold leading-[1.15] tracking-[-0.02em] tabular-nums text-ink';
+/** The tile quotes the dollar to two places, as drawn ("US$0.68"); its detail keeps the RBA's four. */
+const tileAmount = (i: EconomyIndicator) => (i.unit === 'usd' ? `US$${i.value.toFixed(2)}` : drawnAmount(i));
 
 function EconomyTile({ indicator: i, indicators, open, decision, today }: {
   indicator: EconomyIndicator;
@@ -176,6 +172,18 @@ function EconomyTile({ indicator: i, indicators, open, decision, today }: {
   const title = labelOf(i);
   // Read before the check below, which leaves nothing of the indicator's type once it fails.
   const href = figureHref(i.id);
+  if (i.provenance === 'kept' && readable(i)) {
+    // The last figure read: its own period first, then that it is not fresh. No change, colour or trend line, which would say it moved.
+    const said = [companionWords(i, []), when(i), ...keptWords(i)].filter(Boolean);
+    const name = i.id === 'cashRate' ? 'Average cash rate' : title;
+    return (
+      <Link href={href} prefetch={false} aria-label={`${name} ${tileAmount(i)}, ${said.map((line) => line.replace(/\.$/, '')).join(', ')}`} onClick={open} className={TILE}>
+        <span className={TILE_LABEL}>{name}</span>
+        <span className={TILE_FIGURE}>{tileAmount(i)}</span>
+        {said.map((line) => <span key={line} className="text-small text-ink-3">{line}</span>)}
+      </Link>
+    );
+  }
   if (!available(i)) {
     const reason = unavailableReason(i, today);
     return (
@@ -194,12 +202,11 @@ function EconomyTile({ indicator: i, indicators, open, decision, today }: {
   const name = i.id === 'cashRate' ? 'Average cash rate' : title;
   // The year is in the detail's Next figures line; the tile says the day, as drawn ("Next decision 9 Feb").
   const foot = decided ? `Next decision ${decision.replace(/ \d{4}$/, '')}` : when(i);
-  // The tile quotes the dollar to two places, as drawn ("US$0.68"); its detail keeps the RBA's four.
-  const figure = i.unit === 'usd' ? `US$${i.value.toFixed(2)}` : drawnAmount(i);
+  const figure = tileAmount(i);
   return (
     <Link href={href} prefetch={false} aria-label={`${name} ${[figure, change, foot].filter(Boolean).join(', ')}`} onClick={open} className={TILE}>
       <span className={TILE_LABEL}>{name}</span>
-      <span className="w-full break-words font-mono text-[22px] font-bold leading-[1.15] tracking-[-0.02em] tabular-nums text-ink">{figure}</span>
+      <span className={TILE_FIGURE}>{figure}</span>
       {change ? <span className={`text-small font-semibold tabular-nums ${toneOf(i, line)}`}>{change}</span> : null}
       <span className="my-[2px] w-full"><IndicatorChart indicator={i} tiny /></span>
       <span className="text-small text-ink-3">{foot}</span>
@@ -387,14 +394,16 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
   const place = packPlace(i.id);
   const next = nextFigures(i.id, today);
   const period = when(i);
-  const change = changeLine(i, drawnObservation);
+  const kept = keptWords(i);
+  // A kept figure is not said to have moved: its change line is left out.
+  const change: SecondLine = kept.length ? { text: '', move: 0 } : changeLine(i, drawnObservation);
   const companion = companionOf(i, indicators);
   const gone = companionMissing(i, indicators);
-  const words = companionWords(i, indicators);
+  const words = companionWords(i, kept.length ? [] : indicators);
   const aim = i.id === 'cpi' ? RBA_AIM : '';
   return (
     <>
-      {available(i) ? <>
+      {readable(i) ? <>
         <HeadlineFigure
           label={named ? `${labelOf(i)} · ${period.replace(/^Year /, 'year ')}` : period}
           value={drawnAmount(i)}
@@ -402,6 +411,7 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
           tone={householdTone(i, change)}
           note={[words && `${words}.`, aim].filter(Boolean).join(' ') || undefined}
         />
+        {kept.length ? <Notice headline={kept[0]} lines={kept.slice(1)} /> : null}
         <div className={CHART_CARD}><IndicatorChart indicator={i} opened /></div>
       </> : (
         <div className="flex flex-col">
@@ -411,9 +421,9 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
         </div>
       )}
       {/* A figure that did not load still has its companion and its next release date. */}
-      {(available(i) || companion || gone || next) && (
+      {(readable(i) || companion || gone || next) && (
         <ListCard label="The parts">
-          {available(i) ? <PlainRow name={i.id === 'cpi' ? 'Headline' : i.id === 'cashRate' ? 'Monthly average' : labelOf(i)} value={drawnAmount(i)} /> : null}
+          {readable(i) ? <PlainRow name={i.id === 'cpi' ? 'Headline' : i.id === 'cashRate' ? 'Monthly average' : labelOf(i)} value={drawnAmount(i)} /> : null}
           {companion ? (
             <PlainRow
               name={companion.label}
@@ -422,9 +432,11 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
             />
           ) : null}
           {/* A companion that did not load has no tile to say so, so its row says it here, with the reason. */}
-          {gone ? <PlainRow name={gone.label} value="Not available" second={unavailableReason(gone.indicator, today)} /> : null}
+          {gone ? (readable(gone.indicator)
+            ? <PlainRow name={gone.label} value={drawnAmount(gone.indicator)} second={`${when(gone.indicator)} · ${keptWords(gone.indicator)[1]!.replace(/\.$/, '')}`} />
+            : <PlainRow name={gone.label} value="Not available" second={unavailableReason(gone.indicator, today)} />) : null}
           {/* With the figure itself missing, the date would read as the row above's, so it is named. */}
-          {next ? <PlainRow name={available(i) ? 'Next figures' : nextName(i)} value={`${next.agency} · ${next.date}`} /> : null}
+          {next ? <PlainRow name={readable(i) ? 'Next figures' : nextName(i)} value={`${next.agency} · ${next.date}`} /> : null}
         </ListCard>
       )}
       {question && <VerdictChip verdict={question.verdict} prefix={QUESTION_SHORT[question.id]} />}
@@ -485,7 +497,7 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
   const groups = useMemo(() => GROUPS.map(({ title, ids }) => {
     const rows = ids.map((id) => indicators.find((i) => i.id === id)).filter((item) => item !== undefined);
     for (const [id, companionId] of [['cpi', 'cpiTrimmed'], ['gdpPerCapita', 'population']]) {
-      if (!ids.includes(id) || rows.some((i) => i.id === id && available(i))) continue;
+      if (!ids.includes(id) || rows.some((i) => i.id === id && readable(i))) continue;
       const other = indicators.find((i) => i.id === companionId);
       if (available(other)) rows.push(other);
     }
@@ -494,7 +506,8 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
   const shown = useMemo(() => new Set(groups.flatMap((group) => group.rows.map((i) => i.id))), [groups]);
   // The notice counts the tiles that say "Not available" under it, as drawn, and names none: each says so itself.
   // A figure with no tile that did not load says so in the detail it sits in.
-  const missing = groups.reduce((count, group) => count + group.rows.filter((i) => !available(i)).length, 0);
+  const missing = groups.reduce((count, group) => count + group.rows.filter((i) => !readable(i)).length, 0);
+  const kept = groups.reduce((count, group) => count + group.rows.filter((i) => i.provenance === 'kept').length, 0);
   const selected = indicators.find((i) => i.id === opened);
   const question = read.questions.find((q) => q.indicators.some((i) => i.id === opened));
   const decision = nextFigures('cashRate', today)?.date ?? null;
@@ -527,7 +540,8 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
     return () => window.removeEventListener('hashchange', reveal);
   }, [read.questions, shown, router]);
 
-  if (read.empty) {
+  // `empty` counts what was read just now. With a last figure to show, the page shows it.
+  if (read.empty && !indicators.some(readable)) {
     return <div className="mx-auto max-w-2xl space-y-4">
       <PageHeader title={ECONOMY_TITLE} />
       <NoFigures />
@@ -536,8 +550,14 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
 
   return (
     <div className="mx-auto min-w-0 max-w-[1200px] space-y-[12px] pb-24 xl:pb-6">
-      <PageHeader title={ECONOMY_TITLE} sub="Latest official figures · ABS and RBA" />
+      <PageHeader title={ECONOMY_TITLE} sub={kept > 0 ? 'Official figures · ABS and RBA' : 'Latest official figures · ABS and RBA'} />
       <Finding indicators={indicators} living={read.livingStandards} />
+      {kept > 0 && (
+        <Notice
+          headline={`${COUNT[kept] ?? kept} ${kept === 1 ? 'figure' : 'figures'} couldn't be refreshed.`}
+          lines={[kept === 1 ? 'It shows the last one Lyra read, with its date.' : 'Each shows the last one Lyra read, with its date.']}
+        />
+      )}
       {missing > 0 && (
         <Notice
           headline={`${COUNT[missing] ?? missing} ${missing === 1 ? 'figure' : 'figures'} could not be fetched.`}
@@ -591,7 +611,7 @@ export function EconomyFigure({ read, id, today }: { read: EconomyRead; id: stri
   return (
     <div className="mx-auto min-w-0 max-w-2xl space-y-[12px] pb-24 xl:pb-6">
       <PageHeader title={ECONOMY_TITLE} backFallback="/economy" />
-      {read.empty || !indicator
+      {!indicator || (read.empty && !readable(indicator))
         ? <NoFigures />
         : <TileDetail indicator={indicator} indicators={indicators} question={question} ask={(asked) => openLauncher('chat', asked)} today={today} named />}
     </div>

@@ -166,6 +166,8 @@ export function catalystsForStory(calendar: CalendarDataset | null): StoryCataly
     tickers: e.ticker ? [upper(e.ticker)] : [],
     category: e.type,
     dataSource: calendar.source === 'live' ? 'live' : 'sample',
+    // A schedule checked on a day, at no recorded time, has no read time to show.
+    readAt: e.source?.dayOnly ? null : (e.source?.readAt ?? null),
   }));
 }
 

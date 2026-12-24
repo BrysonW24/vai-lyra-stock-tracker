@@ -1,10 +1,10 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { buildLiveSignal } from '@/lib/live-signals';
-import { countedHistory, formatMeasuredOutcome, historyWords, type SignalHistory } from '@/lib/outcomes';
+import { formatMeasuredOutcome, historyWords, type SignalHistory } from '@/lib/outcomes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { SIGNAL_OUTCOMES_MAX_PAGES, fetchAllRows } from '@/lib/supabase/paging';
 import { rateLimitShared } from '@/lib/ratelimit';
-import { MIN_SAMPLE_FOR_CONFIDENCE, WIN_THRESHOLD_PCT, dateWithAge, newestSignalDate } from '@/lib/track-record';
+import { readSignalHistory } from '@/lib/signal-history';
+import { MIN_SAMPLE_FOR_CONFIDENCE, dateWithAge } from '@/lib/track-record';
 import { clientIp } from '@/lib/api/ai-guard';
 
 /**
@@ -18,19 +18,6 @@ import { clientIp } from '@/lib/api/ai-guard';
 const SYMBOL_RE = /^[A-Z0-9.\-]{1,10}$/;
 // The averages and the rate are caveated as low-confidence until the sample is comfortably large.
 const LOW_CONFIDENCE_BELOW = 40;
-
-interface OutcomeRow {
-  return_20d: number | null;
-  return_5d: number | null;
-  signal_candle_time: string | null;
-}
-
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
 
 interface PastOutcome {
   summary: string;
@@ -48,40 +35,17 @@ const pastOutcome = (history: SignalHistory, summary = `${historyWords(history)}
   source: 'live',
 });
 
-/** How every labelled signal of this status turned out: the count under 20 results, the averages and the rate from 20. */
-async function pastOutcomes(status: string): Promise<PastOutcome> {
-  try {
-    const supabase = await createSupabaseServerClient();
-    if (!supabase) return pastOutcome({ state: 'not_kept' });
-    // Every labelled outcome for this status - not an arbitrary 500 of them. The sentence below
-    // states the sample size, so the sample has to be the whole population (see lib/supabase/paging).
-    const { rows: all, complete } = await fetchAllRows<OutcomeRow>((from, to) =>
-      supabase
-        .from('signal_outcomes')
-        .select('return_20d, return_5d, signal_candle_time')
-        .eq('signal_status', status)
-        .order('id', { ascending: true })
-        .range(from, to),
-      { maxPages: SIGNAL_OUTCOMES_MAX_PAGES },
-    );
-    if (!complete) return pastOutcome({ state: 'unread' });
-
-    const rows = all.filter((r) => r.return_20d !== null);
-    const returns = rows.map((r) => r.return_20d as number);
-    const rose = returns.filter((r) => r > WIN_THRESHOLD_PCT).length;
-    const history = countedHistory(rows.length, rose);
-    const newest = newestSignalDate(rows);
-    const age = newest ? ` Newest of them: ${dateWithAge(newest)}.` : '';
-    const med = median(returns);
-    if (med === null || rows.length < MIN_SAMPLE_FOR_CONFIDENCE) return pastOutcome(history, `${historyWords(history)}.${age}`);
-
-    const caveat = rows.length < LOW_CONFIDENCE_BELOW ? ' Small sample - low confidence.' : '';
-    const mean = returns.reduce((a, b) => a + b, 0) / returns.length;
-    const winRate = Math.round((rose / returns.length) * 100);
-    return pastOutcome(history, formatMeasuredOutcome({ count: rows.length, median: med, mean, winRatePct: winRate, newestNote: age, caveat }));
-  } catch {
-    return pastOutcome({ state: 'unread' });
-  }
+/** How past setups of this status turned out: the count under 20 results, the averages and the rate from 20. */
+async function pastOutcomes(status: string): Promise<PastOutcome | null> {
+  const history = (await readSignalHistory([status]))[status]!;
+  // Not a setup now, so there are no past ones like it and the drawer shows no panel.
+  if (history.state === 'not_counted') return null;
+  if (history.state !== 'counted') return pastOutcome(history);
+  const { measured, rose, median, mean, newest } = history;
+  const newestNote = newest ? ` Newest of them: ${dateWithAge(newest)}.` : '';
+  if (measured < MIN_SAMPLE_FOR_CONFIDENCE) return pastOutcome(history, `${historyWords(history)}.${newestNote}`);
+  const caveat = measured < LOW_CONFIDENCE_BELOW ? ' Small sample - low confidence.' : '';
+  return pastOutcome(history, formatMeasuredOutcome({ count: measured, median, mean, winRatePct: Math.round((rose / measured) * 100), newestNote, caveat }));
 }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ symbol: string }> }) {

@@ -97,7 +97,7 @@ export default async function PlanPage({ searchParams }: Props) {
         status: String(s.status),
         liquidity: company?.liquidity,
         lifecycleStage,
-        // No expected return is worked out from past signals: the plan says how many rose, and stops there.
+        // No expected return is worked out from past setups: the plan says how many rose, and stops there.
         outcome: null,
         history: history[String(s.status)],
         themeLabel: theme ? humanizeTheme(theme) : undefined,

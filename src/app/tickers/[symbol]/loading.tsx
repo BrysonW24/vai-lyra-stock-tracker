@@ -8,8 +8,8 @@ import { lookingAroundNow } from '@/lib/looking-around-server';
 import { parseShortNav, parseViewMode, SHORT_NAV_COOKIE, VIEW_MODE_COOKIE } from '@/lib/view-mode';
 
 /**
- * The ticker page while it loads, as ticker.html draws it: the cards hold their sizes with grey bars, so nothing
- * jumps when the figures arrive. Who, the price card, the two buttons, the score card and "What moves the score"
+ * The ticker page while it loads, as ticker-v3.html draws the page: the cards hold their sizes with grey bars, so nothing
+ * jumps when the figures arrive. Who, the price card, the two buttons and the score card
  * sit where the page puts them, in one column on a phone and two from 1024 up. The app's header is drawn by each
  * page, so this frame keeps only its height and the logo; the search and the tabs arrive with the page.
  */
@@ -70,19 +70,10 @@ export default async function TickerLoading() {
               <Bar className="h-11 rounded-control" />
             </div>
             <Card label="score">
-              <Bar className="h-9 w-16" />
-              <Bar className="h-3 w-40" />
-              <Bar className="mt-[4px] h-4 w-56 max-w-full" />
-              <Bar className="h-4 w-64 max-w-full" />
-              <Bar className="h-4 w-48 max-w-full" />
-            </Card>
-            <Card label="drivers">
-              {[0, 1, 2, 3].map((row) => (
-                <div key={row} className="flex min-h-[36px] items-center justify-between gap-[12px]">
-                  <Bar className="h-3 w-24" />
-                  <Bar className="h-3 w-16" />
-                </div>
-              ))}
+              <div className="flex min-h-[52px] items-center justify-between gap-[12px]">
+                <Bar className="h-4 w-32" />
+                <Bar className="h-[28px] w-11 rounded-[8px]" />
+              </div>
             </Card>
           </div>
         </div>

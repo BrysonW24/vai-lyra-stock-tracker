@@ -69,7 +69,7 @@ describe('the rows', () => {
     const [row] = whatIsNew([awarded({ dateIs: 'started', date: '2026-10-01' })]);
     expect(row!.meta).toBe('Contract · work from 1 Oct');
     expect(row!.dated).toBeNull();
-    expect(sourcedWatchReasons([awarded({ dateIs: 'started', date: '2026-10-01' })])[0]!.long).toBe('A Department of Defense contract, work from 1 Oct, US$48m committed so far');
+    expect(sourcedWatchReasons([awarded({ dateIs: 'started', date: '2026-10-01' })])[0]!.long).toBe('Department of Defense contract, work from 1 Oct, US$48m committed so far');
   });
 
   it('leaves out a figure the source did not give, and its "so far" with it', () => {
@@ -114,7 +114,7 @@ describe('each row carries what the dot rule needs', () => {
 describe('the reasons added to "Why it is one to watch"', () => {
   it('each carries its amount, the contract first', () => {
     expect(sourcedWatchReasons([bought(), awarded()])).toEqual([
-      { short: 'Department of Defense contract, US$48m so far', long: 'A Department of Defense contract, signed 11 Sep, US$48m committed so far' },
+      { short: 'Department of Defense contract, US$48m so far', long: 'Department of Defense contract, signed 11 Sep, US$48m committed so far' },
       { short: 'An officer bought US$1.0m', long: 'An officer bought US$1.0m of shares on 10 Dec' },
     ]);
   });
@@ -128,7 +128,7 @@ describe('the reasons added to "Why it is one to watch"', () => {
   });
 
   it('says less when the amount is not known, never a zero', () => {
-    expect(sourcedWatchReasons([awarded({ amountUsd: undefined })])).toEqual([{ short: 'Department of Defense contract', long: 'A Department of Defense contract, signed 11 Sep' }]);
+    expect(sourcedWatchReasons([awarded({ amountUsd: undefined })])).toEqual([{ short: 'Department of Defense contract', long: 'Department of Defense contract, signed 11 Sep' }]);
     expect(sourcedWatchReasons([bought({ valueUsd: undefined })])).toEqual([{ short: 'An officer bought shares', long: 'An officer bought shares on 10 Dec' }]);
   });
 

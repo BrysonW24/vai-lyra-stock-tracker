@@ -5,7 +5,9 @@ import { ArrowUpRight } from 'lucide-react';
 import { GroupLabel } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { IndicatorChart, externalClass } from '@/components/economy/IndicatorCharts';
-import { amount, available, labelOf, when } from '@/components/economy/figure-words';
+import { Sentences } from '@/components/Sentences';
+import { keptWords } from '@/components/economy/economy-format';
+import { amount, labelOf, readable, when } from '@/components/economy/figure-words';
 import {
   CHART_PACK, CHART_PACK_DATA_NOTES, CHART_PACK_EDITION, CHART_PACK_HOME, CHART_PACK_PDF,
   type PackChart, type PackSection,
@@ -37,6 +39,12 @@ function Credit({ chart }: { chart: PackChart }) {
   return <p className="break-words text-xs text-ink-3">RBA Chart Pack: {chart.title}<br />Lyra&rsquo;s own drawing, not the RBA&rsquo;s.</p>;
 }
 
+/** Under a figure that could not be refreshed: when it was read. Nothing under one read just now. */
+function KeptLine({ indicator }: { indicator: EconomyIndicator }) {
+  const [headline, ...lines] = keptWords(indicator);
+  return headline ? <p className="text-xs text-ink-3"><Sentences plain headline={headline} lines={lines} /></p> : null;
+}
+
 function DrawnChart({ chart, indicators }: { chart: PackChart; indicators: EconomyIndicator[] }) {
   return (
     <li className="terminal-panel space-y-3 rounded-card p-[14px]">
@@ -47,7 +55,7 @@ function DrawnChart({ chart, indicators }: { chart: PackChart; indicators: Econo
       {chart.drawn.map((id) => {
         const indicator = indicators.find((i) => i.id === id);
         const agency = indicator?.agency ?? 'The';
-        if (!indicator || !available(indicator)) {
+        if (!indicator || !readable(indicator)) {
           return (
             <div key={id}>
               <p className="text-sub font-semibold text-ink-2">Not available</p>
@@ -60,6 +68,7 @@ function DrawnChart({ chart, indicators }: { chart: PackChart; indicators: Econo
             <p className="text-sub text-ink">
               <span className="font-semibold">{labelOf(indicator)}</span> · <span className="font-mono">{amount(indicator)}</span> · {when(indicator)}
             </p>
+            <KeptLine indicator={indicator} />
             <IndicatorChart indicator={indicator} />
             <Credit chart={chart} />
           </div>
