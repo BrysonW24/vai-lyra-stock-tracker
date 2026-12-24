@@ -1,0 +1,5 @@
+{
+  "title": "Ask keeps an honest offer in its answer",
+  "highlights": ["When Ask offers to add a name to your watchlist, the offer now stays in the answer. Some offers were being replaced with \"Your watchlist is empty.\""],
+  "bump": "patch"
+}
