@@ -64,6 +64,11 @@ function revealedBand(r: RevealedRisk, maxPositionSizePct?: number | null): Risk
   return 'balanced';
 }
 
+/** Says how many trades a size figure leaves out, or nothing when it holds them all. */
+export function leavingOut(count: number | undefined): string {
+  return count ? `, leaving out ${count} ${count === 1 ? 'trade' : 'trades'} Lyra has no exchange rate for` : '';
+}
+
 function buildFactors(r: RevealedRisk, maxPositionSizePct?: number | null): string[] {
   const factors: string[] = [];
   if (r.avgSizePctOfCap !== null) {
@@ -71,14 +76,14 @@ function buildFactors(r: RevealedRisk, maxPositionSizePct?: number | null): stri
       typeof maxPositionSizePct === 'number' && maxPositionSizePct > 0
         ? ` vs your ${maxPositionSizePct}% stated cap`
         : '';
-    factors.push(`Average position ~${r.avgSizePctOfCap}% of capital${cap}.`);
+    factors.push(`Average position ~${r.avgSizePctOfCap}% of capital${cap}${leavingOut(r.sizeLeftOut)}.`);
   }
   if (r.lateStageChasePct !== null) {
     factors.push(`${r.lateStageChasePct}% of your entries were late-stage (scaling/crowded).`);
   }
   if (r.sizeAfterLossDeltaPct !== null && Math.abs(r.sizeAfterLossDeltaPct) >= 10) {
     const dir = r.sizeAfterLossDeltaPct > 0 ? 'larger' : 'smaller';
-    factors.push(`Positions ~${Math.abs(r.sizeAfterLossDeltaPct)}% ${dir} right after a losing close.`);
+    factors.push(`Positions ~${Math.abs(r.sizeAfterLossDeltaPct)}% ${dir} right after a losing close${leavingOut(r.sizeAfterLossLeftOut)}.`);
   }
   return factors;
 }

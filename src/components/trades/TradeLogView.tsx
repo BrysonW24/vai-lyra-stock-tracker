@@ -8,8 +8,9 @@ import { ConfirmSheet, Sheet } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { clockTime, formatCurrency, formatNumber, formatSessionDay, formatShares, formatWholeCurrency } from '@/lib/format';
-import { LogTradeForm } from '@/components/trades/LogTradeForm';
+import { LoggedWords, LogTradeForm, type LoggedTrade } from '@/components/trades/LogTradeForm';
 import { TradeJournal } from '@/components/trades/TradeJournal';
+import { takeHandOver } from '@/lib/hand-over';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
 import { sortedTableRows, TableHeading, useTableSort } from '@/components/tables/heading';
 import {
@@ -117,14 +118,18 @@ function tradeDate(log: TradeLog): string {
 
 export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; names?: Record<string, string> }) {
   const [logging, setLogging] = useState(false);
+  // The stock whose page sent the reader here (hand-over.ts). Kept only while the form it opened is up.
+  const [startWith, setStartWith] = useState('');
   const [saving, setSaving] = useState(false);
-  const [logged, setLogged] = useState<{ id: string; message: string } | null>(null);
+  const [logged, setLogged] = useState<LoggedTrade | null>(null);
   const [journalId, setJournalId] = useState<string | null>(null);
   const [undoId, setUndoId] = useState<string | null>(null);
   const { sort, toggle } = useTableSort<'when' | 'trade'>();
   const [logs, setLogs] = useState<TradeLog[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
+  // The last read of the list did not come back, so a trade just saved cannot be looked for in it.
+  const [unread, setUnread] = useState(false);
   const [demo, setDemo] = useState(false);
   const [reversed, setReversed] = useState<(Pick<TradeLog, 'id' | 'symbol'> & { note?: string }) | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -149,17 +154,21 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
       if (res.status === 401) {
         // Audit V4-043: signed out is not an error - say what the page holds and how to get in.
         setSignedOut(true);
+        setUnread(true);
         setLogs([]);
         return;
       }
       if (!res.ok || !data.ok) {
         setError(data.error || 'Could not load your trade log.');
+        setUnread(true);
         setLogs([]);
         return;
       }
+      setUnread(false);
       setLogs((data.logs as TradeLog[]) ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load your trade log.');
+      setUnread(true);
       setLogs([]);
     }
   }, [solo]);
@@ -170,6 +179,14 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
     window.addEventListener(TRADES_CHANGED_EVENT, load);
     return () => window.removeEventListener(TRADES_CHANGED_EVENT, load);
   }, [load]);
+
+  // "Log a trade" on a stock's page leads here: open the form with that stock in it, once.
+  useEffect(() => {
+    const symbol = takeHandOver('trade');
+    if (!symbol) return;
+    setStartWith(symbol);
+    setLogging(true);
+  }, []);
 
   // A ref, not busyId: a second tap before the re-render would still read busyId as empty, and its
   // "Already undone." would replace the first undo's message.
@@ -220,9 +237,16 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
 
   if (logs === null) return <p role="status" className="text-sub text-ink-3">Loading your trade log...</p>;
 
+  // A saved trade is said while the list holds it, and when the list cannot be read: silence there invites a second entry.
+  const listed = logs.some(({ id, status }) => id === logged?.id && status === 'applied');
+  const saved = logged && logged.id !== reversed?.id && (listed || unread)
+    ? <p role="status" className="text-sub text-positive"><LoggedWords trade={logged} listed={listed} /></p>
+    : null;
+
   if (signedOut) {
     return (
       <section className="terminal-panel space-y-3 rounded-panel p-4 text-sub text-ink-2">
+        {saved}
         <p>Sign in to see your trade log. Your recorded trades appear here, newest first, with an undo.</p>
         <Action href="/auth/login">Sign in</Action>
       </section>
@@ -230,18 +254,21 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
   }
 
   const pending = logs.find(({ id, status }) => id === undoId && status === 'applied');
-  const showLogged = logged && logs.some(({ id, status }) => id === logged.id && status === 'applied');
   // Quiet while the sheet is open: Log trade is then the one gradient on the screen.
-  const add = demo ? (
+  const add = (
     <Action wide quiet={logging} onClick={() => setLogging(true)}>
       <Plus aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
       Log a trade
     </Action>
-  ) : null;
+  );
+  const closeForm = () => {
+    setLogging(false);
+    setStartWith('');
+  };
   return (
     <div className="space-y-3">
       {error && <p role="alert" className="rounded-panel bg-negative-tint p-3 text-sub text-negative-soft">{error}</p>}
-      {showLogged && <p role="status" className="text-sub text-positive">{logged.message}</p>}
+      {saved}
       {reversed && (
         <p key={reversed.id} role="status" className="text-sub text-positive">
           <span className="block">Trade undone for {reversed.symbol}.</span>
@@ -258,9 +285,9 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
           <IconTile icon={BookOpen} />
           <p className="mt-[10px] text-body font-semibold text-ink">No trades logged yet.</p>
           <p className="mt-1 text-sub text-ink-3">
-            {demo ? 'Log a buy or a sell to keep your record.' : 'Trades you log with Lyra in chat will appear here.'}
+            {demo ? 'Log a buy or a sell to keep your record.' : 'Log a buy here or with Lyra in chat, and it appears here.'}
           </p>
-          {add && <div className="mt-[16px] w-full max-w-sm">{add}</div>}
+          <div className="mt-[16px] w-full max-w-sm">{add}</div>
         </section>
       ) : add}
 
@@ -372,15 +399,18 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
         </div>
       </details>
 
-      <Sheet open={logging} title="Log a trade" onClose={() => { if (!saving) setLogging(false); }}>
+      <Sheet open={logging} title="Log a trade" onClose={() => { if (!saving) closeForm(); }}>
         <LogTradeForm
+          account={!demo}
+          symbol={startWith}
           names={names}
           onBusy={setSaving}
           onLogged={(result) => {
-            setLogs(loadLocalTradeLogs());
+            if (demo) setLogs(loadLocalTradeLogs());
+            else void load();
             setLogged(result);
             setReversed(null);
-            setLogging(false);
+            closeForm();
           }}
         />
       </Sheet>

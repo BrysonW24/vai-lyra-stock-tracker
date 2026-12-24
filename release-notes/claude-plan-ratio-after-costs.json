@@ -1,0 +1,9 @@
+{
+  "title": "Reward to risk counts the cost to buy and sell",
+  "highlights": [
+    "Plan a trade: reward to risk is now the gain and the loss shown under it, one over the other. Buy at 342, stop at 325, target 376 read 2 to 1; with the cost to buy and sell it is 1.5 to 1.",
+    "The win rate to break even in the copied plan, and in what Ask reads, counts those costs too.",
+    "Calculators: Profit target now counts the cost to buy and sell in its profit, its risk to reward and its win rate.",
+    "Simulation: with no stop or no target set, the result for it shows n/a, not the cost of the trade."
+  ]
+}
