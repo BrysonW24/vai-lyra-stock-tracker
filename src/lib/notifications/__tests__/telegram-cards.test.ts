@@ -164,6 +164,149 @@ describe('a watched name that has moved since it was added', () => {
   });
 });
 
+const followup = (figures: Record<string, unknown>, over: Partial<NotificationEvent> = {}) =>
+  buildTelegramTextForEvent(
+    event({
+      type: 'signal_followup',
+      title: 'ADBE follow-up: +4.1% in 5 days',
+      body: 'ADBE strong setup from 2026-12-07 (score 78): +4.1% after 5 trading days.',
+      triggerReason: '5-day horizon resolved for the strong_setup signal from 2026-12-07T20:00:00+00:00',
+      relatedEntityId: 'ADBE',
+      url: '/tickers/ADBE',
+      dedupeKey: 'signal_followup:ADBE:2026-12-07T20:00:00+00:00',
+      payload: { signal_candle_time: '2026-12-07T20:00:00+00:00', ...figures },
+      ...over,
+    }),
+  );
+
+describe('five days after a setup', () => {
+  it('reads as the approved message, with the day of the US session the setup was on', () => {
+    expect(followup({ return_5d: 4.1, cohort_sample_size: 41, cohort_win_rate: 54.2, cohort_win_threshold_pct: 0 })).toBe(
+      [
+        '<b>Rose in the 5 days after its setup</b>',
+        '<b>Adobe</b> (ADBE) · design software',
+        '',
+        '🔺 <b>+4.1%</b> in 5 trading days',
+        'Similar setups: 54 in 100 rose.',
+        '<i>Setup of 7 Dec · Research, not advice.</i>',
+      ].join('\n'),
+    );
+  });
+
+  it('says the bar a rise had to clear, so the count is never more than it is', () => {
+    expect(followup({ return_5d: 4.1, cohort_win_rate: 63, cohort_win_threshold_pct: 0.3 })).toContain('Similar setups: 63 in 100 rose more than 0.3%.');
+  });
+
+  it('says a fall and a flat result the same way, and leaves similar setups out when there are too few', () => {
+    const fell = followup({ return_5d: -2.26 });
+    expect(fell).toContain('<b>Fell in the 5 days after its setup</b>');
+    expect(fell).toContain('🔻 <b>-2.3%</b> in 5 trading days\n<i>Setup of 7 Dec');
+    const flat = followup({ return_5d: 0.04 });
+    expect(flat).toContain('<b>Flat in the 5 days after its setup</b>');
+    expect(flat).toContain('\n<b>0.0%</b> in 5 trading days');
+  });
+
+  it('keeps the older message when the return was not stored', () => {
+    expect(followup({ return_5d: null })).toContain('ADBE follow-up: +4.1% in 5 days');
+  });
+});
+
+describe('a year of holding coming up', () => {
+  const year = (figures: Record<string, unknown>) =>
+    buildTelegramTextForEvent(
+      event({
+        type: 'cgt_anniversary',
+        title: 'TXN reaches 12 months held in 30 days',
+        body: 'TXN reaches its 12-month anniversary on 14 Jan 2027, 30 days from now; it counts as held 12 months from the day after.',
+        triggerReason: 'TXN purchase date + 365 days = 2027-01-14 (30 days away)',
+        url: '/portfolio',
+        dedupeKey: 'cgt_anniversary:u1:p1:30d',
+        payload: figures,
+      }),
+    );
+
+  it('reads as the approved message', () => {
+    expect(year({ band: '30d', anniversary: '2027-01-14', days_left: 30, gain_pct: 12.4 })).toBe(
+      [
+        '<b>One year of holding, in 30 days</b>',
+        '<b>Texas Instruments</b> (TXN) · chips',
+        '',
+        '<b>14 January 2027</b>',
+        'Gains on shares held over a year can be taxed at half.',
+        '<i>Not tax advice; check with your accountant · Research, not advice.</i>',
+      ].join('\n'),
+    );
+  });
+
+  it('counts one day and the day itself in plain words', () => {
+    expect(year({ anniversary: '2027-01-14', days_left: 1 })).toContain('<b>One year of holding, in 1 day</b>');
+    expect(year({ anniversary: '2027-01-14', days_left: 0 })).toContain('<b>One year of holding, today</b>');
+  });
+
+  it('keeps the older message without the date or the days left', () => {
+    for (const figures of [{ anniversary: '2027-01-14' }, { days_left: 30 }, { anniversary: '14 Jan 2027', days_left: 30 }]) {
+      expect(year(figures)).toContain('TXN reaches 12 months held in 30 days');
+    }
+  });
+});
+
+describe('a central-bank day', () => {
+  const rates = (figures: Record<string, unknown>) =>
+    buildTelegramTextForEvent(
+      event({
+        type: 'macro_event',
+        title: 'RBA decision day: announcement 2:30pm AEST',
+        body: 'The Reserve Bank announces its cash rate decision this afternoon.',
+        triggerReason: 'Seeded macro calendar',
+        relatedEntityId: 'MACRO',
+        url: '/calendar',
+        dedupeKey: 'macro_event:x:u1:2026-12-08',
+        payload: figures,
+      }),
+    );
+
+  it('says a decision day in Sydney time, with no ticker beside it', () => {
+    expect(rates({ kind: 'rba_prebrief' })).toBe(
+      ['<b>The Reserve Bank decides on rates today</b>', '', '<b>2:30pm Sydney</b>', 'It can move the value of US shares in Australian dollars.', '<i>Source: RBA · Research, not advice.</i>'].join('\n'),
+    );
+  });
+
+  it('says the result and what the dollar did since the announcement', () => {
+    expect(rates({ kind: 'rba_decision', action: 'held', rate_pct: 3.6, aud_before: 0.65, aud_after: 0.6526 })).toBe(
+      [
+        '<b>Interest rates stay at 3.60%</b>',
+        '',
+        '🔺 <b>Australian dollar +0.4%</b>',
+        'US shares are worth about 0.4% less in Australian dollars.',
+        '<i>Source: RBA · Research, not advice.</i>',
+      ].join('\n'),
+    );
+    const cut = rates({ kind: 'rba_decision', action: 'cut', rate_pct: 3.35, aud_before: 0.65, aud_after: 0.6461 });
+    expect(cut).toContain('<b>Interest rates cut to 3.35%</b>');
+    expect(cut).toContain('🔻 <b>Australian dollar -0.6%</b>\nUS shares are worth about 0.6% more in Australian dollars.');
+    expect(rates({ kind: 'rba_decision', action: 'raised', rate_pct: 3.85 })).toBe('<b>Interest rates raised to 3.85%</b>\n\n<i>Source: RBA · Research, not advice.</i>');
+    expect(rates({ kind: 'rba_decision', action: 'held', rate_pct: 3.6, aud_before: 0.65, aud_after: 0.6501 })).toContain('The Australian dollar has not moved since the announcement.');
+  });
+
+  it('quotes no rate when the statement could not be read', () => {
+    const text = rates({ kind: 'rba_decision', action: null, rate_pct: null });
+    expect(text).toContain('RBA decision day: announcement 2:30pm AEST');
+    expect(text).not.toContain('Interest rates');
+  });
+
+  it('says the US decision, the meeting notes and the chart pack', () => {
+    expect(rates({ kind: 'fomc_after' })).toBe(
+      ['<b>The US central bank decided overnight</b>', '', 'It affects the price of growth shares.', '<i>Source: Federal Reserve · Research, not advice.</i>'].join('\n'),
+    );
+    expect(rates({ kind: 'rba_minutes' })).toBe(['<b>Reserve Bank meeting notes out today</b>', '', '<b>11:30am Sydney</b>', '<i>Source: RBA · Research, not advice.</i>'].join('\n'));
+    expect(rates({ kind: 'rba_chart_pack' })).toContain('<b>Reserve Bank chart pack out today</b>');
+  });
+
+  it('keeps the older message for a kind it has no short message for', () => {
+    expect(rates({ kind: 'something_new' })).toContain('RBA decision day: announcement 2:30pm AEST');
+  });
+});
+
 describe('the company line', () => {
   it('uses the words stored with the event before the ones that ship with the app', () => {
     const text = watched({ current_move_pct: 11.2, ticker_name: 'Micron', ticker_what: 'computer memory' });

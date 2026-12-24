@@ -37,19 +37,32 @@ const arrow = (up: boolean): string => (up ? '🔺' : '🔻');
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** "2 Dec" in Sydney, with the year once it is not the year the message is sent in. Null when the stamp cannot be read. */
-function shortDay(stamp: unknown, sentAt: string): string | null {
+const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+function dayIn(ms: number, zone: string): { year: number; month: number; day: number } {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date(ms));
+  const part = (type: string) => Number(parts.find((entry) => entry.type === type)?.value);
+  return { year: part('year'), month: part('month'), day: part('day') };
+}
+
+/**
+ * "2 Dec", with the year once it is not the year the message is sent in. Null when the stamp cannot
+ * be read. A day the reader chose is said in Sydney; a US session keeps its own calendar day (UTC).
+ */
+function shortDay(stamp: unknown, sentAt: string, zone = 'Australia/Sydney'): string | null {
   const at = typeof stamp === 'string' ? Date.parse(stamp) : NaN;
   if (!Number.isFinite(at)) return null;
-  const sydney = (ms: number) => {
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Australia/Sydney', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date(ms));
-    const part = (type: string) => Number(parts.find((entry) => entry.type === type)?.value);
-    return { year: part('year'), month: part('month'), day: part('day') };
-  };
-  const day = sydney(at);
+  const day = dayIn(at, zone);
   const sent = Date.parse(sentAt);
-  const year = Number.isFinite(sent) && sydney(sent).year !== day.year ? ` ${day.year}` : '';
+  const year = Number.isFinite(sent) && dayIn(sent, zone).year !== day.year ? ` ${day.year}` : '';
   return `${day.day} ${MONTHS[day.month - 1]}${year}`;
+}
+
+/** "14 January 2027" from a plain calendar date, "2027-01-14". Null when it is not one. */
+function longDate(value: unknown): string | null {
+  const found = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
+  const month = found ? LONG_MONTHS[Number(found[2]) - 1] : undefined;
+  return found && month ? `${Number(found[3])} ${month} ${found[1]}` : null;
 }
 
 /** "<b>Texas Instruments</b> (TXN) · chips". A name Lyra cannot put words to shows its ticker alone. */
@@ -62,10 +75,12 @@ function companyLine(symbol: string, figures: Figures): string {
 }
 
 const RESEARCH = `<i>${RESEARCH_SUFFIX}</i>`;
+/** A closing line that says where or when first: "Source: RBA · Research, not advice." */
+const closing = (lead: string): string => `<i>${escape(lead)} · ${RESEARCH_SUFFIX}</i>`;
 
 function card(head: string, company: string | null, lines: string[], footer: string, button: TelegramCard['button']): TelegramCard {
   const top = company ? `<b>${escape(head)}</b>\n${company}` : `<b>${escape(head)}</b>`;
-  return { body: `${top}\n\n${lines.join('\n')}`, footer, button };
+  return { body: lines.length ? `${top}\n\n${lines.join('\n')}` : `${top}\n`, footer, button };
 }
 
 /** A level the reader set on a watched name, crossed at the last hourly close. */
@@ -123,14 +138,87 @@ function watchedCard(symbol: string, figures: Figures): TelegramCard | null {
   );
 }
 
+/** How a setup went over the five trading days after it, beside how similar setups went. */
+function followupCard(event: NotificationEvent, symbol: string, figures: Figures): TelegramCard | null {
+  const move = number(figures.return_5d);
+  if (move === null) return null;
+  const shown = Number(move.toFixed(1));
+  const rate = number(figures.cohort_win_rate);
+  const bar = number(figures.cohort_win_threshold_pct);
+  const setOn = shortDay(figures.signal_candle_time, event.createdAt, 'UTC');
+  return card(
+    `${shown > 0 ? 'Rose' : shown < 0 ? 'Fell' : 'Flat'} in the 5 days after its setup`,
+    companyLine(symbol, figures),
+    [
+      `${shown === 0 ? '' : `${arrow(shown > 0)} `}<b>${signed(shown)}</b> in 5 trading days`,
+      // A rise is counted only past a small bar, so the line says the bar and never rounds it away.
+      ...(rate === null ? [] : [`Similar setups: ${Math.round(rate)} in 100 rose${bar !== null && bar > 0 ? ` more than ${bar}%` : ''}.`]),
+    ],
+    setOn ? closing(`Setup of ${setOn}`) : RESEARCH,
+    { label: 'See the record', path: '/track-record' },
+  );
+}
+
+/** A year of holding coming up, from the reader's own records. */
+function yearHeldCard(symbol: string, figures: Figures): TelegramCard | null {
+  const left = number(figures.days_left);
+  const date = longDate(figures.anniversary);
+  if (left === null || left < 0 || !date) return null;
+  return card(
+    `One year of holding, ${left === 0 ? 'today' : `in ${left} day${left === 1 ? '' : 's'}`}`,
+    companyLine(symbol, figures),
+    [`<b>${date}</b>`, 'Gains on shares held over a year can be taxed at half.'],
+    closing('Not tax advice; check with your accountant'),
+    { label: 'Open your holding', path: '/portfolio' },
+  );
+}
+
+const CALENDAR = { label: 'Open the calendar', path: '/calendar' };
+const RBA = closing('Source: RBA');
+
+/** A central-bank day. `kind` says which; a kind with no card here keeps the longer look. */
+function rateCard(figures: Figures): TelegramCard | null {
+  switch (figures.kind) {
+    case 'rba_prebrief':
+      return card('The Reserve Bank decides on rates today', null, ['<b>2:30pm Sydney</b>', 'It can move the value of US shares in Australian dollars.'], RBA, CALENDAR);
+    case 'rba_minutes':
+      return card('Reserve Bank meeting notes out today', null, ['<b>11:30am Sydney</b>'], RBA, CALENDAR);
+    case 'rba_chart_pack':
+      return card('Reserve Bank chart pack out today', null, ['<b>11:30am Sydney</b>'], RBA, CALENDAR);
+    case 'fomc_after':
+      return card('The US central bank decided overnight', null, ['It affects the price of growth shares.'], closing('Source: Federal Reserve'), CALENDAR);
+    case 'rba_decision': {
+      const rate = number(figures.rate_pct);
+      const verb = figures.action === 'held' ? 'stay at' : figures.action === 'cut' ? 'cut to' : figures.action === 'raised' ? 'raised to' : null;
+      if (rate === null || !verb) return null;
+      const before = number(figures.aud_before);
+      const after = number(figures.aud_after);
+      const move = before !== null && after !== null && before > 0 ? Number((((after - before) / before) * 100).toFixed(1)) : null;
+      const dollar =
+        move === null
+          ? []
+          : move === 0
+            ? ['The Australian dollar has not moved since the announcement.']
+            : [`${arrow(move > 0)} <b>Australian dollar ${signed(move)}</b>`, `US shares are worth about ${Math.abs(move).toFixed(1)}% ${move > 0 ? 'less' : 'more'} in Australian dollars.`];
+      return card(`Interest rates ${verb} ${rate.toFixed(2)}%`, null, dollar, RBA, CALENDAR);
+    }
+    default:
+      return null;
+  }
+}
+
 /** The short message for this event, or null when it keeps the longer look. */
 export function telegramCard(event: NotificationEvent): TelegramCard | null {
   const figures = event.payload;
+  if (!figures) return null;
+  if (event.type === 'macro_event') return rateCard(figures);
   const symbol = event.relatedEntityType === 'symbol' ? event.relatedEntityId?.trim().toUpperCase() : undefined;
-  if (!figures || !symbol) return null;
+  if (!symbol) return null;
   if (event.dedupeKey.startsWith('reader_level:')) return levelCard(event, symbol, figures);
   if (event.type === 'portfolio_price_move') return holdingCard(symbol, figures);
   if (event.type === 'watchlist_price_move') return watchedCard(symbol, figures);
+  if (event.type === 'signal_followup') return followupCard(event, symbol, figures);
+  if (event.type === 'cgt_anniversary') return yearHeldCard(symbol, figures);
   return null;
 }
 
