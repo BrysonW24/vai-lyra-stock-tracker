@@ -22,6 +22,8 @@ const CHRISTMAS = '2026-12-24T13:30:00Z';
 const SPRING = '2026-09-01T02:05:00Z';
 const SYDNEY = 'Australia/Sydney';
 
+const ownFormat = Object.getOwnPropertyDescriptor(Intl.DateTimeFormat.prototype, 'format')!;
+
 /** Apple's wording: " at " before the hour, and "Sep", "Jun" and "Jul" where Node writes "Sept", "June" and "July". */
 function likeSafari() {
   const plain = Intl.DateTimeFormat.prototype.formatToParts;
@@ -34,9 +36,11 @@ function likeSafari() {
   };
   const whole = (format: Intl.DateTimeFormat, at?: Date | number) => apple.call(format, at).map((piece) => piece.value).join('');
   vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts').mockImplementation(apple);
-  // The type library calls `format` a method; it is a getter.
-  vi.spyOn(Intl.DateTimeFormat.prototype as unknown as { readonly format: (at?: Date | number) => string }, 'format', 'get').mockImplementation(function (this: Intl.DateTimeFormat) {
-    return (at?: Date | number) => whole(this, at);
+  Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', {
+    configurable: true,
+    get(this: Intl.DateTimeFormat) {
+      return (at?: Date | number) => whole(this, at);
+    },
   });
   vi.spyOn(Date.prototype, 'toLocaleString').mockImplementation(function (this: Date, locale?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions) {
     return whole(new Intl.DateTimeFormat(locale as string, options), this);
@@ -45,6 +49,7 @@ function likeSafari() {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', ownFormat);
   document.body.innerHTML = '';
 });
 
