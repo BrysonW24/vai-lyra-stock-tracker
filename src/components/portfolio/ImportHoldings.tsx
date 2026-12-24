@@ -243,7 +243,7 @@ export function ImportHoldings({ held, onView, onSaving }: {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ holdings: chosen, ifHeld: 'skip', replace: replacing }),
-      });
+      }, 'device');
       const result = (await response.json()) as {
         ok: boolean;
         demo?: boolean;

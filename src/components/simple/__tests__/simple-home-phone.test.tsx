@@ -76,7 +76,7 @@ describe('Simple home leads with the reader’s names', () => {
     expect(within(container).getByText('Finish setting up')).toBeTruthy();
   });
 
-  it('shows up to three names that are setting up, each with its score and word, a full-size link and no prefetch', () => {
+  it('shows up to three names that are setting up, each leading with its price and move, the score one tap in, and no prefetch', () => {
     render(<AllWidgets {...props} />);
     const section = screen.getByRole('heading', { name: 'Setups turning up' }).closest('section') as HTMLElement;
     const rows = within(section).getAllByRole('listitem');
@@ -84,11 +84,24 @@ describe('Simple home leads with the reader’s names', () => {
     expect(rows.length).toBeLessThanOrEqual(3);
     expect(section.textContent).not.toContain('No Signal');
     for (const row of rows) {
-      expect(row.textContent).toMatch(/Score \d+/);
+      // The founder, 24 Dec 2026: the row leads with the price and the movement; the score shows when it is opened.
+      const open = within(row).getByRole('button', { name: /score$/ });
+      const score = document.getElementById(open.getAttribute('aria-controls') ?? '') as HTMLElement;
+      expect(open.getAttribute('aria-expanded')).toBe('false');
+      expect(score.hidden).toBe(true);
+      expect(score.textContent).toMatch(/Score \d+/);
+      const shown = row.textContent?.replace(score.textContent ?? '', '') ?? '';
+      expect(shown).toMatch(/\$\d/);
+      expect(shown).toMatch(/[+-]?\d+\.\d%/);
+      expect(shown).not.toMatch(/Score \d+|Strong|Watch/);
       const link = row.querySelector('a');
-      expect(link?.className).toContain('min-h-[52px]');
+      expect(link?.getAttribute('href')).toMatch(/^\/tickers\//);
       expect(link?.getAttribute('data-prefetch')).toBe('false');
     }
+    fireEvent.click(within(rows[0]!).getByRole('button', { name: /score$/ }));
+    const first = within(rows[0]!).getByRole('button', { name: /score$/ });
+    expect(first.getAttribute('aria-expanded')).toBe('true');
+    expect((document.getElementById(first.getAttribute('aria-controls') ?? '') as HTMLElement).hidden).toBe(false);
     expect(section.querySelector('table')).toBeNull();
   });
 

@@ -35,7 +35,7 @@ export interface LevelOffer {
 
 const POLITE = String.raw`(?:(?:please|pls|hey|hi|ok|okay|lyra)[,!]?\s+)*`;
 const ASKING = String.raw`(?:(?:can|could|will|would)\s+you\s+(?:please\s+)?|i(?:'d|\s+would)\s+like\s+you\s+to\s+|i\s+want\s+you\s+to\s+)?`;
-const TELL = String.raw`(tell|alert|notify|ping|message|warn|text)\s+me|let\s+me\s+know`;
+const TELL = String.raw`(tell|alert|notify|ping|message|warn|text|remind)\s+me|let\s+me\s+know`;
 const WHEN = String.raw`(?:if|when|once|whenever|as\s+soon\s+as|the\s+moment)`;
 const NAME = String.raw`(.{1,40}?)(?:'s)?(?:\s+(?:the\s+)?(?:share\s+price|stock\s+price|price|stock|shares?))?`;
 const DOWN = String.raw`drops?|falls?|dips?|slips?|sinks?`;
@@ -47,11 +47,21 @@ const TAIL = String.raw`(?:\s+(?:please|for\s+me))*`;
 
 /** "Tell me if NVDA drops below $150" */
 const TELL_ME = new RegExp(`^${POLITE}${ASKING}(?:${TELL})\\s+(${WHEN})\\s+${NAME}\\s+(${DOWN}|${UP}|${EITHER})${WAY}\\s+${PRICE}${TAIL}$`, 'i');
-/** "Set an alert on NVDA below $150", "Alert me on NVDA at 150" */
+/** "set an alert", "I want a price alert", or the bare words "price alert". */
+const AN_ALERT = String.raw`(?:(?:set|add|create|make|put)\s+(?:up\s+)?(?:an?\s+|the\s+|my\s+)?(?:price\s+)?(?:alert|alarm|level)|(?:i\s+want|i(?:'d|\s+would)\s+like|give\s+me)\s+an?\s+(?:price\s+)?(?:alert|alarm)|(?:an?\s+)?(?:price\s+)?(?:alert|alarm))`;
+const ALERT_ME = String.raw`(?:${AN_ALERT}|(?:alert|notify|warn)\s+me)`;
+/** Which side of the price, when the price comes before the name. A bare number names no crossing. */
+const SIDE = String.raw`\s+(below|under|beneath|less\s+than|lower\s+than|above|over|past|more\s+than|higher\s+than|at)`;
+
+/** "Set an alert on NVDA below $150", "Alert me on NVDA at 150", "Price alert for NVDA at 150" */
 const SET_ONE = new RegExp(
-  `^${POLITE}${ASKING}(?:(?:set|add|create|make|put)\\s+(?:up\\s+)?(?:an?\\s+|the\\s+|my\\s+)?(?:price\\s+)?(?:alert|alarm|level)|(?:alert|notify|warn)\\s+me)\\s+(?:on|for|about)\\s+${NAME}(?:\\s+${WHEN}\\s+it)?(?:\\s+(${DOWN}|${UP}|${EITHER}))?${WAY}\\s+${PRICE}${TAIL}$`,
+  `^${POLITE}${ASKING}${ALERT_ME}\\s+(?:on|for|about)\\s+${NAME}(?:\\s+${WHEN}\\s+it)?(?:\\s+(${DOWN}|${UP}|${EITHER}))?${WAY}\\s+${PRICE}${TAIL}$`,
   'i',
 );
+/** "Set an alert for when NVDA drops below $150", "Set an alert if NVDA is above 150" */
+const SET_WHEN = new RegExp(`^${POLITE}${ASKING}${AN_ALERT}(?:\\s+for)?\\s+(${WHEN})\\s+${NAME}\\s+(${DOWN}|${UP}|${EITHER})${WAY}\\s+${PRICE}${TAIL}$`, 'i');
+/** "Set a price alert at 150 for NVDA": the price first, then the name. */
+const PRICE_FIRST = new RegExp(`^${POLITE}${ASKING}${ALERT_ME}${SIDE}\\s+${PRICE}\\s+(?:on|for)\\s+${NAME}${TAIL}$`, 'i');
 
 const starts = (words: string, said: string | undefined) => Boolean(said && new RegExp(`^(?:${words})$`, 'i').test(said));
 
@@ -65,19 +75,27 @@ function sideOf(move: string | undefined, way: string | undefined): AlertRequest
 export function alertRequest(message: string): AlertRequest | null {
   const asked = message.replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim().replace(/[\s.!?]+$/, '');
   const told = TELL_ME.exec(asked);
+  // "for when NVDA drops" is tried before "for NVDA", or the name would be read as "when NVDA".
+  const timed = told ? null : SET_WHEN.exec(asked);
+  const set = told || timed ? null : SET_ONE.exec(asked);
+  const first = told || timed || set ? null : PRICE_FIRST.exec(asked);
   let name: string, move: string | undefined, way: string | undefined, before: string | undefined, digits: string, after: string | undefined;
   if (told) {
     const [, verb, when] = told;
     [name, move, way, before, digits, after] = told.slice(3) as [string, string, string, string, string, string];
     // "Tell me if NVDA is above $150" and "Let me know if..." ask how it stands now, as much as for an alert.
     if ((!verb || /^tell$/i.test(verb)) && /^if$/i.test(when) && /^(?:is|are|trades?)$/i.test(move)) return null;
-  } else {
-    const set = SET_ONE.exec(asked);
-    if (!set) return null;
+  } else if (timed) {
+    [name, move, way, before, digits, after] = timed.slice(2) as [string, string, string, string, string, string];
+  } else if (set) {
     [name, move, way, before, digits, after] = set.slice(1) as [string, string, string, string, string, string];
     // "Put an alert on NVDA 150" names no crossing; "at", "below" or a verb is what makes the number a level.
     if (!move && !way) return null;
-  }
+  } else if (first) {
+    [way, before, digits, after, name] = first.slice(1) as [string, string, string, string, string];
+    // The name ends the sentence here, so more words after it would be read as part of it; a score is not a price.
+    if (name.split(' ').length > 4 || /\b(?:score|rsi|macd)\b/i.test(name)) return null;
+  } else return null;
   const level = Number(digits.replace(/,/g, ''));
   const said = name.replace(/^(?:the|my)\s+/i, '').trim();
   if (!said || !Number.isFinite(level) || level <= 0) return null;

@@ -56,6 +56,8 @@ A new feature also needs its entry in `prompt-pins.json` (the failing test print
 
 ### Ask Lyra: can a model use what Lyra holds?
 
+For an independent review of a whole candidate, use the [100-question review guide](ASK-REVIEW.md). It keeps the three runs separate and records the first failed stage alongside all observed symptoms.
+
 `ask/cases.json` holds 37 made-up questions in six groups: themes (AI, robotics, quantum, energy), one
 per data source, the same sources when they hold nothing, joining two or three sources, actions, and
 the six guards. Each has a good answer that must pass and bad answers that must fail, checked on every

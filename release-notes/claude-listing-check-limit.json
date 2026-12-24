@@ -1,0 +1,6 @@
+{
+  "title": "Adding a name on Solo never hangs",
+  "highlights": [
+    "On Solo, Add holding and the Watchlist form check that a ticker is listed before they save it. If that check gets no answer in twelve seconds, the form now says so, saves nothing and lets you try again. Before, the button could stay on Adding for good."
+  ]
+}
