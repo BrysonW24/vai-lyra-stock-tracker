@@ -83,6 +83,27 @@ describe('/transparency, the front page', () => {
   });
 });
 
+describe('the bar on the system card', () => {
+  it.each([
+    ['transparency', '@/app/transparency/page'],
+    ['transparency/measures', '@/app/transparency/measures/page'],
+    ['transparency/helpers', '@/app/transparency/helpers/page'],
+  ])('/%s opens under the bar every page outside the app has: the mark and a plain name, a link Home', async (_name, path) => {
+    const { default: Page } = (await import(/* @vite-ignore */ path)) as { default: () => ReactNode };
+    render(<Page />);
+    const bar = screen.getByRole('banner');
+    const home = within(bar).getByRole('link', { name: 'Lyra home' });
+    expect(home.getAttribute('href')).toBe('/');
+    // One name, in the bar, in plain ink: the mark is the screen's only gradient.
+    expect(screen.getAllByText('Lyra')).toHaveLength(1);
+    expect(within(home).getByText('Lyra').className).toContain('text-ink');
+    // The title and its back arrow come after the bar, not inside it.
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(bar.contains(title)).toBe(false);
+    expect(bar.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe('/transparency/measures', () => {
   it('lists all six by plain name and meaning, figures to two places, tags where drawn', async () => {
     const { default: MeasuresPage } = await import('@/app/transparency/measures/page');
