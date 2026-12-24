@@ -145,7 +145,7 @@ function holdingAfterTrade(log: LocalTradeLog, existing: LocalHolding | undefine
     ...(existing?.notes !== undefined ? { notes: existing.notes } : {}),
     // The lot keeps its fee and the day it was first bought; a typed fee adds to the lot's fees.
     ...(log.fee ? { brokerageFee: (existing?.brokerageFee ?? 0) + log.fee } : existing?.brokerageFee ? { brokerageFee: existing.brokerageFee } : {}),
-    // The same rule as the account (migration 129): the purchase day only moves EARLIER, and only on a buy. More shares
+    // The same rule as the account (migration 131): the purchase day only moves EARLIER, and only on a buy. More shares
     // never make a held lot newer, and the day of a sale says nothing about when the shares were bought. Shares held
     // with no day keep none: the day of a new buy is not theirs, and would be shown as certain.
     ...(existing?.purchaseDate

@@ -1,4 +1,4 @@
--- trade-fee-day.sql - run by migrate-from-zero.sh after the migrations (093 and 129, board rows 396/502).
+-- trade-fee-day.sql - run by migrate-from-zero.sh after the migrations (093 and 131, board rows 396/502).
 -- A chat buy with a fee and a day: the fee comes out of cash and joins the lot's fees, the day dates a new
 -- lot or moves a held lot earlier only, a held lot with no day keeps none, a future day or negative fee is refused, and undo restores the
 -- lot, its fee, its date and the cash exactly. Runs as `authenticated` with a JWT sub, where RLS applies.
@@ -143,7 +143,7 @@ reset role;
 delete from public.user_trade_logs where user_id = '44444444-4444-4444-4444-444444444444';
 delete from public.portfolio_positions where user_id = '44444444-4444-4444-4444-444444444444';
 
--- A lot held with no purchase day keeps none through dated buys, early or late (129), and through their undo.
+-- A lot held with no purchase day keeps none through dated buys, early or late (131), and through their undo.
 insert into public.portfolio_positions (user_id, symbol, quantity, average_buy_price, currency, purchase_date, is_active)
   values (auth.uid(), 'NODAY', 10, 100, 'USD', null, true);
 do $$

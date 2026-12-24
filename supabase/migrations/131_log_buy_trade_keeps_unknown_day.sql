@@ -1,4 +1,4 @@
--- 129_log_buy_trade_keeps_unknown_day.sql
+-- 131_log_buy_trade_keeps_unknown_day.sql
 -- A holding with no purchase day took the day of the next dated buy (093, carried by 115 and 116). The day is not
 -- known for the shares already held, so the whole holding showed a day that is wrong for them, as certain: their
 -- twelve months started again from the new buy, and a share split before that day was no longer looked for.
