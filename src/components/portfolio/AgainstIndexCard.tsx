@@ -133,8 +133,12 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
     // The whole book's figure, where there is one, leads both views: By holding changes the picture, not the figure.
     const mine = you ? youCard(holdings, market, read!.read, base!.actions, span, labels) : null;
     const each = shown === 'holdings' ? holdingsCard(holdings, market, read!.read, span) : null;
-    const notes = each ? each.notes : mine!.head.notes;
     const figure = mine?.head;
+    // The figure keeps its own words over either picture: the days it covers and how much of the book it is for. What
+    // the lines are is said with them, unless the figure's words have said it.
+    const notes = figure?.value ? figure.notes : each ? each.notes : figure!.notes;
+    const ofLines = each && notes !== each.notes ? each.notes.filter((note) => !notes.includes(note)) : [];
+    const overLines = figure?.value ? mine!.overLines : [];
     head = (
       <>
         {figure?.value ? (
@@ -152,6 +156,7 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
       ];
       body = (
         <div className="mt-[12px]">
+          {ofLines.length ? <div className="mb-[8px]">{under(ofLines)}</div> : null}
           {each.chart ? (
             <LinesChart
               lines={each.chart.lines.map((line) => ({ ...line, slot: slots.get(line.name) ?? 'other' }))}
@@ -161,7 +166,7 @@ export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABE
             />
           ) : null}
           <ChartKeys label="Holdings in the chart" keys={keys} />
-          <Under facts={each.facts} open={each.open} />
+          <Under facts={[...overLines, ...each.facts]} open={figure?.value ? [...new Set([...each.open, ...mine!.open])] : each.open} />
         </div>
       );
     } else {

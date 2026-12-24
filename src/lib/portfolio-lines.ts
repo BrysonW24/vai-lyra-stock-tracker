@@ -100,6 +100,9 @@ function periodDays(every: IndexSeries[], start: string, end: string): string[] 
   return [...days].sort();
 }
 
+/** An index this many days behind the shares was not read lately enough to be set beside them. A long weekend is shorter. */
+const INDEX_BEHIND_DAYS = 5;
+
 /** The last day read. Asked only of a series with closes. */
 const lastDay = (series: IndexSeries): string => series.dates[series.dates.length - 1]!;
 
@@ -341,6 +344,8 @@ export interface TimeWeightedLine {
  * "since bought" is a different one (the same money in the index, `compareWithIndex`).
  *
  * A period that starts on a day nothing traded is measured from the last close on or before it (`periodDays`).
+ * Both lines end on the last day both have. An index a day behind would otherwise stand still while the shares moved,
+ * and its missing day would read as your lead. One days behind is taken as not read.
  *
  * What it is not: shares sold in the period are not here, since only what is held now is known. Price moves only,
  * so a dividend is in neither line. Each share moves in its own currency and one rate weighs them, so a currency's
@@ -350,7 +355,7 @@ export interface TimeWeightedLine {
 export function timeWeightedLine(
   holdings: PortfolioHolding[],
   closes: ClosesBySymbol,
-  index: IndexSeries | null | undefined,
+  indexRead: IndexSeries | null | undefined,
   audPerUsd: number | null,
   span: PeriodSpan,
 ): TimeWeightedLine | null {
@@ -379,7 +384,9 @@ export function timeWeightedLine(
   const nothing: TimeWeightedLine = { span, days: [], points: [], changePct: null, from: null, index: null, leftOut: out.map((row) => ({ ...row, partly: false })), lastDayOpen: false };
   if (read.length === 0) return out.every((row) => row.reason === 'closes' || row.reason === 'price') ? null : nothing;
 
-  const end = read.map(({ series }) => lastDay(series)).reduce((latest, day) => (day > latest ? day : latest));
+  const newest = read.map(({ series }) => lastDay(series)).reduce((latest, day) => (day > latest ? day : latest));
+  const index = indexRead && indexRead.closes.length > 1 && daysApart(lastDay(indexRead), newest) <= INDEX_BEHIND_DAYS ? indexRead : null;
+  const end = index && lastDay(index) < newest ? lastDay(index) : newest;
   const start = startOf(span, end);
   read = read.filter(({ holding, series }) => tradedIn(series, start, end) || leave(holding, 'closes'));
   const days = periodDays(read.map(({ series }) => series), start, end);
@@ -423,7 +430,7 @@ export function timeWeightedLine(
   const changePct = inLine.length > 0 ? points[last]! : null;
 
   const place = from === null ? -1 : days.indexOf(from);
-  const indexAlong = index && index.closes.length > 1 && changePct !== null ? along(index, days) : null;
+  const indexAlong = index && changePct !== null ? along(index, days) : null;
   const base = indexAlong?.[place] ?? null;
   const indexPoints = indexAlong && base ? indexAlong.map((value, at) => (at < place || value === null ? null : (value / base - 1) * 100)) : null;
   const indexChange = indexPoints?.[last] ?? null;
@@ -436,6 +443,6 @@ export function timeWeightedLine(
     from,
     index: indexPoints && indexChange !== null ? { points: indexPoints, changePct: indexChange } : null,
     leftOut: out.map((row) => ({ ...row, partly: inLine.some((lot) => lot.holding.symbol === row.symbol) })),
-    lastDayOpen: read.some(({ series }) => series.lastDayFinished === false),
+    lastDayOpen: read.some(({ series }) => series.lastDayFinished === false && lastDay(series) === end),
   };
 }

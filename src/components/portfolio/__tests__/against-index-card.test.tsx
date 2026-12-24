@@ -97,6 +97,46 @@ describe('a book in US dollars', () => {
     expect(radio(card, '1W').getAttribute('aria-checked')).toBe('true');
   });
 
+  it('keeps the figure\'s own days over By holding, and says what the legend\'s index covers', async () => {
+    render(<AgainstIndexCard holdings={[held({ purchaseDate: '2026-12-02' })]} />);
+    const card = theCard();
+    await within(card).findByText(/points$/);
+    fireEvent.click(radio(card, '1W'));
+    fireEvent.click(radio(card, 'By holding'));
+    // Bought two days before the end: 146 to 150 is 2.7%, and the index over those same days 118 to 120 is 1.7%.
+    expect(await within(card).findByText('+2.7% against +1.7%')).toBeTruthy();
+    expect(within(card).getByText('From Wed 2 Dec, the first day you held, to Fri 4 Dec.')).toBeTruthy();
+    // The legend's index covers the whole week, and the card says so.
+    expect(within(card).getByRole('list', { name: 'Holdings in the chart' }).textContent).toBe('NVDA+2.7%S&P 500+2.6%');
+    expect(within(card).getByText('The week to Fri 4 Dec.')).toBeTruthy();
+    expect(within(card).getByText('The S&P 500 is measured from 27 Nov 2026, the first day drawn.')).toBeTruthy();
+  });
+
+  it('keeps how much of the book the figure is for over By holding, since bought and over a period', async () => {
+    render(<AgainstIndexCard holdings={[held({}), held({ symbol: 'AMD', purchaseDate: undefined, marketValue: 500 })]} />);
+    const card = theCard();
+    await within(card).findByText('Part of your holdings against the S&P 500');
+    fireEvent.click(radio(card, 'By holding'));
+    expect(within(card).getByText('1 of your 2 holdings, 75% of their value.')).toBeTruthy();
+    fireEvent.click(radio(card, '1W'));
+    // Over a week AMD has a line, though the figure cannot count it.
+    expect(await within(card).findByRole('img', { name: /^Each holding over the week: NVDA .*AMD / })).toBeTruthy();
+    expect(within(card).getByText('Part of your holdings against the S&P 500')).toBeTruthy();
+    expect(within(card).getByText('Left out: AMD (no purchase date).')).toBeTruthy();
+    expect(within(card).getByRole('link', { name: 'Open AMD to add its purchase date' })).toBeTruthy();
+  });
+
+  it('gives two purchases\' figure and the legend\'s index apart, with the day the index is from', async () => {
+    render(<AgainstIndexCard holdings={[held({}), held({ symbol: 'AMD', purchaseDate: '2026-12-02', averagePrice: 146, marketValue: 1500 })]} />);
+    const card = theCard();
+    await within(card).findByText(/points$/);
+    fireEvent.click(radio(card, 'By holding'));
+    // 1,000 from January made 200 in the index and 1,460 from December about 25: 9.1% on the 2,460, not the index's 20%.
+    expect(within(card).getByText('+22.0% against +9.1%')).toBeTruthy();
+    expect(within(card).getByRole('list', { name: 'Holdings in the chart' }).textContent).toContain('S&P 500+20.0%');
+    expect(within(card).getByText('The S&P 500 is measured from 5 Jan 2026, the first day drawn.')).toBeTruthy();
+  });
+
   it('says a figure is for part of the holdings, and gives a way to the one left out', async () => {
     render(<AgainstIndexCard holdings={[held({}), held({ symbol: 'AMD', purchaseDate: undefined, marketValue: 500 })]} />);
     const card = theCard();
