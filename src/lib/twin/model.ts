@@ -77,7 +77,14 @@ export interface TwinInputs {
   attention?: TwinAttentionEvent[];
   /** Account capital (starting cash / cash available) - denominator for size-as-%-of-capital. */
   capital?: number | null;
+  capitalFrom?: CapitalFrom;
 }
+
+/**
+ * Where the capital came from. `setup`: there is no practice account, so it is the cash saved in setup.
+ * `unread`: the practice account could not be read, which is not the same as having none, so there is no capital.
+ */
+export type CapitalFrom = 'practice_account' | 'setup' | 'unread';
 
 // --- Outputs -------------------------------------------------------------------------------------
 
@@ -97,6 +104,8 @@ export interface RevealedRisk {
   avgNotional: number | null;
   /** avgNotional as a % of capital (null when capital unknown). */
   avgSizePctOfCap: number | null;
+  /** Where the capital came from. Only set when there is a trade size to measure against it. */
+  capitalFrom?: CapitalFrom;
   /** Trades with a size that avgNotional and avgSizePctOfCap leave out, because no rate could be found. */
   sizeLeftOut?: number;
   /** (avg size on trades opened right after a losing close - baseline) / baseline, as %. */
@@ -290,6 +299,7 @@ export function computeTwinProfile(inputs: TwinInputs, nowMs: number = Date.now(
     tradeCount: trades.length,
     avgNotional: avgNotional !== null ? round(avgNotional, 2) : null,
     avgSizePctOfCap,
+    ...(inputs.capitalFrom && trades.some((t) => t.ownSize) ? { capitalFrom: inputs.capitalFrom } : {}),
     sizeLeftOut: leftOut(trades, converted),
     sizeAfterLossDeltaPct: sizeAfterLossDelta(trades, comparable),
     sizeAfterLossLeftOut: leftOut(trades, comparable),

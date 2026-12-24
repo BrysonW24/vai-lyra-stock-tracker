@@ -1,0 +1,7 @@
+{
+  "title": "Lyra works out whether a pretend trade's idea paid",
+  "highlights": [
+    "Each night Lyra fills in how a pretend buy moved after 5, 20 and 60 trading days, beside an index fund over the same days. The days are counted from the day the price is from. No page shows this yet."
+  ],
+  "bump": "patch"
+}
