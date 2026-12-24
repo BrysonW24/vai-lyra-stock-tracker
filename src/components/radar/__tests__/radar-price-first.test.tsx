@@ -39,7 +39,6 @@ const stored = (symbol: string, score: number, status: SignalStatus, extra: Part
   scoreDelta: 0,
   close: 84.1,
   priceChange1d: 1.84,
-  dayChangeUnread: undefined,
   priceDay: '2026-12-10',
   priceFinal: true,
   sample: false,
@@ -51,8 +50,8 @@ const stored = (symbol: string, score: number, status: SignalStatus, extra: Part
 const SIGNALS: SignalRow[] = [
   stored('NWRX', 91, 'strong_setup'),
   stored('KSLX', 77, 'watchlist_setup', { close: 31.2, priceChange1d: -0.42 }),
-  // The stored signal carried no day change: 0 here is a placeholder, not a flat day.
-  stored('QTMX', 63, 'no_signal', { priceChange1d: 0, dayChangeUnread: true }),
+  // The stored signal carried no day change: the move is not a number, as Production serves it, and not a flat day.
+  stored('QTMX', 63, 'no_signal', { priceChange1d: Number.NaN }),
   stored('FLTX', 41, 'no_signal', { priceChange1d: 0 }),
 ];
 
@@ -120,6 +119,5 @@ describe('rowMove', () => {
   });
   it('never turns a missing move into a figure', () => {
     for (const priceChange1d of [Number.NaN, Number.POSITIVE_INFINITY, -100]) expect(rowMove({ ...row, priceChange1d }, 'supabase')).toEqual({ text: MOVE_NOT_READ, tone: 'flat' });
-    expect(rowMove({ ...row, priceChange1d: 0, dayChangeUnread: true }, 'supabase')).toEqual({ text: MOVE_NOT_READ, tone: 'flat' });
   });
 });
