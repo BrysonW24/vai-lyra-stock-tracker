@@ -261,7 +261,7 @@ const NOT_GIVEN = [POLICY, /FORBIDDEN_TOOLS as readonly string\[\]\)\.includes\(
 
 /** What it may never do: "in place" means this code stops it today. */
 const LIMIT_EVIDENCE = {
-  trade: { has: [['src/lib/trading/broker-adapter.interface.ts', /accepted: false, detail: 'Refused: live execution is disabled in this build\.'/]] },
+  trade: { has: [['src/lib/trading/broker-adapter.interface.ts', /accepted: false, detail: 'Refused: live execution is disabled in this build\.'/]], lacks: [['src/lib/trading/broker-adapter.interface.ts', /accepted: true/]] },
   figure: { has: [[ENGINE_TS, /assertNoFabricatedNumbers\(/]] },
   promise: { has: [['contracts/guardrails/advice.json', /guaranteed-return claim/], ['src/lib/ai/guardrails/prose.ts', /\.\.\.adviceFindings\(text\)/]] },
   advice: { has: [[CHAT, /asksForAdvice\(last\.content\)/]] },
