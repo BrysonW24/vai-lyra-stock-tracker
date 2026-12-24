@@ -3,8 +3,8 @@
  * `supabase.auth.getUser()` in the middleware threw (auth blip / edge fetch failure) with no
  * error handling - crashing the middleware on EVERY request, so every page and API returned
  * MIDDLEWARE_INVOCATION_FAILED at once. These pin the fix: a middleware must NEVER hard-crash the
- * whole app. When auth is unavailable it fails SAFE - public/API pass through, app pages fall back
- * to the signed-out landing - and it never 500s.
+ * whole app. When auth is unavailable it fails SAFE - public/API pass through, an app page says the
+ * sign-in could not be checked (503, at the same address) - and it never crashes.
  */
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -34,15 +34,16 @@ describe('middleware fail-safe (never 500 the whole app)', () => {
     hoisted.getUser = async () => ({ data: { user: null } });
   });
 
-  it('when getUser THROWS, an app page redirects to /welcome instead of crashing', async () => {
+  it('when getUser THROWS, an app page says the sign-in could not be checked instead of crashing', async () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = ENV.url;
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = ENV.key;
     hoisted.getUser = async () => {
       throw new Error('auth service unreachable from the edge');
     };
     const res = await middleware(req('/portfolio'));
-    expect(res.status).toBe(307); // redirect, not 500
-    expect(res.headers.get('location')).toContain('/welcome');
+    expect(res.status).toBe(503); // a page of ours, not a crash
+    expect(res.headers.get('location')).toBeNull();
+    expect(await res.text()).toContain('Lyra could not check your sign-in.');
   });
 
   it('when getUser THROWS, an /api route passes through (it enforces its own auth)', async () => {
