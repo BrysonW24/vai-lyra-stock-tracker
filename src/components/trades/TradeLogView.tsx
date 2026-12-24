@@ -396,8 +396,8 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
           {demo && <p>Your trade log stays on this device. What you type in chat goes to Lyra&apos;s server.</p>}
           {demo && <p>{SOLO_TRADE_SENT}</p>}
           <p>Tap a trade to record your reason and to see when you logged it.</p>
-          <p>Dates show the trade day when you gave one, otherwise the day you logged it.</p>
-          <p>Once 30 and 90 days have passed, your reason shows how far the price moved from the close on the trade day.</p>
+          <p>Each trade shows the day you gave.<br />With none, it says so, and the days are counted from when you logged it.</p>
+          <p>Once 30 and 90 days have passed, your reason shows how far the price moved since that day&apos;s close.</p>
           <p>Undo restores your position and any saved cash balance.<br />Undo the newest trade for a ticker first.</p>
         </div>
       </details>
