@@ -64,8 +64,9 @@ export interface ResultStep {
   /** The day it is read, on the stock's own exchange. Null past the end of the exchange's holiday list. */
   dueOn: string | null;
   /**
-   * 'in': read. 'due': that day has not ended. 'not_read': the day has passed and there is no figure, so
-   * the page must not call it due.
+   * 'in': read. 'due': the day has not come, or came too lately for the nightly job to have saved it.
+   * 'not_read': still no figure DAYS_TO_SAVE days after it, so the page must not call it due. Not final: the
+   * job tries again every night, and a figure that turns up is shown.
    */
   state: 'in' | 'due' | 'not_read';
   move: Move | null;
@@ -112,6 +113,12 @@ export type PretendTradesRead =
   /** Not read, or only part of it was. The page says so, and never shows some of the trades as all of them. */
   | { state: 'failed' };
 
+/**
+ * Calendar days after the due day before a missing figure is called not read. The job runs on weeknights and
+ * never uses the exchange's current day, so a result due on a Friday is saved on Monday; this allows one missed run too.
+ */
+const DAYS_TO_SAVE = 5;
+
 const CALENDAR_END: Record<Exchange, string> = { US: US_MARKET_CALENDAR_END, ASX: ASX_MARKET_CALENDAR_END };
 const number = (value: unknown): number | null => (value === null || value === undefined || !Number.isFinite(Number(value)) ? null : Number(value));
 const price = (value: unknown): number | null => {
@@ -119,6 +126,8 @@ const price = (value: unknown): number | null => {
   return read !== null && read > 0 ? read : null;
 };
 const exchangeDay = (at: Date, exchange: Exchange) => localDayIso(at, exchange === 'ASX' ? MARKET_DAY_ZONE.au : MARKET_DAY_ZONE.us);
+
+const plusDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** The nth day the exchange trades after `from`, not counting `from`. Null past its holiday list, where the day would be a guess. */
 export function tradingDayAfter(from: string, days: number, exchange: Exchange): string | null {
@@ -156,7 +165,7 @@ export function pretendTrade(row: IdeaRow, now: Date): PretendTrade {
     const pct = number(results[days][0]);
     const dueOn = tradingDayAfter(boughtOn, days, exchange);
     if (pct !== null) return { days, dueOn, state: 'in', move: { pct, indexPct: number(results[days][1]) } };
-    return { days, dueOn, state: dueOn !== null && today > dueOn ? 'not_read' : 'due', move: null };
+    return { days, dueOn, state: dueOn !== null && today > plusDays(dueOn, DAYS_TO_SAVE) ? 'not_read' : 'due', move: null };
   });
   const last = steps.filter((step) => step.move !== null).at(-1);
 

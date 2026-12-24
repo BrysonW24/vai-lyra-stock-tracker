@@ -49,11 +49,17 @@ describe('the day a result is due', () => {
     expect(trade({ symbol: 'BHP.AX', bought_at: '2026-11-23T23:00:00Z' }).boughtOn).toBe('2026-11-24');
   });
 
-  it('is due until that day has ended there, and then not read rather than still due', () => {
-    // Bought Wednesday 16 December: the fifth trading day is Wednesday 23 December, which is still today in New York.
-    const bought = row({ bought_at: '2026-12-16T15:00:00Z' });
-    expect(pretendTrade(bought, NOW).steps[0]).toEqual({ days: 5, dueOn: '2026-12-23', state: 'due', move: null });
-    expect(pretendTrade(bought, new Date('2026-12-24T06:00:00Z')).steps[0]).toEqual({ days: 5, dueOn: '2026-12-23', state: 'not_read', move: null });
+  it('stays due for five days after its day, then is not read, and shows a figure that turns up later', () => {
+    // Bought Friday 11 December: the fifth trading day is Friday 18 December, which the job saves on Monday.
+    const bought = row({ bought_at: '2026-12-11T15:00:00Z' });
+    const first = (at: string, over: Partial<IdeaRow> = {}) => pretendTrade({ ...bought, ...over }, new Date(at)).steps[0];
+    const due = { days: 5, dueOn: '2026-12-18', state: 'due', move: null };
+    expect(first('2026-12-18T22:00:00Z')).toEqual(due);
+    expect(first('2026-12-21T15:00:00Z')).toEqual(due);
+    // The last minute of Wednesday 23 December in New York, then the first of Thursday.
+    expect(first('2026-12-24T04:59:00Z')).toEqual(due);
+    expect(first('2026-12-24T05:01:00Z')).toEqual({ ...due, state: 'not_read' });
+    expect(first('2026-12-30T15:00:00Z', { return_5d: 1.1, index_return_5d: 0.4 })).toEqual({ ...due, state: 'in', move: { pct: 1.1, indexPct: 0.4 } });
   });
 });
 
