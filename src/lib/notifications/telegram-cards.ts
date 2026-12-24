@@ -322,8 +322,6 @@ function reviewCard(event: NotificationEvent, figures: Figures): TelegramCard | 
   );
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
 /** "Fri 11 Dec" from a stored date. The sender stored the exchange's own day, so no time zone is applied. */
 function weekDay(stored: string | null): string | null {
   const found = stored ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(stored) : null;
