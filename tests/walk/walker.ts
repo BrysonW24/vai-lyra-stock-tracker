@@ -210,7 +210,8 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     if (!report.faults.some((seen) => seen.what === what && seen.detail === detail)) report.faults.push({ what, path, detail });
   };
   const errorsSince = (from: number, path: string[]) => {
-    // A write the walk stopped is reported by the browser as a failed request. That is the walk's doing, not the page's.
+    // A write the walk stopped is reported by the browser as a failed request (503). That is the walk's doing, not the
+    // page's. A read that answers 503 is the page's own, and is added to the problems by its own words below.
     // A 401 is the server telling a visitor that a thing needs an account, which is an answer and not a fault.
     const real = walk.problems.slice(from).filter((problem) => !/status of (503|401)/.test(problem));
     for (const problem of real) fault('error', path, problem.replace(/([?&])_rsc=[\w-]+/g, '$1_rsc').slice(0, 220)); // Its value differs each time; the fault does not.
@@ -410,10 +411,35 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     const closers = now.filter(({ control }) => control.closes && !control.disabled);
     for (const { key } of closers) known.get(key)!.state = 'done';
     const gone = async () => { await page.waitForTimeout(500); return (await read(page)).dialog !== title; };
-    for (const { control } of closers) {
-      await page.locator(`[data-walk="${control.id}"]`).click({ timeout: 3_000 }).catch(() => undefined);
+    // The first time a sheet is met, every button that should close it is tried: a working Close must not hide a dead Done.
+    const from = opened;
+    const dead: Seen[] = [];
+    let closes = false;
+    let out = false;
+    for (const { key, control } of closers) {
+      if (out && !(from !== null && (await open([...known.get(from)!.steps, from])) && (await read(page)).dialog === title)) {
+        report.skipped.push({ control: `${label(control)} in "${title}"`, why: 'the sheet did not open a second time' });
+        continue;
+      }
+      const why = whyNotPressed(control, start, walk.origin);
+      const there = why ? undefined : keyed(await read(page)).find((one) => one.key === key);
+      if (!there) {
+        out = false;
+        if (first) report.skipped.push({ control: `${label(control)} in "${title}"`, why: why ?? 'gone when the walk came back to it' });
+        continue;
+      }
+      let did = await press(there.control);
+      if (!did?.length) did = await press(there.control); // Once more, so one slow moment is not called a fault.
       if (first) report.pressed.push(`${label(control)} in "${title}"`);
-      if (await gone()) return;
+      if (!did?.length) dead.push(control);
+      out = await gone();
+      closes ||= out;
+      if (out && !first) return;
+    }
+    if (closes) {
+      for (const control of first ? dead : []) fault('does nothing', [...path, control.name], `${label(control)} in "${title}": nothing changed`);
+      if (!out) await open([]);
+      return;
     }
     // No button closed it. Outside the sheet is the other thing a finger can press; Escape needs a keyboard.
     await page.mouse.click(4, 4);
@@ -422,6 +448,10 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     await open([]);
   };
 
+  page.on('response', (answer) => {
+    const url = new URL(answer.url());
+    if (answer.status() === 503 && answer.request().method() === 'GET' && url.origin === walk.origin) walk.problems.push(`${url.pathname} could not be read (503)`);
+  });
   requestsOf(page); // Counting starts before the first request, or that one would never be waited for.
   const errors = walk.problems.length;
   const answer = await page.goto(start);
@@ -441,6 +471,7 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     if (Date.now() > deadline) {
       const left = [...known.values()].filter((one) => one.state === 'todo');
       if (left.length) fault('not finished', [start], `${left.length} controls were not reached in ${walk.minutes ?? 9} minutes, the first: ${label(left[0].control)}`);
+      else if (known.size === 0) fault('not finished', [start], `nothing on ${start} was reached in ${walk.minutes ?? 9} minutes`);
       break;
     }
     if (new URL(page.url()).pathname !== here.pathname) {

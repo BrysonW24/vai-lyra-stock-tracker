@@ -101,8 +101,24 @@ export async function startWatching(learnMs: number): Promise<void> {
   const [x, y] = [window.scrollX, window.scrollY];
   const stores = () => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]);
   const stored = stores();
-  const typed = () => [...document.querySelectorAll('input,textarea,select')].map((field) => `${(field as HTMLInputElement).value}${(field as HTMLInputElement).checked ?? ''}`).join('|');
-  const values = typed();
+  type Field = HTMLInputElement;
+  // A tick box or a list changes its own value when it is pressed, whether or not anything listens to it. That counts
+  // only when something does: a handler on it or around it (React keeps them on the element), or a form that sends it.
+  const listens = (field: Field) => {
+    if (field.form && field.name) return true;
+    for (let at: Element | null = field; at; at = at.parentElement) {
+      const props = (at as unknown as Record<string, Record<string, unknown> | undefined>)[Object.keys(at).find((key) => key.startsWith('__reactProps')) ?? ''];
+      if ((at as HTMLElement).onchange || (at as HTMLElement).oninput || props?.onChange || props?.onInput) return true;
+      if (at === field && ((at as HTMLElement).onclick || props?.onClick)) return true;
+    }
+    return false;
+  };
+  const typed = (pressed: Element | null) =>
+    [...document.querySelectorAll<Field>('input,textarea,select')]
+      .filter((field) => field !== pressed || listens(field))
+      .map((field) => `${field.value}${field.checked ?? ''}`).join('|');
+  const values = new Map([...document.querySelectorAll<Field>('input,textarea,select')].map((field) => [field as Element, typed(field)]));
+  const all = typed(null);
   const open = () => document.querySelectorAll('details[open]').length;
   const opened = open();
   Object.assign(window, {
@@ -116,7 +132,7 @@ export async function startWatching(learnMs: number): Promise<void> {
         if (now !== focused && now !== document.body && now !== pressed && !pressed?.contains(now)) more.push('focus moved');
         if (Math.abs(window.scrollX - x) + Math.abs(window.scrollY - y) > 4) more.push('scrolled');
         if (stores() !== stored) more.push('stored something');
-        if (typed() !== values) more.push('a field changed');
+        if (typed(pressed) !== ((pressed && values.get(pressed)) ?? all)) more.push('a field changed');
         if (open() !== opened) more.push('opened or closed');
         return more;
       },
