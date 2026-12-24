@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { dispatchNotificationEvent, sweepNotifications, type DispatchNotificationInput } from '@/lib/notifications/dispatch';
+import { recoveryOn } from '@/lib/notifications/delivery-kind';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { isNotificationType } from '@/lib/notifications/types';
 
@@ -31,7 +32,7 @@ function secretMatches(configured: string | undefined, supplied: string | null |
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as Partial<DispatchNotificationInput> & { sweep?: boolean };
+    const body = (await request.json()) as Partial<DispatchNotificationInput> & { sweep?: boolean; retriesOnly?: boolean };
 
     const configuredSecret = process.env.NOTIFICATION_DISPATCH_SECRET;
     const suppliedSecret = request.headers.get('x-notification-secret') || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
@@ -45,7 +46,9 @@ export async function POST(request: NextRequest) {
       }
       const serviceClient = createSupabaseServiceClient();
       if (!serviceClient) return NextResponse.json({ ok: false, error: 'Service Supabase client is not configured.' }, { status: 500 });
-      const sweep = await sweepNotifications(serviceClient);
+      // The hourly retry pass belongs to delivery recovery. With that off it must change nothing.
+      if (body.retriesOnly === true && !recoveryOn()) return NextResponse.json({ ok: true, skipped: 'delivery recovery is off' });
+      const sweep = await sweepNotifications(serviceClient, new Date(), { retriesOnly: body.retriesOnly === true });
       return NextResponse.json({ ok: sweep.errors.length === 0, ...sweep });
     }
 

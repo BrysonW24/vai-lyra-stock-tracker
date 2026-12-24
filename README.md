@@ -322,6 +322,52 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.765.3  2026-12-24  Delivery recovery: one rule for when a read is owed
+0.765.2  2026-12-24  Delivery recovery: a read that never started is noticed within the hour
+0.765.1  2026-12-24  Your book shows its move even when you hold names outside the scan
+0.765.0  2026-12-24  Messages matches its drawing
+0.764.2  2026-12-24  Ask on Solo answers from a company's accounts and insider trades
+0.764.1  2026-12-24  Lyra's second free model is now the one that got more answers right
+0.764.0  2026-12-24  Small fixes to the file box and the tick row
+0.763.1  2026-12-24  Two of Ask Lyra's sources now say where they came from
+0.763.0  2026-12-24  Region markets data for Home
+0.762.0  2026-12-24  Home's new order reaches everyone who did not choose their own
+0.761.1  2026-12-24  Delivery recovery: a read that may have arrived is not sent twice
+0.761.0  2026-12-24  Groundwork for Home's new pictures
+0.760.0  2026-12-24  Groundwork for the new charts
+0.759.0  2026-12-24  The calendar and an opened event match their render
+0.758.0  2026-12-24  An opened name on Today's scan says its past results in the render's words
+0.757.0  2026-12-24  Themes writes a theme's stage in plain words
+0.756.0  2026-12-24  Australian Economy reads closer to its drawing
+0.755.0  2026-12-24  How to import from a broker and check a trade
+0.754.0  2026-12-24  Legal pages carry the same top bar as Support
+0.753.0  2026-12-24  Updates never calls two days' move one day's
+0.752.1  2026-12-24  A read that fails to send is kept on the record
+0.752.0  2026-12-24  Your return against the index names what it left out
+0.751.2  2026-12-24  Delivery recovery: four checks before it can be switched on
+0.751.1  2026-12-24  Ask's test questions now match what the app sends
+0.751.0  2026-12-24  Look around keeps a holding you add or import on this device
+0.750.0  2026-12-24  Stored data says whether the US scan is complete
+0.749.1  2026-12-24  Delivery recovery is built and switched off
+0.749.0  2026-12-24  Message times always shows on a connected Telegram card
+0.748.3  2026-12-24  The company health card says what its one test found
+0.748.2  2026-12-24  Two lines no longer treat the score as a go-ahead to buy
+0.748.1  2026-12-24  Track Record says the score's verdict plainly
+0.748.0  2026-12-24  Connecting Telegram now answers with a short message and a button
+0.747.0  2026-12-24  Company figures explain their limits
+0.746.0  2026-12-24  Setups on Home lead with the price
+0.745.0  2026-12-24  A strong setup alert no longer says "buy review"
+0.744.0  2026-12-24  One price move sends one alert
+0.743.1  2026-12-24  Ask no longer says a name was added before you confirm
+0.743.0  2026-12-24  Groundwork for importing and undoing
+0.742.0  2026-12-24  Home opens on your own money
+0.741.0  2026-12-24  CommSec files load right, whichever one you download
+0.740.0  2026-12-24  A holding offers its ticker page only when Lyra scans the name
+0.739.0  2026-12-24  Adding a name on Solo never hangs
+0.738.0  2026-12-24  More ways to ask for a price alert
+0.737.1  2026-12-24  Ask knows Google, Facebook, TSMC and a lower-case meta
+0.737.0  2026-12-24  Feedback posts can be found by the word feedback
+0.736.5  2026-12-24  A second price source, counting first
 0.736.4  2026-12-23  One share, counted once
 0.736.3  2026-12-23  Imports count share splits
 0.736.2  2026-12-23  Reports count share splits
@@ -1336,7 +1382,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(1013 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(1059 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

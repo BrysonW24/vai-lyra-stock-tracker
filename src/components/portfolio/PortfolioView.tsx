@@ -44,6 +44,7 @@ import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables
 import { HoldingTrades } from '@/components/portfolio/HoldingTrades';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
 import { useTradeLogs } from '@/components/trades/useTradeLogs';
+import { noTickerPageWords, tickerPageState } from '@/lib/scan-coverage';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import { currencyLabel } from '@/lib/money-named';
 import { TAP_INLINE } from '@/lib/tap';
@@ -138,6 +139,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // Solo's book lives in this browser, so there is nothing to show until it has been read.
   const [savedHoldings, setSavedHoldings] = useState<LocalHolding[]>([]);
   const [bookRead, setBookRead] = useState(!soloMode);
+  // On a tour with nothing kept on this device yet, the holdings drawn are the sample book, not the visitor's.
+  const [sampleBook, setSampleBook] = useState(false);
   const [planRequest, setPlanRequest] = useState<{ symbol: string; n: number } | null>(null);
   // A plan opens from its holding's row (or the table's plan cell), each time, for that holding only:
   // there is no separate plans section. Done closes it and hands the keyboard back to the row.
@@ -289,6 +292,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           ? buildLocalPortfolioHoldings(local, data.signals, quotes, { awaitSplits: soloMode })
           : data.portfolio;
       setHoldings(activeHoldings);
+      setSampleBook(!soloMode && demo && local.length === 0);
       const dates = activeHoldings.map((h) => h.purchaseDate).filter((d): d is string => Boolean(d)).sort();
       setLastTrade(dates.length ? formatShortDate(dates[dates.length - 1]) : '-');
       setBookRead(true);
@@ -472,6 +476,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     return lines;
   }
   const isFlagged = (holding: PortfolioHolding) => holding.scanned !== false && !holding.retired && ['elevated_risk', 'invalidated', 'overextended'].includes(holding.riskState);
+  // A button must lead somewhere. The ticker page scores only a name the scan carries (scan-coverage.ts), so
+  // Open is drawn only for one. A retired name already says it is no longer covered, so it gets no second line.
+  const openState = (holding: PortfolioHolding) => (holding.retired ? ('retired' as const)
+    : tickerPageState(holding.symbol, { signals: data.signals ?? [], retiredSymbols: data.retiredSymbols, unavailable: data.unavailable }));
+  const noOpenWords = (holding: PortfolioHolding) => {
+    const state = openState(holding);
+    return state === 'scanned' || state === 'retired' ? null : noTickerPageWords(holding.symbol, state);
+  };
   const headline: FigureLine[] = [];
   const dayBasis = totals.length === 1 ? totals[0] : convertedTotal;
   // A holding whose share count is unclear has no value, so it is in neither the total nor its change.
@@ -568,6 +580,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         tradesNote={cgt ? cgtWords(cgt) : null}
         account={data.mode === 'supabase'}
         quiet={planFor !== null || logFor !== null || alerts.sheetOpen}
+        canOpen={openState(holding) === 'scanned'}
+        noOpen={noOpenWords(holding)}
         onBack={closeHolding}
         onLog={soloMode ? () => setLogFor(symbol) : undefined}
         onRemove={() => {
@@ -910,7 +924,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                           {!holding.retired && holding.scanned === false && <p className="text-ink-3">priced, not scored</p>}
                           <HoldingTrades symbol={holding.symbol} read={tradeRead} />
                           {/* Quiet: Add holding is the page's one primary. Capped so it does not stretch across a 1280 card. */}
-                          <Action quiet wide className="md:max-w-[320px]" href={`/tickers/${holding.symbol}`}>Open {holding.symbol}</Action>
+                          {openState(holding) === 'scanned'
+                            ? <Action quiet wide className="md:max-w-[320px]" href={`/tickers/${holding.symbol}`}>Open {holding.symbol}</Action>
+                            : noOpenWords(holding) && <p className="text-ink-3">{noOpenWords(holding)}</p>}
                           <RowActions>
                             <TextAction ariaLabel={`${planLabel} for ${holding.symbol}`} label={planLabel} onClick={() => openPlan(holding.symbol)} />
                             {soloMode && <TextAction ariaLabel={`Log a trade in ${holding.symbol}`} label="Log a trade" onClick={() => setLogFor(holding.symbol)} />}
@@ -946,7 +962,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 Import from a broker
               </button>
               <div id="portfolio-import" data-card="import" hidden={!importOpen} className="mt-[12px]">
-                <ImportHoldings held={holdings} onSaving={setImportSaving} onView={() => closeAdd()} />
+                {/* A file is checked against what the visitor holds: never against the sample book. */}
+                <ImportHoldings held={sampleBook ? [] : holdings} onSaving={setImportSaving} onView={() => closeAdd()} />
               </div>
             </>
           )}

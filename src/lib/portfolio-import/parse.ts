@@ -77,14 +77,16 @@ const COLUMNS = {
   price: ['unitprice', 'tradeprice', 'tprice', 'averageprice', 'avgprice', 'costprice', 'costbasisprice', 'price'],
   date: ['tradedate', 'contractdate', 'datetime', 'opendatetime', 'date'],
   side: ['buysell', 'side', 'type', 'action', 'activity'],
-  fee: ['brokerage', 'brokerageincgst', 'ibcommission', 'commfee', 'commission', 'fees', 'fee'],
+  // CommSec's end of year summary calls it Brokerage+GST, and numbers each trade under Contract Note.
+  fee: ['brokerage', 'brokerageincgst', 'brokeragegst', 'ibcommission', 'commfee', 'commission', 'fees', 'fee'],
   currency: ['currencyprimary', 'currency'],
   market: ['listingexchange', 'market', 'exchange'],
   assetClass: ['assetclass', 'assetcategory'],
   status: ['confirmationstatus'],
   gst: ['gst'],
-  id: ['confirmationnumber', 'tradeidentifier', 'tradeid'],
+  id: ['confirmationnumber', 'contractnote', 'tradeidentifier', 'tradeid'],
   level: ['levelofdetail'],
+  net: ['netproceeds'],
 } as const;
 
 type Column = keyof typeof COLUMNS;
@@ -251,6 +253,36 @@ function oneLevel(table: Table): Table {
   return rows ? { ...table, rows } : table;
 }
 
+/**
+ * CommSec's account Transactions file is a cash ledger with no trade columns. A trade is one sentence in
+ * Details, "B 100 BHP @ 40.000000", on the day it traded, and its amount has the brokerage in it. Transfers,
+ * interest and dividends are other lines, and are not trades.
+ */
+const LEDGER = ['date', 'reference', 'details', 'debit', 'credit'];
+const LEDGER_TRADE = /^([BS])\s+(\d[\d,]*)\s+([A-Z0-9]{3,6})\s*@\s*(\d[\d,]*(?:\.\d+)?)$/;
+
+/** The line a ledger's column names are on, or -1. */
+const ledgerAt = (lines: string[][]) => lines.slice(0, 30).findIndex((cells) => LEDGER.every((name) => cells.map(key).includes(name)));
+
+/** The trades in a ledger, set out as a table of trades. Null when it is not a ledger, or has no trade in it. */
+function ledgerTrades(lines: string[][]): Table | null {
+  const at = ledgerAt(lines);
+  if (at < 0) return null;
+  const names = lines[at].map(key);
+  const [date, reference, details, debit, credit] = LEDGER.map((name) => names.indexOf(name));
+  const rows = lines.slice(at + 1).flatMap((cells, i) => {
+    const trade = LEDGER_TRADE.exec((cells[details] ?? '').trim());
+    if (!trade) return [];
+    const [, way, units, code, price] = trade;
+    const worth = amount(units) * amount(price);
+    const moved = amount(cells[way === 'B' ? debit : credit]);
+    // There is no brokerage column: it is what a buy cost over the shares at their price, or a sale paid under it.
+    const fee = Number.isNaN(moved) ? '' : String(Math.max(0, Math.round((way === 'B' ? moved - worth : worth - moved) * 100) / 100));
+    return [{ line: at + i + 2, cells: [cells[date] ?? '', cells[reference] ?? '', way, code, units, price, fee] }];
+  });
+  return rows.length ? { broker: 'commsec', columns: { date: 0, id: 1, side: 2, symbol: 3, quantity: 4, price: 5, fee: 6 }, rows } : null;
+}
+
 /** The share table in one CSV or one sheet. A table with its columns but no rows yet is still a table. */
 function tableIn({ name, pdf, lines }: Source): Table | null {
   if (lines.some((cells) => cells[1] === 'Header')) {
@@ -259,6 +291,8 @@ function tableIn({ name, pdf, lines }: Source): Table | null {
     const table = held ? { ...held, history: trades ?? undefined } : trades;
     return table && { ...table, until: periodEnd(lines) };
   }
+  const ledger = ledgerTrades(lines);
+  if (ledger) return { ...ledger, sheet: name };
   const at = lines.slice(0, 30).findIndex((cells) => usable(columnsOf(cells)));
   if (at < 0) return null;
   const names = lines[at].map(key);
@@ -267,7 +301,7 @@ function tableIn({ name, pdf, lines }: Source): Table | null {
   const next = lines.findIndex((cells, i) => i > at && !!names[0] && key(cells[0] ?? '') === names[0]);
   return oneLevel({
     broker: has('ibcommission') || has('currencyprimary') ? 'ibkr'
-      : (has('code') && has('reference')) || (has('confirmationnumber') && has('security')) ? 'commsec'
+      : (has('code') && has('reference')) || (has('confirmationnumber') && has('security')) || (has('code') && has('contractnote')) ? 'commsec'
       : has('side') && (has('symbol') || has('ticker')) ? 'stake'
       : 'unknown',
     sheet: name,
@@ -331,11 +365,9 @@ function tablesOf(sources: Source[], match?: Match): Table[] | string {
   if (match) return [matched(sources, match)];
 
   const found = sources.map(tableIn).filter((table) => table !== null);
-  // CommSec's other CSV is a cash ledger: the trade is a sentence in Details, with no columns to read.
-  const ledger = sources.some(({ lines }) =>
-    lines.slice(0, 30).some((cells) => ['reference', 'details', 'debit', 'credit'].every((name) => cells.map(key).includes(name))));
-  if (!found.length && ledger) {
-    return 'This looks like the CommSec account transactions file, so use the CSV from Trade, Manage Orders, Confirmations instead.';
+  // A CommSec ledger whose dates cover transfers but no trade. The Confirmations file is not cut off at a year.
+  if (!found.length && sources.some(({ lines }) => ledgerAt(lines) >= 0)) {
+    return 'This CommSec Transactions file lists no share trades, so use the CSV from Trade, Manage Orders, Confirmations instead.';
   }
   if (!found.length && sources.some(({ name }) => /dividend/i.test(name ?? ''))) {
     return 'This looks like an income report, so choose the Investment activity report instead.';
@@ -504,10 +536,14 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
       const date = columns.date === undefined ? null : isoDate(cell('date'), source);
       // Stake lists the GST on its fee in a column of its own; the other brokers include it.
       const fee = round(Math.abs(amount(cell('fee')) || 0) + (source === 'stake' ? Math.abs(amount(cell('gst')) || 0) : 0));
+      // CommSec lists an average price rounded to three places. What the trade came to, less its brokerage, says it exactly.
+      const quoted = amount(cell('price'));
+      const net = source === 'commsec' ? amount(cell('net')) : Number.NaN;
+      const paid = round((sell ? net + fee : net - fee) / Math.abs(quantity));
       const row: ImportRow = {
         symbol,
         quantity: Math.abs(quantity),
-        averageBuyPrice: amount(cell('price')),
+        averageBuyPrice: Math.abs(paid - quoted) <= 0.0005 + 1e-9 ? paid : quoted,
         brokerageFee: fee,
         ...(date ? { purchaseDate: date } : {}),
       };
@@ -519,7 +555,8 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
         broken.add(symbol);
         continue;
       }
-      trades.push({ ...row, sell, line, id: cell('id'), table });
+      // CommSec's ledger writes a trade's confirmation number with a C before it.
+      trades.push({ ...row, sell, line, id: source === 'commsec' ? cell('id').replace(/^C(?=\d)/, '') : cell('id'), table });
     }
   }
 
@@ -528,7 +565,10 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   const inFile = new Map<string, number>();
   const all = trades.length;
   const once = trades.filter(({ table, id, symbol, sell, purchaseDate, quantity, averageBuyPrice }) => {
-    const trade = JSON.stringify([table.broker, id, symbol, sell, purchaseDate, quantity, averageBuyPrice]);
+    // CommSec numbers a trade the same in each of its files, so the number says which trade it is. Its files do not
+    // write the price to the same number of places, and are not known to date a trade by the same day.
+    const numbered = table.broker === 'commsec' && id !== '';
+    const trade = JSON.stringify([table.broker, id, symbol, sell, numbered ? null : purchaseDate, quantity, numbered ? null : averageBuyPrice]);
     const here = `${table.file}|${trade}`;
     const nth = (inFile.get(here) ?? 0) + 1;
     inFile.set(here, nth);

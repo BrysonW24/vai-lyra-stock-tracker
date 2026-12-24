@@ -131,10 +131,10 @@ describe('calendar text on a phone', () => {
     expect(screen.getAllByText('Importance').length).toBeGreaterThan(0);
     expect(document.querySelector('[aria-label="Earnings detail"]')).toBeTruthy();
     expect(textUnder12(document.body)).toEqual([]);
-    // The drawer's own Close button is a 44px target on a phone.
+    // The opened event's own Back is a 44px target at every width. It took the place of Close when the event
+    // became its own view, as the render draws it.
     // (Found by its label: a role lookup trips jsdom on the open drawer's styles.)
-    // 44px at every width since the shared drawer's close was lifted (it was 44px on a phone only).
-    expect(classesOf(document.querySelector('button[aria-label="Close"]') as Element)).toEqual(expect.arrayContaining(['h-11', 'w-11']));
+    expect(classesOf(document.querySelector('[role="dialog"] button[aria-label="Back"]') as Element)).toEqual(expect.arrayContaining(['h-11', 'w-11']));
   });
 });
 

@@ -37,6 +37,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from workers.stock_scanner.config import load_settings
+from workers.stock_scanner.delivery_kind import kind_of, recovery_on
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.morning_guide import NYSE_HOLIDAYS
 from workers.stock_scanner.supabase_repo import SupabaseRepository
@@ -130,6 +131,25 @@ def _parse(value: Any) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
+def undelivered_briefings(events: list[dict[str, Any]], tries: list[dict[str, Any]], now: datetime) -> list[str]:
+    """One line per due briefing slot whose edition was recorded but never delivered: every try failed,
+    or a second try was started and never finished. The line says which kind of failure, never a reason."""
+    event_of = {str(row.get("dedupe_key")): str(row.get("id")) for row in events}
+    lines: list[str] = []
+    for key, slot in briefing_slots(now):
+        event_id = event_of.get(key)
+        if event_id is None:
+            continue  # no edition at all: missing_briefings reports that
+        mine = [row for row in tries if str(row.get("event_id")) == event_id]
+        if any(row.get("status") == "sent" for row in mine):
+            continue
+        mine.sort(key=lambda row: str(row.get("created_at") or ""))
+        newest = mine[-1] if mine else None
+        kind = "unknown" if newest is None or newest.get("status") == "retrying" else kind_of(newest.get("error_message"))
+        lines.append(f"scheduled briefing: the {key.rsplit('/', 1)[1]} edition for {_sydney(slot)} was not delivered ({kind})")
+    return lines
+
+
 def run(now: datetime | None = None) -> int:
     now = now or datetime.now(timezone.utc)
     settings = load_settings()
@@ -164,7 +184,7 @@ def run(now: datetime | None = None) -> int:
         watched += 1
         events = (
             client.table("notification_events")
-            .select("dedupe_key")
+            .select("id,dedupe_key")
             .eq("type", "market_read")
             .like("dedupe_key", f"{BRIEFING_PREFIX}%")
             .gte("created_at", (now - timedelta(days=3)).isoformat())
@@ -174,6 +194,18 @@ def run(now: datetime | None = None) -> int:
             or []
         )
         problems += missing_briefings({str(row.get("dedupe_key")) for row in events}, now)
+        if recovery_on() and events:
+            # A slot's row exists even when its send failed. With recovery on the slot must be delivered.
+            tries = (
+                client.table("notification_deliveries")
+                .select("event_id,status,error_message,created_at")
+                .in_("event_id", [str(row.get("id")) for row in events])
+                .limit(500)
+                .execute()
+                .data
+                or []
+            )
+            problems += undelivered_briefings(events, tries, now)
     for line in problems:
         LOGGER.error("schedule watch: %s", line)
     LOGGER.info("schedule watch: watched=%d overdue=%d", watched, len(problems))
