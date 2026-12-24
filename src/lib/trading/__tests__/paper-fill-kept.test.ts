@@ -613,9 +613,10 @@ describe('the one-step save (migration 134)', () => {
     expect(trades()).toHaveLength(0);
   });
 
-  it('counts a repeat as saved', async () => {
+  it('says a repeat was filled before, with no new price and no second alert', async () => {
     answers([{ saved_trade_id: 't1', already_saved: true }]);
-    expect((await executeBotRun(order(), owner)).status).toBe('paper_executed');
+    expect(await executeBotRun(order(), owner)).toEqual({ status: 'error', saved: 'already_filled', error: 'This order was filled before, so nothing more was bought.' });
+    expect(flags()).toEqual([]);
   });
 
   it('says a refused save was not kept, and does not try the older steps', async () => {
@@ -734,12 +735,12 @@ describe('the cash in a practice account', () => {
     expect((await executeBotRun(waiting, owner)).status).toBe('paper_executed');
   });
 
-  it('does not refuse an order its own first save already paid for', async () => {
+  it('says an order was filled before, not that it costs too much, when its own first save used the cash', async () => {
     account(5);
     const approved = order(2);
     db.tables.paper_trades = [{ id: 't1', user_id: 'reader-a', paper_account_id: 'acct', symbol: NAME, source_order_id: approved.id, entry_price: priced, quantity: 2, fees: 3, exit_time: null }];
     db.saveStep = () => ({ data: [{ saved_trade_id: 't1', already_saved: true }], error: null });
-    expect((await executeBotRun(approved, owner)).status).toBe('paper_executed');
+    expect((await executeBotRun(approved, owner)).saved).toBe('already_filled');
     db.saveStep = null;
   });
 
