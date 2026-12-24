@@ -76,7 +76,7 @@ describe('the map', () => {
       for (const item of group.items.filter((one) => one.later)) expect(wide).toContain(`/transparency/parts/${group.id}/${item.id}`);
     }
     expect(hrefs(screen.getByRole('region', { name: 'More about the AI' }))).toEqual(
-      ['can-do', 'routes', 'built-first', 'rules'].map((page) => `/transparency/${page}`),
+      ['can-do', 'routes', 'models', 'limits', 'tests', 'built-first', 'rules'].map((page) => `/transparency/${page}`),
     );
   });
 
@@ -270,7 +270,9 @@ describe('the models, the tests and the limits', () => {
     await draw((await import('@/app/transparency/limits/page')).default());
     const working = LIMITS.filter((one) => one.state === 'working').length;
     expect(within(screen.getByRole('region', { name: 'In place today' })).getAllByRole('link')).toHaveLength(working);
-    expect(within(screen.getByRole('region', { name: 'New powers need new limits' })).getAllByRole('link')).toHaveLength(LIMITS.length - working);
+    const coming = within(screen.getByRole('region', { name: 'New powers need new limits' })).getAllByRole('link');
+    expect(coming).toHaveLength(LIMITS.length - working);
+    for (const link of coming) expect(link.textContent).toMatch(/Not built yet|Partly in place/);
     cleanup();
     await draw((await import('@/app/transparency/tests/page')).default());
     const open = screen.getByRole('region', { name: 'What nobody can say yet' });

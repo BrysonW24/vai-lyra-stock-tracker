@@ -30,9 +30,9 @@ export function Jobs({ label, jobs, models }: { label: string; jobs: Job[]; mode
               <span className="flex min-w-0 flex-1 items-start gap-[8px]">
                 {job.state === 'working' ? null : <span className="flex h-[21px] items-center"><StateMark state={job.state} /></span>}
                 <span className="min-w-0">
-                  <Link href={`${MODELS_AT}/${job.id}`} prefetch={false} className={`block text-body font-semibold leading-[1.3] after:absolute after:inset-0 after:content-[''] ${job.state === 'working' ? 'text-ink' : 'text-ink-2'}`}>
+                  <span className="block leading-[1.3]"><Link href={`${MODELS_AT}/${job.id}`} prefetch={false} className={`text-body font-semibold leading-[1.3] after:absolute after:inset-0 after:content-[''] ${job.state === 'working' ? 'text-ink' : 'text-ink-2'}`}>
                     {job.name}{job.state === 'working' ? null : <span className="sr-only">, {STATE_WORDS[job.state].toLowerCase()}</span>}
-                  </Link>
+                  </Link></span>
                   <span className="block text-xs text-ink-3">{job.line}</span>
                 </span>
               </span>

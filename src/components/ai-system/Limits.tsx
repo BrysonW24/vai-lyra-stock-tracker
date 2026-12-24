@@ -24,8 +24,11 @@ export function Limits({ items }: { items: Item[] }) {
             <li key={item.id}>
               <Link href={`${LIMITS_AT}/${item.id}`} prefetch={false} className={`terminal-panel flex h-full min-h-[56px] items-center gap-[12px] rounded-panel px-[16px] py-[8px] ${item.state === 'planned' ? 'border-blue' : ''}`}>
                 <span aria-hidden className="grid h-[36px] w-[36px] shrink-0 place-items-center rounded-cell bg-negative-tint text-negative"><Icon size={18} strokeWidth={ICON.stroke} /></span>
-                <span className="min-w-0 flex-1 text-body font-semibold leading-[1.3] text-ink">{item.name}<span className="sr-only">, {LIMIT_WORDS[item.state].toLowerCase()}</span></span>
-                <StateMark state={item.state} />
+                <span className="min-w-0 flex-1 text-body font-semibold leading-[1.3] text-ink">
+                  {item.name}
+                  {/* No mark beside one in place: a green dot next to "Trade" would read as trading being on. */}
+                  {item.state === 'working' ? null : <span className="flex items-center gap-[6px] text-xs font-normal text-ink-3"><StateMark state={item.state} small />{LIMIT_WORDS[item.state]}</span>}
+                </span>
                 <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
               </Link>
             </li>
