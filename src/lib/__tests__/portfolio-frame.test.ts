@@ -1,6 +1,6 @@
 /** The whole-portfolio frame: currencies are converted before adding, and only like is compared. */
 import { describe, expect, it } from 'vitest';
-import { compareWithIndex, coverWords, gapWords, leftOutWords, notCompared, notComparedWords, spread } from '@/lib/portfolio-frame';
+import { compareWithIndex, coverWords, gapWords, leftOutWords, notCompared, notComparedWords, sameMoneyLines, spread } from '@/lib/portfolio-frame';
 import { parseAdjusted } from '@/lib/market/adjusted-closes';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -141,6 +141,77 @@ describe('what the comparison leaves out', () => {
   it('does not name a currency that was compared, or one with no holdings', () => {
     const compared = compareWithIndex([held({})], { USD: index });
     expect(notCompared([held({})], compared, { USD: index })).toEqual([]);
+  });
+});
+
+describe('the same money over time', () => {
+  const DAYS = ['2026-01-02', '2026-01-05', '2026-06-01', '2026-12-04'];
+  const on = (closes: number[], days = DAYS) => ({ dates: days, closes });
+  const index = on([98, 100, 110, 120]);
+  const nvda = on([95, 100, 130, 150]);
+  const round = (values: Array<number | null>) => values.map((value) => (value === null ? null : Number(value.toFixed(3))));
+
+  it('draws one purchase from the day its money went in, and ends on the comparison\'s own figures', () => {
+    const book = [held({})];
+    const [row] = compareWithIndex(book, { USD: index });
+    const lines = sameMoneyLines(book, row!, { NVDA: nvda }, { USD: index })!;
+    // The close of 2 January is before the purchase, so it is not a day on the picture.
+    expect(lines.days).toEqual(['2026-01-05', '2026-06-01', '2026-12-04']);
+    expect(round(lines.yours)).toEqual([0, 30, 50]);
+    expect(round(lines.index)).toEqual([0, 10, 20]);
+    expect(lines.yours[2]).toBe(row!.yoursPct);
+    expect(lines.index[2]).toBe(row!.indexPct);
+  });
+
+  it('steps both lines towards nought on the day more money goes in', () => {
+    // 1,000 had made 30%. Then 3,900 more goes in at the day's close: 5,200 on 4,900 is 6.122%.
+    const book = [held({}), held({ quantity: 30, averagePrice: 130, marketValue: 4500, purchaseDate: '2026-06-01' })];
+    const [row] = compareWithIndex(book, { USD: index });
+    const lines = sameMoneyLines(book, row!, { NVDA: nvda }, { USD: index })!;
+    expect(round(lines.yours)).toEqual([0, 6.122, 22.449]);
+    // The index side: 1,000 from 100 to 110, and 3,900 that went in at 110.
+    expect(round(lines.index)).toEqual([0, 2.041, 11.317]);
+    expect(row!.yoursPct).toBeCloseTo(22.449, 3);
+    expect(row!.indexPct).toBeCloseTo(11.317, 3);
+  });
+
+  it('ends on the headline when the price on the page is newer than the last close', () => {
+    const book = [held({ marketValue: 1600 })];
+    const [row] = compareWithIndex(book, { USD: index });
+    const lines = sameMoneyLines(book, row!, { NVDA: nvda }, { USD: index })!;
+    expect(round(lines.yours)).toEqual([0, 30, 60]);
+  });
+
+  it('adds the dividends due by each day when the comparison counts them, against the fund', () => {
+    const fund = on([98, 100, 112, 125]);
+    const actions = { NVDA: { currency: 'USD', dividends: [{ exDate: '2026-03-01', amount: 1 }, { exDate: '2026-09-01', amount: 2 }], splits: [], readAt: '', closes: {} } };
+    const book = [held({})];
+    const [row] = compareWithIndex(book, { USD: index }, { USD: fund }, actions);
+    expect(row!.withDividends).toBe(true);
+    const lines = sameMoneyLines(book, row!, { NVDA: nvda }, { USD: index }, { USD: fund }, actions)!;
+    // By June the 10 shares were due 10; by December 30.
+    expect(round(lines.yours)).toEqual([0, 31, 53]);
+    expect(round(lines.index)).toEqual([0, 12, 25]);
+    // Without the fund or the dividends there is no line for a comparison that counts them.
+    expect(sameMoneyLines(book, row!, { NVDA: nvda }, { USD: index })).toBeNull();
+  });
+
+  it('counts the purchases the comparison counted, and no others', () => {
+    const book = [held({}), held({ symbol: 'AMD', purchaseDate: undefined, marketValue: 900 })];
+    const [row] = compareWithIndex(book, { USD: index });
+    const lines = sameMoneyLines(book, row!, { NVDA: nvda, AMD: on([10, 20, 30, 40]) }, { USD: index })!;
+    expect(round(lines.yours)).toEqual([0, 30, 50]);
+  });
+
+  it('draws nothing when a counted holding has no closes, and leaves a gap where its closes start late', () => {
+    const book = [held({})];
+    const [row] = compareWithIndex(book, { USD: index });
+    expect(sameMoneyLines(book, row!, { NVDA: null }, { USD: index })).toBeNull();
+    expect(sameMoneyLines(book, row!, {}, { USD: index })).toBeNull();
+    const late = sameMoneyLines(book, row!, { NVDA: on([130, 150], DAYS.slice(2)) }, { USD: index })!;
+    // No close is known for the day of the purchase: the point is missing, never nought.
+    expect(round(late.yours)).toEqual([null, 30, 50]);
+    expect(round(late.index)).toEqual([0, 10, 20]);
   });
 });
 
