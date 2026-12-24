@@ -121,6 +121,7 @@
       "section": "Signal + scoring libs",
       "paths": [
         "src/lib/live-signals.ts",
+        "src/lib/day-move.ts",
         "src/lib/engine-read.ts",
         "src/lib/outcomes.ts",
         "src/lib/prime-setups.ts",
@@ -469,7 +470,8 @@
         "src/lib/watch-rule-reason.ts",
         "src/lib/reading-words.ts",
         "src/lib/solo-prices-reading.ts",
-        "src/lib/bar-basis.ts"
+        "src/lib/bar-basis.ts",
+        "src/lib/portfolio-lines.ts"
       ],
       "chains": [
         "data-integrity"
@@ -528,7 +530,8 @@
         "src/lib/fundamentals-live.ts",
         "src/lib/source-urls.ts",
         "src/lib/recent-tickers.ts",
-        "src/lib/ticker-words.ts"
+        "src/lib/ticker-words.ts",
+        "src/lib/request-holding-closes.ts"
       ],
       "chains": [
         "data-integrity"

@@ -93,6 +93,19 @@ describe("Solo's read after the volume has settled", () => {
     expect(compute).toHaveBeenCalledTimes(2);
   });
 
+  it('works a first read made after the settle time out once more when its prices were read before it', async () => {
+    // Nobody opened Solo until the morning, and the price source still held a copy read soon after the close.
+    vi.setSystemTime(new Date('2026-12-19T09:00:00Z'));
+    const compute = vi.spyOn(facts, 'computeSessionFacts').mockResolvedValue({ ok: true, facts: worked(75, '2026-12-19T09:00:00Z'), early: ['GTLB'] });
+    expect(await strong()).toEqual([]);
+    vi.setSystemTime(new Date('2026-12-19T09:06:00Z'));
+    compute.mockResolvedValue({ ok: true, facts: worked(80, '2026-12-19T09:06:00Z') });
+    expect(await strong()).toEqual([80]);
+    // Settled now: not worked out a third time.
+    await loadSoloRead();
+    expect(compute).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the read when a name still has prices from before the volume settled', async () => {
     const compute = await pinnedSoonAfterTheClose();
     vi.setSystemTime(new Date('2026-12-19T09:00:00Z'));

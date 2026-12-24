@@ -41,7 +41,7 @@ export function AlertModeChoice({
       : briefsOnly
         ? ['Briefs only.', 'Your scheduled briefs arrive, with no alerts about a single stock.', 'On and Quiet hours apply to your briefs, and neither starts stock alerts.']
         : held
-          ? ['Alerts off.', 'Alerts about a single stock are switched off for your account.', 'Turn on Instant alerts under More alerts to get them again.']
+          ? ['Alerts off.', 'Alerts about a single stock are switched off for your account.', 'Turn on Instant alerts in How alerts work, under More alerts, to get them again.']
           : snoozeEnds
             ? [`Snoozed until ${snoozeEnds}.`, 'Your choice here keeps the snooze.']
             : muted

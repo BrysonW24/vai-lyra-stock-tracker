@@ -43,6 +43,19 @@ describe('LinesChart', () => {
     expect(screen.getByText('Dec')).toBeTruthy();
   });
 
+  it('draws a shorter line up against the right edge, as one that started later', () => {
+    // Bought two days in: three figures against the index's five. It must end on the last day, not the third.
+    const { container } = render(<LinesChart label="Chart" lines={[{ name: 'NEW', slot: 0, points: [0, 5, 10] }]} index={[0, 1, 2, 3, 4]} />);
+    const line = container.querySelector('[data-line="NEW"]')?.getAttribute('d') ?? '';
+    expect(line.startsWith('M50.0 ')).toBe(true);
+    expect(line).toContain('L100.0 ');
+    expect(line).not.toContain('M0.0 ');
+    // A shorter index ends on the last day too.
+    cleanup();
+    const short = render(<LinesChart label="Chart" lines={[{ name: 'OLD', slot: 0, points: [0, 1, 2, 3, 4] }]} index={[0, 2, 4]} />);
+    expect(short.container.querySelector('[data-line="index"]')?.getAttribute('d')?.startsWith('M50.0 ')).toBe(true);
+  });
+
   it('puts every line on one scale of round figures that includes nought', () => {
     render(<LinesChart label="Chart" lines={lines} index={[0, 4, 8, 11]} />);
     for (const figure of ['+40%', '+20%', '0%', '-20%']) expect(screen.getByText(figure)).toBeTruthy();
@@ -108,6 +121,11 @@ describe('MoveBars', () => {
     { name: 'CBA.AX', value: 150, text: '+A$150', slot: 0 },
     { name: 'BHP.AX', value: -100, text: '-A$100', slot: 3 },
   ];
+
+  it('keeps the full words of a name too long for its 84px', () => {
+    render(<MoveBars label="Moves" rows={[{ name: 'Northwind Robotics Holdings', value: 2, text: '+2%' }]} />);
+    expect(screen.getByText('Northwind Robotics Holdings').getAttribute('title')).toBe('Northwind Robotics Holdings');
+  });
 
   it('runs a rise right in green and a fall left in red, with the figure at the end in the same colour', () => {
     render(<MoveBars label="What moved your portfolio today" rows={rows} />);
