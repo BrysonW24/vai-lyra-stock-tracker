@@ -1,9 +1,0 @@
-{
-  "title": "The chat's cannot-answer reply is the short one from the mock",
-  "highlights": [
-    "When Lyra cannot write an answer in the Telegram chat, the reply is now short: what happened, one row for each market or company you asked about with its move and the day it is for, and when to ask again.",
-    "It gives the true reason. Busy says to ask again in a few minutes. The day's free answers used up says when they come back. Not switched on says so.",
-    "When it was only busy, an Ask again button under the reply asks the same question again in one tap.",
-    "A company shows its name, its code and what it does. Your other holdings and the tech line are no longer added to every reply: they are in /read and /world."
-  ]
-}

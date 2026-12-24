@@ -1,6 +1,0 @@
-{
-  "title": "The scan check on Stored data states its count once",
-  "highlights": [
-    "The US scan panel on Stored data now reads, for example, 99 scores checked. It used to print the same figure twice, as 99 of 99."
-  ]
-}
