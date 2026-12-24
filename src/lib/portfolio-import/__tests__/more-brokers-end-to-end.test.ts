@@ -34,10 +34,29 @@ describe('Sharesies, Transaction Report', () => {
     expect(result.rows).toEqual([
       // 4 of 10 sold: 6/10 of the $2 fee stays.
       { symbol: 'ACME', quantity: 6, averageBuyPrice: 90, brokerageFee: 1.2, purchaseDate: '2025-02-03' },
-      { symbol: 'CBA.AX', quantity: 5, averageBuyPrice: 100, brokerageFee: 1.5, purchaseDate: '2025-03-05' },
+      { symbol: 'CBA.AX', quantity: 5, averageBuyPrice: 100, brokerageFee: 1.5, purchaseDate: '2025-03-06' },
     ]);
     expect(result.issues).toEqual([{ line: 5, symbol: 'KIWI', reason: 'Lyra covers US and ASX listings, not NZD ones.' }]);
     expect(result.unplaced).toBeUndefined();
+  });
+});
+
+describe('a time given in UTC', () => {
+  // 10am in Sydney is 11pm UTC the day before in summer and midnight UTC in winter. A US session is one day either way.
+  it.each([
+    ['an ASX trade in summer', '2025-03-05 23:00:01.000000 (UTC)', 'ASX', 'aud', '2025-03-06'],
+    ['an ASX trade on New Year\'s Eve UTC', '2024-12-31T23:30:00Z', 'ASX', 'aud', '2025-01-01'],
+    ['an ASX trade in winter', '2025-07-02 00:00:01.000000 (UTC)', 'ASX', 'aud', '2025-07-02'],
+    ['an ASX close in winter', '2025-07-02 06:10:00.000000 (UTC)', 'ASX', 'aud', '2025-07-02'],
+    ['a US trade', '2025-02-03 20:00:01.120000 (UTC)', 'NASDAQ', 'usd', '2025-02-03'],
+    ['a US trade after hours', '2025-02-04 00:30:00.000000 (UTC)', 'NASDAQ', 'usd', '2025-02-03'],
+  ])('is the day at the exchange: %s', async (_, when, market, currency, day) => {
+    const result = await read(csv('transaction-report.csv', [
+      'Trade ID,Trade date,Instrument code,Instrument name,Market code,Quantity,Price,Transaction type,Currency,Amount,Transaction fee,Transaction method,Portfolio,Initiated by',
+      `a-1,${when},ACME,Acme Sample,${market},5.00000000,100.000,BUY,${currency},500,1.50000,BUY,Growth,Investor`,
+    ]));
+    expect(result.issues).toEqual([]);
+    expect(result.rows[0].purchaseDate).toBe(day);
   });
 });
 
@@ -104,6 +123,28 @@ describe('Interactive Brokers, Transaction History', () => {
     expect(result.broker).toBe('ibkr');
     expect(result.rows).toEqual([{ symbol: 'VT', quantity: 6, averageBuyPrice: 100, brokerageFee: 0.6, purchaseDate: '2025-02-03' }]);
     expect(result.notes).toContain('Not counted, as they are not a buy or a sell: VT (Dividend).');
+  });
+});
+
+describe('Interactive Brokers, Transaction History with a Price Currency', () => {
+  const history = (...lines: string[]) => csv('U0000000.TRANSACTIONS.csv', [
+    'Statement,Header,Field Name,Field Value',
+    ...lines,
+    'Transaction History,Header,Date,Account,Description,Transaction Type,Symbol,Quantity,Price,Price Currency,Gross Amount ,Commission,Net Amount',
+    'Transaction History,Data,2025-02-03,U***00000,SAMPLE FUND,Buy,VT,10.0,100.0,USD,-1550.0,-1.55,-1551.55',
+    'Transaction History,Data,2025-02-03,U***00000,SAMPLE BANK,Buy,CBA,5.0,100.0,AUD,-500.0,-6.0,-506.0',
+  ]);
+
+  it('the commission is added only to a share in the account\'s own currency, and the review says so', async () => {
+    const result = await read(history('Summary,Data,Base Currency,AUD'));
+    expect(result.rows.map(({ symbol, brokerageFee }) => [symbol, brokerageFee])).toEqual([['VT', 0], ['CBA.AX', 6]]);
+    expect(result.notes.filter((note) => /currency/i.test(note) && note.includes('VT') && !note.includes('CBA'))).toHaveLength(1);
+  });
+
+  it('with no line that names the account\'s currency, no commission is added', async () => {
+    const result = await read(history());
+    expect(result.rows.map(({ symbol, brokerageFee }) => [symbol, brokerageFee])).toEqual([['VT', 0], ['CBA.AX', 0]]);
+    expect(result.notes.some((note) => note.includes('VT') && note.includes('CBA.AX'))).toBe(true);
   });
 });
 

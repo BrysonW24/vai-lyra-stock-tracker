@@ -83,7 +83,7 @@ const COLUMNS = {
   // CommSec's end of year summary calls it Brokerage+GST, and numbers each trade under Contract Note.
   fee: ['brokerage', 'brokerageincgst', 'brokeragegst', 'ibcommission', 'commfee', 'commission', 'fees', 'fee', 'brokeragefee', 'transactionfee'],
   feeCurrency: ['brokeragecurrency', 'ibcommissioncurrency'],
-  currency: ['currencyprimary', 'currency', 'instrumentcurrency'],
+  currency: ['currencyprimary', 'currency', 'instrumentcurrency', 'pricecurrency'],
   market: ['listingexchange', 'market', 'marketcode', 'exchange'],
   assetClass: ['assetclass', 'assetcategory'],
   status: ['confirmationstatus'],
@@ -103,6 +103,8 @@ interface Table {
   sheet?: string;
   pdf?: true;
   statement?: true;
+  /** What the fees are in, where the file gives it once for every row. */
+  feesIn?: string;
   /** The last day an Interactive Brokers statement covers. */
   until?: string;
   /** The trades that came with a list of what is held. They can give it purchase dates, never quantities. */
@@ -184,7 +186,10 @@ function ibkrSection(lines: string[][], section: string, discriminator: string):
   const rows = lines
     .map((cells, index) => ({ line: index + 1, cells }))
     .filter(({ cells }) => cells[0] === section && cells[1] === 'Data' && (kind < 0 || cells[kind] === discriminator));
-  return usable(columns) && rows.length ? { broker: 'ibkr', statement: true, columns, rows } : null;
+  // Beside a Price Currency column the commission is in the account's own currency, which another line of the file may name.
+  const base = lines.find((cells) => cells[1] === 'Data' && key(cells[2] ?? '') === 'basecurrency')?.[3]?.trim().toUpperCase();
+  const feesIn = header.map(key).includes('pricecurrency') ? { feesIn: base || 'not said' } : {};
+  return usable(columns) && rows.length ? { broker: 'ibkr', statement: true, ...feesIn, columns, rows } : null;
 }
 
 function amount(raw: string | undefined): number {
@@ -213,6 +218,18 @@ function isoDate(raw: string, broker: Broker): string | null {
   const [year, month, day] = parts;
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date.toISOString().slice(0, 10) : null;
+}
+
+/** A time a file gives in UTC. Any other time is taken to be on the day it says. */
+const UTC_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?\s*(?:\(?UTC\)?|Z|\+00:?00)$/i;
+
+/** The day of a trade where it was made: 11pm UTC in March is already the next day in Sydney. */
+function tradeDay(raw: string, broker: Broker, asx: boolean): string | null {
+  const utc = UTC_TIME.exec(raw.trim());
+  if (!utc) return isoDate(raw, broker);
+  const at = new Date(`${utc[1]}T${utc[2]}Z`);
+  if (Number.isNaN(at.getTime()) || !isoDate(utc[1], broker)) return null;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: asx ? 'Australia/Sydney' : 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
 }
 
 /** Why a row cannot be saved, or null. The import route applies the same rule to what it is sent. */
@@ -575,11 +592,11 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
       const symbol = asx && !code.endsWith('.AX') ? `${code}.AX` : code;
       if (unsaid) placeless.add(symbol);
 
-      const date = columns.date === undefined ? null : isoDate(cell('date'), source);
+      const date = columns.date === undefined ? null : tradeDay(cell('date'), source, asx);
       // Stake, CMC Invest and Superhero list the GST on the fee in a column of its own.
       const charged = round(Math.abs(amount(cell('fee')) || 0) + (table.gstApart ? Math.abs(amount(cell('gst')) || 0) : 0));
       // A fee in another currency than the share cannot be added to its cost.
-      const feeIn = cell('feeCurrency').toUpperCase();
+      const feeIn = cell('feeCurrency').toUpperCase() || (table.feesIn ?? '');
       const fee = currency && feeIn && feeIn !== currency ? 0 : charged;
       if (fee !== charged) otherFee.add(symbol);
       // CommSec lists an average price rounded to three places. What the trade came to, less its brokerage, says it exactly.
