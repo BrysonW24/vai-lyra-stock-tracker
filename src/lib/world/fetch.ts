@@ -116,7 +116,7 @@ export function parseChart(json: unknown): DailyBars | null {
   const regular = meta?.currentTradingPeriod?.regular;
   const period =
     typeof regular?.start === 'number' && typeof regular?.end === 'number' && regular.end > regular.start ? { start: regular.start, end: regular.end } : null;
-  return { closes, times, timezone, period };
+  return { closes, times, timezone, period, ...(typeof tradeTime === 'number' && Number.isFinite(tradeTime) ? { traded: tradeTime } : {}) };
 }
 
 /** About six months of daily bars for one symbol, or null when the source did not answer usefully in time. */

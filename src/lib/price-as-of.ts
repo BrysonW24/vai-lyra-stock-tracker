@@ -5,9 +5,10 @@
  * more than one trading day, by the exchange's own holiday calendar, has passed since that day, so a price that stopped updating says so.
  * No stamp, no mark: nothing is guessed.
  */
+import { dateWords } from '@/lib/date-words';
 import { sessionDay } from '@/lib/saved-price-since';
 import { dayInWords, localDayIso } from '@/lib/local-day';
-import { exchangeOf, tradingDaysBetween } from '@/lib/market-calendar';
+import { exchangeOf, isTradingDayOn, tradingDaysBetween } from '@/lib/market-calendar';
 
 export interface PriceAsOf {
   /** "close, Wed 9 Dec" or "15:42 New York". */
@@ -101,10 +102,9 @@ export function watchPriceAsOf(stamp: string | null | undefined, symbol: string,
   if (!market || market.label.startsWith('close,')) return market;
   const at = new Date(stamp!);
   try {
-    const local = new Intl.DateTimeFormat('en-AU', {
-      timeZone: readerZone, weekday: 'short', day: 'numeric', month: 'short',
-      hour: '2-digit', minute: '2-digit', hour12: false,
-    }).format(at).replaceAll(',', '');
+    const words = dateWords(at, readerZone);
+    if (!words) return market;
+    const local = `${words.weekday} ${words.day} ${words.month} ${words.clock24}`;
     const readerPlace = readerZone === 'Australia/Sydney' ? 'Sydney' : readerZone === 'America/New_York' ? 'New York' : readerZone;
     return { ...market, label: `${local} ${readerPlace}${readerZone === zoneOf(symbol) ? '' : ` (${market.label} market time)`}` };
   } catch {
@@ -167,6 +167,32 @@ export function sourceTimeWords(price: PriceStamp, now: Date = new Date()): stri
   if (!read.label.startsWith('close, ')) return read.label;
   const day = read.label.slice('close, '.length);
   return `${read.stale ? day : day.split(' ')[0]} close`;
+}
+
+const dayBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/** `day` if the listing's exchange traded on it, else the last day before it that it did. US and ASX listings only. */
+function tradingDayAtOrBefore(day: string, symbol: string): string {
+  let at = day;
+  while (!isTradingDayOn(at, exchangeOf(symbol))) at = dayBefore(at);
+  return at;
+}
+
+/** The trading day a scan row's price is from (YYYY-MM-DD). Null when the row does not say. US and ASX listings only. */
+export function priceDayOf(row: { symbol: string; priceDay?: string | null; lastUpdated?: string | null }): string | null {
+  const day = row.priceDay ?? sessionDay(row.lastUpdated, row.symbol);
+  return day && Number.isFinite(Date.parse(`${day}T00:00:00Z`)) ? tradingDayAtOrBefore(day, row.symbol) : null;
+}
+
+/**
+ * The last session that has finished on the listing's exchange, by its own calendar and the 4pm close `quoteWhen`
+ * uses. A price from before this day is an old one. US and ASX listings only.
+ */
+export function lastFinishedSession(symbol: string, now: Date): string {
+  const zone = zoneOf(symbol);
+  const today = dayIn(now, zone);
+  const closed = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hour12: false }).format(now)) >= 16;
+  return tradingDayAtOrBefore(closed ? today : dayBefore(today), symbol);
 }
 
 /** The source line's words for prices that share one close. */

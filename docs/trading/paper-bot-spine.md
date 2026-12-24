@@ -51,7 +51,7 @@ flowchart LR
   incl. `no_live_execution`, kill switches, notional, position size, liquidity, spread, duplicates).
 - **Approval gate** - a `pending_approval` intent must be explicitly approved before execution;
   executing a non-approved intent is rejected.
-- **Paper executor** - `simulatePaperFill` (`lib/trading/paper-bot.ts`) applies the existing fee
+- **Paper executor** - `simulatePaperFill` (`lib/trading/paper-fills.ts`) applies the existing fee
   (0.05%) + slippage (0.1%) model. No broker. Risk is **re-checked at execution time**.
 - **Endpoint** - `POST /api/trading/paper-bot` with `propose` / `approve` / `execute`.
 - **Tests** - `tests/paper-bot-spine.test.ts` (9/9): AI-boundary, fail-closed runtime, deterministic

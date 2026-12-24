@@ -1,6 +1,7 @@
 'use client';
 
 import { Plus } from 'lucide-react';
+import { HandsOver } from '@/components/HandsOver';
 import { Action, ICON } from '@/components/ScreenKit';
 import type { TickerPageMode } from '@/lib/ticker-screen';
 import { useWatchlistAdd } from '@/lib/use-watchlist-add';
@@ -25,9 +26,12 @@ export function TickerActions({ symbol, watching: onAccountList, mode }: { symbo
           Add to watchlist
         </Action>
       )}
-      <Action quiet href="/trades">
-        Log a trade
-      </Action>
+      {/* The trade log opens its form with this stock filled in. */}
+      <HandsOver to="trade" symbol={symbol}>
+        <Action quiet href="/trades">
+          Log a trade
+        </Action>
+      </HandsOver>
       {problem ? (
         <p role="alert" className="w-full text-sm text-negative">
           {problem}

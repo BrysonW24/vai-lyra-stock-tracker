@@ -26,8 +26,8 @@ function weekdays(count: number): string[] {
 
 const series = (over: Partial<ChartedSeries> & Pick<ChartedSeries, 'symbol' | 'name' | 'tab' | 'kind' | 'closes'>): ChartedSeries => ({ days: weekdays(over.closes.length), ...over });
 
-const gold = series({ symbol: 'GC=F', name: 'Gold', tab: 'Commodities', kind: 'commodity', closes: [4400, 4500, 4545] });
-const oil = series({ symbol: 'CL=F', name: 'Crude oil', tab: 'Commodities', kind: 'commodity', closes: [60, 58.4, 57.83] });
+const gold = series({ symbol: 'GC=F', name: 'Gold', tab: 'Commodities', kind: 'commodity', per: 'troy ounce', closes: [4400, 4500, 4545] });
+const oil = series({ symbol: 'CL=F', name: 'Crude oil', tab: 'Commodities', kind: 'commodity', per: 'barrel', closes: [60, 58.4, 57.83] });
 const sp = series({ symbol: '^GSPC', name: 'S&P 500', tab: 'Markets', kind: 'index', closes: [6700, 6800, 6845.5] });
 const asx = series({ symbol: '^AXJO', name: 'ASX 200', tab: 'Markets', kind: 'index', closes: [8900, 8850, 8850] });
 const ok = (...all: ChartedSeries[]): ChartedRead => ({ status: 'ok', series: all });
@@ -51,7 +51,7 @@ describe('Commodities, with recorded closes', () => {
     expect(within(lead).getByText('$4,545')).toBeTruthy();
     expect(lead.textContent).toContain('+1.0%');
     expect(lead.textContent).toContain('on the day');
-    expect(lead.textContent).toContain('Futures, US dollars · At the close Wed 23 Dec');
+    expect(lead.textContent).toContain('Futures, US dollars per troy ounce · At the close Wed 23 Dec');
     expect(within(lead).getByRole('img').getAttribute('aria-label')).toBe('Gold, from $4,400 on Mon 21 Dec to $4,545 on Wed 23 Dec');
     expect(shownText()).not.toContain('not connected');
     expect(shownText()).not.toContain('S&P 500');
@@ -66,6 +66,18 @@ describe('Commodities, with recorded closes', () => {
     fireEvent.click(row);
     expect(screen.getByRole('region', { name: 'Crude oil' }).textContent).toContain('$57.83');
     expect(within(screen.getByRole('region', { name: 'More commodity charts' })).getByRole('button', { name: /Gold/ }).textContent).toContain('$4,545 +1.0%');
+  });
+
+  it('says on each row what the price buys and the day it is from, so an old price never passes for the lead\'s day', () => {
+    const copper = series({ symbol: 'HG=F', name: 'Copper', tab: 'Commodities', kind: 'commodity', per: 'pound', closes: [4.1, 4.25], days: ['2026-11-30', '2026-12-01'] });
+    tabs(ok(gold, oil, copper));
+    open('Commodities');
+    const more = within(screen.getByRole('region', { name: 'More commodity charts' }));
+    expect(more.getByRole('button', { name: /Crude oil/ }).textContent).toContain('Per barrel · Wed 23 Dec');
+    expect(more.getByRole('button', { name: /Copper/ }).textContent).toContain('Per pound · Tue 1 Dec');
+    // In the lead it names the same unit and its own day.
+    fireEvent.click(more.getByRole('button', { name: /Copper/ }));
+    expect(screen.getByRole('region', { name: 'Copper' }).textContent).toContain('Futures, US dollars per pound · At the close Tue 1 Dec');
   });
 
   it('names where the closes come from', () => {
@@ -85,6 +97,7 @@ describe('Markets, with recorded closes', () => {
     expect(lead.textContent).toContain('At the close Wed 23 Dec');
     expect(lead.textContent).not.toContain('$');
     expect(within(screen.getByRole('region', { name: 'More market charts' })).getByRole('button', { name: /ASX 200/ }).textContent).toContain('8,850 +0.0%');
+    expect(within(screen.getByRole('region', { name: 'More market charts' })).getByText('Wed 23 Dec')).toBeTruthy();
     expect(shownText()).not.toContain('Gold');
   });
 });

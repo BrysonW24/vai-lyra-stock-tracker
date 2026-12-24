@@ -151,6 +151,10 @@ describe('Simulation Lab uplift', () => {
     type('Stop loss %', '0');
     const ratio = () => screen.getByText('R:R ratio', { selector: 'p' }).nextElementSibling?.textContent;
     expect(ratio()).toBe('n/a');
+    // The $16.40 of costs is not what the stop would lose: there is no stop.
+    const tile = (label: string) => screen.getByText(label).parentElement?.textContent;
+    expect(tile('If it hits the stop')).toBe('If it hits the stopn/aNo stop set');
+    expect(tile('If it hits the target')).toContain('+$264');
     // $16.40 to buy and sell against the $10 a 0.5% target makes.
     type('Stop loss %', '6');
     type('Target %', '0.5');
