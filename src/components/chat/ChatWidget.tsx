@@ -108,11 +108,12 @@ export function willRecord(action: ProposedAction, held?: { purchaseDate?: strin
   const price = action.typedPrice ?? entered?.price;
   if (shares && price && isTypedPair(shares, price)) {
     const base = `Records ${figure(shares, 4)} shares at $${figure(price)}`;
-    // The trade row is always written with the TYPED day; a held name keeps the EARLIER of its own day and the typed one (migration 093).
+    // The trade row is always written with the TYPED day; a held name keeps the EARLIER of its own day and the typed one, or none when it has none (migration 131).
     const keepsHeld = Boolean(held?.purchaseDate && action.typedDate && action.typedDate > held.purchaseDate);
     const day = action.typedDate ? `dated ${dayInWords(action.typedDate)}` : "with today's date";
     const fee = action.typedFee ? `, plus a $${figure(action.typedFee, 2)} fee${held ? ' (added to the fees on this holding)' : ''}` : '';
-    const note = keepsHeld ? ` You already hold ${action.symbol} from ${dayInWords(held!.purchaseDate!)}, so that holding keeps its earlier date.` : '';
+    const note = keepsHeld ? ` You already hold ${action.symbol} from ${dayInWords(held!.purchaseDate!)}, so that holding keeps its earlier date.`
+      : held && !held.purchaseDate && action.typedDate ? ` You already hold ${action.symbol} with no purchase day saved, so that holding still has none until you add it on Portfolio.` : '';
     return `${base}${fee}, ${day}.${note}`;
   }
   const reference = action.estShares && action.estPrice && action.estPriceSource && action.estPriceAsOf && !Number.isNaN(Date.parse(action.estPriceAsOf))
