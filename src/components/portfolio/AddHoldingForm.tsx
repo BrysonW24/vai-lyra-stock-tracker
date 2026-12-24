@@ -14,6 +14,7 @@ import { useUniverseSearch } from '@/lib/use-universe-search';
 import { TickerLogo } from '@/components/TickerLogo';
 import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
 import { holdingProblems, type HoldingFields } from '@/components/forms/checks';
+import { checkListing } from '@/lib/listing-check';
 import { requestTickerLookup } from '@/lib/request-quote';
 
 /** The order the boxes sit in, so the first wrong one takes the cursor. */
@@ -142,7 +143,7 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(noCost ? { ...formData, averageBuyPrice: '', brokerageFee: '' } : formData),
-      });
+      }, 'device');
 
       const result = (await response.json()) as {
         ok: boolean;
@@ -152,20 +153,18 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
 
       if (!result.ok) {
         if (result.demo) {
-          // Solo's local store checks syntax only. Confirm a market listing before saving.
-          try {
-            const lookupResponse = await requestTickerLookup(formData.symbol, false);
-            if (!lookupResponse.ok) throw new Error('lookup unavailable');
-            const lookup = (await lookupResponse.json()) as { valid?: boolean; error?: string };
-            if (!lookup.valid) {
-              setLookupError(lookup.error || 'No market listing found for this ticker.');
-              setTried(true);
-              setStatus({ type: 'idle' });
-              form.current?.querySelector<HTMLInputElement>('[name="symbol"]')?.focus();
-              return;
-            }
-          } catch {
+          // Solo's local store checks syntax only. Confirm a market listing before saving. The check
+          // gives up after twelve seconds, so the button is never left on "Adding...".
+          const listing = await checkListing(requestTickerLookup, formData.symbol);
+          if (listing.listed === null) {
             setStatus({ type: 'error', message: 'Could not check this ticker right now. Try again before saving.' });
+            return;
+          }
+          if (!listing.listed) {
+            setLookupError(listing.why);
+            setTried(true);
+            setStatus({ type: 'idle' });
+            form.current?.querySelector<HTMLInputElement>('[name="symbol"]')?.focus();
             return;
           }
           // Demo mode (no Supabase): persist locally so the holding shows in the book.
@@ -173,6 +172,12 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
           const typedQuantity = Number(formData.quantity);
           const typedPrice = noCost ? 0 : Number(formData.averageBuyPrice);
           const held = loadLocalHoldings().find((h) => h.symbol === formData.symbol.trim().toUpperCase());
+          // A save here takes the place of the name's record. Solo asked before sending; a tour is asked now.
+          if (held && !decision) {
+            setPending({ held: held.quantity });
+            setStatus({ type: 'idle' });
+            return;
+          }
           const lot = decision === 'add' && held ? mergeLots({ quantity: held.quantity, averageBuyPrice: held.averageBuyPrice }, { quantity: typedQuantity, averageBuyPrice: typedPrice }) : { quantity: typedQuantity, averageBuyPrice: typedPrice };
           const saved = addLocalHolding({
             symbol: formData.symbol,

@@ -1,0 +1,46 @@
+name: Price Cross-Check
+
+# Counts how often a second source (Finnhub) agrees with the first (Yahoo) on the closing price of
+# the built-in US names (workers/stock_scanner/price_cross_check.py). Counts only: it reads no
+# database, writes nothing, sends nothing, and changes no screen, score or message.
+#
+# OFF until the repository variable PRICE_CROSS_CHECK is 'on'. A job of its own, so its Finnhub
+# calls (one a name, paced to the free tier) never eat into the nightly job's time limit.
+#
+# This repository is public, so its logs are: the worker prints counts, percentages and the public
+# built-in symbols only.
+on:
+  schedule:
+    - cron: '40 2 * * 2-6'   # 02:40 UTC Tuesday to Saturday: after each US session and its after-hours trading
+  workflow_dispatch: {}
+
+# Least privilege. `actions: write` is only for the keepalive step (see its action for why).
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: price-cross-check
+  cancel-in-progress: false
+
+jobs:
+  count:
+    if: vars.PRICE_CROSS_CHECK == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Count agreement on closing prices
+        env:
+          PRICE_CROSS_CHECK: ${{ vars.PRICE_CROSS_CHECK || 'off' }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+        run: python -m workers.stock_scanner.price_cross_check
+
+      - name: Keepalive (reset the 60-day cron auto-disable clock)
+        if: always()
+        uses: ./.github/actions/keepalive
+        with:
+          token: ${{ github.token }}

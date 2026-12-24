@@ -6,7 +6,9 @@ from math import isfinite
 
 from workers.stock_scanner.added_names import after_baseline, after_first_scan, read_added_names, with_readings
 from workers.stock_scanner.alert_engine import (
+    covering_alert_types,
     in_quiet_hours,
+    one_alert_per_reading,
     portfolio_alert_decisions,
     should_send_alert_to_user,
     reader_level_decisions,
@@ -520,17 +522,22 @@ def main() -> None:
             + watchlist_alert_decisions(all_watchlist_overlays, settings)
             + added_decisions
         )
-        for decision in all_decisions:
+        # One reading sends one alert: of the steps a move passed since the last scan, the deepest.
+        for decision in one_alert_per_reading(all_decisions):
             try:
                 if not decision.should_send:
                     continue
 
-                if repository.recently_alerted(
-                    decision.symbol,
-                    decision.alert_type,
-                    decision.cooldown_hours,
-                    user_id=decision.user_id,
-                    **_added_at(decision.alert_type, decision.payload),
+                # A deeper step already told to this reader covers the shallower ones the same way.
+                if any(
+                    repository.recently_alerted(
+                        decision.symbol,
+                        kind,
+                        decision.cooldown_hours,
+                        user_id=decision.user_id,
+                        **_added_at(decision.alert_type, decision.payload),
+                    )
+                    for kind in covering_alert_types(decision)
                 ):
                     LOGGER.info("User alert deduped by cooldown: %s", decision.alert_type)
                     continue

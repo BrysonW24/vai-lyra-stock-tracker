@@ -1,0 +1,10 @@
+{
+  "title": "CommSec files load right, whichever one you download",
+  "highlights": [
+    "The CommSec account Transactions file is now read: each trade written in its Details column is counted, with the brokerage that is inside its amount.",
+    "A low-priced share from a CommSec Confirmations file keeps exactly what you paid, where the file lists its price rounded to three places.",
+    "A CommSec sale contract note is read when it prints the share code beside the security.",
+    "The CommSec end of year Transaction Summary is read as a CommSec file, with its brokerage.",
+    "A trade that is in two CommSec files you choose together is counted once."
+  ]
+}

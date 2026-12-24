@@ -1,0 +1,9 @@
+{
+  "title": "Ask no longer says a name was added before you confirm",
+  "highlights": [
+    "When Ask Lyra offers to add a name to your watchlist and then says it is already done, that sentence is now replaced with what is true: nothing is saved until you confirm.",
+    "An honest offer is left as written, including one that gives a reason or says what happens after you confirm.",
+    "A raw action line the app could not read is never shown in an answer."
+  ],
+  "bump": "patch"
+}

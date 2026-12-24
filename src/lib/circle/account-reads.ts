@@ -23,6 +23,7 @@ import { BRIEFINGS_ONLY } from '@/lib/notifications/briefing-mode';
 import { randomUUID } from 'node:crypto';
 import { actionKeyboard, readsStopRow } from '@/lib/notifications/telegram-actions';
 import { withProvenTelegram } from '@/lib/notifications/chat-proof';
+import { mayHaveArrived } from '@/lib/notifications/delivery-kind';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import { accountReadsOn, marketReadsOf, saveMarketReads } from '@/lib/preferences/market-reads';
@@ -268,7 +269,7 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
           await saveMarketReads(io.client, reader.userId, { toldAt: new Date(nowMs).toISOString() });
         } else {
           result.failed += 1;
-          await io.store.releaseOnce(claim);
+          if (!mayHaveArrived(told)) await io.store.releaseOnce(claim);
         }
         // Their first read is the next slot, not this one.
         break;
@@ -337,7 +338,8 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
         result.failed += 1;
         if (!rehearsal) {
           await io.count?.('failed');
-          await io.store.releaseOnce(claim);
+          // A read that may have arrived keeps its claim: the next firing must not send it again.
+          if (!mayHaveArrived(sent)) await io.store.releaseOnce(claim);
         }
       }
     }

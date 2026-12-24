@@ -1,0 +1,8 @@
+{
+  "title": "Ask knows Google, Facebook, TSMC and a lower-case meta",
+  "highlights": [
+    "Ask Lyra now finds Alphabet when you write Google, Meta when you write Facebook or a lower-case meta, and Taiwan Semiconductor when you write TSMC.",
+    "It answers with that company's own score and scan figures, where before it answered without them."
+  ],
+  "bump": "patch"
+}
