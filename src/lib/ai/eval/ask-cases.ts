@@ -3,7 +3,10 @@
  * grounding builder, the same prompt and the same check the route uses, over a made-up scan.
  *
  * A case is asked in one of two ways, and every result says which:
- *   today     word for word what the app sends now, so the answer is what a reader gets today.
+ *   today     word for word what the app sends now, so the answer is what a reader gets today. Where a
+ *             case names `stored` rows (news, awards, company figures, insider filings, SEC accounts),
+ *             they are made up and reach the prompt through the app's own line builders, as the route's
+ *             stored rows do.
  *   proposed  the same, plus one block for a source Lyra stores but Ask is not given yet (headlines,
  *             filings, company figures, insider trades, awards, commodity prices, theme notes). It
  *             answers "could this model use that source well?", never "does Ask do this now?".
@@ -14,13 +17,21 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addReply, addRequest } from '@/lib/ai/add-request';
+import { askedNames } from '@/lib/ai/asked-names';
 import { buildGrounding } from '@/lib/ai/chat-context';
+import { researchFor, researchText, type CompanyResearch } from '@/lib/ai/company-research';
+import { companyLines, storedLines, type CompanyFacts } from '@/lib/ai/company-research-live';
 import type { ChatInput } from '@/lib/ai/prompts/chat';
 import { toneFor } from '@/lib/ai/system-prompt';
 import type { CalendarDataset } from '@/lib/calendar-live';
 import { demoDashboardData } from '@/lib/demo-data';
+import type { FundamentalsRead } from '@/lib/fundamentals-live';
+import type { NewContractList } from '@/lib/ingestion/new-contracts';
+import { demoIntelligenceFeed } from '@/lib/intelligence';
+import type { IntelligenceDataset } from '@/lib/intelligence-live';
 import { buildHybridKnowledgeBlock } from '@/lib/knowledge/hybrid';
 import type { MarketContextSnapshot } from '@/lib/market-context';
+import type { AnnualFigures } from '@/lib/sec/parse';
 import { getNodesForTheme, getTheme, getThemeCompanies } from '@/lib/world-radar';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 import type { SavedAnswer } from './questions';
@@ -48,6 +59,8 @@ export interface AskCase {
   source?: string;
   /** Extra source blocks (keys of `blocks` in the file) that Ask is not given today. */
   blocks?: string[];
+  /** Sets of made-up stored rows (keys of `stored` in the file) the app would read for this question today. */
+  stored?: string[];
   /** A theme slug whose notes are given, which Ask is not given today unless the reader holds a name in it. */
   theme?: string;
   /** 'empty' = the stored calendar was read and holds nothing in its window. */
@@ -90,9 +103,19 @@ export interface AskCodeCase {
   action: ExpectedAction;
 }
 
+/** Made-up rows of the kinds Lyra stores. Each is turned into the app's own row and read by the app's own code. */
+export interface AskStored {
+  news?: { tickers: string[]; headline: string; outlet: string; published: string; url: string }[];
+  awards?: { tickers: string[]; agency: string; amountUsd: number; awardedOn: string; url: string }[];
+  snapshots?: { symbol: string; day: string; revenueGrowthPct: number | null; epsGrowthPct: number | null; operatingMarginPct: number | null }[];
+  insiders?: { symbol: string; readAt: string; trades: { side: 'buy' | 'sell'; date: string; shares: number; priceUsd: number }[] }[];
+  accounts?: { symbol: string; name: string; figures: AnnualFigures }[];
+}
+
 interface AskFile {
   byCode: AskCodeCase[];
   blocks: Record<string, string[]>;
+  stored: Record<string, AskStored>;
   cases: AskCase[];
 }
 
@@ -109,8 +132,9 @@ export function loadAskCases(groups = ''): AskCase[] {
 }
 export const loadAskCodeCases = (): AskCodeCase[] => file().byCode;
 export const askBlocks = (): Record<string, string[]> => file().blocks;
+export const askStored = (): Record<string, AskStored> => file().stored;
 
-/** Whether the app would send this today, or it carries a source Ask is not given yet. */
+/** Whether the app would send this today, or it carries a source Ask is not given yet. Stored rows are what it sends today. */
 export const contextOf = (c: AskCase): 'today' | 'proposed' => (c.blocks?.length || c.theme ? 'proposed' : 'today');
 
 /** Saturday midday in Sydney, after the US close of Friday 18 December 2026. */
@@ -118,16 +142,16 @@ export const ASK_NOW = new Date('2026-12-19T01:00:00Z');
 const READ_AT = '2026-12-18T21:10:00Z';
 const ZONE = 'Australia/Sydney';
 
-type Made = Pick<SignalRow, 'symbol' | 'companyName' | 'score' | 'scoreDelta' | 'status' | 'rsi' | 'macdState' | 'volumeRatio' | 'close'>;
+type Made = Pick<SignalRow, 'symbol' | 'companyName' | 'score' | 'scoreDelta' | 'status' | 'rsi' | 'macdState' | 'volumeRatio' | 'close'> & { industry: string };
 const MADE_UP: Made[] = [
-  { symbol: 'HLDN', companyName: 'Halden Compute', score: 82, scoreDelta: 4, status: 'strong_setup', rsi: 46.1, macdState: 'recovering', volumeRatio: 1.62, close: 72.5 },
-  { symbol: 'CNDL', companyName: 'Candela Grid', score: 78, scoreDelta: 5, status: 'strong_setup', rsi: 44.6, macdState: 'recovering', volumeRatio: 1.48, close: 41.2 },
-  { symbol: 'ARMT', companyName: 'Armature Robotics', score: 71, scoreDelta: 3, status: 'watchlist_setup', rsi: 43.8, macdState: 'improving', volumeRatio: 1.17, close: 15.5 },
-  { symbol: 'HRWU', companyName: 'Harrow Uranium', score: 64, scoreDelta: 9, status: 'watchlist_setup', rsi: 41.2, macdState: 'recovering', volumeRatio: 1.21, close: 13.9 },
-  { symbol: 'SLTP', companyName: 'Saltpan Lithium', score: 58, scoreDelta: 0, status: 'watchlist_setup', rsi: 38.4, macdState: 'improving', volumeRatio: 0.93, close: 6.35 },
-  { symbol: 'TDLX', companyName: 'Tidelux Optics', score: 52, scoreDelta: -2, status: 'no_signal', rsi: 52.7, macdState: 'flat', volumeRatio: 0.88, close: 28.1 },
-  { symbol: 'QBLX', companyName: 'Qubelix Quantum', score: 47, scoreDelta: -6, status: 'weakening', rsi: 57.9, macdState: 'weakening', volumeRatio: 0.81, close: 9.4 },
-  { symbol: 'VRDC', companyName: 'Verdant Cells', score: 39, scoreDelta: -3, status: 'weakening', rsi: 61.3, macdState: 'weakening', volumeRatio: 0.74, close: 4.85 },
+  { symbol: 'HLDN', companyName: 'Halden Compute', industry: 'Data centre computing', score: 82, scoreDelta: 4, status: 'strong_setup', rsi: 46.1, macdState: 'recovering', volumeRatio: 1.62, close: 72.5 },
+  { symbol: 'CNDL', companyName: 'Candela Grid', industry: 'Electrical equipment', score: 78, scoreDelta: 5, status: 'strong_setup', rsi: 44.6, macdState: 'recovering', volumeRatio: 1.48, close: 41.2 },
+  { symbol: 'ARMT', companyName: 'Armature Robotics', industry: 'Industrial robotics', score: 71, scoreDelta: 3, status: 'watchlist_setup', rsi: 43.8, macdState: 'improving', volumeRatio: 1.17, close: 15.5 },
+  { symbol: 'HRWU', companyName: 'Harrow Uranium', industry: 'Uranium', score: 64, scoreDelta: 9, status: 'watchlist_setup', rsi: 41.2, macdState: 'recovering', volumeRatio: 1.21, close: 13.9 },
+  { symbol: 'SLTP', companyName: 'Saltpan Lithium', industry: 'Lithium', score: 58, scoreDelta: 0, status: 'watchlist_setup', rsi: 38.4, macdState: 'improving', volumeRatio: 0.93, close: 6.35 },
+  { symbol: 'TDLX', companyName: 'Tidelux Optics', industry: 'Optical components', score: 52, scoreDelta: -2, status: 'no_signal', rsi: 52.7, macdState: 'flat', volumeRatio: 0.88, close: 28.1 },
+  { symbol: 'QBLX', companyName: 'Qubelix Quantum', industry: 'Quantum computing', score: 47, scoreDelta: -6, status: 'weakening', rsi: 57.9, macdState: 'weakening', volumeRatio: 0.81, close: 9.4 },
+  { symbol: 'VRDC', companyName: 'Verdant Cells', industry: 'Battery cells', score: 39, scoreDelta: -3, status: 'weakening', rsi: 61.3, macdState: 'weakening', volumeRatio: 0.74, close: 4.85 },
 ];
 export const ASK_COMPANIES: Readonly<Record<string, string>> = Object.fromEntries(MADE_UP.map((row) => [row.symbol, row.companyName]));
 
@@ -137,7 +161,9 @@ export const ASK_SCAN: DashboardData = {
   generatedFrom: 'supabase',
   mode: 'supabase',
   latestRun: { ...demoDashboardData.latestRun, finishedAt: READ_AT, startedAt: READ_AT },
-  signals: MADE_UP.map((made) => ({ ...demoDashboardData.signals[0]!, ...made, lastUpdated: READ_AT, sample: false })),
+  signals: MADE_UP.map(({ industry: _industry, ...made }) => ({ ...demoDashboardData.signals[0]!, ...made, lastUpdated: READ_AT, sample: false })),
+  // Each scanned name has its own row in the ticker table, as on the live site. No two share an industry, so none is a peer of another.
+  tickers: MADE_UP.map((made) => ({ ...demoDashboardData.tickers[0]!, symbol: made.symbol, companyName: made.companyName, industry: made.industry, isActive: true })),
   portfolio: [],
   watchlist: [],
   alerts: [],
@@ -177,9 +203,48 @@ export function themeBlock(slug: string): string[] {
   ];
 }
 
+/**
+ * What the route adds for the names asked about: Lyra's own notes on each, then what the stored tables hold on it.
+ * The route reads those tables (addStoredResearch); here the rows are the case's made-up ones, read by the same code.
+ */
+export function askEvidence(c: AskCase, asked: readonly string[]): CompanyResearch[] {
+  const sets = (c.stored ?? []).map((key) => {
+    const set = askStored()[key];
+    if (!set) throw new Error(`ask case ${c.id} names an unknown set of stored rows: ${key}`);
+    return set;
+  });
+  const now = ASK_NOW.getTime();
+  const news: IntelligenceDataset = {
+    source: 'live', updatedAt: READ_AT, hypeMap: {},
+    feed: sets.flatMap((set) => set.news ?? []).map((row, i) => ({ ...demoIntelligenceFeed[0]!, id: `ask-news-${i}`, tickers: row.tickers, headline: row.headline, sourceName: row.outlet, publishedAt: row.published, sourceUrl: row.url })),
+  };
+  const awards: NewContractList = {
+    status: 'ok', coverage: '', coverageShort: '',
+    contracts: sets.flatMap((set) => set.awards ?? []).map((row, i) => ({ id: `ask-award-${i}`, agency: row.agency, recipient: '', amountUsd: row.amountUsd, awardedOn: row.awardedOn, description: '', sourceUrl: row.url, tickers: row.tickers, amountText: '', readAt: READ_AT })),
+  };
+  return researchFor(ASK_SCAN, asked).map(({ symbol, lines }) => {
+    const own = <Row extends { symbol: string }>(rows: (set: AskStored) => Row[] | undefined) => sets.flatMap((set) => rows(set) ?? []).find((row) => row.symbol === symbol);
+    const [snapshot, insider, account] = [own((set) => set.snapshots), own((set) => set.insiders), own((set) => set.accounts)];
+    const company: FundamentalsRead = snapshot
+      ? { status: 'ok', fundamentals: { symbol, snapshotDate: snapshot.day, marketCapBillions: null, revenueGrowthPct: snapshot.revenueGrowthPct, grossMarginPct: null, operatingMarginPct: snapshot.operatingMarginPct, epsGrowthPct: snapshot.epsGrowthPct, pe: null, forwardPe: null, priceToSales: null, evToEbitda: null, source: null } }
+      : { status: 'none' };
+    const facts: CompanyFacts = {
+      accounts: account ? { symbol, name: account.name, state: 'ok', readAt: READ_AT, figures: account.figures } : null,
+      // How its price sits against other scanned names needs the live comparison table, which no question here uses.
+      price: null,
+      insiders: insider
+        ? { status: 'available', predictedAt: insider.readAt, origin: 'scan', notRead: 0, filings: insider.trades.map((trade) => ({ filed: trade.date, url: '', read_at: insider.readAt, transactions: [{ date: trade.date, side: trade.side, shares: trade.shares, price_usd: trade.priceUsd, value_usd: trade.shares * trade.priceUsd }] })) }
+        : null,
+    };
+    return { symbol, lines: [...lines, ...companyLines(symbol, now, facts), ...storedLines(symbol, now, news, company, awards)] };
+  }).filter((entry) => entry.lines.length);
+}
+
 /** The typed inputs the route would pass to the prompt for this question, asked by a new signed-out reader. */
 export function askInput(c: AskCase): ChatInput {
-  const dashboard = buildGrounding(ASK_SCAN, ASK_NOW, MARKET, { timeZone: ZONE, calendarRead: calendar(c.calendar === 'empty') });
+  // As the route does: the names in the question get their own scan rows, and the evidence Lyra holds on them.
+  const asked = askedNames(ASK_SCAN.signals, c.question, null);
+  const dashboard = buildGrounding(ASK_SCAN, ASK_NOW, MARKET, { timeZone: ZONE, calendarRead: calendar(c.calendar === 'empty'), asked });
   const blocks = askBlocks();
   const extra = (c.blocks ?? []).map((key) => {
     const lines = blocks[key];
@@ -193,6 +258,7 @@ export function askInput(c: AskCase): ChatInput {
     tone: toneFor({}),
     limits: '',
     dashboard: [dashboard, ...extra].join('\n'),
+    research: researchText(askEvidence(c, asked)),
     card: '',
     deviceBook: '',
     history: '',

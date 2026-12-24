@@ -143,7 +143,7 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(noCost ? { ...formData, averageBuyPrice: '', brokerageFee: '' } : formData),
-      });
+      }, 'device');
 
       const result = (await response.json()) as {
         ok: boolean;
@@ -172,6 +172,12 @@ export function AddHoldingForm({ onAdded, quiet = false }: { onAdded?: (message:
           const typedQuantity = Number(formData.quantity);
           const typedPrice = noCost ? 0 : Number(formData.averageBuyPrice);
           const held = loadLocalHoldings().find((h) => h.symbol === formData.symbol.trim().toUpperCase());
+          // A save here takes the place of the name's record. Solo asked before sending; a tour is asked now.
+          if (held && !decision) {
+            setPending({ held: held.quantity });
+            setStatus({ type: 'idle' });
+            return;
+          }
           const lot = decision === 'add' && held ? mergeLots({ quantity: held.quantity, averageBuyPrice: held.averageBuyPrice }, { quantity: typedQuantity, averageBuyPrice: typedPrice }) : { quantity: typedQuantity, averageBuyPrice: typedPrice };
           const saved = addLocalHolding({
             symbol: formData.symbol,

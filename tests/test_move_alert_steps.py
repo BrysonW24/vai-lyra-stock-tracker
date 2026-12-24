@@ -9,7 +9,7 @@ import pytest
 
 from tests.test_scanner_safety import FRIEND, SYMBOLS, _repo, _run
 from tests.test_signal_engine import settings as base_settings
-from workers.stock_scanner.alert_engine import normalise_thresholds
+from workers.stock_scanner.alert_engine import AlertDecision, covering_alert_types, normalise_thresholds, one_alert_per_reading
 from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
@@ -58,6 +58,65 @@ def test_once_the_new_step_is_logged_it_is_not_told_again(monkeypatch) -> None:
     _run(monkeypatch, repo)
 
     assert _told(repo) == []
+
+
+@pytest.mark.parametrize(
+    "move_pct, direction, told",
+    [
+        (-10.4, "down", ["portfolio_price_move_down_10"]),  # a gap past -5 and -10: one alert, the deepest
+        (-22, "down", ["portfolio_price_move_down_20"]),  # past four steps at once: still one
+        (10.4, "up", ["portfolio_price_move_up_10"]),
+        (-5.3, "down", ["portfolio_price_move_down_5"]),  # one step passed is told as before
+    ],
+)
+def test_one_reading_sends_one_alert_for_the_deepest_step_it_passed(monkeypatch, move_pct, direction, told) -> None:
+    repo = _holding(move_pct)
+    repo.load_notification_channel.return_value = {"destination": "4242"}
+    _already_logged(repo, [])
+
+    _run(monkeypatch, repo)
+
+    assert _told(repo) == told
+
+
+@pytest.mark.parametrize("move_pct, logged", [(-7, [10]), (-12, [20]), (-6, [15])])
+def test_a_name_told_of_a_deeper_step_is_not_told_the_shallower_one_on_the_way_back(monkeypatch, move_pct, logged) -> None:
+    repo = _holding(move_pct)
+    repo.load_notification_channel.return_value = {"destination": "4242"}
+    _already_logged(repo, [f"portfolio_price_move_down_{step}" for step in logged])
+
+    _run(monkeypatch, repo)
+
+    assert _told(repo) == []
+
+
+def test_a_fall_already_told_does_not_hide_a_rise(monkeypatch) -> None:
+    repo = _holding(6)
+    repo.load_notification_channel.return_value = {"destination": "4242"}
+    _already_logged(repo, ["portfolio_price_move_down_10", "portfolio_price_move_down_20"])
+
+    _run(monkeypatch, repo)
+
+    assert _told(repo) == ["portfolio_price_move_up_5"]
+
+
+def test_the_rule_keeps_every_other_alert_and_each_readers_own() -> None:
+    def decision(alert_type: str, user_id: str = "u1", symbol: str = "NVDA") -> AlertDecision:
+        return AlertDecision(True, symbol, alert_type, "multi_channel", "reason", 24, {}, user_id=user_id)
+
+    risk = decision("portfolio_risk")
+    level = decision("reader_level_below")
+    five, ten = decision("portfolio_price_move_down_5"), decision("portfolio_price_move_down_10")
+    watched = decision("watchlist_price_move_down_5")  # a watched name is its own reading, not the holding's
+    friend = decision("portfolio_price_move_down_5", user_id="u2")
+    other = decision("portfolio_price_move_down_5", symbol="AMD")
+    assert one_alert_per_reading([risk, five, level, ten, watched, friend, other]) == [risk, level, ten, watched, friend, other]
+
+    # A watched name is covered by its own list of steps; a holding by the eight.
+    own = replace(decision("watchlist_price_move_down_5"), payload={"movement_alert_pcts": [-10, -5, 5, 10]})
+    assert covering_alert_types(own) == ["watchlist_price_move_down_5", "watchlist_price_move_down_10"]
+    assert covering_alert_types(ten) == [f"portfolio_price_move_down_{step}" for step in (10, 15, 20)]
+    assert covering_alert_types(risk) == ["portfolio_risk"]
 
 
 @pytest.mark.parametrize("steps, newly", [((-20, -15, -10, -5, 5, 10, 15, 20), ["watchlist_price_move_down_20"]), ((-10, -5), [])])

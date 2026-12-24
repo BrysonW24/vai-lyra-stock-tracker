@@ -876,6 +876,7 @@
         "src/lib/research-queue.ts",
         "src/lib/saved-price-since.ts",
         "src/lib/scan-freshness.ts",
+        "src/lib/scan-health.ts",
         "src/lib/surfaces.ts",
         "src/lib/theme.ts",
         "src/lib/ticker-logos.ts",

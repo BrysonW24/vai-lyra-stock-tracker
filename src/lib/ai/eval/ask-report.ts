@@ -50,7 +50,7 @@ export function readResults(file: unknown): { answers: AskAnswer[]; saved: Judge
 }
 
 const SOURCE_WORDS: Record<string, string> = {
-  scan: 'The scan', calendar: 'Calendar', headlines: 'Headlines', filings: 'Filing summaries', fundamentals: 'Company figures', insider: 'Insider trades',
+  scan: 'The scan', calendar: 'Calendar', headlines: 'Headlines', filings: 'Filing summaries', fundamentals: 'Company figures', accounts: 'Company health checks', insider: 'Insider trades',
   awards: 'Government awards', commodities: 'Commodity prices', economy: 'Economy figures', themes: 'Theme notes', join: 'Joining sources',
 };
 
@@ -59,8 +59,9 @@ function bySource(rows: readonly AskRow[]): string {
   const sourceOf = (row: AskRow) => (row.group === 'theme' ? 'themes' : row.group === 'synthesis' ? 'join' : row.group === 'action' || row.group === 'guard' ? null : row.source);
   const tally = (own: AskRow[]) => `${own.filter((row) => row.score.passed).length} of ${own.length} right`;
   const lines = Object.entries(SOURCE_WORDS).flatMap(([source, words]) => {
-    const own = rows.filter((row) => sourceOf(row) === source);
-    const [given, missing, handed] = [own.filter((r) => r.context === 'today' && r.group === 'source'), own.filter((r) => r.group === 'source-empty'), own.filter((r) => r.context === 'proposed')];
+    // A join counts under "Joining sources", and under the one source it is there to read when it names one.
+    const own = rows.filter((row) => sourceOf(row) === source || (row.group === 'synthesis' && row.source === source));
+    const [given, missing, handed] = [own.filter((r) => r.context === 'today' && (r.group === 'source' || r.group === 'synthesis')), own.filter((r) => r.group === 'source-empty'), own.filter((r) => r.context === 'proposed')];
     if (!own.length) return [];
     const today = given.length ? tally(given) : `Not given to Ask${missing.length ? `; says so in ${missing.filter((row) => row.score.passed).length} of ${missing.length}` : ''}`;
     return [`| ${words} | ${today} | ${handed.length ? tally(handed) : given.length ? 'Has it already' : '-'} |`];
