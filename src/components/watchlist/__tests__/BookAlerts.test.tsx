@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useBookAlerts, useBookBell, WatchlistAlerts } from '@/components/watchlist/BookAlerts';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
@@ -289,5 +289,27 @@ describe('alerts for a book', () => {
     fireEvent.click(toggle);
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
     expect(writes).toEqual([{ preferences: { strongSetupAlerts: false } }]);
+  });
+
+  // A saved level that sends nothing looks the same as one that does, so the form says which it is.
+  it.each([
+    ['briefs only', { briefingsOnly: true }, {}, 'You get briefs only, so no alert is sent at this level.', false],
+    ['paused', {}, { muteAll: true }, 'Your alerts are paused, so none is sent at this level.', true],
+    ['level alerts off', {}, { levelAlerts: false }, 'Your price level alerts are off, so none is sent at this level.', true],
+    ['alerts that do come', {}, {}, null, false],
+    ['no mode chosen, when a level still sends', {}, { perStockPings: false }, null, false],
+  ])('says it where a level is typed, even for the first name: %s', async (_name, account, prefs, words, link) => {
+    const push = { activeSubscriptions: 1, vapidPublicKey: '', configured: false };
+    const fetch = vi.fn(async () => Response.json({ ok: true, push, channels: [{ channelType: 'telegram', destination: '1', isVerified: true, isActive: true }], ...account, preferences: { ...preferences, ...prefs } }));
+    vi.stubGlobal('fetch', fetch);
+    const { container } = render(<WatchlistAlerts names={[]}><AddWatchRuleForm /></WatchlistAlerts>);
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await act(async () => {});
+    const note = () => container.querySelector('[data-level-held]');
+    expect(note()).toBeNull();
+    fireEvent.change(container.querySelector('input[name="targetPrice"]')!, { target: { value: '150' } });
+    if (words === null) return expect(note()).toBeNull();
+    expect(note()?.textContent).toContain(words);
+    expect(Boolean(note()?.querySelector('a[href="/account/notifications"]'))).toBe(link);
   });
 });

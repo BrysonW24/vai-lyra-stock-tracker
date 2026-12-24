@@ -1,8 +1,9 @@
 import 'server-only';
 import { watchMoveSteps } from '@/lib/watchlist-rule';
 import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
+import { BRIEFINGS_ONLY } from '@/lib/notifications/briefing-mode';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
-import { alertFactsFromRow, alertStatus, type AlertStatusRow, type AlertStatusWord } from '@/lib/alert-status';
+import { alertFactsFromRow, alertStatus, levelHold, type AlertStatusRow, type AlertStatusWord, type LevelHold } from '@/lib/alert-status';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export interface HomeAccount {
@@ -16,7 +17,7 @@ export interface HomeAccount {
    * `levels` is there while the scanner sends no moves: the count is then of price levels alone, and this
    * says why it is 0.
    */
-  alerts: { state: 'off' } | { state: 'muted' } | { state: 'on'; names: number; levels?: 'on' | 'none' | 'off' | 'muted' } | null;
+  alerts: { state: 'off' } | { state: 'muted' } | { state: 'briefs' } | { state: 'on'; names: number; levels?: 'on' | 'none' | 'off' | 'muted' } | null;
 }
 
 const UNKNOWN: HomeAccount = { telegramConnected: null, alerts: null };
@@ -37,6 +38,7 @@ export interface AlertPrefsRow {
   digest_enabled?: boolean | null;
   weekly_digest_enabled?: boolean | null;
   alert_mode?: string | null;
+  frequency?: string | null;
   level_alerts?: boolean | null;
   watchlist_movement_alerts?: boolean | null;
   /**
@@ -65,6 +67,8 @@ export function alertsNow(rows: WatchAlertRow[], prefs: AlertPrefsRow | null, mu
   if (prefs?.alerts_enabled === false) return { state: 'off' };
   const snoozed = prefs?.muted_until && Date.parse(prefs.muted_until) > now.getTime();
   if (prefs?.mute_all || snoozed || prefs?.alert_mode === 'muted') return { state: 'muted' };
+  // Briefs only stops every alert about a name, a level the reader set too.
+  if (prefs?.frequency === BRIEFINGS_ONLY) return { state: 'briefs' };
   const levels = prefs?.level_alerts !== false;
   const moves = movesSent && prefs?.watchlist_movement_alerts !== false;
   const key = (symbol: string) => symbol.trim().toUpperCase();
@@ -97,6 +101,19 @@ export async function getTelegramConnected(): Promise<boolean | null> {
     if (!supabase) return null;
     const { data } = await supabase.auth.getUser();
     return data.user ? await telegramConnected(supabase, data.user.id) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Why a level this reader sets sends no alert. Null when one does, and when the settings could not be read. */
+export async function getLevelHold(): Promise<LevelHold | null> {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const user = supabase ? (await supabase.auth.getUser()).data.user : null;
+    if (!supabase || !user) return null;
+    const { data, error } = await supabase.from('user_alert_preferences').select('*').eq('user_id', user.id).maybeSingle();
+    return error ? null : levelHold(data as AlertStatusRow | null, DEFAULT_NOTIFICATION_PREFERENCES);
   } catch {
     return null;
   }

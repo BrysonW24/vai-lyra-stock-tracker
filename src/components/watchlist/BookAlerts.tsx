@@ -14,6 +14,7 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
 import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
 import { STRONG_SCORE } from '@/lib/score-bands';
+import { LEVEL_HELD } from '@/lib/alert-status';
 import { formatCurrency } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
 import type { NotificationPreferences } from '@/lib/notifications/types';
@@ -48,9 +49,16 @@ async function readAlerts(signal?: AbortSignal) {
 
 const BellContext = createContext<(symbol: string) => ReactNode>(() => undefined);
 const SheetOpenContext = createContext(false);
+type LevelHeld = { line: string; settings: boolean } | null;
+const LevelHeldContext = createContext<LevelHeld>(null);
 
 export function useBookBell() {
   return useContext(BellContext);
+}
+
+/** Why a level set on this page sends no alert, or null when it does. */
+export function useLevelHeld(): LevelHeld {
+  return useContext(LevelHeldContext);
 }
 
 /** True while the alert sheet is over the page, so the page's own gradient button can go quiet behind it. */
@@ -69,7 +77,8 @@ export function SoloAlertsLine() {
 /** Share one account read between the headline, the bells and the sheet. Solo keeps its names on device. */
 export function useBookAlerts({ kind, names, solo }: Book) {
   const unique = [...new Map(names.map((name) => [name.symbol, name])).values()];
-  const account = !solo && unique.length > 0;
+  // An empty Watchlist reads the account too: the first level is typed there, and the form says when no alert follows.
+  const account = !solo && (unique.length > 0 || (kind === 'watchlist' && isSupabaseConfigured()));
   const [delivery, setDelivery] = useState<NotificationApiState | null>();
   const prefs = delivery?.preferences;
   const [readFailed, setReadFailed] = useState(false);
@@ -158,6 +167,11 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     : setup === 'Connect alerts' ? 'No place is connected, so none are sent.'
     : levelsOnly ? 'For now, only a price level you set sends an alert.'
     : 'You have not chosen your alerts, so none are sent.';
+  // Settings has no way off briefs only, so that line offers no link.
+  const levelHeld: LevelHeld = setup === 'Briefs only' ? { line: LEVEL_HELD.briefs, settings: false }
+    : setup === 'Alerts paused' ? { line: LEVEL_HELD.paused, settings: true }
+    : setup === 'Connect alerts' ? { line: 'No place is connected, so no alert is sent at this level.', settings: true }
+    : prefs.levelAlerts === false ? { line: LEVEL_HELD.off, settings: true } : null;
   const selected = unique.find((name) => name.symbol === open?.symbol);
   const portfolio = kind === 'portfolio';
   const movement = portfolio ? 'portfolioMovementAlerts' : 'watchlistMovementAlerts';
@@ -292,16 +306,18 @@ export function useBookAlerts({ kind, names, solo }: Book) {
       </div>
     </Sheet>
   );
-  return { bell, line, sheet, sheetOpen: !!open, closeSheet: close };
+  return { bell, line, sheet, levelHeld, sheetOpen: !!open, closeSheet: close };
 }
 
 /** Watchlist's count and list are siblings in the server-rendered page. */
 export function WatchlistAlerts({ names, children }: { names: Name[]; children: ReactNode }) {
-  const { bell, line, sheet, sheetOpen } = useBookAlerts({ kind: 'watchlist', names, solo: false });
+  const { bell, line, sheet, levelHeld, sheetOpen } = useBookAlerts({ kind: 'watchlist', names, solo: false });
   return (
     <BellContext.Provider value={bell}>
       {names.length > 0 && line}
-      <SheetOpenContext.Provider value={sheetOpen}>{children}</SheetOpenContext.Provider>
+      <LevelHeldContext.Provider value={levelHeld ?? null}>
+        <SheetOpenContext.Provider value={sheetOpen}>{children}</SheetOpenContext.Provider>
+      </LevelHeldContext.Provider>
       {sheet}
     </BellContext.Provider>
   );

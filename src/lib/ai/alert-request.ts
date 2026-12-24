@@ -32,6 +32,8 @@ export interface LevelOffer {
   level: number;
   /** The watch row to change, and the level it has now. Absent for a name not watched yet. */
   watch?: { id: string; level: number | null };
+  /** The level is saved, but the reader's settings send no alert at it, so the card never calls it one. */
+  silent?: true;
 }
 
 const POLITE = String.raw`(?:(?:please|pls|hey|hi|ok|okay|lyra)[,!]?\s+)*`;
@@ -119,6 +121,8 @@ export interface AlertReader {
   /** What the scan read, with its last price; null when the account could not be read. */
   scanned: ReadonlyMap<string, number> | null;
   watching: readonly { id?: string; symbol: string; targetBuyZone: number | null; levelUnchecked?: boolean; levelNote?: string }[];
+  /** Why the reader's settings send no alert at a level (LEVEL_HELD), when they do not. */
+  held?: string;
 }
 
 export interface AlertReply {
@@ -151,11 +155,13 @@ export function alertReply(request: AlertRequest, reader: AlertReader): AlertRep
   const level = moneyNamed(request.level, currency);
   // A share split touched the level, so what is saved is not what is shown: that is settled on the watchlist.
   if (watched && (watched.levelUnchecked || watched.levelNote || !watched.id)) return none([`Your ${symbol} level needs a look on your watchlist first.`], symbol, WATCHLIST);
-  if (watched?.targetBuyZone === request.level) return { text: `Your ${symbol} alert is already set at ${level}.`, symbol, offer: null, link: SETTINGS };
+  if (watched?.targetBuyZone === request.level) return { text: reader.held ? `Your ${symbol} level is already set at ${level}.\n${reader.held}` : `Your ${symbol} alert is already set at ${level}.`, symbol, offer: null, link: SETTINGS };
 
-  const lines = [`I can set a price alert on ${symbol} at ${level}.`, 'Lyra checks each hourly close and tells you when one crosses it, up or down.'];
+  const lines = reader.held
+    ? [`I can save a price level on ${symbol} at ${level}.`, reader.held]
+    : [`I can set a price alert on ${symbol} at ${level}.`, 'Lyra checks each hourly close and tells you when one crosses it, up or down.'];
   const past = price > 0 && (request.side === 'below' ? price < request.level : request.side === 'above' ? price > request.level : false);
-  if (past) lines.push(`It is already ${request.side} that, at ${moneyNamed(price, currency)}, so you would hear when it next crosses.`);
+  if (past) lines.push(`It is already ${request.side} that, at ${moneyNamed(price, currency)}${reader.held ? '' : ', so you would hear when it next crosses'}.`);
   else if (price > 0) lines.push(`It was ${moneyNamed(price, currency)} at the last check.`);
   if (!watched) lines.push(`This also adds ${symbol} to your watchlist${WATCHLIST_ALERTS_SENT ? ', with its usual move alerts' : ''}.`);
   else if (watched.targetBuyZone) lines.push(`It replaces the ${moneyNamed(watched.targetBuyZone, currency)} level you set.`);
@@ -163,7 +169,7 @@ export function alertReply(request: AlertRequest, reader: AlertReader): AlertRep
   return {
     text: lines.join('\n'),
     symbol,
-    offer: { type: 'set_level', symbol, level: request.level, ...(watched?.id ? { watch: { id: watched.id, level: watched.targetBuyZone } } : {}) },
+    offer: { type: 'set_level', symbol, level: request.level, ...(watched?.id ? { watch: { id: watched.id, level: watched.targetBuyZone } } : {}), ...(reader.held ? { silent: true as const } : {}) },
     link: SETTINGS,
   };
 }

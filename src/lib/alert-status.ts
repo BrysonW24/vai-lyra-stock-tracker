@@ -88,3 +88,25 @@ export function alertFactsFromRow(
     quietEnd: hhmm(row?.quiet_end, defaults.quietEnd),
   };
 }
+
+/** Why a level the reader sets sends no alert, in the senders' order (should_send_alert_to_user, then router.ts isReaderLevel). */
+export type LevelHold = 'briefs' | 'paused' | 'off';
+
+/** Said wherever a level is set, so nobody waits for an alert that will not come. */
+export const LEVEL_HELD: Record<LevelHold, string> = {
+  briefs: 'You get briefs only, so no alert is sent at this level.',
+  paused: 'Your alerts are paused, so none is sent at this level.',
+  off: 'Your price level alerts are off, so none is sent at this level.',
+};
+
+export function levelHold(
+  row: (AlertStatusRow & { level_alerts?: boolean | null }) | null,
+  defaults: Parameters<typeof alertFactsFromRow>[1],
+  now = Date.now(),
+): LevelHold | null {
+  const facts = alertFactsFromRow(row, defaults, now);
+  if (facts.muted || facts.snoozed) return 'paused';
+  if (facts.briefsOnly) return 'briefs';
+  if (facts.stockAlertsOff) return 'paused';
+  return row?.level_alerts === false ? 'off' : null;
+}

@@ -139,6 +139,20 @@ describe('what Lyra offers for it', () => {
     expect(reply.text.endsWith('Nothing was set.')).toBe(true);
   });
 
+  it('never promises an alert to a reader whose settings send none', () => {
+    const held = 'You get briefs only, so no alert is sent at this level.';
+    const reply = say('Tell me if NVDA drops below $200', { held });
+    expect(reply.offer).toEqual({ type: 'set_level', symbol: 'NVDA', level: 200, silent: true });
+    expect(reply.text).toBe([
+      'I can save a price level on NVDA at US$200.00.',
+      held,
+      'It is already below that, at US$172.30.',
+      'This also adds NVDA to your watchlist.',
+      'Confirm below and it is done - you can undo it.',
+    ].join('\n'));
+    expect(say('Tell me if AMD drops below $80', { held }).text).toBe(`Your AMD level is already set at US$80.00.\n${held}`);
+  });
+
   it('offers no card for a level that is already set', () => {
     const reply = say('Tell me if AMD drops below $80');
     expect(reply).toMatchObject({ offer: null, text: 'Your AMD alert is already set at US$80.00.' });
