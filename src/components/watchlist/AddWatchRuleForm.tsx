@@ -13,6 +13,7 @@ import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
 import { addLocalWatchItem, loadLocalWatchlist, WATCHLIST_EDIT_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { TickerLogo } from '@/components/TickerLogo';
+import { checkListing } from '@/lib/listing-check';
 import { requestTickerLookup } from '@/lib/request-quote';
 import { formatCurrency, formatNumber } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
@@ -167,18 +168,15 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
       if (!result.ok && result.demo) {
         // The local store checks syntax only. Confirm the listing at submit time so a
         // made-up name cannot receive a green saved message (or survive a reload).
-        // A valid listing outside Lyra's scan remains watchable without a score.
-        let lookup: { valid?: boolean; error?: string };
-        try {
-          const response = await requestTickerLookup(formData.symbol, false);
-          if (!response.ok) throw new Error('lookup unavailable');
-          lookup = (await response.json()) as typeof lookup;
-        } catch {
+        // A valid listing outside Lyra's scan remains watchable without a score. The check gives
+        // up after twelve seconds, so the button is never left on "Adding...".
+        const listing = await checkListing(requestTickerLookup, formData.symbol);
+        if (listing.listed === null) {
           setStatus({ type: 'error', message: 'Could not check this ticker right now. Try again before saving.' });
           return;
         }
-        if (!lookup.valid) {
-          setErrors((current) => ({ ...current, symbol: lookup.error || 'No market listing found for this ticker.' }));
+        if (!listing.listed) {
+          setErrors((current) => ({ ...current, symbol: listing.why }));
           setStatus({ type: 'error', message: 'This ticker was not saved.' });
           return;
         }

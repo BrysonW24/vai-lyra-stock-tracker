@@ -1,0 +1,7 @@
+{
+  "title": "One price move sends one alert",
+  "highlights": [
+    "A holding or watched name that passes several steps at once, such as 5% and 10% down between two scans, now sends one alert for the deepest step, not one for each.",
+    "A name you were told is 10% down is not then told it is 5% down when it comes part of the way back."
+  ]
+}

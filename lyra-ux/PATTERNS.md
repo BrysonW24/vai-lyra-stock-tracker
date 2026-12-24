@@ -227,6 +227,13 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   (`TextAction`s 20px apart, drawn 28px high with 44px targets; lines that wrap stand 16px apart, so
   no two targets overlap). Remove is `danger`, in
   `negative-soft`: the drawn `#dc2626` is 4.4:1 on the ground colour at 14px.
+- `TickRow`: a box to tick beside a name (portfolio-import.html, each name a file found). A 24px box
+  on a 4px corner, blue with a white tick when on; the whole row is the target. A real checkbox.
+  A setting that is on or off is `SwitchRow`, not this.
+- `FileDrop`: the dashed box that takes a file, by a tap or a drop. It checks nothing itself: what
+  was wrong with a file goes in a `Notice` under it.
+- `DoneLine`: the green line that says something was done, with Undo at its end while it can still
+  be undone; `quiet` once it has been. One line, not a card.
 - `EndsLine`: the two ends of a scale in words, as learn-topic.html draws RSI ("Below 30 oversold" left,
   "Above 70 overbought" right), both bold ink at 14px, no bar. It brings no padding: under an idea in a
   card it takes `px-[16px] pb-[12px] pt-[4px]`. A label and its value is `KeyValueLine`, not this.
