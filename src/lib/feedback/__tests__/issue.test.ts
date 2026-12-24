@@ -104,6 +104,26 @@ describe('the words on GitHub', () => {
     expect(forGitHubIssue('~~gone~~')).toBe('\\~\\~gone\\~\\~');
   });
 
+  // GitHub links a commit's number only when it stands alone. Checked against its own renderer, 24 Dec 2026.
+  it.each(['I have feedback', 'Feedback: thanks for reading the feedback', 'x8a70d35ab', '8a70d35abz'])('leave letters inside a longer word whole: %s', (typed) => {
+    expect(forGitHubIssue(typed)).toBe(typed);
+  });
+
+  it.each([
+    ['in brackets', '(8a70d35ab)', '(8a70d3~5ab)'],
+    ['at the end of a sentence', 'It broke at 8a70d35ab.', 'It broke at 8a70d3~5ab.'],
+    ['after a colon', 'commit:8a70d35ab', 'commit:8a70d3~5ab'],
+    ['in a word that could be one', 'defaced', 'deface~d'],
+  ])('still cut no long number short %s', (_where, typed, sent) => {
+    expect(forGitHubIssue(typed)).toBe(sent.replace(/~/g, '\u200d'));
+  });
+
+  it('give every kind a title whose first word can be searched for', () => {
+    expect(gitHubIssueBody('other', 'I have feedback on the radar').title).toBe('💬 Feedback: I have feedback on the radar');
+    expect(gitHubIssueBody('idea', 'x').title).not.toContain('\u200d');
+    expect(gitHubIssueBody('bug', 'x').title).not.toContain('\u200d');
+  });
+
   it('are left alone in the title too, where no backslash is drawn', () => {
     expect(gitHubIssueBody('bug', '@octocat :bug: *now*').title).toBe('🐞 Bug: @\u200doctocat :\u200dbug: *now*');
   });

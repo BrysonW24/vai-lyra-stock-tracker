@@ -459,7 +459,6 @@
         "src/lib/ipos-demo-rows.ts",
         "src/lib/use-solo-quotes.ts",
         "src/lib/portfolio-frame.ts",
-        "src/lib/portfolio-lines.ts",
         "src/lib/person-data.ts",
         "src/lib/trade-journal.ts",
         "src/lib/people/",
@@ -470,7 +469,8 @@
         "src/lib/watch-rule-reason.ts",
         "src/lib/reading-words.ts",
         "src/lib/solo-prices-reading.ts",
-        "src/lib/bar-basis.ts"
+        "src/lib/bar-basis.ts",
+        "src/lib/portfolio-lines.ts"
       ],
       "chains": [
         "data-integrity"
@@ -523,13 +523,14 @@
         "src/lib/level-splits.ts",
         "src/lib/use-split-history.ts",
         "src/lib/request-holding-actions.ts",
-        "src/lib/request-holding-closes.ts",
         "src/lib/request-quote.ts",
+        "src/lib/listing-check.ts",
         "src/app/api/holdings",
         "src/lib/fundamentals-live.ts",
         "src/lib/source-urls.ts",
         "src/lib/recent-tickers.ts",
-        "src/lib/ticker-words.ts"
+        "src/lib/ticker-words.ts",
+        "src/lib/request-holding-closes.ts"
       ],
       "chains": [
         "data-integrity"

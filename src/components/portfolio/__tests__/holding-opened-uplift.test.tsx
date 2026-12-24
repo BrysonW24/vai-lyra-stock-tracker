@@ -133,6 +133,16 @@ describe('an opened holding on an account', () => {
   });
 });
 
+describe('an opened holding the scan does not carry', () => {
+  it('offers no Open on a wide screen either, and says why in its place', () => {
+    const { container } = render(<PortfolioView data={{ ...account, signals: [] } as unknown as DashboardData} />);
+    const area = opened(container, 'NVDA');
+    expect(within(area).queryByRole('link', { name: 'Open NVDA' })).toBeNull();
+    expect(area.querySelector('a[href="/tickers/NVDA"]')).toBeNull();
+    expect(within(area).getByText('Lyra does not scan NVDA yet, so it has no score to open.')).toBeTruthy();
+  });
+});
+
 describe('an opened holding on Solo', () => {
   const lotWords = (container: HTMLElement) => container.querySelector('[data-lot-words]')?.textContent;
 

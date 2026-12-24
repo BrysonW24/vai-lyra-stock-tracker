@@ -21,10 +21,13 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
     broker: 'commsec', verified: false, note: 'CommSec with Description and Net Amount dropped; no real export is this narrow',
   },
   'Confirmation Number,Order Number,Trade Date,Buy/ Sell,Security,Units,Average Price ($),Brokerage (inc GST.),Net Proceeds ($),Settlement Date,Confirmation Status': {
-    broker: 'commsec', verified: false, note: 'CommSec Confirmations download, column names from a public export guide and three public parsers',
+    broker: 'commsec', verified: true, source: 'a CommSec Confirmations file pasted into a public import sheet (stockprofit.au/import/commsec), and screenshots of the page from 2021 and 2025',
   },
   'Date,Reference,Details,Debit($),Credit($),Balance($)': {
-    broker: 'commsec', verified: false, note: 'CommSec account transactions (a cash ledger), refused with the right file named',
+    broker: 'commsec', verified: false, note: 'CommSec account Transactions (a cash ledger): three public parsers built on real files agree on it, though no whole real file is public',
+  },
+  'Code,Company,Date,Type,Quantity,Unit Price ($),Trade Value ($),Brokerage+GST ($),GST ($),Contract Note,Total Value ($)': {
+    broker: 'commsec', verified: false, note: 'CommSec end of year Transaction Summary, from one public parser only; which download it is has not been confirmed',
   },
   'Symbol,Side,Units,Price,Currency': {
     broker: 'stake', verified: false, note: 'Stake-like file with no date column',
