@@ -12,7 +12,7 @@
  * a sentence deleted for an invented figure must not carry its advice out with it and leave the
  * rest to be sent as though the model had behaved - and A SENTENCE THAT FORECASTS IS REMOVED.
  */
-import { assertNoFabricatedNumbers } from '@/lib/ai/guardrails/schema';
+import { assertNoFabricatedNumbers, unitWordAt, type UnitWord } from '@/lib/ai/guardrails/schema';
 import { adviceFindings, evaluateGuardrails, predictionFindings, type GuardrailVerdict } from '@/lib/ai/guardrails/engine';
 
 /** Every numeral (int/decimal, with optional thousands separators) present in a string. */
@@ -28,6 +28,9 @@ export function numeralsIn(text: string): string[] {
  * score of 82 in the grounding no longer licenses "up 82%" in the output (the value-set collision
  * the audit flagged), while a genuinely grounded "12%" or "1.5x" still passes. Bare numerals keep
  * value-based grounding so plain restated numbers are never over-stripped.
+ *
+ * A number with a unit word gets one more token that says so: "$38M" and "38 million" both give "38 million". A range
+ * writes the word once, after its second number ("$330-350 million"), and its first number carries the word too.
  */
 export function groundedNumberTokens(text: string): string[] {
   const re = /(\$)?(\d[\d,]*(?:\.\d+)?)(%|[xX](?![a-zA-Z]))?/g;
@@ -39,8 +42,19 @@ export function groundedNumberTokens(text: string): string[] {
     if (suffix === '%') out.push(`${value}%`);
     else if (suffix) out.push(`${value}x`);
     if (dollar) out.push(`$${value}`);
+    if (suffix) continue;
+    const unit = unitWordAt(text, re.lastIndex - value.length, re.lastIndex, false) ?? rangeUnit(text, re.lastIndex);
+    if (unit) out.push(`${value} ${unit}`);
   }
   return out;
+}
+
+/** The unit word written after the second number of a range whose first number ends at `end`, or null. */
+function rangeUnit(text: string, end: number): UnitWord | null {
+  const second = /^\s?(?:[-\u2010\u2011\u2013]|to|and)\s?(?:US|A)?\$?(\d[\d,]*(?:\.\d+)?)/.exec(text.slice(end, end + 32));
+  if (!second) return null;
+  const secondEnd = end + second[0].length;
+  return unitWordAt(text, secondEnd - second[1].length, secondEnd, false);
 }
 
 /** Split text into sentences on terminal punctuation, keeping each sentence's own text. */

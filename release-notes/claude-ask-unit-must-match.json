@@ -1,0 +1,8 @@
+{
+  "title": "An amount Lyra writes must match its source in size, not only in digits",
+  "highlights": [
+    "Lyra's check on written answers compared the digits and not the word after them, so \"$38 billion\" could pass for a $38 million award. The word now has to match too, and a sentence that gets it wrong is taken out.",
+    "\"$38 million\", \"$38M\" and \"US$38,000,000\" are all still fine when the source gives that amount."
+  ],
+  "bump": "patch"
+}

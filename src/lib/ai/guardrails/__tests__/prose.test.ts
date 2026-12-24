@@ -75,6 +75,70 @@ describe('guardProse unit-aware grounding (audit V5)', () => {
   });
 });
 
+describe('a number with a unit word is held to the number and the unit', () => {
+  const AWARD = 'USAspending, 2026-12-15: Department of Energy contract for US$38,000,000 (US$38 million). RSI 41.3, 12% of the book.';
+  const check = (evidence: string, answer: string) => assertNoFabricatedNumbers(answer, groundedNumberTokens(evidence));
+
+  it.each([
+    '$38 million', '$38.0 million', 'US$38 million', 'US$38,000,000', '$38M', '$38m', '$38 m', '$38mn', '$38-million', '**$38** million', '38 million dollars',
+    // As gpt-oss writes them: a narrow space, and a hyphen that does not break.
+    '$38\u202fmillion', '38\u2011million',
+  ])('keeps the award said as %s', (said) => {
+    expect(check(AWARD, `The award is worth ${said}.`)).toEqual({ ok: true, fabricated: [] });
+  });
+
+  it.each([
+    '$38 billion', 'US$38 billion', '$38B', '$38bn', '$38 b', '$38 thousand', '$38k', '$38 trillion', '$38-billion', '**$38** billion', '38 billion dollars', '$38\u202fbillion', '38\u2011billion',
+    // The number is in the evidence as something else.
+    '41.3 million', '$12 million',
+  ])('cuts the award said as %s', (said) => {
+    expect(check(AWARD, `The award is worth ${said}.`).ok).toBe(false);
+  });
+
+  it('cuts the sentence, says which figure, and keeps the rest', () => {
+    const result = guardProse('The award is worth $38 billion. It was signed on 2026-12-15.', [AWARD]);
+    expect(result.ok).toBe(true);
+    expect(result.text).toBe('It was signed on 2026-12-15.');
+    expect(result.strippedFigures).toEqual(['$38 billion']);
+  });
+
+  it.each([
+    ['Market value $3.4B, growing 22%.', 'It is worth $3.4 billion.'],
+    ['Market value $3.4 billion, growing 22%.', 'It is worth 3.4bn.'],
+    ['Volume 12.5M against 10.1M, 1.2x.', 'Volume was 12.5 million.'],
+    ['1.1 million users, up 4%.', 'It has 1.1 million users.'],
+    // A range writes the word once.
+    ['A budget of $330-350 million, up 4%.', 'Between $330 million and $350 million.'],
+    ['Between 330 and 350 million, up 4%.', 'At least 330 million.'],
+    ['A budget of $330\u2013$350 million, up 4%.', 'About $330 million.'],
+    // Names and times that look like a unit.
+    ['Filed a 10-K on 6 Nov, revenue $58 million.', 'Its 10K shows revenue of $58 million.'],
+    ['Sold under a 10b5-1 plan, 4% of the holding.', 'The sale was under a 10b5-1 plan.'],
+    ['Read 30 minutes ago, up 4%.', 'Read 30m ago.'],
+    ['A 401(k) plan holds 4%.', 'A 401k holds it.'],
+    ['3M Company (MMM), up 4%.', '3M is up 4%.'],
+  ])('from "%s" keeps "%s"', (evidence, answer) => {
+    expect(check(evidence, answer)).toEqual({ ok: true, fabricated: [] });
+  });
+
+  it.each([
+    ['Market value $3.4B, growing 22%.', 'It is worth $3.4 million.'],
+    ['Volume 12.5M against 10.1M, 1.2x.', 'Volume was 12.5 billion.'],
+    ['A budget of $330-350 million, up 4%.', 'About $330 billion.'],
+    ['score 82/100, up 4%', 'It is worth 82 million.'],
+    ['An order of \u20ac38 million, up 4%.', 'An order of \u20ac38bn.'],
+  ])('from "%s" cuts "%s"', (evidence, answer) => {
+    expect(check(evidence, answer).ok).toBe(false);
+  });
+
+  it('never keeps what the check on the number alone would cut', () => {
+    // The same amount written another way is still a number the evidence does not hold, as before this rule.
+    expect(check('A contract for US$38,000,000, 4% of revenue.', 'Worth $38 million.').ok).toBe(false);
+    expect(check('A contract for US$38 million, 4% of revenue.', 'Worth US$38,000,000.').ok).toBe(false);
+    expect(check('Worth $1.2 billion, up 4%.', 'Worth $1,200 million.').ok).toBe(false);
+  });
+});
+
 describe('stripFabricatedSentences', () => {
   it('keeps grounded sentences and drops fabricated-digit sentences', () => {
     const text = 'NVDA scores 82/100 with RSI 41.3. The P/E ratio is 74.5 which is rich.';
