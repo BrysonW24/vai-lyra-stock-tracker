@@ -23,11 +23,11 @@ afterEach(() => {
 
 const headingsOf = (container: HTMLElement) => Array.from(container.querySelectorAll('section > h2')).map((h) => h.textContent);
 
-describe('/transparency', () => {
+describe('/transparency/rules', () => {
   it('opens on the checks and the may and never lists, with one page heading', async () => {
-    const { default: TransparencyPage } = await import('@/app/transparency/page');
-    const { container } = render(<TransparencyPage />);
-    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(["How Lyra's AI works"]);
+    const { default: RulesPage } = await import('@/app/transparency/rules/page');
+    const { container } = render(<RulesPage />);
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Rules and checks']);
     const checks = screen.getByRole('region', { name: 'Checks, run as this page opened' });
     expect(within(checks).getByText('Safety')).toBeTruthy();
     expect(within(checks).getByText('Quality')).toBeTruthy();
@@ -55,8 +55,8 @@ describe('/transparency', () => {
         },
       };
     });
-    const { default: TransparencyPage } = await import('@/app/transparency/page');
-    render(<TransparencyPage />);
+    const { default: RulesPage } = await import('@/app/transparency/rules/page');
+    render(<RulesPage />);
     // The notice may join its last two words with a non-breaking space.
     expect(screen.getByRole('alert').textContent).toMatch(/A\s+safety\s+check\s+is\s+failing\./);
     const checks = screen.getByRole('region', { name: 'Checks, run as this page opened' });

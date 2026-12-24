@@ -1280,6 +1280,9 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
                       How Lyra works
                     </Link>
                   )}
+                  <Link href="/transparency" className="flex min-h-11 items-center text-sm font-medium text-blue-info hover:underline">
+                    How Lyra&apos;s AI works
+                  </Link>
                   {empty ? moreQuestions : <p>Tap a question you asked to save it or to start a new chat.</p>}
                 </div>
               </details>
