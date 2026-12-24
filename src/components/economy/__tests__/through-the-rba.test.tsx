@@ -2,7 +2,7 @@
 /**
  * The ABS is switched off (its notice of 23 Dec: back 9am, 4 Jan 2027) and Lyra holds no copy of its own. The six
  * figures the RBA republishes come from its tables, always as the RBA's copy; the four it does not are blank and the
- * page says why. The tables in rba-tables/ are the RBA's own rows as saved on 25 Dec 2026, cut to Lyra's columns.
+ * page says why. The tables in tests/fixtures/rba-tables are the RBA's own rows as saved on 25 Dec 2026, cut to Lyra's columns.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,7 +30,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 type Points = [string, number][];
-const table = (name: string) => readFileSync(join(process.cwd(), 'src/lib/economy/__tests__/rba-tables', `${name}.csv`), 'utf8');
+const table = (name: string) => readFileSync(join(process.cwd(), 'tests/fixtures/rba-tables', `${name}.csv`), 'utf8');
 const TABLES: Record<string, string> = { g4: table('g4'), h1: table('h1'), h2: table('h2'), h5: table('h5') };
 const sdmx = (points: Points) => ({
   data: {
