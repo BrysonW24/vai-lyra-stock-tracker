@@ -16,7 +16,7 @@ const TONES: Record<DayStep['tone'], string> = {
 
 const LINE = '#1f9d66,#2f6bff 30%,#2aa5e0 60%,#5b4bd6';
 /** The quiet button, drawn a size smaller on a phone so it sits on one line beside its label. */
-const CONNECT = `inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-[12px] border border-line-strong bg-white/70 px-3 text-[14px] font-[550] ${INK} hover:underline lg:px-5 lg:text-[15px]`;
+const CONNECT = `inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-[12px] border border-line-strong bg-white/70 px-3 text-[14px] font-[550] ${INK} hover:underline max-[359px]:w-full lg:px-5 lg:text-[15px]`;
 
 /**
  * "A day with Lyra": what happens and when, then sample Telegram messages, then the way to connect.
@@ -97,7 +97,8 @@ export function DayWithLyra({ steps, soloMode }: { steps: DayStep[]; soloMode: b
           ) : (
             <>
               <ChannelLogo channel="telegram" size={38} />
-              <b className={`min-w-0 flex-1 whitespace-nowrap text-[15px] lg:text-[17px] ${INK}`}>On Telegram</b>
+              {/* No min-w-0: where the name and the button do not both fit (320), the button takes the next line. */}
+              <b className={`flex-1 whitespace-nowrap text-[15px] lg:text-[17px] ${INK}`}>On Telegram</b>
               <Link href="/telegram" prefetch={false} className={CONNECT}>
                 Connect Telegram
               </Link>
