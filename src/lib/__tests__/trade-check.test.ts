@@ -63,8 +63,14 @@ describe('selling', () => {
     expect(sell([held({ purchaseDate: undefined })]).taxDate).toBeNull();
   });
 
-  it('works the gain on the shares sold only, fees included', () => {
-    expect(sell([held({ brokerageFee: 50 })], { shares: 4 }).gain).toBeCloseTo(4 * (100 - 85));
+  it('works the gain on the shares sold only, with the fees paid and the cost to sell taken off', () => {
+    // A$600 sold costs A$7.56 to sell (A$3 brokerage, A$3 currency, A$1.56 slip), US$5.04.
+    const sale = sell([held({ brokerageFee: 50 })], { shares: 4 });
+    expect(sale.gain).toBeCloseTo(4 * (100 - 85) - 5.04);
+    expect(sale.afterCosts).toBe(true);
+    expect(check({ side: 'sell', holdings: [held({})], shares: 4 }).cost!.amount).toBeCloseTo(7.56, 2);
+    // With no exchange rate the cost is not known, so the figure says it is before costs.
+    expect(sell([held({ brokerageFee: 50 })], { shares: 4, audPerUsd: null })).toMatchObject({ gain: 60, afterCosts: false });
     expect(sell([held({ averagePrice: 0 })]).gain).toBeNull();
   });
 

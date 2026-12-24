@@ -32,7 +32,7 @@ export interface TradeCheck {
   currency: string;
   /** Shares times price, in the name's own currency. */
   amount: number;
-  /** Buying and later selling, in the reader's currency. Null with no exchange rate to work it out. */
+  /** In the reader's currency: a buy counts buying and later selling, a sale only the selling. Null with no exchange rate to work it out. */
   cost: { amount: number; pct: number } | null;
   /** This name's share of the book after the trade. Null when the book cannot be valued in full. */
   share: { beforePct: number; afterPct: number; overLimit: boolean } | null;
@@ -43,8 +43,10 @@ export interface TradeCheck {
 export interface SaleCheck {
   held: number;
   moreThanHeld: boolean;
-  /** On the shares being sold, before tax and costs, in the name's own currency. Null without a cost saved. */
+  /** On the shares being sold, before tax, in the name's own currency. Null without a cost saved. */
   gain: number | null;
+  /** The gain or loss has the cost to sell taken off. False with no exchange rate to work that cost out. */
+  afterCosts: boolean;
   /** The 12-month date for the tax discount. Null with no purchase date. `daysLeft` is 0 once it is past. */
   taxDate: { day: string; daysLeft: number; past: boolean } | null;
   /** The lots were bought on different days, so the date is only the earliest one's. */
@@ -70,10 +72,12 @@ export function checkTrade(input: TradeCheckInput): TradeCheck {
   let cost: TradeCheck['cost'] = null;
   if (toBase !== null) {
     const worked = computeTradeCost({ notional: amount * toBase, crossCurrency: currency !== input.base });
-    cost = { amount: worked.roundTripCost, pct: worked.costPctOfNotional };
+    // What was paid to buy the shares being sold is already in their cost, so a sale is charged one side.
+    const sides = input.side === 'sell' ? 0.5 : 1;
+    cost = { amount: Math.round(worked.roundTripCost * sides * 100) / 100, pct: worked.costPctOfNotional * sides };
   }
 
-  return { currency, amount, cost, share: shareAfter(input, lots, symbol, amount, toBase), sale: input.side === 'sell' ? saleOf(input, lots) : null };
+  return { currency, amount, cost, share: shareAfter(input, lots, symbol, amount, toBase), sale: input.side === 'sell' ? saleOf(input, lots, cost && toBase ? cost.amount / toBase : null) : null };
 }
 
 /** Shares held are valued at the price typed, so before and after differ only by the trade. */
@@ -95,7 +99,8 @@ function shareAfter(input: TradeCheckInput, lots: PortfolioHolding[], symbol: st
   return { beforePct, afterPct, overLimit: input.side === 'buy' && afterPct > input.limitPct };
 }
 
-function saleOf({ shares, price, today }: TradeCheckInput, lots: PortfolioHolding[]): SaleCheck {
+/** `costToSell` is in the name's own currency; null when it cannot be worked out. */
+function saleOf({ shares, price, today }: TradeCheckInput, lots: PortfolioHolding[], costToSell: number | null): SaleCheck {
   const held = lots.reduce((sum, lot) => sum + lot.quantity, 0);
   const known = held > 0 && lots.every((lot) => hasCost(lot) && !lot.splitCheck);
   const average = known ? lots.reduce((sum, lot) => sum + lot.averagePrice * lot.quantity + (lot.brokerageFee ?? 0), 0) / held : null;
@@ -105,7 +110,8 @@ function saleOf({ shares, price, today }: TradeCheckInput, lots: PortfolioHoldin
     held,
     // A hair over, so 0.1 + 0.2 shares held can be sold as 0.3.
     moreThanHeld: shares > held + 1e-9,
-    gain: average === null ? null : (price - average) * Math.min(shares, held),
+    gain: average === null ? null : (price - average) * Math.min(shares, held) - (costToSell ?? 0),
+    afterCosts: costToSell !== null,
     taxDate: status && days[0] ? { day: anniversaryOf(days[0]), daysLeft: Math.max(0, status.daysToAnniversary), past: status.state === 'eligible' } : null,
     severalLots: days.length > 1,
   };

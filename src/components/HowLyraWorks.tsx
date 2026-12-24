@@ -397,7 +397,7 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
           <p>It shows the share of your holdings that name is now, and what it would become.</p>
           <p>When a buy would take one name over your size limit, it says so.</p>
           <p>That is the maximum position size you chose in setup, or {ONE_NAME_PCT}% of your holdings if you chose none.</p>
-          <p>For a sale, it shows the gain or loss before tax on those shares.</p>
+          <p>For a sale, it shows the cost to sell, and the gain or loss on those shares after that cost and before tax.</p>
           <p>It also gives the date your shares reach 12 months, when the capital gains tax discount can apply.</p>
           <p>You can write why you are making the trade.</p>
           <p>That reason is kept on this device and offered when you log the trade.</p>
@@ -413,7 +413,7 @@ export function HowLyraWorks({ feedback = false }: { /** Feedback becomes a GitH
           <p>Account size is your whole account: your cash and what you already hold.</p>
           <p>At risk if the stop is hit is the share of the account you would lose.</p>
           <p>Most in one name is the most of the account one position may take.</p>
-          <p>With a $10,000 account and 1% at risk, the risk budget is $100 before costs.</p>
+          <p>With a $10,000 account and 1% at risk, the risk budget is $100, and the cost to buy and sell counts towards it.</p>
           <p>The plan only spends cash, the account less what you hold, so the book is never more than 100% invested.</p>
           <p>Invested across your book is what you hold plus this plan, as a share of the account.</p>
           <p>Over {MAX_PORTFOLIO_HEAT_PCT}%, the plan says so.</p>

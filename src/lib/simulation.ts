@@ -3,6 +3,7 @@
  * NO AI, NO randomness, NO network - only position sizing, risk/reward, scenario outcomes, and compounding.
  */
 
+import { lossAtStop } from '@/lib/edge/costs';
 import { finiteSum } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -18,11 +19,14 @@ export interface TradeInputs {
   stopPercent: number; // Stop loss as % below entry (e.g., 6 for 6%)
   targetPercent: number; // Take profit as % above entry (e.g., 14 for 14%)
   holdingPeriodDays: number; // For context/notes
+  /** The share trades in another currency than the cash, so the currency cost is counted. */
+  crossCurrency?: boolean;
 }
 
 export interface PositionSizing {
   shares: number; // Shares to purchase = tradeAmount / entryPrice
-  riskDollar: number; // Loss if stopped out = shares * (entryPrice - stopPrice)
+  riskDollar: number; // Loss if stopped out = shares * (entryPrice - stopPrice) + tradeCost
+  tradeCost: number; // The cost to buy and sell these shares (lib/edge/costs)
   riskPercent: number; // Risk as % of available cash
   stopPrice: number;
   targetPrice: number;
@@ -31,7 +35,7 @@ export interface PositionSizing {
 export interface RiskRewardAnalysis {
   riskDollar: number;
   riskPercent: number; // Risk as % of available capital
-  rewardDollar: number; // Profit if target hit = shares * (targetPrice - entryPrice)
+  rewardDollar: number; // Kept if target hit = shares * (targetPrice - entryPrice) - tradeCost
   riskRewardRatio: number; // rewardDollar / riskDollar
   positionWeightPercent: number; // tradeAmount as % of total capital after trade
 }
@@ -81,20 +85,21 @@ export interface WinRateCalculation {
  * Formulas:
  * - shares = tradeAmount / entryPrice (capital divided by entry price)
  * - stopPrice = entryPrice * (1 - stopPercent/100)
- * - riskDollar = shares * (entryPrice - stopPrice)
+ * - riskDollar = shares * (entryPrice - stopPrice) + the cost to buy and sell, the sum the trade plan uses
  * - riskPercent = riskDollar / availableCash * 100
  */
 export function calculatePositionSizing(inputs: TradeInputs): PositionSizing {
   const shares = inputs.tradeAmount / inputs.entryPrice;
   const stopPrice = inputs.entryPrice * (1 - inputs.stopPercent / 100);
   const targetPrice = inputs.entryPrice * (1 + inputs.targetPercent / 100);
-  const riskDollar = shares * (inputs.entryPrice - stopPrice);
+  const { loss: riskDollar, cost } = lossAtStop(shares, { entryPrice: inputs.entryPrice, stopPrice, crossCurrency: inputs.crossCurrency });
   const riskPercent = (riskDollar / inputs.availableCash) * 100;
 
   return {
     shares,
     riskDollar,
     riskPercent,
+    tradeCost: cost.roundTripCost,
     stopPrice,
     targetPrice,
   };
@@ -108,12 +113,12 @@ export function calculatePositionSizing(inputs: TradeInputs): PositionSizing {
  * Calculate risk/reward ratio and potential P/L.
  *
  * Formulas:
- * - rewardDollar = shares * (targetPrice - entryPrice)
+ * - rewardDollar = shares * (targetPrice - entryPrice) - the cost to buy and sell
  * - riskRewardRatio = rewardDollar / riskDollar
  * - positionWeightPercent = tradeAmount / availableCash * 100 (buying with cash adds no capital)
  */
 export function calculateRiskReward(inputs: TradeInputs, sizing: PositionSizing): RiskRewardAnalysis {
-  const rewardDollar = sizing.shares * (sizing.targetPrice - inputs.entryPrice);
+  const rewardDollar = sizing.shares * (sizing.targetPrice - inputs.entryPrice) - sizing.tradeCost;
   const riskRewardRatio = sizing.riskDollar > 0 ? rewardDollar / sizing.riskDollar : 0;
   const positionWeightPercent = (inputs.tradeAmount / inputs.availableCash) * 100;
   const riskPercent = (sizing.riskDollar / inputs.availableCash) * 100;
@@ -136,7 +141,7 @@ export function calculateRiskReward(inputs: TradeInputs, sizing: PositionSizing)
  *
  * Formulas:
  * - resultPrice = entryPrice * (1 + priceMove/100)
- * - pnlDollar = (resultPrice - entryPrice) * shares
+ * - pnlDollar = (resultPrice - entryPrice) * shares - the cost to buy and sell
  * - pnlPercent = (resultPrice - entryPrice) / entryPrice * 100
  * - Status: 'won' if above targetPrice, 'lost' if below stopPrice, else 'breakeven'
  */
@@ -154,7 +159,7 @@ export function calculateScenarioOutcomes(
   for (let i = 0; i < priceMovesPercent.length; i++) {
     const move = priceMovesPercent[i];
     const resultPrice = inputs.entryPrice * (1 + move / 100);
-    const pnlDollar = (resultPrice - inputs.entryPrice) * sizing.shares;
+    const pnlDollar = (resultPrice - inputs.entryPrice) * sizing.shares - sizing.tradeCost;
     const pnlPercent = (move); // Same as move since P/L % from entry
 
     let status: 'won' | 'lost' | 'breakeven' = 'breakeven';

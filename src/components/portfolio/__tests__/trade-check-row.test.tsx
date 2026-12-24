@@ -38,8 +38,9 @@ describe('Check a trade first', () => {
     type('Price per share', '100');
     const facts = (await screen.findByRole('region', { name: 'What this trade would do' })).textContent;
     expect(facts).toContain('You get');
-    expect(facts).toContain('Cost to buy and sell');
-    expect(facts).toContain('Gain before tax');
+    expect(facts).toContain('Cost to sellAbout A$7.56');
+    // $80 on the price of 4 shares, less US$5.04 to sell them.
+    expect(facts).toContain('Gain after costs, before taxUS$74.96');
     expect(facts).toMatch(/capital gains tax discount\.\s*You reach 12 months after \d+ \w{3} \d{4}, 26\d days away\./);
     expect(facts).not.toMatch(/should|recommend/i);
     // Breaking even is only a buyer's question.

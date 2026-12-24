@@ -117,9 +117,9 @@ export function TradeCheckRow({ holdings, base, limit }: { holdings: PortfolioHo
         {check && (
           <section aria-label="What this trade would do" className="grid gap-[6px] text-sub text-ink">
             <KeyValueLine label={side === 'buy' ? 'You pay' : 'You get'} value={moneyNamed(check.amount, check.currency)} />
-            {check.cost && <KeyValueLine label="Cost to buy and sell" value={`About ${moneyNamed(check.cost.amount, base)}`} />}
+            {check.cost && <KeyValueLine label={side === 'buy' ? 'Cost to buy and sell' : 'Cost to sell'} value={`About ${moneyNamed(check.cost.amount, base)}`} />}
             {check.share && <KeyValueLine label={`${ticker} in your holdings`} value={`${percent(check.share.beforePct)} to ${percent(check.share.afterPct)}`} />}
-            {check.sale && check.sale.gain !== null && <KeyValueLine label={check.sale.gain < 0 ? 'Loss before tax' : 'Gain before tax'} value={moneyNamed(Math.abs(check.sale.gain), check.currency)} />}
+            {check.sale && check.sale.gain !== null && <KeyValueLine label={`${check.sale.gain < 0 ? 'Loss' : 'Gain'} ${check.sale.afterCosts ? 'after costs, before tax' : 'before costs and tax'}`} value={moneyNamed(Math.abs(check.sale.gain), check.currency)} />}
             {check.sale?.taxDate?.past && <KeyValueLine label="Held over 12 months" value="Yes" />}
             {checkLines(check, base, limit).map((line) => (
               <p key={line} className="text-ink-2">{line}</p>

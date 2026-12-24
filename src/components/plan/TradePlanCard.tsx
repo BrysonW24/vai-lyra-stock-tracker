@@ -607,6 +607,14 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
               headline={wholeShares ? 'Your cash buys less than one share.' : 'Your cash buys less than 0.01 of a share.'}
               lines={[wholeShares ? 'Add cash, or allow part shares.' : 'Add cash.']}
             />
+          ) : !fits && plan.oneShareLossDollars !== null ? (
+            <Notice
+              kind="caution"
+              headline={wholeShares ? 'No whole share fits.' : 'No share fits.'}
+              lines={wholeShares
+                ? [`One share would lose ${cur(plan.oneShareLossDollars)} at the stop, costs included.`, `Your limit is ${cur(plan.riskDollars)}.`]
+                : [`Buying and selling costs at least ${cur(plan.cost.roundTripCost)}.`, `Your limit is ${cur(plan.riskDollars)}.`]}
+            />
           ) : !fits ? (
             <Notice
               kind="caution"

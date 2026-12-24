@@ -265,6 +265,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
       }
     : null;
 
+  const crossCurrency = activeCurrency !== '' && pricedIn !== 'unknown' && pricedIn !== activeCurrency;
+
   // Full analysis (recomputed on every input change)
   const analysis = useMemo(() => {
     const inputs: TradeInputs = {
@@ -275,11 +277,12 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
       stopPercent,
       targetPercent,
       holdingPeriodDays,
+      crossCurrency,
     };
 
     // Exposure is a share of cash in one currency, so only holdings in that currency count.
     return fullSimulationAnalysis(inputs, activePortfolio?.filter((h) => h.currency === activeCurrency) ?? null);
-  }, [availableCash, ticker, tradeAmount, entryPrice, stopPercent, targetPercent, holdingPeriodDays, activePortfolio, activeCurrency]);
+  }, [availableCash, ticker, tradeAmount, entryPrice, stopPercent, targetPercent, holdingPeriodDays, crossCurrency, activePortfolio, activeCurrency]);
 
   // Scenarios with custom bull/bear moves
   const scenarios = useMemo(() => {
@@ -296,8 +299,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
     return calculateCompoundingProjection(availableCash, monthlyTargetPercent, numberOfTrades);
   }, [availableCash, monthlyTargetPercent, numberOfTrades]);
 
-  // Win rate needed, for THIS trade: what its stop loses and its target makes (30% for $2,000 at a 6% stop and
-  // 14% target: 120 / (120 + 280)). With no stop or no target there is no figure, not an assumed 50%.
+  // Win rate needed, for THIS trade: what its stop loses and its target makes after costs (34% for $2,000 at a 6%
+  // stop and 14% target: 136.40 / (136.40 + 263.60)). With no stop or no target there is no figure, not an assumed 50%.
   const winRateAnalysis = useMemo(() => {
     const { riskDollar, rewardDollar } = analysis.riskReward;
     if (!(stopPercent > 0) || !(targetPercent > 0) || !(riskDollar > 0) || !(rewardDollar > 0)) return null;
@@ -323,7 +326,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
       input?.focus({ preventScroll: true });
     });
   };
-  // Money in whole dollars, as drawn ("+$400", "$14,258"); a price per share keeps its cents.
+  // Money in whole dollars, as drawn ("+$384", "$14,258"); a price per share keeps its cents.
   const whole = (value: number) => formatWholeCurrency(value, activeCurrency);
   const signedWhole = (value: number) => `${Math.round(value) > 0 ? '+' : ''}${whole(value)}`;
   const months = compoundingData.length - 1;
@@ -416,7 +419,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
               {/* The two results a reader looks for first, the largest figures on the page. */}
               <section aria-label="If the trade ends at its target or its stop" className="grid grid-cols-2 gap-2">
                 {[
-                  ['If it hits the target', signedWhole(analysis.riskReward.rewardDollar), toneClass(1), `${formatPercent((analysis.riskReward.rewardDollar / availableCash) * 100)} of cash`],
+                  ['If it hits the target', signedWhole(analysis.riskReward.rewardDollar), toneClass(analysis.riskReward.rewardDollar), `${formatPercent((analysis.riskReward.rewardDollar / availableCash) * 100)} of cash`],
                   ['If it hits the stop', signedWhole(-analysis.riskReward.riskDollar), toneClass(-1), `${formatPercent(analysis.riskReward.riskPercent)} of cash`],
                 ].map(([label, value, tone, share]) => (
                   <div className="terminal-panel min-w-0 rounded-panel p-3" key={label}>
@@ -427,6 +430,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                   </div>
                 ))}
               </section>
+
+              <p className="text-small text-ink-3">{`Every result counts about ${cur(analysis.sizing.tradeCost)} to buy and sell.`}</p>
 
               {/* Bull, base and bear in that order, each with the price it ends at. A row says how it ends only
                   where it reaches the stop or target. */}
@@ -472,7 +477,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                   <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                     {[
                       [`Risk ${unit}`, cur(analysis.riskReward.riskDollar), toneClass(-1)],
-                      [`Reward ${unit}`, cur(analysis.riskReward.rewardDollar), toneClass(1)],
+                      [`Reward ${unit}`, cur(analysis.riskReward.rewardDollar), toneClass(analysis.riskReward.rewardDollar)],
                       ['R:R ratio', formatNumber(analysis.riskReward.riskRewardRatio, 2), 'text-ink-title'],
                       ['Risk % capital', formatPercent(analysis.riskReward.riskPercent), toneClass(-1)],
                     ].map(([label, value, tone]) => (
