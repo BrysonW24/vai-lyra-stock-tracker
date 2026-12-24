@@ -70,7 +70,7 @@ select set_config('request.jwt.claim.sub', '13200000-0000-4000-8000-00000000000a
 -- 2. Saving, changing and removing a goal moves the plan and the figure together.
 do $$ declare plan public.account_goals; figure numeric; cash numeric; monthly numeric; n int; begin
   -- A dollar goal: one row, and the figure is its target.
-  perform public.save_account_goal('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 'AUD');
+  perform public.save_account_goal('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 15::smallint, 'AUD');
   select * into plan from public.account_goals where user_id = auth.uid();
   if not found then raise exception 'save: no plan was written'; end if;
   if plan.target_kind <> 'amount' or plan.target_value <> 250000 or plan.target_date <> date '2034-06-30'
@@ -81,9 +81,10 @@ do $$ declare plan public.account_goals; figure numeric; cash numeric; monthly n
   if figure is distinct from 250000 then raise exception 'save: the figure is %, expected 250000', figure; end if;
   if cash is distinct from 700 then raise exception 'save: the cash figure moved to %', cash; end if;
   if monthly is distinct from 500 then raise exception 'save: the monthly amount in setup is %, expected 500', monthly; end if;
+  if (select addition_day from public.account_goals where user_id = auth.uid()) is distinct from 15 then raise exception 'save: the day of the month was not kept'; end if;
 
   -- Saving again rewrites the one row in place.
-  perform public.save_account_goal('amount', 300000, date '2035-06-30', 90000, date '2026-12-25', 600, 'AUD');
+  perform public.save_account_goal('amount', 300000, date '2035-06-30', 90000, date '2026-12-25', 600, 15::smallint, 'AUD');
   select count(*) into n from public.account_goals where user_id = auth.uid();
   if n <> 1 then raise exception 'save twice: % rows, expected 1', n; end if;
   select * into plan from public.account_goals where user_id = auth.uid();
@@ -94,18 +95,18 @@ do $$ declare plan public.account_goals; figure numeric; cash numeric; monthly n
   if figure is distinct from 300000 then raise exception 'save twice: the figure is %, expected 300000', figure; end if;
 
   -- A yearly rate goal has no figure.
-  perform public.save_account_goal('yearly_rate', 8, date '2035-06-30', 90000, date '2026-12-25', 600, 'AUD');
+  perform public.save_account_goal('yearly_rate', 8, date '2035-06-30', 90000, date '2026-12-25', 600, 15::smallint, 'AUD');
   select * into plan from public.account_goals where user_id = auth.uid();
   if plan.target_kind <> 'yearly_rate' or plan.target_value <> 8 then raise exception 'rate goal: the plan is %', row_to_json(plan); end if;
 
   -- A date is optional, for either kind. Saving without one takes the old date away.
-  perform public.save_account_goal('amount', 300000, null, 90000, date '2026-12-25', 600, 'AUD');
+  perform public.save_account_goal('amount', 300000, null, 90000, date '2026-12-25', 600, 15::smallint, 'AUD');
   select * into plan from public.account_goals where user_id = auth.uid();
   if plan.target_kind <> 'amount' or plan.target_value <> 300000 or plan.target_date is not null then raise exception 'no date: the plan is %', row_to_json(plan); end if;
-  perform public.save_account_goal('yearly_rate', 8, null, 90000, date '2026-12-25', 600, 'AUD');
+  perform public.save_account_goal('yearly_rate', 8, null, 90000, date '2026-12-25', 600, 15::smallint, 'AUD');
   select * into plan from public.account_goals where user_id = auth.uid();
   if plan.target_kind <> 'yearly_rate' or plan.target_date is not null then raise exception 'rate goal with no date: the plan is %', row_to_json(plan); end if;
-  perform public.save_account_goal('yearly_rate', 8, date '2035-06-30', 90000, date '2026-12-25', 600, 'AUD');
+  perform public.save_account_goal('yearly_rate', 8, date '2035-06-30', 90000, date '2026-12-25', 600, 15::smallint, 'AUD');
   select goal_target_amount into figure from public.operator_profiles where user_id = auth.uid();
   if figure is not null then raise exception 'rate goal: the figure is %, expected none', figure; end if;
 
@@ -138,7 +139,7 @@ do $$ declare plan public.account_goals; figure numeric; cash numeric; monthly n
   if figure is distinct from 120000 then raise exception 'older door, no plan: the figure is %, expected 120000', figure; end if;
 
   -- Removing the goal clears the plan and the figure.
-  perform public.save_account_goal('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 'AUD');
+  perform public.save_account_goal('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 15::smallint, 'AUD');
   perform public.clear_account_goal();
   if exists (select 1 from public.account_goals where user_id = auth.uid()) then raise exception 'remove: the plan stayed'; end if;
   select goal_target_amount, cash_available, monthly_contribution into figure, cash, monthly from public.operator_profiles where user_id = auth.uid();
@@ -151,7 +152,7 @@ end $$;
 
 -- 3. A save the table refuses changes nothing: the plan and the figure stay as they were.
 do $$ declare plan public.account_goals; figure numeric; bad record; begin
-  perform public.save_account_goal('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 'AUD');
+  perform public.save_account_goal('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 15::smallint, 'AUD');
   for bad in
     select * from (values
       ('a yearly rate above 100', 'yearly_rate', 150::numeric, date '2034-06-30', 82000::numeric, date '2026-12-24', 500::numeric, 'AUD'),
@@ -166,7 +167,7 @@ do $$ declare plan public.account_goals; figure numeric; bad record; begin
     ) as t(what, kind, target, by_date, starting, started, monthly, currency)
   loop
     begin
-      perform public.save_account_goal(bad.kind, bad.target, bad.by_date, bad.starting, bad.started, bad.monthly, bad.currency);
+      perform public.save_account_goal(bad.kind, bad.target, bad.by_date, bad.starting, bad.started, bad.monthly, 15::smallint, bad.currency);
       raise exception 'refused save: % was saved', bad.what;
     exception when check_violation then
       null;
@@ -179,7 +180,7 @@ do $$ declare plan public.account_goals; figure numeric; bad record; begin
   end loop;
   -- A missing piece is refused too.
   begin
-    perform public.save_account_goal('amount', 900000, date '2034-06-30', null, date '2026-12-24', 500, 'AUD');
+    perform public.save_account_goal('amount', 900000, date '2034-06-30', null, date '2026-12-24', 500, 15::smallint, 'AUD');
     raise exception 'refused save: a goal with no starting amount was saved';
   exception when not_null_violation then
     null;
@@ -238,7 +239,7 @@ end $$;
 select set_config('request.jwt.claim.sub', '', false);
 do $$ begin
   begin
-    perform public.save_account_goal('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 'AUD');
+    perform public.save_account_goal('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 15::smallint, 'AUD');
     raise exception 'no account: a goal was saved';
   exception when invalid_authorization_specification then null;
   end;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GoalPlanInput, planFromRow, saveArgsFromPlan } from '../goal-input';
 
 /** What the setup step sends: A$250,000 by the end of June 2034, from A$82,000, adding A$500 a month. */
-const sent = { kind: 'amount', targetValue: 250000, targetDate: '2034-06-30', startAmount: 82000, startDate: '2026-12-24', monthlyAddition: 500 };
+const sent = { kind: 'amount', targetValue: 250000, targetDate: '2034-06-30', startAmount: 82000, startDate: '2026-12-24', monthlyAddition: 500, additionDay: 15 };
 const accepts = (body: unknown) => GoalPlanInput.safeParse(body).success;
 
 describe('what a screen may send to save a goal', () => {
@@ -40,6 +40,9 @@ describe('what a screen may send to save a goal', () => {
     ['a start below zero', { startAmount: -1 }],
     ['a monthly amount below zero', { monthlyAddition: -1 }],
     ['a kind Lyra does not have', { kind: 'percent' }],
+    ['a day of the month there is not', { additionDay: 32 }],
+    ['a day of the month of nought', { additionDay: 0 }],
+    ['half a day of the month', { additionDay: 1.5 }],
     ['a date that is not a day', { targetDate: '2034-06-31' }],
     ['a date written another way', { targetDate: '30 Jun 2034' }],
     ['a date on the start day', { targetDate: '2026-12-24' }],
@@ -78,11 +81,12 @@ describe('a stored row read back as a plan', () => {
     starting_amount: 82000.5,
     started_on: '2026-12-24',
     monthly_addition: 500,
+    addition_day: 15,
     currency: 'AUD',
     created_at: '2026-12-24T11:45:00.123456+00:00',
     updated_at: '2026-12-24T11:45:00.123456+00:00',
   };
-  const plan = { kind: 'amount', targetValue: 250000, targetDate: '2034-06-30', startAmount: 82000.5, startDate: '2026-12-24', monthlyAddition: 500, currency: 'AUD' };
+  const plan = { kind: 'amount', targetValue: 250000, targetDate: '2034-06-30', startAmount: 82000.5, startDate: '2026-12-24', monthlyAddition: 500, additionDay: 15, currency: 'AUD' };
 
   it('reads the row, and only its goal: no account id comes back', () => {
     expect(planFromRow(row)).toEqual(plan);
@@ -121,14 +125,14 @@ describe('a stored row read back as a plan', () => {
 
 describe('a plan as it is saved', () => {
   it('names every figure for the save function and carries no account id', () => {
-    const args = saveArgsFromPlan({ kind: 'yearly_rate', targetValue: 8, targetDate: '2034-06-30', startAmount: 82000, startDate: '2026-12-24', monthlyAddition: 500, currency: 'AUD' });
+    const args = saveArgsFromPlan({ kind: 'yearly_rate', targetValue: 8, targetDate: '2034-06-30', startAmount: 82000, startDate: '2026-12-24', monthlyAddition: 500, additionDay: 15, currency: 'AUD' });
     expect(args).toEqual({
       p_kind: 'yearly_rate',
       p_target_value: 8,
       p_target_date: '2034-06-30',
       p_starting_amount: 82000,
       p_started_on: '2026-12-24',
-      p_monthly_addition: 500,
+      p_monthly_addition: 500, p_addition_day: 15, addition_day: 15,
       p_currency: 'AUD',
     });
   });

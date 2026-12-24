@@ -32,12 +32,19 @@ export const GoalPlanInput = z
     /** The reader's own calendar day when they set the goal. */
     startDate: day,
     monthlyAddition: cents(0),
+    /** The day of the month they add it. 29 to 31 mean the last day of a shorter month. */
+    additionDay: z.number().int().min(1).max(31),
   })
   .strict()
   .refine((plan) => plan.kind !== 'yearly_rate' || plan.targetValue <= MAX_YEARLY_RATE_PCT)
   .refine((plan) => plan.targetDate === null || (monthsBetween(plan.startDate, plan.targetDate) > 0 && monthsBetween(plan.startDate, plan.targetDate) <= MAX_GOAL_YEARS * 12));
 
 export type GoalPlanInput = z.infer<typeof GoalPlanInput>;
+
+/** A goal as it is kept: the plan the path is worked out from, and the day of the month they add to it. */
+export interface SavedGoal extends GoalPlan {
+  additionDay: number;
+}
 
 /** A numeric column: PostgREST sends a number, and a plain decimal string is read the same way. */
 const numeric = z.union([z.number(), z.string().regex(/^\d+(\.\d+)?$/).transform(Number)]).pipe(z.number().finite().min(0));
@@ -49,22 +56,26 @@ const GoalPlanRow = z.object({
   starting_amount: numeric,
   started_on: day,
   monthly_addition: numeric,
+  addition_day: z.number().int().min(1).max(31),
   currency: z.string().regex(/^[A-Z]{3}$/),
 });
 
+/** The columns planFromRow needs, for a select. */
+export const GOAL_COLUMNS = 'target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, addition_day, currency';
+
 /** A stored row as a plan, or null when the row is missing or any of it makes no sense. */
-export function planFromRow(row: unknown): GoalPlan | null {
+export function planFromRow(row: unknown): SavedGoal | null {
   const parsed = GoalPlanRow.safeParse(row);
   if (!parsed.success) return null;
-  const { target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, currency } = parsed.data;
-  return { kind: target_kind, targetValue: target_value, targetDate: target_date, startAmount: starting_amount, startDate: started_on, monthlyAddition: monthly_addition, currency };
+  const { target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, addition_day, currency } = parsed.data;
+  return { kind: target_kind, targetValue: target_value, targetDate: target_date, startAmount: starting_amount, startDate: started_on, monthlyAddition: monthly_addition, additionDay: addition_day, currency };
 }
 
 /**
  * A plan as the arguments of save_account_goal (migration 132). No account id: the function takes it from
  * the signed-in session.
  */
-export function saveArgsFromPlan(plan: GoalPlan) {
+export function saveArgsFromPlan(plan: SavedGoal) {
   return {
     p_kind: plan.kind,
     p_target_value: plan.targetValue,
@@ -72,6 +83,7 @@ export function saveArgsFromPlan(plan: GoalPlan) {
     p_starting_amount: plan.startAmount,
     p_started_on: plan.startDate,
     p_monthly_addition: plan.monthlyAddition,
+    p_addition_day: plan.additionDay,
     p_currency: plan.currency,
   };
 }

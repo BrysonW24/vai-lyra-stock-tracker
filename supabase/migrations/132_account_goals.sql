@@ -35,6 +35,8 @@ create table if not exists public.account_goals (
   starting_amount numeric not null check (starting_amount >= 0 and starting_amount <= 1000000000000),
   started_on date not null,
   monthly_addition numeric not null default 0 check (monthly_addition >= 0 and monthly_addition <= 1000000000000),
+  -- The day of the month they add it, their own choice. 29 to 31 mean the last day of a shorter month.
+  addition_day smallint not null default 1 check (addition_day between 1 and 31),
   -- The currency every amount is in: the account's own at the time, never a guessed one.
   currency text not null check (currency ~ '^[A-Z]{3}$'),
   created_at timestamptz not null default now(),
@@ -44,7 +46,7 @@ create table if not exists public.account_goals (
 );
 
 comment on table public.account_goals is
-  'One live goal an account: a figure or a yearly rate, an optional date, the starting amount and day, and the monthly addition. Owner-only. Read by /api/account/goal; written only through save_account_goal, clear_account_goal and set_goal_figure, which keep operator_profiles.goal_target_amount in step.';
+  'One live goal an account: a figure or a yearly rate, an optional date, the starting amount and day, and the monthly addition with its day of the month. Owner-only. Read by /api/account/goal; written only through save_account_goal, clear_account_goal and set_goal_figure, which keep operator_profiles.goal_target_amount in step.';
 
 alter table public.account_goals enable row level security;
 
@@ -74,6 +76,7 @@ create or replace function public.save_account_goal(
   p_starting_amount numeric,
   p_started_on date,
   p_monthly_addition numeric,
+  p_addition_day smallint,
   p_currency text
 )
 returns void
@@ -88,8 +91,8 @@ begin
     raise exception 'save_account_goal: not signed in' using errcode = '28000';
   end if;
 
-  insert into public.account_goals (user_id, target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, currency)
-  values (v_user, p_kind, p_target_value, p_target_date, p_starting_amount, p_started_on, p_monthly_addition, p_currency)
+  insert into public.account_goals (user_id, target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, addition_day, currency)
+  values (v_user, p_kind, p_target_value, p_target_date, p_starting_amount, p_started_on, p_monthly_addition, p_addition_day, p_currency)
   on conflict (user_id) do update set
     target_kind = excluded.target_kind,
     target_value = excluded.target_value,
@@ -97,6 +100,7 @@ begin
     starting_amount = excluded.starting_amount,
     started_on = excluded.started_on,
     monthly_addition = excluded.monthly_addition,
+    addition_day = excluded.addition_day,
     currency = excluded.currency,
     updated_at = now();
 
@@ -110,8 +114,8 @@ begin
 end;
 $$;
 
-revoke all on function public.save_account_goal(text, numeric, date, numeric, date, numeric, text) from public, anon;
-grant execute on function public.save_account_goal(text, numeric, date, numeric, date, numeric, text) to authenticated;
+revoke all on function public.save_account_goal(text, numeric, date, numeric, date, numeric, smallint, text) from public, anon;
+grant execute on function public.save_account_goal(text, numeric, date, numeric, date, numeric, smallint, text) to authenticated;
 
 -- Remove the caller's goal: the plan row goes and the Money goal figure is cleared, together.
 create or replace function public.clear_account_goal()

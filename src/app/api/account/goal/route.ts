@@ -1,6 +1,6 @@
 import { GOAL_TARGET_ERROR, parseGoalTarget } from '@/lib/goal-target-amount';
-import { GoalPlanInput, planFromRow, saveArgsFromPlan } from '@/lib/goal-input';
-import { daysBetween, type GoalPlan } from '@/lib/goal';
+import { GOAL_COLUMNS, GoalPlanInput, planFromRow, saveArgsFromPlan, type SavedGoal } from '@/lib/goal-input';
+import { daysBetween } from '@/lib/goal';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -36,7 +36,7 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from('account_goals')
-      .select('target_kind, target_value, target_date, starting_amount, started_on, monthly_addition, currency')
+      .select(GOAL_COLUMNS)
       .eq('user_id', userId)
       .maybeSingle();
     if (error) return notApplied(error.code) ? unavailable() : failed();
@@ -70,7 +70,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ ok: false, needs: 'currency', error: 'Choose your currency first, so the amounts have one.' }, { status: 409 });
     }
 
-    const goal: GoalPlan = { ...sent.data, currency };
+    const goal: SavedGoal = { ...sent.data, currency };
     const { error } = await supabase.rpc('save_account_goal', saveArgsFromPlan(goal));
     if (error) return notApplied(error.code) ? unavailable() : failed();
     return NextResponse.json({ ok: true, goal });

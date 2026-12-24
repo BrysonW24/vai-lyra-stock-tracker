@@ -53,9 +53,9 @@ const post = (body: string) => POST(new NextRequest(url, { method: 'POST', body 
 const put = (body: unknown) => PUT(new NextRequest(url, { method: 'PUT', body: typeof body === 'string' ? body : JSON.stringify(body) }));
 
 /** A$250,000 by the end of June 2034, from A$82,000, adding A$500 a month, set on 24 Dec 2026. */
-const sent = { kind: 'amount', targetValue: 250000, targetDate: '2034-06-30', startAmount: 82000, startDate: '2026-12-24', monthlyAddition: 500 };
+const sent = { kind: 'amount', targetValue: 250000, targetDate: '2034-06-30', startAmount: 82000, startDate: '2026-12-24', monthlyAddition: 500, additionDay: 15 };
 /** The same goal as an account_goals row: numeric columns as JSON numbers, dates as YYYY-MM-DD. */
-const row = { target_kind: 'amount', target_value: 250000, target_date: '2034-06-30', starting_amount: 82000, started_on: '2026-12-24', monthly_addition: 500, currency: 'AUD' };
+const row = { target_kind: 'amount', target_value: 250000, target_date: '2034-06-30', starting_amount: 82000, started_on: '2026-12-24', monthly_addition: 500, addition_day: 15, currency: 'AUD' };
 const missing = ['42P01', 'PGRST205', '42883', 'PGRST202'];
 
 beforeEach(() => {
@@ -130,7 +130,7 @@ describe('saving the goal (PUT)', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, goal: { ...sent, currency: 'AUD' } });
     expect(db.calls).toEqual([
-      ['save_account_goal', { p_kind: 'amount', p_target_value: 250000, p_target_date: '2034-06-30', p_starting_amount: 82000, p_started_on: '2026-12-24', p_monthly_addition: 500, p_currency: 'AUD' }],
+      ['save_account_goal', { p_kind: 'amount', p_target_value: 250000, p_target_date: '2034-06-30', p_starting_amount: 82000, p_started_on: '2026-12-24', p_monthly_addition: 500, p_addition_day: 15, addition_day: 15, p_currency: 'AUD' }],
     ]);
     // The currency was read from the signed-in account's own profile.
     expect(db.reads).toEqual([expect.objectContaining({ table: 'profiles', columns: 'base_currency', filters: [['id', 'owner']] })]);
