@@ -77,6 +77,15 @@ describe('MarketTiles', () => {
     for (const item of items) expect(item.querySelector('line[data-start]')).toBeTruthy();
   });
 
+  it('says the day a figure is from only on the tile that is given one', () => {
+    render(<MarketTiles label="Markets" tiles={[{ ...tiles[0]!, day: 'Fri' }, tiles[1]!]} />);
+    const items = within(screen.getByRole('list', { name: 'Markets' })).getAllByRole('listitem');
+    expect(items[0]?.querySelector('[data-tile-day]')?.textContent).toBe('Fri');
+    expect(items[1]?.querySelector('[data-tile-day]')).toBeNull();
+    // The region still leads the tile, and the day sits after it, before the move.
+    expect(items[0]?.textContent).toBe('AustraliaFri+0.4%');
+  });
+
   it('opens a market that has a page, and is plain where it has none', () => {
     render(<MarketTiles label="Markets" tiles={tiles} />);
     expect(screen.getByRole('link', { name: /Australia/ }).getAttribute('href')).toBe('/markets');
@@ -130,6 +139,25 @@ describe('AgainstIndexChart', () => {
     expect(classOf(behind)).toContain('fill-negative');
     expect(ahead?.getAttribute('clip-path')).not.toBe(behind?.getAttribute('clip-path'));
     expect(screen.getByText('24 Nov')).toBeTruthy();
+  });
+
+  it('breaks the wash at a day with no figure, as the lines break there', () => {
+    const whole = render(<AgainstIndexChart label="Yours" own={[0, 1, 2, 3, 4]} index={[0, 0.5, 1, 1.5, 2]} />);
+    expect(whole.container.querySelector('[data-wash="ahead"]')?.getAttribute('d')?.match(/M/g)).toHaveLength(1);
+    cleanup();
+    // The third day has no figure of yours: two washes, one each side, and none across it.
+    const gap = render(<AgainstIndexChart label="Yours" own={[0, 1, null, 3, 4]} index={[0, 0.5, 1, 1.5, 2]} />);
+    const wash = gap.container.querySelector('[data-wash="ahead"]')?.getAttribute('d') ?? '';
+    expect(wash.match(/M/g)).toHaveLength(2);
+    expect(wash.match(/Z/g)).toHaveLength(2);
+    // No point of the wash sits on the missing day (half way across).
+    expect(wash).not.toMatch(/[ML]50\.0 /);
+    expect(wash).toMatch(/[ML]25\.0 /);
+    expect(wash).toMatch(/[ML]75\.0 /);
+    cleanup();
+    // A day with figures either side of two gaps is one day alone: it has no width to wash.
+    const lone = render(<AgainstIndexChart label="Yours" own={[0, null, 2, null, 4]} index={[0, 0.5, 1, 1.5, 2]} />);
+    expect(lone.container.querySelector('[data-wash]')).toBeNull();
   });
 
   it('is your line alone with no index, and nothing at all until you have two figures', () => {

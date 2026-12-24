@@ -62,6 +62,7 @@ class _TickerScan:
     previous_signal: dict | None = None
     not_scored: str | None = None
     previous_close: float | None = None
+    previous_time: datetime | None = None
 
 
 
@@ -124,7 +125,7 @@ def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Tic
     score, signal = calculate_signal(ticker, latest, previous, two_periods_ago, settings, previous_signal)
     repository.save_signal_score(score)
     signal_id = repository.save_signal(signal)
-    return _TickerScan(candles_saved, indicators_saved, True, latest, signal, signal_id, previous_signal, previous_close=previous.close)
+    return _TickerScan(candles_saved, indicators_saved, True, latest, signal, signal_id, previous_signal, previous_close=previous.close, previous_time=previous.candle_time)
 
 
 def _may_use_operator_chat(user_id: str | None, settings) -> bool:
@@ -351,6 +352,7 @@ def main() -> None:
     latest_by_symbol: dict[str, IndicatorSnapshot] = {}
     signal_by_symbol: dict[str, SignalResult] = {}
     previous_close_by_symbol: dict[str, float | None] = {}
+    previous_time_by_symbol: dict[str, datetime | None] = {}
     signal_id_by_symbol: dict[str, str | None] = {}
     ticker_by_symbol: dict[str, Ticker] = {}
     # Kept apart from signal_by_symbol, which is written to the public run record.
@@ -401,6 +403,7 @@ def main() -> None:
             signal_by_symbol[ticker.symbol] = signal
             signal_id_by_symbol[ticker.symbol] = scan.signal_id
             previous_close_by_symbol[ticker.symbol] = scan.previous_close
+            previous_time_by_symbol[ticker.symbol] = scan.previous_time
             signals_created += 1
             tickers_scanned += 1
 
@@ -451,6 +454,7 @@ def main() -> None:
             signal_by_symbol_added[symbol] = read.signal
             ticker_by_symbol[symbol] = read.ticker
             previous_close_by_symbol[symbol] = read.previous_close
+            previous_time_by_symbol[symbol] = read.previous_time
         overlay_signals = {**signal_by_symbol, **signal_by_symbol_added}
 
         # None = single-operator mode: only rows that belong to no account.
@@ -501,7 +505,7 @@ def main() -> None:
                         new_watched, watch_news = after_baseline(
                             new_watched,
                             repository.load_alert_baselines("watchlist_signal_overlay", "watchlist_item_id", [o.watchlist_item_id for o in new_watched]),
-                            lambda found: reader_level_decisions(found, previous_close_by_symbol) + watchlist_alert_decisions(found, settings),
+                            lambda found: reader_level_decisions(found, previous_close_by_symbol, previous_time_by_symbol) + watchlist_alert_decisions(found, settings),
                         )
                         added_decisions.extend(position_news + watch_news)
                         portfolio_overlays += new_positions
@@ -516,10 +520,19 @@ def main() -> None:
                 LOGGER.error("An account's overlays failed: %s", type(exc).__name__)
 
         # PHASE 4: Per-user alerts with gating
+        # "Now meets your rule" is told once per run of being met, not on every scan while it stays met.
+        # If the record cannot be read, nothing is taken as untold (fewer alerts, never more).
+        met = [o for o in all_watchlist_overlays if o.watchlist_trigger_state == "triggered"]
+        try:
+            untold = repository.load_untold_rules(met) if met else set()
+        except Exception as exc:  # noqa: BLE001 - counted; the next scan reads again
+            untold = set()
+            alert_errors += 1
+            LOGGER.error("Watch rules' earlier states could not be read: %s", type(exc).__name__)
         all_decisions = (
-            reader_level_decisions(all_watchlist_overlays, previous_close_by_symbol)
+            reader_level_decisions(all_watchlist_overlays, previous_close_by_symbol, previous_time_by_symbol)
             + holding_decisions
-            + watchlist_alert_decisions(all_watchlist_overlays, settings)
+            + watchlist_alert_decisions(all_watchlist_overlays, settings, untold)
             + added_decisions
         )
         # One reading sends one alert: of the steps a move passed since the last scan, the deepest.

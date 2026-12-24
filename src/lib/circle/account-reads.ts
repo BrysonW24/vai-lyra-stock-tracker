@@ -27,6 +27,7 @@ import { mayHaveArrived } from '@/lib/notifications/delivery-kind';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import { accountReadsOn, marketReadsOf, saveMarketReads } from '@/lib/preferences/market-reads';
+import type { ReadClaims } from './read-claims';
 import { normaliseProfile } from '@/lib/preferences/profile';
 import { dueSlots, type Due, type Slot } from '@/lib/preferences/schedule';
 import { withQuietHours } from '@/lib/preferences/schedule-settings';
@@ -64,6 +65,8 @@ export interface AccountReader {
 export interface AccountReadsIo {
   client: SupabaseLike;
   store: CircleStore;
+  /** Where each read's claim is kept. Absent = the cache alone (`store`). See read-claims.ts. */
+  claims?: ReadClaims;
   send: (chatId: string, text: string, key: string, options?: SendTelegramOptions) => Promise<DeliveryRecord>;
   snapshot: () => Promise<WorldSnapshot>;
   headlines: () => Promise<Headline[]>;
@@ -211,6 +214,7 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
   // A rehearsal works with the switch off: it is how the owners see the read before anyone else does.
   if (!rehearsal && !accountReadsOn()) return result;
 
+  const claims: ReadClaims = io.claims ?? io.store;
   const circle = await io.store.members();
   const owners = new Set(await io.store.ownerIds());
   const inCircle = new Set(circle.map((member) => member.chatId));
@@ -261,7 +265,7 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
 
       if (!rehearsal && !reader.told) {
         // Claims the slot too, so the announcement is the only message about it.
-        if (!(await io.store.claimOnce(claim, ONCE_TTL))) continue;
+        if (!(await claims.claimOnce(claim, ONCE_TTL))) continue;
         const told = await io.send(reader.chatId, ANNOUNCEMENT, `account-reads:told:${reader.userId}`, { userId: reader.userId, replyMarkup: { inline_keyboard: [stopRow] } });
         if (told.status === 'sent' || told.status === 'demo_logged') {
           result.announced += 1;
@@ -269,7 +273,7 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
           await saveMarketReads(io.client, reader.userId, { toldAt: new Date(nowMs).toISOString() });
         } else {
           result.failed += 1;
-          if (!mayHaveArrived(told)) await io.store.releaseOnce(claim);
+          if (!mayHaveArrived(told)) await claims.releaseOnce(claim);
         }
         // Their first read is the next slot, not this one.
         break;
@@ -283,7 +287,7 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
         unreadableBoard = true;
         continue;
       }
-      if (!rehearsal && !(await io.store.claimOnce(claim, ONCE_TTL))) {
+      if (!rehearsal && !(await claims.claimOnce(claim, ONCE_TTL))) {
         result.skipped += 1;
         continue;
       }
@@ -339,7 +343,7 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
         if (!rehearsal) {
           await io.count?.('failed');
           // A read that may have arrived keeps its claim: the next firing must not send it again.
-          if (!mayHaveArrived(sent)) await io.store.releaseOnce(claim);
+          if (!mayHaveArrived(sent)) await claims.releaseOnce(claim);
         }
       }
     }

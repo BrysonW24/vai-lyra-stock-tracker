@@ -28,6 +28,10 @@ const tap = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rou
 const store = `${tap} flex-1 border border-line-strong bg-panel text-ink hover:bg-well`;
 const primary = `${tap} w-full bg-[image:var(--lyra-brand-gradient)] text-[color:var(--lyra-on-brand)] hover:brightness-105`;
 
+// The guide's step button once the reader's own card is above it: the card holds the one main action (Connect
+// Telegram), or none when connected, so the step's button is quiet.
+const plain = `${tap} w-full border border-line-strong bg-panel text-ink hover:bg-well`;
+
 function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
   return (
     <li className="relative flex gap-3 pb-5 last:pb-0">
@@ -66,6 +70,7 @@ export function TelegramSetup({ bot, solo, signedIn = false, framed = false, pre
   const expired = setup?.mode === 'expired';
   const url = bot ? `https://t.me/${bot}${invite ? `?start=c${setup?.ticket}` : ''}` : null;
   const destination = solo ? `${PROD_ORIGIN}/account/notifications` : '/account/notifications';
+  const stepButton = signedIn && !solo && !invite ? plain : primary;
   const beside = Boolean(preview && setup && !invite && !expired);
   const Root = framed ? 'div' : 'main';
   return (
@@ -110,12 +115,12 @@ export function TelegramSetup({ bot, solo, signedIn = false, framed = false, pre
               {alerts ? (
                 <>
                   <p>Sign in to Lyra and tap <strong>Connect Telegram</strong> in Notifications.</p><p>The link lasts 10 minutes.</p>
-                  <a href={destination} className={`${primary} mt-3`}>Open Notifications <ArrowRight size={17} aria-hidden /></a>
+                  <a href={destination} className={`${stepButton} mt-3`}>Open Notifications <ArrowRight size={17} aria-hidden /></a>
                 </>
               ) : url ? (
                 <>
                   <p>Check the name and press <strong>Start</strong>.<strong className="block break-words text-ink">@{bot}</strong>{invite && 'Joining shares your first name with the circle owners.'}</p>
-                  <a className={`${primary} mt-3`} href={url} rel="noopener noreferrer" target="_blank">{invite ? 'Join in Telegram' : 'Open Telegram'} <ArrowRight size={17} aria-hidden /></a>
+                  <a className={`${stepButton} mt-3`} href={url} rel="noopener noreferrer" target="_blank">{invite ? 'Join in Telegram' : 'Open Telegram'} <ArrowRight size={17} aria-hidden /></a>
                 </>
               ) : solo && !invite ? (
                 <>
