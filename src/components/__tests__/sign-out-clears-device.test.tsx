@@ -4,7 +4,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountMenu } from '@/components/AccountMenu';
 import { AccountHub } from '@/components/account/AccountHub';
-import { forgetOwner } from '@/lib/device-owner';
+import { DEFAULT_PROFILE, loadProfile, saveProfile } from '@/lib/account';
+import { forgetOwner, isVisitor } from '@/lib/device-owner';
 import { keepDraft, readDraft } from '@/lib/feedback/draft';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
@@ -52,6 +53,7 @@ afterEach(async () => {
   cleanup();
   await vi.advanceTimersByTimeAsync(60_000);
   document.cookie = `${NAME}=; path=/; max-age=0`;
+  document.cookie = 'lyra_signed_out=; path=/; max-age=0';
   push.mockClear();
   vi.useRealTimers();
   vi.unstubAllEnvs();
@@ -123,6 +125,28 @@ it('tells the rest of the app that the reader signed out', async () => {
   expect(heard).toContain('SIGNED_OUT');
 });
 
+it.each(['Account', 'the account menu'])('a sign-in that comes back after Sign out in %s belongs to nobody here', async (where) => {
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const comeBack = (session_id: string) => {
+    const session = { access_token: `${part({ alg: 'HS256' })}.${part({ session_id })}.sig`, refresh_token: 'late', expires_at: LATER, user };
+    document.cookie = `${NAME}=base64-${part(session)}; path=/`;
+    forgetOwner();
+  };
+  render(where === 'Account' ? <AccountHub /> : <AccountMenu />);
+  await wait(100);
+  if (where !== 'Account') fireEvent.click(screen.getByLabelText('Account menu'));
+  await wait(100);
+  comeBack('first');
+  expect(isVisitor()).toBe(false);
+  answer = TROUBLE[3][1];
+  fireEvent.click(screen.getByText('Sign out'));
+  await wait(60_000);
+  comeBack('first');
+  expect(isVisitor()).toBe(true);
+  comeBack('second');
+  expect(isVisitor()).toBe(false);
+});
+
 describe.each(['Account', 'the account menu'])('what else leaves with Sign out in %s', (where) => {
   /** A browser that already shows this person's alerts. */
   const withAlerts = () => {
@@ -187,6 +211,37 @@ describe.each(['Account', 'the account menu'])('what else leaves with Sign out i
     expect(JSON.parse(window.localStorage.getItem('lyra.account.ai:u1')!)).toEqual({ mode: 'byo', provider: 'openai', apiKey: '', model: 'm' });
     expect(window.localStorage.getItem('lyra.trade.planned-reason:u1')).toBe('{"ABC":"why"}');
     expect(readDraft().message).toBe('');
+  });
+
+  it('keeps nothing typed or saved on the old screen after the press', async () => {
+    await press(where, TROUBLE[3][1]);
+    keepDraft({ type: 'idea', message: 'typed late' });
+    saveProfile({ ...DEFAULT_PROFILE, displayName: 'saved late' });
+    expect(readDraft().message).toBe('');
+    forgetOwner();
+    expect(loadProfile().displayName).not.toBe('saved late');
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain('saved late');
+  });
+
+  it('a press on the old screen reaches no form until the welcome page is open', async () => {
+    await press(where, TROUBLE[3][1]);
+    const heard = vi.fn((event: Event) => event.preventDefault());
+    const form = document.body.appendChild(document.createElement('form'));
+    form.innerHTML = '<input><select><option>a</option></select><button>Save</button>';
+    const [input, select, button] = [...form.children];
+    for (const type of ['click', 'submit', 'change', 'keydown']) form.addEventListener(type, heard);
+    const all = () => {
+      fireEvent.click(button);
+      fireEvent.submit(form);
+      fireEvent.change(select);
+      fireEvent.keyDown(input, { key: 'Enter' });
+      return heard.mock.calls.length;
+    };
+    expect(all()).toBe(0);
+    forgetOwner();
+    // The first press after that is heard as usual, and so is every one after.
+    expect(all()).toBeGreaterThanOrEqual(4);
+    form.remove();
   });
 
   it('never lets Back show a page the router kept', async () => {
