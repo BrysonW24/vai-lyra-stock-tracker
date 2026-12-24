@@ -1,18 +1,28 @@
 // @vitest-environment jsdom
 /**
- * Commodities as explore-commodities.html draws it. There is no commodity price feed, so the page carries
- * no price and calls its notes samples: the render's prices are invented examples and stay out.
+ * Commodities as explore-commodities.html draws it. A row leads with a price and the day's move only
+ * where Lyra records that material's future; the rest show no figure, and the notes are called samples.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CommoditiesCard } from '@/components/CommoditiesCard';
-import { COMMODITIES } from '@/lib/commodities';
+import { CommoditiesCard, CommoditiesFailed, CommodityOpened, type ExposedRow } from '@/components/CommoditiesCard';
+import { COMMODITIES, commodityBySlug, commoditySlug } from '@/lib/commodities';
+import type { CommodityPrice } from '@/lib/world/commodity-prices';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 afterEach(cleanup);
 
-const rows = () => within(screen.getByRole('list', { name: 'Materials' })).getAllByRole('listitem');
+const FIGURE = /\$\s?\d|[+-]\d+(\.\d+)?%/;
+const rows = () => within(screen.getByRole('region', { name: 'Materials' })).getAllByRole('listitem');
+const rowOf = (name: string) => rows().find((li) => within(li).queryByText(name))!;
+/** What the server hands the page when gold and crude oil are the recorded futures. */
+const PRICES: Record<string, CommodityPrice> = {
+  Gold: { price: 4545, dayPct: 1, session: '2026-12-23', per: 'troy ounce' },
+  'Crude oil': { price: 58.5, dayPct: -2.5, session: '2026-12-23', per: 'barrel' },
+};
+const copper = COMMODITIES.find((c) => c.name === 'Copper')!;
+const gold = COMMODITIES.find((c) => c.name === 'Gold')!;
 
 describe('CommoditiesCard', () => {
   it('shows five materials with where they come from, then every one on Show all', () => {
@@ -27,45 +37,111 @@ describe('CommoditiesCard', () => {
     expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
   });
 
-  it('says the commentary is a sample and there are no prices, and shows no price or daily move', () => {
+  it('with no recorded price, says there are none and shows no price or daily move', () => {
     const { container } = render(<CommoditiesCard />);
     const notice = screen.getByRole('status');
     expect(within(notice).getByText('Sample commentary.')).toBeTruthy();
     expect(within(notice).getByText('No prices yet.')).toBeTruthy();
-    expect(container.textContent).not.toMatch(/\$\s?\d|[+-]\d+(\.\d+)?%/);
+    expect(container.textContent).not.toMatch(FIGURE);
   });
 
-  it('leads with the render\'s five, in its order', () => {
-    render(<CommoditiesCard />);
-    expect(rows().map((li) => li.querySelector('button')?.getAttribute('aria-label'))).toEqual(
-      ['Copper', 'Gold', 'Uranium', 'Natural gas', 'Lithium'].map((name) => `${name} details`),
-    );
+  it('leads a row with its price and the day move where one is recorded, and shows no figure on the rest', () => {
+    render(<CommoditiesCard prices={PRICES} />);
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${COMMODITIES.length}` }));
+    expect(within(rowOf('Gold')).getByText('$4,545 +1.0%')).toBeTruthy();
+    expect(within(rowOf('Crude oil')).getByText('$58.50 -2.5%')).toBeTruthy();
+    for (const c of COMMODITIES.filter((c) => !PRICES[c.name])) expect(rowOf(c.name).textContent).not.toMatch(FIGURE);
+    expect(within(screen.getByRole('status')).getByText(`Prices for 2 of ${COMMODITIES.length} so far.`)).toBeTruthy();
+    expect(screen.getByText(/at the close Wed 23 Dec/)).toBeTruthy();
   });
 
-  it('opens a material to its note, marked as a sample, and says when it is tied to the build-out', () => {
+  it('shows the price alone when the move is not known, never +0.0%', () => {
+    render(<CommoditiesCard prices={{ Gold: { ...PRICES.Gold!, dayPct: null } }} />);
+    expect(within(rowOf('Gold')).getByText('$4,545')).toBeTruthy();
+    expect(rowOf('Gold').textContent).not.toMatch(/%/);
+  });
+
+  it("leads with the render's five, in its order, each opening its own page", () => {
     render(<CommoditiesCard />);
-    const copper = COMMODITIES.find((c) => c.name === 'Copper')!;
-    fireEvent.click(screen.getByRole('button', { name: 'Copper details' }));
-    const sheet = screen.getByRole('dialog');
-    expect(within(sheet).getByText(copper.note)).toBeTruthy();
-    expect(sheet.querySelector('[data-mark="sample"]')?.textContent).toBe('Sample');
-    expect(within(sheet).getByText('Tied to the AI build-out.')).toBeTruthy();
-    expect(within(sheet).getByText('No prices yet.')).toBeTruthy();
-    expect(sheet.textContent).not.toMatch(/\$\s?\d|[+-]\d+(\.\d+)?%/);
+    const lead = ['Copper', 'Gold', 'Uranium', 'Natural gas', 'Lithium'];
+    expect(rows().map((li) => li.querySelector('a')?.getAttribute('href'))).toEqual(lead.map((name) => `/commodities/${commoditySlug(name)}`));
+    for (const c of COMMODITIES) expect(commodityBySlug(commoditySlug(c.name))).toBe(c);
+    expect(commodityBySlug('Crude-Oil')?.name).toBe('Crude oil');
+    expect(commodityBySlug('unobtainium')).toBeUndefined();
+  });
+
+  it('narrows the list with the chips and keeps the no-prices notice in view', () => {
+    render(<CommoditiesCard />);
+    fireEvent.click(screen.getByRole('button', { name: 'Energy' }));
+    expect(screen.getByText('Crude oil')).toBeTruthy();
+    expect(screen.queryByText('Gold')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Metals' }));
+    expect(screen.getByText('Gold')).toBeTruthy();
+    expect(screen.queryByText('Crude oil')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'AI build-out' }));
+    const ai = COMMODITIES.filter((c) => c.ai).length;
+    if (ai > 5) fireEvent.click(screen.getByRole('button', { name: `Show all ${ai}` }));
+    expect(rows()).toHaveLength(ai);
+    expect(screen.getByText('No prices yet.')).toBeTruthy();
   });
 });
 
-it('narrows the list with the chips and keeps the no-prices notice in view', () => {
-  render(<CommoditiesCard />);
-  fireEvent.click(screen.getByRole('button', { name: 'Energy' }));
-  expect(screen.getByText('Crude oil')).toBeTruthy();
-  expect(screen.queryByText('Gold')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Metals' }));
-  expect(screen.getByText('Gold')).toBeTruthy();
-  expect(screen.queryByText('Crude oil')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'AI build-out' }));
-  const ai = COMMODITIES.filter((c) => c.ai).length;
-  if (ai > 5) fireEvent.click(screen.getByRole('button', { name: `Show all ${ai}` }));
-  expect(rows()).toHaveLength(ai);
-  expect(screen.getByText('No prices yet.')).toBeTruthy();
+describe('a commodity opened', () => {
+  const company = (symbol: string, over: Partial<ExposedRow> = {}): ExposedRow => ({ symbol, company: `Example ${symbol} · Grid equipment`, price: '$10.00', move: '+1.2%', tone: 'up', ...over });
+
+  it('with no recorded price: the note, the build-out line, and no figure anywhere', () => {
+    const { container } = render(<CommodityOpened commodity={copper} companies={[]} />);
+    expect(screen.getByText(copper.note)).toBeTruthy();
+    expect(screen.getByText('Tied to the AI build-out.')).toBeTruthy();
+    expect(within(screen.getByRole('status')).getByText('No price yet.')).toBeTruthy();
+    expect(container.textContent).not.toMatch(FIGURE);
+    expect(screen.queryByText('Scanned companies exposed')).toBeNull();
+  });
+
+  it('with a recorded price: the price in its unit, the move and the day of the close', () => {
+    render(<CommodityOpened commodity={gold} price={PRICES.Gold} companies={[]} />);
+    expect(screen.getByText('Price per troy ounce')).toBeTruthy();
+    expect(screen.getByText('$4,545')).toBeTruthy();
+    expect(screen.getByText('+1.0% on the day')).toBeTruthy();
+    expect(screen.getByText(/At the close Wed 23 Dec/)).toBeTruthy();
+    expect(screen.queryByText('No price yet.')).toBeNull();
+    // Gold is not tied to the build-out, so the line is left out.
+    expect(screen.queryByText('Tied to the AI build-out.')).toBeNull();
+  });
+
+  it('lists the scanned companies exposed, each leading with its price and move and opening its ticker page', () => {
+    render(<CommodityOpened commodity={copper} companies={[company('AAA'), company('BBB', { move: undefined, tone: 'flat' })]} />);
+    const list = within(screen.getByRole('region', { name: 'Scanned companies exposed' }));
+    const [first, second] = list.getAllByRole('listitem');
+    expect(within(first!).getByText('$10.00')).toBeTruthy();
+    expect(within(first!).getByText('+1.2%')).toBeTruthy();
+    expect(within(first!).getByRole('link').getAttribute('href')).toBe('/tickers/AAA');
+    // A move that was not read is left out, never written as +0.0%.
+    expect(second!.textContent).not.toMatch(/%/);
+    expect(screen.getByText(/not from filings/)).toBeTruthy();
+  });
+
+  it('shows five companies, then every one on Show all', () => {
+    const many = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG'].map((symbol) => company(symbol));
+    render(<CommodityOpened commodity={copper} companies={many} />);
+    const list = () => within(screen.getByRole('region', { name: 'Scanned companies exposed' })).getAllByRole('listitem');
+    expect(list()).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 7' }));
+    expect(list()).toHaveLength(7);
+  });
+
+  it('says so when the scan could not be read, in place of an empty list', () => {
+    render(<CommodityOpened commodity={copper} companies={[]} scanUnread />);
+    expect(screen.getByText('Scanned companies did not load.')).toBeTruthy();
+  });
+});
+
+describe('the page did not load', () => {
+  it('shows one notice and Try again, and nothing that could be out of date', () => {
+    const { container } = render(<CommoditiesFailed />);
+    expect(within(screen.getByRole('alert')).getByText('This page did not load.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    for (const c of COMMODITIES) expect(screen.queryByText(c.name)).toBeNull();
+    expect(container.textContent).not.toMatch(FIGURE);
+  });
 });

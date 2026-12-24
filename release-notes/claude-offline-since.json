@@ -1,0 +1,8 @@
+{
+  "title": "The offline notice says since when",
+  "highlights": [
+    "If your connection drops while a page is open, the notice at the top now adds a line with the time it dropped, so you know prices and scores on the page are at least that old.",
+    "A page opened with no connection shows no time, because Lyra cannot know when the connection went."
+  ],
+  "bump": "patch"
+}

@@ -66,6 +66,16 @@ def test_a_message_with_a_delivered_try_is_not_reported() -> None:
     assert watch.undelivered(rows) == []
 
 
+def test_the_second_message_of_a_read_is_not_delivered_because_the_first_one_was() -> None:
+    first = {**row("event-1", "sent"), "idempotency_key": "sydney-read/event-1:telegram"}
+    second = {**row("event-1", "failed", "[refused_retry] 429"), "idempotency_key": "sydney-read/event-1:telegram:part2"}
+    assert [(item.event_id, item.kind) for item in watch.undelivered([first, second])] == [("event-1", "refused_retry")]
+    assert watch.undelivered([first, {**second, "status": "sent", "error_message": None}]) == []
+    # A retry is another try at the first message, so its delivery still clears the refusal.
+    refused = {**first, "status": "failed", "error_message": "[refused_retry] 429"}
+    assert watch.undelivered([refused, {**first, "idempotency_key": "sydney-read/event-1:telegram:retry1"}]) == []
+
+
 def test_the_newest_try_gives_the_kind_and_an_unfinished_retry_is_unknown() -> None:
     rows = [
         row("a", "failed", "[refused_retry] 429", 50),
