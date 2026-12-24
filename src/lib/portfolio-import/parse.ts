@@ -291,12 +291,16 @@ function ledgerTrades(lines: string[][]): Table | null {
 }
 
 const SAYS_DEAL = /^(buy|sell|bought|sold)\b/i;
-const SAYS_SOLD = /^(sell|sold)\b/i;
+const SAYS_BUY = /^(b$|(buy|bought)\b)/i;
+const SAYS_SELL = /^(s$|(sell|sold)\b)/i;
+/** Sell and no more, or Sell - Market. "Sell above 50" and "Sold early" are somebody's notes. */
+const ONLY_SELL = /^(sell|sold)\s*([-(:/].*)?$/i;
 
 /**
  * A Buy and Sell column under a name Lyra does not know. Without it the file reads as a list of what is held, and
  * a sale is counted as a holding. Every row need not be a buy or a sell: a dividend, a blank or a total among them
- * is named as not counted. So a dated file with a sale in it is never read as a list of what is held.
+ * is named as not counted. In a dated file a column with a buy and a sell in it is one, and so is a column with a
+ * cell that says Sell alone. Where notes could be taken for one too, the column with the most buys and sells is it.
  */
 function dealColumn(rows: Table['rows'], columns: Table['columns'], names: string[]): number | undefined {
   const dealt = rows.filter(({ cells }) => (cells[columns.symbol!] ?? '').trim());
@@ -313,10 +317,13 @@ function dealColumn(rows: Table['rows'], columns: Table['columns'], names: strin
   const open = Array.from({ length: width }, (_, column) => column).filter((column) => !named.has(column));
   const every = open.find((column) => said(column).every(isDeal));
   if (every !== undefined || !dated) return every;
-  return open.find((column) => {
-    const cells = said(column);
-    return cells.some((cell) => SAYS_SOLD.test(cell)) || (cells.some((cell) => /^b$/i.test(cell)) && cells.some((cell) => /^s$/i.test(cell)));
-  });
+  const deals = (column: number) => said(column).filter(isDeal).length;
+  return open
+    .filter((column) => {
+      const cells = said(column);
+      return cells.some((cell) => ONLY_SELL.test(cell)) || (cells.some((cell) => SAYS_BUY.test(cell)) && cells.some((cell) => SAYS_SELL.test(cell)));
+    })
+    .sort((one, other) => deals(other) - deals(one))[0];
 }
 
 /** The share table in one CSV or one sheet. A table with its columns but no rows yet is still a table. */

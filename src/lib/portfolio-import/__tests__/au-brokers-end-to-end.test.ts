@@ -226,6 +226,45 @@ describe('a file whose Buy and Sell column has a name Lyra does not know', () =>
     expect(result.rows).toEqual(HELD_SIX);
   });
 
+  it.each([
+    ['read by its column names', undefined],
+    ['with its columns named by hand', { date: 0, symbol: 1, quantity: 2, price: 3 }],
+  ])('a note that starts with Sell is not taken for one, in a list %s', async (_, picks) => {
+    const result = await read(csv('held.csv', [
+      'Date,Code,Quantity,Price,Notes',
+      '03/02/2025,CBA,10,100,',
+      '05/03/2025,BHP,100,40,Sell above 50',
+      '06/03/2025,WES,20,60,long term',
+    ]), { market: 'ASX', ...(picks ? { matches: [{ file: 'held.csv', sheet: 0, line: 0, named: true, picks }] } : {}) });
+    expect(result.issues).toEqual([]);
+    expect(result.rows.map(({ symbol, quantity }) => [symbol, quantity])).toEqual([['CBA.AX', 10], ['BHP.AX', 100], ['WES.AX', 20]]);
+  });
+
+  it.each([
+    ['Sold early', ''],
+    ['Sell', 'Buy more later'],
+  ])('is found when a comment before it says %s', async (onSale, onBuy) => {
+    const result = await read(csv('trades.csv', [
+      'Date,Code,Comment,Deal,Quantity,Price',
+      `03/02/2025,CBA,${onBuy},Buy,10,100`,
+      '26/09/2025,CBA,,Dividend,10,2.25',
+      `09/11/2025,CBA,${onSale},Sell,4,160`,
+      '10/11/2025,BHP,,Buy,100,40',
+    ]), { market: 'ASX' });
+    expect(result.issues).toEqual([]);
+    expect(result.rows.map(({ symbol, quantity }) => [symbol, quantity])).toEqual([['CBA.AX', 6], ['BHP.AX', 100]]);
+  });
+
+  it('a sale and a dividend with no buy in the file are never counted as shares held', async () => {
+    const opened = await openBrokerFiles([csv('trades.csv', [
+      'Date,Code,Deal,Quantity,Price',
+      '26/09/2025,CBA,Dividend,10,2.25',
+      '09/11/2025,CBA,Sell,4,160',
+    ])]);
+    if (!Array.isArray(opened)) throw new Error(opened.error);
+    expect(parseBrokerFiles(opened, { market: 'ASX' })).toMatchObject({ ok: true, rows: [], issues: [{ symbol: 'CBA.AX' }] });
+  });
+
   it('single letters in a list with no dates are not taken for one', async () => {
     const result = await read(csv('held.csv', ['Code,Class,Quantity,Price', 'CBA,S,10,100', 'BHP,S,100,40']), { market: 'ASX' });
     expect(result.rows.map(({ symbol, quantity }) => [symbol, quantity])).toEqual([['CBA.AX', 10], ['BHP.AX', 100]]);
