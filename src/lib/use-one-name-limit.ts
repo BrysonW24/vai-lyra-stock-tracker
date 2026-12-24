@@ -6,8 +6,8 @@ import { oneNameLimit, type OneNameLimit } from '@/lib/size-limit';
 
 /**
  * The one-name limit on a screen that serves an account and a device. An account's own limit is read by the
- * server and handed in. `onDevice` (Solo) reads the setup answer kept in this browser, after mount: the
- * server cannot see it.
+ * server and handed in. `onDevice` (Solo, or a visitor on Look around) reads the setup answer kept in this
+ * browser, after mount: the server cannot see it.
  */
 export function useOneNameLimit(saved: number | null | undefined, onDevice: boolean): OneNameLimit {
   const [device, setDevice] = useState<number | undefined>();
