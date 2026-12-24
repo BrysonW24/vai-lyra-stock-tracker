@@ -19,8 +19,10 @@ describe('a saved sale read back', () => {
 
   it('gives no brokerage where there was none, or where the rounded price makes it a guess', () => {
     expect(read({ fee: 0 }).brokerage).toBeNull();
-    // 5,000 at 12.345678 is kept as 12.3457, which alone would read as 0.11 too much.
+    // 5,000 at 12.345678 is kept as 12.3457, which would read as 10.11 and is still in whole cents.
     expect(read({ shares: 5000, price: 12.345678, fee: 10 }).brokerage).toBeNull();
+    expect(read({ shares: 50, price: 12.345678, fee: 10 }).brokerage).toBe(10);
+    expect(read({ shares: 5000, price: 1.115, fee: 10 }).brokerage).toBe(10);
     expect(savedSales(saved({}).map((lot) => ({ ...lot, fingerprint: 'written another way' })))[0]).toMatchObject({ price: null, brokerage: null });
   });
 });

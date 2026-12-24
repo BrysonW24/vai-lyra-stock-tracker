@@ -33,14 +33,21 @@ function priceOf(fingerprint: string): number | null {
   return parts.length === 6 && parts[4] !== '' && Number.isFinite(price) && price > 0 ? price : null;
 }
 
+/** A price a share can trade at on its own market: steps of 0.001 under 10 cents, 0.005 under 2, and a cent above. */
+function onStep(price: number): boolean {
+  const steps = price * (price < 0.1 ? 1000 : price < 2 ? 200 : 100);
+  return Math.abs(steps - Math.round(steps)) < 1e-6;
+}
+
 /**
- * What the sale would have brought in at its price, less what it did. The price is kept to four places, so on many
- * shares at a longer price the difference is part rounding: unless it is too small to matter, only an amount in whole cents is believed.
+ * What the sale would have brought in at its price, less what it did. The price is kept to four places, and an average
+ * of several fills is often longer, so on many shares part of the difference is only rounding. It is believed when the
+ * rounding is too small to matter, or when the price is one a share trades at, so nothing was rounded.
  */
 function brokerageOf(shares: number, price: number | null, proceeds: number): number | null {
   if (price === null) return null;
   const fee = shares * price - proceeds;
-  const exact = shares * 0.00005 < 0.005 || Math.abs(fee * 100 - Math.round(fee * 100)) < 0.01;
+  const exact = shares * 0.00005 < 0.005 || (onStep(price) && Math.abs(fee * 100 - Math.round(fee * 100)) < 0.01);
   return exact && fee >= 0.005 ? Math.round(fee * 100) / 100 : null;
 }
 
