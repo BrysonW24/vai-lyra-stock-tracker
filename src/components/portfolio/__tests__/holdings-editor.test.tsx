@@ -18,6 +18,9 @@ const solo = { mode: 'solo', generatedFrom: 'demo', portfolio: [] } as unknown a
 const tour = { mode: 'demo', generatedFrom: 'demo', portfolio: [] } as unknown as DashboardData;
 const account = (portfolio: unknown[]) => ({ mode: 'supabase', generatedFrom: 'supabase', portfolio }) as unknown as DashboardData;
 
+/** What Production serves on Look around. */
+const visitor = { mode: 'supabase', generatedFrom: 'supabase', portfolio: [], lookAround: true } as unknown as DashboardData;
+
 let calls: { url: string; method: string; body: Record<string, unknown> }[];
 const reply = (body: unknown) =>
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -61,6 +64,26 @@ describe('HoldingsEditor', () => {
     press('Add holding');
     await waitFor(() => expect(loadLocalHoldings()).toHaveLength(1));
     expect(calls).toEqual([]);
+  });
+
+  it('on Production, Look around lists the holdings kept on this device, and one can be removed', async () => {
+    document.cookie = 'lyra_demo=1';
+    saveLocalHoldings([{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40, purchaseDate: '2026-11-03' }]);
+    render(<HoldingsEditor data={visitor} />);
+    expect((await screen.findAllByText('BHP.AX')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/No holdings yet/)).toBeNull();
+    press('BHP.AX details');
+    press('Remove BHP.AX');
+    press('Remove BHP.AX');
+    await waitFor(() => expect(loadLocalHoldings()).toEqual([]));
+    // Nothing is asked of an account a visitor does not have.
+    expect(calls).toEqual([]);
+  });
+
+  it('on Production, a visitor with nothing kept here is told so, not that the read failed', async () => {
+    render(<HoldingsEditor data={visitor} />);
+    expect(await screen.findByText('No holdings yet.')).toBeTruthy();
+    expect(screen.queryByText('Could not read your holdings.')).toBeNull();
   });
 
   it('adds a holding on Look around without a request, where the account could only say sign in', async () => {

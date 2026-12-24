@@ -211,3 +211,87 @@ describe('the morning and evening read for connected accounts', () => {
     expect(sent).toHaveLength(0);
   });
 });
+
+describe('one person\'s failing step', () => {
+  const three = () => tables([{ id: '1' }, { id: '2' }, { id: '3' }]);
+  const chats = (sent: Sent[]) => sent.map((message) => message.chatId);
+
+  /** The database as it is, except that one person's saved messages cannot be read while `broken` says so. */
+  function guideCheckFails(io: AccountReadsIo, userId: string, broken: () => boolean): AccountReadsIo['client'] {
+    const whole = io.client as unknown as { from: (table: string) => { eq: (column: string, value: unknown) => unknown } };
+    const from = (table: string) => {
+      const query = whole.from(table);
+      const eq = query.eq.bind(query);
+      if (table === 'notification_events') {
+        query.eq = (column, value) => {
+          if (broken() && column === 'user_id' && value === userId) throw new Error('database gone');
+          return eq(column, value);
+        };
+      }
+      return query;
+    };
+    return { from } as unknown as AccountReadsIo['client'];
+  }
+
+  it('does not hold back the people after them, ends the run as an error, and nobody is sent twice', async () => {
+    let broken = true;
+    const { io, sent } = rig(three());
+    const run = { ...io, client: guideCheckFails(io, '1', () => broken) };
+    await expect(sendAccountReads(NINE, run)).rejects.toThrow('database gone');
+    expect(chats(sent)).toEqual(['102', '103']);
+
+    broken = false;
+    expect((await sendAccountReads(HALF_PAST, run)).delivered).toBe(1);
+    expect(chats(sent)).toEqual(['102', '103', '101']);
+    await sendAccountReads(HALF_PAST, run);
+    expect(sent).toHaveLength(3);
+  });
+
+  it('gives the copy back when it failed before the send, so a later firing sends it once', async () => {
+    let broken = true;
+    const short = {
+      prepare: async () => ({
+        fullReadUrl: 'https://lyra.example/updates',
+        for: () => {
+          if (broken) {
+            broken = false;
+            throw new Error('could not be made');
+          }
+          return null;
+        },
+      }),
+      gone: async () => null,
+    };
+    const { io, sent } = rig(three(), { short });
+    await expect(sendAccountReads(NINE, io)).rejects.toThrow('could not be made');
+    expect(chats(sent)).toEqual(['102', '103']);
+    await sendAccountReads(HALF_PAST, io);
+    await sendAccountReads(HALF_PAST, io);
+    expect(chats(sent)).toEqual(['102', '103', '101']);
+  });
+
+  it('keeps the claim when the step after the send failed: that person already has the read', async () => {
+    let counted = 0;
+    const count = async () => {
+      counted += 1;
+      if (counted === 1) throw new Error('count not saved');
+    };
+    const { io, sent } = rig(three(), { count });
+    await expect(sendAccountReads(NINE, io)).rejects.toThrow('count not saved');
+    expect(chats(sent)).toEqual(['101', '102', '103']);
+    await sendAccountReads(HALF_PAST, io);
+    expect(sent).toHaveLength(3);
+  });
+
+  it('tries what everyone shares once, not once for each person', async () => {
+    let tries = 0;
+    const snapshot = async () => {
+      tries += 1;
+      throw new Error('board gone');
+    };
+    const { io, sent } = rig(three(), { snapshot });
+    await expect(sendAccountReads(NINE, io)).rejects.toThrow('board gone');
+    expect(tries).toBe(1);
+    expect(sent).toHaveLength(0);
+  });
+});

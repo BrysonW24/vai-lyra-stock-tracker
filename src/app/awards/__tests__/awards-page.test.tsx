@@ -10,7 +10,6 @@ vi.mock('@/lib/ingestion/usaspending', () => ({
   resolveGovAwards: async () => ({ awards: [], source: 'live', fetchedAt: '2026-12-24T01:44:00Z', liveAwardCount: 0, readStatus: 'complete', recipientsSucceeded: 0, recipientsQueried: 0 }),
 }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <>{children}</> }));
-vi.mock('@/components/gov/GovAwardsView', () => ({ GovAwardsView: () => <p>awards</p> }));
 
 import AwardsPage, { metadata } from '@/app/awards/page';
 
@@ -24,7 +23,9 @@ describe('/awards', () => {
     expect(menuName).toBe('Government contracts');
     expect(screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent)).toEqual([menuName]);
     expect(screen.getByText('Contracts that name scanned companies')).toBeTruthy();
-    expect(screen.getByText('awards')).toBeTruthy();
+    // The view draws the header and the page under it; this read found nothing.
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/');
+    expect(screen.getByText('No live awards yet')).toBeTruthy();
   });
 
   it('names the browser tab the same', () => {
