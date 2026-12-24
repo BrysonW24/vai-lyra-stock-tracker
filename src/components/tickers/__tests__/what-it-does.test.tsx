@@ -27,14 +27,14 @@ const show = async (symbol: string, answer: CompanyFactsRead) => {
 it('shows the sentence, and opens the report it came from', async () => {
   await show('EXA', { facts: { does } });
   expect(screen.getByRole('region', { name: 'What it does' }).textContent).toContain(does.text);
-  const report = screen.getByRole('link', { name: 'From its annual report for the year to 31 Dec 2025' });
+  const report = screen.getByRole('link', { name: 'Written from its annual report for the year to 31 Dec 2025' });
   expect(report.getAttribute('href')).toBe(does.sourceUrl);
   expect(report.getAttribute('target')).toBe('_blank');
 });
 
 it('gives the day the report was filed when its year is not known', async () => {
   await show('EXA', { facts: { does: { ...does, yearEnded: undefined } } });
-  expect(screen.getByRole('link', { name: 'From its annual report, filed 12 Feb 2026' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Written from its annual report, filed 12 Feb 2026' })).toBeTruthy();
 });
 
 it('draws nothing for a US company with no sentence certain enough', async () => {

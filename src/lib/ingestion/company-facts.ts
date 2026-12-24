@@ -31,7 +31,7 @@ export type InsiderRole = (typeof ROLES)[keyof typeof ROLES];
 export interface CompanyFacts {
   does?: {
     text: string;
-    /** The day the report's year ended, when SEC gives it: "From its annual report for the year to 31 Dec 2025". */
+    /** The day the report's year ended, when SEC gives it: "Written from its annual report for the year to 31 Dec 2025". */
     yearEnded?: string;
     filed: string;
     sourceUrl: string;
@@ -72,10 +72,12 @@ export interface CompanyFacts {
     /** First and last month covered, "2026-01" and "2026-12". */
     from: string;
     to: string;
-    /** Only months with a trade, oldest first. A month is when the trade was filed. */
-    months: { month: string; bought: number; sold: number; soldOnPlan: number; byRole: { role: InsiderRole; bought: number; sold: number; soldOnPlan: number }[] }[];
-    /** The newest purchase and sale for each role, newest first. `onPlan`: a sale arranged in advance. */
-    latest: { role: InsiderRole; side: 'bought' | 'sold'; filed: string; usd: number; shares: number; onPlan: boolean; sourceUrl: string }[];
+    /** Only months with a trade, oldest first. A month is when the trade was filed. `boughtNoPrice` and `soldNoPrice` count
+     *  the filings whose price is only in a footnote: their dollars are in no total here. Absent when there are none. */
+    months: { month: string; bought: number; sold: number; soldOnPlan: number; boughtNoPrice?: number; soldNoPrice?: number; byRole: { role: InsiderRole; bought: number; sold: number; soldOnPlan: number }[] }[];
+    /** The newest purchase and sale for each role, newest first. `onPlan`: a sale arranged in advance.
+     *  `sharesNoPrice`: shares whose price is only in a footnote, in neither `usd` nor `shares`, which are 0 when it is all of them. */
+    latest: { role: InsiderRole; side: 'bought' | 'sold'; filed: string; usd: number; shares: number; sharesNoPrice?: number; onPlan: boolean; sourceUrl: string }[];
     sourceUrl: string;
     readAt: string;
   };
@@ -195,17 +197,22 @@ function insiderStrip(row: Row | undefined, cik: unknown, now: Date): CompanyFac
         return role && Array.isArray(sums) ? [{ role, bought: amount(sums[0]), sold: amount(sums[1]), soldOnPlan: amount(sums[2]) }] : [];
       });
       const total = (key: 'bought' | 'sold' | 'soldOnPlan') => byRole.reduce((sum, part) => sum + part[key], 0);
-      return { month, bought: total('bought'), sold: total('sold'), soldOnPlan: total('soldOnPlan'), byRole };
+      const noPrice = (at: 3 | 4) => Object.entries(object(roles) ?? {}).reduce((sum, [letter, sums]) => sum + (roleOf(letter) && Array.isArray(sums) ? amount(sums[at]) : 0), 0);
+      const [boughtNoPrice, soldNoPrice] = [noPrice(3), noPrice(4)];
+      return {
+        month, bought: total('bought'), sold: total('sold'), soldOnPlan: total('soldOnPlan'),
+        ...(boughtNoPrice ? { boughtNoPrice } : {}), ...(soldNoPrice ? { soldNoPrice } : {}), byRole,
+      };
     });
-  // [role, 'b' or 's', day filed, dollars, shares, accession, 1 when sold on a plan]
+  // [role, 'b' or 's', day filed, dollars, shares, accession, 1 when sold on a plan, shares priced only in a footnote]
   const latest = (Array.isArray(value.latest) ? value.latest : []).flatMap((trade: unknown) => {
-    const [letter, way, filed, usd, shares, number, plan] = Array.isArray(trade) ? (trade as unknown[]) : [];
+    const [letter, way, filed, usd, shares, number, plan, noted] = Array.isArray(trade) ? (trade as unknown[]) : [];
     const [role, accession] = [roleOf(letter), text(number)];
-    if (!role || (way !== 'b' && way !== 's') || !isDay(filed) || !amount(usd)) return [];
+    if (!role || (way !== 'b' && way !== 's') || !isDay(filed) || (!amount(usd) && !amount(noted))) return [];
     const link = accession && /^\d{10}-\d{2}-\d{6}$/.test(accession) && Number.isInteger(cik)
       ? `https://www.sec.gov/Archives/edgar/data/${cik}/${accession.replaceAll('-', '')}/${accession}-index.htm` : sourceUrl;
     const side: 'bought' | 'sold' = way === 'b' ? 'bought' : 'sold';
-    return [{ role, side, filed, usd: amount(usd), shares: amount(shares), onPlan: plan === 1, sourceUrl: link }];
+    return [{ role, side, filed, usd: amount(usd), shares: amount(shares), ...(amount(noted) ? { sharesNoPrice: amount(noted) } : {}), onPlan: plan === 1, sourceUrl: link }];
   });
   return { from, to, months, latest, sourceUrl, readAt: String(row.read_at) };
 }
