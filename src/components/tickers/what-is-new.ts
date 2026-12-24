@@ -20,12 +20,7 @@ import type { WatchReason } from '@/lib/watch-reasons';
 
 type InsiderBuy = Extract<SourcedReason, { kind: 'insider_buy' }>;
 
-/**
- * An award as the read returns it, with the two fields Lyra-open-workers adds on claude/award-purpose, both
- * optional: `purpose`, the record's own words for what was bought, and `dateIs: 'started'` where the source
- * gave the day the work starts in place of the day the contract was signed (the small names' awards).
- */
-export type AwardReason = Extract<SourcedReason, { kind: 'gov_award' }> & { purpose?: string; dateIs?: 'started' };
+export type AwardReason = Extract<SourcedReason, { kind: 'gov_award' }>;
 export type NewReason = InsiderBuy | AwardReason;
 
 /** One row under "What is new", newest first. */
@@ -93,6 +88,16 @@ function insiderRow(reason: InsiderBuy): NewItem {
   };
 }
 
+/**
+ * "US Army, warehouse robots": who bought, then what, in the record's own words. The words start small after the
+ * comma, as drawn, unless they start with a code ("MH-60T parts") or with two capitals, which reads as a name.
+ */
+function contractTitle(agency: string, purpose: string | undefined): string {
+  if (!purpose) return agency;
+  const plainStart = /^[A-Z][a-z]+(?![\w-])(?! [A-Z])/.test(purpose);
+  return `${agency}, ${plainStart ? purpose.charAt(0).toLowerCase() + purpose.slice(1) : purpose}`;
+}
+
 function contractRow(reason: AwardReason): NewItem {
   const value = usdShort(reason.amountUsd);
   const purpose = reason.purpose?.trim();
@@ -100,7 +105,7 @@ function contractRow(reason: AwardReason): NewItem {
   return {
     id: `contract:${reason.date}:${reason.sourceUrl}`,
     kind: 'contract',
-    title: reason.agency,
+    title: contractTitle(reason.agency, purpose),
     ...(purpose ? { purpose } : {}),
     meta: `Contract · ${started ? 'work from ' : ''}${dayWords(reason.date)}`,
     ...(value ? { value, valueNote: 'so far' } : {}),
@@ -117,6 +122,14 @@ export function whatIsNew(reasons: readonly NewReason[] | null | undefined): New
     .map((row, index) => ({ row, index }))
     .sort((a, b) => b.row.day.localeCompare(a.row.day) || a.index - b.index)
     .map(({ row }) => row);
+}
+
+/** Who the rows came from, for the page's source line: each source that has a row, and no other. */
+export function sourcesOf(items: readonly NewItem[]): string[] {
+  return [
+    ...(items.some((item) => item.kind === 'insider') ? ['Filings: SEC'] : []),
+    ...(items.some((item) => item.kind === 'contract') ? ['Contracts: USAspending'] : []),
+  ];
 }
 
 /**
