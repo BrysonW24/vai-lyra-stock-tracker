@@ -12,18 +12,21 @@ for (const engine of [chromium, webkit]) {
     await asReturningVisitor(page);
     await page.goto('/watchlist');
     const form = page.locator('#watch-rule');
-    const room = (name: string) => form.locator(`input[name="${name}"]`).evaluate((box: HTMLInputElement) => {
-      const style = getComputedStyle(box);
-      return box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    });
+    await expect(form.locator('input[name="targetPrice"]')).toBeVisible();
+    // The browser's own content width, which leaves out borders, padding and any scrollbar. Not clientWidth less the
+    // padding: for the same 98px box Chromium 148 gives a clientWidth of 96 and Chromium 159 gives 81.
+    const room = async (name: string) => {
+      const at = await form.locator(`input[name="${name}"]`).evaluate((box: HTMLInputElement) => new Promise<{ content: number; client: number; box: number }>((done) => {
+        new ResizeObserver(([seen], watch) => {
+          watch.disconnect();
+          done({ content: seen!.contentRect.width, client: box.clientWidth, box: box.getBoundingClientRect().width });
+        }).observe(box);
+      }));
+      console.log(`[${engine.name()} ${page.viewportSize()!.width} ${name}]`, JSON.stringify(at));
+      return at.content;
+    };
     for (const width of [320, 375, 430]) {
       await page.setViewportSize({ width, height: 800 });
-      // The figures behind the room, in the run's own log: a red here says which one was short.
-      console.log(`[${engine.name()} ${width}]`, JSON.stringify(await form.locator('input[name="targetPrice"]').evaluate((box: HTMLInputElement) => {
-        const { paddingLeft, paddingRight, fontSize, borderLeftWidth } = getComputedStyle(box);
-        const grid = box.closest('form')!.querySelector('.grid')!;
-        return { box: box.getBoundingClientRect().width, inside: box.clientWidth, paddingLeft, paddingRight, fontSize, borderLeftWidth, columns: getComputedStyle(grid).gridTemplateColumns, asked: grid.className, window: innerWidth, root: getComputedStyle(document.documentElement).fontSize };
-      })));
       expect(await room('targetPrice'), `room for "Price level" at ${width}`).toBeGreaterThanOrEqual(80);
       expect(await room('symbol'), `room for a name such as CBA.AX at ${width}`).toBeGreaterThanOrEqual(61);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'the page does not scroll sideways').toBeLessThanOrEqual(0);
