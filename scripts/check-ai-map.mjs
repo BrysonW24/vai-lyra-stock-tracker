@@ -21,17 +21,19 @@ import { CAN_DO, PARTS } from '../src/lib/ai/system-map/parts.ts';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const errors = [];
 /*
- * Proof has to be code. A comment stays behind when the code under it goes, so comments are taken out before
- * anything is looked for. Quoted text is matched first and kept, so a web address or a "#" inside it survives.
+ * Proof has to be code. A comment stays behind when the code under it goes, and an import only says a thing
+ * could be used, so both are taken out before anything is looked for. Quoted text is matched first and kept, so a web address or a "#" inside it survives.
  */
 const QUOTED = String.raw`"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'`;
 const TS = new RegExp(String.raw`(${QUOTED}|${'`'}(?:\\.|[^${'`'}\\])*${'`'})|/\*[\s\S]*?\*/|(?<!\\)//[^\n]*`, 'g');
 // A triple-quoted text that opens its own line is a docstring; one that is given a name is a real text.
 const PY = new RegExp(String.raw`^[ \t]*[rf]?(?:\"{3}[\s\S]*?\"{3}|'{3}[\s\S]*?'{3})|(\"{3}[\s\S]*?\"{3}|'{3}[\s\S]*?'{3}|${QUOTED})|#[^\n]*`, 'gm');
+const IMPORT = { ts: /^import\b[^;]*;/gm, py: /^\s*(?:from \S+ )?import (?:\([^)]*\)|[^\n]*)/gm };
 const YML = /(^|\s)#[^\n]*/g;
 const codeOf = (file, text) => {
   const comment = /\.(ts|tsx|mjs|js)$/.test(file) ? TS : /\.py$/.test(file) ? PY : /\.ya?ml$/.test(file) ? YML : null;
-  return comment ? text.replace(comment, (_, kept) => kept ?? '') : text;
+  const code = comment ? text.replace(comment, (_, kept) => kept ?? '') : text;
+  return comment === TS ? code.replace(IMPORT.ts, '') : comment === PY ? code.replace(IMPORT.py, '') : code;
 };
 const read = (file) => (existsSync(join(ROOT, file)) ? codeOf(file, readFileSync(join(ROOT, file), 'utf8')) : '');
 const CHAT = 'src/app/api/ai/chat/route.ts';
@@ -55,7 +57,7 @@ const NIGHTLY = (name) => [`${FLOWS}/${name}.yml`, /^\s+- cron: /m];
 const PART_EVIDENCE = {
   'prices-scores': { has: [[`${WORKERS}/main.py`, /Scanner finished/]] },
   'your-names': { has: [['src/lib/ai/context-card.ts', /goal_target_amount/]] },
-  filings: { has: [['src/lib/ai/company-research-live.ts', /filing/i]] },
+  filings: { has: [['src/lib/ai/company-research-live.ts', /\[\.\.\.insiders\.filings\]/]] },
   'fund-moves': { has: [[CHAT, /getFundMovesRead\(/]] },
   news: { has: [['src/lib/world/news.ts', /export async function marketHeadlines/]] },
   calendar: { has: [[CHAT, /readCalendarForAi\(\)/]] },
@@ -63,7 +65,7 @@ const PART_EVIDENCE = {
   'past-chats': { has: [[CHAT, /loadRecentChatTurns\(/]] },
   'your-press': { has: [['src/lib/ai/company-research-live.ts', /story\.tickers\.includes\(symbol\)/]], lacks: [[CHAT, /marketHeadlines|worldNews/], /(bad|your)[-_]press/i] },
   'past-ideas': { lacks: [/\/idea[-_](record|result|history)/i] },
-  limits: { has: [['src/lib/ai/answer.ts', /chargeFreeCaps/]] },
+  limits: { has: [['src/lib/ai/answer.ts', /await chargeFreeCaps\(identity\)/]] },
   'hidden-orders': { has: [[CHAT, /detectInjectionAttempt\(/]] },
   'code-only': { has: [[CHAT, /alertRequest\(last\.content\)/], [CHAT, /addRequest\(last\.content\)/], [CHAT, /parseTradeLogIntent\(/], [CHAT, /asksForAdvice/]] },
   'one-pick': { lacks: [/\/(todays|daily)[-_]?(idea|pick)/i] },
@@ -78,11 +80,11 @@ const PART_EVIDENCE = {
   home: { has: [['src/components/BriefAiNarration.tsx', /api\/ai\/brief/]] },
   'stock-page': { has: [['src/components/tickers/ResearchSummary.tsx', /api\/ai\/agent/]] },
   findings: { has: [['src/components/findings/InvestigationDrawerStack.tsx', /findings\/genui/]] },
-  'smart-money': { has: [['src/app/smart-money/page.tsx', /smart-money-live/]] },
+  'smart-money': { has: [['src/app/smart-money/page.tsx', /await fetchLiveSmartMoney\(/]] },
   ideas: { has: [['src/components/community/ScoutProposals.tsx', /ideas\/brief/]] },
   updates: { has: [['src/app/updates/page.tsx', /latestReadForPage\(/], ['src/app/updates/page.tsx', /readLatestBriefing\(/]] },
-  'filing-page': { has: [['src/app/filings/[accession]/page.tsx', /filing-summaries/]] },
-  telegram: { has: [['src/lib/circle/converse.ts', /circle/], ['src/lib/circle/handle.ts', /await io\.send\(message\.chatId, privatePointer\(/]] },
+  'filing-page': { has: [['src/app/filings/[accession]/page.tsx', /readFilingSummary\(accession\)/]] },
+  telegram: { has: [['src/lib/circle/converse.ts', /deps\.complete\(\{ system, prompt/], ['src/lib/circle/handle.ts', /await io\.send\(message\.chatId, privatePointer\(/]] },
   'page-help': { has: [['src/lib/ai/prompts/page-guide.ts', /switch \(path\)/], ['src/lib/ai/prompts/page-guide.ts', /return null/]] },
   'speaks-first': { lacks: [/\/(speaks?|asks?)[-_]first/i] },
   'market-read': { has: [NIGHTLY('free-daily-read')] },
@@ -98,22 +100,22 @@ const PART_EVIDENCE = {
   'telegram-chats': { has: [['src/lib/circle/store.ts', /TURNS_TTL = 7 \* 86_400/]] },
   'your-trades': { has: [['src/app/api/trades/route.ts', /log_buy_trade/]] },
   'your-alerts': { has: [['src/lib/ai/alert-request.ts', /set_level/]] },
-  'your-facts': { has: [['src/app/api/memory/route.ts', /rememberFact\(/], ['src/lib/ai/reader-interests.ts', /listFacts/]], lacks: [[CHAT, /listFacts/], ['src/lib/ai/chat-context.ts', /listFacts|person_facts/], ['src/lib/ai/context-card.ts', /listFacts|person_facts/]] },
+  'your-facts': { has: [['src/app/api/memory/route.ts', /rememberFact\(/], ['src/lib/ai/reader-interests.ts', /listFacts\(client, userId\)/]], lacks: [[CHAT, /listFacts/], ['src/lib/ai/chat-context.ts', /listFacts|person_facts/], ['src/lib/ai/context-card.ts', /listFacts|person_facts/]] },
   'its-ideas': { lacks: [/\/(kept|its)[-_]ideas?/i] },
   'how-sure': { lacks: [/\/how[-_]sure/i] },
   tests: { has: [[`${FLOWS}/ci.yml`, /App eval sets and guardrails/]] },
   'weekly-test': { has: [NIGHTLY('model-bakeoff-ts')] },
   'usage-record': { has: [['src/lib/ai/usage.ts', /calls: 1,[\s\S]*tokens_out: /]], lacks: [['src/lib/ai/usage.ts', /\b(prompt|answer|question|text|content)\??: string/]] },
-  traces: { has: [['src/lib/ai/langfuse/index.ts', /tracer\.traceGeneration\(trace\)/]], lacks: [['src/lib/ai/langfuse/shape.ts', /\b(input|output|prompt|answer|question|text|content|messages)\??: (string|unknown)/]] },
+  traces: { has: [['src/lib/ai/langfuse/index.ts', /tracer\.traceGeneration\(trace\)/], ['src/lib/ai/langfuse/__tests__/tracer.test.ts', /it\('is metadata only: a prompt and an answer handed in never leave/]], lacks: [['src/lib/ai/langfuse/shape.ts', /\b(input|output|prompt|answer|question|text|content|messages)\??: (string|unknown)/]] },
   'owner-page': { has: [['src/app/ai-ops/page.tsx', /!isFounder\(user\.email\)\) return ownerOnlyPage\(/]] },
   'own-record': { lacks: [/\/own[-_]record/i] },
-  'your-thumbs': { has: [['src/app/api/webhooks/telegram/route.ts', /feedback/i]], lacks: [['src/components/chat/ChatWidget.tsx', /ThumbsUp|ThumbsDown/]] },
+  'your-thumbs': { has: [['src/app/api/webhooks/telegram/route.ts', /await recordFeedback\(/]], lacks: [['src/components/chat/ChatWidget.tsx', /ThumbsUp|ThumbsDown/]] },
 };
 
 const CAN_DO_EVIDENCE = {
   'in-ask': { has: [[CHAT, /CHAT_ANSWER/]] },
   'many-sources': { has: [[CHAT, /readCalendarForAi\(\), readEconomyForAi\(/]] },
-  'on-telegram': { has: [['src/lib/circle/converse.ts', /circle/], ['src/lib/circle/handle.ts', /await io\.send\(message\.chatId, privatePointer\(/]] },
+  'on-telegram': { has: [['src/lib/circle/converse.ts', /deps\.complete\(\{ system, prompt/], ['src/lib/circle/handle.ts', /await io\.send\(message\.chatId, privatePointer\(/]] },
   'its-sources': { has: [['src/components/chat/ResearchNotes.tsx', /Behind the read on/]] },
   'one-picture': { has: [[CHAT, /async function answerChart/]] },
   'live-charts': { lacks: [/\/(live|touch)[-_]?chart/i] },
@@ -121,12 +123,12 @@ const CAN_DO_EVIDENCE = {
   'one-company': { has: [['src/components/tickers/ResearchSummary.tsx', /api\/ai\/agent/]] },
   'the-market': { has: [['src/components/market-story/MarketStoryCard.tsx', /market-story/]] },
   'your-day': { has: [['src/components/BriefAiNarration.tsx', /api\/ai\/brief/]] },
-  'last-session': { has: [[`${WORKERS}/free_daily_read.py`, /narrate_open/]] },
-  'tonights-news': { has: [[`${WORKERS}/free_evening_briefing.py`, /write_item/]] },
+  'last-session': { has: [[`${WORKERS}/free_daily_read.py`, /= narrate_open\(sheet, chain\)/]] },
+  'tonights-news': { has: [[`${WORKERS}/free_evening_briefing.py`, /= write_items\(candidates/]] },
   'a-filing': { has: [['workers/filing_summaries/guard.py', /return "quote_not_in_filing"/]] },
-  'large-investors': { has: [['src/app/smart-money/page.tsx', /smart-money-live/]] },
+  'large-investors': { has: [['src/app/smart-money/page.tsx', /await fetchLiveSmartMoney\(/]] },
   'this-page': { has: [['src/lib/ai/prompts/page-guide.ts', /export function pageGuide/]] },
-  'charts-100': { has: [['workers/indicators/indicator_read.py', /indicator_read/], [`${FLOWS}/indicators.yml`, /vars\.ENABLE_INDICATOR_READ == 'true'/]] },
+  'charts-100': { has: [['workers/indicators/indicator_read.py', /schema_name="indicator_read"/], [`${FLOWS}/indicators.yml`, /vars\.ENABLE_INDICATOR_READ == 'true'/]] },
   'two-names': { has: [[CHAT, /ROW_LIMIT = 3/]], lacks: [/components\/chat\/.*compar/i] },
   'past-flags': { has: [['src/lib/score-test.ts', /scan_return/]], lacks: [[CHAT, /score-test/], ['src/lib/ai/chat-context.ts', /score-test/]] },
   peers: { has: [['src/lib/ai/company-research.ts', /function peerLines/]] },
@@ -143,7 +145,7 @@ const CAN_DO_EVIDENCE = {
   'the-reason': { lacks: [/\/alert[-_](reason|why)/i] },
   'a-buy': { has: [['src/app/api/trades/route.ts', /log_buy_trade/]] },
   'watched-names': { has: [['src/lib/ai/add-request.ts', /export function addRequest/]] },
-  undo: { has: [['src/app/api/trades/route.ts', /undo/i]] },
+  undo: { has: [['src/app/api/trades/route.ts', /rpc\('undo_trade_log'/]] },
   'a-sale': { has: [[CHAT, /I can't log a sell yet/]] },
   'earlier-chats': { has: [[CHAT, /loadRecentChatTurns\(/]] },
   'told-facts': { has: [['src/lib/ai/memory.ts', /export async function rememberFact/]], lacks: [[CHAT, /listFacts/]] },
