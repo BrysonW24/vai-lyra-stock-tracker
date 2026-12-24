@@ -3,7 +3,7 @@
 import { TelegramTimes } from './TelegramTimes';
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Smartphone } from 'lucide-react';
 import { communitySignupHref } from '@/lib/community';
 import { Action, ICON, ListCard, Notice, PlainRow, TextAction } from '@/components/ScreenKit';
 import { OfferCard } from '@/components/ScreenKitCards';
@@ -91,8 +91,7 @@ function TestResult({ result }: { result: NotificationTestResult }) {
 export function SoloNotificationLimits() {
   return (
     <section className="terminal-panel space-y-3 rounded-panel p-4">
-      <h2 className="text-body font-semibold text-ink">No notification delivery in Solo</h2>
-      <p className="text-sub text-ink-2">Solo shows changes while Lyra is open.</p>
+      <h2 className="text-body font-semibold text-ink">Solo shows changes while Lyra is open.</h2>
       <Action quiet block href={communitySignupHref('solo-settings')}><span aria-hidden>Create a free account</span><span className="sr-only">Create a free Community account</span></Action>
     </section>
   );
@@ -146,7 +145,8 @@ export function PushNotificationSetup() {
   }, []);
 
   function open(next: Panel) {
-    if (!ready || waiting) return;
+    // How alerts work is words only, so it opens for anyone; signed out, it is where signing in is offered.
+    if (waiting || !(ready || next === 'How alerts work')) return;
     if (next === 'whatsapp' || next === 'slack') {
       setDestination(savedChannel(account, next)?.destination ?? '');
     }
@@ -323,13 +323,6 @@ export function PushNotificationSetup() {
 
   return (
     <div className="space-y-3">
-      {status === 'signedOut' && (
-        <div role="status" className="terminal-panel space-y-2 rounded-panel p-4">
-          <h2 className="text-body font-semibold text-ink">Sign in to set up notifications.</h2>
-          <p className="text-sub text-ink-2">{ACCOUNT_GETS_YOU}</p>
-          <Action wide quiet href="/auth/login">Sign in</Action>
-        </div>
-      )}
       {status === 'failed' && <Notice kind="trouble" headline="Your notification settings could not be loaded." lines={['Reload the page to try again.']} />}
       {ready && !connected && <TelegramConnect account={account} onPaired={paired} disabled={waiting} />}
       {status === 'signedOut' && (
@@ -362,7 +355,8 @@ export function PushNotificationSetup() {
         <ListCard title="Send to" titleLook="label">
           {connected && <SwitchRow mark={<ChannelLogo channel="telegram" />} name="Telegram" second="On" action={{ label: 'Manage', onClick: () => open('telegram') }} />}
           {!account.briefingsOnly && <>
-          {ready ? <PhoneRow phone={phone} /> : <SwitchRow mark={<ChannelLogo channel="telegram" />} name="Telegram" action={{ label: 'Connect', onClick: () => open('telegram') }} />}
+          {/* Signed out, the row is drawn as it is for an account, switched off with the rest of the form. */}
+          {ready ? <PhoneRow phone={phone} /> : <SwitchRow icon={Smartphone} name="This phone" checked={false} onChange={() => {}} />}
           <SwitchRow mark={<ChannelLogo channel="whatsapp" />} name="WhatsApp" second={channelState('whatsapp')}
             action={{ label: savedChannel(account, 'whatsapp') ? 'Edit number' : 'Add number', onClick: () => open('whatsapp') }} />
           <SwitchRow mark={<ChannelLogo channel="slack" />} name="Slack" second={channelState('slack')}
@@ -382,7 +376,6 @@ export function PushNotificationSetup() {
             onChange={(watchlistMovementAlerts) => updatePrefs({ watchlistMovementAlerts })} />
           <SwitchRow name="Price levels I set" checked={ready && prefs.levelAlerts} onChange={(levelAlerts) => updatePrefs({ levelAlerts })} />
           <SwitchRow name="Paper bot" checked={ready && prefs.paperTradeAlerts} onChange={(paperTradeAlerts) => updatePrefs({ paperTradeAlerts })} />
-          <SheetRow title="More alerts" onClick={() => open('More alerts')} />
         </ListCard>
         <ListCard label="Alert details">
           <SheetRow title="Minimum score" value={ready ? invalidScore ? 'Check score' : String(prefs.minRelevanceScore) : undefined}
@@ -399,20 +392,16 @@ export function PushNotificationSetup() {
           <Action wide quiet className={focusButton} disabled={waiting} onClick={sendTest}>{busy === 'test' ? 'Sending…' : 'Send a test'}</Action>
         ) : <WaitingButton label="Send a test" reason="Turn on push on this device first, then send a test." />}
         {testResult && <TestResult result={testResult} />}
-        <p className="text-center text-xs text-ink-3">
-          Each channel stays off until you turn it on.{' '}
-          <button type="button" className={`min-h-11 text-blue-info underline ${focusButton}`} onClick={() => open('How alerts work')}>How alerts work</button>
-        </p>
         </>}
         {account.briefingsOnly && !panel && feedback}
       </fieldset>
       )}
-      {status === 'signedOut' && (
-        <details className="terminal-panel rounded-panel px-4">
-          <summary className="min-h-11 cursor-pointer py-3 text-sub text-blue-info">Preview a sample alert</summary>
-          <VoicePreview voice="analyst" />
-          <div className="py-3">{scoreHelp}</div>
-        </details>
+      {/* Outside the form, so a signed-out reader can open it: signing in is offered there. */}
+      {status !== 'loading' && !account.briefingsOnly && (
+        <p className="text-center text-xs text-ink-3">
+          Each channel stays off until you turn it on.{' '}
+          <button type="button" aria-haspopup="dialog" disabled={waiting} className={`min-h-11 text-blue-info underline ${focusButton}`} onClick={() => open('How alerts work')}>How alerts work</button>
+        </p>
       )}
       <Sheet open={!!panel} title={channel ? channels[channel] : panel ?? ''} onClose={close}>
         <div className="space-y-3">
@@ -453,6 +442,13 @@ export function PushNotificationSetup() {
               <p className="text-xs text-ink-3">Voice changes the introduction on Telegram and Slack, while WhatsApp uses fixed wording.</p>
             </>
           )}
+          {panel === 'How alerts work' && status === 'signedOut' && (
+            <div role="status" className="space-y-2">
+              <h3 className="text-body font-semibold text-ink">Sign in to set up notifications.</h3>
+              <p className="text-sub text-ink-2">{ACCOUNT_GETS_YOU}</p>
+              <Action wide quiet href="/auth/login">Sign in</Action>
+            </div>
+          )}
           {panel === 'How alerts work' && (
             <>
               {scoreHelp}
@@ -461,6 +457,14 @@ export function PushNotificationSetup() {
               <p className="text-sub text-ink-2">Set a price level on your Watchlist to hear when it crosses.</p>
               <p className="text-sub text-ink-2">On iPhone, open Lyra from the Home Screen before enabling push.</p>
               <TextAction href="/account/schedule" label="Message times" />
+              {ready ? (
+                <ul><SheetRow title="More alerts" onClick={() => open('More alerts')} /></ul>
+              ) : (
+                <details>
+                  <summary className="min-h-11 cursor-pointer py-3 text-sub text-blue-info">Preview a sample alert</summary>
+                  <VoicePreview voice="analyst" />
+                </details>
+              )}
             </>
           )}
           {channel === 'telegram' && (
