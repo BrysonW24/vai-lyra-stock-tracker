@@ -149,11 +149,13 @@ describe('labels and names that must fit on a phone', () => {
     expect(opened.container.querySelector('a[href="/supply-chain?theme=agi-infrastructure"]')).toBeTruthy();
   });
 
-  it('shows the dossier scores two across and gives a company name its own line', () => {
-    const { container } = dossier('agi-infrastructure');
-    const strip = [...container.querySelectorAll('section.grid')].find((el) => classesOf(el).includes('md:grid-cols-6'));
-    expect(classesOf(strip as Element)).toContain('grid-cols-2');
-    expect(classesOf(strip as Element)).not.toContain('grid-cols-3');
+  it('shows the six readings one to a row, each over its own bar, and gives a company name its own line', () => {
+    const view = dossier('agi-infrastructure');
+    const { container } = view;
+    // explore-themes.html "How it scores": the name and its reading on one line, the bar under them.
+    const rows = within(view.getByRole('region', { name: 'How it scores' })).getAllByRole('listitem');
+    expect(rows.map((row) => row.firstElementChild?.firstElementChild?.textContent)).toEqual(['Price momentum', 'Capital going in', 'Policy support', 'Room for small companies', 'Crowding', 'News']);
+    for (const row of rows) expect(row.querySelectorAll(':scope > [aria-hidden]')).toHaveLength(1);
     const names = [...container.querySelectorAll('button[aria-expanded] span.min-w-0')].filter((el) => classesOf(el).includes('max-md:basis-full'));
     expect(names.length).toBeGreaterThan(2);
     for (const name of names) {
@@ -316,12 +318,17 @@ describe('an opened theme as explore-themes.html draws it', () => {
 
   it('reads Crowding and News in words, keeps the bar, and leaves what crowding means to the help', () => {
     const grid = theme('power-grid');
-    const { container } = dossier('power-grid');
-    const reading = (label: string) => [...container.querySelectorAll('section.grid > div')].find((row) => row.firstElementChild?.textContent === label) as HTMLElement;
-    expect(reading('Crowding').lastElementChild?.textContent).toBe(crowdingWord(grid.crowdingRisk));
-    expect(reading('News').lastElementChild?.textContent).toBe(newsWord(grid.newsVelocity));
-    expect(reading('Price momentum').lastElementChild?.textContent).toBe(String(grid.momentum));
+    const view = dossier('power-grid');
+    const { container } = view;
+    const card = within(view.getByRole('region', { name: 'How it scores' }));
+    const reading = (label: string) => card.getByText(label).closest('li') as HTMLElement;
+    // Each row reads its name, then its reading, then the level in words for a screen reader.
+    expect(reading('Crowding').textContent).toBe(`Crowding${crowdingWord(grid.crowdingRisk)}, ${grid.crowdingRisk} of 100`);
+    expect(reading('News').textContent).toBe(`News${newsWord(grid.newsVelocity)}, ${grid.newsVelocity} of 100`);
+    expect(reading('Price momentum').textContent).toBe(`Price momentum${grid.momentum}, ${grid.momentum} of 100`);
     expect((reading('Crowding').querySelector('[aria-hidden] span') as HTMLElement).style.width).toBe(`${grid.crowdingRisk}%`);
+    // Crowding runs the other way, so its bar is drawn like every other and not in a score's colour.
+    expect(new Set(card.getAllByRole('listitem').map((row) => (row.querySelector('[aria-hidden] span') as HTMLElement).className)).size).toBe(1);
     expect(container.textContent).not.toContain('Higher crowding means');
   });
 
