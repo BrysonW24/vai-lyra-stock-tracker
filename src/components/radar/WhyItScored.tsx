@@ -152,7 +152,7 @@ function HowItHasDone({ signal, record, solo, example }: { signal: SignalRow; re
 /** When the score was read. A daily score belongs to a close, and prices may have been read long after it. */
 function readWords(signal: SignalRow, zone: string): string {
   const read = scannedWords(signal.lastUpdated, zone);
-  return signal.scoredOn === 'daily' && signal.scoredDay ? `Scored at the ${dayLabel(signal.scoredDay)} close, prices read ${read}` : `Scanned ${read}`;
+  return signal.scoredOn === 'daily' && signal.scoredDay ? `Scored at the ${dayLabel(signal.scoredDay)} close, Yahoo Finance prices read ${read}` : `Scanned ${read}`;
 }
 
 /**

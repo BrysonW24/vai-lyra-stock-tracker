@@ -116,7 +116,7 @@ describe('a name opened on the radar', () => {
 
   it('dates a daily score by its close, and says when prices were read', () => {
     render(<WhyItScored signal={{ ...signal, scoredOn: 'daily', scoredDay: '2026-12-11' }} record={null} />);
-    expect(words(screen.getByRole('link', { name: 'How it works' }).closest('p'))).toBe('Scored at the Fri 11 Dec close, prices read 9:05am, 14 Dec · How it works');
+    expect(words(screen.getByRole('link', { name: 'How it works' }).closest('p'))).toBe('Scored at the Fri 11 Dec close, Yahoo Finance prices read 9:05am, 14 Dec · How it works');
     expect(screen.getByText('The trading day before')).toBeTruthy();
     cleanup();
     render(<WhyItScored signal={signal} record={null} />);
