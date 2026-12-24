@@ -38,3 +38,14 @@ export function commodityBySlug(slug: string): Commodity | undefined {
   const wanted = slug.toLowerCase();
   return COMMODITIES.find((commodity) => commoditySlug(commodity.name) === wanted);
 }
+
+/** Where the monthly prices come from. The IMF's terms ask that the dataset is named and linked where it is shown. */
+export const IMF_PRICES_URL = 'https://data.imf.org/en/datasets/IMF.RES:PCPS';
+
+/** The IMF's own code, unit and grade for each, from its list CL_COMMODITY. Its lithium is the metal, and its rare earths are one mixed product. */
+export const MONTHLY_SERIES: Record<string, { code: string; per: string; product?: string }> = {
+  Lithium: { code: 'PLITH', per: 'tonne', product: 'lithium metal' },
+  Uranium: { code: 'PURAN', per: 'pound' },
+  Nickel: { code: 'PNICK', per: 'tonne' },
+  'Rare earths': { code: 'PREODOM', per: 'tonne', product: 'rare earth carbonate' },
+};
