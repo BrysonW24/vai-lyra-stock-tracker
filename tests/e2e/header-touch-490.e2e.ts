@@ -70,3 +70,25 @@ test('Simple desktop keeps the six daily destinations, search and account contro
   await expect(page.getByRole('button', { name: 'Full', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test('a mouse press on the edge of the search box lands in the field', async ({ page }) => {
+  await asReturningVisitor(page);
+  await page.addInitScript(() => localStorage.setItem('lyra.tourSeen', 'true'));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const header = page.locator('header').first();
+  const field = header.getByRole('textbox', { name: 'Search a ticker' });
+  await expect(field).toBeVisible();
+  const box = await header.locator('label', { has: field }).boundingBox();
+  if (!box) throw new Error('The search box is not on the page.');
+
+  // Four pixels in from the left edge: the padding beside the magnifier, not the line of text.
+  await page.mouse.click(box.x + 4, box.y + box.height / 2);
+  await expect(field).toBeFocused();
+
+  // A second press, with the field already in use, leaves the person in it.
+  await page.keyboard.type('nv');
+  await page.mouse.click(box.x + 4, box.y + box.height / 2);
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('NV');
+});
