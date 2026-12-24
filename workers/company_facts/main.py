@@ -35,6 +35,7 @@ from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.open_model import Completion, Target, chain_from_env, complete, parse_json_object
+from workers.stock_scanner.outside_text import fence, repeats_an_order, screen
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("company_facts")
@@ -183,21 +184,22 @@ def doc_url(cik: int, filing: dict[str, str]) -> str:
 def write_sentence(section: str, chain: list[Target], ask: Callable[..., Completion]) -> tuple[dict[str, str] | None, str]:
     """(the checked sentence, or None; a public-safe label). The rules decide first, then a different model must agree."""
     label = "no_model_answer"
+    shown = fence(screen(section).text)  # what a model reads; the rules check against the report as filed
     for writer in chain:
         judges = [target for target in chain if target.model != writer.model]
         if not judges:
             return None, "no_second_model"
         hint = ""
         for _attempt in range(2):
-            answer = ask(writer, system=WRITER_SYSTEM, user=f"{hint}The business section:\n\n{section}", max_tokens=700, temperature=0.1, schema=WRITER_SCHEMA, schema_name="company_sentence")
+            answer = ask(writer, system=WRITER_SYSTEM, user=f"{hint}The business section:\n\n{shown}", max_tokens=700, temperature=0.1, schema=WRITER_SCHEMA, schema_name="company_sentence")
             draft = parse_json_object(answer.text) if answer.ok else None
             if not isinstance(draft, dict) or not all(isinstance(draft.get(key), str) for key in ("sentence", "quote")):
                 break
             text, quote = draft["sentence"].strip(), draft["quote"].strip()
-            why = sentence.why_refused(text, quote, section)
+            why = "instruction" if repeats_an_order(text, quote) else sentence.why_refused(text, quote, section)
             if why is None:
                 for judge in judges:
-                    verdict = ask(judge, system=JUDGE_SYSTEM, user=f"Sentence: {text}\n\nPassage: {quote}", max_tokens=200, temperature=0.0, schema=JUDGE_SCHEMA, schema_name="company_sentence_judge")
+                    verdict = ask(judge, system=JUDGE_SYSTEM, user=fence(f"Sentence: {text}\n\nPassage: {quote}"), max_tokens=200, temperature=0.0, schema=JUDGE_SCHEMA, schema_name="company_sentence_judge")
                     said = parse_json_object(verdict.text) if verdict.ok else None
                     if isinstance(said, dict) and isinstance(said.get("supported"), bool):
                         if said["supported"]:
