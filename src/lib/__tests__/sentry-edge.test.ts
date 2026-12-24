@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { openPageThatBreaks, sentryBuild } from '../../../tests/setup/sentry-on-the-server';
+import { openPageThatBreaks, visits, type sentryBuild } from '../../../tests/setup/sentry-on-the-server';
 
 const build = vi.hoisted(() => ({ current: null as ReturnType<typeof sentryBuild> | null }));
 vi.mock('@sentry/nextjs', async () => (build.current = (await import('../../../tests/setup/sentry-on-the-server')).sentryBuild('edge')));
@@ -12,13 +12,11 @@ describe('a page that breaks on the edge', () => {
     await import('../../../sentry.edge.config');
   });
 
-  it('is reported with what broke and the kind of page, and nothing else', async () => {
-    const { reports, received } = await openPageThatBreaks(build.current!, '/tickers/QZXW?date=QZXW', '/tickers/[symbol]', 'it broke here');
-    const error = reports.find((one) => one.type === 'event');
-    const page = reports.find((one) => one.type === 'transaction');
-    expect(error?.body).toContain('it broke here');
-    expect(page?.body).toContain('/tickers/[symbol]');
-    for (const { header, body } of [error!, page!]) {
+  it.each(visits)('%s, is reported with what broke and the kind of page, and nothing else', async (how, visit) => {
+    const { reports, received } = await openPageThatBreaks(build.current!, visit, `it broke ${how}`);
+    expect(reports.find((one) => one.type === 'event')?.body).toContain(`it broke ${how}`);
+    if (!visit.middleware) expect(reports.find((one) => one.type === 'transaction')?.body).toContain(visit.pattern);
+    for (const { header, body } of reports) {
       expect(header.trace?.trace_id).toBeTruthy();
       expect(header.trace).not.toHaveProperty('transaction');
       expect(JSON.stringify(header) + body).not.toContain('QZXW');

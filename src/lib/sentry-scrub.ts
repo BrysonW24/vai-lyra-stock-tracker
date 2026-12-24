@@ -1,3 +1,4 @@
+import type { getClient } from '@sentry/nextjs';
 import { pagePattern } from './page-pattern';
 
 /**
@@ -140,18 +141,21 @@ export function scrubSentryEvent<T extends object>(sent: T): T {
   return sent;
 }
 
-type HeaderClient = { on(hook: 'createDsc', change: (header: { transaction?: string }) => void): unknown };
+type Client = NonNullable<ReturnType<typeof getClient>>;
 
 /**
- * Every report also travels with a short header that names the page or button, and beforeSend never sees it. This
- * empties the name. The last hook added has the last word, and on the server Sentry adds one of its own once it has
- * started: there, call this after Sentry.init.
+ * Every report travels in an envelope whose header names the page or button, out of reach of the steps above. The name
+ * is taken out where the header is made, which also keeps it off the browser's own requests to Lyra, and again as the
+ * envelope leaves: on the server Sentry writes it back in between, and a header that came with a request is reused whole.
  */
-export function plainHeaders(client: HeaderClient | undefined): void {
-  client?.on('createDsc', (header) => {
-    delete header.transaction;
-  });
-}
-
-/** The same, as the browser takes it: a part added while Sentry starts. */
-export const plainEnvelopes = { name: 'PlainEnvelopes', setup: plainHeaders };
+export const plainEnvelopes = {
+  name: 'PlainEnvelopes',
+  setup(client: Client) {
+    client.on('createDsc', (header) => {
+      delete header.transaction;
+    });
+    client.on('beforeEnvelope', ([header]) => {
+      delete (header as { trace?: { transaction?: string } }).trace?.transaction;
+    });
+  },
+};
