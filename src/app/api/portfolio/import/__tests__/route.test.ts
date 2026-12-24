@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Row = Record<string, unknown> & { id: string };
-const db = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], user: { id: 'u1' } as { id: string } | null }));
+const db = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], user: { id: 'u1' } as { id: string } | null, refuse: null as { code: string; message: string; arrived: boolean } | null }));
 
 vi.mock('@/lib/supabase/ticker', () => ({
   ensureTickerExists: async (symbol: string) =>
@@ -16,7 +16,8 @@ vi.mock('@/lib/supabase/server', () => ({
         select: () => ({
           single: async () => {
             const saved = { id: `new-${db.rows.length}`, ...row };
-            db.rows.push(saved);
+            if (db.refuse?.arrived !== false) db.rows.push(saved);
+            if (db.refuse) return { data: null, error: db.refuse };
             return { data: saved, error: null };
           },
         }),
@@ -48,12 +49,22 @@ const active = () => db.rows.filter((r) => r.is_active);
 beforeEach(() => {
   db.rows = [];
   db.user = { id: 'u1' };
+  db.refuse = null;
 });
 
 describe('POST /api/portfolio/import', () => {
   it('adds confirmed rows, and adds nothing when the same file is sent again', async () => {
     expect((await send({ holdings: [lot] })).body).toMatchObject({ ok: true, added: 1 });
     expect((await send({ holdings: [lot] })).body).toMatchObject({ ok: true, added: 0, held: ['CBA.AX'] });
+    expect(active()).toHaveLength(1);
+  });
+
+  it('says a refused holding was left as it was, and one whose answer was lost could not be confirmed', async () => {
+    db.refuse = { code: '57014', message: 'canceling statement due to statement timeout', arrived: false };
+    expect((await send({ holdings: [lot] })).body.failed).toEqual([{ symbol: 'CBA.AX', reason: 'Lyra could not save this holding, so it was left as it was.' }]);
+    // The save arrived and only its answer was lost.
+    db.refuse = { code: '', message: 'TypeError: fetch failed', arrived: true };
+    expect((await send({ holdings: [lot] })).body.failed).toEqual([{ symbol: 'CBA.AX', reason: 'Lyra could not confirm this holding was saved, so check your portfolio before you try again.' }]);
     expect(active()).toHaveLength(1);
   });
 

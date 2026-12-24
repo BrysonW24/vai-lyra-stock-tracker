@@ -56,6 +56,11 @@ describe('a trade the database refuses', () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
+  it('never says nothing was saved when the answer to a log was lost', async () => {
+    const lost = await log({ code: '', message: 'TypeError: fetch failed' });
+    expect(lost.error).toBe('Lyra could not confirm this trade was logged, so check your trade log before you try again.');
+  });
+
   it('says an undo was refused, or could not be confirmed when its answer was lost', async () => {
     expect((await undo(TIMEOUT)).error).toBe('Lyra could not undo this trade, so nothing was changed.');
     const lost = await undo({ code: '', message: 'TypeError: fetch failed' });

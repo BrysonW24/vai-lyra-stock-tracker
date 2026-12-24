@@ -12,7 +12,11 @@ import { normaliseSymbol } from '@/lib/symbols';
  * Reads and writes go through the RLS client, so a person can only touch their own rows.
  */
 
-const NOT_SAVED = 'Lyra could not save this holding, so it was left as it was.';
+/** No code: the answer was lost on the way back, so the holding may be saved. */
+const notSaved = (error: { code?: string | null }) =>
+  error.code
+    ? 'Lyra could not save this holding, so it was left as it was.'
+    : 'Lyra could not confirm this holding was saved, so check your portfolio before you try again.';
 
 interface StoredLot {
   id: string;
@@ -136,7 +140,7 @@ export async function POST(request: NextRequest) {
           inPlace.push({ id: match.id, row });
         } else if (match) {
           const result = await setActive(match.id, { ...values(row), ...carried() });
-          if (result.error) error = saveRefused(result.error, 'portfolio.import', NOT_SAVED);
+          if (result.error) error = saveRefused(result.error, 'portfolio.import', notSaved(result.error));
           else written.push(match.id);
         } else {
           const result = await supabase
@@ -144,7 +148,7 @@ export async function POST(request: NextRequest) {
             .insert({ user_id: user.id, symbol, ...values(row), ...carried() })
             .select()
             .single();
-          if (result.error) error = saveRefused(result.error, 'portfolio.import', NOT_SAVED);
+          if (result.error) error = saveRefused(result.error, 'portfolio.import', notSaved(result.error));
           else written.push((result.data as StoredLot).id);
         }
         if (error) break;
