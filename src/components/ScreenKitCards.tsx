@@ -6,7 +6,7 @@ import { useId, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { GitHubMark } from '@/components/GitHubMark';
-import { TickerLogo } from '@/components/TickerLogo';
+import { LogoTile } from '@/components/LogoTile';
 import { Action, ICON, IconTile, kitLabelClass, NOTICE_LINK, ScoreChip, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
 
 /** One name in the mover pair. The caller formats the move, sign included ("+8.7%", "-8.8%"). */
@@ -38,7 +38,7 @@ function MoverColumn({ label, movers, divided }: { label: string; movers: Mover[
           const inside = (
             <>
               <span className="flex min-w-0 items-center gap-2">
-                <TickerLogo symbol={mover.symbol} companyName={mover.company} size={28} drawn />
+                <LogoTile symbol={mover.symbol} name={mover.company} size="tile" />
                 <span className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{mover.symbol}</span>
                 {/* 14px, not the render's 16: at 375px wide, 16 cuts four-letter symbols beside "+12.3%"; 14 cuts only the widest five-letter ones. */}
                 <span className={`shrink-0 font-mono text-sub font-semibold tabular-nums ${MOVE_TONE[mover.tone]}`}>{mover.move}</span>
@@ -707,7 +707,7 @@ export function AnswerSources({ sources, label = 'Where this came from' }: { sou
 export function TickerHead({ symbol, company, score }: { symbol: string; company?: string; score?: number | null }) {
   return (
     <div className="flex items-center gap-[12px]">
-      <TickerLogo symbol={symbol} companyName={company} size={36} drawn />
+      <LogoTile symbol={symbol} name={company} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
         {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}

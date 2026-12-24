@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Upload, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
 import { Action, ICON, IconTile, Notice, SampleTag, Tag, TextAction, kitChipClass, kitChipOnClass, kitLabelClass, type TileGroup } from '@/components/ScreenKit';
+import { LogoTile } from '@/components/LogoTile';
 import { useModalDialog } from '@/components/useModalDialog';
+import type { LogoBroker } from '@/lib/ticker-logos';
 import { Toggle } from '@/components/Toggle';
 
 /**
@@ -529,6 +531,7 @@ export function OpeningRow({
   second,
   icon,
   group = 'desk',
+  broker,
   chevron = 'down',
   value,
   openGroup,
@@ -550,6 +553,8 @@ export function OpeningRow({
   secondWraps?: boolean;
   icon?: LucideIcon;
   group?: TileGroup;
+  /** A broker's logo box before the name, in place of an icon: the row is about that broker. */
+  broker?: LogoBroker;
   chevron?: 'down' | 'right';
   /** What the row comes to, muted at the right end in place of the chevron. Without one the chevron stays. */
   value?: string;
@@ -569,9 +574,9 @@ export function OpeningRow({
       {/* A named group: a row inside an open row turns only by its own state, not its parent's. */}
       <details open={open} name={openGroup} className="group/open peer">
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
-          {icon ? (
+          {icon || broker ? (
             <span className="flex min-w-0 items-center gap-[12px]">
-              <IconTile icon={icon} group={group} />
+              {icon ? <IconTile icon={icon} group={group} /> : broker ? <LogoTile broker={broker} name={name} /> : null}
               {title}
             </span>
           ) : (
