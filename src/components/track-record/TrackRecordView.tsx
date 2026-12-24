@@ -102,15 +102,25 @@ function YardstickRow({ name, result }: { name: string; result: YardstickCompari
   );
 }
 
-/** Strong setups, each counted once, against holding over the same 20 days. */
+/** Strong setups, each stock counted once in a four-week stretch, against holding over the same 20 days. */
 export function AgainstTheMarket({ test, today = new Date().toISOString().slice(0, 10) }: { test: ScoreTest; today?: string }) {
   const month = strongMonth(test);
   // Nothing has a yardstick yet: say nothing rather than draw an empty comparison.
   if (!month || (!month.scan && !month.index)) return null;
-  // The verdict, as plainly for a fail as for a pass (src/lib/score-verdict.ts).
+  // The verdict, as plainly for a fail as for a pass (src/lib/score-verdict.ts). The counting changed after some
+  // results had been seen, so the first count's gaps always stand beside these.
   const verdict = scoreVerdict(test);
+  const lines = [...verdict.lines, firstCountWords(test)].filter((line): line is string => line !== null);
   const facts = [
-    `Each setup counts once, until its stock has been out of the band for ${NEW_SETUP_AFTER_DAYS} days.`,
+    // A reply cached before the counting changed is still counted the first way.
+    ...(test.firstCounting
+      ? [
+          'Each stock counts once in each four-week stretch.',
+          `The test first counted a stock again once it had been out of the band for ${NEW_SETUP_AFTER_DAYS} days.`,
+          'That changed on 24 Dec 2026, after some results had been seen.',
+        ]
+      : [`Each setup counts once, until its stock has been out of the band for ${NEW_SETUP_AFTER_DAYS} days.`]),
+    ...(test.basis === 'hourly' ? ['The scores tested here come from hourly prices.', 'The score on your screens comes from daily prices.'] : []),
     `${ROUND_TRIP_COST_PCT}% comes off for trading costs.`,
     'To pass, Strong setups must beat both, in rising and in falling markets.',
   ];
@@ -130,9 +140,18 @@ export function AgainstTheMarket({ test, today = new Date().toISOString().slice(
         <YardstickRow name="Average scanned stock" result={month.scan} />
         <YardstickRow name="Nasdaq-100 fund" result={month.index} />
       </ListCard>
-      <Notice kind={verdict.kind} headline={verdict.headline} lines={verdict.lines} facts={facts} />
+      <Notice kind={verdict.kind} headline={verdict.headline} lines={lines} facts={facts} />
     </>
   );
+}
+
+/** The gaps as the test first counted them, for the yardsticks shown above; null on a reply from before the change. */
+function firstCountWords({ firstCounting }: ScoreTest): string | null {
+  const gaps = [
+    firstCounting?.scan ? `${formatPct(firstCounting.scan.differencePct)} against the average scanned stock` : null,
+    firstCounting?.index ? `${formatPct(firstCounting.index.differencePct)} against the fund` : null,
+  ].filter((gap): gap is string => gap !== null);
+  return gaps.length ? `As the test first counted setups, the gap was ${gaps.join(' and ')}.` : null;
 }
 
 const STALE_RECORD_DAYS = 14;
