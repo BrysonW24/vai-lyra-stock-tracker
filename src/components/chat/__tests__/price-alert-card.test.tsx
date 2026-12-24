@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** "Tell me if NVDA drops below $150": the card saves only on Confirm, changes only the level, and undo puts the old one back. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/supabase/client', async (importOriginal) => ({
@@ -16,15 +16,18 @@ import { ChatWidget } from '@/components/chat/ChatWidget';
 
 let action: Record<string, unknown>;
 let saves: Array<{ method: string; body: Record<string, unknown> }>;
+/** What the watchlist answers a save with; a test may hold it open or refuse it. */
+let save: () => Promise<Response>;
 beforeEach(() => {
   saves = [];
+  save = async () => Response.json({ ok: true, data: { id: 'row-1' } });
   Element.prototype.scrollTo = () => {};
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url === '/api/ai/status') return Response.json({ freeAvailable: false, authenticated: true });
     if (url === '/api/ai/chat') return Response.json({ ok: true, text: 'I can set a price alert.', action: { type: 'set_level', symbol: 'NVDA', level: 150, score: null, ...action } });
     if (url === '/api/watchlist') {
       saves.push({ method: String(init?.method), body: JSON.parse(String(init?.body)) });
-      return Response.json({ ok: true, data: { id: 'row-1' } });
+      return save();
     }
     return Response.json({ ok: false });
   });
@@ -44,10 +47,10 @@ const ask = async () => {
 it('adds a new name with its level, and undo takes it off again', async () => {
   action = {};
   const confirm = await ask();
-  expect(screen.getByText('Set a price alert · US$150')).toBeTruthy();
+  expect(screen.getByText('Set a price alert · US$150.00')).toBeTruthy();
   expect(saves).toEqual([]);
   fireEvent.click(confirm);
-  await screen.findByText('Price alert set on NVDA at US$150.');
+  await screen.findByText('Price alert set on NVDA at US$150.00.');
   expect(saves).toEqual([{ method: 'POST', body: { symbol: 'NVDA', targetPrice: 150, source: 'chat' } }]);
   fireEvent.click(screen.getByText('Undo', { selector: 'button' }));
   await screen.findByText(/NVDA is off your watchlist/);
@@ -57,11 +60,53 @@ it('adds a new name with its level, and undo takes it off again', async () => {
 it("changes only the level of a watched name, and undo puts the reader's own level back", async () => {
   action = { watch: { id: 'row-1', level: 120 } };
   fireEvent.click(await ask());
-  await screen.findByText('Price alert set on NVDA at US$150.');
+  await screen.findByText('Price alert set on NVDA at US$150.00.');
   fireEvent.click(screen.getByText('Undo', { selector: 'button' }));
-  await screen.findByText(/Your NVDA level is US\$120 again/);
+  await screen.findByText(/Your NVDA level is US\$120\.00 again/);
   expect(saves).toEqual([
     { method: 'PATCH', body: { id: 'row-1', levelOnly: true, targetPrice: 150, whileLevel: 120 } },
     { method: 'PATCH', body: { id: 'row-1', levelOnly: true, targetPrice: 120, whileLevel: 150 } },
   ]);
+});
+
+const gradient = (el: Element) => el.className.includes('lyra-brand-gradient');
+
+it('draws the card as its render does: Confirm is words only and holds the one gradient, and the foot is one paragraph', async () => {
+  action = {};
+  const confirm = await ask();
+  expect(confirm.querySelector('svg')).toBeNull();
+  expect(gradient(confirm)).toBe(true);
+  expect(gradient(screen.getByLabelText('Send'))).toBe(false);
+  expect(screen.getByText('You confirm. Lyra never acts on its own. You can undo it.').tagName).toBe('P');
+});
+
+it('says Saving while it saves, with no gradient on the screen', async () => {
+  action = {};
+  let finish: (response: Response) => void = () => {};
+  save = () => new Promise<Response>((resolve) => { finish = resolve; });
+  fireEvent.click(await ask());
+  const saving = await screen.findByText('Saving', { selector: 'button' });
+  expect((saving as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByText('Confirm', { selector: 'button' })).toBeNull();
+  expect([...document.querySelectorAll('button, a')].filter(gradient)).toEqual([]);
+  finish(Response.json({ ok: true, data: { id: 'row-1' } }));
+  await screen.findByText('Price alert set on NVDA at US$150.00.');
+});
+
+it('keeps the card when the alert could not be set, with Not now and Try again', async () => {
+  action = {};
+  save = async () => Response.json({ ok: false }, { status: 500 });
+  fireEvent.click(await ask());
+  const notice = await screen.findByRole('alert');
+  expect(within(notice).getByText('Could not set the NVDA alert.')).toBeTruthy();
+  expect(within(notice).getByText('Nothing was saved.')).toBeTruthy();
+  expect(screen.getByText('Set a price alert · US$150.00')).toBeTruthy();
+  expect(screen.getByText('Not now', { selector: 'button' })).toBeTruthy();
+  const again = screen.getByText('Try again', { selector: 'button' });
+  expect(gradient(again)).toBe(true);
+  expect(gradient(screen.getByLabelText('Send'))).toBe(false);
+  save = async () => Response.json({ ok: true, data: { id: 'row-1' } });
+  fireEvent.click(again);
+  await screen.findByText('Price alert set on NVDA at US$150.00.');
+  expect(saves).toHaveLength(2);
 });

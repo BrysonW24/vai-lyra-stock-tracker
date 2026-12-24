@@ -10,7 +10,7 @@ import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
 import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, Gauge, KeyRound, Loader2, Newspaper, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
-import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TickerRow, kitLabelClass } from '@/components/ScreenKit';
+import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TextAction, TickerRow, kitLabelClass } from '@/components/ScreenKit';
 import { SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { loadAi, loadProfile, loadAgent, type AiSettings } from '@/lib/account';
 import { addLocalWatchItem, loadLocalWatchlist, removeLocalWatchItem } from '@/lib/local-watchlist';
@@ -89,6 +89,9 @@ const priceIn = (n: number, currency?: string) =>
     : currency === 'AUD' ? `A$${figure(n)}`
       : currency && /^[A-Z]{3}$/.test(currency) ? `${figure(n)} ${currency}`
         : `${figure(n)} (currency not known)`;
+/** A price level as the price alert card writes it, always with cents: "US$150.00". */
+const levelIn = (n: number, currency?: string) =>
+  priceIn(n, currency).replace(figure(n), n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 }));
 /** A figure as a reader would type it into a box: no grouping, never an exponent. */
 const typedForm = (n: number) => n.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 10 });
 
@@ -711,7 +714,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
     .filter((c) => c.questions.length > 0);
 
   // One gradient control at a time: the newest open confirm card's Confirm, otherwise Send.
-  const openCard = messages.reduce((at, m, i) => ((m.action && (m.actionStatus === 'proposed' || m.actionStatus === 'running')) || (m.feedback && m.feedback.status !== 'posted') ? i : at), -1);
+  const openCard = messages.reduce((at, m, i) => ((m.action && (m.actionStatus === 'proposed' || m.actionStatus === 'running' || (m.action.type === 'set_level' && m.actionStatus === 'failed'))) || (m.feedback && m.feedback.status !== 'posted') ? i : at), -1);
 
   /**
    * A Do step is the reader's own sentence ("Add NVDA to my watchlist"): tapping it says it, and the
@@ -869,7 +872,27 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
   /** What became of a proposed change: its card, the line saying it is done or undone, or the notice that it failed. */
   const actionBlock = (m: ChatMessage, i: number, action: ProposedAction) => {
     const { symbol, type } = action;
-    if (m.actionStatus === 'failed') {
+    // The price alert card as ai-price-alert-card.html draws it. The other cards keep their own shape.
+    const level = type === 'set_level';
+    const failedLevel = level && m.actionStatus === 'failed';
+    if (level && (m.actionStatus === 'done' || m.actionStatus === 'undone')) {
+      const currency = tradeCurrency(symbol);
+      const notes = [m.actionNote, m.undoNote].filter((line): line is string => Boolean(line));
+      return (
+        <div>
+          {m.actionStatus === 'done' ? (
+            <Notice headline={`Price alert set on ${symbol} at ${levelIn(action.level ?? 0, currency)}.`} lines={notes} />
+          ) : (
+            <Notice
+              headline="Undone."
+              lines={[!action.watch ? `${symbol} is off your watchlist.` : action.watch.level ? `Your ${symbol} level is ${levelIn(action.watch.level, currency)} again.` : `The ${symbol} price alert is off.`, ...notes]}
+            />
+          )}
+          {m.actionStatus === 'done' && m.undoId && <TextAction label="Undo" onClick={() => undoAction(i)} />}
+        </div>
+      );
+    }
+    if (m.actionStatus === 'failed' && !level) {
       return (
         <div className="space-y-3">
           <Notice
@@ -951,7 +974,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
       : !priceDraft
         ? 'Enter the price you paid.'
         : trade && priceDraft > 100_000_000 ? 'Enter a price of at most $100,000,000.' : undefined;
-    return (
+    const card = (
       <div className={`${panelClass} grid gap-2.5 !border-line-strong p-3.5`}>
         {/* The name row: logo, ticker, company and industry, and the scan's score, or "no score yet". */}
         <ul data-card-name>
@@ -961,7 +984,7 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
             <TickerRow symbol={symbol} company={action.company} note={<span className="block text-xs text-ink-3">no score yet</span>} />
           )}
         </ul>
-        <GroupLabel>{type === 'set_level' ? `${ACTION_LABEL[type]} · ${priceIn(action.level ?? 0, tradeCurrency(symbol))}` : ACTION_LABEL[type]}</GroupLabel>
+        <GroupLabel>{type === 'set_level' ? `${ACTION_LABEL[type]} · ${levelIn(action.level ?? 0, tradeCurrency(symbol))}` : ACTION_LABEL[type]}</GroupLabel>
         {asksFigures && (
           <div className="grid grid-cols-2 gap-2">
             <TextField
@@ -992,13 +1015,28 @@ export function ChatWidget({ open, onClose, question, pageFigures = false }: Cha
           <Action quiet onClick={() => setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, actionStatus: 'dismissed' } : x)))} disabled={running}>
             Not now
           </Action>
-          <Action quiet={i !== openCard} onClick={() => runAction(i)} disabled={running || !ready}>
-            {running ? <Loader2 size={ICON.small} className="animate-spin" /> : <Check size={ICON.small} />} Confirm
-          </Action>
+          {level ? (
+            // While it saves, no button holds the gradient, and the button says so in a word.
+            <Action quiet={i !== openCard || running} onClick={() => runAction(i)} disabled={running || !ready}>
+              {running ? 'Saving' : failedLevel ? 'Try again' : 'Confirm'}
+            </Action>
+          ) : (
+            <Action quiet={i !== openCard} onClick={() => runAction(i)} disabled={running || !ready}>
+              {running ? <Loader2 size={ICON.small} className="animate-spin" /> : <Check size={ICON.small} />} Confirm
+            </Action>
+          )}
         </div>
         <p className="text-xs leading-relaxed text-ink-3">
-          <Sentences plain headline="You confirm." lines={['Lyra never acts on its own.', 'You can undo it.']} />
+          {level ? 'You confirm. Lyra never acts on its own. You can undo it.' : <Sentences plain headline="You confirm." lines={['Lyra never acts on its own.', 'You can undo it.']} />}
         </p>
+      </div>
+    );
+    if (!failedLevel) return card;
+    // It could not be set: the card stays, so the reader can try again or leave it.
+    return (
+      <div className="space-y-3">
+        <Notice kind="trouble" headline={`Could not set the ${symbol} alert.`} lines={['Nothing was saved.', ...(m.actionError ? [m.actionError] : [])]} />
+        {card}
       </div>
     );
   };
