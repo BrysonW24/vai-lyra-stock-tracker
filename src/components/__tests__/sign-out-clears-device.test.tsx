@@ -159,6 +159,33 @@ describe.each(['Account', 'the account menu'])('what else leaves with Sign out i
     expect(asked).toContain('logout');
   });
 
+  it('stops them as the signed-in person before the sign-in ends, and ends it even when that has no answer', async () => {
+    withAlerts();
+    const order: string[] = [];
+    const plain = vi.mocked(fetch).getMockImplementation()!;
+    let silent = false;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const address = String(input);
+      if (address.includes('/rest/v1/')) {
+        order.push(`${init?.method} ${address.split('/rest/v1/')[1].split('?')[0]} ${new Headers(init?.headers).get('Authorization')}`);
+        if (silent) return new Promise<Response>(() => {});
+        return init?.method === 'HEAD' ? new Response(null, { headers: { 'content-range': '*/0' } }) : new Response(null, { status: 204 });
+      }
+      if (address.includes('/logout')) order.push('logout');
+      return plain(input, init);
+    });
+    await press(where, normal, LATER);
+    await wait(100);
+    const all = ['PATCH push_subscriptions', 'HEAD push_subscriptions', 'POST user_alert_preferences'].map((call) => `${call} Bearer a.b.c`);
+    expect(order).toEqual([...all, 'logout']);
+    cleanup();
+    order.length = 0;
+    silent = true;
+    await press(where, normal, LATER);
+    await wait(4_000);
+    expect(order).toEqual([all[0], 'logout']);
+  });
+
   it('takes the AI key and the unsent feedback words, and keeps the rest for the account', async () => {
     window.localStorage.setItem('lyra.account.ai:u1', JSON.stringify({ mode: 'byo', provider: 'openai', apiKey: 'sample', model: 'm' }));
     window.localStorage.setItem('lyra.trade.planned-reason:u1', '{"ABC":"why"}');

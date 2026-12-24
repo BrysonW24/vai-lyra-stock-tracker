@@ -10,6 +10,7 @@ import { plannedReason, savePlannedReason } from '@/lib/trade-check';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 const NAME = 'sb-x-auth-token';
+const ASIDE = 'lyra.device.set-aside';
 const FIRST = { id: 'first', email: 'first@example.test' };
 const SECOND = { id: 'second', email: 'second@example.test' };
 const clear = () => {
@@ -152,7 +153,8 @@ describe('values stored before each account had its own', () => {
     earlier(' First@Example.test ');
     open(FIRST);
     expect(read()).toEqual(all('before'));
-    expect(names().filter((name) => !name.endsWith(':first'))).toEqual(['lyra.device.earlier']);
+    expect(names().filter((name) => !name.endsWith(':first'))).toEqual(['lyra.device.earlier', ASIDE]);
+    expect(window.localStorage.getItem(ASIDE)).toBe('{}');
     open(SECOND);
     expect(read()).toEqual(NOTHING);
     open(null);
@@ -168,12 +170,94 @@ describe('values stored before each account had its own', () => {
     expect(read()).toEqual({ ...all('before'), key: '' });
   });
 
-  it.each([['another email', 'someone@example.test'], ['no email', undefined]])('leaves them alone and unused with %s', (_, email) => {
+  /** Nobody here reads them, the words are still there, and the key is nowhere. */
+  const outOfReach = () => {
+    for (const who of [null, FIRST, SECOND, null]) {
+      open(who);
+      expect(read()).toEqual(NOTHING);
+    }
+    expect(names()).toEqual([ASIDE]);
+    expect(window.localStorage.getItem(ASIDE)).toContain('before');
+    expect(window.localStorage.getItem(ASIDE)).not.toContain('key-');
+  };
+
+  it.each([['another email', 'someone@example.test'], ['no email', undefined]])('puts them out of reach when someone is signed in and the profile has %s', (_, email) => {
     earlier(email);
-    const before = names().map((name) => window.localStorage.getItem(name));
     open(FIRST);
     expect(read()).toEqual(NOTHING);
-    expect(names().map((name) => window.localStorage.getItem(name))).toEqual(before);
+    outOfReach();
+  });
+
+  it('puts them out of reach when the profile cannot be read', () => {
+    earlier();
+    window.localStorage.setItem('lyra.account.profile', '{before');
+    open(FIRST);
+    outOfReach();
+  });
+
+  it.each(['lyra.holding.plans:first', 'lyra.trade.reasons:first'])('puts them out of reach for a visitor when someone signed out before the update (%s)', (sign) => {
+    earlier();
+    window.localStorage.setItem(sign, '[]');
+    open(null);
+    expect(read()).toEqual(NOTHING);
+    window.localStorage.removeItem(sign);
+    outOfReach();
+  });
+
+  it('gives them back to the account with the same email after that, without the key', () => {
+    earlier(FIRST.email);
+    window.localStorage.setItem('lyra.holding.plans:first', '[]');
+    open(null);
+    expect(read()).toEqual(NOTHING);
+    open(SECOND);
+    expect(read()).toEqual(NOTHING);
+    open(FIRST);
+    expect(read()).toEqual({ ...all('before'), key: '' });
+    expect(window.localStorage.getItem(ASIDE)).toBe('{}');
+  });
+
+  it('changes nothing in a browser no account has used', () => {
+    earlier();
+    const before = names().map((name) => [name, window.localStorage.getItem(name)]);
+    open(null);
+    expect(read()).toEqual({ ...all('before'), key: '' });
+    expect(names().map((name) => [name, window.localStorage.getItem(name)])).toEqual(before);
+  });
+
+  it('does it once: what a visitor stores later is theirs', () => {
+    earlier();
+    open(FIRST);
+    open(null);
+    write('visitor');
+    open(SECOND);
+    expect(read()).toEqual(NOTHING);
+    open(null);
+    expect(read()).toEqual({ ...all('visitor'), key: '' });
+  });
+
+  it('never touches holdings, the watchlist or trades', () => {
+    earlier();
+    const lists = ['lyra.portfolio.holdings', 'lyra.watchlist.items', 'lyra.trades.logs'];
+    for (const name of lists) window.localStorage.setItem(name, `[${name}]`);
+    open(FIRST);
+    expect(lists.map((name) => window.localStorage.getItem(name))).toEqual(lists.map((name) => `[${name}]`));
+  });
+
+  it('keeps the words where they were when they cannot be set aside, but not the key', () => {
+    earlier();
+    const store = window.localStorage;
+    const put = store.setItem.bind(store);
+    vi.spyOn(store, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === ASIDE) throw new Error('full');
+      put(key, value);
+    });
+    open(FIRST);
+    expect(read()).toEqual(NOTHING);
+    expect(store.getItem('lyra.account.profile')).toContain('before');
+    expect(names().map((name) => store.getItem(name)).join()).not.toContain('key-');
+    vi.restoreAllMocks();
+    open(FIRST);
+    outOfReach();
   });
 
   it('keeps the plain copy of a value that could not be stored, and moves it next time', () => {
@@ -212,7 +296,7 @@ describe('the AI key at Sign out', () => {
     write('two');
     removeAiKey();
     expect(read()).toEqual({ ...all('two'), key: '' });
-    expect(window.localStorage.getItem('lyra.account.ai')).toContain('key-before');
+    expect(names().map((name) => window.localStorage.getItem(name)).join()).not.toContain('key-before');
     open(FIRST);
     expect(read()).toEqual(all('one'));
   });

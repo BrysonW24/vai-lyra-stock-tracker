@@ -195,9 +195,11 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
     setSavedCurrency('reading');
     fetch('/api/account', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
-      .then((body: { account?: { profile?: { base_currency?: string | null } | null } } | null) => {
+      .then((body: { account?: { profile?: { base_currency?: string | null; display_name?: string | null } | null } } | null) => {
         if (!live) return;
         if (!body?.account) return setSavedCurrency('unreadable');
+        const name = body.account.profile?.display_name;
+        if (name && !touched.current.has('displayName')) setProfile((now) => ({ ...now, displayName: now.displayName || name }));
         const code = body.account.profile?.base_currency;
         if (code && /^[A-Z]{3}$/.test(code)) {
           setSavedCurrency(code);
