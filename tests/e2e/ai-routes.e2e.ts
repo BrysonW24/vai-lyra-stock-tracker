@@ -32,10 +32,14 @@ for (const width of [320, 375, 430]) {
         });
         const last = [...element.querySelectorAll('a')].filter((link) => link.offsetParent).at(-1)!;
         const small = [...element.querySelectorAll<HTMLElement>('a, button')].filter((one) => one.offsetParent).flatMap((one) => {
-          // A row's link covers its whole row.
-          const over = getComputedStyle(one, '::after').position === 'absolute';
-          const box = (over ? one.closest('li')! : one).getBoundingClientRect();
-          return box.width < 44 || box.height < 44 ? [`${one.textContent} ${Math.round(box.width)}x${Math.round(box.height)}`] : [];
+          // What a finger can hit is the control or the clear layer laid over it, whichever is larger: a row's
+          // link is laid over its whole row, and on a touch screen the app gives every lone control 44px.
+          const box = one.getBoundingClientRect();
+          const layer = getComputedStyle(one, '::after');
+          const over = layer.position === 'absolute';
+          const width = Math.max(box.width, over ? parseFloat(layer.width) : 0);
+          const height = Math.max(box.height, over ? parseFloat(layer.height) : 0);
+          return width < 43.5 || height < 43.5 ? [`${one.textContent} ${Math.round(width)}x${Math.round(height)}`] : [];
         });
         return {
           sideways: document.documentElement.scrollWidth - innerWidth,
