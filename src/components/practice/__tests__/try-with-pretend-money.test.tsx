@@ -150,6 +150,16 @@ describe('the second tap', () => {
     expect(buyButton(sheet)).toHaveProperty('disabled', false);
   });
 
+  it('keeps Buy after too many tries, because nothing was saved', async () => {
+    const sheet = await open();
+    const reason = 'Nothing was bought because of too many tries in a minute, so wait a moment and try again.';
+    answers.push({ status: 429, body: { ok: false, reason } });
+    fireEvent.click(buyButton(sheet)!);
+    expect(await sheet.findByText(reason)).toBeTruthy();
+    expect(buyButton(sheet)).toHaveProperty('disabled', false);
+    expect(sheet.queryByRole('link', { name: 'Open your practice account' })).toBeNull();
+  });
+
   it.each([
     ['the answer never came', 'lost' as const, 'Lyra did not get an answer.'],
     ['Lyra cannot tell if it was saved', { body: { ok: false, saved: 'unsure', reason: 'Check your practice account.' } }, 'Check your practice account.'],

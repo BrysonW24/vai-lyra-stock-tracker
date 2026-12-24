@@ -74,6 +74,10 @@ for (const [width, height, theme] of [[320, 568, 'light'], [375, 740, 'dark'], [
       await buy.dblclick();
       await expect(sheet.getByText('7 NWR bought with pretend money')).toBeVisible();
       expect(await fits()).toEqual({ outside: [], onScreen: true });
+      // Each day Lyra looks again is on one line.
+      const days = await sheet.getByText(/^(Mon|Tue|Wed|Thu|Fri) \d+ \w+$/).evaluateAll((all) => all.map((day) => Math.round(day.getBoundingClientRect().height)));
+      expect(days).toHaveLength(3);
+      expect(Math.max(...days)).toBeLessThan(30);
       expect(sent.map(({ body }) => body.action)).toEqual(['offer', 'buy']);
       // No name in an address.
       expect(sent.every(({ url }) => new URL(url).search === '')).toBe(true);
@@ -98,7 +102,18 @@ test('a save that failed is seen on a short phone, and says nothing was bought',
   const said = sheet.getByText('Nothing was bought because Lyra could not save it, so try again.');
   await expect(said).toBeInViewport({ ratio: 1 });
   await expect.poll(() => hidden(said)).toBe(0);
-  await expect(sheet.getByRole('button', { name: 'Buy 7 with pretend money' })).toBeEnabled();
+  const buy = sheet.getByRole('button', { name: 'Buy 7 with pretend money' });
+  await expect(buy).toBeEnabled();
+  // It fails again, from where it was left and then from the top of the sheet: seen each time.
+  for (const top of [false, true]) {
+    if (top) await sheet.evaluate((panel) => { panel.scrollTop = 0; });
+    const answered = page.waitForResponse('**/api/trading/paper-try');
+    await buy.click();
+    await answered;
+    await expect(buy).toBeEnabled();
+    await expect(said).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => hidden(said)).toBe(0);
+  }
 });
 
 test('a box being typed in, and what is wrong with it, are never behind Buy on a short phone', async ({ page }) => {
@@ -117,6 +132,12 @@ test('a box being typed in, and what is wrong with it, are never behind Buy on a
     await expect(part).toBeInViewport({ ratio: 1 });
   }
   expect(await inReach(sheet)).toMatchObject({ total: true, buy: true });
+  // Scrolled to its end, the pinned part still reaches the bottom of the sheet.
+  const gap = await sheet.evaluate((panel) => {
+    panel.scrollTop = panel.scrollHeight;
+    return panel.getBoundingClientRect().bottom - panel.querySelector('[data-pinned]')!.getBoundingClientRect().bottom;
+  });
+  expect(gap).toBeLessThanOrEqual(2);
   await expect(sheet.getByRole('button', { name: 'Buy 7 with pretend money' })).toBeDisabled();
 });
 

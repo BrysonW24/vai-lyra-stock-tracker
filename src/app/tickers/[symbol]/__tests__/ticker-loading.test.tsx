@@ -73,7 +73,7 @@ describe('the ticker loading frame', () => {
     for (const [name, value] of Object.entries(stored)) jar.set(name, value);
     const { container } = await draw();
     expect(container.querySelector('[data-testid="ticker-loading"]')!.className.includes('xl:pl-[72px]')).toBe(rail);
-    // The daily view's header is 64px tall from 1280 up, as the shell's; elsewhere it is 56px from 640 up.
-    expect(container.querySelector('[data-testid="ticker-loading"] > div > div')!.className.includes('xl:h-[64px]')).toBe(!rail);
+    // The daily view's header is 64px tall from 1024 up, as the shell's; elsewhere it is 56px from 640 up.
+    expect(container.querySelector('[data-testid="ticker-loading"] > div > div')!.className.includes('lg:h-[64px]')).toBe(!rail);
   });
 });
