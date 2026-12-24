@@ -26,6 +26,11 @@
  * once-per-stretch gap itself was seen that evening, shortly before this was built. So `firstCounting` keeps the first figure, and the two are always reported together. The pass
  * mark, the costs, the yardsticks and the date formula did not change.
  *
+ * A COUNTING FAULT WAS FIXED on 24 December 2026, also after some results had been seen. The spells in a rising and in
+ * a falling market were counted from 1 January 1970, not from the first signal as the verdict's are, so one stretch
+ * could count as two: a history with a single falling stretch could pass. Both now start where the verdict starts.
+ * MIN_SPELLS_EACH_WAY did not change.
+ *
  * The rows are the worker's own scores, made from HOURLY bars. Screens show a score remade from daily bars.
  *
  * Pure: it only averages rows the worker already labelled.
@@ -232,8 +237,8 @@ function compare(setups: ScoreTestRow[], horizon: Horizon, yardstick: 'scan' | '
   };
 }
 
-/** The setups whose market rose, or fell, while they ran. */
-function marketSide(setups: ScoreTestRow[], horizon: Horizon, rose: boolean): MarketSide | null {
+/** The setups whose market rose, or fell, while they ran. Spells run from `from`, the same start as the verdict's. */
+function marketSide(setups: ScoreTestRow[], horizon: Horizon, rose: boolean, from: number): MarketSide | null {
   const gaps: Array<{ at: number; scan: number; index: number }> = [];
   for (const row of setups) {
     const setup = row[`return_${horizon}`];
@@ -247,7 +252,7 @@ function marketSide(setups: ScoreTestRow[], horizon: Horizon, rose: boolean): Ma
   const spellMs = SPELL_DAYS[horizon] * DAY_MS;
   return {
     n: gaps.length,
-    spells: new Set(gaps.map((gap) => Math.floor(gap.at / spellMs))).size,
+    spells: new Set(gaps.map((gap) => Math.floor((gap.at - from) / spellMs))).size,
     scanDifferencePct: mean(gaps.map((gap) => gap.scan)),
     indexDifferencePct: mean(gaps.map((gap) => gap.index)),
   };
@@ -289,7 +294,7 @@ export function testScore(rows: readonly ScoreTestRow[], restartedOn: string | n
     .map(([signalStatus, setups]) => ({
       signalStatus,
       setups: setups.length,
-      horizons: HORIZONS.map((horizon) => ({ horizon, scan: compare(setups, horizon, 'scan', from), index: compare(setups, horizon, 'index', from), rising: marketSide(setups, horizon, true), falling: marketSide(setups, horizon, false) })),
+      horizons: HORIZONS.map((horizon) => ({ horizon, scan: compare(setups, horizon, 'scan', from), index: compare(setups, horizon, 'index', from), rising: marketSide(setups, horizon, true, from), falling: marketSide(setups, horizon, false, from) })),
     }))
     .sort((a, b) => a.signalStatus.localeCompare(b.signalStatus));
   const month = bands.find((band) => band.signalStatus === 'strong_setup')?.horizons.find((row) => row.horizon === '20d');

@@ -153,6 +153,22 @@ describe('testScore', () => {
       const rose = Array.from({ length: 8 }, (_, spell) => Array.from({ length: 5 }, (_, i) => setup(`S${spell}N${i}`, spell * 28 + i, 8 + (spell % 3) * 0.1, 5, 5))).flat();
       expect(testScore(rose).passMark).toBe('too_early');
     });
+
+    // One setup a day, each a different name, ahead throughout; the market falls only on the days `fell` picks.
+    const daily = (fell: (day: number) => boolean) =>
+      Array.from({ length: 8 * 28 }, (_, day) => setup(`D${day}`, day, (fell(day) ? -2 : 2) + 6 + (day % 3) * 0.1, fell(day) ? -2 : 2, fell(day) ? -2 : 2));
+
+    it('cannot pass on one falling stretch, however its days sit in the calendar', () => {
+      const rows = daily((day) => Math.floor(day / 28) === 4);
+      expect(month(rows)).toMatchObject({ scan: { spells: 8, verdict: 'ahead' }, rising: { spells: 7 }, falling: { spells: 1 } });
+      expect(testScore(rows).passMark).toBe('too_early');
+    });
+
+    it('counts two falling stretches as two, though the falls came close together', () => {
+      const rows = daily((day) => day >= 4 * 28 - 3 && day < 4 * 28 + 3);
+      expect(month(rows).falling).toMatchObject({ n: 6, spells: 2 });
+      expect(testScore(rows).passMark).toBe('passed');
+    });
   });
 
   describe('what a verdict waits on', () => {
