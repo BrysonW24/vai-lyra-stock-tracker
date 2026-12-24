@@ -70,6 +70,7 @@ const MAX_FILE_LINES = 5000;
 const MAX_SKIPPED_SHOWN = 12;
 /** Trades listed twice in one file, named one by one up to this many. */
 const MAX_LISTED_AGAIN_SHOWN = 3;
+const MAX_UNNAMED_SHOWN = 3;
 
 const COLUMNS = {
   // An Interactive Brokers statement ends with a Code column of trade marks (O opened, C closed), so
@@ -117,6 +118,8 @@ interface Table {
   columns: Partial<Record<Column, number>>;
   /** `why` is what is wrong with a row that names a share and cannot be counted. */
   rows: { line: number; cells: string[]; why?: string }[];
+  /** Lines that undo something and do not say which share. The reader is shown them. */
+  unnamed?: { line: number; text: string }[];
 }
 /** One CSV, or one sheet of a workbook. */
 export interface Source {
@@ -283,9 +286,16 @@ const LEDGER = ['date', 'reference', 'details', 'debit', 'credit'];
  */
 const LEDGER_TRADE = /^(B|S|BUY|BOUGHT|SELL|SOLD)\s+(\d[\d,.]*)\s+([A-Z0-9]+)\b\s*(?:@\s*)?(.*)$/i;
 const LEDGER_TRANSFER = /transfer|tsfer/i;
-/** Shares at a price on any other line: a reversal, a dividend plan, a float, or the code before the shares. */
-const LEDGER_SHARES = /^(.*?)\b(?:\d[\d,.]*\s+([A-Z][A-Z0-9]{2,5})|([A-Z][A-Z0-9]{2,5})\s+\d[\d,.]*)\s*@/i;
-const LEDGER_UNDONE = /revers|cancel|correct|adjust|void/i;
+/**
+ * Shares at a price on any other line: a reversal, a dividend plan, a float, or the code before the shares. A code
+ * can start with a digit (88E) or be all digits (360). 10 SHARES and 1000 AUD are amounts, not codes.
+ */
+const LEDGER_SHARES = /^(.*?)\b(?:\d[\d,.]*\s+(?!(?:SHARES?|UNITS?|AUD|USD)\b)([A-Z0-9]{3,6})|(?!(?:SHARES?|UNITS?|AUD|USD)\b)([A-Z0-9]{3,6})\s+\d[\d,.]*)\s*@/i;
+const LEDGER_UNDONE = /revers|cancel|correct|adjust|amend|refund|void/i;
+/** Words that start or end with a side: Sale, REV B, Buy back. In an order no file is known to use, so never guessed at. */
+const LEDGER_SIDE = /^(b|s|buy|bought|sell|sold|sale)\b|\b(b|s|buy|bought|sell|sold|sale)$/i;
+/** Money that is not a trade. Undoing it changes no share. */
+const LEDGER_CASH = /interest|dividend|distribution|bpay|cheque|deposit|withdrawal/i;
 /** More than any brokerage. The amount is then not these shares at this price, as with an option over 100 of them. */
 const tooMuchFee = (fee: number, worth: number) => fee > Math.max(150, worth * 0.02);
 
@@ -300,18 +310,35 @@ function ledgerTrades(lines: string[][]): Table | null {
   if (at < 0) return null;
   const names = ledgerNames(lines[at]);
   const [date, reference, details, debit, credit] = LEDGER.map((name) => names.indexOf(name));
-  const rows = lines.slice(at + 1).flatMap((cells, i) => {
+  const body = lines.slice(at + 1);
+  const digits = (text = '') => text.replace(/\D/g, '');
+  const traded = body.flatMap((cells) => {
+    const trade = LEDGER_TRADE.exec((cells[details] ?? '').trim());
+    return trade ? [{ code: trade[3].toUpperCase(), id: digits(cells[reference]) }] : [];
+  });
+  /** The share a line is about, by the number of a trade in this file. */
+  const byNumber = (cells: string[], detail: string) =>
+    traded.find(({ id }) => id !== '' && (id === digits(cells[reference]) || (detail.match(/\d{5,}/g) ?? []).includes(id)))?.code;
+  /** The same by its code. Written as the file writes codes, so that "all" in a sentence is not the share ALL. */
+  const byCode = (detail: string) => traded.find(({ code }) => detail.split(/[^A-Za-z0-9]+/).includes(code))?.code;
+  const unnamed: NonNullable<Table['unnamed']> = [];
+  const rows = body.flatMap((cells, i) => {
     const detail = (cells[details] ?? '').trim();
     const place = { line: at + i + 2 };
     const written = (side: string, ...rest: string[]) => [cells[date] ?? '', cells[reference] ?? '', side, ...rest];
     const trade = LEDGER_TRADE.exec(detail);
     if (!trade) {
       const [, before = '', after, first] = LEDGER_SHARES.exec(detail) ?? [];
-      const code = after ?? first;
-      if (!code) return [];
       const words = before.trim();
-      // Undone, or a buy or a sell in an order no file is known to use: counting the rest of that share would be wrong.
-      const why = LEDGER_UNDONE.test(detail) ? 'A trade in it was reversed or corrected.' : /^(b|s|buy|bought|sell|sold)$/i.test(words) ? 'This trade is not readable.' : undefined;
+      const undone = LEDGER_UNDONE.test(detail);
+      const sided = LEDGER_SIDE.test(after || first ? words : detail);
+      const code = after ?? first ?? (undone || sided ? byNumber(cells, detail) ?? (LEDGER_CASH.test(detail) ? undefined : byCode(detail)) : undefined);
+      if (!code) {
+        if (undone && !LEDGER_CASH.test(detail)) unnamed.push({ ...place, text: detail.slice(0, 60) });
+        return [];
+      }
+      // Undone, or a buy or a sell that cannot be read: counting the rest of that share would be wrong.
+      const why = undone ? 'A trade in it was reversed or corrected.' : sided ? 'This trade is not readable.' : undefined;
       return [{ ...place, cells: written(why ? 'B' : words || 'Other', code, '', '', ''), why }];
     }
     const [, letter, units, code, price] = trade;
@@ -328,7 +355,7 @@ function ledgerTrades(lines: string[][]): Table | null {
         : tooMuchFee(fee, worth) ? 'The amount paid does not match the shares and the price.' : undefined;
     return [{ ...place, cells: written(way, code, units, price, fee ? String(fee) : ''), why }];
   });
-  return rows.length ? { broker: 'commsec', columns: { date: 0, id: 1, side: 2, symbol: 3, quantity: 4, price: 5, fee: 6 }, rows } : null;
+  return rows.length ? { broker: 'commsec', columns: { date: 0, id: 1, side: 2, symbol: 3, quantity: 4, price: 5, fee: 6 }, rows, unnamed } : null;
 }
 
 const SAYS_DEAL = /^(buy|sell|bought|sold)\b/i;
@@ -843,7 +870,19 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   }
   if (listed.length) notes.push('If your broker put one number on two equal trades, add the second by hand.');
   if (tables.some(({ pdf }) => pdf)) notes.push('A PDF can be misread, so check every row against it before saving.');
-  if (tables.some((table) => isTrades(table) && (table.noFee || table.columns.fee === undefined))) notes.push(`${several ? 'One of these files' : 'This file'} does not list brokerage, so it is not in the cost.`);
+  const feeless = tables.filter((table) => isTrades(table) && (table.noFee || table.columns.fee === undefined));
+  if (feeless.length) {
+    const which = several ? 'One of these files' : feeless.length < tables.length ? 'One sheet of this file' : 'This file';
+    notes.push(`${which} does not list brokerage, so it is not in the cost.`);
+  }
+  const unnamed = tables.flatMap((table) => (table.unnamed ?? []).map((row) => ({ ...row, file: place(table).file ?? 'the file' })));
+  for (const { line, text, file } of unnamed.slice(0, MAX_UNNAMED_SHOWN)) {
+    notes.push(`Line ${line} of ${file} does not say which share was reversed or corrected, so check your shares against CommSec: ${text}.`);
+  }
+  if (unnamed.length > MAX_UNNAMED_SHOWN) {
+    const more = unnamed.length - MAX_UNNAMED_SHOWN;
+    notes.push(`${more} more line${more === 1 ? '' : 's'} like it ${more === 1 ? 'does' : 'do'} not name a share.`);
+  }
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
   if (soldNames.size) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
   if (skipped.size) {
