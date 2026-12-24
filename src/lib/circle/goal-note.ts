@@ -4,14 +4,20 @@
  *
  * Nothing calls this yet: it has no sender, no schedule and no switch.
  *
+ * Written for 10am in Sydney, which is after the US close all year: Wall Street shuts at 6am, 7am or 8am
+ * there as the two sides change their clocks.
+ *
  * The caller hands over figures, never sentences, so no promise and no instruction to trade can come in
  * from outside. A figure with no source, no real day, a day still to come or an old day is left out. The
  * company is never one the reader holds or watches, so the link names nothing from their own book, and the
  * message carries no other address about a company.
+ *
+ * The text says where a person stands and what they hold: it is for their own private chat and nowhere else.
  */
 import { formatWholeCurrency } from '@/lib/format';
 import { moneyNamed } from '@/lib/money-named';
 import { escapeHtml as esc } from '@/lib/notifications/telegram-templates';
+import type { PassMark } from '@/lib/score-test';
 import { tradeCurrency } from '@/lib/symbols';
 import { paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
 import { sessionLabel } from '@/lib/world/text';
@@ -22,10 +28,19 @@ export const REPEAT_DAYS = 28;
 const PRICE_DAYS = 5;
 /** Evidence older than a quarter is not a reason to look today. */
 const FACT_DAYS = 100;
+/** The most lines a reader is given. The test's own line always keeps its place. */
+const REASONS = 3;
+const RISKS = 2;
 /** Home with the goal card's editor open, where a reader sets one. */
 export const GOAL_PATH = '/?goal=1#goal';
 
-/** Where a figure comes from and the day it is for, as YYYY-MM-DD. */
+/**
+ * How a message records the company it showed, beside the filings and stories in its keys. The goal message
+ * writes it and skips a company that has it, so a read that does the same never names one twice in a day.
+ */
+export const ideaKey = (symbol: string) => `idea/${symbol.trim().toUpperCase()}`;
+
+/** Where a figure comes from, in a word or two, and the day it is for, as YYYY-MM-DD. */
 export interface Dated {
   source: string;
   on: string;
@@ -36,24 +51,25 @@ export type SetupRecord = Dated & {
   /** How many were up after costs, out of how many. */
   rose: number;
   of: number;
+  /** Trading days. */
   days: number;
   /** The worst one's move in percent, when it was a fall. */
   worst: number | null;
-  /** True only once the test has shown it does better than simply holding. */
-  beatsHolding: boolean;
+  /** What the market test says of the score so far. A fail is told as plainly as a pass. */
+  mark: PassMark;
 };
 
 /** One reason to look. `key` is the filing or story it came from, as the other reads record what they showed. */
 export type Reason = Dated & { key?: string } & (
     | { kind: 'insiders'; people: number; usd: number; since: string }
-    | { kind: 'revenue'; pct: number; period: string }
+    | { kind: 'revenue'; pct: number }
     | { kind: 'setup'; score: number; word: 'strong setup' | 'watch setup'; record?: SetupRecord }
   );
 
 export type Risk = Dated & (
   | { kind: 'results'; due: string }
   | { kind: 'run'; pct: number; days: number }
-  | { kind: 'revenue'; pct: number; period: string }
+  | { kind: 'revenue'; pct: number }
 );
 
 export interface Idea {
@@ -80,15 +96,14 @@ export interface GoalSet {
   target: number;
   currency: string;
   by: string | null;
-  standing: {
+  /** The source and day are those of the closing prices the total rests on. */
+  standing: (Dated & {
     status: 'ahead' | 'behind' | 'on_path' | 'reached' | 'date_passed' | 'no_path' | 'no_figure';
     /** The reader's total less the path's figure that day. */
     difference: number | null;
     /** What the total gained or lost on that day. */
     dayChange: number | null;
-    /** The closing prices the total rests on. */
-    on: string;
-  } | null;
+  }) | null;
 }
 
 export interface GoalNoteInput {
@@ -104,7 +119,7 @@ export interface GoalNoteInput {
   ideas: Idea[];
   /** Every company this message showed before, with the day. */
   past: Array<{ symbol: string; on: string }>;
-  /** The keys of what the morning, midday and evening reads already showed. */
+  /** The keys of what the morning, midday and evening reads already showed, an `ideaKey` included. */
   shown: string[];
 }
 
@@ -115,7 +130,7 @@ export interface GoalNote {
   button: { text: string; url: string } | null;
   /** The company shown, for the next days' `past`. */
   idea: string | null;
-  /** What it showed, so that a later read does not show it again. */
+  /** What it showed, its company first, so that a later read does not show it again. */
   keys: string[];
 }
 
@@ -130,66 +145,100 @@ const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFi
 const bold = (text: string) => `<b>${esc(text)}</b>`;
 /** "Wed 23 Dec". */
 const dayLabel = (day: string) => sessionLabel(day).replace(',', '');
-const from = (f: Dated) => ` (${esc(f.source.trim())}, ${dayLabel(f.on)})`;
+/** "23 Dec": everything here is within a quarter of the message's own day. */
+const short = (day: string) => dayLabel(day).split(' ').slice(1).join(' ');
+const from = (f: Dated) => ` (${esc(f.source.trim())}, ${short(f.on)})`;
 const pct = (n: number) => `${Math.abs(n).toFixed(Math.abs(n) < 10 ? 1 : 0).replace(/\.0$/, '')}%`;
 /** Whole money with its currency named: "A$2,300", "US$2,300". */
 const money = (value: number, currency: string) => `${currency === 'USD' ? 'US' : ''}${formatWholeCurrency(value, currency)}`;
 const millions = (usd: number) => (usd >= 1e6 ? `US$${(usd / 1e6).toFixed(1).replace(/\.0$/, '')}M` : money(usd, 'USD'));
-const setups = (n: number, word: string) => `${n.toLocaleString('en-AU')} ${word}${n === 1 ? '' : 's'}`;
 
-/** The goal in one line: how far ahead or behind, against what, at which day's prices. */
-function goalLine(goal: GoalSet | { state: 'unread' }, date: string): string {
-  if (goal.state === 'unread') return 'Your goal could not be read today.';
-  const rate = goal.kind === 'yearly_rate';
-  const aim = `${rate ? `${pct(goal.target)} a year` : money(goal.target, goal.currency)}${goal.by && isDay(goal.by) ? ` by ${new Date(at(goal.by)).toLocaleDateString('en-AU', { month: 'short', year: 'numeric', timeZone: 'UTC' })}` : ''}`;
-  const plain = `Your goal: ${aim}.`;
-  const s = goal.standing;
-  if (!s || s.status === 'no_figure' || !dated({ source: 'prices', on: s.on }, date, PRICE_DAYS)) return [plain, 'Your total could not be worked out today.'].join(' ');
-
-  const path = `your path ${rate ? 'of' : 'to'} ${aim}`;
-  const when = `, at ${dayLabel(s.on)} closing prices.`;
-  const gap = finite(s.difference) ? money(Math.abs(s.difference), goal.currency) : null;
-  const where =
-    s.status === 'reached' ? `You have reached your goal of ${aim}${when}`
-    : s.status === 'on_path' ? `You are on ${path}${when}`
-    : s.status === 'date_passed' ? 'The date you set for your goal has passed.'
-    : (s.status === 'ahead' || s.status === 'behind') && gap ? `${gap} ${s.status} ${s.status === 'ahead' ? 'of ' : ''}${path}${when}`
-    : plain;
-  // Once a day's close has been told it is not told again: over a weekend the last close is not news.
-  const moved = where.endsWith(when) && finite(s.dayChange) && Math.abs(s.dayChange) >= 1 && age(s.on, date) <= 1;
-  return moved ? [where, `${s.dayChange! > 0 ? 'Up' : 'Down'} ${money(Math.abs(s.dayChange!), goal.currency)} that day.`].join(' ') : where;
+interface GoalLine {
+  /** The sentence without its full stop. */
+  text: string;
+  /** What follows it, when there is more to say. */
+  then: string;
+  /** The closing prices it rests on, when it states a standing. */
+  close: Dated | null;
 }
 
-const revenue = (f: { pct: number; period: string }) => `Revenue ${f.pct > 0 ? 'up' : 'down'} ${pct(f.pct)} on a year earlier in ${esc(f.period)}`;
+/** The goal in one line: how far ahead or behind, and against what. */
+function goalLine(goal: GoalSet | { state: 'unread' }, date: string): GoalLine {
+  const only = (text: string, then = ''): GoalLine => ({ text, then, close: null });
+  if (goal.state === 'unread') return only('Your goal could not be read today');
+  const rate = goal.kind === 'yearly_rate';
+  const aim = `${rate ? `${pct(goal.target)} a year` : money(goal.target, goal.currency)}${goal.by && isDay(goal.by) ? ` by ${new Date(at(goal.by)).toLocaleDateString('en-AU', { month: 'short', year: 'numeric', timeZone: 'UTC' })}` : ''}`;
+  const s = goal.standing;
+  if (!s || s.status === 'no_figure' || !dated(s, date, PRICE_DAYS)) return only(`Your goal: ${aim}`, 'Your total could not be worked out today.');
+  if (s.status === 'date_passed') return only('The date you set for your goal has passed');
+
+  const path = `your path ${rate ? 'of' : 'to'} ${aim}`;
+  const text =
+    s.status === 'reached' ? `You have reached your goal of ${aim}`
+    : s.status === 'on_path' ? `You are on ${path}`
+    : (s.status === 'ahead' || s.status === 'behind') && finite(s.difference) ? `${money(Math.abs(s.difference), goal.currency)} ${s.status} ${s.status === 'ahead' ? 'of ' : ''}${path}`
+    : null;
+  if (!text) return only(`Your goal: ${aim}`);
+  // Once a day's close has been told it is not told again: over a weekend the last close is not news.
+  const moved = finite(s.dayChange) && Math.abs(s.dayChange) >= 1 && age(s.on, date) <= 1;
+  return { text, then: moved ? `${s.dayChange! > 0 ? 'Up' : 'Down'} ${money(Math.abs(s.dayChange!), goal.currency)} on the day.` : '', close: s };
+}
+
+/** The stored figure compares the last 12 months with the 12 before, not one quarter with another. */
+const revenue = (n: number) => `12-month revenue ${n > 0 ? 'up' : 'down'} ${pct(n)} on the year before`;
 
 /** A reason in words, or null when its own figures do not make sense. */
 function reasonText(r: Reason, date: string): string | null {
   if (r.kind === 'insiders') {
-    if (!count(r.people) || !(finite(r.usd) && r.usd > 0) || !isDay(r.since) || age(r.since, date) < 0) return null;
-    return `${r.people} company ${r.people === 1 ? 'insider' : 'insiders'} bought ${millions(r.usd)} of its shares since ${dayLabel(r.since)}`;
+    if (!count(r.people) || !(finite(r.usd) && r.usd > 0) || !isDay(r.since) || age(r.since, date) < 0 || age(r.since, date) > FACT_DAYS) return null;
+    return `${r.people} ${r.people === 1 ? 'insider' : 'insiders'} bought ${millions(r.usd)} of shares since ${short(r.since)}`;
   }
-  if (r.kind === 'revenue') return finite(r.pct) && r.pct > 0 && r.period.trim() ? revenue(r) : null;
-  return finite(r.score) && r.score >= 0 && r.score <= 100 ? `Lyra's score is ${Math.round(r.score)} of 100, a ${r.word}` : null;
+  if (r.kind === 'revenue') return finite(r.pct) && r.pct > 0 ? revenue(r.pct) : null;
+  return finite(r.score) && r.score >= 0 && r.score <= 100 ? `Lyra score ${Math.round(r.score)} of 100, a ${r.word}` : null;
 }
 
 function riskText(r: Risk, date: string): string | null {
-  if (r.kind === 'results') return isDay(r.due) && age(r.due, date) <= 0 ? `Results are due ${dayLabel(r.due)} and can move it sharply either way` : null;
-  if (r.kind === 'revenue') return finite(r.pct) && r.pct < 0 && r.period.trim() ? revenue(r) : null;
+  if (r.kind === 'results') return isDay(r.due) && age(r.due, date) <= 0 && age(date, r.due) <= FACT_DAYS ? `Results due ${short(r.due)} can move it sharply either way` : null;
+  if (r.kind === 'revenue') return finite(r.pct) && r.pct < 0 ? revenue(r.pct) : null;
   if (!finite(r.pct) || !count(r.days) || Math.abs(r.pct) < 0.05) return null;
-  return r.pct > 0 ? `Already up ${pct(r.pct)} in ${r.days} days, so some of a rise may be behind it` : `Down ${pct(r.pct)} in ${r.days} days, and it can keep falling`;
+  return r.pct > 0 ? `Already up ${pct(r.pct)} in ${r.days} days` : `Down ${pct(r.pct)} in ${r.days} days, and it can keep falling`;
 }
 
 const goodRecord = (r: SetupRecord | undefined, date: string): r is SetupRecord =>
   Boolean(r) && dated(r!, date, FACT_DAYS) && count(r!.of) && Number.isInteger(r!.rose) && r!.rose >= 0 && r!.rose <= r!.of && count(r!.days);
 
+const LIMIT: Record<PassMark, string> = {
+  passed: 'and past results do not predict the next one',
+  not_passed: 'but the score has not passed its market test',
+  too_early: 'not yet shown to beat simply holding',
+};
+
+/** The test in one line. It carries its own limit, whichever way the test has gone. */
+function recordText({ rose, of, days, mark }: SetupRecord, word: string): string {
+  const were = `${rose.toLocaleString('en-AU')} of ${of.toLocaleString('en-AU')} ${word}${of === 1 ? '' : 's'} like this ${of === 1 ? 'was' : 'were'} up after ${days} trading days`;
+  return `${were}, ${LIMIT[mark]}`;
+}
+
+interface Line {
+  text: string;
+  from: Dated;
+  /** The figure comes from closing prices, so its day may be said once for the whole message. */
+  close?: boolean;
+  key?: string;
+}
+
 interface Pick {
   symbol: string;
   idea: Idea;
   peer: OwnName | undefined;
-  why: string[];
-  wrong: string[];
-  keys: string[];
+  why: Line[];
+  wrong: Line[];
 }
+
+/** The strongest first: what a company or its insiders did, before what its price did. The newer of two alike. */
+const REASON_RANK = { insiders: 0, revenue: 1, setup: 2 };
+const RISK_RANK = { revenue: 0, results: 1, worst: 2, run: 3 };
+const strongest = (lines: Array<Line & { rank: number }>, most: number): Line[] => [...lines].sort((a, b) => a.rank - b.rank || b.from.on.localeCompare(a.from.on)).slice(0, most);
 
 /** The first idea that is new to this reader and has both a reason and a risk, one tied to a name of theirs before any other. */
 function pickIdea({ date, own, ideas, past, shown }: GoalNoteInput): Pick | null {
@@ -203,43 +252,44 @@ function pickIdea({ date, own, ideas, past, shown }: GoalNoteInput): Pick | null
   const ready = ideas.flatMap((idea): Pick[] => {
     const symbol = readPaperBotStart({ symbol: idea.symbol })?.symbol;
     if (!symbol || !idea.company.trim() || symbols.has(symbol) || companies.has(plain(idea.company)) || recent.has(symbol)) return [];
-    const why: string[] = [];
-    const wrong: string[] = [];
-    const keys: string[] = [];
+    if (told.has(ideaKey(symbol))) return [];
+    const why: Array<Line & { rank: number }> = [];
+    const wrong: Array<Line & { rank: number }> = [];
+    let test: (Line & { mark: PassMark }) | null = null;
     for (const r of idea.reasons) {
       const text = dated(r, date, FACT_DAYS) && !(r.key && told.has(r.key)) ? reasonText(r, date) : null;
       if (!text) continue;
-      why.push(`• ${text}${from(r)}`);
-      if (r.key) keys.push(r.key);
-      if (r.kind !== 'setup' || !goodRecord(r.record, date)) continue;
-      const { rose, of, days, worst, beatsHolding } = r.record;
-      why.push(
-        `• Pretend-money test: ${rose.toLocaleString('en-AU')} of ${setups(of, r.word)} ${of === 1 ? 'was' : 'were'} up after costs ${days} days later${from(r.record)}`,
-        ...(beatsHolding ? [] : ['• That is not yet shown to beat simply holding']),
-        '• Past results do not predict the next one',
-      );
-      if (finite(worst) && worst < 0) wrong.push(`• The worst of ${of === 1 ? 'that test' : `those ${of.toLocaleString('en-AU')}`} fell ${pct(worst)}${from(r.record)}`);
+      // With the test beside it, the line that calls it a strong setup is said twice, so the test's is kept.
+      if (r.kind !== 'setup' || !goodRecord(r.record, date)) why.push({ text, from: r, key: r.key, rank: REASON_RANK[r.kind] });
+      else {
+        const { of, worst } = r.record;
+        test = { text: recordText(r.record, r.word), from: r.record, key: r.key, mark: r.record.mark };
+        if (finite(worst) && worst < 0) wrong.push({ text: `The worst of ${of === 1 ? 'that test' : `those ${of.toLocaleString('en-AU')}`} fell ${pct(worst)}`, from: r.record, rank: RISK_RANK.worst });
+      }
     }
-    const against = idea.risks.flatMap((r) => {
+    for (const r of idea.risks) {
       const text = dated(r, date, FACT_DAYS) ? riskText(r, date) : null;
-      return text ? [`• ${text}${from(r)}`] : [];
-    });
-    wrong.unshift(...against);
-    if (!why.length || !wrong.length) return [];
-    return [{ symbol, idea, peer: own.find((n) => plain(n.industry) && plain(n.industry) === plain(idea.industry)), why, wrong, keys }];
+      if (text) wrong.push({ text, from: r, close: r.kind === 'run', rank: RISK_RANK[r.kind] });
+    }
+    // A score that has not passed its market test is no reason to look on its own.
+    if (!(why.length || (test && test.mark !== 'not_passed')) || !wrong.length) return [];
+    const peer = own.find((n) => plain(n.industry) && plain(n.industry) === plain(idea.industry));
+    return [{ symbol, idea, peer, why: [...strongest(why, test ? REASONS - 1 : REASONS), ...(test ? [test] : [])], wrong: strongest(wrong, RISKS) }];
   });
   return ready.find((p) => p.peer) ?? ready[0] ?? null;
 }
 
-/** "🔺 Harbourline (HLSX) US$118.40 (+1.8%)", then the day and source of the price. */
-function nameLine({ symbol, idea }: Pick, date: string): string {
-  const name = `${bold(idea.company.trim().slice(0, 40))} (${esc(symbol)})`;
-  const p = idea.price;
-  if (!p || !finite(p.value) || p.value <= 0 || !dated(p, date, PRICE_DAYS)) return name;
+const priceOf = ({ idea: { price: p } }: Pick, date: string) => (p && finite(p.value) && p.value > 0 && dated(p, date, PRICE_DAYS) ? p : null);
+
+/** "🔺 Harbourline (HLSX) US$118.40 (+1.8%)". */
+function nameLine(pick: Pick, date: string): string {
+  const name = `${bold(pick.idea.company.trim().slice(0, 40))} (${esc(pick.symbol)})`;
+  const p = priceOf(pick, date);
+  if (!p) return name;
   const flat = finite(p.change) && Math.abs(p.change) < 0.05;
   const mark = !finite(p.change) ? '' : flat ? '➖ ' : p.change > 0 ? '🔺 ' : '🔻 ';
   const move = !finite(p.change) ? '' : flat ? ' (0.0%)' : ` (${p.change > 0 ? '+' : '-'}${Math.abs(p.change).toFixed(1)}%)`;
-  return `${mark}${name} ${moneyNamed(p.value, tradeCurrency(symbol))}${move}\n${esc(p.source.trim())}, ${dayLabel(p.on)} close`;
+  return `${mark}${name} ${moneyNamed(p.value, tradeCurrency(pick.symbol))}${move}`;
 }
 
 /** The message for this reader today, or null when there is none to send. */
@@ -262,17 +312,25 @@ export function composeGoalNote(input: GoalNoteInput, app: string): GoalNote | n
     };
   }
 
-  const top = [head, goalLine(goal, date)];
   const pick = pickIdea(input);
-  if (!pick) return { kind: 'quiet', text: said([top, ['💡 Nothing new worth a look today.'], [foot]]), button: null, idea: null, keys: [] };
+  const standing = goalLine(goal, date);
+  const price = pick && priceOf(pick, date);
+  // Every figure from closing prices. When they share one close it is said once, at the foot.
+  const closes: Dated[] = [standing.close, price, ...(pick?.wrong ?? []).filter((l) => l.close).map((l) => l.from)].filter((d): d is Dated => Boolean(d));
+  const one = new Set(closes.map((d) => `${d.source.trim()}/${d.on}`)).size === 1;
+  const closeOf = (d: Dated | null) => (d && !one ? ` (${esc(d.source.trim())}, ${short(d.on)} close)` : '');
+  const top = [head, [`${standing.text}${closeOf(standing.close)}.`, standing.then].filter(Boolean).join(' ')];
+  const end = [...(one ? [`Prices: ${esc(closes[0]!.source.trim())}, ${dayLabel(closes[0]!.on)} close`] : []), foot];
+  if (!pick) return { kind: 'quiet', text: said([top, ['💡 Nothing new worth a look today.'], end]), button: null, idea: null, keys: [] };
 
-  const { peer, idea } = pick;
-  const tie = peer ? [`Same industry as ${esc(peer.company?.trim() || peer.symbol)}, which you ${peer.held ? 'hold' : 'watch'}: ${esc(idea.industry!.trim())}.`] : [];
+  const { peer, why, wrong } = pick;
+  const line = (l: Line) => `• ${l.text}${l.close ? closeOf(l.from) : from(l.from)}`;
+  const tie = peer ? [`Same industry as ${esc(peer.company?.trim() || peer.symbol)}, which you ${peer.held ? 'hold' : 'watch'}`] : [];
   return {
     kind: 'idea',
-    text: said([top, [`💡 ${bold('Worth a look')}`, nameLine(pick, date), ...tie, ...pick.why], [`⚖️ ${bold('What could go wrong')}`, ...pick.wrong], [foot]]),
+    text: said([top, [`💡 ${bold('Worth a look')}`, `${nameLine(pick, date)}${closeOf(price)}`, ...tie, ...why.map(line)], [`⚖️ ${bold('What could go wrong')}`, ...wrong.map(line)], end]),
     button: { text: 'Try it with pretend money', url: to(paperBotHref(pick.symbol)) },
     idea: pick.symbol,
-    keys: pick.keys,
+    keys: [ideaKey(pick.symbol), ...why.flatMap((l) => l.key ?? [])],
   };
 }

@@ -20,7 +20,7 @@ import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { computeGoalProgress } from '@/lib/goal';
 import { visibleText } from '@/lib/notifications/telegram-templates';
 import { readPaperBotStart } from '@/lib/trading/paper-bot-link';
-import { composeGoalNote, REPEAT_DAYS, type GoalNoteInput, type GoalSet, type Idea } from '../goal-note';
+import { composeGoalNote, ideaKey, REPEAT_DAYS, type GoalNoteInput, type GoalSet, type Idea } from '../goal-note';
 
 afterEach(() => {
   cleanup();
@@ -32,17 +32,17 @@ const close = { source: 'Yahoo Finance', on: '2026-12-23' };
 
 const goal: GoalSet = {
   state: 'set', kind: 'amount', target: 250_000, currency: 'AUD', by: '2034-06-30',
-  standing: { status: 'ahead', difference: 2_300, dayChange: 600, on: '2026-12-23' },
+  standing: { ...close, status: 'ahead', difference: 2_300, dayChange: 600 },
 };
 const idea: Idea = {
   symbol: 'HLSX', company: 'Harbourline Security', industry: 'Security software',
   price: { ...close, value: 118.4, change: 1.8 },
   reasons: [
     { kind: 'insiders', people: 3, usd: 2_600_000, since: '2026-12-09', source: 'SEC Form 4', on: '2026-12-21', key: 'https://sec.test/hlsx-4' },
-    { kind: 'revenue', pct: 14, period: 'the September quarter', source: 'Company results', on: '2026-11-05', key: 'https://sec.test/hlsx-10q' },
+    { kind: 'revenue', pct: 14, source: 'Finnhub', on: '2026-12-23', key: 'https://sec.test/hlsx-10q' },
     {
       kind: 'setup', score: 74, word: 'strong setup', source: 'Lyra', on: '2026-12-23',
-      record: { rose: 123, of: 212, days: 20, worst: -21, beatsHolding: false, source: 'Lyra Track Record', on: '2026-12-23' },
+      record: { rose: 123, of: 212, days: 20, worst: -21, mark: 'too_early', source: 'Track Record', on: '2026-12-23' },
     },
   ],
   risks: [
@@ -62,40 +62,37 @@ const goalLine = (standing: Partial<NonNullable<GoalSet['standing']>> | null, ch
   text({ date, goal: { ...goal, ...change, standing: standing && { ...goal.standing!, ...standing } } }).split('\n')[1];
 
 const IDEA_DAY = `🧭 Lyra goal · Thu 24 Dec
-A$2,300 ahead of your path to A$250,000 by June 2034, at Wed 23 Dec closing prices. Up A$600 that day.
+A$2,300 ahead of your path to A$250,000 by June 2034. Up A$600 on the day.
 
 💡 Worth a look
 🔺 Harbourline Security (HLSX) US$118.40 (+1.8%)
-Yahoo Finance, Wed 23 Dec close
-Same industry as Quillgate, which you hold: Security software.
-• 3 company insiders bought US$2.6M of its shares since Wed 9 Dec (SEC Form 4, Mon 21 Dec)
-• Revenue up 14% on a year earlier in the September quarter (Company results, Thu 5 Nov)
-• Lyra's score is 74 of 100, a strong setup (Lyra, Wed 23 Dec)
-• Pretend-money test: 123 of 212 strong setups were up after costs 20 days later (Lyra Track Record, Wed 23 Dec)
-• That is not yet shown to beat simply holding
-• Past results do not predict the next one
+Same industry as Quillgate, which you hold
+• 3 insiders bought US$2.6M of shares since 9 Dec (SEC Form 4, 21 Dec)
+• 12-month revenue up 14% on the year before (Finnhub, 23 Dec)
+• 123 of 212 strong setups like this were up after 20 trading days, not yet shown to beat simply holding (Track Record, 23 Dec)
 
 ⚖️ What could go wrong
-• Results are due Wed 27 Jan and can move it sharply either way (Finnhub, Wed 23 Dec)
-• Already up 11% in 30 days, so some of a rise may be behind it (Yahoo Finance, Wed 23 Dec)
-• The worst of those 212 fell 21% (Lyra Track Record, Wed 23 Dec)
+• Results due 27 Jan can move it sharply either way (Finnhub, 23 Dec)
+• The worst of those 212 fell 21% (Track Record, 23 Dec)
 
+Prices: Yahoo Finance, Wed 23 Dec close
 Research, not financial advice · You decide`;
 
 describe('the daily goal message', () => {
   it('reads as the sample does on a day with something to show', () => {
     expect(text()).toBe(IDEA_DAY);
-    expect(compose()).toMatchObject({ kind: 'idea', idea: 'HLSX', keys: ['https://sec.test/hlsx-4', 'https://sec.test/hlsx-10q'] });
-    expect(IDEA_DAY.length).toBeLessThan(1_300);
+    expect(compose()).toMatchObject({ kind: 'idea', idea: 'HLSX', keys: ['idea/HLSX', 'https://sec.test/hlsx-4', 'https://sec.test/hlsx-10q'] });
+    expect(IDEA_DAY.length).toBeLessThan(800);
   });
 
   it('says a quiet day is quiet, on a Sunday too, and does not tell Friday\'s gain again', () => {
     const quiet = compose({ date: '2026-12-27', ideas: [] })!;
     expect(visibleText(quiet.text)).toBe(`🧭 Lyra goal · Sun 27 Dec
-A$2,300 ahead of your path to A$250,000 by June 2034, at Wed 23 Dec closing prices.
+A$2,300 ahead of your path to A$250,000 by June 2034.
 
 💡 Nothing new worth a look today.
 
+Prices: Yahoo Finance, Wed 23 Dec close
 Research, not financial advice · You decide`);
     expect(quiet).toMatchObject({ kind: 'quiet', button: null, idea: null });
   });
@@ -118,12 +115,12 @@ Research, not financial advice · You decide`);
 
 describe('the goal line', () => {
   it('has words for every standing', () => {
-    expect(goalLine({ status: 'behind', difference: -1_400, dayChange: -90 })).toBe('A$1,400 behind your path to A$250,000 by June 2034, at Wed 23 Dec closing prices. Down A$90 that day.');
-    expect(goalLine({ status: 'on_path', difference: 40, dayChange: 0 })).toBe('You are on your path to A$250,000 by June 2034, at Wed 23 Dec closing prices.');
-    expect(goalLine({ status: 'reached', dayChange: null })).toBe('You have reached your goal of A$250,000 by June 2034, at Wed 23 Dec closing prices.');
+    expect(goalLine({ status: 'behind', difference: -1_400, dayChange: -90 })).toBe('A$1,400 behind your path to A$250,000 by June 2034. Down A$90 on the day.');
+    expect(goalLine({ status: 'on_path', difference: 40, dayChange: 0 })).toBe('You are on your path to A$250,000 by June 2034.');
+    expect(goalLine({ status: 'reached', dayChange: null })).toBe('You have reached your goal of A$250,000 by June 2034.');
     expect(goalLine({ status: 'date_passed' })).toBe('The date you set for your goal has passed.');
     expect(goalLine({ status: 'no_path', difference: null })).toBe('Your goal: A$250,000 by June 2034.');
-    expect(goalLine({ dayChange: null }, { kind: 'yearly_rate', target: 8, by: null, currency: 'USD' })).toBe('US$2,300 ahead of your path of 8% a year, at Wed 23 Dec closing prices.');
+    expect(goalLine({ dayChange: null }, { kind: 'yearly_rate', target: 8, by: null, currency: 'USD' })).toBe('US$2,300 ahead of your path of 8% a year.');
   });
 
   it('states no standing it does not have, and never calls a failed read "no goal"', () => {
@@ -133,6 +130,44 @@ describe('the goal line', () => {
     expect(goalLine({}, {}, '2026-12-29')).toBe(unknown);
     expect(goalLine({ on: '2026-12-25' })).toBe(unknown);
     expect(text({ goal: { state: 'unread' } }).split('\n')[1]).toBe('Your goal could not be read today.');
+  });
+});
+
+describe('how long it is', () => {
+  const reasons: Idea['reasons'] = [
+    { kind: 'setup', score: 74, word: 'strong setup', ...close },
+    { kind: 'revenue', pct: 14, source: 'Finnhub', on: '2026-12-23' },
+    { kind: 'insiders', people: 1, usd: 90_000, since: '2026-12-01', source: 'SEC Form 4', on: '2026-12-02' },
+    idea.reasons[0]!,
+  ];
+  const bullets = (said: string, part: number) => said.split('\n\n')[part]!.split('\n').filter((l) => l.startsWith('•'));
+
+  it('gives at most three reasons, the strongest first, and always the test when there is one', () => {
+    const three = bullets(text(withIdea({ reasons })), 1);
+    expect(three.map((l) => l.slice(0, 16))).toEqual(['• 3 insiders bou', '• 1 insider boug', '• 12-month reven']);
+    const tested = bullets(text(withIdea({ reasons: [...reasons, idea.reasons[2]!] })), 1);
+    expect(tested).toHaveLength(3);
+    expect(tested[2]).toContain('123 of 212 strong setups like this');
+  });
+
+  it('gives at most two risks, and a price run only when nothing stronger fills them', () => {
+    const risks: Idea['risks'] = [...idea.risks, { kind: 'revenue', pct: -4, source: 'Finnhub', on: '2026-12-23' }];
+    expect(bullets(text(withIdea({ risks })), 2)).toEqual(['• 12-month revenue down 4% on the year before (Finnhub, 23 Dec)', '• Results due 27 Jan can move it sharply either way (Finnhub, 23 Dec)']);
+    expect(bullets(text(withIdea({ risks, reasons: [reasons[0]!] })), 2)).toHaveLength(2);
+    expect(bullets(text(withIdea({ risks: [idea.risks[1]!], reasons: [reasons[0]!] })), 2)).toEqual(['• Already up 11% in 30 days']);
+  });
+
+  it('gives the score only when there is no test to say it is a strong setup', () => {
+    expect(text()).not.toContain('Lyra score');
+    expect(text(withIdea({ reasons: [reasons[0]!] }))).toContain('• Lyra score 74 of 100, a strong setup (Yahoo Finance, 23 Dec)');
+  });
+
+  it('says a shared close once, and each close where it differs', () => {
+    expect(text().match(/close/g)).toHaveLength(1);
+    const mixed = text({ goal: { ...goal, standing: { ...goal.standing!, on: '2026-12-22' } } });
+    expect(mixed).toContain('by June 2034 (Yahoo Finance, 22 Dec close).');
+    expect(mixed).toContain('(+1.8%) (Yahoo Finance, 23 Dec close)');
+    expect(mixed).not.toContain('Prices:');
   });
 });
 
@@ -185,8 +220,15 @@ describe('which company it shows', () => {
   it('leaves out what a read today already showed, and the idea when that was all it had', () => {
     const shown = ['https://sec.test/hlsx-4'];
     expect(text({ shown })).not.toContain('insiders');
-    expect(compose({ shown })!.keys).toEqual(['https://sec.test/hlsx-10q']);
+    expect(compose({ shown })!.keys).toEqual(['idea/HLSX', 'https://sec.test/hlsx-10q']);
     expect(compose({ shown, ...withIdea({ reasons: [idea.reasons[0]!] }) })!.kind).toBe('quiet');
+  });
+
+  it('saves the company it showed, and skips one a read saved the same way', () => {
+    const saved = compose()!.keys;
+    expect(saved).toContain(ideaKey('hlsx'));
+    expect(compose({ shown: [ideaKey('HLSX')] })!.kind).toBe('quiet');
+    expect(compose({ shown: saved, ideas: [idea, other] })!.idea).toBe('BNTX.AX');
   });
 
   it('shows no idea without a reason, and none without a risk', () => {
@@ -201,7 +243,7 @@ describe('every figure has a source and a day', () => {
   it('leaves out a figure with no source, no real day, a day to come or an old day', () => {
     for (const bad of [{ source: ' ' }, { on: '' }, { on: '2026-02-30' }, { on: '2026-12-25' }, { on: '2026-08-01' }]) {
       expect(text(withIdea({ reasons: [{ ...insiders!, ...bad }, setup!] })), JSON.stringify(bad)).not.toContain('insiders');
-      expect(text(withIdea({ risks: [{ ...idea.risks[0]!, ...bad }, idea.risks[1]!] })), JSON.stringify(bad)).not.toContain('Results are due');
+      expect(text(withIdea({ risks: [{ ...idea.risks[0]!, ...bad }, idea.risks[1]!] })), JSON.stringify(bad)).not.toContain('Results due');
     }
   });
 
@@ -215,19 +257,28 @@ describe('every figure has a source and a day', () => {
 
   it('leaves out a figure that makes no sense', () => {
     const said = text(withIdea({
-      reasons: [{ ...insiders!, people: 0 } as typeof insiders & object, { kind: 'revenue', pct: -4, period: 'the September quarter', ...close }, { ...setup!, score: 140 } as typeof setup & object, idea.reasons[1]!],
-      risks: [{ kind: 'results', due: '2026-12-20', ...close }, { kind: 'revenue', pct: -4, period: 'the June quarter', ...close }],
+      reasons: [{ ...insiders!, people: 0 } as typeof insiders & object, { kind: 'revenue', pct: -4, ...close }, { ...setup!, score: 140 } as typeof setup & object, idea.reasons[1]!],
+      risks: [{ kind: 'results', due: '2026-12-20', ...close }, { kind: 'results', due: '2028-01-27', ...close }, { kind: 'revenue', pct: -4, source: 'Finnhub', on: '2026-12-23' }],
     }));
-    expect(said).not.toMatch(/insider|score|Results are due|September quarter \(Yahoo/);
-    expect(said).toContain('Revenue down 4% on a year earlier in the June quarter');
+    expect(said).not.toMatch(/insider|score|Results due|before \(Yahoo/);
+    expect(said).toContain('12-month revenue down 4% on the year before (Finnhub, 23 Dec)');
   });
 
-  it('gives the count of a test however small, and drops the holding line only once that is shown', () => {
-    const record = { rose: 1, of: 1, days: 20, worst: 3, beatsHolding: true, source: 'Lyra Track Record', on: '2026-12-23' };
+  it('gives the count of a test however small, and always its limit', () => {
+    const record = { rose: 1, of: 1, days: 20, worst: 3, mark: 'passed' as const, source: 'Track Record', on: '2026-12-23' };
     const said = text(withIdea({ reasons: [{ kind: 'setup', score: 60, word: 'watch setup', ...close, record }] }));
-    expect(said).toContain('1 of 1 watch setup was up after costs 20 days later');
-    expect(said).toContain('Past results do not predict the next one');
+    expect(said).toContain('1 of 1 watch setup like this was up after 20 trading days, and past results do not predict the next one');
     expect(said).not.toMatch(/simply holding|The worst/);
+  });
+
+  it('says a failed market test plainly, and never gives it as the only reason to look', () => {
+    const setup = idea.reasons[2]!;
+    if (setup.kind !== 'setup') throw new Error('the third reason is the setup');
+    const failed = { ...setup, record: { ...setup.record!, mark: 'not_passed' as const } };
+    const said = text(withIdea({ reasons: [idea.reasons[0]!, failed] }));
+    expect(said).toContain('up after 20 trading days, but the score has not passed its market test (Track Record, 23 Dec)');
+    expect(said).not.toContain('not yet shown');
+    expect(compose(withIdea({ reasons: [failed] }))!.kind).toBe('quiet');
   });
 
   it('writes a name as text, never as markup', () => {
