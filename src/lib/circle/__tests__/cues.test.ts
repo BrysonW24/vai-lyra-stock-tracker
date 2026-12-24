@@ -27,15 +27,52 @@ describe('take a look cues', () => {
     expect(planCues(member(), events, TODAY, APP)).toBeNull();
   });
 
-  it('says what happened to at most three names they hold, with the date, source and a link', () => {
+  it('is the mock for one name: the heading, the company, what happened, the dated source and the research line', () => {
+    const news: CueEvent = { symbol: 'TXN', headline: 'Texas Instruments opens a new production line in Utah', date: '2026-12-08', url: 'https://www.example.test/txn-utah', source: 'company release' };
+    const plan = planCues(member({ holdings: ['TXN'] }), [news], TODAY, APP)!;
+    expect(plan.text.split('\n')).toEqual([
+      '<b>News on a name you hold</b>',
+      '<b>Texas Instruments</b> (TXN) · chips',
+      '',
+      'Texas Instruments opens a new production line in Utah',
+      '<i>Tue 8 Dec, <a href="https://www.example.test/txn-utah">company release</a> · Research, not advice.</i>',
+    ]);
+    expect(plan.keyboard).toEqual({ inline_keyboard: [[{ text: 'Open TXN', url: 'https://example.test/tickers/TXN' }, { text: 'Fewer of these', callback_data: 'cl:fw' }]] });
+  });
+
+  it("names the source by its address when the briefing gave it no name, and a company Lyra has no words for by its code", () => {
+    const plan = planCues(member({ holdings: ['ZZZZ'] }), [{ symbol: 'ZZZZ', headline: 'ZZZZ filed its quarterly report', date: TODAY, url: 'https://www.example.test/zzzz/1' }], TODAY, APP)!;
+    expect(plan.text.split('\n')[1]).toBe('<b>ZZZZ</b>');
+    expect(plan.text).toContain('<i>Wed 9 Dec, <a href="https://www.example.test/zzzz/1">example.test</a> · Research, not advice.</i>');
+  });
+
+  it('says what happened to at most three names they hold, each with its own date and source', () => {
     const plan = planCues(member(), events, TODAY, APP)!;
-    expect(plan.text).toContain('NVDA - you hold it');
-    expect(plan.text).toContain('What happened: NVDA filed its quarterly report (Wed 9 Dec). Source: https://example.test/NVDA/1');
-    expect(plan.text).toContain('https://example.test/tickers/NVDA');
-    expect(plan.text).toContain('Research, not advice.');
+    const lines = plan.text.split('\n');
+    expect(lines[0]).toBe('<b>News on names you hold</b>');
+    expect(lines.slice(1, 5)).toEqual(['', '<b>Nvidia</b> (NVDA) · AI chips', 'NVDA filed its quarterly report', '<i>Wed 9 Dec, <a href="https://example.test/NVDA/1">example.test</a></i>']);
+    expect(lines.filter((line) => line.startsWith('<b>') && line !== lines[0])).toHaveLength(3);
+    expect(lines.at(-1)).toBe('<i>Research, not advice.</i>');
     expect(plan.text).not.toContain('TSLA');
+    expect(plan.text).not.toContain('MU');
     expect(plan.sent).toHaveLength(3);
     expect(plan.text).not.toMatch(/\b(buy|sell|trim|hold on|top up)\b/i);
+    // One button to each name's page, then the way to get fewer.
+    expect(plan.keyboard.inline_keyboard).toEqual([
+      [
+        { text: 'Open NVDA', url: 'https://example.test/tickers/NVDA' },
+        { text: 'Open AMD', url: 'https://example.test/tickers/AMD' },
+        { text: 'Open ARM', url: 'https://example.test/tickers/ARM' },
+      ],
+      [{ text: 'Fewer of these', callback_data: 'cl:fw' }],
+    ]);
+  });
+
+  it('keeps markup in a headline as words, and gives no page button without a real address', () => {
+    const plan = planCues(member({ holdings: ['NVDA'] }), [{ symbol: 'NVDA', headline: 'Nvidia <b>& partners</b> sign', date: TODAY, url: 'https://example.test/a?x=1&y=2' }], TODAY, 'http://localhost:3000')!;
+    expect(plan.text).toContain('Nvidia &lt;b&gt;&amp; partners&lt;/b&gt; sign');
+    expect(plan.text).toContain('href="https://example.test/a?x=1&amp;y=2"');
+    expect(plan.keyboard).toEqual({ inline_keyboard: [[{ text: 'Fewer of these', callback_data: 'cl:fw' }]] });
   });
 
   it('sends nothing without the yes, without news, for a muted name or for old news', () => {
@@ -51,7 +88,7 @@ describe('take a look cues', () => {
     const after = member({ holdings: ['NVDA'], cuesSent: first.sent });
     expect(planCues(after, [event('NVDA', 2)], TODAY, APP)).toBeNull();
     expect(planCues(after, [event('NVDA', 1, '2026-12-10')], '2026-12-10', APP)).toBeNull();
-    expect(planCues(after, [event('NVDA', 2, '2026-12-10')], '2026-12-10', APP)!.text).toContain('More on your NVDA note of Wed 9 Dec.');
+    expect(planCues(after, [event('NVDA', 2, '2026-12-10')], '2026-12-10', APP)!.text.split('\n').slice(2, 5)).toEqual(['', 'More on your NVDA note of Wed 9 Dec.', 'NVDA filed its quarterly report']);
   });
 
   it('comes at most weekly after Fewer of these', () => {
@@ -64,6 +101,11 @@ describe('take a look cues', () => {
     const item = (headline: string, url: string) => ({ headline, ticker: 'NVDA', lyraSymbols: ['AMD'], sources: [{ url }] });
     const briefing = { date: TODAY, items: [item('Nvidia filed', 'https://example.test/a'), item('You should buy Nvidia', 'https://example.test/b'), item('No source', 'javascript:alert(1)')] } as unknown as Briefing;
     expect(eventsFromBriefing(briefing).map((one) => `${one.symbol} ${one.url}`)).toEqual(['NVDA https://example.test/a', 'AMD https://example.test/a']);
+  });
+
+  it("carries the briefing's own name for the source, when it has one", () => {
+    const briefing = { date: TODAY, items: [{ headline: 'Nvidia filed', ticker: 'NVDA', lyraSymbols: [], sources: [{ url: 'https://example.test/a', label: ' Reuters ' }] }] } as unknown as Briefing;
+    expect(eventsFromBriefing(briefing)).toEqual([{ symbol: 'NVDA', headline: 'Nvidia filed', date: TODAY, url: 'https://example.test/a', source: 'Reuters' }]);
   });
 });
 
@@ -82,10 +124,12 @@ describe('cues on the broadcast', () => {
     await store.saveMember(member({ role: 'owner', holdings: ['NVDA'] }));
     const sent: string[] = [];
     const counted: string[] = [];
+    const options: unknown[] = [];
     await sendCircleRead('morning', NOW, {
       store,
-      send: async (_chat, text) => {
+      send: async (_chat, text, _key, sendOptions) => {
         sent.push(text);
+        options.push(sendOptions);
         return { status: 'sent' } as DeliveryRecord;
       },
       snapshot: async () => board(),
@@ -98,16 +142,19 @@ describe('cues on the broadcast', () => {
       updatesUrl: `${APP}/updates`,
       cues: { events: async () => [event('NVDA')], count: (metric) => counted.push(metric) },
     }, { rehearsal });
-    return { sent, counted, saved: (await store.getMember('1'))!.cuesSent };
+    return { sent, counted, options, saved: (await store.getMember('1'))!.cuesSent };
   }
 
   it('follows the read, is remembered and counted - and a rehearsal sends none', async () => {
     const real = await broadcast(false);
-    expect(real.sent[1]).toContain('NVDA - you hold it');
+    expect(real.sent[1]).toContain('<b>News on a name you hold</b>');
+    expect(real.sent[1]).toContain('<b>Nvidia</b> (NVDA)');
+    // It goes in HTML mode with its buttons, or the markup would show as text.
+    expect(real.options[1]).toEqual({ parseMode: 'HTML', replyMarkup: { inline_keyboard: [[{ text: 'Open NVDA', url: 'https://example.test/tickers/NVDA' }, { text: 'Fewer of these', callback_data: 'cl:fw' }]] } });
     expect(real.counted).toEqual(['accepted']);
     expect(real.saved).toHaveLength(1);
     const rehearsed = await broadcast(true);
-    expect(rehearsed.sent.join()).not.toContain('NVDA - you hold it');
+    expect(rehearsed.sent.join()).not.toContain('News on a name you hold');
     expect(rehearsed.saved).toEqual([]);
   });
 });
