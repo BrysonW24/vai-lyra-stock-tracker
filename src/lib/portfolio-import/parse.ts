@@ -78,7 +78,7 @@ const COLUMNS = {
   price: ['unitprice', 'tradeprice', 'tprice', 'averageprice', 'avgprice', 'averagetransactedprice', 'costprice', 'costbasisprice', 'price'],
   date: ['tradedate', 'contractdate', 'datetime', 'opendatetime', 'date', 'transactiondate', 'datecompleted'],
   // Superhero writes Buy and Sell under Transaction Type. Order Type is not here on purpose: in an Interactive
-  // Brokers file it is the kind of order (LMT, MKT). CMC Invest's Order Type is found by what its cells say.
+  // Brokers file it is the kind of order (LMT, MKT). dealColumn finds CMC Invest's.
   side: ['buysell', 'side', 'type', 'action', 'activity', 'transactiontype'],
   // CommSec's end of year summary calls it Brokerage+GST, and numbers each trade under Contract Note.
   fee: ['brokerage', 'brokerageincgst', 'brokeragegst', 'ibcommission', 'commfee', 'commission', 'fees', 'fee'],
@@ -309,18 +309,40 @@ function ledgerTrades(lines: string[][]): Table | null {
   return rows.length ? { broker: 'commsec', columns: { date: 0, id: 1, side: 2, symbol: 3, quantity: 4, price: 5, fee: 6 }, rows } : null;
 }
 
+const SAYS_DEAL = /^(buy|sell|bought|sold)\b/i;
+const SAYS_BUY = /^(b$|(buy|bought)\b)/i;
+const SAYS_SELL = /^(s$|(sell|sold)\b)/i;
+/** Sell and no more, or Sell - Market. "Sell above 50" and "Sold early" are somebody's notes. */
+const ONLY_SELL = /^(sell|sold)\s*([-(:/].*)?$/i;
+
 /**
- * A Buy and Sell column under a name Lyra does not know (CMC Invest's is Order Type): every row with a code says
- * one or the other in it. Without this the file reads as a list of what is held, and a sale is counted as a holding.
+ * A Buy and Sell column under a name Lyra does not know. Without it the file reads as a list of what is held, and
+ * a sale is counted as a holding. Every row need not be a buy or a sell: a dividend, a blank or a total among them
+ * is named as not counted. In a dated file a column with a buy and a sell in it is one, and so is a column with a
+ * cell that says Sell alone. Where notes could be taken for one too, the column with the most buys and sells is it.
  */
-function dealColumn(rows: Table['rows'], columns: Table['columns']): number | undefined {
+function dealColumn(rows: Table['rows'], columns: Table['columns'], names: string[]): number | undefined {
   const dealt = rows.filter(({ cells }) => (cells[columns.symbol!] ?? '').trim());
+  const said = (column: number) => dealt.map(({ cells }) => (cells[column] ?? '').trim());
+  const dated = columns.date !== undefined;
+  // B and S on their own could mean anything in a list of what is held, so they need a date beside them.
+  const isDeal = (cell: string) => SAYS_DEAL.test(cell) || (dated && /^[bs]$/i.test(cell));
+  // CMC Invest's is Order Type. In an Interactive Brokers file that is the kind of order, LMT or MKT.
+  const orderType = names.indexOf('ordertype');
+  if (orderType >= 0 && (names.includes('asxcode') || said(orderType).some(isDeal))) return orderType;
+
   const named = new Set(Object.values(columns));
   const width = Math.max(0, ...dealt.map(({ cells }) => cells.length));
-  for (let column = 0; dealt.length && column < width; column += 1) {
-    if (!named.has(column) && dealt.every(({ cells }) => /^(buy|sell|bought|sold)$/i.test((cells[column] ?? '').trim()))) return column;
-  }
-  return undefined;
+  const open = Array.from({ length: width }, (_, column) => column).filter((column) => !named.has(column));
+  const every = open.find((column) => said(column).every(isDeal));
+  if (every !== undefined || !dated) return every;
+  const deals = (column: number) => said(column).filter(isDeal).length;
+  return open
+    .filter((column) => {
+      const cells = said(column);
+      return cells.some((cell) => ONLY_SELL.test(cell)) || (cells.some((cell) => SAYS_BUY.test(cell)) && cells.some((cell) => SAYS_SELL.test(cell)));
+    })
+    .sort((one, other) => deals(other) - deals(one))[0];
 }
 
 /** Stake's Australian sheet. Its prices are Australian dollars, so a column that ends in (AUD) says nothing new. */
@@ -357,7 +379,7 @@ function tableIn({ name, pdf, lines: written }: Source): Table | null {
     // A total under a list is not a share. It gives no quantity.
     .filter(({ cells }) => cells.some(Boolean) && !(/^total$/i.test(cells[columns.symbol!] ?? '') && !cells[columns.quantity!]));
   if (columns.side === undefined) {
-    const deal = dealColumn(rows, columns);
+    const deal = dealColumn(rows, columns, names);
     if (deal !== undefined) columns.side = deal;
   }
   // A fee column that says it has the GST in it (CommSec's Brokerage+GST) is the whole fee. Beside a plain
@@ -416,14 +438,15 @@ function matched(sources: Source[], { sheet, line, named, picks }: Match): Table
   const { name, pdf, lines } = sources[sheet];
   const { currency, market, assetClass }: Table['columns'] = named ? columnsOf(lines[line]) : {};
   const from = named ? line + 1 : line;
-  return {
-    broker: 'unknown',
-    sheet: name,
-    pdf,
-    others: sources.flatMap((source, i) => (i !== sheet && source.name && hasRows(source) ? [source.name] : [])),
-    columns: { currency, market, assetClass, ...picks },
-    rows: lines.slice(from).map((cells, i) => ({ line: from + i + 1, cells })).filter(({ cells }) => cells.some(Boolean)),
-  };
+  const columns: Table['columns'] = { currency, market, assetClass, ...picks };
+  const rows = lines.slice(from).map((cells, i) => ({ line: from + i + 1, cells })).filter(({ cells }) => cells.some(Boolean));
+  // Leaving out Buy or sell says the file lists what is held. A sale in a dated file says it does not.
+  if (columns.side === undefined && columns.date !== undefined) {
+    const deal = dealColumn(rows, columns, named ? lines[line].map(key) : []);
+    if (deal !== undefined) columns.side = deal;
+  }
+  const others = sources.flatMap((source, i) => (i !== sheet && source.name && hasRows(source) ? [source.name] : []));
+  return { broker: 'unknown', sheet: name, pdf, others, columns, rows };
 }
 
 /** The share tables in one file, or why it has none. */
