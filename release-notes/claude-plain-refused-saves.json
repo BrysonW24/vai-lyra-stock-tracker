@@ -1,0 +1,7 @@
+{
+  "title": "Plain words when something can't be saved",
+  "highlights": [
+    "When a trade, holding or setting can't be saved, Lyra now says so in plain words and says whether anything changed. Before, some messages showed the database's own words."
+  ],
+  "bump": "patch"
+}

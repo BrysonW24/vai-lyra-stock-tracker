@@ -884,7 +884,8 @@ export function TickerRow({
       </span>
     );
   if (opened !== undefined || bell !== undefined) {
-    const corner = 'col-start-3 row-start-1 justify-self-end';
+    // Right-aligned here as well: a figure shorter than the line under it takes its side from this block, not from its own span.
+    const corner = 'col-start-3 row-start-1 justify-self-end text-right';
     return (
       <li className={`relative grid min-w-0 ${bell ? 'grid-cols-[auto_minmax(0,1fr)_auto_auto]' : 'grid-cols-[auto_minmax(0,1fr)_auto]'} items-center gap-x-[12px] border-b border-line py-[12px] last:border-b-0`}>
         <span className="col-start-1 row-start-1 flex">

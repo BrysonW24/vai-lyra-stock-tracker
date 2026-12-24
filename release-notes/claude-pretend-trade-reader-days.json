@@ -1,0 +1,7 @@
+{
+  "title": "Pretend trade results are due on the right day",
+  "highlights": [
+    "A pretend buy made before the market opens now has its results due from the day its price is from, the same day Lyra measures from. No page shows this yet."
+  ],
+  "bump": "patch"
+}
