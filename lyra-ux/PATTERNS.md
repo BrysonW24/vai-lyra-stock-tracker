@@ -281,18 +281,22 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - `LinesChart`: several named lines against a dashed index on ONE scale, each a change from the
   period's start. 176px, gridlines with their figures down the right, days along the foot, a dot
   where each line ends. Never a second axis. Put `ChartKeys` under it: a dot, the name in bold ink,
-  its figure. `LineChart` stays the bare single line.
+  its figure. Every list ends on the same last day: a shorter one started later and is drawn up
+  against the right edge. `LineChart` stays the bare single line.
 - `MoveBars`: up and down bars from one line ("What moved your portfolio today", "Biggest moves"),
-  green right and red left, the figure at the row's end. The caller orders the rows and formats
+  green right and red left, the figure at the row's end. The name has 84px: pass the symbol. The caller orders the rows and formats
   each figure.
 - `SplitBar`: one 8px bar in named parts. A book by holding takes each holding's colour; health
   checks take `positive` for a pass and `off`, a hollow part, for one that did not pass. A part
   that did not pass differs by shape, never by red (the founder, 24 Dec 2026).
 - Home's pictures (home-v3.html), same file. `AgainstIndexChart`: your line in ink against the
-  dashed index, the space between washed green where you are ahead and red where you are behind.
+  dashed index, the space between washed green where you are ahead and red where you are behind;
+  the wash breaks at a day with no figure, as the lines do.
   `MarketTiles`: markets two across, each its region, under it what the figure is with the move
   beside that, then a small line across the tile only where there is a real series; a tile opens a
-  page (`href`) or the rest of its region in place (`onOpen`). `ChartOutline` and `TilesOutline`:
+  page (`href`) or the rest of its region in place (`onOpen`). A tile takes a `day` ("Fri") only
+  where its figure is from another day than the card's second line says; the move's colour is that
+  day's, the line's colour is the span's, so the two can differ. `ChartOutline` and `TilesOutline`:
   the grey shapes those two leave while they load, the same height, silent. `Spark`: the small line
   itself, 44 by 24 in a row (`TickerRow spark`, dropped under 360px wide) or across a tile; green
   when it ends up, red when it ends down, with a faint dashed line at the level it started; it says
