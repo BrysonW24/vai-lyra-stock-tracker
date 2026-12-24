@@ -56,25 +56,25 @@ export const MAX_AGE_DAYS = 550;
  * differs: Affirm's contract sales are a third of its Revenues, NetApp's Revenues leave out a part of its
  * contract sales. So for one period the largest is the total, whatever its tag (`totalSales`).
  */
-const REVENUE = ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet'];
-const COST = ['CostOfRevenue', 'CostOfGoodsAndServicesSold'];
-const NET_INCOME = ['NetIncomeLoss', 'ProfitLoss'];
-const OPERATING_CASH = ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'];
-const CAPEX = ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets'];
-const SHARES = ['WeightedAverageNumberOfDilutedSharesOutstanding'];
-const CASH = ['CashAndCashEquivalentsAtCarryingValue', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'];
+export const REVENUE = ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet'];
+export const COST = ['CostOfRevenue', 'CostOfGoodsAndServicesSold'];
+export const NET_INCOME = ['NetIncomeLoss', 'ProfitLoss'];
+export const OPERATING_CASH = ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'];
+export const CAPEX = ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets'];
+export const SHARES = ['WeightedAverageNumberOfDilutedSharesOutstanding'];
+export const CASH = ['CashAndCashEquivalentsAtCarryingValue', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'];
 
-interface Point {
+export interface Point {
   end: string;
   filed: string;
   form: string;
   val: number;
 }
 
-const days = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
+export const days = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
 
 /** A concept's annual points, one per period end, oldest first. */
-function annual(facts: CompanyFacts, concept: string, unit = 'USD'): Point[] {
+export function annual(facts: CompanyFacts, concept: string, unit = 'USD'): Point[] {
   const byEnd = new Map<string, Point>();
   for (const row of facts.facts?.['us-gaap']?.[concept]?.units?.[unit] ?? []) {
     const { start, end, val, filed = '', form = '' } = row;
