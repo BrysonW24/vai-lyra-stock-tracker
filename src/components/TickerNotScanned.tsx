@@ -42,8 +42,9 @@ export function TickerNotScanned({
   symbol: string;
   /**
    * The server's own read of the name's price and when it was read, so a signed-out visitor sees it with no wait.
-   * A read that came back with no price is how the page knows no listing was found; with no read at all the
-   * browser asks, and the page claims neither.
+   * A read the source answered with "nothing under this symbol" comes here as not valid, and is how the page
+   * knows no listing was found. A read that did not come back comes as null: the browser asks, and the page
+   * claims neither.
    */
   priceRead?: Lookup | null;
   examples: { symbol: string; companyName: string }[];

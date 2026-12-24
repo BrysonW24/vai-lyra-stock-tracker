@@ -155,7 +155,11 @@ test.describe('someone already set up', () => {
     await page.getByTestId('ticker-more').locator('summary').click();
     await expect(page.getByText(/current metrics/i)).toBeVisible();
     await page.goto('/tickers/ZZZZQQ');
-    await expect(page.getByRole('heading', { name: 'No market listing found for ZZZZQQ' })).toBeVisible();
+    // Which of the two the page says depends on the price source answering this runner, so the check holds for
+    // both: it has nothing under the symbol, or it did not answer and the page claims no more than no score. The
+    // split itself is proven where the source is stood in for (quote.test.ts, the page test, ticker-not-scored).
+    await expect(page.getByRole('heading', { name: 'ZZZZQQ', exact: true })).toBeVisible();
+    await expect(page.getByText(/No market listing found for ZZZZQQ|Lyra has no score, RSI or chart for ZZZZQQ\./)).toBeVisible();
     await expectNoCrash(page);
   });
 
