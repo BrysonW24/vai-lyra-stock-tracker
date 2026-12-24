@@ -34,7 +34,7 @@ const row = (status: string, r20: number | null): OutcomeRow => ({
 
 const reply = (body: object) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, ...body }))));
 const today = new Date().toISOString().slice(0, 10);
-const byWaiting = () => screen.getByRole('region', { name: 'Strong setups by how long you wait' });
+const byWaiting = () => screen.getByRole('list', { name: 'Strong setups by how long you wait' });
 const rowsOf = (list: HTMLElement) => within(list).getAllByRole('listitem');
 
 const dated = (status: string, day: string): OutcomeRow => ({ ...row(status, 3), signal_candle_time: `${day}T15:00:00Z` });
@@ -62,7 +62,7 @@ describe('Measured since', () => {
 });
 
 describe('Track record uplift', () => {
-  it('leads with one figure and what it rests on, then each holding period as a row', async () => {
+  it('keeps the win rate and what it rests on one tap down, then each holding period as a row', async () => {
     const rows = [...Array.from({ length: 30 }, (_, i) => row('strong_setup', i < 18 ? 3 : -2)), ...Array.from({ length: 25 }, () => row('watchlist_setup', 1))];
     reply({ ...aggregateTrackRecord(rows), window: { from: '2026-06-03', to: today } });
     render(<TrackRecordView />);
@@ -75,6 +75,11 @@ describe('Track record uplift', () => {
     // Since the first Strong setup it counts (every row here is today's), not the record's first signal.
     expect(headline.textContent).toContain(`Measured since ${dayWords(today)}.`);
     expect(headline.textContent).not.toContain('3 Jun 2026');
+    // The rate is not the page's first figure: it is inside a closed row, whose own line says it.
+    const rose = screen.getByText('How often Strong setups rose').closest('details') as HTMLDetailsElement;
+    expect(rose.open).toBe(false);
+    expect(rose.contains(headline)).toBe(true);
+    expect(within(rose.querySelector('summary') as HTMLElement).getByText('60% rose above costs after 20 days')).toBeTruthy();
     const periods = rowsOf(byWaiting());
     expect(periods.map((li) => within(li).getByText(/^\d+ days?$/).textContent)).toEqual(['1 day', '5 days', '20 days', '60 days']);
     expect(periods[2].textContent).toContain('60%');
@@ -122,7 +127,7 @@ describe('Track record uplift', () => {
     expect(basis.parentElement?.querySelector('[data-mark="sample"]')?.textContent).toBe('Sample');
     // The figures on the page itself are never drawn from a demo reply.
     expect(screen.queryByRole('group', { name: '20-day performance' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Strong setups by how long you wait' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Strong setups by how long you wait' })).toBeNull();
   });
 
   it('gives a thin holding period inside a large group its count and no rate, average or middle', async () => {
@@ -133,7 +138,7 @@ describe('Track record uplift', () => {
     ];
     reply({ ...aggregateTrackRecord(rows), window: { from: '2026-06-03', to: today } });
     render(<TrackRecordView />);
-    await screen.findByRole('region', { name: 'Strong setups by how long you wait' });
+    await screen.findByRole('list', { name: 'Strong setups by how long you wait' });
     const periods = rowsOf(byWaiting());
     expect(periods[2].textContent).toContain('2 signals, too few to read yet');
     expect(periods[2].textContent).not.toMatch(/%/);

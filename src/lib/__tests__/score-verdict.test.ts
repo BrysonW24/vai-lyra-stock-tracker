@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { testScore, type ScoreTestRow } from '../score-test';
-import { LIST_BEAT_FUND, NOT_SHOWN_YET, READING_LIST, RECORD_NOT_PROMISE, scoreVerdict } from '../score-verdict';
+import { LIST_BEAT_FUND, NOT_SHOWN_YET, READING_LIST, RECORD_NOT_PROMISE, scoreVerdict, verdictNote } from '../score-verdict';
 
 /**
  * The verdict is said as plainly for a fail as for a pass (the founder, 24 December 2026: a score that fails
@@ -120,5 +120,62 @@ describe('scoreVerdict', () => {
     const said = verdictOf([]);
     expect(said.mark).toBe('too_early');
     expect(said.lines).toEqual([NOT_SHOWN_YET]);
+  });
+});
+
+/** The top of Track Record: the verdict in two or three words, what it means, and the shortest true account under it. */
+describe('the verdict in short', () => {
+  const TODAY = '2026-12-24';
+  const shortOf = (rows: ScoreTestRow[]) => {
+    const test = testScore(rows);
+    const { short, say, detail } = scoreVerdict(test);
+    return { mark: test.passMark, short, say, detail, note: verdictNote(test, TODAY) };
+  };
+
+  it('says a pass in three words, as a record', () => {
+    const said = shortOf(run(3, 3));
+    expect(said.mark).toBe('passed');
+    expect(said.short).toBe('Passed so far');
+    expect(said.say).toBe('Strong setups have beaten the average scanned stock and a Nasdaq-100 fund, after costs.');
+    expect(said.note).toEqual(['8 four-week stretches, ahead in rising and in falling markets.', RECORD_NOT_PROMISE]);
+  });
+
+  it('says a fail in two words, calls the list a reading list, and names what it lost to', () => {
+    const said = shortOf(run(-3, -3));
+    expect(said.mark).toBe('not_passed');
+    expect(said.short).toBe('Not passed');
+    expect(said.say).toBe('The Strong list is a reading list, not a reason to buy.');
+    expect(said.note).toEqual(['8 four-week stretches.', 'Behind the average scanned stock, and behind a Nasdaq-100 fund.']);
+    // The whole sentences one tap down never repeat the sentence above them.
+    expect(said.detail.join(' ')).not.toContain('reading list');
+  });
+
+  it('says no clear gap where enough history shows none', () => {
+    const said = shortOf(run(0.6, 0));
+    expect(said.mark).toBe('not_passed');
+    expect(said.note).toEqual(['8 four-week stretches.', 'No clear gap over the average scanned stock, and no clear gap over a Nasdaq-100 fund.']);
+  });
+
+  it('says a score ahead on average still failed where it lost in one kind of market', () => {
+    const said = shortOf(run(8, -0.5, 60));
+    expect(said.mark).toBe('not_passed');
+    expect(said.note).toEqual(['60 four-week stretches.', 'Ahead of the average scanned stock, and ahead of a Nasdaq-100 fund.', 'But not in both rising and falling markets.']);
+  });
+
+  it('claims nothing while it is too early, and says whose the lead over the fund is', () => {
+    const said = shortOf(levelWithList);
+    expect(said.mark).toBe('too_early');
+    expect(said.short).toBe('Too early to say');
+    expect(said.note).toEqual([
+      '6 four-week stretches so far.',
+      'A gap of 1 point would show from about 19 Apr 2027.',
+      'If none shows by then, the score does not pass.',
+      "The lead over the fund is the list's: the average scanned stock beat the fund too.",
+    ]);
+  });
+
+  it('gives a count and no comparison on too few setups, and no count of nothing on none', () => {
+    expect(shortOf(run(3, 3, 3)).note).toEqual(['15 Strong setups measured so far, too few to compare.']);
+    expect(shortOf([]).note).toEqual(['No Strong setup can be compared with the market yet.']);
   });
 });
