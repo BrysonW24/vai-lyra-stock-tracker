@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { HealthChecks } from '@/components/fundamentals/HealthChecks';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { CheckDots } from '@/components/ScreenKitCharts';
+import { Sentences } from '@/components/Sentences';
 import { edgarFilingUrl } from '@/lib/investor-filings';
 import { writtenDay } from '@/lib/local-day';
 import { companyHealth, healthWords, MIN_KNOWN } from '@/lib/sec/health';
@@ -15,11 +16,11 @@ import { readCompanyMoney, type CompanyMoney as Read } from '@/lib/sec/read';
  * give is named as missing, never drawn as nought.
  */
 
-const NO_READ: Record<Exclude<Read['state'], 'ok'>, string> = {
-  none: 'The SEC has no recent US-dollar yearly accounts for this company, so there is nothing to show here.',
-  unclear: "The SEC's records do not point to one company for this ticker, so its accounts are not shown.",
-  failed: 'The SEC did not answer just now, so its accounts have not been read. Try again in a few minutes.',
-  elsewhere: 'Not read. Lyra reads accounts from the SEC, which covers companies listed in the US.',
+const NO_READ: Record<Exclude<Read['state'], 'ok'>, string[]> = {
+  none: ['The SEC has no recent US-dollar yearly accounts for this company, so there is nothing to show here.'],
+  unclear: ["The SEC's records do not point to one company for this ticker, so its accounts are not shown."],
+  failed: ['The SEC did not answer just now, so its accounts have not been read.', 'Try again in a few minutes.'],
+  elsewhere: ['Not read.', 'Lyra reads accounts from the SEC, which covers companies listed in the US.'],
 };
 
 /** "US$412m", "US$1.5bn", "US$1.05tn", never a sign: the words beside it say a loss. */
@@ -119,7 +120,7 @@ export function CompanyMoneyCard({ read }: { read: Read }) {
   if (read.state !== 'ok') {
     return (
       <Card>
-        <Said>{NO_READ[read.state]}</Said>
+        <Said><Sentences plain headline={NO_READ[read.state][0]} lines={NO_READ[read.state].slice(1)} /></Said>
       </Card>
     );
   }
@@ -199,7 +200,7 @@ export function CompanyMoneyCard({ read }: { read: Read }) {
               {quarter ? (
                 <SourceRow figure={`Quarters to ${writtenDay(quarter.periodEnd)} and ${writtenDay(quarter.beforeEnd)}`}>
                   {quarter.filings.map((filing) => <FilingLink key={filing.accession} cik={cik} filing={filing} />)}
-                  {quarter.nineMonths.map((accession) => <FilingLink key={accession} cik={cik} filing={{ form: '10-Q', filed: '', accession }} words="First nine months" />)}
+                  {quarter.nineMonths.map((filing) => <FilingLink key={filing.accession} cik={cik} filing={filing} words={filing.filed ? `First nine months, ${filing.form} filed ${writtenDay(filing.filed)}` : 'First nine months'} />)}
                 </SourceRow>
               ) : null}
               {perShare ? (
@@ -215,7 +216,8 @@ export function CompanyMoneyCard({ read }: { read: Read }) {
             </ul>
             <div className="mt-[8px] grid gap-[4px] text-xs leading-relaxed text-ink-3">
               {quarter?.nineMonths.length ? <p>A company does not file its last quarter on its own: it is the year less the first nine months.</p> : null}
-              {perShare ? <p>Both figures for profit a share come from one filing, on that filing&apos;s share count. A share split after {writtenDay(perShare.filing.filed)} is not in them.</p> : null}
+              {perShare ? <p>Both figures for profit a share come from one filing, on that filing&apos;s share count.</p> : null}
+              {perShare ? <p>A share split after {writtenDay(perShare.filing.filed)} is not in them.</p> : null}
             </div>
           </OpeningRow>
         ) : null}

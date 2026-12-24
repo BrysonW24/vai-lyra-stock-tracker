@@ -14,7 +14,7 @@ import { companyNumber, sameCompany, secTicker, tickerNumbers, type ListedTicker
 import { keptFilingIndex } from './filings-live';
 import { SCANNED_NAMES } from './names';
 import { salesYears, type SalesYear } from './history';
-import { profitAShare, QUARTER_MAX_AGE_DAYS, quarterMoney, type PerShare, type QuarterMoney } from './money';
+import { nineMonthReports, profitAShare, QUARTER_MAX_AGE_DAYS, quarterMoney, type Filing, type PerShare, type QuarterMoney } from './money';
 import { newestPeriodEnd, quarterlyFigures, type Quarter } from './quarters';
 import { MAX_AGE_DAYS, parseCompanyFacts, type AnnualFigures, type CompanyFacts } from './parse';
 
@@ -47,6 +47,8 @@ export interface CompanyQuarters {
   years?: SalesYear[];
   /** Profit a share against a year earlier, or null when no one filing gives both. Missing as `years` is. */
   perShare?: PerShare | null;
+  /** The nine-month reports the last quarters were worked out from, by accession. Missing as `years` is. */
+  nineMonths?: Record<string, Filing>;
 }
 
 /**
@@ -61,7 +63,7 @@ async function keepQuarters(symbol: string, cik: number, readAt: string, facts: 
     const accepted = Object.fromEntries((index?.filings ?? []).flatMap((filing) => (filing.acceptedAt ? [[filing.accession, filing.acceptedAt]] : [])));
     quarters = quarterlyFigures(facts, accepted);
   }
-  const kept: CompanyQuarters = { readAt, cik, quarters, newestEnd: facts && newestPeriodEnd(facts), years: facts ? salesYears(facts) : [], perShare: facts && profitAShare(facts) };
+  const kept: CompanyQuarters = { readAt, cik, quarters, newestEnd: facts && newestPeriodEnd(facts), years: facts ? salesYears(facts) : [], perShare: facts && profitAShare(facts), nineMonths: facts ? nineMonthReports(facts, quarters) : {} };
   await cacheSet(QUARTERS_KEY(symbol), kept, KEEP_SECONDS);
   return kept;
 }
@@ -296,7 +298,7 @@ export async function readCompanyMoney(symbol: string, options: CompanyReadOptio
   return {
     state: 'ok', symbol: row.symbol, cik: row.cik ?? kept?.cik ?? null, readAt: row.readAt, figures: row.figures,
     money: kept?.years
-      ? { quarter: quarterMoney(kept.quarters, kept.newestEnd, nowMs), perShare: recent(kept.perShare ?? null, nowMs), years: kept.years }
+      ? { quarter: quarterMoney(kept.quarters, kept.newestEnd, nowMs, kept.nineMonths), perShare: recent(kept.perShare ?? null, nowMs), years: kept.years }
       : null,
   };
 }

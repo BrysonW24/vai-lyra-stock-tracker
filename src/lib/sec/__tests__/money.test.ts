@@ -7,7 +7,7 @@ vi.mock('@/lib/cache', () => ({
 }));
 
 import { salesYears } from '../history';
-import { profitAShare, quarterMoney } from '../money';
+import { nineMonthReports, profitAShare, quarterMoney } from '../money';
 import type { CompanyFacts } from '../parse';
 import { newestPeriodEnd, quarterlyFigures } from '../quarters';
 import { readCompanyMoney } from '../read';
@@ -33,7 +33,7 @@ const pair = (now: number, before: number, firstSaid = before): Fact[] => [
   fact(...THIS_YEAR, now, '2026-11-01', 'A-26-3'),
 ];
 const year = (y: number, val: number, filed = `${y + 1}-02-10`): Fact => fact(`${y}-01-01`, `${y}-12-31`, val, filed, `A-${filed.slice(2, 4)}-0`, 'FY');
-const moneyOf = (facts: CompanyFacts, now = NOW) => quarterMoney(quarterlyFigures(facts), newestPeriodEnd(facts), now);
+const moneyOf = (facts: CompanyFacts, now = NOW) => quarterMoney(quarterlyFigures(facts), newestPeriodEnd(facts), now, nineMonthReports(facts, quarterlyFigures(facts)));
 
 beforeEach(() => store.clear());
 
@@ -48,6 +48,13 @@ describe('profit a share against a year earlier', () => {
   it('is not known when no one filing gives both quarters', () => {
     const rows = pair(0.8, 0.67, 6.7).filter((row) => !(row.accn === 'A-26-3' && row.end === LAST_YEAR[1]));
     expect(profitAShare(company({ NetIncomeLoss: pair(80, 67), [EPS]: rows }))).toBeNull();
+  });
+
+  it('is not known when an amended report changes the quarter and leaves last year out', () => {
+    const amended = fact(...THIS_YEAR, 0.7, '2026-12-01', 'A-26-4');
+    expect(profitAShare(company({ NetIncomeLoss: pair(80, 67), [EPS]: [...pair(0.8, 0.67), amended] }))).toBeNull();
+    // The same figure given again changes nothing.
+    expect(profitAShare(company({ NetIncomeLoss: pair(80, 67), [EPS]: [...pair(0.8, 0.67), { ...amended, val: 0.8 }] }))).toMatchObject({ now: 0.8, before: 0.67 });
   });
 
   it('is not known when the filing gives two figures for the quarter', () => {
@@ -91,7 +98,7 @@ describe('the newest quarter against a year earlier', () => {
     const nine = (y: number, val: number) => fact(`${y}-01-01`, `${y}-09-30`, val, `${y}-11-01`, `N-${y}`);
     const got = moneyOf(company({ Revenues: [nine(2024, 300), year(2024, 420), nine(2025, 330), year(2025, 470)] }), Date.parse('2026-03-01'))!;
     expect(got.sales).toEqual({ now: 140, before: 120 });
-    expect(got.nineMonths).toEqual(['N-2025', 'N-2024']);
+    expect(got.nineMonths).toEqual([{ form: '10-Q', filed: '2025-11-01', accession: 'N-2025' }, { form: '10-Q', filed: '2024-11-01', accession: 'N-2024' }]);
   });
 
   it('is not shown once it is old enough for the next one to be due', () => {
