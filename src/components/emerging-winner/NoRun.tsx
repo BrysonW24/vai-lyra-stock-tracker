@@ -1,4 +1,5 @@
 import { Notice } from '@/components/ScreenKit';
+import { TryAgain } from '@/components/TryAgain';
 import { runTime } from '@/lib/emerging-winner/run-time';
 import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
 
@@ -17,4 +18,14 @@ export function NoRun({ queue }: { queue: EmergingWinnerQueue }) {
     );
   }
   return <Notice kind="info" headline="Not running here" lines={['The Emerging Winner model is not switched on for this site.']} />;
+}
+
+/** The render's failed frame, in its words: what could not be read, and that nothing stands in for it. */
+export function RunUnread() {
+  return (
+    <section aria-label="Data unavailable" className="space-y-3">
+      <Notice kind="trouble" headline="Data unavailable" lines={['Lyra could not read the Emerging Winner run.', 'Nothing is shown in its place.']} />
+      <TryAgain />
+    </section>
+  );
 }
