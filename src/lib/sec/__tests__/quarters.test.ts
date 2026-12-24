@@ -107,6 +107,41 @@ describe('quarterly figures', () => {
     expect(quarterlyFigures(company({ [contract]: SALES, Revenues: part })).map((q) => q.sales)).toEqual(whole);
   });
 
+  describe('when the tag that holds the total gives no figure for a quarter', () => {
+    const contract = 'RevenueFromContractWithCustomerExcludingAssessedTax';
+    const third = (rows: Fact[]) => rows.map((row) => ({ ...row, val: Math.round(row.val / 3) }));
+    const income = fact('2025-04-01', '2025-06-30', 9, '2025-08-01', 'A-25-2', 'Q2');
+    const at = (quarters: ReturnType<typeof quarterlyFigures>, end: string) => quarters.find((q) => q.periodEnd === end);
+
+    it('says sales are not known when two filings of one day disagree on the total', () => {
+      const total = [fact('2025-04-01', '2025-06-30', 300, '2025-08-01', 'A-25-2', 'Q2'), fact('2025-04-01', '2025-06-30', 290, '2025-08-01', 'A-25-9', 'Q2', '10-Q/A')];
+      const part = fact('2025-04-01', '2025-06-30', 100, '2025-08-01', 'A-25-2', 'Q2');
+      expect(at(quarterlyFigures(company({ [contract]: [part], Revenues: total, NetIncomeLoss: [income] })), '2025-06-30')).toMatchObject({ sales: null, netIncome: { value: 9 } });
+      // With no net income either there is nothing to show, so no quarter.
+      expect(quarterlyFigures(company({ [contract]: [part], Revenues: total }))).toEqual([]);
+    });
+
+    it('says a fourth quarter is not known when only the part can be worked out', () => {
+      const restated = fact('2025-01-01', '2025-09-30', 310, '2025-12-15', 'A-25-4', 'Q3', '10-Q/A');
+      const quarters = quarterlyFigures(company({ [contract]: third(SALES), Revenues: [...SALES, restated] }));
+      expect(at(quarters, '2025-12-31')).toBeUndefined();
+      expect(at(quarters, '2025-09-30')!.sales!.value).toBe(120);
+    });
+
+    it('says sales are not known when a report left the total out, and other reports show the rest is a part', () => {
+      const without = SALES.filter((row) => row.accn !== 'A-25-2' && !(row.end === '2025-06-30'));
+      const quarters = quarterlyFigures(company({ [contract]: third(SALES), Revenues: without, NetIncomeLoss: [income] }));
+      expect(at(quarters, '2025-06-30')!.sales).toBeNull();
+      expect(at(quarters, '2025-03-31')!.sales!.value).toBe(100);
+    });
+
+    it('still reads a company that moved its total from one tag to another', () => {
+      const old = SALES.filter((row) => row.filed < '2026-03-01');
+      const now = SALES.filter((row) => row.filed >= '2025-11-01');
+      expect(quarterlyFigures(company({ Revenues: old, [contract]: now })).map((q) => q.sales?.value)).toEqual([100, 110, 120, 140, 150, 160]);
+    });
+  });
+
   it('lets the tag change between quarters, and reads each measure from its own tags', () => {
     const quarters = quarterlyFigures(company({
       SalesRevenueNet: [fact('2025-01-01', '2025-03-31', 100, '2025-05-01', 'A-25-1', 'Q1')],

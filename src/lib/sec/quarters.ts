@@ -7,8 +7,10 @@
  * swapped in. A fourth quarter is not filed on its own, so it is the year less the first nine months,
  * both under the same tag and from the same fiscal start. When a later filing restates either part, the
  * fourth quarter is listed as restated too, with its new figure once both parts are on the new footing.
- * Sales are the largest figure filed for the quarter: a company can file a part of them under another tag. Only US-dollar facts under US accounting rules
- * are read. No share price, no calendar-quarter guessing, no currency conversion.
+ * Sales are the largest figure filed for the quarter: a company can file a part of them under another tag.
+ * When the tag that holds the total gives no figure for a quarter, its sales are not known: the part is
+ * never shown in its place. Only US-dollar facts under US accounting rules are read. No share price, no
+ * calendar-quarter guessing, no currency conversion.
  */
 import type { CompanyFacts, FactRow } from './parse';
 
@@ -205,24 +207,47 @@ function quartersOf(facts: CompanyFacts, tag: string, accepted: Record<string, s
 }
 
 /**
+ * True when `hit`, from one sales tag, may be only a part of the quarter's sales, because another tag that gives no
+ * figure for the quarter is larger. Either that tag has a larger figure filed for this quarter, or for the year it
+ * closes, that could not be used; or a filing about a period within a year of this one gives it the larger of the two.
+ */
+function mayBePart(hit: Found, own: Seen[], other: Seen[]): boolean {
+  const largest = (rows: Seen[], span: readonly [number, number]) => Math.max(...rows.filter((row) => row.end === hit.end && within(days(row.start, row.end), span)).map((row) => row.val));
+  if (largest(other, QUARTER_DAYS) > hit.figure.value) return true;
+  const ownYear = largest(own, YEAR_DAYS);
+  if (Number.isFinite(ownYear) && largest(other, YEAR_DAYS) > ownYear) return true;
+  const near = new Map(own.filter((row) => Math.abs(days(row.end, hit.end)) <= YEAR_DAYS[1]).map((row) => [`${row.accession}|${row.start}|${row.end}`, row.val]));
+  return other.some((row) => row.val > (near.get(`${row.accession}|${row.start}|${row.end}`) ?? Infinity));
+}
+
+/**
  * The company's last quarters, oldest first, at most eight. `accepted` is SEC's acceptance time by
  * accession (./filing-index.ts), used only to order two filings of one day.
  */
 export function quarterlyFigures(facts: CompanyFacts, accepted: Record<string, string> = {}): Quarter[] {
   const found = Object.fromEntries(QUARTER_MEASURES.map((measure) => [measure, TAGS[measure].map((tag) => quartersOf(facts, tag, accepted))])) as Record<QuarterMeasure, Map<string, Found>[]>;
+  const salesRows = TAGS.sales.map((tag) => rowsOf(facts, tag));
   /** The tag may change between periods: of the tags that have the period, the first in the list gives it. */
   const pick = (measure: QuarterMeasure, end: string): Found | null => {
-    const hits = found[measure].flatMap((byEnd) => byEnd.get(end) ?? []);
-    if (measure !== 'sales') return hits[0] ?? null;
-    // Of the sales figures for this same span, the largest is the total; a smaller one is a part of it.
-    return hits.filter((hit) => hit.start === hits[0]!.start).reduce<Found | null>((best, hit) => (!best || hit.figure.value > best.figure.value ? hit : best), null);
+    const hits = found[measure].flatMap((byEnd, tag) => (byEnd.has(end) ? [{ hit: byEnd.get(end)!, tag }] : []));
+    if (measure !== 'sales' || !hits.length) return hits[0]?.hit ?? null;
+    // Two tags that start the quarter on different days: which span is the quarter is not known.
+    if (hits.some(({ hit }) => hit.start !== hits[0]!.hit.start)) return null;
+    // Of the sales figures for one span, the largest is the total; a smaller one is a part of it.
+    const best = hits.reduce((a, b) => (b.hit.figure.value > a.hit.figure.value ? b : a));
+    const silent = salesRows.filter((_, tag) => !hits.some((entry) => entry.tag === tag));
+    return silent.some((rows) => mayBePart(best.hit, salesRows[best.tag]!, rows)) ? null : best.hit;
   };
 
   const ends = new Set<string>();
   for (const measure of ['sales', 'netIncome'] as const) for (const byEnd of found[measure]) for (const end of byEnd.keys()) ends.add(end);
 
-  return [...ends].sort().slice(-MAX_QUARTERS).map((end): Quarter => {
-    const anchor = (pick('sales', end) ?? pick('netIncome', end))!;
+  // A quarter with neither sales nor net income known has nothing to show, and takes no place among the eight.
+  const anchored = [...ends].sort().flatMap((end) => {
+    const anchor = pick('sales', end) ?? pick('netIncome', end);
+    return anchor ? [{ end, anchor }] : [];
+  });
+  return anchored.slice(-MAX_QUARTERS).map(({ end, anchor }): Quarter => {
     const timely = days(end, anchor.figure.filed) <= TIMELY_DAYS;
     const quarter = /^Q[1-4]$/.test(anchor.fp) ? (Number(anchor.fp[1]) as 1 | 2 | 3 | 4) : null;
     const figure = (measure: QuarterMeasure) => {
