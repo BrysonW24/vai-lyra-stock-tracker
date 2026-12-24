@@ -322,6 +322,49 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.794.0  2026-12-24  Your book counts its latest move in one currency
+0.793.1  2026-12-24  A hand-started rehearsal for covering about 700 stocks
+0.793.0  2026-12-24  Two release notes now say what each site really does
+0.792.0  2026-12-24  Telegram sample pictures redrawn
+0.791.0  2026-12-24  Telegram reads: a held name's move always says its day
+0.790.1  2026-12-24  An order planted in a headline no longer reaches Ask Lyra's model
+0.790.0  2026-12-24  Your book says a move was not read, not that there was none
+0.789.0  2026-12-24  Your book's move names its day only when every holding shares it
+0.788.2  2026-12-24  Signed-in screens are pictured on every change
+0.788.1  2026-12-24  Public feedback leaves your details out
+0.788.0  2026-12-24  A message Telegram refused offers Reconnect Telegram
+0.787.0  2026-12-24  Home keeps recognising Lyra's old order
+0.786.0  2026-12-24  A watch rule is saved only with plain numbers
+0.785.0  2026-12-24  How it works: the one-name warning is about buying
+0.784.0  2026-12-24  The line naming what your return left out reads true in three more cases
+0.783.2  2026-12-24  Updates: a missed morning read is retried in the early afternoon
+0.783.1  2026-12-24  Price cross-check: counts first, then the operator is told when two sources disagree
+0.783.0  2026-12-24  The scan check on Stored data states its count once
+0.782.0  2026-12-24  A day's move is no longer stretched over a session the price source left out
+0.781.0  2026-12-24  Today's scan keeps your filters and sort when you come back
+0.780.0  2026-12-24  Chart groundwork: truer gaps and days
+0.779.0  2026-12-24  Groundwork for reasons on Ones to watch
+0.778.0  2026-12-24  Groundwork for Portfolio's new pictures
+0.777.0  2026-12-24  Economy figures name the period they are compared with when one is missing
+0.776.2  2026-12-24  Ask Lyra's test question about a planted headline uses a line the screen does not catch
+0.776.1  2026-12-24  Ask Lyra can say a government award in millions
+0.776.0  2026-12-24  CMC Invest, Superhero, SelfWealth and Bell Direct files load right
+0.775.0  2026-12-24  A broker file that contradicts itself is not guessed at
+0.774.0  2026-12-24  Home's setups card no longer says strong
+0.773.0  2026-12-24  Help in the Telegram chat is the short one from the mock
+0.772.0  2026-12-24  The chat's cannot-answer reply is the short one from the mock
+0.771.2  2026-12-24  Ask Lyra no longer answers a request to note a trade with a refusal
+0.771.1  2026-12-24  Broker files are checked every night
+0.771.0  2026-12-24  An ASX day's move now needs two sessions in a row
+0.770.0  2026-12-24  A ticker Lyra cannot find says so
+0.769.0  2026-12-24  The figures behind Portfolio's coming charts
+0.768.1  2026-12-24  Delivery recovery: a setup fault that silences the read is noticed
+0.768.0  2026-12-24  Notifications matches its drawing
+0.767.0  2026-12-24  Company moves need half the list, and a late first Solo read is checked again
+0.766.3  2026-12-24  One read of sourced reasons for a list of stocks
+0.766.2  2026-12-24  Lyra now keeps the period and acceptance time of each company report
+0.766.1  2026-12-24  A filing is only shown for the company it belongs to
+0.766.0  2026-12-24  Your book shows the move of scanned shares again
 0.765.3  2026-12-24  Delivery recovery: one rule for when a read is owed
 0.765.2  2026-12-24  Delivery recovery: a read that never started is noticed within the hour
 0.765.1  2026-12-24  Your book shows its move even when you hold names outside the scan
@@ -1382,7 +1425,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(1059 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(1102 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
