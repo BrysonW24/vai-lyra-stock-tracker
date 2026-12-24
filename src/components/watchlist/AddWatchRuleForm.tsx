@@ -5,6 +5,7 @@ import { currencyLabel } from '@/lib/money-named';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
+import { watchNumber, watchPrice } from '@/lib/watchlist-rule';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Action } from '@/components/ScreenKit';
 import { TextField } from '@/components/ScreenKitForms';
@@ -138,13 +139,14 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
     const next: typeof errors = {};
     // A ticker is letters, digits, dots and dashes, up to 10 (BRK.B, BHP.AX): anything else is a typo, not a name to watch.
     if (!/^[A-Z0-9][A-Z0-9.\-]{0,9}$/.test(formData.symbol.trim().toUpperCase())) next.symbol = 'Type a ticker such as AMD or BHP.AX: letters and numbers only, up to 10 characters.';
-    const price = formData.targetPrice.trim();
-    if (price !== '' && !(Number.isFinite(Number(price)) && Number(price) > 0)) next.targetPrice = 'The alert price must be above 0. Leave it empty for no price level.';
-    const score = formData.targetSignalScore.trim();
-    if (score !== '' && !(Number.isFinite(Number(score)) && Number(score) >= 1 && Number(score) <= 100)) next.targetSignalScore = 'Score must be from 1 to 100. Leave it empty to use ' + WATCH_SCORE + '.';
+    // A plain decimal only, read by the function the server reads the price with: one box never means two numbers.
+    const price = watchPrice(formData.targetPrice, 'The alert price');
+    if ('error' in price) next.targetPrice = `${price.error} Leave it empty for no price level.`;
+    const score = formData.targetSignalScore.trim() === '' ? { value: undefined } : watchNumber(formData.targetSignalScore, 'Score', { min: 1, max: 100 });
+    if ('error' in score) next.targetSignalScore = `${score.error} Leave it empty to use ${WATCH_SCORE}.`;
     setErrors(next);
     if (next.targetSignalScore) setMore(true);
-    if (Object.keys(next).length > 0) return;
+    if (next.symbol || 'error' in price || 'error' in score) return;
     const replaced = !isSupabaseConfigured() && loadLocalWatchlist().some((w) => w.symbol === formData.symbol.trim().toUpperCase());
     setStatus({ type: 'loading' });
 
@@ -182,10 +184,10 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
         }
         const saved = addLocalWatchItem({
           symbol: formData.symbol,
-          targetBuyPrice: Number(formData.targetPrice) || undefined,
+          targetBuyPrice: price.value ?? undefined,
           // Persist the user's threshold - dropping it made the trigger board narrate a
           // "your 70 target" the user never set (2026-08-11 audit finding).
-          targetSignalScore: Number(formData.targetSignalScore) || undefined,
+          targetSignalScore: score.value,
           notes: formData.notes || undefined,
         });
         if (!saved) {

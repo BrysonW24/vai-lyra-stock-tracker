@@ -132,12 +132,12 @@ describe('a level that would be thrown away is refused in words (V5-038)', () =>
   });
 });
 
-describe('half-typed numbers are refused with the same sentence (follow-up to #369)', () => {
-  it('"1e" in the price and "5." style leftovers are not read as no level', async () => {
+describe('half-typed numbers are refused in words (follow-up to #369)', () => {
+  it('"1e" in the price is not read as no level', async () => {
     const { container } = render(<AddWatchRuleForm />);
     fireEvent.change(container.querySelector('input[name="symbol"]')!, { target: { value: 'NVDA' } });
     fireEvent.change(container.querySelector('input[name="targetPrice"]')!, { target: { value: '1e' } });
     fireEvent.submit(container.querySelector('form')!);
-    expect(await screen.findByText('The alert price must be above 0. Leave it empty for no price level.')).toBeTruthy();
+    expect(await screen.findByText('The alert price must be a plain number such as 12.50, not "1e". Leave it empty for no price level.')).toBeTruthy();
   });
 });

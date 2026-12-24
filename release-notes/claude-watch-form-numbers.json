@@ -1,0 +1,6 @@
+{
+  "title": "The watchlist form reads a price the same way everywhere",
+  "highlights": [
+    "A price level such as 1e3 or 12. is now refused beside its box, with an example of what to type, whether or not you have an account. Before, 1e3 was kept on this device as 1,000."
+  ]
+}
