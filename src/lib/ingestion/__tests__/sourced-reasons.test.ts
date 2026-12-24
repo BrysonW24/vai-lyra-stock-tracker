@@ -7,23 +7,24 @@ const filing = 'https://www.sec.gov/Archives/edgar/data/1/000000000026000001/for
 const award = 'https://www.usaspending.gov/award/CONT_AWD_1';
 
 type Row = Record<string, unknown>;
-interface Call { table: string; in?: string[]; overlaps?: string[]; gte?: [string, string]; limit?: number }
+interface Call { table: string; in: Record<string, readonly string[]>; overlaps?: string[]; gte?: [string, string]; limit?: number }
 
-/** A stand-in for the two tables: it applies the same filters the read asks for, and records them. */
+/** A stand-in for the two tables: it filters, orders and cuts as the read asks, and records what was asked. */
 function fakeDb(tables: Record<string, Row[] | Error>) {
   const calls: Call[] = [];
   const db = {
     from(table: string) {
-      const call: Call = { table };
+      const call: Call = { table, in: {} };
       calls.push(call);
       let found = tables[table];
       const query = {
         select: () => query,
-        in: (column: string, values: string[]) => { call.in = values; if (Array.isArray(found)) found = found.filter((r) => values.includes(r[column] as string)); return query; },
+        eq: (column: string, value: boolean) => { if (Array.isArray(found)) found = found.filter((r) => r[column] === value); return query; },
+        in: (column: string, values: readonly string[]) => { call.in[column] = values; if (Array.isArray(found)) found = found.filter((r) => values.includes(r[column] as string)); return query; },
         overlaps: (column: string, values: string[]) => { call.overlaps = values; if (Array.isArray(found)) found = found.filter((r) => (r[column] as string[]).some((t) => values.includes(t))); return query; },
         gte: (column: string, value: string) => { call.gte = [column, value]; if (Array.isArray(found)) found = found.filter((r) => typeof r[column] === 'string' && (r[column] as string) >= value); return query; },
-        order: () => query,
-        limit: (count: number) => { call.limit = count; return query; },
+        order: (column: string) => { if (Array.isArray(found)) found = [...found].sort((a, b) => String(b[column]).localeCompare(String(a[column]))); return query; },
+        limit: (count: number) => { call.limit = count; if (Array.isArray(found)) found = found.slice(0, count); return query; },
         then: (resolve: (value: { data: unknown; error: unknown }) => unknown) =>
           Promise.resolve(found instanceof Error ? { data: null, error: { message: found.message } } : { data: found ?? [], error: null }).then(resolve),
       };
@@ -57,7 +58,7 @@ describe('sourced reasons for a list of names', () => {
     expect(reasons.NVDA.map((r) => [r.kind, r.date])).toEqual([['gov_award', '2026-12-18'], ['insider_buy', '2026-12-15'], ['gov_award', '2026-11-02']]);
     expect(reasons.NVDA[0]).toEqual({ kind: 'gov_award', symbol: 'NVDA', agency: 'Department of Defense', date: '2026-12-18', amountUsd: 9000000, sourceUrl: award, readAt: READ });
     expect(calls.map((c) => c.table).sort()).toEqual(['gov_awards', 'insider_buys']);
-    expect(calls.find((c) => c.table === 'insider_buys')).toMatchObject({ in: ['NVDA', 'AMD', 'MSFT'], gte: ['filed_on', '2026-11-24'], limit: 60 });
+    expect(calls.find((c) => c.table === 'insider_buys')).toMatchObject({ in: { symbol: ['NVDA', 'AMD', 'MSFT'] }, gte: ['filed_on', '2026-11-24'], limit: 60 });
     expect(calls.find((c) => c.table === 'gov_awards')).toMatchObject({ overlaps: ['NVDA', 'AMD', 'MSFT'], gte: ['award_date', '2026-08-26'], limit: 60 });
   });
 
@@ -114,6 +115,31 @@ describe('sourced reasons for a list of names', () => {
     const { db } = fakeDb({ insider_buys: [1, 2, 3, 4, 5].map((n) => buy({ traded_on: `2026-12-1${n}`, filed_on: `2026-12-1${n + 1}` })), gov_awards: [] });
     expect((await readSourcedReasons(db, ['NVDA'], { now: NOW })).NVDA.map((r) => r.date)).toEqual(['2026-12-15', '2026-12-14', '2026-12-13']);
     expect((await readSourcedReasons(db, ['NVDA'], { now: NOW, perName: 1 })).NVDA).toHaveLength(1);
+  });
+
+  it('does not let a busy name crowd out a quiet one, in either table', async () => {
+    const day = (n: number) => `2026-12-${String(24 - (n % 14)).padStart(2, '0')}`;
+    const { db, calls } = fakeDb({
+      insider_buys: [...Array.from({ length: 70 }, (_, n) => buy({ traded_on: day(n), filed_on: day(n) })), buy({ symbol: 'AMD', traded_on: '2026-12-01', filed_on: '2026-12-02' })],
+      gov_awards: [...Array.from({ length: 70 }, (_, n) => won({ id: `usa-${n}`, award_date: day(n) })), won({ id: 'usa-q', tickers: ['MSFT'], award_date: '2026-09-15' })],
+    });
+    const reasons = await readSourcedReasons(db, ['NVDA', 'AMD', 'MSFT'], { now: NOW });
+    expect(reasons.NVDA).toHaveLength(3);
+    expect(reasons.AMD.map((r) => [r.kind, r.date])).toEqual([['insider_buy', '2026-12-01']]);
+    expect(reasons.MSFT.map((r) => [r.kind, r.date])).toEqual([['gov_award', '2026-09-15']]);
+    const again = calls.filter((c) => c.limit === 20);
+    expect(again.map((c) => [c.table, ...(c.in.symbol ?? c.overlaps ?? [])]).sort()).toEqual([
+      ['gov_awards', 'AMD'], ['gov_awards', 'MSFT'], ['insider_buys', 'AMD'], ['insider_buys', 'MSFT'],
+    ]);
+  });
+
+  it('does not spend a name\'s share of rows on purchases that are never shown', async () => {
+    const { db, calls } = fakeDb({
+      insider_buys: [...Array.from({ length: 30 }, () => buy({ planned: true, filed_on: '2026-12-22' })), ...Array.from({ length: 30 }, () => buy({ role: 'other', filed_on: '2026-12-22' })), buy({ traded_on: '2026-12-03', filed_on: '2026-12-04' })],
+      gov_awards: [],
+    });
+    expect((await readSourcedReasons(db, ['NVDA'], { now: NOW })).NVDA.map((r) => r.date)).toEqual(['2026-12-03']);
+    expect(calls).toHaveLength(2);
   });
 
   it('still answers from one table when the other cannot be read', async () => {
