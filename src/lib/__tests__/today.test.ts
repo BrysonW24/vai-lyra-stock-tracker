@@ -59,6 +59,24 @@ describe('Today', () => {
     expect(line(input(), 'changed').text).toContain('1 up, 1 down. Largest move: NVDA -2.3%.');
   });
 
+  it('leaves a name whose move is not known out of the count and the largest move', () => {
+    const unread = input();
+    unread.signals = [signal('NVDA', 100, Number.NaN), signal('AMD', 100, 0.5)];
+    expect(line(unread, 'changed').text).toContain('1 up, 0 down. Largest move: AMD +0.5%.');
+    unread.signals = [signal('NVDA', 100, Number.NaN), signal('AMD', 100, Number.NaN)];
+    expect(line(unread, 'changed').text).toContain('No day change is available for these names.');
+  });
+
+  it("counts an account's holding outside the scan from the quote that priced it, while that quote is recent", () => {
+    const account = input();
+    account.mode = 'supabase';
+    const outside = (priceAsOf: string) => ({ ...account.holdings[0], symbol: 'VOO', scanned: false, dayChangePct: 3.1, priceAsOf });
+    account.holdings = [outside('2026-12-05T05:00:00Z'), account.holdings[1]];
+    expect(line(account, 'changed').text).toContain('Largest move: VOO +3.1%.');
+    account.holdings = [outside('2026-11-20T05:00:00Z'), account.holdings[1]];
+    expect(line(account, 'changed').text).toContain('Largest move: AMD +0.5%.');
+  });
+
   it('does not claim "nothing" while a risk read is up, or when sizes could not be checked', () => {
     const risky = input();
     risky.holdings[0] = { ...risky.holdings[0], riskState: 'elevated_risk' };

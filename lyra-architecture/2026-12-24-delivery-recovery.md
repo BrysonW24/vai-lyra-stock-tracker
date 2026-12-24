@@ -29,7 +29,7 @@ Every failure is one of three kinds, decided from Telegram's answer and nothing 
 
 - **Can Lyra find out whether a timed-out message arrived? No.** Telegram gives a bot no way to list or look up the messages it sent. So an unknown stays unknown, and the only safe act is not to resend.
 - **What it does instead for an unknown read:**
-  1. Makes them rarer: the limit goes from 8 to 20 seconds, inside the route's 60. A slow answer then arrives as a yes or a no.
+  1. Makes them rarer: for the scheduled read the limit goes from 8 to 20 seconds, inside the route's 60, whether the switch is on or off. A slow answer then arrives as a yes or a no. The friends reads and the alerts keep 8: they send one chat after another in the same time.
   2. The next read carries what the missed one held. This works today: a read not recorded as sent does not count as shown, so its lines are still new at the next slot.
   3. Messages shows "May not have arrived", not "Could not be delivered".
   4. The operator is paged within the hour (section 3).

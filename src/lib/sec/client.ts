@@ -86,5 +86,7 @@ export interface Submissions {
       items?: string[];
       primaryDocDescription?: string[];
     };
+    /** Older filings SEC keeps in further files. Empty when `recent` is the company's whole list. */
+    files?: unknown[];
   };
 }
