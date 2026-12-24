@@ -16,7 +16,7 @@ import { SYDNEY } from '@/lib/notifications/briefing-mode';
 import { tradeCurrency } from '@/lib/symbols';
 import { dayChangeSince, type InstrumentMove, type TechPulse, type WorldSnapshot } from '@/lib/world/compute';
 import type { WorldRegion } from '@/lib/world/instruments';
-import { formatChange as signedChange, formatLevel, notableHtml, regionParts, sessionLabel as withComma } from '@/lib/world/text';
+import { formatChange as signedChange, formatLevel, notableHtml, regionParts, sessionLabel as withComma, unfinishedWords } from '@/lib/world/text';
 import { addDays, articles, companyReports, day, dollars, finite, https, inPast, link, nameDays, stamp, valid, type CalendarItem, type Inputs, type NameDay } from './briefing-edition';
 import { bellRung, forReader } from './daily-read';
 import { pulse, pulseSentence } from './pulse';
@@ -143,11 +143,16 @@ export const GAUGES = [
   ['^VIX', '^TNX'],
 ];
 
-function macro(world: WorldSnapshot): Section | null {
+function macro(world: WorldSnapshot, ms: number): Section | null {
   const read = GAUGES.map((group) => group.flatMap((symbol) => world.moves.find((m) => m.symbol === symbol && m.change1d !== null) ?? []));
   const session = mostSession(read.flat());
   if (!session) return null;
-  return { head: `🧭 ${bold('Macro')} - ${esc(dayLabel(session))}`, lines: read.filter((g) => g.length).map((group) => dots(group.map((m) => gauge(m, session)))) };
+  // Gold, currencies and bitcoin trade on past the day in the heading, so each says "now", as an open market does.
+  const figure = (m: InstrumentMove) => {
+    const going = unfinishedWords(m, new Date(ms));
+    return going ? gauge({ ...m, trading: true }, session, going) : gauge(m, session);
+  };
+  return { head: `🧭 ${bold('Macro')} - ${esc(dayLabel(session))}`, lines: read.filter((g) => g.length).map((group) => dots(group.map(figure))) };
 }
 
 export const TECH: Record<Exclude<TechPulse['level'], 'unknown'>, [string, string]> = {
@@ -256,7 +261,7 @@ export function readerNames(input: Inputs, world: WorldSnapshot | null, allowed:
     const known = { symbol, company: about?.company_name ?? (read && read.label !== symbol ? read.label : null), industry: about?.industry ?? null, scan };
     // The price, the move and the day come from one source, so they always belong together.
     return read
-      ? { ...known, last: read.last, change: read.change1d, week: read.change5d, session: read.session, trading: read.trading && !bellRung(read, ms) }
+      ? { ...known, last: read.last, change: read.change1d, week: read.change5d, session: read.session, trading: (read.trading && !bellRung(read, ms)) || unfinishedWords(read, new Date(ms)) !== null }
       : { ...known, last: scan?.close ?? null, change: scan?.change ?? null, week: null, session: scan ? session : null, trading: false };
   };
   const held = [...new Set((input.holdings ?? []).filter((s) => valid(s) && allowed(s)))].map(name);
@@ -419,7 +424,7 @@ export function composeMorning(date: string, ms: number, raw: MorningInputs, app
     caps(input, ms, `🐣 ${bold('Small companies on the move')}`, input.smallCaps),
     caps(input, ms, `🏢 ${bold('Large companies on the move')}`, input.largeCaps),
     ...rest,
-    world && macro(world),
+    world && macro(world, ms),
     noted ? { head: `💡 ${noted.split('\n')[0]}`, lines: noted.split('\n').slice(1) } : null,
   ];
 

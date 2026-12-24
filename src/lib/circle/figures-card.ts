@@ -8,7 +8,7 @@ import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import { tickerWords } from '@/lib/ticker-words';
 import type { InstrumentMove } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS, WORLD_THEMES } from '@/lib/world/instruments';
-import { dayPeriod, formatChange, sessionLabel } from '@/lib/world/text';
+import { dayPeriod, formatChange, sessionLabel, unfinishedWords } from '@/lib/world/text';
 
 /** Why no answer can be written. Each is its own message: "in a few minutes" is only true of the first. */
 export type CannotWrite = 'busy' | 'used_up' | 'off';
@@ -52,13 +52,20 @@ function whatItDoes(symbol: string): string | null {
   return theme === theme.toUpperCase() ? theme : theme.toLowerCase();
 }
 
+/** What is said of a figure that is not a close yet, or null when it is one. */
+function goingOn(move: InstrumentMove): string | null {
+  const words = move.trading ? 'now' : unfinishedWords(move);
+  return words === 'now' ? 'still trading' : words;
+}
+
 function row(move: InstrumentMove, day: string | null): string | null {
   if (move.change1d === null || !Number.isFinite(move.change1d)) return null;
   const figure = formatChange(move.change1d, move.unit);
   // A change that prints as zero is not marked as a rise.
   const mark = /[1-9]/.test(figure) ? (move.change1d > 0 ? '🔺 ' : '🔻 ') : '';
-  const ownDay = !move.trading && day !== null && move.session !== day ? ` · ${sessionLabel(move.session)}` : '';
-  const when = escapeHtml(`${dayPeriod(move)}${move.trading ? ', still trading' : ''}${ownDay}`);
+  const going = goingOn(move);
+  const ownDay = !going && day !== null && move.session !== day ? ` · ${sessionLabel(move.session)}` : '';
+  const when = escapeHtml(`${dayPeriod(move)}${going ? `, ${going}` : ''}${ownDay}`);
   if (move.kind === 'index') return `${mark}<b>${escapeHtml(`${move.market} (${move.label}) ${figure}`)}</b> ${when}`;
   if (move.kind !== 'stock' && move.kind !== 'fund') return `${mark}<b>${escapeHtml(`${move.label} ${figure}`)}</b> ${when}`;
   const name = tickerWords(move.symbol).name ?? move.label;
@@ -69,7 +76,7 @@ function row(move: InstrumentMove, day: string | null): string | null {
 /** The day most of the finished rows are for; on a tie, the later one. A row for another day says its own. */
 function sharedDay(moves: InstrumentMove[]): string | null {
   const tally = new Map<string, number>();
-  for (const move of moves) if (!move.trading && move.change1d !== null) tally.set(move.session, (tally.get(move.session) ?? 0) + 1);
+  for (const move of moves) if (!goingOn(move) && move.change1d !== null) tally.set(move.session, (tally.get(move.session) ?? 0) + 1);
   return [...tally.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1))[0]?.[0] ?? null;
 }
 

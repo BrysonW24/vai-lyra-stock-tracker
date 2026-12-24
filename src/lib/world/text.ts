@@ -11,6 +11,7 @@
  * -1.4%"), and index futures, which trade through the night, stand on their own line under their own
  * date - never under the cash market's close.
  */
+import { readClock } from '@/lib/ticker-screen';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import { dayChangeSince, THRESHOLDS, type InstrumentMove, type MoveFlag, type RegionMoves, type TechPulse, type WorldSnapshot } from './compute';
 import { BOARD_INSTRUMENTS, instrumentsMentioned, REGION_LABEL, REGION_ORDER, type WorldRegion } from './instruments';
@@ -75,6 +76,32 @@ export function sessionLabel(session: string | null): string {
 }
 
 const sinceWords = (day: string) => `since the ${sessionLabel(day)} close`;
+
+/** Gold, oil, currencies, bitcoin and futures: no closing bell, so `trading` is never true of them. */
+const NO_BELL: ReadonlySet<InstrumentMove['kind']> = new Set(['future', 'fx', 'commodity', 'crypto']);
+/** The board is kept for ten minutes and its prices run about ten behind: older than this is not "now". */
+const NOW_MS = 30 * 60_000;
+
+/**
+ * What to say of a price from a market with no closing bell whose day has not finished: "now", or "at 9:00am
+ * today" (Sydney) once it has stopped for its daily break or the weekend. Null when the figure is a close.
+ */
+export function unfinishedWords(move: InstrumentMove, now: Date = new Date()): string | null {
+  if (!move.movingAt || !NO_BELL.has(move.kind)) return null;
+  if (now.getTime() - Date.parse(move.movingAt) <= NOW_MS) return 'now';
+  const clock = readClock(move.movingAt, 'Australia/Sydney', now);
+  return clock && `at ${clock}${clock.includes(',') ? '' : ' today'}`;
+}
+
+/**
+ * The same for a model's facts line, a share or index in its open session included. '' for a close. It gives
+ * no clock time: the guard lets a model write any number that is in its facts.
+ */
+export function unfinishedFact(move: InstrumentMove, now: Date = new Date()): string {
+  if (move.trading) return ' - still trading';
+  const words = unfinishedWords(move, now);
+  return words === null ? '' : words === 'now' ? ' - still trading' : ' - paused, its day not finished, not a close';
+}
 
 /** The period a move's first figure covers, in words: "on the day", or the close it is really measured from. */
 export function dayPeriod(move: InstrumentMove): string {
@@ -163,7 +190,7 @@ function moveFact(move: InstrumentMove, against: string | null): string {
   const parts = [dayFact(move), `5 sessions ${formatChange(move.change5d, move.unit)}`];
   if (move.change20d !== null) parts.push(`20 sessions ${formatChange(move.change20d, move.unit)}`);
   if (move.fromHigh !== null) parts.push(move.fromHigh >= 0 ? 'at its 3-month high' : `${Math.abs(move.fromHigh).toFixed(1)}% below its 3-month high`);
-  return `${move.label} (${move.market}) ${formatLevel(move)}${ownSessionFact(move, against)}: ${parts.join(', ')}${move.trading ? ' - still trading' : ''}`;
+  return `${move.label} (${move.market}) ${formatLevel(move)}${ownSessionFact(move, against)}: ${parts.join(', ')}${unfinishedFact(move)}`;
 }
 
 /**
@@ -172,12 +199,13 @@ function moveFact(move: InstrumentMove, against: string | null): string {
  * region's names that session, and futures are grouped apart under their own.
  */
 export function worldFactsText(snapshot: WorldSnapshot): string {
-  const lines: string[] = [`WORLD MARKETS (daily closes from Yahoo; computed ${snapshot.asOf}):`];
+  const lines: string[] = [`WORLD MARKETS (daily closes from Yahoo, except where a line says it is still trading or not finished; computed ${snapshot.asOf}):`];
   for (const region of snapshot.regions) {
     const { current, earlier, futures } = regionParts(region);
     const cash = [...current, ...earlier.flatMap((group) => group.moves)];
     if (cash.length) {
-      lines.push(`${region.label} - session ${region.session ?? 'unknown'}${region.trading ? ', a market is trading now' : ', closed'}:`);
+      const state = region.trading ? ', a market is trading now' : cash.some((move) => unfinishedFact(move)) ? ', not all finished: a line that says so is a price so far, not a close' : ', closed';
+      lines.push(`${region.label} - session ${region.session ?? 'unknown'}${state}:`);
       for (const move of cash) lines.push(`- ${moveFact(move, region.session)}`);
     }
     for (const group of futures) {
@@ -259,7 +287,8 @@ function chip(move: InstrumentMove, period: '1d' | '5d', against: string | null 
 /** A macro gauge: its level and day move - "VIX volatility 18.20 (+3.1%)", with its own day when it differs. */
 function gauge(move: InstrumentMove, against: string | null): string {
   const own = ownDay(move, against);
-  return `${escapeHtml(move.label)} ${escapeHtml(formatLevel(move))} (${dayFigure(move)}${own ? `, ${escapeHtml(sessionLabel(own))}` : ''})`;
+  const when = unfinishedWords(move) ?? (own && sessionLabel(own));
+  return `${escapeHtml(move.label)} ${escapeHtml(formatLevel(move))} (${dayFigure(move)}${when ? `, ${escapeHtml(when)}` : ''})`;
 }
 
 const REGION_EMOJI: Record<WorldRegion, string> = { asia: '🌏', europe: '🌍', us: '🌎', australia: '🇦🇺', macro: '🧭' };
