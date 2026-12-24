@@ -1,0 +1,166 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const store = new Map<string, unknown>();
+vi.mock('@/lib/cache', () => ({
+  cacheGet: async (key: string) => store.get(key) ?? null,
+  cacheSet: async (key: string, value: unknown) => void store.set(key, structuredClone(value)),
+}));
+
+import { SCANNED_NAMES } from '../names';
+import type { CompanyFacts } from '../parse';
+import { againstYearEarlier, quarterlyFigures } from '../quarters';
+import { keptQuarters, readSecCompany, readSecFundamentals } from '../read';
+
+/**
+ * A made-up company with a calendar year, in the shape SEC's company facts answer with.
+ * No reply here was fetched from SEC.
+ */
+type Fact = { start: string; end: string; val: number; filed: string; form: string; accn: string; fy: number; fp: string };
+const fact = (start: string, end: string, val: number, filed: string, accn: string, fp: string, form = fp === 'FY' ? '10-K' : '10-Q'): Fact =>
+  ({ start, end, val, filed, form, accn, fy: Number(filed.slice(0, 4)) - (fp === 'FY' ? 1 : 0), fp });
+const company = (tags: Record<string, Fact[]>, cik = 11): CompanyFacts & { cik: number } => ({
+  cik,
+  facts: { 'us-gaap': Object.fromEntries(Object.entries(tags).map(([tag, rows]) => [tag, { units: { USD: rows } }])) },
+});
+
+/** Two years of sales: each report gives its quarter, the same quarter a year before, and the year so far. */
+const SALES: Fact[] = [
+  fact('2025-01-01', '2025-03-31', 100, '2025-05-01', 'A-25-1', 'Q1'),
+  fact('2025-04-01', '2025-06-30', 110, '2025-08-01', 'A-25-2', 'Q2'),
+  fact('2025-01-01', '2025-06-30', 210, '2025-08-01', 'A-25-2', 'Q2'),
+  fact('2025-07-01', '2025-09-30', 120, '2025-11-01', 'A-25-3', 'Q3'),
+  fact('2025-01-01', '2025-09-30', 330, '2025-11-01', 'A-25-3', 'Q3'),
+  fact('2025-01-01', '2025-12-31', 470, '2026-02-10', 'A-26-0', 'FY'),
+  fact('2026-01-01', '2026-03-31', 150, '2026-05-01', 'A-26-1', 'Q1'),
+  // The same report repeats last year's first quarter, unchanged.
+  fact('2025-01-01', '2025-03-31', 100, '2026-05-01', 'A-26-1', 'Q1'),
+  fact('2026-04-01', '2026-06-30', 160, '2026-08-01', 'A-26-2', 'Q2'),
+  // ...and this one restates last year's second quarter.
+  fact('2025-04-01', '2025-06-30', 104, '2026-08-01', 'A-26-2', 'Q2'),
+];
+
+beforeEach(() => store.clear());
+
+describe('quarterly figures', () => {
+  it('gives each quarter the figure first reported for it, tied to that filing, with the company\'s own fiscal quarter', () => {
+    const quarters = quarterlyFigures(company({ Revenues: SALES }));
+    expect(quarters.map((q) => `${q.fiscalYear} Q${q.fiscalQuarter} ${q.periodEnd} ${q.sales?.value}`)).toEqual([
+      '2025 Q1 2025-03-31 100', '2025 Q2 2025-06-30 110', '2025 Q3 2025-09-30 120', '2025 Q4 2025-12-31 140', '2026 Q1 2026-03-31 150', '2026 Q2 2026-06-30 160',
+    ]);
+    expect(quarters[0]!.sales).toEqual({ value: 100, accession: 'A-25-1', filed: '2025-05-01', form: '10-Q' });
+    expect(quarters[0]).toMatchObject({ grossProfit: null, operatingProfit: null, netIncome: null });
+  });
+
+  it('keeps the first figure when a later report restates the quarter, and lists the later one beside it', () => {
+    const second = quarterlyFigures(company({ Revenues: SALES }))[1]!;
+    expect(second.sales).toMatchObject({ value: 110, accession: 'A-25-2', revisions: [{ value: 104, accession: 'A-26-2', filed: '2026-08-01', form: '10-Q' }] });
+    // A comparative repeated unchanged is not a revision.
+    expect(quarterlyFigures(company({ Revenues: SALES }))[0]!.sales).not.toHaveProperty('revisions');
+  });
+
+  it('works a fourth quarter out as the year less the first nine months, and names both filings', () => {
+    const fourth = quarterlyFigures(company({ Revenues: SALES }))[3]!;
+    expect(fourth).toMatchObject({ periodStart: '2025-10-01', periodEnd: '2025-12-31' });
+    expect(fourth.sales).toEqual({ value: 140, accession: 'A-26-0', filed: '2026-02-10', form: '10-K', derivedFrom: { yearAccession: 'A-26-0', nineMonthsAccession: 'A-25-3' } });
+  });
+
+  it('gives no fourth quarter when the nine months are under another tag or from another fiscal start', () => {
+    const year = SALES.filter((row) => row.fp === 'FY');
+    const rest = SALES.filter((row) => row.fp !== 'FY');
+    const otherTag = quarterlyFigures(company({ Revenues: rest, SalesRevenueNet: year }));
+    expect(otherTag.map((q) => q.periodEnd)).not.toContain('2025-12-31');
+    const otherStart = quarterlyFigures(company({ Revenues: [...rest.filter((row) => row.end !== '2025-09-30' || row.start !== '2025-01-01'), fact('2025-01-05', '2025-09-30', 330, '2025-11-01', 'A-25-3', 'Q3'), ...year] }));
+    expect(otherStart.map((q) => q.periodEnd)).not.toContain('2025-12-31');
+  });
+
+  it('lets the tag change between quarters, and reads each measure from its own tags', () => {
+    const quarters = quarterlyFigures(company({
+      SalesRevenueNet: [fact('2025-01-01', '2025-03-31', 100, '2025-05-01', 'A-25-1', 'Q1')],
+      Revenues: [fact('2025-04-01', '2025-06-30', 110, '2025-08-01', 'A-25-2', 'Q2')],
+      OperatingIncomeLoss: [fact('2025-04-01', '2025-06-30', 22, '2025-08-01', 'A-25-2', 'Q2')],
+      NetIncomeLoss: [fact('2025-04-01', '2025-06-30', -5, '2025-08-01', 'A-25-2', 'Q2')],
+    }));
+    expect(quarters.map((q) => q.sales?.value)).toEqual([100, 110]);
+    expect(quarters[1]).toMatchObject({ operatingProfit: { value: 22 }, netIncome: { value: -5 }, grossProfit: null });
+  });
+
+  it('shows no figure when it is not known which came first', () => {
+    const q1 = (rows: Fact[]) => quarterlyFigures(company({ Revenues: [...rows, fact('2025-04-01', '2025-06-30', 110, '2025-08-01', 'A-25-2', 'Q2')] }));
+    // Two filings on one day disagree.
+    const sameDay = [fact('2025-01-01', '2025-03-31', 100, '2025-05-01', 'A-25-1', 'Q1'), fact('2025-01-01', '2025-03-31', 90, '2025-05-01', 'A-25-9', 'Q1', '10-Q/A')];
+    expect(q1(sameDay).map((q) => q.periodEnd)).toEqual(['2025-06-30']);
+    // SEC's acceptance times settle it: the original came first, the amendment is a revision.
+    const settled = quarterlyFigures(company({ Revenues: sameDay }), { 'A-25-1': '2025-05-01T08:00:00.000Z', 'A-25-9': '2025-05-01T17:00:00.000Z' });
+    expect(settled[0]!.sales).toMatchObject({ value: 100, accession: 'A-25-1', revisions: [{ value: 90, accession: 'A-25-9', form: '10-Q/A' }] });
+    // One filing gives the quarter two figures; an amendment is the first that carries it.
+    expect(q1([fact('2025-01-01', '2025-03-31', 100, '2025-05-01', 'A-25-1', 'Q1'), fact('2025-01-01', '2025-03-31', 101, '2025-05-01', 'A-25-1', 'Q1')]).map((q) => q.periodEnd)).toEqual(['2025-06-30']);
+    expect(q1([fact('2025-01-01', '2025-03-31', 100, '2025-05-01', 'A-25-1', 'Q1', '10-Q/A')]).map((q) => q.periodEnd)).toEqual(['2025-06-30']);
+  });
+
+  it('gives no fiscal quarter to one first seen as a comparative in a later report', () => {
+    const [quarter] = quarterlyFigures(company({ Revenues: [fact('2024-01-01', '2024-03-31', 80, '2025-05-01', 'A-25-1', 'Q1')] }));
+    expect(quarter).toMatchObject({ periodEnd: '2024-03-31', fiscalYear: null, fiscalQuarter: null, sales: { value: 80, accession: 'A-25-1' } });
+  });
+
+  it('keeps the last eight quarters, and reads nothing from other currencies, other standards or other forms', () => {
+    const many = Array.from({ length: 11 }, (_, i) => {
+      const start = new Date(Date.UTC(2023, i * 3, 1));
+      const end = new Date(Date.UTC(2023, i * 3 + 3, 0));
+      const filed = new Date(Date.UTC(2023, i * 3 + 4, 1));
+      return fact(start.toISOString().slice(0, 10), end.toISOString().slice(0, 10), 100 + i, filed.toISOString().slice(0, 10), `B-${i}`, 'Q1');
+    });
+    const quarters = quarterlyFigures(company({ Revenues: many }));
+    expect(quarters).toHaveLength(8);
+    expect(quarters.at(-1)!.sales!.value).toBe(110);
+
+    const eightK = fact('2025-01-01', '2025-03-31', 100, '2025-05-01', 'A-25-1', 'Q1', '8-K');
+    expect(quarterlyFigures(company({ Revenues: [eightK] }))).toEqual([]);
+    expect(quarterlyFigures({ facts: { 'us-gaap': { Revenues: { units: { EUR: [fact('2025-01-01', '2025-03-31', 100, '2025-05-01', 'A-25-1', 'Q1')] } } } } })).toEqual([]);
+    expect(quarterlyFigures({ facts: { 'ifrs-full': { Revenue: { units: { USD: [fact('2025-01-01', '2025-03-31', 100, '2025-05-01', 'A-25-1', 'Q1')] } } } } })).toEqual([]);
+    expect(quarterlyFigures({})).toEqual([]);
+  });
+});
+
+describe('the last quarter against a year earlier', () => {
+  it('pairs the newest quarter with the same quarter a year before', () => {
+    const pair = againstYearEarlier(quarterlyFigures(company({ Revenues: SALES })))!;
+    expect([pair.latest.periodEnd, pair.yearEarlier.periodEnd]).toEqual(['2026-06-30', '2025-06-30']);
+    // The year-earlier figure is the one first reported, with its restatement beside it.
+    expect(pair.yearEarlier.sales).toMatchObject({ value: 110, revisions: [{ value: 104 }] });
+  });
+
+  it('pairs nothing when the year-earlier quarter is missing', () => {
+    const quarters = quarterlyFigures(company({ Revenues: SALES.filter((row) => row.end !== '2025-06-30') }));
+    expect(againstYearEarlier(quarters)).toBeNull();
+    expect(againstYearEarlier([])).toBeNull();
+  });
+});
+
+describe('keeping the quarters', () => {
+  const [FIRST, SECOND] = SCANNED_NAMES.map(([symbol]) => symbol) as [string, string];
+  const NOW = Date.parse('2026-12-07T00:00:00Z');
+  const sec = (answer: (url: string) => unknown) =>
+    vi.fn(async (url: string | URL | Request, _init?: RequestInit) =>
+      Response.json(String(url).endsWith('company_tickers.json') ? { 0: { cik_str: 11, ticker: FIRST }, 1: { cik_str: 22, ticker: SECOND } } : answer(String(url))));
+
+  it('are kept from the one read of each company the annual figures already make, and read back without asking SEC', async () => {
+    // FIRST's file is its own; SECOND's comes back as another company's.
+    const fetchImpl = sec(() => company({ Revenues: SALES }, 11));
+    expect(await keptQuarters(FIRST)).toBeNull();
+    await readSecFundamentals({ nowMs: NOW, fetchImpl, spacingMs: 0 });
+    const asked = fetchImpl.mock.calls.length;
+    expect(fetchImpl.mock.calls.filter(([url]) => /CIK0*11\.json/.test(String(url)))).toHaveLength(1);
+
+    const kept = await keptQuarters(FIRST.toLowerCase());
+    expect(kept).toMatchObject({ cik: 11, readAt: new Date(NOW).toISOString() });
+    expect(kept!.quarters).toHaveLength(6);
+    expect(await keptQuarters(SECOND)).toMatchObject({ cik: 22, quarters: [] });
+    expect(await keptQuarters('NOT-SCANNED')).toBeNull();
+    expect(fetchImpl.mock.calls).toHaveLength(asked);
+  });
+
+  it('are kept by the read of one company\'s own page too', async () => {
+    await readSecCompany(FIRST, { nowMs: NOW, fetchImpl: sec(() => company({ Revenues: SALES }, 11)) });
+    expect((await keptQuarters(FIRST))!.quarters).toHaveLength(6);
+  });
+});

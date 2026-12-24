@@ -1,0 +1,210 @@
+/**
+ * A company's last quarters out of SEC EDGAR "company facts" - pure.
+ *
+ * Each figure is the one the company first reported for that quarter, tied to the filing it first
+ * appeared in. When a later filing gives the same quarter a different figure (a restated comparative),
+ * the first one stays the figure and the later one is listed beside it as a revision: it is never
+ * swapped in. A fourth quarter is not filed on its own, so it is the year less the first nine months,
+ * both under the same tag and from the same fiscal start. Only US-dollar facts under US accounting rules
+ * are read. No share price, no calendar-quarter guessing, no currency conversion.
+ */
+import type { CompanyFacts, FactRow } from './parse';
+
+type Row = FactRow & { accn?: string; fy?: number };
+
+export interface Revision {
+  value: number;
+  accession: string;
+  filed: string;
+  form: string;
+}
+
+export interface QuarterFigure {
+  /** As first reported. */
+  value: number;
+  /** The filing it first appeared in. */
+  accession: string;
+  filed: string;
+  form: string;
+  /** A fourth quarter: the year less the first nine months, both from filings named here. */
+  derivedFrom?: { yearAccession: string; nineMonthsAccession: string };
+  /** Later filings that gave this quarter another figure, oldest first. The first figure is still `value`. */
+  revisions?: Revision[];
+}
+
+export const QUARTER_MEASURES = ['sales', 'grossProfit', 'operatingProfit', 'netIncome'] as const;
+export type QuarterMeasure = (typeof QUARTER_MEASURES)[number];
+
+/** How each measure is worked out, for printing beside it. */
+export const MEASURE_WORDS: Record<QuarterMeasure, string> = {
+  sales: 'Sales, as filed',
+  grossProfit: 'Gross profit, as filed',
+  operatingProfit: 'Operating profit, as filed',
+  netIncome: 'Net income, as filed',
+};
+
+export interface Quarter extends Record<QuarterMeasure, QuarterFigure | null> {
+  periodStart: string;
+  periodEnd: string;
+  /** The company's own fiscal year and quarter, from the report for this quarter. Null when the quarter was first seen as a comparative in a later report. */
+  fiscalYear: number | null;
+  fiscalQuarter: 1 | 2 | 3 | 4 | null;
+}
+
+const TAGS: Record<QuarterMeasure, string[]> = {
+  sales: ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet'],
+  grossProfit: ['GrossProfit'],
+  operatingProfit: ['OperatingIncomeLoss'],
+  netIncome: ['NetIncomeLoss', 'ProfitLoss'],
+};
+
+export const MAX_QUARTERS = 8;
+const DAY_MS = 86_400_000;
+const QUARTER_DAYS = [80, 100] as const;
+const NINE_MONTH_DAYS = [260, 285] as const;
+const YEAR_DAYS = [350, 380] as const;
+/** A report for a quarter is filed within this of its end; a figure first seen later than that came as a comparative. */
+const TIMELY_DAYS = 100;
+
+const ORIGINAL_FORMS = new Set(['10-Q', '10-K']);
+const READ_FORMS = new Set(['10-Q', '10-K', '10-Q/A', '10-K/A']);
+const isDay = (day: unknown): day is string => typeof day === 'string' && /^\d{4}-\d\d-\d\d$/.test(day) && Number.isFinite(Date.parse(day));
+const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
+const within = (n: number, [low, high]: readonly [number, number]) => n >= low && n <= high;
+
+interface Seen {
+  start: string;
+  end: string;
+  val: number;
+  filed: string;
+  form: string;
+  accession: string;
+  fy: number | null;
+  fp: string;
+}
+
+/** One tag's US-dollar rows that carry a period, a figure and the filing they came from. */
+function rowsOf(facts: CompanyFacts, tag: string): Seen[] {
+  const out: Seen[] = [];
+  for (const row of (facts.facts?.['us-gaap']?.[tag]?.units?.USD ?? []) as Row[]) {
+    const { start, end, val, filed, form = '', accn } = row;
+    if (!isDay(start) || !isDay(end) || !isDay(filed) || typeof val !== 'number' || !Number.isFinite(val)) continue;
+    if (!READ_FORMS.has(form) || typeof accn !== 'string' || !accn) continue;
+    out.push({ start, end, val, filed, form, accession: accn, fy: Number.isInteger(row.fy) ? row.fy! : null, fp: row.fp ?? '' });
+  }
+  return out;
+}
+
+/**
+ * The figure first reported for one period, with what later filings said instead. Null when the first
+ * figure is not known: an amendment came first, one filing gives two figures, or two filings of one
+ * day disagree and SEC's acceptance times (`accepted`, by accession) do not say which came first.
+ */
+function firstReported(rows: Seen[], accepted: Record<string, string>): { first: Seen; revisions: Revision[] } | null {
+  const byFiling = new Map<string, Seen>();
+  for (const row of rows) {
+    const seen = byFiling.get(row.accession);
+    if (seen && seen.val !== row.val) return null;
+    byFiling.set(row.accession, row);
+  }
+  const key = (row: Seen) => accepted[row.accession] ?? '';
+  const ordered = [...byFiling.values()].sort((a, b) => a.filed.localeCompare(b.filed) || key(a).localeCompare(key(b)));
+  const first = ordered[0];
+  if (!first || !ORIGINAL_FORMS.has(first.form)) return null;
+  const sameDay = ordered.filter((row) => row.filed === first.filed);
+  if (sameDay.some((row) => row.val !== first.val) && sameDay.some((row) => !accepted[row.accession])) return null;
+  const revisions: Revision[] = [];
+  let last = first.val;
+  for (const row of ordered.slice(1)) {
+    if (row.val === last) continue;
+    revisions.push({ value: row.val, accession: row.accession, filed: row.filed, form: row.form });
+    last = row.val;
+  }
+  return { first, revisions };
+}
+
+interface Found {
+  start: string;
+  end: string;
+  figure: QuarterFigure;
+  fy: number | null;
+  fp: string;
+}
+
+const figureOf = ({ first, revisions }: { first: Seen; revisions: Revision[] }): QuarterFigure => ({
+  value: first.val, accession: first.accession, filed: first.filed, form: first.form, ...(revisions.length ? { revisions } : {}),
+});
+
+/** Every quarter one tag gives, by period end: filed quarters, and fourth quarters worked out from the year. */
+function quartersOf(facts: CompanyFacts, tag: string, accepted: Record<string, string>): Map<string, Found> {
+  const periods = new Map<string, Seen[]>();
+  for (const row of rowsOf(facts, tag)) {
+    const id = `${row.start}|${row.end}`;
+    periods.set(id, [...(periods.get(id) ?? []), row]);
+  }
+  const reported = [...periods.values()].flatMap((rows) => {
+    const found = firstReported(rows, accepted);
+    return found ? [{ ...found, start: rows[0]!.start, end: rows[0]!.end, length: days(rows[0]!.start, rows[0]!.end) }] : [];
+  });
+
+  const byEnd = new Map<string, Found | null>();
+  // Two periods of quarter length ending on one day: which is the quarter is not known.
+  const put = (found: Found) => void byEnd.set(found.end, byEnd.has(found.end) ? null : found);
+  for (const period of reported.filter((entry) => within(entry.length, QUARTER_DAYS))) {
+    put({ start: period.start, end: period.end, figure: figureOf(period), fy: period.first.fy, fp: period.first.fp });
+  }
+  for (const year of reported.filter((entry) => within(entry.length, YEAR_DAYS))) {
+    if (byEnd.has(year.end)) continue;
+    // Same tag, same fiscal start: the only subtraction made.
+    const nine = reported.filter((entry) => entry.start === year.start && within(entry.length, NINE_MONTH_DAYS) && within(days(entry.end, year.end), QUARTER_DAYS));
+    if (nine.length !== 1) continue;
+    const [months] = nine;
+    const start = new Date(Date.parse(months!.end) + DAY_MS).toISOString().slice(0, 10);
+    put({
+      start, end: year.end, fy: year.first.fy, fp: year.first.fp === 'FY' ? 'Q4' : '',
+      figure: {
+        value: year.first.val - months!.first.val, accession: year.first.accession, filed: year.first.filed, form: year.first.form,
+        derivedFrom: { yearAccession: year.first.accession, nineMonthsAccession: months!.first.accession },
+      },
+    });
+  }
+  return new Map([...byEnd].filter((entry): entry is [string, Found] => entry[1] !== null));
+}
+
+/**
+ * The company's last quarters, oldest first, at most eight. `accepted` is SEC's acceptance time by
+ * accession (./filing-index.ts), used only to order two filings of one day.
+ */
+export function quarterlyFigures(facts: CompanyFacts, accepted: Record<string, string> = {}): Quarter[] {
+  const found = Object.fromEntries(QUARTER_MEASURES.map((measure) => [measure, TAGS[measure].map((tag) => quartersOf(facts, tag, accepted))])) as Record<QuarterMeasure, Map<string, Found>[]>;
+  /** The tag may change between periods: the first tag in the list that has the period gives it. */
+  const pick = (measure: QuarterMeasure, end: string) => found[measure].map((byEnd) => byEnd.get(end)).find(Boolean) ?? null;
+
+  const ends = new Set<string>();
+  for (const measure of ['sales', 'netIncome'] as const) for (const byEnd of found[measure]) for (const end of byEnd.keys()) ends.add(end);
+
+  return [...ends].sort().slice(-MAX_QUARTERS).map((end): Quarter => {
+    const anchor = (pick('sales', end) ?? pick('netIncome', end))!;
+    const timely = days(end, anchor.figure.filed) <= TIMELY_DAYS;
+    const quarter = /^Q[1-4]$/.test(anchor.fp) ? (Number(anchor.fp[1]) as 1 | 2 | 3 | 4) : null;
+    const figure = (measure: QuarterMeasure) => {
+      const hit = pick(measure, end);
+      // A figure for another span ending the same day is not this quarter's.
+      return hit && hit.start === anchor.start ? hit.figure : null;
+    };
+    return {
+      periodStart: anchor.start, periodEnd: end,
+      fiscalYear: timely && quarter !== null ? anchor.fy : null,
+      fiscalQuarter: timely && anchor.fy !== null ? quarter : null,
+      sales: figure('sales'), grossProfit: figure('grossProfit'), operatingProfit: figure('operatingProfit'), netIncome: figure('netIncome'),
+    };
+  });
+}
+
+/** The newest quarter beside the same quarter a year earlier, or null when either is missing. */
+export function againstYearEarlier(quarters: Quarter[]): { latest: Quarter; yearEarlier: Quarter } | null {
+  const latest = quarters.at(-1);
+  if (!latest) return null;
+  const fits = quarters.filter((quarter) => within(days(quarter.periodEnd, latest.periodEnd), YEAR_DAYS));
+  return fits.length === 1 ? { latest, yearEarlier: fits[0]! } : null;
+}

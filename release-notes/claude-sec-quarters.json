@@ -1,0 +1,9 @@
+{
+  "title": "Lyra now keeps each company's last eight quarters",
+  "highlights": [
+    "Behind the scenes, Lyra now keeps each company's last eight quarters of sales and profit from its SEC filings, each tied to the filing it first appeared in.",
+    "When a company later restates a quarter, the first figure stays and the restated one is kept beside it.",
+    "Nothing on screen changes yet. This is groundwork for the new stock page."
+  ],
+  "bump": "patch"
+}
