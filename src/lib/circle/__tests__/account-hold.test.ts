@@ -14,16 +14,20 @@ const RETRY_MS = NOW_MS + 30 * 60_000;
 
 type Row = Record<string, unknown>;
 
-/** A database of three tables, answering the filters the hold check uses. `broken` names a table that errors. */
-function database(tables: { notification_channels?: Row[]; user_alert_preferences?: Row[]; preference_profiles?: Row[] }, broken?: string): SupabaseLike {
+/**
+ * A database answering the filters the hold check uses. `broken` names a table that errors, with `code`.
+ * A linked chat is a confirmed one unless `telegram_chat_proofs` is given: pairing writes both rows.
+ */
+function database(tables: { telegram_chat_proofs?: Row[]; notification_channels?: Row[]; user_alert_preferences?: Row[]; preference_profiles?: Row[] }, broken?: string, code = '500'): SupabaseLike {
+  const proofs = (tables.notification_channels ?? []).map((row) => ({ chat_id: row.destination, user_id: row.user_id }));
   return {
     from: (table: string) => {
-      let found: Row[] = (tables as Record<string, Row[] | undefined>)[table] ?? [];
+      let found: Row[] = ({ telegram_chat_proofs: proofs, ...tables } as Record<string, Row[] | undefined>)[table] ?? [];
       const query = {
         select: () => query,
         eq: (column: string, value: unknown) => ((found = found.filter((row) => row[column] === value)), query),
-        in: (column: string, values: unknown[]) => ((found = found.filter((row) => values.includes(row[column]))), query),
-        then: (resolve: (value: { data: Row[] | null; error: unknown }) => unknown) => resolve(table === broken ? { data: null, error: { code: '500' } } : { data: found, error: null }),
+        limit: (count: number) => ((found = found.slice(0, count)), query),
+        then: (resolve: (value: { data: Row[] | null; error: unknown }) => unknown) => resolve(table === broken ? { data: null, error: { code } } : { data: found, error: null }),
       };
       return query;
     },
@@ -83,9 +87,23 @@ describe('whether a linked account holds a friends read back', () => {
     expect(await hold({ notification_channels: [link('1001', 'u1', { is_active: false })], user_alert_preferences: [pref({ mute_all: true })] })).toBeNull();
   });
 
-  it('holds the read when any account linked to the chat has stopped', async () => {
-    const tables = { notification_channels: [link('1001', 'u1'), link('1001', 'u2')], user_alert_preferences: [pref({}, 'u1'), pref({ mute_all: true }, 'u2')] };
-    expect(await hold(tables)).toBe('stopped');
+  it('asks only the account that confirmed the chat, whoever else has typed its id', async () => {
+    // Anyone signed in can save a link row with any chat id. With no proof it cannot hold somebody else's read.
+    const typed = { telegram_chat_proofs: [], notification_channels: [link('1001', 'u2')], user_alert_preferences: [pref({ mute_all: true }, 'u2')] };
+    expect(await hold(typed)).toBeNull();
+    const both = {
+      telegram_chat_proofs: [{ chat_id: '1001', user_id: 'u1' }],
+      notification_channels: [link('1001', 'u2'), link('1001', 'u1')],
+      user_alert_preferences: [pref({ mute_all: true }, 'u2'), pref({}, 'u1')],
+    };
+    expect(await hold(both)).toBeNull();
+    expect(await hold({ ...both, user_alert_preferences: [pref({}, 'u2'), pref({ mute_all: true }, 'u1')] })).toBe('stopped');
+  });
+
+  it('answers unreadable when the proof cannot be read, and nobody when its table is not there', async () => {
+    const tables = { notification_channels: [link('1001')], user_alert_preferences: [pref({ mute_all: true })] };
+    expect(await accountHold(database(tables, 'telegram_chat_proofs'), '1001', NOW_MS)).toBe('unreadable');
+    expect(await accountHold(database(tables, 'telegram_chat_proofs', '42P01'), '1001', NOW_MS)).toBeNull();
   });
 
   it.each(['notification_channels', 'user_alert_preferences', 'preference_profiles'])('holds the read when %s cannot be read', async (table) => {
@@ -101,7 +119,7 @@ describe('a database fault and the last known answer', () => {
     const working = holdWithMemory(database(stoppedTables), store);
     expect(await working('1001', NOW_MS)).toBe('stopped');
     expect(await working('1002', NOW_MS)).toBeNull();
-    const faulty = holdWithMemory(database(stoppedTables, 'notification_channels'), store);
+    const faulty = holdWithMemory(database(stoppedTables, 'telegram_chat_proofs'), store);
     expect(await faulty('1001', RETRY_MS)).toBe('stopped');
     expect(await faulty('1002', RETRY_MS)).toBeNull();
     // A friend who joined since the last good lookup is not on the list: sent as before.
@@ -112,7 +130,7 @@ describe('a database fault and the last known answer', () => {
     const store = new CircleStore(fakeRedis().redis);
     await holdWithMemory(database(stoppedTables), store)('1001', NOW_MS);
     await holdWithMemory(database({ notification_channels: [link('1001')], user_alert_preferences: [pref()] }), store)('1001', NOW_MS);
-    expect(await holdWithMemory(database({}, 'notification_channels'), store)('1001', RETRY_MS)).toBeNull();
+    expect(await holdWithMemory(database({}, 'telegram_chat_proofs'), store)('1001', RETRY_MS)).toBeNull();
   });
 
   it('still remembers on Monday morning what it learned on Friday evening', async () => {
@@ -127,7 +145,7 @@ describe('a database fault and the last known answer', () => {
 
   it('answers unreadable only when nothing is remembered either', async () => {
     const store = new CircleStore(fakeRedis().redis);
-    expect(await holdWithMemory(database({}, 'notification_channels'), store)('1001', NOW_MS)).toBe('unreadable');
+    expect(await holdWithMemory(database({}, 'telegram_chat_proofs'), store)('1001', NOW_MS)).toBe('unreadable');
   });
 
   it('does not remember quiet hours: in a fault, a chat that was only quiet is sent', async () => {

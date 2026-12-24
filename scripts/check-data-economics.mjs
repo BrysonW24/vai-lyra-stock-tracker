@@ -39,6 +39,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { databaseRunway, runwayLine } from './lib/gate-logic.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const jsonMode = process.argv.includes('--json');
@@ -263,10 +264,14 @@ const rows = report.tables.map((t) => {
 if (dbMb >= DB_FAIL_MB) failures.push(`database ${dbMb.toFixed(0)} MB >= ${DB_FAIL_MB} MB tripwire - DATA-ECONOMICS.md says act NOW (retention or Supabase Pro)`);
 else if (dbMb >= DB_WARN_MB) warnings.push(`database ${dbMb.toFixed(0)} MB >= ${DB_WARN_MB} MB - approaching the ${DB_FAIL_MB} MB act-now tripwire`);
 
+// How long is left at the present growth: the monitored tables only, so a little under the true rate.
+const runway = databaseRunway(report.db_bytes, report.tables, DB_FAIL_MB, DB_FREE_LIMIT_MB);
+const runwayText = runwayLine(dbMb, runway, DB_FAIL_MB, DB_FREE_LIMIT_MB);
+
 // ---------------------------------------------------------------------------------------------
 // 5. Report.
 if (jsonMode) {
-  console.log(JSON.stringify({ ok: failures.length === 0, dbMb: +dbMb.toFixed(1), freeLimitMb: DB_FREE_LIMIT_MB, failures, warnings, tables: rows.map(({ m, ...r }) => ({ ...r, budgetMb: m.budgetMb, horizonDays: m.horizonDays, feeds: m.feeds })) }, null, 2));
+  console.log(JSON.stringify({ ok: failures.length === 0, dbMb: +dbMb.toFixed(1), freeLimitMb: DB_FREE_LIMIT_MB, failures, warnings, runway: { ...runway, text: runwayText }, tables: rows.map(({ m, ...r }) => ({ ...r, budgetMb: m.budgetMb, horizonDays: m.horizonDays, feeds: m.feeds })) }, null, 2));
 } else {
   console.log(`[data-economics] database: ${dbMb.toFixed(1)} MB of ${DB_FREE_LIMIT_MB} MB free tier (warn ${DB_WARN_MB}, fail ${DB_FAIL_MB})`);
   console.log('');
@@ -278,6 +283,7 @@ if (jsonMode) {
     );
   }
   console.log('');
+  console.log(`  RUNWAY: ${runwayText}`);
   for (const w of warnings) console.log(`  WARN: ${w}`);
   for (const f of failures) console.log(`  FAIL: ${f}`);
   if (!warnings.length && !failures.length) console.log('  ok - every table inside budget, no tripwire in sight');
