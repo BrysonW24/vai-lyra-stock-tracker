@@ -1,0 +1,9 @@
+{
+  "title": "Track Record says the score's verdict plainly",
+  "highlights": [
+    "How past signals did now says in one line whether the score passes its market test, does not pass yet, or has too little history to say.",
+    "The date a one-point gap would show is now the right one: it comes from the comparison that is still undecided.",
+    "When Strong setups beat a Nasdaq-100 fund only because the whole scanned list did, the page says so."
+  ],
+  "bump": "patch"
+}
