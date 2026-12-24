@@ -118,13 +118,13 @@ describe('the tiles', () => {
   });
 
   it('says none for a year with no dividends, and is reading until it is read', () => {
-    expect(tiles({ dividends: [{ currency: 'AUD', money: 0, read: 1, of: 1, leftOut: [] }] }).tiles.at(-1)).toMatchObject({ label: 'Dividends, 12 months', figure: 'None' });
+    expect(tiles({ dividends: [{ currency: 'AUD', money: 0, read: 1, of: 1, leftOut: [] }] }).tiles.at(-1)).toEqual({ label: 'Dividends, 12 months', figure: 'None' });
     expect(tiles({ dividends: 'reading' }).tiles.at(-1)).toEqual({ label: 'Dividends, 12 months', figure: 'Reading' });
   });
 
   it('gives a day with no change no colour and no sign', () => {
     const flat = tiles({ days: [{ currency: 'AUD', money: 0.2, pct: 0, read: 1, of: 1, leftOut: [], when: 'today' }] }).tiles[1]!;
-    expect(flat.figure).toBe('A$0');
+    expect(flat).toMatchObject({ figure: 'A$0', second: '0.0%' });
     expect(flat.tone).toBeUndefined();
   });
 

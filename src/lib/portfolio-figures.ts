@@ -125,6 +125,8 @@ export interface BookFigures {
 
 const named = (names: string[]) => (names.length > MAX_NAMED ? `${names.length} holdings` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? ''));
 const signed = (money: number, currency: string) => `${Math.round(money) > 0 ? '+' : ''}${formatWholeCurrency(money, currency)}`;
+/** One decimal, with a sign only when there is a move at that size: a flat day is "0.0%". */
+const signedPct = (pct: number) => (Math.abs(pct) < 0.05 ? '0.0%' : formatSignedPercent(pct));
 const toneOf = (money: number): StatTile['tone'] => (Math.round(money) > 0 ? 'up' : Math.round(money) < 0 ? 'down' : undefined);
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
@@ -140,7 +142,7 @@ export function figureTiles({ worth, days, dividends }: BookFigures): { tiles: S
     tiles.push({
       label: label(capital(day.when), day.currency),
       figure: signed(day.money, day.currency),
-      second: day.pct === null ? `${day.read} of ${day.of} holdings` : formatSignedPercent(day.pct),
+      second: day.pct === null ? `${day.read} of ${day.of} holdings` : signedPct(day.pct),
       tone: toneOf(day.money),
     });
   }
@@ -154,7 +156,7 @@ export function figureTiles({ worth, days, dividends }: BookFigures): { tiles: S
       tiles.push({
         label: label('Dividends, 12 months', paid.currency),
         figure: paid.money > 0 ? formatWholeCurrency(paid.money, paid.currency) : 'None',
-        second: paid.leftOut.length ? `${paid.read} of ${paid.of} holdings` : 'on shares you hold now',
+        second: paid.leftOut.length ? `${paid.read} of ${paid.of} holdings` : paid.money > 0 ? 'on shares you hold now' : undefined,
       });
     }
     const missing = [...new Set(dividends.flatMap((paid) => paid.leftOut))];
