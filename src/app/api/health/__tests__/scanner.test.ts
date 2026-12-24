@@ -5,7 +5,12 @@ import { assessScan, expectedScanBar } from '../scanner';
 import { GET } from '../route';
 
 vi.mock('@/lib/env', () => ({ env: { NEXT_PUBLIC_SUPABASE_URL: 'https://test.invalid', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon' } }));
-vi.mock('@/lib/cache', () => ({ cacheBackendStatus: () => 'memory' }));
+const kept = vi.hoisted(() => new Map<string, unknown>());
+vi.mock('@/lib/cache', () => ({
+  cacheBackendStatus: () => 'memory',
+  cacheGet: async (key: string) => kept.get(key) ?? null,
+  cacheSet: async (key: string, value: unknown) => { kept.set(key, value); return true; },
+}));
 
 const now = Date.parse('2026-12-22T02:50:00Z');
 const close = '2026-12-21T20:30:00+00:00';
@@ -68,10 +73,37 @@ describe('US scanner coverage', () => {
     record.payload.symbols_failed = [];
     record.payload.symbols_not_scored = ['DELL'];
     expect(assessScan(record, roster(), 2, now).status).toBe('partial');
+  });
+
+  it('counts a name that is priced but too new to score as covered, not missed', () => {
+    const record = run();
     record.payload.symbols_scanned = ['NVDA'];
     record.signals_created = record.tickers_scanned = 1;
     Object.assign(record.payload.scan_coverage, { scored_count: 1, price_only_count: 1, price_only_symbols: ['DELL'] });
-    expect(assessScan(record, roster(), 2, now)).toMatchObject({ status: 'partial', verifiedScores: null });
+    // A new name has no saved score at all.
+    const rows = roster();
+    rows[0].stock_signals = [];
+    expect(assessScan(record, rows, 2, now)).toMatchObject({ status: 'current', enabled: 2, verifiedScores: 1, tooNew: 1 });
+    expect(assessScan(run(), roster(), 2, now).tooNew).toBeUndefined();
+
+    // A name the run could not read is missed, whatever else was too new.
+    const failed = structuredClone(record);
+    failed.payload.symbols_failed = ['AMD'];
+    failed.payload.scan_coverage.listed_count = 3;
+    const three = [...rows, { ...roster()[1], symbol: 'AMD' }];
+    expect(assessScan(failed, three, 3, now)).toMatchObject({ status: 'partial', verifiedScores: null });
+    // So is a name the run says it scored that has no saved score.
+    const wider = structuredClone(record);
+    wider.payload.symbols_scanned = ['AMD', 'NVDA'];
+    wider.signals_created = wider.tickers_scanned = 2;
+    Object.assign(wider.payload.scan_coverage, { listed_count: 3, scored_count: 2 });
+    expect(assessScan(wider, three, 3, now)).toMatchObject({ status: 'current', verifiedScores: 2, tooNew: 1 });
+    const lost = structuredClone(three);
+    lost[2].stock_signals = [];
+    expect(assessScan(wider, lost, 3, now).status).toBe('partial');
+    // And a name in neither list.
+    record.payload.scan_coverage.price_only_symbols = ['MSFT'];
+    expect(assessScan(record, rows, 2, now).status).toBe('partial');
   });
 
   it('quarantines duplicate public names and duplicate saved keys, including equivalent offsets', () => {
@@ -135,14 +167,16 @@ describe('US scanner coverage', () => {
   });
 });
 
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); kept.clear(); });
 
 describe('public health probe', () => {
-  function setup(record = run(), fail = false) {
+  function setup(record = run(), fail: false | 'list' | 'run' | 'list-timeout' = false) {
     vi.spyOn(Date, 'now').mockReturnValue(now);
+    const refused = () => Response.json({ message: 'sensitive DB error' }, { status: 403 });
     const read = vi.fn(async (url: string) => {
-      if (url.includes('stock_scanner_runs')) return Response.json([record]);
-      if (fail) return Response.json({ message: 'sensitive DB error' }, { status: 403 });
+      if (url.includes('stock_scanner_runs')) return fail === 'run' ? refused() : Response.json([record]);
+      if (fail === 'list') return refused();
+      if (fail === 'list-timeout') throw new DOMException('The operation timed out.', 'TimeoutError');
       return Response.json(roster(), { headers: { 'content-range': '0-1/2' } });
     });
     vi.stubGlobal('fetch', read);
@@ -162,11 +196,39 @@ describe('public health probe', () => {
     expect(query.get('stock_signals.limit')).toBe('2');
   });
 
-  it('keeps hosting alive on read failure without emitting a fresh timestamp or DB error', async () => {
-    setup(run(), true);
+  it.each(['list', 'list-timeout'] as const)('keeps the run\'s finish time when the %s read fails, and says the check failed', async (fail) => {
+    setup(run(), fail);
+    const body = await (await GET()).json();
+    expect(body).toMatchObject({ ok: true, lastScanAt: run().finished_at, scan: { status: 'failed', verifiedScores: null, barAt: null } });
+    expect(JSON.stringify(body)).not.toContain('sensitive');
+  });
+
+  it('gives no finish time when the run itself cannot be read, and no DB error', async () => {
+    setup(run(), 'run');
     const body = await (await GET()).json();
     expect(body).toMatchObject({ ok: true, lastScanAt: null, scan: { status: 'failed', verifiedScores: null } });
     expect(JSON.stringify(body)).not.toContain('sensitive');
+  });
+
+  it('keeps a finish time a second ahead of the app\'s clock', async () => {
+    const ahead = new Date(now + 1000).toISOString();
+    setup({ ...run(), finished_at: ahead });
+    expect(await (await GET()).json()).toMatchObject({ lastScanAt: ahead, scan: { status: 'current' } });
+  });
+
+  it('reads the list once a minute, however often the healthcheck calls', async () => {
+    const read = setup();
+    const first = await (await GET()).json();
+    const second = await (await GET()).json();
+    expect(second.scan).toEqual(first.scan);
+    expect(read.mock.calls.filter(([url]) => url.includes('stock_tickers'))).toHaveLength(1);
+  });
+
+  it('never keeps a failed check: the next call reads again', async () => {
+    const read = setup(run(), 'list');
+    await GET();
+    await GET();
+    expect(read.mock.calls.filter(([url]) => url.includes('stock_tickers'))).toHaveLength(2);
   });
 
   it('keeps the last finish time on a failed attempt, and says the attempt failed', async () => {

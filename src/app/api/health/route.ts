@@ -23,8 +23,8 @@ export async function GET() {
     // Verified liveness (best-effort PING, ~800ms bound), not just env-derived selection -
     // this is the only surface where a dead Redis can appear; cache errors are swallowed.
     cache,
-    // When the scanner last finished a run that was not skipped, as before: null in demo or on
-    // a read failure. Whether that run can be trusted is `scan.status`, not this timestamp.
+    // When the scanner last finished a run that was not skipped, as before: null in demo or when
+    // the run itself could not be read. Whether that run can be trusted is `scan.status`.
     lastScanAt: scan.completedAt,
     scan,
   });

@@ -13,13 +13,21 @@ const labels: Record<ScanHealth['status'], [string, string]> = {
 };
 
 export function ScanHealthPanel({ scan }: { scan: ScanHealth }) {
-  const [label, message] = labels[scan.status];
+  const [label, said] = labels[scan.status];
+  const tooNew = scan.tooNew ?? 0;
+  const message = scan.status === 'current' && tooNew
+    ? 'Every US name with enough history has a score for the latest completed hourly bar.' : said;
   return (
     <section className="terminal-panel space-y-1 rounded-panel p-4" aria-label="US hourly scan">
       <h2 className="text-base font-semibold">US hourly scan · {label}</h2>
       <p className="text-sub text-ink-2">{message}</p>
       {scan.verifiedScores !== null && scan.enabled !== null && (
-        <p className="text-sub text-ink-2">{scan.verifiedScores} of {scan.enabled} scores checked</p>
+        <p className="text-sub text-ink-2">{scan.verifiedScores} of {scan.verifiedScores} scores checked</p>
+      )}
+      {tooNew > 0 && scan.verifiedScores !== null && (
+        <p className="text-sub text-ink-2">
+          {tooNew === 1 ? '1 name is priced but too new to score yet.' : `${tooNew} names are priced but too new to score yet.`}
+        </p>
       )}
       {scan.barAt && <p className="text-xs text-ink-3">Price bar opened <LocalTime iso={scan.barAt} /></p>}
       {scan.savedBarAt && <p className="text-xs text-ink-3">Last shared saved bar opened <LocalTime iso={scan.savedBarAt} />. The latest scan is incomplete.</p>}

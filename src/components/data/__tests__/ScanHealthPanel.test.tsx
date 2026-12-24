@@ -22,6 +22,18 @@ describe('Stored data US scanner panel', () => {
     expect(screen.getByText(/excludes Australian quotes and annual reports/)).toBeTruthy();
   });
 
+  it('says how many names are too new to score, without calling the scan incomplete', () => {
+    render(<ScanHealthPanel scan={{ ...unknown, status: 'current', completedAt: '2026-12-22T02:27:58Z',
+      barAt: '2026-12-21T20:30:00Z', enabled: 99, verifiedScores: 95, tooNew: 4 }} />);
+    expect(screen.getByRole('heading', { name: 'US hourly scan · Current' })).toBeTruthy();
+    expect(screen.getByText('95 of 95 scores checked')).toBeTruthy();
+    expect(screen.getByText('4 names are priced but too new to score yet.')).toBeTruthy();
+    expect(screen.queryByText(/Every enabled US name/)).toBeNull();
+    cleanup();
+    render(<ScanHealthPanel scan={{ ...unknown, status: 'current', enabled: 99, verifiedScores: 98, tooNew: 1 }} />);
+    expect(screen.getByText('1 name is priced but too new to score yet.')).toBeTruthy();
+  });
+
   it.each([
     ['failed', 'Failed'], ['missing', 'Missing'], ['partial', 'Partial'], ['sample', 'Sample'],
     ['stale', 'Stale'], ['delayed', 'Delayed'], ['invalid', 'Unverified'],

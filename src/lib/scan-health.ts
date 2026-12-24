@@ -4,6 +4,9 @@ import { readScanCoverage } from '@/lib/scan-coverage';
 import { scanFreshness } from '@/lib/scan-freshness';
 
 const HOUR = 3_600_000;
+// The database's clock and the app's are not the same clock. A finish time this far ahead is a
+// finished run, not a record from the future.
+const CLOCK_SKEW = 5 * 60_000;
 
 type State = 'current' | 'delayed' | 'stale' | 'missing' | 'partial' | 'failed' | 'invalid' | 'sample';
 type Run = {
@@ -34,6 +37,8 @@ export type ScanHealth = {
   savedBarAt?: string;
   verifiedScores: number | null;
   enabled: number | null;
+  /** Names the run priced but could not score yet: too little history. Covered, not missed. */
+  tooNew?: number;
 };
 
 // The worker reads an empty country as US and an empty timeframe as hourly (supabase_repo.py,
@@ -58,6 +63,11 @@ export function expectedScanBar(now: number): number | null {
   return session.closed
     ? closeOn(session.date).getTime() - HOUR / 2
     : Math.floor((cutoff - HOUR / 2) / HOUR) * HOUR + HOUR / 2;
+}
+
+/** When the last run that was not skipped finished: read from the run alone, whatever else failed. */
+export function runFinishedAt(run: Run | null, now: number): string | null {
+  return run && timestamp(run.finished_at) && Date.parse(run.finished_at) <= now + CLOCK_SKEW ? run.finished_at : null;
 }
 
 export function emptyScan(status: State, now: number): ScanHealth {
@@ -106,7 +116,7 @@ export function assessScan(run: Run | null, rows: Listing[], count: number | nul
     return { ...result, status, ...(savedBarAt ? { savedBarAt } : {}) };
   };
   if (!run) return result;
-  if (timestamp(run.finished_at) && Date.parse(run.finished_at) <= now) result.completedAt = run.finished_at;
+  result.completedAt = runFinishedAt(run, now);
   if (run.status === 'failed') return fail('failed');
   if (run.status !== 'success' || run.timeframe !== '1h' || !result.completedAt ||
       !timestamp(run.started_at) || Date.parse(run.started_at) > Date.parse(result.completedAt)) return fail('invalid');
@@ -129,17 +139,22 @@ export function assessScan(run: Run | null, rows: Listing[], count: number | nul
       scored.length !== coverage.scored || priceOnly.length !== coverage.priceOnly ||
       run.tickers_scanned !== scored.length || run.signals_created !== scored.length) return fail('invalid');
   if (!scored.length) return result;
-  if (failed.length || omitted.length || coverage.listed !== count || coverage.scored !== count ||
+  // A name the run priced but is too new to score is covered: it will be scored once it has
+  // history. Only a name the run failed to read, or held back, makes the scan partial.
+  if (failed.length || omitted.length || coverage.listed !== count ||
       roster.some((name) => !recorded.has(name))) return fail('partial');
+  const tooNew = new Set(priceOnly);
 
   const expected = expectedScanBar(now);
   if (expected === null) return fail('invalid');
   result.expectedBarAt = new Date(expected).toISOString();
   const bars = new Set<number>();
+  let unscored = false;
   for (const row of rows) {
     if (!Array.isArray(row.stock_signals)) return fail('invalid');
+    if (tooNew.has(row.symbol.trim().toUpperCase())) continue;
     const [latest, previous] = row.stock_signals;
-    if (!latest || latest.signal_score == null) continue;
+    if (!latest || latest.signal_score == null) { unscored = true; continue; }
     if (!Number.isFinite(latest.signal_score) || latest.signal_score < 0 || latest.signal_score > 100 ||
         !timestamp(latest.candle_time)) return fail('invalid');
     const at = Date.parse(latest.candle_time);
@@ -148,14 +163,17 @@ export function assessScan(run: Run | null, rows: Listing[], count: number | nul
     bars.add(at);
   }
   if (!bars.size) return result;
-  if (bars.size !== 1 || rows.some((r) => r.stock_signals[0]?.signal_score == null)) return fail('partial');
+  if (bars.size !== 1 || unscored) return fail('partial');
 
   const [at] = bars;
   if (expectedScanBar(at + HOUR) !== at) return fail('invalid');
-  const { stale, hoursAgo } = scanFreshness(result.completedAt, now);
+  const { stale, hoursAgo } = scanFreshness(result.completedAt, Math.max(now, Date.parse(result.completedAt)));
   // Allow a single cadence for the worker to catch up after a new bar matures.
   const behind = at !== expected;
   const status = stale || (behind && at !== expectedScanBar(now - HOUR))
     ? 'stale' : behind || hoursAgo > 1 ? 'delayed' : 'current';
-  return { ...result, status, barAt: new Date(at).toISOString(), verifiedScores: count };
+  return {
+    ...result, status, barAt: new Date(at).toISOString(), verifiedScores: scored.length,
+    ...(tooNew.size ? { tooNew: tooNew.size } : {}),
+  };
 }
