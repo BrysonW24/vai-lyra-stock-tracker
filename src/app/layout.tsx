@@ -6,6 +6,7 @@ import { BRAND_NAME } from '@/lib/brand';
 import { PinGate } from '@/components/PinGate';
 import { UsageTracker } from '@/components/UsageTracker';
 import { ChunkReloadReset } from '@/components/ChunkReloadReset';
+import { HashLinkHistory } from '@/components/HashLinkHistory';
 import { NotificationEngagementBeacon } from '@/components/NotificationEngagementBeacon';
 import ExternalLinkBoundary from '@/components/native/ExternalLinkBoundary';
 import { THEME_INIT_SCRIPT, THEME_COLOR } from '@/lib/theme';
@@ -81,6 +82,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <UsageTracker />
         <ExternalLinkBoundary />
         <ChunkReloadReset />
+        <HashLinkHistory />
         <Analytics />
         <SpeedInsights />
       </body>
