@@ -12,6 +12,7 @@
  * a sentence deleted for an invented figure must not carry its advice out with it and leave the
  * rest to be sent as though the model had behaved - and A SENTENCE THAT FORECASTS IS REMOVED.
  */
+import { moveWording } from '@/lib/ai/guardrails/move-wording';
 import { assertNoFabricatedNumbers } from '@/lib/ai/guardrails/schema';
 import { adviceFindings, evaluateGuardrails, predictionFindings, type GuardrailVerdict } from '@/lib/ai/guardrails/engine';
 
@@ -257,7 +258,8 @@ export function guardProse(text: string, groundingTexts: string[]): GuardedProse
   const verdict = evaluateGuardrails({ text: candidate, allowedNumbers });
   return {
     ok: verdict.decision !== 'block',
-    text: candidate,
+    // Last, so every check above read what the model wrote.
+    text: moveWording(candidate),
     verdict,
     strippedFigures: stripped.fabricated,
     removedPredictions: described.removed,

@@ -49,6 +49,7 @@ from workers.stock_scanner.config import Settings, load_settings
 from workers.stock_scanner.feedback import buttons_live, message_keyboard
 from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Generation, prompt_version, record_generation
 from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.move_wording import move_wording
 from workers.stock_scanner.open_model import PROVIDERS
 from workers.stock_scanner.read_meaning import ReadMeaning, names_for, status_word
 from workers.stock_scanner.supabase_repo import _NO_ECHO, SupabaseRepository
@@ -139,7 +140,7 @@ SYSTEM_PROMPT = """You write the daily read for Lyra, a research tool that scans
 How Lyra's score works, so you interpret it correctly. The score is an oversold-recovery score, not a strength score. It rewards a stock that has been beaten down and is starting to turn: momentum resetting from oversold, a MACD histogram that is still negative but improving, price still near its recent lows. A high score means "beaten-down name turning up", never "breaking out to new highs". A broad rally therefore tends to lower scores as names move away from their lows, and a sell-off tends to raise them. Statuses at the close: strong setup (the engine's highest-conviction early-turn reading), watchlist setup (one that is forming), weakening (the score fell sharply on the closing bar), invalidated (a strong setup failed), no signal. The facts say which names changed status over the session, measured from the previous session's close.
 
 Rules that code checks after you write - a sentence that breaks one is deleted before the reader sees it:
-1. Use only the facts provided. Quote a figure exactly as written there, with its unit, and only about the ticker or measure it was stated for. Never round, average, add, subtract, compare arithmetically or otherwise derive a figure of your own. To convey size without a figure, use words (broad, narrow, modest, sharp).
+1. Use only the facts provided. Quote a figure exactly as written there, with its unit, and only about the ticker or measure it was stated for. Write a move the way a person says it: "the group rose N%" or "it led the group, up N%". Never "with up N%", "posting up N%" or "a move of down N%". Never round, average, add, subtract, compare arithmetically or otherwise derive a figure of your own. To convey size without a figure, use words (broad, narrow, modest, sharp).
 2. Refer to a stock by its ticker exactly as written in the facts, and name only tickers that appear there.
 3. You have no news feed. Do not explain a move with an event, an earnings report, a headline or a cause unless the facts state it. Say what happened, not why it happened.
 4. No advice and no predictions: nothing about what to buy, sell, hold, add, trim, wait for or expect next. Describe what happened and what it means for the setups Lyra tracks.
@@ -986,7 +987,8 @@ def guarded_narration(base: Narration, text: str, sheet: FactSheet) -> Narration
             reason="guard_blocked",
             guard_removed=len(verdict.removed),
         )
-    return replace(base, text=verdict.text, guard_removed=len(verdict.removed))
+    # Last, so the guard read what the model wrote.
+    return replace(base, text=move_wording(verdict.text), guard_removed=len(verdict.removed))
 
 
 # --------------------------------------------------------------------------------------------

@@ -2,6 +2,7 @@
  * What the Updates page shows for a published read - the wording decisions, kept out of the
  * component so they can be tested.
  */
+import { moveWording } from '@/lib/ai/guardrails/move-wording';
 import type { PublishedRead } from '@/lib/updates/store';
 import { isTradingDayOn } from '@/lib/market-calendar';
 
@@ -31,11 +32,11 @@ export function writtenBy(provider: string): string {
   return HOSTED.has(provider) ? 'Written by a free open-source model' : 'Written by Lyra';
 }
 
-/** The read's paragraphs, in order. */
+/** The read's paragraphs, in order. A read stored before its moves were put right is put right here. */
 export function paragraphs(prose: string | null): string[] {
   return (prose ?? '')
     .split(/\n\s*\n/)
-    .map((part) => part.replace(/\s+/g, ' ').trim())
+    .map((part) => moveWording(part.replace(/\s+/g, ' ').trim()))
     .filter(Boolean);
 }
 
