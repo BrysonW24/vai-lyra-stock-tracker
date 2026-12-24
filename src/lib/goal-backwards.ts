@@ -141,5 +141,5 @@ export const BACKWARDS_MEANING = {
     'It goes when a month ends level or better.',
   ],
   red: [`Red means your shares lost more than ${BACKWARDS_PCT}% in each of the last three months.`, 'It turns amber once one of those months holds up, and goes when a month ends level or better.'],
-  counted: 'Each share counts only while you held it, in its own currency. Dividends are not counted.',
+  counted: 'Each share counts only while you held it, in its own currency, and dividends are left out.',
 } as const;
