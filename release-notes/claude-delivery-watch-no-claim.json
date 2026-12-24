@@ -1,0 +1,8 @@
+{
+  "title": "Delivery recovery: a read that never started is noticed within the hour",
+  "highlights": [
+    "Still switched off, so nothing changes for anyone yet.",
+    "When it is on, the operator is told within the hour if the 8am, noon or 6pm read never started at all. Before, only the next morning's check could see that."
+  ],
+  "bump": "patch"
+}

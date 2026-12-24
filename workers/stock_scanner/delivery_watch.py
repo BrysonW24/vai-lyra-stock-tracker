@@ -21,6 +21,9 @@ name, an account id or a chat id.
       reported as unknown. A chat that refuses for good (the bot was blocked) is paged on its first
       refusal of the Sydney day and not again that day, so it never pages every hour. Nothing here
       disconnects anyone: that is their setting.
+      A read slot that fell in the hour and has no claim at all is reported as `no_claim`: the firing
+      never happened, stopped before it claimed the slot, or could not put a read together. It is not
+      reported when nobody is on scheduled reads or the reader has muted them: that silence is theirs.
 
   python -m workers.stock_scanner.delivery_watch --rehearsal --days 14
       Replays that many days through the recovery rule and prints what it would have done. Sends
@@ -53,6 +56,8 @@ DIGEST_TYPES = {"daily_digest", "ai_briefing", "weekly_report", "monthly_review"
 ALERT_RETRY_WINDOW = timedelta(hours=1)
 PAGE = 1000
 SYDNEY = ZoneInfo("Australia/Sydney")
+# src/lib/circle/briefing-edition.ts: the three reads, Sydney time. The midday one is for weekdays.
+READ_SLOTS = ((8, "morning"), (12, "noon"), (18, "evening"))
 COLUMNS = "event_id,user_id,channel,status,error_message,idempotency_key,created_at"
 
 
@@ -171,10 +176,44 @@ def hour_window(now: datetime) -> tuple[datetime, datetime]:
     return end - timedelta(hours=1), end
 
 
-def summary(items: list[Undelivered], slots: list[str]) -> str:
+def due_slots(start: datetime, end: datetime) -> list[str]:
+    """The read slots (`2026-12-24/noon`) whose Sydney time falls in [start, end). Built in Sydney time,
+    so a clock change moves them with the clock."""
+    out: list[str] = []
+    day = start.astimezone(SYDNEY).date() - timedelta(days=1)
+    last = end.astimezone(SYDNEY).date()
+    while day <= last:
+        for hour, name in READ_SLOTS:
+            if name == "noon" and day.weekday() >= 5:
+                continue
+            if start <= datetime(day.year, day.month, day.day, hour, tzinfo=SYDNEY) < end:
+                out.append(f"{day.isoformat()}/{name}")
+        day += timedelta(days=1)
+    return out
+
+
+def unclaimed(due: Iterable[str], events: Iterable[dict[str, Any]]) -> list[str]:
+    """The due slots nobody claimed: no read was recorded for them at all."""
+    claimed = {slot_of(event.get("dedupe_key")) for event in events}
+    return [slot for slot in due if slot not in claimed]
+
+
+def reads_wanted(prefs: Iterable[dict[str, Any]], at: datetime) -> bool:
+    """Whether a scheduled read was owed at `at`: someone is on scheduled reads with Telegram on and has
+    not muted everything. A reader's own mute is not a failure to report."""
+    for pref in prefs:
+        muted_until = _parse(pref.get("muted_until"))
+        if pref.get("mute_all") is False and pref.get("telegram_enabled") is not False and not (muted_until and muted_until > at):
+            return True
+    return False
+
+
+def summary(items: list[Undelivered], slots: list[str], no_claim: int = 0) -> str:
     """One line for the pager: counts by kind and which read slots. No account, chat or message."""
     counts = Counter(item.kind for item in items)
     parts = [f"{kind}={counts.get(kind, 0)}" for kind in KINDS]
+    if no_claim:
+        parts.append(f"no_claim={no_claim}")
     return f"not delivered: {' '.join(parts)} slots={','.join(sorted(slots)) or 'none'}"
 
 
@@ -226,6 +265,10 @@ def _tries_for(client: Any, ids: list[str]) -> list[dict[str, Any]]:
     return rows
 
 
+def _prefs(client: Any) -> list[dict[str, Any]]:
+    return client.table("user_alert_preferences").select("mute_all,telegram_enabled,muted_until").eq("frequency", "briefings_only").limit(5).execute().data or []
+
+
 def _bucket(event: dict[str, Any] | None) -> str:
     if event and slot_of(event.get("dedupe_key")):
         return "read"
@@ -242,12 +285,14 @@ def run_hourly(client: Any, now: datetime) -> int:
     untried = never_tried(claimed, _tries_for(client, [str(event["id"]) for event in claimed]))
     failed = [item for item in undelivered(rows) if start <= item.first_failed < end]
     items = worth_a_page(failed, rows, start) + untried
-    if not items:
+    due = due_slots(start, end)
+    missing = unclaimed(due, claimed) if due and reads_wanted(_prefs(client), start) else []
+    if not items and not missing:
         LOGGER.info("delivery watch: nothing new to report for the hour (%d repeat refusals from a blocked chat)", len(failed))
         return 0
     events = _events(client, sorted({item.event_id for item in items}))
-    slots = [slot for item in items if (slot := slot_of((events.get(item.event_id) or {}).get("dedupe_key")))]
-    line = summary(items, slots)
+    slots = [slot for item in items if (slot := slot_of((events.get(item.event_id) or {}).get("dedupe_key")))] + missing
+    line = summary(items, slots, len(missing))
     LOGGER.error("delivery watch: %s", line)
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
@@ -290,6 +335,11 @@ def run_rehearsal(client: Any, now: datetime, days: int) -> int:
     # The dates only: which of a day's reads it was stays out of a public log.
     print(f"rehearsal: dates with a read never delivered: {','.join(sorted({slot.split('/', 1)[0] for slot in slots})) or 'none'}")
     print(f"rehearsal: reads claimed with no try recorded at all: {len(untried)}")
+    # Judged by today's settings: whether a read was owed on a past day is not on the record.
+    owed = reads_wanted(_prefs(client), now)
+    # The hour still running is left out, as the hourly check leaves it.
+    no_claim = unclaimed(due_slots(since, hour_window(now)[1]), claimed) if owed else []
+    print(f"rehearsal: read slots with no claim at all (by today's settings): {len(no_claim)}")
     print(f"rehearsal: chats refusing for good at the end of the period: {refusing_chats(chat)}")
     # One page an hour at most, and a chat refusing for good is paged on its first refusal of a Sydney day only.
     hours: set[datetime] = set()
