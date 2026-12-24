@@ -65,7 +65,7 @@ describe('the trade check on Portfolio', () => {
 
   it('uses the setup answer on this device for a visitor looking around', async () => {
     answered(10);
-    expect(await checked({ mode: 'demo', generatedFrom: 'sample' })).toContain('over the 10% you chose');
+    expect(await checked({ mode: 'demo', generatedFrom: 'demo' })).toContain('over the 10% you chose');
   });
 });
 
