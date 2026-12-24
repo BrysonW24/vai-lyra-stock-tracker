@@ -162,7 +162,7 @@ describe('the friends read, switched on', () => {
     expect(said.split('\n')[0]).toBe('Lyra morning read · Tue, 22 Dec');
     expect(said).toContain('World pulse, Mon, 21 Dec');
     expect(said).toContain('New today\n• Chip equipment makers win relief from new export rules (Example Wire)');
-    expect(said).toContain('Your names\n1 up and 0 down on Monday\n• Kestrel Micro +6.5%: no news found');
+    expect(said).toContain('Your names\n1 up and 0 down on Monday\n• Kestrel Micro +6.5% on Monday: no news found');
     expect(said.length).toBeLessThanOrEqual(READ_CHARS.morning);
     // The buttons a read has always had, and the page behind it.
     expect(labels(read)).toEqual(['👍 Useful', 'Why?', 'Mute a name', 'Less like this', 'Full read']);
@@ -405,7 +405,7 @@ describe('the friends read, switched on', () => {
     // Without its date line and the one-time note: the message itself, with the member's own names.
     expect(again).toHaveLength(1);
     expect(h.sent[0]!.text.endsWith(again[0]!.text)).toBe(true);
-    expect(words(again[0]!)).toContain('Your names\n1 up and 0 down on Monday\n• Kestrel Micro +6.5%: no news found');
+    expect(words(again[0]!)).toContain('Your names\n1 up and 0 down on Monday\n• Kestrel Micro +6.5% on Monday: no news found');
     expect(labels(again[0]!)).toEqual(['👍 Useful', 'Why?', 'Mute a name', 'Less like this', 'Full read']);
     expect(buttons(again[0]!).at(-1)!.url).toBe(`${APP}/updates/read`);
     // "Why?" does not promise this member's markets first: the short read has one order for everyone.
@@ -483,7 +483,7 @@ describe('the read for connected accounts, switched on', () => {
     expect(read.chatId).toBe('101');
     expect(isShort(read)).toBe(true);
     expect(words(read).split('\n')[0]).toBe('Lyra morning read · Tue, 22 Dec');
-    expect(words(read)).toContain('Your names\n1 up and 0 down on Monday\n• Kestrel Micro +6.5%: no news found');
+    expect(words(read)).toContain('Your names\n1 up and 0 down on Monday\n• Kestrel Micro +6.5% on Monday: no news found');
     expect(visibleLength(read.text)).toBeLessThanOrEqual(READ_CHARS.morning);
     expect(labels(read)).toEqual(['Why?', 'Mute a name', 'Less like this', 'Full read', 'Stop these reads']);
     expect(h.data.notification_events).toMatchObject([{ user_id: '1', type: 'market_read', title: 'Morning read', url: `${APP}/updates/read` }]);

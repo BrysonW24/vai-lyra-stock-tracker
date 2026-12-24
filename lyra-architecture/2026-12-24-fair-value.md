@@ -9,7 +9,7 @@ Status: method only, for the founder's yes. Nothing is built. Written 24 Decembe
 | Range | How it is worked out | Why |
 | --- | --- | --- |
 | Against its own past | Price to sales, price to profit and price to free cash, each year-end for the last five years. The middle half of each ratio's history, times this year's figure per share. | Needs no other company and no forecast. Answers "what has the market usually paid for this business?" |
-| Against similar companies | The same three ratios for companies in the same SEC industry code that Lyra covers. The middle half of the group, times this company's figures. At least five peers, or no range. | A company can be dear against its own past while the whole industry is. Shown with a table: this company beside the group's middle on the three ratios, sales growth and gross margin. |
+| Against similar companies | The same three ratios for companies in the same SEC industry code that Lyra covers. The middle half of the group, times this company's figures. At least three usable peers, or the part is left out. | A company can be dear against its own past while the whole industry is. Shown with a table: this company beside the group's middle on the three ratios, sales growth and gross margin, naming at most five peers. |
 | From its cash flow | Ten years of free cash discounted back, plus a long-run value, plus cash, less debt, divided by the share count. | The only method that does not lean on today's prices. It is also the most sensitive, which is why it gets a low case and a high case and nothing between is claimed. |
 
 Cash-flow assumptions, fixed for every company and printed on screen:
@@ -22,9 +22,11 @@ Cash-flow assumptions, fixed for every company and printed on screen:
 
 **One line per ratio, never combined.** The two ratio methods each give up to three ranges (sales, profit, free cash), and each gets its own line on screen. With the cash-flow range that is up to seven lines under three headings. The headline is one sentence counting where today's price sits: below, inside or above each.
 
-- **The middle half, exactly:** with five year-ends it is the second to the fourth value; with four, the second to the third. For peers it is the 25th to the 75th percentile.
+- **The middle half, exactly:** with five year-ends it is the second to the fourth value; with four, the second to the third. For peers it is the 25th to the 75th percentile; with three peers that is halfway from the lowest to the middle value, to halfway from the middle to the highest.
 - **A year with a loss or negative free cash** has no meaning for that ratio and is left out of it. A ratio needs four usable year-ends of the five, and a positive figure this year, or its line shows nothing.
-- **A peer** with a loss or negative free cash is left out of that ratio. Each ratio needs five usable peers.
+- **A peer** with a loss or negative free cash is left out of that ratio. Each ratio needs three usable peers: three is the floor for showing a peer comparison at all.
+- **Who counts as a peer:** only a company Lyra scans, in the same SEC industry code. Two share classes of one company count once. A company with no industry code recorded, or an unspecified one, has no peers, and the page says "No industry recorded for a peer comparison." A peer's year-end is not used when it is more than three months later than this company's.
+- **How many are named:** the range uses every usable peer. The table names at most five, the nearest to this company by sales, and says how many the range used.
 
 ## 2. Data: what main has and what is needed
 
@@ -53,7 +55,7 @@ One plain sentence replaces the estimate. The peer table can still show where it
 | Not US accounts in US dollars | The parser already returns nothing; no converted figures | ASML, TSM |
 | Stale accounts | Latest year ended more than 550 days ago (the existing rule) | |
 | Share count cannot be trusted | A split the figures cannot be put on one basis for, or share classes with no combined count | |
-| Too few peers | Under five: no peer range; the other two can still show | |
+| Too few peers | Under three: the peer part is left out; the other two can still show | |
 | A result that is not believable | A range below a fifth or above five times today's price, or a high end more than four times the low end. Shown as nothing and logged as a likely data fault. This is a guard against bad data, not a filter: see check 5 | |
 
 ## 4. How it is tested
