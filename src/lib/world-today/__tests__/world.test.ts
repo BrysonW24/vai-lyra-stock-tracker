@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import registry from '../../../../lyra-harness/indicators.json';
-import { CHARTS } from '../registry';
+import { CHARTS, publishersOf } from '../registry';
 import { factsOf, nextRead, sourcesDown, worldOf } from '../world';
-import { averageWords, changeWords, highWords, levelWords, moveWords, recordNotice, recordWords } from '../words';
+import { averageWords, changeWords, highWords, levelLabel, levelWords, moveWords, recordNotice, recordWords } from '../words';
 import { chart, charts, classes, record, row, run, summary } from './fixtures';
 
 const build = (...given: Parameters<typeof run>) => worldOf(run(...given), charts, classes);
@@ -101,6 +101,16 @@ describe('one chart', () => {
   it('says who published the figures behind Lyra’s own sums', () => {
     expect(['BD09', 'VI02', 'VI06', 'BD04'].map((id) => factsOf(id, null)!.source)).toEqual(['Worked out by Lyra from US Treasury figures', 'Worked out by Lyra from Yahoo prices', 'Worked out by Lyra from Yahoo prices', 'US Treasury']);
   });
+
+  it('names both sources of one yield less another, and none it does not know', () => {
+    const pair = [chart('Y1', 'US', { source: 'treasury' }), chart('Y2', 'Japan', { source: 'mof' }), chart('Y3', 'Gap', { source: 'derived', series: 'Y1-Y2' }), chart('Y4', 'New', { source: 'a_later_source' })];
+    expect(factsOf('Y3', null, pair)!.source).toBe('Worked out by Lyra from US Treasury and Ministry of Finance Japan figures');
+    expect(factsOf('Y4', null, pair)).toMatchObject({ source: undefined, publisher: null });
+  });
+
+  it('has a source to name for every chart of the registry', () => {
+    expect(CHARTS.filter((one) => publishersOf(one).length === 0).map(({ source }) => source)).toEqual([]);
+  });
 });
 
 describe('the words', () => {
@@ -111,6 +121,13 @@ describe('the words', () => {
       levelWords(61.4, { ...points, kind: 'breadth', series: 'US above200' }), levelWords(-40, { ...points, kind: 'breadth', series: 'US hilo' }),
       levelWords(7, { ...points, kind: 'breadth', series: 'ASX sectors above200', members: Array.from({ length: 11 }, String) }),
     ]).toEqual(['2.17%', '0.50 points', '6.7052', '3.512', '61.4%', '-40', '7 of 11']);
+  });
+  it('names each kind of figure for what it is', () => {
+    const stress = { ...points, kind: 'index' };
+    const gap = { ...points, kind: 'spread' };
+    const fixing = chart('R', 'Rate', { kind: 'fx', source: 'ecb_fx' });
+    expect([levelWords(0.53, stress), levelWords(1.62, gap)]).toEqual(['0.53', '1.62 points']);
+    expect([stress, gap, fixing, { ...fixing, source: 'yahoo' }].map(levelLabel)).toEqual(['Level', 'Gap between the two yields', 'Reference rate', 'Close']);
   });
   it('writes a move in points without a sign, and a move of almost nothing as nought', () => {
     expect([moveWords(0.05, points), moveWords(-0.05, points), moveWords(0, points), moveWords(-0.04, charts[0]!), moveWords(12, charts[0]!)]).toEqual(['Up 0.05 points', 'Down 0.05 points', 'No change', '0.0%', '+12.0%']);

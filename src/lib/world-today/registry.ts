@@ -51,18 +51,30 @@ export function marketsOf(charts: ChartEntry[] = CHARTS, classes: string[] = reg
   }).filter((market) => market.groups.length > 0);
 }
 
-const PUBLISHERS: Record<string, string> = { yahoo: 'Yahoo', treasury: 'US Treasury', treasury_real: 'US Treasury', rba: 'RBA' };
+/** Each source's own name, as it asks to be named. The job's list is workers/indicators/sources.py. */
+const PUBLISHERS: Record<string, string> = {
+  yahoo: 'Yahoo',
+  ratio: 'Yahoo',
+  breadth: 'Yahoo',
+  treasury: 'US Treasury',
+  treasury_real: 'US Treasury',
+  rba: 'RBA',
+  ecb_fx: 'European Central Bank',
+  ecb_yc: 'European Central Bank',
+  mof: 'Ministry of Finance Japan',
+  boc: 'Bank of Canada',
+  norges: 'Norges Bank',
+  ofr: 'Office of Financial Research',
+};
 
-/** Who publishes the figures behind a chart. Lyra's own sums are made from Yahoo prices, or from the charts they name. */
-export function publisherOf(chart: Pick<ChartEntry, 'source' | 'series'>, charts: ChartEntry[] = CHARTS): string {
-  if (chart.source === 'derived') {
-    const first = charts.find((other) => other.id === chart.series.split('-')[0]);
-    return first ? publisherOf(first, charts) : 'Yahoo';
-  }
-  return PUBLISHERS[chart.source] ?? 'Yahoo';
+/** Who publishes the figures behind a chart: both, for one yield less another. Empty for a source with no name here yet, never a guess. */
+export function publishersOf(chart: Pick<ChartEntry, 'source' | 'series'>, charts: ChartEntry[] = CHARTS): string[] {
+  if (chart.source !== 'derived') return PUBLISHERS[chart.source] ? [PUBLISHERS[chart.source]!] : [];
+  const parts = chart.series.split('-').map((id) => charts.find((other) => other.id === id));
+  return [...new Set(parts.flatMap((part) => (part ? publishersOf(part, charts) : [])))];
 }
 
 export const madeByLyra = (source: string) => source === 'derived' || source === 'ratio' || source === 'breadth';
 
 /** The foot of the page: every publisher the charts use, once each. */
-export const publishers = (charts: ChartEntry[] = CHARTS) => [...new Set(charts.map((chart) => publisherOf(chart, charts)))].join(', ');
+export const publishers = (charts: ChartEntry[] = CHARTS) => [...new Set(charts.flatMap((chart) => publishersOf(chart, charts)))].join(', ');

@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({}) }));
+vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <>{children}</> }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }), usePathname: () => '/world', useSearchParams: () => new URLSearchParams() }));
+
 import { ChartPage } from '@/components/world-today/ChartPage';
 import { WhatChanged } from '@/components/world-today/WhatChanged';
 import { WorldWall, countTrends } from '@/components/world-today/WorldWall';
@@ -95,6 +101,7 @@ describe('the page', () => {
     expect(screen.getByText('Only 72 of 100 charts arrived')).toBeTruthy();
     expect(screen.getByText('Thu 24 Dec · 97 of 100 charts')).toBeTruthy();
   });
+
   it('names a source that was shut, and is silent about it on a normal day', async () => {
     const shut = summary({}, { sources_down: [{ source: 'European Central Bank', charts: 20 }] });
     await page({ status: 'ok', latest: run([], shut), full: run([], shut) });

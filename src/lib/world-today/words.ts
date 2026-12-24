@@ -44,13 +44,16 @@ export function recordWords({ n, rate, usual, verdict }: PastRecord): string {
 const figure = (value: number, least: number, most: number) => value.toLocaleString('en-AU', { minimumFractionDigits: least, maximumFractionDigits: most });
 const COUNTS = new Set(['US hilo', 'ASX sectors above200']);
 
-type Shown = { kind: string; series: string; unit: string; members?: string | string[] };
+type Shown = { kind: string; source?: string; series: string; unit: string; members?: string | string[] };
 
 /** What the big figure is, over it. */
-export function levelLabel({ kind }: Shown): string {
+export function levelLabel({ kind, source, unit }: Shown): string {
   if (kind === 'yield') return 'Yield';
-  if (kind === 'rate' || kind === 'spread') return 'Rate';
-  if (kind === 'curve') return 'Gap between the two yields';
+  if (kind === 'rate') return 'Rate';
+  if (kind === 'curve' || kind === 'spread') return 'Gap between the two yields';
+  // A central bank sets its currency rates once a day: that is not a market's close.
+  if (kind === 'fx' && (source === 'rba' || source === 'ecb_fx')) return 'Reference rate';
+  if (kind === 'index' && unit === 'points') return 'Level';
   if (kind === 'ratio') return 'Ratio';
   return kind === 'breadth' ? 'Count' : 'Close';
 }
@@ -59,7 +62,8 @@ export function levelWords(close: number, chart: Shown): string {
   if (chart.series === 'ASX sectors above200') return `${figure(close, 0, 0)} of ${Array.isArray(chart.members) ? chart.members.length : 11}`;
   if (chart.series === 'US hilo') return figure(close, 0, 0);
   if (chart.kind === 'breadth') return `${figure(close, 0, 1)}%`;
-  if (chart.kind === 'curve') return `${figure(close, 2, 2)} points`;
+  if (chart.kind === 'index' && chart.unit === 'points') return figure(close, 2, 2);
+  if (chart.kind === 'curve' || chart.kind === 'spread') return `${figure(close, 2, 2)} points`;
   if (chart.unit === 'points') return `${figure(close, 2, 3)}%`;
   if (chart.kind === 'fx') return figure(close, 2, 4);
   return figure(close, 2, Math.abs(close) < 10 ? 3 : 2);

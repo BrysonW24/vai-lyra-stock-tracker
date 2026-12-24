@@ -4,9 +4,9 @@
  */
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { chartedInstruments } from '@/lib/world/charted';
-import { CHARTS, madeByLyra, marketsOf, publisherOf, publishers, type ChartEntry } from './registry';
+import { CHARTS, madeByLyra, marketsOf, publishers, publishersOf, type ChartEntry } from './registry';
 import { storedBy, type DayRow, type PastRecord, type Run, type StoredChange, type SummaryRow, type Trend } from './read';
-import { averageWords, changeWords, highWords, kindOf, levelLabel, levelWords, moveWords, type Frame } from './words';
+import { averageWords, changeWords, highWords, kindOf, levelLabel, levelWords, listed, moveWords, type Frame } from './words';
 
 /** `late`: a newer figure was due. `stuck`: the source keeps sending the same one. `none`: nothing stored yet. */
 export type TileState = 'ok' | 'late' | 'stuck' | 'none';
@@ -162,10 +162,10 @@ export interface ChartFacts {
   /** The group it is drawn in. */
   group: string;
   state: TileState;
-  /** Who a late figure is awaited from. */
-  publisher: string;
+  /** Who a late figure is awaited from. Null when that isn't known here. */
+  publisher: string | null;
   /** The foot's words for where the figure comes from. */
-  source: string;
+  source: string | undefined;
   day: string | null;
   label: string;
   level: string | null;
@@ -184,7 +184,8 @@ export function factsOf(id: string, run: Run | null, charts: ChartEntry[] = CHAR
   const chart = charts.find((entry) => entry.id === id);
   if (!chart) return null;
   const { state, row } = (run && daysOf(run, charts).get(id)) || { state: 'none' as const, row: null };
-  const publisher = publisherOf(chart, charts);
+  const from = publishersOf(chart, charts);
+  const publisher = from.length ? listed(from) : null;
   const group = marketsOf(charts).flatMap(({ groups }) => groups).find((some) => some.charts.includes(chart))?.title ?? '';
   const ok = state === 'ok' ? row : null;
   const gaps: ChartFacts['gaps'] = [];
@@ -197,7 +198,7 @@ export function factsOf(id: string, run: Run | null, charts: ChartEntry[] = CHAR
     group,
     state,
     publisher,
-    source: madeByLyra(chart.source) ? `Worked out by Lyra from ${publisher} ${publisher === 'Yahoo' ? 'prices' : 'figures'}` : publisher === 'RBA' && row ? `Source: RBA ${row.as_of.slice(0, 4)}` : publisher,
+    source: !publisher ? undefined : madeByLyra(chart.source) ? `Worked out by Lyra from ${publisher} ${publisher === 'Yahoo' ? 'prices' : 'figures'}` : publisher === 'RBA' && row ? `Source: RBA ${row.as_of.slice(0, 4)}` : publisher,
     day: row?.as_of ?? null,
     label: levelLabel(chart),
     level: row ? levelWords(row.close, chart) : null,
