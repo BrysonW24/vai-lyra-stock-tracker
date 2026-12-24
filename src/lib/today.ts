@@ -8,6 +8,7 @@ import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
 import type { NextAction } from '@/lib/next-best-actions';
 import { thresholdsForRisk, type PortfolioAction } from '@/lib/portfolio-actions';
+import { oneNameLimit } from '@/lib/size-limit';
 import { bookTotals, isPriced, onePerName, uniqueNames, unpricedNote, type FxRates } from '@/lib/portfolio-totals';
 import { tradeCurrency } from '@/lib/symbols';
 import type { LocalQuotes } from '@/lib/local-dashboard';
@@ -183,7 +184,7 @@ export function reachedItems(input: TodayInput): ReachedItem[] {
     // The same risk read the block underneath shows, so the two never disagree.
     if (h.riskState === 'elevated_risk') return [{ symbol: h.symbol, text: `${h.symbol}: Lyra reads rising risk.` }];
     if (bookSettled && h.portfolioWeight > t.maxPositionPct) {
-      const whose = input.maxPositionPct ? 'your' : 'the default';
+      const whose = oneNameLimit(input.maxPositionPct).own ? 'your' : 'the default';
       return [{ symbol: h.symbol, text: `${h.symbol} is ${Math.round(h.portfolioWeight)}% of your holdings, above ${whose} ${t.maxPositionPct}% limit.` }];
     }
     return [];
