@@ -15,6 +15,10 @@
  * The likely range is the 95% Wilson range of a count. Flags raised in the same weeks move together, so the true
  * range is wider. That is why "proven" also asks for flags from MIN_SPELLS separate stretches.
  *
+ * WHAT THE BANDS SAY TOGETHER is ruled by Lyra-comms (24 Dec 2026), before anyone had seen a real figure: the highest
+ * band against the lowest, by the likely range of the difference between them. Two separate ranges that overlap would
+ * be too strict a test. The bands between are shown and not judged.
+ *
  * Pure: it only counts rows the worker already labelled.
  */
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
@@ -63,11 +67,13 @@ export interface FlagBand extends BandCount {
 }
 
 /**
- * - `stronger_paid_more`: every band paid more often than the one below it.
- * - `no_help`: it did not, among the bands with enough flags to say.
- * - `cannot_tell`: too few flags to call it either way. A band with a handful never decides it alone.
+ * The highest band with a result against the lowest one.
+ * - `stronger_paid_more`: the likely range of the difference is above nought.
+ * - `stronger_paid_less`: it is below nought.
+ * - `no_clear_difference`: it takes in nought, or one flag going the other way would make it.
+ * - `cannot_tell`: too few Strong flags in all, or results in one band only.
  */
-export type BandOrder = 'stronger_paid_more' | 'no_help' | 'cannot_tell';
+export type BandOrder = 'stronger_paid_more' | 'stronger_paid_less' | 'no_clear_difference' | 'cannot_tell';
 
 export interface FlagCalibration {
   days: typeof BAND_DAYS;
@@ -83,7 +89,7 @@ export interface FlagCalibration {
   order: BandOrder;
   /**
    * Stronger flags paid more often, no band is a handful, AND the top band is clearly better than the average name
-   * on enough flags from enough separate stretches. Until then: "not proven yet". It does not test the gap between bands.
+   * on enough flags from enough separate stretches. Until then: "not proven yet". A clear gap alone is never proof.
    */
   proven: boolean;
 }
@@ -101,14 +107,36 @@ const FORMING_LABEL = `${WATCH_SCORE} to ${STRONG_SCORE - 1}`;
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const timeOf = (row: FlagRow) => Date.parse(row.signal_candle_time ?? '');
 
-/** The 95% Wilson range for `hits` of `n`, out of 100. It stays sensible for a handful, where hits/n alone does not. */
-export function likelyRange(hits: number, n: number): LikelyRange {
+/** The 95% Wilson range for `hits` of `n`, as shares of 1. It stays sensible for a handful, where hits/n alone does not. */
+function shareRange(hits: number, n: number): LikelyRange {
   const z = 1.96;
   const share = hits / n;
   const middle = share + (z * z) / (2 * n);
   const reach = z * Math.sqrt((share * (1 - share)) / n + (z * z) / (4 * n * n));
   const whole = 1 + (z * z) / n;
-  return { from: Math.round((100 * (middle - reach)) / whole), to: Math.round((100 * (middle + reach)) / whole) };
+  return { from: (middle - reach) / whole, to: (middle + reach) / whole };
+}
+
+/** The same range in whole numbers out of 100. */
+export function likelyRange(hits: number, n: number): LikelyRange {
+  const { from, to } = shareRange(hits, n);
+  return { from: Math.round(100 * from), to: Math.round(100 * to) };
+}
+
+type Paid = Pick<BandCount, 'paid' | 'measured'>;
+
+/**
+ * The 95% range for how much more often `a` paid than `b`, out of 100 and not rounded, so nought is exactly nought.
+ * Newcombe's method (1998, his number 10): it is built from the two Wilson ranges, so it holds for small bands too.
+ */
+export function differenceRange(a: Paid, b: Paid): LikelyRange {
+  const [shareA, shareB] = [a.paid / a.measured, b.paid / b.measured];
+  const [rangeA, rangeB] = [shareRange(a.paid, a.measured), shareRange(b.paid, b.measured)];
+  const gap = shareA - shareB;
+  return {
+    from: 100 * (gap - Math.hypot(shareA - rangeA.from, rangeB.to - shareB)),
+    to: 100 * (gap + Math.hypot(rangeA.to - shareA, shareB - rangeB.from)),
+  };
 }
 
 function countOf(flags: FlagRow[], now: Date): BandCount {
@@ -127,6 +155,12 @@ function countOf(flags: FlagRow[], now: Date): BandCount {
   };
 }
 
+/** `a` paid more often than `b`, and still would have if any one flag had gone the other way. So one flag never decides it. */
+function clearlyMore(a: Paid, b: Paid): boolean {
+  const above = (x: Paid, y: Paid) => differenceRange(x, y).from > 0;
+  return above(a, b) && above({ ...a, paid: a.paid - 1 }, b) && above(a, { ...b, paid: b.paid + 1 });
+}
+
 /** Whether each band paid more often than the next one down. Cross-multiplied, so equal shares are equal and not a rounding apart. */
 const rises = (highestFirst: BandCount[]) =>
   highestFirst.every((band, i) => i === 0 || highestFirst[i - 1]!.paid * band.measured > band.paid * highestFirst[i - 1]!.measured);
@@ -134,9 +168,9 @@ const rises = (highestFirst: BandCount[]) =>
 function orderOf(strong: BandCount, bands: BandCount[]): BandOrder {
   const measured = bands.filter((band) => band.measured > 0);
   if (strong.few || measured.length < 2) return 'cannot_tell';
-  if (rises(measured)) return 'stronger_paid_more';
-  // One flag in a small band can break the order, so only bands with enough flags can say a higher score did not help.
-  return rises(measured.filter((band) => !band.few)) ? 'cannot_tell' : 'no_help';
+  const [top, bottom] = [measured[0]!, measured.at(-1)!];
+  if (clearlyMore(top, bottom)) return 'stronger_paid_more';
+  return clearlyMore(bottom, top) ? 'stronger_paid_less' : 'no_clear_difference';
 }
 
 /** Null when no flag has been raised since the score last changed. */
@@ -172,6 +206,8 @@ export function flagCalibration(rows: readonly FlagRow[], now: Date = new Date()
     order,
     proven:
       order === 'stronger_paid_more' &&
+      // The order looks at the top and bottom bands only. Proven asks it of every band on the way down.
+      rises(bands.filter((band) => band.measured > 0)) &&
       bands.every((band) => band.measured === 0 || !band.few) &&
       topStretches >= MIN_SPELLS &&
       topAgainst !== null &&
@@ -197,8 +233,9 @@ export function beatWords({ againstAverage }: Pick<BandCount, 'againstAverage'>)
 
 /** What the bands say together, in one sentence. */
 export function orderWords({ order, proven }: Pick<FlagCalibration, 'order' | 'proven'>): string {
-  if (order === 'no_help') return 'A higher score did not help.';
+  if (order === 'stronger_paid_less') return 'Stronger flags paid less often.';
+  if (order === 'no_clear_difference') return 'No clear difference between the bands yet.';
   if (order === 'cannot_tell') return 'Too few flags to say whether a higher score helps.';
-  // Says what was tested: the strongest band against the average name, not one band against another.
+  // A clear gap that is not proven says so. Proven names what else was tested: the strongest band against the average name.
   return proven ? 'Stronger flags paid more often, and the strongest beat the average name.' : 'Stronger flags paid more often, not proven yet.';
 }

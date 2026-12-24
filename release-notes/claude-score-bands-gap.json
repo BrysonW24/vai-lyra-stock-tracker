@@ -1,0 +1,8 @@
+{
+  "title": "Track Record says when two score bands are too close to tell apart",
+  "highlights": [
+    "The Track Record read now compares the highest and lowest score bands by the likely range of the difference between them.",
+    "It can say stronger flags paid more often, paid less often, or that there is no clear difference yet.",
+    "One flag can never decide the answer, and every count still shows."
+  ]
+}
