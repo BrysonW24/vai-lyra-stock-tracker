@@ -474,7 +474,10 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
   const prevStatus = prevScore ? statusFor(prevScore.final, prevPrevScore ? prevPrevScore.final : null) : null;
   const action = actionFor(status);
 
+  // The day's move is this bar against the session before it. With no bar for that session it is not known: NaN,
+  // never a flat 0 and never two days' move under one day's name (sessionSkipped).
   const prevClose = close[last - 1];
+  const dayMove = prevClose && !sessionSkipped(ohlcv, symbol, last - 1, last) ? ((close[last] - prevClose) / prevClose) * 100 : Number.NaN;
   const macdImproving = snap.histD1 >= 0;
   // The worker's own rules on these daily bars (src/lib/engine-read.ts): the trend state, and the MACD state
   // behind the plain read, so a live row and a stored row with the same facts say the same thing.
@@ -500,7 +503,7 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
     // rendered as a measured flat hour ("+0.0%"). NaN renders '-' via the signed
     // formatters; the supabase merge restores the DB's real hourly value (2026-08-14).
     priceChange1h: Number.NaN,
-    priceChange1d: prevClose ? ((close[last] - prevClose) / prevClose) * 100 : 0,
+    priceChange1d: dayMove,
     rsi: snap.rsi14,
     previousRsi: rsi[i - 1],
     rsiDelta: snap.rsiD1,

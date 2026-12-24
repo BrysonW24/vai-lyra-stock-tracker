@@ -44,7 +44,7 @@ export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   'needs-you': { label: 'Needs you', group: 'money', on: true, side: 'left' },
   watching: { label: 'Names you watch', group: 'money', on: true, side: 'right' },
   telegram: { label: 'Lyra on Telegram', group: 'money', on: true, side: 'right' },
-  setups: { label: 'Setups turning up', group: 'setups', on: true, side: 'left' },
+  setups: { label: 'Ones to watch', group: 'setups', on: true, side: 'left' },
   movers: { label: 'What moved', group: 'markets', on: true, side: 'right' },
   'news-tape': { label: 'News tape', group: 'markets', on: true, wide: true },
   'coming-up': { label: 'Coming up', group: 'markets', on: true, side: 'left' },
@@ -191,25 +191,38 @@ export interface SavedLayout {
 }
 
 /**
- * True when a saved layout is Lyra's old default and nothing else: the Markets tape ahead of Your
- * book, every other card in Lyra's order, and the same cards off. Customise used to save the layout
+ * Lyra's order of Home as it stood on 23 Dec 2026, the day before Home began with Your book: written
+ * down, not worked out from today's order, so it still names the old default after any later card moves.
+ */
+export const OLD_DEFAULT_ORDER: readonly string[] = [
+  'markets-tape', 'book', 'needs-you', 'watching', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape',
+  'goal-cockpit', 'scores', 'paper-bot', 'ai-offer', 'insight', 'date-weather', 'daily-brief', 'market-story', 'world', 'economy',
+  'next-best', 'prime', 'countdown', 'evening-briefing', 'holdings', 'signals', 'catalysts', 'watchlist', 'government', 'setup',
+];
+/** The cards that were on Home by default that day. The Australia tape was on for a reader in Australia only, so it may be either. */
+const OLD_DEFAULT_ON: readonly string[] = ['markets-tape', 'book', 'needs-you', 'watching', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts'];
+
+/**
+ * True when a saved layout is Lyra's old default and nothing else: the cards in the order of 23 Dec
+ * 2026 (the Markets tape ahead of Your book), and the same cards on. Customise used to save the layout
  * as it stood, so this is what a reader has who opened it and moved nothing. It is not a choice
  * anyone made, so Home gives Lyra's order. A layout saved since Home began with Your book carries
  * `bookFirst` and is always the reader's own, this order included; one swap away is kept too.
+ * `known` is the cards Home has now: one since retired is passed over, and one added since is not a choice.
  */
-export function isOldDefault(saved: SavedLayout, base: CommandLayoutState): boolean {
+export function isOldDefault(saved: SavedLayout, known: readonly string[]): boolean {
   if (saved.bookFirst) return false;
-  const known = new Set(base.order);
-  const order = (saved.order ?? []).filter((id, index, all) => known.has(id) && all.indexOf(id) === index);
+  const has = new Set(known);
+  const was = new Set(OLD_DEFAULT_ORDER);
+  const order = (saved.order ?? []).filter((id, index, all) => has.has(id) && was.has(id) && all.indexOf(id) === index);
   if (!order.includes('markets-tape') || !order.includes('book')) return false;
   const had = new Set(order);
-  const lyra = base.order.filter((id) => had.has(id) && id !== 'markets-tape');
-  lyra.splice(lyra.indexOf('book'), 0, 'markets-tape');
-  if (order.join('|') !== lyra.join('|')) return false;
+  if (order.join('|') !== OLD_DEFAULT_ORDER.filter((id) => had.has(id)).join('|')) return false;
   const seen = new Set(saved.seen ?? saved.order ?? []);
-  const off = new Set((saved.hidden ?? []).filter((id) => known.has(id)));
-  for (const id of base.hidden) if (!seen.has(id)) off.add(id);
-  return off.size === base.hidden.length && base.hidden.every((id) => off.has(id));
+  const off = new Set(saved.hidden ?? []);
+  const on = new Set(order.filter((id) => seen.has(id) && !off.has(id) && id !== 'au-tape'));
+  const wasOn = OLD_DEFAULT_ON.filter((id) => had.has(id));
+  return on.size === wasOn.length && wasOn.every((id) => on.has(id));
 }
 
 function expandLegacy(ids: string[] | undefined): string[] {
@@ -262,7 +275,13 @@ export function loadCommandLayout(known: string[], australia = false): CommandLa
     if (!read) return base;
     const scored = mergeOldParts(mergeOldHoldings(read), OLD_SCORES_PARTS, SCORES_WIDGET);
     const saved = mergeOldParts(scored, OLD_GOVERNMENT_PARTS, GOVERNMENT_WIDGET);
-    if (isOldDefault(saved, base)) return base;
+    if (isOldDefault(saved, known)) {
+      // The Australia tape stays as it was saved: its switch may be the one choice the reader made.
+      const had = saved.seen ?? saved.order ?? [];
+      if (!known.includes('au-tape') || !had.includes('au-tape')) return base;
+      const off = (saved.hidden ?? []).includes('au-tape');
+      return { order: base.order, hidden: [...base.hidden.filter((id) => id !== 'au-tape'), ...(off ? ['au-tape'] : [])] };
+    }
     const seen = new Set(saved.seen ?? saved.order ?? []);
     const hidden = new Set((saved.hidden ?? []).filter((id) => known.includes(id)));
     // A widget added since the reader last saved takes its default state, on or off.

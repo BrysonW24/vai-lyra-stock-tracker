@@ -1,7 +1,7 @@
 'use client';
 
 import { WhyItScored, type StatusRecord } from '@/components/radar/WhyItScored';
-import { scannedWords } from '@/components/radar/words';
+import { rowMove, scannedWords } from '@/components/radar/words';
 import type { TrackRecordGroup } from '@/lib/track-record';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -16,6 +16,7 @@ import { setupSymbols } from '@/lib/prime-setups';
 import { NEAR_LOW_PCT, RSI_BAND } from '@/lib/reading-words';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
+import { priceText, type TickerPageMode } from '@/lib/ticker-screen';
 import { panelClass } from '@/lib/ui';
 import { bySizeChoice } from '@/lib/company-size';
 import { loadDeviceProfile } from '@/lib/preferences/device';
@@ -31,6 +32,11 @@ import { parseScoreBand, scoreBandEdge, scoreBandOf, type BandEdges, type ScoreB
  * the render's five chips, the indicator filters and the sort in one sheet, and the top rows first. A
  * row opens why it scored as its own view, and Open there goes to the ticker page. The engine decides
  * every score and status; this list only filters and orders them.
+ *
+ * One thing is not as the render draws it. A row leads with the price and the day's move, not the
+ * score chip (the founder, 24 Dec 2026: "every single data point is useful like the stock price or
+ * something and the movement not this random score thing, we can show that if it's clicked"). The list
+ * is still in score order, and the score is the first thing on the opened name.
  */
 
 type Show = 'all' | 'strong' | 'forming' | 'your_list' | 'portfolio';
@@ -97,7 +103,7 @@ function pushedHere(state: unknown): boolean {
   return typeof (state as { radarName?: unknown } | null)?.radarName === 'string';
 }
 
-/** The list's choices as they stood when a name was opened. They are kept on that name's history entry. */
+/** The list's choices. They are kept on the list's own history entry, and on the entry of a name opened from it. */
 interface Choices {
   show: Show;
   only: Only;
@@ -107,6 +113,7 @@ interface Choices {
   band: ScoreBand | null;
   all: boolean;
 }
+const CHOICES: ReadonlyArray<keyof Choices> = ['show', 'only', 'prime', 'setupsFromHome', 'sort', 'band', 'all'];
 
 /** The choices a history entry carries, or null when it carries none that this list offers. */
 function choicesIn(state: unknown): Choices | null {
@@ -194,6 +201,7 @@ export function RadarList({
   portfolioSymbols,
   watchlistSymbols,
   solo,
+  mode = solo ? 'solo' : 'supabase',
   unavailable = false,
   readAt,
   readToday,
@@ -208,6 +216,8 @@ export function RadarList({
   watchlistSymbols: string[];
   /** No account: Your list and Portfolio are this device's lists. */
   solo: boolean;
+  /** The dashboard's own mode. Built-in examples show their made-up price only in 'demo'; beside real rows they show none. */
+  mode?: TickerPageMode;
   /** The live read failed. Nothing is drawn in its place. */
   unavailable?: boolean;
   /** The newest time a figure in the list was read; null when every row is an example. */
@@ -300,12 +310,17 @@ export function RadarList({
   // had made and the row they opened, so the next Back returns to the list as they left it. This runs after the
   // effect above, which would otherwise spend the place before the name is drawn.
   const restored = useRef(false);
+  // Whether this entry already carried the reader's choices when the list was drawn: a return, not a first visit.
+  const returned = useRef(false);
+  const [canKeep, setCanKeep] = useState(false);
   useEffect(() => {
     if (restored.current) return;
     restored.current = true;
+    setCanKeep(true);
     if (!from.current) from.current = placeIn(window.history.state);
     const kept = choicesIn(window.history.state);
     if (!kept) return;
+    returned.current = true;
     setShow(kept.show);
     setOnly(kept.only);
     setPrime(kept.prime);
@@ -314,6 +329,17 @@ export function RadarList({
     setBand(bandEdges ? kept.band : null);
     setAll(kept.all);
   }, [bandEdges]);
+  // The list's own entry carries the choices too, so leaving for another page and pressing Back returns to the
+  // list as it was, not only after a name was opened. It waits for the restore above, so a return is never
+  // overwritten by the choices the list starts with, and it leaves a name's entry as it was opened. It looks
+  // after every draw and writes only on a difference, because a refresh of the page drops what an entry carried.
+  useEffect(() => {
+    if (!canKeep || opened || nameInAddress()) return;
+    const radarList: Choices = { show, only, prime, setupsFromHome, sort, band, all };
+    const kept = choicesIn(window.history.state);
+    if (kept && CHOICES.every((choice) => kept[choice] === radarList[choice])) return;
+    window.history.replaceState({ ...(window.history.state as Record<string, unknown> | null), radarList }, '');
+  });
   const openName = (symbol: string, row: number) => {
     const place: Place = { row, top: document.documentElement.scrollTop };
     from.current = place;
@@ -362,7 +388,8 @@ export function RadarList({
   useEffect(() => {
     const chosen = loadDeviceProfile().capTiers;
     setChosenSizes(chosen);
-    if (chosen.includes('penny')) setSort('mine');
+    // On a first visit only: a reader who comes back keeps the sort they had chosen.
+    if (chosen.includes('penny') && !returned.current) setSort('mine');
   }, []);
   // Sizes come from the weekly reference list, asked for only when the reader sorts by them.
   const { tiers, usdPer } = useCompanyTiers(sort === 'size' || sort === 'mine' ? signals.map((signal) => signal.symbol) : []);
@@ -380,7 +407,8 @@ export function RadarList({
       if (prime && !inSetups.has(signal.symbol)) return false;
       return KEEPS[only](signal);
     });
-    const sorted = shown.sort((a, b) => {
+    // By ticker first, so names level on the chosen sort always come out in the same order, however the scan listed them.
+    const sorted = shown.sort((a, b) => a.symbol.localeCompare(b.symbol)).sort((a, b) => {
       // Biggest rise first; a first scan has no change, so it goes last.
       if (sort === 'change') return byChangeDesc(a, b);
       if (sort === 'ticker') return a.symbol.localeCompare(b.symbol);
@@ -482,21 +510,27 @@ export function RadarList({
             <>
               <div ref={list}>
                 <ListCard>
-                  {visible.map((signal, row) => (
-                    <TickerRow
-                      key={signal.symbol}
-                      symbol={signal.symbol}
-                      company={groups[signal.symbol] ? `${signal.companyName} · ${groups[signal.symbol]}` : signal.companyName}
-                      score={signal.score}
-                      onOpen={() => openName(signal.symbol, row)}
-                      note={
-                        <>
-                          {!examples && signal.sample ? <DataMark kind="sample" /> : isStoredRead(signal, solo) ? <HourlyBarsMark /> : null}
-                          {chosenSizes.includes('penny') && isPennyPrice(signal.symbol, signal.close, usdPer) ? <span className="text-xs font-medium text-ink-2">Under US$5</span> : null}
-                        </>
-                      }
-                    />
-                  ))}
+                  {visible.map((signal, row) => {
+                    // Price over the day's move. The score is on the opened name, with why.
+                    const move = rowMove(signal, mode);
+                    return (
+                      <TickerRow
+                        key={signal.symbol}
+                        symbol={signal.symbol}
+                        company={groups[signal.symbol] ? `${signal.companyName} · ${groups[signal.symbol]}` : signal.companyName}
+                        value={priceText(signal, mode)}
+                        sub={move?.text}
+                        subTone={move?.tone ?? 'flat'}
+                        onOpen={() => openName(signal.symbol, row)}
+                        note={
+                          <>
+                            {!examples && signal.sample ? <DataMark kind="sample" /> : isStoredRead(signal, solo) ? <HourlyBarsMark /> : null}
+                            {chosenSizes.includes('penny') && isPennyPrice(signal.symbol, signal.close, usdPer) ? <span className="text-xs font-medium text-ink-2">Under US$5</span> : null}
+                          </>
+                        }
+                      />
+                    );
+                  })}
                 </ListCard>
               </div>
               {/* Side by side, as drawn; Filter and sort keeps the width when the whole list is out. */}

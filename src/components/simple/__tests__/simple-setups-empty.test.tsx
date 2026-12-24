@@ -10,7 +10,7 @@ import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { demoDashboardData } from '@/lib/demo-data';
 import { demoMarketContext } from '@/lib/market-context';
-import type { DashboardData, SignalRow, SignalStatus, WatchlistRow } from '@/types/scanner';
+import type { DashboardData, PortfolioHolding, SignalRow, SignalStatus, WatchlistRow } from '@/types/scanner';
 
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 afterEach(cleanup);
@@ -21,8 +21,9 @@ const sig = (symbol: string, score: number, status: SignalStatus, extra: Partial
   ...base, symbol, companyName: `${symbol} Inc`, score, status, sample: false, priceFinal: true, priceDay: '2026-12-11', scoredOn: 'daily', volumeRatio: 2, distanceFromLow: 30, priceVsSma50: -4, ...extra,
 });
 const watched = (symbol: string): WatchlistRow => ({ ...demoDashboardData.watchlist[0]!, symbol, companyName: symbol });
-const account = (signals: SignalRow[], watch: string[] = []): DashboardData =>
-  ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals, watchlist: watch.map(watched) }) as DashboardData;
+const holding = (symbol: string): PortfolioHolding => ({ ...demoDashboardData.portfolio[0]!, symbol });
+const account = (signals: SignalRow[], watch: string[] = [], held: string[] = []): DashboardData =>
+  ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals, watchlist: watch.map(watched), portfolio: held.map(holding) }) as DashboardData;
 /** The rows that are names, without the card's last row, which opens the radar. */
 const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText('Open radar'));
 
@@ -39,6 +40,12 @@ it('says the same when every one is already on the watchlist: none of them is ne
   render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup'), sig('BBB', 40, 'no_signal')], ['AAA'])} />);
   expect(screen.getByText('Nothing new to watch today')).toBeTruthy();
   expect(screen.queryByText('AAA')).toBeNull();
+});
+
+it('leaves out a name the reader holds, as well as one they watch', () => {
+  render(<SimpleSetups data={account([sig('AAA', 95, 'strong_setup'), sig('BBB', 90, 'strong_setup'), sig('CCC', 85, 'strong_setup')], ['BBB'], ['AAA'])} />);
+  expect(names().map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual(['/tickers/CCC']);
+  expect(screen.getByText('1 on Friday')).toBeTruthy();
 });
 
 it('says the same when no strong setup has a reason to show', () => {
@@ -87,7 +94,7 @@ it('carries its name, and counts the ones to watch on the day the session closed
 });
 
 it('says "today" in the count while the session is still open', () => {
-  render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup', { priceFinal: false })])} />);
+  render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup', { priceFinal: false, scoredDay: '2026-12-10' })])} />);
   expect(screen.getByText('1 today')).toBeTruthy();
 });
 

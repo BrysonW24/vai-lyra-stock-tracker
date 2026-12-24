@@ -64,7 +64,7 @@ export interface IndexSeries {
 }
 
 /** Why a purchase is not in the comparison: the first of these that holds, in this order. */
-export type LeftOutReason = 'price' | 'split' | 'cost' | 'date' | 'early';
+export type LeftOutReason = 'price' | 'checking' | 'split' | 'cost' | 'date' | 'early';
 
 export interface LeftOut {
   symbol: string;
@@ -99,7 +99,7 @@ export interface Comparison {
    * the share cannot be worked out.
    */
   coveredPct: number | null;
-  /** The first day the index figures reach. A purchase before it is left out. */
+  /** The first day of the figures the money is set against: the fund's when dividends count, else the index's. A purchase before it is left out. */
   seriesFrom: string;
 }
 
@@ -128,7 +128,8 @@ function closeAt(series: IndexSeries, date: string): number | null {
 
 function whyLeftOut(holding: PortfolioHolding, series: IndexSeries): LeftOutReason | null {
   if (!isPriced(holding)) return 'price';
-  if (holding.splitCheck) return 'split';
+  // A check still running is not one that failed: the first clears by itself, the second does not.
+  if (holding.splitCheck) return holding.splitCheck === 'pending' ? 'checking' : 'split';
   if (!hasCost(holding)) return 'cost';
   if (!holding.purchaseDate) return 'date';
   return closeAt(series, holding.purchaseDate) ? null : 'early';
@@ -234,6 +235,101 @@ function against(rows: PortfolioHolding[], currency: 'USD' | 'AUD', series: Inde
   };
 }
 
+export interface SameMoneyLines {
+  /** YYYY-MM-DD, oldest first: the index's days from the first counted purchase to its latest figure. */
+  days: string[];
+  /** Your gain by each day, as a percent of all the money counted. Null on a day a counted share has no close read. */
+  yours: Array<number | null>;
+  /** What the same money had gained in the index or fund by each day, as a percent of all the money counted. */
+  index: number[];
+}
+
+/** A series read along other days: the close on each day, or the last one before it. Null until its first close. */
+function closesAlong(series: IndexSeries, days: string[]): Array<number | null> {
+  const out: Array<number | null> = [];
+  let next = 0;
+  let last: number | null = null;
+  for (const day of days) {
+    while (next < series.dates.length && series.dates[next]! <= day) last = series.closes[next++]!;
+    out.push(last);
+  }
+  return out;
+}
+
+/**
+ * The comparison of `compareWithIndex` drawn over time: on each day, what you had gained on the money put in by
+ * then, and what the same money had gained in the index or fund. The same purchases are counted as in `row`, against
+ * the same series, with dividends on both sides or on neither as `row` has them.
+ *
+ * Each day's gain is given as a percent of ALL the money counted, the figure `row` divides by, so the two lines end
+ * on the row's own two figures. Money put in has gained nothing yet, so a purchase moves neither line on its day:
+ * putting money in never reads as a gain, and never as a loss. (Dividing by the money in so far would drop both
+ * lines off a cliff on every purchase.) So a point before the last purchase is not that day's return: it is how
+ * much of today's figure had been made by then. A week, a month and a year ask another question and are worked
+ * out another way (`timeWeightedLine`).
+ *
+ * `closes` is each holding's daily closes (/api/holdings/closes). Null when a counted holding has none, or the
+ * row's series was not passed: a line for some of the money would not be the figure beside it.
+ */
+export function sameMoneyLines(
+  holdings: PortfolioHolding[],
+  row: Comparison,
+  closes: Record<string, IndexSeries | null | undefined>,
+  indices: ByCurrency,
+  funds: ByCurrency = {},
+  actions: ActionsBySymbol | null = null,
+): SameMoneyLines | null {
+  const series = row.withDividends ? funds[row.currency] : indices[row.currency];
+  const paidOut = row.withDividends ? actions : null;
+  if (!series?.closes.length || (row.withDividends && !paidOut)) return null;
+  const counted = holdings.filter((holding) => currencyOf(holding) === row.currency && whyLeftOut(holding, series) === null);
+  if (counted.length === 0 || counted.some((holding) => !closes[holding.symbol]?.closes.length)) return null;
+  if (paidOut && counted.some((holding) => dividendsSince(holding, row.currency, row.indexDate, paidOut) === null)) return null;
+
+  // The index's last figure on or before the first purchase is where that money went in, so the lines start there.
+  const since = counted.map((holding) => holding.purchaseDate!).reduce((first, day) => (day < first ? day : first));
+  let start = 0;
+  while (start + 1 < series.dates.length && series.dates[start + 1]! <= since) start++;
+  const days = series.dates.slice(start);
+  const lots = counted.map((holding) => {
+    let from = 0;
+    while (from + 1 < series.dates.length && series.dates[from + 1]! <= holding.purchaseDate!) from++;
+    return {
+      holding,
+      paid: holding.averagePrice * holding.quantity + (holding.brokerageFee ?? 0),
+      // The day this money went into the index, and the index's level then: the same pair `compareWithIndex` uses.
+      from: series.dates[from]!,
+      then: series.closes[from]!,
+      close: closesAlong(closes[holding.symbol]!, days),
+    };
+  });
+
+  // One figure divides every day: all the money counted, as in `row`. A purchase then moves neither line.
+  const all = lots.reduce((sum, lot) => sum + lot.paid, 0);
+  const yours: Array<number | null> = [];
+  const index: number[] = [];
+  days.forEach((day, at) => {
+    let cost = 0;
+    let value = 0;
+    let same = 0;
+    let unread = false;
+    for (const lot of lots) {
+      if (lot.from > day) continue;
+      cost += lot.paid;
+      same += lot.paid * (series.closes[start + at]! / lot.then);
+      const close = lot.close[at];
+      if (close === null || close === undefined) unread = true;
+      else value += close * lot.holding.quantity + (paidOut ? dividendsSince(lot.holding, row.currency, day, paidOut)! : 0);
+    }
+    index.push(((same - cost) / all) * 100);
+    yours.push(unread ? null : ((value - cost) / all) * 100);
+  });
+  // The last day is the page's own figure: a price newer than the last close still ends the line on the headline.
+  yours[yours.length - 1] = row.yoursPct;
+  index[index.length - 1] = row.indexPct;
+  return { days, yours, index };
+}
+
 /**
  * The currencies with holdings and no comparison, and why. A figure that is missing is said, never just absent:
  * a book with no purchase dates would otherwise show nothing here and give no reason.
@@ -273,20 +369,28 @@ export function coverWords(row: Comparison): string {
   return `Part of your ${row.currency} holdings (${share < 1 ? 'under 1' : share}% of their value)`;
 }
 
-const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+/** More names than this for one reason and the sentence gives the first three and counts the rest: a broker file can leave out thirty. */
+const NAMED = 4;
+const list = (names: string[]) => {
+  if (names.length > NAMED) return `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+};
 
 /**
  * The names left out and why, as one sentence, or null when nothing was:
  * "Left out: CBA.AX and BHP.AX (no purchase date); part of NVDA (bought before the index figures start, 4 Jan 2022)."
+ * `fund` is the row's `withDividends`: the money is then set against the fund, so it is the fund's figures that start too late.
  */
-export function leftOutWords(leftOut: LeftOut[], seriesFrom: string | null): string | null {
+export function leftOutWords(leftOut: LeftOut[], seriesFrom: string | null, fund = false): string | null {
   if (leftOut.length === 0) return null;
+  const figures = fund ? 'fund figures' : 'index figures';
   const why: Record<LeftOutReason, string> = {
     price: 'no price',
+    checking: 'checking for a split',
     split: 'split not checked',
     cost: 'no cost saved',
     date: 'no purchase date',
-    early: seriesFrom ? `bought before the index figures start, ${dayWords(seriesFrom)}` : 'bought before the index figures start',
+    early: seriesFrom ? `bought before the ${figures} start, ${dayWords(seriesFrom)}` : `bought before the ${figures} start`,
   };
   const groups: Array<{ reason: LeftOutReason; partly: boolean; names: string[] }> = [];
   for (const row of leftOut) {

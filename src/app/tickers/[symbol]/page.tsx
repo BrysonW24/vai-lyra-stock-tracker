@@ -1,8 +1,10 @@
 import { ScanCoverageLine } from '@/components/ScanCoverageLine';
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { TickerDetail } from '@/components/TickerDetail';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
+import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
@@ -46,9 +48,14 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   if (!signal || retired) {
     const quote = retired ? null : await lookupMarketQuote(symbol).catch(() => null);
     const asxClose = quote?.valid && quote.source === EODHD_ASX_SOURCE ? quote : null;
-    const priceRead = quote?.valid && quote.price != null && !asxClose
-      ? { valid: true, price: quote.price, currency: quote.currency, name: quote.name, asOf: quote.asOf, sessionDate: quote.sessionDate, source: quote.source }
-      : { valid: false };
+    // Three answers, kept apart: a price; a source that answered it has nothing under this symbol (the page says
+    // no listing was found); and a read that did not come back, which the lookup gives as not valid without that
+    // answer (the browser asks again, and the page claims neither).
+    const priceRead = !quote || (!quote.valid && !quote.notFound)
+      ? null
+      : quote.valid && quote.price != null && !asxClose
+        ? { valid: true, price: quote.price, currency: quote.currency, name: quote.name, asOf: quote.asOf, sessionDate: quote.sessionDate, source: quote.source }
+        : { valid: false };
     return (
       <AppShell data={data}>
         <TickerNotScanned
@@ -56,8 +63,6 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           retired={retired}
           asxClose={asxClose}
           accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
-          scannedCount={data.latestRun?.coverage?.scored}
-          listedCount={data.latestRun?.coverage?.listed}
           priceRead={priceRead}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
           coverage={<ScanCoverageLine data={data} />}
@@ -84,6 +89,14 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
               heldLots={data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase()).length}
               watching={Boolean(watch)}
             />
+          }
+          // A sample row has no real closes to draw, so the card is left out there.
+          doing={
+            data.mode !== 'demo' && signal.sample !== true ? (
+              <Suspense fallback={<HowItIsDoingLoading />}>
+                <HowItIsDoing symbol={signal.symbol} />
+              </Suspense>
+            ) : undefined
           }
           intel={{
             news: intel?.feed ?? [],

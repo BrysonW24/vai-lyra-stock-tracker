@@ -72,6 +72,12 @@ describe("Account > Appearance", () => {
     expect(screen.getByText(/Remembered on this device\./)).toBeTruthy();
   });
 
+  it("ends on the one line with no link, so the only way out is Back", () => {
+    render(<AppearanceSettings viewMode="simple" shortNav={false} />);
+    expect(screen.getByText("Remembered on this device.").textContent).toBe("Remembered on this device.");
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/account"]);
+  });
+
   it("keeps a reader who chose Dark on Dark, and writes the same lyra-theme key", async () => {
     window.localStorage.setItem(THEME_KEY, "dark");
     render(<AppearanceSettings viewMode="simple" shortNav={false} />);

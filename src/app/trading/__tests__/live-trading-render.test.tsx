@@ -59,6 +59,16 @@ describe('/trading, as drawn', () => {
     expect(within(dialog).getByRole('button', { name: 'Show all 11' })).toBeTruthy();
   });
 
+  it('draws a down chevron on the rows that open the rest in place, and a right one on the rows that open a sheet', async () => {
+    render(await TradingPage());
+    const opener = screen.getByRole('button', { name: /Safety switches/ });
+    expect(opener.querySelector('svg.lucide-chevron-right')).toBeTruthy();
+    fireEvent.click(opener);
+    const more = within(screen.getByRole('dialog')).getByRole('button', { name: 'Show all 11' });
+    expect(more.querySelector('svg.lucide-chevron-down')).toBeTruthy();
+    expect(more.querySelector('svg.lucide-chevron-right')).toBeNull();
+  });
+
   it('shows the example order, then each check as one plain line, no code names', async () => {
     render(await TradingPage());
     fireEvent.click(screen.getByRole('button', { name: /Example blocked order/ }));
