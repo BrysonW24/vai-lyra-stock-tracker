@@ -244,7 +244,7 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   const sym = symbol.toUpperCase();
   const data = await getDashboardData();
   const summary = await getPaperAccountSummaryAuthAware();
-  if (!summary) return { status: 'error', symbol: sym, error: 'Lyra could not read your practice account, so nothing was sold. Try it again.' };
+  if (!summary) return { status: 'error', symbol: sym, error: 'Nothing was sold because Lyra could not read your practice account, so try again.' };
   const pos = summary.positions.find((p) => p.symbol === sym);
   if (!pos || pos.quantity <= 0) return { status: 'no_position', symbol: sym };
 

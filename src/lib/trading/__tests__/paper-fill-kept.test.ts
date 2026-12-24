@@ -269,7 +269,7 @@ describe('a practice account that cannot be read', () => {
     await othersBuy();
     await executeBotRun(order(2), owner);
     db.fail['paper_positions.select'] = { code: '57014' };
-    expect(await runClose(NAME, owner)).toMatchObject({ status: 'error', error: 'Lyra could not read your practice account, so nothing was sold. Try it again.' });
+    expect(await runClose(NAME, owner)).toMatchObject({ status: 'error', error: 'Nothing was sold because Lyra could not read your practice account, so try again.' });
     expect(position()).toMatchObject({ quantity: 4 });
     expect((db.tables.paper_positions ?? []).map((row) => row.quantity)).toEqual([4, 2]);
   });
@@ -323,7 +323,7 @@ describe('typed commands', () => {
   it('do nothing when the sign-in could not be checked', async () => {
     Object.assign(db, { user: null, signInError: { name: 'AuthRetryableFetchError' } });
     for (const line of ['flags', 'approve', 'execute', `close ${NAME}`]) {
-      expect(await type(line)).toMatchObject({ ok: false, lines: ['Lyra could not check your sign-in, so nothing was done. Try it again.'] });
+      expect(await type(line)).toMatchObject({ ok: false, lines: ['Nothing was done because Lyra could not check your sign-in, so try again.'] });
     }
   });
 
