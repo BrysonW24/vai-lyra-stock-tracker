@@ -167,6 +167,8 @@ describe('The score verdict', () => {
     show(testScore(setups(1, 3, 5, 0)));
     expect(within(card()).getAllByText('3 setups, too few to read yet')).toHaveLength(2);
     expect(answer()).toContain('Too early to say');
+    // Nor in the line about the first counting, which rests on the same few.
+    expect(said()).not.toContain('the gap was');
   });
 
   it('claims no result and prints no figure until a setup has a yardstick', () => {
