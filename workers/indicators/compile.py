@@ -8,7 +8,7 @@ which publishes two working days late; a chart worked out from others, the slowe
 repeating itself. A market that did not trade is not a stale feed: when no chart on an exchange has a bar for the
 session that should have closed, that exchange's session steps back a weekday at a time, up to three, so a
 two-day close (Boxing Day then Christmas, Easter) leaves its charts current. An exchange still empty after three
-steps is named "exchange_closed_or_feed_stopped", so a feed that has really stopped is reported within three weekdays. A chart's changes are reported once, by the first
+steps is named "exchange_closed_or_feed_stopped" in the summary (its charts' rows say "behind"), so a feed that has really stopped is reported within three weekdays. A chart's changes are reported once, by the first
 run that sees its new bar, and only while it is current. Under nine charts in ten current there is no read.
 """
 
@@ -284,11 +284,10 @@ def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[
     sessions, closed = exchange_sessions(own, built, contract, now, settle_minutes)
 
     def hold(state: dict[str, Any], exchange: str | None) -> dict[str, Any]:
-        """A chart behind on an exchange that is empty even three weekdays back is named for that."""
+        """A chart behind on an exchange that is empty even three weekdays back is named for that in the
+        summary. Its row still says "behind": the table takes only that or "not_updating" (migration 120)."""
         if state["why"] == "behind" and closed.get(exchange, {}).get("status") == "capped":
             state["why"] = CLOSED_OR_STOPPED
-            if state["row"]:
-                state["row"]["stale"] = CLOSED_OR_STOPPED
         return state
 
     states: dict[str, dict[str, Any]] = {}

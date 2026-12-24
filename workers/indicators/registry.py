@@ -16,6 +16,7 @@ REGISTRY = ROOT / "lyra-harness" / "indicators.json"
 WORLD = ROOT / "contracts" / "world" / "instruments.json"
 
 UNITS = {"percent", "points"}
+SHORT_NAME = 10  # characters a small tile holds
 BREADTH_MEMBERS = {"us_scan_list"}  # members named by list rather than by chart id
 
 
@@ -61,6 +62,8 @@ def problems(registry: dict[str, Any], markets: set[str]) -> list[str]:
             found.append(f"{cid}: exchange {chart['exchange']!r} has no close time in the world contract")
         if not chart.get("name"):
             found.append(f"{cid}: no name")
+        if len(chart.get("short", "")) > SHORT_NAME:
+            found.append(f"{cid}: short name {chart['short']!r} is over {SHORT_NAME} characters")
         pair = chart.get("pair")
         if pair is not None and (pair not in chart_ids or pair == cid):
             found.append(f"{cid}: pair {pair!r} is not another chart")

@@ -1011,7 +1011,8 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                          -> current or not (behind, not updating, not read, too short); an exchange
                             none of whose charts traded the session (a two-day close) is held to the
                             last session it did trade, up to 3 weekdays back, and named in the summary;
-                            past that its charts read "exchange_closed_or_feed_stopped"
+                            past that the summary names its charts "exchange_closed_or_feed_stopped"
+                            and their rows say "behind"
                          -> settle check: yesterday's stored closes against today's fetch, counted
                          -> one summary: counts per class, highs and lows, this week's turns, biggest
                             moves, diverging pairs, quotable changes, what is not current

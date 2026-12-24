@@ -66,6 +66,17 @@ def test_a_home_market_only_these_charts_need_is_kept_beside_the_world_boards(re
     ]
 
 
+def test_every_chart_has_a_short_name_no_other_chart_can_be_taken_for(registry, markets):
+    beside = Counter((chart["class"], chart.get("part"), chart["short"]) for chart in registry["charts"])
+    assert [key for key, times in beside.items() if times > 1] == []
+    away = Counter(chart.get("alone", chart["short"]) for chart in registry["charts"])
+    assert [name for name, times in away.items() if times > 1] == []
+
+    broken = copy.deepcopy(registry)
+    broken["charts"][0]["short"] = "S&P 500 index"
+    assert reg.problems(broken, markets) == ["EQ01: short name 'S&P 500 index' is over 10 characters"]
+
+
 def test_loading_a_broken_registry_refuses_to_run(registry, tmp_path):
     broken = copy.deepcopy(registry)
     broken["charts"][0]["unit"] = "dollars"
