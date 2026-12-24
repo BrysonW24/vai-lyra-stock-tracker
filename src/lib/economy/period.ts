@@ -56,3 +56,40 @@ export function latestPeriod(periods: string[]): string {
   }
   return best;
 }
+
+/**
+ * How many of its own steps separate two periods: 1 for a quarter and the next quarter, or a month
+ * and the next month. null when the two are not both quarters or both months (a daily row has no
+ * fixed step, so nothing is claimed about it).
+ */
+export function periodsApart(earlier: string, later: string): number | null {
+  const count = (period: string): [kind: 'Q' | 'M', n: number] | null => {
+    const q = QUARTER.exec(period);
+    if (q) return ['Q', Number(q[1]) * 4 + Number(q[2])];
+    const m = MONTH.exec(period);
+    return m ? ['M', Number(m[1]) * 12 + Number(m[2])] : null;
+  };
+  const a = count(earlier);
+  const b = count(later);
+  return a && b && a[0] === b[0] ? b[1] - a[1] : null;
+}
+
+/** A figure with its recent run, as an indicator carries it. */
+type Dated = { period: string; history: { period: string; value: number }[] };
+
+/** The period of the reading before the latest, from the figure's own run; empty when it has none. */
+export function earlierPeriod(i: Dated): string {
+  const { history } = i;
+  return history.length > 1 && history[history.length - 1].period === i.period ? history[history.length - 2].period : '';
+}
+
+/**
+ * The earlier reading's period when it is NOT the period just before the latest (the agency left a
+ * period out, so "previous" is older than it looks); empty when the two are neighbours or it cannot
+ * be told. Words that compare the two name this period so the comparison stays true across the gap.
+ */
+export function gapPeriod(i: Dated): string {
+  const earlier = earlierPeriod(i);
+  const apart = earlier ? periodsApart(earlier, i.period) : null;
+  return apart !== null && apart !== 1 ? earlier : '';
+}

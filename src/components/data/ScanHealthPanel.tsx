@@ -22,7 +22,7 @@ export function ScanHealthPanel({ scan }: { scan: ScanHealth }) {
       <h2 className="text-base font-semibold">US hourly scan · {label}</h2>
       <p className="text-sub text-ink-2">{message}</p>
       {scan.verifiedScores !== null && scan.enabled !== null && (
-        <p className="text-sub text-ink-2">{scan.verifiedScores} of {scan.verifiedScores} scores checked</p>
+        <p className="text-sub text-ink-2">{scan.verifiedScores === 1 ? '1 score checked' : `${scan.verifiedScores} scores checked`}</p>
       )}
       {tooNew > 0 && scan.verifiedScores !== null && (
         <p className="text-sub text-ink-2">

@@ -12,8 +12,15 @@ way: with the last trade on session D, `pc` is the close of the session before D
 bars give the same figure. `c` against Yahoo's close of D is counted separately, and that count is
 the answer to the after-hours question.
 
-OFF unless PRICE_CROSS_CHECK is `on`. This repository is public, so its logs are: the built-in US
-list is public, and nothing else is printed but counts and percentages.
+OFF unless PRICE_CROSS_CHECK is `counts` or `on`. This repository is public, so its logs are: the
+built-in US list is public, and nothing else is printed but counts and percentages.
+
+Two settings, because the limit is only a proposal until a week of counts is in:
+  counts  records the counts in the run's summary and pages nobody about a disagreement. The run
+          fails only when the second source's key is missing or refused.
+  on      as `counts`, and also: when the two sources disagree on any name, or nothing could be
+          compared, the job fails and the operator is paged with one line - how many disagreed, which
+          tickers, and how many could not be checked. Counts and tickers only, never a price.
 """
 from __future__ import annotations
 
@@ -36,6 +43,8 @@ AGREE_WITHIN_PERCENT = 0.5
 # Enough daily bars to span a long weekend and still hold two sessions.
 LOOKBACK_DAYS = 10
 LARGEST_SHOWN = 10
+# The pager line names this many tickers and counts the rest.
+TICKERS_IN_PAGE = 10
 
 _NEW_YORK = ZoneInfo("America/New_York")
 
@@ -56,8 +65,27 @@ class Comparison:
     last_price_gap_percent: float | None = None
 
 
+COUNTS, PAGING = "counts", "on"
+
+
+def mode() -> str | None:
+    """`counts`, `on`, or None for off. Anything else is off."""
+    value = os.getenv(SWITCH, "").strip().lower()
+    return value if value in (COUNTS, PAGING) else None
+
+
 def is_on() -> bool:
-    return os.getenv(SWITCH, "").strip().lower() == "on"
+    return mode() is not None
+
+
+def _record(lines: list[str]) -> None:
+    """Print the counts and put them in the run's summary, where a person reads a week of them."""
+    for line in lines:
+        print(line)
+    path = os.getenv("GITHUB_STEP_SUMMARY", "").strip()
+    if path:
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write("### Price cross-check\n\n" + "".join(f"- {line}\n" for line in lines))
 
 
 def us_symbols() -> list[str]:
@@ -141,6 +169,35 @@ def summarise(results: dict[str, Comparison], limit: float = AGREE_WITHIN_PERCEN
     return lines
 
 
+def page_line(results: dict[str, Comparison]) -> str | None:
+    """What the operator is told, or None when there is nothing to tell. Counts and public tickers
+    only: no price and no gap, so the line is safe in a chat and in a public log."""
+    counts = {verdict: sum(1 for r in results.values() if r.verdict == verdict) for verdict in VERDICTS}
+    checked = counts[AGREED] + counts[DISAGREED]
+    unchecked = (
+        f"not checked {len(results) - checked} ({SECOND_SILENT} {counts[SECOND_SILENT]},"
+        f" {FIRST_SILENT} {counts[FIRST_SILENT]}, {DIFFERENT_DAY} {counts[DIFFERENT_DAY]})"
+    )
+    if results and not checked:
+        return f"price cross-check: nothing could be compared across {len(results)} names; {unchecked}"
+    if not counts[DISAGREED]:
+        return None
+    # Largest gap first, so the names that matter most are the ones that fit.
+    worst = sorted((symbol for symbol, r in results.items() if r.verdict == DISAGREED), key=lambda s: (-(results[s].gap_percent or 0), s))
+    named = ", ".join(worst[:TICKERS_IN_PAGE])
+    more = f" and {len(worst) - TICKERS_IN_PAGE} more" if len(worst) > TICKERS_IN_PAGE else ""
+    return f"price cross-check: the two sources disagree on {counts[DISAGREED]} of {checked} names checked: {named}{more}; {unchecked}"
+
+
+def _page(line: str) -> None:
+    """Hand the line to the workflow's notify step and show it on the run."""
+    print(f"::error::{line}")
+    path = os.getenv("GITHUB_OUTPUT", "").strip()
+    if path:
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write(f"detail={line}\n")
+
+
 def run(
     symbols: list[str],
     fetch_closes: Callable[[str], dict[date, float]],
@@ -163,12 +220,13 @@ def run(
 
 
 def main() -> int:
-    if not is_on():
+    setting = mode()
+    if setting is None:
         print(f"::notice::Price cross-check skipped: {SWITCH} is not on.")
         return 0
     api_key = os.getenv("FINNHUB_API_KEY", "").strip()
     if not api_key:
-        print("::error::Price cross-check: FINNHUB_API_KEY is not set, so there is no second source to ask.")
+        _page("price cross-check: FINNHUB_API_KEY is not set, so there is no second source and nothing was checked")
         return 1
     provider = YFinanceProvider()
     try:
@@ -178,12 +236,17 @@ def main() -> int:
             lambda symbol: finnhub_get("quote", {"symbol": symbol}, api_key),
         )
     except FinnhubKeyRefused as error:
-        print(f"::error::Price cross-check: {error}")
+        print(f"Price cross-check: {error}")
+        _page("price cross-check: the second source refused its key, so nothing was checked")
         return 1
-    for line in summarise(results):
-        print(line)
-    if results and not any(r.gap_percent is not None for r in results.values()):
-        print("::error::Price cross-check compared nothing: every name was silent or on a different day.")
+    line = page_line(results)
+    if setting == COUNTS:
+        # Counts only: a disagreement is recorded, never paged and never a failed run.
+        _record(summarise(results) + ([f"not paged (counts only): {line}"] if line else []))
+        return 0
+    _record(summarise(results))
+    if line:
+        _page(line)
         return 1
     return 0
 

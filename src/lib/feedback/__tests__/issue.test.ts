@@ -1,6 +1,7 @@
 /** The issue is public, so what the reader is shown and what GitHub is sent come from one place and must match. */
 import { describe, expect, it } from 'vitest';
-import { forGitHubIssue, gitHubIssueBody, issueText, plainWords, type FeedbackType } from '@/lib/feedback/issue';
+import { forGitHubIssue, gitHubIssueBody, issueText, plainWords, publicWords, type FeedbackType } from '@/lib/feedback/issue';
+import { MARK } from '@/lib/feedback/personal';
 
 /** GitHub's side of it: a backslash before punctuation is not drawn, and neither is a zero-width joiner. */
 const asDrawn = (text: string) => text.replace(/\\([!-/:-@[-`{-~])/g, '$1').replace(/\u200d/g, '');
@@ -22,9 +23,9 @@ describe('the issue a reader is shown', () => {
       expect(asDrawn(sent.title)).toBe(shown.title);
       expect(asDrawn(sent.body)).toBe(shown.words ? `${shown.words}\n\n---\n_${shown.footer}_` : `_${shown.footer}_`);
       expect(sent.labels).toEqual(shown.labels);
-      // Nothing typed is lost: it is in the title, the body or both.
+      // Nothing typed is lost but a link, an address or an amount, which is marked: it is in the title, the body or both.
       const shownWords = `${shown.title} ${shown.words}`;
-      for (const word of plainWords(message).split(/\s+/)) expect(shownWords).toContain(word.replace(/\.$/, ''));
+      for (const word of publicWords(message).split(/\s+/)) expect(shownWords).toContain(word.replace(/\.$/, ''));
     }
   });
 
@@ -39,7 +40,8 @@ describe('the issue a reader is shown', () => {
     ['Why is this red? It rose', 'Why is this red?', 'It rose'],
     ['The chart is blank\nI tapped 1M.\nThen 1Y.', 'The chart is blank', 'I tapped 1M.\nThen 1Y.'],
     ['Add dark mode.', 'Add dark mode', ''],
-    ['Add U.S. banks, e.g. JPM, at $1.50 a share', 'Add U.S. banks, e.g. JPM, at $1.50 a share', ''],
+    ['Add U.S. banks, e.g. JPM, with a P/E under 12.5 today', 'Add U.S. banks, e.g. JPM, with a P/E under 12.5 today', ''],
+    ['Add U.S. banks, e.g. JPM, at $1.50 a share', `Add U.S. banks, e.g. JPM, at ${MARK.amount} a share`, ''],
   ])('says a short first sentence once, as the title: %s', (message, title, words) => {
     expect(issueText('idea', message)).toMatchObject({ title: `💡 Idea: ${title}`, words });
   });
@@ -56,6 +58,42 @@ describe('the issue a reader is shown', () => {
 
   it('has no backtick in its title, where GitHub would draw code and drop it', () => {
     expect(issueText('bug', 'The `NVDA` page is blank')).toMatchObject({ title: "🐞 Bug: The 'NVDA' page is blank", words: 'The `NVDA` page is blank' });
+  });
+});
+
+/** The repository is public: whatever sends the words, the post never carries these. */
+describe('what a public post never carries', () => {
+  const typed = 'See https://example.com/a. I put in $5,000, write to me@example.com\nMore at www.example.org and 200 shares';
+
+  it('a link, an email address or a money amount, in what is shown and in what GitHub is sent', () => {
+    for (const type of ['idea', 'bug', 'other'] as FeedbackType[]) {
+      const shown = issueText(type, typed);
+      const sent = gitHubIssueBody(type, typed);
+      for (const text of [shown.title, shown.words, sent.title, sent.body]) {
+        for (const gone of ['example.com', 'example.org', '5,000', '200 shares', 'me@']) expect(text).not.toContain(gone);
+      }
+      expect(shown.title.endsWith(`: See ${MARK.link}`)).toBe(true);
+      expect(shown.words).toBe(`I put in ${MARK.amount}, write to ${MARK.email}\nMore at ${MARK.link} and ${MARK.amount}`);
+    }
+  });
+
+  it("the reader's own tickers, which the box takes out before it shows the post", () => {
+    const words = publicWords('CBA.AX is wrong at $120', ['NVDA', 'CBA.AX']);
+    expect(words).toBe(`${MARK.ticker} is wrong at ${MARK.amount}`);
+    // What the box shows and sends is what the server posts: it has nothing more to take out.
+    expect(publicWords(words)).toBe(words);
+    expect(issueText('bug', words).title).toBe(`🐞 Bug: ${words}`);
+    expect(asDrawn(gitHubIssueBody('bug', words).title)).toBe(`🐞 Bug: ${words}`);
+    // The server has no list, so a post that reaches it with a ticker in it keeps the ticker.
+    expect(issueText('bug', 'NVDA is wrong').title).toBe('🐞 Bug: NVDA is wrong');
+  });
+
+  it('is said in the title too, where the first sentence held it', () => {
+    expect(issueText('bug', 'https://example.com is blank. It was fine.')).toMatchObject({ title: `🐞 Bug: ${MARK.link} is blank`, words: 'It was fine.' });
+  });
+
+  it('draws a mark as words on GitHub, not as a link', () => {
+    expect(asDrawn(forGitHubIssue(`${MARK.link} ${MARK.email} ${MARK.amount} ${MARK.ticker}`))).toBe(`${MARK.link} ${MARK.email} ${MARK.amount} ${MARK.ticker}`);
   });
 });
 
