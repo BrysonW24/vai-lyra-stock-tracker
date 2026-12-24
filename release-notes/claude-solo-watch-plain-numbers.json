@@ -1,6 +1,0 @@
-{
-  "title": "A watch rule on this device takes only plain numbers",
-  "highlights": [
-    "Typing 1e3 as an alert price on Solo is now refused, with a line saying what to type. Before, it was saved as a level of 1,000."
-  ]
-}

@@ -1,9 +1,0 @@
-{
-  "title": "Charts draws the market and commodity closes Lyra records",
-  "highlights": [
-    "The Markets tab now draws the main share indices and the Commodities tab draws gold and crude oil, from the closes Lyra already records. Before, both tabs said prices were not connected.",
-    "Each tab leads with one chart, its close and the move on the day. Tap another row to put that chart in the lead.",
-    "The four tabs sit on one row that scrolls sideways on a phone, as drawn.",
-    "If the closes cannot be read, the tab says so and offers Try again rather than showing an empty tab."
-  ]
-}
