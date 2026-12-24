@@ -11,6 +11,8 @@ type Failure = { code?: string; lost?: boolean };
 const db = vi.hoisted(() => ({
   user: 'reader-a' as string | null,
   signInError: null as { name: string; status?: number } | null,
+  /** The next answers to "who is signed in", used once each, before `user` and `signInError`. */
+  nextSignIns: [] as Array<{ user: string | null; error: { name: string; status?: number } | null }>,
   tables: {} as Record<string, Array<Record<string, unknown>>>,
   /** Failures by "table.action", used once each. `lost`: the write lands and only its answer is lost. */
   fail: {} as Record<string, { code?: string; lost?: boolean }>,
@@ -71,7 +73,12 @@ vi.mock('@/lib/supabase/server', () => ({
   // As the real one: an unchecked sign-in answers with nobody, the same as a visitor.
   getSessionUser: async () => (db.user ? { id: db.user } : null),
   createSupabaseServerClient: async () => ({
-    auth: { getUser: async () => ({ data: { user: db.user ? { id: db.user } : null }, error: db.signInError }) },
+    auth: {
+      getUser: async () => {
+        const { user, error } = db.nextSignIns.shift() ?? { user: db.user, error: db.signInError };
+        return { data: { user: user ? { id: user } : null }, error };
+      },
+    },
     from: table,
   }),
 }));
@@ -80,10 +87,12 @@ vi.mock('@/lib/data', () => ({ getDashboardData: async () => demoDashboardData }
 import { NextRequest } from 'next/server';
 import { GET as readAccount } from '@/app/api/trading/paper-account/route';
 import { POST as typeCommand } from '@/app/api/trading/paper-bot/command/route';
+import { POST as pressButton } from '@/app/api/trading/paper-bot/route';
+import { signClaim } from '../intent-signing';
 import { buildPaperOrderIntent } from '../order-intent-builder';
 import { listFlags } from '../notifications-store';
 import { getPaperAccountSummaryAuthAware } from '../paper-account-repo';
-import { getPaperAccountSummary as sessionStore } from '../paper-account-store';
+import { getPaperAccountSummary as sessionStore, recordPaperFill } from '../paper-account-store';
 import { executeBotRun, runClose } from '../paper-bot';
 import { runPaperBotCommand } from '../paper-bot-commands';
 import type { AiCreds } from '@/lib/ai/run-agent';
@@ -103,7 +112,7 @@ let count = 0;
 const flags = () => listFlags(owner, 20).filter((flag) => flag.kind === 'fill');
 
 beforeEach(() => {
-  Object.assign(db, { user: 'reader-a', signInError: null, tables: {}, fail: {} });
+  Object.assign(db, { user: 'reader-a', signInError: null, nextSignIns: [], tables: {}, fail: {} });
   owner = `reader-${count++}`;
 });
 
@@ -229,12 +238,11 @@ describe('a practice account that cannot be read', () => {
   beforeEach(() => void vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://accounts.example'));
   afterEach(() => void vi.unstubAllEnvs());
 
-  /** Another signed-in reader, and a visitor who is not signed in, each buy the name first. */
+  /** Another signed-in reader buys the name first, and the store everyone shares holds it too. */
   async function othersBuy() {
     db.user = 'reader-b';
     await executeBotRun(order(4), 'reader-b');
-    db.user = null;
-    await executeBotRun(order(7), 'visitor');
+    recordPaperFill({ symbol: NAME, side: 'buy', quantity: 7, fillPrice: 1, simulatedFee: 0 });
     db.user = 'reader-a';
   }
 
@@ -254,10 +262,36 @@ describe('a practice account that cannot be read', () => {
     expect(await answer.json()).toEqual({ ok: false });
   });
 
-  it.each([{ name: 'AuthRetryableFetchError' }, { name: 'AuthApiError', status: 429 }])('is unread, not signed out, when the sign-in could not be checked (%o)', async (signInError) => {
+  it.each([
+    { name: 'AuthRetryableFetchError' },
+    { name: 'AuthApiError', status: 429 },
+    { name: 'AuthApiError', status: 500 },
+    { name: 'AuthUnknownError' },
+    { name: 'AuthUnknownError', status: 403 },
+  ])('is unread, not signed out, when the sign-in could not be checked (%o)', async (signInError) => {
     await othersBuy();
     Object.assign(db, { user: null, signInError });
     expect(await getPaperAccountSummaryAuthAware()).toBeNull();
+  });
+
+  it.each([null, { name: 'AuthSessionMissingError', status: 400 }, { name: 'AuthApiError', status: 403 }])('is signed out, with no trades, when the answer is clearly nobody (%o)', async (signInError) => {
+    await othersBuy();
+    Object.assign(db, { user: null, signInError });
+    expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ signedOut: true, positions: [], fillCount: 0 });
+  });
+
+  it('is not opened when the reader\'s cash could not be read', async () => {
+    db.fail['operator_profiles.select'] = { code: '57014' };
+    expect(await getPaperAccountSummaryAuthAware()).toBeNull();
+    db.fail['operator_profiles.select'] = { code: '57014' };
+    expect(await executeBotRun(order(), owner)).toMatchObject({ status: 'error', saved: 'not_saved' });
+    expect(db.tables.paper_accounts ?? []).toEqual([]);
+    expect(trades()).toEqual([]);
+  });
+
+  it('is opened at the usual size when they have no cash on file', async () => {
+    expect((await executeBotRun(order(), owner)).status).toBe('paper_executed');
+    expect(db.tables.paper_accounts).toHaveLength(1);
   });
 
   it('is not made a second time when the first cannot be read', async () => {
@@ -303,6 +337,69 @@ describe('two signed-in readers', () => {
     const before = (await sessionStore()).fillCount;
     await executeBotRun(order(2), owner);
     expect((await sessionStore()).fillCount).toBe(before);
+  });
+});
+
+/** Signed in when the request began. A later check in the same request gets some other answer. */
+describe.each([
+  ['a web page instead of an answer', { name: 'AuthUnknownError' }],
+  ['a sign-in that has ended', { name: 'AuthSessionMissingError', status: 400 }],
+])('part way through a request, %s', (_what, error) => {
+  beforeEach(() => void vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://accounts.example'));
+  afterEach(() => void vi.unstubAllEnvs());
+  const changed = { user: null, error };
+  const signedIn = () => ({ user: owner, error: null });
+  const send = async (post: (request: NextRequest) => Promise<Response>, path: string, body: unknown) =>
+    (await (await post(new NextRequest(`http://localhost/api/trading/${path}`, { method: 'POST', body: JSON.stringify(body) }))).json()) as Record<string, unknown>;
+  /** What the store everyone shares holds. Its equity line grows on every read, so that is left out. */
+  const shares = async () => {
+    const { positions, fillCount, closedTrades, realisedPnl } = await sessionStore();
+    return structuredClone({ positions, fillCount, closedTrades, realisedPnl });
+  };
+  /** The store everyone shares holds the name, bought at $1, so using it would show. */
+  const share = async () => {
+    recordPaperFill({ symbol: NAME, side: 'buy', quantity: 7, fillPrice: 1, simulatedFee: 0 });
+    return shares();
+  };
+
+  it('buys nothing and says so', async () => {
+    db.user = owner;
+    const shared = await share();
+    const intent = order(2);
+    const token = signClaim({ id: intent.id, symbol: NAME, side: 'buy', quantity: 2, owner, stage: 'approved', tour: false });
+    db.nextSignIns = [changed];
+    expect(await send(pressButton, 'paper-bot', { action: 'execute', intent, token, tour: false })).toEqual({ ok: false, reason: 'Nothing was bought because Lyra could not save it, so try again.' });
+    expect(trades()).toEqual([]);
+    expect(flags()).toEqual([]);
+    expect(await shares()).toEqual(shared);
+  });
+
+  it.each([
+    ['before their shares are read', 0, 'Nothing was sold because Lyra could not read your practice account, so try again.'],
+    ['before the sale is saved', 1, 'Nothing was sold because Lyra could not save it, so try again.'],
+  ])('sells nothing and says so, when it comes %s', async (_when, readsFirst, words) => {
+    db.user = owner;
+    await executeBotRun(order(2), owner);
+    const shared = await share();
+    db.nextSignIns = [...Array.from({ length: readsFirst }, signedIn), changed];
+    expect(await send(typeCommand, 'paper-bot/command', { line: `close ${NAME}` })).toEqual({ ok: false, kind: 'error', lines: [words] });
+    expect(position()).toMatchObject({ quantity: 2 });
+    expect(trades()[0].exit_time ?? null).toBeNull();
+    expect(flags()).toHaveLength(1); // the buy only
+    expect(await shares()).toEqual(shared);
+  });
+});
+
+describe('a visitor on a site with accounts', () => {
+  beforeEach(() => void vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://accounts.example'));
+  afterEach(() => void vi.unstubAllEnvs());
+
+  it('fills for the page alone: nothing goes in the store everyone shares', async () => {
+    db.user = null;
+    const before = (await sessionStore()).fillCount;
+    expect((await executeBotRun(order(3), null)).status).toBe('paper_executed');
+    expect((await sessionStore()).fillCount).toBe(before);
+    expect((await runClose(NAME, null)).status).toBe('no_position');
   });
 });
 

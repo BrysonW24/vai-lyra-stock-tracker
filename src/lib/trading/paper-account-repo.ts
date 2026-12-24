@@ -162,16 +162,26 @@ export function rollupPersisted(input: {
 
 // ---- Auth resolution ------------------------------------------------------
 
+/**
+ * Only a clear answer means nobody is signed in: no error, no session, or the sign-in service refusing the
+ * session. Too many requests, a lost connection or a reply that is not the service's own is no answer.
+ */
+function nobodySignedIn(error: { name?: string; status?: number } | null): boolean {
+  if (!error || error.name === 'AuthSessionMissingError') return true;
+  const status = error.status ?? 0;
+  return error.name === 'AuthApiError' && status >= 400 && status < 500 && status !== 429;
+}
+
 /** The signed-in reader, or why there is none. A sign-in that could not be checked is not "nobody is signed in". */
 async function resolveWriter(): Promise<{ supabase: ServerClient; userId: string } | false | 'not_saved'> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return false;
   const { data, error } = await supabase.auth.getUser();
   if (data.user) return { supabase, userId: data.user.id };
-  return error?.name === 'AuthRetryableFetchError' || error?.status === 429 ? 'not_saved' : false;
+  return nobodySignedIn(error) ? false : 'not_saved';
 }
 
-const siteHasAccounts = () => Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL);
+export const siteHasAccounts = () => Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL);
 
 /**
  * Whose alerts a request reads and writes: the reader's own when signed in, none for a visitor, and the
@@ -200,11 +210,13 @@ async function getOrCreateAccount(supabase: ServerClient, userId: string): Promi
   // Start a NEW account from the user's real available cash, not a $100k fantasy - a beginner
   // should build a track record at the size they can actually deploy. Fall back to a realistic
   // small-account default when no cash is on file yet.
-  const { data: profile } = await supabase
+  const { data: profile, error: cashErr } = await supabase
     .from('operator_profiles')
     .select('cash_available')
     .eq('user_id', userId)
     .maybeSingle();
+  // Unread cash is not "no cash on file": an account opened now would keep the wrong size for good.
+  if (cashErr) return null;
   const realCash = Number(profile?.cash_available);
   const startingCash = Number.isFinite(realCash) && realCash > 0 ? Math.round(realCash) : DEFAULT_PAPER_STARTING_CASH;
   const { data: created, error } = await supabase
