@@ -4,7 +4,7 @@ import type { CalendarDataset } from '@/lib/calendar-live';
 import type { NewsNote, StoryCatalyst, StoryHeadline, StoryInputs, StorySignal, StorySnapshot } from './build-facts';
 import type { CrossoverRead } from './crossovers';
 import { ingestWorldEvents } from './world-events';
-import { US_MARKET_CALENDAR_END, US_MARKET_HOLIDAYS } from '@/lib/market-calendar';
+import { closeOn, nyParts, US_MARKET_CALENDAR_END, US_MARKET_HOLIDAYS } from '@/lib/market-calendar';
 
 /** What the server sends: StoryInputs with plain-JSON values. The reader's browser adds the zone and composes. */
 export type StoryPayload = Omit<StoryInputs, 'now' | 'timeZone'> & { now: string; mode: DashboardData['mode'] };
@@ -12,14 +12,6 @@ export type StoryPayload = Omit<StoryInputs, 'now' | 'timeZone'> & { now: string
 const upper = (s: string): string => s.toUpperCase();
 
 // The NYSE full closes live in market-calendar.ts, which also holds the ASX's, so every rule reads one calendar.
-const NY = 'America/New_York';
-
-function nyParts(d: Date): { date: string; minutes: number; weekday: string } {
-  const f = new Intl.DateTimeFormat('en-US', { timeZone: NY, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short' }).formatToParts(d);
-  const get = (t: string) => f.find((p) => p.type === t)?.value ?? '';
-  return { date: `${get('year')}-${get('month')}-${get('day')}`, minutes: (Number(get('hour')) % 24) * 60 + Number(get('minute')), weekday: get('weekday') };
-}
-
 export const isTradingDay = (date: string): boolean => {
   const [y, m, d] = date.split('-').map(Number);
   const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
@@ -31,20 +23,7 @@ export const shiftDay = (date: string, by: number): string => {
   return new Date(Date.UTC(y, m - 1, d + by)).toISOString().slice(0, 10);
 };
 
-/** Early closes (13:00 New York), same source and coverage as the holidays. */
-const US_MARKET_HALF_DAYS = new Set(['2026-11-27', '2026-12-24', '2027-11-26', '2028-07-03', '2028-11-24']);
-export { US_MARKET_CALENDAR_END };
-
-/** The cash close on `date` (16:00 New York, 13:00 on a half-day), as an instant. */
-export function closeOn(date: string): Date {
-  const [y, m, d] = date.split('-').map(Number);
-  const hour = US_MARKET_HALF_DAYS.has(date) ? 13 : 16;
-  for (const hourUtc of [hour + 4, hour + 5]) {
-    const candidate = new Date(Date.UTC(y, m - 1, d, hourUtc));
-    if (nyParts(candidate).minutes === hour * 60) return candidate;
-  }
-  return new Date(Date.UTC(y, m - 1, d, hour + 5));
-}
+export { closeOn, US_MARKET_CALENDAR_END };
 
 /**
  * The cutoff for headlines: the US close BEFORE the session the story describes. The session

@@ -22,6 +22,7 @@
  * above stays as it is. A member whose short read cannot be made gets the older read. The chat that
  * already has today's Sydney read for the slot is left out, so nobody gets a morning twice.
  */
+import { mayHaveArrived } from '@/lib/notifications/delivery-kind';
 import { FEWER_CUES_KEYBOARD, planCues, type CueEvent } from './cues';
 import { checkInDue, checkInOn } from '@/lib/preferences/check-in';
 import { CHECK_IN_TEXT, checkInKeyboard } from './ui';
@@ -182,7 +183,8 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
     else if (refused(result)) blocked += 1;
     else {
       failed += 1;
-      if (!rehearsal) await io.store.releaseOnce(claim);
+      // A copy that may have arrived keeps its claim: the next firing must not send it again.
+      if (!rehearsal && !mayHaveArrived(result)) await io.store.releaseOnce(claim);
     }
     return result;
   };

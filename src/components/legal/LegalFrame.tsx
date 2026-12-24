@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
-import { BrandLogo } from '@/components/BrandLogo';
-import { kitLabelClass } from '@/components/ScreenKit';
+import { BrandBar, kitLabelClass } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 
 /**
@@ -100,10 +99,11 @@ export function LegalFrame({
   );
 
   return (
-    <main className="min-h-screen bg-ground text-ink">
-      <div className="mx-auto max-w-xl px-4 pb-12 pt-[max(12px,env(safe-area-inset-top))] lg:grid lg:max-w-5xl lg:grid-cols-[minmax(0,36rem)_16rem] lg:justify-center lg:gap-x-10">
+    <main className="min-h-screen bg-ground pt-[env(safe-area-inset-top)] text-ink">
+      {/* The bar of every page outside the app, as Support has it: the mark and the name in plain ink. */}
+      <BrandBar />
+      <div className="mx-auto max-w-xl px-4 pb-12 pt-3 lg:grid lg:max-w-5xl lg:grid-cols-[minmax(0,36rem)_16rem] lg:justify-center lg:gap-x-10">
         <div className="space-y-3 lg:col-start-1">
-          <BrandLogo size={32} showWordmark />
           <PageHeader title={title} sub={updated ? `Last updated ${updated}` : undefined} backHref="/welcome" />
           {intro ? <div className="text-body leading-relaxed text-ink-2">{intro}</div> : null}
         </div>
