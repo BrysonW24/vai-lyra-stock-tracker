@@ -112,10 +112,11 @@ interface Table {
   asx?: true;
   /** Other sheets with rows in them, in a workbook where a person named the columns of this one. */
   others?: string[];
-  /** Something the file leaves out that changes the cost, said once in the review. */
-  lacks?: string;
+  /** The file does not list brokerage. */
+  noFee?: true;
   columns: Partial<Record<Column, number>>;
-  rows: { line: number; cells: string[] }[];
+  /** `why` is what is wrong with a row that names a share and cannot be counted. */
+  rows: { line: number; cells: string[]; why?: string }[];
 }
 /** One CSV, or one sheet of a workbook. */
 export interface Source {
@@ -276,12 +277,17 @@ function oneLevel(table: Table): Table {
  * interest and dividends are other lines, and are not trades.
  */
 const LEDGER = ['date', 'reference', 'details', 'debit', 'credit'];
-/** Loose on purpose: a line that starts as a trade and cannot be read is named and its share left out, never passed over. */
-/** B 10 CBA @ 100. The words Buy, Bought, Sell and Sold are read the same way. */
+/**
+ * B 10 CBA @ 100, or the same with Buy, Bought, Sell or Sold. Loose on purpose: a line that starts as a trade and
+ * cannot be read is named and its share left out, never passed over.
+ */
 const LEDGER_TRADE = /^(B|S|BUY|BOUGHT|SELL|SOLD)\s+(\d[\d,.]*)\s+([A-Z0-9]+)\b\s*(?:@\s*)?(.*)$/i;
 const LEDGER_TRANSFER = /transfer|tsfer/i;
-/** The code before the shares. No file is known to write it so, and it is reported, not read. */
-const LEDGER_TURNED = /^(?:B|S|BUY|BOUGHT|SELL|SOLD)\s+([A-Z][A-Z0-9]{2,5})\s+\d[\d,.]*\s*@/i;
+/** Shares at a price on any other line: a reversal, a dividend plan, a float, or the code before the shares. */
+const LEDGER_SHARES = /^(.*?)\b(?:\d[\d,.]*\s+([A-Z][A-Z0-9]{2,5})|([A-Z][A-Z0-9]{2,5})\s+\d[\d,.]*)\s*@/i;
+const LEDGER_UNDONE = /revers|cancel|correct|adjust|void/i;
+/** More than any brokerage. The amount is then not these shares at this price, as with an option over 100 of them. */
+const tooMuchFee = (fee: number, worth: number) => fee > Math.max(150, worth * 0.02);
 
 /** An older file calls the column Detail. */
 const ledgerNames = (cells: string[]) => cells.map((cell) => key(cell).replace(/^detail$/, 'details'));
@@ -296,19 +302,31 @@ function ledgerTrades(lines: string[][]): Table | null {
   const [date, reference, details, debit, credit] = LEDGER.map((name) => names.indexOf(name));
   const rows = lines.slice(at + 1).flatMap((cells, i) => {
     const detail = (cells[details] ?? '').trim();
+    const place = { line: at + i + 2 };
+    const written = (side: string, ...rest: string[]) => [cells[date] ?? '', cells[reference] ?? '', side, ...rest];
     const trade = LEDGER_TRADE.exec(detail);
     if (!trade) {
-      const turned = LEDGER_TURNED.exec(detail);
-      return turned ? [{ line: at + i + 2, cells: [cells[date] ?? '', cells[reference] ?? '', detail[0].toUpperCase(), turned[1], '', '', ''] }] : [];
+      const [, before = '', after, first] = LEDGER_SHARES.exec(detail) ?? [];
+      const code = after ?? first;
+      if (!code) return [];
+      const words = before.trim();
+      // Undone, or a buy or a sell in an order no file is known to use: counting the rest of that share would be wrong.
+      const why = LEDGER_UNDONE.test(detail) ? 'A trade in it was reversed or corrected.' : /^(b|s|buy|bought|sell|sold)$/i.test(words) ? 'This trade is not readable.' : undefined;
+      return [{ ...place, cells: written(why ? 'B' : words || 'Other', code, '', '', ''), why }];
     }
     const [, letter, units, code, price] = trade;
     // Shares moved in or out start the same way. They are not a buy or a sell, and the reader is told so.
     const way = LEDGER_TRANSFER.test(detail) ? 'Transfer' : letter[0].toUpperCase();
     const worth = amount(units) * amount(price);
     const moved = amount(cells[way === 'B' ? debit : credit]);
+    // Money back for a buy, or paid for a sale, is a trade being undone.
+    const back = amount(cells[way === 'B' ? credit : debit]);
     // There is no brokerage column: it is what a buy cost over the shares at their price, or a sale paid under it.
-    const fee = Number.isNaN(moved) || Number.isNaN(worth) ? '' : String(Math.max(0, Math.round((way === 'B' ? moved - worth : worth - moved) * 100) / 100));
-    return [{ line: at + i + 2, cells: [cells[date] ?? '', cells[reference] ?? '', way, code, units, price, fee] }];
+    const fee = Number.isNaN(moved) || Number.isNaN(worth) ? 0 : Math.max(0, Math.round((way === 'B' ? moved - worth : worth - moved) * 100) / 100);
+    const why = way === 'Transfer' ? undefined
+      : LEDGER_UNDONE.test(detail) || (back > 0 && !(moved > 0)) ? 'A trade in it was reversed or corrected.'
+        : tooMuchFee(fee, worth) ? 'The amount paid does not match the shares and the price.' : undefined;
+    return [{ ...place, cells: written(way, code, units, price, fee ? String(fee) : ''), why }];
   });
   return rows.length ? { broker: 'commsec', columns: { date: 0, id: 1, side: 2, symbol: 3, quantity: 4, price: 5, fee: 6 }, rows } : null;
 }
@@ -397,7 +415,7 @@ function orderTrades({ name, pdf, lines }: Source): Table | null {
     broker: 'unknown',
     sheet: name,
     pdf,
-    ...(names.includes('total') ? {} : { lacks: 'This file does not list brokerage, so it is not in the cost.' }),
+    ...(names.includes('total') ? {} : { noFee: true as const }),
     columns: { date: 0, side: 1, symbol: 2, quantity: 3, price: 4, fee: 5, currency: 6, market: 7 },
     rows,
   };
@@ -515,7 +533,7 @@ function tablesOf(sources: Source[], match?: Match): Table[] | string {
   // ones are refused as well.
   const unread = sources.filter((source) => source.name && tableIn(source) === null && listsStakeTrades(source)).map(({ name }) => name);
   if (unread.length > (found.length ? 0 : 1)) {
-    return `Lyra cannot read the ${unread.join(' or ')} sheet, so nothing from this file is loaded. Save each sheet as a CSV and choose those instead.`;
+    return `Lyra cannot read the ${unread.join(' or ')} sheet, so nothing from this file is loaded until you save each sheet as a CSV and choose those instead.`;
   }
   if (!found.length) return NO_ROWS;
   // A list of trades and a list of what is held would count the same shares twice, so trades are used alone.
@@ -635,7 +653,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   for (const table of tables) {
     const { columns, broker: source } = table;
     const report = (issue: ImportIssue) => issues.push({ ...issue, ...place(table) });
-    for (const { line, cells } of table.rows) {
+    for (const { line, cells, why } of table.rows) {
       const cell = (column: Column) => (columns[column] === undefined ? '' : (cells[columns[column]!] ?? ''));
       // Stake can write the name after the code (VAS - Vanguard Australian Shares).
       // Interactive Brokers writes a share class with a space (BRK B); the quote source uses a hyphen.
@@ -693,8 +711,8 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
         ...(date ? { purchaseDate: date } : {}),
       };
       const unreadFee = [cell('fee'), table.gstApart ? cell('gst') : ''].some((text) => /\d/.test(text) && Number.isNaN(amount(text)));
-      const problem = isTrades(table) && columns.date !== undefined && !date ? 'The date is not readable.'
-        : unreadFee ? 'The brokerage is not readable.' : rowProblem(row);
+      const problem = why ?? (!sell && quantity < 0 ? 'A buy in it has a negative quantity.' : undefined) ?? (isTrades(table) && columns.date !== undefined && !date ? 'The date is not readable.'
+        : unreadFee ? 'The brokerage is not readable.' : rowProblem(row));
       if (problem) {
         report({ line, symbol, reason: `${problem} ${symbol} is left out so it is not half counted.` });
         broken.add(symbol);
@@ -812,7 +830,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   const days = once.flatMap(({ purchaseDate }) => purchaseDate ?? []);
   if (isHistory && days.length) notes.push(`The trades run from ${days[0]} to ${days[days.length - 1]}.`);
   if (repeats) notes.push(`${repeats} trade${repeats === 1 ? ' that was' : 's that were'} in more than one file ${repeats === 1 ? 'is' : 'are'} counted once.`);
-  for (const { sheet, others } of tables) if (others?.length) notes.push(`Only the ${sheet} sheet is read. Not read: ${others.join(', ')}.`);
+  for (const { sheet, others } of tables) if (others?.length) notes.push(`Only the ${sheet} sheet is read, and not ${others.join(' or ')}.`);
   // A share left out for another reason is not said to be counted.
   const listed = [...listedAgain.values()].filter(({ trade }) => !broken.has(trade.symbol));
   for (const { trade, times } of listed.slice(0, MAX_LISTED_AGAIN_SHOWN)) {
@@ -825,7 +843,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   }
   if (listed.length) notes.push('If your broker put one number on two equal trades, add the second by hand.');
   if (tables.some(({ pdf }) => pdf)) notes.push('A PDF can be misread, so check every row against it before saving.');
-  for (const lacks of new Set(tables.flatMap((table) => table.lacks ?? []))) notes.push(lacks);
+  if (tables.some((table) => isTrades(table) && (table.noFee || table.columns.fee === undefined))) notes.push(`${several ? 'One of these files' : 'This file'} does not list brokerage, so it is not in the cost.`);
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
   if (soldNames.size) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
   if (skipped.size) {

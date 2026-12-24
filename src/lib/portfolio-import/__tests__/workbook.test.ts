@@ -96,7 +96,7 @@ describe('Stake Investment activity', () => {
   it.each(['Avg. Price', 'Units', 'Symbol', 'Trade Identifier and Symbol'])('loads nothing when one sheet of trades has lost its %s column, and names the sheet', async (lost) => {
     const aus = lost.split(' and ').reduce((rows, name, i) => renamed(rows, name, `Unknown ${i}`), workbook['Aus Equities']);
     const result = parseBrokerWorkbook(await readWorkbook(xlsxFile({ ...workbook, 'Aus Equities': aus })));
-    expect(result.ok ? '' : result.error).toBe('Lyra cannot read the Aus Equities sheet, so nothing from this file is loaded. Save each sheet as a CSV and choose those instead.');
+    expect(result.ok ? '' : result.error).toBe('Lyra cannot read the Aus Equities sheet, so nothing from this file is loaded until you save each sheet as a CSV and choose those instead.');
   });
 
   it('does not ask for the columns of one sheet when neither sheet of trades can be read', async () => {
@@ -105,7 +105,7 @@ describe('Stake Investment activity', () => {
       'Aus Equities': renamed(workbook['Aus Equities'], 'Avg. Price', 'Unknown'),
       'Wall St Equities': renamed(workbook['Wall St Equities'], 'Avg. Price', 'Unknown'),
     })));
-    expect(result).toEqual({ ok: false, file: 'activity.xlsx', error: 'Lyra cannot read the Aus Equities or Wall St Equities sheet, so nothing from this file is loaded. Save each sheet as a CSV and choose those instead.' });
+    expect(result).toEqual({ ok: false, file: 'activity.xlsx', error: 'Lyra cannot read the Aus Equities or Wall St Equities sheet, so nothing from this file is loaded until you save each sheet as a CSV and choose those instead.' });
   });
 
   it('names the sheets left unread when a person names the columns of one', async () => {
@@ -114,7 +114,7 @@ describe('Stake Investment activity', () => {
     const match = { file: 'activity.xlsx', sheet: 0, line: 0, named: true, picks: { date: 0, symbol: 1, quantity: 2, price: 3 } };
     const result = read(parseBrokerFiles([{ name: 'activity.xlsx', sources }], { market: 'ASX', matches: [match] }));
     expect(result.rows.map(({ symbol }) => symbol)).toEqual(['CBA.AX']);
-    expect(result.notes).toContain('Only the Mine sheet is read. Not read: My partner.');
+    expect(result.notes).toContain('Only the Mine sheet is read, and not My partner.');
   });
 
   it('counts trades alone when a sheet of what is held sits beside them', async () => {

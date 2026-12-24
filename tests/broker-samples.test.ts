@@ -191,6 +191,17 @@ describe('CommSec', () => {
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]).toMatchObject({ symbol: 'CBA.AX', quantity: 600, averageBuyPrice: 120, brokerageFee: 86.4 });
   });
+
+  it('a Transactions file with a split, a dividend plan and a reversed sale: nothing it leaves out passes unsaid', async () => {
+    const result = await load(['commsec/transactions-corrections.csv']);
+    expect(bySymbol(result.rows)).toEqual({
+      // 50 new LYR sold after the split is 10 of the 40 bought, so 30/40 of the $10 fee is left.
+      'LYR.AX': { symbol: 'LYR.AX', quantity: 30, averageBuyPrice: 50, brokerageFee: 7.5, purchaseDate: '2025-01-15' },
+      'BHP.AX': { symbol: 'BHP.AX', quantity: 100, averageBuyPrice: 45.1, brokerageFee: 19.95, purchaseDate: '2025-02-03' },
+    });
+    expect(result.issues).toEqual([{ line: 2, symbol: 'WES.AX', reason: 'A trade in it was reversed or corrected. WES.AX is left out so it is not half counted.' }]);
+    expect(result.notes).toContain('Not counted, as they are not a buy or a sell: BHP (DRP).');
+  });
 });
 
 describe('Stake', () => {
