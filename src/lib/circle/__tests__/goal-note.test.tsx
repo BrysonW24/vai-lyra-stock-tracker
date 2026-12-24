@@ -20,7 +20,7 @@ import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { computeGoalProgress } from '@/lib/goal';
 import { visibleText } from '@/lib/notifications/telegram-templates';
 import { readPaperBotStart } from '@/lib/trading/paper-bot-link';
-import { composeGoalNote, ideaKey, REPEAT_DAYS, type GoalNoteInput, type GoalSet, type Idea } from '../goal-note';
+import { companyKey, composeGoalNote, ideaKey, REPEAT_DAYS, type GoalNoteInput, type GoalSet, type Idea } from '../goal-note';
 
 afterEach(() => {
   cleanup();
@@ -81,7 +81,7 @@ Research, not financial advice · You decide`;
 describe('the daily goal message', () => {
   it('reads as the sample does on a day with something to show', () => {
     expect(text()).toBe(IDEA_DAY);
-    expect(compose()).toMatchObject({ kind: 'idea', idea: 'HLSX', keys: ['idea/HLSX', 'https://sec.test/hlsx-4', 'https://sec.test/hlsx-10q'] });
+    expect(compose()).toMatchObject({ kind: 'idea', idea: 'HLSX', keys: ['idea/harbourline security', 'https://sec.test/hlsx-4', 'https://sec.test/hlsx-10q'] });
     expect(IDEA_DAY.length).toBeLessThan(800);
   });
 
@@ -171,6 +171,76 @@ describe('how long it is', () => {
   });
 });
 
+describe('two share classes of one company', () => {
+  const classA: Idea = { ...idea, symbol: 'HRBA', company: 'Harbourline Class A' };
+  const classC = { symbol: 'HRB', company: 'Harbourline Class C', industry: 'Security software', held: true };
+
+  it('are one company to someone who holds either', () => {
+    expect(compose({ ideas: [classA], own: [classC] })!.kind).toBe('quiet');
+    expect(compose({ ideas: [classA], own: [{ ...classC, company: 'Harbourline Inc.', held: false }] })!.kind).toBe('quiet');
+    // With no company on file for the one they hold, the ticker still says so.
+    expect(compose({ ideas: [{ ...classA, symbol: 'HRB-A' }], own: [{ ...classC, symbol: 'HRB.B', company: null }] })!.kind).toBe('quiet');
+  });
+
+  it.each([
+    ['as the scanner writes them', 'Alphabet Class A', 'Alphabet Class C'],
+    ['as the ticker list writes them', 'Alphabet (Class A)', 'Alphabet (Class C)'],
+    ['with one of each', 'Alphabet Class A', 'Alphabet (Class C)'],
+    ['with no company on file for the holding', 'Alphabet Class A', null],
+  ])('keeps GOOGL from someone who holds GOOG, %s', (_, shown, held) => {
+    const googl = { ...idea, symbol: 'GOOGL', company: shown };
+    expect(compose({ ideas: [googl], own: [{ symbol: 'GOOG', company: held, industry: null, held: true }] })!.kind).toBe('quiet');
+    expect(compose({ ideas: [googl], own: [{ symbol: 'QLGT', company: null, industry: null, held: true }] })!.idea).toBe('GOOGL');
+  });
+
+  it('are one idea across the four weeks and across the day', () => {
+    const saved = compose({ ideas: [classA], own: [] })!.keys[0]!;
+    const other = { ...classA, symbol: 'HRB', company: 'Harbourline Class C' };
+    expect(compose({ ideas: [other], own: [], past: [{ key: saved, on: '2026-12-10' }] })!.kind).toBe('quiet');
+    expect(compose({ ideas: [other], own: [], shown: [saved] })!.kind).toBe('quiet');
+  });
+
+  it.each([
+    ['Alpha Class A', 'Alpha Class C', true],
+    ['Alpha, Inc.', 'Alpha Corporation', true],
+    ['The Alpha Co (NYSE)', 'ALPHA', true],
+    ['Alpha Networks', 'Alpha', false],
+    ['Company', 'Limited', false],
+  ])('%s and %s', (a, b, same) => {
+    expect(companyKey(a) === companyKey(b)).toBe(same);
+  });
+});
+
+describe('a standing that does not add up', () => {
+  const standing = (over: Partial<NonNullable<GoalSet['standing']>>) => text({ goal: { ...goal, standing: { ...goal.standing!, dayChange: null, ...over } } }).split('\n')[1];
+
+  it('says neither ahead nor behind when the word and the figure disagree', () => {
+    expect(standing({ status: 'ahead', difference: -500 })).toBe('Your goal: A$250,000 by June 2034.');
+    expect(standing({ status: 'behind', difference: 500 })).toBe('Your goal: A$250,000 by June 2034.');
+  });
+
+  it('is on the path when the gap is under half a dollar, never A$0 ahead', () => {
+    expect(standing({ status: 'ahead', difference: 0.4 })).toBe('You are on your path to A$250,000 by June 2034.');
+    expect(standing({ status: 'behind', difference: -0.4 })).toBe('You are on your path to A$250,000 by June 2034.');
+    expect(standing({ status: 'behind', difference: -500 })).toBe('A$500 behind your path to A$250,000 by June 2034.');
+  });
+});
+
+describe('when something could not be read', () => {
+  it.each(['own', 'ideas', 'past', 'shown'] as const)('shows no company while %s is unread, and does not say there is nothing new', (part) => {
+    const note = compose({ [part]: null })!;
+    expect(note).toMatchObject({ kind: 'unread', button: null, idea: null, keys: [] });
+    expect(note.text).toContain('A$2,300 ahead of your path');
+    expect(note.text).toContain('Lyra could not look for a company today.');
+    expect(note.text).not.toMatch(/Nothing new|HLSX/);
+  });
+
+  it('sends nothing when the goal could not be read either, and no invite it may have sent before', () => {
+    expect(compose({ goal: { state: 'unread' }, own: null })).toBeNull();
+    expect(compose({ goal: { state: 'not_set' }, invited: null })).toBeNull();
+  });
+});
+
 describe('with no goal set', () => {
   it('asks once, then stays silent', () => {
     const invite = compose({ goal: { state: 'not_set' } })!;
@@ -212,22 +282,22 @@ describe('which company it shows', () => {
 
   it('does not repeat an idea for four weeks', () => {
     const on = (days: number) => new Date(Date.parse('2026-12-24T12:00:00Z') - days * 86_400_000).toISOString().slice(0, 10);
-    expect(compose({ past: [{ symbol: 'HLSX', on: on(REPEAT_DAYS - 1) }] })!.kind).toBe('quiet');
-    expect(compose({ past: [{ symbol: 'HLSX', on: on(REPEAT_DAYS - 1) }], ideas: [idea, other] })!.idea).toBe('BNTX.AX');
-    expect(compose({ past: [{ symbol: 'HLSX', on: on(REPEAT_DAYS) }] })!.idea).toBe('HLSX');
+    expect(compose({ past: [{ key: ideaKey('Harbourline Security'), on: on(REPEAT_DAYS - 1) }] })!.kind).toBe('quiet');
+    expect(compose({ past: [{ key: ideaKey('Harbourline Security'), on: on(REPEAT_DAYS - 1) }], ideas: [idea, other] })!.idea).toBe('BNTX.AX');
+    expect(compose({ past: [{ key: ideaKey('Harbourline Security'), on: on(REPEAT_DAYS) }] })!.idea).toBe('HLSX');
   });
 
   it('leaves out what a read today already showed, and the idea when that was all it had', () => {
     const shown = ['https://sec.test/hlsx-4'];
     expect(text({ shown })).not.toContain('insiders');
-    expect(compose({ shown })!.keys).toEqual(['idea/HLSX', 'https://sec.test/hlsx-10q']);
+    expect(compose({ shown })!.keys).toEqual(['idea/harbourline security', 'https://sec.test/hlsx-10q']);
     expect(compose({ shown, ...withIdea({ reasons: [idea.reasons[0]!] }) })!.kind).toBe('quiet');
   });
 
   it('saves the company it showed, and skips one a read saved the same way', () => {
     const saved = compose()!.keys;
-    expect(saved).toContain(ideaKey('hlsx'));
-    expect(compose({ shown: [ideaKey('HLSX')] })!.kind).toBe('quiet');
+    expect(saved).toContain(ideaKey('Harbourline Security, Inc.'));
+    expect(compose({ shown: [ideaKey('Harbourline Security')] })!.kind).toBe('quiet');
     expect(compose({ shown: saved, ideas: [idea, other] })!.idea).toBe('BNTX.AX');
   });
 

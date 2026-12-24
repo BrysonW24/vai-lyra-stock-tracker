@@ -20,6 +20,7 @@ import { escapeHtml as esc } from '@/lib/notifications/telegram-templates';
 import type { PassMark } from '@/lib/score-test';
 import { tradeCurrency } from '@/lib/symbols';
 import { paperBotHref, readPaperBotStart } from '@/lib/trading/paper-bot-link';
+import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { sessionLabel } from '@/lib/world/text';
 
 /** An idea is not shown again for four weeks. */
@@ -34,11 +35,23 @@ const RISKS = 2;
 /** Home with the goal card's editor open, where a reader sets one. */
 export const GOAL_PATH = '/?goal=1#goal';
 
+/** A company's name without its share class or its legal ending: "Alphabet Class A" and "Alphabet Inc." are one. */
+export const companyKey = (company: string) =>
+  company
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\b(class|cl|series) [a-z]\b/g, ' ')
+    .replace(/\b(common stock|ordinary shares?|incorporated|inc|corporation|corp|company|co|limited|ltd|plc|the)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim() || company.trim().toLowerCase();
+
 /**
  * How a message records the company it showed, beside the filings and stories in its keys. The goal message
- * writes it and skips a company that has it, so a read that does the same never names one twice in a day.
+ * writes it and skips a company that has it, so a read that does the same never names one twice in a day. It is
+ * the company and not its ticker, so two share classes are never two ideas.
  */
-export const ideaKey = (symbol: string) => `idea/${symbol.trim().toUpperCase()}`;
+export const ideaKey = (company: string) => `idea/${companyKey(company)}`;
 
 /** Where a figure comes from, in a word or two, and the day it is for, as YYYY-MM-DD. */
 export interface Dated {
@@ -101,7 +114,10 @@ export interface GoalSet {
     status: 'ahead' | 'behind' | 'on_path' | 'reached' | 'date_passed' | 'no_path' | 'no_figure';
     /** The reader's total less the path's figure that day. */
     difference: number | null;
-    /** What the total gained or lost on that day. */
+    /**
+     * What the total gained or lost on that day from prices alone. Money paid in or taken out must be left out by
+     * the caller, or a deposit would read as a gain.
+     */
     dayChange: number | null;
   }) | null;
 }
@@ -111,20 +127,24 @@ export interface GoalNoteInput {
   date: string;
   /** "unread" is a failed read, which is never told as "no goal". */
   goal: GoalSet | { state: 'not_set' } | { state: 'unread' };
-  /** The reader was already asked, once, to set a goal. */
-  invited: boolean;
-  /** Everything the reader holds or watches. */
-  own: OwnName[];
-  /** The best first. */
-  ideas: Idea[];
-  /** Every company this message showed before, with the day. */
-  past: Array<{ symbol: string; on: string }>;
+  /** The reader was already asked, once, to set a goal. Null when that could not be read. */
+  invited: boolean | null;
+  /**
+   * The four below are null when they could not be read, which is never told as an empty list: a failed read of
+   * their holdings must not show them a company they hold. With any one of them null, no company is shown.
+   */
+  own: OwnName[] | null;
+  /** Companies to choose from, the strongest first. */
+  ideas: Idea[] | null;
+  /** The keys earlier goal messages saved, with the day each went out. */
+  past: Array<{ key: string; on: string }> | null;
   /** The keys of what the morning, midday and evening reads already showed, an `ideaKey` included. */
-  shown: string[];
+  shown: string[] | null;
 }
 
 export interface GoalNote {
-  kind: 'idea' | 'quiet' | 'invite';
+  /** "unread" gives the goal alone, because what a company is chosen from could not be read. */
+  kind: 'idea' | 'quiet' | 'unread' | 'invite';
   /** One Telegram message, in its HTML. */
   text: string;
   button: { text: string; url: string } | null;
@@ -172,11 +192,13 @@ function goalLine(goal: GoalSet | { state: 'unread' }, date: string): GoalLine {
   if (!s || s.status === 'no_figure' || !dated(s, date, PRICE_DAYS)) return only(`Your goal: ${aim}`, 'Your total could not be worked out today.');
   if (s.status === 'date_passed') return only('The date you set for your goal has passed');
 
+  // The word and the sign must agree, or neither is told.
+  const gap = (s.status === 'ahead' || s.status === 'behind') && finite(s.difference) ? s.difference : null;
   const path = `your path ${rate ? 'of' : 'to'} ${aim}`;
   const text =
     s.status === 'reached' ? `You have reached your goal of ${aim}`
-    : s.status === 'on_path' ? `You are on ${path}`
-    : (s.status === 'ahead' || s.status === 'behind') && finite(s.difference) ? `${money(Math.abs(s.difference), goal.currency)} ${s.status} ${s.status === 'ahead' ? 'of ' : ''}${path}`
+    : s.status === 'on_path' || (gap !== null && Math.abs(gap) < 0.5) ? `You are on ${path}`
+    : gap !== null && gap > 0 === (s.status === 'ahead') ? `${money(Math.abs(gap), goal.currency)} ${s.status} ${s.status === 'ahead' ? 'of ' : ''}${path}`
     : null;
   if (!text) return only(`Your goal: ${aim}`);
   // Once a day's close has been told it is not told again: over a weekend the last close is not news.
@@ -240,19 +262,28 @@ const REASON_RANK = { insiders: 0, revenue: 1, setup: 2 };
 const RISK_RANK = { revenue: 0, results: 1, worst: 2, run: 3 };
 const strongest = (lines: Array<Line & { rank: number }>, most: number): Line[] => [...lines].sort((a, b) => a.rank - b.rank || b.from.on.localeCompare(a.from.on)).slice(0, most);
 
+/** What must all have been read before a company can be shown. */
+type Known = { [K in 'own' | 'ideas' | 'past' | 'shown']: NonNullable<GoalNoteInput[K]> };
+const allRead = (input: GoalNoteInput): input is GoalNoteInput & Known => Boolean(input.own && input.ideas && input.past && input.shown);
+
+/** "BRK" for "BRK-B" and "BRK.B": the one part of a ticker that says it is a share class. */
+const stem = (symbol: string) => symbol.trim().toUpperCase().replace(/[.-][A-Z]$/, '');
+
 /** The first idea that is new to this reader and has both a reason and a risk, one tied to a name of theirs before any other. */
-function pickIdea({ date, own, ideas, past, shown }: GoalNoteInput): Pick | null {
+function pickIdea(date: string, { own, ideas, past, shown }: Known): Pick | null {
   const plain = (text: string | null | undefined) => (text ?? '').trim().toLowerCase();
-  const symbols = new Set(own.map((n) => n.symbol.trim().toUpperCase()));
+  const symbols = new Set(own.map((n) => stem(n.symbol)));
   // Two share classes are one company.
-  const companies = new Set(own.map((n) => plain(n.company)).filter(Boolean));
-  const recent = new Set(past.filter((p) => !isDay(p.on) || age(p.on, date) < REPEAT_DAYS).map((p) => p.symbol.trim().toUpperCase()));
-  const told = new Set(shown);
+  const companies = new Set(own.flatMap((n) => {
+    // A holding with no company on file is looked up by its ticker.
+    const company = n.company?.trim() || UNIVERSE_TICKERS.find((t) => t.symbol === n.symbol.trim().toUpperCase())?.name;
+    return company ? [companyKey(company)] : [];
+  }));
+  const told = new Set([...shown, ...past.filter((p) => !isDay(p.on) || age(p.on, date) < REPEAT_DAYS).map((p) => p.key)]);
 
   const ready = ideas.flatMap((idea): Pick[] => {
     const symbol = readPaperBotStart({ symbol: idea.symbol })?.symbol;
-    if (!symbol || !idea.company.trim() || symbols.has(symbol) || companies.has(plain(idea.company)) || recent.has(symbol)) return [];
-    if (told.has(ideaKey(symbol))) return [];
+    if (!symbol || !idea.company.trim() || symbols.has(stem(symbol)) || companies.has(companyKey(idea.company)) || told.has(ideaKey(idea.company))) return [];
     const why: Array<Line & { rank: number }> = [];
     const wrong: Array<Line & { rank: number }> = [];
     let test: (Line & { mark: PassMark }) | null = null;
@@ -302,7 +333,7 @@ export function composeGoalNote(input: GoalNoteInput, app: string): GoalNote | n
   const to = (path: string) => new URL(path, app).href;
 
   if (goal.state === 'not_set') {
-    if (input.invited) return null;
+    if (input.invited !== false) return null;
     return {
       kind: 'invite',
       text: said([[head, 'You have not set a goal yet.', 'Set one and Lyra can tell you each day where you stand against it, with one company worth a look.', 'Lyra asks this once.'], [foot]]),
@@ -312,7 +343,10 @@ export function composeGoalNote(input: GoalNoteInput, app: string): GoalNote | n
     };
   }
 
-  const pick = pickIdea(input);
+  const known = allRead(input);
+  // Neither the goal nor a company could be read: there is nothing to tell.
+  if (!known && goal.state === 'unread') return null;
+  const pick = known ? pickIdea(date, input) : null;
   const standing = goalLine(goal, date);
   const price = pick && priceOf(pick, date);
   // Every figure from closing prices. When they share one close it is said once, at the foot.
@@ -321,7 +355,10 @@ export function composeGoalNote(input: GoalNoteInput, app: string): GoalNote | n
   const closeOf = (d: Dated | null) => (d && !one ? ` (${esc(d.source.trim())}, ${short(d.on)} close)` : '');
   const top = [head, [`${standing.text}${closeOf(standing.close)}.`, standing.then].filter(Boolean).join(' ')];
   const end = [...(one ? [`Prices: ${esc(closes[0]!.source.trim())}, ${dayLabel(closes[0]!.on)} close`] : []), foot];
-  if (!pick) return { kind: 'quiet', text: said([top, ['💡 Nothing new worth a look today.'], end]), button: null, idea: null, keys: [] };
+  if (!pick) {
+    const why = known ? '💡 Nothing new worth a look today.' : '💡 Lyra could not look for a company today.';
+    return { kind: known ? 'quiet' : 'unread', text: said([top, [why], end]), button: null, idea: null, keys: [] };
+  }
 
   const { peer, why, wrong } = pick;
   const line = (l: Line) => `• ${l.text}${l.close ? closeOf(l.from) : from(l.from)}`;
@@ -331,6 +368,6 @@ export function composeGoalNote(input: GoalNoteInput, app: string): GoalNote | n
     text: said([top, [`💡 ${bold('Worth a look')}`, `${nameLine(pick, date)}${closeOf(price)}`, ...tie, ...why.map(line)], [`⚖️ ${bold('What could go wrong')}`, ...wrong.map(line)], end]),
     button: { text: 'Try it with pretend money', url: to(paperBotHref(pick.symbol)) },
     idea: pick.symbol,
-    keys: [ideaKey(pick.symbol), ...why.flatMap((l) => l.key ?? [])],
+    keys: [ideaKey(pick.idea.company), ...why.flatMap((l) => l.key ?? [])],
   };
 }
