@@ -78,8 +78,8 @@ begin
 end $$;
 
 -- A reader ahead of UTC may type their own today: the function accepts up to the latest date on earth.
--- Bought at 101, not 100: undo closes this lot but keeps its row, and uq_portfolio_positions_lot counts
--- closed rows. The next step opens a lot dated the session's today at 100, and wherever the session's
+-- Bought at 101, not 100: undo closes this lot but keeps its row, and before 139 uq_portfolio_positions_lot
+-- counted closed rows. The next step opens a lot dated the session's today at 100, and wherever the session's
 -- day is the GMT+14 day (UTC from 00:00 to 10:00, Sydney nearly always, Kiritimati always) the two lots
 -- had the same symbol, date and price, and the script failed on the index, not on anything it tests.
 do $$
