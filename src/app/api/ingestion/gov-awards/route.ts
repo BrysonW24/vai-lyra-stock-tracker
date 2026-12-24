@@ -1,27 +1,26 @@
 import { after, NextResponse } from 'next/server';
-import { resolveGovAwards } from '@/lib/ingestion/usaspending';
+import { resolveGovAwards, type ResolvedGovAwards } from '@/lib/ingestion/usaspending';
 import { storeLiveAwards } from '@/lib/ingestion/store-awards';
 import { fetchNewContracts, storeNewContracts, type Company } from '@/lib/ingestion/new-contracts';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { THEME_COMPANIES } from '@/lib/world-radar';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 
-// Node runtime (uses the shared cache + resilience helpers); revalidated by the 6h cache inside
-// resolveGovAwards, so this route is cheap even under frequent polling.
+// Node runtime (uses the shared cache + resilience helpers). resolveGovAwards asks for each company at most
+// every six hours, so this route is cheap even under frequent polling.
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-// The new-contract read runs after the reply and can take over 20 seconds.
+// The rest of the companies and the new-contract read run after the reply: up to 40 and over 20 seconds, side by side.
 export const maxDuration = 60;
 
 /**
- * Live government-award ingestion endpoint - the continuous-fetch proof. GET returns the flagship
- * gov-award set: real USAspending federal contract awards for the small-cap watchlist, merged over
- * the curated sample, with explicit provenance ('live' | 'mixed' | 'sample') so the caller can
- * disclose staleness. The underlying pull is cached 6h and degrades to the sample on any failure, so
- * this is safe to call on the request path and safe to warm from a cron tick.
+ * Live government-award ingestion endpoint. GET returns the real USAspending federal contract awards for the
+ * small-cap watchlist ('live', or 'none' with none). The source is slow, so what is held is returned at once
+ * and the companies still due are read after the reply: safe on the request path, and safe to warm from a cron tick.
+ * A read nobody answered is `ok: false`, never an empty list that reads as "no contracts".
  *
- * Public GET: federal award data is public and no secret is involved. It also keeps the live awards it
- * read (migration 095), but only when the 6h cache has refreshed since the last keep, so polling the
+ * Public GET: federal award data is public and no secret is involved. It also stores the live awards it
+ * read (migration 095), but only when something newer has been read since the last store, so polling the
  * route cannot drive writes.
  */
 let lastKeptFetchAt = '';
@@ -51,19 +50,24 @@ async function keepNewContracts(): Promise<void> {
   await cacheSet(NEW_KEY, true, KEPT_SECONDS);
 }
 
+/** Store what was read, each award with its source link and its own read time (migration 095). */
+async function keep(read: ResolvedGovAwards): Promise<number> {
+  if (!read.lastReadAt || read.lastReadAt === lastKeptFetchAt) return 0;
+  lastKeptFetchAt = read.lastReadAt;
+  return storeLiveAwards(createSupabaseServiceClient(), read.awards, read.fetchedAt);
+}
+
 export async function GET() {
   const resolved = await resolveGovAwards();
-  // Keep what was read, with its source link (migration 095; a no-op until it is applied).
-  let stored = 0;
-  if (resolved.fetchedAt !== lastKeptFetchAt) {
-    lastKeptFetchAt = resolved.fetchedAt;
-    stored = await storeLiveAwards(createSupabaseServiceClient(), resolved.awards, resolved.fetchedAt);
-  }
+  const stored = await keep(resolved);
+  const { rest } = resolved;
+  if (rest) after(async () => void (await keep(await rest)));
   // After the reply: the source can take 20 seconds and the card reading this route gives up at 8.
   after(() => keepNewContracts().catch(() => console.warn('[gov-awards] new contracts failed')));
+  const failed = resolved.readStatus === 'failed';
   return NextResponse.json(
     {
-      ok: true,
+      ok: !failed,
       source: resolved.source,
       fetchedAt: resolved.fetchedAt,
       counts: {
@@ -75,6 +79,7 @@ export async function GET() {
       },
       awards: resolved.awards,
     },
-    { headers: { 'cache-control': 'public, max-age=0, s-maxage=1800, stale-while-revalidate=21600' } },
+    // A part answer is held for a minute only, so the rest shows as soon as it is read.
+    { headers: { 'cache-control': failed ? 'no-store' : `public, max-age=0, s-maxage=${resolved.readStatus === 'complete' ? 1800 : 60}, stale-while-revalidate=21600` } },
   );
 }
