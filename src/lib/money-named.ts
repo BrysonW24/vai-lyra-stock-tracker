@@ -14,6 +14,11 @@ export function moneyNamed(value: number, currency: string | null | undefined): 
   return `${sign}${currency === 'USD' ? `US${plain}` : plain}`;
 }
 
+/** A profit or loss with its sign and its currency: "+A$27.50", "-US$5.00". */
+export function signedMoneyNamed(value: number, currency: string | null | undefined): string {
+  return `${value > 0 ? '+' : ''}${moneyNamed(value, currency)}`;
+}
+
 /** The currency a share trades in, in words for the line under the price: "US dollars (US$)". Null when Lyra cannot name it. */
 export function currencyWords(currency: string | null | undefined): string | null {
   if (currency === 'USD') return 'US dollars (US$)';

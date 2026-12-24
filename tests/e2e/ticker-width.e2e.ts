@@ -1,11 +1,11 @@
 /**
  * A long one-line news summary used to widen the ticker page: at 1280 the setup read ran off screen. News now sits
- * in the left column with What moves the score (mockups/ticker.html), so a long line in either left-column cell
- * (the price card, or the block that holds What moves the score and News) must not widen the page. The block is
+ * in the left column with How it is doing (ticker-v3.html), so a long line in either left-column cell
+ * (the price card, or the block that holds How it is doing and News) must not widen the page. The block is
  * checked even where nothing in it is drawn (Solo has no live news): the line is added to it all the same.
  *
  * At 1280 the two columns also stack on their own, as the render draws them: the score card and the source line
- * under it sit 12px apart however tall the price card is, and What moves the score starts 12px under whichever of
+ * under it sit 12px apart however tall the price card is, and How it is doing starts 12px under whichever of
  * the price card and the source line ends lower. Measured on the page, not read from class names.
  */
 import { expect, test } from './support';
@@ -41,5 +41,5 @@ test('at 1280 each column stacks its cards 12px apart, whatever the other column
   expect(Math.abs(price.y - score.y)).toBeLessThanOrEqual(1);
   // A fresh browser holds no book for the name, so the source line sits right under the score.
   expect(Math.abs(source.y - bottom(score) - 12), 'score to source line').toBeLessThanOrEqual(1);
-  expect(Math.abs(movesNews.y - Math.max(bottom(price), bottom(source)) - 12), 'price card to What moves the score').toBeLessThanOrEqual(1);
+  expect(Math.abs(movesNews.y - Math.max(bottom(price), bottom(source)) - 12), 'price card to How it is doing').toBeLessThanOrEqual(1);
 });

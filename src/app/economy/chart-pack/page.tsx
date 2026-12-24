@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function ChartPackPage({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
   const { section } = await searchParams;
-  const [data, read] = await Promise.all([getDashboardData(), getEconomyRead({ charts: true })]);
+  const [data, read] = await Promise.all([getDashboardData(), getEconomyRead({ charts: true, kept: true })]);
   return (
     <AppShell data={data}>
       <ChartPackView read={read} today={localDayIso(new Date())} section={section} />

@@ -1,10 +1,6 @@
 import { HeadlineRow, ListCard } from '@/components/ScreenKit';
-import { whatIsNew, type NewItem, type NewReason } from '@/components/tickers/what-is-new';
-import { readSourcedReasons } from '@/lib/ingestion/sourced-reasons';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
-
-/** How many of a name's newest items the card asks for, of each kind. */
-const PER_NAME = 5;
+import { readNew } from '@/components/tickers/read-new';
+import { whatIsNew, type NewItem } from '@/components/tickers/what-is-new';
 
 /**
  * "What is new" as mockups/ticker-v3.html draws it (frame 1f): one dated list, newest first. Each row is what
@@ -34,7 +30,5 @@ export function WhatIsNewCard({ items }: { items: readonly NewItem[] }) {
  * out: the read does not say which of the two happened.
  */
 export async function WhatIsNew({ symbol }: { symbol: string }) {
-  const db = await createSupabaseServerClient().catch(() => null);
-  const found = await readSourcedReasons(db, [symbol], { perName: PER_NAME }).catch(() => ({}) as Record<string, NewReason[]>);
-  return <WhatIsNewCard items={whatIsNew(found[symbol.toUpperCase()] ?? found[symbol])} />;
+  return <WhatIsNewCard items={whatIsNew(await readNew(symbol))} />;
 }

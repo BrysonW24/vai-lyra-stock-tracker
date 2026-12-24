@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRESET_STRATEGIES, getStrategyById, matchStrategy, rsiRange, ruleRow, withRsiRange } from '@/lib/strategy';
+import { PRESET_STRATEGIES, getStrategyById, getStrategyList, matchStrategy, rsiRange, ruleRow, withRsiRange } from '@/lib/strategy';
 import { demoDashboardData } from '@/lib/demo-data';
 
 const demoSignals = demoDashboardData.signals;
@@ -109,5 +109,15 @@ describe('the RSI range of a rule set', () => {
     expect(withRsiRange(bounce, [0, 30])).toBe(bounce);
     expect(matchStrategy(withRsiRange(bounce, [0, 30]), at30)).toHaveLength(0);
     expect(matchStrategy(withRsiRange(bounce, [0, 31]), at30)).toHaveLength(1);
+  });
+});
+
+describe('what a preset claims', () => {
+  it('carries no figure except the ones its rules check: no preset has been measured', () => {
+    for (const { rules, ...preset } of PRESET_STRATEGIES) {
+      expect(rules.length).toBeGreaterThan(0);
+      expect(Object.entries(preset).filter(([, value]) => typeof value !== 'string')).toEqual([]);
+    }
+    for (const listed of getStrategyList()) expect(Object.values(listed).every((value) => typeof value === 'string')).toBe(true);
   });
 });

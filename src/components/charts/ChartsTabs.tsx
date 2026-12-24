@@ -14,7 +14,8 @@ import type { EconomyIndicator } from '@/lib/economy/types';
 import { EconomyCharts, hasEconomyCharts } from '@/components/charts/EconomyCharts';
 import { StoredCharts } from '@/components/charts/StoredCharts';
 import type { ChartedRead } from '@/lib/world/charted';
-import { formatSignedPercent, statusLabel, toneClass } from '@/lib/format';
+import { formatSignedPercent, toneClass } from '@/lib/format';
+import { STATUS_WORD } from '@/lib/score-words';
 import { dayInWords } from '@/lib/local-day';
 
 /** Each scanned name once: no samples, and nothing without a score. */
@@ -48,7 +49,7 @@ function ScanBreakdown({ scanned }: { scanned: SignalRow[] }) {
       {stored.length > 0 && <p className="mt-1 text-xs text-ink-3">{days.length > 0 ? `${stored.length} from the stored scan` : 'Lyra scan'}{reading}</p>}
       <ul>
         {[...counts].sort((a, b) => b[1] - a[1]).map(([status, count]) => (
-          <PlainRow key={status} name={statusLabel(status)} value={String(count)} progress={count / scanned.length} />
+          <PlainRow key={status} name={STATUS_WORD[status]} value={String(count)} progress={count / scanned.length} />
         ))}
       </ul>
     </section>

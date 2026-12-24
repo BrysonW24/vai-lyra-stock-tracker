@@ -259,3 +259,19 @@ def test_the_snapshot_carries_the_nasdaq_100_beside_the_composite(monkeypatch):
     assert "^NDX" in asked
     assert payload["ndx_price"] == 22000.0 and payload["ndx_change_pct"] == 0.7
     assert payload["nasdaq_price"] == 20000.0 and payload["nasdaq_change_pct"] == 0.5
+
+
+def test_each_figure_keeps_its_own_trading_day(monkeypatch):
+    """Sydney can be a day ahead of New York, so the S&P 500's day is not everyone's."""
+    from workers.stock_scanner import market_context
+
+    days = {"^GSPC": "2026-12-23", "^DJI": "2026-12-23", "^AXJO": "2026-12-24", "GC=F": "2026-12-24"}
+    monkeypatch.setattr(
+        market_context, "_fetch_yahoo", lambda symbol: {"price": 100.0, "change_pct": 0.1, "session_date": days.get(symbol)}
+    )
+    monkeypatch.setattr(market_context, "_fetch_crypto_btc", lambda: {})
+    monkeypatch.setattr(market_context, "_fetch_fear_greed", lambda: (None, None))
+    payload = market_context.build_market_context().to_dict()
+    # A figure whose day was not read is absent, never given another's.
+    assert payload["session_dates"] == {"sp500": "2026-12-23", "dow": "2026-12-23", "gold": "2026-12-24", "axjo": "2026-12-24"}
+    assert payload["us_session_date"] == "2026-12-23"

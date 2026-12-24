@@ -42,6 +42,6 @@ describe('how old the record is', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, ...record, window: { from: '2026-12-04', to: '2026-12-04' } }))));
     render(<TrackRecordView />);
     expect(await screen.findByText('Newest signal counted here: 4 Dec 2026, 3 days ago.')).toBeTruthy();
-    expect(screen.queryByText(/The newest signal in this record is from/)).toBeNull();
+    expect(screen.queryByText(/The newest signal is from/)).toBeNull();
   });
 });

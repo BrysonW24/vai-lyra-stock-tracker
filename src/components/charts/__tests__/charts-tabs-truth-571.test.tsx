@@ -86,3 +86,13 @@ it('dates the scan by the close its scores came from, not by when the prices wer
   expect(words()).toContain("Lyra's scores from closes between Thu 17 Dec and Fri 18 Dec");
   expect(words()).toContain('1 from the stored scan · Latest reading');
 });
+
+it("counts setups under the word Radar uses for them", () => {
+  const base = { ...demoDashboardData.signals[0], sample: false };
+  render(<ChartsTabs portfolio={null} pageMode="solo" signals={[{ ...base, symbol: 'AAA', status: 'watchlist_setup' }, { ...base, symbol: 'BBB', status: 'strong_setup' }]} />);
+  open('Markets');
+  const panel = screen.getByRole('region', { name: 'Scan breakdown' });
+  expect(panel.textContent).toContain('Forming');
+  expect(panel.textContent).toContain('Strong');
+  expect(panel.textContent).not.toMatch(/Watchlist Setup/i);
+});

@@ -93,9 +93,28 @@ Research, not financial advice · You decide`);
   });
 
   it.each([
+    ['was planned', { planned: true }],
+    ['had no value', { value_usd: 0 }],
+  ])('takes the first filing out when its correction says the purchase %s', (_what, change) => {
+    const corrected = buy({ ...change, filed_on: '2026-12-22', source_url: 'https://www.sec.gov/Archives/hlsx-1a' });
+    for (const insiders of [[buy(), corrected], [corrected, buy()]]) expect(reason('insiders', { insiders })).toBeUndefined();
+    // Filed on the same day, the two cannot be put in order, so the one that claims less is kept.
+    const sameDay = { ...corrected, filed_on: '2026-12-21' };
+    for (const insiders of [[buy(), sameDay], [sameDay, buy()]]) expect(reason('insiders', { insiders })).toBeUndefined();
+  });
+
+  it('tells a purchase whose correction says it was not planned after all', () => {
+    const first = buy({ planned: true });
+    const corrected = buy({ filed_on: '2026-12-22', source_url: 'https://www.sec.gov/Archives/hlsx-1a' });
+    for (const insiders of [[first, corrected], [corrected, first]]) expect(reason('insiders', { insiders })).toMatchObject({ people: 1, usd: 1_300_000, since: '2026-12-22' });
+  });
+
+  it.each([
     ['made under a plan set in advance', { planned: true }],
     ['with no value', { value_usd: 0 }],
     ['with no buyer on file', { owner_cik: null }],
+    ['with no trading day', { traded_on: null }],
+    ['with a trading day that does not exist', { traded_on: '2026-11-31' }],
     ['filed more than 30 days ago', { filed_on: '2026-11-20', traded_on: '2026-11-19' }],
     ['filed after today', { filed_on: '2026-12-25' }],
     ['dated after it was filed', { traded_on: '2026-12-22' }],
