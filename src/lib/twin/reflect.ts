@@ -5,7 +5,7 @@
  */
 import type { TwinProfile } from '@/lib/twin/model';
 import type { UserConstraints } from '@/lib/ai/user-context';
-import { leavingOut, reconcileStatedVsRevealed, type Reconciliation } from '@/lib/twin/reconcile';
+import { ACCOUNT_UNREAD, leavingOut, reconcileStatedVsRevealed, type Reconciliation } from '@/lib/twin/reconcile';
 import { SIGNAL_KIND_LABEL, type SignalKind } from '@/lib/signal-intelligence';
 
 export interface TwinReflection {
@@ -69,6 +69,8 @@ export function buildReflection(profile: TwinProfile, stated: UserConstraints | 
     observations.push(`${profile.symbols[0].key} is the name you have engaged with most (${profile.symbols[0].count}x).`);
   }
 
+  const unread = profile.revealedRisk.capitalFrom === 'unread' ? [ACCOUNT_UNREAD] : [];
+
   const topSignalKinds = profile.signalKinds
     .slice(0, 3)
     .map((k) => ({ key: k.key, label: SIGNAL_KIND_LABEL[k.key] ?? k.key, count: k.count }));
@@ -76,7 +78,7 @@ export function buildReflection(profile: TwinProfile, stated: UserConstraints | 
   return {
     hasEnoughData: true,
     headline: 'What Lyra has learned about you',
-    observations: observations.slice(0, 4),
+    observations: [...observations.slice(0, 4 - unread.length), ...unread],
     reconciliation,
     topThemes: profile.themes.slice(0, 4).map((t) => ({ key: t.key, sharePct: t.sharePct })),
     topSymbols: profile.symbols.slice(0, 6).map((s) => ({ key: s.key, count: s.count })),
