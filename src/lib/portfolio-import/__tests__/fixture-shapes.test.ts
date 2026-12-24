@@ -50,6 +50,12 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   '"ClientAccountID","CurrencyPrimary","AssetClass","Symbol","Quantity","MarkPrice","CostBasisPrice","OpenDateTime","LevelOfDetail"': {
     broker: 'ibkr', verified: false, note: 'Interactive Brokers Flex Query open positions; its reporting guide has the fields, the exact spelling here is not confirmed',
   },
+  '"Side","Symbol","Name","Order Price","Order Qty","Order Amount","Status","Filled@Avg Price","Order Time","Order Type","Time-in-Force","Allow Pre-Market","Session","Trigger price","Position Opening","Markets","Currency","Order Source","Fill Qty","Fill Price","Fill Amount","Fill Time","Markets","Currency","Counterparty","Remarks","Platform Fees","Settlement Fees","Consolidated Audit Trail Fees","SEC Fees","Trading Activity Fees","Total"': {
+    broker: 'unknown', verified: false, note: 'moomoo order history, from two public parsers for US and Singapore accounts; not confirmed for an Australian one',
+  },
+  'Name,Symbol,Side,Status,Filled,Total Qty,Price,Avg Price,Time-in-Force,Placed Time,Filled Time': {
+    broker: 'unknown', verified: false, note: 'Webull orders, from two public parsers for US accounts; the Australian header was not found',
+  },
   'Statement,Header,Field Name,Field Value': {
     broker: 'ibkr', verified: false, note: 'Interactive Brokers activity statement, two sections only',
   },
@@ -67,12 +73,6 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   },
   'Date,Code,View,Quantity,Price': {
     broker: 'unknown', verified: false, note: 'a made-up list of holdings with a column that says Buy on one row and Hold on another',
-  },
-  '"Side","Symbol","Name","Order Price","Order Qty","Order Amount","Status","Filled@Avg Price","Order Time","Order Type","Time-in-Force","Allow Pre-Market","Session","Trigger price","Position Opening","Markets","Currency","Order Source","Fill Qty","Fill Price","Fill Amount","Fill Time","Markets","Currency","Counterparty","Remarks","Platform Fees","Settlement Fees","Consolidated Audit Trail Fees","SEC Fees","Trading Activity Fees","Total"': {
-    broker: 'unknown', verified: false, note: 'moomoo order history, from two public parsers for US and Singapore accounts; not confirmed for an Australian one',
-  },
-  'Name,Symbol,Side,Status,Filled,Total Qty,Price,Avg Price,Time-in-Force,Placed Time,Filled Time': {
-    broker: 'unknown', verified: false, note: 'Webull orders, from two public parsers for US accounts; the Australian header was not found',
   },
   'Date,Code,Quantity,Price,Currency': {
     broker: 'unknown', verified: false, note: 'generic file for share-class and month-name dates',
