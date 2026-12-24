@@ -84,6 +84,22 @@ it('hands the page the How it is doing card for a stored row, and not for a samp
 });
 
 
+it('hands the page the What is new card for a stored row, and not for a sample row', async () => {
+  const { demoDashboardData } = await import('@/lib/demo-data');
+  const symbol = demoDashboardData.signals[0]!.symbol;
+  mocks.news.mockResolvedValue({ source: 'live', feed: [] });
+  // What Production returns to a visitor: mode 'supabase', a stored row with no day change, an empty portfolio.
+  const stored = { ...demoDashboardData.signals[0]!, sample: false, priceChange1d: Number.NaN };
+  mocks.dashboard.mockResolvedValueOnce({ ...demoDashboardData, mode: 'supabase', signals: [stored], portfolio: [], watchlist: [] });
+  render(await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) }));
+  const handed = mocks.detail.mock.calls.at(-1)?.[0].whatIsNew as { props: { children: { props: { symbol: string } } } };
+  expect(handed.props.children.props.symbol).toBe(symbol);
+
+  // The built-in sample rows are not a real name's read, so no card is asked for.
+  render(await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) }));
+  expect(mocks.detail.mock.calls.at(-1)?.[0].whatIsNew).toBeUndefined();
+});
+
 it('hands an account holder the Your position card with their figures, and a visitor with no holding none', async () => {
   const { demoDashboardData } = await import('@/lib/demo-data');
   const symbol = demoDashboardData.signals[0]!.symbol;

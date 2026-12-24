@@ -6,6 +6,7 @@ import { TickerDetail } from '@/components/TickerDetail';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
 import { YourBookOnName } from '@/components/YourBookOnName';
+import { WhatIsNew } from '@/components/tickers/WhatIsNew';
 import { YourPositionCard } from '@/components/tickers/YourPositionCard';
 import { closesOf, yourPosition } from '@/components/tickers/your-position';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
@@ -105,6 +106,15 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             data.mode !== 'demo' && signal.sample !== true ? (
               <Suspense fallback={<HowItIsDoingLoading />}>
                 <HowItIsDoing symbol={signal.symbol} />
+              </Suspense>
+            ) : undefined
+          }
+          // Read from the stored filings and awards once the page is open, so the page never waits on it. A sample
+          // row is not a real name's read, and a copy with no database has nothing stored.
+          whatIsNew={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              <Suspense fallback={null}>
+                <WhatIsNew symbol={signal.symbol} />
               </Suspense>
             ) : undefined
           }
