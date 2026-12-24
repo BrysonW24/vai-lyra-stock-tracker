@@ -8,6 +8,7 @@ import {
   addWidget,
   clearCommandLayout,
   defaultLayout,
+  homeStacks,
   loadCommandLayout,
   moveShown,
   removeWidget,
@@ -135,5 +136,23 @@ describe('add, remove and reorder', () => {
     expect(addWidget(state, 'b')).toEqual({ order: ['a', 'c', 'd', 'b'], hidden: [] });
     expect(removeWidget(state, 'c')).toEqual({ order: ['a', 'b', 'c', 'd'], hidden: ['b', 'c'] });
     expect(removeWidget(state, 'b')).toBe(state);
+  });
+});
+
+describe('Home on a laptop, with the reader\'s own money first (24 Dec)', () => {
+  it('puts Your book and Needs you side by side, then the Markets tape across, then the stacks', () => {
+    const stacks = homeStacks(['book', 'needs-you', 'markets-tape', 'watching', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts']);
+    expect(stacks.lead).toEqual(['book', 'needs-you']);
+    expect(stacks.top).toEqual(['markets-tape']);
+    expect(stacks.left).toEqual(['setups', 'coming-up', 'alerts']);
+    expect(stacks.right).toEqual(['watching', 'telegram', 'movers']);
+    expect(stacks.bottom).toEqual(['news-tape']);
+  });
+
+  it('leads with nothing when a tape is first, or when more than two cards come before the first tape', () => {
+    expect(homeStacks(['markets-tape', 'book', 'needs-you']).lead).toEqual([]);
+    expect(homeStacks(['book', 'needs-you', 'watching', 'markets-tape']).lead).toEqual([]);
+    expect(homeStacks(['book', 'needs-you', 'watching', 'markets-tape']).bottom).toEqual(['markets-tape']);
+    expect(homeStacks(['book', 'needs-you']).lead).toEqual([]);
   });
 });

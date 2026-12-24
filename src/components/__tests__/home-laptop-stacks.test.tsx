@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
 /**
- * Home on a laptop, as revision 3's laptop frame draws it: the Markets tape across the top, two
+ * Home on a laptop: Your book and Needs you side by side first (24 Dec), the Markets tape across under them, two
  * stacks side by side (the book side on the left, the watch side on the right), then the News and
  * Australia tapes across the foot. A phone keeps one column in the reader's own order.
  */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandLayout } from '@/components/CommandLayout';
-import { homeStacks } from '@/lib/command-layout';
+import { COMMAND_LAYOUT_KEY, homeStacks, saveCommandLayout } from '@/lib/command-layout';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 
-const DEFAULT_ON = ['markets-tape', 'book', 'needs-you', 'watching', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
+const DEFAULT_ON = ['book', 'needs-you', 'markets-tape', 'watching', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts', 'au-tape'];
 const sections = DEFAULT_ON.map((id) => ({ id, node: <p>{`widget ${id}`}</p> }));
 const ids = (selector: string) => [...document.querySelectorAll(selector)].map((cell) => cell.getAttribute('data-widget'));
 
@@ -34,10 +34,11 @@ afterEach(() => {
 });
 
 describe('Home on a laptop', () => {
-  it('puts the tapes across, the book side on the left and the watch side on the right', () => {
+  it('leads with the book and what needs you, then the tapes across, the setups side on the left and the watch side on the right', () => {
     expect(homeStacks(DEFAULT_ON)).toEqual({
+      lead: ['book', 'needs-you'],
       top: ['markets-tape'],
-      left: ['book', 'needs-you', 'setups', 'coming-up', 'alerts'],
+      left: ['setups', 'coming-up', 'alerts'],
       right: ['watching', 'telegram', 'movers'],
       bottom: ['news-tape', 'au-tape'],
     });
@@ -45,6 +46,7 @@ describe('Home on a laptop', () => {
 
   it('sends a widget with no side of its own to the shorter stack, and a wide one after the stacks to the foot', () => {
     expect(homeStacks(['news-tape', 'book', 'market-story', 'economy', 'daily-brief', 'unknown-board'])).toEqual({
+      lead: [],
       top: ['news-tape'],
       left: ['book', 'economy'],
       right: ['market-story'],
@@ -56,9 +58,10 @@ describe('Home on a laptop', () => {
     screenWidth(true);
     render(<CommandLayout sections={sections} />);
     await waitFor(() => expect(document.querySelector('[data-home-wide]')).not.toBeNull());
-    expect(ids('[data-home-wide] > [data-widget]')).toEqual(['markets-tape', 'news-tape', 'au-tape']);
-    // Needs you, on Home by default since 18 Dec, sits under the book instead of dropping out.
-    expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['book', 'needs-you', 'setups', 'coming-up', 'alerts']);
+    // The reader's own money is the first row; the Markets tape runs across under it, not at the foot.
+    expect(ids('[data-home-lead] > [data-widget]')).toEqual(['book', 'needs-you']);
+    expect([...document.querySelector('[data-home-wide]')!.children].map((child) => child.getAttribute('data-widget') ?? (child.hasAttribute('data-home-lead') ? 'lead' : 'stack'))).toEqual(['lead', 'markets-tape', 'stack', 'stack', 'news-tape', 'au-tape']);
+    expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['setups', 'coming-up', 'alerts']);
     expect(ids('[data-home-stack="right"] > [data-widget]')).toEqual(['watching', 'telegram', 'movers']);
     // 12px between cards, down a stack and between rows; 16px between the two columns (Lyra-check-a, 21 Dec).
     const grid = document.querySelector('[data-home-widgets]')!.className.split(' ');
@@ -68,9 +71,77 @@ describe('Home on a laptop', () => {
 
   it('keeps one column in the reader order on a phone', async () => {
     screenWidth(false);
-    render(<CommandLayout sections={sections} />);
+    render(<CommandLayout sections={sections} afterBook={<p>setup row</p>} />);
     await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toContain('au-tape'));
+    // The setup row is drawn under Your book, inside its cell.
+    expect(document.querySelector('[data-widget="book"] [data-after-book]')?.textContent).toBe('setup row');
     expect(document.querySelector('[data-home-wide]')).toBeNull();
     expect(ids('[data-home-widgets] > [data-widget]')).toEqual(DEFAULT_ON);
+  });
+
+  it('keeps a saved order, and offers one tap back to Lyra\'s order in Customise', async () => {
+    screenWidth(false);
+    // A reader who arranged Home keeps their order: nobody's choices are reset.
+    const mine = ['watching', 'book', 'markets-tape'];
+    window.localStorage.setItem(COMMAND_LAYOUT_KEY, JSON.stringify({ order: mine, hidden: DEFAULT_ON.filter((id) => !mine.includes(id)), seen: DEFAULT_ON }));
+    render(<CommandLayout sections={sections} />);
+    await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toEqual(mine));
+    fireEvent.click(screen.getByRole('button', { name: /Customise/ }));
+    fireEvent.click(await screen.findByRole('button', { name: "Reset to Lyra's order" }));
+    await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]').slice(0, 3)).toEqual(['book', 'needs-you', 'markets-tape']));
+  });
+
+  it('keeps the setup row under the header when Your book is off Home', async () => {
+    screenWidth(false);
+    const mine = ['watching'];
+    window.localStorage.setItem(COMMAND_LAYOUT_KEY, JSON.stringify({ order: mine, hidden: DEFAULT_ON.filter((id) => !mine.includes(id)), seen: DEFAULT_ON }));
+    render(<CommandLayout sections={sections} afterBook={<p>setup row</p>} />);
+    await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toEqual(mine));
+    expect(screen.getByText('setup row')).toBeTruthy();
+    expect(document.querySelector('[data-home-widgets]')!.textContent).not.toContain('setup row');
+  });
+
+  describe('a saved order that is only Lyra\'s old default', () => {
+    const OLD_DEFAULT = ['markets-tape', 'book', 'needs-you', ...DEFAULT_ON.slice(3)];
+    const save = (order: string[], extra: object = {}) => window.localStorage.setItem(COMMAND_LAYOUT_KEY, JSON.stringify({ order, hidden: [], seen: order, ...extra }));
+
+    it('is not a choice anyone made: Home gives the new order, and the two stacks on a laptop', async () => {
+      screenWidth(true);
+      save(OLD_DEFAULT);
+      render(<CommandLayout sections={sections} />);
+      await waitFor(() => expect(document.querySelector('[data-home-wide]')).not.toBeNull());
+      expect(ids('[data-home-lead] > [data-widget]')).toEqual(['book', 'needs-you']);
+      expect(ids('[data-home-stack="left"] > [data-widget]')).toEqual(['setups', 'coming-up', 'alerts']);
+    });
+
+    it('gives the new order on a phone too', async () => {
+      screenWidth(false);
+      save(OLD_DEFAULT);
+      render(<CommandLayout sections={sections} />);
+      await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toContain('au-tape'));
+      expect(ids('[data-home-widgets] > [data-widget]')).toEqual(DEFAULT_ON);
+    });
+
+    it('keeps an order one swap away from it, untouched', async () => {
+      screenWidth(false);
+      const swapped = ['markets-tape', 'needs-you', 'book', ...DEFAULT_ON.slice(3)];
+      save(swapped);
+      render(<CommandLayout sections={sections} />);
+      await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toEqual(swapped));
+    });
+
+    it('keeps it when one card was taken off Home', async () => {
+      screenWidth(false);
+      window.localStorage.setItem(COMMAND_LAYOUT_KEY, JSON.stringify({ order: OLD_DEFAULT, hidden: ['movers'], seen: OLD_DEFAULT }));
+      render(<CommandLayout sections={sections} />);
+      await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toEqual(OLD_DEFAULT.filter((id) => id !== 'movers')));
+    });
+
+    it('keeps the Markets tape first for a reader who puts it there from now on', async () => {
+      screenWidth(false);
+      saveCommandLayout({ order: OLD_DEFAULT, hidden: [] });
+      render(<CommandLayout sections={sections} />);
+      await waitFor(() => expect(ids('[data-home-widgets] > [data-widget]')).toEqual(OLD_DEFAULT));
+    });
   });
 });

@@ -96,7 +96,7 @@ describe('Customise Home', () => {
     render(<CommandLayout sections={sections} />);
     expect(drawn()).toEqual(['watching', 'book']);
     fireEvent.click(screen.getByText('Customise'));
-    fireEvent.click(screen.getByText('Reset'));
+    fireEvent.click(screen.getByText("Reset to Lyra's order"));
     expect(drawn()).toEqual(['markets-tape', 'book', 'watching']);
     expect(saved()).toBeNull();
   });

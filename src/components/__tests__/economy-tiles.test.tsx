@@ -48,6 +48,8 @@ it('draws the five groups of the render, and opens a dated detail with its verdi
   }));
   const read = readEconomy(JUNE_2026.map((i) => i.id === 'cpi' ? { ...i, history: history.slice(-8), chartHistory: history } : i));
   render(<EconomyReport read={read} today="2026-12-15" />);
+  // The page carries the name the menu opens it by.
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Australian Economy');
   expect([...document.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(expect.arrayContaining(['Rates and prices', 'Growth', 'Jobs and pay', 'Households']));
   // Underemployment, participation and the contributions to growth are one tap deeper, in a detail.
   expect(tiles()).toHaveLength(11);
@@ -68,6 +70,11 @@ it('draws the five groups of the render, and opens a dated detail with its verdi
   const cpi = tile('Inflation');
   expect(cpi.textContent).toContain('Trimmed mean 3.6%');
   expect(cpi.textContent).toContain('Year to Sep 2026');
+  // Growth that its series gives as a plain percent is drawn with its sign, as the render draws it.
+  expect(tile('Wages').textContent).toContain('+3.2%');
+  expect(tile('GDP per person').textContent).toContain('Population +1.4%');
+  // Four across from 1280, so a group of four fills its row and no third of the page stands empty.
+  expect(cpi.closest('.grid')?.className.split(' ')).toEqual(expect.arrayContaining(['grid-cols-2', 'md:grid-cols-3', 'xl:grid-cols-4']));
   fireEvent.click(cpi);
   const detail = within(dialog('Inflation'));
   // Frame 3 draws the chart at 3 years.
@@ -104,15 +111,31 @@ it('shows missing figures without substituting zero, says when they were tried, 
   render(<EconomyReport read={read} today="2027-02-11" />);
   const cash = screen.getByRole('link', { name: /Cash rate Not available/ });
   expect(cash.textContent).toContain('Not available');
-  expect(cash.textContent).toContain('RBA figure did not load. Tried 11 Feb.');
+  // The RBA publishes a series in a statistical table, as the render says.
+  expect(cash.textContent).toContain('RBA table did not load. Tried 11 Feb.');
   expect(cash.textContent).not.toContain('%');
-  const n = read.missing.length;
+  // The notice counts the tiles that say so under it, as drawn.
+  const n = tiles().filter((a) => a.textContent?.includes('Not available')).length;
+  expect(n).toBeGreaterThan(0);
   expect(screen.getByText(`${['No', 'One', 'Two', 'Three', 'Four'][n]} ${n === 1 ? 'figure' : 'figures'} could not be fetched.`)).toBeTruthy();
   expect(screen.getByText('Lyra shows nothing in their place.')).toBeTruthy();
   expect(screen.queryByText(/Next pack due/)).toBeNull();
   expect(screen.queryByText(/released 9 Dec/)).toBeNull();
   expect(screen.getByRole('heading', { name: 'RBA Chart Pack' })).toBeTruthy();
   expect(tile('GDP growth').textContent).toContain('+0.4% in the quarter');
+});
+
+it('counts the tiles that did not load in the notice above them, and names none of them', () => {
+  const gone = new Set(['cashRate', 'unemployment', 'cpiTrimmed']);
+  const read = readEconomy(JUNE_2026.map((i) => gone.has(i.id) ? indicator(i.id, { provenance: 'unavailable' }) : i));
+  render(<EconomyReport read={read} today="2027-02-11" />);
+  // Trimmed mean has no tile of its own: it is the second line of Inflation's, which loaded.
+  expect(tiles().filter((a) => a.textContent?.includes('Not available')).map((a) => a.querySelector('span')?.textContent)).toEqual(['Cash rate', 'Unemployment']);
+  expect(screen.getByText('Two figures could not be fetched.')).toBeTruthy();
+  // The render's notice is two lines. Each tile says for itself that it did not load, and why.
+  expect(read.missing.length).toBeGreaterThan(2);
+  expect(screen.queryByText(read.missing.join(', '))).toBeNull();
+  expect(tile('Unemployment').textContent).toContain('ABS figure did not load. Tried 11 Feb.');
 });
 
 it('names the next figures on the cash rate tile and in its opened detail, and an ABS tile with its own date, none before the calendar was read', () => {
@@ -175,7 +198,7 @@ it('draws the context tiles by group, each with its period and what it is, and o
   expect(opened.textContent).not.toContain('Related figures');
 });
 
-it('leads the finding with the living-standards verdict only when output grew, and dates it', () => {
+it('leads the finding with the living-standards verdict only when output grew, and leaves its period to the two tiles it reads', () => {
   const read = readEconomy(JUNE_2026);
   const { container } = render(<EconomyReport read={{ ...read, livingStandards: 'under-pressure' }} today="2026-12-15" />);
   // Sentences keeps the last two words of a line together with a no-break space.
@@ -183,7 +206,10 @@ it('leads the finding with the living-standards verdict only when output grew, a
   const finding = words(screen.getByText('Bigger, not better off per person.').parentElement);
   expect(finding).toContain('Output grew 2.1%.');
   expect(finding).toContain('Per person it grew 0.7%.');
-  expect(finding).toContain('Year to Jun qtr 2026');
+  // As drawn, the finding is its headline and its two figures. The tiles it reads carry the period.
+  expect(finding).not.toContain('Year to');
+  expect(tile('GDP growth').textContent).toContain('Year to Jun qtr 2026');
+  expect(tile('GDP per person').textContent).toContain('Year to Jun qtr 2026');
   expect(container.querySelector('.bg-accent-tint')).toBeTruthy();
   cleanup();
   render(<EconomyReport read={{ ...read, livingStandards: 'improving' }} today="2026-12-15" />);
@@ -199,8 +225,12 @@ it('closes with the Chart Pack, the digest of what moved, and a source line to h
   // The digest compares each figure with the reading before it, so it needs at least two readings.
   const withHistory = JUNE_2026.map((i) => i.id === 'cpi'
     ? { ...i, history: [{ period: '2026-08', value: 4.0 }, { period: '2026-09', value: 4.3 }] }
-    : i.id === 'wages' ? { ...i, history: [{ period: '2026-Q1', value: 3.2 }, { period: '2026-Q2', value: 3.2 }] } : i);
-  render(<EconomyReport read={readEconomy(withHistory)} today="2026-12-15" />);
+    : i.id === 'gdp' ? { ...i, history: [{ period: '2026-Q1', value: 0.3 }, { period: '2026-Q2', value: 0.4 }] }
+    : i.id === 'savingRatio' ? { ...i, history: [{ period: '2026-Q1', value: 6.4 }, { period: '2026-Q2', value: 6.5 }] } : i);
+  // The dollar is read daily, so the digest compares it with a month before, as its tile does.
+  const days = [{ period: '2026-11-17', value: 0.652 }, { period: '2026-12-17', value: 0.6603 }];
+  const dollar = indicator('dollar', { agency: 'RBA', unit: 'usd', value: 0.6603, previous: 0.659, period: '2026-12-17', chartHistory: days });
+  render(<EconomyReport read={{ ...readEconomy(withHistory), context: [dollar] }} today="2026-12-15" />);
   expect(screen.getByRole('heading', { name: "This month's Chart Pack" })).toBeTruthy();
   expect(screen.getByText('RBA · released 9 Dec 2026 · 110 charts')).toBeTruthy();
   expect(screen.getByText('Next pack due 10 Feb 2027.')).toBeTruthy();
@@ -209,12 +239,20 @@ it('closes with the Chart Pack, the digest of what moved, and a source line to h
   expect(pdf.getAttribute('href')).toBe(CHART_PACK_PDF);
   expect(pdf.getAttribute('target')).toBe('_blank');
   const digest = within(screen.getByRole('region', { name: 'What changed since the last figures' }));
-  expect(digest.getByText('Inflation rose to 4.3%, from 4.0%.')).toBeTruthy();
-  expect(digest.getByText('Consumer Price Inflation · Sep 2026')).toBeTruthy();
-  expect(digest.getByText('Wages held at 3.2%.')).toBeTruthy();
+  // The render's rows in its order, each in its own words. The cash rate has no reading before it here, so it has no row.
+  expect(digest.getAllByRole('listitem').map((row) => row.firstElementChild?.textContent)).toEqual([
+    'Inflation rose to 4.3%, from 4.0%.',
+    'Growth picked up to 0.4% in the quarter, from 0.3%.',
+    'Unemployment held at 4.7%.',
+    'Households saved more: 6.5% of income, from 6.4%.',
+    'The dollar rose to US$0.66.',
+  ]);
+  // Each row names the Chart Pack chart it sits in and its period, without the year the tiles carry.
+  expect(digest.getByText('Consumer Price Inflation · Sep')).toBeTruthy();
+  expect(digest.getByText('Australian Dollar · 17 Dec')).toBeTruthy();
   expect(digest.getByText("Lyra's comparison of each figure with the reading before it.")).toBeTruthy();
   expect(digest.getByText("The RBA publishes charts only; these words are not the RBA's.")).toBeTruthy();
-  expect(screen.getByText('How it works', { selector: 'a' }).getAttribute('href')).toBe('/economy/how-to-read');
+  expect(screen.getByText('How to read these', { selector: 'a' }).getAttribute('href')).toBe('/economy/how-to-read');
   expect(document.body.textContent).not.toContain('What these figures mean');
 });
 

@@ -572,14 +572,28 @@ export function capitalEventSource(event: CapitalEvent): string {
   return event.sourceName.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (iso) => writtenDay(iso));
 }
 
-export const MATURITY_TONE: Record<ThemeMaturity, string> = {
-  early: 'border-[#2a4a7a] bg-[#0f1a2c] text-[#7fb0ff]',
-  emerging: 'border-[#2a4a7a] bg-[#0f1a2c] text-[#7fb0ff]',
-  accelerating: 'border-[#1f5132] bg-[#0f2417] text-[#5fd08a]',
-  crowded: 'border-[#9a6a1f] bg-[#2a1f0f] text-[#f3a33a]',
-  'bubble-risk': 'border-[#7a2630] bg-[#260f12] text-[#f0758a]',
-  cooling: 'border-[#3a4754] bg-[#0d141c] text-[#a8b5c2]',
+/**
+ * A theme's stage in the words explore-themes.html writes beside its companies ("Scaling · 14 companies"):
+ * Early, Scaling, Mature. The research's own word stays on the theme (`maturity`), and is what Ask is told.
+ * Bubble risk and cooling have no word in the render and no theme today, so they keep their own.
+ */
+const STAGE: Record<ThemeMaturity, string> = {
+  early: 'Early',
+  emerging: 'Early',
+  accelerating: 'Scaling',
+  crowded: 'Mature',
+  'bubble-risk': 'Bubble risk',
+  cooling: 'Cooling',
 };
+
+export function themeStage(maturity: ThemeMaturity): string {
+  return STAGE[maturity];
+}
+
+/** The line under a theme's name, on the list and on its own page: its stage, then how many companies it holds. */
+export function themeStageLine(maturity: ThemeMaturity, companies: number): string {
+  return `${themeStage(maturity)} · ${companies} ${companies === 1 ? 'company' : 'companies'}`;
+}
 
 export const ACTION_TONE: Record<ResearchAction, string> = {
   Research: 'border-[#1f5132] bg-[#0f2417] text-[#5fd08a]',
