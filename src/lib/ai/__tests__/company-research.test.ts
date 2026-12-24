@@ -68,10 +68,11 @@ describe('Behind the read', () => {
   });
 
   it('requires a linked award, with a date, without treating it as revenue', () => {
-    const awards = { status: 'ok', contracts: [{ tickers: ['NVDA'], agency: 'Example department', amountUsd: 10000, awardedOn: '2026-12-18', sourceUrl: 'https://www.usaspending.gov/award/test' }] } as NewContractList;
+    const row = { tickers: ['NVDA'], agency: 'Example department', amountUsd: 10000, awardedOn: '2026-12-18', sourceUrl: 'https://www.usaspending.gov/award/test' };
+    const awards = { status: 'ok', contracts: [row] } as NewContractList;
     expect(storedLines('NVDA', now, undefined, undefined, awards)[0]?.detail).toContain('US$10,000. Award value is separate from revenue');
     // From a million up the line also says it the short way, so an answer that does is not cut as an invented figure.
-    const award = (amountUsd: number) => storedLines('NVDA', now, undefined, undefined, { status: 'ok', contracts: [{ ...awards.contracts[0]!, amountUsd }] } as NewContractList)[0]?.detail;
+    const award = (amountUsd: number) => storedLines('NVDA', now, undefined, undefined, { status: 'ok', contracts: [{ ...row, amountUsd }] } as NewContractList)[0]?.detail;
     expect(award(38_000_000)).toBe('Example department contract for US$38,000,000 (US$38 million). Award value is separate from revenue.');
     expect(award(38_449_120)).toBe('Example department contract for US$38,449,120 (about US$38.4 million). Award value is separate from revenue.');
     expect(award(1_234_567_890)).toBe('Example department contract for US$1,234,567,890 (about US$1.2 billion). Award value is separate from revenue.');
