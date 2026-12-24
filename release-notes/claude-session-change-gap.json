@@ -1,0 +1,7 @@
+{
+  "title": "A day's move is no longer stretched over a session the price source left out",
+  "highlights": [
+    "Gold, oil and the index figures measure a session against the close before it. When the source returns a weekday with no close in between, Lyra now shows the price with no move, in place of a two-session move labelled as one day's.",
+    "Stored world sessions follow the same rule: the session after a missing one carries no previous close and no change. A weekend or a holiday is not treated as missing."
+  ]
+}

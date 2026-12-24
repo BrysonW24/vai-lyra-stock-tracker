@@ -27,6 +27,9 @@ class Session:
     session_date: date
     close: float
     source: str  # "bar" or "last_trade"
+    # A weekday the source returned with no close sits between this session and the one before it,
+    # so the close before is not the previous session's.
+    after_gap: bool = False
 
 
 def _price(value: Any) -> float | None:
@@ -52,11 +55,15 @@ def completed_sessions(chart: dict[str, Any], market: dict[str, str] | None, now
     quotes = ((chart.get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
 
     by_day: dict[date, Session] = {}
+    unpriced: set[date] = set()
     for stamp, close in zip(stamps, quotes):
-        price = _price(close)
-        if price is None or not isinstance(stamp, (int, float)):
+        if not isinstance(stamp, (int, float)):
             continue
+        price = _price(close)
         day = datetime.fromtimestamp(stamp, zone).date()
+        if price is None:
+            unpriced.add(day)
+            continue
         by_day[day] = Session(day, price, "bar")  # a repeated day: the later price wins
 
     # Just after a close Yahoo often has the last price before it has written the day's bar.
@@ -66,16 +73,31 @@ def completed_sessions(chart: dict[str, Any], market: dict[str, str] | None, now
         if day > max(by_day):
             by_day[day] = Session(day, trade, "last_trade")
 
-    finished = [s for day, s in sorted(by_day.items()) if now >= closed_at(day, market, zone, settle_minutes)]
+    # A weekend or a holiday the source did not return is not a gap; a returned weekday with no price is.
+    empty = sorted(day for day in unpriced if day not in by_day and day.weekday() < 5)
+    finished: list[Session] = []
+    earlier: date | None = None
+    for day, session in sorted(by_day.items()):
+        if now < closed_at(day, market, zone, settle_minutes):
+            continue
+        gap = earlier is not None and any(earlier < missing < day for missing in empty)
+        finished.append(Session(session.session_date, session.close, session.source, gap))
+        earlier = day
     return finished, zone_name
 
 
 def rows_for(instrument: dict[str, Any], sessions: list[Session], zone_name: str, after: date | None, now: datetime, restated: set[date] = frozenset()) -> list[dict[str, Any]]:
-    """Rows to upsert: every session from `after` on (all of them the first time), and any restated one."""
+    """Rows to upsert: every session from `after` on (all of them the first time), and any restated one.
+
+    A session that follows a skipped one carries no previous close and no change: the close before it
+    belongs to an older session, and a two-session move must not be stored as one session's.
+    """
     unit = "points" if instrument["kind"] == "rate" else "percent"
     rows: list[dict[str, Any]] = []
     previous: float | None = None
     for session in sessions:
+        if session.after_gap:
+            previous = None
         if after is None or session.session_date >= after or session.session_date in restated:
             change = None
             if previous is not None:

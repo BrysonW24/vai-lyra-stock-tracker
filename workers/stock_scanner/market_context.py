@@ -114,6 +114,12 @@ def _session_change(result: dict[str, Any]) -> dict[str, Any]:
     against a true +0.73%) - wrong for the entire Australian day, every day. Bars with a null
     close (a forming bar, a holiday placeholder) are skipped, and the previous session is found
     by exchange-local date so a duplicated live bar for today is never mistaken for yesterday.
+
+    A change is a one-session change only when no session the source returned was skipped. When
+    a weekday bar with no close sits between the session and the close it would be measured from,
+    the move spans more than one session, so the change is not known (None, never zero) and
+    `measured_from` names the day of that earlier close. A weekend or a holiday the source simply
+    did not return is not a gap: the sessions it returned are the calendar.
     """
     meta = result.get("meta") or {}
     price = meta.get("regularMarketPrice")
@@ -121,11 +127,15 @@ def _session_change(result: dict[str, Any]) -> dict[str, Any]:
     timestamps = result.get("timestamp") or []
     quote = ((result.get("indicators") or {}).get("quote") or [{}])[0]
     closes = quote.get("close") or []
-    bars = [
+    dated = [
         ((datetime.fromtimestamp(ts, tz=timezone.utc) + offset).date(), close)
         for ts, close in zip(timestamps, closes)
-        if ts is not None and close is not None
+        if ts is not None
     ]
+    bars = [(day, close) for day, close in dated if close is not None]
+    priced = {day for day, _ in bars}
+    # Weekday sessions the source returned with no close at all.
+    empty = {day for day, close in dated if close is None and day not in priced and day.weekday() < 5}
     if price is None or not bars:
         return {"price": price, "change_pct": None, "session_date": None, "settled": False}
     # Right after a close Yahoo often has the session's daily bar with a null close while the price
@@ -137,12 +147,20 @@ def _session_change(result: dict[str, Any]) -> dict[str, Any]:
     traded = meta.get("regularMarketTime")
     trade_day = (datetime.fromtimestamp(int(traded), tz=timezone.utc) + offset).date() if traded else None
     if trade_day is not None and trade_day > bars[-1][0]:
-        session_date, previous, settled = trade_day, bars[-1][1], False
+        session_date, (previous_day, previous), settled = trade_day, bars[-1], False
     else:
         session_date, settled = bars[-1][0], True
-        previous = next((close for day, close in reversed(bars) if day < session_date), None)
+        previous_day, previous = next(((day, close) for day, close in reversed(bars) if day < session_date), (None, None))
     if not previous:
         return {"price": price, "change_pct": None, "session_date": session_date.isoformat(), "settled": settled}
+    if any(previous_day < day < session_date for day in empty):
+        return {
+            "price": price,
+            "change_pct": None,
+            "session_date": session_date.isoformat(),
+            "settled": settled,
+            "measured_from": previous_day.isoformat(),
+        }
     return {
         "price": price,
         "change_pct": ((price - previous) / previous) * 100,
