@@ -1,16 +1,16 @@
-# Never to be merged. The signed-in measurements for the Next.js upgrade, on the same app before and after.
-name: Next.js proof (not a check)
+# Never to be merged. Three presses whose answer was not always shown, on the same app before and after.
+name: Three presses (not a check)
 on:
   pull_request:
     branches: [claude/next-16]
-    paths: ['tests/proof/**', 'playwright.proof.config.ts', '.github/workflows/next-16-proof.yml']
+    paths: ['tests/proof/**', 'playwright.proof.config.ts', '.github/workflows/next-16-presses.yml']
 permissions:
   contents: read
 concurrency:
-  group: next-16-proof-${{ github.ref }}
+  group: next-16-presses-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  proof:
+  presses:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -46,5 +46,5 @@ jobs:
       - name: Measure
         run: |
           cp ../proof-files/tests/proof/*.ts tests/proof/ && cp ../proof-files/playwright.proof.config.ts .
-          npx playwright test -c playwright.proof.config.ts calls --workers=1 || true
-          npx playwright test -c playwright.proof.config.ts links --workers=4 || true
+          npx playwright test -c playwright.proof.config.ts presses --workers=4 | tee count.log || true
+          grep -oE 'COUNT\|.*' count.log | sort | uniq -c
