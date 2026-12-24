@@ -84,16 +84,26 @@ describe('/commodities/[slug]', () => {
     expect(rows[0]!.textContent).toContain('$120.00');
     // The move names its day, and the foot names whose prices these are.
     expect(rows[0]!.textContent).toContain('+2.0% today');
-    expect(screen.getByText(/not from filings · Their prices: Yahoo Finance$/)).toBeTruthy();
+    expect(screen.getByText(/not from filings · Their prices: Yahoo Finance · /)).toBeTruthy();
     // The stored row with no day change shows its price and no move.
     expect(rows[1]!.textContent).toContain('$50.00');
     expect(rows[1]!.textContent).not.toMatch(/%/);
   });
 
-  it('names no price source for example companies', async () => {
-    serve(visitor([stored(first!.symbol, { close: 120, priceChange1d: 2, sample: true })]), { status: 'none' });
+  it('names no price source for example companies, whatever else the scan holds', async () => {
+    serve(visitor([stored(first!.symbol, { close: 120, priceChange1d: 2, sample: true }), stored('NOTEXPOSED', { close: 10 })]), { status: 'none' });
     render(await open('copper'));
     expect(screen.getByText(/not from filings/).textContent).not.toMatch(/Yahoo/);
+  });
+
+  it('marks each sample price in a list that has both, and does not credit it', async () => {
+    serve(visitor([stored(first!.symbol, { close: 120, priceChange1d: 2 }), stored(second!.symbol, { close: 50, priceChange1d: 1, sample: true })]), { status: 'none' });
+    render(await open('copper'));
+    const rows = within(screen.getByRole('region', { name: 'Scanned companies exposed' })).getAllByRole('listitem');
+    const rowOf = (symbol: string) => rows.find((row) => row.textContent?.includes(symbol));
+    expect(rowOf(first!.symbol)!.textContent).not.toContain('sample price');
+    expect(rowOf(second!.symbol)!.textContent).toContain('sample price');
+    expect(screen.getByText(/Their prices: Yahoo Finance, except where a row says sample price/)).toBeTruthy();
   });
 
   it('opens gold with its price, the unit and the day of the close, whatever the case of the address', async () => {

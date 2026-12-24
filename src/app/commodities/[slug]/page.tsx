@@ -16,16 +16,25 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: commodityBySlug(decodeURIComponent(slug))?.name ?? 'Commodities' };
 }
 
-/** Each scanned company on a link that uses the material, leading with its price and the move, with the day the move is for. */
-function exposedRows(material: string, signals: readonly SignalRow[]): ExposedRow[] {
+/**
+ * Each scanned company on a link that uses the material, leading with its price and the move, with the day the move
+ * is for, and whose prices they are. A list of samples credits no one; in a list with both, each sample says so.
+ */
+function exposed(material: string, signals: readonly SignalRow[]): { companies: ExposedRow[]; pricedBy?: string } {
   const signalOf = new Map(signals.map((signal) => [signal.symbol, signal]));
-  return scannedCompaniesExposedTo(material, signals).map((company) => ({
+  const listed = scannedCompaniesExposedTo(material, signals);
+  const isSample = (symbol: string) => signalOf.get(symbol)?.sample === true;
+  const samples = listed.filter((company) => isSample(company.symbol)).length;
+  const mixed = samples > 0 && samples < listed.length;
+  const companies: ExposedRow[] = listed.map((company) => ({
     symbol: company.symbol,
-    company: `${company.name} · ${company.link}`,
+    company: `${company.name} · ${company.link}${mixed && isSample(company.symbol) ? ' · sample price' : ''}`,
     price: formatListingPrice(company.close, company.symbol),
     move: company.movePct === null ? undefined : `${formatSignedPercent(company.movePct)} ${moveDayWords([signalOf.get(company.symbol)!])}`,
     tone: company.movePct === null || company.movePct === 0 ? 'flat' : company.movePct > 0 ? 'up' : 'down',
   }));
+  if (samples === listed.length) return { companies };
+  return { companies, pricedBy: mixed ? 'Yahoo Finance, except where a row says sample price' : 'Yahoo Finance' };
 }
 
 export default async function CommodityPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -45,8 +54,7 @@ export default async function CommodityPage({ params }: { params: Promise<{ slug
           <CommodityOpened
             commodity={commodity}
             price={read.status === 'ok' ? read.prices[commodity.name] : undefined}
-            companies={exposedRows(commodity.name, data.signals)}
-            pricedBy={data.signals.some((signal) => !signal.sample) ? 'Yahoo Finance' : undefined}
+            {...exposed(commodity.name, data.signals)}
             scanUnread={data.unavailable === true}
           />
         )}
