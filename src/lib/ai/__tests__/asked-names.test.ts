@@ -79,6 +79,13 @@ describe('finding the names a question is about', () => {
     ['What about Nvidia\u2019s score, or palantir\u2019s?', ['NVDA', 'PLTR']],
     ['Is Palo Alto weaker than Super Micro?', ['PANW', 'SMCI']],
     ['What does Block score?', ['XYZ']],
+    ['What does Google score?', ['GOOG', 'GOOGL']],
+    ['is facebook oversold?', ['META']],
+    ['How is TSMC\u2019s setup?', ['TSM']],
+    ['why does meta score this', ['META']],
+    ['compare meta and tsmc', ['META', 'TSM']],
+    ['WHAT DOES META SCORE NOW', ['META']],
+    ['Is google\u2019s score above Facebook\u2019s?', ['GOOG', 'GOOGL', 'META']],
   ])('finds the names in "%s"', (question, names) => {
     expect(inScan(question).sort()).toEqual(names);
   });
@@ -87,8 +94,13 @@ describe('finding the names a question is about', () => {
     'How does this app work?', 'Which AI names are strong?', 'which ai names look oversold?', 'Should I block time for this?', 'What is an oracle?',
     'Which names are strong setups?', 'What is on the path now?', 'Is the S&P 500 up?', 'What is a P/E ratio?', "What's the net score?", 'WHAT IS THIS APP ON MY PHONE',
     "WHAT'S GOING ON NOW, TEAM", 'What does RSI mean?', 'How do we do it in the US?', 'What is a micro cap?', 'Is digital advertising up?', 'What did he say at the open?',
+    'I googled it and found nothing', 'What is in the metadata?', 'Is the Taiwan market open?',
   ])('finds none in "%s"', (question) => {
     expect(inScan(question)).toEqual([]);
+  });
+
+  it('never makes up a name the scan does not cover', () => {
+    expect(askedNames(data.signals, 'What do Google, Facebook, TSMC and meta score?', null)).toEqual([]);
   });
 
   it('puts the open page first, so names in the question never push it out', () => {
