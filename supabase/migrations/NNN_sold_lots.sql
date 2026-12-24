@@ -14,7 +14,10 @@
 --
 -- Importing a file twice counts once. trade_number is the broker's own ("broker:number"), where the file has
 -- one. fingerprint is always written: day, ticker, side, shares and price of the whole sale, and which of the
--- equal ones on that day it is (1, 2, ...), because two equal sales in a day can both be real.
+-- equal ones on that day it is (1, 2, ...), because two equal sales in a day can both be real. When both sales
+-- have a number, the number alone decides: one broker's files can differ on the day and the price. So the database
+-- refuses a repeated number, and a repeated fingerprint among sales with no number. A sale with a number beside
+-- the same one without is for the app to match by fingerprint before it saves.
 --
 -- Nothing is deleted or rewritten: undoing a sale, or replacing it from a fuller file, sets undone_at, and a
 -- signed-in reader can change no other column. Owner-only; every row goes when the account is deleted. Kept with
@@ -42,11 +45,13 @@ create table if not exists public.sold_lots (
   constraint sold_lots_bought_first check (bought_on <= sold_on)
 );
 
--- Both also serve the read by account.
 create unique index if not exists uq_sold_lots_fingerprint
-  on public.sold_lots (user_id, fingerprint, piece) where undone_at is null;
+  on public.sold_lots (user_id, fingerprint, piece) where undone_at is null and trade_number is null;
 create unique index if not exists uq_sold_lots_trade_number
   on public.sold_lots (user_id, trade_number, piece) where undone_at is null and trade_number is not null;
+
+create index if not exists idx_sold_lots_user_day
+  on public.sold_lots (user_id, sold_on);
 
 alter table public.sold_lots enable row level security;
 

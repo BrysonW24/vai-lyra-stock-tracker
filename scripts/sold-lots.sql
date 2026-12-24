@@ -32,7 +32,11 @@ begin
   insert into public.sold_lots (user_id, symbol, currency, quantity, sold_on, proceeds, source, fingerprint)
     values (a, 'AMD', 'USD', 3, '2026-03-02', 300, 'log', '2026-03-02|AMD|sell|3|100|1');
 
-  -- The same sale again: by its number under another fingerprint, and by its fingerprint with no number.
+  -- Two numbers are two sales, whatever else is equal.
+  insert into public.sold_lots (user_id, symbol, currency, quantity, sold_on, proceeds, source, trade_number, fingerprint)
+    values (a, 'BHP.AX', 'AUD', 15, '2026-02-02', 675, 'import', 'made-up:3', '2026-02-02|BHP.AX|sell|15|45|1');
+
+  -- The same sale again: by its number under another fingerprint, and by its fingerprint where neither has a number.
   begin
     insert into public.sold_lots (user_id, symbol, currency, quantity, sold_on, proceeds, source, trade_number, fingerprint)
       values (a, 'BHP.AX', 'AUD', 10, '2026-02-02', 450, 'import', 'made-up:1', 'another');
@@ -41,7 +45,7 @@ begin
   end;
   begin
     insert into public.sold_lots (user_id, symbol, currency, quantity, sold_on, proceeds, source, fingerprint)
-      values (a, 'BHP.AX', 'AUD', 10, '2026-02-02', 450, 'import', '2026-02-02|BHP.AX|sell|15|45|1');
+      values (a, 'AMD', 'USD', 3, '2026-03-02', 300, 'import', '2026-03-02|AMD|sell|3|100|1');
     raise exception 'a fingerprint was saved twice';
   exception when unique_violation then null;
   end;
@@ -50,7 +54,7 @@ begin
   update public.sold_lots set undone_at = now() where fingerprint = '2026-03-02|AMD|sell|3|100|1';
   insert into public.sold_lots (user_id, symbol, currency, quantity, bought_on, cost, sold_on, proceeds, source, fingerprint)
     values (a, 'AMD', 'USD', 3, '2026-01-05', 270, '2026-03-02', 300, 'import', '2026-03-02|AMD|sell|3|100|1');
-  if (select count(*) from public.sold_lots) <> 5 then raise exception 'expected 5 rows, found %', (select count(*) from public.sold_lots); end if;
+  if (select count(*) from public.sold_lots) <> 6 then raise exception 'expected 6 rows, found %', (select count(*) from public.sold_lots); end if;
 
   -- A figure cannot be changed, a row cannot be deleted, and nothing can be saved for someone else.
   foreach statement in array array[
@@ -83,7 +87,7 @@ begin
   if exists (select 1 from public.sold_lots) then raise exception 'one account can read another''s sales'; end if;
   update public.sold_lots set undone_at = now();
   perform set_config('request.jwt.claim.sub', a::text, true);
-  if (select count(*) from public.sold_lots where undone_at is null) <> 4 then raise exception 'one account undid another''s sales'; end if;
+  if (select count(*) from public.sold_lots where undone_at is null) <> 5 then raise exception 'one account undid another''s sales'; end if;
 end $$;
 
 reset role;
