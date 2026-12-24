@@ -39,6 +39,8 @@ export interface CompanyFacts {
   };
   runs?: {
     name: string;
+    /** The filing says co-chief executive: say so, because someone else holds the title too. */
+    coChief?: true;
     /** The filing that gives this person the title, and the day it was filed. */
     filed: string;
     sourceUrl: string;
@@ -163,6 +165,7 @@ function whoRunsIt(row: Row | undefined, now: Date): CompanyFacts['runs'] {
   const credit = text(photo?.credit);
   return {
     name, filed: row.as_of, sourceUrl, wikidataUrl: `https://www.wikidata.org/wiki/${person}`, readAt: String(row.read_at),
+    ...(value.co === true ? { coChief: true as const } : {}),
     ...(since ? { since } : {}),
     ...(article && !/[/?#\s]/.test(article) ? { wikipediaUrl: `https://en.wikipedia.org/wiki/${article}` } : {}),
     ...(handle && /^[\w%-]{3,100}$/.test(handle) ? { linkedinUrl: `https://www.linkedin.com/in/${handle}/` } : {}),

@@ -462,8 +462,37 @@ def test_the_sentence_is_only_ever_written_by_open_models():
 
 
 def test_five_failed_reads_in_a_row_end_the_run():
-    _, _, stopped, web = go({"sparql": {"results": {"bindings": []}}}, names={f"T{n}": n + 1 for n in range(20)})
+    _, _, stopped, web = go({"sparql": {"results": {"bindings": []}}, "submissions/": 503}, names={f"T{n}": n + 1 for n in range(20)})
     assert stopped == "SEC: 5 failed reads in a row" and sum("submissions/" in url for url in web.asked) == 5
+
+
+FIVE = [("4", f"2026-12-0{n}", f"0000000007-26-00006{n}", f"bad{n}.xml") for n in range(1, 6)]
+
+
+def test_files_that_are_not_there_do_not_end_the_run():
+    rows, counts, stopped, web = go({**PAGES, "submissions/": company(DEC, NOV, *FIVE)}, names={"AAA": 7, "NWR": 7})
+    assert stopped is None and counts["companies"] == 2 and counts["insider_filing_unread"] == 10
+    assert sum("bad1.xml" in url for url in web.asked) == 2  # once a company: a file that is not there is not asked for again
+
+
+def test_one_company_whose_filings_fail_does_not_stop_every_run_at_the_same_place():
+    pages = {**PAGES, "submissions/": company(*FIVE), "bad": 503}
+    rows, _, stopped, web = go(pages, names={"AAA": 7, "NWR": 7})
+    assert stopped == "SEC: 5 failed reads in a row" and {name for name, _ in rows} == {"AAA"}
+    assert [sum(f"bad{n}.xml" in url for url in web.asked) for n in range(1, 6)] == [2, 2, 2, 2, 1]
+    kept = {"AAA": {fact: row for (_, fact), row in rows.items()}}
+    assert facts.due({"AAA": 7, "NWR": 7}, kept, NOW + timedelta(days=1)) == ["NWR"]
+
+
+def test_this_weeks_filing_is_used_when_the_waiting_one_cannot_be_read():
+    _, second, counts, _ = then({**IN_NOVEMBER, "sparql": 503}, {**IN_NOVEMBER, "nov.xml": 503, "dec.xml": form4()})
+    assert second["value"]["name"] == "Lisa Su" and second["as_of"] == "2026-12-10" and counts["runs:named"] == 1
+
+
+@pytest.mark.parametrize(("title", "co"), [("Co-Chief Executive Officer", True), ("Co-CEO and Director", True), ("Chief Executive Officer", False), ("CEO &amp; Co-Founder", False)])
+def test_a_co_chief_executive_is_kept_as_one(title, co):
+    rows, *_ = go({**PAGES, "dec.xml": form4(title=title)})
+    assert rows[("NWR", "runs")]["value"]["name"] == "Lisa Su" and rows[("NWR", "runs")]["value"].get("co", False) is co
 
 
 def test_each_run_takes_the_names_read_longest_ago_and_skips_the_fresh():

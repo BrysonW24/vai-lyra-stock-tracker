@@ -111,10 +111,10 @@ def photo_licences(payload: dict[str, Any] | None) -> dict[str, dict[str, str]] 
 
 
 def chief_card(
-    filed: dict[str, str] | None, known: dict[str, Any] | None, photos: dict[str, dict[str, str]] | None, before: dict[str, Any] | None = None,
+    filed: dict[str, Any] | None, known: dict[str, Any] | None, photos: dict[str, dict[str, str]] | None, before: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """The card's facts when the filing and Wikidata name the same person, else None. `filed` is the newest filing that
-    gives someone the title: {name, filed, url, first}, `first` the oldest one seen that gives it to the same person. A
+    gives someone the title: {name, filed, url, first, co}, `co` when it says co-chief executive, `first` the oldest one seen that gives it to the same person. A
     start date later than that is wrong and is left out. `photos` is None when Commons did not answer: the photo stored
     `before` then stays, while it is still the same person and file."""
     if not filed or not known or not names_agree(filed["name"], known["name"]):
@@ -129,6 +129,6 @@ def chief_card(
         since = None
     return {
         "name": known["name"], "as_filed": filed["name"], "first": filed["first"], "wikidata": known["wikidata"],
-        **({"since": since} if since else {}), **{key: known[key] for key in ("wikipedia", "linkedin") if known[key]},
+        **({"co": True} if filed["co"] else {}), **({"since": since} if since else {}), **{key: known[key] for key in ("wikipedia", "linkedin") if known[key]},
         **({"photo": photo} if photo else {}),
     }
