@@ -51,25 +51,25 @@ const DAY_MS = 86_400_000;
 /** The next annual report is due well within this; older figures are history, not the latest. */
 export const MAX_AGE_DAYS = 550;
 
-const REVENUE = ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet'];
-const COST = ['CostOfRevenue', 'CostOfGoodsAndServicesSold'];
-const NET_INCOME = ['NetIncomeLoss', 'ProfitLoss'];
-const OPERATING_CASH = ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'];
-const CAPEX = ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets'];
-const SHARES = ['WeightedAverageNumberOfDilutedSharesOutstanding'];
-const CASH = ['CashAndCashEquivalentsAtCarryingValue', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'];
+export const REVENUE = ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet'];
+export const COST = ['CostOfRevenue', 'CostOfGoodsAndServicesSold'];
+export const NET_INCOME = ['NetIncomeLoss', 'ProfitLoss'];
+export const OPERATING_CASH = ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'];
+export const CAPEX = ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets'];
+export const SHARES = ['WeightedAverageNumberOfDilutedSharesOutstanding'];
+export const CASH = ['CashAndCashEquivalentsAtCarryingValue', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'];
 
-interface Point {
+export interface Point {
   end: string;
   filed: string;
   form: string;
   val: number;
 }
 
-const days = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
+export const days = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
 
 /** A concept's annual points, one per period end, oldest first. */
-function annual(facts: CompanyFacts, concept: string, unit = 'USD'): Point[] {
+export function annual(facts: CompanyFacts, concept: string, unit = 'USD'): Point[] {
   const byEnd = new Map<string, Point>();
   for (const row of facts.facts?.['us-gaap']?.[concept]?.units?.[unit] ?? []) {
     const { start, end, val, filed = '', form = '' } = row;
