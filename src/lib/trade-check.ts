@@ -9,7 +9,7 @@
 import { anniversaryOf, cgtStatusFor } from '@/lib/cgt';
 import { computeTradeCost } from '@/lib/edge/costs';
 import { currencyOf, hasCost, isPriced } from '@/lib/portfolio-totals';
-import { tradeCurrency } from '@/lib/symbols';
+import { changesMoney, tradeCurrency } from '@/lib/symbols';
 import type { PortfolioHolding } from '@/types/scanner';
 
 export interface TradeCheckInput {
@@ -71,7 +71,7 @@ export function checkTrade(input: TradeCheckInput): TradeCheck {
 
   const costOf = (shares: number): TradeCheck['cost'] => {
     if (toBase === null) return null;
-    const worked = computeTradeCost({ notional: shares * input.price * toBase, crossCurrency: currency !== input.base });
+    const worked = computeTradeCost({ notional: shares * input.price * toBase, crossCurrency: changesMoney(currency, input.base) ?? false });
     // What was paid to buy the shares being sold is already in their cost, so a sale is charged one side.
     const sides = input.side === 'sell' ? 0.5 : 1;
     return { amount: Math.round(worked.roundTripCost * sides * 100) / 100, pct: worked.costPctOfNotional * sides };

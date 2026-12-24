@@ -8,7 +8,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { LocalTime } from '@/components/LocalTime';
 import { usePlanQuote } from '@/components/plan/use-plan-quote';
 import { companyLine } from '@/lib/group-names';
-import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
+import { changesMoney, normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { barPriceAsOf, sourceTimeWords } from '@/lib/price-as-of';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { oneNameLimit } from '@/lib/size-limit';
@@ -84,7 +84,6 @@ interface Props {
   /** The currency the reader saved; null when none is saved. Never assumed to be US dollars. */
   baseCurrency: string | null;
   defaultMaxPositionPct: number;
-  crossCurrencyDefault: boolean;
   hasCapitalOnFile: boolean;
   /** Cash is saved but its currency is not, so the plan uses the example amount. */
   cashWithoutCurrency?: boolean;
@@ -205,7 +204,7 @@ function heldIn(currency: string, holdings: readonly LocalHolding[], closeOf: (s
   return { value: unvalued > 0 ? undefined : Math.round(sum * 100) / 100, unvalued, byName };
 }
 
-export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSize, baseCurrency, defaultMaxPositionPct, crossCurrencyDefault, hasCapitalOnFile, cashWithoutCurrency = false, heldValue, unvaluedHoldings = 0, heldByName, heldNames = NO_NAMES, allNames = false, soloMode = false, mine = NO_NAMES }: Props) {
+export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSize, baseCurrency, defaultMaxPositionPct, hasCapitalOnFile, cashWithoutCurrency = false, heldValue, unvaluedHoldings = 0, heldByName, heldNames = NO_NAMES, allNames = false, soloMode = false, mine = NO_NAMES }: Props) {
   const sorted = useMemo(() => [...symbols].sort((a, b) => a.symbol.localeCompare(b.symbol)), [symbols]);
   // The reader's own names lead the list. Solo keeps them in this browser, so they are read after mount.
   const [ownNames, setOwnNames] = useState<readonly string[]>(mine);
@@ -214,7 +213,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const [typed, setTyped] = useState('');
   const [picked, setPicked] = useState(symbols.length === 1 ? symbols[0].symbol : '');
   // A name the scan has no price for is looked up, as its own page does.
-  const { quote, why: noPriceWhy } = usePlanQuote(picked && !sorted.some((item) => item.symbol === picked) ? picked : null, !soloMode);
+  const { quote, why: noPriceWhy, reading, retry } = usePlanQuote(picked && !sorted.some((item) => item.symbol === picked) ? picked : null, !soloMode);
   // The listing that was priced is the one planned: a typed "CBA" is CBA.AX, in Australian dollars.
   const symbol = quote?.symbol ?? picked;
   const ctx = sorted.find((item) => item.symbol === symbol);
@@ -250,7 +249,8 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const [riskPct, setRiskPct] = useState<number | string>(1);
   const [maxPositionPct, setMaxPositionPct] = useState<number | string>(defaultMaxPositionPct);
   const [wholeShares, setWholeShares] = useState(true);
-  const [crossCurrency, setCrossCurrency] = useState(crossCurrencyDefault);
+  // The reader's own answer to "Count currency cost". Until they give one it follows the share.
+  const [costChoice, setCostChoice] = useState<boolean | null>(null);
   const [copied, setCopied] = useState(false);
   // The reader's day, read after the page loads: the server's clock can be on the day before or after.
   const [today, setToday] = useState<string | null>(null);
@@ -265,6 +265,10 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const listedIn = symbol ? localCurrency : '';
   const activeCurrency = savedCurrency ?? (listedIn === 'unknown' ? '' : listedIn);
   const base = activeCurrency.toUpperCase();
+  // With no currency saved, the plan is in the share's own money and none is changed.
+  const paysToChange = !symbol || !savedCurrency ? false : changesMoney(lookedUp?.currency ?? localCurrency, base);
+  const crossCurrency = costChoice ?? paysToChange ?? false;
+  const costNotKnown = costChoice === null && paysToChange === null && !reading;
   const holdsAud = localHeld.some((holding) => tradeCurrency(holding.symbol) === 'AUD');
   // The dated rate converts US prices into an AUD account and ASX prices into a USD one, and Solo holdings between the two.
   const needsRate = base === 'AUD' || (base === 'USD' && (localCurrency === 'AUD' || (soloMode && holdsAud)));
@@ -306,7 +310,6 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
       if (limit.own) setMaxPositionPct(limit.pct);
       if (currency) {
         setSavedCurrency(currency);
-        setCrossCurrency(currency !== 'USD');
         setManualPrice(null);
       }
     };
@@ -352,6 +355,9 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
       setStopPrice('');
       setTargetPrice('');
       setCopied(false);
+    } else if (lastPrice === null) {
+      // Choosing a name again after its price could not be read asks again.
+      retry();
     }
     setTyped('');
     setChoosing(false);
@@ -717,6 +723,9 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
           {lastPrice !== null && converts && audRate && (
             <Notice headline={`Shown in ${base}.`} lines={[`${fromUsd ? 'US' : 'ASX'} ${lookedUp ? 'prices' : 'closes'} use ${audRate.rate} AUD per USD.`]} facts={[rateTime ? `Yahoo Finance, ${rateTime}.` : 'Yahoo Finance.', 'The buy price can be changed.']} />
           )}
+          {costNotKnown && (
+            <Notice kind="caution" headline="No currency cost counted." lines={[`Lyra can't tell which currency ${symbol} is priced in.`, `If it isn't ${base}, turn on Count currency cost in Your limits.`]} />
+          )}
           <button
             type="button"
             className="terminal-panel flex min-h-[52px] w-full items-center justify-between gap-2 rounded-panel px-[16px] py-[10px] text-left"
@@ -745,7 +754,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
           </div>
           <ListCard label="Plan options">
             <SwitchRow name="Whole shares only" checked={wholeShares} onChange={setWholeShares} />
-            <SwitchRow name="Count currency cost" second={currencyCostWords} checked={crossCurrency} onChange={setCrossCurrency} />
+            <SwitchRow name="Count currency cost" second={currencyCostWords} checked={crossCurrency} onChange={setCostChoice} />
           </ListCard>
           <Action wide onClick={() => setLimits(false)} disabled={limitsInvalid}>Done</Action>
         </div>
