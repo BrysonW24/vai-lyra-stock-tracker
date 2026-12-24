@@ -87,6 +87,7 @@ export interface DeliveryRow {
   status: string;
   error_message?: string | null;
   idempotency_key?: string | null;
+  created_at?: string | null;
 }
 
 /**
@@ -118,15 +119,15 @@ export function doubtLine(doubt: Doubt | undefined, via: string): string {
 /** `router` and `held` are the router's own notes, not places a message can arrive. */
 const REAL = (channel: string) => channel !== 'router' && channel !== 'held';
 
-/** The sweep tries a failed send once more, inside a day (dispatch.ts). */
+/** The sweep tries a failed send once more, inside a day of that send (dispatch.ts), not of the message: quiet hours can hold one overnight. */
 const RETRY_DAY_MS = 24 * 60 * 60 * 1000;
 
 /** One try on each channel, and none to come: the kind says it is never sent again, or its day has passed. */
-function triedOnce(rows: DeliveryRow[], sentAt: string, now: number): boolean {
+function triedOnce(rows: DeliveryRow[], now: number): boolean {
   const failed = rows.filter((row) => row.status === 'failed');
   const again = rows.some((row) => row.status === 'retrying') || new Set(failed.map((row) => row.channel)).size < failed.length;
-  const over = now - Date.parse(sentAt) > RETRY_DAY_MS;
-  return !again && failed.every((row) => over || ['unknown', 'refused_final'].includes(taggedKind(row.error_message) ?? ''));
+  const over = (row: DeliveryRow) => now - Date.parse(row.created_at ?? '') > RETRY_DAY_MS;
+  return !again && failed.every((row) => over(row) || ['unknown', 'refused_final'].includes(taggedKind(row.error_message) ?? ''));
 }
 
 export function toMessages(events: EventRow[], deliveries: DeliveryRow[], openedIds: ReadonlySet<string>, now = Date.now()): SentMessage[] {
@@ -159,7 +160,7 @@ export function toMessages(events: EventRow[], deliveries: DeliveryRow[], opened
         outcome,
         channels: outcome === 'sent' ? sent : outcome === 'failed' ? failed : outcome === 'unconfirmed' ? inDoubt : [],
         ...(outcome === 'unconfirmed' ? { doubt } : {}),
-        ...((outcome === 'failed' || outcome === 'unconfirmed') && triedOnce(rows, event.created_at, now) ? { notSentAgain: true } : {}),
+        ...((outcome === 'failed' || outcome === 'unconfirmed') && triedOnce(rows, now) ? { notSentAgain: true } : {}),
         opened: openedIds.has(event.id),
       },
     ];
@@ -206,7 +207,7 @@ export async function readSentMessages(client: MessageReader, userId: string): P
 
   const ids = rows.map((row) => row.id);
   const [deliveries, opens] = (await Promise.all([
-    client.from('notification_deliveries').select('event_id, channel, status, error_message, idempotency_key').eq('user_id', userId).in('event_id', ids),
+    client.from('notification_deliveries').select('event_id, channel, status, error_message, idempotency_key, created_at').eq('user_id', userId).in('event_id', ids),
     client.from('notification_engagements').select('event_id').eq('user_id', userId).in('event_id', ids),
   ])) as [Result<DeliveryRow>, Result<{ event_id: string }>];
   if (deliveries.error) return { status: 'unavailable' };
