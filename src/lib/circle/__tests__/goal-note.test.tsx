@@ -271,7 +271,7 @@ describe('which company it shows', () => {
   });
 
   it('never shows a company they hold or watch, so no name of theirs is in a web address', () => {
-    const own = [...input.own, { symbol: 'hlsx', company: null, industry: null, held: false }];
+    const own = [...input.own!, { symbol: 'hlsx', company: null, industry: null, held: false }];
     expect(compose({ own })!.kind).toBe('quiet');
     // Another share class of a company they hold.
     expect(compose({ ...withIdea({ symbol: 'QLGT.B', company: 'quillgate ' }) })!.kind).toBe('quiet');
