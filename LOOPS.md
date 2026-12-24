@@ -1053,7 +1053,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 |  |
 | `daily-news.yml` | 5b | every day; free feeds and Finnhub's free tier only, no model call |
 | `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |
-| `score-record.yml` | 2 | nightly 22:40 UTC; writes one line for the day (count and hash of the score's calls) to the branch `score-record`, never to main, then recomputes the last 125 recorded days and pages the operator if a past band or score changed; reads only, a missed night is written as a gap |
+| `score-record.yml` | 2 | nightly 22:40 UTC; writes one line for the day ten days earlier, which no scan can still write to (count and hash of the score's calls) to the branch `score-record`, never to main, then recomputes the last 125 recorded days and pages the operator if a recorded band or score changed; a change within the ten days is not caught; reads only, a missed night is written as a gap |
 | `ai-briefing.yml` | 3c | runs only when src/lib/ai/ai-components.json sets evening_briefing to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `circle-reads.yml` | 3g |  |
 | `account-reads.yml` | 3g | off until `ACCOUNT_READS_ENABLED=1` on the app |

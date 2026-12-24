@@ -2,13 +2,20 @@
 
 The market test of the score reads which setups the score called and what it scored them. If a past
 call's band or score could be changed later without anyone noticing, the test would prove nothing. So
-each night, once the day is over, this job writes ONE line for it:
+each night this job writes ONE line, for the day ten days earlier:
 
     2026-12-22 143 <sha256 of that day's calls> v1 after:<sha256 of the line before>
 
 and recomputes every recorded day in the last 125 from the database. The line holds a date, a count and
 two hashes: no row, no reader, nothing private (signals are public market readings). The file lives on a
 branch kept only for it (score-record.yml), never on main.
+
+Why ten days. The scan runs all night and all weekend and scores a stock's newest bar again each time, so
+that bar's score can honestly change until a newer bar arrives: over a weekend, a holiday or a trading halt.
+The scan refuses a stock whose newest bar is more than ticker_health.STALE_AFTER_WEEKDAYS weekdays old, and
+ten days always hold more weekdays than that. So a recorded day is one no scan can still write to.
+What this leaves open: A CHANGE MADE WITHIN THOSE TEN DAYS IS NOT CAUGHT. The record proves a call was not
+changed after its line was written, and nothing about the days before that.
 
 The recipe (Lyra-correctness, 24 Dec 2026). Changing any of it is a new version, never a rewrite:
 - rows: stock_signals, timeframe 1h, strategy momentum_recovery_v1, band strong_setup or watchlist_setup,
@@ -23,7 +30,9 @@ What a night's check says about a recorded day:
 - more rows than recorded: FAIL, calls were added after the fact
 - fewer rows: no longer checkable (old signals thinned, or a ticker removed), said and never a failure
 It also fails when a stored outcome, which is what the market test reads, names a band or score that the
-day's calls do not hold, and when the record file itself no longer chains line to line.
+day's calls do not hold, and when the record file itself no longer chains line to line. One exception: a
+backfilled day whose outcomes already differed when its line was written is marked so. That is older than
+the record, so it is counted and said every night, and never fails one.
 
 A night the job does not run is written as a gap by the next run. A gap is never filled in later.
 """
@@ -46,8 +55,12 @@ STRATEGY = "momentum_recovery_v1"
 BANDS: tuple[str, ...] = ("strong_setup", "watchlist_setup")
 #: The outcome job's own window (outcome_job.LOOKBACK_DAYS): the days the market test still reads.
 CHECK_DAYS = 125
-#: A day is hashed only once it is over. US hourly bars end by 21:00 UTC; the worker can rewrite the newest bar until then.
-DAY_OVER_AT = time(22, 0, tzinfo=timezone.utc)
+#: How far behind the night the recorded day is: past any day a scan can still write to (see "Why ten days").
+DAYS_BEHIND = 10
+#: The job starts at 22:40 UTC. A run GitHub starts late, after midnight, is still the night before's.
+NIGHT_STARTS_AT = time(22, 0, tzinfo=timezone.utc)
+BACKFILLED = "backfilled"
+OUTCOMES_DIFFERED = "outcomes-already-differed"
 START = "start"
 EMPTY = "-"
 
@@ -155,9 +168,22 @@ def chain_breaks(entries: list[Entry]) -> list[date]:
 
 
 def due_day(now: datetime) -> date:
-    """The latest UTC day that is over: today from 22:00 UTC, yesterday before that."""
+    """The UTC day tonight's line is for: ten days before the night, which no scan can still write to."""
     now = now.astimezone(timezone.utc)
-    return now.date() if now.timetz() >= DAY_OVER_AT else now.date() - timedelta(days=1)
+    night = now.date() if now.timetz() >= NIGHT_STARTS_AT else now.date() - timedelta(days=1)
+    return night - timedelta(days=DAYS_BEHIND)
+
+
+def outcome_days_that_differ(outcomes: Iterable[Row], calls: dict[date, list[str]]) -> set[date]:
+    """Days with a stored outcome that is not one of that day's calls, band and score included."""
+    differs: set[date] = set()
+    for row in outcomes:
+        if row.get("signal_status") not in BANDS:
+            continue
+        day = parse_time(row["signal_candle_time"]).date()
+        if call_text(row["symbol"], row["signal_candle_time"], row["signal_status"], row["signal_score"]) not in calls.get(day, []):
+            differs.add(day)
+    return differs
 
 
 def new_lines(
@@ -166,10 +192,13 @@ def new_lines(
     calls: dict[date, list[str]],
     *,
     backfill_from: date | None = None,
+    already_differ: Iterable[date] = (),
 ) -> list[str]:
     """The lines tonight's run adds. Only the day that is due gets a real line. A day whose night was
     missed gets a gap, for good. On the very first run, and only when asked, earlier days are written
-    and marked backfilled: that fixes them from tonight on and proves nothing about before."""
+    and marked backfilled: that fixes them from tonight on and proves nothing about before. One of those
+    whose outcomes differ from its calls tonight is marked with that too."""
+    differed = set(already_differ)
     lines: list[str] = []
     after = line_hash(entries[-1].text) if entries else START
 
@@ -190,7 +219,7 @@ def new_lines(
         day = backfill_from
         while day < due:
             held = calls.get(day, [])
-            add(day, len(held), day_hash(held), "backfilled")
+            add(day, len(held), day_hash(held), BACKFILLED, *([OUTCOMES_DIFFERED] if day in differed else []))
             day += timedelta(days=1)
     held = calls.get(due, [])
     add(due, len(held), day_hash(held))
@@ -206,6 +235,7 @@ class Verdict:
     outcome_differs: list[date]
     older: int
     gaps: int
+    differed_before: int = 0
 
     @property
     def failed(self) -> bool:
@@ -218,6 +248,7 @@ def check(entries: list[Entry], calls: dict[date, list[str]], outcomes: Iterable
     not_checkable: list[date] = []
     changed: list[date] = []
     added: list[date] = []
+    differed_before: set[date] = set()
     older = gaps = 0
     for entry in entries:
         if entry.gap:
@@ -234,19 +265,13 @@ def check(entries: list[Entry], calls: dict[date, list[str]], outcomes: Iterable
                 changed.append(entry.day)
             else:
                 ok.add(entry.day)
+                if OUTCOMES_DIFFERED in entry.marks:
+                    differed_before.add(entry.day)
 
     # The market test reads signal_outcomes. On a day whose calls still match the record, every outcome
-    # must be one of those calls, band and score included.
-    differs: set[date] = set()
-    for row in outcomes:
-        if row.get("signal_status") not in BANDS:
-            continue
-        day = parse_time(row["signal_candle_time"]).date()
-        if day not in ok:
-            continue
-        if call_text(row["symbol"], row["signal_candle_time"], row["signal_status"], row["signal_score"]) not in calls.get(day, []):
-            differs.add(day)
-    return Verdict(len(ok - differs), not_checkable, changed, added, sorted(differs), older, gaps)
+    # must be one of those calls, except on a day that already differed when it was backfilled.
+    differs = (outcome_days_that_differ(outcomes, calls) & ok) - differed_before
+    return Verdict(len(ok - differs), not_checkable, changed, added, sorted(differs), older, gaps, len(differed_before))
 
 
 def report(verdict: Verdict, broken: list[date]) -> list[str]:
@@ -256,6 +281,8 @@ def report(verdict: Verdict, broken: list[date]) -> list[str]:
         f"checked: {verdict.ok} days match the record; {len(verdict.not_checkable)} no longer checkable "
         f"(rows gone since); {verdict.older} older than {CHECK_DAYS} days, not checked; {verdict.gaps} gaps"
     ]
+    if verdict.differed_before:
+        lines.append(f"{verdict.differed_before} backfilled days had a stored outcome that already differed before the record began")
     if verdict.changed:
         lines.append(f"FAIL a band or a score was changed on: {days(verdict.changed)}")
     if verdict.added:
@@ -285,8 +312,10 @@ def run(
     calls = calls_by_day(load_calls(read_from, due + timedelta(days=1)))
 
     broken = chain_breaks(entries)
-    verdict = check(entries, calls, load_outcomes(window_start, due + timedelta(days=1)), window_start)
-    added = new_lines(entries, due, calls, backfill_from=backfill_from)
+    outcomes = load_outcomes(window_start, due + timedelta(days=1))
+    verdict = check(entries, calls, outcomes, window_start)
+    already_differ = outcome_days_that_differ(outcomes, calls) if backfill_from else ()
+    added = new_lines(entries, due, calls, backfill_from=backfill_from, already_differ=already_differ)
     if added:
         with record.open("a", encoding="utf-8") as file:
             file.write("".join(f"{line}\n" for line in added))

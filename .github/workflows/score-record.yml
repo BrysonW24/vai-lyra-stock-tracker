@@ -1,7 +1,7 @@
 name: Score record
 
 # One line a day that makes a quiet rewrite of the score's past calls show (workers/stock_scanner/score_record.py).
-# Each night, once the UTC day is over, it writes the day, how many setups the score called, and one hash over
+# Each night, for the UTC day ten days earlier, it writes the day, how many setups the score called, and one hash over
 # their symbol, bar time, band and score; then it recomputes every recorded day in the last 125 from the
 # database and fails if a past day's band or score changed, or calls were added to it.
 #
@@ -15,7 +15,11 @@ name: Score record
 #
 # A NIGHT IT DOES NOT RUN: the next run writes that day as a gap. A gap is never filled in later.
 #
-# 22:40 UTC, every day: a day is hashed only after 22:00 UTC, when the last US bar can no longer be rewritten.
+# WHY TEN DAYS: the scan scores a stock's newest bar again all night, all weekend and through a holiday or a
+# trading halt, so a recent call can honestly change. After ten days no scan can write to it. A change made
+# within those ten days is NOT caught.
+#
+# 22:40 UTC, every day (9:40am in Sydney in summer time, 8:40am in winter).
 
 on:
   schedule:
