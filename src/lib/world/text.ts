@@ -331,7 +331,15 @@ export function regionsFor(snapshot: WorldSnapshot, order: readonly WorldRegion[
 
 export { REGION_LABEL };
 
-/** One market region on Home's World markets card: its headline index on the region's own day. */
+/** One of a region's other indexes, shown when its tile is opened. `session` is the market's own date. */
+export interface WorldCardIndex {
+  name: string;
+  change: string;
+  tone: 'up' | 'down' | 'flat';
+  session: string;
+}
+
+/** One market region on Home's Markets card: its headline index on the region's own day. */
 export interface WorldCardRow {
   region: WorldRegion;
   label: string;
@@ -350,9 +358,11 @@ export interface WorldCardRow {
   session: string | null;
   /** The earlier close the change is measured from, when it is not the day before ("Thu 17 Dec"). */
   since: string | null;
+  /** The region's other indexes with a move read, in the contract's order. Absent on an answer from before it was sent. */
+  rest?: WorldCardIndex[];
 }
 
-/** What Home's World markets card shows: nothing personal, only the stored board cut down. */
+/** What Home's Markets card shows: nothing personal, only the stored board cut down. */
 export interface WorldCard {
   /** When the board was read (ISO). */
   asOf: string;
@@ -363,6 +373,8 @@ export interface WorldCard {
 
 /** The card's short name for an index: "STOXX 600", as home-widgets-markets.html writes it. */
 const cardIndexName = (label: string): string => (label === 'STOXX Europe 600' ? 'STOXX 600' : label);
+
+const toneOf = (change: number): WorldCardRow['tone'] => (change > 0 ? 'up' : change < 0 ? 'down' : 'flat');
 
 /**
  * The board cut to one headline index per market region (the macro gauges stay on Updates), chosen
@@ -383,17 +395,21 @@ export function worldCard(snapshot: WorldSnapshot, freshUntil: string): WorldCar
         index: cardIndexName(index.label),
         symbol: index.symbol,
         change: formatChange(change, index.unit),
-        tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
+        tone: toneOf(change),
         trading: region.trading,
         day: `${sessionLabel(region.session)} ${region.trading ? 'session' : 'close'}`,
         session: region.session,
         since: since ? sessionLabel(since) : null,
+        // Every other index of the region, each with its own day: one that has not traded since keeps its last.
+        rest: region.moves
+          .filter((move) => move.kind === 'index' && move.symbol !== index.symbol && move.change1d !== null)
+          .map((move) => ({ name: cardIndexName(move.label), change: formatChange(move.change1d as number, move.unit), tone: toneOf(move.change1d as number), session: move.session })),
       };
     });
   return { asOf: snapshot.asOf, freshUntil, rows };
 }
 
-/** The market regions of Home's World markets card, in reading order (the macro gauges stay on Updates). */
+/** The market regions of Home's Markets card, in reading order (the macro gauges stay on Updates). */
 const CARD_REGIONS: readonly WorldRegion[] = REGION_ORDER.filter((region) => region !== 'macro');
 
 /** Every index the card can show, in the contract's order: what it asks the recorded closes for. */
@@ -407,7 +423,7 @@ export interface RecordedWorldCard {
 }
 
 /**
- * Home's World markets card from the recorded closes (table world_sessions) when no board is stored.
+ * Home's Markets card from the recorded closes (table world_sessions) when no board is stored.
  * One index per region, chosen as the board chooses it: the first in the contract's order with the
  * region's newest recorded day, and its change from the close before. Each row carries its own day
  * and is never trading: these are finished sessions, not a read of the market as it is.
@@ -426,27 +442,30 @@ export function recordedWorldCard(series: ReadonlyMap<string, StoredSeries>): Re
     const day = recorded.reduce<string | null>((newest, entry) => (newest === null || entry.stored.latest > newest ? entry.stored.latest : newest), null);
     const pick = recorded.find((entry) => entry.stored.latest === day);
     if (!pick || !day) return { region, label, index: null, change: null, symbol: null, tone: 'flat', trading: false, day: 'No index close recorded', session: null, since: null };
-    const closes = pick.stored.bars.closes;
-    const change = ((closes[closes.length - 1] as number) / (closes[closes.length - 2] as number) - 1) * 100;
+    const moveOf = ({ stored }: (typeof recorded)[number]) => ((stored.bars.closes.at(-1) as number) / (stored.bars.closes.at(-2) as number) - 1) * 100;
+    const change = moveOf(pick);
     return {
       region,
       label,
       index: cardIndexName(pick.instrument.label),
       symbol: pick.instrument.symbol,
       change: formatChange(change),
-      tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
+      tone: toneOf(change),
       trading: false,
       day: `${sessionLabel(day)} close`,
       session: day,
       since: null,
+      rest: recorded
+        .filter((entry) => entry !== pick)
+        .map((entry) => ({ name: cardIndexName(entry.instrument.label), change: formatChange(moveOf(entry)), tone: toneOf(moveOf(entry)), session: entry.stored.latest })),
     };
   });
   return { rows };
 }
 
-/** How many sessions a region tile's small line covers (Home v3's Markets tiles). */
-export const REGION_LINE_SESSIONS = 30;
-/** Calendar days that hold 30 sessions with room for holidays. */
+/** How many days a region tile's small line covers (Home v3's Markets tiles). */
+export const REGION_LINE_DAYS = 30;
+/** How far back the closes are read, so a holiday at the start still leaves a close to measure from. */
 export const REGION_LINE_WINDOW_DAYS = 50;
 
 /** A region tile's small line: one index's recorded closes, oldest first, with the days they run between. */
@@ -459,34 +478,42 @@ export interface RegionLine {
 }
 
 /**
- * The last 30 recorded closes of one index, for the small line on its region tile. Recorded closes
- * only: never a figure worked out to fill a gap. Fewer than two closes is no line, and null says so.
+ * The last 30 days of one index's recorded closes, for the small line on its region tile. It starts at the last
+ * close on or before the day 30 days back, so a line that starts on a weekend or a holiday still covers the 30.
+ * Recorded closes only: never a figure worked out to fill a gap. Fewer than two closes is no line, and null says so.
  */
-export function regionLine(series: ReadonlyMap<string, StoredSeries>, symbol: string, sessions: number = REGION_LINE_SESSIONS): RegionLine | null {
+export function regionLine(series: ReadonlyMap<string, StoredSeries>, symbol: string, days: number = REGION_LINE_DAYS): RegionLine | null {
   const bars = series.get(symbol)?.bars;
   if (!bars) return null;
   const points = bars.closes
     .map((close, index) => ({ close, day: new Date((bars.times[index] ?? Number.NaN) * 1000) }))
     .filter((point) => Number.isFinite(point.close) && point.close > 0 && Number.isFinite(point.day.getTime()))
-    .slice(-sessions);
-  if (points.length < 2) return null;
-  const day = (point: (typeof points)[number]) => point.day.toISOString().slice(0, 10);
-  return { symbol, closes: points.map((point) => point.close), from: day(points[0]!), to: day(points[points.length - 1]!) };
+    .map((point) => ({ close: point.close, day: point.day.toISOString().slice(0, 10) }));
+  const last = points[points.length - 1];
+  if (!last || points.length < 2) return null;
+  const back = new Date(Date.parse(`${last.day}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+  const start = points.reduce((kept, point, index) => (point.day <= back ? index : kept), 0);
+  const drawn = points.slice(start);
+  return drawn.length < 2 ? null : { symbol, closes: drawn.map((point) => point.close), from: drawn[0]!.day, to: last.day };
 }
 
 /** A day as Home writes it, "Fri 18 Dec": some date data puts a comma after the weekday, which Updates and Telegram keep. */
 const homeDay = (words: string): string => words.replace(/^([A-Z][a-z]{2}), /, '$1 ');
 
+const withinTheWeek = (session: string, nowMs: number) => (nowMs - Date.parse(`${session}T00:00:00Z`)) / 86_400_000 < 6;
+
 /**
- * A row's second line. "Trading now" only while the board is fresh; after that the board is as it was
- * when read, so a market trading then "was trading when read".
+ * The day at a region tile's top right, only where it is not the day the card's second line gives: "Now" for a
+ * market still trading, "Fri" for a close in the last week, "4 Dec" for an older one. "Now" holds only while the
+ * board is fresh; after that the figure is that day's.
  */
-export function worldRowLine(row: WorldCardRow, freshUntil: string, nowMs: number, shared: string | null = null): string {
-  const when = !row.trading ? homeDay(row.day) : nowMs < Date.parse(freshUntil) ? 'Trading now' : 'Was trading when read';
-  // The header already gives the day most rows share, so only a row from another day says its own.
-  const said = !row.trading && row.index !== null && row.session !== null && row.session === shared;
-  const line = said ? row.index! : row.index ? `${row.index} · ${when}` : when;
-  return row.since ? `${line}, change since ${homeDay(row.since)}` : line;
+export function tileDay(row: WorldCardRow, freshUntil: string, nowMs: number, shared: string | null): string | undefined {
+  if (row.session === null) return undefined;
+  if (row.trading && nowMs < Date.parse(freshUntil)) return 'Now';
+  if (!row.trading && row.session === shared) return undefined;
+  const at = new Date(`${row.session}T12:00:00Z`);
+  if (Number.isNaN(at.getTime())) return undefined;
+  return at.toLocaleDateString('en-AU', withinTheWeek(row.session, nowMs) ? { weekday: 'short', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
 /** The close most of the card's rows are from; the newest when two days tie. Null when no row is a finished close. */
@@ -496,11 +523,12 @@ export function sharedCloseDay(rows: readonly WorldCardRow[]): string | null {
   return [...counts].sort(([dayA, a], [dayB, b]) => b - a || dayB.localeCompare(dayA))[0]?.[0] ?? null;
 }
 
+/** "Fri 4 Dec close". */
+export const datedClose = (session: string): string => `${homeDay(sessionLabel(session))} close`;
+
 /** "Friday's close" for a close in the last week, "Fri 4 Dec close" for an older one, so an old Friday is never read as the last. */
 export function closeDayWords(session: string, nowMs: number): string {
   const at = Date.parse(`${session}T00:00:00Z`);
-  const dated = `${homeDay(sessionLabel(session))} close`;
-  if (!Number.isFinite(at)) return dated;
-  const recent = (nowMs - at) / 86_400_000 < 6;
-  return recent ? `${new Date(at).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' })}'s close` : dated;
+  if (!Number.isFinite(at)) return datedClose(session);
+  return withinTheWeek(session, nowMs) ? `${new Date(at).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' })}'s close` : datedClose(session);
 }

@@ -52,7 +52,7 @@ export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   alerts: { label: 'Your alerts', group: 'money', on: true, side: 'left' },
   'au-tape': { label: 'Australia tape', group: 'markets', on: 'australia', wide: true },
 
-  world: { label: 'World markets', hint: 'By region', group: 'markets' },
+  world: { label: 'Markets', hint: 'By region', group: 'markets' },
   'evening-briefing': { label: 'Evening briefing', group: 'markets' },
   'market-story': { label: "Today's market story", group: 'markets' },
   economy: { label: "Australia's economy", group: 'markets' },

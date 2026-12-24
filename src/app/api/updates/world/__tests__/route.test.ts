@@ -27,7 +27,7 @@ function board(): WorldSnapshot {
   const regions = [
     { region: 'asia', label: 'Asia', session: '2026-12-17', trading: false, moves: [move('Nikkei 225', 'asia', 'index', '2026-12-17', -3.8)] },
     { region: 'europe', label: 'Europe', session: '2026-12-17', trading: false, moves: [move('STOXX 600', 'europe', 'index', '2026-12-17', -0.6)] },
-    { region: 'us', label: 'United States', session: '2026-12-17', trading: false, moves: [move('S&P 500', 'us', 'index', '2026-12-17', 0.3)] },
+    { region: 'us', label: 'United States', session: '2026-12-17', trading: false, moves: [move('S&P 500', 'us', 'index', '2026-12-17', 0.3), move('Nasdaq 100', 'us', 'index', '2026-12-16', 0.5), move('Apple', 'us', 'stock', '2026-12-17', 1.2)] },
     { region: 'australia', label: 'Australia', session: '2026-12-18', trading: true, moves: [move('ASX 200', 'australia', 'index', '2026-12-18', -2.4)] },
     { region: 'macro', label: 'Macro', session: '2026-12-17', trading: false, moves: [move('VIX', 'macro', 'volatility', '2026-12-17', 12)] },
   ];
@@ -96,6 +96,8 @@ describe('with the shared store', () => {
       ['United States', 'S&P 500', '+0.3%', false, CLOSE],
       ['Australia', 'ASX 200', '-2.4%', true, `${sessionLabel('2026-12-18')} session`],
     ]);
+    // A tile opens the rest of its region: its other indexes with their own days, and no company.
+    expect(body.card.rows.map((row: { rest: { name: string; session: string }[] }) => row.rest.map((index) => `${index.name} ${index.session}`))).toEqual([[], [], ['Nasdaq 100 2026-12-16'], []]);
     // A partial board is fresh for one minute, the window after which Updates reads it again.
     expect(body.card.freshUntil).toBe('2026-12-17T21:06:00.000Z');
     expect(fetchMock).toHaveBeenCalledTimes(1);

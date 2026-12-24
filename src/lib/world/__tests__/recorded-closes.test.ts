@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readRecordedCloses, resetRecordedClosesForTests, toSeries } from '@/lib/world/stored';
-import { recordedWorldCard, sessionLabel, WORLD_CARD_INDEX_SYMBOLS, worldRowLine } from '@/lib/world/text';
+import { recordedWorldCard, sessionLabel, tileDay, WORLD_CARD_INDEX_SYMBOLS } from '@/lib/world/text';
 
 const URL_ = 'https://db.example.supabase.co';
 const KEY = 'anon-key';
@@ -69,10 +69,14 @@ describe('recordedWorldCard', () => {
       ['Australia', 'ASX 200', '0.0%', 'flat', false, `${sessionLabel('2026-12-18')} close`],
     ]);
     // Whatever the time, a recorded row never reads as trading.
-    for (const row of card.rows) {
-      const line = worldRowLine(row, new Date(NOW + 3_600_000).toISOString(), NOW);
-      expect(line).not.toMatch(/Trading now|Was trading/);
-    }
+    for (const row of card.rows) expect(tileDay(row, new Date(NOW + 3_600_000).toISOString(), NOW, null)).not.toBe('Now');
+  });
+
+  it("keeps a region's other indexes, each with its own day", () => {
+    const [asia, europe, us] = recordedWorldCard(series).rows;
+    expect(asia!.rest).toEqual([{ name: 'KOSPI', change: '+2.0%', tone: 'up', session: '2026-12-17' }]);
+    expect(europe!.rest).toBeUndefined();
+    expect(us!.rest).toEqual([]);
   });
 
   it('asks only for the regions’ indices, not the macro gauges, stocks or funds', () => {
