@@ -111,12 +111,12 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** What a reader is told when their practice account did not keep the trade. Never "filled" or "closed". */
 const FILL_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'>, string> = {
-  not_saved: 'Lyra could not save this pretend trade, so nothing was bought. Try it again.',
-  unsure: 'Lyra cannot tell if this pretend trade was saved. Check your practice account before you try again.',
+  not_saved: 'Nothing was bought because Lyra could not save it, so try again.',
+  unsure: 'Check your practice account before you try again, because Lyra cannot tell if this trade was saved.',
 };
 const CLOSE_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'>, string> = {
-  not_saved: 'Lyra could not save this, so nothing was sold. Try it again.',
-  unsure: 'Lyra cannot tell if this sale was saved in full. Check your practice account before you try again.',
+  not_saved: 'Nothing was sold because Lyra could not save it, so try again.',
+  unsure: 'Check your practice account before you try again, because Lyra cannot tell if this sale was saved in full.',
 };
 
 /**
