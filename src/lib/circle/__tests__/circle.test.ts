@@ -150,7 +150,7 @@ describe('circle on the webhook', () => {
     await h.store.saveMember(owner());
     expect(await handleCircleMessage(message('/start cinvite-code-123456'), h.io)).toEqual({ handled: true });
     expect(await h.store.getMember('1001')).toMatchObject({ name: 'Sam', role: 'member', topics: [], holdings: [] });
-    // The approved welcome, line for line, with the pilot line above the question and who sees feedback as the close.
+    // The approved welcome, line for line, with the pilot line above the question and the privacy line word for word as the close.
     expect(h.sent[0]!.text.split('\n')).toEqual([
       "<b>You're in, Sam 👋</b>",
       '',
@@ -158,7 +158,8 @@ describe('circle on the webhook', () => {
       'Ask me anything, in your own words.',
       'Lyra is in pilot.',
       '<b>First: what do you follow?</b>',
-      '<i>Feedback goes to Owner, with your first name · /privacy explains what we keep · Research, not advice.</i>',
+      'Feedback goes to Owner, with your first name. /privacy explains what we keep.',
+      '<i>Research, not advice.</i>',
     ]);
     expect(h.sent[0]!.options?.parseMode).toBe('HTML');
     // The question is answered on the buttons under it: every topic Lyra has, then Done.
@@ -177,13 +178,34 @@ describe('circle on the webhook', () => {
       const lines = h.sent[0]!.text.split('\n');
       expect(lines[0]).toBe("<b>You're in, &lt;i&gt;Sam&lt;/i&gt; 👋</b>");
       expect(lines[2]).toBe('A short market read at 8:45am and 7:15pm, Sydney time.');
-      expect(lines.at(-1)).toContain('Feedback goes to A &amp; &lt;b&gt;B&lt;/b&gt;, with your first name');
+      expect(lines.at(-2)).toBe('Feedback goes to A &amp; &lt;b&gt;B&lt;/b&gt;, with your first name. /privacy explains what we keep.');
       // Nobody without a first name is greeted with a stray comma.
       await handleCircleMessage(message('/start cinvite-code-123456', '1002', ''), h.io);
       expect(h.sent.find((entry) => entry.chatId === '1002')!.text.split('\n')[0]).toBe("<b>You're in 👋</b>");
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it('still takes the buttons of the welcome sent before the order changed, for someone half way through', async () => {
+    // What is stored for them is the same record as before: a sign-up in progress, nothing chosen yet.
+    const h = harness();
+    await h.store.saveMember(owner());
+    const half = member({ setup: { awaitingNames: false, at: '2026-12-23T22:00:00.000Z' } });
+    await h.store.saveMember(half);
+    // "Both" on the old first message: straight to what Lyra understood, then confirmed.
+    await handleCircleTap({ id: 'old-both', fromId: '1001', chatId: '1001', messageId: 1, data: 'cl:sr:b' }, h.io);
+    expect(h.sent.at(-1)!.text).toContain('Reads: morning and evening');
+    expect(keysOf(h.sent.at(-1)!).map((button) => button.callback_data)).toEqual(['cl:ok', 'cl:ch']);
+    await handleCircleTap({ id: 'old-ok', fromId: '1001', chatId: '1001', messageId: 2, data: 'cl:ok' }, h.io);
+    expect(await h.store.getMember('1001')).toMatchObject({ setup: null, reads: { morning: true, evening: true }, topics: [], holdings: [] });
+
+    // "Choose topics first" on the old first message: the topics, as it always did.
+    await h.store.saveMember({ ...half, chatId: '1002' });
+    await handleCircleTap({ id: 'old-topics', fromId: '1002', chatId: '1002', messageId: 1, data: 'cl:ch' }, h.io);
+    expect(h.sent.at(-1)!.text).toContain('What do you follow?');
+    expect(keysOf(h.sent.at(-1)!).at(-1)!.callback_data).toBe('cl:td');
+    expect((await h.store.getMember('1002'))!.setup).toMatchObject({ awaitingNames: false });
   });
 
   it('shows someone part way through sign-up the same welcome, with what they already follow ticked', async () => {

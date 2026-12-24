@@ -41,8 +41,9 @@ export const CIRCLE_STOPPED = 'Your circle reads are paused - send /resume to st
  * The first message of sign-up, in the approved short shape: you are in, when the reads come, that
  * questions are welcome, and the first question (what to follow), answered on the buttons under it.
  * The pilot line stays above that question, where a choice is made. Who sees feedback and where the
- * privacy note is stay as the close. `short` is whether the short read is switched on, so the read is
- * called short only when it is. Sent as HTML: every name is escaped.
+ * privacy note is stay word for word as the close, the last words before the research line. `short` is
+ * whether the short read is switched on, so the read is called short only when it is. Sent as HTML:
+ * every name is escaped.
  */
 export function welcomeText(member: CircleMember, ownerNames: readonly string[], short = false): string {
   const name = member.name.trim();
@@ -53,7 +54,9 @@ export function welcomeText(member: CircleMember, ownerNames: readonly string[],
     'Ask me anything, in your own words.',
     PILOT_OPENING,
     '<b>First: what do you follow?</b>',
-    `<i>Feedback goes to ${escapeHtml(ownersLabel(ownerNames))}, with your first name · /privacy explains what we keep · ${RESEARCH_SUFFIX}</i>`,
+    // Word for word as it has always been said: a privacy sentence is never cut to fit a drawing.
+    `Feedback goes to ${escapeHtml(ownersLabel(ownerNames))}, with your first name. /privacy explains what we keep.`,
+    `<i>${RESEARCH_SUFFIX}</i>`,
   ].join('\n');
 }
 
