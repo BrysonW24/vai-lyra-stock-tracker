@@ -323,6 +323,17 @@ export function PushNotificationSetup() {
 
   return (
     <div className="space-y-3">
+      {/* Signed out, the form below is switched off: the page says why first, with the way in. */}
+      {status === 'signedOut' && (
+        <div role="status" className="terminal-panel space-y-2 rounded-panel p-4">
+          <h2 className="text-body font-semibold text-ink">Sign in to set up notifications.</h2>
+          <p className="text-sub text-ink-2">{ACCOUNT_GETS_YOU}</p>
+          {/* A visitor looking around lands here with no session: creating an account is the row, as
+              look-around-v3.html draws it, with Sign in beside it for a reader who has one. */}
+          <ul><PlainRow name="Create an account" href="/auth/signup" chevron /></ul>
+          <TextAction href="/auth/login" label="Sign in" />
+        </div>
+      )}
       {status === 'failed' && <Notice kind="trouble" headline="Your notification settings could not be loaded." lines={['Reload the page to try again.']} />}
       {ready && !connected && <TelegramConnect account={account} onPaired={paired} disabled={waiting} />}
       {status === 'signedOut' && (
@@ -441,13 +452,6 @@ export function PushNotificationSetup() {
               <VoicePreview voice={prefs.voice} firstName={account.voiceFirstName} />
               <p className="text-xs text-ink-3">Voice changes the introduction on Telegram and Slack, while WhatsApp uses fixed wording.</p>
             </>
-          )}
-          {panel === 'How alerts work' && status === 'signedOut' && (
-            <div role="status" className="space-y-2">
-              <h3 className="text-body font-semibold text-ink">Sign in to set up notifications.</h3>
-              <p className="text-sub text-ink-2">{ACCOUNT_GETS_YOU}</p>
-              <Action wide quiet href="/auth/login">Sign in</Action>
-            </div>
           )}
           {panel === 'How alerts work' && (
             <>

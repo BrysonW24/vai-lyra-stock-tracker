@@ -22,26 +22,25 @@ afterEach(() => {
 const controlsIn = (box: HTMLElement) => [...box.querySelectorAll('button, input, select, textarea')] as HTMLElement[];
 
 describe('notification settings, signed out', () => {
-  it('draws the page as its render does, and says to sign in one tap deeper, in How alerts work', async () => {
+  it('says to sign in before anything else, once, with a way to do it', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, error: 'Sign in to set up notifications.' }), { status: 401 }));
     render(<PushNotificationSetup />);
 
-    // The page itself opens with the Telegram card, as drawn: no sign-in card above it.
-    await screen.findByRole('region', { name: 'Get Lyra on Telegram' });
-    expect(screen.queryByText(/Sign in to set up notifications/)).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
-
-    // How alerts work is the one control a signed-out reader can use, and it says to sign in first.
-    fireEvent.click(screen.getByRole('button', { name: 'How alerts work' }));
-    const sheet = screen.getByRole('dialog', { name: 'How alerts work' });
-    const notice = within(sheet).getByRole('status');
+    const notice = await screen.findByRole('status');
     expect(notice.textContent).toContain('Sign in to set up notifications.');
     expect(within(notice).getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
-    expect(notice.compareDocumentPosition(within(sheet).getByText(/and above is a strong one/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Creating an account is as easy from here as signing in.
+    expect(within(notice).getByRole('link', { name: /Create an account/ }).getAttribute('href')).toBe('/auth/signup');
+    const settings = screen.getByRole('group', { name: 'Notification settings' });
+    // The notice sits before the settings in the page, not after them.
+    expect(notice.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByText(/Sign in to set up notifications/).length).toBe(1);
-    // Signed out there are no more alerts to choose, so the sheet offers the sample and no switch.
+    // How alerts work opens for anyone; signed out it offers no switch and no More alerts.
+    fireEvent.click(screen.getByRole('button', { name: 'How alerts work' }));
+    const sheet = screen.getByRole('dialog', { name: 'How alerts work' });
     expect(within(sheet).queryByRole('button', { name: 'More alerts' })).toBeNull();
     expect(within(sheet).queryByRole('switch')).toBeNull();
+    expect(screen.getAllByText(/Sign in to set up notifications/).length).toBe(1);
   });
 
   it('offers Telegram as a card with the one Connect button, and sign in is the quiet one', async () => {
@@ -50,11 +49,10 @@ describe('notification settings, signed out', () => {
     const card = await screen.findByRole('region', { name: 'Get Lyra on Telegram' });
     expect(within(card).getByRole('link', { name: 'Connect Telegram' }).getAttribute('href')).toBe('/telegram#alerts');
     expect(screen.queryByText('Set up Lyra on Telegram')).toBeNull();
-    // One gradient on the page, and it is Connect Telegram: Sign in, in the sheet, is a quiet button.
+    // One gradient on the page, and it is Connect Telegram: Sign in is the quiet button.
     const gradient = (el: Element) => el.className.includes('lyra-brand-gradient');
     expect(gradient(within(card).getByRole('link', { name: 'Connect Telegram' }))).toBe(true);
     expect([...screen.getAllByRole('link'), ...screen.getAllByRole('button')].filter(gradient)).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'How alerts work' }));
     expect(gradient(screen.getByRole('link', { name: 'Sign in' }))).toBe(false);
   });
 
@@ -81,8 +79,7 @@ describe('notification settings, signed out, what the notice says', () => {
   it('says in one true sentence what an account is for, naming the four channels and that each starts off', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, error: 'Sign in to set up notifications.' }), { status: 401 }));
     render(<PushNotificationSetup />);
-    fireEvent.click(await screen.findByRole('button', { name: 'How alerts work' }));
-    const notice = screen.getByRole('status');
+    const notice = await screen.findByRole('status');
     expect(ACCOUNT_GETS_YOU).toBe('With an account you can turn on alerts by push, Telegram, WhatsApp or Slack; each one stays off until you do.');
     expect(notice.textContent).toContain(ACCOUNT_GETS_YOU);
     // Every channel it names is off by default, so the sentence promises nothing that is already on.
