@@ -13,6 +13,7 @@
  */
 import { useId } from 'react';
 import Link from 'next/link';
+import { SKELETON } from '@/components/phone/Figure';
 
 /** Which series colour a named thing takes: 0 to 7 in the kit's fixed order, or the grey of "Other". */
 export type SeriesSlot = number | 'other';
@@ -304,27 +305,43 @@ export function Spark({ values, nought = false, wide = false }: { values: Array<
 
 const MOVE_TEXT = { up: 'text-positive', down: 'text-negative-soft', flat: 'text-ink' } as const;
 
-/** One market in `MarketTiles`: its name, its move as printed ("+0.4%"), and its small line as changes from the start. */
-export type MarketTile = { name: string; move: string; tone: keyof typeof MOVE_TEXT; values: Array<number | null>; href?: string };
+/**
+ * One market in `MarketTiles`. `name` is the region ("Asia"); `sub` names what the figure is, under it
+ * ("Nikkei 225"); `move` is the move as printed ("+0.4%"). `values` is its small line as changes from the
+ * start: leave it out where there is no real series, and the tile draws no line. `href` opens a page;
+ * `onOpen` makes the tile a button, and `open` says whether what it opens is showing.
+ */
+export type MarketTile = {
+  name: string;
+  sub?: string;
+  move: string;
+  tone: keyof typeof MOVE_TEXT;
+  values?: Array<number | null>;
+  href?: string;
+  onOpen?: () => void;
+  open?: boolean;
+};
 
 /**
- * Markets side by side, two across, as home-v3.html draws the four regions: each tile its name at 12px over
- * its move at 16px in green or red, and a small line beside them with its nought drawn. A tile with `href`
- * opens that market's page. `label` names the list for a screen reader ("Markets").
+ * Markets side by side, two across, as home-v3.html draws the four regions: each tile its region at 12px,
+ * what the figure is under it, then the move at 16px in green or red, and a small line beside them (with
+ * its nought drawn) where the caller has a real one. A tile with `href` opens that page; one with `onOpen`
+ * is a button that opens the rest of its region, which the caller draws. `label` names the list ("Markets").
  */
 export function MarketTiles({ tiles, label }: { tiles: MarketTile[]; label: string }) {
   if (tiles.length === 0) return null;
-  const tileLook = 'flex min-h-[52px] items-center justify-between gap-[8px] rounded-control border border-line px-[12px] py-[8px]';
+  const tileLook = 'flex min-h-[52px] w-full items-center justify-between gap-[8px] rounded-control border border-line px-[12px] py-[8px] text-left';
   return (
     <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
-      {tiles.map(({ name, move, tone, values, href }) => {
+      {tiles.map(({ name, sub, move, tone, values, href, onOpen, open }) => {
         const inside = (
           <>
             <span className="min-w-0">
-              <span className="block text-small text-ink-3">{name}</span>
+              <span className="block truncate text-small font-semibold text-ink-2">{name}</span>
+              {sub ? <span className="block truncate text-small text-ink-3">{sub}</span> : null}
               <span className={`block text-body font-semibold tabular-nums ${MOVE_TEXT[tone]}`}>{move}</span>
             </span>
-            <Spark values={values} nought wide />
+            {values ? <Spark values={values} nought wide /> : null}
           </>
         );
         return (
@@ -333,6 +350,10 @@ export function MarketTiles({ tiles, label }: { tiles: MarketTile[]; label: stri
               <Link href={href} className={`${tileLook} transition hover:bg-well`}>
                 {inside}
               </Link>
+            ) : onOpen ? (
+              <button type="button" onClick={onOpen} aria-expanded={open} className={`${tileLook} transition hover:bg-well`}>
+                {inside}
+              </button>
             ) : (
               <div className={tileLook}>{inside}</div>
             )}
@@ -340,6 +361,31 @@ export function MarketTiles({ tiles, label }: { tiles: MarketTile[]; label: stri
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * The grey shape a chart leaves while its figures load: as tall as the plot (`112` for `AgainstIndexChart`,
+ * `176` for `LinesChart`) with the same room under it, so the card does not jump when the chart arrives. It
+ * pulses twice and then holds still. It says nothing aloud: the caller's card carries `aria-busy` and one
+ * line that says what is loading.
+ */
+export function ChartOutline({ tall = 112 }: { tall?: 112 | 176 }) {
+  return (
+    <div aria-hidden className="pb-[24px]">
+      <span data-skeleton className={`block ${tall === 176 ? 'h-[176px]' : 'h-[112px]'} ${SKELETON}`} />
+    </div>
+  );
+}
+
+/** The grey shapes `MarketTiles` leaves while it loads: `count` tiles, two across, each a tile's height. Silent, as `ChartOutline` is. */
+export function TilesOutline({ count = 4 }: { count?: number }) {
+  return (
+    <div aria-hidden className="grid grid-cols-2 gap-[8px]">
+      {Array.from({ length: Math.max(0, Math.floor(count)) }, (_, position) => (
+        <span key={position} data-skeleton className={`block h-[52px] ${SKELETON}`} />
+      ))}
+    </div>
   );
 }
 

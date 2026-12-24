@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Home's kit pictures (home-v3.html): the small line, market tiles, yours against the index, the theme map, and a row with its small line. */
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TickerRow } from '@/components/ScreenKit';
-import { AgainstIndexChart, MarketTiles, Spark, ThemeMap } from '@/components/ScreenKitCharts';
+import { AgainstIndexChart, ChartOutline, MarketTiles, Spark, ThemeMap, TilesOutline } from '@/components/ScreenKitCharts';
 
 afterEach(cleanup);
 
@@ -80,6 +80,40 @@ describe('MarketTiles', () => {
     render(<MarketTiles label="Markets" tiles={tiles} />);
     expect(screen.getByRole('link', { name: /Australia/ }).getAttribute('href')).toBe('/markets');
     expect(screen.queryByRole('link', { name: /Europe/ })).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('names what the figure is under the region, and draws no line where there is no series', () => {
+    render(<MarketTiles label="Markets" tiles={[{ name: 'Asia', sub: 'Nikkei 225', move: '+0.8%', tone: 'up' }]} />);
+    const tile = within(screen.getByRole('list', { name: 'Markets' })).getByRole('listitem');
+    expect(tile.textContent).toBe('AsiaNikkei 225+0.8%');
+    expect(tile.querySelector('svg')).toBeNull();
+  });
+
+  it('is a button that says whether its region is open, where the caller opens the rest in place', () => {
+    const onOpen = vi.fn();
+    const { rerender } = render(<MarketTiles label="Markets" tiles={[{ name: 'Asia', sub: 'Nikkei 225', move: '+0.8%', tone: 'up', onOpen, open: false }]} />);
+    const button = screen.getByRole('button', { name: /Asia/ });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(button);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    rerender(<MarketTiles label="Markets" tiles={[{ name: 'Asia', sub: 'Nikkei 225', move: '+0.8%', tone: 'up', onOpen, open: true }]} />);
+    expect(screen.getByRole('button', { name: /Asia/ }).getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
+describe('the loading outlines', () => {
+  it('leave a chart-shaped block and one block a tile, and say nothing aloud', () => {
+    const { container } = render(
+      <div aria-busy="true">
+        <ChartOutline />
+        <TilesOutline count={4} />
+        <p role="status">Loading your portfolio</p>
+      </div>,
+    );
+    expect(container.querySelectorAll('[data-skeleton]')).toHaveLength(5);
+    for (const outline of container.querySelectorAll('[data-skeleton]')) expect(outline.closest('[aria-hidden="true"]')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Loading your portfolio');
   });
 });
 

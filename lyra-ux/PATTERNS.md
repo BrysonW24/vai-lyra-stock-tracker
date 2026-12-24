@@ -283,7 +283,10 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   that did not pass differs by shape, never by red (the founder, 24 Dec 2026).
 - Home's pictures (home-v3.html), same file. `AgainstIndexChart`: your line in ink against the
   dashed index, the space between washed green where you are ahead and red where you are behind.
-  `MarketTiles`: markets two across, each its move and a small line with its nought. `Spark`: the
+  `MarketTiles`: markets two across, each its region, what the figure is under it, its move, and a
+  small line only where there is a real series; a tile opens a page (`href`) or the rest of its
+  region in place (`onOpen`). `ChartOutline` and `TilesOutline`: the grey shapes those two leave
+  while they load, the same height, silent. `Spark`: the
   small line itself, 44 by 24 in a row (`TickerRow spark`, dropped under 360px wide) or wide in a
   tile; green when it ends up, red when it ends down; it says nothing aloud, the figure does.
   `ThemeMap`: one block a theme, its area by how many names Lyra scans in it, pale under 1% and
