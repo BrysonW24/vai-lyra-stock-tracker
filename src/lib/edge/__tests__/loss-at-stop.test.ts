@@ -47,7 +47,7 @@ describe('the plan that went over its own limit', () => {
     expect(plan.oneShareLossDollars).toBe(16.28); // over the $15 limit
     expect(plan.worstCaseLossDollars).toBeNull();
     expect(plan.flags).toContain('capital-too-small');
-    expect(renderTradePlanText(plan)).toContain('no share fits. One share would lose about 16.28 if the stop is hit, costs included, over the risk budget of 15');
+    expect(renderTradePlanText(plan)).toContain('no share fits.\n- One share would lose about 16.28 if the stop is hit, costs included, over the risk budget of 15');
     // When the price is the reason, it is not blamed on the risk limit.
     expect(buildTradePlan({ ...nvda, accountSize: 500 }).oneShareLossDollars).toBeNull();
   });

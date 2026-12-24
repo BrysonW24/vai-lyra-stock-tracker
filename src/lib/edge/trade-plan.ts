@@ -333,7 +333,8 @@ export function renderTradePlanText(plan: TradePlan): string {
   if (plan.shares > 0) {
     lines.push(`- Size: ${plan.shares} share(s) = ${plan.positionValue} (${plan.positionPctOfAccount}% of the account) at ${plan.riskPercentPerTrade}% risk.`);
   } else if (plan.oneShareLossDollars !== null) {
-    lines.push(`- Size: no share fits. One share would lose about ${plan.oneShareLossDollars} if the stop is hit, costs included, over the risk budget of ${plan.riskDollars}.`);
+    lines.push('- Size: no share fits.');
+    lines.push(`- One share would lose about ${plan.oneShareLossDollars} if the stop is hit, costs included, over the risk budget of ${plan.riskDollars}.`);
   } else {
     lines.push('- Size: below one whole share for this account and risk budget - this entry price is out of reach.');
   }

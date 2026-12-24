@@ -158,8 +158,9 @@ describe('/plan account size, signed in', () => {
     expect(limits()).toContain('$5,000 example account');
     expect(screen.getByText('Add your cash to size against it.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '36' } });
-    // $50 at risk with a $4 stop is 12 shares: the $9,000 held is not set against the example.
-    expect(screen.getByText('12 shares')).toBeTruthy();
+    // $50 at risk and a $4 fall to the stop. 10 shares lose $40, $6 of brokerage and $2.08 of slippage: $48.08.
+    // 11 would lose $44, $6 and $2.29: $52.29, over the limit. The $9,000 held is not set against the example.
+    expect(screen.getByText('10 shares')).toBeTruthy();
     expect(screen.queryByText(/Invested across your book/)).toBeNull();
     expect(screen.queryByText(/counting what you hold/)).toBeNull();
   });
