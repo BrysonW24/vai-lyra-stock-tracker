@@ -1,8 +1,8 @@
 {
-  "title": "Government contracts keep more of the record",
+  "title": "Government contracts keep their dollar figure",
   "highlights": [
-    "Lyra now keeps the dollar figure on government contracts for smaller companies, and counts a contract once when two records describe it.",
-    "It also keeps the record's own words for what was bought. The stock page will show them in a later update."
+    "Lyra now keeps the dollar figure on government contracts for smaller companies.",
+    "Getting ready for the stock page: what each contract bought, in the record's own words, with each contract listed once. No screen shows this yet."
   ],
   "bump": "patch"
 }
