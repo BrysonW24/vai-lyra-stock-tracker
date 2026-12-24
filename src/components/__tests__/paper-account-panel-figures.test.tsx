@@ -83,7 +83,7 @@ describe('PaperAccountPanel figures', () => {
   });
 
   it('names the account\'s own currency on every figure', () => {
-    const { container } = render(<PaperAccountPanel account={{ ...account, currency: 'AUD' }} {...props} />);
+    const { container } = render(<PaperAccountPanel account={{ ...account, currency: 'AUD', positions: account.positions.map((held) => ({ ...held, currency: 'AUD' as const })) }} {...props} />);
     const words = container.textContent ?? '';
     expect(words).toContain('A$5,199');
     expect(words).toContain('A$3,999');

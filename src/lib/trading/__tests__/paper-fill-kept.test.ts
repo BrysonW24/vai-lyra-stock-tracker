@@ -132,10 +132,13 @@ let owner = '';
 let count = 0;
 const flags = () => listFlags(owner, 20).filter((flag) => flag.kind === 'fill');
 
+/** Everyone a test signs in as has saved US dollars, unless it says otherwise. An account opens only for someone who has. */
+const inDollars = () => ['reader-a', 'reader-b', 'alerts-a', 'alerts-b', owner].map((id) => ({ id, base_currency: 'USD' }));
+
 beforeEach(() => {
-  Object.assign(db, { user: 'reader-a', signInError: null, nextSignIns: [], tables: { profiles: ['reader-a', 'reader-b'].map((id) => ({ id, base_currency: 'USD' })) }, fail: {} });
   owner = `reader-${count++}`;
   fx.rate = null;
+  Object.assign(db, { user: 'reader-a', signInError: null, nextSignIns: [], tables: { profiles: inDollars() }, fail: {} });
   for (const name of SECRETS) vi.stubEnv(name, '');
   vi.stubEnv('PAPER_BOT_INTENT_SECRET', 'practice-test-secret');
 });
@@ -410,7 +413,7 @@ describe('a practice account that cannot be read', () => {
 
   it('has an id nobody can work out without the server secret', async () => {
     const opened = async () => {
-      db.tables = {};
+      db.tables = { profiles: inDollars() };
       await getPaperAccountSummaryAuthAware();
       return db.tables.paper_accounts![0]!.id;
     };
@@ -438,7 +441,7 @@ describe('a practice account that cannot be read', () => {
   it('is opened with an id the database picks when the server has no secret, and the buy is kept', async () => {
     await getPaperAccountSummaryAuthAware();
     const signedId = db.tables.paper_accounts![0]!.id;
-    db.tables = {};
+    db.tables = { profiles: inDollars() };
     vi.stubEnv('PAPER_BOT_INTENT_SECRET', '');
     expect((await executeBotRun(order(2), owner)).status).toBe('paper_executed');
     expect(db.tables.paper_accounts).toHaveLength(1);
