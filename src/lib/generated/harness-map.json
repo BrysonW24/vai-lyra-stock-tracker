@@ -392,6 +392,7 @@
         "src/lib/local-portfolio.ts",
         "src/lib/holding-plans.ts",
         "src/lib/local-trades.ts",
+        "src/lib/account-trade.ts",
         "src/lib/demo-carryover.ts",
         "src/lib/come-along.ts",
         "src/lib/activation/"
@@ -950,7 +951,8 @@
         "src/lib/how-it-works-links.ts",
         "src/lib/ticker-screen.ts",
         "src/lib/ticker-more.ts",
-        "src/lib/ones-to-watch-example.ts"
+        "src/lib/ones-to-watch-example.ts",
+        "src/lib/hand-over.ts"
       ],
       "chains": [
         "ux-surface"
