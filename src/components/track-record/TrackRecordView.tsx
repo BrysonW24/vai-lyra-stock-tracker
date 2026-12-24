@@ -108,16 +108,20 @@ function YardstickRow({ name, result }: { name: string; result: YardstickCompari
   return (
     <PlainRow
       name={name}
-      value={formatPct(result.differencePct)}
+      value={pct(result.differencePct)}
       second={`${withCommas(result.n)} setups`}
     />
   );
 }
 
-/** What each side of a gap returned, for "How the test works"; null where the row prints no gap. */
+/**
+ * What each side of a gap returned, for "How the test works"; null where the row prints no gap. `setupPct` is
+ * the setups' return BEFORE costs (src/lib/score-test.ts); only the gap has the costs taken off, and the costs
+ * line sits beside this one, so a reader's own sum comes to the gap (Lyra-data, 24 Dec 2026).
+ */
 function bothSides(name: string, result: YardstickComparison | null | undefined): string | null {
   if (!result || result.n < MIN_SAMPLE_FOR_CONFIDENCE) return null;
-  return `${name}: ${withCommas(result.n)} setups ${formatPct(result.setupPct)} less costs, holding ${formatPct(result.yardstickPct)}.`;
+  return `${name}: ${withCommas(result.n)} setups ${pct(result.setupPct)} before costs, holding ${pct(result.yardstickPct)}.`;
 }
 
 /**
@@ -139,6 +143,11 @@ export const STRETCHES_SHOWN = 6;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** A gap in points to one place, signed, and never "-0.0". */
+/** A percent to one place that never reads "-0.0%": a figure that rounds to nothing is on neither side. */
+function pct(value: number): string {
+  return `${points(value).text}%`;
+}
+
 function points(gap: number): { value: number; text: string } {
   const value = Math.round(gap * 10) / 10 || 0;
   return { value, text: `${value > 0 ? '+' : ''}${value.toFixed(1)}` };

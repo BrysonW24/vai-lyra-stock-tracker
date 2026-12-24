@@ -48,8 +48,10 @@ describe('The score verdict', () => {
     expect(within(card()).getByText('Average scanned stock').closest('li')?.textContent).toMatch(/^Average scanned stock[+-]\d\.\d%40 setups$/);
     expect(within(card()).getByText('Nasdaq-100 fund').closest('li')?.textContent).toMatch(/^Nasdaq-100 fund-\d\.\d%40 setups$/);
     expect(plain(card())).not.toMatch(/less costs|holding \+/);
-    expect(said()).toMatch(/Nasdaq-100 fund: 40 setups -\d\.\d% less costs, holding \+1\.0%\./);
-    expect(said()).toMatch(/Average scanned stock: 40 setups -\d\.\d% less costs, holding [+-]\d\.\d%\./);
+    // The setups' figure is before costs: only the gap has the 0.3% taken off, and that line sits beside these.
+    expect(said()).toMatch(/Nasdaq-100 fund: 40 setups -\d\.\d% before costs, holding \+1\.0%\./);
+    expect(said()).toMatch(/Average scanned stock: 40 setups -\d\.\d% before costs, holding [+-]?\d\.\d%\./);
+    expect(said()).not.toContain('less costs');
     // One tap down, the same result in whole sentences, with the rules.
     expect(said()).toContain('The score has not passed its market test.');
     expect(said()).toContain('So far Strong setups have done worse than a Nasdaq-100 fund.');
@@ -182,6 +184,24 @@ describe('The score verdict', () => {
     expect(within(card()).getAllByText('Not measured yet')).toHaveLength(2);
     // No gap and no return is printed ("Nasdaq-100" is the only figure on the card).
     expect(words).not.toMatch(/%|[+-]\d+\.\d/);
+  });
+
+  it('never prints a yardstick figure that rounds to nothing as a fall', () => {
+    // lyra-reader-2, 24 Dec 2026: a gap of -0.04 printed as "-0.0%". The bars already rounded first; the rows now do too.
+    const test = testScore(setups(5, 8, -2, 1));
+    const level: ScoreTest = {
+      ...test,
+      bands: test.bands.map((band) => ({
+        ...band,
+        horizons: band.horizons.map((row) =>
+          band.signalStatus === 'strong_setup' && row.horizon === '20d' && row.scan ? { ...row, scan: { ...row.scan, differencePct: -0.04, yardstickPct: -0.02 } } : row,
+        ),
+      })),
+    };
+    show(level);
+    expect(within(card()).getByText('Average scanned stock').closest('li')?.textContent).toBe('Average scanned stock0.0%40 setups');
+    expect(said()).toMatch(/Average scanned stock: 40 setups -\d\.\d% before costs, holding 0\.0%\./);
+    expect(plain(document.body)).not.toContain('-0.0');
   });
 
   describe('the picture', () => {
