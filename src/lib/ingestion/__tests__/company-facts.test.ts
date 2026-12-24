@@ -74,6 +74,19 @@ describe('readCompanyFacts', () => {
     }]);
   });
 
+  it('keeps a trade whose price is only in a footnote, counted and with no dollars', async () => {
+    const { insiders } = await read([fact('insiders', {
+      ...STRIP,
+      months: { '2026-12': { o: [0, 0, 0, 0, 1], d: [200, 0, 0, 1, 0] } },
+      latest: [['o', 's', '2026-12-10', 0, 0, '0000000007-26-000050', 0, 5000], ['d', 'b', '2026-12-08', 200, 10, '0000000007-26-000049', 0, 30], ['l', 's', '2026-12-01', 0, 0, '', 0]],
+    })]);
+    expect(insiders?.months).toMatchObject([{ month: '2026-12', bought: 200, sold: 0, boughtNoPrice: 1, soldNoPrice: 1 }]);
+    expect(insiders?.latest).toMatchObject([
+      { role: 'officer', side: 'sold', usd: 0, shares: 0, sharesNoPrice: 5000 },
+      { role: 'director', side: 'bought', usd: 200, shares: 10, sharesNoPrice: 30 },
+    ]);
+  });
+
   it('leaves out what was looked for and not certain, and tells it apart from a year with no trades', async () => {
     const facts = await read([fact('runs', null, { source_url: null, as_of: null }), fact('insiders', { from: '2026-01', to: '2026-12', months: {}, latest: [] })]);
     expect(Object.keys(facts)).toEqual(['insiders']);

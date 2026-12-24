@@ -1,0 +1,8 @@
+{
+  "title": "Log a share again after an undo",
+  "highlights": [
+    "If you undo a buy in Trades, you can log the same share again at the same price on the same day. Before, Lyra refused it.",
+    "The same goes for a holding you removed and want to add again."
+  ],
+  "bump": "patch"
+}
