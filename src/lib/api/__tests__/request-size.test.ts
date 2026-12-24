@@ -79,7 +79,7 @@ describe.each(saves)('saving $name', ({ limit, send, method, biggest, list }) =>
   it('refuses an oversized one in plain words and writes nothing', async () => {
     const response = await send(ask(method, JSON.stringify({ [list]: many(limit / 4, () => 9999) })));
     expect(response.status).toBe(413);
-    expect(await response.json()).toEqual({ ok: false, error: 'That is too much to save at once, so nothing was saved. Send less and try again.' });
+    expect(await response.json()).toEqual({ ok: false, error: 'That is too much to save at once, so nothing was saved.' });
     expect(db.touched).toBe(0);
   });
 

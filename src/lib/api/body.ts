@@ -41,7 +41,7 @@ export async function readSave<T extends object>(
   maxBytes: number,
 ): Promise<{ body: T; refusal?: undefined } | { body?: undefined; refusal: NextResponse }> {
   const { body, tooLarge } = await readJsonCapped<T>(request, maxBytes);
-  if (tooLarge) return { refusal: NextResponse.json({ ok: false, error: 'That is too much to save at once, so nothing was saved. Send less and try again.' }, { status: 413 }) };
-  if (!body || typeof body !== 'object') return { refusal: NextResponse.json({ ok: false, error: 'That could not be read, so nothing was saved. Try again.' }, { status: 400 }) };
+  if (tooLarge) return { refusal: NextResponse.json({ ok: false, error: 'That is too much to save at once, so nothing was saved.' }, { status: 413 }) };
+  if (!body || typeof body !== 'object') return { refusal: NextResponse.json({ ok: false, error: 'That could not be read, so nothing was saved.' }, { status: 400 }) };
   return { body };
 }
