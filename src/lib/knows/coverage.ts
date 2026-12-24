@@ -25,6 +25,8 @@ export const KEPT_GROUPS: readonly KeptGroup[] = [
   { label: 'Findings made for you', tables: ['findings'], page: { href: '/findings', label: 'Findings' } },
   { label: 'Changes you confirmed in Ask', tables: ['confirmed_changes'], page: { href: '/account/changes', label: 'Changes Lyra made' } },
   { label: 'Shares you sold', tables: ['sold_lots'] },
+  // No page shows the plan yet (the date, the starting amount, the monthly amount); its figure is the Money goal above.
+  { label: 'Your goal as a plan', tables: ['account_goals'] },
   {
     label: 'Paper trading records',
     tables: ['paper_accounts', 'paper_equity_snapshots', 'paper_positions', 'paper_trades'],

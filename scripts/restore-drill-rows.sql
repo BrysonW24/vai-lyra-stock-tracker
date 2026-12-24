@@ -25,6 +25,8 @@ insert into made_up values
   ('confirmed_changes', 'symbol', $v$'TST{i}'$v$),
   ('feedback_issues', 'url', $v$'https://github.com/made-up/repo/issues/{i}'$v$),
   ('filing_summaries', 'lines', $v$'["line one é", "line \"two\""]'$v$),
+  ('account_goals', 'currency', $v$'AUD'$v$),
+  ('account_goals', 'target_date', $v$date '2036-01-01' + {i}$v$),
   ('holding_plans', 'symbol', $v$'TST{i}'$v$),
   ('indicator_days', 'changed_today', $v$'["made up {i}"]'$v$),
   ('indicator_summaries', 'charts', '10'),
