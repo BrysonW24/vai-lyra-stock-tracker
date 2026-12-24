@@ -163,14 +163,19 @@ describe('the same money over time', () => {
     expect(lines.index[2]).toBe(row!.indexPct);
   });
 
-  it('steps both lines towards nought on the day more money goes in', () => {
-    // 1,000 had made 30%. Then 3,900 more goes in at the day's close: 5,200 on 4,900 is 6.122%.
+  it('moves neither line on the day more money goes in: each gain is a share of all the money counted', () => {
+    const days = ['2026-01-02', '2026-01-05', '2026-03-02', '2026-06-01', '2026-12-04'];
+    const market = on([98, 100, 105, 110, 120], days);
+    const share = on([95, 100, 120, 130, 150], days);
+    // 1,000 goes in on 5 January and 3,900 more on 1 June, at that day's close: 4,900 in all.
     const book = [held({}), held({ quantity: 30, averagePrice: 130, marketValue: 4500, purchaseDate: '2026-06-01' })];
-    const [row] = compareWithIndex(book, { USD: index });
-    const lines = sameMoneyLines(book, row!, { NVDA: nvda }, { USD: index })!;
-    expect(round(lines.yours)).toEqual([0, 6.122, 22.449]);
-    // The index side: 1,000 from 100 to 110, and 3,900 that went in at 110.
-    expect(round(lines.index)).toEqual([0, 2.041, 11.317]);
+    const [row] = compareWithIndex(book, { USD: market });
+    const lines = sameMoneyLines(book, row!, { NVDA: share }, { USD: market })!;
+    // By March the first 1,000 had gained 200, which is 4.082% of 4,900. By June it had gained 300, and the new
+    // money nothing: 6.122%. The line does not fall on the day of the purchase.
+    expect(round(lines.yours)).toEqual([0, 4.082, 6.122, 22.449]);
+    // The index side: the 1,000 at 100, then at 105 and 110, and 3,900 that went in at 110.
+    expect(round(lines.index)).toEqual([0, 1.02, 2.041, 11.317]);
     expect(row!.yoursPct).toBeCloseTo(22.449, 3);
     expect(row!.indexPct).toBeCloseTo(11.317, 3);
   });

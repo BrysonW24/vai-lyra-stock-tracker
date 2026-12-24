@@ -237,9 +237,9 @@ function against(rows: PortfolioHolding[], currency: 'USD' | 'AUD', series: Inde
 export interface SameMoneyLines {
   /** YYYY-MM-DD, oldest first: the index's days from the first counted purchase to its latest figure. */
   days: string[];
-  /** Your return on the money you had put in by each day, in percent. Null on a day a counted share has no close read. */
+  /** Your gain by each day, as a percent of all the money counted. Null on a day a counted share has no close read. */
   yours: Array<number | null>;
-  /** What the same money had made in the index or fund by each day, in percent. */
+  /** What the same money had gained in the index or fund by each day, as a percent of all the money counted. */
   index: number[];
 }
 
@@ -256,12 +256,16 @@ function closesAlong(series: IndexSeries, days: string[]): Array<number | null> 
 }
 
 /**
- * The comparison of `compareWithIndex` drawn over time: on each day, your return on the money you had put in by
- * then, and what the same money had made in the index or fund. The same purchases are counted as in `row`, against
- * the same series, with dividends on both sides or on neither as `row` has them, so the two lines end on the row's
- * own two figures. A purchase adds money that has earned nothing yet, so both lines step towards nought on its day:
- * that is what "the same money" means. A week, a month and a year ask another question and are worked out another
- * way (`timeWeightedLine`).
+ * The comparison of `compareWithIndex` drawn over time: on each day, what you had gained on the money put in by
+ * then, and what the same money had gained in the index or fund. The same purchases are counted as in `row`, against
+ * the same series, with dividends on both sides or on neither as `row` has them.
+ *
+ * Each day's gain is given as a percent of ALL the money counted, the figure `row` divides by, so the two lines end
+ * on the row's own two figures. Money put in has gained nothing yet, so a purchase moves neither line on its day:
+ * putting money in never reads as a gain, and never as a loss. (Dividing by the money in so far would drop both
+ * lines off a cliff on every purchase.) So a point before the last purchase is not that day's return: it is how
+ * much of today's figure had been made by then. A week, a month and a year ask another question and are worked
+ * out another way (`timeWeightedLine`).
  *
  * `closes` is each holding's daily closes (/api/holdings/closes). Null when a counted holding has none, or the
  * row's series was not passed: a line for some of the money would not be the figure beside it.
@@ -299,6 +303,8 @@ export function sameMoneyLines(
     };
   });
 
+  // One figure divides every day: all the money counted, as in `row`. A purchase then moves neither line.
+  const all = lots.reduce((sum, lot) => sum + lot.paid, 0);
   const yours: Array<number | null> = [];
   const index: number[] = [];
   days.forEach((day, at) => {
@@ -314,8 +320,8 @@ export function sameMoneyLines(
       if (close === null || close === undefined) unread = true;
       else value += close * lot.holding.quantity + (paidOut ? dividendsSince(lot.holding, row.currency, day, paidOut)! : 0);
     }
-    index.push((same / cost - 1) * 100);
-    yours.push(unread ? null : (value / cost - 1) * 100);
+    index.push(((same - cost) / all) * 100);
+    yours.push(unread ? null : ((value - cost) / all) * 100);
   });
   // The last day is the page's own figure: a price newer than the last close still ends the line on the headline.
   yours[yours.length - 1] = row.yoursPct;
