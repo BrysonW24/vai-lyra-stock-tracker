@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Sentences } from '@/components/Sentences';
 import { formatCurrency, formatPercent } from '@/lib/format';
-import { compareWithIndex, gapWords, spread, type IndexSeries, type Share } from '@/lib/portfolio-frame';
+import { compareWithIndex, coverWords, gapWords, leftOutWords, notCompared, notComparedWords, spread, type IndexSeries, type Share } from '@/lib/portfolio-frame';
 import { isPriced, splitsUnchecked, uniqueNames } from '@/lib/portfolio-totals';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
 import { dayWords } from '@/lib/track-record';
@@ -70,6 +70,8 @@ export function PortfolioFrame({ holdings, account = false }: { holdings: Portfo
   const known = market === 'unreadable' ? null : market;
   const { totalAud, byName, byTheme, byCurrency, leftOut } = spread(holdings, known?.audPerUsd ?? null);
   const compared = known ? compareWithIndex(holdings, known.indices, known.funds, actions) : [];
+  // A read that failed outright leaves every currency without its index, and each is told so.
+  const missing = notCompared(holdings, compared, known?.indices ?? {});
   const unchecked = splitsUnchecked(holdings);
   const uncheckedNames = uniqueNames(holdings.filter((holding) => holding.splitCheck === 'failed' && isPriced(holding))).join(', ');
 
@@ -101,19 +103,28 @@ export function PortfolioFrame({ holdings, account = false }: { holdings: Portfo
       {leftOut.length > 0 && <p className="mt-1 text-[12px] text-ink-3">Not counted: {leftOut.join(', ')}</p>}
       {compared.map((row) => (
         <div className="mt-3" key={row.currency}>
-          <p className="text-sm font-semibold text-ink">{gapWords(row)}</p>
+          <p className="text-sm font-semibold text-ink">
+            {gapWords(row)}
+            {/* The lead figure never reads as the whole book when it covers part of it. */}
+            {row.leftOut.length > 0 ? <span className="font-normal text-ink-2"> - part of your holdings</span> : null}
+          </p>
           <p className="mt-1 text-xs leading-5 text-ink-2">
             <Sentences
               plain
-              headline={`Your ${row.currency} holdings: ${formatPercent(row.yoursPct)} since you bought.`}
+              headline={`${coverWords(row)}: ${formatPercent(row.yoursPct)} since you bought.`}
               lines={[
                 `The same money in the ${row.index} on the same dates: ${formatPercent(row.indexPct)} (Yahoo Finance, as at ${row.indexDate}).`,
                 row.withDividends ? `Yours includes ${formatCurrency(row.dividends, row.currency)} of dividends since ${dayWords(row.since)}.` : null,
               ]}
-              facts={[row.skipped > 0 ? `${row.skipped} without a price, a usable purchase date or a checked split left out.` : null]}
+              facts={[leftOutWords(row.leftOut, row.seriesFrom)]}
             />
           </p>
         </div>
+      ))}
+      {missing.map((row) => (
+        <p className="mt-3 text-xs leading-5 text-ink-2" key={row.currency}>
+          <Sentences plain headline={notComparedWords(row)} facts={[leftOutWords(row.leftOut, row.seriesFrom)]} />
+        </p>
       ))}
       {compared.length > 0 && (
         <p className="mt-1 text-[11px] max-md:text-xs leading-4 text-ink-3">

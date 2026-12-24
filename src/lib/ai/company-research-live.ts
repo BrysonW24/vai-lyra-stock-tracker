@@ -50,12 +50,17 @@ export function companyLines(symbol: string, now: number, { accounts, price, ins
   }
   if (price) {
     const [detail, ...more] = priceLines(price);
-    lines.push({ title: 'Price against other scanned names', detail: detail!, more });
+    // Where this name's own figures came from and the day they were stored, as every other line says of itself.
+    const from = [sourceText(price.source, 60), price.asOf && /^\d{4}-\d\d-\d\d$/.test(price.asOf) ? price.asOf : null].filter(Boolean).join(', ');
+    lines.push({ title: 'Price against other scanned names' + (from ? ', ' + from : ''), detail: detail!, more });
   }
   if (insiders?.status === 'available') {
     const age = now - Date.parse(insiders.predictedAt);
     if (age >= 0 && age <= INSIDER_DAYS * DAY) {
-      lines.push({ title: 'SEC insider filings, read ' + new Date(insiders.predictedAt).toISOString().slice(0, 10), detail: insiderLine(insiders) + '.' });
+      // The newest filing that carries a trade, so the count can be checked at SEC. The company page lists every one.
+      const newest = [...insiders.filings].sort((a, b) => b.filed.localeCompare(a.filed)).find((filing) => filing.transactions.length > 0);
+      const url = original(newest?.url);
+      lines.push({ title: 'SEC insider filings, read ' + new Date(insiders.predictedAt).toISOString().slice(0, 10), detail: insiderLine(insiders) + '.', ...(url ? { url } : {}) });
     }
   }
   return lines;

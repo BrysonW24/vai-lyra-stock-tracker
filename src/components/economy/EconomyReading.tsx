@@ -47,7 +47,7 @@ const READING: { lead: string; lines: string[] }[] = [
 export function EconomyReading() {
   return (
     <div className="mx-auto max-w-2xl space-y-[12px] pb-28 xl:pb-6">
-      <PageHeader title="How to read these figures" sub="Australia's economy · ABS and RBA" backHref="/economy" />
+      <PageHeader title="How to read these figures" sub="Australian Economy · ABS and RBA" backHref="/economy" />
       <GroupLabel>How to read these numbers</GroupLabel>
       <div className={CARD}>
         {READING.map(({ lead, lines }) => (

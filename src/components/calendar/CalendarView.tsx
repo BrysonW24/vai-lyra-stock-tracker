@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Landmark } from 'lucide-react';
+import { CalendarDays, CalendarX, ChevronLeft, ChevronRight, HeartPulse } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
 import {
   daysUntil,
@@ -19,11 +19,11 @@ import {
   type EventType,
 } from '@/lib/calendar';
 import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
-import { Action, ListCard, Notice, PlainRow, SourceLine, TickerRow, kitChipClass, kitChipOnClass } from '@/components/ScreenKit';
+import { Action, GroupLabel, ListCard, Notice, PlainRow, SourceLine, TickerRow, kitChipClass, kitChipOnClass } from '@/components/ScreenKit';
 import { ChoiceList, OpeningRow, Sheet } from '@/components/ScreenKitForms';
 import { dayLabel, DEFAULT_DAY_ZONE } from '@/lib/local-day';
 import { eventInZone } from './event-time';
-import { KIND, TYPES, companyRowLine, marketRowLine, readWords, type CalendarNames } from './words';
+import { KIND, SHEET_ORDER, TYPES, companyRowLine, marketRowLine, readWords, type CalendarNames } from './words';
 import { DataMark } from '@/components/phone/DataLabel';
 
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
@@ -152,17 +152,22 @@ export function CalendarView({ signals, names, events: allEvents, source, update
   const typeWord = filterType ? (TYPES[filterType as EventType] ?? 'events').toLowerCase() : 'events';
   // My names with nothing, while other names have dates of the same kind: empty for the reader's names, not for the market.
   const othersHave = showPortfolioOnly && listed.some((event) => (!filterType || event.type === filterType) && inWindow(event));
+  // My names alone with nothing, as the render draws "Nothing coming": its words, and Show all events.
+  const mineAlone = othersHave && !filterType;
   const emptyLine = selectedDay
     ? 'Nothing on this date'
-    : othersHave
-      ? `No ${typeWord} for your names in the next 30 days`
-      : filterType && windowHasEvents && !showPortfolioOnly
-        ? `No ${typeWord} in the next 30 days`
-        : 'Nothing in the next 30 days';
+    : mineAlone
+      ? 'Nothing in the next 30 days'
+      : othersHave
+        ? `No ${typeWord} for your names in the next 30 days`
+        : filterType && windowHasEvents && !showPortfolioOnly
+          ? `No ${typeWord} in the next 30 days`
+          : 'Nothing in the next 30 days';
   const emptySecond = selectedDay ? undefined
-    : othersHave ? `Other names have ${typeWord} in this window.`
-      : showPortfolioOnly ? 'No matching events for your names or the wider market.'
-        : filterType && windowHasEvents ? 'Other event types have events in this window.' : undefined;
+    : mineAlone ? 'None of your names has a dated event.'
+      : othersHave ? `Other names have ${typeWord} in this window.`
+        : showPortfolioOnly ? 'No matching events for your names or the wider market.'
+          : filterType && windowHasEvents ? 'Other event types have events in this window.' : undefined;
   // Warnings use only visible, confirmed events. A made-up date cannot raise a warning.
   const risks = (source === 'sample' ? [] : signals).flatMap((signal) => {
     if (signal.sample) return [];
@@ -202,7 +207,7 @@ export function CalendarView({ signals, names, events: allEvents, source, update
           mark="check"
           value={filterType || 'all'}
           onChange={(next) => choose(next === 'all' ? '' : next)}
-          choices={[{ value: 'all', label: 'All event types' }, ...Object.entries(TYPES).map(([type, name]) => ({ value: type, label: name }))]}
+          choices={[{ value: 'all', label: 'All event types' }, ...SHEET_ORDER.map((type) => ({ value: type as string, label: TYPES[type] }))]}
         />
         <div className="mt-[12px] space-y-[8px]">
           {/* Not in the render: the month grid on a phone, one tap deeper. From 1280 it is always beside the list. */}
@@ -222,27 +227,32 @@ export function CalendarView({ signals, names, events: allEvents, source, update
         <div className={`min-w-0 space-y-[12px] ${month ? 'max-xl:hidden' : ''}`}>
           {!shown.length && (
             <>
-              <Notice headline={emptyLine} lines={emptySecond ? [emptySecond] : undefined} />
-              {!selectedDay && othersHave
+              <Notice icon={CalendarX} headline={emptyLine} lines={emptySecond ? [emptySecond] : undefined} />
+              {/* With a kind chosen too, Show all names keeps the kind. */}
+              {!selectedDay && othersHave && !mineAlone
                 ? <Action quiet wide onClick={() => setShowPortfolioOnly(false)}>Show all names</Action>
                 : (showPortfolioOnly || filterType || selectedDay) && <Action quiet wide onClick={clear}>Show all events</Action>}
             </>
           )}
           {groupEventsByDate(shown).map(({ date, events: dayEvents }) => (
-            <ListCard key={date} title={dayLabel(date)} titleLook="label">
-              {dayEvents.map((event) => {
-                const time = times.get(event.id) ?? undefined;
-                const open = () => setSelectedEvent(event);
-                const sample = source === 'sample';
-                return event.ticker ? (
-                  <TickerRow key={event.id} symbol={event.ticker} company={companyRowLine(event, companies)} value={KIND[event.type]} sub={time} onOpen={open}
-                    note={sample ? <DataMark kind="sample" /> : undefined} />
-                ) : (
-                  <PlainRow key={event.id} name={event.title} second={`${sample ? 'Sample · ' : ''}${marketRowLine(event)}`} value={time ?? (event.type === 'options_expiry' ? 'All day' : undefined)}
-                    icon={event.type === 'macro' ? Landmark : CalendarDays} group={event.type === 'macro' ? 'research' : 'discover'} onClick={open} />
-                );
-              })}
-            </ListCard>
+            // The day's name above its card, as the render draws it, with 8px more over each day after the first.
+            <div key={date} className="space-y-[12px] [&:not(:first-child)]:pt-[8px]">
+              <GroupLabel>{dayLabel(date)}</GroupLabel>
+              <ListCard label={dayLabel(date)}>
+                {dayEvents.map((event) => {
+                  const time = times.get(event.id) ?? undefined;
+                  const open = () => setSelectedEvent(event);
+                  const sample = source === 'sample';
+                  return event.ticker ? (
+                    <TickerRow key={event.id} symbol={event.ticker} company={companyRowLine(event, companies)} value={KIND[event.type]} sub={time} onOpen={open}
+                      note={sample ? <DataMark kind="sample" /> : undefined} />
+                  ) : (
+                    <PlainRow key={event.id} name={event.title} second={`${sample ? 'Sample · ' : ''}${marketRowLine(event)}`} value={time ?? (event.type === 'options_expiry' ? 'All day' : undefined)}
+                      icon={event.type === 'macro' ? HeartPulse : CalendarDays} group={event.type === 'macro' ? 'research' : 'discover'} onClick={open} />
+                  );
+                })}
+              </ListCard>
+            </div>
           ))}
         </div>
       </div>

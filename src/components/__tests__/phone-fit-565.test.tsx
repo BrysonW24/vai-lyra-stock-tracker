@@ -104,9 +104,9 @@ describe('44px targets on a phone', () => {
     // Each tile is a link to its figure's own page.
     expect(full.container.querySelectorAll('a[href^="/economy/"][aria-label]').length).toBeGreaterThanOrEqual(11);
     expect(full.container.querySelectorAll('a[href]').length).toBeGreaterThanOrEqual(3);
-    // The kit's How it works link reaches 44px by padding, with the same margin taken back, as on Comparison.
-    expect(smallTargets(full.container)).toEqual(['How it works']);
-    expect(classesOf(screen.getByRole('link', { name: 'How it works' }))).toContain('py-[calc((44px-1lh)/2)]');
+    // The kit's source link, named How to read these here, reaches 44px by padding, with the same margin taken back, as on Comparison.
+    expect(smallTargets(full.container)).toEqual(['How to read these']);
+    expect(classesOf(screen.getByRole('link', { name: 'How to read these' }))).toContain('py-[calc((44px-1lh)/2)]');
     expect(cutShort(full.container)).toEqual([]);
     full.unmount();
     const none = render(<EconomyReport read={readEconomy([])} />);

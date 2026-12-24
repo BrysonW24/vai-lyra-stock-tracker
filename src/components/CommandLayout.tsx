@@ -43,6 +43,8 @@ interface CommandLayoutProps {
   /** Rendered on the left of the top row (e.g. the local context bar). */
   leading?: ReactNode;
   afterHeader?: ReactNode;
+  /** Drawn under Your book (the setup row). With the book off Home it keeps its place under the header. */
+  afterBook?: ReactNode;
   /**
    * A widget a link asked for ("/?goal=1" asks for the goal panel). Drawn first when the reader's
    * layout has it off, for this visit only: their layout is never changed or saved by it.
@@ -76,7 +78,7 @@ const QUIET_ICON_BUTTON =
  * on this device. The first paint is the plain default (the same on the server); the reader's own
  * choices, and the Australia tape for a reader in Australia, apply after mount.
  */
-export function CommandLayout({ sections, leading, afterHeader, asked, gradientHolder }: CommandLayoutProps) {
+export function CommandLayout({ sections, leading, afterHeader, afterBook, asked, gradientHolder }: CommandLayoutProps) {
   const knownIds = useMemo(() => sections.map((s) => s.id), [sections]);
   const byId = useMemo(() => new Map(sections.map((s) => [s.id, s.node])), [sections]);
   const knownKey = knownIds.join(',');
@@ -173,6 +175,7 @@ export function CommandLayout({ sections, leading, afterHeader, asked, gradientH
     >
       {/* One widget that fails to draw never takes the rest of Home with it. */}
       <CardErrorBoundary>{byId.get(id)}</CardErrorBoundary>
+      {id === 'book' && afterBook ? <div data-after-book className="mt-[12px] empty:hidden">{afterBook}</div> : null}
     </div>
   ) : null;
 
@@ -197,6 +200,7 @@ export function CommandLayout({ sections, leading, afterHeader, asked, gradientH
         </Action>
       </div>
       {afterHeader}
+      {shown.includes('book') ? null : afterBook}
 
       {askedMissing ? (
         <div data-asked-missing className="min-w-0">
@@ -213,6 +217,12 @@ export function CommandLayout({ sections, leading, afterHeader, asked, gradientH
       <div data-home-widgets data-home-wide={useStacks || undefined} className="grid grid-cols-1 gap-[12px] min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-[16px]">
         {useStacks ? (
           <>
+            {stacks.lead.length ? (
+              // Side by side, and one alone takes the row: Needs you draws nothing when nothing needs the reader.
+              <div data-home-lead className="flex min-w-0 flex-col gap-[12px] min-[1100px]:col-span-2 min-[1100px]:flex-row min-[1100px]:items-start min-[1100px]:gap-[16px] min-[1100px]:[&>*]:flex-1 min-[1100px]:[&>*]:basis-0">
+                {stacks.lead.map(cell)}
+              </div>
+            ) : null}
             {stacks.top.map(cell)}
             {(['left', 'right'] as const).map((side) => (
               <div key={side} data-home-stack={side} className="grid min-w-0 gap-[12px]">
@@ -293,7 +303,7 @@ export function CommandLayout({ sections, leading, afterHeader, asked, gradientH
           </section>
 
           <div data-customise-actions className="grid grid-cols-2 gap-2">
-            <Action quiet onClick={reset}>Reset</Action>
+            <Action quiet onClick={reset}>Reset to Lyra&apos;s order</Action>
             <Action onClick={close}>Done</Action>
           </div>
         </div>

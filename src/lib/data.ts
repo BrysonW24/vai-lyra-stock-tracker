@@ -270,6 +270,8 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
       // Unmeasured stays NaN (renders '-'); a 0 here read as a flat hour that was never measured.
       priceChange1h: nullableNumberFromPayload(record.raw_payload, 'price_change_1h') ?? Number.NaN,
       priceChange1d: numberFromPayload(record.raw_payload, 'price_change_1d'),
+      // The 0 above stands in for a missing figure on other screens; the book's move must tell the two apart.
+      ...(nullableNumberFromPayload(record.raw_payload, 'price_change_1d') === null ? { dayChangeUnread: true as const } : {}),
       rsi: numberFromPayload(record.raw_payload, 'rsi_14'),
       previousRsi: numberFromPayload(record.raw_payload, 'previous_rsi_14'),
       rsiDelta: numberFromPayload(record.raw_payload, 'rsi_delta'),
@@ -502,6 +504,9 @@ function mapPortfolio(
         priceAsOf: overlay?.current_price != null ? overlay.candle_time : signal?.lastUpdated ?? null,
         ...(overlay?.current_price == null && signal?.priceDay ? { priceBarDay: signal.priceDay, priceFinal: signal.priceFinal } : {}),
         ...(!scanned && quote?.sessionDate ? { priceSessionDate: quote.sessionDate, priceSource: quote.source } : {}),
+        // The quote that priced an unscanned name also carries its day's change. Without it here the book's move on
+        // Home was blank for any account holding a name outside the scan list (24 Dec).
+        ...(!signal ? { dayChangePct: dayChangeOf(false, null, quote?.changePercent) } : {}),
         explanation: explanationFromPayload(overlay?.explanation ?? null, action),
         purchaseDate: position.purchase_date,
         notes: position.notes,

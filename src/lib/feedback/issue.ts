@@ -100,7 +100,8 @@ const JOINER = '\u200d';
  * GitHub rewrites some plain text after the markdown is read, so a backslash cannot stop it: `@name` pings
  * that person from the maintainer's account, `#12` and a GitHub link land on someone else's issue, `:bug:`
  * turns into a picture, `$x$` into maths, a commit's number is cut short. A zero-width joiner in the middle
- * breaks each one and draws nothing. Web links stay as words for the same reason.
+ * breaks each one and draws nothing. Web links stay as words for the same reason. A commit's number is only
+ * linked when it stands alone, so letters inside a longer word ("feedback") are left whole and can be searched.
  */
 function leftAlone(text: string): string {
   return text
@@ -110,7 +111,7 @@ function leftAlone(text: string): string {
     .replace(/www(?=\.)/gi, `$&${JOINER}`)
     .replace(/\bgh-(?=\d)/gi, `$&${JOINER}`)
     .replace(/\/(issues|pull|discussions)\/(?=\d)/gi, `$&${JOINER}`)
-    .replace(/[0-9a-f]{7,}/gi, (run) => run.replace(/.{6}(?=.)/g, `$&${JOINER}`));
+    .replace(/(?<![0-9a-z])[0-9a-f]{7,}(?![0-9a-z])/gi, (run) => run.replace(/.{6}(?=.)/g, `$&${JOINER}`));
 }
 
 /**

@@ -55,6 +55,7 @@ interface Props {
   sections: CommandSectionNode[];
   leading?: ReactNode;
   afterHeader?: ReactNode;
+  afterBook?: ReactNode;
   /** The calendar's dates, or null when it was not read. */
   reportDates?: CalendarEvent[] | null;
   /** A widget a link asked for: see CommandLayout. */
@@ -73,6 +74,7 @@ export function SoloCommandLayout({
   sections,
   leading,
   afterHeader,
+  afterBook,
   reportDates = null,
   asked,
 }: Props) {
@@ -249,6 +251,6 @@ export function SoloCommandLayout({
   }));
 
   return (
-    <CommandLayout sections={personalisedSections} leading={leading} afterHeader={afterHeader} asked={asked} />
+    <CommandLayout sections={personalisedSections} leading={leading} afterHeader={afterHeader} afterBook={afterBook} asked={asked} />
   );
 }
