@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 44,
+    "sections": 45,
     "chains": 16,
     "gates": 12,
     "layers": 5
@@ -586,6 +586,15 @@
       ],
       "chains": [
         "signal-quality"
+      ]
+    },
+    {
+      "section": "True return (what a sale sold and its tax dates, and the return with sold shares, dividends and currency counted)",
+      "paths": [
+        "src/lib/true-return/"
+      ],
+      "chains": [
+        "data-integrity"
       ]
     },
     {
