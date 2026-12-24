@@ -59,8 +59,11 @@ jobs:
           off=$(( moved - real - DAYS * 86400 ))
           echo "moved by $(( moved - real )) seconds"
           [ "${off#-}" -lt 60 ]
+      # One file is left out: the Mac's test queue judges a file's age as the clock less the file's own
+      # time, and file times stay real here, so every file it has just written looks days old. No date
+      # breaks it, and ordinary CI still runs it.
       - name: Unit tests
-        run: faketime -f "+${DAYS}d" npm run test
+        run: faketime -f "+${DAYS}d" npm run test -- --exclude scripts/lib/__tests__/test-slot.test.mjs
 
   worker:
     name: worker tests, ${{ matrix.days }} day(s) ahead
