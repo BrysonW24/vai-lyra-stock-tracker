@@ -72,6 +72,19 @@ describe('accountsHistory', () => {
     expect(debt({ LongTermDebt: [held(2024, 90 * M)] })).toBeNull();
   });
 
+  it('counts the part due within a year once when short-term borrowings hold it too', () => {
+    const debt = (tags: Record<string, number>) => accountsHistory(facts({ Revenues: [flow(2025, 100 * M)], ...Object.fromEntries(Object.entries(tags).map(([tag, val]) => [tag, [held(2025, val * M)]])) }))!.debt;
+    // The same figure under both tags.
+    expect(debt({ LongTermDebtNoncurrent: 80, LongTermDebtCurrent: 10, ShortTermBorrowings: 10 })).toBe(90 * M);
+    // Borrowings that hold it, with commercial paper on top.
+    expect(debt({ LongTermDebtNoncurrent: 80, LongTermDebtCurrent: 10, ShortTermBorrowings: 14, CommercialPaper: 4 })).toBe(94 * M);
+    // Only the whole and the later part are filed.
+    expect(debt({ LongTermDebt: 90, LongTermDebtNoncurrent: 80, ShortTermBorrowings: 10 })).toBe(90 * M);
+    // Too small to hold it: something else.
+    expect(debt({ LongTermDebtNoncurrent: 80, LongTermDebtCurrent: 10, ShortTermBorrowings: 3 })).toBe(93 * M);
+    expect(debt({ LongTermDebtNoncurrent: 80, ShortTermBorrowings: 7 })).toBe(87 * M);
+  });
+
   it('is null for a company with no US-dollar annual figures', () => {
     expect(accountsHistory({ facts: { 'ifrs-full': {} } })).toBeNull();
     expect(accountsHistory({ facts: { 'us-gaap': { Revenues: { units: { EUR: [flow(2025, 100 * M)] } } } } })).toBeNull();
