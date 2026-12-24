@@ -93,13 +93,13 @@ export interface TradePlan {
   worstCaseLossDollars: number | null;
   /** Set only when the risk limit is why no share fits: what the smallest size (one share) would lose at the stop, costs included. */
   oneShareLossDollars: number | null;
-  /** Reward-to-risk to the target (null when no target/stop). */
+  /** gainAtTargetDollars over worstCaseLossDollars, so costs are in both sides. Null without both, or when costs use up the target. */
   rMultipleToTarget: number | null;
   /** What is kept if the target is reached, after the cost to buy and sell. Null with no target above the entry, or no shares. */
   gainAtTargetDollars: number | null;
   /** The price at which a sale covers the cost to buy and sell. Null when no share fits. */
   costsCoveredPrice: number | null;
-  /** Win rate the R:R would need to break even (null when no target/stop). */
+  /** The share of these trades that must win to break even, from the same two figures, costs included. Null when the ratio is. */
   breakEvenWinRatePct: number | null;
   cost: TradeCost;
   expectancy: Expectancy | null;
@@ -244,19 +244,14 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
     notes.push('This is a concept-stage name - highest upside but highest chance of going to zero. Treat as a lottery-tier position, not a core holding.');
   }
 
-  // Reward-to-risk to the target.
-  let rMultipleToTarget: number | null = null;
-  let breakEvenWinRatePct: number | null = null;
-  if (stopPrice && input.targetPrice && input.targetPrice > entryPrice) {
-    const reward = input.targetPrice - entryPrice;
-    rMultipleToTarget = round2(reward / stopDistancePerShare);
-    breakEvenWinRatePct = round2((stopDistancePerShare / (reward + stopDistancePerShare)) * 100);
-  }
-
   // The gain side of the same plan, and the price that pays for the round trip. Money rounds to the cent,
   // a price under a dollar to four places, as the page prints it.
   const aboveEntry = input.targetPrice && input.targetPrice > entryPrice ? input.targetPrice : null;
   const gainAtTargetDollars = aboveEntry && shares > 0 ? round2(shares * (aboveEntry - entryPrice) - cost.roundTripCost) : null;
+  // Reward to risk is those two money figures, one over the other, so it cannot disagree with them.
+  const hasRatio = worstCaseLossDollars !== null && worstCaseLossDollars > 0 && gainAtTargetDollars !== null && gainAtTargetDollars > 0;
+  const rMultipleToTarget = hasRatio ? round2(gainAtTargetDollars / worstCaseLossDollars) : null;
+  const breakEvenWinRatePct = hasRatio ? round2((worstCaseLossDollars / (gainAtTargetDollars + worstCaseLossDollars)) * 100) : null;
   const coveredAt = shares > 0 ? entryPrice + cost.roundTripCost / shares : null;
   const costsCoveredPrice = coveredAt === null ? null : coveredAt >= 1 ? round2(coveredAt) : Math.round(coveredAt * 10_000) / 10_000;
 
@@ -340,7 +335,9 @@ export function renderTradePlanText(plan: TradePlan, pastSignals?: string): stri
     lines.push(`- Worst case if the stop is hit: about ${plan.worstCaseLossDollars}, costs to buy and sell included (risk budget ${plan.riskDollars}).`);
   }
   if (plan.rMultipleToTarget !== null) {
-    lines.push(`- Reward-to-risk to target: ${plan.rMultipleToTarget} to 1 (needs a ${plan.breakEvenWinRatePct}% win rate to break even).`);
+    lines.push(`- Reward-to-risk to target: ${plan.rMultipleToTarget} to 1 after costs (needs a ${plan.breakEvenWinRatePct}% win rate to break even).`);
+  } else if (plan.worstCaseLossDollars !== null && plan.gainAtTargetDollars !== null) {
+    lines.push('- Reward-to-risk to target: none, because the cost to buy and sell uses up all this target makes.');
   }
   lines.push(`- Round-trip friction: ${plan.cost.roundTripCost} (${plan.cost.breakEvenMovePct}% of the position must be recovered before any profit).`);
   // A figure only from measured history, the same rule as the screen: an illustrative base rate

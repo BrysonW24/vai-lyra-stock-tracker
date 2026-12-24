@@ -1,5 +1,5 @@
 // Deterministic financial calculator functions - research software only, not investment advice
-import { sizeWithinRisk } from '@/lib/edge/costs';
+import { lossAtStop, sizeWithinRisk } from '@/lib/edge/costs';
 
 /**
  * Compound Interest Result
@@ -299,16 +299,18 @@ export function calculateDCA(
 export interface ProfitTargetResult {
   targetPrice: number;
   breakEvenPrice: number;
-  /** null when no stop is set (a 0% stop is no stop, not a free trade). */
+  /** After costs. Null when no stop is set (a 0% stop is no stop, not a free trade), or when costs use up the target. */
   riskRewardRatio: number | null;
-  winRateRequired: number | null; // percentage for break-even; null with no stop
+  winRateRequired: number | null; // percentage for break-even, after costs; null when the ratio is
+  /** After the cost to buy and sell; under zero when that cost is more than the target makes. */
   profitAtTarget: number;
+  tradeCost: number;
   profitPercentAtTarget: number;
 }
 
 /**
  * Calculate profit target and risk-reward analysis
- * Formula: Win Rate Required = Loss Risk / (Win Profit + Loss Risk)
+ * Formula: Win Rate Required = Loss at the stop / (Profit at the target + Loss at the stop), costs in both
  * @param entryPrice Entry price per share
  * @param profitTargetPercent Profit target as percentage (e.g., 10 for 10%)
  * @param stopLossPercent Stop loss as percentage (e.g., 5 for 5%)
@@ -323,17 +325,14 @@ export function calculateProfitTarget(
   const targetPrice = entryPrice * (1 + profitTargetPercent / 100);
   const breakEvenPrice = entryPrice;
 
-  const profitAtTarget = (targetPrice - entryPrice) * positionSizeShares;
+  const { loss, cost } = lossAtStop(positionSizeShares, { entryPrice, stopPrice: entryPrice * (1 - stopLossPercent / 100) });
+  const profitAtTarget = (targetPrice - entryPrice) * positionSizeShares - cost.roundTripCost;
   const profitPercentAtTarget = profitTargetPercent;
 
-  const winProfit = profitTargetPercent;
-  const lossRisk = stopLossPercent;
-
-  // Win rate needed = risk / (profit + risk)
-  const hasStop = lossRisk > 0;
-  const winRateRequired = hasStop ? (lossRisk / (winProfit + lossRisk)) * 100 : null;
-
-  const riskRewardRatio = !hasStop ? null : winProfit > 0 ? winProfit / lossRisk : 0;
+  // Win rate needed = loss / (profit + loss)
+  const hasRatio = stopLossPercent > 0 && profitAtTarget > 0;
+  const winRateRequired = hasRatio ? (loss / (profitAtTarget + loss)) * 100 : null;
+  const riskRewardRatio = hasRatio ? profitAtTarget / loss : null;
 
   return {
     targetPrice: Math.round(targetPrice * 100) / 100,
@@ -341,6 +340,7 @@ export function calculateProfitTarget(
     riskRewardRatio: riskRewardRatio === null ? null : Math.round(riskRewardRatio * 100) / 100,
     winRateRequired: winRateRequired === null ? null : Math.round(winRateRequired * 100) / 100,
     profitAtTarget: Math.round(profitAtTarget * 100) / 100,
+    tradeCost: cost.roundTripCost,
     profitPercentAtTarget: Math.round(profitPercentAtTarget * 100) / 100,
   };
 }

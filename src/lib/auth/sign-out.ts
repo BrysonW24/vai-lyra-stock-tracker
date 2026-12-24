@@ -15,6 +15,8 @@ type Saved = { name: string; value: string };
 
 /** How long the service gets to hear about it. */
 export const TELL_MS = 5_000;
+/** How much of that stopping the alerts gets. It needs the sign-in, so it goes first, and it must not cost the sign-out. */
+const ALERTS_MS = 2_000;
 
 /**
  * Asks the service to end a sign-in already cleared here. It works on a copy, under a name of its own, so a renewal on
@@ -40,9 +42,13 @@ export async function tellService(saved: Saved[], alerts?: Promise<string | null
       cookies: { getAll: () => copy, setAll: () => {} },
       global: { fetch: (input, init) => fetch(input, { ...init, signal: stop.signal }) },
     });
-    const endpoint = await alerts;
-    const { data } = endpoint ? await client.auth.getSession() : { data: { session: null } };
-    await Promise.all([endpoint && data.session ? stopAlertsTo(client, data.session.user.id, endpoint) : null, client.auth.signOut()]);
+    const quiet = (async () => {
+      const endpoint = await alerts;
+      const { data } = endpoint ? await client.auth.getSession() : { data: { session: null } };
+      if (endpoint && data.session) await stopAlertsTo(client, data.session.user.id, endpoint);
+    })().catch(() => undefined);
+    await Promise.race([quiet, new Promise((resolve) => setTimeout(resolve, ALERTS_MS))]);
+    await client.auth.signOut();
   })().catch(() => undefined);
   await Promise.race([told, limit]);
   clearTimeout(timer);

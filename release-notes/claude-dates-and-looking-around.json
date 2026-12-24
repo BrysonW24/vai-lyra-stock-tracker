@@ -1,0 +1,8 @@
+{
+  "title": "Times read the same in Safari, and the looking-around note stays put",
+  "highlights": [
+    "Dates with a time now read the same in Safari as everywhere else, so those pages no longer redraw as they open.",
+    "The \"You are looking around\" note is there from the first moment, so the page no longer jumps down as it opens.",
+    "Not now puts the note away until you close the browser."
+  ]
+}

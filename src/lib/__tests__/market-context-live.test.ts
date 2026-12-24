@@ -64,6 +64,17 @@ describe('getMarketContextLive', () => {
     expect(Object.entries(days ?? {}).filter(([, day]) => day)).toEqual([['sp500', '2026-12-23']]);
   });
 
+  it('reads when a moving figure last traded, and tells "none moving" from "not stored"', async () => {
+    state.row = liveRow({ gold_price: 3654, moving_at: { gold: '2026-12-24T14:05:00+00:00', axjo: 'soon' } });
+    const { movingAt } = await getMarketContextLive();
+    expect(movingAt?.gold).toBe('2026-12-24T14:05:00+00:00');
+    expect(movingAt?.axjo).toBeUndefined();
+    state.row = liveRow({ gold_price: 3654, moving_at: {} });
+    expect((await getMarketContextLive()).movingAt).toBeDefined();
+    state.row = liveRow({ gold_price: 3654 });
+    expect((await getMarketContextLive()).movingAt).toBeUndefined();
+  });
+
   it('maps a live snapshot and marks it live', async () => {
     state.row = liveRow({
       sp500_price: 6100.5,

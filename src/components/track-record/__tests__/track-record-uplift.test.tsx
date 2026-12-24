@@ -71,8 +71,8 @@ describe('Track record uplift', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How past signals did');
     expect(headline.textContent).toContain('Strong setups above costs after 20 days');
     expect(headline.textContent).toContain('60%');
-    // Every hourly flag counts here, so it says signals: 30 of them can be far fewer than 30 setups.
-    expect(headline.textContent).toContain('of 30 signals');
+    expect(headline.textContent).toContain('of 30');
+    expect(headline.textContent).not.toContain('signals');
     // Since the first Strong setup it counts (every row here is today's), not the record's first signal.
     expect(headline.textContent).toContain(`Measured since ${dayWords(today)}.`);
     expect(headline.textContent).not.toContain('3 Jun 2026');
@@ -84,7 +84,7 @@ describe('Track record uplift', () => {
     const periods = rowsOf(byWaiting());
     expect(periods.map((li) => within(li).getByText(/^\d+ days?$/).textContent)).toEqual(['1 day', '5 days', '20 days', '60 days']);
     expect(periods[2].textContent).toContain('60%');
-    expect(periods[2].textContent).toContain('30 signals');
+    expect(periods[2].textContent).toContain('30 setups');
     expect(periods[3].textContent).toContain('Not measured yet');
     expect(periods[3].textContent).not.toMatch(/%/);
     // Results by score band are one closed row, with the record's size, dates, average and middle.
@@ -92,7 +92,7 @@ describe('Track record uplift', () => {
     expect(bands.open).toBe(false);
     expect(within(bands).getByText(`55 signals recorded, 3 Jun 2026 to ${dayWords(today)}.`)).toBeTruthy();
     const strongBand = within(bands).getByRole('list', { name: 'Strong setup by how long you wait' });
-    expect(rowsOf(strongBand)[2].textContent).toContain('30 signals · average +1.0% · middle +3.0%');
+    expect(rowsOf(strongBand)[2].textContent).toContain('30 setups · average +1.0% · middle +3.0%');
     expect(within(bands).getByRole('list', { name: 'Watchlist setup by how long you wait' })).toBeTruthy();
     // One source line, linking to how a win is counted.
     const source = screen.getByText(/Past results do not predict the next one\./);
@@ -109,6 +109,14 @@ describe('Track record uplift', () => {
     expect(rules?.textContent).toContain('"Measured since" is the day of the first strong setup it counts.');
     // The worker measures from the close of the hour the signal fired, not the day's close.
     expect(rules?.textContent).toContain('from the price at the close of the hour it fired');
+  });
+
+  it('says the count restarted, not "Not measured yet", when signals are on record but no group is', async () => {
+    // Signals on record but no group: the score has changed and the count restarted. "Not measured yet" would be wrong.
+    reply({ ...aggregateTrackRecord([row('strong_setup', 3)]), groups: [], window: { from: '2026-06-03', to: today } });
+    render(<TrackRecordView />);
+    expect(await screen.findByText('No results since the score last changed.')).toBeTruthy();
+    expect(screen.queryByText('Not measured yet.')).toBeNull();
   });
 
   it('says "Not measured yet" with no figure when there is no history, and that none is connected in Solo', async () => {
@@ -140,14 +148,14 @@ describe('Track record uplift', () => {
     render(<TrackRecordView />);
     await screen.findByRole('list', { name: 'Strong setups by how long you wait' });
     const periods = rowsOf(byWaiting());
-    expect(periods[2].textContent).toContain('2 signals, too few to read yet');
+    expect(periods[2].textContent).toContain('2 setups, too few to read yet');
     expect(periods[2].textContent).not.toMatch(/%/);
     const band = rowsOf(screen.getByRole('list', { name: 'Strong setup by how long you wait' }));
-    expect(band[2].textContent).toContain('2 signals, too few to read yet');
+    expect(band[2].textContent).toContain('2 setups, too few to read yet');
     expect(band[2].textContent).not.toMatch(/%|average|middle/);
     // The well-measured rows of the same group keep their rate.
     expect(periods[0].textContent).toContain('100%');
-    expect(periods[0].textContent).toContain('40 signals');
+    expect(periods[0].textContent).toContain('40 setups');
     // And the headline, which rests on the 20-day row, is not drawn from 2 results.
     expect(screen.queryByRole('group', { name: '20-day performance' })).toBeNull();
   });

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
-import { isVisitor, openedForAnother, ownerHasLeft } from '@/lib/device-owner';
+import { openedForAnother, ownerHasLeft } from '@/lib/device-owner';
+import { fillFromAccount } from '@/lib/own-from-account';
 
 /**
  * Loads the page again when it is no longer the page of whoever is here: another account has signed in since it was
@@ -9,7 +10,7 @@ import { isVisitor, openedForAnother, ownerHasLeft } from '@/lib/device-owner';
  */
 export function PageOwnerGuard() {
   useEffect(() => {
-    isVisitor(); // Settles whose page this is as it opens.
+    void fillFromAccount(); // Settles whose page this is as it opens.
     const loadAgain = () => {
       document.documentElement.style.visibility = 'hidden';
       window.location.reload();

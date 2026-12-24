@@ -4,7 +4,7 @@
  * where the loss was $57.40.
  */
 import { describe, expect, it } from 'vitest';
-import { calculatePositionSizing } from '@/lib/calculators';
+import { calculateProfitTarget, calculatePositionSizing } from '@/lib/calculators';
 import { calculatePositionSizing as simulate, calculateRiskReward, calculateScenarioOutcomes } from '@/lib/simulation';
 import { lossAtStop, sizeWithinRisk } from '../costs';
 import { buildTradePlan, renderTradePlanText } from '../trade-plan';
@@ -77,6 +77,36 @@ describe('at any price, account and cost', () => {
   it('has no size without a stop below the entry, or a limit', () => {
     expect(sizeWithinRisk(50, { entryPrice: 10, stopPrice: 10 }).shares).toBe(0);
     expect(sizeWithinRisk(0, { entryPrice: 10, stopPrice: 9 }).shares).toBe(0);
+  });
+});
+
+describe('reward to risk', () => {
+  it('is the two money figures the page shows, so $60.63 over $41.37 is 1.47, not 2', () => {
+    // Buy 342, stop 325, target 376: 2 shares, $7.37 to buy and sell.
+    const plan = buildTradePlan({ symbol: 'X', entryPrice: 342, stopPrice: 325, targetPrice: 376, accountSize: 5000, riskPercentPerTrade: 1, liquidity: 100 });
+    expect([plan.worstCaseLossDollars, plan.gainAtTargetDollars]).toEqual([41.37, 60.63]);
+    expect(plan.rMultipleToTarget).toBe(1.47);
+    expect(plan.breakEvenWinRatePct).toBe(40.56);
+    expect(renderTradePlanText(plan)).toContain('- Reward-to-risk to target: 1.47 to 1 after costs (needs a 40.56% win rate to break even).');
+  });
+
+  it('is the same in the plan, the simulation and the profit calculator', () => {
+    const plan = buildTradePlan({ symbol: 'X', entryPrice: 100, stopPrice: 95, targetPrice: 110, accountSize: 5000, riskPercentPerTrade: 1 });
+    const inputs = { availableCash: 5000, ticker: 'X', tradeAmount: plan.shares * 100, entryPrice: 100, stopPercent: 5, targetPercent: 10, holdingPeriodDays: 21 };
+    expect(calculateRiskReward(inputs, simulate(inputs)).riskRewardRatio).toBeCloseTo(plan.rMultipleToTarget!, 2);
+    const profit = calculateProfitTarget(100, 10, 5, plan.shares);
+    expect(profit.riskRewardRatio).toBe(plan.rMultipleToTarget);
+    expect(profit.winRateRequired).toBe(plan.breakEvenWinRatePct);
+    expect(profit.profitAtTarget).toBe(plan.gainAtTargetDollars);
+  });
+
+  it('is not given when costs use up the target, and the copied plan says why', () => {
+    const plan = buildTradePlan({ symbol: 'X', entryPrice: 10, stopPrice: 9, targetPrice: 10.05, accountSize: 5000, riskPercentPerTrade: 1 });
+    expect(plan.gainAtTargetDollars).toBeLessThan(0);
+    expect(plan.rMultipleToTarget).toBeNull();
+    expect(plan.breakEvenWinRatePct).toBeNull();
+    expect(renderTradePlanText(plan)).toContain('none, because the cost to buy and sell uses up all this target makes.');
+    expect(calculateProfitTarget(10, 0.5, 10, 41).riskRewardRatio).toBeNull();
   });
 });
 
