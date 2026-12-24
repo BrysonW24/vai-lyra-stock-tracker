@@ -9,7 +9,7 @@ export function TakenOutNotice({ takenOut, unchecked }: { takenOut: TakenOut; /*
   const line = takenOutLine(takenOut);
   return (
     <>
-      {line ? <Notice headline={line} lines={['The post shows where each one was.', 'A public post never carries them.']} /> : null}
+      {line ? <Notice headline={line} lines={['The post shows where each one was.']} /> : null}
       {unchecked ? (
         <Notice kind="caution" headline="Lyra could not check for tickers you hold or watch." lines={['Take them out of your words if you want them kept private.']} />
       ) : null}
