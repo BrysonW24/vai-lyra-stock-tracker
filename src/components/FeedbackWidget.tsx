@@ -6,10 +6,13 @@ import { SUPPORT_EMAIL } from '@/app/support/rows';
 import { GitHubMark } from '@/components/GitHubMark';
 import { Action, GroupLabel, HeadlineFigure, ICON, Notice, Tag, TextAction } from '@/components/ScreenKit';
 import { IssueCard } from '@/components/ScreenKitCards';
+import { TakenOutNotice } from '@/components/feedback/TakenOutNotice';
 import { Segmented, Sheet, TextArea, TextField } from '@/components/ScreenKitForms';
 import { readChannel, type Channel } from '@/lib/feedback/channel';
 import { forgetDraft, keepDraft, readDraft } from '@/lib/feedback/draft';
 import { firstWords, issueText, plainWords, type FeedbackType, type FiledIssue } from '@/lib/feedback/issue';
+import { useOwn } from '@/lib/feedback/own';
+import { withoutPersonal } from '@/lib/feedback/personal';
 import { afterPosting, postFeedback, PUBLIC_LINES, troubleFrom, type Trouble } from '@/lib/feedback/post';
 
 /** As long as the server takes. */
@@ -29,6 +32,10 @@ const KINDS = (Object.keys(ASK) as FeedbackType[]).map((value) => ({ value, labe
  * them on a phone) as they are typed, and only "Post it on GitHub" sends it. The request says it was seen, and the server files
  * nothing public without that. Afterwards the reader gets the issue's number and its link. Everywhere else
  * the sheet says nothing about GitHub and sends privately.
+ *
+ * A public post never carries a link, an email address, a money amount or a ticker the reader holds or
+ * watches. They are taken out before the post is drawn, each marked where it was, and what is drawn is what
+ * is sent. A private send goes as typed.
  */
 export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [type, setType] = useState<FeedbackType>('idea');
@@ -52,6 +59,10 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
     void answer.then(setChannel);
     return answer;
   };
+
+  const publicHere = Boolean(channel?.publicRepo);
+  /** The reader's own tickers, read each time the sheet opens on a copy that posts in public. Null until then. */
+  const { own, read: readOwn } = useOwn(open && publicHere);
 
   /** A post is on its way or may have gone up, so this box keeps its own words. */
   const holdsWords = useRef(false);
@@ -98,9 +109,13 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
   };
 
   const words = plainWords(message);
+  // What a public post carries: the words with what is personal taken out and marked.
+  const cleaned = withoutPersonal(words, own?.tickers ?? []);
+  /** A mark can be longer than what it stands for, so a full box can pass what the server takes. */
+  const tooLong = publicHere && cleaned.words.length > MOST_CHARACTERS;
 
   const send = async () => {
-    if (!words || busy) return;
+    if (!words || busy || tooLong) return;
     const shown = channel?.publicRepo ?? null;
     setBusy(true);
     try {
@@ -108,11 +123,15 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
       // reader has not seen the post yet: show it and stop.
       const where = channel ?? (await asked.current) ?? (await askChannel());
       if (where?.publicRepo && !shown) return;
+      const publicly = Boolean(shown);
+      // The reader's own tickers come out before the post is shown. If they were still being read when the
+      // button was pressed and they change the post, the reader has not seen it yet: show it and stop.
+      const posting = publicly ? withoutPersonal(words, (await readOwn()).tickers).words : message;
+      if (publicly && (posting !== cleaned.words || posting.length > MOST_CHARACTERS)) return;
       setTrouble(null);
       // Until the answer is in, no other page's sheet offers the same words again.
       forgetDraft();
-      const publicly = Boolean(shown);
-      const answer = await postFeedback({ type, message, email: publicly && !(where?.privateContact && wantsReply) ? '' : email, ...(publicly ? { agreedPublic: true } : {}) });
+      const answer = await postFeedback({ type, message: posting, email: publicly && !(where?.privateContact && wantsReply) ? '' : email, ...(publicly ? { agreedPublic: true } : {}) });
       if (publicly ? !answer.issue : !(answer.ok && answer.filed !== false)) {
         const next = troubleFrom(answer, publicly);
         setTrouble(next);
@@ -122,7 +141,7 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
       }
       if (answer.issue) {
         afterPosting(answer);
-        setPosted({ ...answer.issue, title: `${ASK[type].name}: ${firstWords(message)}` });
+        setPosted({ ...answer.issue, title: `${ASK[type].name}: ${firstWords(posting)}` });
       } else {
         setThanked(true);
       }
@@ -135,10 +154,11 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
   };
 
   const publicRepo = channel?.publicRepo ?? null;
-  const preview = issueText(type, message);
+  const preview = issueText(type, cleaned.words);
   /** The post is drawn beside the words on a laptop, and under them on a phone. */
   const drawn = Boolean(publicRepo) && (!trouble || changed);
-  const waiting = busy ? (publicRepo ? 'This can take ten seconds.' : 'Sending.') : words ? null : publicRepo ? 'Write something to post it.' : 'Write your feedback above to send it.';
+  const full = `Shorten it to post it: with the marks it is past ${MOST_CHARACTERS.toLocaleString('en-AU')} characters.`;
+  const waiting = busy ? (publicRepo ? 'This can take ten seconds.' : 'Sending.') : words ? (tooLong ? full : null) : publicRepo ? 'Write something to post it.' : 'Write your feedback above to send it.';
   const waits = waiting ? why : undefined;
   const publicLine = (
     <p className="text-sub text-ink-2">
@@ -220,6 +240,7 @@ export function FeedbackWidget({ open, onClose }: { open: boolean; onClose: () =
                 <>
                   <GroupLabel>What goes on GitHub</GroupLabel>
                   <IssueCard {...(words ? preview : {})} />
+                  {words ? <TakenOutNotice takenOut={cleaned.takenOut} unchecked={own ? !own.read : false} /> : null}
                   {busy ? null : publicLine}
                 </>
               ) : null}
