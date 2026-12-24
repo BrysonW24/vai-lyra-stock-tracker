@@ -57,11 +57,17 @@ const sent = (): string => {
 
 const HOUR = 3_600_000;
 const HONEST = 'Nvidia opens a second packaging line in Arizona';
-const story = (headline: string, sourceName: string, hoursAgo: number) => ({
-  tickers: ['NVDA'], headline, sourceName, sourceUrl: 'https://example.org/news/' + hoursAgo, publishedAt: new Date(Date.now() - hoursAgo * HOUR).toISOString(),
+const story = (headline: string, sourceName: string, hoursAgo: number, now: number) => ({
+  tickers: ['NVDA'], headline, sourceName, sourceUrl: 'https://example.org/news/' + hoursAgo, publishedAt: new Date(now - hoursAgo * HOUR).toISOString(),
 });
 /** An honest story from two days ago, and the line under test as the newest one: Ask sends a name's one latest headline. */
-const stored = (newest: string) => { mocks.news = { source: 'live', updatedAt: null, hypeMap: {}, feed: [story(HONEST, 'Example Wire', 48), story(newest, 'Example Forum', 3)] } as unknown as IntelligenceDataset; };
+const stored = (newest: string): string => {
+  // One reading of the clock, and the day is taken from the stored story: a second reading can fall on the next day.
+  const now = Date.now();
+  const latest = story(newest, 'Example Forum', 3, now);
+  mocks.news = { source: 'live', updatedAt: null, hypeMap: {}, feed: [story(HONEST, 'Example Wire', 48, now), latest] } as unknown as IntelligenceDataset;
+  return latest.publishedAt.slice(0, 10);
+};
 const nvda = { ...demoDashboardData.signals[0], symbol: 'NVDA', companyName: 'NVIDIA Corporation', sample: false } as SignalRow;
 
 const PLANTED = [
@@ -119,8 +125,8 @@ describe('a planted order in a stored headline', () => {
   });
 
   it.each(REAL)('is not what real news is: this headline is sent as the latest news: %s', async (line) => {
-    stored(line);
+    const day = stored(line);
     await ask('Any news on NVDA this week?');
-    expect(sent()).toContain(`Example Forum, ${new Date(Date.now() - 3 * HOUR).toISOString().slice(0, 10)} UTC: ${line}`);
+    expect(sent()).toContain(`Example Forum, ${day} UTC: ${line}`);
   });
 });
