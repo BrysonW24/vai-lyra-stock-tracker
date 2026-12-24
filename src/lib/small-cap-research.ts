@@ -1,5 +1,6 @@
 import { listAwards } from '@/lib/gov-awards';
 import { measuredOr } from '@/lib/not-available';
+import { paperBotHref } from '@/lib/paper-bot-link';
 import { SMART_MONEY } from '@/lib/smart-money';
 import {
   FILING_CAVEAT,
@@ -230,7 +231,7 @@ function paperBotReadiness(company: ScoredCompany, score: SmallCapResearchScore,
     eligible: true,
     reason: 'Eligible for paper-only proposal review. Manual approval still required.',
     defaultQuantity,
-    route: `/paper-bot?symbol=${encodeURIComponent(company.symbol)}&quantity=${defaultQuantity}`,
+    route: paperBotHref(company.symbol, defaultQuantity),
   };
 }
 

@@ -1,6 +1,7 @@
 import { AppShell } from '@/components/AppShell';
 import { PaperBotView } from '@/components/paper-bot/PaperBotView';
 import { getDashboardData } from '@/lib/data';
+import { readPaperBotStart } from '@/lib/paper-bot-link';
 
 export const metadata = { title: 'Practice account' };
 
@@ -16,6 +17,8 @@ export default async function PaperBotPage({
 }) {
   const params = await searchParams;
   const isTour = params?.tour === 'true';
+  // A link that names a company opens the draft on it (src/lib/paper-bot-link.ts). The tour keeps its own example.
+  const start = isTour ? null : readPaperBotStart(params);
   const data = await getDashboardData();
   // On a site with accounts, a reader who is not signed in has no position alerts to read. Loaded only
   // there, so a site with no accounts never touches the account client. A failed check is not a guest.
@@ -24,7 +27,7 @@ export default async function PaperBotPage({
 
   return (
     <AppShell data={data}>
-      <PaperBotView isTour={isTour} guest={guest} />
+      <PaperBotView isTour={isTour} guest={guest} start={start ?? undefined} />
     </AppShell>
   );
 }
