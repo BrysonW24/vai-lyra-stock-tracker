@@ -885,6 +885,23 @@
     "exchange": "ASX",
     "currency": "AUD"
    }
+  ],
+  "stock_scanner_runs": [
+   {
+    "job_name": "hourly_stock_scanner",
+    "timeframe": "1h",
+    "started_at": "@now-12m",
+    "finished_at": "@now-10m",
+    "status": "success",
+    "tickers_scanned": 4,
+    "candles_saved": 4,
+    "indicators_saved": 4,
+    "signals_created": 1,
+    "portfolio_overlays_created": 3,
+    "watchlist_overlays_created": 4,
+    "alerts_sent": 0,
+    "payload": {}
+   }
   ]
  }
 }

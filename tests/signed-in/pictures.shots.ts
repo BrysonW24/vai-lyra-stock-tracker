@@ -30,8 +30,9 @@ const STATES = [
 const WIDTHS = [320, 375, 430, 1280];
 /** Dark changes colours and not layout, so the narrowest and widest phones are pictured in light alone. */
 const themesAt = (width: number) => (width === 320 || width === 430 ? (['light'] as const) : (['light', 'dark'] as const));
+const safari = (page: Page) => page.context().browser()?.browserType().name() === 'webkit';
 /** Where this engine's pictures go. */
-const folderFor = (page: Page) => (page.context().browser()?.browserType().name() === 'webkit' ? 'signed-in-pictures/safari' : 'signed-in-pictures');
+const folderFor = (page: Page) => (safari(page) ? 'signed-in-pictures/safari' : 'signed-in-pictures');
 
 const dialog = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name });
 
@@ -160,6 +161,8 @@ function picture(folder: string, user: SampleUser, screen: Screen, before?: (pag
         // Let the screen's own reads settle. A screen that keeps polling is pictured as it stands.
         await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);
         await expectNoCrash(page);
+        // An iPhone lays its scroll bars over the page. Safari's engine on Linux draws ours instead, as bars that cover the edge.
+        if (safari(page)) await page.addStyleTag({ content: '::-webkit-scrollbar { display: none; }' });
         await screen.open?.(page);
 
         const file = `${folderFor(page)}/${folder}/${screen.name}-${width}-${theme}`;
