@@ -1,0 +1,10 @@
+{
+  "title": "A typed practice order stays with the page that made it",
+  "highlights": [
+    "A practice order you type and have not approved yet now stays in the page you typed it in.",
+    "A typed practice order runs out after 15 minutes and can be filled only once.",
+    "If your practice account takes too long to read, Lyra says so instead of leaving you waiting.",
+    "Closing a practice position again after a save that half failed now shows the profit that was kept."
+  ],
+  "bump": "patch"
+}

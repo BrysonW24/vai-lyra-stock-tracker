@@ -23,6 +23,7 @@ import type { SignalRow } from '@/types/scanner';
 import { recordPaperFill, closePaperPosition } from './paper-account-store';
 import { recordFlag } from './notifications-store';
 import { persistFillIfAuthed, persistCloseIfAuthed, getPaperAccountSummaryAuthAware, type SaveOutcome } from './paper-account-repo';
+import { siteHasAccounts } from './site-accounts';
 
 export type BotRunStatus =
   | 'research_only'
@@ -55,7 +56,7 @@ export interface BotRun {
   requiresApproval?: boolean;
   error?: string;
   /** Set when a signed-in reader's account did not keep the fill. */
-  saved?: Exclude<SaveOutcome, 'saved'>;
+  saved?: Exclude<SaveOutcome, 'saved'> | 'already_filled';
 }
 
 /**
@@ -114,7 +115,8 @@ function buildPaperContext(settings: TradingSettings, portfolioValue: number): P
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** What a reader is told when their practice account did not keep the trade. Never "filled" or "closed". */
-const FILL_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'>, string> = {
+const FILL_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'> | 'already_filled', string> = {
+  already_filled: 'This order was filled before, so nothing more was bought.',
   not_saved: 'Nothing was bought because Lyra could not save it, so try again.',
   unsure: 'Check your practice account before you try again, because Lyra cannot tell if this trade was saved.',
 };
@@ -232,8 +234,10 @@ export async function executeBotRun(intent: OrderIntent, owner: string | null): 
   // to save to (false) it is kept for the session, and the page says so before the tap.
   const kept = await persistFillIfAuthed(fill, intent);
   if (kept && kept !== 'saved') return { status: 'error', error: FILL_NOT_KEPT[kept], saved: kept };
-  // The session store takes a fill only when there is no account to keep it.
-  if (!kept) recordPaperFill({ symbol: fill.symbol, side: fill.side, quantity: fill.quantity, fillPrice: fill.fillPrice, simulatedFee: fill.simulatedFee });
+  // Signed in when the request began, and not when it came to save: nothing was kept, so it is not filled.
+  if (!kept && siteHasAccounts() && owner !== null) return { status: 'error', error: FILL_NOT_KEPT.not_saved, saved: 'not_saved' };
+  // The session store is shared by everyone on this server, so it is only for a site with no accounts.
+  if (!kept && !siteHasAccounts()) recordPaperFill({ symbol: fill.symbol, side: fill.side, quantity: fill.quantity, fillPrice: fill.fillPrice, simulatedFee: fill.simulatedFee });
   recordFlag(owner, { kind: 'fill', symbol: fill.symbol, message: `Paper filled ${fill.side.toUpperCase()} ${fill.quantity} ${fill.symbol} @ ${moneyNamed(fill.fillPrice, fill.currency)} (notional ${moneyNamed(fill.notional, fill.currency)})` });
   return { status: 'paper_executed', intent: { ...intent, status: 'paper_executed' }, report, fill };
 }
@@ -256,7 +260,8 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   const sym = symbol.toUpperCase();
   const data = await getDashboardData();
   const summary = await getPaperAccountSummaryAuthAware();
-  if (!summary) return { status: 'error', symbol: sym, error: 'Nothing was sold because Lyra could not read your practice account, so try again.' };
+  // Signed in when the request began and not now: their account was not read, which is not "no position".
+  if (!summary || (summary.signedOut && owner !== null)) return { status: 'error', symbol: sym, error: 'Nothing was sold because Lyra could not read your practice account, so try again.' };
   const pos = summary.positions.find((p) => p.symbol === sym);
   if (!pos || pos.quantity <= 0) return { status: 'no_position', symbol: sym };
 
@@ -277,10 +282,13 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   const report = runPreTradeChecks(intent, buildPaperContext(PAPER_SETTINGS, portfolioValue));
   if (!report.passed) return { status: 'blocked_by_risk', symbol: sym, report };
 
-  const fill = simulatePaperFill(intent, referencePrice);
-  const kept = await persistCloseIfAuthed(sym, fill.fillPrice, fill.simulatedFee); // durable if authed
+  const simulated = simulatePaperFill(intent, referencePrice);
+  const kept = await persistCloseIfAuthed(sym, simulated.fillPrice, simulated.simulatedFee); // durable if authed
   if (typeof kept === 'string') return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT[kept] };
-  // The figure comes from the reader's own saved trades; the session store only when there is no account.
+  if (!kept && siteHasAccounts()) return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT.not_saved };
+  // The price the account kept, which is an earlier one when this finished an earlier close.
+  const fill = kept ? { ...simulated, fillPrice: kept.exitPrice, notional: round2(kept.exitPrice * simulated.quantity) } : simulated;
+  // The figure comes from the reader's own saved trades; the session store only on a site with no accounts.
   const realisedPnl = kept ? kept.realisedPnl : closePaperPosition(sym, fill.fillPrice, fill.simulatedFee)?.realisedPnl;
   recordFlag(owner, {
     kind: 'fill',
