@@ -21,7 +21,7 @@ const strong = (symbol: string, extra: Partial<SignalRow> = {}): SignalRow => ({
   ...base, symbol, companyName: `${symbol} Inc`, score: 91, status: 'strong_setup', sample: false, close: 182.4, priceChange1d: 1.2,
   priceFinal: true, priceDay: '2026-12-11', scoredOn: 'daily', volumeRatio: 2, distanceFromLow: 30, priceVsSma50: -4, ...extra,
 });
-const account = (signals: SignalRow[]): DashboardData => ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals, watchlist: [] }) as DashboardData;
+const account = (signals: SignalRow[]): DashboardData => ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals, watchlist: [], portfolio: [] }) as DashboardData;
 /** The rows that are names, without the card's last row, which opens the radar. */
 const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText('Open radar'));
 
@@ -44,16 +44,28 @@ it('says the move was not read, rather than a nought', () => {
   expect(names()[0]?.textContent).not.toMatch(/0\.0%/);
 });
 
+it('says a stored nought marked as not read was not read, as Production sends it when the price read fails', () => {
+  render(<SimpleSetups data={account([strong('AAA', { priceChange1d: 0, dayChangeUnread: true })])} />);
+  expect(names()[0]?.textContent).toContain('Move not read');
+  expect(names()[0]?.textContent).not.toMatch(/0\.0/);
+});
+
+it('names the day of the volume while the session is open, beside a live price', () => {
+  render(<SimpleSetups data={account([strong('AAA', { priceFinal: false, scoredDay: '2026-12-10' })])} />);
+  expect(names()[0]?.textContent).toContain('Volume 2x usual on Thu');
+  expect(names()[0]?.textContent).toContain('today');
+});
+
 it('shows the reasons why under the name, each a fact the row holds', () => {
   render(<SimpleSetups data={account([strong('AAA', { volumeRatio: 2, distanceFromLow: 4.2, priceVsSma50: 1.5 })])} />);
   const reasons = [...(names()[0]?.querySelectorAll('[data-reasons] [aria-hidden]') ?? [])].map((tag) => tag.textContent);
-  expect(reasons).toEqual(['Volume 2x usual', 'Bounced off its low', 'Above its 50-day line']);
+  expect(reasons).toEqual(['Volume 2x usual', 'Near its 60-day low', 'Above its 50-day line']);
 });
 
 it('gives a screen reader the longer words in place of the chip: the span and the number', () => {
   render(<SimpleSetups data={account([strong('AAA', { volumeRatio: 2, distanceFromLow: 4.2 })])} />);
   const link = within(names()[0]!).getByRole('link', { name: /Volume 2 times its 20-day average/ });
-  expect(within(link).getByText('Turning up from its 60-day low, 4% above it')).toBeTruthy();
+  expect(within(link).getByText('4% above its 60-day low')).toBeTruthy();
   // Heard once: the short words are drawn, not read out.
   expect(screen.queryByRole('link', { name: /Volume 2x usual/ })).toBeNull();
 });
