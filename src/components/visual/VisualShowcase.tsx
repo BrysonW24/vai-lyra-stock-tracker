@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, Briefcase, Compass, Eye, GraduationCap, Link2, PenLine, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
 import { openLauncher } from '@/lib/launcher-events';
 import { Action, AlertBell, AlertsLine, AppHeader, CompareTable, EmptyState, EndsLine, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, ListCard, Notice, PlainRow, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
-import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, StaticChips, StepHeader, SwitchRow, TextArea, TextField, TickRow } from '@/components/ScreenKitForms';
+import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, SpanSwitch, StaticChips, StepHeader, SwitchRow, TextArea, TextField, TickRow } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
 import { AnswerCard, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
 import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
@@ -99,7 +99,7 @@ export function VisualShowcase() {
       {frame('Fields', <div className="grid gap-3"><TextField label="Starting cash" value={cash} onChange={setCash} inputMode="decimal" hint="Example field" /><SelectField label="Text size" value={size} onChange={setSize} options={sizes} /></div>)}
       {frame('Back with its word, and rows that open a view', <div className="grid gap-3"><BackRow label="Portfolio" href="/visual-library" /><ListCard label="Example holdings"><TickerRow symbol="NVDA" company="Example: tap to open" onOpen={() => undefined} /><TickerRow symbol="AMD" company="Example: tap to open" onOpen={() => undefined} /><TickerRow symbol="MSFT" company="Example: tap to open" value="$2,551" bell={<AlertBell on label="Alerts on for MSFT" onClick={() => undefined} />} onOpen={() => undefined} /></ListCard></div>)}
       {frame('Sign in pieces', <div className="grid gap-3"><PageHeader large title="Sign in" backHref="/visual-library" mark={<BrandLogo size={32} />} /><TextField label="Email" value="sam@example.com" onChange={() => undefined} /><TextField label="PIN" value="" onChange={() => undefined} error="Example: that email and PIN do not match." /><Notice kind="good" headline="Example: check your email." lines={['We sent a link to sam@example.com.']} /><Action block>Sign in</Action><Action block quiet>Create an account</Action></div>)}
-      {frame('Segmented and chips', <div className="grid gap-3"><Segmented label="Text size" value={size} onChange={setSize} options={sizes} /><Chips label="Show" value={size} onChange={setSize} options={sizes} /></div>)}
+      {frame('Segmented, the time a chart covers, and chips', <div className="grid gap-3"><Segmented label="Text size" value={size} onChange={setSize} options={sizes} /><SpanSwitch label="Example: time shown" value={size} onChange={setSize} options={sizes} /><Chips label="Show" value={size} onChange={setSize} options={sizes} /></div>)}
       {frame('Removing something', <><Action quiet onClick={() => setAsking(true)}>Remove NVDA</Action><ConfirmSheet open={asking} title="Remove NVDA?" loss="Example: its watch level is removed for good." confirmLabel="Remove NVDA" onConfirm={() => setAsking(false)} onClose={() => setAsking(false)} /></>)}
       {frame('Headline rows', <div className="grid gap-2"><GroupLabel>Today</GroupLabel><ul><HeadlineRow title="Example: supplier lifts its outlook for next year after a quarter of record orders" meta="Example source · 2 hours ago" href="/welcome" /><HeadlineRow title="Example: earnings date set" meta="Example source · yesterday" /></ul></div>)}
       {frame('Headline row with a second action', <ul>{['Example: show the price before the market opens', 'Example: a dark mode'].map((title) => <HeadlineRow key={title} icon={PenLine} group="practice" title={title} meta="Example #12" href="https://github.com" external under={{ label: 'Remove from this list', ariaLabel: `Remove from this list: ${title}`, onClick: () => undefined }} />)}</ul>)}
@@ -155,7 +155,7 @@ export function VisualShowcase() {
         return (
           <div className="grid gap-3">
             <LinesChart
-              label="Example: three names over six months against an index, with EXA up 38%, EXB up 3%, EXC down 9% and the index up 11%"
+              label="Example: three names over six months against an index, with EXA up 38%, EXB up 3%, EXC down 9% since it was bought in September, and the index up 11%"
               days={['Jul', 'Sep', 'Nov', 'Dec']}
               index={[0, 2, 3, 5, 6, 8, 9, 11]}
               lines={[
@@ -163,8 +163,10 @@ export function VisualShowcase() {
                 { name: 'EXB', slot: slot.get('EXB')!, points: [0, -2, 1, -1, 2, 1, 4, 3] },
                 { name: 'EXC', slot: slot.get('EXC')!, points: [null, null, 0, -4, -7, -5, -10, -9] },
               ]}
+              pins={[{ name: 'EXC', at: 2, kind: 'buy' }]}
             />
-            <ChartKeys label="Example names in the chart" keys={[{ name: 'EXA', value: '+38%', slot: slot.get('EXA')! }, { name: 'EXB', value: '+3%', slot: slot.get('EXB')! }, { name: 'EXC', value: '-9%', slot: slot.get('EXC')! }, { name: 'Example index', value: '+11%', slot: 'index' }]} />
+            <ChartKeys label="Example names in the chart" keys={[{ name: 'EXA', value: '+38%', slot: slot.get('EXA')! }, { name: 'EXB', value: '+3%', slot: slot.get('EXB')! }, { name: 'EXC', value: '-9%', slot: slot.get('EXC')! }, { name: 'Example index', value: '+11%', slot: 'index' }, { name: 'Your line', value: '+18%', slot: 'own' }]} />
+            <PinKeys label="Example marks on the lines" kinds={['buy']} />
             <SplitBar label="Example: EXA 50%, EXB 30%, EXC 20%" parts={[{ name: 'EXA', share: 50, tone: slot.get('EXA')! }, { name: 'EXB', share: 30, tone: slot.get('EXB')! }, { name: 'EXC', share: 20, tone: slot.get('EXC')! }]} />
             <SplitBar label="Example: passes 4 of 5 checks" parts={[...[1, 2, 3, 4].map((check) => ({ name: `Check ${check}`, share: 1, tone: 'positive' as const })), { name: 'Check 5', share: 1, tone: 'off' as const }]} />
             <MoveBars label="Example: what moved today" rows={[{ name: 'EXA', value: 410, text: '+$410', slot: slot.get('EXA')! }, { name: 'EXB', value: 265, text: '+$265', slot: slot.get('EXB')! }, { name: 'EXC', value: -115, text: '-$115', slot: slot.get('EXC')! }]} />

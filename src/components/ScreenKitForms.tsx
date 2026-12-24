@@ -411,6 +411,34 @@ export function Segmented<T extends string>({
   );
 }
 
+/**
+ * The time a chart covers, over the chart, as the renders' `.range` draws it: a quiet row of short words (1W,
+ * 1M, 1Y, Since bought), the chosen one on a well. Quieter than `Segmented`, so the picture leads and the two
+ * can sit one over the other. Each choice is 44px or more both ways and the row wraps if it must. Offer only
+ * spans the data can fill. `label` names it for a screen reader ("Time shown").
+ */
+export function SpanSwitch<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (value: T) => void; options: Option<T>[] }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-[4px]">
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(option.value)}
+            className={`min-h-[44px] min-w-[44px] rounded-control px-[8px] text-sub ${on ? 'bg-well font-semibold text-ink' : 'text-ink-2'}`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** One row of chips that filter a list, or pick a day. One is chosen. */
 export function Chips<T extends string>({
   label,

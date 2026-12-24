@@ -56,6 +56,9 @@ export function seriesSlots(names: string[], limit = 6): Map<string, SeriesSlot>
 /** One line of a `LinesChart`: its figures along the shared days, null where it has none yet. */
 export type ChartLine = { name: string; points: Array<number | null>; slot: SeriesSlot };
 
+/** One mark on a line of a `LinesChart`: the line's `name`, the mark's place in the shared days, and what it stands for. */
+export type LinePin = { name: string; at: number; kind: PinKind };
+
 const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
 
 /**
@@ -93,6 +96,11 @@ const finite = (value: number | null | undefined): value is number => typeof val
  * from the same figures ("Four holdings over six months against the S&P 500: NVDA up 38%, ..."). It brings
  * its own room for the figures (48px right, 24px under) and no padding. Nothing draws until one line has two
  * figures.
+ *
+ * `pins` are marks on the lines, each on the named line at its place in the list of days: a buy mark where a
+ * holding's line starts. The shapes are the ones `AgainstIndexChart` draws, named under the chart by
+ * `PinKeys`. They are silent, so `label` says them. A mark on a line that is not drawn, or on a day that line
+ * has no figure for, is left out.
  */
 export function LinesChart({
   lines,
@@ -100,12 +108,14 @@ export function LinesChart({
   days = [],
   label,
   format = signedPercent,
+  pins = [],
 }: {
   lines: ChartLine[];
   index?: Array<number | null> | null;
   days?: string[];
   label: string;
   format?: (value: number) => string;
+  pins?: LinePin[];
 }) {
   const drawn = lines.filter((line) => line.points.filter(finite).length >= 2);
   if (drawn.length === 0) return null;
@@ -155,6 +165,15 @@ export function LinesChart({
           const at = end(line.points);
           return at ? <span key={line.name} aria-hidden className={`absolute h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel ${look(line.slot).bg}`} style={at} /> : null;
         })}
+        {pins.map((pin, place) => {
+          const value = drawn.find((line) => line.name === pin.name)?.points[pin.at];
+          if (!finite(value)) return null;
+          return (
+            <span key={`${pin.name}-${pin.kind}-${place}`} aria-hidden data-pin={pin.kind} data-pin-on={pin.name} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${x(pin.at).toFixed(1)}%`, top: `${y(value).toFixed(1)}%` }}>
+              <PinShape kind={pin.kind} />
+            </span>
+          );
+        })}
         {marks.map((mark) => (
           <span key={mark} aria-hidden className="absolute left-full -translate-y-1/2 whitespace-nowrap pl-[10px] text-small tabular-nums text-ink-3" style={{ top: `${y(mark).toFixed(1)}%` }}>
             {format(mark)}
@@ -174,12 +193,15 @@ export function LinesChart({
   );
 }
 
-/** One name in a chart's legend. `slot="index"` is the dashed index; `value` is its figure, sign included ("+38%"). */
-export type ChartKey = { name: string; value?: string; slot: SeriesSlot | 'index' };
+/**
+ * One name in a chart's legend. `slot="index"` is the dashed index and `slot="own"` your own ink line in
+ * `AgainstIndexChart` ("You +18.4%"); `value` is its figure, sign included ("+38%").
+ */
+export type ChartKey = { name: string; value?: string; slot: SeriesSlot | 'index' | 'own' };
 
 /**
- * The legend under a chart, as the renders' `.keys` draw it: a dot in the line's colour (a short dashed line
- * for the index), the name in bold ink and its figure beside it, 12px, wrapping where it must. The words stay
+ * The legend under a chart, as the renders' `.keys` draw it: a dot in the line's colour (ink for your own
+ * line, a short dashed line for the index), the name in bold ink and its figure beside it, 12px, wrapping where it must. The words stay
  * in ink: the dot carries the colour. `label` names the list for a screen reader ("Holdings in the chart").
  */
 export function ChartKeys({ keys, label }: { keys: ChartKey[]; label: string }) {
@@ -191,7 +213,7 @@ export function ChartKeys({ keys, label }: { keys: ChartKey[]; label: string }) 
           {slot === 'index' ? (
             <span aria-hidden className="w-[16px] shrink-0 border-t-2 border-dashed border-ink-3" />
           ) : (
-            <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${look(slot).bg}`} />
+            <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${slot === 'own' ? 'bg-ink' : look(slot).bg}`} />
           )}
           <span className={slot === 'index' ? undefined : 'font-semibold text-ink'}>{name}</span>
           {value ? <span className="tabular-nums">{value}</span> : null}
