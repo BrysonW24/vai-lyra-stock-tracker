@@ -1,8 +1,0 @@
-{
-  "title": "Older trades logged after a share split count right",
-  "highlights": [
-    "If you log a trade from before a split when Lyra already counts your holding in today's shares, the trade is counted in today's shares too, for the same money, and you are told. Selling 4 old shares after a 10-for-1 split now takes 40 off, not 4.",
-    "A trade made between two splits is counted right as well."
-  ],
-  "bump": "patch"
-}
