@@ -110,6 +110,11 @@ describe('readCompanyFacts', () => {
     expect(await readCompanyFacts({ from: () => query }, 'NWR', { now: NOW })).toEqual({ facts: {} });
   });
 
+  it('says when the filing gives the title as co-chief executive', async () => {
+    expect((await read([fact('runs', { ...CHIEF, co: true }, { source_url: FORM4 })])).runs?.coChief).toBe(true);
+    expect((await read([fact('runs', CHIEF, { source_url: FORM4 })])).runs).not.toHaveProperty('coChief');
+  });
+
   it('names nobody while the filing and Wikidata do not agree', async () => {
     expect(await readAll([fact('runs', { waiting: true }, { source_url: FORM4 })])).toEqual({ facts: {} });
   });

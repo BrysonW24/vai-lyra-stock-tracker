@@ -59,6 +59,8 @@ COMPONENT = "company_sentence"
 # Bump to have every sentence written again.
 SENTENCE_VERSION = 1
 
+_CO_CHIEF = re.compile(r"\bco[\s-]*(chief executive|ceo\b)", re.IGNORECASE)
+
 US_STATES = frozenset(
     "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI "
     "SC SD TN TX UT VT VA WA WV WI WY".split()
@@ -90,6 +92,11 @@ class Refused(RuntimeError):
     """A source said stop, or has stopped answering. The run ends; nothing is asked again until the next one."""
 
 
+class NotAnswering(Refused):
+    """Several reads in a row failed. It may be one company's own files, so what was read of it is stored: it then takes its
+    turn next week and does not stop every run at the same place. After a plain refusal it is first in line tomorrow."""
+
+
 class Reader:
     """Every request goes through here: spaced out, counted, and ended by the first refusal."""
 
@@ -107,17 +114,28 @@ class Reader:
         except urllib.error.HTTPError as error:
             if error.code in (403, 429):
                 raise Refused(f"HTTP {error.code}") from None
+            if error.code in (404, 410):  # an answer: that file is not there
+                self.failed_in_a_row = 0
+                return None
             body = None
         except Exception:  # noqa: BLE001 - one failed read is a miss; several in a row end the run
             body = None
         self.failed_in_a_row = 0 if body is not None else self.failed_in_a_row + 1
         if self.failed_in_a_row >= STOP_AFTER_FAILED:
-            raise Refused(f"{self.failed_in_a_row} failed reads in a row")
+            raise NotAnswering(f"{self.failed_in_a_row} failed reads in a row")
         return body
 
     def sec(self, url: str) -> str | None:
         body = self.get(url, os.environ.get("SEC_USER_AGENT", DEFAULT_UA))
         return None if body is None else body.decode("utf-8", errors="replace")
+
+    def filing(self, url: str) -> str | None:
+        """One insider filing, asked for once more when it fails. The two tries count as one failed read."""
+        text = self.sec(url)
+        if text is None and self.failed_in_a_row:
+            self.failed_in_a_row -= 1
+            text = self.sec(url)
+        return text
 
     def wikimedia(self, url: str, form: str, accept: str = "application/json") -> dict[str, Any] | None:
         """One read, never repeated: a refusal here costs this run the chief executives, not the other facts."""
@@ -229,12 +247,12 @@ def nothing_certain(symbol: str, now: datetime) -> list[dict[str, Any]]:
     return [_row(symbol, fact, None, now) for fact in FACTS]
 
 
-def title_holders(xml: str, filed: str, url: str) -> list[dict[str, str]]:
-    return [{"name": o["name"], "filed": filed, "url": url} for o in officers(xml) if is_chief_executive(o["title"])]
+def title_holders(xml: str, filed: str, url: str) -> list[dict[str, Any]]:
+    return [{"name": o["name"], "filed": filed, "url": url, "co": bool(_CO_CHIEF.search(o["title"]))} for o in officers(xml) if is_chief_executive(o["title"])]
 
 
 def who_runs_it(
-    symbol: str, last: dict[str, Any], titled: list[dict[str, str]], known: dict[str, Any] | None, photos: dict[str, dict[str, str]] | None,
+    symbol: str, last: dict[str, Any], titled: list[dict[str, Any]], known: dict[str, Any] | None, photos: dict[str, dict[str, str]] | None,
     wikidata_answered: bool, oldest: str, reader: Reader, now: datetime,
 ) -> tuple[dict[str, Any] | None, str]:
     """(the "runs" row to store, or None to leave what is stored; a label). `titled`: this read's filings that give someone
@@ -246,12 +264,13 @@ def who_runs_it(
     if held:
         filed, url = str(last["as_of"]), str(last["source_url"])
         if held.get("name"):
-            titled = [*titled, {"name": held["as_filed"], "filed": filed, "url": url, "first": held["first"]}]
+            titled = [*titled, {"name": held["as_filed"], "filed": filed, "url": url, "first": held["first"], "co": bool(held.get("co"))}]
         else:
-            xml = reader.sec(url) or reader.sec(url)
-            if xml is None:
+            xml = reader.filing(url)
+            if xml is not None:
+                titled = [*titled, *title_holders(xml, filed, url)]
+            elif not any(f["filed"] >= filed for f in titled):
                 return None, "filing_unread"
-            titled = [*titled, *title_holders(xml, filed, url)]
     newest = max(titled, key=lambda f: f["filed"], default=None)
     if newest is None:
         return (_row(symbol, "runs", None, now), "no_filing") if wikidata_answered else (None, "wikidata_silent")
@@ -261,17 +280,17 @@ def who_runs_it(
         return _row(symbol, "runs", card, now, newest["url"], newest["filed"]), "named"
     if not wikidata_answered and held.get("name") and names_agree(newest["name"], held["name"]):
         # Still the same person: move on to the newer filing, dated when both sources last agreed.
-        value = {**held, "as_filed": newest["name"], "first": newest["first"]}
+        value = {**{key: held[key] for key in held if key != "co"}, "as_filed": newest["name"], "first": newest["first"], **({"co": True} if newest["co"] else {})}
         return {**_row(symbol, "runs", value, now, newest["url"], newest["filed"]), "read_at": last["read_at"]}, "kept"
     label = "wikidata_silent" if not wikidata_answered else "disagree" if known else "not_in_wikidata"
     return _row(symbol, "runs", {"waiting": True}, now, newest["url"], newest["filed"]), label
 
 
 def read_company(
-    symbol: str, cik: int, before: dict[str, dict[str, Any]], known: dict[str, Any] | None, photos: dict[str, dict[str, str]] | None,
+    rows: list[dict[str, Any]], symbol: str, cik: int, before: dict[str, dict[str, Any]], known: dict[str, Any] | None, photos: dict[str, dict[str, str]] | None,
     wikidata_answered: bool, reader: Reader, chain: list[Target], ask: Callable[..., Completion], now: datetime, counts: Counter[str],
-) -> list[dict[str, Any]]:
-    """The rows to store for one company. A fact whose read failed has no row, so what is stored stays."""
+) -> None:
+    """Adds to `rows` what to store for one company. A fact whose read failed has no row, so what is stored stays."""
     today = now.date()
     raw = reader.sec(SUBMISSIONS_URL.format(cik=cik))
     try:
@@ -280,13 +299,14 @@ def read_company(
         submissions = None
     if not isinstance(submissions, dict):
         counts["company_unread"] += 1
-        return []
+        return
     if str(submissions.get("cik", cik)).lstrip("0") != str(cik) or own_ticker_state(symbol, submissions) == "other tickers only":
         counts["company_unclear"] += 1
-        return nothing_certain(symbol, now)
+        rows += nothing_certain(symbol, now)
+        return
     listed = filings(submissions)
     company_page = f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}"
-    rows = [_row(symbol, "sits", where_it_sits(cik, submissions), now, company_page, today.isoformat())]
+    rows.append(_row(symbol, "sits", where_it_sits(cik, submissions), now, company_page, today.isoformat()))
 
     # What it does: written once from each annual report, then only confirmed while that report is the newest.
     report = max((f for f in listed if f["form"] in ("10-K", "20-F") and f["doc"]), key=lambda f: f["filed"], default=None)
@@ -318,7 +338,7 @@ def read_company(
     titled: list[dict[str, str]] = []
     for filing in wanted[:MAX_FILINGS]:
         url = doc_url(cik, filing)
-        xml = reader.sec(url) or reader.sec(url)  # asked once more: one miss would leave the strip out for a week
+        xml = reader.filing(url)
         if xml is None or insiders.issuer(xml) is None:
             whole = False
             counts["insider_filing_unread"] += 1
@@ -345,7 +365,8 @@ def read_company(
 
     runs, label = who_runs_it(symbol, before.get("runs") or {}, titled, known, photos, wikidata_answered, oldest, reader, now)
     counts[f"runs:{label}"] += 1
-    return rows + [runs] if runs else rows
+    if runs:
+        rows.append(runs)
 
 
 def _reaches(submissions: dict[str, Any], listed: list[dict[str, str]], since: str) -> bool:
@@ -384,11 +405,16 @@ def run(
     for symbol in chosen:
         if clock() - started > TIME_BUDGET_SECONDS:
             return counts, "time budget"
+        rows: list[dict[str, Any]] = []
         try:
-            rows = read_company(symbol, names[symbol], stored.get(symbol, {}), known.get(symbol.replace("-", ".")), photos, answer is not None, reader, chain, ask, now, counts)
+            read_company(rows, symbol, names[symbol], stored.get(symbol, {}), known.get(symbol.replace("-", ".")), photos, answer is not None, reader, chain, ask, now, counts)
             if rows:
                 save(rows)
                 counts["companies"] += 1
+        except NotAnswering as stopped:
+            if rows:
+                save(rows)
+            return counts, f"SEC: {stopped}"
         except Refused as refused:
             return counts, f"SEC: {refused}"
         except Exception as error:  # noqa: BLE001 - one odd company is first in line again tomorrow: it must not block the rest
