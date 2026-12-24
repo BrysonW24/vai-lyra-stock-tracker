@@ -5,6 +5,7 @@
  */
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SourcedSourceLine } from '@/components/tickers/SourcedSourceLine';
 import { WhatIsNew, WhatIsNewCard } from '@/components/tickers/WhatIsNew';
 import { whatIsNew, type NewReason } from '@/components/tickers/what-is-new';
 
@@ -33,6 +34,11 @@ describe('What is new, as drawn', () => {
       'Department of EnergyContract · 2 Oct',
       'Department of DefenseContract · 11 SepUS$48mso far',
     ]);
+  });
+
+  it('a contract says what was bought, in the words of its record', () => {
+    render(<WhatIsNewCard items={whatIsNew([{ ...AWARD, purpose: 'Warehouse robots' }])} />);
+    expect(within(screen.getByTestId('ticker-what-is-new')).getByRole('listitem').textContent).toBe('Department of Defense, warehouse robotsContract · 11 SepUS$48mso far');
   });
 
   it('a contract with no amount has no figure and no "so far": never a zero', () => {
@@ -81,5 +87,26 @@ describe('the read behind the card', () => {
     mocks.read.mockResolvedValue({});
     expect(render(await WhatIsNew({ symbol: 'NWR' })).container.innerHTML).toBe('');
     expect(mocks.read).toHaveBeenLastCalledWith(null, ['NWR'], { perName: 5, eachKind: true });
+  });
+});
+
+describe('the source line under the page', () => {
+  const words = async (readAt: string | null) => render(await SourcedSourceLine({ symbol: 'NWR', readAt })).container.textContent!.replace(/\s/g, ' ');
+
+  it('names the filings and the contracts when the card has their rows, after the prices', async () => {
+    mocks.read.mockResolvedValue({ NWR: [BUY, AWARD] });
+    expect(await words('2026-12-23T10:41:00Z')).toMatch(/^Prices: Yahoo Finance, read .+ · Filings: SEC · Contracts: USAspending · Research, not advice · How it works$/);
+  });
+
+  it('names neither for a name with nothing stored, or when the read does not come back', async () => {
+    mocks.read.mockResolvedValue({});
+    expect(await words('2026-12-23T10:41:00Z')).not.toMatch(/SEC|USAspending/);
+    mocks.read.mockRejectedValue(new Error('read failed'));
+    expect(await words('2026-12-23T10:41:00Z')).not.toMatch(/SEC|USAspending/);
+  });
+
+  it('with no price read it still names the rows\u2019 own source, and no source of prices', async () => {
+    mocks.read.mockResolvedValue({ NWR: [AWARD] });
+    expect(await words(null)).toBe('Contracts: USAspending · Research, not advice · How it works');
   });
 });

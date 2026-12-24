@@ -1,0 +1,8 @@
+{
+  "title": "Contracts say what they were for",
+  "highlights": [
+    "On a stock's page, a government contract under What is new now says what was bought as well as who bought it.",
+    "The line at the bottom of the page also names SEC and USAspending when the page shows a filing or a contract from them."
+  ],
+  "bump": "patch"
+}

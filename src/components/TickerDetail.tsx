@@ -42,9 +42,11 @@ interface TickerDetailProps {
   whatIsNew?: ReactNode;
   /** The tags of "Why it is one to watch" with a contract and an insider's purchase put first; without it the scan's own show. */
   watchTags?: ReactNode;
+  /** The source line with the sources of What is new's rows added; without it the line names the prices only. */
+  sourceLine?: ReactNode;
 }
 
-export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel, doing, whatIsNew, watchTags }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel, doing, whatIsNew, watchTags, sourceLine }: TickerDetailProps) {
   const mode = intel.pageMode;
   const solo = mode === 'solo';
   const change = dayChangeLine(signal, mode);
@@ -97,7 +99,7 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
             </ListCard>
           </div>
           <div data-testid="ticker-source" className="min-w-0">
-            <PriceSourceLine readAt={signal.sample === true ? null : signal.lastUpdated} now={now} />
+            {sourceLine ?? <PriceSourceLine readAt={signal.sample === true ? null : signal.lastUpdated} now={now} />}
           </div>
         </div>
       </div>

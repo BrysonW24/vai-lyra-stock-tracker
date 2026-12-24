@@ -4,7 +4,7 @@ import { whatIsNew, type NewItem } from '@/components/tickers/what-is-new';
 
 /**
  * "What is new" as mockups/ticker-v3.html draws it (frame 1f): one dated list, newest first. Each row is what
- * happened, its kind and day under it, the amount at the end where the source gave one, and it opens the
+ * happened (a contract says who bought and what for), its kind and day under it, the amount at the end where the source gave one, and it opens the
  * filing or the award on its source's own site. Kit pieces only.
  *
  * Two of the drawn kinds are read today: an insider's purchase and a US government contract. Results, deals
