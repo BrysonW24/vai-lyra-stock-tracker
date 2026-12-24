@@ -17,9 +17,15 @@ class TelegramResult:
     message_id: int | None = None
 
 
-# The engine's state names are never sent as they are: "do not add" and "hold" read as steps to
-# take. The same words as the web's stateLabel.
-_STATE_FACT = {"do_not_add": "weakening", "hold": "no signal", "trim_review": "extended", "sell_review": "setup broken"}
+# The engine's state names are never sent as they are: "buy review", "do not add" and "hold" read as
+# steps to take, and Lyra never tells a reader to buy. The same words as the web's stateLabel.
+_STATE_FACT = {
+    "buy_review": "setup open",
+    "do_not_add": "weakening",
+    "hold": "no signal",
+    "trim_review": "extended",
+    "sell_review": "setup broken",
+}
 
 
 def measured_state(action_state: str | None) -> str:
