@@ -38,6 +38,7 @@ insert into made_up values
   ('news_tag_snapshot', 'singleton', 'true'),
   ('news_tag_snapshot', 'articles', $v$'[{"title": "made up é"}]'$v$),
   ('person_facts', 'expires_at', $v$now() + interval '{i} day'$v$),
+  ('read_claims', 'claim_hash', $v$repeat('{i}', 64)$v$),
   ('telegram_chat_proofs', 'chat_id', $v$'99000000{i}'$v$),
   ('user_trade_logs', 'side', $v$'buy'$v$);
 
