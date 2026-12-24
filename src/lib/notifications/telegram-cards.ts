@@ -234,11 +234,206 @@ function rateCard(figures: Figures): TelegramCard | null {
   }
 }
 
+const record = (value: unknown): Figures | null => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Figures) : null);
+const shares = (count: number): string => `${count} share${count === 1 ? '' : 's'}`;
+const PRACTICE = closing('Practice account');
+
+/**
+ * A practice order: waiting for the reader, filled, or stopped by a safety check. The order rides in
+ * the stored figures (`intent`, `fill`), so the name comes from there and not from what the event links to.
+ */
+function practiceCard(event: NotificationEvent, figures: Figures): TelegramCard | null {
+  const order = record(event.type === 'paper_fill' ? figures.fill : figures.intent);
+  const symbol = words(order?.symbol)?.toUpperCase();
+  const side = order?.side === 'buy' || order?.side === 'sell' ? order.side : null;
+  const count = number(order?.quantity);
+  if (!order || !symbol || !side || count === null || count <= 0) return null;
+  const company = companyLine(symbol, figures);
+  if (event.type === 'paper_approval_required') {
+    return card(
+      'A practice order is waiting for you',
+      company,
+      [`A ${side} order for ${shares(count)}, practice money only.`, 'Nothing happens until you approve it.'],
+      PRACTICE,
+      { label: 'Open practice account', path: '/paper-bot' },
+    );
+  }
+  if (event.type === 'risk_blocked') {
+    return card('A practice order was blocked', company, ['A safety check failed, so nothing happened.'], PRACTICE, { label: 'Open practice account', path: '/paper-bot' });
+  }
+  const price = number(order.fillPrice);
+  if (price === null) return null;
+  return card(
+    'Your practice order filled',
+    company,
+    [`<b>${side === 'buy' ? 'Bought' : 'Sold'} ${shares(count)} at ${escape(money(price, symbol))}</b>`],
+    closing('Practice money only'),
+    { label: 'Open practice account', path: '/paper-bot' },
+  );
+}
+
+/** "<b>Adobe</b> (ADBE, design software)", for a name inside a list. The words stored with the event answer first. */
+function namedInList(symbol: string, figures: Figures): string {
+  const stored = record(record(figures.ticker_words)?.[symbol]);
+  const shipped = tickerWords(symbol);
+  const name = words(stored?.name) ?? shipped.name;
+  const what = words(stored?.what) ?? shipped.what;
+  if (!name || name.toUpperCase() === symbol) return what ? `<b>${escape(symbol)}</b> (${escape(what)})` : `<b>${escape(symbol)}</b>`;
+  return `<b>${escape(name)}</b> (${escape(symbol)}${what ? `, ${escape(what)}` : ''})`;
+}
+
+/** A month, a quarter or a year of the reader's own holdings: the return, then the best and the hardest name. */
+function reviewCard(event: NotificationEvent, figures: Figures): TelegramCard | null {
+  const move = number(figures.performance_pct);
+  const measured = number(figures.positions_measured);
+  const label = words(figures.period_label);
+  if (move === null || measured === null || measured < 1 || !label) return null;
+  const shown = Number(move.toFixed(1));
+  const size = `${Math.abs(shown).toFixed(1)}%`;
+  const went = shown > 0 ? `up ${size}` : shown < 0 ? `down ${size}` : 'flat';
+  const head =
+    event.type === 'monthly_review'
+      ? `${label.split(' ')[0]}: your shares ${shown > 0 ? `rose ${size}` : shown < 0 ? `fell ${size}` : 'were flat'}`
+      : event.type === 'quarterly_review'
+        ? `Last 3 months: ${went}`
+        : `Your ${label}: ${went}`;
+  const mover = (entry: unknown, tag: string | null): string[] => {
+    const found = record(entry);
+    const symbol = words(found?.symbol)?.toUpperCase();
+    const pct = number(found?.pct);
+    if (!symbol || pct === null) return [];
+    const figure = Number(pct.toFixed(1));
+    return [`${figure === 0 ? '' : `${arrow(figure > 0)} `}${namedInList(symbol, figures)} ${signed(figure)}${tag ? ` · ${tag}` : ''}`];
+  };
+  const worst = mover(figures.worst, 'hardest');
+  const skipped = number(figures.positions_skipped) ?? 0;
+  const leftOut = words(figures.left_out);
+  return card(
+    head,
+    null,
+    [
+      ...mover(figures.best, worst.length ? 'best' : null),
+      ...worst,
+      ...(skipped > 0 ? [`${skipped} left out with no stored prices.`] : []),
+      ...(leftOut ? [`${escape(leftOut)}.`] : []),
+    ],
+    closing(`${measured} ${measured === 1 ? 'share' : 'shares'} measured`),
+    { label: 'See your portfolio', path: '/portfolio' },
+  );
+}
+
+/** "Fri 11 Dec" from a stored date. The sender stored the exchange's own day, so no time zone is applied. */
+function weekDay(stored: string | null): string | null {
+  const found = stored ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(stored) : null;
+  if (!found) return null;
+  const stamp = new Date(Date.UTC(Number(found[1]), Number(found[2]) - 1, Number(found[3])));
+  const month = MONTHS[stamp.getUTCMonth()];
+  const weekday = WEEKDAYS[stamp.getUTCDay()];
+  return month && weekday && stamp.getUTCDate() === Number(found[3]) ? `${weekday} ${stamp.getUTCDate()} ${month}` : null;
+}
+
+/** "3 names looked like they were turning up": the week's strong setups, in the reader's words. */
+function lookedLikeTurningUp(count: number): string {
+  if (count === 1) return '1 name looked like it was turning up';
+  return `${count > 0 ? count : 'No'} names looked like they were turning up`;
+}
+
+/** The week: the reader's return when there is one, and how many names looked like they were turning up. */
+function weeklyCard(figures: Figures): TelegramCard | null {
+  const day = weekDay(words(figures.session_date));
+  const strong = number(figures.strong_setups);
+  if (!day || strong === null || strong < 0) return null;
+  const footer = closing(`Week to ${day}`);
+  const move = number(figures.performance_pct);
+  const measured = number(figures.positions_measured) ?? 0;
+  const leftOut = words(figures.left_out);
+  if (move === null || measured < 1) {
+    // No holding could be measured: the week is the setups alone, and the button goes to them.
+    return card(
+      strong > 0 ? `${lookedLikeTurningUp(strong)} this week` : 'A quiet week: no names were turning up',
+      null,
+      leftOut ? [`No return to show, ${escape(leftOut)}.`] : [],
+      footer,
+      { label: 'See all setups', path: '/radar' },
+    );
+  }
+  const shown = Number(move.toFixed(1));
+  const size = `${Math.abs(shown).toFixed(1)}%`;
+  const skipped = number(figures.positions_skipped) ?? 0;
+  return card(
+    `Your week: ${shown > 0 ? `up ${size}` : shown < 0 ? `down ${size}` : 'flat'}`,
+    null,
+    [
+      `${shown === 0 ? '' : `${arrow(shown > 0)} `}<b>${signed(shown)}</b> ${measured === 1 ? 'on your 1 share' : `across your ${measured} shares`}`,
+      `${lookedLikeTurningUp(strong)}.`,
+      ...(skipped > 0 ? [`${skipped} left out with no stored prices.`] : []),
+      ...(leftOut ? [`${escape(leftOut)}.`] : []),
+    ],
+    footer,
+    { label: 'See your portfolio', path: '/portfolio' },
+  );
+}
+
+const counted = (count: number, one: string, many: string): string => (count === 1 ? `1 ${one}` : `${count} ${many}`);
+
+/** The day's digest: the names that look like they are turning up, or a quiet day said plainly. */
+function digestCard(figures: Figures): TelegramCard | null {
+  const stored = words(figures.session_date);
+  const day = weekDay(stored);
+  const strong = number(figures.strong_setups);
+  const forming = number(figures.watchlist_setups) ?? 0;
+  if (!day || strong === null || strong < 0) return null;
+  // "Close" is said only of a day that was read to its last hour.
+  const footer = closing(figures.session_closed === true ? `${day} close` : `Readings of ${day}`);
+  if (strong > 0) {
+    const rows = (Array.isArray(figures.strong_names) ? figures.strong_names : []).flatMap((entry: unknown) => {
+      const found = record(entry);
+      const symbol = words(found?.symbol)?.toUpperCase();
+      if (!symbol) return [];
+      const pct = number(found?.day_change_pct);
+      const move = pct === null ? null : Number(pct.toFixed(1));
+      // A name that last closed on another day (an ASX name beside US ones) says its own day.
+      const own = words(found?.day);
+      const otherDay = own && own !== stored ? weekDay(own) : null;
+      return [`${move === null || move === 0 ? '' : `${arrow(move > 0)} `}${namedInList(symbol, figures)}${move === null ? '' : ` ${signed(move)}`}${otherDay ? ` · ${otherDay}` : ''}`];
+    });
+    const more = Math.max(strong - rows.length, 0);
+    const formingWords = forming === 1 ? '1 more is forming' : `${forming} more are forming`;
+    const rest = more > 0 && forming > 0 ? `${more} more like these, and ${formingWords}.` : more > 0 ? `${more} more like these.` : forming > 0 ? `${formingWords}.` : null;
+    return card(
+      strong === 1 ? '1 name looks like it is turning up' : `${strong} names look like they are turning up`,
+      null,
+      [...rows, ...(rest ? [rest] : [])],
+      footer,
+      { label: 'See all setups', path: '/radar' },
+    );
+  }
+  const alerts = number(figures.alerts_sent) ?? 0;
+  const checked = number(figures.levels_checked) ?? 0;
+  const unchecked = number(figures.levels_unchecked) ?? 0;
+  return card(
+    alerts > 0 ? 'A quiet day: no new setups' : 'A quiet day: nothing new for you',
+    null,
+    [
+      ...(forming > 0 ? [`${counted(forming, 'name is', 'names are')} forming.`] : []),
+      ...(checked > 0 && figures.level_crossed !== true ? ['None of your names crossed a level.'] : []),
+      ...(unchecked > 0 ? [`${unchecked} of your levels could not be checked.`] : []),
+      ...(alerts > 0 ? [`You had ${counted(alerts, 'alert', 'alerts')} in the last day.`] : []),
+    ],
+    footer,
+    { label: 'Open Lyra', path: '/radar' },
+  );
+}
+
 /** The short message for this event, or null when it keeps the longer look. */
 export function telegramCard(event: NotificationEvent): TelegramCard | null {
   const figures = event.payload;
   if (!figures) return null;
   if (event.type === 'macro_event') return rateCard(figures);
+  if (event.type === 'monthly_review' || event.type === 'quarterly_review' || event.type === 'yearly_review') return reviewCard(event, figures);
+  if (event.type === 'weekly_report') return weeklyCard(figures);
+  if (event.type === 'daily_digest') return digestCard(figures);
+  if (event.type === 'paper_approval_required' || event.type === 'risk_blocked' || event.type === 'paper_fill') return practiceCard(event, figures);
   const symbol = event.relatedEntityType === 'symbol' ? event.relatedEntityId?.trim().toUpperCase() : undefined;
   if (!symbol) return null;
   if (event.dedupeKey.startsWith('reader_level:')) return levelCard(event, symbol, figures);

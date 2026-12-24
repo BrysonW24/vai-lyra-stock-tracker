@@ -1,0 +1,6 @@
+{
+  "title": "Losing your connection no longer costs you the page",
+  "highlights": [
+    "If part of a page fails to load while you are offline, Lyra keeps the page open and offers a Reload button. Before, it reloaded by itself, and you lost the page and anything you had typed."
+  ]
+}

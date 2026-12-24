@@ -14,6 +14,9 @@ import type { Broker } from '../parse';
 type Declared = { broker: Broker; verified: false; note: string } | { broker: Broker; verified: true; source: string };
 
 const FIXTURE_HEADERS: Record<string, Declared> = {
+  'Date,Reference,Type,Detail,Debit ($),Credit ($),Balance ($)': {
+    broker: 'commsec', verified: false, note: 'CommSec account Transactions as downloaded in 2019, from one public sample file (bobbayj/green-bucket)',
+  },
   'Date,Reference,Type,Code,Description,Quantity,Unit Price,Brokerage,Net Amount': {
     broker: 'commsec', verified: false, note: 'CommSec trade history, written from the column names in public guides',
   },
@@ -28,6 +31,12 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   },
   'Code,Company,Date,Type,Quantity,Unit Price ($),Trade Value ($),Brokerage+GST ($),GST ($),Contract Note,Total Value ($)': {
     broker: 'commsec', verified: false, note: 'CommSec end of year Transaction Summary, from one public parser only; which download it is has not been confirmed',
+  },
+  'Date,Code,Quantity,Price,Notes': {
+    broker: 'unknown', verified: false, note: 'a made-up dated list of holdings with the holder\'s own notes',
+  },
+  'Date,Code,Comment,Deal,Quantity,Price': {
+    broker: 'unknown', verified: false, note: 'a made-up trades file with a comment before its Buy and Sell column',
   },
   'Symbol,Side,Units,Price,Currency': {
     broker: 'stake', verified: false, note: 'Stake-like file with no date column',
@@ -50,6 +59,12 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   '"ClientAccountID","CurrencyPrimary","AssetClass","Symbol","Quantity","MarkPrice","CostBasisPrice","OpenDateTime","LevelOfDetail"': {
     broker: 'ibkr', verified: false, note: 'Interactive Brokers Flex Query open positions; its reporting guide has the fields, the exact spelling here is not confirmed',
   },
+  '"Side","Symbol","Name","Order Price","Order Qty","Order Amount","Status","Filled@Avg Price","Order Time","Order Type","Time-in-Force","Allow Pre-Market","Session","Trigger price","Position Opening","Markets","Currency","Order Source","Fill Qty","Fill Price","Fill Amount","Fill Time","Markets","Currency","Counterparty","Remarks","Platform Fees","Settlement Fees","Consolidated Audit Trail Fees","SEC Fees","Trading Activity Fees","Total"': {
+    broker: 'unknown', verified: false, note: 'moomoo order history, from two public parsers for US and Singapore accounts; not confirmed for an Australian one',
+  },
+  'Name,Symbol,Side,Status,Filled,Total Qty,Price,Avg Price,Time-in-Force,Placed Time,Filled Time': {
+    broker: 'unknown', verified: false, note: 'Webull orders, from two public parsers for US accounts; the Australian header was not found',
+  },
   'Statement,Header,Field Name,Field Value': {
     broker: 'ibkr', verified: false, note: 'Interactive Brokers activity statement, two sections only',
   },
@@ -67,6 +82,15 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   },
   'Date,Code,View,Quantity,Price': {
     broker: 'unknown', verified: false, note: 'a made-up list of holdings with a column that says Buy on one row and Hold on another',
+  },
+  'Opened,Company,Deal,Held,Paid': {
+    broker: 'unknown', verified: false, note: 'a made-up spreadsheet of trades whose reader named every column but the buy and sell one',
+  },
+  'Code,Class,Quantity,Price': {
+    broker: 'unknown', verified: false, note: 'a made-up list of holdings with no dates and a column of single letters',
+  },
+  'CurrencyPrimary,Symbol,OrderType,Quantity,CostBasisPrice': {
+    broker: 'ibkr', verified: false, note: 'Interactive Brokers Flex Query field names, a made-up choice of them',
   },
   'Date,Code,Quantity,Price,Currency': {
     broker: 'unknown', verified: false, note: 'generic file for share-class and month-name dates',
