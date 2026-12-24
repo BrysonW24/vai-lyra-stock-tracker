@@ -1,0 +1,8 @@
+{
+  "title": "New listings on a phone: each row leads with the move since listing",
+  "highlights": [
+    "Each listing is now one clean row: the ticker over the company and its sector, with the move since listing over the day it listed.",
+    "The amount raised, the value and the status are on the listing's own page, one tap down. Older listings still sit under Earlier."
+  ],
+  "bump": "patch"
+}

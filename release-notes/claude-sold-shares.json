@@ -1,7 +1,0 @@
-{
-  "title": "Portfolio: groundwork for counting shares you have sold",
-  "highlights": [
-    "Lyra can now work out what each sale in a trade log kept on your device sold: the oldest shares first, what they cost and brought in, and whether they had been held for twelve months. No screen shows this yet."
-  ],
-  "bump": "patch"
-}

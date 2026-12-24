@@ -1,6 +1,6 @@
 import { bookFor } from '@/lib/updates/book';
 import { AppShell } from '@/components/AppShell';
-import { Action, Notice } from '@/components/ScreenKit';
+import { Action, Notice, SourceLine } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { IntelligenceFeed } from '@/components/intelligence/IntelligenceFeed';
 import { nameLines, oneName } from '@/components/intelligence/story-words';
@@ -39,6 +39,8 @@ export default async function IntelligencePage({ searchParams }: { searchParams?
               {name ? <input type="hidden" name="name" value={name} /> : null}
               <Action quiet wide type="submit">Try again</Action>
             </form>
+            {/* The render's failed frame ends on this line and the way to How it works. */}
+            <SourceLine words="If a last good read is kept, it shows here with its time" />
           </>
         ) : intel.feed.length === 0 ? (
           <NothingSyncedYet what="news" />

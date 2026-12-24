@@ -1,0 +1,6 @@
+{
+  "title": "The calendar's month is measured in a browser on every change",
+  "highlights": [
+    "Nothing changes on screen. The calendar's month view is now checked in a real browser before each change ships, at phone and laptop width, in light and dark, so it cannot slide the page sideways or become hard to read."
+  ]
+}

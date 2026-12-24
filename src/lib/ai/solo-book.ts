@@ -62,16 +62,16 @@ export async function soloHoldingsForModel(held: LocalHolding[], nowMs: number =
   const today = todayHere(new Date(nowMs));
 
   return Promise.all(
-    held.map(async ({ symbol, quantity, averageBuyPrice, purchaseDate }): Promise<SentHolding> => {
+    held.map(async ({ symbol, quantity, averageBuyPrice, purchaseDate, countedOn }): Promise<SentHolding> => {
       // A name the split read was not asked about (a retired one, which has no price either) stays as typed.
       if (actions && !(symbol in actions)) return { symbol, quantity, averageBuyPrice };
       const known = actions?.[symbol];
       // With no purchase date, only today's price can say whether the record is in old shares.
-      const price = known?.splits.length && !purchaseDate ? await priceOf(symbol) : null;
-      const read = readAcrossSplits({ quantity, averagePrice: averageBuyPrice, purchaseDate }, known, today, price);
+      const price = known?.splits.length && !purchaseDate && !countedOn ? await priceOf(symbol) : null;
+      const read = readAcrossSplits({ quantity, averagePrice: averageBuyPrice, purchaseDate, countedOn }, known, today, price);
       const recent = read.lastSplit !== undefined && nowMs - Date.parse(read.lastSplit) <= RECENT_MS;
       // No date and no price: a record in old shares cannot be told from one in new shares.
-      const unjudged = !purchaseDate && price === null && (known?.splits ?? []).some((event) => event.date <= today && Math.abs(Math.log(event.factor)) > SMALL);
+      const unjudged = !purchaseDate && !countedOn && price === null && (known?.splits ?? []).some((event) => event.date <= today && Math.abs(Math.log(event.factor)) > SMALL);
       const split = recent || unjudged ? 'unchecked' : read.split === 'converted' ? undefined : read.split;
       return { symbol, quantity: read.quantity, averageBuyPrice: read.averagePrice, ...(split ? { split } : {}) };
     }),

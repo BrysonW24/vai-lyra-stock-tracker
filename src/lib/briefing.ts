@@ -283,8 +283,22 @@ export function briefingStamp(iso: string | null): string {
 /** Headlines on Home's card, as home-widgets-markets.html draws it; the rest are on /briefing. */
 export const BRIEFING_CARD_ITEMS = 2;
 
+/**
+ * One story's own address on /briefing: its evening, then a short mark made from its words, since stored
+ * items have no id of their own. Two items under one headline still differ in what happened or its source.
+ */
+export function storyId(date: string, item: Pick<BriefingItem, 'headline' | 'lead' | 'whatHappened' | 'sources'>): string {
+  let mark = 5381;
+  for (const letter of [item.headline, item.lead, item.whatHappened, item.sources[0]?.url].join('|')) mark = ((mark * 33) ^ letter.codePointAt(0)!) >>> 0;
+  return `${date}.${mark.toString(36)}`;
+}
+
+export const storyHref = (id: string) => `/briefing?story=${encodeURIComponent(id)}`;
+
 /** One headline on Home's Evening briefing card. */
 export interface BriefingCardItem {
+  /** Which story on /briefing it opens (storyId). */
+  story: string;
   /** The takeaway sentence, or the stored headline for an item written before takeaways. */
   headline: string;
   /** The company or subject the item is about, '' when the headline already is the item's own title. */
@@ -325,6 +339,7 @@ export function briefingCard(briefing: Briefing, limit = BRIEFING_CARD_ITEMS): B
     generatedAt: briefing.generatedAt,
     count: briefing.items.length,
     items: briefing.items.slice(0, limit).map((item) => ({
+      story: storyId(briefing.date, item),
       ...cardWords(item),
       ticker: item.ticker,
       label: itemStyle(item).label,

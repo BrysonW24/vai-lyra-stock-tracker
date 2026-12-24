@@ -57,6 +57,46 @@ describe('buildTradePlan sizing', () => {
   });
 });
 
+describe('buildTradePlan gain at the target and the price that covers costs', () => {
+  it('is what is kept at the target after the cost to buy and sell', () => {
+    // 50 shares bought at 10, sold at 13: 150 before costs.
+    const p = buildTradePlan({ ...base, targetPrice: 13 });
+    expect(p.shares).toBe(50);
+    expect(p.gainAtTargetDollars).toBe(Math.round((150 - p.cost.roundTripCost) * 100) / 100);
+    expect(p.gainAtTargetDollars).toBeLessThan(150);
+  });
+
+  it('has no gain without a target above the entry', () => {
+    expect(buildTradePlan(base).gainAtTargetDollars).toBeNull();
+    expect(buildTradePlan({ ...base, targetPrice: 10 }).gainAtTargetDollars).toBeNull();
+    expect(buildTradePlan({ ...base, targetPrice: 9.5 }).gainAtTargetDollars).toBeNull();
+  });
+
+  it('can be a loss when the target barely clears the entry', () => {
+    const p = buildTradePlan({ ...base, targetPrice: 10.01 });
+    expect(p.gainAtTargetDollars).toBeLessThan(0);
+  });
+
+  it('prices the sale that pays for the round trip, to the cent', () => {
+    const p = buildTradePlan(base);
+    expect(p.costsCoveredPrice).toBe(Math.round((10 + p.cost.roundTripCost / 50) * 100) / 100);
+    expect(p.costsCoveredPrice).toBeGreaterThan(10);
+  });
+
+  it('keeps four places for a price under a dollar', () => {
+    const p = buildTradePlan({ ...base, entryPrice: 0.5, stopPrice: 0.45 });
+    expect(p.shares).toBeGreaterThan(0);
+    expect(p.costsCoveredPrice).toBe(Math.round((0.5 + p.cost.roundTripCost / p.shares) * 10_000) / 10_000);
+  });
+
+  it('has neither when no share fits', () => {
+    const p = buildTradePlan({ ...base, entryPrice: 6000, stopPrice: 5900, targetPrice: 7000 });
+    expect(p.shares).toBe(0);
+    expect(p.gainAtTargetDollars).toBeNull();
+    expect(p.costsCoveredPrice).toBeNull();
+  });
+});
+
 describe('buildTradePlan cost + expectancy', () => {
   it('flags cost drag on a tiny cross-currency position', () => {
     const p = buildTradePlan({

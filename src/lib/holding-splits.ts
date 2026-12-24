@@ -57,18 +57,21 @@ function closeOn(closes: Record<string, number>, day: string): number | undefine
 
 /** What splits mean for one holding, or null when none concerns it. `today` is YYYY-MM-DD. */
 export function holdingSplit(
-  record: { purchaseDate?: string | null; averagePrice: number },
+  record: { purchaseDate?: string | null; averagePrice: number; countedOn?: string | null },
   actions: SplitActions,
   today: string,
   currentPrice?: number,
 ): HoldingSplit | null {
   const bought = record.purchaseDate || null;
+  // Known to be in the shares of that day, so only a split since then is missing from it, whatever the price looks like.
+  const counted = record.countedOn || null;
   const splits = actions.splits
-    .filter((split) => split.date <= today && (bought ? split.date > bought : true))
+    .filter((split) => split.date <= today && (counted ? split.date > counted : bought ? split.date > bought : true))
     .sort((a, b) => a.date.localeCompare(b.date));
   const factor = splits.reduce((product, split) => product * split.factor, 1);
   if (!splits.length || !(factor > 0) || Math.abs(Math.log(factor)) <= SMALL) return null;
 
+  if (counted) return { state: 'before', factor, splits };
   if (!bought) {
     // No purchase date: a split of any age may be missing from the record. Only a price paid close to today's
     // price says the record is in today's shares; anything else cannot be checked.
@@ -88,6 +91,8 @@ export function inNewShares(quantity: number, averagePrice: number, split: Holdi
 }
 
 const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+/** Each split concerned and its day: "10-for-1 on 10 June 2024". */
+export const splitDays = (split: HoldingSplit) => split.splits.map((event) => `${event.label} on ${longDate(event.date)}`).join(', then ');
 const shares = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 4 });
 
 /**
@@ -97,16 +102,14 @@ const shares = (value: number) => value.toLocaleString('en-US', { maximumFractio
 export function holdingSplitNote(symbol: string, recordedQuantity: number, split: HoldingSplit | null | undefined): string | null {
   const note = splitNote(symbol, recordedQuantity, split);
   if (note || split?.state !== 'after') return note;
-  const events = split.splits.map((event) => `${event.label} on ${longDate(event.date)}`).join(', then ');
-  return `${symbol} split ${events}, after you bought. The price you saved looks like today's shares, so your shares and price are used as saved.`;
+  return `${symbol} split ${splitDays(split)}, after you bought. The price you saved looks like today's shares, so your shares and price are used as saved.`;
 }
 
 /** What the reader is told about a split that changed, or hid, a holding's figures. */
 export function splitNote(symbol: string, recordedQuantity: number, split: HoldingSplit | null | undefined): string | null {
   if (!split || split.state === 'after') return null;
-  const events = split.splits.map((event) => `${event.label} on ${longDate(event.date)}`).join(', then ');
   if (split.state === 'before') {
-    return `${symbol} split ${events}, after you bought. Your ${shares(recordedQuantity)} shares are counted as ${shares(recordedQuantity * split.factor)}; your saved record is unchanged.`;
+    return `${symbol} split ${splitDays(split)}, after you bought. Your ${shares(recordedQuantity)} shares are counted as ${shares(recordedQuantity * split.factor)}; your saved record is unchanged.`;
   }
-  return `${symbol} split ${events}. Lyra cannot tell whether your quantity and price are from before it, so no value or gain is shown. Add the holding again in today's shares and price.`;
+  return `${symbol} split ${splitDays(split)}. Lyra cannot tell whether your quantity and price are from before it, so no value or gain is shown. Add the holding again in today's shares and price.`;
 }

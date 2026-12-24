@@ -179,11 +179,25 @@ The record starts on 15 June, so 20-day results cover about six stretches. That 
 
 **Where it stands on 24 December 2026:** not enough history. Strong setups are 0.2 points ahead of the average of the 99 over 20 days, which six stretches cannot tell from no gap. A gap of 1 point would show from about 25 January 2027. Track Record says so.
 
+**The counting changed on 24 December 2026, 8:13pm Sydney, after some results had been seen.** Each stock now counts once in each four-week stretch. It was counted again each time it came back after a week out of its band. "Each stock counted once" was written as the goal at 12:34pm that day. The figures under the first counting had been published by then, and the once-a-stretch gap itself was seen that evening, shortly before the change was built. So both are always shown:
+
+| Strong setups over 20 days, after costs | As first counted | Each stock once a stretch |
+| --- | --- | --- |
+| Setups measured, in six stretches | 567 | 553 |
+| Against the average of the 99 | +0.20 points | -0.08 points |
+| Against the Nasdaq-100 fund | +3.58 points, ahead | +2.56 points, no clear difference |
+| Verdict | Too early | Too early |
+| A 1-point gap would show from about | 25 January 2027 | 2 August 2032 |
+
+The second date is the fund's, now the later of the two. Against the average of the 99 it is 9 August 2027. Nothing else about the test changed: not the pass mark, the costs, the yardsticks or how the date is worked out. The scores tested are the hourly scan's own, made from hourly prices; the score on screen is made from daily prices.
+
+**A counting fault was fixed on 24 December 2026, also after some results had been seen.** To pass, setups must be measured in at least two stretches when the Nasdaq-100 rose and two when it fell. Those stretches were counted from 1 January 1970, while the verdict's are counted from the first signal, so one stretch could count as two. A made-up history with a single falling stretch passed. Both now start from the first signal. On that evening's record the count goes from five rising and four falling to four rising and five falling, so the verdict does not change. The fix can make a pass harder or easier, depending on where the stretches fall. The pass mark itself did not change.
+
 ### Two rules that keep the test honest
 
 Added on 24 December 2026. There is no held-back sample: the protection is that the pass mark was written before any result, and that the score may not change before it passes. Setting aside the last month of each quarter, a third of the history, would only push the first date a 1-point gap could show from 25 January to about mid May 2027.
 
-- **A changed score starts again.** If the score's formula ever changes, every setup before the change is spent. The test starts again from that date, and Track Record must say so. Nothing on Track Record does this yet: it is to be built with the change.
+- **A changed score starts again.** If the score's formula ever changes, every setup before the change is spent. The test starts again from that date, and Track Record must say so. `SCORE_CHANGED_ON` in `src/lib/score-test.ts` is that date: set it in the pull request that changes the formula, and earlier setups are left out. The reply then carries the day it started again, but no screen shows it yet: that sentence on Track Record is still to be built, and must be there before the date is set.
 - **A finding is judged on later setups only.** Anything found by looking inside the test may be judged only on setups after the day it was found. The data that suggested an idea cannot also confirm it.
 
 The second rule already applies once. On 24 December company health was compared inside the test: eight looks at the same 566 Strong setups, with no clear lift from passing more checks, and one clear result the other way (loss-making setups did better). Eight looks at one sample will often turn up one clear result by chance. So health is judged only on setups after 24 December 2026, and until then it stays beside the score and never in it.
@@ -203,6 +217,7 @@ The eight looks, each the gap in 20-day return between the setups picked and the
 
 **Where these figures come from:**
 
+- The two countings side by side: the first column is the public `/api/track-record` on 24 December. The second is `src/lib/score-test.ts` run on that evening's averages for each stretch, read from the record.
 - 0.2 points, six stretches and 25 January 2027: the public `/api/track-record` on 24 December, Strong setups over 20 days against the scan average (0.1995 points on 567 measured setups). `src/lib/score-test.ts` works out the date.
 - Mid May 2027: the test needs seven four-week stretches of setups, then four weeks to measure the last. Counted from 15 June 2026 without March, June, September and December, that ends on 13 May 2027.
 - The eight looks and "loss-making setups did better": one run by hand on 24 December, from the public setups list and the companies' SEC filings as they stood on each day. The first three rows are also in pull request 1585. The run rebuilt 594 measured setups where the live test has 567, and 566 of them had a health reading. Its scripts are not in this repository: they are kept with the Lyra-correctness notes for 24 December.

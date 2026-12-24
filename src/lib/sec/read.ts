@@ -10,8 +10,7 @@
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { env } from '@/lib/env';
 import { secCikMap } from './client';
-import { secTicker } from './form4';
-import { companyNumber, sameCompany, tickerNumbers, type ListedTicker } from './identity';
+import { companyNumber, sameCompany, secTicker, tickerNumbers, type ListedTicker } from './identity';
 import { keptFilingIndex } from './filings-live';
 import { SCANNED_NAMES } from './names';
 import { newestPeriodEnd, quarterlyFigures, type Quarter } from './quarters';

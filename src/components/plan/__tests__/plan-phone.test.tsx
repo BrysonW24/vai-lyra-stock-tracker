@@ -116,12 +116,17 @@ describe('the plan, in plain words', () => {
     card();
     pick();
     expect(picked()).toEqual(['ADBE', '420']);
-    expect(valueOf('If the stop is hit')).toBe('Add a stop');
+    // With no stop the notice says so, and the line holds only the buy price: no side is shaded.
+    expect(screen.getByText('No stop set.')).toBeTruthy();
+    expect(screen.queryByText('If the stop is hit')).toBeNull();
     expect(valueOf('Reward to risk')).toBe('Add a stop and a target');
+    expect(screen.getByRole('img', { name: /^Buy \$420\.00\./ })).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '400' } });
     fireEvent.change(screen.getByLabelText(/^Hope to sell at/), { target: { value: '460' } });
-    expect(valueOf('If the stop is hit')).toMatch(/^-\$/);
+    // The loss is on the line's red side, and in More with its share of the account.
+    expect(screen.getByRole('img', { name: /^Stop \$400\.00, buy \$420\.00, target \$460\.00\. If the stop is hit -\$/ })).toBeTruthy();
+    expect(valueOf('If the stop is hit')).toMatch(/^-\$[\d,.]+\d\.\d% of the account$/);
     expect(valueOf('Reward to risk')).toBe('2 to 1');
     // One decimal, as drawn: $42.40 of reward on $20 of risk is 2.12, shown "2.1 to 1".
     fireEvent.change(screen.getByLabelText(/^Hope to sell at/), { target: { value: '462.4' } });
@@ -158,9 +163,9 @@ describe('figures that agree with the page (20 Dec walk)', () => {
       card({ symbols: [read, ...names('illustrative').filter((name) => name.symbol !== 'NVDA')] });
       pick('NVDA');
       const line = screen.getByRole('button', { name: /Change ticker/ }).textContent ?? '';
-      expect(line).toContain('last close');
-      expect(line).not.toMatch(/Sun|stale/);
-      // As drawn, the day is in the source line: Friday's close, never the Sunday it was read.
+      // As drawn, the close is named once, in the source line: Friday's close, never the Sunday it was read.
+      expect(line).toBe('NVDANvidia$200.00');
+      expect(line).not.toMatch(/Sun|stale|last close/);
       expect(screen.getByText(/^Prices: Yahoo Finance/).textContent).toMatch(/^Prices: Yahoo Finance, Fri close · /);
       expect(document.body.textContent).not.toMatch(/Sun/);
     } finally {

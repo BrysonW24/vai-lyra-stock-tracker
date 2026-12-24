@@ -615,6 +615,25 @@ export function TextAction({ label, ariaLabel, href, prefetch, onClick, danger =
   );
 }
 
+/**
+ * A setting and its value as a row of a card, as account-strategy-rules.html draws "Strong setup ... 75"
+ * and learn-practice.html its figures: 48px or taller, 16px, the label in the second ink at the left and
+ * the value semibold at the right, a line between rows. Read, never tapped: a row that goes somewhere is
+ * a `PlainRow`. `second` is a small quiet line under the label. A long value wraps under itself at the
+ * right and is never cut. In a `ul` (a `ListCard`); the quiet pair inside an opened row is `KeyValueLine`.
+ */
+export function KeyValueRow({ label, value, second }: { label: string; value: string; second?: string }) {
+  return (
+    <li data-key-value className="flex min-h-[48px] items-center justify-between gap-[12px] border-b border-line py-[6px] text-[16px] leading-6 last:border-b-0">
+      <span className="min-w-0">
+        <span className="block break-words text-ink-2">{label}</span>
+        {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
+      </span>
+      <b className="min-w-0 max-w-[60%] break-words text-right font-semibold tabular-nums text-ink">{value}</b>
+    </li>
+  );
+}
+
 /** A label and its value on one line, as in a row's opened area: "You hold" (muted) ... "20 at $120.20" (bold). */
 export function KeyValueLine({ label, value }: { label: string; value: string }) {
   return (
@@ -1036,6 +1055,8 @@ export function FactLine({ facts, join = 'dot', end }: { facts: Fact[]; join?: F
  * for the small capitals a settings section carries (account-notifications.html "Send to"). The title
  * also names the card for a screen reader. `foot` is a small muted note inside the card under the
  * last row, one sentence to a line, as explore-economy.html closes its digest ("Lyra's comparison ...").
+ * `actions` are the card's own buttons, inside it under the last row and stacked, as look-around-v3.html
+ * closes "Still to ask" with "Answer 4 questions" over "Skip for now": pass `Action`s with `wide`.
  */
 export function ListCard({
   children,
@@ -1043,6 +1064,7 @@ export function ListCard({
   title,
   titleLook = 'title',
   foot,
+  actions,
 }: {
   children: ReactNode;
   label?: string;
@@ -1050,6 +1072,8 @@ export function ListCard({
   titleLook?: 'title' | 'label';
   /** The note's sentences, one to a line. */
   foot?: string[];
+  /** The card's buttons, stacked under the last row. */
+  actions?: ReactNode;
 }) {
   return (
     <section aria-label={label ?? title} className="terminal-panel rounded-panel px-4">
@@ -1058,6 +1082,7 @@ export function ListCard({
         <h2 className={`-mx-4 px-[16px] pb-[4px] pt-[12px] ${titleLook === 'label' ? kitLabelClass : 'text-body font-[650] text-ink'}`}>{title}</h2>
       ) : null}
       <ul>{children}</ul>
+      {actions ? <div data-card-actions className="grid gap-[12px] py-[16px]">{actions}</div> : null}
       {foot?.length ? <p className="pb-[12px] pt-[6px] text-small leading-[1.4] text-ink-3"><Sentences plain headline={foot[0]} lines={foot.slice(1)} /></p> : null}
     </section>
   );
