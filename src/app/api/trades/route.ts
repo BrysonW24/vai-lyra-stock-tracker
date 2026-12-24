@@ -83,7 +83,7 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from('user_trade_logs')
-      .select('id, symbol, side, notional_value, quantity_delta, fill_price, cash_delta, status, source, created_at, undone_at, currency')
+      .select('id, symbol, side, notional_value, quantity_delta, fill_price, cash_delta, status, source, created_at, undone_at, currency, traded_on')
       .order('created_at', { ascending: false })
       .limit(100);
     if (error) return NextResponse.json({ ok: false, error: error.message, logs: [] }, { status: 400 });

@@ -73,6 +73,7 @@ class PortfolioPerformance:
     positions_from_entry: int  # measured from cost base (bought inside the window)
     movers: tuple[tuple[str, float], ...]  # (symbol, pct) sorted best -> worst
     positions_without_cost: int = 0
+    positions_without_day: int = 0  # no buy day, and saved inside the window: held for part of it, nobody knows how much
     positions_split_unclear: int = 0  # the record does not say which side of a share split it is on
     positions_splits_unread: int = 0  # the split history could not be read this time
 
@@ -179,6 +180,7 @@ def compute_portfolio_performance(
     skipped: set[str] = set()
     from_entry: set[str] = set()
     without_cost: set[str] = set()
+    without_day: set[str] = set()
     values: dict[str, list[float]] = {}
 
     for position in positions:
@@ -189,6 +191,12 @@ def compute_portfolio_performance(
 
         cost_base = position.cost_base
         purchase = _parse_purchase_date(position.purchase_date)
+        # With no buy day, the day it was saved is the latest it can have been bought. Saved before the window, it
+        # was held all through it. Saved inside it, nothing says how much of the window it was held for.
+        saved = _parse_purchase_date(position.created_at)
+        if purchase is None and saved is not None and saved >= window_start:
+            without_day.add(position.symbol)
+            continue
         bought_in_window = purchase is not None and purchase >= window_start
 
         if bought_in_window:
@@ -221,7 +229,7 @@ def compute_portfolio_performance(
     total_start = sum(start for start, _ in values.values())
     total_end = sum(end for _, end in values.values())
     if not values or total_start <= 0:
-        return PortfolioPerformance(None, 0, len(skipped), 0, (), len(without_cost)) if without_cost else None
+        return PortfolioPerformance(None, 0, len(skipped), 0, (), len(without_cost), len(without_day)) if without_cost or without_day else None
 
     per_position = sorted(((symbol, (end - start) / start * 100) for symbol, (start, end) in values.items()), key=lambda item: item[1], reverse=True)
     return PortfolioPerformance(
@@ -231,6 +239,7 @@ def compute_portfolio_performance(
         positions_from_entry=len(from_entry),
         movers=tuple(per_position),
         positions_without_cost=len(without_cost),
+        positions_without_day=len(without_day),
     )
 
 
@@ -269,6 +278,10 @@ def without_cost_words(count: int) -> str:
     return f"{count} position{'s' if count != 1 else ''} left out - no cost saved"
 
 
+def without_day_words(count: int) -> str:
+    return f"{count} position{'s' if count != 1 else ''} left out - no buy day saved"
+
+
 def left_out_words(performance: PortfolioPerformance) -> str:
     """What the return does not cover, as one clause for each reason."""
     unclear = performance.positions_split_unclear
@@ -277,6 +290,7 @@ def left_out_words(performance: PortfolioPerformance) -> str:
         words
         for words in (
             without_cost_words(performance.positions_without_cost) if performance.positions_without_cost else "",
+            without_day_words(performance.positions_without_day) if performance.positions_without_day else "",
             f"{unclear} position{'s' if unclear != 1 else ''} left out - share count unclear after a split" if unclear else "",
             f"{unread} position{'s' if unread != 1 else ''} left out - share split history could not be read" if unread else "",
         )

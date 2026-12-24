@@ -6,6 +6,7 @@
  * A failed read is "unavailable", never an empty log shown as the reader's own.
  */
 import { useEffect, useState } from 'react';
+import { savedDayWords } from '@/components/trades/trade-day';
 import { formatCurrency, formatNumber, formatShares } from '@/lib/format';
 import { dayLabel } from '@/lib/local-day';
 import { loadLocalTradeLogs, LOCAL_TRADE_ID_PREFIX, TRADES_CHANGED_EVENT } from '@/lib/local-trades';
@@ -19,7 +20,7 @@ export interface HoldingTrade {
   fill_price: number;
   status: 'applied' | 'undone';
   created_at: string;
-  traded_on?: string;
+  traded_on?: string | null;
   currency?: string | null;
 }
 
@@ -70,11 +71,8 @@ export function tradeWords(trade: HoldingTrade): string {
   return `${trade.side === 'sell' ? 'Sold' : 'Bought'} ${formatShares(Math.abs(trade.quantity_delta))} at ${price}`;
 }
 
-/** The trade day the reader gave, otherwise the day it was logged. */
-export function tradeDay(trade: HoldingTrade): string {
-  if (trade.traded_on) return dayLabel(trade.traded_on);
-  return new Date(trade.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
-}
+/** The trade day the reader gave, "logged Tue 8 Dec" where it may have been filled in, or "day not given". */
+export const tradeDay = (trade: HoldingTrade): string => savedDayWords(trade, dayLabel);
 
 /** "1 logged", "3 logged, 1 undone", or "None logged". */
 export function tradeCountWords(trades: HoldingTrade[]): string {
