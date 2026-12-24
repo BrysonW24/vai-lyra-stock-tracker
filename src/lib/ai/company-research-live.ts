@@ -34,11 +34,23 @@ export interface CompanyFacts {
 }
 
 const ANSWER: Record<HealthResult, string> = { pass: 'yes', fail: 'no', unknown: 'not in the filing' };
+/**
+ * Why the health checks are missing, in the words the company page uses (`CompanyHealth`). Without this a read that was
+ * late or failed looked to the model like a company with no accounts, and it said Lyra held none.
+ */
+export const NO_ACCOUNTS: Record<'none' | 'pending' | 'failed', string> = {
+  none: 'SEC has no recent US-dollar annual accounts for this company, so its health is not checked.',
+  pending: 'Lyra was still reading them from SEC EDGAR when this was answered, so the health checks are missing, not empty.',
+  failed: 'SEC EDGAR did not answer just now, so the health checks are missing, not empty.',
+};
 /** "In the last 90 days" is counted from the read, so an old read is left out. */
 const INSIDER_DAYS = 14;
 
 export function companyLines(symbol: string, now: number, { accounts, price, insiders }: CompanyFacts): ResearchLine[] {
   const lines: ResearchLine[] = [];
+  if (accounts && accounts.symbol === symbol && accounts.state !== 'ok') {
+    lines.push({ title: 'SEC annual accounts', detail: NO_ACCOUNTS[accounts.state] });
+  }
   if (accounts?.state === 'ok' && accounts.symbol === symbol) {
     const health = companyHealth(accounts.figures);
     lines.push({
@@ -98,11 +110,11 @@ export function storedLines(symbol: string, now: number, news?: IntelligenceData
   return lines;
 }
 
-/** A slow table must not cost the reader their answer or the other sources. */
-async function bounded<T>(read: () => Promise<T>): Promise<T | undefined> {
+/** A slow table must not cost the reader their answer or the other sources. `late` is what a read that ran out of time gives. */
+async function bounded<T, L = undefined>(read: () => Promise<T>, late?: L): Promise<T | L | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([read(), new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), 1200); })]);
+    return await Promise.race([read(), new Promise<L | undefined>((resolve) => { timer = setTimeout(() => resolve(late), 1200); })]);
   } catch { return undefined; }
   finally { clearTimeout(timer); }
 }
@@ -118,8 +130,11 @@ export async function addStoredResearch(entries: CompanyResearch[], now: Date): 
     Promise.all(entries.map(({ symbol }) => bounded(() => getTickerFundamentals(symbol)))),
     Promise.all(entries.map(async ({ symbol }): Promise<CompanyFacts> => {
       // A first read of a company's accounts can take longer than an answer may wait: it is kept for the next one.
+      // Not back in time, or a read that broke, is said as such. A name Lyra does not scan comes back null at once and gets no line.
+      const missing = (state: 'pending' | 'failed'): FundamentalsRow => ({ symbol, name: symbol, state });
+      const readAccounts = async () => { try { return await readSecCompany(symbol); } catch { return missing('failed'); } };
       const [accounts, price, insiders] = await Promise.all([
-        bounded(() => readSecCompany(symbol)), bounded(() => getPriceContext(symbol)), bounded(() => getInsiderFilingsKept(symbol)),
+        bounded(readAccounts, missing('pending')), bounded(() => getPriceContext(symbol)), bounded(() => getInsiderFilingsKept(symbol)),
       ]);
       return { accounts, price, insiders };
     })),

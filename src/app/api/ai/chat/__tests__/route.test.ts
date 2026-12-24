@@ -72,6 +72,7 @@ import { readEconomy } from '@/lib/economy/read';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CompanyHealth } from '@/components/tickers/CompanyHealth';
 import { companyHealth, healthWords } from '@/lib/sec/health';
+import { NO_ACCOUNTS } from '@/lib/ai/company-research-live';
 import { insiderLine } from '@/lib/ticker-more';
 import { POST } from '../route';
 
@@ -834,13 +835,33 @@ describe('Ask on Solo is given what the company page shows', () => {
     expect(lines.map((line) => line.title)).toContainEqual(expect.stringMatching(/^SEC insider filings, read /));
   });
 
-  it('still answers when SEC does not: the reader loses the accounts, not the answer', async () => {
+  it('still answers when SEC does not: the reader loses the accounts, not the answer, and is told they are missing', async () => {
     mocks.accounts.mockRejectedValue(new Error('SEC EDGAR did not answer'));
     mocks.insiders.mockRejectedValue(new Error('cache down'));
     const reply = await ask(QUESTION);
     expect(reply).toMatchObject({ ok: true, text: 'It passes most of its checks.' });
-    expect(shown()).not.toContain('SEC annual accounts');
+    expect(shown()).toContain('SEC annual accounts: SEC EDGAR did not answer just now, so the health checks are missing, not empty.');
+    expect(shown()).not.toContain('SEC annual accounts, year to');
     expect(shown()).not.toContain('SEC insider filings');
+  });
+
+  it('says why the accounts are missing in the words the page uses, so a missing read is not taken for no accounts', async () => {
+    for (const state of ['none', 'failed'] as const) {
+      mocks.accounts.mockResolvedValue({ symbol: 'NVDA', name: 'Nvidia', state });
+      const reply = await ask(QUESTION);
+      const page = renderToStaticMarkup(await CompanyHealth({ symbol: 'NVDA' }));
+      expect(page, state).toContain(NO_ACCOUNTS[state]);
+      expect(shown(), state).toContain(`SEC annual accounts: ${NO_ACCOUNTS[state]}`);
+      // The reader sees the same line in the list under the answer, with no link to accounts that were not read.
+      const line = reply.research?.find((entry) => entry.symbol === 'NVDA')?.lines.find((each) => each.title === 'SEC annual accounts');
+      expect(line, state).toEqual({ title: 'SEC annual accounts', detail: NO_ACCOUNTS[state] });
+    }
+  });
+
+  it('says nothing about accounts for a name Lyra does not scan', async () => {
+    mocks.accounts.mockResolvedValue(null);
+    await ask(QUESTION);
+    expect(shown()).not.toContain('SEC annual accounts');
   });
 
   it('reads nothing for the sample dashboard: an example row is not a company Lyra has read', async () => {
