@@ -1,5 +1,6 @@
 import 'server-only';
 import { watchMoveSteps } from '@/lib/watchlist-rule';
+import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
 import { alertFactsFromRow, alertStatus, type AlertStatusRow, type AlertStatusWord } from '@/lib/alert-status';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -48,14 +49,15 @@ export interface NameMuteRow {
  * The same gates the worker and the router apply before a watched name's level or move alert goes
  * out (workers/stock_scanner/alert_engine.should_send_alert_to_user, setup-status readAlertHealth):
  * alerts switched off, every alert muted, the level or move kind switched off, the name muted until
- * a later time. Held names' automatic alerts are not counted: they are not set by the reader.
+ * a later time. Held names' automatic alerts are not counted: they are not set by the reader. Nor is a
+ * name with only move steps while the scanner sends no moves.
  */
-export function alertsNow(rows: WatchAlertRow[], prefs: AlertPrefsRow | null, mutes: NameMuteRow[], now = new Date()): NonNullable<HomeAccount['alerts']> {
+export function alertsNow(rows: WatchAlertRow[], prefs: AlertPrefsRow | null, mutes: NameMuteRow[], now = new Date(), movesSent = WATCHLIST_ALERTS_SENT): NonNullable<HomeAccount['alerts']> {
   if (prefs?.alerts_enabled === false) return { state: 'off' };
   const snoozed = prefs?.muted_until && Date.parse(prefs.muted_until) > now.getTime();
   if (prefs?.mute_all || snoozed || prefs?.alert_mode === 'muted') return { state: 'muted' };
   const levels = prefs?.level_alerts !== false;
-  const moves = prefs?.watchlist_movement_alerts !== false;
+  const moves = movesSent && prefs?.watchlist_movement_alerts !== false;
   const muted = new Set(
     mutes.filter((row) => row.is_muted && row.muted_until && Date.parse(row.muted_until) > now.getTime()).map((row) => row.symbol),
   );
