@@ -100,7 +100,7 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
           <KeyValueLine label="Invested" value={left ? 'No total' : cash(account.totalInvested)} />
           <KeyValueLine label="Unrealised" value={left ? 'No total' : missing ? 'Price missing' : signed(account.unrealisedPnl, 2)} />
           {account.rates?.map(r => <KeyValueLine key={r.from} label={`${wholeMoneyNamed(1, r.from)} counted as`} value={`${r.rate.toFixed(4)} ${r.to}, ${dayMonth(r.session)}`} />)}
-          <PaperAccountCharts positions={account.positions.filter(p => !p.notCounted)} totalMarketValue={account.marketValue} equityCurve={account.equityCurve} startingEquity={account.startingEquity} />
+          <PaperAccountCharts positions={account.positions.filter(p => !p.notCounted)} totalMarketValue={account.marketValue} equityCurve={account.equityCurve} startingEquity={account.startingEquity} currency={account.currency} />
         </OpeningRow>
         {/* The same minimum as the track record: a rate, averages or expectancy from a handful of
             closed trades would read as a result (2 wins of 2 is not 100%). Realised is a sum, not a rate. */}
