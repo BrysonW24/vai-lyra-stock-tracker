@@ -1,0 +1,7 @@
+{
+  "title": "Each day's open, high, low, close and shares traded",
+  "highlights": [
+    "Nothing changes on screen yet. Lyra can now read where a stock opened, how high and low it went, where it closed and how many shares traded, for each day of the past year. A day the source did not give in full keeps its close and is never filled in."
+  ],
+  "bump": "patch"
+}

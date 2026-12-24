@@ -138,6 +138,17 @@ describe('/intelligence', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
+  it('ends the failed frame on the render\'s last line and the way to How it works, and shows no story', async () => {
+    mocks.news.mockResolvedValue({ feed: [], hypeMap: {}, source: 'unavailable', updatedAt: null });
+    const { container } = render(<>{await FeedPage({})}</>);
+    const text = container.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('If a last good read is kept, it shows here with its time · How it works');
+    expect(text.indexOf('Try again')).toBeLessThan(text.indexOf('If a last good read'));
+    expect(screen.getByRole('link', { name: 'How it works' })).toBeTruthy();
+    expect(text).not.toContain('Stories in this read');
+    expect(text).not.toContain('Research, not advice');
+  });
+
   it('Try again on one name\'s stories comes back to that name', async () => {
     mocks.news.mockResolvedValue({ feed: [], hypeMap: {}, source: 'unavailable', updatedAt: null });
     const { container } = render(<>{await FeedPage({ searchParams: Promise.resolve({ name: 'NVDA' }) })}</>);

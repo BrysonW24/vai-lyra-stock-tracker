@@ -23,6 +23,7 @@ from tests.test_free_read_lazy_local import Run as ReadRun
 from tests.test_langfuse_trace import KEYS, Network
 from workers.stock_scanner.free_read import MARKET_READ_PROMPT, READ_REQUEST
 from workers.stock_scanner.open_model import Completion, parse_chain
+from workers.stock_scanner.outside_text import FENCE_START, NOTICE
 
 NOW = datetime(2026, 12, 13, 9, 30, tzinfo=timezone.utc)
 GROQ = parse_chain("groq:openai/gpt-oss-120b")[0]
@@ -144,7 +145,7 @@ def test_each_item_the_guard_kept_is_captured_with_the_page_the_model_saw(monkey
     examples = _captured(out)
     assert len(examples) == 2
     assert {example["job"] for example in examples} == {"free_briefing"}
-    assert all(example["user"].startswith("<page>\nA title\n\nNvidia said") for example in examples)
+    assert all(example["user"].startswith(f"{FENCE_START}\n{NOTICE}\n<page>\nA title\n\nNvidia said") for example in examples)
     assert all(example["answer"] == "{}" and example["mode"] == "production" for example in examples)
 
 

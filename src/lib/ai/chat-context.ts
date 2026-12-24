@@ -431,7 +431,7 @@ export function buildGrounding(
   // Where the data comes from, said from the same words the header uses, so the two cannot disagree.
   lines.push(dataSourceWords({ soloMode, generatedFrom: data.generatedFrom }).chatLine);
   lines.push(scanBasisLine(data.latestRun?.finishedAt, now, timeZone));
-  const where = screenLine(screen, soloMode);
+  const where = screenLine(screen, soloMode ? 'solo' : data.lookAround ? 'visitor' : 'account');
   if (where) lines.push(where);
   const economy = economyGrounding(screen, economyRead);
   if (economy) lines.push(economy);
