@@ -101,6 +101,30 @@ describe('the morning read', () => {
     expect(later).toContain('Your names\n1 up and 0 down on Friday, from 1 of 2 holdings\n');
   });
 
+  it('says the count is partial without taking a word from the other sections, on the first morning and on a later one', () => {
+    const parts = (input: Inputs) => visibleText(read(MON, input)!.html).split('\n\n').filter((part) => !/^Your (holdings|names)/.test(part));
+    const base = { ...monday(), watched: [] };
+    for (const previous of [new Set<string>(), new Set(['held/2026-12-18'])]) {
+      for (let step = 0; step < 71; step += 1) {
+        const room = { ...base, previous, govContracts: { ...base.govContracts!, covers: 'x'.repeat(step * 10) } };
+        // The same reader, with and without one holding that the scan does not read.
+        const partial = read(MON, { ...room, holdings: ['KSTL', 'ZZZ.AX'] })!.html;
+        expect(parts({ ...room, holdings: ['KSTL', 'ZZZ.AX'] })).toEqual(parts({ ...room, holdings: ['KSTL'] }));
+        if (!previous.size) expect(visibleText(partial)).toContain('Your holdings\n1 up and 0 down on Friday, from 1 of 2 holdings\n');
+        expect(visibleLength(partial)).toBeLessThanOrEqual(READ_CHARS.morning);
+      }
+    }
+  });
+
+  it('leads only with holdings the count includes: one the scan did not read stays with the rest of the names', () => {
+    const base = monday();
+    const world = { ...base.world!, moves: [...base.world!.moves, move('ZZZ.AX', 'Zephyr Zinc', 'australia', 5.9, 7, '2026-12-18', { kind: 'stock' })] };
+    const words = visibleText(read(MON, { ...base, world, govContracts: null, headlines: [], holdings: ['BWCL', 'ZZZ.AX'], watched: [] })!.html);
+    const part = (head: string) => words.split('\n\n').find((p) => p.startsWith(head)) ?? '';
+    expect(part('Your holdings')).toBe('Your holdings\n0 up and 1 down on Friday, from 1 of 2 holdings');
+    expect(part('Your names')).toContain('ZZZ.AX +5.9% on Friday');
+  });
+
   it('does not tell a holding’s story again when an earlier read already told it', () => {
     const story = read(MON, monday())!.keys.filter((key) => key.includes('/kestrel'));
     expect(story).toHaveLength(1);

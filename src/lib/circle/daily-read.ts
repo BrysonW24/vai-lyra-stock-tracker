@@ -103,6 +103,8 @@ interface Line {
   opens?: number;
   /** The line shows no story, only that another line does. */
   points?: true;
+  /** Words added to the line once the read is laid out, so that they take no room from another section. */
+  after?: string;
 }
 interface Section {
   head: string;
@@ -312,7 +314,8 @@ function yourLines(c: Context): { all: Line[]; opening: Line[] } {
     const news = onFile(c, symbol);
     const lead = `• ${c.ticker(symbol)} ${signed(change)}${when}`;
     const told = { ...line(`${lead}${news.html}`, ...news.keys), symbol, lead };
-    if (held) moves.push({ size: Math.abs(change), line: told });
+    // Only a holding the count below includes can lead, so the lines never disagree with the count above them.
+    if (held && scanned !== null) moves.push({ size: Math.abs(change), line: told });
     if (Math.abs(change) >= 3) items.push({ rank: 60 + Math.abs(change), symbol, line: told });
   }
   for (const w of c.watched) {
@@ -325,13 +328,13 @@ function yourLines(c: Context): { all: Line[]; opening: Line[] } {
   const down = moved.filter((n) => n < 0).length;
   // The count is of the holdings the scan read. When that is not all of them it says so, as Home does.
   const part = moved.length < c.holdings.length ? `, from ${moved.length} of ${c.holdings.length} holdings` : '';
-  const count = `${up} up and ${down} down${c.session ? ` on ${esc(dayOf(c.session, c.ms))}` : ''}${part}`;
+  const count = `${up} up and ${down} down${c.session ? ` on ${esc(dayOf(c.session, c.ms))}` : ''}`;
   // The holdings open the read once a session: the first read after it closes. On a weekend morning the
   // same close is not news a second time, so the count and the moves stay with the rest of the names.
   // With no holding up or down there is nothing that moved, and nothing to open with.
   const key = c.session && up + down > 0 ? `held/${c.session}` : null;
   const opens = key !== null && !c.input.previous.has(key);
-  const counted: Line = { ...line(count, ...(opens ? [key] : [])), ...(opens ? { opens: 0 } : {}) };
+  const counted: Line = { ...line(count, ...(opens ? [key] : [])), ...(part ? { after: part } : {}), ...(opens ? { opens: 0 } : {}) };
   const most = opens ? moves.sort((a, b) => b.size - a.size).slice(0, HELD_NAMES).map((m, i) => Object.assign(m.line, { opens: i + 1 })) : [];
   return { all: [...(moved.length ? [counted] : []), ...items.sort((a, b) => b.rank - a.rank).map((i) => i.line)], opening: opens ? [counted, ...most] : [] };
 }
@@ -390,7 +393,7 @@ const render = (section: Section, count: number) => [`<b>${section.head}</b>`, .
  *
  * `opens` is what the reader's holdings did. The read is laid out as if it did not open with them, then
  * those of its lines that were shown are lifted to the top, and the ones that found no room are added
- * there within OPENING_CHARS. So no section loses a word to the opening: on a full morning it is short.
+ * there within OPENING_CHARS. A line's `after` words come out of that same room. So no section loses a word to the opening: on a full morning it is short.
  */
 function fit(head: string, board: Pulse | null, sections: Section[], limit: number, opens: Line[] = [], previous: ReadonlySet<string> = new Set()): { html: string; keys: string[] } {
   const lines = sections.map((s) => ({ ...s, lines: [...s.lines] }));
@@ -427,6 +430,9 @@ function fit(head: string, board: Pulse | null, sections: Section[], limit: numb
     });
     if (round === 0) rest = visibleLength(compose(taken, true)) <= limit;
   }
+  // Said only now: the read above was laid out without these words.
+  const whole = (l: Line): Line => (l.after ? { ...l, html: `${l.html}${l.after}`, after: undefined } : l);
+  for (const section of lines) section.lines = section.lines.map(whole);
   const shown = () => [...opening, ...lines.flatMap((section, i) => section.lines.slice(0, taken[i]))];
   const sameStory = (one: Line, other: Line) => one.keys.some((key) => other.keys.includes(key));
   if (opens.length) {
@@ -439,16 +445,16 @@ function fit(head: string, board: Pulse | null, sections: Section[], limit: numb
     });
     const fits = () => visibleLength(compose(taken)) <= limit + OPENING_CHARS;
     // The ones that found no room: the count and the moves first, then what is on file about each move.
-    const missing = opens.filter((l) => !opening.some((one) => one.opens === l.opens));
+    const missing = opens.filter((l) => !opening.some((one) => one.opens === l.opens)).map(whole);
     for (const l of missing) {
       opening.push(l.lead ? { ...l, html: l.lead, keys: l.own ?? [] } : l);
       if (!fits()) opening.pop();
     }
-    for (const whole of missing) {
-      const at = opening.findIndex((l) => l.opens === whole.opens);
-      if (at < 0 || !whole.lead || whole.keys.some((key) => previous.has(key))) continue;
+    for (const full of missing) {
+      const at = opening.findIndex((l) => l.opens === full.opens);
+      if (at < 0 || !full.lead || full.keys.some((key) => previous.has(key))) continue;
       const short = opening[at]!;
-      opening[at] = shown().some((l) => sameStory(l, whole)) ? point(whole) : whole;
+      opening[at] = shown().some((l) => sameStory(l, full)) ? point(full) : full;
       if (!fits()) opening[at] = short;
     }
     opening.sort((x, y) => x.opens! - y.opens!);
