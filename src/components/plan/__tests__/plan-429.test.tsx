@@ -33,14 +33,15 @@ const chooseAmd = () => fireEvent.click(screen.getByRole('button', { name: /^AMD
 const entryBox = () => screen.getByLabelText(/^Price you would buy at/) as HTMLInputElement;
 
 describe('any ticker can be planned (V4-039)', () => {
-  it('plans a ticker Lyra does not score, says so, and starts its entry blank', () => {
+  it('plans a ticker Lyra has no price for, says so, and starts its entry blank', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ valid: false, price: null, notFound: true })));
     card();
     fireEvent.change(screen.getByLabelText('Ticker or company'), { target: { value: 'bhp.ax' } });
     fireEvent.click(screen.getByRole('button', { name: 'Plan it' }));
     expect(screen.getByRole('button', { name: 'Change ticker, currently BHP.AX' })).toBeTruthy();
     expect(entryBox().value).toBe('');
     expect(document.querySelector('[data-unscored]')?.textContent).toBe("Typed by you · not in Lyra's scan");
-    expect(screen.getByText('Lyra has no price for this name.')).toBeTruthy();
+    expect(await screen.findByText('Lyra has no price for this name.')).toBeTruthy();
     fireEvent.change(entryBox(), { target: { value: '40' } });
     expect(screen.getByRole('region', { name: 'Plan for BHP.AX' })).toBeTruthy();
     expect(screen.getByText('Example size')).toBeTruthy();
