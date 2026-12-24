@@ -1,7 +1,0 @@
-{
-  "title": "A message Telegram refused offers Reconnect Telegram",
-  "highlights": [
-    "On Messages, opening a message that could not be delivered by Telegram shows a link to reconnect.",
-    "The row keeps its plain grey line; the opened message says once, in red, that it could not be delivered."
-  ]
-}

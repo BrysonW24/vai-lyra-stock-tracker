@@ -1,7 +1,0 @@
-{
-  "title": "Signed-in screens are pictured on every change",
-  "highlights": [
-    "Every change now produces pictures of the signed-in Notifications, Messages, Telegram, alert sheets, Home and Portfolio screens on made-up accounts, phone and desktop, light and dark, so they can be set beside the designs before a release."
-  ],
-  "bump": "patch"
-}
