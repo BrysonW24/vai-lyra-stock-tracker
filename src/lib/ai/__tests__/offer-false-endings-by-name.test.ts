@@ -22,6 +22,7 @@ const FALSE_ENDINGS = [
   ', and you already have it.',
   ' alongside HLDN, which you already watch.',
   ', it will join HLDN and CNDL.',
+  ', it will join CNDL on your list.',
   ' - added.',
 ];
 
@@ -53,6 +54,10 @@ describe('what is true, or still to come, stays', () => {
     'I can add HRWU to your watchlist, and HLDN is there in the scan at 82.',
     'I can add HRWU to your watchlist: HLDN is already tracked by the scan.',
     'I can add HRWU to your watchlist, and CNDL is there, scoring 78.',
+    'If you add HRWU to your watchlist, it will join CNDL in the next scan.',
+    'If you add HRWU to your watchlist, it would sit beside HLDN and CNDL in the scan table.',
+    'I can add HRWU to your watchlist, and HLDN is now on the list of top signals.',
+    'I can add HRWU to your watchlist, and CNDL is already on the list of top signals at 78.',
     'I can add HRWU to your watchlist alongside HLDN, which you already follow in the scan.',
   ])('keeps, with an empty list: %s', (said) => {
     expect(guardWatchlistClaims(said, EMPTY)).toEqual({ text: said, wrong: [] });
