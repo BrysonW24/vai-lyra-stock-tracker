@@ -39,6 +39,7 @@ import { useOneNameLimit } from '@/lib/use-one-name-limit';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
 import { Action, EmptyState, KeyValueLine, ListCard, PlainRow, RowActions, SourceLine, Tag, TextAction, TickerRow, kitLabelClass, type Fact, type FigureLine } from '@/components/ScreenKit';
 import { TourBookSwitch, useTourBook } from '@/components/portfolio/TourBookSwitch';
+import { Sentences } from '@/components/Sentences';
 import { useBookAlerts } from '@/components/watchlist/BookAlerts';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
@@ -548,7 +549,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     : sharedCloseDay(holdings.filter((holding) => Number.isFinite(holding.currentPrice)).map(priceStampOf));
   const priceWords = empty ? 'Nothing is saved until you add it' : closeDay ? `${lastCloseWords(closeDay)}. Gain is before tax` : 'Gain is before tax';
   // A visitor's own holdings on Look around: where they are kept comes before where the prices came from.
-  const sourceWords = onTour && !sampleBook && !empty ? `Kept on this device, not in an account. ${priceWords}` : priceWords;
+  // Mine on Look around says where the holdings are kept, on a line of its own above the source line.
+  const keptHere = onTour && !sampleBook && !empty;
+  const sourceWords = priceWords;
   const readingPrices = (
     <span aria-busy className="flex items-center gap-2 font-sans text-sm font-normal text-ink-3">
       <span data-skeleton className={`block h-5 w-20 ${SKELETON}`} />
@@ -666,7 +669,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 <div className="grid w-full gap-2">
                   <Action wide onClick={openImport}>Load your CommSec file</Action>
                   <Action wide quiet onClick={() => setAdding(true)}>Add holding</Action>
-                  <p className="text-xs text-ink-3"><span>Kept on this device.</span> <span>No account needed.</span></p>
+                  <p className="text-xs text-ink-3"><Sentences plain headline="Kept on this device." lines={['No account needed.']} /></p>
                 </div>
               }
             />
@@ -1083,6 +1086,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         </ul>
       )}
       <div className="px-1" data-portfolio-source>
+        {keptHere && !adding && !opened && <p className="text-xs leading-relaxed text-ink-3">Kept on this device, not in an account.</p>}
         <SourceLine words={adding ? 'Fees, date and a note are behind More.' : opened ? openedSource(opened) : `${sourceWords}.`} href={howItWorks('watchlistPortfolio')} />
       </div>
       {alerts.sheet}
