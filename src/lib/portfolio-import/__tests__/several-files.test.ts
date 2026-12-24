@@ -37,10 +37,53 @@ describe('several broker files', () => {
     expect(result.notes).toContain('1 trade that was in more than one file is counted once.');
   });
 
-  it('keeps two equal trades that one file lists, with or without a second file that repeats them', () => {
-    const twice = [...STAKE, JUNE, JUNE];
+  it('keeps two equal trades with no number that one file lists, with or without a second file that repeats them', () => {
+    const unnumbered = stake('', '2025-06-30', 'NVDA', 'Buy', 5, 100);
+    const twice = [...STAKE, unnumbered, unnumbered];
     expect(read(files(twice)).rows[0].quantity).toBe(10);
     expect(read(files(twice, twice)).rows[0].quantity).toBe(10);
+    expect(read(files(twice)).notes.join(' ')).not.toMatch(/counted once/);
+  });
+
+  describe('one numbered trade listed twice in one file, figure for figure', () => {
+    const said = (where: string) => `Trade 2 is listed twice in ${where}, so it is counted once: 5 NVDA bought on 2025-06-30.`;
+    const byHand = 'If your broker put one number on two equal trades, add the second by hand.';
+
+    it('counts it once and says which trade, so a second real one can be added by hand', () => {
+      const result = read(files([...STAKE, JUNE, JUNE]));
+      expect(result.rows).toEqual([{ symbol: 'NVDA', quantity: 5, averageBuyPrice: 100, brokerageFee: 3, purchaseDate: '2025-06-30' }]);
+      expect(result.issues).toEqual([]);
+      expect(result.notes).toEqual(expect.arrayContaining([said('this file'), byHand]));
+    });
+
+    it('takes a sale listed twice off the buys once', () => {
+      const result = read(files([...STAKE, BUY, SELL, SELL]));
+      expect(result.rows[0]).toMatchObject({ symbol: 'AAPL', quantity: 6 });
+      expect(result.notes).toContain('Trade 3 is listed twice in this file, so it is counted once: 4 AAPL sold on 2025-09-01.');
+    });
+
+    it('names the file when several are chosen, and keeps the count of trades that are in more than one file', () => {
+      const result = read(files([...STAKE, JUNE, JUNE], [...STAKE, JUNE, BUY]));
+      expect(result.rows.find((row) => row.symbol === 'NVDA')?.quantity).toBe(5);
+      expect(result.notes).toEqual(expect.arrayContaining([said('year-1.csv'), '1 trade that was in more than one file is counted once.']));
+    });
+
+    it('names three and counts the rest when a whole file is listed twice', () => {
+      const buys = ['AAPL', 'MSFT', 'NVDA', 'AMD', 'CRM'].map((code, i) => stake(String(i + 1), '2025-02-03', code, 'Buy', 10, 200));
+      const result = read(files([...STAKE, ...buys, ...buys]));
+      expect(result.rows.map((row) => row.quantity)).toEqual([10, 10, 10, 10, 10]);
+      expect(result.notes.filter((note) => note.startsWith('Trade '))).toHaveLength(3);
+      expect(result.notes).toContain('2 more trades are listed more than once in one file and counted once.');
+    });
+
+    it('is two different trades when any figure differs, the fee too', () => {
+      const otherFee = JUNE.replace(',,3,0,', ',,4,0,');
+      expect(otherFee).not.toBe(JUNE);
+      const result = read(files([...STAKE, BUY, JUNE, otherFee]));
+      expect(result.rows.map((row) => row.symbol)).toEqual(['AAPL']);
+      expect(result.issues).toHaveLength(2);
+      expect(result.notes.join(' ')).not.toMatch(/listed twice/);
+    });
   });
 
   it('keeps trades that differ only in their id', () => {
@@ -67,6 +110,12 @@ describe('several broker files', () => {
         { file: 'year-1.csv', line: 3, symbol: 'NVDA', reason: leftOut('2', 'NVDA') },
         { file: 'year-2.csv', line: 2, symbol: 'NVDA', reason: leftOut('2', 'NVDA') },
       ]);
+    });
+
+    it('names every row under the number, the ones that agree with each other too', () => {
+      const result = read(files([...STAKE, BUY, JUNE, JUNE, stake('2', '2025-06-30', 'NVDA', 'Buy', 7, 100)]));
+      expect(result.issues.map(({ line }) => line)).toEqual([3, 4, 5]);
+      expect(result.notes.join(' ')).not.toMatch(/counted once/);
     });
 
     it('on two different shares: both are left out', () => {

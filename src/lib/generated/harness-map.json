@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 44,
+    "sections": 45,
     "chains": 16,
     "gates": 12,
     "layers": 5
@@ -532,7 +532,10 @@
         "src/lib/source-urls.ts",
         "src/lib/recent-tickers.ts",
         "src/lib/ticker-words.ts",
-        "src/lib/request-holding-closes.ts"
+        "src/lib/request-holding-closes.ts",
+        "src/lib/request-portfolio-frame.ts",
+        "src/lib/portfolio-first-card.ts",
+        "src/lib/portfolio-figures.ts"
       ],
       "chains": [
         "data-integrity"
@@ -584,6 +587,15 @@
       ],
       "chains": [
         "signal-quality"
+      ]
+    },
+    {
+      "section": "True return (what a sale sold and its tax dates, and the return with sold shares, dividends and currency counted)",
+      "paths": [
+        "src/lib/true-return/"
+      ],
+      "chains": [
+        "data-integrity"
       ]
     },
     {
@@ -730,6 +742,7 @@
       "paths": [
         "src/lib/findings/",
         "src/lib/next-best-actions.ts",
+        "src/lib/next-rows.ts",
         "src/lib/goal.ts",
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",

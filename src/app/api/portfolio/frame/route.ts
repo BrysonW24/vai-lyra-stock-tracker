@@ -4,15 +4,15 @@ import { fxRate } from '@/lib/fx';
 import { parseChart } from '@/lib/world/fetch';
 import { FUND, type IndexSeries } from '@/lib/portfolio-frame';
 import { parseAdjusted } from '@/lib/market/adjusted-closes';
+import { keepSeconds } from '@/lib/market/daily-closes';
 
 /**
  * Public market figures for the portfolio frame: the Australian dollar rate, and five years of two
  * index closes and of two index funds with their dividends put back in. Takes nothing from the caller, so no holding ever leaves the browser for it.
+ * Each is kept as long as a holding's own closes are, so an index cannot sit hours behind the shares it is set against.
  */
 
 export const dynamic = 'force-dynamic';
-
-const KEEP_SECONDS = 6 * 3600;
 
 async function indexSeries(symbol: string): Promise<IndexSeries | null> {
   const key = `portfolio:index:${symbol}`;
@@ -28,7 +28,7 @@ async function indexSeries(symbol: string): Promise<IndexSeries | null> {
     if (!bars) return null;
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: bars.timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
     const series = { dates: bars.times.map((time) => day.format(new Date(time * 1000))), closes: bars.closes };
-    await cacheSet(key, series, KEEP_SECONDS);
+    await cacheSet(key, series, keepSeconds(bars, Date.now() / 1000));
     return series;
   } catch {
     return null;
@@ -45,8 +45,10 @@ async function fundSeries(symbol: string): Promise<IndexSeries | null> {
       cache: 'no-store',
       signal: AbortSignal.timeout(6_000),
     });
-    const series = res.ok ? parseAdjusted(await res.json()) : null;
-    if (series) await cacheSet(key, series, KEEP_SECONDS);
+    const body: unknown = res.ok ? await res.json() : null;
+    const series = parseAdjusted(body);
+    const bars = parseChart(body);
+    if (series && bars) await cacheSet(key, series, keepSeconds(bars, Date.now() / 1000));
     return series;
   } catch {
     return null;
