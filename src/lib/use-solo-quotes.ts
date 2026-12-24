@@ -24,6 +24,12 @@ const cache = new Map<string, { at: number; quote: Promise<Quote | null> }>();
 
 /** Names whose last lookup gave no answer: it failed or was told to wait. A name with no listing is not one. */
 const unread = new Set<string>();
+/**
+ * Names the route answered for with no price, without saying the source has nothing under them. That is its
+ * answer when the price source did not answer, and also for a name the source knows but has no dated price
+ * for. The two cannot be told apart from one answer, so `read` decides from the whole read.
+ */
+const silent = new Set<string>();
 const READ_AGAIN_EVENT = 'lyra:prices-read-again';
 
 /** "Try again": every screen showing this device's own book reads its prices once more. */
@@ -34,16 +40,23 @@ export function readPricesAgain() {
 async function requestQuote(symbol: string): Promise<Quote | null> {
   try {
     const response = await requestTickerLookup(symbol);
-    if (!response.ok) {
+    // Only a reply that says it failed (429 when told to wait, or a server error) is no answer.
+    if (response.ok === false) {
       unread.add(symbol);
+      silent.delete(symbol);
       return null;
     }
     unread.delete(symbol);
-    const body = (await response.json()) as { valid?: boolean; retired?: boolean; price?: number | null; currency?: string | null; changePercent?: number | null; asOf?: string | null; sessionDate?: string; source?: string };
+    silent.delete(symbol);
+    const body = (await response.json()) as { valid?: boolean; notFound?: boolean; retired?: boolean; price?: number | null; currency?: string | null; changePercent?: number | null; asOf?: string | null; sessionDate?: string; source?: string };
     if (body.retired) return { currency: null, retired: true };
-    return body.valid && typeof body.price === 'number' ? { price: body.price, currency: body.currency ?? null, changePercent: body.changePercent ?? null, asOf: body.asOf ?? null, ...(body.sessionDate ? { sessionDate: body.sessionDate, source: body.source } : {}) } : null;
+    const quote: Quote | null = body.valid && typeof body.price === 'number' ? { price: body.price, currency: body.currency ?? null, changePercent: body.changePercent ?? null, asOf: body.asOf ?? null, ...(body.sessionDate ? { sessionDate: body.sessionDate, source: body.source } : {}) } : null;
+    // `notFound` is the route's word for "the source has nothing under this symbol": a name with no listing.
+    if (!quote && !body.notFound) silent.add(symbol);
+    return quote;
   } catch {
     unread.add(symbol);
+    silent.delete(symbol);
     return null;
   }
 }
@@ -82,15 +95,27 @@ export function useSoloQuotes(signals: SignalRow[], enabled = true): LocalQuotes
       const wanted = [...new Set(mine)].filter((symbol) => !scanned.has(symbol)).slice(0, MAX_QUOTES);
       const found = await Promise.all(wanted.map(async (symbol) => [symbol, await quoteFor(symbol)] as const));
       const next: LocalQuotes = Object.fromEntries(found.filter((entry): entry is readonly [string, Quote] => entry[1] !== null));
-      // No answer is kept apart from "no listing", so a screen can say the read failed and offer to try again.
-      for (const [symbol, quote] of found) if (quote === null && unread.has(symbol)) next[symbol] = { currency: null, unread: true };
       const held = loadLocalHoldings();
+      // No answer is kept apart from "no listing", so a screen can say the read failed and offer to try again.
+      // A lookup that failed or was told to wait is no answer. One that came back with no price and no word on
+      // the listing is no answer only when nothing else in this read was priced: then the source is down. When
+      // another name was priced the source is up, and this is a name it has no dated price for, left out of the
+      // total as before, so that one such name cannot keep the total off the page for good.
+      // Only holdings are marked: a watched name that could not be read keeps the price already on screen.
+      const sourceUp = found.some(([, quote]) => typeof quote?.price === 'number');
+      const holds = new Set(held.map((holding) => holding.symbol));
+      for (const [symbol, quote] of found) {
+        if (quote !== null || !holds.has(symbol)) continue;
+        if (unread.has(symbol) || (silent.has(symbol) && !sourceUp)) next[symbol] = { currency: null, unread: true };
+      }
       const actions = held.length ? await requestHoldingActions(holdingsKey(held)) : null;
       // A split takes effect on its EXCHANGE's session day (New York, Sydney for .AX), never the reader's day.
       const nowStamp = new Date().toISOString();
       for (const holding of held) {
         const known = knownSplits(actions?.[holding.symbol]);
-        const entry = next[holding.symbol] ?? { currency: actions?.[holding.symbol]?.currency ?? null };
+        // A price that could not be read still has the currency the splits read gave.
+        const read = next[holding.symbol];
+        const entry = read && !read.unread ? read : { ...read, currency: actions?.[holding.symbol]?.currency ?? null };
         next[holding.symbol] = { ...entry, splitsRead: known ? 'ok' : 'failed' };
         if (!known) continue;
         const price = scanned.get(holding.symbol) ?? entry.price;

@@ -18,7 +18,10 @@ import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 let lookup: (symbol: string) => Promise<Response>;
 const priced = (price: number) => new Response(JSON.stringify({ valid: true, price, currency: 'AUD' }));
 const down = () => new Response(JSON.stringify({ valid: false, error: 'Too many lookups - wait a moment.' }), { status: 429 });
-const noListing = () => new Response(JSON.stringify({ valid: false, error: 'No market listing found for this ticker.' }));
+// What the route sends for a name the price source has nothing under: 200, with `notFound`.
+const noListing = () => new Response(JSON.stringify({ valid: false, error: 'No dated market price found for QEB.AX.', notFound: true }));
+// What it sends when the price source did not answer: also 200 and not valid, with no word on the listing.
+const quiet = () => new Response(JSON.stringify({ valid: false, error: 'No dated market price found for this ticker.' }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock('@/lib/supabase/client', async (importOriginal) => ({
@@ -139,6 +142,28 @@ describe('Mine when the prices could not be read (frame 6)', () => {
     const rows = within(screen.getByRole('region', { name: 'Your holdings' })).getAllByRole('listitem').map((row) => row.textContent);
     expect(rows).toEqual([expect.stringMatching(/QDA\.AX.*10 shares.*A\$20/), expect.stringMatching(/QDB\.AX.*5 shares.*No price right now$/)]);
     expect(total()).toBeNull();
+  });
+
+  it('says so when the price source did not answer, which the lookup sends as a plain "not valid"', async () => {
+    lookup = async () => quiet();
+    saveLocalHoldings([held('QFA.AX', 10), held('QFB.AX', 5)]);
+    render(<PortfolioView data={visitor} sample={SAMPLE} />);
+    expect(await screen.findByText('Prices could not be read just now')).toBeTruthy();
+    expect(text()).toContain('2 holdings');
+    expect(total()).toBeNull();
+    expect(text()).not.toContain('A$');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(loadLocalHoldings().map((holding) => holding.symbol)).toEqual(['QFA.AX', 'QFB.AX']);
+  });
+
+  it('one name the source has no price for does not keep the total off the page when another name was priced', async () => {
+    // The source answered for QGA.AX, so it is up: QGB.AX is a name it has no dated price for, not a failed read.
+    lookup = async (symbol) => (symbol === 'QGA.AX' ? priced(30) : quiet());
+    saveLocalHoldings([held('QGA.AX', 10), held('QGB.AX', 5)]);
+    render(<PortfolioView data={visitor} sample={SAMPLE} />);
+    await waitFor(() => expect(total()?.textContent).toContain('A$300'));
+    expect(screen.queryByText('Prices could not be read just now')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
   it('a name with no listing is not a failed read: the page is drawn, with that name left out as before', async () => {
