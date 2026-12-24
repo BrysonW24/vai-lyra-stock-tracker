@@ -48,7 +48,7 @@ export const ROUTES: Route[] = [
       { kind: 'read', title: 'Your facts and its past ideas', line: 'What you told it, and what it told you', coming: true },
       { kind: 'model', title: 'Chooses a picture', line: 'From a short list', coming: true },
       { kind: 'model', title: 'Writes the answer', line: 'The first free model that is not busy', stop: 'No model free: figures only' },
-      { kind: 'check', title: 'Six guards', line: 'Figures, advice, orders, safety, secrets and private details', stop: 'A stray figure loses its sentence, and any other fault stops the answer' },
+      { kind: 'check', title: 'Six guards', line: 'Figures, advice, orders, safety, secrets and private details', stop: 'A stray figure or forecast is cut, and a broken rule stops the answer' },
       { kind: 'model', title: 'The next model tries', line: 'When a draft breaks a rule', coming: true },
       { kind: 'check', title: 'A source on every figure', line: 'So you can check it yourself', stop: 'No source: the figure is cut', coming: true },
       { kind: 'code', title: 'Adds rows and one line chart', line: 'For a question about a name' },
