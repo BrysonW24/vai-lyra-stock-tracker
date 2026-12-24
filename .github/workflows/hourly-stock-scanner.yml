@@ -72,6 +72,8 @@ jobs:
           ENABLE_TELEGRAM_ALERTS: ${{ vars.ENABLE_TELEGRAM_ALERTS || 'true' }}
           ADDED_NAMES_SCORING_ENABLED: ${{ vars.ADDED_NAMES_SCORING_ENABLED || 'false' }}
           ENABLE_MARKET_HOURS_GUARD: ${{ vars.ENABLE_MARKET_HOURS_GUARD || 'true' }}
+          # Delivery recovery (lyra-architecture/2026-12-24-delivery-recovery-build.md). Off unless the founder sets it.
+          DELIVERY_RECOVERY: ${{ vars.DELIVERY_RECOVERY || 'off' }}
         run: python -m workers.stock_scanner.main
 
       # A silent scanner death was invisible except as a stale badge in the app header -

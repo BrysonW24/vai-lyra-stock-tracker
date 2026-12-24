@@ -4,6 +4,7 @@
  * here is scoped to the paired user id.
  */
 import type { SupabaseLike } from '@/lib/subscribe-store';
+import { RESEARCH_SUFFIX } from './templates';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from './types';
 
 export type AccountQuestion = 'why' | 'level' | 'goal' | 'week' | 'when' | 'muted' | 'unmute';
@@ -25,6 +26,36 @@ const number = (value: unknown): number | null => {
 async function preferences(ctx: AccountContext): Promise<Record<string, unknown> | null> {
   const { data, error } = await ctx.client.from('user_alert_preferences').select('*').eq('user_id', ctx.userId).maybeSingle();
   return error ? null : ((data as Record<string, unknown> | null) ?? {});
+}
+
+/** Kept word for word: it protects someone who was sent a real connect link and tapped it. */
+export const CONNECT_SAFETY_LINE = 'If you did not just tap Connect Telegram in your own Lyra account, reply STOP now.';
+
+export interface ConnectedReply {
+  /** HTML. Every line is fixed text, so nothing in it needs escaping. */
+  text: string;
+  keyboard?: { inline_keyboard: Array<Array<{ text: string; url: string }>> };
+}
+
+/**
+ * What a chat is told the moment it is connected to an account, in the approved short shape: what will
+ * arrive, that the account can download and delete what is held, and the safety line as the last words
+ * before the research line. `reads` is whether morning and evening reads are switched on for accounts.
+ */
+export function connectedReply(base: string, reads: boolean): ConnectedReply {
+  const button = base.startsWith('https://');
+  const text = [
+    '<b>Telegram is connected ✅</b>',
+    '',
+    reads ? 'A morning and an evening read arrive at your message times, with alerts on your names.' : 'You get a message when a price crosses a level you set.',
+    'Summaries follow your settings.',
+    // With no button to carry it, the way to the settings is said in words.
+    ...(button ? [] : ['Choose your alerts under Account > Notifications.']),
+    'Your account can download and delete what Lyra holds under this chat.',
+    CONNECT_SAFETY_LINE,
+    `<i>${RESEARCH_SUFFIX}</i>`,
+  ].join('\n');
+  return { text, keyboard: button ? { inline_keyboard: [[{ text: 'Choose your alerts', url: `${base}/account/notifications` }]] } : undefined };
 }
 
 const UNREAD_SETTINGS = 'Your settings could not be read - try again in a minute.';

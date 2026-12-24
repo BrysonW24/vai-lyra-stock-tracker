@@ -173,6 +173,21 @@ describe('the morning and evening read for connected accounts', () => {
     expect((await sendAccountReads(HALF_PAST, io)).delivered).toBe(1);
   });
 
+  it('with delivery recovery on, a read that timed out is not sent again and a refused one is', async () => {
+    vi.stubEnv('DELIVERY_RECOVERY', 'on');
+    let result: Partial<DeliveryRecord> = { status: 'failed', failureKind: 'unknown', errorMessage: 'telegram sendMessage timed out after 20000ms' };
+    const timedOut = rig(tables([{ id: '1' }]), { send: async () => result as DeliveryRecord });
+    expect((await sendAccountReads(NINE, timedOut.io)).failed).toBe(1);
+    result = { status: 'sent' };
+    expect((await sendAccountReads(HALF_PAST, timedOut.io)).delivered).toBe(0);
+
+    result = { status: 'failed', failureKind: 'refused_retry', errorMessage: 'telegram sendMessage 429: Too Many Requests' };
+    const refused = rig(tables([{ id: '1' }]), { send: async () => result as DeliveryRecord });
+    expect((await sendAccountReads(NINE, refused.io)).failed).toBe(1);
+    result = { status: 'sent' };
+    expect((await sendAccountReads(HALF_PAST, refused.io)).delivered).toBe(1);
+  });
+
   it('rehearses to owners only, even while switched off, and claims nothing', async () => {
     vi.stubEnv('ACCOUNT_READS_ENABLED', '');
     const store = new CircleStore(fakeRedis().redis);
