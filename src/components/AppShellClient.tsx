@@ -322,6 +322,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             {short && (
               <button
                 type="button"
+                data-count="ask-open"
                 onClick={() => openLauncher('chat')}
                 aria-label="Ask Lyra"
                 aria-haspopup="dialog"
@@ -335,6 +336,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             <button
               type="button"
               data-tour="explore"
+              data-count="explore-open"
               onClick={() => setExploreOpen(true)}
               title={short ? exploreName : 'Explore everything'}
               aria-haspopup="dialog"
@@ -376,10 +378,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                     {item.short}
                   </Link>
                 ))}
-                <button type="button" aria-haspopup="dialog" aria-label="Ask Lyra" onClick={() => openLauncher('chat')} className={desktopTab(false)}>
+                <button type="button" aria-haspopup="dialog" aria-label="Ask Lyra" data-count="ask-open" onClick={() => openLauncher('chat')} className={desktopTab(false)}>
                   Ask
                 </button>
-                <button type="button" aria-haspopup="dialog" aria-expanded={exploreOpen} data-tour="explore" onClick={() => setExploreOpen(true)} className={desktopTab(phoneExploreActive)}>
+                <button type="button" aria-haspopup="dialog" aria-expanded={exploreOpen} data-tour="explore" data-count="explore-open" onClick={() => setExploreOpen(true)} className={desktopTab(phoneExploreActive)}>
                   Explore
                 </button>
               </nav>
@@ -583,6 +585,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           ))}
           <button
             type="button"
+            data-count="ask-open"
             onClick={() => openLauncher('chat')}
             aria-label="Ask Lyra"
             aria-haspopup="dialog"
@@ -594,6 +597,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           <button
             type="button"
             data-tour="explore"
+            data-count="explore-open"
             onClick={() => setExploreOpen(true)}
             aria-haspopup="dialog"
             aria-expanded={exploreOpen}

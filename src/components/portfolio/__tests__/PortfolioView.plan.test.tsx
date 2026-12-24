@@ -80,13 +80,13 @@ describe('asking for a plan', () => {
     const plans = () => container.querySelector('[data-card="plans"]') as HTMLElement;
     expect(plans().hidden).toBe(true);
     ask(0);
-    await waitFor(() => expect(document.getElementById('plan-reason-NVDA')).not.toBeNull());
+    await waitFor(() => expect(within(plans()).getByRole('form', { name: 'Plan for NVDA' })).toBeTruthy());
     expect(plans().hidden).toBe(false);
     expect(plans().textContent).toContain('Your plan for NVDA');
     fireEvent.click(within(plans()).getByRole('button', { name: 'Done' }));
     expect(plans().hidden).toBe(true);
     ask(1);
-    await waitFor(() => expect(document.getElementById('plan-reason-MSFT')).not.toBeNull());
+    await waitFor(() => expect(within(plans()).getByRole('form', { name: 'Plan for MSFT' })).toBeTruthy());
     expect(plans().hidden).toBe(false);
   });
 });

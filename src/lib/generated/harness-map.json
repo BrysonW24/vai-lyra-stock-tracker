@@ -912,6 +912,8 @@
         "src/lib/market-calendar.ts",
         "src/lib/tape.ts",
         "src/lib/pasted-number.ts",
+        "src/lib/page-pattern.ts",
+        "src/lib/counted-buttons.ts",
         "src/lib/use-device-currency.ts",
         "src/lib/use-one-name-limit.ts",
         "src/lib/use-watchlist-add.ts",

@@ -21,10 +21,12 @@ describe('the privacy page says what the code does (rows 307, 318, 328, 338)', (
     return container.textContent ?? '';
   };
 
-  it('row 307: analytics name the page, time on it and the clicked label; the alert-link open is disclosed', () => {
+  it('row 307: analytics name the kind of page, time on it and two menu buttons, and no share; the alert-link open is disclosed', () => {
     const text = page();
-    expect(text).toContain('which page was opened, how long you stayed on it, and the label of each button or link you tap');
-    expect(text).toContain('A page address or label can name a share');
+    expect(text).toContain('the kind of page that was opened, such as a stock\'s page but not which stock');
+    expect(text).toContain('each time Ask or Explore is opened from the menu');
+    expect(text).toContain("Counts never carry a share's name, a page's full address, or what a button or row says");
+    expect(text).not.toContain('can name a share');
     expect(text).not.toContain('page views and interaction counts');
     expect(text).toContain('When you open the link in an alert, Lyra notes that you did');
   });
