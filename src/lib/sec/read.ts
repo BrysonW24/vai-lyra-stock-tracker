@@ -9,6 +9,7 @@
  */
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { env } from '@/lib/env';
+import { companyNumber, sameCompany, tickerNumbers, type ListedTicker } from './identity';
 import { SCANNED_NAMES } from './names';
 import { parseCompanyFacts, type AnnualFigures, type CompanyFacts } from './parse';
 
@@ -18,7 +19,8 @@ const FACTS_URL = (cik: number) => `https://data.sec.gov/api/xbrl/companyfacts/C
 const DEFAULT_USER_AGENT = 'Lyra research audit (contact: research@vivacityai.com.au)';
 
 const CACHE_KEY = 'sec:fundamentals:v1';
-const TICKERS_KEY = 'sec:tickers:v1';
+// v2 since 24 Dec 2026: a v1 map kept the last of two companies listed for one ticker, and a kept one would go on guessing for a week.
+const TICKERS_KEY = 'sec:tickers:v2';
 /** A company is read again after a day; its last reading is kept a week for when SEC does not answer. */
 const FRESH_MS = 24 * 3_600_000;
 const KEEP_SECONDS = 7 * 86_400;
@@ -33,11 +35,14 @@ export interface CompanyReading {
   figures: AnnualFigures | null;
   /** SEC's company number, for the filing list. Readings cached before 21 Dec 2026 have none. */
   cik?: number;
+  /** SEC's records do not point to one company: the ticker is listed for two, or the file was another company's. */
+  unclear?: true;
 }
 
 export type FundamentalsRow =
   | { symbol: string; name: string; state: 'ok'; readAt: string; figures: AnnualFigures; cik?: number }
-  | { symbol: string; name: string; state: 'none' | 'pending' | 'failed' };
+  /** `unclear`: SEC's records do not point to one company for the ticker, so no figures are shown for it. */
+  | { symbol: string; name: string; state: 'none' | 'pending' | 'failed' | 'unclear' };
 
 export interface FundamentalsBoard {
   rows: FundamentalsRow[];
@@ -97,9 +102,8 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
       try {
         const res = await get(TICKERS_URL);
         if (res.ok) {
-          const listed = Object.values((await res.json()) as Record<string, { cik_str: number; ticker: string }>);
           const wanted = new Set(SCANNED_NAMES.map(([symbol]) => symbol));
-          ciks = Object.fromEntries(listed.filter((entry) => wanted.has(entry.ticker)).map((entry) => [entry.ticker, entry.cik_str]));
+          ciks = tickerNumbers(Object.values((await res.json()) as Record<string, ListedTicker>), wanted);
           if (Object.keys(ciks).length) await cacheSet(TICKERS_KEY, ciks, KEEP_SECONDS);
         }
       } catch {
@@ -112,22 +116,27 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
     const worker = async () => {
       while (next < due.length && !refused && !budget.signal.aborted) {
         const symbol = due[next++]!;
-        const cik = ciks?.[symbol];
         if (!ciks || !Object.keys(ciks).length) {
           failed.add(symbol);
           continue;
         }
         const readAt = new Date(nowMs).toISOString();
-        if (!cik) {
-          kept[symbol] = { readAt, figures: null };
+        const company = companyNumber(ciks, symbol);
+        if (company.state !== 'one') {
+          kept[symbol] = { readAt, figures: null, ...(company.state === 'two' ? { unclear: true as const } : {}) };
           continue;
         }
+        const { cik } = company;
         try {
           const res = await get(FACTS_URL(cik));
           // 404: SEC holds no company facts for this filer.
           if (res.status === 404) kept[symbol] = { readAt, figures: null };
-          else if (res.ok) kept[symbol] = { readAt, cik, figures: parseCompanyFacts((await res.json()) as CompanyFacts, nowMs) };
-          else failed.add(symbol);
+          else if (res.ok) {
+            const facts = (await res.json()) as CompanyFacts & { cik?: unknown };
+            // Another company's file is not this company's figures. It is kept as unclear, so SEC is asked again
+            // after a day like any other reading, not on every view.
+            kept[symbol] = sameCompany(facts, cik, symbol) ? { readAt, cik, figures: parseCompanyFacts(facts, nowMs) } : { readAt, figures: null, unclear: true };
+          } else failed.add(symbol);
         } catch (error) {
           if (error instanceof Refused) refused = true;
           // A request cut off by this pass's own budget did not fail: it has not been read yet.
@@ -145,8 +154,9 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
   const numbers = await cacheGet<Record<string, number>>(TICKERS_KEY);
   const rows = SCANNED_NAMES.map(([symbol, name]): FundamentalsRow => {
     const reading = kept[symbol];
-    if (reading?.figures) return { symbol, name, state: 'ok', readAt: reading.readAt, figures: reading.figures, cik: reading.cik ?? numbers?.[symbol] };
-    if (reading) return { symbol, name, state: 'none' };
+    const number = numbers ? companyNumber(numbers, symbol) : null;
+    if (reading?.figures) return { symbol, name, state: 'ok', readAt: reading.readAt, figures: reading.figures, cik: reading.cik ?? (number?.state === 'one' ? number.cik : undefined) };
+    if (reading) return { symbol, name, state: reading.unclear ? 'unclear' : 'none' };
     return { symbol, name, state: failed.has(symbol) ? 'failed' : 'pending' };
   });
   return { rows, pending: rows.filter((row) => row.state === 'pending').length };
@@ -162,8 +172,8 @@ export async function readSecCompany(symbol: string, { nowMs = Date.now(), fetch
   const listed = SCANNED_NAMES.find(([ticker]) => ticker === symbol.toUpperCase());
   if (!listed) return null;
   const [ticker, name] = listed;
-  const rowOf = ({ readAt, figures, cik }: CompanyReading): FundamentalsRow =>
-    figures ? { symbol: ticker, name, state: 'ok', readAt, figures, cik } : { symbol: ticker, name, state: 'none' };
+  const rowOf = ({ readAt, figures, cik, unclear }: CompanyReading): FundamentalsRow =>
+    figures ? { symbol: ticker, name, state: 'ok', readAt, figures, cik } : { symbol: ticker, name, state: unclear ? 'unclear' : 'none' };
   const known = [await cacheGet<CompanyReading>(COMPANY_KEY(ticker)), (await cacheGet<Readings>(CACHE_KEY))?.[ticker]]
     .filter((reading): reading is CompanyReading => Boolean(reading))
     .sort((a, b) => b.readAt.localeCompare(a.readAt))[0];
@@ -181,17 +191,20 @@ export async function readSecCompany(symbol: string, { nowMs = Date.now(), fetch
       const res = await get(TICKERS_URL);
       if (!res.ok) throw new Error(`SEC ${res.status}`);
       const wanted = new Set(SCANNED_NAMES.map(([scanned]) => scanned));
-      const all = Object.values((await res.json()) as Record<string, { cik_str: number; ticker: string }>);
-      ciks = Object.fromEntries(all.filter((entry) => wanted.has(entry.ticker)).map((entry) => [entry.ticker, entry.cik_str]));
+      ciks = tickerNumbers(Object.values((await res.json()) as Record<string, ListedTicker>), wanted);
       if (Object.keys(ciks).length) await cacheSet(TICKERS_KEY, ciks, KEEP_SECONDS);
     }
-    const cik = ciks[ticker];
+    const company = companyNumber(ciks, ticker);
     const readAt = new Date(nowMs).toISOString();
-    let reading: CompanyReading = { readAt, figures: null };
-    if (cik) {
+    let reading: CompanyReading = { readAt, figures: null, ...(company.state === 'two' ? { unclear: true as const } : {}) };
+    if (company.state === 'one') {
+      const { cik } = company;
       const res = await get(FACTS_URL(cik));
       if (!res.ok && res.status !== 404) throw new Error(`SEC ${res.status}`);
-      if (res.ok) reading = { readAt, cik, figures: parseCompanyFacts((await res.json()) as CompanyFacts, nowMs) };
+      if (res.ok) {
+        const facts = (await res.json()) as CompanyFacts & { cik?: unknown };
+        reading = sameCompany(facts, cik, ticker) ? { readAt, cik, figures: parseCompanyFacts(facts, nowMs) } : { readAt, figures: null, unclear: true };
+      }
     }
     await cacheSet(COMPANY_KEY(ticker), reading, KEEP_SECONDS);
     return rowOf(reading);

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Atom, Banknote, Bot, BrainCircuit, CalendarClock, CircleAlert, Cpu, Gem, Network, Orbit, Rocket, RotateCw, Shield, ShieldCheck, Sun, Zap, type LucideIcon } from 'lucide-react';
 import { Action, ICON, IconTile, ListCard, Notice, ScoreChip } from '@/components/ScreenKit';
 import { Chips, PageHeader } from '@/components/ScreenKitForms';
-import { MATURITY_TONE, capitalAmount, capitalEventSource, capitalEventWords, getThemeCompanies, type Theme, type CapitalEvent } from '@/lib/world-radar';
+import { capitalAmount, capitalEventSource, capitalEventWords, getThemeCompanies, themeStageLine, type Theme, type CapitalEvent } from '@/lib/world-radar';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { writtenDay } from '@/lib/local-day';
 
@@ -15,6 +15,9 @@ const ICONS: Record<string, LucideIcon> = {
   'defence-drones': Shield, 'robotics-automation': Bot, cybersecurity: ShieldCheck,
   'quantum-computing': Orbit, 'fusion-energy': Sun,
 };
+
+/** The page carries the name the menu opens it by (nav-pages.ts). explore-themes.html still heads it World Radar, the name it had before. */
+const TITLE = 'Themes';
 
 /** The count opens the sentence, so it is a word, as the render writes "Eleven themes"; digits past twenty. */
 const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty'];
@@ -46,7 +49,7 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
   // With nothing read there is no count to give, so the head has no sub line.
   if (!themes.length) return (
     <>
-      <PageHeader title="World Radar" />
+      <PageHeader title={TITLE} />
       <Notice kind="trouble" icon={CircleAlert} headline="Data unavailable" lines={['Lyra could not read the themes.', 'Nothing is shown in its place.']} />
       <Action quiet wide onClick={() => window.location.reload()}>
         <RotateCw aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />
@@ -57,7 +60,7 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
   return (
     <>
       {/* What each score means now sits by How it scores on the opened theme, where all six are shown. */}
-      <PageHeader title="World Radar" sub={themesSub(themes.length)} />
+      <PageHeader title={TITLE} sub={themesSub(themes.length)} />
       {/* One sentence to a line, the house rule (lyra-ux/PATTERNS.md): the render runs the two together. */}
       <Notice kind="caution" icon={CalendarClock} headline={`Written research to ${RESEARCH_AS_OF}`} lines={['Not a live feed.', 'Theme scores are research scores.']} />
       <div className="min-w-0 overflow-x-auto pb-1 [&>div]:flex-nowrap [&_button]:shrink-0 [&_button]:px-[10px]">
@@ -74,10 +77,8 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
                     <IconTile group="discover" icon={ICONS[theme.slug] ?? Network} row />
                     <span className="min-w-0 flex-1 break-words">
                       <span className="block text-body font-semibold leading-tight text-ink">{themeWords(theme.name)}</span>
-                      <span className="mt-1 flex flex-wrap items-center gap-1 text-xs text-ink-3">
-                        <span className={`rounded border px-1 capitalize ${MATURITY_TONE[theme.maturity]}`}>{theme.maturity}</span>
-                        <span>· {companies} {companies === 1 ? 'company' : 'companies'}</span>
-                      </span>
+                      {/* The render's second line: the stage and the count as plain words, with no tag. */}
+                      <span className="mt-0.5 block text-xs text-ink-3">{themeStageLine(theme.maturity, companies)}</span>
                       <span className="sr-only" data-testid="theme-score-scale">Research scores, 0 to 100, written up to {RESEARCH_AS_OF}</span>
                     </span>
                     <span className="sr-only">{label}</span>

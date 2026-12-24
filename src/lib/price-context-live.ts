@@ -4,7 +4,8 @@ import { priceContext, type PriceContext, type PriceRow } from '@/lib/price-cont
 import { SCANNED_NAMES } from '@/lib/sec/names';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-const CACHE_KEY = 'fundamentals:price-multiples:v1';
+/** v2: each row also carries the day it was stored and its source. */
+const CACHE_KEY = 'fundamentals:price-multiples:v2';
 /** The rows change once a night. */
 const KEEP_SECONDS = 6 * 3_600;
 /** A name whose snapshot is older than this has stopped being read, so it is not compared. */
@@ -16,12 +17,15 @@ const num = (value: unknown): number | null => {
 };
 
 /** Newest row per name out of rows sorted newest first. */
-export function newestMultiples(rows: ReadonlyArray<{ symbol?: unknown; pe?: unknown; price_to_sales?: unknown }>): PriceRow[] {
+export function newestMultiples(rows: ReadonlyArray<{ symbol?: unknown; pe?: unknown; price_to_sales?: unknown; snapshot_date?: unknown; source_name?: unknown }>): PriceRow[] {
   const scanned = new Set(SCANNED_NAMES.map(([symbol]) => symbol));
   const newest = new Map<string, PriceRow>();
   for (const row of rows) {
     const symbol = String(row.symbol ?? '').toUpperCase();
-    if (scanned.has(symbol) && !newest.has(symbol)) newest.set(symbol, { symbol, pe: num(row.pe), priceToSales: num(row.price_to_sales) });
+    if (!scanned.has(symbol) || newest.has(symbol)) continue;
+    const asOf = typeof row.snapshot_date === 'string' && /^\d{4}-\d\d-\d\d/.test(row.snapshot_date) ? row.snapshot_date.slice(0, 10) : null;
+    const source = typeof row.source_name === 'string' ? row.source_name.trim().slice(0, 80) : '';
+    newest.set(symbol, { symbol, pe: num(row.pe), priceToSales: num(row.price_to_sales), ...(asOf ? { asOf } : {}), ...(source ? { source } : {}) });
   }
   return [...newest.values()];
 }
@@ -36,7 +40,7 @@ export async function getPriceContext(symbol: string, now = new Date()): Promise
       const since = new Date(now.getTime() - MAX_AGE_DAYS * 86_400_000).toISOString().slice(0, 10);
       const { data, error } = await db
         .from('fundamental_snapshots')
-        .select('symbol,pe,price_to_sales,snapshot_date')
+        .select('symbol,pe,price_to_sales,snapshot_date,source_name')
         .gte('snapshot_date', since)
         .order('snapshot_date', { ascending: false })
         .limit(1000);

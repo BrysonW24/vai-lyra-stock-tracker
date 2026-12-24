@@ -7,6 +7,7 @@ import { companyLine } from '@/lib/group-names';
 import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { barPriceAsOf, sourceTimeWords } from '@/lib/price-as-of';
 import { howItWorks } from '@/lib/how-it-works-links';
+import { oneNameLimit } from '@/lib/size-limit';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -237,12 +238,8 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
       // Cash with no saved currency is in no currency yet: the plan keeps the example until it is set.
       setSoloCash(cash !== null && currency ? cash : null);
       setSoloCashNoCurrency(cash !== null && !currency);
-      if (
-        typeof capital?.maxPositionSizePct === 'number' &&
-        capital.maxPositionSizePct > 0
-      ) {
-        setMaxPositionPct(capital.maxPositionSizePct);
-      }
+      const limit = oneNameLimit(capital?.maxPositionSizePct);
+      if (limit.own) setMaxPositionPct(limit.pct);
       if (currency) {
         setSavedCurrency(currency);
         setCrossCurrency(currency !== 'USD');
@@ -305,7 +302,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
         targetPrice: targetPrice === '' ? undefined : planNumber(targetPrice),
         accountSize: planNumber(accountSize) || 0,
         riskPercentPerTrade: planNumber(riskPct) || 0,
-        maxPositionPct: planNumber(maxPositionPct) || 20,
+        maxPositionPct: oneNameLimit(planNumber(maxPositionPct)).pct,
         wholeSharesOnly: wholeShares,
         crossCurrency,
         liquidity: ctx?.liquidity,

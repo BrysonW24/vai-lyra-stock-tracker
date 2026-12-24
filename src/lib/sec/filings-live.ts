@@ -11,8 +11,13 @@
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { SCANNED_NAMES } from './names';
 import { archiveUrl, secCikMap, secGetter, SecRefused, submissionsUrl, SPACING_MS, type Submissions } from './client';
+import { isAccession } from './filing-accession';
+import { filingIndex, type IndexedFiling } from './filing-index';
+import { companyNumber, sameCompany } from './identity';
 
 const CACHE_KEY = 'sec:filings:v1';
+/** One company's indexed reports. A key of its own per company: three years of reports for every name is too much for one value. */
+const INDEX_KEY = (symbol: string) => `sec:filing-index:v1:${symbol}`;
 const FRESH_MS = 12 * 3_600_000;
 const KEEP_SECONDS = 7 * 86_400;
 const WINDOW_DAYS = 30;
@@ -56,15 +61,30 @@ export interface LiveFiling {
   covers: string;
   url: string;
   readAt: string;
+  /** SEC's number for the filing, the last day of the period reported on, and when SEC accepted it, as SEC's list gives them. Rows read before 24 Dec 2026 have none of the three. */
+  accession?: string;
+  period?: string;
+  acceptedAt?: string;
+}
+
+/** One company's reports back three years, each tied to its amendments and to the period before (./filing-index.ts). */
+export interface CompanyFilingIndex {
+  readAt: string;
+  cik: number;
+  filings: IndexedFiling[];
 }
 
 interface CompanyFilings {
   readAt: string;
+  /** SEC's records do not point to one company for the ticker, so no filings are listed. */
+  unclear?: true;
   filings: Omit<LiveFiling, 'name'>[];
 }
 
 export interface LiveFilingsBoard {
   rows: LiveFiling[];
+  /** Tickers SEC's records do not tie to one company: nothing is listed for them. Left out when there are none. */
+  unclear?: string[];
   /** Every filing found in the window, before the list is cut to the newest few. Older boards lack it. */
   total?: number;
   /** Companies whose index has been read. */
@@ -101,9 +121,26 @@ export function recentFilings(symbol: string, cik: number, submissions: Submissi
     const accession = recent?.accessionNumber?.[index];
     const doc = recent?.primaryDocument?.[index];
     if (!FORM_WORDS[form] || !filed || !accession || !doc || filed <= start) return;
-    out.push({ symbol, form, filed, covers: filingCovers(form, recent?.items?.[index]), url: archiveUrl(cik, accession, doc), readAt });
+    const period = recent?.reportDate?.[index];
+    const acceptedAt = recent?.acceptanceDateTime?.[index];
+    out.push({
+      symbol, form, filed, covers: filingCovers(form, recent?.items?.[index]), url: archiveUrl(cik, accession, doc), readAt,
+      ...(isAccession(accession) ? { accession } : {}),
+      ...(period && /^\d{4}-\d\d-\d\d$/.test(period) && period <= filed ? { period } : {}),
+      ...(acceptedAt && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(acceptedAt) ? { acceptedAt } : {}),
+    });
   });
   return out.sort((a, b) => b.filed.localeCompare(a.filed));
+}
+
+/**
+ * The report index kept for one scanned name, or null when its filing list has not been read since the
+ * index began. It never asks SEC: the filings read above fills it, each company at most every twelve hours.
+ */
+export async function keptFilingIndex(symbol: string): Promise<CompanyFilingIndex | null> {
+  const ticker = symbol.toUpperCase();
+  if (!SCANNED_NAMES.some(([scanned]) => scanned === ticker)) return null;
+  return (await cacheGet<CompanyFilingIndex>(INDEX_KEY(ticker))) ?? null;
 }
 
 export interface FilingsReadOptions {
@@ -140,15 +177,25 @@ async function pass({ budgetMs = 6_000, nowMs = Date.now(), fetchImpl = fetch, s
       const worker = async () => {
         while (next < due.length && !refused && !budget.aborted) {
           const symbol = due[next++]!;
-          const cik = ciks![symbol.replace('.', '-')];
+          const ticker = symbol.replace('.', '-');
+          const company = companyNumber(ciks!, ticker);
           const readAt = new Date(nowMs).toISOString();
-          if (!cik) {
-            kept[symbol] = { readAt, filings: [] };
+          if (company.state !== 'one') {
+            kept[symbol] = { readAt, filings: [], ...(company.state === 'two' ? { unclear: true as const } : {}) };
             continue;
           }
+          const { cik } = company;
           try {
             const res = await get(submissionsUrl(cik));
-            if (res.ok) kept[symbol] = { readAt, filings: recentFilings(symbol, cik, (await res.json()) as Submissions, nowMs, readAt) };
+            if (res.ok) {
+              const submissions = (await res.json()) as Submissions;
+              // An index for another company, or one that does not list this ticker, lists nothing here. It is kept as
+              // unclear, so SEC is asked again at the next due read, not on every view.
+              const same = sameCompany(submissions, cik, ticker);
+              kept[symbol] = same ? { readAt, filings: recentFilings(symbol, cik, submissions, nowMs, readAt) } : { readAt, filings: [], unclear: true };
+              // The same reply fills the report index, so no company is read twice for it. Another company's list leaves an empty one.
+              await cacheSet(INDEX_KEY(symbol), { readAt, cik, filings: same ? filingIndex(submissions, nowMs) : [] } satisfies CompanyFilingIndex, KEEP_SECONDS);
+            }
           } catch (error) {
             if (error instanceof SecRefused) refused = true;
           }
@@ -178,5 +225,6 @@ async function pass({ budgetMs = 6_000, nowMs = Date.now(), fetchImpl = fetch, s
   const rows = all.slice(0, MAX_ROWS);
   // ISO times sort as they read, so the first is the oldest.
   const [readAt] = SCANNED_NAMES.flatMap(([symbol]) => (kept[symbol] ? [kept[symbol].readAt] : [])).sort();
-  return { rows, total: all.length, read, pending: SCANNED_NAMES.length - read, unavailable: read === 0, readAt };
+  const unclear = SCANNED_NAMES.flatMap(([symbol]) => (kept[symbol]?.unclear ? [symbol] : []));
+  return { rows, total: all.length, read, pending: SCANNED_NAMES.length - read, unavailable: read === 0, readAt, ...(unclear.length ? { unclear } : {}) };
 }

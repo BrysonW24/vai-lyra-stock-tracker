@@ -1,6 +1,6 @@
 'use client';
 
-import { Action, KeyValueLine, ListCard, Notice, ScoreChip } from '@/components/ScreenKit';
+import { Action, KeyValueLine, ListCard, Notice, PlainRow, ScoreChip } from '@/components/ScreenKit';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
@@ -12,8 +12,8 @@ import { writtenDay } from '@/lib/local-day';
 import {
   ACTION_TONE,
   FILING_CAVEAT,
-  MATURITY_TONE,
   SIZE_LABEL,
+  themeStageLine,
   type CapitalEvent,
   type Investor,
   type InvestorAction,
@@ -42,15 +42,20 @@ interface ThemeDossierProps {
 }
 
 /** What a manager's filing shows they did - past tense, so it never reads as a step for the reader. */
-/** What each stage means. Home's themes card said these until it became one row; the stage is on this page's pill. */
-const THEME_STAGES: Record<ThemeMaturity, HelpTerm> = {
-  early: { term: 'Early', what: 'The theme is taking shape and evidence is still limited.' },
-  emerging: { term: 'Emerging', what: 'The first signs of adoption or investment are visible.' },
-  accelerating: { term: 'Accelerating', what: 'Evidence of adoption and investment is building.' },
-  crowded: { term: 'Crowded', what: 'Many investors already favour the theme, leaving it more exposed if sentiment turns.' },
-  'bubble-risk': { term: 'Bubble risk', what: 'Expectations may have run ahead of the evidence.' },
-  cooling: { term: 'Cooling', what: 'Interest and investment are slowing.' },
-};
+/**
+ * What each stage word means, in the words the page shows under a theme's name (Early, Scaling, Mature).
+ * The research's own word for the stage is one tap deeper, under More about the idea.
+ */
+const THEME_STAGES: HelpTerm[] = [
+  { term: 'Early', what: 'The theme is taking shape: the first signs of adoption or investment are visible, and evidence is still limited.' },
+  { term: 'Scaling', what: 'Evidence of adoption and investment is building.' },
+  { term: 'Mature', what: 'Many investors already favour the theme, leaving it more exposed if sentiment turns.' },
+  { term: 'Bubble risk', what: 'Expectations may have run ahead of the evidence.' },
+  { term: 'Cooling', what: 'Interest and investment are slowing.' },
+];
+
+/** The research's own stage word as a label: "accelerating" as "Accelerating", "bubble-risk" as "Bubble risk". */
+const researchStage = (maturity: ThemeMaturity) => maturity.charAt(0).toUpperCase() + maturity.slice(1).replace(/-/g, ' ');
 
 /** What each score means, one sentence each. On the theme list's head until its render left the "?" off; here they sit by the six readings. */
 const TERMS: HelpTerm[] = [
@@ -62,7 +67,7 @@ const TERMS: HelpTerm[] = [
   { term: 'Crowding', what: 'How widely the same view was shared: Low at 40 or under, High at 70 or over, and Least crowded puts the lowest first.' },
   { term: 'News', what: 'How fast coverage of the theme was growing: Quiet at 40 or under, Rising at 70 or over.' },
   { term: 'Stage', what: 'Where the theme was in its development when the research was written.' },
-  ...Object.values(THEME_STAGES),
+  ...THEME_STAGES,
   { term: 'Bottlenecks', what: 'Inputs or suppliers that are hard to replace and could slow down the whole supply chain.' },
 ];
 
@@ -199,28 +204,26 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
   ];
   return (
     <div className="min-w-0 space-y-[12px]">
-      <PageHeader title={theme.name} sub={`${companies.length} ${companies.length === 1 ? 'company' : 'companies'}`} backHref="/themes" />
-      {/* The stage stays a pill, as on the theme list, until the stage words are ruled on: the render writes it into the sub. */}
-      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
-        <span className={`rounded border px-2 py-1 capitalize ${MATURITY_TONE[theme.maturity]}`}>{theme.maturity}</span>
-      </div>
+      {/* The render writes the stage into the sub ("Early · 16 companies"), in the same words as the theme list. */}
+      <PageHeader title={theme.name} sub={themeStageLine(theme.maturity, companies.length)} backHref="/themes" />
       <section className="terminal-panel rounded-card p-[16px]">
         <h2 className="text-body font-semibold text-ink">The idea</h2>
         <p className="mt-1 text-sub text-ink-2">{theme.thesis}</p>
         <details>
           <summary className="min-h-11 cursor-pointer py-3 text-sub font-medium text-blue-info">More about the idea</summary>
           <p className="text-sub text-ink-2">{theme.thesisLong}</p>
-          {/* One tap deeper, as the render leaves them off the opened theme: how sure the write-up is, and the years it covers. */}
+          {/* One tap deeper, as the render leaves them off the opened theme: how sure the write-up is, the years it covers, and the research's own word for the stage. */}
           <div className="mt-2 space-y-1 text-sub">
             <KeyValueLine label="Confidence" value={`${theme.confidence} of 100`} />
             <KeyValueLine label="Years it covers" value={theme.horizon.replace('-', ' to ')} />
+            <KeyValueLine label="Stage in the research" value={researchStage(theme.maturity)} />
           </div>
         </details>
       </section>
       <section className="terminal-panel grid grid-cols-2 gap-x-5 gap-y-2 rounded-card p-[16px] md:grid-cols-6">
         <div className="col-span-full flex items-center justify-between gap-3">
           <h2 className="text-body font-semibold text-ink">How it scores</h2>
-          <HelpDrawer title="What the scores mean" ariaLabel="What the World Radar scores mean" terms={TERMS}
+          <HelpDrawer title="What the scores mean" ariaLabel="What the theme scores mean" terms={TERMS}
             intro={`These research scores run from 0 to 100 and were written up to ${RESEARCH_AS_OF}.`}
             footnote="Only the momentum part of a company score comes from the scanner." />
         </div>
@@ -237,7 +240,8 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
       </section>
       {theme.bottlenecks.length > 0 && (
         <ListCard title="Bottlenecks">
-          {theme.bottlenecks.map((name) => <li key={name} className="border-b border-line py-2 text-sub text-ink-2 last:border-0">{name}</li>)}
+          {/* The render's row: the bottleneck's name in the row's own weight. The wait it draws beside each is not in the research, so none is shown. */}
+          {theme.bottlenecks.map((name) => <PlainRow key={name} name={name} />)}
         </ListCard>
       )}
 

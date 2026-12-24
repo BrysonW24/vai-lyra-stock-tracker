@@ -27,7 +27,7 @@ describe('take a look cues', () => {
     expect(planCues(member(), events, TODAY, APP)).toBeNull();
   });
 
-  it('is the mock for one name: the heading, the company, what happened, the dated source and the research line', () => {
+  it('is the mock for one name: the heading, the company, what happened, the source and the research line', () => {
     const news: CueEvent = { symbol: 'TXN', headline: 'Texas Instruments opens a new production line in Utah', date: '2026-12-08', url: 'https://www.example.test/txn-utah', source: 'company release' };
     const plan = planCues(member({ holdings: ['TXN'] }), [news], TODAY, APP)!;
     expect(plan.text.split('\n')).toEqual([
@@ -35,7 +35,7 @@ describe('take a look cues', () => {
       '<b>Texas Instruments</b> (TXN) · chips',
       '',
       'Texas Instruments opens a new production line in Utah',
-      '<i>Tue 8 Dec, <a href="https://www.example.test/txn-utah">company release</a> · Research, not advice.</i>',
+      '<i><a href="https://www.example.test/txn-utah">company release</a> · Research, not advice.</i>',
     ]);
     expect(plan.keyboard).toEqual({ inline_keyboard: [[{ text: 'Open TXN', url: 'https://example.test/tickers/TXN' }, { text: 'Fewer of these', callback_data: 'cl:fw' }]] });
   });
@@ -43,14 +43,14 @@ describe('take a look cues', () => {
   it("names the source by its address when the briefing gave it no name, and a company Lyra has no words for by its code", () => {
     const plan = planCues(member({ holdings: ['ZZZZ'] }), [{ symbol: 'ZZZZ', headline: 'ZZZZ filed its quarterly report', date: TODAY, url: 'https://www.example.test/zzzz/1' }], TODAY, APP)!;
     expect(plan.text.split('\n')[1]).toBe('<b>ZZZZ</b>');
-    expect(plan.text).toContain('<i>Wed 9 Dec, <a href="https://www.example.test/zzzz/1">example.test</a> · Research, not advice.</i>');
+    expect(plan.text).toContain('<i><a href="https://www.example.test/zzzz/1">example.test</a> · Research, not advice.</i>');
   });
 
-  it('says what happened to at most three names they hold, each with its own date and source', () => {
+  it('says what happened to at most three names they hold, each with its own source', () => {
     const plan = planCues(member(), events, TODAY, APP)!;
     const lines = plan.text.split('\n');
     expect(lines[0]).toBe('<b>News on names you hold</b>');
-    expect(lines.slice(1, 5)).toEqual(['', '<b>Nvidia</b> (NVDA) · AI chips', 'NVDA filed its quarterly report', '<i>Wed 9 Dec, <a href="https://example.test/NVDA/1">example.test</a></i>']);
+    expect(lines.slice(1, 5)).toEqual(['', '<b>Nvidia</b> (NVDA) · AI chips', 'NVDA filed its quarterly report', '<i><a href="https://example.test/NVDA/1">example.test</a></i>']);
     expect(lines.filter((line) => line.startsWith('<b>') && line !== lines[0])).toHaveLength(3);
     expect(lines.at(-1)).toBe('<i>Research, not advice.</i>');
     expect(plan.text).not.toContain('TSLA');
@@ -101,6 +101,13 @@ describe('take a look cues', () => {
     const item = (headline: string, url: string) => ({ headline, ticker: 'NVDA', lyraSymbols: ['AMD'], sources: [{ url }] });
     const briefing = { date: TODAY, items: [item('Nvidia filed', 'https://example.test/a'), item('You should buy Nvidia', 'https://example.test/b'), item('No source', 'javascript:alert(1)')] } as unknown as Briefing;
     expect(eventsFromBriefing(briefing).map((one) => `${one.symbol} ${one.url}`)).toEqual(['NVDA https://example.test/a', 'AMD https://example.test/a']);
+  });
+
+  it("never gives the briefing's day as the day of the news, which can be older", () => {
+    const item = { headline: 'Nvidia opened a new office', ticker: 'NVDA', lyraSymbols: [], sources: [{ url: 'https://example.test/office', label: 'Example Wire' }], catchUp: true };
+    const plan = planCues(member({ holdings: ['NVDA'] }), eventsFromBriefing({ date: TODAY, items: [item] } as unknown as Briefing), TODAY, APP)!;
+    expect(plan.text.split('\n').at(-1)).toBe('<i><a href="https://example.test/office">Example Wire</a> · Research, not advice.</i>');
+    expect(plan.text).not.toMatch(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/);
   });
 
   it("carries the briefing's own name for the source, when it has one", () => {

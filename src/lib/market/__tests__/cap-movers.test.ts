@@ -19,19 +19,32 @@ function db(headlines: unknown[], newsError = false) {
   };
 }
 
-const quotes: Record<string, ReturnType<typeof bars>> = { AAPL: bars(100, 101), GOOGL: bars(100, 92), 'BRK-B': bars(100, 100.5), NVDA: bars(100, 105), META: bars(100, 130, [thu - 86_400, thu]) };
+const moved: Record<string, ReturnType<typeof bars>> = { AAPL: bars(100, 101), GOOGL: bars(100, 92), 'BRK-B': bars(100, 100.5), NVDA: bars(100, 105), META: bars(100, 130, [thu - 86_400, thu]) };
+// Every other large company answers with a small move, so the group is well covered.
+const quotes: Record<string, ReturnType<typeof bars>> = { ...Object.fromEntries(LARGE_COMPANIES.map((c) => [c.quote ?? c.symbol, bars(100, 100.1)])), ...moved };
 const stored = [{ headline: 'Apple and Nvidia supplier warns', source: 'Wire', url: 'https://x.test/a', published_at: '2026-12-18T20:00:00Z' }];
 
 describe('capMovers', () => {
-  const run = (database = db(stored), news: () => Promise<unknown> = async () => [], deadlineMs?: number) =>
-    capMovers(database, { now, deadlineMs, bars: async (symbol) => quotes[symbol] ?? null, news: news as never });
+  const run = (database = db(stored), news: () => Promise<unknown> = async () => [], deadlineMs?: number, answered = quotes) =>
+    capMovers(database, { now, deadlineMs, bars: async (symbol) => answered[symbol] ?? null, news: news as never });
 
   it('ranks the latest session by size of move and counts only the names compared', async () => {
     const { large, small } = await run();
     expect(large.status === 'ok' && large.movers.map((m) => [m.symbol, m.dayPct])).toEqual([['GOOGL', -8], ['NVDA', 5], ['AAPL', 1]]);
-    expect(large.status === 'ok' && [large.session, large.read, large.of, large.checkedOn]).toEqual(['2026-12-18', 4, 40, '2026-12-21']);
+    expect(large.status === 'ok' && [large.session, large.read, large.of, large.checkedOn]).toEqual(['2026-12-18', 39, 40, '2026-12-21']); // Meta is still on the session before
     expect(getSmallCapCompanies().length).toBeGreaterThan(0);
     expect(small).toEqual({ status: 'unavailable' }); // no quote for any of them
+  });
+
+  it('gives no group when fewer than half its names were compared', async () => {
+    // Four of 40 answered: the biggest of those four is not the biggest move among large companies.
+    expect((await run(db(stored), async () => [], undefined, moved)).large).toEqual({ status: 'unavailable' });
+    const first = (count: number) => Object.fromEntries(LARGE_COMPANIES.slice(0, count).map((c) => [c.quote ?? c.symbol, bars(100, 100.1)]));
+    expect((await run(db(stored), async () => [], undefined, first(20))).large).toMatchObject({ status: 'ok', read: 20, of: 40 });
+    expect((await run(db(stored), async () => [], undefined, first(19))).large).toEqual({ status: 'unavailable' });
+    // Most names answered but are still on the session before: the few on the new one are not the group.
+    const behind = { ...Object.fromEntries(LARGE_COMPANIES.map((c) => [c.quote ?? c.symbol, bars(100, 100.1, [thu - 86_400, thu])])), GOOGL: bars(100, 92), NVDA: bars(100, 105) };
+    expect((await run(db(stored), async () => [], undefined, behind)).large).toEqual({ status: 'unavailable' });
   });
 
   it('attaches only a headline that names the company, and says none otherwise', async () => {

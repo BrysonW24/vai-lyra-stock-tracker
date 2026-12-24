@@ -14,7 +14,7 @@ import type { CircleMember } from './store';
 export interface CueEvent {
   symbol: string;
   headline: string;
-  /** The date of the briefing that carried it, YYYY-MM-DD. */
+  /** The date of the briefing that carried it, YYYY-MM-DD. Not the day of the news, which the briefing does not store. */
   date: string;
   url: string;
   /** What the briefing calls the source ("Reuters", "company release"); the address's own name stands in without it. */
@@ -68,8 +68,11 @@ function nameLine(symbol: string): string {
   return `${named}${words.what ? ` · ${escapeHtml(words.what)}` : ''}`;
 }
 
-/** Where the news was published, dated: the source's name is the link to it. */
-const sourced = (event: CueEvent): string => `${dayLabel(event.date)}, <a href="${escapeHtml(event.url)}">${escapeHtml(event.source || sourceName(event.url))}</a>`;
+/**
+ * Where the news was published: the source's name is the link to it. No day beside it. The only day held is
+ * the briefing's, and a briefing can carry news from days before (a catch-up item), so it would misdate it.
+ */
+const sourced = (event: CueEvent): string => `<a href="${escapeHtml(event.url)}">${escapeHtml(event.source || sourceName(event.url))}</a>`;
 
 export interface CuePlan {
   /** Telegram HTML, in the shape of the 21 Dec mock's "News on a name you hold". */

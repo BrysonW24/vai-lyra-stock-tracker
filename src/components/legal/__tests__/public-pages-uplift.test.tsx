@@ -173,3 +173,25 @@ describe('/support', () => {
     expect(question!.textContent).not.toMatch(/\bonly\b/);
   });
 });
+
+describe('the bar on the legal pages', () => {
+  it.each([
+    ['privacy', '@/app/privacy/page'],
+    ['terms', '@/app/terms/page'],
+    ['disclaimer', '@/app/disclaimer/page'],
+  ])('/%s carries the bar every page outside the app has: the mark and the name, a link Home', async (_name, path) => {
+    const { default: Page } = (await import(/* @vite-ignore */ path)) as { default: () => ReactNode };
+    render(<Page />);
+    const home = screen.getByRole('link', { name: 'Lyra home' });
+    expect(home.getAttribute('href')).toBe('/');
+    expect(within(home).getByText('Lyra')).toBeTruthy();
+    // One name in the bar, not a second wordmark beside the title.
+    expect(within(screen.getByRole('banner')).getAllByText('Lyra')).toHaveLength(1);
+  });
+
+  it('the Disclaimer tab names the app once', async () => {
+    const { metadata } = await import('@/app/disclaimer/page');
+    // The layout's template adds " · Lyra".
+    expect(metadata.title).toBe('Disclaimer');
+  });
+});

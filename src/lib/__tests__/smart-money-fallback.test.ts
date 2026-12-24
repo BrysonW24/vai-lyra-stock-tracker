@@ -75,7 +75,7 @@ describe('Smart Money free-only extraction', () => {
     reply = () => new Response('', { status: 429, headers: { 'Retry-After': '60' } });
     const first = await fetchLiveSmartMoney();
     expect(first).toMatchObject({ status: 'headlines', headlines: [article] });
-    expect(models).toEqual(['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']);
+    expect(models).toEqual(['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
     expect(await fetchLiveSmartMoney()).toEqual(first);
     expect(requests).toEqual(['finnhub.io', 'api.groq.com', 'api.groq.com', 'api.groq.com']);
   });
