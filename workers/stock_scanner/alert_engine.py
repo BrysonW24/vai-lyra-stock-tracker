@@ -373,7 +373,8 @@ def should_send_alert_to_user(
     if current_time is None:
         current_time = datetime.now(timezone.utc)
 
-    if user_prefs.get("frequency") == "briefings_only":
+    # On briefings only, the one alert about a stock is a level the reader set. The switches below still apply.
+    if user_prefs.get("frequency") == "briefings_only" and not alert_type.startswith("reader_level_"):
         return False, "Scheduled briefings only"
 
     # Check user-level alerts_enabled

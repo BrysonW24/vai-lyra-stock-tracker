@@ -320,7 +320,7 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
       {/* Said while a level is in the box, before it is saved. */}
       {levelHeld && formData.targetPrice.trim() !== '' && (
         <p data-level-held role="status" className="text-sub text-ink-2">
-          {savedButHeld(levelHeld.line)}{levelHeld.settings && <> <TextAction label="Settings" href="/account/notifications" /></>}
+          {savedButHeld(levelHeld)} <TextAction label="Settings" href="/account/notifications" />
         </p>
       )}
       {priceNote && <p data-price-note className="text-sub text-ink-3">{priceNote}</p>}

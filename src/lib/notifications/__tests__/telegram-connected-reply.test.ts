@@ -37,8 +37,8 @@ describe('the chat-connected message', () => {
 
   it('promises no alert to an account that is sent none, with reads on or off', () => {
     for (const reads of [true, false]) {
-      const text = connectedReply('https://lyra.example', reads, 'briefs').text;
-      expect(text).toContain('\n\nYour account gets the daily reads only, so no alert will be sent.\nSummaries follow your settings.\n');
+      const text = connectedReply('https://lyra.example', reads, 'off').text;
+      expect(text).toContain('\n\nYour price level alerts are off, so no alert will be sent.\nSummaries follow your settings.\n');
       expect(text).not.toMatch(/crosses a level|alerts on your names/);
     }
   });

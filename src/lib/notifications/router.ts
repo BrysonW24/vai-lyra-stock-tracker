@@ -270,6 +270,10 @@ export function routeNotification(
   if (prefs.muteAll && !SAFETY_CRITICAL_TYPES.has(event.type)) {
     return { deliver: false, reason: DROP_REASONS.mutedAll };
   }
+  // Briefings only drops everything the global mute does, but for a level the reader set.
+  if (prefs.briefingsOnly && !isReaderLevel(event) && !SAFETY_CRITICAL_TYPES.has(event.type)) {
+    return { deliver: false, reason: DROP_REASONS.mutedAll };
+  }
   if (matchesMutedList(event, prefs.mutedSymbols, SYMBOL_ENTITY_TYPES)) {
     return { deliver: false, reason: DROP_REASONS.mutedSymbol };
   }

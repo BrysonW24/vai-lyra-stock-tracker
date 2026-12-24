@@ -76,7 +76,7 @@ describe.each(CASES)('briefs only with $name', (c) => {
     const badge = await screen.findByRole('button', { name: new RegExp(`^${c.word}`) });
     const title = badge.getAttribute('title') ?? '';
     if (c.word === 'Briefs only') {
-      expect(title).toBe('Briefs only, no stock alerts - tap to change');
+      expect(title).toBe('Briefs only, no setup or move alerts - tap to change');
     } else {
       expect(title).toContain('briefs stopped too');
     }
@@ -107,8 +107,8 @@ describe.each(CASES)('briefs only with $name', (c) => {
       expect(text).toContain('Your alerts are muted, and your scheduled briefs are stopped too.');
     } else {
       expect(pressed).toHaveLength(1);
-      expect(text).toContain('Your scheduled briefs arrive, with no alerts about a single stock.');
-      expect(text).toContain('On and Quiet hours apply to your briefs, and neither starts stock alerts.');
+      expect(text).toContain('Your scheduled briefs arrive, and an alert when a price crosses a level you set.');
+      expect(text).toContain('On and Quiet hours apply to both, and neither starts any other stock alert.');
     }
     expect(text).not.toContain(c.word === 'Briefs only' ? 'stopped too' : 'Your scheduled briefs arrive');
   });

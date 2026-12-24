@@ -350,7 +350,7 @@ export function PushNotificationSetup() {
         <TelegramTimes />
       )}
       {ready && (
-        <AlertModeChoice choice={choice} snoozedUntil={snoozedUntil} busy={waiting} status={alertStatus({
+        <AlertModeChoice choice={choice} snoozedUntil={snoozedUntil} busy={waiting} levels={prefs.levelAlerts !== false && prefs.instantAlerts !== false} status={alertStatus({
           briefsOnly: account.briefingsOnly === true,
           muted: choice === 'muted',
           snoozed: snoozedUntil !== null,

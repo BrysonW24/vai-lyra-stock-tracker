@@ -162,7 +162,8 @@ async function loadPreferences(
     prefs: {
       ...DEFAULT_NOTIFICATION_PREFERENCES,
       // alert_mode 'muted' folds into muteAll - one enforcement point for both mute surfaces.
-      muteAll: prefsRow.frequency === BRIEFINGS_ONLY || Boolean(prefsRow.mute_all) || snoozed || prefsRow.alert_mode === 'muted',
+      briefingsOnly: prefsRow.frequency === BRIEFINGS_ONLY,
+      muteAll: Boolean(prefsRow.mute_all) || snoozed || prefsRow.alert_mode === 'muted',
       // 'balanced' is the column's own default, so only these three mean the reader chose.
       perStockPings: ['live', 'quiet', 'custom'].includes(prefsRow.alert_mode ?? ''),
       alertMode:

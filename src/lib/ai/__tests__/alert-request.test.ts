@@ -140,7 +140,7 @@ describe('what Lyra offers for it', () => {
   });
 
   it('never promises an alert to a reader whose settings send none', () => {
-    const held = 'Your account gets the daily reads only, so no alert will be sent.';
+    const held = 'Your price level alerts are off, so no alert will be sent.';
     const reply = say('Tell me if NVDA drops below $200', { held });
     expect(reply.offer).toEqual({ type: 'set_level', symbol: 'NVDA', level: 200, silent: true });
     expect(reply.text).toBe([

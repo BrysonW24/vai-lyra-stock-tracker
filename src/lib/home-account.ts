@@ -17,7 +17,7 @@ export interface HomeAccount {
    * `levels` is there while the scanner sends no moves: the count is then of price levels alone, and this
    * says why it is 0.
    */
-  alerts: { state: 'off' } | { state: 'muted' } | { state: 'briefs' } | { state: 'on'; names: number; levels?: 'on' | 'none' | 'off' | 'muted' } | null;
+  alerts: { state: 'off' } | { state: 'muted' } | { state: 'briefs'; names: number } | { state: 'on'; names: number; levels?: 'on' | 'none' | 'off' | 'muted' } | null;
 }
 
 const UNKNOWN: HomeAccount = { telegramConnected: null, alerts: null };
@@ -67,10 +67,10 @@ export function alertsNow(rows: WatchAlertRow[], prefs: AlertPrefsRow | null, mu
   if (prefs?.alerts_enabled === false) return { state: 'off' };
   const snoozed = prefs?.muted_until && Date.parse(prefs.muted_until) > now.getTime();
   if (prefs?.mute_all || snoozed || prefs?.alert_mode === 'muted') return { state: 'muted' };
-  // Briefs only stops every alert about a name, a level the reader set too.
-  if (prefs?.frequency === BRIEFINGS_ONLY) return { state: 'briefs' };
+  // Briefs only stops every alert about a name but a level the reader set.
+  const briefs = prefs?.frequency === BRIEFINGS_ONLY;
   const levels = prefs?.level_alerts !== false;
-  const moves = movesSent && prefs?.watchlist_movement_alerts !== false;
+  const moves = movesSent && !briefs && prefs?.watchlist_movement_alerts !== false;
   const key = (symbol: string) => symbol.trim().toUpperCase();
   const muted = new Set([
     ...(Array.isArray(prefs?.muted_symbols) ? prefs.muted_symbols : []).filter((symbol): symbol is string => typeof symbol === 'string').map(key),
@@ -81,6 +81,7 @@ export function alertsNow(rows: WatchAlertRow[], prefs: AlertPrefsRow | null, mu
       .filter((row) => !muted.has(key(row.symbol)) && ((levels && row.target_price !== null) || (moves && watchMoveSteps(row).length > 0)))
       .map((row) => row.symbol),
   );
+  if (briefs) return { state: 'briefs', names: names.size };
   if (movesSent) return { state: 'on', names: names.size };
   const set = rows.some((row) => row.target_price !== null);
   return { state: 'on', names: names.size, levels: names.size ? 'on' : !set ? 'none' : levels ? 'muted' : 'off' };

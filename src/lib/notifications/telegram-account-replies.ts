@@ -5,6 +5,7 @@
  */
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import { LEVEL_HELD, levelHold, type LevelHold } from '@/lib/alert-status';
+import { BRIEFINGS_ONLY } from './briefing-mode';
 import { RESEARCH_SUFFIX } from './templates';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from './types';
 
@@ -74,9 +75,10 @@ const UNREAD_SETTINGS = 'Your settings could not be read - try again in a minute
 export const UNREAD_ACCOUNT = 'Your account could not be read right now - try again in a minute.';
 
 /** What the reader chose about single stocks, or why none are sent. */
-function pingsLine(mode: string, hold: LevelHold | null): string {
+function pingsLine(mode: string, hold: LevelHold | null, briefs: boolean): string {
   if (mode === 'muted') return 'Your alerts are muted.';
-  if (hold === 'briefs' || hold === 'paused') return LEVEL_HELD[hold];
+  if (hold === 'paused') return LEVEL_HELD[hold];
+  if (briefs) return hold ? LEVEL_HELD[hold] : 'You get the daily reads, and single stocks reach you only when they cross a level you set.';
   if (mode === 'live' || mode === 'custom') return 'You chose alerts about single stocks as they happen.';
   if (mode === 'quiet') return `You chose quiet alerts: portfolio risk${hold ? ' and strong setups' : ', strong setups and your own levels'}.`;
   return hold ? LEVEL_HELD[hold] : 'You have not chosen an alert mode, so single stocks reach you only when they cross a level you set.';
@@ -85,7 +87,7 @@ function pingsLine(mode: string, hold: LevelHold | null): string {
 async function why(ctx: AccountContext): Promise<string> {
   const prefs = await preferences(ctx);
   if (!prefs) return UNREAD_SETTINGS;
-  const pings = pingsLine(String(prefs.alert_mode ?? ''), held(prefs, ctx.now));
+  const pings = pingsLine(String(prefs.alert_mode ?? ''), held(prefs, ctx.now), prefs.frequency === BRIEFINGS_ONLY);
   return `This chat is connected to your Lyra account. ${pings} Scheduled summaries follow your message times: ${ctx.base}/account/schedule`;
 }
 

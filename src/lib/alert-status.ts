@@ -8,7 +8,7 @@ import { BRIEFINGS_ONLY } from '@/lib/notifications/briefing-mode';
  * (src/lib/notifications/router.ts) and the scheduled briefs too (src/lib/circle/send-edition.ts skips
  * mute_all and alert_mode 'muted'), so briefs only plus a mute is Alerts off, never Briefs only. A running
  * snooze also skips the briefs, so under briefs only it is Alerts off until it ends. Then briefings only,
- * which stops every stock alert (workers/stock_scanner/alert_engine.py should_send_alert), then the
+ * which stops every stock alert but a level the reader set (workers/stock_scanner/alert_engine.py should_send_alert_to_user), then the
  * account's alerts switch, then an account that never chose a mode. Quiet hours hold alerts inside
  * the window; they do not turn them off, so the word stays "Alerts on" and the times go in the title.
  * How many names are watched does not change the word: the setting is the same with none.
@@ -16,7 +16,7 @@ import { BRIEFINGS_ONLY } from '@/lib/notifications/briefing-mode';
 export type AlertStatusWord = 'Briefs only' | 'Alerts off' | 'Not set' | 'Alerts on';
 
 export interface AlertStatusFacts {
-  /** frequency = briefings_only: the scheduled briefs arrive, no stock alerts. */
+  /** frequency = briefings_only: the scheduled briefs arrive, and no stock alert but a level the reader set. */
   briefsOnly: boolean;
   /** Muted with no end time. */
   muted: boolean;
@@ -46,7 +46,7 @@ export function alertStatus(facts: AlertStatusFacts): AlertStatus {
   const off = (title: string): AlertStatus => ({ word: 'Alerts off', on: false, title, briefsOnly });
   if (facts.muted) return off(briefsOnly ? 'Alerts off, briefs stopped too' : 'Alerts off');
   if (briefsOnly && facts.snoozed) return off('Alerts off, briefs not sent until the snooze ends');
-  if (briefsOnly) return { word: 'Briefs only', on: false, title: 'Briefs only, no stock alerts', briefsOnly };
+  if (briefsOnly) return { word: 'Briefs only', on: false, title: 'Briefs only, no setup or move alerts', briefsOnly };
   if (facts.stockAlertsOff) return off('Alerts off');
   if (!facts.modeChosen) return { word: 'Not set', on: false, title: 'Alerts not set', briefsOnly };
   const title = facts.quietHoursEnabled ? `Alerts on, quiet ${facts.quietStart} to ${facts.quietEnd}` : 'Alerts on';
@@ -90,11 +90,10 @@ export function alertFactsFromRow(
 }
 
 /** Why a level the reader sets sends no alert, in the senders' order (should_send_alert_to_user, then router.ts isReaderLevel). */
-export type LevelHold = 'briefs' | 'paused' | 'off';
+export type LevelHold = 'paused' | 'off';
 
 /** Said wherever a level is set or listed, here and on Telegram, so nobody waits for an alert that will not come. */
 export const LEVEL_HELD: Record<LevelHold, string> = {
-  briefs: 'Your account gets the daily reads only, so no alert will be sent.',
   paused: 'Your alerts are paused, so no alert will be sent.',
   off: 'Your price level alerts are off, so no alert will be sent.',
 };
@@ -108,8 +107,6 @@ export function levelHold(
   now = Date.now(),
 ): LevelHold | null {
   const facts = alertFactsFromRow(row, defaults, now);
-  if (facts.muted || facts.snoozed) return 'paused';
-  if (facts.briefsOnly) return 'briefs';
-  if (facts.stockAlertsOff) return 'paused';
+  if (facts.muted || facts.snoozed || facts.stockAlertsOff) return 'paused';
   return row?.level_alerts === false ? 'off' : null;
 }

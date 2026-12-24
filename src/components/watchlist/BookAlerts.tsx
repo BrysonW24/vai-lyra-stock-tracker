@@ -49,7 +49,7 @@ async function readAlerts(signal?: AbortSignal) {
 
 const BellContext = createContext<(symbol: string) => ReactNode>(() => undefined);
 const SheetOpenContext = createContext(false);
-type LevelHeld = { line: string; settings: boolean } | null;
+type LevelHeld = string | null;
 const LevelHeldContext = createContext<LevelHeld>(null);
 
 export function useBookBell() {
@@ -152,26 +152,22 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   const muted = new Set(prefs.mutedSymbols.map((symbol) => symbol.toUpperCase()));
   const count = unique.filter(({ symbol }) => !muted.has(symbol)).length;
   const muteOn = prefs.muteAll || prefs.alertMode === 'muted';
-  // Briefs only stops every alert about a stock, levels too, whatever mode was chosen before it (should_send_alert_to_user).
+  // Briefs only stops every alert about a stock but a level the reader set, whatever mode was chosen before it (should_send_alert_to_user).
   const briefsOnly = !muteOn && delivery.briefingsOnly === true;
   const paused = muteOn || !prefs.instantAlerts;
   const telegram = !!verifiedDestination(delivery, 'telegram');
   const connected = phone.accountEnabled || telegram ||
     !!verifiedDestination(delivery, 'whatsapp') || !!verifiedDestination(delivery, 'slack');
   const setup = briefsOnly ? 'Briefs only' : paused ? 'Alerts paused' : !connected ? 'Connect alerts' : prefs.perStockPings === false ? 'Choose your alerts' : null;
-  // With no mode chosen, a level the reader set still sends its alert (router.ts isReaderLevel).
-  const levelsOnly = setup === 'Choose your alerts' && prefs.levelAlerts !== false;
+  // On briefs only, and with no mode chosen, a level the reader set still sends its alert (router.ts isReaderLevel).
+  const levelsOnly = !paused && connected && (briefsOnly || prefs.perStockPings === false) && prefs.levelAlerts !== false;
   /** What is true of every name in the sheet when `setup` holds alerts back. */
-  const held = setup === 'Briefs only' ? 'You get briefs only, so no alert about a stock is sent.'
+  const held = briefsOnly ? levelsOnly ? 'You get briefs, and only a price level you set sends an alert.' : 'You get briefs only, so no alert about a stock is sent.'
     : setup === 'Alerts paused' ? 'Alerts are paused, so none are sent.'
     : setup === 'Connect alerts' ? 'No place is connected, so none are sent.'
     : levelsOnly ? 'For now, only a price level you set sends an alert.'
     : 'You have not chosen your alerts, so none are sent.';
-  // Settings has no way off briefs only, so that line offers no link.
-  const levelHeld: LevelHeld = setup === 'Briefs only' ? { line: LEVEL_HELD.briefs, settings: false }
-    : setup === 'Alerts paused' ? { line: LEVEL_HELD.paused, settings: true }
-    : setup === 'Connect alerts' ? { line: 'No place is connected, so no alert will be sent.', settings: true }
-    : prefs.levelAlerts === false ? { line: LEVEL_HELD.off, settings: true } : null;
+  const levelHeld: LevelHeld = paused ? LEVEL_HELD.paused : !connected ? 'No place is connected, so no alert will be sent.' : prefs.levelAlerts === false ? LEVEL_HELD.off : null;
   const selected = unique.find((name) => name.symbol === open?.symbol);
   const portfolio = kind === 'portfolio';
   const movement = portfolio ? 'portfolioMovementAlerts' : 'watchlistMovementAlerts';
