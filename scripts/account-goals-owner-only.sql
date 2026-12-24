@@ -9,6 +9,7 @@
 --   4. One account cannot read, add, change or remove another's plan, directly or through a function.
 --   5. A caller with no account is refused.
 --   6. Deleting the account deletes its plan.
+--   7. A figure in a new account currency is never written into a plan made in the old one.
 -- Fixtures use fixed UUIDs of their own, so they never collide with another script's rows.
 
 set client_min_messages = warning;
@@ -25,6 +26,7 @@ insert into public.profiles (id, email, display_name) values
   ('13200000-0000-4000-8000-00000000000a', 'goal-a@example.test', 'Goal A'),
   ('13200000-0000-4000-8000-00000000000b', 'goal-b@example.test', 'Goal B')
 on conflict (id) do nothing;
+update public.profiles set base_currency = 'AUD' where id = '13200000-0000-4000-8000-00000000000a';
 insert into public.operator_profiles (user_id) values
   ('13200000-0000-4000-8000-00000000000a'), ('13200000-0000-4000-8000-00000000000b')
 on conflict (user_id) do nothing;
@@ -63,6 +65,7 @@ end $$;
 -- What Supabase grants a signed-in account on every public table; the plain database here has to be told.
 grant select, insert, update, delete on public.account_goals to authenticated;
 grant select, insert, update on public.operator_profiles to authenticated;
+grant select on public.profiles to authenticated;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', '13200000-0000-4000-8000-00000000000a', false);
@@ -149,6 +152,43 @@ do $$ declare plan public.account_goals; figure numeric; cash numeric; monthly n
   -- Removing a goal that is not there is not an error.
   perform public.clear_account_goal();
 end $$;
+
+-- 7. The account moves to US dollars after a plan in Australian ones. A new figure is refused and changes
+--    nothing, for either kind of goal. Clearing still works, and then the figure can be set.
+do $$ begin
+  perform public.save_account_goal('amount', 250000, date '2034-06-30', 82000, date '2026-12-24', 500, 15::smallint, 'AUD');
+end $$;
+reset role;
+update public.profiles set base_currency = 'USD' where id = '13200000-0000-4000-8000-00000000000a';
+set role authenticated;
+do $$ declare plan public.account_goals; figure numeric; begin
+  begin
+    perform public.set_goal_figure(400000);
+    raise exception 'other currency: the figure was written into the plan';
+  exception when invalid_parameter_value then null;
+  end;
+  select * into plan from public.account_goals where user_id = auth.uid();
+  select goal_target_amount into figure from public.operator_profiles where user_id = auth.uid();
+  if plan.target_value <> 250000 or plan.currency <> 'AUD' or figure is distinct from 250000 then
+    raise exception 'other currency: something changed: plan %, figure %', row_to_json(plan), figure;
+  end if;
+  perform public.set_goal_figure(null);
+  if exists (select 1 from public.account_goals where user_id = auth.uid()) then raise exception 'other currency: clearing left the plan'; end if;
+  perform public.set_goal_figure(400000);
+  select goal_target_amount into figure from public.operator_profiles where user_id = auth.uid();
+  if figure is distinct from 400000 then raise exception 'other currency: after clearing the figure is %, expected 400000', figure; end if;
+
+  perform public.save_account_goal('yearly_rate', 8, null, 90000, date '2026-12-25', 600, 15::smallint, 'AUD');
+  begin
+    perform public.set_goal_figure(400000);
+    raise exception 'other currency: a rate goal took a figure in another currency';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.clear_account_goal();
+end $$;
+reset role;
+update public.profiles set base_currency = 'AUD' where id = '13200000-0000-4000-8000-00000000000a';
+set role authenticated;
 
 -- 3. A save the table refuses changes nothing: the plan and the figure stay as they were.
 do $$ declare plan public.account_goals; figure numeric; bad record; begin
