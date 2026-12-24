@@ -7,6 +7,8 @@ import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { WhatIsNew } from '@/components/tickers/WhatIsNew';
+import { WhatItDoes, WhatItDoesLoading } from '@/components/tickers/WhatItDoes';
+import { MoneyLoading, MoneyOnPage } from '@/components/tickers/MoneyOnPage';
 import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { SourcedSourceLine } from '@/components/tickers/SourcedSourceLine';
 import { SourcedWatchTags } from '@/components/tickers/SourcedWatchTags';
@@ -18,6 +20,7 @@ import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
+import { tradingCurrency } from '@/lib/fx';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE } from '@/lib/market/eodhd-asx';
 import { lookupMarketQuote } from '@/lib/market/quote';
@@ -105,6 +108,21 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             ) : (
               bookSentence
             )
+          }
+          // The stored sentence from its annual report, and its accounts from the SEC: a sample row is not a real company's read.
+          whatItDoes={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              <Suspense fallback={<WhatItDoesLoading />}>
+                <WhatItDoes symbol={signal.symbol} />
+              </Suspense>
+            ) : undefined
+          }
+          money={
+            data.mode === 'supabase' && signal.sample !== true && tradingCurrency(signal.symbol) === 'USD' ? (
+              <Suspense fallback={<MoneyLoading />}>
+                <MoneyOnPage symbol={signal.symbol} />
+              </Suspense>
+            ) : undefined
           }
           // A sample row has no real closes to draw, so the card is left out there.
           doing={

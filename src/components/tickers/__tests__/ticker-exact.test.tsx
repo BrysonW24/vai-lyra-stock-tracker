@@ -100,11 +100,36 @@ describe('the ticker page, as its render draws it', () => {
     expect(piece('ticker-actions').closest('[class*="lg:col-start-"]')!.className).toContain('lg:col-start-2 lg:row-start-2');
     expect(piece('ticker-reading').className).toContain('lg:col-start-1 lg:row-start-4');
     expect(piece('ticker-yours').className).toContain('lg:col-start-2 lg:row-span-2 lg:row-start-3');
-    // The third row stretches, so a tall price card never pushes the right column's cards apart (measured at 1280
-    // in tests/e2e/ticker-width.e2e.ts).
-    expect(piece('ticker-screen').className).toContain('lg:grid-rows-[auto_auto_1fr_auto]');
+    // The last row takes what is left over, so neither a tall price card nor a tall right column pushes the other
+    // column's cards apart (the price card's side is measured at 1280 in tests/e2e/ticker-width.e2e.ts).
+    expect(piece('ticker-screen').className).toContain('lg:grid-rows-[auto_auto_auto_1fr]');
     for (const id of ['ticker-score', 'ticker-news']) expect(piece('ticker-reading').contains(piece(id)), id).toBe(true);
     for (const id of ['book-slot', 'ticker-about-row', 'ticker-source']) expect(piece('ticker-yours').contains(piece(id)), id).toBe(true);
+  });
+
+  it('puts what the company does, then how it makes money, between the score and how it is doing, on a phone', () => {
+    const html = page(read, { whatItDoes: <div data-testid="does-slot" />, money: <div data-testid="money-slot" />, doing: <div data-testid="doing-slot" /> });
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const inReading = [...doc.querySelectorAll('[data-testid="ticker-reading"] [data-testid]')].map((piece) => piece.getAttribute('data-testid'));
+    const order = ['ticker-score', 'does-slot', 'money-slot', 'doing-slot'].map((id) => inReading.indexOf(id));
+    expect(order.every((place) => place > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('on a laptop draws how it makes money in the right column, under your position, and never at the same time as the phone’s', () => {
+    const doc = new DOMParser().parseFromString(page(read, { money: <div data-testid="money-slot" /> }), 'text/html');
+    const phone = doc.querySelector('[data-testid="ticker-money-phone"]')!;
+    const laptop = doc.querySelector('[data-testid="ticker-money-laptop"]')!;
+    expect(phone.className).toContain('lg:hidden');
+    expect(laptop.className).toContain('max-lg:hidden');
+    const right = [...doc.querySelectorAll('[data-testid="ticker-yours"] [data-testid]')].map((piece) => piece.getAttribute('data-testid'));
+    expect(right.indexOf('book-slot')).toBeLessThan(right.indexOf('ticker-money-laptop'));
+    expect(right.indexOf('ticker-money-laptop')).toBeLessThan(right.indexOf('ticker-about-row'));
+  });
+
+  it('leaves no gap where a company has no such card', () => {
+    const doc = new DOMParser().parseFromString(page(read), 'text/html');
+    for (const id of ['ticker-money-phone', 'ticker-money-laptop']) expect(doc.querySelector(`[data-testid="${id}"]`), id).toBeNull();
   });
 
   it('ends on a row to More about this name, over the source line', () => {

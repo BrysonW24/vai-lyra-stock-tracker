@@ -141,3 +141,19 @@ it('hands an account holder the Your position card with their figures, and a vis
   const none = render(mocks.detail.mock.calls.at(-1)?.[0].book);
   expect(none.queryByTestId('your-position')).toBeNull();
 });
+
+it.each([
+  ['a real US company', { mode: 'supabase' }, {}, true, true],
+  ['an ASX company, whose accounts the SEC does not hold', { mode: 'supabase' }, { symbol: 'HGD.AX' }, true, false],
+  ['a sample row', { mode: 'supabase' }, { sample: true }, false, false],
+  ['a copy with no database', { mode: 'solo' }, {}, false, false],
+] as const)('reads what it does and how it makes money for %s', async (_name, data, row, does, money) => {
+  const { demoDashboardData } = await import('@/lib/demo-data');
+  const signal = { ...demoDashboardData.signals[0]!, sample: false, ...row };
+  mocks.news.mockResolvedValue({ source: 'live', feed: [] });
+  mocks.dashboard.mockResolvedValueOnce({ ...demoDashboardData, ...data, portfolio: [], watchlist: [], signals: [signal] });
+  await TickerPage({ params: Promise.resolve({ symbol: signal.symbol }), searchParams: Promise.resolve({}) }).then((page) => render(page));
+  const slots = mocks.detail.mock.calls.at(-1)![0] as { whatItDoes?: unknown; money?: unknown };
+  expect(Boolean(slots.whatItDoes)).toBe(does);
+  expect(Boolean(slots.money)).toBe(money);
+});
