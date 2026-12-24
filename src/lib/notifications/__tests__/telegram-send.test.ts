@@ -116,21 +116,23 @@ describe('with delivery recovery on', () => {
     expect(await send('hello', false)).toMatchObject({ status: 'sent', providerMessageId: '7' });
   });
 
-  it('waits 20 seconds for an answer, and calls a timeout unknown', async () => {
+  it.each(['on', 'off'])('waits as long as the caller asks with the switch %s, and calls a timeout unknown', async (recovery) => {
     vi.useFakeTimers();
-    vi.stubEnv('DELIVERY_RECOVERY', 'on');
+    vi.stubEnv('DELIVERY_RECOVERY', recovery);
+    const patient = () => sendTelegramMessage('41', 'hello', `send-${(key += 1)}`, { timeoutMs: 20_000 });
     use(fakeTelegram([15_000]));
-    const slow = send('hello', false);
+    const slow = patient();
     await vi.advanceTimersByTimeAsync(15_000);
     expect((await slow).status).toBe('sent');
     use(fakeTelegram([30_000]));
-    const never = send('hello', false);
+    const never = patient();
     await vi.advanceTimersByTimeAsync(20_000);
     expect(await never).toMatchObject({ status: 'failed', failureKind: 'unknown', errorMessage: 'telegram sendMessage timed out after 20000ms' });
   });
 
-  it('still gives up after 8 seconds with the switch off', async () => {
+  it.each(['on', 'off'])('gives up after 8 seconds when nobody asked for longer, with the switch %s', async (recovery) => {
     vi.useFakeTimers();
+    vi.stubEnv('DELIVERY_RECOVERY', recovery);
     use(fakeTelegram([15_000]));
     const slow = send('hello', false);
     await vi.advanceTimersByTimeAsync(8_000);

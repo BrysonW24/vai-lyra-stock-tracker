@@ -1,0 +1,8 @@
+{
+  "title": "A part of a company's sales is never shown as the total, however long ago the total stopped",
+  "highlights": [
+    "Sales stay blank when a company's reports give only a part of them, even years after they last gave the total. Before, the part could come back as the total after about a year.",
+    "No company Lyra has checked is affected today."
+  ],
+  "bump": "patch"
+}

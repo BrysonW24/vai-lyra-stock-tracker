@@ -49,7 +49,7 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
   // With nothing read there is no count to give, so the head has no sub line.
   if (!themes.length) return (
     <>
-      <PageHeader title={TITLE} />
+      <PageHeader title={TITLE} backHref="/" />
       <Notice kind="trouble" icon={CircleAlert} headline="Data unavailable" lines={['Lyra could not read the themes.', 'Nothing is shown in its place.']} />
       <Action quiet wide onClick={() => window.location.reload()}>
         <RotateCw aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />
@@ -60,7 +60,8 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
   return (
     <>
       {/* What each score means now sits by How it scores on the opened theme, where all six are shown. */}
-      <PageHeader title={TITLE} sub={themesSub(themes.length)} />
+      {/* The render heads the list with a back arrow, as the other Discover lists have: it goes Home. */}
+      <PageHeader title={TITLE} sub={themesSub(themes.length)} backHref="/" />
       {/* One sentence to a line, the house rule (lyra-ux/PATTERNS.md): the render runs the two together. */}
       <Notice kind="caution" icon={CalendarClock} headline={`Written research to ${RESEARCH_AS_OF}`} lines={['Not a live feed.', 'Theme scores are research scores.']} />
       <div className="min-w-0 overflow-x-auto pb-1 [&>div]:flex-nowrap [&_button]:shrink-0 [&_button]:px-[10px]">

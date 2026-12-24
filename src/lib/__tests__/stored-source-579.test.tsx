@@ -53,6 +53,8 @@ describe('row 579 - live government awards', () => {
     expect(links).toHaveLength(1);
     expect(links[0].getAttribute('href')).toBe('https://www.usaspending.gov/award/1');
     expect(links[0].textContent).toContain('read');
+    // The opened award is kept on the history entry; leave a plain one for the next test.
+    window.history.replaceState(null, '');
   });
 });
 
