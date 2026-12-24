@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Portfolio's first card (portfolio-v3.html): the holdings against the S&P 500, as one line or a line for each holding. */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { requestHoldingActions } from '@/lib/request-holding-actions';
@@ -227,6 +227,26 @@ describe('when the figures cannot be read', () => {
     expect(await within(card).findByText('+30.0 points')).toBeTruthy();
     expect(within(card).getByText('No line is drawn: the daily prices of every holding counted could not be read.')).toBeTruthy();
     expect(within(card).queryByRole('img')).toBeNull();
+  });
+
+  it('names no source when the answer came back with no closes in it', async () => {
+    frame.mockResolvedValue({ audPerUsd: null, rateSession: null, indices: { USD: null, AUD: null } });
+    closes.mockResolvedValue({});
+    render(<AgainstIndexCard holdings={[held({})]} />);
+    const card = theCard();
+    await waitFor(() => expect(card.getAttribute('aria-busy')).toBeNull());
+    expect(within(card).queryByRole('img')).toBeNull();
+    expect(within(card).queryByText(/Yahoo/)).toBeNull();
+  });
+
+  it.each([
+    ['only the index', { USD: index, AUD: null }, {}],
+    ["only a holding's closes", { USD: null, AUD: null }, { NVDA: nvda }],
+  ])('names the source when %s came back', async (_what, indices, read) => {
+    frame.mockResolvedValue({ audPerUsd: null, rateSession: null, indices });
+    closes.mockResolvedValue(read);
+    render(<AgainstIndexCard holdings={[held({})]} />);
+    expect(await within(theCard()).findByText('Daily closes: Yahoo Finance')).toBeTruthy();
   });
 
   it('draws nothing at all for no holdings', () => {
