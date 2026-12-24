@@ -31,6 +31,12 @@ const config = [
       ],
       // Unused code is an error here, not a warning - dead imports/locals rot fast.
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      // 'date-fns' loads 304 files to give one function, again in every test file that reaches it. That was over half
+      // of the unit suite's loading time (24 Dec 2026). Its functions each have a file of their own.
+      'no-restricted-imports': [
+        'error',
+        { paths: [{ name: 'date-fns', message: "Import the function's own file, such as 'date-fns/format'. 'date-fns' loads 304 files in every test that reaches it." }] },
+      ],
     },
   },
   {

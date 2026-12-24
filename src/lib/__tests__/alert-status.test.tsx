@@ -58,7 +58,7 @@ describe('Home and Notifications say the same word', () => {
       <AlertModeChoice choice="on" busy={false} onChoose={() => {}} status={alertStatus({ ...on, stockAlertsOff: true })} />,
     );
     expect(html).not.toContain('aria-pressed="true"');
-    expect(html).toContain('Turn on Instant alerts under More alerts to get them again.');
+    expect(html).toContain('Turn on Instant alerts in How alerts work, under More alerts, to get them again.');
   });
 
   it('Notifications still presses On when alerts go out', () => {
