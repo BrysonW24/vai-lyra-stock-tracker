@@ -25,6 +25,9 @@ export interface MoveDay {
   asOf?: string | null;
 }
 
+/** A watched name with no day's move to show. */
+export const NO_DAY_CHANGE = 'no day change yet';
+
 export interface DayMove {
   /** The day's change in percent. */
   pct: number;
@@ -42,8 +45,8 @@ export function dayMove(
   },
 ): DayMove | null {
   const { signal, quote, holding } = from;
-  // A stored signal with no day change holds a placeholder 0: that is not known.
-  if (signal && !signal.sample && !signal.dayChangeUnread && Number.isFinite(signal.priceChange1d)) {
+  // NaN is a scanned name whose move was not read: the quote may still have it.
+  if (signal && !signal.sample && Number.isFinite(signal.priceChange1d)) {
     return usable(signal.priceChange1d) ? { pct: signal.priceChange1d, day: signal } : null;
   }
   if (usable(quote?.changePercent)) return { pct: quote.changePercent, day: { symbol, sessionDate: quote.sessionDate, asOf: quote.asOf } };

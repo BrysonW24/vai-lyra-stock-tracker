@@ -12,7 +12,7 @@ import { cacheGet, cacheSet } from '@/lib/cache';
 import { SCANNED_NAMES } from './names';
 import { archiveUrl, secCikMap, secGetter, SecRefused, submissionsUrl, SPACING_MS, type Submissions } from './client';
 import { isAccession } from './filing-accession';
-import { filingIndex, type IndexedFiling } from './filing-index';
+import { reachedIndex, type IndexedFiling } from './filing-index';
 import { companyNumber, sameCompany } from './identity';
 
 const CACHE_KEY = 'sec:filings:v1';
@@ -72,6 +72,8 @@ export interface CompanyFilingIndex {
   readAt: string;
   cik: number;
   filings: IndexedFiling[];
+  /** The first day from which every report is known to be listed (./filing-index.ts). Null, or missing on an index kept before it was worked out: not known. */
+  reach?: string | null;
 }
 
 interface CompanyFilings {
@@ -194,7 +196,7 @@ async function pass({ budgetMs = 6_000, nowMs = Date.now(), fetchImpl = fetch, s
               const same = sameCompany(submissions, cik, ticker);
               kept[symbol] = same ? { readAt, filings: recentFilings(symbol, cik, submissions, nowMs, readAt) } : { readAt, filings: [], unclear: true };
               // The same reply fills the report index, so no company is read twice for it. Another company's list leaves an empty one.
-              await cacheSet(INDEX_KEY(symbol), { readAt, cik, filings: same ? filingIndex(submissions, nowMs) : [] } satisfies CompanyFilingIndex, KEEP_SECONDS);
+              await cacheSet(INDEX_KEY(symbol), { readAt, cik, ...(same ? reachedIndex(submissions, nowMs) : { filings: [], reach: null }) } satisfies CompanyFilingIndex, KEEP_SECONDS);
             }
           } catch (error) {
             if (error instanceof SecRefused) refused = true;
