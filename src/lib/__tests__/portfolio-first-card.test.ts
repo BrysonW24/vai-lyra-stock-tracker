@@ -104,6 +104,13 @@ describe('you against the S&P 500 since you bought', () => {
     expect(card.open).toEqual(['AMD']);
   });
 
+  it('draws no line for a purchase on the last day read, and says why', () => {
+    const card = youCard([held({ purchaseDate: '2026-12-04' })], market(index), { NVDA: nvda }, null, 'Bought');
+    expect(card.head.value).toBe('+50.0 points');
+    expect(card.chart).toBeNull();
+    expect(card.facts).toEqual(['No line is drawn yet: there is only one day since you bought.']);
+  });
+
   it('gives no figure when no purchase can be counted, and says why', () => {
     const card = youCard([held({ purchaseDate: undefined })], market(index), { NVDA: nvda }, null, 'Bought');
     expect(card.head).toEqual({ label: 'You against the S&P 500', notes: ['Since you bought.'] });
@@ -150,6 +157,20 @@ describe('your holdings against the S&P 500 over a period', () => {
     expect(round(card.chart!.own)).toEqual([null, null, 0, 1.98, 2.97, 3.96]);
     expect(round(card.chart!.index!).slice(0, 3)).toEqual([null, null, 0]);
     expect(card.chart!.days).toEqual(['Wed', 'Fri', 'Mon', 'Wed']);
+  });
+
+  it('ends both on the last day both have when the index is a day behind, and never gives its missing day as your lead', () => {
+    const card = youCard([held(before)], market(on([100, 102, 101, 103, 104], WEEK.slice(0, 5))), { NVDA: { ...nvda, lastDayFinished: false } as IndexSeries }, null, '1W');
+    expect(card.head).toMatchObject({ value: '0.0 points', change: '+4.0% against +4.0%', notes: ['The week to Tue 22 Dec.'] });
+    // The day still trading is not drawn, so nothing is said of it.
+    expect(card.facts).toEqual(['Each day, the price move of what you held.']);
+  });
+
+  it('takes an index more than a long weekend behind as not read', () => {
+    const old = on([98, 99, 100], ['2026-12-01', '2026-12-02', '2026-12-03']);
+    const card = youCard([held(before)], market(old), { NVDA: nvda }, null, '1W');
+    expect(card.head).toMatchObject({ label: 'Your holdings', value: '+5.0%', notes: ['The week to Wed 23 Dec.'] });
+    expect(card.facts).toContain('The S&P 500 could not be read, so your line is drawn alone.');
   });
 
   it('is part of your holdings when one has no purchase date, and names it to open', () => {
@@ -224,6 +245,12 @@ describe('a line for each holding', () => {
     expect(card.facts).toEqual([]);
   });
 
+  it('says where the index is measured from when the holdings were bought on different days', () => {
+    const book = [held({}), held({ symbol: 'AMD', purchaseDate: '2026-06-01', averagePrice: 130 })];
+    const card = holdingsCard(book, market(index), { NVDA: nvda, AMD: nvda }, 'Bought');
+    expect(card.notes).toEqual(['Since you bought, to Fri 4 Dec.', 'Each line starts on the day you bought.', 'The S&P 500 is measured from 5 Jan 2026, the first day drawn.']);
+  });
+
   it('gives each holding with no line its own reason, and names the ones a date would fix', () => {
     const book = [held({}), held({ symbol: 'AMD', purchaseDate: undefined }), held({ symbol: 'TSLA', marketValue: Number.NaN })];
     const card = holdingsCard(book, market(index), { NVDA: nvda, AMD: nvda, TSLA: nvda }, 'Bought');
@@ -259,7 +286,7 @@ describe('a line for each holding', () => {
   it('over a period, starts a share bought inside it on that day, and says so', () => {
     const days = ['2026-11-20', '2026-11-23', '2026-12-08', '2026-12-23'];
     const card = holdingsCard([held({ purchaseDate: '2026-12-08' })], market(on([99, 100, 103, 105], days)), { NVDA: on([90, 100, 120, 138], days) }, '1M');
-    expect(card.notes).toEqual(['The month to Wed 23 Dec.', 'Each line is that share\'s price, from the day you bought it if later.']);
+    expect(card.notes).toEqual(['The month to Wed 23 Dec.', 'Each line is that share\'s price, from the day you bought it if later.', 'The S&P 500 is measured from 23 Nov 2026, the first day drawn.']);
     expect(round(card.chart!.lines[0]!.points)).toEqual([null, 0, 15]);
     expect(card.keys).toEqual([{ name: 'NVDA', value: '+15.0%' }]);
   });
@@ -278,7 +305,7 @@ describe('a line for each holding', () => {
     const book = [held({}), held({ symbol: 'AMD' }), held({ symbol: 'BHP.AX', currency: 'AUD', marketValue: 100 })];
     const card = holdingsCard(book, market(us), { NVDA: us, AMD: us, 'BHP.AX': asx }, '1M');
     expect(card.notes[0]).toBe('The month to Thu 24 Dec.');
-    expect(card.facts).toEqual(['AMD and NVDA: last close Wed 23 Dec.']);
+    expect(card.facts).toEqual(['S&P 500: last close Wed 23 Dec.', 'AMD and NVDA: last close Wed 23 Dec.']);
   });
 
   it('says the US dollar shares have no line when two currencies are held and the rate was not read', () => {
