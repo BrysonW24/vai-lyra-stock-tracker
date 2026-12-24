@@ -1,7 +1,0 @@
-{
-  "title": "Strategy rules says when the last scan could not be read",
-  "highlights": [
-    "When the last scan cannot be read, Strategy rules now says so and shows the timeframe as not known, where before it stated one from an empty read.",
-    "The seven fixed values still show: no read changes them."
-  ]
-}
