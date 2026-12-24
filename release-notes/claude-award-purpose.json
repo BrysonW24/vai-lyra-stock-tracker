@@ -1,8 +1,7 @@
 {
-  "title": "Government contracts keep their dollar figure",
+  "title": "Getting ready to show government contracts on the stock page",
   "highlights": [
-    "Lyra now keeps the dollar figure on government contracts for smaller companies.",
-    "Getting ready for the stock page: what each contract bought, in the record's own words, with each contract listed once. No screen shows this yet."
+    "Lyra now stores the exact dollar figure for smaller companies' government contracts too, and can pick out what each one bought, ready for the stock page. No screen shows this yet, so nothing on your screens changes."
   ],
   "bump": "patch"
 }
