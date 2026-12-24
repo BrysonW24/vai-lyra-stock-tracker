@@ -24,6 +24,7 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://x.supabase.co');
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key');
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -49,6 +50,22 @@ describe('a saved sign-in read by a page or a route', () => {
     expect(jar.get(NAME)).not.toBe(DUE);
     expect(jar.get(NAME)).toMatch(/^base64-.+/);
   });
+});
+
+it.each(['renewed', 'refused'])('keeps the first of two renewals in one request when the later answer is %s', async (late) => {
+  const user = { id: 'u1' };
+  let asked = 0;
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (!url.includes('/token')) return Response.json(user, { headers: HEADERS });
+    const turn = ++asked;
+    await new Promise((resolve) => setTimeout(resolve, turn * 20));
+    if (turn === 2 && late === 'refused') return Response.json({ code: 'refresh_token_already_used', message: 'used' }, { status: 400, headers: HEADERS });
+    return Response.json({ access_token: 'd.e.f', refresh_token: `renewal-${turn}`, token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, user }, { headers: HEADERS });
+  }));
+  const clients = await Promise.all([createSupabaseServerClient(), createSupabaseServerClient()]);
+  await Promise.all(clients.map((client) => client!.auth.getUser()));
+  expect(asked).toBe(2);
+  expect(Buffer.from(jar.get(NAME)!.slice('base64-'.length), 'base64url').toString()).toContain('renewal-1');
 });
 
 it('signing out empties it, even when the service says too many requests', async () => {
