@@ -92,6 +92,12 @@ describe('the small company research, picked out for the screens', () => {
     }
   });
 
+  it('gives price momentum the day of its own scan, since the rest of the score is June research', () => {
+    const detail = buildSmallCapDetail('POWL', [{ ...scan('POWL', 97, false), scoredDay: '2026-12-11' }])!;
+    expect(detail.parts.find((part) => part.name === 'Price momentum')).toMatchObject({ reading: 'High, scan of Fri 11 Dec', share: 0.97 });
+    expect(detail.parts.filter((part) => part.reading.includes('scan of'))).toHaveLength(1);
+  });
+
   it('says a failed read of the scan, rather than Not measured', () => {
     expect(buildSmallCapDetail('POWL', [], true)!.parts.find((part) => part.name === 'Price momentum')).toMatchObject({ reading: 'Data unavailable', share: null });
   });
