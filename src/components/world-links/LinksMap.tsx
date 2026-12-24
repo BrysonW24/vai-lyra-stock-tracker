@@ -71,27 +71,34 @@ export function Star({ of, links, names, view, onPick }: { of: string; links: Ma
   );
 }
 
-/** Where each chart sits on the laptop map, as daily-charts/index.html places it: column and row. */
+/**
+ * Where each chart sits on the laptop map: column and row. Moved from the drawing, where the line from the Nasdaq to the
+ * S&P 500 ran behind the yen and looked like two links of the yen's. Here no line passes behind a chart that is not its own.
+ */
 const PLACE: Record<string, [number, number]> = {
-  CM09: [0, 0], EQ11: [0, 1], EQ23: [0, 2], FX01: [0, 3], AU18: [0, 4], EQ17: [0, 5], AU06: [0, 6], CM04: [0, 7],
-  CM08: [1, 1.5], FX09: [1, 3], BD09: [1, 5], CM01: [1, 6], VI04: [1, 7], FX07: [1, 4],
-  CM06: [2, 0], CM05: [2, 1], FX02: [2, 2], EQ14: [2, 3], EQ24: [2, 4], EQ30: [2, 5], CM10: [2, 6], AU05: [2, 7],
-  BD08: [3, 0], BD13: [3, 1], FX03: [3, 2], BD02: [3, 3], BD04: [3, 4], AU16: [3, 5], AU14: [3, 6], BD06: [3, 7],
-  EQ12: [4, 0], EQ26: [4, 1], EQ02: [4, 2], FX05: [4, 3], EQ01: [4, 4], VI03: [4, 5], EQ27: [4, 7],
-  FX13: [5, 1], AU11: [5, 2], VI01: [5, 3], BD12: [5, 4], AU01: [5, 5], AU04: [5, 6],
+  BD06: [0, 0], EQ12: [2, 0], EQ26: [3, 0], FX13: [4, 0], AU04: [5, 0],
+  EQ27: [0, 1], AU11: [2, 1], EQ02: [3, 1], VI01: [4, 1], AU01: [5, 1],
+  CM09: [0, 2], EQ11: [1, 2], AU05: [2, 2], EQ01: [4, 2], EQ30: [5, 2],
+  EQ23: [0, 3], CM08: [1, 3], CM10: [2, 3], BD12: [3, 3],
+  EQ14: [0, 4], BD13: [1, 4], FX01: [2, 4], VI03: [3, 4], EQ24: [5, 4],
+  FX03: [0, 5], FX02: [1, 5], AU18: [2, 5], FX09: [3, 5], BD04: [4, 5], FX05: [5, 5],
+  VI04: [0, 6], AU16: [5, 6],
+  AU06: [0, 7], CM01: [1, 7], CM04: [2, 7], CM05: [3, 7], BD02: [4, 7], AU14: [5, 7],
+  FX07: [0, 8], BD09: [1, 8], EQ17: [2, 8], BD08: [3, 8], CM06: [4, 8],
 };
 const COLUMNS = 6;
-const WIDE = 11.6;
+const ROWS = 9;
 const STEP = 62;
-const TALL = 44;
+/** A chart's box: its width in percent of the map, its height in px. */
+export const BOX = { wide: 11.6, tall: 44 };
 
 /** Every chart's spot. One added to the list later goes in a row underneath, so it is never left off in silence. */
 export function placesFor(ids: string[]): Map<string, Point> {
   const loose = ids.filter((id) => !PLACE[id]);
   return new Map(ids.map((id) => {
     const at = loose.indexOf(id);
-    const [column, row] = PLACE[id] ?? [at % COLUMNS, 8 + Math.floor(at / COLUMNS)];
-    return [id, { x: WIDE / 2 + (column * (100 - WIDE)) / (COLUMNS - 1), y: row * STEP + TALL / 2 }];
+    const [column, row] = PLACE[id] ?? [at % COLUMNS, ROWS + Math.floor(at / COLUMNS)];
+    return [id, { x: BOX.wide / 2 + (column * (100 - BOX.wide)) / (COLUMNS - 1), y: row * STEP + BOX.tall / 2 }];
   }));
 }
 
@@ -100,7 +107,7 @@ export function WholeMap({ of, links, names, view, onPick }: { of: string | null
   const places = placesFor(Object.keys(names));
   const own = links.filter(({ a, b }) => of === null || a === of || b === of);
   const near = new Set(own.flatMap(({ a, b }) => [a, b]));
-  const tall = Math.max(...[...places.values()].map(({ y }) => y)) + TALL / 2;
+  const tall = Math.max(...[...places.values()].map(({ y }) => y)) + BOX.tall / 2;
   return (
     <div className="relative" style={{ height: tall }}>
       <svg aria-hidden width="100%" height={tall} className="absolute inset-0">
@@ -121,7 +128,7 @@ export function WholeMap({ of, links, names, view, onPick }: { of: string | null
             title={name}
             onClick={() => onPick(on ? null : id)}
             className={`${NODE} absolute -translate-x-1/2 -translate-y-1/2 ${on ? kitChipOnClass : near.has(id) ? 'border border-line-strong bg-panel text-ink' : 'border border-line bg-panel text-ink-3'}`}
-            style={{ left: `${x}%`, top: y, width: `${WIDE}%` }}
+            style={{ left: `${x}%`, top: y, width: `${BOX.wide}%` }}
           >
             {short}
           </button>

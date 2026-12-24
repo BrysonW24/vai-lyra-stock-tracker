@@ -50,9 +50,12 @@ describe('the map', () => {
   });
 
   it('says nothing about a pair that was not read, or whose prices stopped', () => {
-    const { links, through } = linksOf([link('CM04', 'CM01', 'linked', 0.7), link('EQ02', 'EQ01', 'linked', 0.9, { missing: ['EQ02'], views: undefined, through: undefined }), link('EQ11', 'CM08', 'linked', 0.5, { through: '2026-12-10' })]);
+    const apart = { now: true, a: 6, b: -6 };
+    const { links, through } = linksOf([link('CM04', 'CM01', 'linked', 0.7), link('EQ02', 'EQ01', 'linked', 0.9, { missing: ['EQ02'], views: undefined, through: undefined }), link('EQ11', 'CM08', 'linked', 0.5, { through: '2026-12-08' }), link('AU16', 'BD04', 'linked', 0.5, { through: '2026-12-16', apart })]);
     expect(through).toBe('2026-12-24');
-    expect(links.map(({ views }) => views.day.state)).toEqual(['linked', 'unread', 'unread']);
+    // The RBA's yields are always about a week behind: their strength still counts, what they are doing now does not.
+    expect(links.map(({ views }) => views.day.state)).toEqual(['linked', 'unread', 'unread', 'linked']);
+    expect(links[3]!.apart).toBeNull();
   });
 
   it('gives each side its own move when a pair is apart, and only for a pair that is linked', () => {

@@ -23,7 +23,7 @@ function Notices({ links, map, tab, of }: { links: MapLink[]; map: Links; tab: E
       {own.flatMap(({ id, a, b, apart }) => (apart ? [
         <Notice key={id} kind="caution" headline={`${name(a)} and ${name(b)} moved apart`} lines={[`They usually lean ${apart.same ? 'the same way' : 'opposite ways'}.`, `20 days: ${name(a)} ${apart.a}, ${name(b)} ${apart.b}.`]} />,
       ] : []))}
-      {of !== null && unsteady.length ? <Notice headline={`${name(of)} and ${listed(unsteady)}: no link`} lines={['They moved together at times, and it did not hold.']} /> : null}
+      {of !== null && unsteady.length ? <Notice headline={`${name(of)} and ${listed(unsteady)}: no link`} lines={['There was a link at times, and it did not hold.']} /> : null}
     </>
   );
 }

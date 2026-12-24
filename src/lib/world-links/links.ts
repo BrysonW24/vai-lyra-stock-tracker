@@ -49,7 +49,10 @@ export interface Links {
 }
 
 /** A pair whose prices stopped this many days before the newest says nothing about the past year. */
-const LATE_DAYS = 7;
+/** The RBA's yields come about a week after the day they are for, which hardly moves a year's strength. Past two weeks they have stopped. */
+const LATE_DAYS = 14;
+/** What a pair is doing now needs newer prices than its strength does. */
+const NOW_DAYS = 7;
 
 function shown(facts: LinkFacts, view: View, late: boolean): Shown {
   const read = facts.views?.[view];
@@ -69,13 +72,14 @@ export function linksOf(rows: Stored<LinkFacts>[], charts: ChartEntry[] = CHARTS
   return {
     charts: Object.fromEntries(used.map((chart) => [chart.id, { short: shortName(chart), name: chart.name }])),
     links: known.map(({ id, facts }) => {
-      const late = !facts.through || Date.parse(through) - Date.parse(facts.through) > LATE_DAYS * 86_400_000;
+      const behind = facts.through ? (Date.parse(through) - Date.parse(facts.through)) / 86_400_000 : Infinity;
+      const late = behind > LATE_DAYS;
       const views = Object.fromEntries(VIEWS.map((view) => [view, shown(facts, view, late)])) as Record<View, Shown>;
       const { apart } = facts;
       const move = (side: 'a' | 'b') => moveWords(apart![side]!, by.get(facts[side])!);
       return {
         id, a: facts.a, b: facts.b, views,
-        apart: apart?.now && apart.a !== null && apart.b !== null && !late && views.week.state === 'linked' ? { same: views.week.value > 0, a: move('a'), b: move('b') } : null,
+        apart: apart?.now && apart.a !== null && apart.b !== null && behind <= NOW_DAYS && views.week.state === 'linked' ? { same: views.week.value > 0, a: move('a'), b: move('b') } : null,
       };
     }),
     through,

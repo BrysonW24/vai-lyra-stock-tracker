@@ -46,16 +46,16 @@ export function RoutesList({ routes }: { routes: Route[] }) {
         {routes.map((route) => (
           <li key={route.id}>
             <Link href={`/world/then/${route.id}?ahead=${tab}`} prefetch={false} className="flex min-h-[72px] items-center gap-[12px] py-[10px] xl:min-h-[60px]">
-              <span className="grid min-w-0 flex-1 gap-[6px] xl:grid-cols-[200px_minmax(0,1fr)] xl:items-center">
+              <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] gap-y-[6px] xl:grid-cols-[200px_minmax(0,1fr)_auto]">
                 <b className="text-body font-semibold text-ink">{route.name}</b>
-                <span className="flex flex-wrap items-center gap-[4px]">
+                <span className="text-small text-ink-3 xl:order-last">{timesWords(tab === 'long' ? route.long.cases.length : route.cases[tab])}</span>
+                <span className="col-span-2 flex flex-wrap items-center gap-[4px] xl:col-span-1">
                   <KindTile kind={route.kind} small />
                   <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="text-ink-3" />
                   {route.steps.map((step) => <KindTile key={step.chart} kind={step.kind} small />)}
                   <span className="sr-only">{`then ${route.steps.map(({ name }) => name).join(', ')}`}</span>
                 </span>
               </span>
-              <span className="shrink-0 text-small text-ink-3">{timesWords(tab === 'long' ? route.long.cases.length : route.cases[tab])}</span>
               <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
             </Link>
           </li>
@@ -94,7 +94,8 @@ function Count({ step, count }: { step: Step; count: Counted }) {
 
 const stepTitle = (step: Step, { verdict }: Counted) => (verdict === 'more' ? `${step.name} tended to ${step.way === 'up' ? 'rise' : 'fall'}` : step.name);
 
-const signed = (value: number) => `${value > 0 ? '+' : ''}${Math.round(value)}%`;
+const signed = (value: number) => `${Math.round(value) > 0 ? '+' : ''}${Math.round(value) || 0}%`;
+const dot = (value: number) => (value > 0 ? 'bg-positive' : value < 0 ? 'bg-negative' : 'bg-ink-3');
 
 /** Each past case on its own bar: how far it went each way, and where it ended. No average, whatever the count. */
 function Cases({ name, cases }: Route['long']) {
@@ -111,7 +112,7 @@ function Cases({ name, cases }: Route['long']) {
             <span aria-hidden className="relative h-full min-w-0 flex-1">
               <span className="absolute inset-y-0 w-px bg-line-strong" style={{ left: `${at(0)}%` }} />
               <span className="absolute top-[14px] h-[6px] rounded-full bg-line-strong" style={{ left: `${at(one.low)}%`, width: `${at(one.high) - at(one.low)}%` }} />
-              <span className={`absolute top-[11px] h-[12px] w-[12px] -translate-x-1/2 rounded-full ${Math.round(one.end) < 0 ? 'bg-negative' : 'bg-positive'}`} style={{ left: `${at(one.end)}%` }} />
+              <span className={`absolute top-[11px] h-[12px] w-[12px] -translate-x-1/2 rounded-full ${dot(Math.round(one.end))}`} style={{ left: `${at(one.end)}%` }} />
             </span>
             <span aria-hidden className="w-[40px] shrink-0 text-right text-small tabular-nums text-ink">{signed(one.end)}</span>
           </li>

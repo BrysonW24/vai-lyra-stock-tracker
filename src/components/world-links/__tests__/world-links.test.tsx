@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import connections from '../../../../lyra-harness/connections.json';
-import { placesFor } from '@/components/world-links/LinksMap';
+import { BOX, placesFor } from '@/components/world-links/LinksMap';
 import { LinksPage } from '@/components/world-links/LinksPage';
 import { NotReady } from '@/components/world-links/NotReady';
 import { RoutePage, RoutesList } from '@/components/world-links/RouteViews';
@@ -71,6 +71,29 @@ describe('how they connect', () => {
   });
 });
 
+describe('the whole map', () => {
+  /** Whether a straight line passes through a box, by cutting the line to the part inside each side. */
+  const through = (from: number[], to: number[], middle: number[], half: number[]) => {
+    let [start, end] = [0, 1];
+    for (const at of [0, 1]) {
+      const [gap, run] = [middle[at]! - from[at]!, to[at]! - from[at]!];
+      if (run === 0 && Math.abs(gap) >= half[at]!) return false;
+      if (run === 0) continue;
+      const cuts = [(gap - half[at]!) / run, (gap + half[at]!) / run].sort((a, b) => a - b);
+      [start, end] = [Math.max(start, cuts[0]!), Math.min(end, cuts[1]!)];
+    }
+    return start < end;
+  };
+
+  it.each([880, 1000, 1128])('never runs a line behind a chart it is not about, at %i wide', (width) => {
+    const places = placesFor([...new Set(connections.links.flat())]);
+    const spot = (id: string) => [(places.get(id)!.x * width) / 100, places.get(id)!.y];
+    const half = [(BOX.wide * width) / 200, BOX.tall / 2];
+    const wrong = connections.links.flatMap(([a, b]) => [...places.keys()].filter((id) => id !== a && id !== b && through(spot(a!), spot(b!), spot(id), half)).map((id) => `${a}-${b} behind ${id}`));
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe('if this, then what', () => {
   const few = route('oil_up', [['FX02', 'down', count(10, 20, 49, 'too_few')], ['AU06', 'up', count(11, 20, 52, 'too_few')]], { cases: 20 });
   const enough = route('oil_up', [['FX02', 'down', count(20, 41, 50, 'no_better')], ['AU06', 'up', count(33, 41, 54, 'more')], ['CM04', 'up', count(9, 41, 53, 'less')]]);
@@ -104,9 +127,16 @@ describe('if this, then what', () => {
     expect(screen.getAllByRole('img')[1]!.getAttribute('aria-label')).toBe('80% of the time, against a usual 54%');
   });
 
+  it('gives a case that ended where it began no colour and no plus', () => {
+    render(<RoutePage route={one(route('oil_up', [], { after_18_months: { chart: 'AU01', cases: [{ from: '2019-07-12', end: 0.3, high: 7, low: -3 }, { from: '2021-02-01', end: -0.4, high: 7, low: -3 }] } }))} start="long" />);
+    expect(within(screen.getByRole('region', { name: 'ASX 200, each past case' })).getAllByRole('listitem').map((item) => item.getAttribute('aria-label')!.split(', ')[0])).toEqual(['From Jul 2019: ended 0%', 'From Feb 2021: ended 0%']);
+    expect(document.querySelector('.bg-positive, .bg-negative')).toBeNull();
+  });
+
   it('draws each 18 month case and never an average', () => {
     render(<RoutePage route={one(few)} start="long" />);
     expect(screen.getByRole('listitem', { name: 'From Nov 2017: ended +5%, between -9% and +6%' })).toBeTruthy();
+    expect(screen.getByRole('listitem', { name: 'From Jul 2019: ended -4%, between -32% and +7%' })).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('2 cases: too few to say So each one is drawn, with no average.');
   });
 });
