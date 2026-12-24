@@ -98,6 +98,24 @@ describe('testScore', () => {
     expect(index!.differencePct).toBeCloseTo(1 - ROUND_TRIP_COST_PCT, 10);
   });
 
+  it('gives the gap one stretch at a time, on the setups the verdict rests on', () => {
+    const rows = [
+      setup('A', 0, 5), setup('B', 3, 1),
+      // Back within the stretch: not counted again. Then no yardstick, and a stretch with nothing measured.
+      setup('A', 12, 40), setup('C', 5, 9, null), setup('A', 30, null),
+      setup('A', 57, -2, 1), setup('W', 57, 30, 0, 0, 'watchlist_setup'),
+    ];
+    const { scan, stretches } = month(rows);
+    expect(stretches).toEqual([
+      { from: '2026-06-15', n: 2, differencePct: expect.closeTo(3 - ROUND_TRIP_COST_PCT, 10) },
+      { from: '2026-08-10', n: 1, differencePct: expect.closeTo(-3 - ROUND_TRIP_COST_PCT, 10) },
+    ]);
+    // Together they are the gap and the count shown above them.
+    expect(stretches!.reduce((sum, s) => sum + s.n, 0)).toBe(scan!.n);
+    expect(stretches!.reduce((sum, s) => sum + s.n * s.differencePct, 0) / scan!.n).toBeCloseTo(scan!.differencePct, 10);
+    expect(month(rows, 'watchlist_setup')).not.toHaveProperty('stretches');
+  });
+
   it('says nothing where no row has a yardstick', () => {
     expect(month([setup('A', 0, 4, null, null)])).toMatchObject({ scan: null, index: null });
     expect(testScore([])).toEqual({ bands: [], passMark: 'too_early', waitingOn: null, listBeatFund: false });
