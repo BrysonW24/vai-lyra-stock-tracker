@@ -32,8 +32,11 @@ LOGGER = get_logger("coverage_rehearsal")
 PAGES = {"us": "List of S&P 500 companies", "asx": "S&P/ASX 200"}
 # A table that parses to far fewer or more names than the index holds has changed shape: stop, do not guess.
 EXPECTED = {"us": (480, 520), "asx": (180, 210)}
-# This many refusals in a row means Yahoo has stopped answering: end the run rather than keep asking.
-STOP_AFTER_REFUSALS = 12
+# The scan readers rely on asks Yahoo too, so this gives up early. One "too many requests" ends the run. Every
+# other failure yfinance hides and returns as no prices, and every name here is listed, so a few names with
+# nothing one after another means Yahoo has stopped answering, not that they have no prices.
+RATE_LIMITED = "YFRateLimitError"
+STOP_AFTER_SILENT = 5
 MAX_LISTED = 60
 
 
@@ -128,10 +131,10 @@ def why_not(ticker: Ticker, seen: Recording, now: datetime) -> str:
 
 def rehearse(
     tickers: list[Ticker], provider: Any, settings: Any, clock: Callable[[], float] = time.monotonic, now: datetime | None = None,
-) -> tuple[list[dict[str, Any]], bool]:
-    """(one row a name, whether it stopped early because Yahoo had stopped answering)."""
+) -> tuple[list[dict[str, Any]], str | None]:
+    """(one row a name, why it stopped early or None)."""
     now = now or datetime.now(timezone.utc)
-    seen, rows, refused = Recording(provider), [], 0
+    seen, rows, silent = Recording(provider), [], 0
     for ticker in tickers:
         started = clock()
         read = added_names.read_added_names(seen, settings, [ticker], now).get(ticker.symbol)
@@ -145,10 +148,12 @@ def rehearse(
         else:
             row["why"] = why_not(ticker, seen, now)
         rows.append(row)
-        refused = refused + 1 if seen.error else 0
-        if refused >= STOP_AFTER_REFUSALS:
-            return rows, True
-    return rows, False
+        if seen.error == RATE_LIMITED:
+            return rows, "Yahoo said too many requests"
+        silent = 0 if seen.candles else silent + 1
+        if silent >= STOP_AFTER_SILENT:
+            return rows, f"Yahoo gave no prices for {silent} names in a row"
+    return rows, None
 
 
 def _spread(values: list[float]) -> dict[str, float] | None:
@@ -158,14 +163,14 @@ def _spread(values: list[float]) -> dict[str, float] | None:
     return {"lowest": round(min(values), 2), "quarter": round(low, 2), "middle": round(middle, 2), "three quarters": round(high, 2), "highest": round(max(values), 2)}
 
 
-def summarise(rows: list[dict[str, Any]], asked: int, stopped: bool) -> dict[str, Any]:
+def summarise(rows: list[dict[str, Any]], asked: int, stopped: str | None) -> dict[str, Any]:
     scored = [row for row in rows if "score" in row]
     seconds = [row["seconds"] for row in rows]
     with_bars = [row for row in rows if row["bars"]]
     return {
         "names asked for": asked,
         "names read": len(rows),
-        "stopped early, Yahoo had stopped answering": stopped,
+        "stopped early": stopped or "no",
         "scored": len(scored),
         "not scored, by reason": dict(Counter(row["why"] for row in rows if "why" in row).most_common()),
         "seconds a stock": _spread(seconds),
@@ -213,6 +218,9 @@ def main() -> None:
         with open(path, "a", encoding="utf-8") as handle:
             handle.write(text)
     LOGGER.info("Coverage rehearsal: market=%s part=%d/%d read=%d scored=%d stored=0", market, part, parts, len(rows), summary["scored"])
+    if stopped:
+        # A failed part is what keeps the parts after it from starting (fail-fast in the workflow).
+        raise SystemExit(f"stopped early after {len(rows)} of {len(chosen)} names: {stopped}")
 
 
 if __name__ == "__main__":

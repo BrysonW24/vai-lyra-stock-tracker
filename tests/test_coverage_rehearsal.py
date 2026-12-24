@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from workers.coverage_rehearsal.main import STOP_AFTER_REFUSALS, members, part_of, rehearse, summarise
+from workers.coverage_rehearsal.main import STOP_AFTER_SILENT, members, part_of, rehearse, summarise
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.models import Candle, Ticker
 
@@ -115,7 +115,7 @@ def test_each_name_is_scored_by_the_added_names_code_or_given_a_plain_reason():
     ticks = iter(range(100))
     rows, stopped = rehearse(names, yahoo, load_settings(), clock=lambda: float(next(ticks)), now=NOW)
     by_name = {row["symbol"]: row for row in rows}
-    assert stopped is False and yahoo.asked == [t.symbol for t in names]
+    assert stopped is None and yahoo.asked == [t.symbol for t in names]
     assert 0 <= by_name["GOOD"]["score"] <= 100 and by_name["GOOD"]["empty_bars"] == 0.25
     assert {symbol: row["why"] for symbol, row in by_name.items() if "why" in row} == {
         "NONE": "Yahoo has no hourly prices",
@@ -129,18 +129,46 @@ def test_each_name_is_scored_by_the_added_names_code_or_given_a_plain_reason():
     assert summary["seconds a stock"]["middle"] == 1.0 and summary["minutes for this part"] == 0.1
 
 
-def test_it_stops_asking_once_yahoo_has_stopped_answering():
+class YFRateLimitError(Exception):
+    """Named as yfinance names its own "too many requests" error, which is how the job knows it."""
+
+
+def test_one_too_many_requests_answer_ends_the_run():
+    names = [ticker("GOOD"), ticker("LIMIT"), ticker("NEXT")]
+    yahoo = FakeYahoo({"GOOD": bars("GOOD", 400), "LIMIT": YFRateLimitError(), "NEXT": bars("NEXT", 400)})
+    rows, stopped = rehearse(names, yahoo, load_settings(), now=NOW)
+    assert yahoo.asked == ["GOOD", "LIMIT"] and stopped == "Yahoo said too many requests"
+    assert summarise(rows, 3, stopped)["stopped early"] == stopped
+
+
+@pytest.mark.parametrize("nothing", [[], TimeoutError("no")])
+def test_it_stops_when_yahoo_goes_quiet_even_when_the_failure_is_hidden_as_no_prices(nothing):
     names = [ticker(f"T{n:02d}") for n in range(40)]
-    yahoo = FakeYahoo({t.symbol: TimeoutError("no") for t in names})
+    yahoo = FakeYahoo({t.symbol: nothing for t in names})
     rows, stopped = rehearse(names, yahoo, load_settings(), now=NOW)
-    assert stopped is True and len(yahoo.asked) == STOP_AFTER_REFUSALS == len(rows)
+    assert len(yahoo.asked) == STOP_AFTER_SILENT == len(rows) and "in a row" in stopped
 
 
-def test_a_few_refusals_between_answers_do_not_stop_it():
-    names = [ticker(f"T{n:02d}") for n in range(30)]
-    yahoo = FakeYahoo({t.symbol: [] if n % 5 == 0 else TimeoutError("no") for n, t in enumerate(names)})
+def test_a_few_names_without_prices_between_answers_do_not_stop_it():
+    names = [ticker(f"T{n:02d}") for n in range(20)]
+    yahoo = FakeYahoo({t.symbol: bars(t.symbol, 3) if n % STOP_AFTER_SILENT == 0 else [] for n, t in enumerate(names)})
     rows, stopped = rehearse(names, yahoo, load_settings(), now=NOW)
-    assert stopped is False and len(rows) == 30
+    assert stopped is None and len(rows) == 20
+
+
+def test_a_part_that_was_refused_still_prints_its_counts_and_then_fails_so_the_next_part_never_starts(monkeypatch, capsys, tmp_path):
+    from workers.coverage_rehearsal import main as rehearsal
+
+    page = tmp_path / "summary.md"
+    names = [ticker(f"T{n:03d}") for n in range(200)]
+    monkeypatch.setenv("REHEARSAL_MARKET", "asx")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(page))
+    monkeypatch.setattr(rehearsal, "fetch_wikitext", lambda _: "")
+    monkeypatch.setattr(rehearsal, "members", lambda market, text: names)
+    monkeypatch.setattr(rehearsal, "create_provider", lambda name: FakeYahoo({t.symbol: YFRateLimitError() for t in names}))
+    with pytest.raises(SystemExit, match="1 of 200 names: Yahoo said too many requests"):
+        rehearsal.main()
+    assert '"names read": 1' in page.read_text(encoding="utf-8") and '"names read": 1' in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("market", ["us", "asx"])
