@@ -24,7 +24,7 @@ Status: measure only. Nothing is built. Read 24 December 2026 against main v0.73
 | 4. Sales and profit by year | SEC company facts | Run needed | Within days of each annual report | - | Read live and cached, **one year only**, for the 63 names in the bundled list |
 | 5. The year's move against the S&P 500 | `stock_candles` (kept 380 days) against daily S&P 500 closes in `world_sessions` | All 99 for the stock side | Half-hourly and daily | Not checked | Both stored. Whether `world_sessions` already holds a full year was not checked |
 
-**The one sentence: four choices**
+**The one sentence: five choices**
 
 | Choice | Cost | Risk |
 | --- | --- | --- |
@@ -32,6 +32,7 @@ Status: measure only. Nothing is built. Read 24 December 2026 against main v0.73
 | First lines of the Wikipedia article | One request a name a week; Wikipedia limited my reads at about one a second. Needs a credit and a link (CC BY-SA) | Best wording of the four. Anyone can edit it; opening lines are long (some over 400 characters) and need a clean cut at a sentence end |
 | The filing's own industry words | Free with the SEC read | "Semiconductors and related devices": a label, not a sentence |
 | A sentence written once by the free model from the annual report, then kept | One model call a name, re-done when a new annual report lands. Uses the guard that filing summaries already use | A model can be wrong. Must be checked against the passage, as filing summaries are, and shown with its source |
+| A sentence typed by hand with a link to the company's own page | A person's time for every name, and again when a company changes | Exists for 12 companies in unpushed work (`src/lib/company-purpose.ts` on the local branch `codex/phase5-comms`, dated 22 December 2026): 7 of the 99 scanned names and 5 ASX names. No sentence has been checked against its page, and it is not on main. Good as a check on the other choices, too slow as the source for 99 or 700 |
 
 Recommendation: the model-written sentence from the company's own annual report, checked and kept, with the Wikipedia opening as the fallback where there is no annual report.
 
