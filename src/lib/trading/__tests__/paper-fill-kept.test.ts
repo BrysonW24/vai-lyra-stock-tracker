@@ -737,6 +737,15 @@ describe('the cash in a practice account', () => {
     expect(position()).toMatchObject({ quantity: 2 });
   });
 
+  it('does not stop a sale: a holding worth more than the limit on one order is sold in full', async () => {
+    account(100_000);
+    const quantity = Math.floor(20_000 / cheapest.close);
+    for (const buy of [order(quantity), order(quantity)]) expect((await executeBotRun(buy, owner)).status).toBe('paper_executed');
+    expect(quantity * 2 * cheapest.close).toBeGreaterThan(25_000);
+    expect(await runClose(NAME, owner)).toMatchObject({ status: 'closed', fill: { quantity: quantity * 2 } });
+    expect(position()).toBeUndefined();
+  });
+
   it('is counted in the account\'s own currency, and nothing is bought with no rate to count it at', async () => {
     account(priced * 2, 'AUD');
     const waiting = order(1);

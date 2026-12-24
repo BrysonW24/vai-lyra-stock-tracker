@@ -189,6 +189,15 @@ export function checkPracticeBuy(intent: OrderIntent, fill: PaperFill, room: Pra
   return recount(report, checks);
 }
 
+/**
+ * A sale closes the whole position and only lowers risk, so the limit on an order's size does not apply: a
+ * holding that grew past it could never be sold. Every other check still runs, and a sale worth nothing is refused.
+ */
+function checkSale(intent: OrderIntent, portfolioValue: number): PreTradeReport {
+  const report = runPreTradeChecks(intent, buildPaperContext(PAPER_SETTINGS, portfolioValue));
+  return recount(report, report.checks.filter((check) => check.id !== 'max_order_notional' || !(intent.notionalValue > 0)));
+}
+
 /** The order was checked against the practice account when it was proposed, and its cash is checked again at the save. */
 function checkAtFill(intent: OrderIntent): PreTradeReport {
   const report = runPreTradeChecks(intent, buildPaperContext(PAPER_SETTINGS, intent.notionalValue));
@@ -258,7 +267,7 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   });
 
   const portfolioValue = data.portfolio.reduce((s, h) => s + h.marketValue, 0) || 100000;
-  const report = runPreTradeChecks(intent, buildPaperContext(PAPER_SETTINGS, portfolioValue));
+  const report = checkSale(intent, portfolioValue);
   if (!report.passed) return { status: 'blocked_by_risk', symbol: sym, report };
 
   const simulated = simulatePaperFill(intent, referencePrice);
