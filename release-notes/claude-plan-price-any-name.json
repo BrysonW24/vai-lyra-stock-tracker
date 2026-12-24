@@ -1,0 +1,9 @@
+{
+  "title": "Plan a trade shows a price for any name Lyra can look up",
+  "highlights": [
+    "Plan a trade now shows the latest price for names outside Lyra's scan, such as BHP.AX, with its time and currency. Before, it said Lyra had no price, while the name's own page showed one.",
+    "If you keep your money in US dollars, an ASX price is turned into US dollars at the dated rate, as US prices already were for Australian dollars.",
+    "If a price couldn't be read just now, the plan says that. It says Lyra has no price only when there is none."
+  ],
+  "bump": "patch"
+}
