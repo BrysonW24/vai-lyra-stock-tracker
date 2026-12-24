@@ -124,6 +124,34 @@ jobs:
       - name: Static routes stayed static (public pages are served from the edge, not a function)
         run: npm run check:static-routes
 
+  # TEMPORARY, removed before this is READY: the whole unit suite, four ways, on the same runners.
+  measure:
+    if: github.head_ref == 'claude/ci-queue-faster'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: 'as now', args: '', cache: '' }
+          - { label: '4 workers', args: '--maxWorkers=4', cache: '' }
+          - { label: '4 workers, compile cache', args: '--maxWorkers=4', cache: '/tmp/node-compile-cache' }
+          - { label: '4 threads, compile cache', args: '--maxWorkers=4 --pool=threads', cache: '/tmp/node-compile-cache' }
+    name: measure (${{ matrix.label }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci
+      - name: Unit tests
+        env:
+          NODE_COMPILE_CACHE: ${{ matrix.cache }}
+        run: npm run test -- ${{ matrix.args }}
+      - run: du -sh /tmp/node-compile-cache 2>/dev/null || true
+        if: always()
+
   worker:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
