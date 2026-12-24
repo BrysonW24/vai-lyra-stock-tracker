@@ -90,7 +90,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
     const b = companyNameKey(ipo.companyName);
     return sameExchange || (a.length > 2 && a === b);
   });
-  // The close's own day, only once that session has closed, with the currency it is quoted in.
+  // The close is the scan's, read from Yahoo; the foot's Finnhub line is for the listing. Its own day, only once that session has closed, with the currency it is quoted in.
   const closeDay = held ? closeDayOf({ symbol: held.symbol, stamp: held.lastUpdated, priceDay: held.priceDay, priceFinal: held.priceFinal }) : null;
   // Currency: the quote's own word first, then the listing suffix (.AX), then a US exchange. Anything else is left out, never guessed as dollars.
   const quoted = (held as { currency?: string } | undefined)?.currency;
@@ -104,7 +104,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
         : US_EXCHANGES.includes(ipo.exchange.toUpperCase()) ? 'USD' : null;
   const heldCurrency = currencyCode ? ({ USD: 'US$', AUD: 'A$' } as Record<string, string>)[currencyCode] ?? `${currencyCode} ` : null;
   const lastClose: [string, string] | undefined = held && closeDay && held.priceFinal === true && heldCurrency && Number.isFinite(held.close)
-    ? [`Last close, ${closeDay}`, `${heldCurrency}${formatNumber(held.close, 2)}`]
+    ? [`Last close, ${closeDay} · Yahoo Finance`, `${heldCurrency}${formatNumber(held.close, 2)}`]
     : undefined;
 
   // The render leads with the return since listing. With no return held, the day it listed (or is expected) leads instead.
