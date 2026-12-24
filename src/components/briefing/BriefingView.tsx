@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink, Newspaper } from 'lucide-react';
-import { briefingAgeLabel, briefingDayLabel, briefingHasStopped, briefingSections, itemStyle, type Briefing, type BriefingItem } from '@/lib/briefing';
+import { briefingAgeLabel, briefingDayLabel, briefingHasStopped, briefingSections, itemStyle, storyId, type Briefing, type BriefingItem } from '@/lib/briefing';
 import { onDemoTour } from '@/lib/account-save';
 import type { BriefingBook } from '@/lib/updates/book';
 import { itemSymbols, personalise } from '@/lib/updates/personalise';
@@ -17,6 +17,7 @@ import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
 import { panelClass, panelSoftClass, tagPillClass } from '@/lib/ui';
 import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
+import { STORY_TOP_ROOM } from './story-top-room';
 export { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 
 /** A company Lyra follows, as the reader's list names it. */
@@ -30,6 +31,8 @@ interface BriefingViewProps {
   /** The companies Lyra follows among the editions' names, by symbol. */
   companies?: Record<string, BriefingCompany>;
   book?: BriefingBook;
+  /** The story a headline elsewhere asked for (storyId): it opens, wherever it is, and the page goes to it. */
+  story?: string;
 }
 
 /** Account choices belong to the account, even on a fresh device with no local profile. */
@@ -312,17 +315,24 @@ export function rowLine(item: BriefingItem, companies: Record<string, BriefingCo
  * sentence to a line, then what was not disclosed and where it came from. The risks keep their name, as
  * what was not disclosed does: a bare "Heavy spending on data centres" would read as a plain fact.
  */
-function ItemRow({ item, companies, nested, open, onToggle }: {
+function ItemRow({ item, companies, nested, open, arrived, onToggle }: {
   item: BriefingItem;
   companies: Record<string, BriefingCompany>;
   nested: boolean;
   open: boolean;
+  /** The reader followed this story's own link. */
+  arrived: boolean;
   onToggle: () => void;
 }) {
   const style = itemStyle(item);
   const [first, ...more] = item.lyraSymbols;
+  const row = useRef<HTMLLIElement>(null);
+  // Again if the row moves group as the reader's own names load, since that draws it anew.
+  useEffect(() => {
+    if (arrived) row.current?.scrollIntoView?.({ block: 'start' });
+  }, [arrived]);
   return (
-    <li className={nested ? 'border-b border-line last:border-b-0' : 'terminal-panel rounded-panel px-4'}>
+    <li ref={row} className={`${STORY_TOP_ROOM} ${nested ? 'border-b border-line last:border-b-0' : 'terminal-panel rounded-panel px-4'}`}>
       <div className="flex items-center gap-3">
         {first ? (
           // A 44px tap round a 36px logo: the 8px over comes out of the gap, so its words line up with a tile's.
@@ -369,16 +379,17 @@ function ItemRow({ item, companies, nested, open, onToggle }: {
 }
 
 /** Groups of item cards for one edition, filtered by the section chip; rows, not cards, when `nested` in the Earlier card. */
-function EditionRows({ briefing, symbols, capTiers, companies, only, nested = false }: {
+function EditionRows({ briefing, symbols, capTiers, companies, only, story, nested = false }: {
   briefing: Briefing;
   symbols: string[];
   capTiers: CapTier[];
   companies: Record<string, BriefingCompany>;
   only: string;
+  story?: string;
   nested?: boolean;
 }) {
   const sizeOf = useCompanySizes(useMemo(() => briefing.items.flatMap((item) => [...itemSymbols(item)]), [briefing]), capTiers.length > 0);
-  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [openKey, setOpenKey] = useState<string | null>(story ?? null);
   const groups = editionGroups(briefing, symbols, capTiers, sizeOf).filter((group) => only === 'all' || group.key === only);
   const personal = personalise(briefing.items, { holdings: symbols, topics: [], capTiers, sizeOf });
   return (
@@ -389,9 +400,9 @@ function EditionRows({ briefing, symbols, capTiers, companies, only, nested = fa
           <GroupLabel>{group.label}</GroupLabel>
           <ul className={nested ? undefined : 'space-y-2'}>
             {group.items.map((item) => {
+              const id = storyId(briefing.date, item);
               // Its place in the edition: two items can be on one company, under the same headline.
-              const key = `${briefing.date}:${group.key}:${briefing.items.indexOf(item)}`;
-              return <ItemRow key={key} item={item} companies={companies} nested={nested} open={openKey === key} onToggle={() => setOpenKey(openKey === key ? null : key)} />;
+              return <ItemRow key={briefing.items.indexOf(item)} item={item} companies={companies} nested={nested} open={openKey === id} arrived={story === id} onToggle={() => setOpenKey(openKey === id ? null : id)} />;
             })}
           </ul>
         </section>
@@ -417,10 +428,14 @@ export function researchLine(briefing: Briefing): string | undefined {
  * a chip per section with items, each item its own card, earlier evenings a row each. With no edition,
  * a notice and Updates instead; when the read failed, a notice and Try again, never something stale.
  */
-export function BriefingView({ briefings, source, failed = false, companies = {}, book }: BriefingViewProps) {
-  const [openDate, setOpenDate] = useState<string | null>(null);
+export function BriefingView({ briefings, source, failed = false, companies = {}, book, story }: BriefingViewProps) {
+  // The evening whose story was asked for. The newest has no row of its own to open.
+  const asked = story ? briefings.find((briefing) => briefing.items.some((item) => storyId(briefing.date, item) === story)) : undefined;
+  // The page goes to the story once: the reader's own next tap ends it.
+  const [going, setGoing] = useState(asked ? story : undefined);
+  const [openDate, setOpenDate] = useState<string | null>(asked?.date ?? null);
   const [only, setOnly] = useState('all');
-  const [earlierShown, setEarlierShown] = useState(EARLIER_AT_FIRST);
+  const [earlierShown, setEarlierShown] = useState(Math.max(EARLIER_AT_FIRST, asked ? briefings.indexOf(asked) : 0));
   const symbols = useBookSymbols(book);
   const capTiers = useBriefingCapTiers(book?.mode ?? 'none');
   const [latest, ...earlier] = briefings;
@@ -466,6 +481,7 @@ export function BriefingView({ briefings, source, failed = false, companies = {}
           ) : (
             <Notice kind={age.stopped ? 'caution' : 'info'} headline={`Last briefing: ${briefingDayLabel(latest.date)}.`} lines={[age.words]} />
           ))}
+          {story && !asked && <Notice headline="That story is not in these briefings." lines={['They are the newest ones Lyra holds.']} />}
           <section className="terminal-panel rounded-panel p-4" aria-label="Items in this edition">
             <HeadlineFigure
               label="Items, each checked against its source"
@@ -474,10 +490,10 @@ export function BriefingView({ briefings, source, failed = false, companies = {}
             />
           </section>
           {chipGroups.length > 1 && (
-            <Chips label="Sections" value={chosen} onChange={setOnly}
+            <Chips label="Sections" value={chosen} onChange={(next) => { setGoing(undefined); setOnly(next); }}
               options={[{ value: 'all', label: `All ${latest.items.length}` }, ...chipGroups.map((group) => ({ value: group.key, label: chipLabel(group.label) }))]} />
           )}
-          <EditionRows briefing={latest} symbols={symbols} capTiers={capTiers} companies={companies} only={chosen} />
+          <EditionRows briefing={latest} symbols={symbols} capTiers={capTiers} companies={companies} only={chosen} story={going} />
 
           {earlier.length > 0 && (
             <>
@@ -487,7 +503,7 @@ export function BriefingView({ briefings, source, failed = false, companies = {}
                   const open = openDate === briefing.date;
                   return (
                     <li key={briefing.date} className="border-b border-line last:border-b-0">
-                      <button type="button" onClick={() => setOpenDate(open ? null : briefing.date)} aria-expanded={open}
+                      <button type="button" onClick={() => { setGoing(undefined); setOpenDate(open ? null : briefing.date); }} aria-expanded={open}
                         className="flex min-h-[52px] w-full items-center justify-between gap-3 py-2 text-left">
                         <span className="text-body font-semibold text-ink">{briefingDayLabel(briefing.date)}</span>
                         <span className="flex items-center gap-2 text-sub text-ink-2">
@@ -497,7 +513,7 @@ export function BriefingView({ briefings, source, failed = false, companies = {}
                       </button>
                       {open && (
                         <div className="space-y-2 pb-3">
-                          <EditionRows briefing={briefing} symbols={symbols} capTiers={capTiers} companies={companies} only="all" nested />
+                          <EditionRows briefing={briefing} symbols={symbols} capTiers={capTiers} companies={companies} only="all" story={going} nested />
                           <p className="text-xs leading-relaxed text-ink-3">{provenance(briefing)}</p>
                         </div>
                       )}

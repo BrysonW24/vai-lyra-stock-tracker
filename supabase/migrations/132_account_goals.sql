@@ -143,6 +143,10 @@ grant execute on function public.clear_account_goal() to authenticated;
 -- place the plan follows the figure: a new figure makes it a dollar goal for that amount, keeping its
 -- date and amounts; clearing the figure ends a dollar goal. A yearly rate goal has no figure, so
 -- clearing leaves it alone. With no plan this writes the figure and nothing else, as before.
+--
+-- The figure is in the account's currency today. If that has changed since the plan was made, the plan's
+-- other amounts are in the old one, so a new figure is refused (22023) and nothing changes. Clearing is
+-- always allowed, and is the way out.
 create or replace function public.set_goal_figure(p_amount numeric)
 returns void
 language plpgsql
@@ -151,9 +155,15 @@ set search_path = public
 as $$
 declare
   v_user uuid := auth.uid();
+  v_currency text;
 begin
   if v_user is null then
     raise exception 'set_goal_figure: not signed in' using errcode = '28000';
+  end if;
+
+  select upper(base_currency) into v_currency from public.profiles where id = v_user;
+  if p_amount is not null and exists (select 1 from public.account_goals where user_id = v_user and currency is distinct from v_currency) then
+    raise exception 'set_goal_figure: the plan is in another currency' using errcode = '22023';
   end if;
 
   insert into public.operator_profiles (user_id, goal_target_amount)

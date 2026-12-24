@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Sunrise } from 'lucide-react';
 import { HeadlineRow, TextAction } from '@/components/ScreenKit';
 import { SimpleEmpty, SimpleSection } from '@/components/simple/SimpleSection';
-import { BRIEFING_CARD_ITEMS, briefingDayLabel, briefingHasStopped, briefingStamp, type BriefingCard } from '@/lib/briefing';
+import { BRIEFING_CARD_ITEMS, briefingDayLabel, briefingHasStopped, briefingStamp, storyHref, type BriefingCard } from '@/lib/briefing';
 
 /** The four states the card tells apart: still asking, nothing stored, could not read, and the briefing. */
 export type BriefingRead = { status: 'loading' } | { status: 'empty' } | { status: 'failed' } | { status: 'stored'; briefing: BriefingCard };
@@ -69,7 +69,7 @@ export function HomeEveningBriefing() {
 /**
  * "Evening briefing" on Home (home-widgets-markets.html): when it was published, then two headlines. That
  * it is written by AI, how many items it has and that each was checked against its source are on
- * /briefing, which the arrow and every headline open.
+ * /briefing, which the arrow opens at the top and each headline opens at its own story.
  */
 export function SimpleEveningBriefing({ read, onRetry, nowMs }: { read: BriefingRead; onRetry?: () => void; nowMs?: number }) {
   const stored = read.status === 'stored' ? read.briefing : null;
@@ -121,11 +121,11 @@ export function SimpleEveningBriefing({ read, onRetry, nowMs }: { read: Briefing
         <ul>
           {stored.items.map((item) => (
             <HeadlineRow
-              key={item.headline}
+              key={item.story}
               title={item.headline}
               symbol={item.ticker || undefined}
               meta={[item.ticker, item.company, item.label].filter(Boolean).join(' · ')}
-              href="/briefing"
+              href={storyHref(item.story)}
             />
           ))}
         </ul>
