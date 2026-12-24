@@ -326,10 +326,6 @@ export async function getMacroContextLive(
           direction: change === null ? undefined : change > 0 ? ('up' as const) : change < 0 ? ('down' as const) : ('flat' as const),
           // The live figure is Yahoo's, so it names and opens Yahoo, not the seeded row's source.
           source: 'Yahoo Finance',
-          sourceUrl: 'https://finance.yahoo.com/quote/%5EAXJO/',
-          readAt: row?.captured_at ?? undefined,
-          // The live figure is Yahoo's, so it names and opens Yahoo, not the seeded row's source.
-          source: 'Yahoo Finance',
           sourceUrl: 'https://finance.yahoo.com/quote/AUDUSD%3DX/',
           readAt: row?.captured_at ?? undefined,
         };
@@ -346,6 +342,10 @@ export async function getMacroContextLive(
           change: change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}${PERCENT_SINCE_CLOSE}` : undefined,
           changePct: change ?? undefined,
           direction: change === null ? undefined : change > 0 ? ('up' as const) : change < 0 ? ('down' as const) : ('flat' as const),
+          // The live figure is Yahoo's, so it names and opens Yahoo, not the seeded row's source.
+          source: 'Yahoo Finance',
+          sourceUrl: 'https://finance.yahoo.com/quote/%5EAXJO/',
+          readAt: row?.captured_at ?? undefined,
         };
       }
     }

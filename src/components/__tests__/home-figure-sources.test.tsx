@@ -95,6 +95,13 @@ describe('dates from the calendar', () => {
     await waitFor(() => expect(line(container)).toContain('Federal Reserve meeting schedule, checked Mon 7 Dec'));
   });
 
+  it('names each source with its own day when a Fed date sits beside an earnings date', () => {
+    const fed = event({ id: 'fed', type: 'macro', ticker: null, source: { name: 'Federal Reserve meeting schedule', url: null, readAt: '2026-12-07T00:00:00Z', dayOnly: true } });
+    const ipo = event({ id: 'ipo', type: 'ipo', source: { name: 'Finnhub IPO calendar', url: null, readAt: '2026-12-22T01:00:00Z' } });
+    const { container } = render(<CalendarRead events={[event(), fed, ipo]} handKept="2026-06-13" />);
+    expect(line(container)).toBe("Finnhub calendar, read Wed 23 Dec · Federal Reserve meeting schedule, checked Mon 7 Dec · Lyra's own list, updated 13 Jun 2026");
+  });
+
   it('draws nothing for a row whose source was not stored, and dates Lyra\'s own list', () => {
     expect(render(<CalendarRead events={[event({ source: undefined })]} />).container.textContent).toBe('');
     cleanup();

@@ -106,9 +106,10 @@ describe('getMacroContextLive', () => {
     const macro = await getMacroContextLive();
     expect(macro.liveOverlay).toEqual(['AUD/USD', 'ASX 200']);
     const aud = macro.indicators.find((i) => i.label === 'AUD/USD');
-    // The live figure is Yahoo's: it carries that name, link and read time, not the seeded row's.
-    expect(aud).toMatchObject({ source: 'Yahoo Finance', readAt: '2026-07-17T13:00:00Z' });
-    expect(aud?.sourceUrl).toContain('finance.yahoo.com');
+    // The live figures are Yahoo's: each carries that name, its own link and the read time, not the seeded row's.
+    const yahoo = { source: 'Yahoo Finance', readAt: '2026-07-17T13:00:00Z' };
+    expect(aud).toMatchObject({ ...yahoo, sourceUrl: 'https://finance.yahoo.com/quote/AUDUSD%3DX/' });
+    expect(macro.indicators.find((i) => i.label === 'ASX 200')).toMatchObject({ ...yahoo, sourceUrl: 'https://finance.yahoo.com/quote/%5EAXJO/' });
     expect(aud?.value).toBe('0.6584');
     expect(aud?.change).toBe('-0.42% since the previous close');
     expect(macro.asOf).toBe('2026-07-17');
