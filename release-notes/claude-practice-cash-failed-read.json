@@ -1,0 +1,8 @@
+{
+  "title": "Your trading profile says when it couldn't read your practice account",
+  "highlights": [
+    "If your practice account can't be read, your trading profile now says so and leaves your average position out. Before, it quietly used the cash you saved in setup and could show the wrong percentage.",
+    "The cash you saved in setup is used only when you have no practice account, and the line says so."
+  ],
+  "bump": "patch"
+}

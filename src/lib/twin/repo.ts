@@ -3,7 +3,8 @@
  * behavioural rows (RLS-enforced, owner-only), maps them onto the pure model's inputs, and returns
  * the deterministic reflection. Keeping all IO here means model.ts / reconcile.ts / reflect.ts stay
  * pure and fully unit-tested. A failed read of the trades or the watchlist gives no profile at all, so
- * the page says it could not load; only the attention read degrades to none.
+ * the page says it could not load. A failed read of the practice account gives a profile with no average position,
+ * and says why. Only the attention read degrades to none.
  */
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getUserConstraints } from '@/lib/ai/user-context';
@@ -106,7 +107,13 @@ async function loadTwinContext(): Promise<{
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(500),
-      supabase.from('paper_accounts').select('starting_cash, currency').eq('user_id', user.id).maybeSingle(),
+      // The oldest one, as the practice page does. Asked for as a single row, two accounts would come back as an error.
+      supabase
+        .from('paper_accounts')
+        .select('starting_cash, currency')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: true })
+        .limit(1),
       // Opt-in attention capture. The table may not exist / be empty; a failed read degrades to [].
       supabase
         .from('interaction_events')
@@ -174,15 +181,19 @@ async function loadTwinContext(): Promise<{
     });
 
     // An amount and its currency come from the same place. Cash with no currency saved is not taken for US dollars.
-    const account = acctRes.data as { starting_cash?: number | null; currency?: string | null } | null;
-    const cash =
-      typeof account?.starting_cash === 'number'
-        ? { amount: account.starting_cash, code: account.currency }
-        : { amount: constraints?.cashAvailable ?? null, code: constraints?.baseCurrency };
+    // The cash saved in setup stands in only when there is no practice account. One that could not be read is not
+    // a missing one: its cash is unknown, and dividing by the setup figure gives a percentage of the wrong money.
+    const account = (acctRes.data as Array<{ starting_cash: number | null; currency: string | null }> | null)?.[0];
+    const capitalFrom = acctRes.error ? 'unread' : account ? 'practice_account' : 'setup';
+    const cash = {
+      unread: { amount: null, code: null },
+      practice_account: { amount: account?.starting_cash ?? null, code: account?.currency },
+      setup: { amount: constraints?.cashAvailable ?? null, code: constraints?.baseCurrency },
+    }[capitalFrom];
     const code = String(cash.code ?? '').trim().toUpperCase();
     const currency = /^[A-Z]{3}$/.test(code) ? code : null;
 
-    const inputs: TwinInputs = { trades, watches, attention, capital: currency ? cash.amount : null };
+    const inputs: TwinInputs = { trades, watches, attention, capital: currency ? cash.amount : null, capitalFrom };
     return { inputs, currency, constraints };
   } catch {
     return null;

@@ -1,0 +1,9 @@
+{
+  "title": "Each account keeps its own settings on a shared browser",
+  "highlights": [
+    "Your name, setup answers and trade reasons kept in the browser now belong to your account, so everyone who shares it has their own.",
+    "If you added your own AI key, you may need to add it again.",
+    "Signing out also stops alerts to this browser. Turn them on again when you are back.",
+    "Back after Sign out opens the welcome page."
+  ]
+}

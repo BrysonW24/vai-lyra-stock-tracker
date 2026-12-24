@@ -1,0 +1,8 @@
+{
+  "title": "New listings sort only by what Lyra holds",
+  "highlights": [
+    "New listings offers a sort only when at least one listing has that figure. Empty figures come last, and ties run in date order.",
+    "The listing summary leaves out figures Lyra does not have."
+  ],
+  "bump": "patch"
+}

@@ -80,6 +80,8 @@ const PUBLIC: Record<string, number> = {
   'components/LiveWire.tsx': 1,
   // The chain's companies are written research, the same for everyone.
   'components/supply-chain/SupplyChainGraph.tsx': 1,
+  // Open on a company inside a theme: the same written research.
+  'components/themes/ThemeDossier.tsx': 1,
   'components/calendar/CalendarEventDrawer.tsx': 1,
   'components/education/EducationHub.tsx': 1,
   'components/models/lab/ResultsView.tsx': 1,

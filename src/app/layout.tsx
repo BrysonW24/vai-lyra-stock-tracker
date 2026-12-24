@@ -3,6 +3,7 @@ import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import './globals.css';
 import { BRAND_NAME } from '@/lib/brand';
+import { PageOwnerGuard } from '@/components/PageOwnerGuard';
 import { PinGate } from '@/components/PinGate';
 import { UsageTracker } from '@/components/UsageTracker';
 import { ChunkReloadReset } from '@/components/ChunkReloadReset';
@@ -76,6 +77,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body>
         <PinGate />
+        <PageOwnerGuard />
         {children}
         <NotificationEngagementBeacon />
         <UsageTracker />
