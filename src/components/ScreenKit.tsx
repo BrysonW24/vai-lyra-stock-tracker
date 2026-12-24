@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowUpRight, ChevronRight, Search, User, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Search, Sparkles, User, type LucideIcon } from 'lucide-react';
 import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { GitHubMark } from '@/components/GitHubMark';
@@ -283,6 +283,25 @@ export function PlainRow({
         <div className={look}>{inside}</div>
       )}
     </li>
+  );
+}
+
+/**
+ * The row at the foot of a card that asks Lyra about it, as ask-next-steps-v3.html draws it: "Ask about
+ * this" with the question written out under it ("Why did NVDA move today?"), so a reader sees what will be
+ * asked before the tap. The whole row is one button, 52px or taller; a long question wraps and is never cut.
+ * `onAsk` is handed the question exactly as it is shown, to open Ask with it:
+ * `onAsk={(question) => openLauncher('chat', question)}`. One a card, last in it. It is its own list with a
+ * line above it, so it sits under rows, a chart or a legend alike. With no question there is no row: a card
+ * never offers to ask something it cannot name.
+ */
+export function AskRow({ question, onAsk }: { question: string; onAsk: (question: string) => void }) {
+  const asked = question.trim();
+  if (!asked) return null;
+  return (
+    <ul className="border-t border-line">
+      <PlainRow icon={Sparkles} group="research" name="Ask about this" second={asked} onClick={() => onAsk(asked)} chevron />
+    </ul>
   );
 }
 

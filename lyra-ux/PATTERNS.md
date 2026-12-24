@@ -67,6 +67,14 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 - `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `under` adds a quiet
   action below the words, outside the row's link (feedback.html's "Remove from this list").
   `GroupLabel`: a day or section name above a card.
+- `AskRow` (ask-next-steps-v3.html): the last row of a card, "Ask about this" with the question written
+  out under it, the whole row one button. `onAsk` gets the question as shown and opens Ask with it
+  (`openLauncher('chat', question)`). One a card; no question, no row. The question comes from the one
+  function that writes them, never typed on a card.
+- `NextStepRow` (`ScreenKitCards.tsx`, same render): a row of "Next for you" in a `ul`: a dot, one line of
+  fact, one small line with its date, one quiet button, "Not now". The dot is blue for set-up, amber for a
+  fact about a name, red for something that failed, and the words say it too. At most three. The fact is
+  what Lyra holds; the button names a place or a set-up task, never what to do with a holding.
 - `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
   The link is How it works unless the screen points at its own explainer: `linkLabel` and `href`
