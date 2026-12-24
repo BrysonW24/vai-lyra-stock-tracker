@@ -7,6 +7,7 @@ import components from '@/lib/ai/ai-components.json';
 import pool from '@/lib/ai/model-pool.json';
 import { AI_AGENTS_NOT_WIRED } from '@/lib/ai/policy';
 import { CAN_DO, FIRST, MODEL_NAMES, PARTS, allItems, countOf, findItem } from '@/lib/ai/system-map/parts';
+import { ROUTES, ROUTE_OF, stepsToday } from '@/lib/ai/system-map/routes';
 
 describe('the facts that are counted or named', () => {
   it('names every free model the app asks, and no other', () => {
@@ -38,14 +39,34 @@ describe('the facts that are counted or named', () => {
       expect(new Set(ids).size).toBe(ids.length);
       for (const item of allItems(groups)) for (const used of item.uses ?? []) expect(findItem(PARTS, used), used).not.toBeNull();
     }
-    for (const id of Object.keys(FIRST)) expect(allItems(CAN_DO).some((item) => item.first === id), id).toBe(true);
+    // The queue opens a step of a route, not a thing it can do.
+    for (const id of Object.keys(FIRST).filter((one) => one !== 'queue')) expect(allItems(CAN_DO).some((item) => item.first === id), id).toBe(true);
     const count = countOf(allItems(CAN_DO));
     expect(count.working + count.partly + count.planned + count.off).toBe(allItems(CAN_DO).length);
+  });
+
+  it('joins parts to routes that exist, and says what a route still needs', () => {
+    for (const [part, route] of Object.entries(ROUTE_OF)) {
+      expect(findItem(PARTS, part), part).not.toBeNull();
+      expect(ROUTES.some((one) => one.id === route), route).toBe(true);
+    }
+    // Every part still to come says which route it changes, but for the thumbs, which are on none.
+    for (const item of allItems(PARTS).filter((one) => one.later && one.id !== 'your-thumbs')) expect(ROUTE_OF[item.id], item.id).toBeTruthy();
+    for (const route of ROUTES) {
+      // One short line for every step, so a tap always says something.
+      for (const step of route.steps) expect(step.line.length, `${route.id}: ${step.title}`).toBeGreaterThan(0);
+      if (route.state === 'planned') {
+        expect(stepsToday(route)).toBe(0);
+        expect(route.steps.some((step) => step.coming), route.id).toBe(false);
+      } else expect(stepsToday(route), route.id).toBeGreaterThan(0);
+      expect(Boolean(route.first), route.id).toBe(route.state === 'planned' || route.steps.some((step) => step.coming));
+    }
   });
 
   it('shows a reader no file name, address, setting, table or number a caller could plan around', () => {
     const words = [...PARTS, ...CAN_DO].flatMap((group) => [group.name, ...group.items.flatMap((item) => [item.name, ...item.today, item.later ?? ''])]);
     words.push(...Object.values(FIRST).flatMap((one) => [one.name, one.line]), ...Object.values(MODEL_NAMES).flatMap((one) => [one.name, one.line]));
+    words.push(...ROUTES.flatMap((route) => [route.name, route.why ?? '', ...route.steps.flatMap((step) => [step.title, step.line, step.stop ?? ''])]));
     for (const line of words) {
       expect(line).not.toMatch(/\.(ts|tsx|py|yml|json|sql)\b|\/api\/|https?:|[a-z]+_[a-z]+|[A-Z]{3,}_[A-Z]+/);
       expect(line).not.toMatch(/\d+ (a|per) (day|minute|person)|answers a day/i);

@@ -22,7 +22,7 @@ export type SwitchId = 'accountReads' | 'cues' | 'interests' | 'traces';
 /** A stored time the page reads as it opens, or says it couldn't (now.ts). */
 export type LiveId = 'scan' | 'marketRead' | 'eveningNews';
 
-export type FirstId = 'idea-record' | 'figure-source' | 'notes' | 'stories' | 'alike' | 'what-if' | 'pages-tell' | 'nothing';
+export type FirstId = 'idea-record' | 'figure-source' | 'notes' | 'stories' | 'alike' | 'what-if' | 'pages-tell' | 'queue' | 'nothing';
 
 export interface Item {
   id: string;
@@ -58,6 +58,7 @@ export const FIRST: Record<FirstId, { name: string; line: string }> = {
   alike: { name: 'Which companies are alike', line: 'And why, kept as a list' },
   'what-if': { name: 'A what-if sum', line: 'What a buy or a sale does to your money and goal' },
   'pages-tell': { name: 'Pages that tell Ask', line: 'What is on the screen you are looking at' },
+  queue: { name: 'A queue for later', line: 'Finishes a question when a model is free' },
   nothing: { name: 'Nothing first', line: 'The results are already kept' },
 };
 

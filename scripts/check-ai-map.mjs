@@ -9,6 +9,8 @@
  *   2. in the code, not on the page -> an entry that is not built, or only partly there, names what must
  *      not be in the code yet; and every job in src/lib/ai/ai-components.json has an entry that is built.
  *
+ * The routes (src/lib/ai/system-map/routes.ts) are held to the same, a step at a time.
+ *
  * Build, switch or remove a part without changing the list and this fails: change the entry, then its
  * line here. File names live only here, because the page is public and shows none. What can be proved by
  * running code (the models, the guards, the words a reader sees) is in the tests beside the list.
@@ -17,6 +19,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CAN_DO, PARTS } from '../src/lib/ai/system-map/parts.ts';
+import { ROUTES } from '../src/lib/ai/system-map/routes.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const errors = [];
@@ -141,6 +144,64 @@ const CAN_DO_EVIDENCE = {
   'pretend-trade': { has: [['src/lib/trading/paper-bot.ts', /trade_readiness/]], lacks: [[CHAT, /paper[-_]?(bot|trade)/i]] },
 };
 
+const GROUP = 'src/lib/circle/converse.ts';
+const SEND = 'src/lib/circle/broadcast.ts';
+const NOTE = 'src/lib/circle/reads.ts';
+const ALERT = 'src/lib/ai/alert-request.ts';
+const ENGINE = `${WORKERS}/alert_engine.py`;
+const SUMMARY = 'workers/filing_summaries/filing_summary.py';
+const NEWS = `${WORKERS}/free_evening_briefing.py`;
+const TRADES = 'src/app/api/trades/route.ts';
+const NOT_HERE_YET = (name) => ({ lacks: name });
+
+/*
+ * One line a step, in order: a file and a piece of it for a step that runs, `null` for one only the reader
+ * takes, and NOT_HERE_YET for a step still to come. A route that is not built names what would show it is.
+ */
+const ROUTE_EVIDENCE = {
+  ask: [
+    null, [CHAT, /guardAiRoute<ChatRequest>/], [CHAT, /detectInjectionAttempt\(last\.content\)/], [CHAT, /asksForAdvice\(last\.content\)/],
+    [CHAT, /readCalendarForAi\(\), readEconomyForAi\(/], NOT_HERE_YET([CHAT, /listFacts/]), NOT_HERE_YET(/\/(choose|pick)[-_]?(a[-_])?(picture|chart)/i),
+    [CHAT, /return figuresReply\(/], [CHAT, /tripped Lyra\\'s research-only guardrails/], NOT_HERE_YET([CHAT, /retryNextPoolModel/]),
+    NOT_HERE_YET(/guardrails\/.*source/i), [CHAT, /answerChart\(rows\?\.\[0\]\)/], [CHAT, /void appendChatTurns\(/],
+  ],
+  morning: [
+    [`${FLOWS}/circle-reads.yml`, /about 8:45am and about 7:15pm Sydney/], [SEND, /status: 'already_sent'/], [SEND, /'board_unreadable'/],
+    NOT_HERE_YET([SEND, /goal-ideas|goal-note/]), [NOTE, /if \(!writer\.ready\(\)\) return null/], NOT_HERE_YET([SEND, /sendPhoto/]), [SEND, /"Your names" line/],
+  ],
+  trade: [
+    null, [CHAT, /I can't log a sell yet/], [CHAT, /crossCurrency && !onDevice && !currencyKnown/], NOT_HERE_YET(/\/what[-_]?if/i),
+    null, [TRADES, /log_buy_trade/], [TRADES, /undo/i],
+  ],
+  alert: [
+    null, [CHAT, /alertRequest\(last\.content\)/], NOT_HERE_YET([ALERT, /kind: '(percent|date|news)'/]), [ALERT, /nothing is saved until the reader confirms/],
+    [`${FLOWS}/hourly-stock-scanner.yml`, /^\s+- cron: /m], [ENGINE, /def reader_level_decisions/], [ENGINE, /"dedupe_key": f"reader_level:/],
+    NOT_HERE_YET(/\/alert[-_](reason|why)/i), [ENGINE, /channel=/],
+  ],
+  'model-fails': [
+    [CHAT, /return figuresReply\(/], NOT_HERE_YET(/\/(answer|ask|question)[-_](queue|later)/i), NOT_HERE_YET(/\/(answer|ask|question)[-_](queue|later)/i),
+    ['src/lib/ai/guardrails/schema.ts', /assertNoFabricatedNumbers/],
+  ],
+  telegram: [
+    null, [GROUP, /one circle member asks/], [GROUP, /replay = history\.slice/], [GROUP, /deps\.snapshot\(\)/], [GROUP, /deps\.chargeCaps\(/],
+    [GROUP, /return figures\('busy'\)/], [GROUP, /guardProse\(answer, \[grounding\]\)/], [GROUP, /outcome: 'answered'/],
+  ],
+  filing: [
+    [`${FLOWS}/filing-summaries.yml`, /cron: '50 11 \* \* \*'/], [SUMMARY, /MAX_PER_RUN/], [SUMMARY, /MAX_FILING_CHARS/], [SUMMARY, /fence\(scr/],
+    [SUMMARY, /each with the verbatim passage/], [SUMMARY, /repeats_an_order\(line\.text, line\.quote\)/], ['workers/filing_summaries/guard.py', /def keep/],
+    [SUMMARY, /Fewer than MIN_LINES lines left/], ['src/app/filings/[accession]/page.tsx', /filing-summaries/],
+  ],
+  news: [
+    [`${FLOWS}/free-briefing.yml`, /cron: '20 9 \* \* 2-6'/], [NEWS, /feeds/], [NEWS, /pages/], [NEWS, /\bscreen/], [NEWS, /per page/], [NEWS, /repeats_an_order/],
+    [NEWS, /every figure on the page/], ['src/app/api/updates/publish/route.ts', /checkBriefingItem/], ['src/app/updates/page.tsx', /readLatestBriefing\(/],
+  ],
+  'speaks-first': [/\/(speaks?|asks?)[-_]first/i, [SEND, /goal-ideas|goal-note/]],
+  'own-ideas': [/src\/.*\/idea[-_](outcome|result)/i, /\/own[-_]record/i],
+  press: [/\/bad[-_]press/i],
+  'how-sure': [/\/how[-_]sure/i],
+  pretend: [/components\/practice\/TryWithPretendMoney/],
+};
+
 /** Where the page shows each job a model does. */
 const JOBS = {
   chat: 'in-ask', explain_signal: 'a-score', daily_brief: 'your-day', findings_view: 'findings', research_analyst: 'one-company',
@@ -148,6 +209,30 @@ const JOBS = {
   circle_chat: 'on-telegram', circle_note: 'daily-reads', daily_read: 'market-read', evening_briefing: 'evening-news',
   content_review: 'second-look', filing_summary: 'filing-summaries', indicator_read: 'chart-read',
 };
+
+const found = (lack) => (lack instanceof RegExp ? FILES.filter((file) => lack.test(file)) : lack[1].test(read(lack[0])) ? [lack[0]] : []);
+
+function checkRoutes() {
+  for (const id of Object.keys(ROUTE_EVIDENCE)) if (!ROUTES.some((route) => route.id === id)) errors.push(`the routes: "${id}" has proof here and is not in the list`);
+  for (const { id, state, steps } of ROUTES) {
+    const proof = ROUTE_EVIDENCE[id];
+    if (!proof) errors.push(`the routes: "${id}" is on the page and has no proof here`);
+    else if (state === 'planned') {
+      for (const lack of proof) if (found(lack).length) errors.push(`the routes: "${id}" says it is not built, and the code now has it: ${found(lack).join(', ')}`);
+    } else if (proof.length !== steps.length) errors.push(`the routes: "${id}" has ${steps.length} steps and ${proof.length} proofs`);
+    else
+      steps.forEach((step, at) => {
+        const one = proof[at];
+        const says = `the routes: "${id}", step ${at + 1} "${step.title}"`;
+        if (Boolean(step.coming) !== Boolean(one?.lacks)) errors.push(`${says} is ${step.coming ? '' : 'not '}marked as still to come, and its proof says otherwise`);
+        else if (step.coming) {
+          if (found(one.lacks).length) errors.push(`${says} says it is not built, and the code now has it: ${found(one.lacks).join(', ')}`);
+        } else if (!one) {
+          if (step.kind !== 'you') errors.push(`${says} is Lyra's to do and nothing proves it`);
+        } else if (!one[1].test(read(one[0]))) errors.push(`${says}: ${one[0]} no longer has ${one[1]}`);
+      });
+  }
+}
 
 function check(name, groups, evidence) {
   const items = groups.flatMap((group) => group.items);
@@ -162,8 +247,8 @@ function check(name, groups, evidence) {
     const { has = [], lacks = [] } = proof;
     for (const [file, piece] of has) if (!piece.test(read(file))) errors.push(`${name}: "${id}" says it is ${state}, and ${file} no longer has ${piece}`);
     for (const lack of lacks) {
-      const found = lack instanceof RegExp ? FILES.filter((file) => lack.test(file)) : lack[1].test(read(lack[0])) ? [lack[0]] : [];
-      if (found.length) errors.push(`${name}: "${id}" says it is ${state}, and the code now has it: ${found.join(', ')}`);
+      const files = found(lack);
+      if (files.length) errors.push(`${name}: "${id}" says it is ${state}, and the code now has it: ${files.join(', ')}`);
     }
     // Something that works, or half works, is proved. Something not built never claims to work.
     if (state !== 'planned' && !has.length) errors.push(`${name}: "${id}" says it is ${state} and nothing proves it`);
@@ -177,6 +262,7 @@ function check(name, groups, evidence) {
 
 check('the map', PARTS, PART_EVIDENCE);
 check('what it can do', CAN_DO, CAN_DO_EVIDENCE);
+checkRoutes();
 
 const shown = [...PARTS, ...CAN_DO].flatMap((group) => group.items);
 const jobs = Object.keys(JSON.parse(read('src/lib/ai/ai-components.json')).components);
@@ -190,7 +276,7 @@ for (const job of Object.keys(JOBS)) if (!jobs.includes(job)) errors.push(`jobs:
 if (errors.length) {
   console.error('check:ai-map FAILED\n');
   for (const line of errors) console.error(`  - ${line}`);
-  console.error('\nThe page is public. Make src/lib/ai/system-map/parts.ts true, then its line in scripts/check-ai-map.mjs.');
+  console.error('\nThe page is public. Make the lists in src/lib/ai/system-map true, then its line in scripts/check-ai-map.mjs.');
   process.exit(1);
 }
-console.log(`check:ai-map OK - ${shown.length} entries and ${jobs.length} jobs match the code`);
+console.log(`check:ai-map OK - ${shown.length} entries, ${ROUTES.length} routes and ${jobs.length} jobs match the code`);

@@ -25,4 +25,5 @@ export const MAP = '/transparency';
 export const PARTS_AT = '/transparency/parts';
 export const CAN_DO_AT = '/transparency/can-do';
 export const BUILT_FIRST = '/transparency/built-first';
+export const ROUTES_AT = '/transparency/routes';
 export const RULES = '/transparency/rules';

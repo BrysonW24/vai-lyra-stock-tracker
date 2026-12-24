@@ -6,6 +6,7 @@
 import { DEFAULT_POOL, parsePool, poolTargets } from '@/lib/ai/free-pool';
 import { readConfig } from '@/lib/ai/langfuse/transport';
 import { CAN_DO, MODEL_NAMES, PARTS, type Group, type Item, type LiveId, type SwitchId } from '@/lib/ai/system-map/parts';
+import { ROUTES, type Route } from '@/lib/ai/system-map/routes';
 import { readLatestBriefing } from '@/lib/briefing-live';
 import { cuesOn } from '@/lib/circle/cues';
 import { noticingOn } from '@/lib/circle/learning';
@@ -50,6 +51,16 @@ export function partsNow(): Group[] {
 
 export function canDoNow(): Group[] {
   return CAN_DO.map((group) => ({ ...group, items: group.items.map(settled) }));
+}
+
+/** The routes, with the models in use, in their live order, at the head of "When a model fails". */
+export function routesNow(): Route[] {
+  const models = modelItems().filter((item) => item.state === 'working');
+  return ROUTES.map((route) =>
+    route.id === 'model-fails'
+      ? { ...route, steps: [...models.map((item, at) => ({ kind: 'model' as const, title: item.name, line: at ? 'If the one before is busy' : 'Asked first' })), ...route.steps] }
+      : route,
+  );
 }
 
 /** "9:41pm, 14 Dec" in Sydney. */

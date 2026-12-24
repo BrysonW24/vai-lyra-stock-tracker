@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { AiMap } from '@/components/ai-system/AiMap';
 import { Frame } from '@/components/ai-system/Frame';
-import { BUILT_FIRST, CAN_DO_AT, RULES } from '@/components/ai-system/groups';
+import { BUILT_FIRST, CAN_DO_AT, ROUTES_AT, RULES } from '@/components/ai-system/groups';
 import { StateKey } from '@/components/ai-system/marks';
 import { checkedAt, failingHeadline, measuresOf } from '@/components/transparency/cardWords';
 import { buildAiSystemCard } from '@/lib/ai/system-card';
@@ -30,6 +30,7 @@ export default function AiSystemPage() {
       <AiMap groups={parts} />
       <ListCard label="More about the AI">
         <PlainRow tall chevron name="What it can do" second={`${countOf(canDo).working} of ${canDo.length} work today`} href={CAN_DO_AT} />
+        <PlainRow tall chevron name="The route each job takes" second="Step by step, and where it stops" href={ROUTES_AT} />
         <PlainRow tall chevron name="What has to be built first" second="And what each one opens up" href={BUILT_FIRST} />
         <PlainRow tall chevron name="Rules and checks" second="What it may do, and what it never does" href={RULES} />
       </ListCard>
