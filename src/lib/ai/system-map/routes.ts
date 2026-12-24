@@ -46,7 +46,7 @@ export const ROUTES: Route[] = [
       { kind: 'read', title: 'Your facts and its past ideas', line: 'What you told it, and what it told you', coming: true },
       { kind: 'model', title: 'Chooses a picture', line: 'From a short list', coming: true },
       { kind: 'model', title: 'Writes the answer', line: 'The first free model that is not busy', stop: 'No model free: figures only' },
-      { kind: 'check', title: 'Six guards', line: 'Figures, advice, orders, safety, secrets and private details', stop: 'A broken rule: the draft is dropped' },
+      { kind: 'check', title: 'Six guards', line: 'Figures, advice, orders, safety, secrets and private details', stop: 'A stray figure loses its sentence, and any other fault stops the answer' },
       { kind: 'model', title: 'The next model tries', line: 'When a draft breaks a rule', coming: true },
       { kind: 'check', title: 'A source on every figure', line: 'So you can check it yourself', stop: 'No source: the figure is cut', coming: true },
       { kind: 'code', title: 'Adds rows and one line chart', line: 'For a question about a name' },
@@ -106,7 +106,7 @@ export const ROUTES: Route[] = [
     steps: [
       { kind: 'you', title: 'You send a message', line: 'In your own chat with Lyra' },
       { kind: 'code', title: 'Are you invited?', line: 'Only invited people get answers', stop: 'No: you get commands, not answers' },
-      { kind: 'code', title: 'Looks for planted orders', line: 'In your past messages too', stop: 'Found one: it refuses' },
+      { kind: 'code', title: 'Looks for planted orders', line: 'A past message with one is left out', stop: 'One in your question: it refuses' },
       { kind: 'read', title: 'Gathers the figures', line: 'World markets, your names and headlines' },
       { kind: 'code', title: 'A fair share for everyone', line: 'So one person cannot use it all up', stop: 'Used up: it says when it comes back' },
       { kind: 'model', title: 'Writes the answer', line: 'The same models as Ask', stop: 'All busy: figures only' },
