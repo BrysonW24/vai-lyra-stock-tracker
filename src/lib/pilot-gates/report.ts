@@ -3,6 +3,7 @@
  * no name, chat id or message text leaves this file, and nothing is logged. A number that cannot be
  * read is null, which the screen shows as "not enough data yet" - never as zero.
  */
+import { wasNotDelivered } from '@/lib/messaging/log';
 import cases from '../../../lyra-evals/messaging/exam/cases.json';
 import { CircleStore } from '@/lib/circle/store';
 import { MESSAGE_TYPES, totals, type MessageType, type Totals } from '@/lib/messaging/ledger';
@@ -256,9 +257,10 @@ async function gateFive(sources: PilotSources, people: Row[] | null): Promise<Ga
   const excluded = testAccounts(people, sources.canaryUserId);
   const log = db ? await readAll(() => db.from('message_log').select('user_id, cause, channel, sent_at').gte('sent_at', since), ['id']) : null;
   // Scheduled messages only: an alert may rightly go twice a day. The parts of a split read are one message.
+  // A send that did not go (its cause ends _not_delivered) is not a send: a failed try then the read is one message.
   const scheduled =
     log && excluded
-      ? log.filter((row) => String(row.cause).startsWith('schedule:') && !String(row.cause).endsWith('_part') && !excluded.has(String(row.user_id)))
+      ? log.filter((row) => String(row.cause).startsWith('schedule:') && !String(row.cause).endsWith('_part') && !wasNotDelivered(row) && !excluded.has(String(row.user_id)))
       : null;
   const copies = new Set((scheduled ?? []).map((row) => [row.user_id, row.cause, row.channel, sydneyDay.format(new Date(String(row.sent_at)))].join('|')));
 

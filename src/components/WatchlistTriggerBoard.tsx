@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { WatchlistRow } from '@/types/scanner';
 import { formatListingPrice, formatVolumeRatio } from '@/lib/format';
-import { changeText, FIRST_SCAN, isKnown } from '@/lib/score-words';
+import { changeText, FIRST_SCAN, isKnown, SCORE_UNTESTED } from '@/lib/score-words';
 
 /**
  * Watchlist trigger board - the meaningful version. A watchlist name only "triggers"
@@ -40,7 +40,7 @@ function reading(item: WatchlistRow): string {
   if (item.targetBuyZone === null) {
     switch (item.triggerState) {
       case 'triggered':
-        return `Strong setup - the signal has confirmed at ${item.signalScore} (your ${item.targetSignalScore} target). Your move.`;
+        return `Score target reached - the score is ${item.signalScore} (your ${item.targetSignalScore} target). ${SCORE_UNTESTED}`;
       case 'approaching':
         return `Warming up - signal at ${item.signalScore}${momentumTail}, ${scoreGap > 0 ? `${scoreGap} short of your ${item.targetSignalScore} target` : `holding your ${item.targetSignalScore} target`}.`;
       case 'invalidated':
@@ -53,11 +53,11 @@ function reading(item: WatchlistRow): string {
   const zone = formatListingPrice(item.targetBuyZone, item.symbol);
   switch (item.triggerState) {
     case 'triggered':
-      return `Both gates met - price is in your ${zone} buy zone and the signal has confirmed at ${item.signalScore}. Your move.`;
+      return `Both levels reached - price is in your ${zone} buy zone and the score is ${item.signalScore}, at your ${item.targetSignalScore} target. ${SCORE_UNTESTED}`;
     case 'approaching':
       return `Closing in - ${dist.toFixed(1)}% from your ${zone} buy zone, signal ${momentum} at ${item.signalScore}${scoreGap > 0 ? `, ${scoreGap} short of your ${item.targetSignalScore} target` : ''}.`;
     case 'missed':
-      return `Ran without you - cleared your ${zone} zone before the signal confirmed. Wait for a pullback or re-set the target.`;
+      return `Ran without you - cleared your ${zone} zone before the score reached your target. Wait for a pullback or re-set the target.`;
     case 'invalidated':
       return `Thesis weakening - the signal rolled over (${item.signalScore}, ${changeText(item.scoreDelta, item.signalScore)}) below your ${item.targetSignalScore} target.`;
     case 'not_ready':
@@ -88,7 +88,7 @@ export function WatchlistTriggerBoard({ rows }: { rows: WatchlistRow[] }) {
       <div className="border-b border-line px-3 py-2">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Watchlist - about to set up</p>
         <p className="mt-0.5 text-[10px] leading-snug text-ink-2">
-          A name triggers when both gates align: price drops into your buy zone, and the signal score confirms.
+          A name triggers when both levels are reached: price drops into your buy zone, and the score reaches your target.
         </p>
       </div>
       <div className="divide-y divide-line">

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensureTickerExists } from '@/lib/supabase/ticker';
 import { stateAtAdd } from '@/lib/twin/state-at-add';
-import { resolveTargetSignalScore } from '@/lib/watchlist-rule';
+import { resolveTargetSignalScore, watchNumber, watchPrice } from '@/lib/watchlist-rule';
 import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
 import { markConfirmedAddUndone, recordConfirmedAdd } from '@/lib/changes/server';
 
@@ -84,39 +84,35 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: 'symbol cannot be empty' }, { status: 400 });
     }
 
-    const targetPrice = body.targetPrice ? parseFloat(String(body.targetPrice)) : null;
-    const rsiMin = body.rsiMin !== undefined ? parseFloat(String(body.rsiMin)) : 0;
-    const rsiMax = body.rsiMax !== undefined ? parseFloat(String(body.rsiMax)) : 100;
-    const requireVolumeRatio = body.requireVolumeRatio !== undefined ? parseFloat(String(body.requireVolumeRatio)) : 0.0;
-    const referencePrice = body.referencePrice ? parseFloat(String(body.referencePrice)) : null;
+    // Plain numbers only, and the answer names the field: see watchNumber in watchlist-rule.ts.
+    const refuse = (error: string) => NextResponse.json({ ok: false, error }, { status: 400 });
+    const price = watchPrice(body.targetPrice, 'The alert price');
+    if ('error' in price) return refuse(price.error);
+    const low = body.rsiMin === undefined ? { value: 0 } : watchNumber(body.rsiMin, 'The lowest RSI', { min: 0, max: 100 });
+    if ('error' in low) return refuse(low.error);
+    const high = body.rsiMax === undefined ? { value: 100 } : watchNumber(body.rsiMax, 'The highest RSI', { min: 0, max: 100 });
+    if ('error' in high) return refuse(high.error);
+    const volume = body.requireVolumeRatio === undefined ? { value: 0 } : watchNumber(body.requireVolumeRatio, 'The volume ratio', { min: 0 });
+    if ('error' in volume) return refuse(volume.error);
+    const reference = watchPrice(body.referencePrice, 'The reference price');
+    if ('error' in reference) return refuse(reference.error);
+    const targetPrice = price.value;
+    const rsiMin = low.value;
+    const rsiMax = high.value;
+    const requireVolumeRatio = volume.value;
+    const referencePrice = reference.value;
     const movementAlertPcts = Array.isArray(body.movementAlertPcts)
       ? Array.from(new Set(body.movementAlertPcts.map((value) => Math.trunc(Number(value))).filter((value) => value !== 0 && Math.abs(value) <= 100))).sort((a, b) => a - b)
       : DEFAULT_WATCHLIST_ALERT_PCTS;
 
-    if (targetPrice !== null && (isNaN(targetPrice) || targetPrice <= 0)) {
-      return NextResponse.json({ ok: false, error: 'targetPrice must be a positive number' }, { status: 400 });
-    }
     const resolvedScore = resolveTargetSignalScore(body.targetSignalScore);
     if ('error' in resolvedScore) {
       return NextResponse.json({ ok: false, error: resolvedScore.error }, { status: 400 });
     }
     const targetSignalScore = resolvedScore.value;
-    if (isNaN(rsiMin) || rsiMin < 0 || rsiMin > 100) {
-      return NextResponse.json({ ok: false, error: 'rsiMin must be between 0 and 100' }, { status: 400 });
-    }
-    if (isNaN(rsiMax) || rsiMax < 0 || rsiMax > 100) {
-      return NextResponse.json({ ok: false, error: 'rsiMax must be between 0 and 100' }, { status: 400 });
-    }
     if (rsiMin >= rsiMax) {
-      return NextResponse.json({ ok: false, error: 'rsiMin must be less than rsiMax' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: 'The lowest RSI must be below the highest RSI.' }, { status: 400 });
     }
-    if (isNaN(requireVolumeRatio) || requireVolumeRatio < 0) {
-      return NextResponse.json({ ok: false, error: 'requireVolumeRatio must be a non-negative number' }, { status: 400 });
-    }
-    if (referencePrice !== null && (isNaN(referencePrice) || referencePrice <= 0)) {
-      return NextResponse.json({ ok: false, error: 'referencePrice must be a positive number' }, { status: 400 });
-    }
-
     // Ensure ticker exists in the system universe (auto-registers if valid, returns error if not)
     const tickerResult = await ensureTickerExists(typed);
     if (!tickerResult.ok) {
@@ -207,11 +203,11 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Missing required field: id' }, { status: 400 });
     }
     // An empty box clears the price level.
-    const typedPrice = String(body.targetPrice ?? '').trim();
-    const targetPrice = typedPrice === '' ? null : Number(typedPrice);
-    if (targetPrice !== null && !(Number.isFinite(targetPrice) && targetPrice > 0)) {
-      return NextResponse.json({ ok: false, error: 'targetPrice must be a positive number' }, { status: 400 });
+    const price = watchPrice(body.targetPrice, 'The alert price');
+    if ('error' in price) {
+      return NextResponse.json({ ok: false, error: price.error }, { status: 400 });
     }
+    const targetPrice = price.value;
     const resolvedScore = resolveTargetSignalScore(body.targetSignalScore);
     if ('error' in resolvedScore) {
       return NextResponse.json({ ok: false, error: resolvedScore.error }, { status: 400 });

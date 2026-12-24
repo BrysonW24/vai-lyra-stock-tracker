@@ -28,6 +28,8 @@ const TITLES = [
   "What AI may do",
   "Your goal",
   "Your watchlist and portfolio",
+  "Import from a broker",
+  "Check a trade first",
   "Plan a trade",
   "Insider trades",
   "Small company research",
@@ -165,5 +167,32 @@ describe("How Lyra works", () => {
     const full = screen.getByRole("link", { name: "Read the full version" });
     expect(full.getAttribute("href")).toMatch(/HOW-LYRA-WORKS\.md$/);
     expect(full.getAttribute("target")).toBe("_blank");
+  });
+
+  it("says how to import from a broker: where it is, what it reads, and what leaves the device", () => {
+    const { container } = render(<HowLyraWorks />);
+    const text = shown(container.querySelector<HTMLDetailsElement>(`details:has(> #${HOW_IT_WORKS_ANCHOR.brokerImport})`)!);
+    expect(text).toContain("On Portfolio, choose Add holding, then Import from a broker.");
+    expect(text).toContain("CommSec, Stake and Interactive Brokers");
+    // CommSec first, in full: the same steps the import screen gives.
+    const steps = within(container).getByRole("list", { name: "Getting your file from CommSec" });
+    expect(within(steps).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Open Trade, Manage Orders, then Confirmations",
+      "Tick Buy and Sell, and set From to before your first trade",
+      "Press Search, then Download CSV",
+    ]);
+    expect(text).toContain("Your file is read on this device and is never uploaded.");
+    expect(text).toContain("Only the rows you tick are sent when you press Save in an account.");
+  });
+
+  it("says what the check before a trade shows, and that it logs nothing", () => {
+    const { container } = render(<HowLyraWorks />);
+    const text = shown(container.querySelector<HTMLDetailsElement>(`details:has(> #${HOW_IT_WORKS_ANCHOR.tradeCheck})`)!);
+    expect(text).toContain("On Portfolio, open Check a trade first.");
+    // True for a buy only (trade-check.ts: overLimit needs side "buy"), so the help says a buy.
+    expect(text).toContain("When a buy would take one name over 20% of your holdings, it says so.");
+    expect(text).not.toContain("Over 20% in one name, it says so.");
+    expect(text).toContain("the date your shares reach 12 months");
+    expect(text).toContain("The check logs nothing and places no order.");
   });
 });

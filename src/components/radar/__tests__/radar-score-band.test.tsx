@@ -21,7 +21,11 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 
-beforeEach(() => installMemoryStorage());
+beforeEach(() => {
+  installMemoryStorage();
+  // Each test opens the list as a first visit: the list keeps its choices on its own history entry.
+  window.history.replaceState(null, '', window.location.pathname);
+});
 afterEach(cleanup);
 
 const base = demoDashboardData.signals[0]!;

@@ -7,6 +7,8 @@
  * with `newsRead: true` is "no news found"; with `newsRead: false` the company's own news could not be read.
  *
  * Prices are Yahoo daily bars read now; a name whose latest session is older than the group's is left out.
+ * A group is given only when at least half its names were compared: the biggest moves among a few names
+ * that happened to answer are not the group's biggest moves.
  */
 import largeList from '../../../content/large-us-companies.json';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
@@ -16,6 +18,8 @@ import { companyHeadlines, type Headline } from '@/lib/world/news';
 import { getSmallCapCompanies } from '@/lib/world-radar';
 
 const MOVERS = 3;
+/** The share of a group's names that must be compared before its biggest moves are given. */
+const MIN_COMPARED = 0.5;
 const CONCURRENCY = 8;
 const QUOTE_TIMEOUT_MS = 3_000;
 const DAY_MS = 86_400_000;
@@ -150,6 +154,8 @@ async function group(companies: Company[], stored: Headline[] | null, options: C
   const session = read.map((m) => m.session).sort().pop();
   if (!session) return { status: 'unavailable' };
   const compared = read.filter((m) => m.session === session);
+  // Too few answered, or most are still on the session before: the top of what is left says nothing about the group.
+  if (compared.length < companies.length * MIN_COMPARED) return { status: 'unavailable' };
   const top = [...compared]
     .sort((a, b) => Math.abs(b.dayPct) - Math.abs(a.dayPct))
     .slice(0, MOVERS);
