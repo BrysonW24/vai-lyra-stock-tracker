@@ -6,7 +6,7 @@ import { fakeTelegram } from '@/lib/notifications/__tests__/fake-telegram';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { currentEdition, type Inputs, type Scan } from '../briefing-edition';
 import { READ_CHARS } from '../daily-read';
-import { sendEdition } from '../send-edition';
+import { sendEdition, readWait } from '../send-edition';
 import { loadAccountReaders } from '../account-reads';
 import owed from '../../../../tests/fixtures/scheduled_read_owed.json';
 
@@ -381,6 +381,26 @@ describe('private delivery', () => {
       expect(await sendEdition(io)).toBe('sent');
       expect(tables.notification_deliveries).toMatchObject([{ status: 'sent', provider_message_id: '77', attempt: 1 }]);
     });
+  });
+
+  it('gives Telegram 20 seconds to answer, less when the read was slow to write', async () => {
+    const { io } = setup();
+    io.now = () => morning;
+    expect(await sendEdition(io)).toBe('sent');
+    expect(io.send.mock.calls[0]![3]).toMatchObject({ timeoutMs: 20_000 });
+
+    const slow = setup();
+    let asked = 0;
+    slow.io.now = () => morning + (asked++ ? 30_000 : 0);
+    expect(await sendEdition(slow.io)).toBe('sent');
+    expect(slow.io.send.mock.calls[0]![3]).toMatchObject({ timeoutMs: 12_500 });
+  });
+
+  it('ends inside the 60-second job even when both tries time out', () => {
+    // 14 seconds is a usual morning; 39 is the slowest that still leaves the usual 8 seconds twice.
+    for (const elapsed of [0, 7_000, 14_000, 25_000, 39_000]) expect(elapsed + 2 * readWait(elapsed)).toBeLessThanOrEqual(55_000);
+    expect(readWait(14_000)).toBe(20_000);
+    expect(readWait(50_000)).toBe(8_000);
   });
 
   it('with recovery off, a refused read is not tried again and its row is as before', async () => {
