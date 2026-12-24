@@ -86,6 +86,13 @@ describe('POST /api/portfolio/import with sales', () => {
     expect(live().reduce((sum, row) => sum + Number(row.quantity), 0)).toBeCloseTo(17 + fresh, 6);
   });
 
+  it('saves the sales of a file with no holding left, and still refuses a request with nothing in it', async () => {
+    expect(await send(soldLots([sale()]), [])).toMatchObject({ ok: true, added: 0, held: [], failed: [], sales: { added: 1, lost: [] } });
+    expect(db.holdings).toEqual([]);
+    expect(live()).toHaveLength(1);
+    expect(await send([], [])).toMatchObject({ ok: false });
+  });
+
   it('does not keep a sale with no purchase, whatever sends it', async () => {
     const [row] = soldLots([sale()]);
     expect((await send([{ ...row, boughtOn: null, cost: null }])).sales).toEqual({ added: 0, already: 0, lost: ['ZZA.AX'] });

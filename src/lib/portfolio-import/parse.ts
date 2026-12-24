@@ -980,7 +980,8 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   if (unread.length) notes.push(`Share splits could not be checked for ${unread.join(', ')}, so check the quantity against your broker.`);
   const splitUndated = undatedNames.filter((symbol) => lotSplit(rows.find((lot) => lot.symbol === symbol && !lot.purchaseDate)!, splits));
   if (splitUndated.length) notes.push(`${splitUndated.join(', ')} ${splitUndated.length === 1 ? 'has' : 'have'} split in the past, so use Correct to add the date you bought, or Lyra may show no value.`);
-  const unplaced = [...placeless].filter((symbol) => rows.some((row) => row.symbol === symbol));
+  // A share sold out of has no row, and its sales need the exchange as much.
+  const unplaced = [...placeless].filter((symbol) => rows.some((row) => row.symbol === symbol) || (soldNames.has(symbol) && !broken.has(symbol)));
   if (unplaced.length && !market) notes.push('The file does not say which exchange each code is on. Check the codes before saving.');
   // For a share left out, or one whose splits could not be read, the purchases matched may not be the ones sold.
   const sure = ({ symbol }: FileSale) => !broken.has(symbol) && splits?.[symbol] !== null;

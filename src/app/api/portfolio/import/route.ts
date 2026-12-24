@@ -59,7 +59,9 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ ok: false, error: 'Sign in to save your portfolio.' }, { status: 401 });
 
     const body = (await request.json()) as { holdings?: ImportRow[]; ifHeld?: IfHeld; replace?: string[]; sales?: SoldLot[] };
-    if (!Array.isArray(body.holdings) || body.holdings.length === 0 || body.holdings.length > MAX_IMPORT_ROWS) {
+    // A file where every share was sold has sales to save and no holding.
+    const onlySales = Array.isArray(body.sales) && body.sales.length > 0;
+    if (!Array.isArray(body.holdings) || (body.holdings.length === 0 && !onlySales) || body.holdings.length > MAX_IMPORT_ROWS) {
       return NextResponse.json({ ok: false, error: `Send between 1 and ${MAX_IMPORT_ROWS} holdings.` }, { status: 400 });
     }
     const replace = body.ifHeld === 'replace';
