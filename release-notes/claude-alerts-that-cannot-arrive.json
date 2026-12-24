@@ -1,0 +1,9 @@
+{
+  "title": "Alert switches say what is really sent",
+  "highlights": [
+    "Notifications, your watchlist and setup now say that moves and score rules on watched names are not sent yet.",
+    "The alerts line on Home now counts your price levels, and says so.",
+    "Price levels you set and strong setups are still sent as before.",
+    "The practice account no longer sends an approval alert that opened a page with nothing to approve."
+  ]
+}

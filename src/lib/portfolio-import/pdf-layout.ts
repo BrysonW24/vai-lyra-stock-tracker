@@ -106,7 +106,7 @@ const NOTE_COLUMNS = 'Confirmation Number,Trade Date,Buy/ Sell,Security,Units,Av
 const NOTE_STARTS = /WE HAVE (BOUGHT|SOLD) THE FOLLOWING SECURITIES/;
 const NOTE_CODE = /^[A-Z0-9]{3,6}$/;
 /** A security is described up to FULLY PAID, so one word after that is the code, unless it still describes the security. */
-const NOTE_CODE_AFTER = /^SECURITY\b.*\bFULLY PAID (?!(?:CDI|CDIS|UNIT|UNITS|NEW|DEF|PREF|NOTES|CLASS|RIGHTS)$)([A-Z0-9]{3,6})$/;
+const NOTE_CODE_AFTER = /^SECURITY\b.*\bFULLY PAID (?!(?:CDI|CDIS|UNIT|UNITS|NEW|DEF|PREF|NOTES|CLASS|RIGHTS|ORD|SHARE|SHARES|TRUST|FUND|ETF|STOCK|SECS|CPS)$)([A-Z0-9]{3,6})$/;
 
 /**
  * The share code on a note has no label. A buy prints it alone on a line under the company. A sale can print
