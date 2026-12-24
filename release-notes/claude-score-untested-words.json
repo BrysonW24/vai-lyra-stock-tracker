@@ -1,0 +1,9 @@
+{
+  "title": "Two lines no longer treat the score as a go-ahead to buy",
+  "highlights": [
+    "A Strong score on a share you already hold now says what happened, not that it is an opportunity to add to.",
+    "A watched share at its levels no longer says the signal has confirmed and it is your move.",
+    "Both say plainly that the score is not yet shown to beat the average scanned stock."
+  ],
+  "bump": "patch"
+}
