@@ -25,6 +25,7 @@
  * A linked account's stop (account-hold.ts): when `io.held` is handed in, a chat whose linked account
  * stopped, or is in its quiet hours, gets no copy. It is asked before the copy is claimed and again
  * right before the send, since writing a copy takes seconds. A forced re-send and a rehearsal ask too.
+ * A copy held with no answer at all is counted as `unanswered`, and the schedule's run fails on it.
  */
 import { mayHaveArrived } from '@/lib/notifications/delivery-kind';
 import type { AccountHold } from './account-hold';
@@ -85,6 +86,8 @@ export interface BroadcastResult {
   skipped: number;
   /** Copies held back because the chat's linked account stopped, is in quiet hours, or could not be read. */
   held: number;
+  /** Of those, the copies held with no answer at all (no database, nothing remembered): worth a red run. */
+  unanswered: number;
   /** Whether the shared note was written (false = figures only). */
   note: boolean;
   /** How many copies carried a note written for that member. */
@@ -132,7 +135,7 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   const force = options.force === true;
   const readId = readIdFor(kind, sydneyDate(nowMs));
   const lateBy = sydneyMinutes(nowMs) - SEND_AT[kind];
-  const empty = { readId, rehearsal, recipients: 0, delivered: 0, failed: 0, blocked: 0, skipped: 0, held: 0, note: false, ownNotes: 0, short: 0, missing: 0, lateBy };
+  const empty = { readId, rehearsal, recipients: 0, delivered: 0, failed: 0, blocked: 0, skipped: 0, held: 0, unanswered: 0, note: false, ownNotes: 0, short: 0, missing: 0, lateBy };
 
   if (!io.circleOn) return { ...empty, status: 'circle_off' };
   const scheduled = !rehearsal && !force;
@@ -150,8 +153,11 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
 
   // Everything slow happens before anything is claimed.
   const [headlines, ipos] = await Promise.all([io.headlines().catch(() => [] as Headline[]), kind === 'morning' ? io.ipos().catch(() => [] as IpoListing[]) : Promise.resolve([] as IpoListing[])]);
-  const read: ComposedRead = await composeRead({ kind, nowMs, snapshot, headlines, ipos, updatesUrl: io.updatesUrl }, io.writer ?? poolNoteWriter);
-  if (!rehearsal) await io.store.saveLastRead(read);
+  // The shared read is written once per slot: a later firing of the same slot sends the words the
+  // first one wrote. A forced re-send and a rehearsal write afresh.
+  const kept = scheduled ? await io.store.lastRead<ComposedRead>().catch(() => null) : null;
+  const read: ComposedRead = kept?.readId === readId ? kept : await composeRead({ kind, nowMs, snapshot, headlines, ipos, updatesUrl: io.updatesUrl }, io.writer ?? poolNoteWriter);
+  if (!rehearsal && read !== kept) await io.store.saveLastRead(read);
   // The short reads, when switched on: read what every member shares, once. Any failure here means today's read for everyone.
   const short = io.short ? await io.short.prepare(kind, nowMs, { snapshot, headlines }).catch(() => null) : null;
   const hasSydneyRead = short && io.short && !rehearsal ? await io.short.gone(kind, sydneyDay(nowMs), nowMs).catch(() => null) : null;
@@ -177,11 +183,14 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   let skipped = 0;
   let ownNotes = 0;
   let held = 0;
+  // Held with no answer at all: the database could not be read and nothing is remembered.
+  let unanswered = 0;
   // A copy held back for quiet hours, or because the account could not be read, is tried by the next firing.
   let tryLater = false;
   const holdFor = async (chatId: string): Promise<AccountHold | null> => {
     const hold = io.held ? await io.held(chatId, nowMs).catch(() => 'unreadable' as const) : null;
     if (hold) held += 1;
+    if (hold === 'unreadable') unanswered += 1;
     if (hold && hold !== 'stopped') tryLater = true;
     return hold;
   };
@@ -312,6 +321,7 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
     failed,
     blocked,
     held,
+    unanswered,
     skipped,
     note: read.note !== null,
     ownNotes,
