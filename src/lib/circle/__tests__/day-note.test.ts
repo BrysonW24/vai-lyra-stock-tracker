@@ -131,6 +131,14 @@ describe('the evening read', () => {
     expect(part(text, 'Macro now')).toBe('🧭 Macro now\nAUD/USD 0.6519 (+0.1%)\nGold 4,195 (+0.2%)\nVIX 15.20 (-6.1%, Fri 18 Dec) · US 10-year yield 4.31% (+0.04 pts, Fri 18 Dec)');
   });
 
+  it('gives the VIX the time of its price once it trades overnight, not the day it last closed', () => {
+    // 7:30pm in Sydney is 3:30am in New York.
+    const input = evening();
+    const vix = move('^VIX', 'VIX', 'macro', 5.1, 0, MON, { kind: 'volatility', last: 16, movingAt: '2026-12-21T08:20:00Z' });
+    const text = words('evening', { ...input, world: add(input.world!, vix) }, MON, Date.parse('2026-12-21T08:30:00Z'));
+    expect(part(text, 'Macro now')).toContain('VIX 16.00 (+5.1%, at 7:20pm) · US 10-year yield 4.31% (+0.04 pts, Fri 18 Dec)');
+  });
+
   it('gives each name today’s close, and when it reports', () => {
     const own = part(words('evening', evening()), 'Your names');
     expect(own).toContain('A$38.72 · +0.3% today · 5 sessions +1.5%');
