@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from workers.scout.theme_phrases import BROAD_COMPANIES, THEME_PHRASES
+from workers.scout.theme_phrases import BROAD_COMPANIES, HEADLINE_NAMES, ORDINARY_PHRASES, THEME_PHRASES, WHOLE_NAME_ONLY
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GENERATED = REPO_ROOT / "src" / "lib" / "generated"
@@ -54,9 +54,13 @@ def _load(name: str) -> list[dict]:
 _LEGAL_ENDINGS = re.compile(r"(,? (inc|corp|corporation|plc|holding|holdings|group))+\.?$", re.IGNORECASE)
 
 
-def _company_name(name: str) -> str:
-    """The name a headline would print: no "(Euronext Paris)", no "Inc"."""
-    return _LEGAL_ENDINGS.sub("", re.sub(r"\s*\(.*\)$", "", name)).strip()
+def headline_name(company: dict) -> str:
+    """What a headline calls a company on our list: the first word of its name, or all of it where that word means
+    something else. No "(Euronext Paris)" and no "Inc" either way."""
+    if company["symbol"] in HEADLINE_NAMES:
+        return HEADLINE_NAMES[company["symbol"]]
+    name = _LEGAL_ENDINGS.sub("", re.sub(r"\s*\(.*\)$", "", company["name"])).strip()
+    return name if company["symbol"] in WHOLE_NAME_ONLY else name.split()[0]
 
 
 @lru_cache(maxsize=1)
@@ -67,9 +71,8 @@ def build_index() -> dict[str, frozenset[str]]:
         for phrase in phrases:
             index.setdefault(phrase, set()).add(slug)
     for company in _load("theme-companies.json"):
-        name = _company_name(company["name"])
-        if company["symbol"] not in BROAD_COMPANIES and len(name) >= 4:
-            index.setdefault(name, set()).add(company["theme"])
+        if company["symbol"] not in BROAD_COMPANIES:
+            index.setdefault(headline_name(company), set()).add(company["theme"])
     return {term: frozenset(slugs) for term, slugs in index.items()}
 
 
@@ -111,6 +114,12 @@ def _plain(text: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]*>", " ", text)))
 
 
+def _without_ordinary_phrases(text: str) -> str:
+    for phrase in ORDINARY_PHRASES:
+        text = _pattern(phrase).sub(" / ", text)
+    return text
+
+
 # Law firms' adverts for shareholder claims name a company but report nothing about its business.
 _CLAIM_ADVERT = re.compile(
     r"class action|securities fraud|law (?:firm|offices)|shareholder (?:alert|rights)|investor(?:s)? (?:alert|rights)|lead plaintiff",
@@ -128,7 +137,8 @@ def why(title: str, summary: str, exceptions: frozenset[tuple[str, str]] | None 
     headline = _plain(title)
     if _CLAIM_ADVERT.search(headline):
         return {}
-    opening = _plain(summary).replace(headline, " ").strip()[:SUMMARY_CHARS]
+    opening = _without_ordinary_phrases(_plain(summary).replace(headline, " ").strip()[:SUMMARY_CHARS])
+    headline = _without_ordinary_phrases(headline)
     ruled_out = {(slug, term.lower()) for slug, term in exceptions or ()}
     in_title: dict[str, list[str]] = {}
     in_opening: dict[str, list[str]] = {}
