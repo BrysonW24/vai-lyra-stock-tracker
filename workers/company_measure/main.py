@@ -182,7 +182,8 @@ def _rows(facts: dict[str, Any], concepts: tuple[str, ...], unit: str) -> list[l
 
 
 def recent_quarters(series: list[tuple[str, str, float]], today: date) -> int:
-    """Quarters ending in the last two and a bit years: a company with a full record has eight or nine.
+    """Quarters ending in the last two and a bit years that were filed on their own. Most companies file no separate
+    fourth quarter (it is only inside the annual report), so a complete December filer counts six here, not eight.
     Each point is already one value a quarter (the parser keeps one per period end)."""
     since = (today - timedelta(days=QUARTER_WINDOW_DAYS)).isoformat()
     return sum(1 for end, _filed, _value in series if end >= since)
@@ -306,6 +307,10 @@ def summarise(
         count["ticker listed for two or more company numbers"] = len(flagged["ticker listed for two or more company numbers"])
     for row in rows:
         count["names"] += 1
+        # A name with no SEC number was never asked about, so it is not a refusal.
+        count["not in SEC's ticker list"] += not row.get("in_sec_list", True)
+        if not row.get("in_sec_list", True):
+            continue
         if not row.get("read"):
             count["sec did not answer"] += 1
             continue
@@ -319,7 +324,7 @@ def summarise(
         codes.update({code: 1 for code in row["item_codes"]})
         figures = row["figures"]
         if figures is None:
-            count["no company-facts file"] += 1
+            count["company-facts file missing or not read"] += 1
         else:
             count["3 or more fiscal years of sales"] += figures["annual_sales_years"] >= 3
             count["3 or more fiscal years of profit"] += figures["annual_profit_years"] >= 3
@@ -334,9 +339,14 @@ def summarise(
             age = figures["newest_quarter_filed_days"]
             count["newest quarter filed within 120 days"] += age is not None and age <= 120
         count["has insider filings in two years"] += row["insider_filings"] > 0
+        count["insider filings listed"] += row["insider_filings"]
+        count["insider filings read"] += row["insider_filings_read"]
+        # A filing SEC refused could be the one that names the chief executive, so a gap is never a finding.
+        unread = row["insider_filings_read"] < row["insider_filings"]
+        count["companies with an insider filing that was not read"] += unread
         chiefs = row["chiefs"]
         if not chiefs:
-            count["no chief executive named in insider filings"] += 1
+            count["insider filings not read, so chief executive not known" if unread else "no chief executive named in insider filings"] += 1
             continue
         count["chief executive named in insider filings"] += 1
         count["  two or more people so titled in two years"] += len(chiefs) > 1
@@ -372,13 +382,12 @@ def main() -> None:
     rows: list[dict[str, Any]] = []
     for symbol in symbols:
         if not ciks.get(symbol):
-            rows.append({"symbol": symbol, "read": False})
+            rows.append({"symbol": symbol, "read": False, "in_sec_list": False})
             continue
         rows.append(measure_company(symbol, ciks[symbol], today, fetch_submissions, fetch_company_facts, fetch_text, lambda: time.sleep(SPACING_SECONDS)))
     listing = fetch_text("https://www.sec.gov/files/company_tickers.json")
     claims = ticker_claims(json.loads(listing)) if listing else None
     summary, sample = summarise(rows, fetch_wikidata(symbols), today, claims)
-    summary["counts"]["not in SEC's ticker list"] = sum(1 for symbol in symbols if not ciks.get(symbol))
     text = "## Company facts measure\n\n```json\n" + json.dumps(summary, indent=2) + "\n```\n\n### Ten names to check by hand\n\n" + "\n".join(f"- {line}" for line in sample) + "\n"
     print(text)
     if path := os.environ.get("GITHUB_STEP_SUMMARY"):

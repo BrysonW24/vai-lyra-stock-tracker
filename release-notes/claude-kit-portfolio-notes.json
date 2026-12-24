@@ -1,0 +1,9 @@
+{
+  "title": "Charts: a long note on a mark wraps, and two dates on one day both show",
+  "highlights": [
+    "The words that open on a mark in a chart now wrap inside the card on a narrow phone instead of running off it.",
+    "Two dividend dates on the same day no longer hide each other: the second sits just above the first.",
+    "A holding kept in two accounts gets a tile for each.",
+    "Health dots draw nothing when the count of checks was not read, instead of a broken figure."
+  ]
+}

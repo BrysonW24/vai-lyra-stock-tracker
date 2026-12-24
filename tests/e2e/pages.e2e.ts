@@ -4,6 +4,8 @@ import { asReturningVisitor, expect, expectNoCrash, test } from './support';
 
 /** Real values for the dynamic segments. A new dynamic route must be added here or the suite fails. */
 const DYNAMIC: Record<string, string> = {
+  // A material of the written catalogue, which needs no database.
+  '/commodities/[slug]': '/commodities/copper',
   // One economy figure as its own page: inflation is always in the read, fetched or not available.
   '/economy/[figure]': '/economy/cpi',
   // A name of the sample run: CI has no database, so the page says the model is not running here.

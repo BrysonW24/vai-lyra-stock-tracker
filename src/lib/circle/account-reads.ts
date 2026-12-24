@@ -27,6 +27,7 @@ import { mayHaveArrived } from '@/lib/notifications/delivery-kind';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import { accountReadsOn, marketReadsOf, saveMarketReads } from '@/lib/preferences/market-reads';
+import type { ReadClaims } from './read-claims';
 import { normaliseProfile } from '@/lib/preferences/profile';
 import { dueSlots, type Due, type Slot } from '@/lib/preferences/schedule';
 import { withQuietHours } from '@/lib/preferences/schedule-settings';
@@ -64,6 +65,8 @@ export interface AccountReader {
 export interface AccountReadsIo {
   client: SupabaseLike;
   store: CircleStore;
+  /** Where each read's claim is kept. Absent = the cache alone (`store`). See read-claims.ts. */
+  claims?: ReadClaims;
   send: (chatId: string, text: string, key: string, options?: SendTelegramOptions) => Promise<DeliveryRecord>;
   snapshot: () => Promise<WorldSnapshot>;
   headlines: () => Promise<Headline[]>;
@@ -211,6 +214,7 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
   // A rehearsal works with the switch off: it is how the owners see the read before anyone else does.
   if (!rehearsal && !accountReadsOn()) return result;
 
+  const claims: ReadClaims = io.claims ?? io.store;
   const circle = await io.store.members();
   const owners = new Set(await io.store.ownerIds());
   const inCircle = new Set(circle.map((member) => member.chatId));
@@ -222,20 +226,22 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
   const clock = io.clock ?? Date.now;
   const startedAt = clock();
   const stopRow = readsStopRow();
-  const composed = new Map<Slot, { read: ComposedRead; snapshot: WorldSnapshot; headlines: Headline[]; ipos: IpoListing[]; short: ShortReads | null } | null>();
-  const compose = async (kind: Slot) => {
-    if (!composed.has(kind)) {
-      const snapshot = await io.snapshot();
-      if (snapshot.moves.length < MIN_BOARD) composed.set(kind, null);
-      else {
-        const [headlines, ipos] = await Promise.all([io.headlines().catch(() => [] as Headline[]), kind === 'morning' ? io.ipos().catch(() => [] as IpoListing[]) : Promise.resolve([] as IpoListing[])]);
-        const read = await composeRead({ kind, nowMs, snapshot, headlines, ipos, updatesUrl: io.updatesUrl }, io.writer ?? poolNoteWriter);
-        // The short reads, when switched on: read what everyone shares, once. A failure here means today's read.
-        const short = io.short ? await io.short.prepare(kind, nowMs, { snapshot, headlines }).catch(() => null) : null;
-        composed.set(kind, { read: { ...read, footer: accountFooter(io.updatesUrl) }, snapshot, headlines, ipos, short });
-      }
-    }
-    return composed.get(kind) ?? null;
+  type Composed = { read: ComposedRead; snapshot: WorldSnapshot; headlines: Headline[]; ipos: IpoListing[]; short: ShortReads | null } | null;
+  const makeRead = async (kind: Slot): Promise<Composed> => {
+    const snapshot = await io.snapshot();
+    if (snapshot.moves.length < MIN_BOARD) return null;
+    const [headlines, ipos] = await Promise.all([io.headlines().catch(() => [] as Headline[]), kind === 'morning' ? io.ipos().catch(() => [] as IpoListing[]) : Promise.resolve([] as IpoListing[])]);
+    const read = await composeRead({ kind, nowMs, snapshot, headlines, ipos, updatesUrl: io.updatesUrl }, io.writer ?? poolNoteWriter);
+    // The short reads, when switched on: read what everyone shares, once. A failure here means today's read.
+    const short = io.short ? await io.short.prepare(kind, nowMs, { snapshot, headlines }).catch(() => null) : null;
+    return { read: { ...read, footer: accountFooter(io.updatesUrl) }, snapshot, headlines, ipos, short };
+  };
+  // One attempt per slot and firing, kept whether it worked or not: what everyone shares is never tried again for each person.
+  const composed = new Map<Slot, Promise<Composed>>();
+  const compose = (kind: Slot): Promise<Composed> => {
+    const made = composed.get(kind) ?? makeRead(kind);
+    composed.set(kind, made);
+    return made;
   };
 
   let unreadableBoard = false;
@@ -250,7 +256,8 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
   };
   const own = budgetedWriter(io.ownNoteWriter ?? io.writer ?? ownNoteWriter, io.store, nowMs);
 
-  for (const reader of due) {
+  // `copy.unsent` is the claim of a copy that has not been handed to Telegram yet, and null from the moment it is.
+  const sendTo = async (reader: AccountReader, copy: { unsent: string | null }) => {
     for (const slot of reader.slots) {
       if (clock() - startedAt > SENDS_WITHIN_MS) {
         result.waiting += 1;
@@ -261,7 +268,8 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
 
       if (!rehearsal && !reader.told) {
         // Claims the slot too, so the announcement is the only message about it.
-        if (!(await io.store.claimOnce(claim, ONCE_TTL))) continue;
+        if (!(await claims.claimOnce(claim, ONCE_TTL))) continue;
+        // No step stands between this claim and its send, so it is never one to give back.
         const told = await io.send(reader.chatId, ANNOUNCEMENT, `account-reads:told:${reader.userId}`, { userId: reader.userId, replyMarkup: { inline_keyboard: [stopRow] } });
         if (told.status === 'sent' || told.status === 'demo_logged') {
           result.announced += 1;
@@ -269,7 +277,7 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
           await saveMarketReads(io.client, reader.userId, { toldAt: new Date(nowMs).toISOString() });
         } else {
           result.failed += 1;
-          if (!mayHaveArrived(told)) await io.store.releaseOnce(claim);
+          if (!mayHaveArrived(told)) await claims.releaseOnce(claim);
         }
         // Their first read is the next slot, not this one.
         break;
@@ -283,10 +291,11 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
         unreadableBoard = true;
         continue;
       }
-      if (!rehearsal && !(await io.store.claimOnce(claim, ONCE_TTL))) {
+      if (!rehearsal && !(await claims.claimOnce(claim, ONCE_TTL))) {
         result.skipped += 1;
         continue;
       }
+      if (!rehearsal) copy.unsent = claim;
       result.recipients += 1;
       const moveOf = await prices();
       const names = namesBlocks(reader.names, [], (symbol) => moveOf.get(symbol) ?? null);
@@ -316,6 +325,7 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
       const first = mine && before.length && !before.some((read) => read.payload?.editionKeys) ? `${NEW_LOOK}\n\n` : '';
       const html = label + (mine ? first + mine.html : personalise(note ? { ...ready.read, note } : ready.read, { topics: [] }, names));
       const keyboard = mine && ready.short ? withFullRead(actionKeyboard(null), ready.short.fullReadUrl) : actionKeyboard(io.updatesUrl);
+      copy.unsent = null;
       const sent = await io.send(reader.chatId, html, `account-read:${slot.slot}:${slot.date}:${reader.userId}${keySuffix}`, {
         userId: reader.userId,
         parseMode: 'HTML',
@@ -339,10 +349,30 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
         if (!rehearsal) {
           await io.count?.('failed');
           // A read that may have arrived keeps its claim: the next firing must not send it again.
-          if (!mayHaveArrived(sent)) await io.store.releaseOnce(claim);
+          if (!mayHaveArrived(sent)) await claims.releaseOnce(claim);
         }
       }
     }
+  };
+
+  // One person's failure is theirs alone: everyone after them is still sent to. What was handed to Telegram
+  // keeps its claim, so no later firing sends it again; a copy that failed before that is given back.
+  let failure: { error: unknown } | null = null;
+  let stopped = 0;
+  for (const reader of due) {
+    const copy: { unsent: string | null } = { unsent: null };
+    try {
+      await sendTo(reader, copy);
+    } catch (error) {
+      failure ??= { error };
+      stopped += 1;
+      if (copy.unsent) await claims.releaseOnce(copy.unsent).catch(() => undefined);
+    }
+  }
+  if (failure) {
+    // Counts only. The run still ends as an error, so the scheduled job goes red.
+    console.warn(JSON.stringify({ at: 'account_reads', event: 'people_failed', people: stopped, ...result }));
+    throw failure.error;
   }
   return { ...result, status: unreadableBoard && !result.delivered && !result.announced ? 'board_unreadable' : 'sent' };
 }

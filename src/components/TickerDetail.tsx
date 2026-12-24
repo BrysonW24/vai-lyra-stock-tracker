@@ -47,6 +47,8 @@ interface TickerDetailProps {
   series?: DailyPriceSeries;
   /** The account's checked watch level for the chart's dashed line (Solo reads its own in the browser). */
   accountLevel?: number;
+  /** The "How it is doing" card (ticker-v3.html), read by the page; absent for a sample row, which has no real closes. */
+  doing?: ReactNode;
 }
 
 function MetricBar({ label, value }: { label: string; value: number }) {
@@ -100,7 +102,7 @@ const SCORE_BAND_CLAUSE: Record<SignalStatus, string> = {
   overextended: 'but the price has already run, so Lyra reads it as overextended',
 };
 
-export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel, doing }: TickerDetailProps) {
   const mode = intel.pageMode;
   const solo = mode === 'solo';
   const hasHourlyMove = !solo && signal.scoredOn !== 'daily' && Number.isFinite(signal.priceChange1h);
@@ -175,6 +177,8 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
         <div data-book className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-3">{book}</div>
         <div className="grid min-w-0 gap-[12px] empty:hidden lg:col-start-1 lg:row-start-5" data-testid="ticker-moves-news">
           {drivers}
+          {/* ticker-v3.html: How it is doing sits just before the news. */}
+          {doing}
           <TickerNews signal={signal} {...intel} />
         </div>
 

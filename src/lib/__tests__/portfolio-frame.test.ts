@@ -1,6 +1,6 @@
 /** The whole-portfolio frame: currencies are converted before adding, and only like is compared. */
 import { describe, expect, it } from 'vitest';
-import { compareWithIndex, coverWords, gapWords, leftOutWords, notCompared, notComparedWords, spread } from '@/lib/portfolio-frame';
+import { compareWithIndex, coverWords, gapWords, leftOutWords, notCompared, notComparedWords, sameMoneyLines, spread } from '@/lib/portfolio-frame';
 import { parseAdjusted } from '@/lib/market/adjusted-closes';
 import type { ActionsBySymbol } from '@/lib/request-holding-actions';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -138,9 +138,113 @@ describe('what the comparison leaves out', () => {
     expect(notComparedWords(missing[1]!)).toBe('The ASX 200 could not be read, so your AUD holdings are not set against it.');
   });
 
+  it('says it is the fund figures that start too late when the money is set against the fund', () => {
+    const fund = { dates: ['2026-01-02', '2026-01-06', '2026-12-04'], closes: [100, 105, 122] };
+    const none: ActionsBySymbol[string] = { currency: 'USD', dividends: [], splits: [], readAt: '', closes: {} };
+    const [row] = compareWithIndex([held({}), held({ symbol: 'MU', purchaseDate: '2019-01-01' })], { USD: index }, { USD: fund }, { NVDA: none, MU: none });
+    expect(row).toMatchObject({ withDividends: true, index: 'S&P 500 fund (SPY)', seriesFrom: '2026-01-02' });
+    expect(leftOutWords(row!.leftOut, row!.seriesFrom, row!.withDividends)).toBe('Left out: MU (bought before the fund figures start, 2 Jan 2026).');
+  });
+
+  it('names three and counts the rest when one reason leaves out more than four', () => {
+    const undated = (symbol: string) => held({ symbol, purchaseDate: undefined, marketValue: 1 });
+    const many = ['AMD', 'MU', 'INTC', 'TSLA', 'KO', 'PEP'].map(undated);
+    const [row] = compareWithIndex([held({}), ...many], { USD: index });
+    // Every name is still in the result; the sentence alone is shortened.
+    expect(row!.leftOut.map(({ symbol }) => symbol)).toEqual(['AMD', 'MU', 'INTC', 'TSLA', 'KO', 'PEP']);
+    expect(leftOutWords(row!.leftOut, row!.seriesFrom)).toBe('Left out: AMD, MU, INTC and 3 more (no purchase date).');
+    const [four] = compareWithIndex([held({}), ...many.slice(0, 4)], { USD: index });
+    expect(leftOutWords(four!.leftOut, four!.seriesFrom)).toBe('Left out: AMD, MU, INTC and TSLA (no purchase date).');
+  });
+
+  it('does not call a split check still running one that failed', () => {
+    const [row] = compareWithIndex([held({}), held({ symbol: 'TSLA', splitCheck: 'pending' }), held({ symbol: 'AMD', splitCheck: 'failed' })], { USD: index });
+    expect(row!.leftOut).toEqual([
+      { symbol: 'TSLA', reason: 'checking', partly: false },
+      { symbol: 'AMD', reason: 'split', partly: false },
+    ]);
+    expect(leftOutWords(row!.leftOut, row!.seriesFrom)).toBe('Left out: TSLA (checking for a split); AMD (split not checked).');
+  });
+
   it('does not name a currency that was compared, or one with no holdings', () => {
     const compared = compareWithIndex([held({})], { USD: index });
     expect(notCompared([held({})], compared, { USD: index })).toEqual([]);
+  });
+});
+
+describe('the same money over time', () => {
+  const DAYS = ['2026-01-02', '2026-01-05', '2026-06-01', '2026-12-04'];
+  const on = (closes: number[], days = DAYS) => ({ dates: days, closes });
+  const index = on([98, 100, 110, 120]);
+  const nvda = on([95, 100, 130, 150]);
+  const round = (values: Array<number | null>) => values.map((value) => (value === null ? null : Number(value.toFixed(3))));
+
+  it('draws one purchase from the day its money went in, and ends on the comparison\'s own figures', () => {
+    const book = [held({})];
+    const [row] = compareWithIndex(book, { USD: index });
+    const lines = sameMoneyLines(book, row!, { NVDA: nvda }, { USD: index })!;
+    // The close of 2 January is before the purchase, so it is not a day on the picture.
+    expect(lines.days).toEqual(['2026-01-05', '2026-06-01', '2026-12-04']);
+    expect(round(lines.yours)).toEqual([0, 30, 50]);
+    expect(round(lines.index)).toEqual([0, 10, 20]);
+    expect(lines.yours[2]).toBe(row!.yoursPct);
+    expect(lines.index[2]).toBe(row!.indexPct);
+  });
+
+  it('moves neither line on the day more money goes in: each gain is a share of all the money counted', () => {
+    const days = ['2026-01-02', '2026-01-05', '2026-03-02', '2026-06-01', '2026-12-04'];
+    const market = on([98, 100, 105, 110, 120], days);
+    const share = on([95, 100, 120, 130, 150], days);
+    // 1,000 goes in on 5 January and 3,900 more on 1 June, at that day's close: 4,900 in all.
+    const book = [held({}), held({ quantity: 30, averagePrice: 130, marketValue: 4500, purchaseDate: '2026-06-01' })];
+    const [row] = compareWithIndex(book, { USD: market });
+    const lines = sameMoneyLines(book, row!, { NVDA: share }, { USD: market })!;
+    // By March the first 1,000 had gained 200, which is 4.082% of 4,900. By June it had gained 300, and the new
+    // money nothing: 6.122%. The line does not fall on the day of the purchase.
+    expect(round(lines.yours)).toEqual([0, 4.082, 6.122, 22.449]);
+    // The index side: the 1,000 at 100, then at 105 and 110, and 3,900 that went in at 110.
+    expect(round(lines.index)).toEqual([0, 1.02, 2.041, 11.317]);
+    expect(row!.yoursPct).toBeCloseTo(22.449, 3);
+    expect(row!.indexPct).toBeCloseTo(11.317, 3);
+  });
+
+  it('ends on the headline when the price on the page is newer than the last close', () => {
+    const book = [held({ marketValue: 1600 })];
+    const [row] = compareWithIndex(book, { USD: index });
+    const lines = sameMoneyLines(book, row!, { NVDA: nvda }, { USD: index })!;
+    expect(round(lines.yours)).toEqual([0, 30, 60]);
+  });
+
+  it('adds the dividends due by each day when the comparison counts them, against the fund', () => {
+    const fund = on([98, 100, 112, 125]);
+    const actions = { NVDA: { currency: 'USD', dividends: [{ exDate: '2026-03-01', amount: 1 }, { exDate: '2026-09-01', amount: 2 }], splits: [], readAt: '', closes: {} } };
+    const book = [held({})];
+    const [row] = compareWithIndex(book, { USD: index }, { USD: fund }, actions);
+    expect(row!.withDividends).toBe(true);
+    const lines = sameMoneyLines(book, row!, { NVDA: nvda }, { USD: index }, { USD: fund }, actions)!;
+    // By June the 10 shares were due 10; by December 30.
+    expect(round(lines.yours)).toEqual([0, 31, 53]);
+    expect(round(lines.index)).toEqual([0, 12, 25]);
+    // Without the fund or the dividends there is no line for a comparison that counts them.
+    expect(sameMoneyLines(book, row!, { NVDA: nvda }, { USD: index })).toBeNull();
+  });
+
+  it('counts the purchases the comparison counted, and no others', () => {
+    const book = [held({}), held({ symbol: 'AMD', purchaseDate: undefined, marketValue: 900 })];
+    const [row] = compareWithIndex(book, { USD: index });
+    const lines = sameMoneyLines(book, row!, { NVDA: nvda, AMD: on([10, 20, 30, 40]) }, { USD: index })!;
+    expect(round(lines.yours)).toEqual([0, 30, 50]);
+  });
+
+  it('draws nothing when a counted holding has no closes, and leaves a gap where its closes start late', () => {
+    const book = [held({})];
+    const [row] = compareWithIndex(book, { USD: index });
+    expect(sameMoneyLines(book, row!, { NVDA: null }, { USD: index })).toBeNull();
+    expect(sameMoneyLines(book, row!, {}, { USD: index })).toBeNull();
+    const late = sameMoneyLines(book, row!, { NVDA: on([130, 150], DAYS.slice(2)) }, { USD: index })!;
+    // No close is known for the day of the purchase: the point is missing, never nought.
+    expect(round(late.yours)).toEqual([null, 30, 50]);
+    expect(round(late.index)).toEqual([0, 10, 20]);
   });
 });
 

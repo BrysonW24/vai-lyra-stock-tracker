@@ -171,6 +171,21 @@ describe('a failed send', () => {
     expect(within(card).getByRole('button', { name: 'Reconnect Telegram' })).toBeTruthy();
   });
 
+  it('does not call a message undelivered when Telegram never answered', async () => {
+    serve({
+      'GET /api/notifications': { body: { ...account, channels: [chat] } },
+      'GET /api/messages': { body: { ok: true, messages: [message({ outcome: 'unconfirmed', doubt: 'no_answer' })] } },
+    });
+    open();
+    const card = await screen.findByRole('region', { name: 'Your Telegram connection' });
+    await within(card).findByText('Not confirmed');
+    const words = (within(card).getByRole('status').textContent ?? '').replace(/\s+/g, ' ');
+    expect(words).toContain('May not have arrived: Telegram did not answer in time.');
+    expect(words).toContain('Open Telegram to see if it is there.');
+    expect(card.textContent).not.toMatch(/Not delivered|did not reach|blocked/);
+    expect(within(card).getByRole('link', { name: 'See it in Messages' })).toBeTruthy();
+  });
+
   it('says nothing when a later message reached Telegram, or Messages cannot be read', async () => {
     serve({
       'GET /api/notifications': { body: { ...account, channels: [chat] } },
@@ -187,6 +202,24 @@ describe('a failed send', () => {
     await screen.findByText('On');
     await waitFor(() => expect(requests.filter((r) => r.path === '/api/messages')).toHaveLength(2));
     expect(screen.queryByText('Not delivered')).toBeNull();
+  });
+});
+
+describe('one gradient a screen', () => {
+  const gradients = () => [...document.querySelectorAll('a, button')].filter((el) => el.className.includes('lyra-brand-gradient')).map((el) => el.textContent?.trim());
+
+  it('leaves the gradient to the card when signed in: Connect Telegram, with a quiet step button', async () => {
+    serve({ 'GET /api/notifications': { body: account } });
+    open();
+    await screen.findByRole('button', { name: 'Connect Telegram' });
+    expect(gradients()).toEqual(['Connect Telegram']);
+    expect(screen.getByRole('link', { name: 'Open Telegram' }).getAttribute('href')).toBe('https://t.me/lyra_test_bot');
+  });
+
+  it('keeps the gradient on the step for a visitor with no session', () => {
+    serve({});
+    open({ signedIn: false });
+    expect(gradients()).toEqual(['Open Telegram']);
   });
 });
 

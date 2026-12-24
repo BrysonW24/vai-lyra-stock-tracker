@@ -18,10 +18,21 @@ export interface MarketQuote {
   asOf?: string | null;
   /** Exchange calendar day when the provider supplies a closing price without an instant. */
   sessionDate?: string;
+  /**
+   * Set when the close for `expectedSession` could not be checked: `price` is the last close that was, under its
+   * own `sessionDate`. An older figure, to be said as one.
+   */
+  olderClose?: { expectedSession: string };
   /** Who the price came from, as the reader is told (the trade card names it). */
   source?: string;
   /** Set when Lyra no longer covers the name: the source was not asked. */
   retired?: boolean;
+  /**
+   * Set only when the price source answered that it has nothing under this symbol (a 404), for every symbol asked.
+   * A source that did not answer (a timeout, a refusal, an error of its own) leaves it unset, so a read that
+   * failed is never told as a missing listing.
+   */
+  notFound?: boolean;
   error?: string;
 }
 
@@ -44,7 +55,32 @@ interface YahooChart {
   indicators?: { quote?: Array<{ close?: Array<number | null> }> };
 }
 
-async function yahooChart(symbol: string, range: '1d' | '5d'): Promise<YahooChart | null> {
+/** One chart request: the chart, or whether the source answered that it has nothing under the symbol. */
+interface ChartRead {
+  chart: YahooChart | null;
+  /** The source's own "not found" (404). False for a chart, and for a source that did not answer. */
+  missing: boolean;
+}
+
+/** How far ahead of this machine's clock a price may be stamped before it is not believed. */
+const CLOCK_SLACK_MS = 5 * 60_000;
+
+/** A time in Unix seconds that has happened. A price from the future is not a price. */
+function isPastStamp(stamp: unknown): stamp is number {
+  return typeof stamp === 'number' && Number.isFinite(stamp) && stamp > 0 && stamp * 1000 <= Date.now() + CLOCK_SLACK_MS;
+}
+
+/**
+ * Whether the answer is for the listing that was asked for. The source can answer one symbol with another
+ * company's price, so a different symbol is refused, and so is an ASX name not priced in Australian dollars.
+ */
+function isListingAsked(chart: YahooChart, symbol: string): boolean {
+  const { symbol: answered, currency } = chart.meta ?? {};
+  if (answered && answered.toUpperCase() !== symbol) return false;
+  return !(isAsxSymbol(symbol) && currency && currency !== 'AUD');
+}
+
+async function yahooChart(symbol: string, range: '1d' | '5d'): Promise<ChartRead> {
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`;
     // Never Next's saved answer: after its window Next serves the old answer once more, however old,
@@ -54,11 +90,14 @@ async function yahooChart(symbol: string, range: '1d' | '5d'): Promise<YahooChar
       cache: 'no-store',
       signal: AbortSignal.timeout(8_000),
     });
-    if (!res.ok) return null;
+    // A 404 is the source saying it has nothing under this symbol. A 429, a 5xx or anything else is no answer.
+    if (!res.ok) return { chart: null, missing: res.status === 404 };
     const json = (await res.json()) as { chart?: { result?: YahooChart[] } };
-    return json.chart?.result?.[0] ?? null;
+    const chart = json.chart?.result?.[0] ?? null;
+    return { chart: chart && isListingAsked(chart, symbol) ? chart : null, missing: false };
   } catch {
-    return null;
+    // A timeout or a request that never left: no answer either.
+    return { chart: null, missing: false };
   }
 }
 
@@ -69,7 +108,7 @@ function latestDatedClose(chart: YahooChart, symbol: string): { price: number; s
   for (let index = Math.min(closes.length, timestamps.length) - 1; index >= 0; index--) {
     const price = closes[index];
     const stamp = timestamps[index];
-    if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0 || !Number.isFinite(stamp)) continue;
+    if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0 || !isPastStamp(stamp)) continue;
     return { price, sessionDate: localDayIso(new Date(stamp * 1000), zone) };
   }
   return null;
@@ -113,18 +152,26 @@ export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQu
   }
   if (await isRetired(raw)) return notCovered(raw);
   let resolved = raw;
-  let chart = await yahooChart(raw, '1d');
-  if (!chart && !raw.includes('.')) {
+  let read = await yahooChart(raw, '1d');
+  let chart = read.chart;
+  // True only while every symbol asked for came back as one the source has nothing under.
+  let missing = read.missing;
+  // The ASX listing is tried only when the source has nothing under the bare symbol. When it merely did not
+  // answer, ALL would become ALL.AX: another company's price, under the reader's own ticker.
+  if (missing && !raw.includes('.')) {
     resolved = `${raw}.AX`;
-    chart = await yahooChart(resolved, '1d');
+    if (await isRetired(resolved)) return notCovered(resolved);
+    read = await yahooChart(resolved, '1d');
+    chart = read.chart;
+    missing = missing && read.missing;
   }
   const regularPrice = chart?.meta?.regularMarketPrice;
   const regularTime = chart?.meta?.regularMarketTime;
   const hasDatedRegularPrice = typeof regularPrice === 'number' && Number.isFinite(regularPrice)
-    && regularPrice > 0 && typeof regularTime === 'number' && Number.isFinite(regularTime);
+    && regularPrice > 0 && isPastStamp(regularTime);
   let close = hasDatedRegularPrice ? null : latestDatedClose(chart ?? {}, resolved);
   if (!hasDatedRegularPrice && !close) {
-    chart = await yahooChart(resolved, '5d') ?? chart;
+    chart = (await yahooChart(resolved, '5d')).chart ?? chart;
     close = latestDatedClose(chart ?? {}, resolved);
   }
   if ((!hasDatedRegularPrice && !close) || !chart?.meta?.currency) {
@@ -132,12 +179,17 @@ export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQu
       const asxClose = await readAsxQuote(resolved);
       if (asxClose) return asxClose;
     }
-    return { valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null, error: `No dated market price found for ${raw}.` };
+    return {
+      valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null,
+      error: `No dated market price found for ${raw}.`, ...(missing ? { notFound: true } : {}),
+    };
   }
 
   const meta = chart.meta;
   const price = hasDatedRegularPrice ? regularPrice : close?.price ?? null;
-  const prev = meta?.chartPreviousClose ?? null;
+  // `chartPreviousClose` is the close before the whole chart. That is yesterday's only on a one-day chart with a
+  // live price; on the five-day read it is a week old, and a week's move would be told as today's.
+  const prev = hasDatedRegularPrice ? meta?.chartPreviousClose ?? null : null;
   const changePercent = hasDatedRegularPrice && price != null && prev !== null && prev !== 0 ? ((price - prev) / prev) * 100 : null;
 
   return {

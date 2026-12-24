@@ -17,8 +17,10 @@ const FACTS = { facts: { 'us-gaap': { Revenues: { units: { USD: [{ start: '2025-
 const TICKERS = Object.fromEntries(SCANNED_NAMES.slice(0, -1).map(([ticker], i) => [i, { cik_str: i + 1, ticker }]));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+/** SEC's company facts carry the company number they are for; each answer here is given the one asked for. */
+const numbered = async (url: string, res: Response) => (res.ok ? json({ cik: Number(url.match(/CIK0*(\d+)\.json/)?.[1]), ...((await res.json()) as object) }) : res);
 const sec = (facts: (url: string) => Response) =>
-  vi.fn(async (url: string | URL | Request, _init?: RequestInit) => (String(url).endsWith('company_tickers.json') ? json(TICKERS) : facts(String(url))));
+  vi.fn(async (url: string | URL | Request, _init?: RequestInit) => (String(url).endsWith('company_tickers.json') ? json(TICKERS) : numbered(String(url), facts(String(url)))));
 
 beforeEach(() => store.clear());
 
@@ -101,9 +103,53 @@ describe('one company', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('says failed when SEC does not answer, none when it has nothing, and null for a name not scanned', async () => {
+  it('says failed when SEC does not answer, none when it has nothing, and null for a name listed outside the US', async () => {
     expect((await readSecCompany(first, { nowMs: NOW, fetchImpl: sec(() => json({}, 503)) }))!.state).toBe('failed');
     expect((await readSecCompany(first, { nowMs: NOW, fetchImpl: sec(() => json({}, 404)) }))!.state).toBe('none');
-    expect(await readSecCompany('CBA.AX', { nowMs: NOW, fetchImpl: sec(() => json(FACTS)) })).toBeNull();
+    const outside = sec(() => json(FACTS));
+    for (const symbol of ['CBA.AX', 'SHEL.L', '7203.T']) expect(await readSecCompany(symbol, { nowMs: NOW, fetchImpl: outside })).toBeNull();
+    expect(outside).not.toHaveBeenCalled();
+  });
+
+  describe('a US name that is not on the built-in list', () => {
+    // Made-up tickers. ZZQ files accounts; ZZF is on SEC's list with no accounts, as a fund is; ZZX is not on SEC's list.
+    const listed = { 0: { cik_str: 901, ticker: 'ZZQ' }, 1: { cik_str: 902, ticker: 'ZZF' }, 2: { cik_str: 903, ticker: 'ZZC-B' } };
+    const answering = () =>
+      vi.fn(async (url: string | URL | Request, _init?: RequestInit) => {
+        const path = String(url);
+        if (path.endsWith('company_tickers.json')) return json(listed);
+        return path.includes('CIK0000000902') ? json({}, 404) : json({ cik: Number(path.match(/CIK0*(\d+)\.json/)![1]), ...FACTS });
+      });
+
+    it('has its own accounts read, once a day, without joining the board', async () => {
+      const fetchImpl = answering();
+      expect(await readSecCompany('zzq', { nowMs: NOW, fetchImpl })).toMatchObject({ symbol: 'ZZQ', name: 'ZZQ', state: 'ok', cik: 901, figures: { revenue: 1000 } });
+      await readSecCompany('ZZQ', { nowMs: NOW + 3_600_000, fetchImpl });
+      expect(fetchImpl.mock.calls).toHaveLength(2);
+      expect(store.has('sec:fundamentals:v1')).toBe(false);
+    });
+
+    it('is asked for under SEC\'s spelling of a share class and named the way it was asked for', async () => {
+      const fetchImpl = answering();
+      expect(await readSecCompany('ZZC.B', { nowMs: NOW, fetchImpl })).toMatchObject({ symbol: 'ZZC.B', state: 'ok', cik: 903 });
+      expect(await readSecCompany('ZZC-B', { nowMs: NOW, fetchImpl })).toMatchObject({ symbol: 'ZZC-B', state: 'ok', cik: 903 });
+      expect(fetchImpl.mock.calls).toHaveLength(2);
+    });
+
+    it('says SEC has nothing for a fund and for a ticker SEC does not list, and asks again only after a day', async () => {
+      const fetchImpl = answering();
+      expect(await readSecCompany('ZZF', { nowMs: NOW, fetchImpl })).toMatchObject({ symbol: 'ZZF', state: 'none' });
+      expect(await readSecCompany('ZZX', { nowMs: NOW, fetchImpl })).toMatchObject({ symbol: 'ZZX', state: 'none' });
+      const calls = fetchImpl.mock.calls.length;
+      await readSecCompany('ZZF', { nowMs: NOW + 3_600_000, fetchImpl });
+      await readSecCompany('ZZX', { nowMs: NOW + 3_600_000, fetchImpl });
+      expect(fetchImpl.mock.calls).toHaveLength(calls);
+    });
+
+    it('shows its last reading under its own date when SEC does not answer the next day', async () => {
+      await readSecCompany('ZZQ', { nowMs: NOW, fetchImpl: answering() });
+      const down = vi.fn(async () => json({}, 503));
+      expect(await readSecCompany('ZZQ', { nowMs: NOW + 25 * 3_600_000, fetchImpl: down })).toMatchObject({ state: 'ok', readAt: new Date(NOW).toISOString() });
+    });
   });
 });

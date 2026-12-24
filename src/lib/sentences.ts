@@ -20,8 +20,3 @@ export function splitSentences(text: string): string[] {
   parts.push(text.slice(from).trim());
   return parts.filter(Boolean);
 }
-
-/** A no-break space before the last word, so a narrow screen never leaves one word on its own line. */
-export function keepLastWords(text: string): string {
-  return text.trim().split(/\s+/).length < 4 ? text : text.replace(/\s+(\S+)\s*$/, ' $1');
-}

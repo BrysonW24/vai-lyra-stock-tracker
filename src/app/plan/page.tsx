@@ -10,6 +10,7 @@ import { fundStatusWords } from '@/lib/world-radar';
 import { Notice } from '@/components/ScreenKit';
 import { getOutcomeDistribution, expectancyFromOutcome } from '@/lib/outcomes';
 import { bookTotals } from '@/lib/portfolio-totals';
+import { oneNameLimit } from '@/lib/size-limit';
 
 export const metadata = { title: 'Plan a trade' };
 
@@ -96,8 +97,7 @@ export default async function PlanPage({ searchParams }: Props) {
     .filter((x) => x.close > 0);
 
   const defaultAccountSize = hasCapitalOnFile ? Math.round(((cash ?? 0) + (heldValue ?? 0)) * 100) / 100 : 5000;
-  const defaultMaxPositionPct =
-    typeof constraints?.maxPositionSizePct === 'number' && constraints.maxPositionSizePct > 0 ? constraints.maxPositionSizePct : 20;
+  const defaultMaxPositionPct = oneNameLimit(constraints?.maxPositionSizePct).pct;
 
   // Row 539 (V6-015): with no scored name the picker is empty. Say why, above it, instead of leaving
   // a blank list: every name on screen is a sample (no price to size from), or none is scored yet.

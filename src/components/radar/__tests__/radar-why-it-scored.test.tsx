@@ -301,9 +301,10 @@ describe('guards on the opened name (#1107)', () => {
     expect(container.textContent).not.toMatch(/\b0 of 100|since the last scan|Last scan/);
   });
 
-  it('names a missing score on the row and the opened name, not "scored 0"', () => {
+  it('names a missing score on the opened name, not "scored 0", and puts no 0 in a score\'s place on the row', () => {
     render(<RadarList signals={[{ ...signal, score: null, scoreDelta: null }]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
-    expect(words(rowOf('NVDA'))).toMatch(/Score -$/);
+    // A row carries no score since rows lead with the price: it ends on its price and the day's move.
+    expect(words(rowOf('NVDA'))).toMatch(/\$[\d,.]+[+-][\d.]+% \w+$/);
     fireEvent.click(rowOf('NVDA'));
     expect(screen.getByRole('group', { name: 'Why NVDA has no score yet' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: /scored 0/ })).toBeNull();

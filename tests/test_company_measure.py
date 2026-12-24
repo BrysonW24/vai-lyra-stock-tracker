@@ -142,6 +142,31 @@ def test_when_wikidata_does_not_answer_the_sec_counts_still_report():
     assert summary["counts"]["chief executive named in insider filings"] == 1
 
 
+def test_a_filing_sec_refused_is_reported_as_not_read_never_as_no_chief_executive():
+    refused = measure_company("AMD", 2488, TODAY, lambda cik: SUBMISSIONS, lambda cik: None, lambda url: None, lambda: None)
+    # The newest filing is refused and the older one names only the finance chief: the chief executive is still not known.
+    finance = form("Cash Kim", "33", "Chief Financial Officer")
+    partly = measure_company("AMD", 2488, TODAY, lambda cik: SUBMISSIONS, lambda cik: None, lambda url: finance if "f3" in url else None, lambda: None)
+    counts = summarise([refused, partly], None, TODAY)[0]["counts"]
+    assert counts["insider filings listed"] == 4 and counts["insider filings read"] == 1
+    assert counts["companies with an insider filing that was not read"] == 2
+    assert counts["insider filings not read, so chief executive not known"] == 2
+    assert "no chief executive named in insider filings" not in counts
+    assert counts["company-facts file missing or not read"] == 2
+
+
+def test_every_filing_read_and_none_titled_chief_executive_is_a_finding():
+    row = measure_company("AMD", 2488, TODAY, lambda cik: SUBMISSIONS, lambda cik: None, lambda url: form("Cash Kim", "33", "Chief Financial Officer"), lambda: None)
+    counts = summarise([row], None, TODAY)[0]["counts"]
+    assert counts["no chief executive named in insider filings"] == 1
+    assert counts["companies with an insider filing that was not read"] == 0
+
+
+def test_a_name_with_no_sec_number_is_not_counted_as_a_refusal():
+    counts = summarise([{"symbol": "CBA.AX", "read": False, "in_sec_list": False}, {"symbol": "ZZZ", "read": False}], None, TODAY)[0]["counts"]
+    assert counts["names"] == 2 and counts["not in SEC's ticker list"] == 1 and counts["sec did not answer"] == 1
+
+
 def quarters(count: int) -> list[tuple[str, str, float]]:
     ends = ["2026-09-30", "2026-06-30", "2026-03-31", "2025-12-31", "2025-09-30", "2025-06-30", "2025-03-31", "2024-12-31", "2023-12-31"]
     return [(end, end, 1.0) for end in sorted(ends[:count])]

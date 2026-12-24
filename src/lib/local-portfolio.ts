@@ -64,10 +64,44 @@ function normaliseHolding(input: unknown): LocalHolding | null {
   };
 }
 
+/**
+ * Look around: which holdings a visitor with no account is shown, the sample book or the ones kept on this
+ * device. Nothing is stored until they tap the switch; until then it is their own once one is kept here.
+ */
+export type TourBook = 'sample' | 'mine';
+const TOUR_BOOK_KEY = 'lyra.tour.book';
+/** Fired by a tap on the switch, carrying the choice, so a browser that keeps nothing still shows it. */
+export const TOUR_BOOK_EVENT = 'lyra:tour-book';
+
+export function loadTourBook(): TourBook {
+  if (typeof window === 'undefined') return 'sample';
+  let chosen: string | null = null;
+  try {
+    chosen = window.localStorage.getItem(TOUR_BOOK_KEY);
+  } catch {
+    // Private mode: fall through to what is kept here.
+  }
+  if (chosen === 'sample' || chosen === 'mine') return chosen;
+  return loadLocalHoldings().length > 0 ? 'mine' : 'sample';
+}
+
+export function chooseTourBook(book: TourBook): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(TOUR_BOOK_KEY, book);
+  } catch {
+    // Private mode: the event below still shows it for this page.
+  }
+  window.dispatchEvent(new CustomEvent<TourBook>(TOUR_BOOK_EVENT, { detail: book }));
+}
+
 function persist(holdings: LocalHolding[]): boolean {
   if (typeof window === 'undefined') return false;
   try {
+    const before = loadLocalHoldings().length;
     window.localStorage.setItem(KEY, JSON.stringify(holdings));
+    // A holding just kept here is what the visitor came to see: an earlier tap on Sample no longer hides it.
+    if (holdings.length > before) window.localStorage.removeItem(TOUR_BOOK_KEY);
     window.dispatchEvent(new Event(PORTFOLIO_CHANGED_EVENT));
     return true;
   } catch {
@@ -94,4 +128,13 @@ export function addLocalHolding(holding: LocalHolding): boolean {
 export function removeLocalHolding(symbol: string): boolean {
   const upper = String(symbol).toUpperCase().trim();
   return persist(loadLocalHoldings().filter((h) => h.symbol !== upper));
+}
+
+/** True once a list of holdings has been kept on this device. One the person has since emptied counts. */
+export function keepsHoldingsHere(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
 }

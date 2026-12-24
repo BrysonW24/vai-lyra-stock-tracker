@@ -24,7 +24,7 @@ Choose **Look around first** on either welcome screen. Solo saves changes in thi
   <a href="lyra-discover.png"><img src="lyra-discover.png" width="318" alt="Explore menu with Discover expanded and Today’s scan at the top of the group"></a>
 </p>
 
-Finish the quick tour or tap **Skip**. Home shows a shortlist under **Setups turning up**. To reach the full scan, tap **Explore** in the bottom bar, expand **Discover** and choose **Today’s scan**.
+Finish the quick tour or tap **Skip**. Home shows a shortlist under **Ones to watch**. To reach the full scan, tap **Explore** in the bottom bar, expand **Discover** and choose **Today’s scan**.
 
 ### Compare the scans
 
@@ -57,14 +57,14 @@ In Solo, open **Watchlist** to enter a ticker and a price level. In the Lyra dem
 
 ## Telegram updates
 
-<a href="telegram-three-reads.png"><img src="telegram-three-reads.png" width="100%" alt="Three sample Telegram reads side by side, one short message each. Morning opens with a table of the main exchanges by continent, then what is new, small caps, themes and your names. Midday shows what is trading now and evening what closed, each with what is new since the read before"></a>
+<a href="telegram-three-reads.png"><img src="telegram-three-reads.png" width="100%" alt="Three sample Telegram reads side by side, one short message each. Morning opens with a table of the main exchanges by continent, then what is new, small caps, large caps, government spending, themes and your names. Midday shows what is trading now and evening what closed, each with what is new since the read before"></a>
 
 The figures and company names are made up. An account set to briefings only gets three reads a day in Sydney time: 8am, 12pm on weekdays and 6pm. Each is one short message that opens with the world pulse, then only what is new since the read before. **Full read** opens the rest in Lyra, and **Explore themes** opens the themes.
 
 The morning and evening reads at full size, drawn from [the code that writes them](../../src/lib/circle/daily-read.ts) with sample data:
 
 <p align="center">
-  <a href="telegram-morning.png"><img src="telegram-morning.png" width="318" alt="Sample 8am Telegram read: a table of the main exchanges by continent, new today, small caps, themes on the move and your names"></a>
+  <a href="telegram-morning.png"><img src="telegram-morning.png" width="318" alt="Sample 8am Telegram read: a table of the main exchanges by continent, new today, small caps, large caps, government spending, themes on the move and your names"></a>
   <a href="telegram-evening.png"><img src="telegram-evening.png" width="318" alt="Sample 6pm Telegram read: the Australian and Asian markets today, one new story since midday, and when Wall Street opens"></a>
 </p>
 

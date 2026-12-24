@@ -20,6 +20,8 @@ from typing import Any, Optional
 
 import requests
 
+from workers.world_sessions.sessions import skipped_between
+
 logger = logging.getLogger(__name__)
 
 # Five daily bars, not two: the change is computed from the bars (see _session_change), and a
@@ -104,7 +106,18 @@ class MarketSnapshot:
         }
 
 
-def _session_change(result: dict[str, Any]) -> dict[str, Any]:
+# The Yahoo figures that trade the US cash calendar. The 10-year yield, gold and oil futures, the
+# Australian dollar and the ASX 200 keep other hours and holidays, so they are judged by the bars returned.
+US_CALENDAR_SYMBOLS = frozenset({"^GSPC", "^IXIC", "^NDX", "^DJI", "^VIX"})
+
+
+def us_listed(meta: dict[str, Any]) -> bool:
+    """A stock or fund on a US exchange, from the chart's own description of itself."""
+    kind = str(meta.get("instrumentType") or "").upper()
+    return meta.get("exchangeTimezoneName") == "America/New_York" and kind in ("EQUITY", "ETF", "MUTUALFUND")
+
+
+def _session_change(result: dict[str, Any], us_calendar: bool = False) -> dict[str, Any]:
     """Price, one-session % change and the session's date from a Yahoo v8 chart result.
 
     The change is the latest session's close (or live price) against the close of the session
@@ -114,6 +127,13 @@ def _session_change(result: dict[str, Any]) -> dict[str, Any]:
     against a true +0.73%) - wrong for the entire Australian day, every day. Bars with a null
     close (a forming bar, a holiday placeholder) are skipped, and the previous session is found
     by exchange-local date so a duplicated live bar for today is never mistaken for yesterday.
+
+    A change is a one-session change only when no session was skipped between the session and the
+    close it would be measured from. When one was, the move spans more than one session, so the
+    change is not known (None, never zero) and `measured_from` names the day of that earlier close.
+    What counts as skipped is `skipped_between`: with `us_calendar` the US market calendar decides
+    (a holiday never blanks the next move; a trading day left out always does), otherwise a weekday
+    bar returned with no close does, and a weekend or an absent day does not.
     """
     meta = result.get("meta") or {}
     price = meta.get("regularMarketPrice")
@@ -121,11 +141,15 @@ def _session_change(result: dict[str, Any]) -> dict[str, Any]:
     timestamps = result.get("timestamp") or []
     quote = ((result.get("indicators") or {}).get("quote") or [{}])[0]
     closes = quote.get("close") or []
-    bars = [
+    dated = [
         ((datetime.fromtimestamp(ts, tz=timezone.utc) + offset).date(), close)
         for ts, close in zip(timestamps, closes)
-        if ts is not None and close is not None
+        if ts is not None
     ]
+    bars = [(day, close) for day, close in dated if close is not None]
+    priced = {day for day, _ in bars}
+    # Weekday sessions the source returned with no close at all.
+    empty = {day for day, close in dated if close is None and day not in priced and day.weekday() < 5}
     if price is None or not bars:
         return {"price": price, "change_pct": None, "session_date": None, "settled": False}
     # Right after a close Yahoo often has the session's daily bar with a null close while the price
@@ -137,12 +161,20 @@ def _session_change(result: dict[str, Any]) -> dict[str, Any]:
     traded = meta.get("regularMarketTime")
     trade_day = (datetime.fromtimestamp(int(traded), tz=timezone.utc) + offset).date() if traded else None
     if trade_day is not None and trade_day > bars[-1][0]:
-        session_date, previous, settled = trade_day, bars[-1][1], False
+        session_date, (previous_day, previous), settled = trade_day, bars[-1], False
     else:
         session_date, settled = bars[-1][0], True
-        previous = next((close for day, close in reversed(bars) if day < session_date), None)
+        previous_day, previous = next(((day, close) for day, close in reversed(bars) if day < session_date), (None, None))
     if not previous:
         return {"price": price, "change_pct": None, "session_date": session_date.isoformat(), "settled": settled}
+    if skipped_between(previous_day, session_date, empty, us_calendar):
+        return {
+            "price": price,
+            "change_pct": None,
+            "session_date": session_date.isoformat(),
+            "settled": settled,
+            "measured_from": previous_day.isoformat(),
+        }
     return {
         "price": price,
         "change_pct": ((price - previous) / previous) * 100,
@@ -162,7 +194,7 @@ def _fetch_yahoo(symbol: str) -> dict[str, Any]:
         )
         resp.raise_for_status()
         data = resp.json()
-        return _session_change(data["chart"]["result"][0])
+        return _session_change(data["chart"]["result"][0], us_calendar=symbol in US_CALENDAR_SYMBOLS)
     except Exception as e:
         logger.warning(f"Failed to fetch {symbol}: {e}")
         return {"price": None, "change_pct": None, "session_date": None}
@@ -179,7 +211,8 @@ def _fetch_crypto_btc() -> dict[str, Optional[float]]:
         change_pct = btc_data.get("usd_24h_change")
         if price is None:
             return {"price": None, "change_pct": None}
-        return {"price": price, "change_pct": change_pct or 0}
+        # No 24-hour change in the reply is not known, which is never a zero.
+        return {"price": price, "change_pct": change_pct}
     except Exception as e:
         logger.warning(f"Failed to fetch BTC: {e}")
         return {"price": None, "change_pct": None}

@@ -22,7 +22,7 @@ it('says what the one test of the checks found, and no more', () => {
   // The last words of a line are kept together with non-breaking spaces; the reader sees ordinary ones.
   const text = (container.textContent ?? '').replace(/\u00a0/g, ' ');
   expect(text).toContain('Passes 5 of 5 checks');
-  expect(text).toContain('Tested once, on 566 Strong setups over six four-week stretches: passing more checks showed no clear lift.');
+  expect(text).toContain('Tested once, in December 2026, on 566 Strong setups over six four-week stretches: passing more checks showed no clear lift.');
   expect(text).toContain('never change it');
   expect(text).not.toMatch(/better|safer|stronger|improves|worse/i);
 });

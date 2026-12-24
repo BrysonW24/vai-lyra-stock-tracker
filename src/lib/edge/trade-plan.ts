@@ -16,6 +16,7 @@
  */
 import { computeExpectancy, type Expectancy, type ExpectancyInput } from './expectancy';
 import { computeTradeCost, DEFAULT_COST_MODEL, type CostModel, type TradeCost } from './costs';
+import { oneNameLimit } from '../size-limit';
 
 export type TradePlanFlag =
   | 'stop-missing'
@@ -125,7 +126,7 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
   const entryPrice = clampPos(input.entryPrice);
   const accountSize = clampPos(input.accountSize);
   const riskPercent = Math.max(0, input.riskPercentPerTrade || 0);
-  const maxPositionPct = input.maxPositionPct && input.maxPositionPct > 0 ? input.maxPositionPct : 20;
+  const maxPositionPct = oneNameLimit(input.maxPositionPct).pct;
   const wholeSharesOnly = input.wholeSharesOnly !== false;
 
   const riskDollars = round2((accountSize * riskPercent) / 100);

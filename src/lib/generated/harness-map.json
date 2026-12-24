@@ -4,9 +4,9 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 44,
+    "sections": 46,
     "chains": 16,
-    "gates": 11,
+    "gates": 12,
     "layers": 5
   },
   "chains": [
@@ -121,6 +121,7 @@
       "section": "Signal + scoring libs",
       "paths": [
         "src/lib/live-signals.ts",
+        "src/lib/day-move.ts",
         "src/lib/engine-read.ts",
         "src/lib/outcomes.ts",
         "src/lib/prime-setups.ts",
@@ -131,13 +132,13 @@
         "src/lib/track-record.ts",
         "src/lib/track-record-signals.ts",
         "src/lib/score-test.ts",
+        "src/lib/score-verdict.ts",
         "src/lib/signal-events.ts",
         "src/lib/signal-intelligence.ts",
         "src/lib/simulation.ts",
         "src/lib/strategy.ts",
         "src/lib/universe.ts",
         "src/lib/watchlist-rule.ts",
-        "src/lib/day-change.ts",
         "src/lib/twin/",
         "src/lib/request-signal.ts",
         "src/lib/calls/",
@@ -155,7 +156,8 @@
         "src/lib/ml/",
         "src/lib/trading/",
         "src/lib/edge/",
-        "src/lib/trade-check.ts"
+        "src/lib/trade-check.ts",
+        "src/lib/size-limit.ts"
       ],
       "chains": [
         "signal-quality"
@@ -469,7 +471,8 @@
         "src/lib/watch-rule-reason.ts",
         "src/lib/reading-words.ts",
         "src/lib/solo-prices-reading.ts",
-        "src/lib/bar-basis.ts"
+        "src/lib/bar-basis.ts",
+        "src/lib/portfolio-lines.ts"
       ],
       "chains": [
         "data-integrity"
@@ -528,7 +531,11 @@
         "src/lib/fundamentals-live.ts",
         "src/lib/source-urls.ts",
         "src/lib/recent-tickers.ts",
-        "src/lib/ticker-words.ts"
+        "src/lib/ticker-words.ts",
+        "src/lib/request-holding-closes.ts",
+        "src/lib/request-portfolio-frame.ts",
+        "src/lib/portfolio-first-card.ts",
+        "src/lib/portfolio-figures.ts"
       ],
       "chains": [
         "data-integrity"
@@ -580,6 +587,15 @@
       ],
       "chains": [
         "signal-quality"
+      ]
+    },
+    {
+      "section": "True return (what a sale sold and its tax dates, and the return with sold shares, dividends and currency counted)",
+      "paths": [
+        "src/lib/true-return/"
+      ],
+      "chains": [
+        "data-integrity"
       ]
     },
     {
@@ -692,6 +708,17 @@
       ]
     },
     {
+      "section": "Coverage rehearsal (hand-started: scores the S&P 500 and the ASX 200 through the added-names path, prints counts, stores nothing)",
+      "paths": [
+        "workers/coverage_rehearsal/",
+        ".github/workflows/coverage-rehearsal.yml"
+      ],
+      "chains": [
+        "data-integrity",
+        "signal-quality"
+      ]
+    },
+    {
       "section": "Scout feed surface (what the scout saw + its proposal cards)",
       "paths": [
         "src/app/api/scout/",
@@ -727,6 +754,7 @@
       "paths": [
         "src/lib/findings/",
         "src/lib/next-best-actions.ts",
+        "src/lib/next-rows.ts",
         "src/lib/goal.ts",
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",
@@ -866,6 +894,7 @@
         "src/lib/tape.ts",
         "src/lib/pasted-number.ts",
         "src/lib/use-device-currency.ts",
+        "src/lib/use-one-name-limit.ts",
         "src/lib/use-watchlist-add.ts",
         "src/lib/chunk-reload.ts",
         "src/lib/calculators.ts",
@@ -874,6 +903,7 @@
         "src/lib/home-account.ts",
         "src/lib/home-gradient.ts",
         "src/lib/home-words.ts",
+        "src/lib/watch-reasons.ts",
         "src/lib/education.ts",
         "src/lib/lessons.ts",
         "src/lib/glossary.ts",
@@ -991,6 +1021,12 @@
       "command": "scripts/migrate-from-zero.sh",
       "enforces": "the whole schema BUILDS on an empty database - every migration in order plus the sql/ reconcile, against throwaway Postgres. Kills the fresh-clone-cannot-build class (0.36.0). First run found one fossil seed + 8 fossil indexes",
       "runsIn": "CI migrations-from-zero job"
+    },
+    {
+      "name": "Restore drill",
+      "command": "scripts/restore-drill.sh",
+      "enforces": "a copy of the database can be brought back whole. Made-up rows in every table, backed up (scripts/db-backup.sh), restored into an empty database as a role that is not a superuser (scripts/db-restore.sh), then compared: contents, constraints, policies, grants, functions, triggers, and the rights a new table is given. Both databases open whatever is created next to the API roles, as Supabase does. It also damages the copy eleven ways and fails if the comparison misses one. A new table that no made-up row fits fails it by name. It never connects to the real database, so it does not say a backup of it exists",
+      "runsIn": "restore-drill workflow, when a migration or a backup script changes"
     },
     {
       "name": "Deploy smoke",
