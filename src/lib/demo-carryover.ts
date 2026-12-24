@@ -117,6 +117,29 @@ export function withDeviceLists(carried: OnboardingState): OnboardingState {
   return state;
 }
 
+const HAVE_STEP = { markets: 3, watchlist: 4, holdings: 5 } as const;
+
+/**
+ * look-around-v3.html, frame 8: a new account's setup asks only what it does not have. Holdings brought from
+ * this device are not asked for again, and neither are the markets: Lyra takes those from what is held and
+ * leaves the company sizes at every size. Names brought are not asked for again. Each counts as answered, so
+ * none waits on Home. With nothing brought, the run is as it was.
+ */
+export function haveFromDevice(run: OnboardingState): OnboardingState {
+  const have: NonNullable<OnboardingState['have']> = [];
+  if (run.portfolio.length > 0) have.push('markets', 'holdings');
+  if (run.watchlist.length > 0) have.push('watchlist');
+  if (!have.length) return run;
+  return { ...run, have, completedSteps: Array.from(new Set([...run.completedSteps, ...have.map((beat) => HAVE_STEP[beat])])) };
+}
+
+/** The markets what is held trades on, in words: "ASX", "US" or "ASX and US". */
+export function marketsHeld(symbols: string[]): string {
+  const asx = symbols.some((symbol) => code(symbol).endsWith('.AX'));
+  const us = symbols.some((symbol) => !code(symbol).endsWith('.AX'));
+  return asx && us ? 'ASX and US' : asx ? 'ASX' : 'US';
+}
+
 /**
  * A setup not yet finished, begun new or on Look around: what this device keeps is added to what is typed so far.
  * Done once a run, so a holding the person takes off the list is not put back when the page is opened again.

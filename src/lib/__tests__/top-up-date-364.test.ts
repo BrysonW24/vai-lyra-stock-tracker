@@ -43,6 +43,15 @@ describe('Solo top-up day matches the account rule', () => {
     expect(lot.quantity).toBe(15);
   });
 
+  it('a held lot with no day keeps none, and a second dated buy does not give it one', async () => {
+    addLocalHolding({ symbol: 'AMD', quantity: 10, averageBuyPrice: 100 });
+    await buy('2026-12-09');
+    await buy('2026-10-20');
+    const lot = loadLocalHoldings().find((h) => h.symbol === 'AMD')!;
+    expect(lot.quantity).toBe(20);
+    expect(lot).not.toHaveProperty('purchaseDate');
+  });
+
   it('a new lot takes the typed day', async () => {
     await buy('2026-12-09');
     expect(loadLocalHoldings().find((h) => h.symbol === 'AMD')?.purchaseDate).toBe('2026-12-09');
@@ -64,6 +73,14 @@ describe('the card words', () => {
     expect(text).toContain('You already hold AMD from Tue 3 Nov, so that holding keeps its earlier date.');
     expect(text).toContain('added to the fees on this holding');
     expect(text).toContain('dated Wed 9 Dec');
+  });
+
+  it('on a held name with no day saved, says the holding still has none', () => {
+    const text = willRecord(action, {});
+    expect(text).toContain('You already hold AMD with no purchase day saved, so that holding still has none until you add it on Portfolio.');
+    expect(text).toContain('dated Wed 9 Dec');
+    expect(willRecord(action, null)).not.toContain('no purchase day');
+    expect(willRecord({ ...action, typedDate: undefined }, {})).not.toContain('no purchase day');
   });
 
   it('on a held name with a later date, the typed earlier day is used and no keep-date sentence is shown', () => {
