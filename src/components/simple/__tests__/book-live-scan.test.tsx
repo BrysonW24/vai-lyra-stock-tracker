@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Your book for a signed-in account, along the whole path: the scanner's stored row, the live daily prices put
- * over it, then the card. The scanner stores no day change, so every stored row starts marked as unread; the
+ * over it, then the card. The scanner stores no day change, so every stored row starts with its move not known; the
  * live prices are what read it. Nothing on that path is replaced by a stand-in except the database and the
  * price source.
  */
@@ -26,6 +26,7 @@ vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: async () => ({ valid: 
 vi.mock('@/lib/use-split-history', () => ({ useSplitHistory: () => () => undefined }));
 
 import { SimpleBook } from '@/components/simple/SimpleBook';
+import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { getDashboardData } from '@/lib/data';
 import { demoMarketContext } from '@/lib/market-context';
 
@@ -39,9 +40,9 @@ function priceSource(answers: boolean) {
 }
 
 /** A row as the hourly scanner stores it: its payload has no day change (workers/stock_scanner). */
-const storedRow = (symbol: string) => ({
+const storedRow = (symbol: string, signal: Record<string, unknown> = {}) => ({
   symbol, company_name: symbol, is_active: true, scan_timeframe: '1h',
-  stock_signals: [{ symbol, timeframe: '1h', candle_time: new Date().toISOString(), signal_score: 61, signal_type: 'momentum_recovery_v1', signal_status: 'watchlist_setup', raw_payload: { close: 101, rsi_14: 44, volume_ratio: 1.1 } }],
+  stock_signals: [{ symbol, timeframe: '1h', candle_time: new Date().toISOString(), signal_score: 61, signal_type: 'momentum_recovery_v1', signal_status: 'watchlist_setup', raw_payload: { close: 101, rsi_14: 44, volume_ratio: 1.1 }, ...signal }],
 });
 const held = (symbol: string) => ({ id: symbol, symbol, quantity: 10, average_buy_price: 90, brokerage_fee: 0, purchase_date: null, notes: null, is_active: true });
 
@@ -54,7 +55,7 @@ describe('Your book, from the stored scan to the card', () => {
     tables.stock_tickers = { data: [storedRow('NVDA'), storedRow('AMD')], error: null };
     tables.portfolio_positions = { data: [held('NVDA'), held('AMD')], error: null };
     const data = await getDashboardData();
-    expect(data.signals.map((signal) => [signal.priceChange1d.toFixed(2), signal.dayChangeUnread])).toEqual([['2.00', undefined], ['2.00', undefined]]);
+    expect(data.signals.map((signal) => signal.priceChange1d.toFixed(2))).toEqual(['2.00', '2.00']);
     const { container } = render(<SimpleBook data={data} market={market} />);
     await waitFor(() => expect(container.textContent).toMatch(/\+\$\d+ \(\+2\.00%\)/));
     expect(container.textContent).not.toMatch(/not known|no (price )?move/i);
@@ -67,5 +68,18 @@ describe('Your book, from the stored scan to the card', () => {
     const { container } = render(<SimpleBook data={await getDashboardData()} market={market} />);
     await waitFor(() => expect(container.textContent).toContain('Latest move not known'));
     expect(container.textContent).not.toContain('0.00%');
+  });
+});
+
+describe('Setups turning up, from the stored scan to the row', () => {
+  const strong = { signal_score: 86, signal_status: 'strong_setup' };
+
+  it('says the move was not read, never +0.0%, for a strong stored setup the live prices did not answer for', async () => {
+    priceSource(false);
+    tables.stock_tickers = { data: [storedRow('MU', strong)], error: null };
+    const { container } = render(<SimpleSetups data={await getDashboardData()} />);
+    expect(container.textContent).toContain('MU');
+    expect(container.textContent).toContain('Move not read');
+    expect(container.textContent).not.toMatch(/0\.0+%/);
   });
 });

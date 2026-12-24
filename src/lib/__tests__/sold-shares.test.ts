@@ -14,7 +14,7 @@ const heldAfter = (logs: LocalTradeLog[]): LocalHolding[] => {
   for (const log of [...logs].sort((a, b) => a.created_at.localeCompare(b.created_at))) if (log.status === 'applied') last.set(log.symbol, log.holding_after);
   return [...last.values()].filter((holding): holding is LocalHolding => !!holding);
 };
-const soldShares = (logs: LocalTradeLog[], splits: Parameters<typeof readSold>[2], zone?: string, holdings = heldAfter(logs)) => readSold(logs, holdings, splits, zone);
+const soldShares = (logs: LocalTradeLog[], splits: Parameters<typeof readSold>[2], zone?: string, holdings = heldAfter(logs)) => readSold(logs, holdings, splits, '2026-12-24', zone);
 
 interface Trade {
   side: 'buy' | 'sell';
@@ -29,7 +29,7 @@ interface Trade {
   after?: LocalHolding | null;
 }
 
-/** A log as the store writes it, each trade a minute after the last. The holding is kept beside each unless given. */
+/** A log as the store writes it (a sale's fee goes on the holding's fees too), each trade a minute after the last. The holding is kept beside each unless given. */
 function book(trades: Trade[], start: LocalHolding | null = null): LocalTradeLog[] {
   let held = start;
   return trades.map((trade, i) => {
@@ -40,7 +40,7 @@ function book(trades: Trade[], start: LocalHolding | null = null): LocalTradeLog
     const quantity = had.quantity + signed;
     const averageBuyPrice = trade.side === 'buy' ? (had.quantity * had.averageBuyPrice + trade.shares * trade.price) / quantity : had.averageBuyPrice;
     const purchaseDate = [had.purchaseDate, trade.side === 'buy' ? trade.on : undefined].filter(Boolean).sort()[0];
-    const brokerageFee = (had.brokerageFee ?? 0) + (trade.side === 'buy' ? (trade.fee ?? 0) : 0);
+    const brokerageFee = (had.brokerageFee ?? 0) + (trade.fee ?? 0);
     const after: LocalHolding | null | undefined = 'after' in trade ? trade.after : quantity > 0 ? { symbol, quantity, averageBuyPrice, ...(purchaseDate ? { purchaseDate } : {}), ...(brokerageFee ? { brokerageFee } : {}) } : null;
     if (trade.status !== 'undone') held = after ?? null;
     return {
@@ -117,9 +117,11 @@ describe('the shares a sale sold', () => {
       { side: 'buy', shares: 5, price: 200, on: '2026-06-01' },
       { side: 'sell', shares: 7, price: 150, on: '2026-03-02' },
     ]);
-    const { parcels, leftOut } = soldShares(logs, read);
-    expect(parcels).toMatchObject([{ boughtOn: '2026-01-05', shares: 5 }]);
-    expect(leftOut).toEqual([{ symbol: 'NVDA', currency: 'USD', soldOn: '2026-03-02', shares: 2, reason: 'record' }]);
+    const { parcels, leftOut, kept } = soldShares(logs, read);
+    expect(parcels).toEqual([]);
+    expect(leftOut).toEqual([{ symbol: 'NVDA', currency: 'USD', soldOn: '2026-03-02', shares: 7, reason: 'record' }]);
+    // Three are held, and which three cannot be told.
+    expect(kept.NVDA).toEqual([{ boughtOn: null, shares: 3, cost: 450 }]);
   });
 
   it('keeps each share apart, in its own currency', () => {
@@ -162,7 +164,52 @@ describe('a holding the reader edited between trades', () => {
   });
 });
 
+describe('the day of an edited holding', () => {
+  const trades: Trade[] = [
+    { side: 'buy', shares: 10, price: 100, on: '2025-03-03' },
+    { side: 'buy', shares: 10, price: 100, on: '2026-06-01' },
+    { side: 'sell', shares: 10, price: 150, on: '2026-07-01' },
+  ];
+  const lastSale = (purchaseDate: string) =>
+    soldShares(book([...trades, { side: 'sell', shares: 5, price: 160, on: '2026-11-02', before: { symbol: 'NVDA', quantity: 11, averageBuyPrice: 100, purchaseDate } }]), read);
+
+  it('is not the first purchase\'s once those shares are sold', () => {
+    const { parcels, leftOut } = lastSale('2025-03-03');
+    expect(parcels).toMatchObject([{ soldOn: '2026-07-01', boughtOn: '2025-03-03' }]);
+    expect(leftOut).toEqual([{ symbol: 'NVDA', currency: 'USD', soldOn: '2026-11-02', shares: 5, reason: 'date' }]);
+  });
+
+  it('is the reader\'s own when they changed it', () => {
+    expect(lastSale('2026-05-29').parcels[1]).toMatchObject({ soldOn: '2026-11-02', boughtOn: '2026-05-29', tax: { heldOverTwelveMonths: false } });
+  });
+});
+
 describe('the shares kept', () => {
+  it('are always the holding\'s, whatever was sold, back-dated or edited', () => {
+    // A small fixed generator, so every run reads the same 500 books.
+    let seed = 7;
+    const pick = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+    const day = () => `2026-${String(1 + pick(11)).padStart(2, '0')}-15`;
+    for (let n = 0; n < 500; n++) {
+      const trades: Trade[] = [];
+      let quantity = 0;
+      for (let i = 0; i < 8; i++) {
+        const sell = quantity > 1 && pick(2) === 0;
+        const shares = sell ? 1 + pick(quantity) : 1 + pick(20);
+        quantity += sell ? -shares : shares;
+        trades.push({ side: sell ? 'sell' : 'buy', shares, price: 50 + pick(200), on: day(), fee: pick(10) });
+      }
+      const logs = book(trades);
+      const last = heldAfter(logs);
+      const now = last[0] && pick(3) === 0 ? [{ ...last[0], quantity: last[0].quantity + 1 }] : last;
+      const { kept, parcels, leftOut } = soldShares(logs, read, undefined, now);
+      const sum = (rows: Array<{ shares: number }>) => rows.reduce((total, { shares }) => total + shares, 0);
+      expect(sum(kept.NVDA ?? [])).toBeCloseTo(now[0]?.quantity ?? 0, 6);
+      // Every share sold is costed or named, once.
+      expect(sum(parcels) + sum(leftOut)).toBeCloseTo(sum(trades.filter(({ side }) => side === 'sell')), 6);
+    }
+  });
+
   const trades: Trade[] = [
     { side: 'buy', shares: 10, price: 100, on: '2025-03-03', fee: 10 },
     { side: 'buy', shares: 10, price: 200, on: '2026-06-01', fee: 10 },
@@ -183,7 +230,7 @@ describe('the shares kept', () => {
     const logs = book(trades);
     const { parcels, leftOut, kept } = soldShares(logs, read, undefined, [{ ...heldAfter(logs)[0]!, quantity: 6 }]);
     expect(parcels).toEqual([]);
-    expect(kept).toEqual({});
+    expect(kept.NVDA).toMatchObject([{ boughtOn: null, shares: 6 }]);
     expect(leftOut.map(({ soldOn, shares, reason }) => [soldOn, shares, reason])).toEqual([['2026-11-02', 10, 'edited'], ['2026-11-02', 5, 'edited']]);
   });
 
@@ -230,6 +277,14 @@ describe('a split after the sale', () => {
     const split = { splits: [{ date: '2026-08-03', factor: 4, label: '4-for-1' }], closes: { '2026-01-05': 25 } };
     const logs = book([{ side: 'buy', shares: 10, price: 100, on: '2026-01-05' }, { side: 'sell', shares: 10, price: 120, on: '2026-03-02' }]);
     expect(soldShares(logs, { NVDA: split }).parcels).toMatchObject([{ shares: 10, sharesToday: 40, cost: 1000, worth: 1200 }]);
+  });
+
+  it('is not counted again when the trade was typed in the new shares', () => {
+    const split = { splits: [{ date: '2026-08-03', factor: 4, label: '4-for-1' }], closes: { '2026-01-05': 25 } };
+    const typed = (price: number) => book([{ side: 'buy', shares: 40, price, on: '2026-01-05' }, { side: 'sell', shares: 40, price: 30, on: '2026-03-02' }]);
+    expect(soldShares(typed(25), { NVDA: split }).parcels).toMatchObject([{ shares: 40, sharesToday: 40 }]);
+    // A price that fits neither side: the count cannot be told.
+    expect(soldShares(typed(50), { NVDA: split }).leftOut).toMatchObject([{ shares: 40, reason: 'split' }]);
   });
 });
 

@@ -8,7 +8,7 @@ import { circleStartFlow, parseCircleMessage, parseCircleTap, parseSymbols, read
 import { converse, stripFeedbackLines, tickersAsked, type ConverseDeps } from '../converse';
 import { handleCircleMessage, handleCircleTap, type CircleConfig, type CircleIo, type InboundMessage, type ReplyTarget } from '../handle';
 import { composeRead, personalise, TELEGRAM_SAFE_CHARS, writeNote, yourNamesHtml, type NoteWriter } from '../reads';
-import { CircleStore, type CircleMember } from '../store';
+import { CIRCLE_TOPICS, CircleStore, type CircleMember } from '../store';
 import { CAP_TIERS } from '@/lib/preferences/profile';
 import { CIRCLE_STOPPED } from '../ui';
 import { fakeRedis } from './fake-redis';
@@ -86,6 +86,9 @@ function message(text: string, chatId = '1001', firstName = 'Sam', chatType = 'p
 function member(overrides: Partial<CircleMember> = {}): CircleMember {
   return { chatId: '1001', name: 'Sam', role: 'member', joinedAt: '2026-11-17T00:00:00.000Z', topics: [], holdings: [], reads: { morning: true, evening: true }, paused: false, ...overrides };
 }
+/** The buttons under a sent message, in reading order. */
+const keysOf = (entry: Sent): Array<{ text: string; callback_data?: string }> =>
+  ((entry.options?.replyMarkup as { inline_keyboard?: Array<Array<{ text: string; callback_data?: string }>> } | undefined)?.inline_keyboard ?? []).flat();
 const owner = (overrides: Partial<CircleMember> = {}) => member({ chatId: '9000', name: 'Owner', role: 'owner', joinedAt: '2026-11-01T00:00:00.000Z', ...overrides });
 
 // --- commands ----------------------------------------------------------------------------------
@@ -180,9 +183,76 @@ describe('circle on the webhook', () => {
     await h.store.saveMember(owner());
     expect(await handleCircleMessage(message('/start cinvite-code-123456'), h.io)).toEqual({ handled: true });
     expect(await h.store.getMember('1001')).toMatchObject({ name: 'Sam', role: 'member', topics: [], holdings: [] });
-    expect(h.sent[0]!.text).toContain('Welcome to Lyra, Sam.');
-    expect(h.sent[0]!.text).toContain('goes to Owner, with your first name');
+    // The approved welcome, line for line, with the pilot line above the question and the privacy line word for word as the close.
+    expect(h.sent[0]!.text.split('\n')).toEqual([
+      "<b>You're in, Sam 👋</b>",
+      '',
+      'A market read at 8:45am and 7:15pm, Sydney time. /pause stops them.',
+      'Ask me anything, in your own words.',
+      'Lyra is in pilot.',
+      '<b>First: what do you follow?</b>',
+      'Feedback goes to Owner, with your first name. /privacy explains what we keep.',
+      '<i>Research, not advice.</i>',
+    ]);
+    expect(h.sent[0]!.options?.parseMode).toBe('HTML');
+    // The question is answered on the buttons under it: every topic Lyra has, then Done.
+    const buttons = keysOf(h.sent[0]!);
+    expect(buttons.map((button) => button.callback_data)).toEqual([...CIRCLE_TOPICS.map((topic) => `cl:t:${topic.id}`), 'cl:td']);
+    expect(buttons.at(-1)!.text).toBe('Done');
     expect(h.sent.some((entry) => entry.chatId === '9000' && entry.text.includes('joined the circle'))).toBe(true);
+  });
+
+  it('calls the read short only when the short read is switched on, and writes a first name as text', async () => {
+    vi.stubEnv('SHORT_READS_ENABLED', '1');
+    try {
+      const h = harness();
+      await h.store.saveMember(owner({ name: 'A & <b>B</b>' }));
+      await handleCircleMessage(message('/start cinvite-code-123456', '1001', '<i>Sam</i>'), h.io);
+      const lines = h.sent[0]!.text.split('\n');
+      expect(lines[0]).toBe("<b>You're in, &lt;i&gt;Sam&lt;/i&gt; 👋</b>");
+      expect(lines[2]).toBe('A short market read at 8:45am and 7:15pm, Sydney time. /pause stops them.');
+      expect(lines.at(-2)).toBe('Feedback goes to A &amp; &lt;b&gt;B&lt;/b&gt;, with your first name. /privacy explains what we keep.');
+      // Nobody without a first name is greeted with a stray comma.
+      await handleCircleMessage(message('/start cinvite-code-123456', '1002', ''), h.io);
+      expect(h.sent.find((entry) => entry.chatId === '1002')!.text.split('\n')[0]).toBe("<b>You're in 👋</b>");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('still takes the buttons of the welcome sent before the order changed, for someone half way through', async () => {
+    // What is stored for them is the same record as before: a sign-up in progress, nothing chosen yet.
+    const h = harness();
+    await h.store.saveMember(owner());
+    const half = member({ setup: { awaitingNames: false, at: '2026-12-23T22:00:00.000Z' } });
+    await h.store.saveMember(half);
+    // "Both" on the old first message: straight to what Lyra understood, then confirmed.
+    await handleCircleTap({ id: 'old-both', fromId: '1001', chatId: '1001', messageId: 1, data: 'cl:sr:b' }, h.io);
+    expect(h.sent.at(-1)!.text).toContain('Reads: morning and evening');
+    expect(keysOf(h.sent.at(-1)!).map((button) => button.callback_data)).toEqual(['cl:ok', 'cl:ch']);
+    await handleCircleTap({ id: 'old-ok', fromId: '1001', chatId: '1001', messageId: 2, data: 'cl:ok' }, h.io);
+    expect(await h.store.getMember('1001')).toMatchObject({ setup: null, reads: { morning: true, evening: true }, topics: [], holdings: [] });
+
+    // "Choose topics first" on the old first message: the topics, as it always did.
+    await h.store.saveMember({ ...half, chatId: '1002' });
+    await handleCircleTap({ id: 'old-topics', fromId: '1002', chatId: '1002', messageId: 1, data: 'cl:ch' }, h.io);
+    expect(h.sent.at(-1)!.text).toContain('What do you follow?');
+    expect(keysOf(h.sent.at(-1)!).at(-1)!.callback_data).toBe('cl:td');
+    expect((await h.store.getMember('1002'))!.setup).toMatchObject({ awaitingNames: false });
+  });
+
+  it('shows someone part way through sign-up the same welcome, with what they already follow ticked', async () => {
+    const h = harness();
+    await h.store.saveMember(owner());
+    await handleCircleMessage(message('/start cinvite-code-123456'), h.io);
+    await handleCircleTap({ id: 'pick', fromId: '1001', chatId: '1001', messageId: 1, data: 'cl:t:chips' }, h.io);
+    expect((await h.store.getMember('1001'))!.topics).toEqual(['chips']);
+    await handleCircleMessage(message('/start cinvite-code-123456'), h.io);
+    const again = h.sent.filter((entry) => entry.chatId === '1001').at(-1)!;
+    expect(again.text.split('\n')[0]).toBe("<b>You're in, Sam 👋</b>");
+    expect(again.options?.parseMode).toBe('HTML');
+    const ticked = keysOf(again).find((button) => button.callback_data === 'cl:t:chips')!;
+    expect(ticked.text).toBe('✅ Chips');
   });
 
   it('refuses a wrong code and a full circle', async () => {
@@ -1014,8 +1084,25 @@ describe('guided member invites', () => {
     expect(code).toMatch(/^g1_\d{10}_[a-f0-9]{32}$/);
     await handleCircleMessage(message('/start c' + code), h.io);
     expect(await h.store.getMember('1001')).toMatchObject({ role: 'member' });
-    const welcome = h.sent.find((entry) => entry.chatId === '1001')!;
-    expect(welcome.options?.replyMarkup).toMatchObject({ inline_keyboard: expect.arrayContaining([[expect.objectContaining({ callback_data: 'cl:sr:' + pick })]]) });
+    // Sign-up runs in the approved order: what to follow, company sizes, names, then which reads.
+    const mine = () => h.sent.filter((entry) => entry.chatId === '1001').at(-1)!;
+    const offers = (data: string) => JSON.stringify(mine().options?.replyMarkup ?? {}).includes(`"${data}"`);
+    expect(offers('cl:td')).toBe(true);
+    expect(offers('cl:sr:' + pick)).toBe(false);
+    await handleCircleTap({ id: 'topics', fromId: '1001', chatId: '1001', messageId: 2, data: 'cl:td' }, h.io);
+    expect(mine().text).toContain('Which company sizes?');
+    await handleCircleTap({ id: 'sizes', fromId: '1001', chatId: '1001', messageId: 3, data: 'cl:cd' }, h.io);
+    expect(mine().text).toContain('Which names do you hold?');
+    await handleCircleTap({ id: 'names', fromId: '1001', chatId: '1001', messageId: 4, data: 'cl:sn' }, h.io);
+    expect(mine().text).toContain('Which reads do you want?');
+    expect(mine().options?.replyMarkup).toEqual({
+      inline_keyboard: [
+        [{ text: 'Both', callback_data: 'cl:sr:b' }],
+        [{ text: 'Morning only', callback_data: 'cl:sr:m' }],
+        [{ text: 'Evening only', callback_data: 'cl:sr:e' }],
+        [{ text: 'Change topics', callback_data: 'cl:ch' }],
+      ],
+    });
     await handleCircleTap({ id: 'choose', fromId: '1001', chatId: '1001', messageId: 5, data: 'cl:sr:' + pick }, h.io);
     expect(h.sent.at(-1)!.options?.replyMarkup).toMatchObject({ inline_keyboard: expect.arrayContaining([[expect.objectContaining({ callback_data: 'cl:ok' })]]) });
     await handleCircleTap({ id: 'confirm', fromId: '1001', chatId: '1001', messageId: 6, data: 'cl:ok' }, h.io);

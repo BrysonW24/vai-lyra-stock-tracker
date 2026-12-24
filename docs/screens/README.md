@@ -24,7 +24,7 @@ Choose **Look around first** on either welcome screen. Solo saves changes in thi
   <a href="lyra-discover.png"><img src="lyra-discover.png" width="318" alt="Explore menu with Discover expanded and Today’s scan at the top of the group"></a>
 </p>
 
-Finish the quick tour or tap **Skip**. Home shows a shortlist under **Setups turning up**. To reach the full scan, tap **Explore** in the bottom bar, expand **Discover** and choose **Today’s scan**.
+Finish the quick tour or tap **Skip**. Home shows a shortlist under **Ones to watch**. To reach the full scan, tap **Explore** in the bottom bar, expand **Discover** and choose **Today’s scan**.
 
 ### Compare the scans
 
