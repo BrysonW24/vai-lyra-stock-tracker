@@ -1,0 +1,7 @@
+{
+  "title": "A pretend sale needs a real price",
+  "highlights": [
+    "If Lyra has no price for a share in your practice account, it no longer sells it at what you paid. It says so and leaves the holding as it was."
+  ],
+  "bump": "patch"
+}
