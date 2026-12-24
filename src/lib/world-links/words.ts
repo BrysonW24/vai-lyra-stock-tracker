@@ -7,7 +7,8 @@ export const TABS: { value: Tab; label: string }[] = [
   { value: 'day', label: 'Day' },
   { value: 'week', label: 'Week' },
   { value: 'month', label: 'Month' },
-  { value: 'long', label: '18 mths' },
+  // One word, so it does not break over two lines on the smallest phone.
+  { value: 'long', label: '18\u00a0mths' },
 ];
 export const tabOf = (value: unknown): Tab => TABS.find((tab) => tab.value === value)?.value ?? 'week';
 

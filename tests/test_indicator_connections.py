@@ -120,7 +120,8 @@ def test_a_step_that_only_moves_with_its_trigger_is_not_seen_to_follow_it():
 
 def test_each_full_year_is_read_on_its_own():
     years = linked(*pair(11, lambda i: 0.9 if i >= TEN_YEARS // 2 else -0.9))["views"]["week"]["years"]
-    assert "2017" in years and "2025" in years and years["2018"] < -0.7 and years["2025"] > 0.7
+    assert years["2018"] < -0.7 and years["2025"] > 0.7
+    assert "2017" not in years  # the prices start part way through it
     assert c.margin(1) == pytest.approx(1.96, abs=0.001) and c.margin(129) == pytest.approx(3.55, abs=0.01)
 
 

@@ -49,7 +49,7 @@ export function RoutesList({ routes }: { routes: Route[] }) {
               <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] gap-y-[6px] xl:grid-cols-[200px_minmax(0,1fr)_auto]">
                 <b className="text-body font-semibold text-ink">{route.name}</b>
                 <span className="text-small text-ink-3 xl:order-last">{timesWords(tab === 'long' ? route.long.cases.length : route.cases[tab])}</span>
-                <span className="col-span-2 flex flex-wrap items-center gap-[4px] xl:col-span-1">
+                <span className="col-span-2 flex flex-wrap items-center gap-[2px] min-[360px]:gap-[4px] xl:col-span-1">
                   <KindTile kind={route.kind} small />
                   <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="text-ink-3" />
                   {route.steps.map((step) => <KindTile key={step.chart} kind={step.kind} small />)}

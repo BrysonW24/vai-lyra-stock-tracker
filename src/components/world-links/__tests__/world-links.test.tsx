@@ -48,7 +48,7 @@ describe('how they connect', () => {
 
   it('says 18 months is too few, and how many there are', () => {
     render(<LinksPage map={map} />);
-    fireEvent.click(screen.getByRole('radio', { name: '18 mths' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^18\smths$/ }));
     expect(screen.getByText('Ten years holds only 6 separate stretches of 18 months. Lyra needs 30.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'See month instead' }));
     expect(screen.getByText(/^Since Dec 2016/)).toBeTruthy();
@@ -104,7 +104,7 @@ describe('if this, then what', () => {
     const row = () => screen.getByRole('link', { name: /Oil jumps/ });
     expect(row().textContent).toContain('20: too few');
     expect(row().getAttribute('href')).toBe('/world/then/oil_up?ahead=week');
-    fireEvent.click(screen.getByRole('radio', { name: '18 mths' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^18\smths$/ }));
     expect(row().textContent).toContain('2: too few');
   });
 
