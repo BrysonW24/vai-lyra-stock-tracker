@@ -173,7 +173,6 @@ function usedBefore(store: Storage): boolean {
   const names = Array.from({ length: store.length }, (_, i) => store.key(i) ?? '');
   return (
     names.some((name) => name === ASIDE || name === EARLIER || USED.test(name) || OWN_NAMES.some((own) => name.startsWith(`${own}:`))) ||
-    savedEmail(store.getItem('lyra.account.profile')) !== '' ||
     document.cookie.split('; ').some((part) => part.startsWith(`${SIGNED_OUT}=`))
   );
 }

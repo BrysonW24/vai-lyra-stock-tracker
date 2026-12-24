@@ -355,7 +355,6 @@ describe('a setup a visitor began and did not finish', () => {
   it.each<[string, () => void]>([
     ['an account has been signed in here', () => { open(SECOND); loadProfile(); }],
     ['an account kept a holding plan here', () => window.localStorage.setItem('lyra.holding.plans:second', '[]')],
-    ['a profile here holds an email', () => window.localStorage.setItem('lyra.account.profile', JSON.stringify({ email: 'second@example.test' }))],
     ['someone pressed Sign out here', () => { document.cookie = 'lyra_signed_out=earlier; path=/'; }],
   ])('goes to nobody when %s', (_, sign) => {
     sign();
@@ -363,6 +362,13 @@ describe('a setup a visitor began and did not finish', () => {
     open(FIRST);
     expect(waits()).toEqual([false, null]);
     document.cookie = 'lyra_signed_out=; path=/; max-age=0';
+  });
+
+  it('still comes along when the visitor typed an email in Look around', () => {
+    begin();
+    saveProfile({ ...DEFAULT_PROFILE, email: 'second@example.test' });
+    open(FIRST);
+    expect(waits()).toEqual([true, null]);
   });
 
   it('goes to nobody when it does not say a visitor began it', () => {
