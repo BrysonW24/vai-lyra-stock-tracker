@@ -85,7 +85,8 @@ describe('CommoditiesCard', () => {
     expect(rowOf('Gold').textContent).not.toContain('average');
     const notice = within(screen.getByRole('status'));
     expect(notice.getByText(`Prices for 5 of ${COMMODITIES.length} so far.`)).toBeTruthy();
-    expect(notice.getByText("Monthly averages are the International Monetary Fund's, in US dollars.")).toBeTruthy();
+    expect(notice.getByText('Monthly averages are in US dollars.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'International Monetary Fund, Primary Commodity Prices' }).getAttribute('href')).toBe('https://data.imf.org/en/datasets/IMF.RES:PCPS');
   });
 
   it('says the monthly averages did not load, and shows no figure for them', () => {

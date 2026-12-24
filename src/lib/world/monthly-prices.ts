@@ -4,9 +4,9 @@
  * a free, open dataset whose terms ask that it is named and linked wherever it is shown. A month's average
  * is not a close, so it is its own shape and never sits among the recorded closes.
  *
- * One request reads all four. A read is kept: used as it is for six hours, and after that only when the IMF
- * does not answer, which is still true because every figure carries its month. With no kept copy the read is
- * 'failed' and the page says so. No database gives 'none', as commodity-prices.ts does.
+ * One request reads all four. A read is kept: used as it is for six hours, and after that only for what the IMF
+ * does not answer or leaves out, which is still true because every figure carries its month. With no kept copy the
+ * read is 'failed' and the page says so. No database gives 'none', as commodity-prices.ts does.
  */
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { MONTHLY_SERIES } from '@/lib/commodities';
@@ -39,6 +39,14 @@ const CACHE_KEY = 'commodities:imf-monthly:v1';
 const FRESH_MS = 6 * 60 * 60 * 1000;
 const KEPT_SECONDS = 120 * 24 * 60 * 60;
 const TIMEOUT_MS = 6_000;
+/** After a failed read the IMF is not asked again for this long, so an outage does not hold up every page. */
+const FAILURE_MEMORY_MS = 5 * 60 * 1000;
+let failedUntil = 0;
+
+/** Tests only: a failure in one case must not answer for the next. */
+export function resetMonthlyPricesForTests(): void {
+  failedUntil = 0;
+}
 /** A month is published about six weeks after it starts; one older than this is a series that has stopped. */
 const MAX_MONTHS_OLD = 4;
 
@@ -70,6 +78,11 @@ export function parseMonthRows(csv: string): MonthRow[] {
   });
 }
 
+/** Every month held, with the new reply's figure where both have one: a material it leaves out keeps its earlier rows. */
+function merged(kept: MonthRow[], read: MonthRow[]): MonthRow[] {
+  return [...new Map([...kept, ...read].map((row) => [`${row.code} ${row.month}`, row])).values()];
+}
+
 function pricesFrom(rows: MonthRow[], nowMs: number): Record<string, MonthlyPrice> {
   const thisMonth = new Date(nowMs).toISOString().slice(0, 7);
   const prices: Record<string, MonthlyPrice> = {};
@@ -92,15 +105,18 @@ export async function readMonthlyPrices(
 ): Promise<MonthlyPrices> {
   if (!url || !key) return { status: 'none' };
   const kept = await cacheGet<{ readAt: number; rows: MonthRow[] }>(CACHE_KEY);
-  if (kept && nowMs - kept.readAt < FRESH_MS) return { status: 'ok', prices: pricesFrom(kept.rows, nowMs) };
+  const fallback = (): MonthlyPrices => (kept ? { status: 'ok', prices: pricesFrom(kept.rows, nowMs) } : { status: 'failed' });
+  if ((kept && nowMs - kept.readAt < FRESH_MS) || nowMs < failedUntil) return fallback();
   try {
     const res = await fetchImpl(DATA_URL, { headers: { Accept: 'text/csv' }, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) throw new Error(`IMF prices HTTP ${res.status}`);
-    const rows = parseMonthRows(await res.text());
-    if (rows.length === 0) throw new Error('IMF prices: nothing readable');
+    const read = parseMonthRows(await res.text());
+    if (read.length === 0) throw new Error('IMF prices: nothing readable');
+    const rows = merged(kept?.rows ?? [], read);
     await cacheSet(CACHE_KEY, { readAt: nowMs, rows }, KEPT_SECONDS);
     return { status: 'ok', prices: pricesFrom(rows, nowMs) };
   } catch {
-    return kept ? { status: 'ok', prices: pricesFrom(kept.rows, nowMs) } : { status: 'failed' };
+    failedUntil = nowMs + FAILURE_MEMORY_MS;
+    return fallback();
   }
 }

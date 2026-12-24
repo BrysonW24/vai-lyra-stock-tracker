@@ -81,6 +81,13 @@ describe('a material with no future', () => {
     expect(screen.getByText('Price per pound')).toBeTruthy();
     expect(screen.getByText('+0.4% on October')).toBeTruthy();
   });
+
+  it('keeps its page when only the recorded closes did not load', async () => {
+    serve(visitor([]), { status: 'failed' }, URANIUM);
+    render(await open('uranium'));
+    expect(screen.getByText('$73.20')).toBeTruthy();
+    expect(screen.queryByText('Could not load')).toBeNull();
+  });
 });
 
 describe('/commodities/[slug]', () => {

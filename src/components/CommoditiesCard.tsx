@@ -51,6 +51,18 @@ const monthBefore = (month: string) => {
 const unitOf = (average: MonthlyPrice) => `per ${average.per}${average.product ? ` of ${average.product}` : ''}`;
 const monthlyOf = (read?: MonthlyPrices): Record<string, MonthlyPrice> => (read?.status === 'ok' ? read.prices : {});
 
+/** Names the monthly dataset and links it, wherever its figures are shown. */
+function MonthlySource({ label }: { label: string }) {
+  return (
+    <p className="text-xs leading-relaxed text-ink-3">
+      {label}:{' '}
+      <a href={IMF_PRICES_URL} target="_blank" rel="noopener noreferrer" className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
+        International Monetary Fund, Primary Commodity Prices
+      </a>
+    </p>
+  );
+}
+
 /** The render's third frame: one red notice, Try again, and nothing that could be out of date. */
 export function CommoditiesFailed() {
   return (
@@ -83,7 +95,7 @@ export function CommoditiesCard({ prices = {}, monthly }: { prices?: Record<stri
           ...(priced === 0 ? ['No prices yet.'] : priced < COMMODITIES.length ? [`Prices for ${priced} of ${COMMODITIES.length} so far.`] : []),
           // Each sentence is its own part, so each takes its own line.
           ...(session ? [`Futures prices are Yahoo Finance's, in US dollars, at the close ${formatSessionDay(session)}.`] : []),
-          ...(Object.keys(averages).length > 0 ? ["Monthly averages are the International Monetary Fund's, in US dollars."] : []),
+          ...(Object.keys(averages).length > 0 ? ['Monthly averages are in US dollars.'] : []),
           ...(monthly?.status === 'failed' ? ['Monthly averages did not load.'] : []),
         ]}
       />
@@ -128,6 +140,7 @@ export function CommoditiesCard({ prices = {}, monthly }: { prices?: Record<stri
           {`Show all ${materials.length}`}
         </Action>
       ) : null}
+      {Object.keys(averages).length > 0 ? <MonthlySource label="Monthly averages" /> : null}
       {/* The render's own last line. The day of the prices is said once, in the notice above the list. */}
       <SourceLine words="Source countries are reference data" />
     </section>
@@ -193,12 +206,9 @@ export function CommodityOpened({
             tone={toneOf(average.monthPct)}
             note={`US dollars · Average for ${periodLabel(average.month)}`}
           />
-          <p className="mt-[4px] text-xs text-ink-3">
-            Source:{' '}
-            <a href={IMF_PRICES_URL} target="_blank" rel="noopener noreferrer" className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
-              International Monetary Fund, Primary Commodity Prices
-            </a>
-          </p>
+          <div className="mt-[4px]">
+            <MonthlySource label="Source" />
+          </div>
         </div>
       ) : null}
       <div className="terminal-panel rounded-panel p-[16px]">

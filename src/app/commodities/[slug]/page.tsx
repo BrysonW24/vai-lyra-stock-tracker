@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { AppShell } from '@/components/AppShell';
 import { CommoditiesFailed, CommodityOpened, type ExposedRow } from '@/components/CommoditiesCard';
-import { commodityBySlug } from '@/lib/commodities';
+import { commodityBySlug, MONTHLY_SERIES } from '@/lib/commodities';
 import { getDashboardData } from '@/lib/data';
 import { formatListingPrice, formatSignedPercent } from '@/lib/format';
 import { moveDayWords } from '@/lib/home-words';
@@ -43,7 +43,8 @@ export default async function CommodityPage({ params }: { params: Promise<{ slug
   const commodity = commodityBySlug(decodeURIComponent(slug));
   if (!commodity) notFound();
   const [data, read, monthly] = await Promise.all([getDashboardData(), readCommodityPrices(), readMonthlyPrices()]);
-  const failed = read.status === 'failed';
+  // A material priced by the month does not wait on the recorded closes.
+  const failed = read.status === 'failed' && !(commodity.name in MONTHLY_SERIES);
 
   return (
     <AppShell data={data}>
