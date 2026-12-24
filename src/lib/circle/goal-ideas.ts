@@ -42,6 +42,7 @@ export interface GoalIdeaRows {
   /** Where the scan's prices come from, as stored with them. */
   priceSource: string | null;
   companies: Company[] | null;
+  /** Every stored filing, planned ones too: a correction can be the one that says a purchase was planned. */
   insiders: InsiderRow[] | null;
   fundamentals: FundamentalsRow[] | null;
   /** Results dates still to come, with when each was read. */
@@ -92,27 +93,31 @@ type Bought = Extract<Reason, { kind: 'insiders' }>;
 /**
  * Each company's own insiders who bought on the open market, from the last 30 days of filings, each counted once.
  *
- * A corrected filing is stored beside the one it corrects, with nothing to say which it is. So for one buyer and one
- * trading day only the newest is kept: the total can come out too small, never too large.
+ * A corrected filing is stored beside the one it corrects, with nothing to say which it is. So the newest filing for
+ * one buyer and one trading day is found first, and only then is it asked whether it counts: a correction that says
+ * the purchase was planned, or had no value, takes the first filing out with it. Two filed on the same day cannot be
+ * put in order, so the one that claims less is kept. A filing that gives no trading day cannot be matched to its
+ * correction, so it is not told. One fault stays: a correction that changes the trading day counts beside the first.
  */
 function insiderBuys(rows: InsiderRow[], symbols: ReadonlySet<string>, date: string): Map<string, Bought> {
-  const filings = new Map<string, Map<string, { owner: string; usd: number; filed: string; url: string }>>();
+  const latest = new Map<string, { symbol: string; owner: string; traded: string; usd: number; filed: string; url: string }>();
   for (const row of rows) {
+    const { filed_on: filed, traded_on: traded, owner_cik: owner } = row;
+    if (!owner || !isDay(filed) || !isDay(traded) || daysFrom(filed, date) < 0) continue;
     const read = insiderReason(row, symbols);
-    const filed = row.filed_on;
-    const owner = row.owner_cik;
-    // A purchase with no value or no buyer cannot be added up or counted, so it is not told.
-    if (read?.kind !== 'insider_buy' || read.valueUsd === undefined || !owner || !isDay(filed)) continue;
-    if (read.date > filed || daysFrom(filed, date) < 0 || daysFrom(filed, date) > INSIDER_WINDOW_DAYS) continue;
-    const kept = filings.get(read.symbol) ?? new Map();
-    const same = `${owner}/${read.date}`;
-    const before = kept.get(same);
-    if (!before || `${filed} ${read.sourceUrl}` > `${before.filed} ${before.url}`) kept.set(same, { owner: String(owner), usd: read.valueUsd, filed, url: read.sourceUrl });
-    filings.set(read.symbol, kept);
+    const symbol = String(row.symbol).trim().toUpperCase();
+    // Nothing to tell counts as no money, so on the same day it wins over a filing with some.
+    const usd = read?.kind === 'insider_buy' ? read.valueUsd ?? 0 : 0;
+    const same = `${symbol}/${owner}/${traded}`;
+    const before = latest.get(same);
+    if (!before || filed > before.filed || (filed === before.filed && usd < before.usd)) latest.set(same, { symbol, owner: String(owner), traded, usd, filed, url: read?.sourceUrl ?? '' });
+  }
+  const filings = new Map<string, Array<{ owner: string; usd: number; filed: string; url: string }>>();
+  for (const f of latest.values()) {
+    if (f.usd > 0 && f.traded <= f.filed && daysFrom(f.filed, date) <= INSIDER_WINDOW_DAYS) filings.set(f.symbol, [...(filings.get(f.symbol) ?? []), f]);
   }
   return new Map(
-    [...filings].map(([symbol, kept]) => {
-      const list = [...kept.values()];
+    [...filings].map(([symbol, list]) => {
       const newest = list.reduce((a, b) => (b.filed > a.filed ? b : a));
       return [symbol, {
         kind: 'insiders',
