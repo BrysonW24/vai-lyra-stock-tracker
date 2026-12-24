@@ -91,7 +91,7 @@ describe('a figure that did not come is never made up', () => {
     // The Australian dollar on 23 February 2026, as the source sends it: it closed above its own high.
     const read = days(await readDayBars('AUDUSD=X', '1mo', answers(chart([[ny('2026-12-21'), 0.71078, 0.71079, 0.70499, 0.71114, 0], [ny('2026-12-22'), 0.7, 0.72, 0.705, 0.71, 0]], { instrumentType: 'CURRENCY' })), later));
     expect(read.days.map((day) => day.range)).toEqual([null, null]);
-    expect(read.days.map((day) => day.close)).toEqual([0.7111, 0.71]);
+    expect(read.days.map((day) => day.close)).toEqual([0.71114, 0.71]);
   });
 
   it('leaves out a day with no price at all, such as a holiday the source lists', async () => {
@@ -100,13 +100,20 @@ describe('a figure that did not come is never made up', () => {
   });
 
   it.each([
-    ['EQUITY', 0],
-    ['ETF', 0],
-    ['INDEX', null],
-    ['CURRENCY', null],
-  ])('no shares traded on a %s reads as %s', async (instrumentType, expected) => {
-    const read = days(await readDayBars('ABC', '1mo', answers(chart([[ny('2026-12-22'), 10, 11, 9, 10, 0]], { instrumentType })), later));
-    expect(read.days[0]!.sharesTraded).toBe(expected);
+    ['EQUITY', [0, 500]],
+    ['ETF', [0, 500]],
+    ['INDEX', [null, null]],
+    ['CURRENCY', [null, null]],
+    ['FUTURE', [null, null]],
+    ['CRYPTOCURRENCY', [null, null]],
+  ])('counts shares traded only where shares trade: %s', async (instrumentType, expected) => {
+    const read = days(await readDayBars('ABC', '1mo', answers(chart([[ny('2026-12-21'), 10, 11, 9, 10, 0], [ny('2026-12-22'), 10, 11, 9, 10, 500]], { instrumentType })), later));
+    expect(read.days.map((day) => day.sharesTraded)).toEqual(expected);
+  });
+
+  it('a very small price keeps its figures and never becomes 0', async () => {
+    const read = days(await readDayBars('SHIB-USD', '1mo', answers(chart([[ny('2026-12-22'), 0.0000081234567, 0.0000083, 0.0000079, 0.000008, 9]], { instrumentType: 'CRYPTOCURRENCY' })), later));
+    expect(read.days[0]).toMatchObject({ close: 0.000008, range: { open: 0.000008123457, high: 0.0000083, low: 0.0000079 } });
   });
 
   it('says unknown for a price in pence, never dollars', async () => {

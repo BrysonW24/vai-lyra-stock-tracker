@@ -28,7 +28,7 @@ export interface DayBar {
   close: number;
   /** Null when the source did not give all three, or they do not fit the close. Such a day has no bar to draw. */
   range: { open: number; high: number; low: number } | null;
-  /** Null when not known. 0 is a real answer for a share or a fund, and "not counted" for anything else, so null there. */
+  /** Shares or fund units, where 0 is a real answer. Null when not known, and for anything else: the source counts a coin in dollars and a future in contracts. */
   sharesTraded: number | null;
 }
 
@@ -77,8 +77,8 @@ interface ChartBody {
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const isPrice = (value: unknown): value is number => isNumber(value) && value > 0;
-/** Four decimal places is finer than any price is quoted. */
-const tidy = (price: number) => Number(price.toFixed(4));
+/** Seven figures is as fine as the source's own prices are, whatever their size: a coin at 0.000008 does not become 0. */
+const tidy = (price: number) => Number(price.toPrecision(7));
 
 function rangeOf(open: unknown, high: unknown, low: unknown, close: number): DayBar['range'] {
   if (!isPrice(open) || !isPrice(high) || !isPrice(low)) return null;
@@ -113,7 +113,7 @@ function parseDays(symbol: string, body: unknown): { bars: DailyBars; year: Omit
       date,
       close,
       range: rangeOf(quote.open?.[i], quote.high?.[i], quote.low?.[i], close),
-      sharesTraded: isNumber(volume) && (volume > 0 || (volume === 0 && countsShares)) ? volume : null,
+      sharesTraded: countsShares && isNumber(volume) && volume >= 0 ? volume : null,
       time,
     });
   });
