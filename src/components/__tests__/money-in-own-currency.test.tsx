@@ -16,7 +16,7 @@ afterEach(() => {
 
 const symbol = { symbol: 'NVDA', close: 132.82 } as never;
 const plan = (baseCurrency: string) =>
-  render(<TradePlanCard symbols={[symbol]} defaultAccountSize={5000} baseCurrency={baseCurrency} defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
+  render(<TradePlanCard symbols={[symbol]} defaultAccountSize={5000} baseCurrency={baseCurrency} defaultMaxPositionPct={20} hasCapitalOnFile />);
 
 describe('trade plan for a signed-in reader', () => {
   it.each([

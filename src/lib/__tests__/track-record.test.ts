@@ -101,4 +101,12 @@ describe('formatPct', () => {
     expect(formatPct(0)).toBe('0.0%');
     expect(formatPct(null)).toBe('n/a');
   });
+
+  it('puts a figure that rounds to nothing on neither side', () => {
+    // Live on 25 Dec 2026: Strong setups after 1 day read "middle -0.0%".
+    expect(formatPct(-0.04)).toBe('0.0%');
+    expect(formatPct(0.04)).toBe('0.0%');
+    expect(formatPct(-0.06)).toBe('-0.1%');
+    expect(formatPct(-0.04, 2)).toBe('-0.04%');
+  });
 });
