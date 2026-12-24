@@ -7,6 +7,7 @@
 --   4. One account cannot save into, read, add to or remove another's.
 --   5. A caller with no account cannot save or read. Only signed-in accounts can call the function.
 --   6. Trades saved before 134 have no order id and never count as repeats. An idea goes with its trade.
+--   7. Deleting the whole account removes its trades and ideas, and leaves another person's alone.
 -- Fixtures use fixed UUIDs of their own, so they never collide with another script's rows.
 
 set client_min_messages = warning;
@@ -176,6 +177,26 @@ do $$ declare n int; begin
   if exists (select 1 from public.paper_trade_ideas where user_id = '13400000-0000-4000-8000-00000000000a') then raise exception 'an idea outlived its trade'; end if;
 end $$;
 
-delete from public.profiles where id in ('13400000-0000-4000-8000-00000000000a', '13400000-0000-4000-8000-00000000000b');
+-- 7. As the app does it: the sign-in record goes, and the database clears the rest with it.
+set role authenticated;
+select set_config('request.jwt.claim.sub', '13400000-0000-4000-8000-00000000000a', false);
+select * from public.save_paper_fill('13400000-0000-4000-8000-0000000000aa', 'order-7', 'TST', 2, 10, 1, 0, 'idea', null, null, null, '{"came_from": "stock_page"}');
+select set_config('request.jwt.claim.sub', '13400000-0000-4000-8000-00000000000b', false);
+select * from public.save_paper_fill('13400000-0000-4000-8000-0000000000bb', 'order-7', 'TST', 2, 10, 1, 0, 'idea', null, null, null, '{"came_from": "stock_page"}');
+reset role;
+do $$ declare a uuid := '13400000-0000-4000-8000-00000000000a'; b uuid := '13400000-0000-4000-8000-00000000000b'; trades_b int; n int; begin
+  if not exists (select 1 from public.paper_trade_ideas where user_id = a) then raise exception 'account delete: there was no idea to remove'; end if;
+  select count(*) into trades_b from public.paper_trades where user_id = b;
+  delete from auth.users where id = a;
+  select (select count(*) from public.profiles where id = a) + (select count(*) from public.paper_accounts where user_id = a)
+    + (select count(*) from public.paper_trades where user_id = a) + (select count(*) from public.paper_positions where user_id = a)
+    + (select count(*) from public.paper_orders where user_id = a) + (select count(*) from public.paper_trade_ideas where user_id = a) into n;
+  if n <> 0 then raise exception 'account delete: % rows were left behind', n; end if;
+  if (select count(*) from public.paper_trades where user_id = b) <> trades_b or not exists (select 1 from public.paper_trade_ideas where user_id = b) then
+    raise exception 'account delete: another person''s rows went too';
+  end if;
+end $$;
+
+delete from public.profiles where id = '13400000-0000-4000-8000-00000000000b';
 delete from auth.users where id in ('13400000-0000-4000-8000-00000000000a', '13400000-0000-4000-8000-00000000000b');
 \echo 'paper-trade-ideas-owner-only OK - a pretend trade is saved once, whole, and only by its owner'

@@ -19,7 +19,8 @@
 -- Rows already there: none change. They keep an empty source_order_id, and empty values never count as
 -- repeats, so none can break the rule. No idea is made up for an earlier trade.
 --
--- Small: one row of about 300 bytes a pretend buy. It goes with the trade and with the account.
+-- Small: one row of about 300 bytes a pretend buy. It goes with the trade and with the account. Nothing in
+-- the app deletes a saved trade. A practice reset, if one is ever built, must close trades, not delete them.
 -- Idempotent + additive.
 
 alter table public.paper_trades add column if not exists source_order_id text;
