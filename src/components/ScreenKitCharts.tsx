@@ -6,7 +6,13 @@
  *
  * Colour stands for a NAME here, never for good or bad: a holding takes one series colour and keeps it on
  * every picture. The colour never carries the name alone, so each piece prints the name beside its colour.
+ *
+ * Home's pictures (home-v3.html) are here too: the small line in a row and a market tile, yours against the
+ * index with the space between washed, and the theme map. Those use green and red, because there the
+ * colour does say a rise or a fall, and every one prints its figure beside the colour.
  */
+import { useId } from 'react';
+import Link from 'next/link';
 
 /** Which series colour a named thing takes: 0 to 7 in the kit's fixed order, or the grey of "Other". */
 export type SeriesSlot = number | 'other';
@@ -253,5 +259,247 @@ export function SplitBar({ parts, label }: { parts: SplitPart[]; label: string }
         return <span key={name} data-part={name} className={`block min-w-[2px] basis-0 ${fill}`} style={{ flexGrow: share }} />;
       })}
     </div>
+  );
+}
+
+const pathOf = (points: Array<number | null>, x: (position: number) => number, y: (value: number) => number) => {
+  let open = false;
+  return points
+    .map((value, position) => {
+      if (!finite(value)) {
+        open = false;
+        return '';
+      }
+      const move = open ? 'L' : 'M';
+      open = true;
+      return `${move}${x(position).toFixed(1)} ${y(value).toFixed(1)}`;
+    })
+    .filter(Boolean)
+    .join(' ');
+};
+
+/**
+ * A small line with no axes and no figures, as home-v3.html draws one in a setup's row (44 by 24) and in a
+ * market tile (`wide`: it fills the room beside the figure, 28px high). Green when it ends at or above where
+ * it began, red when it ends below. `nought` draws a dashed line at nought, for figures that are changes from
+ * a start. It says nothing to a screen reader: the figure beside it does. In a row it is dropped under 360px
+ * wide, so the price and the move always fit. Fewer than two figures draw nothing.
+ */
+export function Spark({ values, nought = false, wide = false }: { values: Array<number | null>; nought?: boolean; wide?: boolean }) {
+  const points = values.filter(finite);
+  if (points.length < 2) return null;
+  const all = nought ? [...points, 0] : points;
+  const low = Math.min(...all);
+  const high = Math.max(...all);
+  const x = (position: number) => (position / (values.length - 1)) * 100;
+  const y = (value: number) => (high === low ? 50 : 4 + ((high - value) / (high - low)) * 92);
+  const rose = points[points.length - 1]! >= points[0]!;
+  return (
+    <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className={wide ? 'h-[28px] min-w-0 flex-1' : 'h-[24px] w-[44px] shrink-0 max-[359px]:hidden'}>
+      {nought ? <line x1="0" x2="100" y1={y(0).toFixed(1)} y2={y(0).toFixed(1)} className="stroke-line-strong" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" /> : null}
+      <path d={pathOf(values, x, y)} fill="none" className={rose ? 'stroke-positive' : 'stroke-negative'} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+const MOVE_TEXT = { up: 'text-positive', down: 'text-negative-soft', flat: 'text-ink' } as const;
+
+/** One market in `MarketTiles`: its name, its move as printed ("+0.4%"), and its small line as changes from the start. */
+export type MarketTile = { name: string; move: string; tone: keyof typeof MOVE_TEXT; values: Array<number | null>; href?: string };
+
+/**
+ * Markets side by side, two across, as home-v3.html draws the four regions: each tile its name at 12px over
+ * its move at 16px in green or red, and a small line beside them with its nought drawn. A tile with `href`
+ * opens that market's page. `label` names the list for a screen reader ("Markets").
+ */
+export function MarketTiles({ tiles, label }: { tiles: MarketTile[]; label: string }) {
+  if (tiles.length === 0) return null;
+  const tileLook = 'flex min-h-[52px] items-center justify-between gap-[8px] rounded-control border border-line px-[12px] py-[8px]';
+  return (
+    <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
+      {tiles.map(({ name, move, tone, values, href }) => {
+        const inside = (
+          <>
+            <span className="min-w-0">
+              <span className="block text-small text-ink-3">{name}</span>
+              <span className={`block text-body font-semibold tabular-nums ${MOVE_TEXT[tone]}`}>{move}</span>
+            </span>
+            <Spark values={values} nought wide />
+          </>
+        );
+        return (
+          <li key={name} className="min-w-0">
+            {href ? (
+              <Link href={href} className={`${tileLook} transition hover:bg-well`}>
+                {inside}
+              </Link>
+            ) : (
+              <div className={tileLook}>{inside}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Yours against the index, as home-v3.html draws "Your portfolio today": your line in ink, the index dashed
+ * in grey, and the space between them washed green wherever you are ahead and red wherever you are behind.
+ * Both are changes from the same start on the same days, on one scale with the same gridlines and figures
+ * as `LinesChart`, 112px high. Put `ChartKeys` under it. `label` is what a screen reader hears. Nothing draws
+ * until your line has two figures; with no index it is your line alone.
+ */
+export function AgainstIndexChart({
+  own,
+  index,
+  days = [],
+  label,
+  format = signedPercent,
+}: {
+  own: Array<number | null>;
+  index?: Array<number | null> | null;
+  days?: string[];
+  label: string;
+  format?: (value: number) => string;
+}) {
+  const id = useId();
+  if (own.filter(finite).length < 2) return null;
+  const reference = index && index.filter(finite).length >= 2 ? index : null;
+  const every = [...own, ...(reference ?? [])].filter(finite);
+  const { marks, top, bottom } = scaleFor(Math.min(...every), Math.max(...every));
+  const length = Math.max(own.length, reference?.length ?? 0);
+  const x = (position: number) => (length > 1 ? (position / (length - 1)) * 100 : 0);
+  const y = (value: number) => ((top - value) / (top - bottom || 1)) * 100;
+  const both = reference ? own.map((value, position) => ({ position, mine: value, theirs: reference[position] })).filter((day): day is { position: number; mine: number; theirs: number } => finite(day.mine) && finite(day.theirs)) : [];
+  const spot = (position: number, value: number) => `${x(position).toFixed(1)} ${y(value).toFixed(1)}`;
+  const between = both.length >= 2 ? `M${both.map((day) => spot(day.position, day.mine)).join(' L')} L${[...both].reverse().map((day) => spot(day.position, day.theirs)).join(' L')} Z` : null;
+  const theirLine = both.map((day) => spot(day.position, day.theirs)).join(' L');
+  const first = both[0]?.position ?? 0;
+  const last = both[both.length - 1]?.position ?? 0;
+  let end: { left: string; top: string } | null = null;
+  for (let position = own.length - 1; position >= 0 && !end; position -= 1) {
+    const value = own[position];
+    if (finite(value)) end = { left: `${x(position).toFixed(1)}%`, top: `${y(value).toFixed(1)}%` };
+  }
+  return (
+    <div className="pb-[24px] pr-[48px]">
+      <div className="relative h-[112px]">
+        <svg role="img" aria-label={label} viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
+          {between ? (
+            <defs>
+              <clipPath id={`${id}-ahead`}>
+                <path d={`M${theirLine} L${x(last).toFixed(1)} -1000 L${x(first).toFixed(1)} -1000 Z`} />
+              </clipPath>
+              <clipPath id={`${id}-behind`}>
+                <path d={`M${theirLine} L${x(last).toFixed(1)} 1000 L${x(first).toFixed(1)} 1000 Z`} />
+              </clipPath>
+            </defs>
+          ) : null}
+          {marks.map((mark) => (
+            <line key={mark} x1="0" x2="100" y1={y(mark).toFixed(1)} y2={y(mark).toFixed(1)} className="stroke-line" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          ))}
+          {between ? (
+            <>
+              <path data-wash="ahead" d={between} clipPath={`url(#${id}-ahead)`} className="fill-positive" opacity={0.16} />
+              <path data-wash="behind" d={between} clipPath={`url(#${id}-behind)`} className="fill-negative" opacity={0.16} />
+            </>
+          ) : null}
+          {reference ? <path data-line="index" d={pathOf(reference, x, y)} fill="none" className="stroke-ink-3" strokeWidth={1.5} strokeDasharray="6 4" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /> : null}
+          <path data-line="own" d={pathOf(own, x, y)} fill="none" className="stroke-ink" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {end ? <span aria-hidden className="absolute h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel bg-ink" style={end} /> : null}
+        {marks.map((mark) => (
+          <span key={mark} aria-hidden className="absolute left-full -translate-y-1/2 whitespace-nowrap pl-[10px] text-small tabular-nums text-ink-3" style={{ top: `${y(mark).toFixed(1)}%` }}>
+            {format(mark)}
+          </span>
+        ))}
+        {days.map((day, position) => {
+          const at = days.length > 1 ? (position / (days.length - 1)) * 100 : 0;
+          const lean = at === 0 ? '' : at === 100 ? '-translate-x-full' : '-translate-x-1/2';
+          return (
+            <span key={`${day}-${position}`} aria-hidden className={`absolute top-full mt-[6px] whitespace-nowrap text-small text-ink-3 ${lean}`} style={{ left: `${at}%` }}>
+              {day}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** One theme in `ThemeMap`: `weight` sets its size (the names Lyra scans in it), `move` its colour, `text` the move as printed. */
+export type ThemeBlock = { name: string; weight: number; move: number; text: string; href?: string };
+
+type Box = { left: number; top: number; width: number; height: number };
+
+/** The map is drawn about 2.6 times as wide as it is high, and a block reads best about twice as wide as high. */
+const MAP_SHAPE = 2.6;
+const BLOCK_SHAPE = 2;
+const offShape = (box: Box) => (box.width > 0 && box.height > 0 ? Math.abs(Math.log((box.width * MAP_SHAPE) / box.height / BLOCK_SHAPE)) : 99);
+
+/**
+ * Splits a box among blocks so each one's area is its share of the weight: the heavier part first, side by side
+ * or one over the other, whichever leaves the two parts nearer the shape a name and a figure fit in.
+ */
+function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; box: Box }>) {
+  if (blocks.length === 0) return;
+  if (blocks.length === 1) {
+    out.push({ block: blocks[0]!, box });
+    return;
+  }
+  const total = blocks.reduce((sum, block) => sum + block.weight, 0);
+  let cut = 1;
+  let head = blocks[0]!.weight;
+  while (cut < blocks.length - 1 && head + blocks[cut]!.weight <= total / 2) {
+    head += blocks[cut]!.weight;
+    cut += 1;
+  }
+  const share = head / total;
+  const beside: [Box, Box] = [{ ...box, width: box.width * share }, { ...box, left: box.left + box.width * share, width: box.width * (1 - share) }];
+  const stacked: [Box, Box] = [{ ...box, height: box.height * share }, { ...box, top: box.top + box.height * share, height: box.height * (1 - share) }];
+  const [firstBox, restBox] = offShape(beside[0]) + offShape(beside[1]) <= offShape(stacked[0]) + offShape(stacked[1]) ? beside : stacked;
+  layOut(blocks.slice(0, cut), firstBox, out);
+  layOut(blocks.slice(cut), restBox, out);
+}
+
+/**
+ * Themes as a map, as home-v3.html draws "Themes this week": one block a theme, its area by `weight` (how many
+ * names Lyra scans in it), green for a rise and red for a fall, pale under 1% and solid from 1%, grey for no
+ * move. Each block prints its name and its move (on one line where the block is wide, the move under the name
+ * where it is narrow), so the colour never says it alone; a block too small for its words still says them to a
+ * screen reader. A block with `href` opens the theme. 120px high. The caller picks
+ * the themes; the heaviest sits first. `label` names the list ("Themes this week").
+ */
+export function ThemeMap({ blocks, label }: { blocks: ThemeBlock[]; label: string }) {
+  const shown = blocks.filter((block) => Number.isFinite(block.weight) && block.weight > 0 && Number.isFinite(block.move)).sort((a, b) => b.weight - a.weight);
+  if (shown.length === 0) return null;
+  const placed: Array<{ block: ThemeBlock; box: Box }> = [];
+  layOut(shown, { left: 0, top: 0, width: 100, height: 100 }, placed);
+  return (
+    <ul aria-label={label} className="relative h-[120px]">
+      {placed.map(({ block, box }) => {
+        const strong = Math.abs(block.move) >= 1;
+        const fill = block.move > 0 ? (strong ? 'bg-positive text-panel' : 'bg-positive-tint text-ink') : block.move < 0 ? (strong ? 'bg-negative text-panel' : 'bg-negative-tint text-ink') : 'bg-well text-ink';
+        const look = `flex h-full w-full flex-wrap content-start gap-x-[6px] overflow-hidden rounded-[4px] px-[6px] py-[4px] text-small leading-[1.3] ${fill}`;
+        const inside = (
+          <>
+            <b className="max-w-full truncate font-semibold">{block.name}</b>
+            <span className="tabular-nums">{block.text}</span>
+          </>
+        );
+        return (
+          <li key={block.name} data-theme-block={block.name} className="absolute p-[1px]" style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%` }}>
+            {block.href ? (
+              <Link href={block.href} aria-label={`${block.name} ${block.text}`} className={look}>
+                {inside}
+              </Link>
+            ) : (
+              <div className={look}>{inside}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
