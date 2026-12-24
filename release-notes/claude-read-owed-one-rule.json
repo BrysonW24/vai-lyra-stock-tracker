@@ -1,8 +1,0 @@
-{
-  "title": "Delivery recovery: one rule for when a read is owed",
-  "highlights": [
-    "Tests only, and still switched off, so nothing changes for anyone.",
-    "The check that notices a missing read and the app that sends the read are now held to the same answer for the same reader, so the two cannot drift apart."
-  ],
-  "bump": "patch"
-}
