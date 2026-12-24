@@ -1,0 +1,53 @@
+import { notFound } from 'next/navigation';
+import { PageHeader } from '@/components/ScreenKitForms';
+import { AppShell } from '@/components/AppShell';
+import { CommoditiesFailed, CommodityOpened, type ExposedRow } from '@/components/CommoditiesCard';
+import { commodityBySlug } from '@/lib/commodities';
+import { getDashboardData } from '@/lib/data';
+import { formatListingPrice, formatSignedPercent } from '@/lib/format';
+import { scannedCompaniesExposedTo } from '@/lib/value-chain';
+import { readCommodityPrices } from '@/lib/world/commodity-prices';
+import type { SignalRow } from '@/types/scanner';
+
+/** The tab is named for the material: "Copper · Lyra". */
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  return { title: commodityBySlug(decodeURIComponent(slug))?.name ?? 'Commodities' };
+}
+
+/** Each scanned company on a link that uses the material, leading with its price and the day's move. */
+function exposedRows(material: string, signals: readonly SignalRow[]): ExposedRow[] {
+  return scannedCompaniesExposedTo(material, signals).map((company) => ({
+    symbol: company.symbol,
+    company: `${company.name} · ${company.link}`,
+    price: formatListingPrice(company.close, company.symbol),
+    move: company.movePct === null ? undefined : formatSignedPercent(company.movePct),
+    tone: company.movePct === null || company.movePct === 0 ? 'flat' : company.movePct > 0 ? 'up' : 'down',
+  }));
+}
+
+export default async function CommodityPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const commodity = commodityBySlug(decodeURIComponent(slug));
+  if (!commodity) notFound();
+  const [data, read] = await Promise.all([getDashboardData(), readCommodityPrices()]);
+  const failed = read.status === 'failed';
+
+  return (
+    <AppShell data={data}>
+      <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6">
+        <PageHeader title={commodity.name} sub={failed ? 'Could not load' : commodity.from} backHref="/commodities" />
+        {failed ? (
+          <CommoditiesFailed />
+        ) : (
+          <CommodityOpened
+            commodity={commodity}
+            price={read.status === 'ok' ? read.prices[commodity.name] : undefined}
+            companies={exposedRows(commodity.name, data.signals)}
+            scanUnread={data.unavailable === true}
+          />
+        )}
+      </div>
+    </AppShell>
+  );
+}

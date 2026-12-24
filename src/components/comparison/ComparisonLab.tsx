@@ -9,7 +9,7 @@ import { DataMark } from '@/components/phone/DataLabel';
 import { TAP } from '@/lib/tap';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
-import { formatNumber, formatSignedNumber, formatSignedPercent } from '@/lib/format';
+import { formatListingPrice, formatNumber, formatSignedNumber, formatSignedPercent } from '@/lib/format';
 
 /**
  * Compare names, as explore-comparison.html draws it: the chosen names as rows under the field, the
@@ -28,22 +28,31 @@ const known = (value: number | null | undefined): value is number => typeof valu
 /** The score as the page prints it, so two names that both read 80 are the same score. */
 const shownScore = (s: SignalRow) => (known(s.score) ? Math.round(s.score) : null);
 
-type Measure = { name: string; read: (s: SignalRow) => number | null; format: (value: number) => string; signed?: boolean };
+type Measure = { name: string; read: (s: SignalRow) => number | null; format: (value: number, s: SignalRow) => string; signed?: boolean };
 
+/** The day's move. A stored row whose move was not read holds NaN, never 0: it prints "-" and sorts last, and is not a flat day. */
+const dayChange = (s: SignalRow) => s.priceChange1d;
+/** A price that is not above zero is not a price. */
+const price = (s: SignalRow) => (known(s.close) && s.close > 0 ? s.close : null);
+
+/** The table leads with the price and its move; the score and what it is made of follow. */
 const MEASURES: Measure[] = [
+  { name: 'Price', read: price, format: (v, s) => formatListingPrice(v, s.symbol) },
+  { name: 'Today', read: dayChange, format: (v) => formatSignedPercent(v), signed: true },
   { name: 'Score', read: shownScore, format: (v) => `${v}` },
   { name: 'Change in score', read: (s) => s.scoreDelta, format: (v) => formatSignedNumber(v, 0), signed: true },
-  { name: 'Today', read: (s) => s.priceChange1d, format: (v) => formatSignedPercent(v), signed: true },
   { name: 'Momentum (RSI)', read: (s) => s.rsi, format: (v) => formatNumber(v, 1) },
   { name: 'Trend (MACD)', read: (s) => s.macdHistogram, format: (v) => formatSignedNumber(v, 2), signed: true },
   { name: 'Volume vs usual', read: (s) => s.volumeRatio, format: (v) => `${formatNumber(v, 2)}x` },
   { name: 'Above 60-day low', read: (s) => s.distanceFromLow, format: (v) => `${formatNumber(v, 1)}%` },
 ];
 
+const SCORE = MEASURES.find((m) => m.name === 'Score') as Measure;
+
 const cell = (m: Measure, s: SignalRow): { text: string; tone?: Tone } => {
   const value = m.read(s);
   if (!known(value)) return { text: '-' };
-  return { text: m.format(value), tone: m.signed ? signedTone(value) : undefined };
+  return { text: m.format(value, s), tone: m.signed ? signedTone(value) : undefined };
 };
 
 /** Known figures in the chosen direction, missing ones last either way, ties by ticker. */
@@ -86,7 +95,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
   }, []);
 
   const chosen = selected.map((t) => bySymbol.get(t)).filter((s): s is SignalRow => Boolean(s));
-  const measure = MEASURES.find((m) => m.name === sort.measure) ?? MEASURES[0];
+  const measure = MEASURES.find((m) => m.name === sort.measure) ?? SCORE;
   const ordered = orderNames(chosen, measure, sort.direction);
 
   // At six, a seventh name is refused out loud; the list is left as the reader made it.
