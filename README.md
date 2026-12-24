@@ -61,7 +61,7 @@ Lyra is in beta. Ask for a feature, ask for a change or report a bug from inside
 
 [Open the slide (PDF)](docs/screens/lyra-capabilities.pdf) · [Phone version](docs/screens/capabilities-mobile.png) · [Browse the slide’s 48 in text](docs/screens/README.md#tools-and-views)
 
-The slide was drawn before the menu was regrouped. Today Lyra has 42 pages in five groups, and **Explore** in the bottom bar lists them:
+The slide was drawn before the menu was regrouped. Today Lyra has 42 pages in five groups. **Explore** in the bottom bar lists most of them, and the rest open from Settings, from the foot of the menu or by their own address:
 
 - **Your desk** · what you own and act on. Home, Portfolio, Watchlist, Plan a trade, Your trades and How you trade.
 - **Discover** · find the next opportunity. Today’s scan, Themes, Rising names, Small companies, New listings, Calendar, Latest news, What Lyra found, Well-known investors and Smart Money.
