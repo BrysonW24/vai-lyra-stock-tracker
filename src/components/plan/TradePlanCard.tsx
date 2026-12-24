@@ -390,6 +390,8 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
 
   const cur = (n: number | null) => (n === null ? '-' : activeCurrency ? formatCurrency(n, activeCurrency) : formatNumber(n));
   const whole = (n: number) => (activeCurrency ? formatWholeCurrency(n, activeCurrency) : formatNumber(n, 0));
+  // With no currency saved and none known for the share, no sign is guessed: the words say whose currency the figure is in.
+  const inWhich = activeCurrency ? '' : " in this share's currency";
   // What is wrong with each box, said under it. No figure is worked out from a box that is wrong.
   const problems = planProblems({ entry: planNumber(entryPrice), stop: stopPrice === '' ? '' : planNumber(stopPrice), target: targetPrice === '' ? '' : planNumber(targetPrice), account: planNumber(accountSize), riskPct: planNumber(riskPct), maxPositionPct: planNumber(maxPositionPct) });
   // The account counts what is held, so it is never less than that.
@@ -563,7 +565,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const sizeWords = !sizeCheck ? 'Not known' : sizeCheck.beforePct > 0 ? `${sizeCheck.beforePct.toFixed(1)}% to ${sizeCheck.afterPct.toFixed(1)}%` : `${sizeCheck.afterPct.toFixed(1)}%`;
   const sizeLabel = `${symbol} in ${exampleInUse ? 'the example' : 'your'} account`;
   const taxDay = today ? dayWords(anniversaryOf(today)) : null;
-  const accountWords = `${whole(planNumber(accountSize))}${exampleInUse ? ' example' : ''} account`;
+  const accountWords = `${whole(planNumber(accountSize))}${exampleInUse ? ' example' : ''} account${inWhich}`;
   const limitWords = `${accountWords} · ${riskPct}% at risk · ${maxPositionPct}% in one name`;
   const buttonLabel = `Your limits, ${limitsInvalid ? 'needs attention' : limitWords.replaceAll(' · ', ', ')}`;
   const measured = plan.expectancy && plan.provenance === 'measured' ? `${plan.expectancy.expectedValuePct}% gross · ${plan.expectancyNetPct}% net` : null;
@@ -615,7 +617,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
           {exampleInUse && (
             // As CurrencyNotSet: the notice, then where to change it.
             <div className="space-y-2">
-              <Notice headline={cashNoCurrency ? 'Set your currency to size against your cash.' : 'Add your cash to size against it.'} lines={[`Lyra is using an example ${whole(defaultAccountSize)}.`]} />
+              <Notice headline={cashNoCurrency ? 'Set your currency to size against your cash.' : 'Add your cash to size against it.'} lines={[`Lyra is using an example ${whole(defaultAccountSize)}${inWhich}.`]} />
               <Link href={CURRENCY_SETUP_HREF} className="inline-block py-[calc((44px-1lh)/2)] text-sub text-blue-info underline underline-offset-2 hover:text-ink">
                 Your money, in setup
               </Link>
