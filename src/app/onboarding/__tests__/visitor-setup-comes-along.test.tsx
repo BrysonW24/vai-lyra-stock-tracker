@@ -21,6 +21,7 @@ vi.mock('@/lib/supabase/client', () => ({
 }));
 
 import OnboardingPage from '@/app/onboarding/page';
+import { SimpleSetup } from '@/components/simple/SimpleSetup';
 
 /** What the account says it holds. */
 let held: () => Response | Promise<Response>;
@@ -125,6 +126,17 @@ it('is nothing to bring when no question was answered', async () => {
 
 it('is still the visitor’s own when they come back to Look around', async () => {
   await begin();
+  open(null);
+  await question(/What matters most\?/);
+});
+
+it('Home’s "Set up Lyra" opens it where the visitor left off', async () => {
+  await begin();
+  cleanup();
+  render(<SimpleSetup visitor status={{ signedIn: false, hasPortfolio: false, hasWatchlist: false, profileComplete: false, hasNotifications: false }} />);
+  const link = await screen.findByText('Set up Lyra');
+  expect(link.getAttribute('href')).toBe('/onboarding');
+  window.history.replaceState(null, '', link.getAttribute('href'));
   open(null);
   await question(/What matters most\?/);
 });

@@ -206,6 +206,18 @@ test.describe('a setup begun in Look around and not finished', () => {
     await answer(/Swing trader/, /What matters most\?/);
   }
 
+  test('opens where it was left from Home', async ({ page }) => {
+    await begin(page);
+    await page.goto('/');
+    const link = page.getByRole('link', { name: 'Set up Lyra', exact: true });
+    await expect(async () => {
+      if (!(await link.isVisible())) await page.getByText('Finish setting up').click({ timeout: 2_000 });
+      await expect(link).toBeVisible({ timeout: 2_000 });
+    }).toPass();
+    await link.click();
+    await expect(question(page, /What matters most\?/)).toBeVisible();
+  });
+
   test('comes along to the first account made here, which checks it before it goes on', async ({ page }) => {
     await begin(page);
     await signIn(page, STARTING);
