@@ -8,15 +8,28 @@
       "app_metadata": { "provider": "email" },
       "user_metadata": { "onboarded": true },
       "created_at": "2026-10-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-0000000100d5",
+      "email": "dollars-reader@example.test",
+      "aud": "authenticated",
+      "role": "authenticated",
+      "app_metadata": { "provider": "email" },
+      "user_metadata": { "onboarded": true },
+      "created_at": "2026-10-01T00:00:00Z"
     }
   ],
   "tables": {
     "profiles": [
-      { "id": "00000000-0000-4000-8000-0000000100b5", "display_name": "Loop Reader", "base_currency": "AUD", "created_at": "2026-10-01T00:00:00Z" }
+      { "id": "00000000-0000-4000-8000-0000000100b5", "display_name": "Loop Reader", "base_currency": "AUD", "created_at": "2026-10-01T00:00:00Z" },
+      { "id": "00000000-0000-4000-8000-0000000100d5", "display_name": "Dollars Reader", "base_currency": "USD", "created_at": "2026-10-01T00:00:00Z" }
     ],
     "operator_profiles": [
-      { "user_id": "00000000-0000-4000-8000-0000000100b5", "experience_level": "beginner", "cash_available": 10000, "goal_target_amount": null }
+      { "user_id": "00000000-0000-4000-8000-0000000100b5", "experience_level": "beginner", "cash_available": 10000, "goal_target_amount": null },
+      { "user_id": "00000000-0000-4000-8000-0000000100d5", "experience_level": "beginner", "cash_available": 10000, "goal_target_amount": null }
     ],
+    "portfolio_positions": [],
+    "user_trade_logs": [],
     "stock_scanner_runs": [
       {
         "job_name": "hourly_stock_scanner",

@@ -134,6 +134,36 @@ function saveGoal(tables, userId, { p_amount: amount }) {
   return null;
 }
 
+/**
+ * What `log_buy_trade` (migration 131) and `log_buy_trade_day_unknown` (138) do with a first buy of a name, as far as
+ * the app can see: the holding, the trade and the cash. With no day given the first dates it today, and the second
+ * leaves it with none. No sample reader buys a name they already hold, so that is refused, not guessed.
+ */
+function saveBuy(tables, userId, asked, { dayUnknown }) {
+  const refuse = (message) => ({ status: 400, body: { code: 'P0001', message } });
+  const money = tables.operator_profiles.find((row) => row.user_id === userId);
+  const base = tables.profiles.find((row) => row.id === userId)?.base_currency;
+  if (money?.cash_available == null) return refuse('Set available cash in onboarding before logging trades.');
+  if (asked.p_currency !== base) return refuse(`Cross-currency trade not supported yet: ${asked.p_symbol} trades in ${asked.p_currency}, but your account is in ${base}. Adjust the holding in Portfolio manually for now.`);
+  if (money.cash_available < asked.p_notional) return refuse(`Not enough available cash. You have ${money.cash_available}.`);
+  if (tables.portfolio_positions.some((row) => row.user_id === userId && row.symbol === asked.p_symbol)) return refuse('The stand-in only knows a first buy.');
+  const at = new Date().toISOString();
+  const day = dayUnknown ? null : asked.p_traded_on ?? at.slice(0, 10);
+  const id = (kind, rows) => `${kind}0000000-0000-4000-8000-${String(rows.length + 1).padStart(12, '0')}`;
+  const holding = {
+    id: id(7, tables.portfolio_positions), user_id: userId, symbol: asked.p_symbol, quantity: asked.p_quantity_delta, average_buy_price: asked.p_fill_price, brokerage_fee: asked.p_fee ?? 0,
+    currency: asked.p_currency, purchase_date: day, notes: `Created from chat trade log on ${at.slice(0, 10)}`, is_active: true, created_at: at, updated_at: at,
+  };
+  const trade = {
+    id: id(8, tables.user_trade_logs), user_id: userId, portfolio_position_id: holding.id, symbol: asked.p_symbol, side: 'buy', notional_value: asked.p_notional, quantity_delta: asked.p_quantity_delta,
+    fill_price: asked.p_fill_price, cash_delta: -asked.p_notional, status: 'applied', source: asked.p_source, currency: asked.p_currency, traded_on: day, created_at: at, undone_at: null,
+  };
+  tables.portfolio_positions.push(holding);
+  tables.user_trade_logs.push(trade);
+  money.cash_available -= asked.p_notional;
+  return { status: 200, body: { id: trade.id, symbol: trade.symbol, currency: trade.currency, tradedOn: day, cashAvailable: money.cash_available, ...(dayUnknown ? { holdingHasDay: false } : {}) } };
+}
+
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
@@ -191,6 +221,11 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
       if (name === 'set_goal_figure' && reader) {
         note(`rpc ${name} kept`);
         return send(200, saveGoal(data.tables, reader, JSON.parse(body)));
+      }
+      if ((name === 'log_buy_trade' || name === 'log_buy_trade_day_unknown') && reader && data.tables.user_trade_logs) {
+        const saved = saveBuy(data.tables, reader, JSON.parse(body), { dayUnknown: name === 'log_buy_trade_day_unknown' });
+        note(`rpc ${name} ${saved.status === 200 ? 'kept' : 'refused'}`);
+        return send(saved.status, saved.body);
       }
       const known = name in (data.rpc ?? {});
       note(`rpc ${name} ${known ? 'sample' : 'NO SAMPLE, answered null'}`);

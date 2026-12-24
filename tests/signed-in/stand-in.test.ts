@@ -80,10 +80,10 @@ describe('the stand-in for Supabase', () => {
 describe('the stand-in, with the loop test\'s rows', () => {
   const READER = '00000000-0000-4000-8000-0000000100b5';
   let loop: Server;
-  const reader = () =>
+  const reader = (userId = READER) =>
     createClient(`http://127.0.0.1:${PORT + 10}`, 'sample-anon-key', {
       auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${tokenFor(READER)}` } },
+      global: { headers: { Authorization: `Bearer ${tokenFor(userId)}` } },
     });
   const goal = async () => (await reader().from('operator_profiles').select('*').eq('user_id', READER).maybeSingle()).data?.goal_target_amount ?? null;
   const ideas = async () => (await reader().from('paper_trade_ideas').select('*').eq('user_id', READER).order('bought_at', { ascending: false })).data?.map((row) => [row.symbol, row.return_20d]);
@@ -103,5 +103,25 @@ describe('the stand-in, with the loop test\'s rows', () => {
     await fetch(`http://127.0.0.1:${PORT + 10}/start-again`, { method: 'POST' });
     expect(await goal()).toBeNull();
     expect(await ideas()).toEqual([['NVDA', 4.2]]);
+  });
+
+  it('keeps a logged buy with the day given, today when none is, and no day when it is not known', async () => {
+    const DOLLARS = '00000000-0000-4000-8000-0000000100d5';
+    const dollars = reader(DOLLARS);
+    const buy = { p_symbol: 'NWRB', p_notional: 400, p_quantity_delta: 5, p_fill_price: 80, p_source: 'form', p_raw_text: null, p_currency: 'USD' };
+    const heldSince = async () => (await dollars.from('portfolio_positions').select('*').eq('user_id', DOLLARS)).data?.map((row) => row.purchase_date);
+    const again = () => fetch(`http://127.0.0.1:${PORT + 10}/start-again`, { method: 'POST' });
+
+    expect((await dollars.rpc('log_buy_trade', { ...buy, p_traded_on: '2026-12-01' })).data).toMatchObject({ tradedOn: '2026-12-01', cashAvailable: 9600 });
+    expect(await heldSince()).toEqual(['2026-12-01']);
+    await again();
+    await dollars.rpc('log_buy_trade', buy);
+    expect(await heldSince()).toEqual([new Date().toISOString().slice(0, 10)]);
+    await again();
+    expect((await dollars.rpc('log_buy_trade_day_unknown', buy)).data).toMatchObject({ tradedOn: null, holdingHasDay: false });
+    expect(await heldSince()).toEqual([null]);
+    await again();
+    // An account kept in Australian dollars is refused, as the database refuses it.
+    expect((await reader().rpc('log_buy_trade', buy)).error?.message).toContain('Cross-currency trade not supported yet');
   });
 });
