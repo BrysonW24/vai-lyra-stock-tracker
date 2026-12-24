@@ -2,9 +2,9 @@ import { asReturningVisitor, expect, test } from './support';
 
 /**
  * Today's scan at 320px, measured in a browser: the status chips and the Filter and sort sheet fit
- * the page with 44px targets, the page never slides sideways, and each row shows its ticker and score
- * whole. Rows carry no price since the render (mockups/explore-radar.html): a row opens why it scored as
- * its own view, and Open there goes to the ticker page, where the price is.
+ * the page with 44px targets, the page never slides sideways, and each row shows its ticker, its price
+ * and the day's move whole. A row leads with the price and the move (the founder, 24 Dec 2026); it
+ * opens why it scored as its own view, where the score is, and Open there goes to the ticker page.
  */
 test('/radar phone chips and the filter sheet fit without making the page slide at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -56,33 +56,70 @@ test('/radar phone chips and the filter sheet fit without making the page slide 
   expect(after.scroll, `page is ${after.scroll}px wide in a ${after.client}px window`).toBeLessThanOrEqual(after.client);
 });
 
-test('/radar phone rows show the ticker and score whole at 320px', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
-  await asReturningVisitor(page);
-  await page.goto('/radar');
-  // Each row is one button: the logo, the ticker over its company, and the score chip at the end.
-  const rows = page.locator('main li:has(> button)');
-  await expect(rows.first()).toBeVisible();
-  const fits = await rows.evaluateAll((els) =>
-    els.slice(0, 10).map((el) => {
-      const row = el.getBoundingClientRect();
-      const ticker = el.querySelector(':scope > button span.truncate') as HTMLElement;
-      const score = el.querySelector(':scope > button > span:last-child') as HTMLElement;
-      const scoreBox = score.getBoundingClientRect();
-      return {
-        text: ticker.textContent,
-        tickerWhole: ticker.scrollWidth <= ticker.clientWidth + 0.5,
-        scoreInside: scoreBox.left >= row.left - 0.5 && scoreBox.right <= row.right + 0.5,
-        height: row.height,
+// Phone, small phone and laptop, light and dark: the row is the same parts at every size.
+for (const [width, theme] of [[320, 'light'], [375, 'light'], [375, 'dark'], [1280, 'light'], [1280, 'dark']] as const) {
+  test(`/radar rows show the ticker, the price and the move whole at ${width}px, ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    if (theme === 'dark') await page.addInitScript(() => localStorage.setItem('lyra-theme', 'dark'));
+    await asReturningVisitor(page);
+    await page.goto('/radar');
+    // Light is the served theme; a saved dark choice takes the attribute off before paint (lib/theme).
+    expect(await page.locator('html').getAttribute('data-theme'), 'the theme under test is not the one drawn').toBe(theme === 'dark' ? null : 'light');
+    // Each row is one button: the logo, the ticker over its company, and the price over its move at the end.
+    const rows = page.locator('main li:has(> button)');
+    await expect(rows.first()).toBeVisible();
+    const fits = await rows.evaluateAll((els) => {
+      // Relative luminance contrast of two CSS colours (WCAG).
+      const channel = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+      const paint = document.createElement('canvas').getContext('2d')!;
+      const rgb = (colour: string) => {
+        paint.clearRect(0, 0, 1, 1);
+        paint.fillStyle = colour;
+        paint.fillRect(0, 0, 1, 1);
+        return [...paint.getImageData(0, 0, 1, 1).data];
       };
-    }),
-  );
-  for (const row of fits) {
-    expect(row.tickerWhole, `${row.text}: the ticker is cut`).toBe(true);
-    expect(row.scoreInside, `${row.text}: the score is cut`).toBe(true);
-    expect(row.height).toBeGreaterThanOrEqual(44);
-  }
-});
+      const light = (colour: string) => {
+        const [r, g, b] = rgb(colour);
+        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+      };
+      const ground = (el: Element): string => {
+        for (let at: Element | null = el; at; at = at.parentElement) {
+          const colour = getComputedStyle(at).backgroundColor;
+          if (rgb(colour)[3] > 250) return colour;
+        }
+        return 'rgb(255, 255, 255)';
+      };
+      return els.slice(0, 10).map((el) => {
+        const row = el.getBoundingClientRect();
+        const ticker = el.querySelector(':scope > button span.truncate') as HTMLElement;
+        const figure = el.querySelector(':scope > button > span:last-child') as HTMLElement;
+        const price = figure.firstElementChild as HTMLElement;
+        const figureBox = figure.getBoundingClientRect();
+        const [ink, paper] = [light(getComputedStyle(price).color), light(ground(price))];
+        return {
+          text: ticker.textContent,
+          price: price.textContent ?? '',
+          tickerWhole: ticker.scrollWidth <= ticker.clientWidth + 0.5,
+          figureInside: figureBox.left >= row.left - 0.5 && figureBox.right <= row.right + 0.5,
+          // The price and the move each keep to one line of their own.
+          oneLine: [...figure.children].every((line) => line.getBoundingClientRect().height <= parseFloat(getComputedStyle(line).lineHeight) * 1.5),
+          contrast: (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05),
+          height: row.height,
+        };
+      });
+    });
+    for (const row of fits) {
+      expect(row.price, `${row.text}: the row shows no price`).toMatch(/\d/);
+      expect(row.tickerWhole, `${row.text}: the ticker is cut`).toBe(true);
+      expect(row.figureInside, `${row.text}: the price and move are cut`).toBe(true);
+      expect(row.oneLine, `${row.text}: the price or the move wraps`).toBe(true);
+      expect(row.contrast, `${row.text}: the price is hard to read on its card`).toBeGreaterThanOrEqual(4.5);
+      expect(row.height).toBeGreaterThanOrEqual(44);
+    }
+    const wide = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+    expect(wide.scroll, `page is ${wide.scroll}px wide in a ${wide.client}px window`).toBeLessThanOrEqual(wide.client);
+  });
+}
 
 test('/radar a name opens as its own view that fits 320px, and Back returns to the row it came from', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
