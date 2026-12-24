@@ -138,6 +138,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // Solo's book lives in this browser, so there is nothing to show until it has been read.
   const [savedHoldings, setSavedHoldings] = useState<LocalHolding[]>([]);
   const [bookRead, setBookRead] = useState(!soloMode);
+  // On a tour with nothing kept on this device yet, the holdings drawn are the sample book, not the visitor's.
+  const [sampleBook, setSampleBook] = useState(false);
   const [planRequest, setPlanRequest] = useState<{ symbol: string; n: number } | null>(null);
   // A plan opens from its holding's row (or the table's plan cell), each time, for that holding only:
   // there is no separate plans section. Done closes it and hands the keyboard back to the row.
@@ -289,6 +291,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           ? buildLocalPortfolioHoldings(local, data.signals, quotes, { awaitSplits: soloMode })
           : data.portfolio;
       setHoldings(activeHoldings);
+      setSampleBook(!soloMode && demo && local.length === 0);
       const dates = activeHoldings.map((h) => h.purchaseDate).filter((d): d is string => Boolean(d)).sort();
       setLastTrade(dates.length ? formatShortDate(dates[dates.length - 1]) : '-');
       setBookRead(true);
@@ -946,7 +949,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 Import from a broker
               </button>
               <div id="portfolio-import" data-card="import" hidden={!importOpen} className="mt-[12px]">
-                <ImportHoldings held={holdings} onSaving={setImportSaving} onView={() => closeAdd()} />
+                {/* A file is checked against what the visitor holds: never against the sample book. */}
+                <ImportHoldings held={sampleBook ? [] : holdings} onSaving={setImportSaving} onView={() => closeAdd()} />
               </div>
             </>
           )}
