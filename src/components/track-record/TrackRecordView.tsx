@@ -8,8 +8,8 @@ import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { DataMark } from '@/components/phone/DataLabel';
 import { ShareButton } from '@/components/native/ShareButton';
 import { howItWorks } from '@/lib/how-it-works-links';
-import { MEANINGFUL_EDGE_PCT, NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, type ScoreTest, type ScoreTestHorizon, type YardstickComparison } from '@/lib/score-test';
-import { scoreVerdict, strongMonth, verdictNote } from '@/lib/score-verdict';
+import { NEW_SETUP_AFTER_DAYS, ROUND_TRIP_COST_PCT, type ScoreTest, type ScoreTestHorizon, type YardstickComparison } from '@/lib/score-test';
+import { gapShowsFrom, scoreVerdict, strongMonth } from '@/lib/score-verdict';
 import { SignalList } from './SignalList';
 import {
   type TrackRecord,
@@ -147,9 +147,9 @@ function StretchBars({ gaps }: { gaps: StretchGap[] }) {
   return (
     <li className="border-b border-line pb-[12px] pt-[8px]">
       <h3 className="text-body font-[650] text-ink">Strong setups against the average scanned stock</h3>
+      {/* One sentence: the bars are signed and coloured, so which side is ahead needs no words. */}
       <p className="mb-[8px] mt-[2px] text-xs text-ink-3">
-        Each bar is four weeks, in points after costs. Right is ahead, left is behind.
-        {counted.length > shown.length ? ` The latest ${shown.length} of ${counted.length}.` : ''}
+        Each bar is four weeks, in points after costs{counted.length > shown.length ? `, the latest ${shown.length} of ${counted.length}` : ''}.
       </p>
       <MoveBars label="Strong setups against the average scanned stock, four weeks to a bar" rows={shown.map((gap) => ({ name: name(gap.from), ...points(gap.differencePct) }))} />
     </li>
@@ -157,17 +157,19 @@ function StretchBars({ gaps }: { gaps: StretchGap[] }) {
 }
 
 /**
- * The page's answer, first and largest: does the score beat simply holding? Two or three words, what they
- * mean for a reader, then the picture and the two comparisons they rest on. A fail is said as plainly as a
- * pass (src/lib/score-verdict.ts). The figure stays in ink: only the bars are green and red.
+ * The page's answer, first and largest: does the score beat simply holding? Two or three words, ONE sentence
+ * on what they mean for a reader, then the picture and the two comparisons they rest on. Nothing else: the
+ * founder's "why so much writing" (24 December 2026) is about this view, so every rule, gap size and date is
+ * one tap down. A fail is said as plainly as a pass (src/lib/score-verdict.ts). The figure stays in ink: only
+ * the bars are green and red.
  */
-export function ScoreVerdictCard({ test, today = new Date().toISOString().slice(0, 10) }: { test: ScoreTest; today?: string }) {
+export function ScoreVerdictCard({ test }: { test: ScoreTest }) {
   const month = strongMonth(test);
   const verdict = scoreVerdict(test);
   return (
     <ListCard label="Does the score beat simply holding?">
       <li className="border-b border-line py-[12px]">
-        <HeadlineFigure label="Does the score beat simply holding?" value={verdict.short} sub={verdict.say} note={verdictNote(test, today).join(' ')} />
+        <HeadlineFigure label="Does the score beat simply holding?" value={verdict.short} sub={verdict.say} />
       </li>
       {month ? <StretchBars gaps={stretchesOf(month)} /> : null}
       <YardstickRow name="Average scanned stock" result={month?.scan ?? null} />
@@ -184,6 +186,8 @@ export function HowTheTestWorks({ test, today = new Date().toISOString().slice(0
   const verdict = scoreVerdict(test);
   const lines = [...verdict.detail, firstCountWords(test)].filter((line): line is string => line !== null);
   const facts = [
+    // Null or absent when the score has never changed since the test began: then nothing is said.
+    ...(test.restartedOn ? [`The score changed on ${dayWords(test.restartedOn)}, so the test started again.`] : []),
     // A reply cached before the counting changed is still counted the first way.
     ...(test.firstCounting
       ? [
@@ -203,7 +207,7 @@ export function HowTheTestWorks({ test, today = new Date().toISOString().slice(0
     const against = waiting.yardstick === 'scan' ? 'the average scanned stock' : 'the fund';
     facts.push(`Against ${against}, the history so far could only show a gap of about ${waiting.detectablePct.toFixed(1)} points.`);
     if (waiting.enoughFrom > today) {
-      facts.push(`A gap of ${MEANINGFUL_EDGE_PCT} point would show from about ${dayWords(waiting.enoughFrom)}.`, 'If no clear gap shows by then, the score does not pass.');
+      facts.push(gapShowsFrom(waiting.enoughFrom, today), 'If no clear gap shows by then, the score does not pass.');
     }
   }
   return <Notice kind={verdict.kind} headline={verdict.headline} lines={lines} facts={facts} />;
