@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveSignal, type DailyPriceSeries } from '@/lib/live-signals';
 import { onesToWatch } from '@/lib/watch-reasons';
@@ -34,5 +37,15 @@ describe('the fixed day', () => {
     expect(await fxRate('USD', 'AUD', NOW)).toMatchObject({ rate: 1.5385, session: '2026-12-23' });
     expect(day.outsideAnswer(new URL('https://data.sec.gov/submissions/x.json'), NOW).status).toBe(503);
     expect(day.outsideAnswer(new URL('https://query1.finance.yahoo.com/v8/finance/chart/NVDA?range=1y'), NOW).status).toBe(503);
+  });
+
+  it("keeps the whole of Date once the app's server has wrapped it", () => {
+    const wrapper = createRequire(import.meta.url).resolve('next/dist/server/node-environment-extensions/date.js');
+    const read = `require(${JSON.stringify(wrapper)});
+      const made = new Date();
+      console.log(JSON.stringify([made instanceof Date, made.toISOString().slice(0, 16), new Date(Date.now()).toISOString().slice(0, 16), Date.parse('2026-01-01'), Date.UTC(2026, 0, 1), new Date(0).getTime(), Date().slice(11, 15)]))`;
+    const said = execFileSync(process.execPath, ['--require', join(__dirname, 'fixed-day.cjs'), '-e', read], { env: { ...process.env, LYRA_FIXED_DAY: '1' }, encoding: 'utf8' });
+    const jan = 1767225600000;
+    expect(JSON.parse(said)).toEqual([true, '2026-12-23T23:00', '2026-12-23T23:00', jan, jan, 0, '2026']);
   });
 });

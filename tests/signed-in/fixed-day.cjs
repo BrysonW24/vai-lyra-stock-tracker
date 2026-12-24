@@ -91,15 +91,14 @@ function outsideAnswer(url, now) {
 function start() {
   const RealDate = Date;
   const ahead = RealDate.parse(STARTS_AT) - RealDate.now();
-  globalThis.Date = class extends RealDate {
-    constructor(...given) {
-      if (given.length === 0) super(RealDate.now() + ahead);
-      else super(...given);
-    }
-    static now() {
-      return RealDate.now() + ahead;
-    }
-  };
+  const now = () => RealDate.now() + ahead;
+  // A stand-in for the real Date and not a class built on it: Next wraps Date in turn and copies only what is Date's own,
+  // so a class that inherits `parse` loses it there and the server answers nothing.
+  globalThis.Date = new Proxy(RealDate, {
+    get: (real, name) => (name === 'now' ? now : Reflect.get(real, name)),
+    construct: (real, given, made) => Reflect.construct(real, given.length === 0 ? [now()] : given, made),
+    apply: () => new RealDate(now()).toString(),
+  });
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
