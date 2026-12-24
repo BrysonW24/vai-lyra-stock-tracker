@@ -185,6 +185,7 @@ def send_cgt_notices(
                 payload={
                     "band": notice.band,
                     "anniversary": notice.anniversary.isoformat(),
+                    "days_left": notice.days_left,
                     "gain_pct": round(notice.gain_pct, 2),
                     # Per-position + per-band: each band fires exactly once per lot.
                     "dedupe_key": f"cgt_anniversary:{user_id}:{notice.position_id}:{notice.band}",

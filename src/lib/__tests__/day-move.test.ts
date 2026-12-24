@@ -19,13 +19,18 @@ describe("one name's move for one day", () => {
     expect(dayMove('NVDA', { signal: scanned({ priceChange1d: 0 }) })?.pct).toBe(0);
   });
 
-  it('does not take the placeholder zero of a signal that stored no day change, and reads the quote instead', () => {
-    const signal = scanned({ priceChange1d: 0, dayChangeUnread: true });
+  it('reads the quote instead when the scan has no move for the name', () => {
+    const signal = scanned({ priceChange1d: Number.NaN });
     expect(dayMove('NVDA', { signal })).toBeNull();
     const move = dayMove('NVDA', { signal, quote: { changePercent: 1.2, asOf: '2026-12-24T21:00:00Z' } });
     expect(move?.pct).toBe(1.2);
     // The day is the quote's own, not the scan's.
     expect(moveDayWords([move!.day])).toBe('on Thursday');
+  });
+
+  it('gives a watched name the scan does not cover the move on its quote, and none when the quote has none', () => {
+    expect(dayMove('VAS.AX', { quote: { changePercent: -2.4 } })?.pct).toBe(-2.4);
+    expect(dayMove('VAS.AX', { quote: undefined })).toBeNull();
   });
 
   it("reads this device's quote before the move the server's quote carried, each under its own day", () => {

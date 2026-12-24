@@ -1,6 +1,6 @@
 /** What Portfolio's pictures read: a line for each holding from its daily closes, an index line, and the day's pushes. */
 import { describe, expect, it } from 'vitest';
-import { dayPushes, holdingLines, indexLine, latestMove, LINE_SPANS, rangeFor } from '@/lib/portfolio-lines';
+import { dayPushes, holdingLines, indexLine, latestMove, LINE_SPANS, namesBySize, PERIOD_SPANS, rangeFor, timeWeightedLine } from '@/lib/portfolio-lines';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -18,7 +18,7 @@ describe('a line for each holding over a fixed period', () => {
 
   it('is the change from the close on the first day, one month back from the last close', () => {
     const lines = holdingLines([held({})], { NVDA: nvda }, 1.5, '1M')!;
-    // The close of 20 November is before the month, so it is not a day on the picture.
+    // 23 November is the day a month back and has a close, so the close of 20 November is not on the picture.
     expect(lines.days).toEqual(['2026-11-23', '2026-12-08', '2026-12-23']);
     expect(lines.lines).toHaveLength(1);
     expect(near(lines.lines[0]!.points)).toEqual([0, 20, 38]);
@@ -31,22 +31,77 @@ describe('a line for each holding over a fixed period', () => {
     const week = series([['2026-12-15', 95], ['2026-12-16', 100], ['2026-12-21', 104], ['2026-12-23', 110]]);
     expect(holdingLines([held({})], { NVDA: week }, 1.5, '1W')!.days).toEqual(['2026-12-16', '2026-12-21', '2026-12-23']);
     const year = series([['2025-12-22', 40], ['2025-12-23', 50], ['2026-06-01', 75], ['2026-12-23', 100]]);
-    const lines = holdingLines([held({})], { NVDA: year }, 1.5, '1Y')!;
+    const lines = holdingLines([held({ purchaseDate: '2025-01-06' })], { NVDA: year }, 1.5, '1Y')!;
     expect(lines.days).toEqual(['2025-12-23', '2026-06-01', '2026-12-23']);
     expect(near(lines.lines[0]!.points)).toEqual([0, 50, 100]);
   });
 
   it('measures a month back to the last day of a shorter month', () => {
     const march = series([['2026-02-27', 99], ['2026-02-28', 100], ['2026-03-16', 104], ['2026-03-31', 110]]);
-    const lines = holdingLines([held({})], { NVDA: march }, 1.5, '1M')!;
+    const lines = holdingLines([held({ purchaseDate: '2026-01-05' })], { NVDA: march }, 1.5, '1M')!;
     expect(lines.days).toEqual(['2026-02-28', '2026-03-16', '2026-03-31']);
     expect(near(lines.lines[0]!.points)).toEqual([0, 4, 10]);
   });
 
-  it('draws the share\'s own price over the period, whenever it was bought', () => {
-    // Bought on 10 December for 125 a share: the month still starts at the close of 23 November.
-    const lines = holdingLines([held({ purchaseDate: '2026-12-10', averagePrice: 125 })], { NVDA: nvda }, 1.5, '1M')!;
-    expect(near(lines.lines[0]!.points)).toEqual([0, 20, 38]);
+  it('measures from the last close before a period that starts on a weekend', () => {
+    // Sunday 22 November is a month back from Tuesday 22 December, so the Friday close is the start.
+    const weekend = series([['2026-11-19', 80], ['2026-11-20', 100], ['2026-11-23', 110], ['2026-12-22', 121]]);
+    const lines = holdingLines([held({})], { NVDA: weekend }, 1.5, '1M')!;
+    expect(lines.days).toEqual(['2026-11-20', '2026-11-23', '2026-12-22']);
+    // Monday's 10% is in the figure: 100 to 121, and not 110 to 121.
+    expect(near(lines.lines[0]!.points)).toEqual([0, 10, 21]);
+    expect(lines.lines[0]).toMatchObject({ base: 100, from: '2026-11-20', late: null });
+  });
+
+  it('measures from the last close before a period that starts on a holiday', () => {
+    // A week back from Friday 1 January 2027 is Christmas Day, when neither market trades.
+    const christmas = series([['2026-12-23', 90], ['2026-12-24', 100], ['2026-12-28', 105], ['2027-01-01', 110]]);
+    const lines = holdingLines([held({})], { NVDA: christmas }, 1.5, '1W')!;
+    expect(lines.days).toEqual(['2026-12-24', '2026-12-28', '2027-01-01']);
+    expect(near(lines.lines[0]!.points)).toEqual([0, 5, 10]);
+    expect(near(indexLine(christmas, lines.days)!.points)).toEqual([0, 5, 10]);
+  });
+
+  it('starts each market on its own last close when only one of them was shut', () => {
+    // A week back from Monday 4 January is Monday 28 December: New York traded, Sydney was shut from Christmas Eve on.
+    const nyse = series([['2026-12-24', 98], ['2026-12-28', 100], ['2027-01-04', 104]]);
+    const asx = series([['2026-12-24', 50], ['2026-12-29', 51], ['2027-01-04', 55]]);
+    const lines = holdingLines([held({}), held({ symbol: 'BHP.AX', currency: 'AUD', marketValue: 100 })], { NVDA: nyse, 'BHP.AX': asx }, 1.5, '1W')!;
+    expect(lines.days).toEqual(['2026-12-28', '2026-12-29', '2027-01-04']);
+    expect(near(lineOf(lines, 'NVDA').points)).toEqual([0, 0, 4]);
+    expect(near(lineOf(lines, 'BHP.AX').points)).toEqual([0, 2, 10]);
+    expect(lineOf(lines, 'BHP.AX').late).toBeNull();
+  });
+
+  it('starts a share bought inside the period on the day it was bought, and says so', () => {
+    const lines = holdingLines([held({ purchaseDate: '2026-12-08', averagePrice: 125 })], { NVDA: nvda }, 1.5, '1M')!;
+    // The whole month stays on the axis, so the line is not stretched back over days it was not held.
+    expect(lines.days).toEqual(['2026-11-23', '2026-12-08', '2026-12-23']);
+    // From that day's close of 120, not from the 125 paid.
+    expect(near(lines.lines[0]!.points)).toEqual([null, 0, 15]);
+    expect(lines.lines[0]).toMatchObject({ base: 120, from: '2026-12-08', late: 'bought' });
+  });
+
+  it('starts a share bought twice on its first purchase, and draws the whole period when a purchase has no day', () => {
+    const lots = [held({ purchaseDate: '2026-12-08' }), held({ purchaseDate: '2026-11-03' })];
+    expect(holdingLines(lots, { NVDA: nvda }, 1.5, '1M')!.lines[0]).toMatchObject({ from: '2026-11-23', late: null });
+    const unsure = [held({ purchaseDate: '2026-12-08' }), held({ purchaseDate: null })];
+    expect(holdingLines(unsure, { NVDA: nvda }, 1.5, '1M')!.lines[0]).toMatchObject({ from: '2026-11-23', late: null });
+  });
+
+  it('has no line for a share bought on the last day read, or after it', () => {
+    for (const purchaseDate of ['2026-12-23', '2026-12-24']) {
+      const lines = holdingLines([held({ purchaseDate })], { NVDA: nvda }, 1.5, '1M')!;
+      expect(lines.lines).toEqual([]);
+      expect(lines.leftOut).toEqual([{ symbol: 'NVDA', reason: 'new' }]);
+    }
+  });
+
+  it('gives each line its own last close, since two markets can end a day apart', () => {
+    const asx = series([['2026-11-23', 40], ['2026-12-23', 41], ['2026-12-24', 42]]);
+    const lines = holdingLines([held({}), held({ symbol: 'BHP.AX', currency: 'AUD', marketValue: 100 })], { NVDA: nvda, 'BHP.AX': asx }, 1.5, '1M')!;
+    expect(lineOf(lines, 'NVDA').to).toBe('2026-12-23');
+    expect(lineOf(lines, 'BHP.AX').to).toBe('2026-12-24');
   });
 
   it('carries a share across a day only the other market traded on', () => {
@@ -59,11 +114,13 @@ describe('a line for each holding over a fixed period', () => {
     expect(near(lineOf(lines, 'BHP.AX').points)).toEqual([0, 2.5, 2.5, 5]);
   });
 
-  it('starts a share listed part way through on its own first close', () => {
+  it('starts a share listed part way through on its own first close, and carries that day', () => {
     const fresh = series([['2026-12-08', 50], ['2026-12-23', 60]]);
-    const lines = holdingLines([held({}), held({ symbol: 'NEW', marketValue: 600 })], { NVDA: nvda, NEW: fresh }, 1.5, '1M')!;
+    // No purchase day saved, as a broker file brings it, so only its prices say when it starts.
+    const lines = holdingLines([held({}), held({ symbol: 'NEW', marketValue: 600, purchaseDate: null })], { NVDA: nvda, NEW: fresh }, 1.5, '1M')!;
     expect(near(lineOf(lines, 'NEW').points)).toEqual([null, 0, 20]);
-    expect(lineOf(lines, 'NEW').base).toBe(50);
+    expect(lineOf(lines, 'NEW')).toMatchObject({ base: 50, from: '2026-12-08', late: 'listed' });
+    expect(lineOf(lines, 'NVDA')).toMatchObject({ from: '2026-11-23', late: null });
   });
 
   it('gives every holding a line, the largest first, with the lots of one share added together', () => {
@@ -115,12 +172,27 @@ describe('a line for each holding since it was bought', () => {
       held({ symbol: 'NODATE', purchaseDate: null }),
       held({ symbol: 'NOCOST', averagePrice: 0 }),
       held({ symbol: 'SPLIT', splitCheck: 'failed' }),
+      held({ symbol: 'WAIT', splitCheck: 'pending' }),
     ];
-    const closes = { NVDA: nvda, NODATE: nvda, NOCOST: nvda, SPLIT: nvda };
+    const closes = { NVDA: nvda, NODATE: nvda, NOCOST: nvda, SPLIT: nvda, WAIT: nvda };
     const bought = holdingLines(book, closes, 1.5, 'Bought')!;
     expect(bought.lines.map((line) => line.symbol)).toEqual(['NVDA']);
-    expect([...bought.leftOut].sort()).toEqual(['NOCOST', 'NODATE', 'SPLIT']);
-    expect(holdingLines(book, closes, 1.5, '1M')!.lines).toHaveLength(4);
+    expect(bought.leftOut).toEqual([
+      { symbol: 'NOCOST', reason: 'cost' },
+      { symbol: 'NODATE', reason: 'date' },
+      { symbol: 'SPLIT', reason: 'split' },
+      { symbol: 'WAIT', reason: 'checking' },
+    ]);
+    expect(holdingLines(book, closes, 1.5, '1M')!.lines).toHaveLength(5);
+  });
+
+  it('leaves out a share bought well before the first price read, and not one bought days before it', () => {
+    // The first close read is 30 October 2026.
+    const early = holdingLines([held({ purchaseDate: '2021-05-03' })], { NVDA: nvda }, 1.5, 'Bought')!;
+    expect(early.lines).toEqual([]);
+    expect(early.leftOut).toEqual([{ symbol: 'NVDA', reason: 'early' }]);
+    // An allotment a week before the first day of trading is still that share's own line.
+    expect(holdingLines([held({ purchaseDate: '2026-10-23' })], { NVDA: nvda }, 1.5, 'Bought')!.lines[0]).toMatchObject({ from: '2026-10-30', base: 100 });
   });
 });
 
@@ -131,21 +203,28 @@ describe('what the lines leave out', () => {
     const book = [held({}), held({ symbol: 'NOBARS' }), held({ symbol: 'UNPRICED', marketValue: Number.NaN }), held({ symbol: 'VOD.L', currency: 'GBP' })];
     const lines = holdingLines(book, { NVDA: nvda, NOBARS: null, UNPRICED: nvda, 'VOD.L': nvda }, 1.5, '1M')!;
     expect(lines.lines.map((line) => line.symbol)).toEqual(['NVDA']);
-    expect([...lines.leftOut].sort()).toEqual(['NOBARS', 'UNPRICED', 'VOD.L']);
+    expect(lines.leftOut).toEqual([
+      { symbol: 'UNPRICED', reason: 'price' },
+      { symbol: 'VOD.L', reason: 'rate' },
+      { symbol: 'NOBARS', reason: 'closes' },
+    ]);
   });
 
   it('leaves out a US share when there is no rate, and keeps the Australian one', () => {
     const bhp = series([['2026-11-23', 40], ['2026-12-23', 42]]);
     const lines = holdingLines([held({}), held({ symbol: 'BHP.AX', currency: 'AUD', marketValue: 420 })], { NVDA: nvda, 'BHP.AX': bhp }, null, '1M')!;
     expect(lines.lines.map((line) => line.symbol)).toEqual(['BHP.AX']);
-    expect(lines.leftOut).toEqual(['NVDA']);
+    expect(lines.leftOut).toEqual([{ symbol: 'NVDA', reason: 'rate' }]);
   });
 
   it('leaves out a share with no close inside the period, instead of a flat line at its old price', () => {
     const gone = series([['2025-01-02', 10], ['2025-01-03', 11]]);
-    const lines = holdingLines([held({}), held({ symbol: 'GONE', marketValue: 100 })], { NVDA: nvda, GONE: gone }, 1.5, '1M')!;
-    expect(lines.lines.map((line) => line.symbol)).toEqual(['NVDA']);
-    expect(lines.leftOut).toEqual(['GONE']);
+    // Whether the purchase is before its last price or long after it, the prices had stopped: it is not a recent purchase.
+    for (const purchaseDate of ['2024-06-03', '2026-11-03', null]) {
+      const lines = holdingLines([held({}), held({ symbol: 'GONE', marketValue: 100, purchaseDate })], { NVDA: nvda, GONE: gone }, 1.5, '1M')!;
+      expect(lines.lines.map((line) => line.symbol)).toEqual(['NVDA']);
+      expect(lines.leftOut).toEqual([{ symbol: 'GONE', reason: 'closes' }]);
+    }
   });
 
   it('says which lines end on a day still trading, so the screen does not call that figure a close', () => {
@@ -180,8 +259,9 @@ describe('an index over the same days', () => {
     expect(indexLine(sp500, ['2026-12-23'])).toBeNull();
   });
 
-  it('asks for a year of closes for the fixed periods and five for since bought', () => {
-    expect(LINE_SPANS.map((span) => [span, rangeFor(span)])).toEqual([['1W', '1y'], ['1M', '1y'], ['1Y', '1y'], ['Bought', '5y']]);
+  it('asks for closes that reach back past the start of every period', () => {
+    // A year of closes starts the day after the day a year is measured from, so the year asks for the longer read.
+    expect(LINE_SPANS.map((span) => [span, rangeFor(span)])).toEqual([['1W', '1y'], ['1M', '1y'], ['1Y', '5y'], ['Bought', '5y']]);
   });
 });
 
@@ -198,8 +278,8 @@ describe('what moved the book on the day', () => {
     // The pushes add to the book's move: 3000 to 3120.
     expect(result.totalPct).toBeCloseTo(4, 6);
     // The same in Australian dollars, each holding's and the book's.
-    expect(result.pushes.map((push) => Number(push.aud.toFixed(6)))).toEqual([150, -30]);
-    expect(result.totalAud).toBeCloseTo(120, 6);
+    expect(result.pushes.map((push) => Number(push.money.toFixed(6)))).toEqual([150, -30]);
+    expect(result.totalMoney).toBeCloseTo(120, 6);
     expect(result.leftOut).toEqual([]);
   });
 
@@ -213,7 +293,7 @@ describe('what moved the book on the day', () => {
     const book = [held({ marketValue: 1100 }), held({ symbol: 'AMD', marketValue: 5000 }), held({ symbol: 'VOD.L', currency: 'GBP' })];
     const result = dayPushes(book, move({ NVDA: 10, AMD: null, 'VOD.L': 3 }), 1.5)!;
     // AMD's 5000 is not in the sum, so NVDA's push is its own whole move.
-    expect(result.pushes).toEqual([{ symbol: 'NVDA', points: expect.closeTo(10, 6), aud: expect.closeTo(150, 6) }]);
+    expect(result.pushes).toEqual([{ symbol: 'NVDA', points: expect.closeTo(10, 6), money: expect.closeTo(150, 6) }]);
     expect(result.leftOut).toEqual(['AMD', 'VOD.L']);
   });
 
@@ -229,5 +309,213 @@ describe('what moved the book on the day', () => {
     expect(latestMove({ ...closes, lastDayFinished: false })).toMatchObject({ session: '2026-12-23', finished: false });
     expect(latestMove(series([['2026-12-23', 5522]]))).toBeNull();
     expect(latestMove(null)).toBeNull();
+  });
+});
+
+describe('the order a page gives colours in', () => {
+  const nvda = series([['2026-11-20', 90], ['2026-11-23', 100], ['2026-12-08', 120], ['2026-12-23', 138]]);
+
+  it('is every holding once, the largest first, then the names with no worth known', () => {
+    const book = [held({ marketValue: 100 }), held({ symbol: 'CBA.AX', currency: 'AUD', marketValue: 900 }), held({ symbol: 'AMD', marketValue: Number.NaN }), held({ marketValue: 100 })];
+    // 200 US dollars at 1.5 is 300 Australian dollars, under CBA's 900.
+    expect(namesBySize(book, 1.5)).toEqual(['CBA.AX', 'NVDA', 'AMD']);
+  });
+
+  it('needs no exchange rate for a book in one currency, so its lines still draw', () => {
+    const book = [held({ marketValue: 100 }), held({ symbol: 'AMD', marketValue: 900 })];
+    expect(namesBySize(book, null)).toEqual(['AMD', 'NVDA']);
+    const lines = holdingLines(book, { NVDA: nvda, AMD: nvda }, null, '1M')!;
+    expect(lines.lines.map((line) => line.symbol)).toEqual(['AMD', 'NVDA']);
+    expect(lines.leftOut).toEqual([]);
+  });
+
+  it('still leaves the US dollar shares out of a book in two currencies when the rate was not read', () => {
+    const book = [held({}), held({ symbol: 'CBA.AX', currency: 'AUD' })];
+    const lines = holdingLines(book, { NVDA: nvda, 'CBA.AX': nvda }, null, '1M')!;
+    expect(lines.lines.map((line) => line.symbol)).toEqual(['CBA.AX']);
+    expect(lines.leftOut).toEqual([{ symbol: 'NVDA', reason: 'rate' }]);
+  });
+});
+
+describe('your holdings over a period as one line, time weighted', () => {
+  const DAYS = ['2026-12-21', '2026-12-22', '2026-12-23'] as const;
+  const over = (closes: [number, number, number]) => series(closes.map((close, place) => [DAYS[place]!, close] as [string, number]));
+  const before = { purchaseDate: '2026-01-05' };
+
+  it('is the share\'s own change when one holding was held all period', () => {
+    const nvda = series([['2026-11-20', 90], ['2026-11-23', 100], ['2026-12-08', 120], ['2026-12-23', 138]]);
+    const line = timeWeightedLine([held(before)], { NVDA: nvda }, null, 1.5, '1M')!;
+    expect(line.days).toEqual(['2026-11-23', '2026-12-08', '2026-12-23']);
+    expect(near(line.points)).toEqual([0, 20, 38]);
+    expect(line.changePct).toBeCloseTo(38, 6);
+    expect(line).toMatchObject({ span: '1M', from: '2026-11-23', index: null, leftOut: [], lastDayOpen: false });
+  });
+
+  it('measures a period that starts on a weekend or a holiday from the last close before it, on both sides', () => {
+    // Sunday 22 November is a month back from Tuesday 22 December. Monday's move is in both lines.
+    const share = series([['2026-11-19', 80], ['2026-11-20', 100], ['2026-11-23', 110], ['2026-12-22', 121]]);
+    const index = series([['2026-11-20', 1000], ['2026-11-23', 1010], ['2026-12-22', 1020]]);
+    const weekend = timeWeightedLine([held(before)], { NVDA: share }, index, 1.5, '1M')!;
+    expect(weekend.days).toEqual(['2026-11-20', '2026-11-23', '2026-12-22']);
+    expect(near(weekend.points)).toEqual([0, 10, 21]);
+    expect(near(weekend.index!.points)).toEqual([0, 1, 2]);
+    // Christmas Day is a week back from Friday 1 January.
+    const christmas = series([['2026-12-23', 90], ['2026-12-24', 100], ['2026-12-28', 105], ['2027-01-01', 110]]);
+    const holiday = timeWeightedLine([held(before)], { NVDA: christmas }, null, 1.5, '1W')!;
+    expect(holiday).toMatchObject({ days: ['2026-12-24', '2026-12-28', '2027-01-01'], from: '2026-12-24' });
+    expect(near(holiday.points)).toEqual([0, 5, 10]);
+  });
+
+  it('weighs each holding by what it was worth at the close before', () => {
+    // NVDA is worth 1,000 and CBA 3,000, so NVDA's 10% moves the book 2.5% and CBA's 10% the rest of the way to 10%.
+    const book = [held(before), held({ ...before, symbol: 'CBA.AX', currency: 'AUD' })];
+    const line = timeWeightedLine(book, { NVDA: over([100, 110, 110]), 'CBA.AX': over([300, 300, 330]) }, null, 1, '1W')!;
+    expect(near(line.points)).toEqual([0, 2.5, 10]);
+  });
+
+  it('does not count money put in as a gain', () => {
+    // 5,000 of CBA is bought on the second day. The book is worth six times as much, and the line has not moved.
+    const book = [held(before), held({ symbol: 'CBA.AX', currency: 'AUD', quantity: 100, purchaseDate: DAYS[1] })];
+    const flat = timeWeightedLine(book, { NVDA: over([100, 100, 100]), 'CBA.AX': over([50, 50, 50]) }, null, 1, '1W')!;
+    expect(near(flat.points)).toEqual([0, 0, 0]);
+    expect(flat.changePct).toBeCloseTo(0, 6);
+  });
+
+  it('counts a purchase from the close of the day it was made', () => {
+    // CBA doubled on the day it was bought: that was before it was held, so it is not in the line.
+    // The next day it rises 10% as 5,000 of a 6,000 book.
+    const book = [held(before), held({ symbol: 'CBA.AX', currency: 'AUD', quantity: 100, purchaseDate: DAYS[1] })];
+    const line = timeWeightedLine(book, { NVDA: over([100, 100, 100]), 'CBA.AX': over([25, 50, 55]) }, null, 1, '1W')!;
+    expect(near(line.points)).toEqual([0, 0, Number(((500 / 6000) * 100).toFixed(6))]);
+    expect(line.leftOut).toEqual([]);
+  });
+
+  it('counts a second purchase of the same share from its own day', () => {
+    // 10 shares held all week, 30 more bought on the second day: 10% then 10% is 21%, whatever was paid in.
+    const book = [held(before), held({ quantity: 30, purchaseDate: DAYS[1] })];
+    const line = timeWeightedLine(book, { NVDA: over([100, 110, 121]) }, null, 1.5, '1W')!;
+    expect(near(line.points)).toEqual([0, 10, 21]);
+  });
+
+  it('starts both lines on the first day a holding was held', () => {
+    const index = over([100, 110, 121]);
+    const line = timeWeightedLine([held({ purchaseDate: DAYS[1] })], { NVDA: over([80, 100, 105]) }, index, 1.5, '1W')!;
+    expect(line.from).toBe(DAYS[1]);
+    expect(near(line.points)).toEqual([null, 0, 5]);
+    // The index is measured from that day too, not from the start of the week.
+    expect(near(line.index!.points)).toEqual([null, 0, 10]);
+    expect(line.index!.changePct).toBeCloseTo(10, 6);
+  });
+
+  it('measures the index over the same days as the holdings', () => {
+    const index = series([['2026-12-18', 90], [DAYS[0], 100], [DAYS[1], 102], [DAYS[2], 104]]);
+    const line = timeWeightedLine([held(before)], { NVDA: over([100, 110, 121]) }, index, 1.5, '1W')!;
+    expect(near(line.index!.points)).toEqual([0, 2, 4]);
+    expect(timeWeightedLine([held(before)], { NVDA: over([100, 110, 121]) }, null, 1.5, '1W')!.index).toBeNull();
+  });
+
+  it('leaves out a holding with no purchase day, and names it: the days it was held are not known', () => {
+    const book = [held(before), held({ symbol: 'AMD', quantity: 1000, purchaseDate: undefined })];
+    const line = timeWeightedLine(book, { NVDA: over([100, 110, 121]), AMD: over([100, 50, 25]) }, null, 1.5, '1W')!;
+    expect(near(line.points)).toEqual([0, 10, 21]);
+    expect(line.leftOut).toEqual([{ symbol: 'AMD', reason: 'date', partly: false }]);
+    // With nothing else held there is no line, and the reason is still given.
+    const alone = timeWeightedLine([held({ purchaseDate: undefined })], { NVDA: over([100, 110, 121]) }, null, 1.5, '1W')!;
+    expect(alone).toMatchObject({ changePct: null, from: null, leftOut: [{ symbol: 'NVDA', reason: 'date', partly: false }] });
+  });
+
+  it('says a share is partly in the line when only one of its purchases has a day', () => {
+    const book = [held(before), held({ purchaseDate: undefined })];
+    const line = timeWeightedLine(book, { NVDA: over([100, 110, 121]) }, null, 1.5, '1W')!;
+    expect(near(line.points)).toEqual([0, 10, 21]);
+    expect(line.leftOut).toEqual([{ symbol: 'NVDA', reason: 'date', partly: true }]);
+  });
+
+  it('leaves out a holding whose share count is in doubt after a split, so it cannot weigh the line wrongly', () => {
+    // A 10 for 1 split not yet counted: 1 share saved where there are 10, so its 10% would be weighed at a tenth.
+    const book = [held(before), held({ ...before, symbol: 'AMD', splitCheck: 'failed' }), held({ ...before, symbol: 'MU', splitCheck: 'pending' })];
+    const line = timeWeightedLine(book, { NVDA: over([100, 100, 100]), AMD: over([100, 110, 121]), MU: over([100, 110, 121]) }, null, 1.5, '1W')!;
+    expect(near(line.points)).toEqual([0, 0, 0]);
+    expect(line.leftOut).toEqual([{ symbol: 'AMD', reason: 'split', partly: false }, { symbol: 'MU', reason: 'checking', partly: false }]);
+  });
+
+  it('names a purchase dated after the last close read, beside the holdings that are in the line', () => {
+    const book = [held(before), held({ symbol: 'AMD', purchaseDate: '2026-12-24' })];
+    const line = timeWeightedLine(book, { NVDA: over([100, 110, 121]), AMD: over([50, 60, 70]) }, null, 1.5, '1W')!;
+    expect(near(line.points)).toEqual([0, 10, 21]);
+    expect(line.leftOut).toEqual([{ symbol: 'AMD', reason: 'new', partly: false }]);
+  });
+
+  it('names each holding that is not in the line, with why', () => {
+    const book = [
+      held(before),
+      held({ ...before, symbol: 'AMD', marketValue: Number.NaN }),
+      held({ ...before, symbol: 'VOD.L', currency: 'GBP' }),
+      held({ ...before, symbol: 'MU' }),
+      held({ symbol: 'WES.AX', currency: 'AUD', purchaseDate: DAYS[2] }),
+    ];
+    const closes = { NVDA: over([100, 110, 121]), AMD: over([10, 11, 12]), 'VOD.L': over([70, 71, 72]), MU: null, 'WES.AX': over([60, 70, 71]) };
+    const line = timeWeightedLine(book, closes, null, 1.5, '1W')!;
+    expect(line.leftOut).toEqual([
+      { symbol: 'AMD', reason: 'price', partly: false },
+      { symbol: 'VOD.L', reason: 'rate', partly: false },
+      { symbol: 'MU', reason: 'closes', partly: false },
+      { symbol: 'WES.AX', reason: 'new', partly: false },
+    ]);
+    // What is left is NVDA alone.
+    expect(near(line.points)).toEqual([0, 10, 21]);
+  });
+
+  it('needs no rate for a book in one currency', () => {
+    const line = timeWeightedLine([held(before), held({ ...before, symbol: 'AMD' })], { NVDA: over([100, 110, 110]), AMD: over([100, 100, 100]) }, null, null, '1W')!;
+    expect(near(line.points)).toEqual([0, 5, 5]);
+    expect(line.leftOut).toEqual([]);
+  });
+
+  it('weighs two currencies at the one rate', () => {
+    // 1,000 US dollars at 1.5 is 1,500 Australian dollars, the same as the CBA holding: half the book each.
+    const book = [held(before), held({ ...before, symbol: 'CBA.AX', currency: 'AUD', quantity: 15 })];
+    const line = timeWeightedLine(book, { NVDA: over([100, 110, 110]), 'CBA.AX': over([100, 100, 100]) }, null, 1.5, '1W')!;
+    expect(near(line.points)).toEqual([0, 5, 5]);
+  });
+
+  it('carries a share\'s last close across a day its market was shut', () => {
+    const nvda = series([[DAYS[0], 100], [DAYS[2], 110]]);
+    const line = timeWeightedLine([held(before), held({ ...before, symbol: 'CBA.AX', currency: 'AUD' })], { NVDA: nvda, 'CBA.AX': over([100, 110, 110]) }, null, 1, '1W')!;
+    expect(line.days).toEqual([...DAYS]);
+    expect(near(line.points)).toEqual([0, 5, 10]);
+  });
+
+  it('says a holding bought on the last day is too short for a line', () => {
+    const today = timeWeightedLine([held({ purchaseDate: DAYS[2] })], { NVDA: over([100, 110, 121]) }, over([100, 101, 102]), 1.5, '1W')!;
+    expect(today.changePct).toBeNull();
+    expect(today.from).toBe(DAYS[2]);
+    expect(today.points).toEqual([null, null, 0]);
+    expect(today.index).toBeNull();
+    expect(today.leftOut).toEqual([{ symbol: 'NVDA', reason: 'new', partly: false }]);
+
+    const after = timeWeightedLine([held({ purchaseDate: '2026-12-24' })], { NVDA: over([100, 110, 121]) }, null, 1.5, '1W')!;
+    expect(after).toMatchObject({ changePct: null, from: null, points: [null, null, null] });
+  });
+
+  it('is null when no holding has both a price and closes', () => {
+    expect(timeWeightedLine([held({ marketValue: Number.NaN })], { NVDA: over([100, 110, 121]) }, null, 1.5, '1W')).toBeNull();
+    expect(timeWeightedLine([held(before)], { NVDA: null }, null, 1.5, '1W')).toBeNull();
+    expect(timeWeightedLine([], {}, null, 1.5, '1W')).toBeNull();
+  });
+
+  it('reads 30 days as 30 days, not as a calendar month', () => {
+    // Back from Thursday 30 April: 30 days is Tuesday 31 March and a month is Monday 30 March.
+    const april = series([['2026-03-27', 99], ['2026-03-30', 100], ['2026-03-31', 104], ['2026-04-30', 110]]);
+    expect(timeWeightedLine([held(before)], { NVDA: april }, null, 1.5, '30D')!.days).toEqual(['2026-03-31', '2026-04-30']);
+    expect(timeWeightedLine([held(before)], { NVDA: april }, null, 1.5, '1M')!.days).toEqual(['2026-03-30', '2026-03-31', '2026-04-30']);
+    expect([...PERIOD_SPANS]).toEqual(['1W', '30D', '1M', '1Y']);
+    expect(rangeFor('30D')).toBe('1y');
+  });
+
+  it('says when the last point is of a day still trading', () => {
+    const open = { ...over([100, 110, 121]), lastDayFinished: false };
+    expect(timeWeightedLine([held(before)], { NVDA: open }, null, 1.5, '1W')!.lastDayOpen).toBe(true);
+    expect(timeWeightedLine([held(before)], { NVDA: { ...open, lastDayFinished: true } }, null, 1.5, '1W')!.lastDayOpen).toBe(false);
   });
 });
