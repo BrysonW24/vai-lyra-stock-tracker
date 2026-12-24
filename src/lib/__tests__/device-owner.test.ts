@@ -11,6 +11,7 @@ import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 const NAME = 'sb-x-auth-token';
 const ASIDE = 'lyra.device.set-aside';
+const EARLIER = 'lyra.device.earlier';
 const FIRST = { id: 'first', email: 'first@example.test' };
 const SECOND = { id: 'second', email: 'second@example.test' };
 const clear = () => {
@@ -165,6 +166,20 @@ describe('values stored before each account had its own', () => {
     expect(read()).toEqual(NOTHING);
   });
 
+  it.each([
+    ['only their owner has been here', [FIRST, FIRST], 'first'],
+    ['another account came after their owner', [FIRST, SECOND, FIRST], 'several'],
+    ['another account came before their owner', [SECOND, FIRST], 'several'],
+  ])('says whose the values not yet kept per account are when %s', (_, visits, whose) => {
+    earlier(FIRST.email);
+    for (const who of visits) {
+      open(who);
+      read();
+    }
+    expect(read()).toEqual({ ...all('before'), key: visits[0] === FIRST ? 'key-before' : '' });
+    expect(window.localStorage.getItem(EARLIER)).toBe(whose);
+  });
+
   it('keeps a moved AI key working until Sign out', () => {
     earlier(FIRST.email);
     open(FIRST);
@@ -180,7 +195,8 @@ describe('values stored before each account had its own', () => {
       open(who);
       expect(read()).toEqual(NOTHING);
     }
-    expect(names()).toEqual([ASIDE]);
+    expect(names()).toEqual([EARLIER, ASIDE]);
+    expect(window.localStorage.getItem(EARLIER)).toBe('several');
     expect(window.localStorage.getItem(ASIDE)).toContain('before');
     expect(window.localStorage.getItem(ASIDE)).not.toContain('key-');
   };

@@ -60,7 +60,8 @@ function owner(): string | null | 'unknown' {
     page = saved?.id ?? null;
     if (process.env.NEXT_PUBLIC_SUPABASE_URL) sortEarlier(saved);
   }
-  // A sign-in that ended by itself leaves the page with the person it was opened for.
+  // A sign-in that ended by itself leaves the page with the person it was opened for. So whatever opens Look around
+  // must load the page afresh, as the plain links to /api/demo do: the router alone would carry this page's owner along.
   return saved && saved.id !== page ? 'unknown' : page;
 }
 
@@ -149,6 +150,8 @@ function sortEarlier(account: Account | null): void {
       bringForward(account, { get: (name) => store.getItem(name), drop: (name) => store.removeItem(name) });
       const values = JSON.parse(store.getItem(ASIDE) ?? '{}') as Values;
       if (bringForward(account, { get: (name) => values[name] ?? null, drop: (name) => delete values[name] })) store.setItem(ASIDE, JSON.stringify(values));
+      // An account that is not theirs has been here, and may have saved over them before their owner opens a page.
+      if (!store.getItem(EARLIER)) store.setItem(EARLIER, 'several');
     }
     setAside(account !== null);
   } catch {
