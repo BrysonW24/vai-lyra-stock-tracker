@@ -1,9 +1,0 @@
-{
-  "title": "The score's market test counts each stock once",
-  "highlights": [
-    "On How past signals did, each stock now counts once in every four weeks, however often its setup came back.",
-    "The gap as it was first counted stays beside the new one.",
-    "The page now says the scores it tests come from hourly prices, while the score on your screens comes from daily prices."
-  ],
-  "bump": "patch"
-}

@@ -1,8 +1,0 @@
-{
-  "title": "Compare names: price and move first, and an honest failed state",
-  "highlights": [
-    "The table now leads with each name's price and the day's move, then the score and what it is made of.",
-    "A day's move that was not read shows a dash, never +0.0%.",
-    "If the scan cannot be read, the page says it did not load and offers Try again, with no search box over an empty scan."
-  ]
-}
