@@ -13,8 +13,8 @@ import { CHART_PACK_EDITION, CHART_PACK_PDF } from '@/lib/economy/chart-pack-map
 import { openLauncher } from '@/lib/launcher-events';
 import { GROUPS, IndicatorChart, externalClass, packPlace } from './IndicatorCharts';
 import {
-  RBA_AIM, amount, available, changeLine, companionOf, companionWords, labelOf, observation, secondLine, shortPeriod,
-  shownValue, when, type SecondLine,
+  RBA_AIM, available, changeLine, companionMissing, companionOf, companionWords, drawnAmount, drawnObservation, labelOf, observation, secondLine,
+  shortPeriod, shownValue, when, type SecondLine,
 } from './figure-words';
 import { gapPeriod, periodLabel } from '@/lib/economy/period';
 import { dateWords, nextFigures } from '@/lib/economy/release-dates';
@@ -144,7 +144,8 @@ function dayMonth(iso: string) {
 /** Why a tile has no figure. A fetched figure says when it was tried: a failed fetch is never cached, so it was this visit. */
 function unavailableReason(i: EconomyIndicator, today?: string) {
   if (i.id === 'realWages') return 'No matching wages and prices.';
-  return `${i.agency} figure did not load.${today ? ` Tried ${dayMonth(today)}.` : ''}`;
+  // The RBA publishes each series in a statistical table, as the render says ("RBA table did not load."); the ABS answers figure by figure.
+  return `${i.agency} ${i.agency === 'RBA' ? 'table' : 'figure'} did not load.${today ? ` Tried ${dayMonth(today)}.` : ''}`;
 }
 
 /** A move in the kit's tones: up when it is good for households, down when it is not, flat when neither. */
@@ -194,7 +195,7 @@ function EconomyTile({ indicator: i, indicators, open, decision, today }: {
   // The year is in the detail's Next figures line; the tile says the day, as drawn ("Next decision 9 Feb").
   const foot = decided ? `Next decision ${decision.replace(/ \d{4}$/, '')}` : when(i);
   // The tile quotes the dollar to two places, as drawn ("US$0.68"); its detail keeps the RBA's four.
-  const figure = i.unit === 'usd' ? `US$${i.value.toFixed(2)}` : amount(i);
+  const figure = i.unit === 'usd' ? `US$${i.value.toFixed(2)}` : drawnAmount(i);
   return (
     <Link href={href} prefetch={false} aria-label={`${name} ${[figure, change, foot].filter(Boolean).join(', ')}`} onClick={open} className={TILE}>
       <span className={TILE_LABEL}>{name}</span>
@@ -230,11 +231,14 @@ function Finding({ indicators, living }: { indicators: EconomyIndicator[]; livin
   const output = movedWords(shownValue(total));
   const lines = [`Output ${output}.`, `Per person it ${movedWords(shownValue(each))}.`];
   const lead = output.startsWith('grew') ? LEAD[living] : undefined;
-  // The tiles below carry the same figures with their period; the finding names it too.
+  // As drawn, the finding carries no period: the two tiles it reads, GDP growth and GDP per person, name it just below.
   return lead
-    ? <Notice kind={lead.kind} headline={lead.headline} lines={lines} facts={[when(total)]} />
-    : <Notice headline={lines[0]} lines={lines.slice(1)} facts={[when(total)]} />;
+    ? <Notice kind={lead.kind} headline={lead.headline} lines={lines} />
+    : <Notice headline={lines[0]} lines={lines.slice(1)} />;
 }
+
+/** The page carries the name the menu opens it by (nav-pages.ts). explore-economy.html heads it "Australia's economy". */
+const ECONOMY_TITLE = 'Australian Economy';
 
 /** Number words for a count read at a glance ("Two figures"), digits past ten. */
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
@@ -260,36 +264,83 @@ function PackCard({ today }: { today?: string }) {
   );
 }
 
+/** The digest's rows, in the render's order. */
+const DIGEST = ['cashRate', 'cpi', 'gdp', 'unemployment', 'savingRatio', 'dollar'];
+
+/** "Oct 2026" as "Oct" and "23 Dec 2026" as "23 Dec", as the digest dates a row: the tiles above carry the year. */
+const noYear = (period: string) => period.replace(/ \d{4}$/, '');
+
+/** A figure inside a sentence: "+0.4%" reads as "0.4%" after "picked up to", and a fall keeps its minus. */
+const plain = (figure: string) => figure.replace(/^\+/, '');
+
+/**
+ * One figure's move in the render's words ("Inflation rose to 4.9%, from 4.7%.", "Unemployment edged up to
+ * 4.9%.", "Households saved more: 5.1% of income, from 4.8%.", "The dollar rose to US$0.68."). Null when
+ * there is no earlier reading to compare it with.
+ */
+export function digestWords(i: EconomyIndicator): string | null {
+  if (i.id === 'dollar') {
+    // Read daily, so it is compared with a month before, as its tile is, and quoted to two places, as its tile is.
+    const change = changeLine(i);
+    if (!change.text) return null;
+    return `The dollar ${change.move > 0 ? 'rose to' : change.move < 0 ? 'fell to' : 'held at'} US$${i.value.toFixed(2)}.`;
+  }
+  if (!Number.isFinite(i.previous) || i.history.length < 2) return null;
+  const prior = plain(observation(i, i.previous));
+  const latest = plain(observation(i, i.value));
+  const held = prior === latest;
+  const up = i.value > i.previous;
+  // "The last figures" may be older than the period just before: across a left-out period each line names it.
+  const gap = gapPeriod(i);
+  const then = gap ? ` in ${periodLabel(gap)}` : '';
+  const asThen = gap ? `, as in ${periodLabel(gap)}` : '';
+  switch (i.id) {
+    case 'gdp':
+      // The year's growth has no earlier year's figure beside it here, so the digest compares the quarters.
+      return held ? `Growth held at ${latest} in the quarter${asThen}.` : `Growth ${up ? 'picked up' : 'slowed'} to ${latest} in the quarter, from ${prior}${then}.`;
+    case 'unemployment': {
+      if (held) return `Unemployment held at ${latest}${asThen}.`;
+      // A move of one tenth of a point is the render's "edged".
+      const tenth = Math.abs(Number(i.value.toFixed(1)) - Number(i.previous.toFixed(1))).toFixed(1) === '0.1';
+      // "Edged" names no earlier figure, so across a gap the line gives the figure and its period.
+      return tenth && !gap ? `Unemployment edged ${up ? 'up' : 'down'} to ${latest}.` : `Unemployment ${up ? 'rose' : 'fell'} to ${latest}, from ${prior}${then}.`;
+    }
+    case 'savingRatio':
+      return held ? `Household saving held at ${latest} of income${asThen}.` : `Households saved ${up ? 'more' : 'less'}: ${latest} of income, from ${prior}${then}.`;
+    default: {
+      // It is the month's average, which can sit off the RBA's target, so it is not given the bare name.
+      const label = i.id === 'cashRate' ? 'Average cash rate' : labelOf(i);
+      return held ? `${label} held at ${latest}${asThen}.` : `${label} ${up ? 'rose' : 'fell'} to ${latest}, from ${prior}${then}.`;
+    }
+  }
+}
+
 /**
  * What moved, in plain sentences, as the render's digest. Each series is compared with its own
- * reading before: the data feed keeps no past packs, so it cannot compare pack with pack.
+ * reading before: the data feed keeps no past packs, so it cannot compare pack with pack, and the
+ * card's name and its closing note say so.
  */
 function Digest({ indicators }: { indicators: EconomyIndicator[] }) {
-  const readings = ['cashRate', 'cpi', 'gdp', 'unemployment', 'savingRatio', 'wages']
+  const rows = DIGEST
     .map((id) => indicators.find((i) => i.id === id))
     .filter(available)
-    .filter((i) => Number.isFinite(i.previous) && i.history.length > 1);
-  if (!readings.length) return null;
+    .flatMap((i) => {
+      const words = digestWords(i);
+      return words ? [{ i, words }] : [];
+    });
+  if (!rows.length) return null;
   return (
     <ListCard
       title="What changed since the last figures"
       foot={["Lyra's comparison of each figure with the reading before it.", "The RBA publishes charts only; these words are not the RBA's."]}
     >
-      {readings.map((i) => {
-        const prior = observation(i, i.previous);
-        const latest = observation(i, i.value);
-        const label = i.id === 'gdp' ? 'Quarterly GDP growth' : i.id === 'cashRate' ? 'Average cash rate' : labelOf(i);
+      {rows.map(({ i, words }) => {
         // The RBA's cash rate chart draws its target; this figure is the month's average, so it is not given the chart's name.
         const from = i.id === 'cashRate' ? 'RBA monthly average' : packPlace(i.id)?.chart ?? i.agency;
-        // "The last figures" may be older than the period just before: across a left-out period the line names it.
-        const gap = gapPeriod(i);
-        const words = prior === latest
-          ? gap ? `${label} is ${latest}, as it was in ${periodLabel(gap)}.` : `${label} held at ${latest}.`
-          : `${label} ${i.value > i.previous ? 'rose' : 'fell'} to ${latest}, from ${prior}${gap ? ` in ${periodLabel(gap)}` : ''}.`;
         return (
           <li key={i.id} className="border-b border-line py-[10px] last:border-b-0">
             <p className="text-[15px] text-ink">{words}</p>
-            <p className="mt-[2px] text-small text-ink-3">{from} · {shortPeriod(i)}</p>
+            <p className="mt-[2px] text-small text-ink-3">{from} · {noYear(shortPeriod(i))}</p>
           </li>
         );
       })}
@@ -335,8 +386,9 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
   const place = packPlace(i.id);
   const next = nextFigures(i.id, today);
   const period = when(i);
-  const change = changeLine(i);
+  const change = changeLine(i, drawnObservation);
   const companion = companionOf(i, indicators);
+  const gone = companionMissing(i, indicators);
   const words = companionWords(i, indicators);
   const aim = i.id === 'cpi' ? RBA_AIM : '';
   return (
@@ -344,12 +396,12 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
       {available(i) ? <>
         <HeadlineFigure
           label={named ? `${labelOf(i)} · ${period.replace(/^Year /, 'year ')}` : period}
-          value={amount(i)}
+          value={drawnAmount(i)}
           change={change.text ? change.text.charAt(0).toLowerCase() + change.text.slice(1) : undefined}
           tone={householdTone(i, change)}
           note={[words && `${words}.`, aim].filter(Boolean).join(' ') || undefined}
         />
-        <div className={CHART_CARD}><IndicatorChart indicator={i} /></div>
+        <div className={CHART_CARD}><IndicatorChart indicator={i} opened /></div>
       </> : (
         <div className="flex flex-col">
           {named ? <span className={kitLabelClass}>{labelOf(i)}</span> : null}
@@ -358,16 +410,18 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
         </div>
       )}
       {/* A figure that did not load still has its companion and its next release date. */}
-      {(available(i) || companion || next) && (
+      {(available(i) || companion || gone || next) && (
         <ListCard label="The parts">
-          {available(i) ? <PlainRow name={i.id === 'cpi' ? 'Headline' : i.id === 'cashRate' ? 'Monthly average' : labelOf(i)} value={amount(i)} /> : null}
+          {available(i) ? <PlainRow name={i.id === 'cpi' ? 'Headline' : i.id === 'cashRate' ? 'Monthly average' : labelOf(i)} value={drawnAmount(i)} /> : null}
           {companion ? (
             <PlainRow
               name={companion.label}
-              value={amount(companion.indicator)}
+              value={drawnAmount(companion.indicator)}
               second={companion.indicator.period === i.period ? undefined : when(companion.indicator)}
             />
           ) : null}
+          {/* A companion that did not load has no tile to say so, so its row says it here, with the reason. */}
+          {gone ? <PlainRow name={gone.label} value="Not available" second={unavailableReason(gone.indicator, today)} /> : null}
           {/* With the figure itself missing, the date would read as the row above's, so it is named. */}
           {next ? <PlainRow name={available(i) ? 'Next figures' : nextName(i)} value={`${next.agency} · ${next.date}`} /> : null}
         </ListCard>
@@ -435,6 +489,9 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
     return { title, rows };
   }).filter((group) => group.rows.length > 0), [indicators]);
   const shown = useMemo(() => new Set(groups.flatMap((group) => group.rows.map((i) => i.id))), [groups]);
+  // The notice counts the tiles that say "Not available" under it, as drawn, and names none: each says so itself.
+  // A figure with no tile that did not load says so in the detail it sits in.
+  const missing = groups.reduce((count, group) => count + group.rows.filter((i) => !available(i)).length, 0);
   const selected = indicators.find((i) => i.id === opened);
   const question = read.questions.find((q) => q.indicators.some((i) => i.id === opened));
   const decision = nextFigures('cashRate', today)?.date ?? null;
@@ -469,27 +526,27 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
 
   if (read.empty) {
     return <div className="mx-auto max-w-2xl space-y-4">
-      <PageHeader title="Australia's economy" />
+      <PageHeader title={ECONOMY_TITLE} />
       <NoFigures />
     </div>;
   }
 
   return (
     <div className="mx-auto min-w-0 max-w-[1200px] space-y-[12px] pb-24 xl:pb-6">
-      <PageHeader title="Australia's economy" sub="Latest official figures · ABS and RBA" />
+      <PageHeader title={ECONOMY_TITLE} sub="Latest official figures · ABS and RBA" />
       <Finding indicators={indicators} living={read.livingStandards} />
-      {read.missing.length > 0 && (
+      {missing > 0 && (
         <Notice
-          headline={`${COUNT[read.missing.length] ?? read.missing.length} ${read.missing.length === 1 ? 'figure' : 'figures'} could not be fetched.`}
+          headline={`${COUNT[missing] ?? missing} ${missing === 1 ? 'figure' : 'figures'} could not be fetched.`}
           lines={['Lyra shows nothing in their place.']}
-          facts={[read.missing.join(', ')]}
         />
       )}
       {groups.map(({ title, rows }) => (
         // The render's groups sit 4px further from the tiles above them than its 12px gap.
         <section key={title} className="space-y-[12px] pt-[4px]">
           <GroupLabel>{title}</GroupLabel>
-          <div className="grid grid-cols-2 gap-[8px] md:grid-cols-3 xl:grid-cols-6">
+          {/* Four across from 1280, so a group of four fills its row: at six the right third of the page stood empty. */}
+          <div className="grid grid-cols-2 gap-[8px] md:grid-cols-3 xl:grid-cols-4">
             {rows.map((i) => <EconomyTile key={i.id} indicator={i} indicators={indicators} decision={decision} today={today} open={(event) => open(i.id, event)} />)}
           </div>
         </section>
@@ -498,7 +555,7 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
         <PackCard today={today} />
         <Digest indicators={indicators} />
       </div>
-      <SourceLine words="Figures: ABS and RBA, fetched by Lyra." href="/economy/how-to-read" />
+      <SourceLine words="Figures: ABS and RBA, fetched by Lyra." href="/economy/how-to-read" linkLabel="How to read these" />
       <DetailDrawer open={!!selected} onClose={close} title={selected ? labelOf(selected) : ''}>
         {selected ? <TileDetail key={selected.id} indicator={selected} indicators={indicators} question={question} ask={(asked) => { close(); openLauncher('chat', asked); }} today={today} open={open} /> : null}
       </DetailDrawer>
@@ -522,7 +579,7 @@ function NoFigures() {
 
 /**
  * One figure as its own page (/economy/<figure>), how frame 3 opens on a phone: the render's back row,
- * "Australia's economy", over the figure's detail. Its related figures open their own pages.
+ * "Australian Economy", over the figure's detail. Its related figures open their own pages.
  */
 export function EconomyFigure({ read, id, today }: { read: EconomyRead; id: string; today?: string }) {
   const indicators = useMemo(() => [...read.questions.flatMap((q) => q.indicators), ...read.context], [read]);
@@ -530,7 +587,7 @@ export function EconomyFigure({ read, id, today }: { read: EconomyRead; id: stri
   const question = read.questions.find((q) => q.indicators.some((i) => i.id === id));
   return (
     <div className="mx-auto min-w-0 max-w-2xl space-y-[12px] pb-24 xl:pb-6">
-      <PageHeader title="Australia's economy" backFallback="/economy" />
+      <PageHeader title={ECONOMY_TITLE} backFallback="/economy" />
       {read.empty || !indicator
         ? <NoFigures />
         : <TileDetail indicator={indicator} indicators={indicators} question={question} ask={(asked) => openLauncher('chat', asked)} today={today} named />}

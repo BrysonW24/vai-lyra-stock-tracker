@@ -64,9 +64,16 @@ describe('What changed since the last figures', () => {
     expect(digest.getByText('Average cash rate held at 4.60%.')).toBeTruthy();
   });
 
+  it('a move of a tenth is "edged" between neighbours and names the earlier month across a gap', () => {
+    const cash = [{ period: '2026-09', value: 4.6 }, { period: '2026-10', value: 4.6 }];
+    expect(digestFor([{ period: '2026-08', value: 4.4 }, { period: '2026-09', value: 4.5 }], cash).getByText('Unemployment edged up to 4.5%.')).toBeTruthy();
+    cleanup();
+    expect(digestFor([{ period: '2026-07', value: 4.4 }, { period: '2026-09', value: 4.5 }], cash).getByText('Unemployment rose to 4.5%, from 4.4% in July 2026.')).toBeTruthy();
+  });
+
   it('a left-out month: the line names the month it is compared with', () => {
     const digest = digestFor([{ period: '2026-07', value: 4.2 }, { period: '2026-09', value: 4.5 }], [{ period: '2026-08', value: 4.6 }, { period: '2026-10', value: 4.6 }]);
     expect(digest.getByText('Unemployment rose to 4.5%, from 4.2% in July 2026.')).toBeTruthy();
-    expect(digest.getByText('Average cash rate is 4.60%, as it was in August 2026.')).toBeTruthy();
+    expect(digest.getByText('Average cash rate held at 4.60%, as in August 2026.')).toBeTruthy();
   });
 });

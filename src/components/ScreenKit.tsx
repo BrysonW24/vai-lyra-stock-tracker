@@ -623,6 +623,11 @@ type TickerRowBase = {
   /** A short mark under the company name, such as the session being open. */
   note?: ReactNode;
   /**
+   * A small line before the value, as home-v3.html draws a setup's month beside its price: pass
+   * `<Spark values={...} />` from ScreenKitCharts. Drawn with a value, not with a score chip.
+   */
+  spark?: ReactNode;
+  /**
    * The row's second line, under the logo and name, across the full width: price, move, level and
    * score, in that order, joined by a middle dot. The caller formats every figure.
    */
@@ -684,6 +689,7 @@ export function TickerRow({
   score,
   word = false,
   note,
+  spark,
   href,
   prefetch,
   facts,
@@ -739,7 +745,16 @@ export function TickerRow({
           {company ? <span className="block break-words text-xs text-ink-3">{company}</span> : null}
           {note}
         </span>
-        {score === undefined ? <span className={corner}>{figure}</span> : null}
+        {score === undefined ? (
+          spark ? (
+            <span className={`${corner} flex items-center gap-[10px]`}>
+              {spark}
+              {figure}
+            </span>
+          ) : (
+            <span className={corner}>{figure}</span>
+          )
+        ) : null}
         {facts?.length || factsTag ? (
           <div className="col-span-full row-start-2 mt-[8px] min-w-0">
             <FactLine facts={facts ?? []} join={factsJoin} end={factsTag} />
@@ -769,7 +784,10 @@ export function TickerRow({
       {(onOpen || href) && !value && !sub && score === undefined ? (
         <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
       ) : (
-        figure
+        <>
+          {score === undefined ? spark : null}
+          {figure}
+        </>
       )}
     </>
   );
