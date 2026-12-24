@@ -205,7 +205,12 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
   const heading = useRef<HTMLHeadingElement>(null);
   const first = state.firstQuestion ?? 0;
   const beginner = state.profile?.tradedBefore === 'no';
-  const total = 8 + Number(!device) - Number(beginner);
+  // What this device already had is not asked again (look-around-v3.html, frame 8).
+  const have = new Set(state.have ?? []);
+  /** A question this run leaves out: one it already has the answer to, and holdings for someone who has never traded. */
+  const leftOut = (at: number, newHere: boolean) =>
+    (at === 5 && have.has('markets')) || (at === 6 && have.has('watchlist')) || (at === 7 && (have.has('holdings') || newHere));
+  const total = 8 + Number(!device) - [5, 6, 7].filter((at) => leftOut(at, beginner)).length;
   const preview = first === 8 && device;
   const channels = first === 9 && !device;
   const question = EXPERIENCED_QUESTIONS[first];
@@ -220,8 +225,10 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
     setProblem('');
   }, [first]);
 
-  function move(next: Setup, to: number) {
-    update({ ...next, firstQuestion: to === 7 && next.profile?.tradedBefore === 'no' ? 8 : to });
+  function move(next: Setup, to: number, back = false) {
+    let at = to;
+    while (leftOut(at, next.profile?.tradedBefore === 'no')) at += back ? -1 : 1;
+    update({ ...next, firstQuestion: at });
   }
   function commit(next: Setup, beat: Beat, step: number, skip: boolean) {
     const skipped = new Set(next.skipped ?? []);
@@ -247,7 +254,8 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
     if (first === 5) move(commit({ ...state, capTiers: skip ? undefined : state.capTiers ?? [] }, 'markets', 3, skip), 6);
     if (first === 6) {
       const next = commit({ ...state, watchlist: skip ? [] : state.watchlist }, 'watchlist', 4, skip || !state.watchlist.length);
-      move(beginner ? { ...next, portfolio: [], firstAmounts: undefined } : next, 7);
+      // Someone who has never traded is not asked what they own. Holdings brought from this device stay.
+      move(beginner && !have.has('holdings') ? { ...next, portfolio: [], firstAmounts: undefined } : next, 7);
     }
     if (first === 7) {
       if (!skip) {
@@ -277,8 +285,9 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
     if (names) move(next, 9);
     else finish(next);
   }
-  const previous = () => first === 0 ? back() : move(state, first === 8 && beginner ? 6 : first - 1);
-  const count = Math.min(total, first + 1);
+  const previous = () => first === 0 ? back() : move(state, first - 1, true);
+  // Its number among the questions asked: one left out is not counted.
+  const count = Math.min(total, first + 1 - [5, 6, 7].filter((at) => at < first && leftOut(at, beginner)).length);
   // The one muted line, only where onboarding.html draws it: the first question, holdings, alerts and
   // channels. An answered question shows the hint in its place.
   const hint = Boolean(picked && question);

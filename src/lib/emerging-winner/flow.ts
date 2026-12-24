@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import type { InsiderRole } from './insider-words';
 
 const trade = z.object({
   date: z.string().date().nullable(),
@@ -8,6 +9,12 @@ const trade = z.object({
   price_usd: z.number().finite().positive(),
   value_usd: z.number().finite().positive(),
 });
+/** Who filed, as the form ticks it: an officer (with the title as written), a director, or an owner of more than 10%. */
+const role = z.object({
+  kind: z.enum(['officer', 'director', 'large owner']),
+  title: z.string().trim().min(1).max(120).optional().catch(undefined),
+});
+
 const filing = z.object({
   filed: z.string().date(),
   url: z.string().regex(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d+\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*\.xml$/i),
@@ -15,9 +22,11 @@ const filing = z.object({
   transactions: z.array(z.unknown()).min(1),
   /** The issuer as SEC lists it. Filings stored before the scan kept it have none. */
   company: z.string().trim().min(1).max(160).optional().catch(undefined),
+  /** Filings stored before the scan kept it have none, and a role that does not read is left out: the trade stays. */
+  role: role.optional().catch(undefined),
 });
 
-type Trade = z.infer<typeof trade> & { symbol: string; filed: string; url: string; readAt: string | null; company?: string };
+type Trade = z.infer<typeof trade> & { symbol: string; filed: string; url: string; readAt: string | null; company?: string; role?: InsiderRole };
 export type InsiderFeed =
   | { status: 'empty' | 'unavailable' }
   | { status: 'ready'; scanned: string; covered: number; candidates: number; partial: boolean; trades: Trade[] };
@@ -51,7 +60,7 @@ export function buildInsiderFeed(scanned: string, candidates: number, rows: {sym
           partial = true;
           continue;
         }
-        trades.push({ ...tx.data, symbol: row.symbol, filed: doc.filed, url: doc.url, readAt: doc.read_at, ...(doc.company ? { company: doc.company } : {}) });
+        trades.push({ ...tx.data, symbol: row.symbol, filed: doc.filed, url: doc.url, readAt: doc.read_at, ...(doc.company ? { company: doc.company } : {}), ...(doc.role ? { role: doc.role } : {}) });
       }
     }
   }

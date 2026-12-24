@@ -73,12 +73,11 @@ export function EducationHub() {
           {visibleModules.map((module) => (
             <PlainRow key={module.id} name={topicNames(module.title).short} second={module.category} href={getModuleHref(module.id)} chevron />
           ))}
+          {/* As drawn: "Show all 21" is the last row of the list, with its arrow, not a button under the card. */}
+          {!showAll && !narrowed && filteredModules.length > TOP ? (
+            <PlainRow name={`Show all ${filteredModules.length}`} onClick={() => setShowAll(true)} chevron />
+          ) : null}
         </ListCard>
-      )}
-      {!showAll && !narrowed && filteredModules.length > TOP && (
-        <Action quiet wide onClick={() => setShowAll(true)}>
-          Show all {filteredModules.length}
-        </Action>
       )}
     </div>
   );
@@ -135,8 +134,9 @@ export function TopicView({ module, example, sample = false }: { module: Educati
         </ListCard>
       ) : null}
 
-      <Action wide href="/radar">Open the Radar</Action>
-      <Action quiet wide href="/portfolio">Portfolio</Action>
+      {/* As drawn: one quiet button. The topic is for reading, so nothing on it is the coloured button, and
+          Portfolio is a tab on every screen, so it needs no button of its own here. */}
+      <Action quiet wide href="/radar">Open the Radar</Action>
       <SourceLine />
     </div>
   );

@@ -59,6 +59,7 @@ from workers.stock_scanner.daily_read import (
 )
 from workers.stock_scanner.generation_record import Generation, prompt_version, record_generation
 from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.outside_text import screen
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("stock_scanner.content_judge")
@@ -243,7 +244,7 @@ def build_prompt(generation: Reviewable, holdings: list[str], watchlist: list[st
     reader = READERS.get(generation.agent_name, "A Lyra reader.")
     book = f" The operator holds {', '.join(holdings)}" + (f" and watches {', '.join(watchlist)}." if watchlist else ".") if holdings else ""
     sent = str(generation.created_at or "")[:16].replace("T", " ")
-    content = plain_text(str(generation.output_payload.get("text") or ""))[:MAX_CONTENT_CHARS]
+    content = screen(plain_text(str(generation.output_payload.get("text") or ""))[:MAX_CONTENT_CHARS]).text
     prompt = (
         f"<reader>{reader}{book}</reader>\n"
         f"<measures>{json.dumps(facts, sort_keys=True)}</measures>\n"
