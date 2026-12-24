@@ -1,4 +1,5 @@
 import { isTradingDay, shiftDay } from '@/lib/market-story/load';
+import { sessionDayWords } from '@/lib/local-day';
 import { byScoreDesc, isKnown } from '@/lib/score-words';
 import type { SignalRow } from '@/types/scanner';
 
@@ -31,12 +32,12 @@ export function setupChanges(signals: readonly Row[], strongLine: number, sample
  * What the changes are measured from: "Since Thursday" when every row is a daily score (its change is against
  * the trading day before), else "Since the last scan". The same two intervals lib/updates/signal-change-words.ts says.
  */
-export function changesSince(signals: ReadonlyArray<Pick<SignalRow, 'scoredOn' | 'scoredDay' | 'sample'>>): string {
+export function changesSince(signals: ReadonlyArray<Pick<SignalRow, 'scoredOn' | 'scoredDay' | 'sample'>>, now?: Date): string {
   const rows = signals.filter((signal) => !signal.sample);
   const newest = rows.map((signal) => (signal.scoredOn === 'daily' ? (signal.scoredDay ?? '').slice(0, 10) : '')).sort();
   const last = newest.at(-1);
   if (!last || newest[0] === '' || !/^\d{4}-\d{2}-\d{2}$/.test(last)) return 'Since the last scan';
   let before = shiftDay(last, -1);
   while (!isTradingDay(before)) before = shiftDay(before, -1);
-  return `Since ${new Date(`${before}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' })}`;
+  return `Since ${sessionDayWords(before, now)}`;
 }

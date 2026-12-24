@@ -31,24 +31,28 @@ const open = (tab: string) => {
 };
 
 describe('CalculatorsView', () => {
-  it('shows the position size for the risk on screen: 2% of $50,000 is 200 shares and $1,000', () => {
+  it('shows the position size for the risk on screen: 2% of $50,000 is 174 shares inside $1,000', () => {
     render(<CalculatorsView />);
     open('Position size');
-    expect(answer()).toBe('Position size100shares$10,000, risking $500.');
+    // $5 a share to the stop, and 0.72% of the price each to buy and sell: 500 / 5.72 is 87.4 shares.
+    expect(answer()).toBe('Position size87shares$8,700, risking $497.64 with costs.');
+    // 0.1% brokerage and 0.26% slip, each way, on $8,700.
+    expect(row('Cost to buy and sell')).toContain('$62.64');
 
     fireEvent.change(screen.getByLabelText('Risk % a trade'), { target: { value: '2' } });
 
-    expect(answer()).toBe('Position size200shares$20,000, risking $1,000.');
+    expect(answer()).toBe('Position size174shares$17,400, risking $995.28 with costs.');
     expect(row('Risk a trade')).toBe('$1,000');
   });
 
-  it('sizes the drawing\'s own example as it is drawn', () => {
+  it('sizes the drawing\'s own example with its costs counted: 8 shares, not the 10 drawn', () => {
     render(<CalculatorsView />);
     open('Position size');
     for (const [label, value] of [['Account', '10000'], ['Risk % a trade', '1'], ['Entry price', '127.50'], ['Stop price', '117.50']]) {
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
     }
-    expect(answer()).toBe('Position size10shares$1,275, risking $100.');
+    // The drawing left costs out: 10 shares lose $112.63. 8 lose $80, $6 brokerage and $5.30 slip.
+    expect(answer()).toBe('Position size8shares$1,020, risking $91.30 with costs.');
     expect(row('Risk a trade')).toBe('$100');
     expect(row('Most you could hold')).toBe('78 shares');
   });
@@ -58,7 +62,7 @@ describe('CalculatorsView', () => {
     const results: Array<[string, RegExp, string[]]> = [
       ['Compound interest', /^Final balance\$106,639You put in \$70,000\. Interest \$36,639\.$/, []],
       ['Dividends', /^Income in year 1\$350\$3,500 over 10 years\.$/, ['Yield on cost', 'Value after 10 years', 'Shares at the end']],
-      ['Position size', /^Position size100shares/, ['Risk a trade', 'Most you could hold']],
+      ['Position size', /^Position size87shares/, ['Risk a trade', 'Cost to buy and sell', 'Most you could hold']],
       ['Growth rate and Rule of 72', /^Growth rate \(CAGR\)14\.9%a year$/, ['Doubling time']],
       ['Dollar-cost averaging', /^Worth now\$12,\d{3}\.\d\d\+\$\d+\.\d\d \(\+\d\.\d%\)You put in \$12,000\.$/, ['Units bought', 'Average cost']],
       ['Profit target', /^Target price\$110\.00\$1,000 profit at the target\.$/, ['Risk to reward', 'Win rate to break even']],
@@ -140,7 +144,7 @@ describe('CalculatorsView, what a wrong figure gets', () => {
     expect(errorOf(stop)).toBe('Entry and stop are the same, so there is no risk to size. Enter a stop below the entry.');
     fireEvent.change(stop, { target: { value: '95' } });
     expect(stop.getAttribute('aria-invalid')).toBeNull();
-    expect(answer()).toContain('Position size100shares');
+    expect(answer()).toContain('Position size87shares');
   });
 
   it('names each box when more than one is wrong, since their lines sit together under the form', () => {
@@ -165,67 +169,81 @@ describe('CalculatorsView, what a wrong figure gets', () => {
     render(<CalculatorsView />);
     open('Position size');
     type('Stop price', '93');
-    // $500 at $7 a share is 71.4286 shares. 71 whole shares lose $497 at the stop, not the $500 limit.
-    expect(answer()).toBe('Position size71shares$7,100, risking $497.');
+    // $7 a share to the stop and $0.72 of costs: 500 / 7.72 is 64.7668 shares. 64 lose $448 and $46.08 of costs.
+    expect(answer()).toBe('Position size64shares$6,400, risking $494.08 with costs.');
     expect(row('Risk a trade')).toBe('$500');
     fireEvent.click(partShares());
-    expect(answer()).toBe('Position size71.4286shares$7,142.86, risking $500.');
+    expect(answer()).toBe('Position size64.7668shares$6,476.68, risking $500 with costs.');
   });
 
-  it('never hides a fraction: 12.345 shares shows as 12 with the exact figure beside it, then in full', () => {
+  it('never hides a fraction: 10.0978 shares shows as 10 with the exact figure beside it, then in full', () => {
     render(<CalculatorsView />);
     open('Position size');
-    // 0.1% of $61,725 is $61.725 at risk; $5 a share between entry and stop is 12.345 shares.
-    type('Account', '61725');
+    // 0.1% of $61,740 is $61.74 at risk, less $6 of minimum brokerage; $5.52 a share is 10.0978 shares.
+    type('Account', '61740');
     type('Risk % a trade', '0.1');
-    expect(answer()).toContain('Position size12shares');
-    expect(screen.getByText('Rounded down from 12.345')).toBeTruthy();
+    expect(answer()).toContain('Position size10shares');
+    expect(screen.getByText('Rounded down from 10.0978')).toBeTruthy();
     fireEvent.click(partShares());
-    expect(answer()).toContain('Position size12.345shares');
+    expect(answer()).toContain('Position size10.0978shares');
     expect(screen.queryByText(/Rounded down/)).toBeNull();
   });
 
   it('never hides a fraction: half a share shows as 0 with the exact figure in the sentence, then in full', () => {
     render(<CalculatorsView />);
     open('Position size');
-    // 0.1% of $1,000 is $1 at risk; $2 a share between entry and stop is half a share.
+    // 1% of $1,000 is $10 at risk, less $6 of minimum brokerage; $6.44 to the stop and $1.56 of slip is half a share.
     type('Account', '1000');
-    type('Risk % a trade', '0.1');
-    type('Stop price', '98');
+    type('Entry price', '300');
+    type('Stop price', '293.56');
     expect(answer()).toBe('Position size0sharesLess than one whole share fits this risk: the exact figure is 0.5.');
     fireEvent.click(partShares());
-    expect(answer()).toBe('Position size0.5shares$50, risking $1.');
+    expect(answer()).toBe('Position size0.5shares$150, risking $10 with costs.');
+  });
+
+  it('says no share fits when the cost to buy and sell is over the risk on its own', () => {
+    render(<CalculatorsView />);
+    open('Position size');
+    // 0.1% of $1,000 is $1; the brokerage alone is $6.
+    type('Account', '1000');
+    type('Risk % a trade', '0.1');
+    expect(answer()).toBe('Position size0sharesNo share fits: the cost to buy and sell alone is over this risk.');
+    fireEvent.click(partShares());
+    expect(answer()).toBe('Position size0sharesNo share fits: the cost to buy and sell alone is over this risk.');
   });
 
   it('says when the size is more than the account can hold, and not when it is exactly the account', () => {
     render(<CalculatorsView />);
     open('Position size');
-    // 2% of $10,000 is $200 at risk; $1 a share between entry and stop is 200 shares, $20,000.
+    // 2% of $10,000 is $200 at risk; $1 a share to the stop and $0.72 of costs is 116 shares, $11,600.
     type('Account', '10000');
     type('Risk % a trade', '2');
     type('Stop price', '99');
-    expect(answer()).toBe('Position size200shares$20,000, risking $200.More than the $10,000 account can hold.');
+    expect(answer()).toBe('Position size116shares$11,600, risking $199.52 with costs.More than the $10,000 account can hold.');
     expect(row('Most you could hold')).toBe('100 shares');
-    // 1% is $100 at risk: 100 shares, $10,000, the whole account and no more.
-    type('Risk % a trade', '1');
-    expect(answer()).toBe('Position size100shares$10,000, risking $100.');
+    // 1.72% is $172 at risk: 100 shares, $10,000, the whole account and no more.
+    type('Risk % a trade', '1.72');
+    expect(answer()).toBe('Position size100shares$10,000, risking $172 with costs.');
   });
 
-  it('checks the shares shown against the account: 3 whole shares fit where 3.4965 do not', () => {
+  it('checks the shares shown against the account: 3 whole shares fit where 3.3936 do not', () => {
     render(<CalculatorsView />);
     open('Position size');
-    // 1% of $1,000 is $10 at risk; $2.86 a share between entry and stop is 3.4965 shares.
+    // 2.1% of $1,000 is $21 at risk, less $6 of brokerage; $2.86 to the stop and $1.56 of slip is 3.3936 shares.
     type('Account', '1000');
+    type('Risk % a trade', '2.1');
     type('Entry price', '300');
     type('Stop price', '297.14');
-    expect(answer()).toBe('Position size3shares$900, risking $8.58.');
+    expect(answer()).toBe('Position size3shares$900, risking $19.26 with costs.');
     fireEvent.click(partShares());
-    expect(answer()).toBe('Position size3.4965shares$1,048.95, risking $10.More than the $1,000 account can hold.');
+    expect(answer()).toBe('Position size3.3936shares$1,018.08, risking $21 with costs.More than the $1,000 account can hold.');
   });
 
   it('says nothing about rounding when the figure is already whole', () => {
     render(<CalculatorsView />);
     open('Position size');
+    // 1% of $57,200 is $572; $5.72 a share with costs is 100 shares.
+    type('Account', '57200');
     expect(answer()).toContain('Position size100shares');
     expect(screen.queryByText(/exact figure|Rounded down/)).toBeNull();
   });

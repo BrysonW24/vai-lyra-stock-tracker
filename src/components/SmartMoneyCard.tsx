@@ -11,6 +11,7 @@ import { Newspaper } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { DetailDrawer } from '@/components/DetailDrawer';
 import { safeSourceUrl } from '@/components/SourceLink';
+import { scoredAtWords } from '@/lib/score-words';
 import { SMART_MONEY, eventDay, isExampleRow, type Backer, type SmartMoneyItem } from '@/lib/smart-money';
 
 const BACKER_KIND: Record<Backer, string> = { government: 'Government', 'big-tech': 'Big tech', 'big-ai': 'Big AI' };
@@ -47,7 +48,7 @@ function tidy(items: SmartMoneyItem[]): SmartMoneyItem[] {
 /** Only the unchecked rows are drawn as examples; a checked row is not one. */
 const EXAMPLE_ROWS = SMART_MONEY.filter(isExampleRow);
 
-export function SmartMoneyCard({ items: given = EXAMPLE_ROWS, live = false, book, groups: industries = {}, scores = {}, readClock }: {
+export function SmartMoneyCard({ items: given = EXAMPLE_ROWS, live = false, book, groups: industries = {}, scores = {}, scoredDays = {}, readClock }: {
   items?: SmartMoneyItem[];
   live?: boolean;
   book?: BriefingBook;
@@ -55,6 +56,8 @@ export function SmartMoneyCard({ items: given = EXAMPLE_ROWS, live = false, book
   groups?: Record<string, string>;
   /** The score at the last scan, for the names Lyra scores. */
   scores?: Record<string, number>;
+  /** The day each of those scores counts to (YYYY-MM-DD), where the scan kept one. */
+  scoredDays?: Record<string, string>;
   /** When the headlines were read, in Sydney: "5:34pm". */
   readClock?: string;
 }) {
@@ -140,7 +143,7 @@ export function SmartMoneyCard({ items: given = EXAMPLE_ROWS, live = false, book
             <ListCard label="About this event">
               <PlainRow tall name="Backer" second={selected.backerName} value={BACKER_KIND[selected.backer]} />
               <PlainRow tall name="Surfaced" value={live ? eventDay(selected.date) : 'Example, no real date'} />
-              {score !== undefined ? <PlainRow tall name="Score at last scan" value={String(Math.round(score))} /> : null}
+              {score !== undefined ? <PlainRow tall name="Score at last scan" value={String(Math.round(score))} second={selected ? scoredAtWords(scoredDays[selected.ticker]) : undefined} /> : null}
               {!live ? <PlainRow tall name="Source" value="Example" /> : null}
             </ListCard>
             {live ? (

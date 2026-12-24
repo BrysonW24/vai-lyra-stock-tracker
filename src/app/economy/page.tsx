@@ -15,7 +15,7 @@ export const metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function EconomyPage() {
-  const [data, read] = await Promise.all([getDashboardData(), getEconomyRead({ charts: true })]);
+  const [data, read] = await Promise.all([getDashboardData(), getEconomyRead({ charts: true, kept: true })]);
   return (
     <AppShell data={data} pageFigures={holdsEconomyFigures('/economy', read)}>
       <EconomyReport read={read} today={localDayIso(new Date())} />

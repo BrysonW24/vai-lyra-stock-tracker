@@ -78,10 +78,37 @@ const HAPPENED = new RegExp([
   String.raw`\bconsider (?:it|that) (?:so|done|added|sorted)\b`,
 ].join('|'), 'i');
 
+/**
+ * The same, said of a ticker or of the reader: "HRWU is already there", "alongside HLDN, which you already watch",
+ * "it will join CNDL". True when that name really is on the list, so each is checked against the list, and capitals
+ * decide what a ticker is. Unless the words name the list, the clause has to end there: "you already have it in
+ * your portfolio", "it will join CNDL in the next scan" and "on the list of top signals" are about something else,
+ * and stay.
+ */
+const ENDS = String.raw`(?=(?: (?:there|now|already|on (?:it|(?:your|the) (?:watch ?)?list)))*\s*(?:[,;:.!?)]|$))`;
+const TICKER = String.raw`([A-Z]{2,5}(?:\.[A-Z]{1,2})?)`;
+const NAME_HAPPENED = [
+  String.raw`\b${TICKER}(?:['\u2019]s| is| was| has)(?: (?:now|already|just|been))+ (?:there|tracked|added(?! to)|saved|in place|on (?:it|there))\b${ENDS}`,
+  String.raw`\b${TICKER}(?:['\u2019]s| is| was| has)(?: (?:now|already|just|been))+ on (?:your|the) (?:watch ?)?list\b(?! of\b)`,
+  String.raw`\b${TICKER} is there(?:(?: now| already)${ENDS}|\s*[.!?]?\s*$)`,
+  String.raw`\b${TICKER},? (?:which|that) you(?: already|(?:['\u2019]re| are) already) (?:watch|track|follow)(?:ing)?\b${ENDS}`,
+  String.raw`\bit (?:will|would) (?:join|sit beside|sit alongside) ${TICKER}(?:(?:,|,? and) ${TICKER})*\b${ENDS}`,
+].map((shape) => new RegExp(shape, 'g'));
+const READER_HAS_IT = new RegExp([
+  String.raw`\byou(?:['\u2019]re| are)? (?:already|now) (?:track|watch|follow|have)(?:ing)? (?:it|this|that)\b${ENDS}`,
+  String.raw`(?:\s[-\u2013\u2014]|[:;])\s*(?:added|saved)\s*[.!]?\s*$`,
+].join('|'), 'i');
+
+/** Whether what is left of the sentence says it happened, for a name the reader's list does not hold. */
+function saysHappened(rest: string, listed: Set<string>): boolean {
+  if (HAPPENED.test(rest) || READER_HAS_IT.test(rest)) return true;
+  return NAME_HAPPENED.some((shape) => [...rest.matchAll(shape)].some((m) => !listed.has(m[1]!)));
+}
+
 /** The sentence with a real offer taken out. An offer whose other words say it happened stays in, as a claim to check. */
-function withoutOffer(sentence: string): string {
+function withoutOffer(sentence: string, listed: Set<string>): string {
   const rest = sentence.replace(OFFER, ' ');
-  return rest !== sentence && HAPPENED.test(rest.replace(WAITS_ON_READER, ' ').replace(WAITS, ' ')) ? sentence : rest;
+  return rest !== sentence && saysHappened(rest.replace(WAITS_ON_READER, ' ').replace(WAITS, ' '), listed) ? sentence : rest;
 }
 
 /**
@@ -100,7 +127,7 @@ export function guardWatchlistClaims(text: string, system: string): { text: stri
   let replaced = false;
   const pieces = text.match(/(?:[A-Z]{1,5}\.[A-Z]{1,2}|[^.!?\n])+[.!?]*|\n+/g) ?? [text];
   const out = pieces.map((sentence) => {
-    const claim = withoutOffer(sentence.replace(/watchlist[- _]setups?/gi, ' '));
+    const claim = withoutOffer(sentence.replace(/watchlist[- _]setups?/gi, ' '), symbols);
     if (!/watch ?list/i.test(claim) || NEGATION.test(claim)) return sentence;
     const named = [...claim.matchAll(/(?<![A-Z0-9.])([A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?)(?![A-Z0-9.])/g)]
       .map((m) => m[1])
