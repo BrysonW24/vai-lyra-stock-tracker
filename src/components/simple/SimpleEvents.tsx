@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { CALENDAR_NOT_READ, calendarLastReadLine, SOLO_NO_CALENDAR, SOLO_NO_CALENDAR_LINE, type CalendarEvent } from '@/lib/calendar';
 import type { DashboardData } from '@/types/scanner';
+import { CalendarRead } from '@/components/calendar/CalendarRead';
 import { DataMark } from '@/components/phone/DataLabel';
 import { Notice, PlainRow, TickerRow } from '@/components/ScreenKit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
@@ -87,6 +88,11 @@ export function SimpleEvents({
           ),
         )}
       </ul>
+      {/* The list's own age, once old, already names it and its day. */}
+      <CalendarRead
+        events={events.filter((event) => read.shown.some((row) => row.source !== 'list' && row.id === event.id))}
+        handKept={!age && read.shown.some((row) => row.source === 'list') ? read.curatedOn : null}
+      />
       {age && <p className="px-4 py-2 text-xs text-ink-3" data-list-age>{age}</p>}
     </>,
     sample,

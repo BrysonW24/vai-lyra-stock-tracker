@@ -76,8 +76,9 @@ function cashLine(log: TradeLog, currency: string): string | null {
   // No "per unknown": a rate line needs a real currency code on both sides.
   if (!/^[A-Z]{3}$/.test(currency)) return null;
   if (typeof log.cash_moved !== 'number' || !log.cash_currency || log.cash_currency === currency || !log.fx_rate) return null;
-  const day = formatSessionDay(log.fx_session);
-  return `${formatCurrency(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${rateWords(log.fx_rate)} ${log.cash_currency} per ${currency}${day ? `, ${day}` : ''}`;
+  // Every rate a trade was ever saved with was read from Yahoo Finance (src/lib/fx.ts), old trades included.
+  const from = ['Yahoo Finance', formatSessionDay(log.fx_session)].filter(Boolean).join(', ');
+  return `${formatCurrency(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${rateWords(log.fx_rate)} ${log.cash_currency} per ${currency} (${from})`;
 }
 
 /** A trade with no saved currency takes its listing's (.AX is AUD, a plain US symbol USD); any other name is 'unknown' and its amounts show as plain numbers. */
