@@ -62,6 +62,6 @@ it('hands the price card the year of closes from the same read that scores the n
   });
   render(await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) }));
   expect(mocks.detail.mock.calls.at(-1)?.[0].series).toEqual(series);
-  // A live feed with nothing tagged for the name draws no News card (ruling 8).
-  expect(screen.queryByText('News')).toBeNull();
+  // A live feed with nothing tagged for the name draws no In the news card (ruling 8).
+  expect(screen.queryByText('In the news')).toBeNull();
 });
