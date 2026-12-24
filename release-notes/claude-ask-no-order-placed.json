@@ -1,0 +1,5 @@
+{
+  "title": "Ask never says an order was placed",
+  "highlights": ["Lyra does not place orders. If an answer from Ask says one was placed, that sentence is now replaced with \"No order was placed: Lyra cannot place orders.\""],
+  "bump": "patch"
+}

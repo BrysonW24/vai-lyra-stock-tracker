@@ -52,6 +52,14 @@ describe('/usage layout (account-usage.html)', () => {
     expect(rows[1].textContent).not.toContain('visits');
     const bars = rows.map((row) => (row.querySelector('[aria-hidden] > span') as HTMLElement).style.width);
     expect(bars).toEqual(['100%', '54%', '41%', '22%']);
+    // As drawn: tall rows (52px, 8px above and below) and an 8px meter on the well, not on the line colour.
+    for (const row of rows) {
+      expect(row.className).toContain('min-h-[52px]');
+      expect(row.className).toContain('py-[8px]');
+      const meter = row.querySelector('[aria-hidden]') as HTMLElement;
+      expect(meter.className).toContain('h-[8px]');
+      expect(meter.className).toContain('bg-well');
+    }
     fireEvent.click(within(list).getByRole('button', { name: 'See all 6' }));
     rows = within(list).getAllByRole('link');
     expect(rows).toHaveLength(6);
@@ -79,6 +87,8 @@ describe('/usage layout (account-usage.html)', () => {
   it('shows the kit empty state with one way home, and the source line', async () => {
     render(<UsageDashboard />);
     const empty = await screen.findByRole('region', { name: 'No activity yet' });
+    // The drawn tile holds a clock: this page counts time.
+    expect(empty.querySelector('svg.lucide-clock')).toBeTruthy();
     expect(within(empty).getByRole('link', { name: 'Go to Home' }).getAttribute('href')).toBe('/');
     expect(screen.queryByRole('button', { name: 'Clear my activity' })).toBeNull();
     expect(screen.getByText(/Kept in this browser, never sent/)).toBeTruthy();

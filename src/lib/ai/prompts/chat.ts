@@ -3,6 +3,7 @@ import { isolateExternalContent } from '@/lib/ai/guardrails/injection';
 import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { guardProse } from '@/lib/ai/guardrails/prose';
 import { maskPaymentCards } from '@/lib/ai/guardrails/privacy';
+import { removeOrderClaims } from '@/lib/ai/order-claims';
 import { guardWatchlistClaims, plainChips } from '@/lib/ai/watchlist-claims';
 import { guardStrongSetupClaims } from '@/lib/ai/strong-setup-claims';
 import { checkBreadth, plainHyphens } from '@/lib/ai/breadth';
@@ -246,6 +247,8 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     const dated = datedCatalystAnswer(honest.text, rendered.system);
     // "All 62 names rose" against a read of 43 up and 17 down: code puts the read's own count in its place.
     const breadth = checkBreadth(dated.text, rendered.system);
+    // Trading is off: a sentence that says an order was placed is replaced with the truth.
+    const orders = removeOrderClaims(breadth.text, input.conversation.filter((m) => m.role === 'user').map((m) => m.content));
     if (!guarded.ok) {
       return {
         status: 'refused',
@@ -257,8 +260,8 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     }
     return {
       status: 'ok',
-      value: { text: breadth.text, suggestions: plainChips(suggestions), action },
-      audited: breadth.text,
+      value: { text: orders.text, suggestions: plainChips(suggestions), action },
+      audited: orders.text,
       flags: [
         ...guarded.verdict.warnings,
         ...(listed?.wrong ?? []).map((s) => `watchlist_claim:${s}`),
@@ -268,6 +271,7 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
         ...(dated.noted ? ['catalyst_list_dated'] : []),
         ...(dated.corrected ? ['catalyst_nothing_coming'] : []),
         ...(breadth.corrected ? ['breadth_corrected'] : []),
+        ...(orders.removed ? ['order_claim'] : []),
         ...guarded.strippedFigures.map(() => 'stripped:figure'),
         ...guarded.removedPredictions.map((why) => `prediction:${why}`),
       ],
