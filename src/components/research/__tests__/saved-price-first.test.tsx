@@ -17,11 +17,14 @@ import { toggleSave } from '@/lib/research-queue';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 beforeEach(() => {
+  // The Monday after the close below: a day name is only used within a week.
+  vi.useFakeTimers({ now: new Date('2026-12-14T02:00:00Z'), toFake: ['Date'] });
   installMemoryStorage();
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ actions: {} })));
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
