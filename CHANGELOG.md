@@ -6,6 +6,926 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.858.0] - 2026-12-24
+
+Charts draws the market and commodity closes Lyra records.
+
+### Changed
+
+- The Markets tab now draws the main share indices and the Commodities tab draws gold and crude oil, from the closes Lyra already records. Before, both tabs said prices were not connected.
+- Each tab leads with one chart, its close and the move on the day. Tap another row to put that chart in the lead.
+- The four tabs sit on one row that scrolls sideways on a phone, as drawn.
+- If the closes cannot be read, the tab says so and offers Try again rather than showing an empty tab.
+
+## [0.857.3] - 2026-12-24
+
+Ask keeps an honest offer in its answer.
+
+### Changed
+
+- When Ask offers to add a name to your watchlist, the offer now stays in the answer. Some offers were being replaced with "Your watchlist is empty."
+
+## [0.857.2] - 2026-12-24
+
+The score's market test counts each stock once.
+
+### Changed
+
+- On How past signals did, each stock now counts once in every four weeks, however often its setup came back.
+- The gap as it was first counted stays beside the new one.
+- The page now says the scores it tests come from hourly prices, while the score on your screens comes from daily prices.
+
+## [0.857.1] - 2026-12-24
+
+Your trades: selling after a share split.
+
+### Changed
+
+- If a share split after you saved it, a sale you log now counts today's shares. Before, Lyra could refuse the sale, or take away the whole holding when only some of it was sold. It tells you when it has done this, and Undo puts your saved shares back as they were.
+
+## [0.857.0] - 2026-12-24
+
+The sums behind a fair-value estimate for US stocks.
+
+### Changed
+
+- Lyra can now work out price ranges for a US stock three ways: against its own past five years, against similar companies, and from its cash flow. Each range keeps its inputs and dates.
+- It gives a reason and no range for a company that lost money, a bank or insurer, a foreign report, or too little history.
+- Nothing on screen changes yet. The ranges are not shown until the method has been looked over.
+
+## [0.856.0] - 2026-12-24
+
+The Telegram reads now treat cybersecurity as one of their themes.
+
+### Changed
+
+- A headline about cybersecurity, such as a breach, a ransomware attack or one of the large security companies, is now placed with the chips, robotics, quantum and AI stories, ahead of news on no theme.
+
+## [0.855.1] - 2026-12-24
+
+The backup drill covers every table again.
+
+### Changed
+
+- The practice run that proves a copy of Lyra's data can be brought back whole stopped at the newest table. It now runs to the end. Nothing in the app changes.
+
+## [0.855.0] - 2026-12-24
+
+A new strong setup arrives as a short Telegram card.
+
+### Changed
+
+- The alert for a name the scan newly reads as a strong setup is now the short card: the company by name and what it does, the price at that reading with its move on the day, and the setup score with how much it changed.
+- It says which day the reading is from, and says close only when that day had closed. A move that is not known is left off.
+- It says what was read and never what to do. The other readings are one tap away on the Why it qualified button, which opens the name's page.
+
+## [0.854.0] - 2026-12-24
+
+A fuller morning read, with a marker on every section.
+
+### Changed
+
+- The 8am Sydney read on Telegram now gives each main index, the Australian dollar, gold, oil and the US 10-year yield with its figure and its move.
+- Every name you hold has its price, the day's move and the move over five sessions. The names you watch and the setups are priced too.
+- It also covers what is due today, the latest Australian economy figures, filings, new listings, government contracts and the news with its source.
+- A full morning comes as two messages, and the second starts at your own names.
+
+## [0.853.0] - 2026-12-24
+
+The calendar's month on a laptop now matches the rest of the page.
+
+### Changed
+
+- On a laptop the month beside the list starts its week on Monday, like the week strip on a phone, and marks today in blue.
+- An event in the month reads in plain words (Economy, Options) with one amber dot, in place of codes and a different colour for each kind.
+- The month fits its card with no sideways scroll, and reads the same in light and dark.
+
+## [0.852.0] - 2026-12-24
+
+Account, Advanced: the page and its Device lock sheet match their drawing.
+
+### Changed
+
+- The Device lock row is its name and On or Off; what the lock covers is said once, in the sheet it opens.
+- The sheet reads as drawn: two PIN boxes, Turn on lock, then "Locks this browser only. Forgotten PINs cannot be recovered." and More.
+- The foot line no longer repeats the How Lyra works link that sits in the Help card above it.
+
+## [0.851.0] - 2026-12-24
+
+Themes: a back arrow on the list, and an opened theme's six readings as bars.
+
+### Changed
+
+- The Themes list has a back arrow beside its name, like the other Discover lists.
+- On an opened theme, How it scores shows each reading on its own row with its figure beside it and a bar under it. Crowding and News still read in words.
+
+## [0.850.1] - 2026-12-24
+
+Stored data names an index, not its code.
+
+### Changed
+
+- A market event about an index now reads as its name and market, such as Taiex, Index, Taiwan, on the row and when it is opened. It used to show the price feed's code, ^TWII, and the region in capitals.
+- A theme or an index row carries a small chart tile in place of a company logo, and a row's figure sits at the end of the line with no arrow after it. Tap a row to open it, as before.
+- When the page cannot load, the line under its name says Could not load.
+- The check on the US scan now sits under the tables.
+
+## [0.850.0] - 2026-12-24
+
+Commodities: prices where Lyra has them, and a page for each material.
+
+### Changed
+
+- Gold and crude oil now lead with their price and the day's move, from the closes Lyra already records. The other materials show no figure until a price is recorded.
+- Each material opens its own page: the price and the day of its close, one plain line about it, and the scanned companies on a supply-chain link that uses it, each with its price and move.
+- If prices cannot be read, the page says so and offers Try again, with nothing out of date shown.
+
+## [0.849.0] - 2026-12-24
+
+Your trades works for a visitor looking around.
+
+### Changed
+
+- A visitor looking around sees the trades they logged on their device and can log another, where the page used to ask them to sign in.
+
+## [0.848.0] - 2026-12-24
+
+Your activity: the bars, rows and empty state now match the drawing.
+
+### Changed
+
+- The bars under each page are a little thicker and sit on a soft grey track, so a short bar is easier to see.
+- With nothing counted yet, the page shows a clock, since this page counts time.
+
+## [0.847.0] - 2026-12-24
+
+Live trading: Show all opens downward, and its chevron now says so.
+
+### Changed
+
+- In the Safety switches and Example blocked order sheets, the Show all row now carries a down chevron, as drawn: the rest of the list opens below it, not on another page.
+
+## [0.846.0] - 2026-12-24
+
+Track Record says the score's verdict plainly, pass or fail.
+
+### Changed
+
+- If the score fails its market test, the page now says so and calls the Strong list a reading list, not a reason to buy.
+- A pass is said as a record of the past, not a promise, and names that setups were ahead in rising and in falling markets.
+- While it is too early, the page says the score is not yet shown to beat simply holding, and no longer repeats "too early" three times.
+- When setups lead on average but lose in one kind of market, the page names which.
+
+## [0.845.0] - 2026-12-24
+
+How Lyra's AI works: the three pages open under the same bar as Support and the legal pages.
+
+### Changed
+
+- The AI system card, its measures page and its helpers page now carry the bar with the mark and a plain Lyra that leads Home.
+- The coloured Lyra wordmark is gone from these pages, so each keeps one gradient: the mark.
+
+## [0.844.0] - 2026-12-24
+
+In the news, on a stock's page.
+
+### Changed
+
+- A stock's page now lists its three newest stories under In the news, each with its outlet and the time it came out in New York.
+- Each story opens at the outlet that published it. A story stored without a web address opens Lyra's own story page instead.
+
+## [0.843.0] - 2026-12-24
+
+Your return since you bought can be drawn over time, against the same money in the index.
+
+### Changed
+
+- The comparison since you bought now has a line for each day: what you had gained by then, and what the same money had gained in the index, each as a share of all the money counted.
+- Both lines end on the figures the page already gives, so the picture and the words cannot disagree.
+- Money you add moves neither line on its day: putting money in never reads as a gain or as a loss.
+
+## [0.842.0] - 2026-12-24
+
+Today's scan leads each row with the price and the day's move.
+
+### Changed
+
+- Every row on Today's scan now shows the share price with the day's move under it, in green or red, and the day it belongs to ("+1.8% today", "-0.4% Thu").
+- The score is no longer on the row. Tap a name and it is the first thing you see, with the five reasons behind it.
+- A move that was not read says "Move not read". It is never shown as +0.0%.
+
+## [0.841.0] - 2026-12-24
+
+Portfolio opens on a picture: your holdings against the S&P 500.
+
+### Changed
+
+- Portfolio now opens on a chart of your holdings against the S&P 500, over a week, a month, a year or since you bought.
+- By holding draws a line for each holding in its own colour, with the S&P 500 dashed.
+- A share you bought part way through a week, a month or a year starts on the day you bought it.
+- A book wholly in US dollars also gets one line and one figure: the gap in points, with both percents beside it.
+- Since you bought sets each purchase against the same money in the index; a week, a month and a year measure each day's move of what you held.
+- A period that starts on a weekend or a holiday is measured from the last close before it.
+- A figure for part of your holdings says so, and names what was left out and why.
+
+## [0.840.0] - 2026-12-24
+
+Portfolio: what it is worth, the day's move and a year of dividends, side by side.
+
+### Changed
+
+- Under the first picture on Portfolio, three figures now sit side by side: Worth now, the day's move, and Dividends, 12 months.
+- Dividends, 12 months is what each company paid in the last year on the shares you hold now, and it is the sum of what each holding's own page says.
+- The day's move now counts a holding Lyra prices but does not score, as Home does.
+- If a move was not read for one of your holdings, the figure says how many it covers and names the one left out, where before the day's move was missing.
+- Holdings in Australian and US dollars are one figure at the day's exchange rate, with the rate and its day written under it.
+- Your gain since you bought moved one tap in, beside what you paid, under How your book is split.
+
+## [0.839.2] - 2026-12-24
+
+A phone now says when the scan behind the page is old.
+
+### Changed
+
+- If the last scan finished more than two hours ago, a strip at the top of every page on a phone says how long ago and gives the time, so you know how old the scores and setups are.
+- If the last scan stopped early, the strip says so, and that scores may be from an earlier scan.
+- A laptop already showed this as a small mark in the header. Nothing shows while scans are running on time.
+
+## [0.839.1] - 2026-12-24
+
+The offline notice says since when.
+
+### Changed
+
+- If your connection drops while a page is open, the notice at the top now adds a line with the time it dropped, so you know prices and scores on the page are at least that old.
+- A page opened with no connection shows no time, because Lyra cannot know when the connection went.
+
+## [0.839.0] - 2026-12-24
+
+Privacy, Terms and Disclaimer: Back returns to the page you came from.
+
+### Changed
+
+- Back on the three legal pages now goes to the Lyra page you opened them from, such as Support or sign-up, and to the welcome page only when you arrived from outside Lyra.
+- The pages keep the same edge and gaps as Support: 16px at the sides and 12px between their parts on a phone.
+
+## [0.838.2] - 2026-12-24
+
+What Lyra knows: short links are thumb-sized.
+
+### Changed
+
+- On a phone, the Edit and Alerts links on What Lyra knows were narrower than a thumb. Each link on that list is now at least 44px wide as well as 44px tall.
+
+## [0.838.1] - 2026-12-24
+
+Well-known investors: chips, and a plainer last line.
+
+### Changed
+
+- Managers and Held by several are now two chips, with the chosen one first.
+- The last line names the filings and links to How it works, without the extra words between them.
+- When the filings cannot be read, the page says so in one line: Lyra could not read the 13F filings. Nothing is shown in its place.
+
+## [0.838.0] - 2026-12-24
+
+Compare names: price and move first, and an honest failed state.
+
+### Changed
+
+- The table now leads with each name's price and the day's move, then the score and what it is made of.
+- A day's move that was not read shows a dash, never +0.0%.
+- If the scan cannot be read, the page says it did not load and offers Try again, with no search box over an empty scan.
+
+## [0.837.2] - 2026-12-24
+
+CommSec: more of its files load.
+
+### Changed
+
+- A CommSec sale contract note is read when the share code follows the words FULLY PAID, where it was refused before.
+- CommSec's list of what you hold is read without asking you to name its columns.
+- A line in the CommSec Transactions file that starts as a buy or a sell but cannot be read is now named and its share left out, instead of being passed over.
+
+## [0.837.1] - 2026-12-24
+
+Ask never says an order was placed.
+
+### Changed
+
+- Lyra does not place orders. If an answer from Ask says one was placed, that sentence is now replaced with "No order was placed: Lyra cannot place orders."
+
+## [0.837.0] - 2026-12-24
+
+Appearance: the foot line stands alone, as drawn.
+
+### Changed
+
+- The line under the Appearance choices now reads only "Remembered on this device." The link to How Lyra works that followed it is gone; that page says nothing more about themes.
+
+## [0.836.0] - 2026-12-24
+
+Strategy rules: the page keeps to one centred column on a laptop.
+
+### Changed
+
+- On a laptop the two cards on Strategy rules no longer stretch across the whole screen; they sit in the same centred column as Advanced, the page you open them from.
+
+## [0.835.3] - 2026-12-24
+
+Looking around no longer says your trade log could not be read.
+
+### Changed
+
+- A visitor with no account who opened one of their own holdings was told Lyra could not read their trade log. It now shows the trades logged on that device, or says none are logged.
+
+## [0.835.2] - 2026-12-24
+
+Portfolio: groundwork for a return that counts what you sold.
+
+### Changed
+
+- Lyra can now work out the return on all the money you put in, shares you have sold included, against the same money in an index fund over the same days. No screen shows this yet.
+
+## [0.835.1] - 2026-12-24
+
+Portfolio: groundwork for one return in Australian dollars.
+
+### Changed
+
+- For US and Australian shares held together, Lyra can now work out one return in Australian dollars, with the part made or lost on the exchange rate given on its own. No screen shows this yet.
+
+## [0.835.0] - 2026-12-24
+
+Look around remembers Sample or Mine.
+
+### Changed
+
+- Look around can keep which holdings you want to see, the sample or your own, on your device.
+- It opens on the sample until you add a holding, and then on your own.
+- No page shows the switch yet.
+
+## [0.834.0] - 2026-12-24
+
+The weekly report on Telegram is short, and it replaces Friday's digest.
+
+### Changed
+
+- The weekly report now opens with your week's return in bold, then how many names looked like they were turning up at any time in the week, then the week it covers.
+- On a Friday you get the weekly report in place of that day's digest: one message, not two.
+- With no holding to measure, the weekly report is about the week's setups and its button opens them.
+
+## [0.833.0] - 2026-12-24
+
+Monthly, quarterly and yearly reviews on Telegram are short and lead with your return.
+
+### Changed
+
+- A review now opens with your return in bold, then your best and hardest name by company name, then how many were measured.
+- The button under a review says where it goes: See your portfolio.
+- A review says what its return leaves out, so the figure is never read as the whole portfolio.
+
+## [0.832.0] - 2026-12-24
+
+Practice-order messages on Telegram are short and plain.
+
+### Changed
+
+- A practice order waiting for you, filled or blocked now arrives as a short message with the company's name and one button.
+- A filled order says its price with the currency, to the cent.
+- The messages no longer use builder words such as "risk engine".
+
+## [0.831.0] - 2026-12-24
+
+The daily digest on Telegram is short and names what is turning up.
+
+### Changed
+
+- The daily digest now opens with how many names look like they are turning up, then each by company name with its move on the day.
+- A day with no strong setup says so plainly: a quiet day, with whether any of your levels was crossed.
+- A name that last closed on another day, such as an ASX name beside US ones, says its own day.
+- A name's move is left off when a day's prices are missing, so two days are never shown as one.
+
+## [0.830.0] - 2026-12-24
+
+How a stock is doing, against its index.
+
+### Changed
+
+- A stock's page now draws how it has done over the past year beside the S&P 500, or the ASX 200 for an Australian stock, and says how many points ahead or behind it is.
+- Switch between one month, three months and a year. Both lines are finished daily closes ending on the same day.
+- If the prices cannot be read the card says so, and a stock listed too recently for a span does not offer it.
+
+## [0.829.0] - 2026-12-24
+
+A watch rule on this device takes only plain numbers.
+
+### Changed
+
+- Typing 1e3 as an alert price on Solo is now refused, with a line saying what to type. Before, it was saved as a level of 1,000.
+
+## [0.828.1] - 2026-12-24
+
+Portfolio: groundwork for counting shares you have sold.
+
+### Changed
+
+- Lyra can now work out what each sale in a trade log kept on your device sold: the oldest shares first, what they cost and brought in, and whether they had been held for twelve months. No screen shows this yet.
+
+## [0.828.0] - 2026-12-24
+
+Small companies: the theme chips stay on one row.
+
+### Changed
+
+- The theme chips on Small companies now sit on one row that scrolls sideways, with the chosen theme first. On a phone they used to wrap over five rows and push the list down the screen.
+
+## [0.827.2] - 2026-12-24
+
+A part of a company's sales is never shown as the total, however long ago the total stopped.
+
+### Changed
+
+- Sales stay blank when a company's reports give only a part of them, even years after they last gave the total. Before, the part could come back as the total after about a year.
+- No company Lyra has checked is affected today.
+
+## [0.827.1] - 2026-12-24
+
+Company figures say not known in three more cases.
+
+### Changed
+
+- Sales are left blank when a company's latest report gives only a part of them. Before, the part could have been read as the total.
+- Behind the scenes, a fourth quarter restated twice and a latest quarter that cannot be read are kept as not known. No company Lyra has checked is affected today.
+
+## [0.827.0] - 2026-12-24
+
+The three daily reads wait longer for Telegram to answer..
+
+### Changed
+
+- Lyra now gives Telegram up to 20 seconds to confirm a daily read, not 8. A slow answer is then recorded as sent or refused, and fewer reads are left in doubt.
+- Alerts and the friends reads are unchanged.
+
+## [0.826.0] - 2026-12-24
+
+A price is only shown for the stock you asked about.
+
+### Changed
+
+- When the price source does not answer for a US ticker, Lyra no longer tries the Australian company with the same code.
+- A price that comes back for another stock, in the wrong currency for an ASX name, or dated in the future is refused.
+- When only a five-day read answers, the day's move is left out instead of showing the move since before those five days.
+
+## [0.825.0] - 2026-12-24
+
+Price cross-check: the public log never gives a second source's price away.
+
+### Changed
+
+- The nightly check, still switched off, now prints how many stocks fell within each size of gap, and never the gap itself.
+- The design page says what each price source's terms allow, and why the check stays off while Finnhub is the second source.
+
+## [0.824.1] - 2026-12-24
+
+moomoo and Webull order files load.
+
+### Changed
+
+- A moomoo or Webull order history can be chosen in the import. Only what filled is counted: a cancelled order is left out, and an order that filled in parts is counted once.
+- Webull's file does not list brokerage, and the review says so before you save.
+
+## [0.824.0] - 2026-12-24
+
+Losing your connection no longer costs you the page.
+
+### Changed
+
+- If part of a page fails to load while you are offline, Lyra no longer reloads by itself. It offers a Reload button for when you are back online.
+
+## [0.823.1] - 2026-12-24
+
+Groundwork for Next for you.
+
+### Changed
+
+- Nothing changes on screen yet. Lyra can now rank what needs you first: a message that failed, a level or limit you reached, a date that is coming, then anything not set up.
+
+## [0.823.0] - 2026-12-24
+
+Lyra no longer says a message was not delivered when it does not know..
+
+### Changed
+
+- When Telegram does not answer in time, Messages and the Telegram page now say the message may not have arrived. Before, they said it was not delivered.
+- A message Telegram refused still says so.
+- An older message with no reason on record says that, and nothing more.
+
+## [0.822.0] - 2026-12-24
+
+Charts: a quieter time switch, and a mark where you bought.
+
+### Changed
+
+- A chart can now carry a quiet row of times over it, such as 1W, 1M and 1Y, with the chosen one marked.
+- A chart of several holdings can mark the day you bought each one.
+- A chart's key can name your own line and its figure.
+- They show on Portfolio with the release that puts them there.
+
+## [0.821.0] - 2026-12-24
+
+Company health for every US stock you add.
+
+### Changed
+
+- Company figures now show the five health checks for any US-listed stock on Lyra, not only the built-in list, so a US stock you added yourself has them too.
+- A US ticker the SEC has no yearly accounts for, such as a fund, says so instead of showing nothing.
+- Ask can use the same yearly accounts for those stocks.
+
+## [0.820.0] - 2026-12-24
+
+Lyra can read five years of a US company's accounts.
+
+### Changed
+
+- For a US company, Lyra can now read each of the last five years of sales, profit, free cash, share count and share pay from its SEC filings, and its cash and debt, where before it kept only the latest year.
+- When a company restates its older years, the restated figures are used. A year a filing does not give stays blank.
+- Nothing on screen changes yet. This is groundwork for a fair-value estimate.
+
+## [0.819.0] - 2026-12-24
+
+Australian Economy: a chart names where its figures are published.
+
+### Changed
+
+- An opened figure's chart is now credited in plain words, such as "Source: ABS, Consumer Price Index, Oct 2026" or "Source: RBA, statistical table F11.1", in place of the agency's code for the series. The code is still there, under What this measures.
+
+## [0.818.0] - 2026-12-24
+
+Government contracts: a back arrow, an opened contract on its own page, and a plainer could-not-load.
+
+### Changed
+
+- Government contracts has a back arrow beside its name.
+- Opening a contract shows it on its own page under its own title, with an arrow back to the list. Your phone's back button returns to the list too, at the row you opened.
+- When the contracts cannot be read, the page says it did not load, shows nothing out of date, and offers Try again.
+
+## [0.817.1] - 2026-12-24
+
+CMC Invest files: a sale is taken off what you hold, whatever else is in the file.
+
+### Changed
+
+- A CMC Invest file with a dividend, a blank or a total line in it is now read as trades, so shares you sold are no longer counted as shares you hold.
+- Files that write B and S for buy and sell are read the same way.
+- Rows that are not a buy or a sell are named before you save.
+
+## [0.817.0] - 2026-12-24
+
+A clock fix in the scoring of names readers add..
+
+### Changed
+
+- Nothing changes on any screen or in any message. The check that a stock still has fresh prices now uses the time its scan started, so a test of it no longer fails from 31 December.
+
+## [0.816.0] - 2026-12-24
+
+One person's failed read no longer holds up everyone else's.
+
+### Changed
+
+- If Lyra hits an error while preparing one person's Telegram read, everyone after them now gets theirs on time. Before, they waited for the next try, up to half an hour later.
+
+## [0.815.0] - 2026-12-24
+
+Home's Ones to watch passes the type check again.
+
+### Changed
+
+- Nothing changes on screen. Two changes merged minutes apart left Home's row reading a field that no longer exists, which failed the type check on main. A move that was not read still says "Move not read".
+
+## [0.814.1] - 2026-12-24
+
+A trade your broker file lists twice is counted once.
+
+### Changed
+
+- When one file lists the same trade number twice with the same figures, the import counts it once and names the trade before you save.
+- Two equal trades with no number on them still count as two.
+- When rows under one trade number disagree, every one of them is named, not only the first pair.
+
+## [0.814.0] - 2026-12-24
+
+Look around can edit the holdings you added.
+
+### Changed
+
+- On Look around, Edit on Portfolio opened a page that said there were no holdings, and it now lists the ones kept on this device to change or remove.
+
+## [0.813.2] - 2026-12-24
+
+The score's past calls can no longer be changed quietly.
+
+### Changed
+
+- Each night Lyra now records a fingerprint of the setups the score called ten days earlier and what it scored them, and checks the last 125 recorded days, so a recorded call that is changed or added to later is caught.
+- The ten days are there because a recent score can still honestly change while prices settle. A change made within those ten days is not caught.
+
+## [0.813.1] - 2026-12-24
+
+What you kept on Look around comes along when you create an account.
+
+### Changed
+
+- Holdings and watched names you kept on this device while looking around now come along when you create an account, with their fees and dates.
+- If you ran setup on Look around and then loaded a broker file or removed a name, your account gets the lists as they are now, not as they were when setup ended.
+- A holding you take off the list during setup stays off.
+
+## [0.813.0] - 2026-12-24
+
+The circle's welcome on Telegram is shorter and asks what you follow first.
+
+### Changed
+
+- A new friend's first message is now five short lines: you are in, when the reads arrive and how to stop them, that you can ask anything, and the first question, what do you follow, with the topics as buttons right under it.
+- Sign-up runs in one order: what you follow, company sizes, the names you hold, then which reads. Morning only and Evening only are still offered at the reads step.
+- Who sees your feedback and where the privacy note is stay as the closing line.
+
+## [0.812.0] - 2026-12-24
+
+Home: Ones to watch, with the reasons why.
+
+### Changed
+
+- Setups turning up is now Ones to watch. Each name shows its price and the day's move, with the reasons it is one to watch under it.
+- Reasons are facts Lyra holds about the name: its volume against usual, how near it is to its 60-day low, and where it sits against its 50-day line. A name with no reason is not listed, and neither is one you already watch or hold.
+- Tap anywhere on a row to open the stock. The score has moved off Home to the stock page.
+- The last row opens the radar, and a quiet day says so instead of showing an empty card.
+
+## [0.811.0] - 2026-12-24
+
+The note about a name you hold is the short one from the mock.
+
+### Changed
+
+- The Telegram note about news on a name you hold now leads with the company's name, its code and what it does, then what happened, then the source.
+- The source's name is the link to it, and an Open button goes to the name's page in Lyra. The two long web addresses are gone from the text.
+- With news on two or three names, each has its own source.
+- It no longer puts the day of Lyra's briefing beside the news, which could be older.
+
+## [0.810.0] - 2026-12-24
+
+Six more Telegram alerts read as the approved short message.
+
+### Changed
+
+- Five days after a setup, a year of holding coming up, and the Reserve Bank and US rate days now arrive as a short message with one button.
+- The message about a year of holding says the shares count as held over a year from the day after.
+- Rate days give their time in Sydney time all year, where they said AEST in summer.
+- The count of similar setups that rose now says the small bar a rise has to clear.
+
+## [0.809.1] - 2026-12-24
+
+Lyra now keeps each company's last eight quarters.
+
+### Changed
+
+- Behind the scenes, Lyra now keeps each company's last eight quarters of sales and profit from its SEC filings, each tied to the filing it first appeared in.
+- When a company later restates a quarter, the first figure stays and the restated one is kept beside it.
+- Where a company files part of its sales separately from the total, as Affirm does, Lyra now reads the total, for yearly figures too. A quarter whose total is not known is left blank.
+- Nothing on screen changes yet for the companies Lyra scans. This is groundwork for the new stock page.
+
+## [0.809.0] - 2026-12-24
+
+A day's move is never shown as 0.0% when it was not read.
+
+### Changed
+
+- When Lyra has no price for the session before, a share's move for the day is now left blank or said to be not read. Before, it could show +0.0%, or two days' move as one.
+- This holds on Setups turning up, Portfolio, the stock page, Today, Watchlist, Compare, the market story and Ask. A share with no move read is left out of the biggest moves.
+- For signed-in accounts, a holding or watched share outside the scan now names the day its price is from.
+
+## [0.808.0] - 2026-12-24
+
+The Ask price alert card matches its drawing.
+
+### Changed
+
+- The price always shows its cents, as in US$150.00.
+- Once set, a link to your alert settings sits under the green line; an undone alert shows the line in grey.
+- While it saves, both buttons dim. If it could not be set, the notice is red.
+
+## [0.807.1] - 2026-12-24
+
+Look around keeps to the size limit you chose.
+
+### Changed
+
+- If you chose a maximum position size in setup without an account, Check a trade first now uses it. It used 20% before.
+
+## [0.807.0] - 2026-12-24
+
+One way to work out your holdings over a week, a month or a year.
+
+### Changed
+
+- Your holdings over a period are worked out as one line: each day's move of what you held at the close before, chained, with the index over the same days.
+- Money you put in never shows as a gain: a purchase counts from the close of the day it was made.
+- A holding with no purchase date, no price or no closes is named with its reason instead of quietly left out.
+
+## [0.806.0] - 2026-12-24
+
+Connecting Telegram no longer says connected when the switch could not be saved.
+
+### Changed
+
+- If Lyra cannot turn your Telegram messages on while you connect, the chat now says so and the same link works when you tap it again. Before, it said connected and no message would ever arrive.
+
+## [0.805.0] - 2026-12-24
+
+Three Telegram alerts now read as the approved short message.
+
+### Changed
+
+- A level you set, a holding that has moved and a watched name that has moved now arrive as a short message: what happened in bold, the company by name and what it does, the figure, and one button that opens it.
+- Each one gives the day its price was read, so an alert held overnight never reads as the price now.
+- The full sentence is still kept on your messages page.
+- A holding's message says when lots with no cost saved are left out of its figure.
+
+## [0.804.0] - 2026-12-24
+
+Portfolio shows the day's move of shares outside the scan.
+
+### Changed
+
+- For signed-in accounts, Portfolio now shows the day's move of a holding Lyra does not scan, from the same quote that priced it. Home's Your book already did.
+- Home and Portfolio now read a day's move by one shared rule, so the two pages agree on it.
+
+## [0.803.1] - 2026-12-24
+
+Bringing the database back is now practised.
+
+### Changed
+
+- Whenever Lyra's database design changes, a test copies a database of made-up accounts, brings it back into an empty one and checks nothing was lost.
+- This tests the method only. Lyra does not keep a backup of the real database yet.
+
+## [0.803.0] - 2026-12-24
+
+One size limit everywhere, and it is yours.
+
+### Changed
+
+- Check a trade first now holds a buy to the maximum position size you chose in setup, the same number Home and Plan a trade use. It used 20% for everyone before.
+- If you chose none, every screen uses 20% and does not call it yours.
+- A link can now open Check a trade first on one holding, with its last price filled in.
+
+## [0.802.4] - 2026-12-24
+
+A scheduled read cannot be sent to you twice.
+
+### Changed
+
+- The morning and evening reads on Telegram are now marked as sent in two places before they go, so a fault in one of them can no longer send you the same read a second time.
+- Nothing changes in what you receive or when.
+
+## [0.802.3] - 2026-12-24
+
+Your Stop now covers the friends read too.
+
+### Changed
+
+- If your Telegram chat is linked to a Lyra account and you have stopped or muted messages there, the morning and evening friends read no longer comes to that chat either.
+- Your quiet hours are respected the same way: the read waits, and comes at the next send time if your quiet hours have ended by then.
+- Lyra checks again just before sending, so a Stop pressed moments earlier still counts.
+
+## [0.802.2] - 2026-12-24
+
+A hand-started measure of free company facts.
+
+### Changed
+
+- A job a person starts by hand counts what free public filings can say about each scanned company - who runs it, where it is based, and its results by year and quarter - and stores nothing. Nothing on any page changes yet.
+
+## [0.802.1] - 2026-12-24
+
+Watch alerts: told once, and only for a real crossing.
+
+### Changed
+
+- "Now meets your rule" is sent when a watched company starts meeting your rule, once. It no longer repeats about every 12 hours while nothing has changed. If the rule stops being met and is met again, you are told again.
+- A price level you set is reported as crossed only when Lyra has the two hourly prices either side of it. If an hour of prices is missing, no crossing is reported from that gap.
+- Both changes mean fewer alerts.
+
+## [0.802.0] - 2026-12-24
+
+The alerts sheet and list match their drawing.
+
+### Changed
+
+- The sheet for one name opens on its moves, with no extra switches above them.
+- The list is titled Alerts, puts the names that are off last, and has no Done button.
+- A name is turned off in the list, and stays where it is until you open the list again; its own sheet says when it is off and offers Turn on.
+
+## [0.801.1] - 2026-12-24
+
+Ask Lyra says when a company's accounts were not read.
+
+### Changed
+
+- The first time anyone asks about a company, its annual accounts can take longer to arrive from SEC EDGAR than an answer waits. Ask used to carry on as if the company had none. It is now told the accounts were still being read, so it can say so.
+- The same goes when SEC does not answer, and when SEC holds no recent US-dollar annual accounts for the company. The words are the ones the company's page uses.
+
+## [0.801.0] - 2026-12-24
+
+Look around shows and prices the holdings you add.
+
+### Changed
+
+- On Look around, a holding you type or a broker file you load now shows on Portfolio, where the page went on saying there were no holdings.
+- Portfolio reads a price for each of them, so an ASX share you add there has a value, a gain and a return beside an index fund.
+- While those prices are read, Portfolio says so and shows your cost as you entered it.
+- A signed-in account is read exactly as before.
+
+## [0.800.1] - 2026-12-24
+
+Each price check asks Yahoo once, not twice.
+
+### Changed
+
+- Behind the scenes, the scan now asks the price source once for each stock instead of twice, so it makes about half as many requests. Scores and prices do not change. This is the room Lyra needs before it can cover more stocks.
+
+## [0.800.0] - 2026-12-24
+
+Economy says only what it knows.
+
+### Changed
+
+- When an agency leaves a month or quarter out and the figure is the same as before it, Economy now says so: "Same as Jul 2026". It no longer says the figure held in the period nobody published.
+
+## [0.799.0] - 2026-12-24
+
+Ask and sample pages: three new building blocks.
+
+### Changed
+
+- A page that shows the sample portfolio can say Sample beside its title.
+- An answer in Ask can say what it was read from, each source with its date and none cut across two lines.
+- One card shape for anything Ask offers to do: what it is, what will happen, the button and Not now.
+
+## [0.798.0] - 2026-12-24
+
+Ask about this, and next steps: two new building blocks.
+
+### Changed
+
+- A card can now end in a row that asks Lyra about it, with the question written out before you tap.
+- A next step is one line of fact with its date, one button and Not now.
+- Screens pick these up one at a time in the releases that follow.
+
+## [0.797.1] - 2026-12-24
+
+A busy stock no longer hides a quiet one in the reasons read.
+
+### Changed
+
+- Behind the scenes, when several stocks are asked about at once, one with many insider purchases or contract awards can no longer push another stock's only reason out of the answer.
+
+## [0.797.0] - 2026-12-24
+
+Charts: a long note on a mark wraps, and two dates on one day both show.
+
+### Changed
+
+- In the picture library, the words that open on a mark in a chart now wrap inside the card on a narrow phone instead of running off it.
+- Two dividend dates on the same day no longer hide each other: the second sits just above the first.
+- A holding kept in two accounts gets a tile for each.
+- Health dots draw nothing when the count of checks was not read, instead of a broken figure.
+
+## [0.796.0] - 2026-12-24
+
+One main button on the Telegram page when signed in, on Start and Alerts.
+
+### Changed
+
+- Signed in, the step button on Start and Alerts is now plain, so Connect Telegram in your own card is the only main button. The Commands tab is unchanged.
+
+## [0.795.0] - 2026-12-24
+
+Government contracts is the page's own title.
+
+### Changed
+
+- The page of government contracts is now titled Government contracts, the name the menu opens it by.
+
+## [0.794.1] - 2026-12-24
+
+Fixes reach Lyra sooner.
+
+### Changed
+
+- The checks every change must pass now finish sooner, with the same checks run.
+
 ## [0.794.0] - 2026-12-24
 
 Your book counts its latest move in one currency.
@@ -11303,7 +12223,105 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.794.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.858.0...HEAD
+[0.858.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.857.3...v0.858.0
+[0.857.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.857.2...v0.857.3
+[0.857.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.857.1...v0.857.2
+[0.857.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.857.0...v0.857.1
+[0.857.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.856.0...v0.857.0
+[0.856.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.855.1...v0.856.0
+[0.855.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.855.0...v0.855.1
+[0.855.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.854.0...v0.855.0
+[0.854.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.853.0...v0.854.0
+[0.853.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.852.0...v0.853.0
+[0.852.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.851.0...v0.852.0
+[0.851.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.850.1...v0.851.0
+[0.850.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.850.0...v0.850.1
+[0.850.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.849.0...v0.850.0
+[0.849.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.848.0...v0.849.0
+[0.848.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.847.0...v0.848.0
+[0.847.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.846.0...v0.847.0
+[0.846.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.845.0...v0.846.0
+[0.845.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.844.0...v0.845.0
+[0.844.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.843.0...v0.844.0
+[0.843.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.842.0...v0.843.0
+[0.842.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.841.0...v0.842.0
+[0.841.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.840.0...v0.841.0
+[0.840.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.839.2...v0.840.0
+[0.839.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.839.1...v0.839.2
+[0.839.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.839.0...v0.839.1
+[0.839.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.838.2...v0.839.0
+[0.838.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.838.1...v0.838.2
+[0.838.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.838.0...v0.838.1
+[0.838.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.837.2...v0.838.0
+[0.837.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.837.1...v0.837.2
+[0.837.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.837.0...v0.837.1
+[0.837.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.836.0...v0.837.0
+[0.836.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.835.3...v0.836.0
+[0.835.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.835.2...v0.835.3
+[0.835.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.835.1...v0.835.2
+[0.835.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.835.0...v0.835.1
+[0.835.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.834.0...v0.835.0
+[0.834.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.833.0...v0.834.0
+[0.833.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.832.0...v0.833.0
+[0.832.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.831.0...v0.832.0
+[0.831.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.830.0...v0.831.0
+[0.830.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.829.0...v0.830.0
+[0.829.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.828.1...v0.829.0
+[0.828.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.828.0...v0.828.1
+[0.828.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.827.2...v0.828.0
+[0.827.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.827.1...v0.827.2
+[0.827.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.827.0...v0.827.1
+[0.827.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.826.0...v0.827.0
+[0.826.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.825.0...v0.826.0
+[0.825.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.824.1...v0.825.0
+[0.824.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.824.0...v0.824.1
+[0.824.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.823.1...v0.824.0
+[0.823.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.823.0...v0.823.1
+[0.823.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.822.0...v0.823.0
+[0.822.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.821.0...v0.822.0
+[0.821.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.820.0...v0.821.0
+[0.820.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.819.0...v0.820.0
+[0.819.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.818.0...v0.819.0
+[0.818.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.817.1...v0.818.0
+[0.817.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.817.0...v0.817.1
+[0.817.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.816.0...v0.817.0
+[0.816.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.815.0...v0.816.0
+[0.815.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.814.1...v0.815.0
+[0.814.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.814.0...v0.814.1
+[0.814.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.813.2...v0.814.0
+[0.813.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.813.1...v0.813.2
+[0.813.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.813.0...v0.813.1
+[0.813.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.812.0...v0.813.0
+[0.812.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.811.0...v0.812.0
+[0.811.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.810.0...v0.811.0
+[0.810.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.809.1...v0.810.0
+[0.809.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.809.0...v0.809.1
+[0.809.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.808.0...v0.809.0
+[0.808.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.807.1...v0.808.0
+[0.807.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.807.0...v0.807.1
+[0.807.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.806.0...v0.807.0
+[0.806.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.805.0...v0.806.0
+[0.805.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.804.0...v0.805.0
+[0.804.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.803.1...v0.804.0
+[0.803.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.803.0...v0.803.1
+[0.803.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.802.4...v0.803.0
+[0.802.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.802.3...v0.802.4
+[0.802.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.802.2...v0.802.3
+[0.802.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.802.1...v0.802.2
+[0.802.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.802.0...v0.802.1
+[0.802.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.801.1...v0.802.0
+[0.801.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.801.0...v0.801.1
+[0.801.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.800.1...v0.801.0
+[0.800.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.800.0...v0.800.1
+[0.800.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.799.0...v0.800.0
+[0.799.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.798.0...v0.799.0
+[0.798.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.797.1...v0.798.0
+[0.797.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.797.0...v0.797.1
+[0.797.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.796.0...v0.797.0
+[0.796.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.795.0...v0.796.0
+[0.795.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.794.1...v0.795.0
+[0.794.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.794.0...v0.794.1
 [0.794.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.793.1...v0.794.0
 [0.793.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.793.0...v0.793.1
 [0.793.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.792.0...v0.793.0
