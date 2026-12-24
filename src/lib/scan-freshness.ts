@@ -11,7 +11,7 @@ export const STALE_AFTER_HOURS = 2;
 
 export function scanFreshness(finishedAt: string, now: number = Date.now()): { stale: boolean; hoursAgo: number } {
   const finished = new Date(finishedAt).getTime();
-  if (!Number.isFinite(finished)) return { stale: true, hoursAgo: 0 };
+  if (!Number.isFinite(finished) || finished > now) return { stale: true, hoursAgo: 0 };
   const hoursAgo = (now - finished) / 3_600_000;
   return { stale: hoursAgo > STALE_AFTER_HOURS, hoursAgo };
 }
