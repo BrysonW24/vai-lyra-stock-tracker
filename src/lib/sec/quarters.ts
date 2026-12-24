@@ -159,6 +159,8 @@ function quartersOf(facts: CompanyFacts, tag: string, accepted: Record<string, s
     const nine = reported.filter((entry) => entry.start === year.start && within(entry.length, NINE_MONTH_DAYS) && within(days(entry.end, year.end), QUARTER_DAYS));
     if (nine.length !== 1) continue;
     const [months] = nine;
+    // Nine months restated before the year was filed: the year is on the new footing and the first figure is not.
+    if (months!.revisions.some((revision) => revision.filed <= year.first.filed)) continue;
     const start = new Date(Date.parse(months!.end) + DAY_MS).toISOString().slice(0, 10);
     put({
       start, end: year.end, fy: year.first.fy, fp: year.first.fp === 'FY' ? 'Q4' : '',

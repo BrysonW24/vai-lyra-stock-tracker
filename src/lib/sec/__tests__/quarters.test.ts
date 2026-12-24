@@ -73,6 +73,13 @@ describe('quarterly figures', () => {
     expect(otherStart.map((q) => q.periodEnd)).not.toContain('2025-12-31');
   });
 
+  it('gives no fourth quarter when the nine months were restated before the year was filed, and keeps it when they were restated after', () => {
+    const before = quarterlyFigures(company({ Revenues: [...SALES, fact('2025-01-01', '2025-09-30', 310, '2025-12-15', 'A-25-4', 'Q3', '10-Q/A')] }));
+    expect(before.map((q) => q.periodEnd)).not.toContain('2025-12-31');
+    const after = quarterlyFigures(company({ Revenues: [...SALES, fact('2025-01-01', '2025-09-30', 310, '2026-11-01', 'A-26-3', 'Q3')] }));
+    expect(after.find((q) => q.periodEnd === '2025-12-31')!.sales!.value).toBe(140);
+  });
+
   it('lets the tag change between quarters, and reads each measure from its own tags', () => {
     const quarters = quarterlyFigures(company({
       SalesRevenueNet: [fact('2025-01-01', '2025-03-31', 100, '2025-05-01', 'A-25-1', 'Q1')],
