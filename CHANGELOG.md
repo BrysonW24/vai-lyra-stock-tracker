@@ -77,7 +77,7 @@ A link to the Paper Bot can open it on a company.
 ### Changed
 
 - A link to the Paper Bot can now name a company and a number of shares, and the practice trade form opens already filled in with them.
-- It only fills in the form. Nothing is proposed or filled until you press it yourself.
+- It only fills in the form. Nothing is proposed or filled until you press it yourself. No page carries such a link yet.
 
 ## [0.897.2] - 2026-12-25
 
@@ -463,7 +463,7 @@ Kit rows carry more: a note under a value, a figure on a headline, a score on a 
 - A row can show a small note under its value and a small picture before it. A headline can end with a figure. A row that opens can show a score and keep its second line while open.
 - A list scored on its own bands colours its score chips by those bands.
 - A holding tile can open in place.
-- Every kit link to a company's page waits for the tap, so no name is sent ahead of a choice.
+- Every kit link to a company's page waits for the tap, so no name is sent ahead of a choice. No screen uses the new pieces yet.
 
 ## [0.868.0] - 2026-12-25
 
