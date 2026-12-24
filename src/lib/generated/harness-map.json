@@ -622,7 +622,7 @@
       ]
     },
     {
-      "section": "Indicator layer (100 market charts and 60 funds as daily facts: the chart registry, the pure functions, the weekday job that compiles, stores and prunes them, and the daily read written from the summary by open models and held to it by a code guard - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule; no prose, no weights, no market score - and The world today at /world, which reads them through one function, counts by direction and says when a read failed)",
+      "section": "Indicator layer (200 market charts and 60 funds as daily facts: the chart registry, the pure functions, the weekday job that compiles, stores and prunes them, and the daily read written from the summary by open models and held to it by a code guard - trend per frame, against the 50 and 200 day, from the high, new extremes, momentum turning, 20 session change, divergence, events and the strict track-record rule; no prose, no weights, no market score - and The world today at /world, which reads them through one function, counts by direction and says when a read failed)",
       "paths": [
         "workers/indicators/",
         "lyra-harness/indicators.json",
@@ -915,6 +915,9 @@
         "src/lib/market-calendar.ts",
         "src/lib/tape.ts",
         "src/lib/pasted-number.ts",
+        "src/lib/page-pattern.ts",
+        "src/lib/sentry-browser.ts",
+        "src/lib/counted-buttons.ts",
         "src/lib/use-device-currency.ts",
         "src/lib/use-one-name-limit.ts",
         "src/lib/use-watchlist-add.ts",
