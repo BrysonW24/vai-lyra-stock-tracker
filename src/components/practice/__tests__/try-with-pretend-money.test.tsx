@@ -56,7 +56,7 @@ describe('the first tap', () => {
 
   it('shows the price, the risk, what A$1,000 buys with its costs and rate, and that it is pretend', async () => {
     const sheet = await open();
-    for (const text of ['US$84.10', '+1.8% today', 'Volume 2.1x usual', 'Its biggest fall in the past year was 23%.', 'Buys 7 shares', 'A$911', 'US$592.26 with costs, at 1.5385 on 23 Dec', 'A$9,089', 'Kept as a note. Nothing is sold and no alert is sent.', 'No real money and no real order.']) {
+    for (const text of ['US$84.10', '+1.8% today', 'Volume 2.1x usual', 'Its biggest fall in the past year was 23%.', 'Buys 7 shares', 'A$911', 'US$592.26 with costs, at 1.5385 on 23 Dec', 'A$9,089', 'Kept as a note: nothing is sold and no alert is sent.', 'No real money and no real order.']) {
       expect(sheet.getByText(text)).toBeTruthy();
     }
     expect(buyButton(sheet)?.textContent).toBe('Buy 7 with pretend money');
@@ -181,7 +181,7 @@ describe('from a plan', () => {
     expect(sent[0].body).toEqual({ action: 'offer', symbol: 'NWR', shares: 2 });
     expect(sheet.queryByText('How much pretend money')).toBeNull();
     expect(sheet.getByRole('textbox', { name: 'Shares, from your plan' })).toHaveProperty('value', '2');
-    expect(sheet.getByRole('textbox', { name: 'Stop (US$)' })).toHaveProperty('value', '77.4');
+    expect(sheet.getByRole('textbox', { name: 'Stop (US$)' })).toHaveProperty('value', '77.40');
     expect(sheet.getByText('You pay')).toBeTruthy();
     answers.push({ body: { ...BOUGHT, order: { symbol: 'NWR', quantity: 2 } } });
     fireEvent.click(buyButton(sheet)!);

@@ -88,7 +88,7 @@ export function riskLine({ results, checkDay, year, sale, prices }: RiskFacts): 
   return (
     fallRisk(prices) ?? {
       fact: 'Lyra could not check what could go wrong.',
-      from: 'Its past prices could not be read just now. That does not mean there is no risk.',
+      from: 'Its past prices could not be read just now, which does not mean there is no risk.',
     }
   );
 }

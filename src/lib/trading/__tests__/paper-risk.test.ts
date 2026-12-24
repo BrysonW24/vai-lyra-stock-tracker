@@ -36,7 +36,7 @@ describe('what could go wrong', () => {
     for (const prices of [null, { currency: 'USD', points: [] }, { currency: 'USD', points: [point('2026-12-23', 84)] }]) {
       expect(riskLine({ ...FACTS, prices })).toEqual({
         fact: 'Lyra could not check what could go wrong.',
-        from: 'Its past prices could not be read just now. That does not mean there is no risk.',
+        from: 'Its past prices could not be read just now, which does not mean there is no risk.',
       });
     }
   });

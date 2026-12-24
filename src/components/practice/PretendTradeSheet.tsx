@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Action, KeyValueRow, ListCard, Notice, ReasonTags, TickerRow } from '@/components/ScreenKit';
 import { DoneLine, Segmented, Sheet, TextField } from '@/components/ScreenKitForms';
 import type { PlanToTry } from '@/components/practice/TryWithPretendMoney';
@@ -51,6 +51,9 @@ const sharesWords = (count: number) => `${count.toLocaleString('en-AU')} ${count
 /** "23 Dec". */
 const dayAndMonth = (day: string) => dayInWords(day).replace(/^\S+ /, '');
 
+/** A plan's price as the box shows it: "77.40", or every digit of one under a dollar. */
+const priceText = (price: number | undefined) => (!price ? '' : price >= 1 ? price.toFixed(2) : String(price));
+
 /** A level as typed. Null when the box is empty, NaN when it is not a price. */
 function levelOf(text: string): number | null {
   const plain = text.replace(/[\s,]/g, '');
@@ -78,13 +81,14 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
   const [step, setStep] = useState<Step>({ at: 'reading' });
   const [picked, setPicked] = useState<number | null>(null);
   const [typed, setTyped] = useState(plan?.shares ? String(plan.shares) : '');
-  const [stop, setStop] = useState(plan?.stop ? String(plan.stop) : '');
-  const [target, setTarget] = useState(plan?.target ? String(plan.target) : '');
+  const [stop, setStop] = useState(priceText(plan?.stop));
+  const [target, setTarget] = useState(priceText(plan?.target));
   const [buying, setBuying] = useState(false);
   /** What the last press of buy came to, when it bought nothing. `look`: it may have, so buying again is not offered. */
   const [trouble, setTrouble] = useState<{ said: Said; look?: boolean } | null>(null);
   const asked = useRef(0);
   const done = useRef<HTMLDivElement>(null);
+  const said = useRef<HTMLDivElement>(null);
 
   const planned = plan?.shares !== undefined;
   const count = countOf(typed);
@@ -112,6 +116,11 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
   useEffect(() => {
     if (step.at === 'done') done.current?.focus();
   }, [step.at]);
+
+  // It can land below the edge of the sheet, where a press would look as if it did nothing.
+  useEffect(() => {
+    if (trouble) said.current?.scrollIntoView?.({ block: 'center' });
+  }, [trouble]);
 
   const close = () => {
     if (!buying) onClose();
@@ -178,6 +187,7 @@ export function PretendTradeSheet({ symbol, cameFrom, plan, onClose }: { symbol:
           levels={{ stop, target, setStop, setTarget }}
           buying={buying}
           trouble={trouble}
+          troubleRef={said}
           onBuy={(size) => void buy(step.offer, size)}
         />
       )}
@@ -213,7 +223,7 @@ function sizeShown(offer: PaperTryOffer, picked: number | null): PaperTrySize | 
   return offer.sizes.find((size) => size.amount === picked) ?? offer.sizes[Math.min(1, offer.sizes.length - 1)];
 }
 
-function Ready({ offer, picked, onPick, shares, levels, buying, trouble, onBuy }: {
+function Ready({ offer, picked, onPick, shares, levels, buying, trouble, troubleRef, onBuy }: {
   offer: PaperTryOffer;
   picked: number | null;
   onPick: (amount: number) => void;
@@ -222,6 +232,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, onBuy }
   levels: { stop: string; target: string; setStop: (text: string) => void; setTarget: (text: string) => void };
   buying: boolean;
   trouble: { said: Said; look?: boolean } | null;
+  troubleRef: RefObject<HTMLDivElement | null>;
   onBuy: (size: PaperTrySize) => void;
 }) {
   const { account, currency } = offer;
@@ -236,7 +247,7 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, onBuy }
 
   const cost = (chosen: PaperTrySize) => {
     const own = offer.rate ? `${moneyNamed(chosen.costOwn, currency)} with costs, at ${offer.rate.rate} on ${dayAndMonth(offer.rate.day)}` : 'With costs';
-    return chosen.mostShares ? `${own}. The most shares one pretend trade can hold.` : own;
+    return chosen.mostShares ? `${own}, the most shares one pretend trade can hold` : own;
   };
   const body = () => {
     if (!size) {
@@ -262,9 +273,9 @@ function Ready({ offer, picked, onPick, shares, levels, buying, trouble, onBuy }
             <TextField compact label={`Stop (${unit})`} inputMode="decimal" value={levels.stop} onChange={levels.setStop} placeholder="Optional" error={stopWrong} />
             <TextField compact label={`Target (${unit})`} inputMode="decimal" value={levels.target} onChange={levels.setTarget} placeholder="Optional" error={targetWrong} />
           </div>
-          <p className="mt-1 text-xs text-ink-3">Kept as a note. Nothing is sold and no alert is sent.</p>
+          <p className="mt-1 text-xs text-ink-3">Kept as a note: nothing is sold and no alert is sent.</p>
         </div>
-        {trouble ? <Notice kind="caution" headline={trouble.said.headline} lines={trouble.said.lines} link={trouble.look ? PRACTICE : undefined} /> : null}
+        {trouble ? <div ref={troubleRef}><Notice kind="caution" headline={trouble.said.headline} lines={trouble.said.lines} link={trouble.look ? PRACTICE : undefined} /></div> : null}
         {trouble?.look ? null : (
           <Action block disabled={buying || pricing || Boolean(stopWrong || targetWrong)} onClick={() => onBuy(size)}>
             {buying ? 'Buying...' : `Buy ${(shares?.count ?? size.shares).toLocaleString('en-AU')} with pretend money`}

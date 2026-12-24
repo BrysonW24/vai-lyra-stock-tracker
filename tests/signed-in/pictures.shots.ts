@@ -95,6 +95,14 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
       await expect(page.getByText('That 10-minute link has run out.')).toBeVisible({ timeout: 30_000 });
     },
   },
+  {
+    // The one reader with a scanned stock and a practice account, so the plan has a size and the sheet a price.
+    name: 'pretend-trade-sheet', path: '/plan', user: reader('trying-reader@example.test'),
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Try it with pretend money' }).click();
+      await expect(dialog(page, 'Try it with pretend money').getByText('Practice cash left')).toBeVisible({ timeout: 45_000 });
+    },
+  },
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
 ];

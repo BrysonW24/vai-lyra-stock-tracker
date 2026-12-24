@@ -1,5 +1,5 @@
 {
- "about": "Made-up rows for the pictures of signed-in screens. No row is a real person, account, chat or message. Four readers: alerts-reader (stock alerts on: alert_mode = live, Telegram connected), briefs-reader (Briefs only: user_alert_preferences.frequency = briefings_only), new-reader (no Telegram yet) and missed-reader (the newest Telegram message failed). A value written @now-2h is a time that long before the run.",
+ "about": "Made-up rows for the pictures of signed-in screens. No row is a real person, account, chat or message. Five readers: alerts-reader (stock alerts on: alert_mode = live, Telegram connected), briefs-reader (Briefs only: user_alert_preferences.frequency = briefings_only), new-reader (no Telegram yet) missed-reader (the newest Telegram message failed) and trying-reader (a practice account with no trades yet, and one scanned stock that only they are shown). A row with only_for is read by that reader alone. A value written @now-2h is a time that long before the run.",
  "users": [
   {
    "id": "00000000-0000-4000-8000-00000000a1e7",
@@ -63,6 +63,25 @@
    "aud": "authenticated",
    "role": "authenticated",
    "email": "missed-reader@example.test",
+   "email_confirmed_at": "2026-01-05T00:00:00Z",
+   "created_at": "2026-01-05T00:00:00Z",
+   "updated_at": "2026-01-05T00:00:00Z",
+   "app_metadata": {
+    "provider": "email",
+    "providers": [
+     "email"
+    ]
+   },
+   "user_metadata": {
+    "onboarded": true
+   },
+   "identities": []
+  },
+  {
+   "id": "00000000-0000-4000-8000-0000000771e5",
+   "aud": "authenticated",
+   "role": "authenticated",
+   "email": "trying-reader@example.test",
    "email_confirmed_at": "2026-01-05T00:00:00Z",
    "created_at": "2026-01-05T00:00:00Z",
    "updated_at": "2026-01-05T00:00:00Z",
@@ -953,7 +972,57 @@
     "is_active": true,
     "exchange": "ASX",
     "currency": "AUD"
+   },
+   {
+    "only_for": "00000000-0000-4000-8000-0000000771e5",
+    "symbol": "KO",
+    "company_name": "The Coca-Cola Company",
+    "name": "The Coca-Cola Company",
+    "is_active": true,
+    "exchange": "NYSE",
+    "currency": "USD",
+    "stock_signals": [
+     {
+      "symbol": "KO",
+      "timeframe": "1h",
+      "candle_time": "@now",
+      "signal_score": 62,
+      "signal_type": "Hourly scan",
+      "signal_status": "watchlist",
+      "previous_signal_score": 60,
+      "signal_score_delta": 2,
+      "action_state": "watch",
+      "lifecycle_state": "unchanged",
+      "explanation": null,
+      "raw_payload": {
+       "close": 70,
+       "rsi_14": 52,
+       "previous_rsi_14": 50,
+       "rsi_delta": 2,
+       "macd_histogram": 0.1,
+       "previous_macd_histogram": 0.05,
+       "macd_histogram_slope": 0.05,
+       "macd_state": "Bullish",
+       "volume_ratio": 1.1,
+       "price_vs_sma_20": 0.5,
+       "price_vs_sma_50": 1.0
+      }
+     }
+    ]
    }
-  ]
+  ],
+  "paper_accounts": [
+   {
+    "id": "80000000-0000-4000-8000-0000000771e5",
+    "user_id": "00000000-0000-4000-8000-0000000771e5",
+    "name": "Practice account",
+    "starting_cash": 5000,
+    "current_cash": 5000,
+    "currency": "USD",
+    "created_at": "2026-02-01T00:00:00Z"
+   }
+  ],
+  "paper_trades": [],
+  "paper_positions": []
  }
 }
