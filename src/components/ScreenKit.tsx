@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowUpRight, ChevronRight, Search, User, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Search, Sparkles, User, type LucideIcon } from 'lucide-react';
 import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { GitHubMark } from '@/components/GitHubMark';
@@ -287,6 +287,25 @@ export function PlainRow({
 }
 
 /**
+ * The row at the foot of a card that asks Lyra about it, as ask-next-steps-v3.html draws it: "Ask about
+ * this" with the question written out under it ("Why did NVDA move today?"), so a reader sees what will be
+ * asked before the tap. The whole row is one button, 52px or taller; a long question wraps and is never cut.
+ * `onAsk` is handed the question exactly as it is shown, to open Ask with it:
+ * `onAsk={(question) => openLauncher('chat', question)}`. One a card, last in it. It is its own list with a
+ * line above it, so it sits under rows, a chart or a legend alike. With no question there is no row: a card
+ * never offers to ask something it cannot name.
+ */
+export function AskRow({ question, onAsk }: { question: string; onAsk: (question: string) => void }) {
+  const asked = question.trim();
+  if (!asked) return null;
+  return (
+    <ul className="border-t border-line">
+      <PlainRow icon={Sparkles} group="research" name="Ask about this" second={asked} onClick={() => onAsk(asked)} chevron />
+    </ul>
+  );
+}
+
+/**
  * The one small line at the bottom of a screen: where the figures came from, that this is research,
  * and the single link to how it works. Method and builder talk live behind that link.
  */
@@ -467,6 +486,20 @@ export type TagKind = keyof typeof TAG;
 /** A short label, never a sentence. */
 export function Tag({ children, kind = 'info' }: { children: string; kind?: keyof typeof TAG }) {
   return <span className={`inline-block rounded-full px-[10px] py-[2px] text-xs font-semibold ${TAG[kind]}`}>{children}</span>;
+}
+
+/**
+ * "Sample", beside a page's title, as look-around-v3.html and ask-next-steps-v3.html draw it: the amber tag, on
+ * every page that shows the sample portfolio and not the reader's own. `PageHeader sample` draws it for a page
+ * with that header; a page that draws its own title puts this straight after the title's words. One a page.
+ * A single figure or card that is a sample keeps `DataMark` (phone/DataLabel.tsx), as now.
+ */
+export function SampleTag() {
+  return (
+    <span data-page-sample className="inline-flex shrink-0">
+      <Tag kind="caution">Sample</Tag>
+    </span>
+  );
 }
 
 /** The most reasons a row or a card shows, as home-v3.html and ticker-v3.html draw them. */
@@ -970,7 +1003,8 @@ export function ListCard({
 }
 
 const NOTICE = { info: 'bg-blue-tint', good: 'bg-positive-tint', caution: 'bg-accent-tint', trouble: 'bg-negative-tint' } as const;
-const NOTICE_LINK = 'inline-block min-w-11 py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink';
+/** A link inside a small line: blue and underlined, 44px to tap without making the line taller. */
+export const NOTICE_LINK = 'inline-block min-w-11 py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink';
 
 /**
  * A notice: one sentence to a line, the first bold, dates small below. Trouble is announced at once.

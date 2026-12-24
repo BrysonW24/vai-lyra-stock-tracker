@@ -293,6 +293,51 @@ class SupabaseRepository:
                 held[item_id] = already
         return held
 
+    def load_untold_rules(self, met: list[WatchlistOverlay], now: datetime | None = None) -> set[str]:
+        """Of these met watch rules, the ids whose present run of being met has not been told.
+
+        The run began after the rule's latest bar on which it was NOT met. A rule with no such bar
+        in the last week (new, back after a pause, or met all week) has no change on record and is
+        left out. A run is told once an accepted "now meets your rule" alert exists from after the
+        last scan of that not-met bar: an alert for an earlier run was always sent before it. `now` is
+        the scan's moment, which the week is counted back from; the scanner leaves it out.
+        """
+        if not self.client:
+            return set()
+        since = ((now or datetime.now(timezone.utc)) - timedelta(days=BASELINE_DAYS)).isoformat()
+        untold: set[str] = set()
+        for overlay in met:
+            if not overlay.watchlist_item_id:
+                continue
+            rows = (
+                self.client.table("watchlist_signal_overlay")
+                .select("candle_time,explanation")
+                .eq("watchlist_item_id", overlay.watchlist_item_id)
+                .neq("watchlist_trigger_state", "triggered")
+                .lt("candle_time", overlay.candle_time.isoformat())
+                .gte("candle_time", since)
+                .order("candle_time", desc=True)
+                .limit(1)
+                .execute()
+                .data
+            )
+            if not rows:
+                continue
+            run_began_after = (rows[0].get("explanation") or {}).get("scanned_at") or rows[0]["candle_time"]
+            told = (
+                self.client.table("stock_alerts")
+                .select("id")
+                .eq("symbol", overlay.symbol)
+                .eq("alert_type", "watchlist_upgrade")
+                .in_("sent_status", ["sent", "suppressed"])  # as recently_alerted counts them
+                .gt("created_at", run_began_after)
+            )
+            if overlay.user_id is not None:
+                told = told.eq("user_id", overlay.user_id)
+            if not told.limit(1).execute().data:
+                untold.add(overlay.watchlist_item_id)
+        return untold
+
     def save_candles(self, candles: list[Candle]) -> int:
         if not self.client or not candles:
             return 0

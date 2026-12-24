@@ -6,7 +6,7 @@
   "stats": {
     "sections": 44,
     "chains": 16,
-    "gates": 11,
+    "gates": 12,
     "layers": 5
   },
   "chains": [
@@ -155,7 +155,8 @@
         "src/lib/ml/",
         "src/lib/trading/",
         "src/lib/edge/",
-        "src/lib/trade-check.ts"
+        "src/lib/trade-check.ts",
+        "src/lib/size-limit.ts"
       ],
       "chains": [
         "signal-quality"
@@ -624,7 +625,9 @@
         "workers/crossover/",
         "supabase/migrations/101_crossover_signals.sql",
         "workers/insider_buys/",
-        "supabase/migrations/125_insider_buys.sql"
+        "supabase/migrations/125_insider_buys.sql",
+        "workers/company_measure/",
+        ".github/workflows/company-facts-measure.yml"
       ],
       "chains": [
         "data-integrity"
@@ -865,6 +868,7 @@
         "src/lib/tape.ts",
         "src/lib/pasted-number.ts",
         "src/lib/use-device-currency.ts",
+        "src/lib/use-one-name-limit.ts",
         "src/lib/use-watchlist-add.ts",
         "src/lib/chunk-reload.ts",
         "src/lib/calculators.ts",
@@ -990,6 +994,12 @@
       "command": "scripts/migrate-from-zero.sh",
       "enforces": "the whole schema BUILDS on an empty database - every migration in order plus the sql/ reconcile, against throwaway Postgres. Kills the fresh-clone-cannot-build class (0.36.0). First run found one fossil seed + 8 fossil indexes",
       "runsIn": "CI migrations-from-zero job"
+    },
+    {
+      "name": "Restore drill",
+      "command": "scripts/restore-drill.sh",
+      "enforces": "a copy of the database can be brought back whole. Made-up rows in every table, backed up (scripts/db-backup.sh), restored into an empty database as a role that is not a superuser (scripts/db-restore.sh), then compared: contents, constraints, policies, grants, functions, triggers, and the rights a new table is given. Both databases open whatever is created next to the API roles, as Supabase does. It also damages the copy eleven ways and fails if the comparison misses one. A new table that no made-up row fits fails it by name. It never connects to the real database, so it does not say a backup of it exists",
+      "runsIn": "restore-drill workflow, when a migration or a backup script changes"
     },
     {
       "name": "Deploy smoke",
