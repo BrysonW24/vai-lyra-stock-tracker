@@ -10,10 +10,14 @@
  * Home's pictures (home-v3.html) are here too: the small line in a row and a market tile, yours against the
  * index with the space between washed, and the theme map. Those use green and red, because there the
  * colour does say a rise or a fall, and every one prints its figure beside the colour.
+ *
+ * Portfolio's pictures (portfolio-v3.html) close the file: marks on your line with the label a touch opens,
+ * a tile a holding, dates along a line, and a dot a check.
  */
 import { useId } from 'react';
 import Link from 'next/link';
 import { SKELETON } from '@/components/phone/Figure';
+import { TickerLogo } from '@/components/TickerLogo';
 
 /** Which series colour a named thing takes: 0 to 7 in the kit's fixed order, or the grey of "Other". */
 export type SeriesSlot = number | 'other';
@@ -286,9 +290,10 @@ const pathOf = (points: Array<number | null>, x: (position: number) => number, y
  * change over the span at a glance (the founder's rule 16, 24 Dec 2026: every chart shows its time). The
  * card says the span once, in its second line ("lines show 30 days"), and every small line in one card covers
  * the same span. It says nothing to a screen reader: the figure beside it does. In a row it is dropped under
- * 360px wide, so the price and the move always fit. Fewer than two figures draw nothing.
+ * 360px wide, so the price and the move always fit. Fewer than two figures draw nothing. With `slot` the
+ * line takes that holding's own colour instead of green or red, for a picture where colour is the name.
  */
-export function Spark({ values, wide = false }: { values: Array<number | null>; wide?: boolean }) {
+export function Spark({ values, wide = false, slot }: { values: Array<number | null>; wide?: boolean; slot?: SeriesSlot }) {
   const points = values.filter(finite);
   if (points.length < 2) return null;
   const low = Math.min(...points);
@@ -300,7 +305,7 @@ export function Spark({ values, wide = false }: { values: Array<number | null>; 
   return (
     <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className={wide ? 'block h-[36px] w-full' : 'h-[24px] w-[44px] shrink-0 max-[359px]:hidden'}>
       <line data-start x1="0" x2="100" y1={y(start).toFixed(1)} y2={y(start).toFixed(1)} className="stroke-line-strong" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
-      <path d={pathOf(values, x, y)} fill="none" className={rose ? 'stroke-positive' : 'stroke-negative'} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <path data-line={slot === undefined ? (rose ? 'up' : 'down') : 'named'} d={pathOf(values, x, y)} fill="none" className={slot === undefined ? (rose ? 'stroke-positive' : 'stroke-negative') : look(slot).stroke} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -401,6 +406,13 @@ export function TilesOutline({ count = 4, lines = true }: { count?: number; line
  * Both are changes from the same start on the same days, on one scale with the same gridlines and figures
  * as `LinesChart`, 112px high. Put `ChartKeys` under it. `label` is what a screen reader hears. Nothing draws
  * until your line has two figures; with no index it is your line alone.
+ *
+ * `pins` are marks on your line, each on the day it happened (portfolio-v3.html: a buy, a sale, a dividend,
+ * results day, insider buying). The kind is told by shape, never by colour, and `PinKeys` under the chart
+ * names the shapes. With `onPin` each mark is a button 44px across, named by its words; the caller keeps
+ * which one is open (`openPin`, its place in the list) and the open one shows its words above it. Without
+ * `onPin` the marks are silent shapes, so `label` must say them. Marks closer together than 44px would sit
+ * on each other, so the caller thins them first. A pin on a day with no figure is left out.
  */
 export function AgainstIndexChart({
   own,
@@ -408,12 +420,18 @@ export function AgainstIndexChart({
   days = [],
   label,
   format = signedPercent,
+  pins = [],
+  openPin = null,
+  onPin,
 }: {
   own: Array<number | null>;
   index?: Array<number | null> | null;
   days?: string[];
   label: string;
   format?: (value: number) => string;
+  pins?: ChartPin[];
+  openPin?: number | null;
+  onPin?: (pin: number | null) => void;
 }) {
   const id = useId();
   if (own.filter(finite).length < 2) return null;
@@ -475,6 +493,37 @@ export function AgainstIndexChart({
             </span>
           );
         })}
+        {pins.map((pin, place) => {
+          const value = own[pin.at];
+          if (!finite(value)) return null;
+          const left = x(pin.at);
+          const down = y(value);
+          const open = openPin === place;
+          const words = pin.detail ? `${pin.title}, ${pin.detail}` : pin.title;
+          // The label opens over the mark, or under it when the mark is near the top of the plot, so it never
+          // covers what sits above the chart. Near a side it leans inward, starting 12px before the mark.
+          const lean = left < 25 ? 'left-[10px]' : left > 75 ? 'right-[10px]' : 'left-1/2 -translate-x-1/2';
+          const side = down < 35 ? 'top-full mt-[-8px]' : 'bottom-full mb-[-8px]';
+          const target = 'grid h-[44px] w-[44px] place-items-center';
+          const shape = pin.number !== undefined ? <NumberDot number={pin.number} /> : pin.kind ? <PinShape kind={pin.kind} /> : null;
+          return (
+            <span key={`${pin.kind ?? pin.number}-${pin.at}-${place}`} data-pin={pin.kind ?? 'number'} className={`absolute -translate-x-1/2 -translate-y-1/2 ${open ? 'z-10' : ''}`} style={{ left: `${left.toFixed(1)}%`, top: `${down.toFixed(1)}%` }}>
+              {onPin ? (
+                <button type="button" aria-label={pin.number !== undefined ? `${pin.number}. ${words}` : words} aria-pressed={open} onClick={() => onPin(open ? null : place)} className={`${target} rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus`}>
+                  {shape}
+                </button>
+              ) : (
+                <span className={target}>{shape}</span>
+              )}
+              {open ? (
+                <span aria-hidden data-pin-label={down < 35 ? 'under' : 'over'} className={`absolute whitespace-nowrap rounded-control bg-ink px-[8px] py-[4px] text-small text-panel ${side} ${lean}`}>
+                  <b className="block font-semibold">{pin.title}</b>
+                  {pin.detail ? <span className="block">{pin.detail}</span> : null}
+                </span>
+              ) : null}
+            </span>
+          );
+        })}
       </div>
     </div>
   );
@@ -522,6 +571,9 @@ function layOut(blocks: ThemeBlock[], box: Box, out: Array<{ block: ThemeBlock; 
  * where it is narrow), so the colour never says it alone; a block too small for its words still says them to a
  * screen reader. A block with `href` opens the theme. 120px high. The caller picks
  * the themes; the heaviest sits first. `label` names the list ("Themes this week").
+ *
+ * It is the money map too (portfolio-v3.html): one block a holding, `weight` the money held in it, `move`
+ * and `text` its move today. Nothing else changes.
  */
 export function ThemeMap({ blocks, label }: { blocks: ThemeBlock[]; label: string }) {
   const shown = blocks.filter((block) => Number.isFinite(block.weight) && block.weight > 0 && Number.isFinite(block.move)).sort((a, b) => b.weight - a.weight);
@@ -553,5 +605,183 @@ export function ThemeMap({ blocks, label }: { blocks: ThemeBlock[]; label: strin
         );
       })}
     </ul>
+  );
+}
+
+/** What a mark on a line stands for. The shape tells them apart: colour never does. */
+export type PinKind = 'buy' | 'sell' | 'dividend' | 'results' | 'insider';
+
+/**
+ * One mark on your line in `AgainstIndexChart`. `at` is the day it happened, as a place in the chart's own
+ * list of figures, so a mark always sits on its true date. `title` is the label's bold line ("Bought · 3 Nov
+ * 2024") and `detail` the line under it ("20 NVDA at US$141.20"). A mark has a `kind`, drawn as that kind's
+ * shape, or a `number`, drawn as a numbered dot whose number leads the matching row in a list under the
+ * chart (`NumberDot`), as ticker-v3.html draws What is new.
+ */
+export type ChartPin = { at: number; title: string; detail?: string } & ({ kind: PinKind; number?: undefined } | { number: number; kind?: undefined });
+
+/**
+ * A number on an ink dot, 20px: the mark on the line and the same mark at the start of its row, so a reader
+ * can match the two. One or two digits. It is silent: the row's words, or the mark's button, say the number.
+ */
+export function NumberDot({ number }: { number: number }) {
+  return (
+    <span aria-hidden data-number-dot={number} className="grid h-[20px] min-w-[20px] shrink-0 place-items-center rounded-full border-2 border-panel bg-ink px-[2px] text-small font-semibold leading-none tabular-nums text-panel">
+      {number}
+    </span>
+  );
+}
+
+const PIN_WORD: Record<PinKind, string> = { buy: 'Bought', sell: 'Sold', dividend: 'Dividend', results: 'Results', insider: 'Insider buying' };
+
+/**
+ * A mark's shape, 12px, in ink: a triangle pointing up for a buy and down for a sale, a filled dot for a
+ * dividend, a diamond for results day and a ring for insider buying. The panel-coloured edge keeps it clear of
+ * the line it sits on.
+ */
+function PinShape({ kind }: { kind: PinKind }) {
+  const edge = 'stroke-panel';
+  return (
+    <svg aria-hidden data-shape={kind} viewBox="0 0 16 16" className="h-[14px] w-[14px] shrink-0 overflow-visible">
+      {kind === 'buy' ? <path d="M8 2 15 14H1Z" className={`fill-ink ${edge}`} strokeWidth={1.5} strokeLinejoin="round" /> : null}
+      {kind === 'sell' ? <path d="M1 2H15L8 14Z" className={`fill-ink ${edge}`} strokeWidth={1.5} strokeLinejoin="round" /> : null}
+      {kind === 'dividend' ? <circle cx="8" cy="8" r="6" className={`fill-ink ${edge}`} strokeWidth={1.5} /> : null}
+      {kind === 'results' ? <path d="M8 1 15 8 8 15 1 8Z" className={`fill-ink ${edge}`} strokeWidth={1.5} strokeLinejoin="round" /> : null}
+      {kind === 'insider' ? <circle cx="8" cy="8" r="5" className="fill-panel stroke-ink" strokeWidth={3} /> : null}
+    </svg>
+  );
+}
+
+/**
+ * The legend for marks on a line: each shape with its word, 12px, for the kinds this chart shows and no
+ * others. Put it under the chart beside `ChartKeys`. `label` names the list ("Marks on the line").
+ */
+export function PinKeys({ kinds, label }: { kinds: PinKind[]; label: string }) {
+  const shown = (Object.keys(PIN_WORD) as PinKind[]).filter((kind) => kinds.includes(kind));
+  if (shown.length === 0) return null;
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-2">
+      {shown.map((kind) => (
+        <li key={kind} className="inline-flex min-h-[24px] items-center gap-[6px]">
+          <PinShape kind={kind} />
+          {PIN_WORD[kind]}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * One holding in `HoldingTiles`. `since` is its return over the card's span as printed ("+22.0%") and
+ * `price` its last price; `day` is today's move in words ("+0.8% today"). `values` is its line over the
+ * card's span, drawn in `slot`, the colour that holding keeps on every picture. `href` opens its page.
+ */
+export type HoldingTile = {
+  symbol: string;
+  company?: string;
+  since: string;
+  sinceTone: keyof typeof MOVE_TEXT;
+  price: string;
+  day?: string;
+  dayTone?: keyof typeof MOVE_TEXT;
+  values?: Array<number | null>;
+  slot: SeriesSlot;
+  href?: string;
+};
+
+/**
+ * A small chart for each holding, two across, as portfolio-v3.html draws them: the logo, the symbol with its
+ * return over the span beside it, the holding's line in its own colour with a dashed start, then the price
+ * and today's move. The card's second line says the span once ("lines show 1 month"). A tile with `href`
+ * opens that holding. `label` names the list ("Your holdings").
+ */
+export function HoldingTiles({ tiles, label }: { tiles: HoldingTile[]; label: string }) {
+  if (tiles.length === 0) return null;
+  const tileLook = 'grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] text-left';
+  return (
+    <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
+      {tiles.map(({ symbol, company, since, sinceTone, price, day, dayTone = 'flat', values, slot, href }) => {
+        const inside = (
+          <>
+            <span className="flex min-w-0 items-center gap-[8px]">
+              <TickerLogo symbol={symbol} companyName={company} size={28} drawn />
+              <span className="min-w-0">
+                <span className="block truncate text-sub font-semibold text-ink">{symbol}</span>
+                <span className={`block text-small tabular-nums ${MOVE_TEXT[sinceTone]}`}>{since}</span>
+              </span>
+            </span>
+            {values ? <Spark values={values} wide slot={slot} /> : null}
+            <span className="block text-small">
+              <span className="block truncate tabular-nums text-ink-2">{price}</span>
+              {day ? <span className={`block truncate tabular-nums ${MOVE_TEXT[dayTone]}`}>{day}</span> : null}
+            </span>
+          </>
+        );
+        return (
+          <li key={symbol} className="flex min-w-0">
+            {href ? (
+              <Link href={href} prefetch={false} className={`${tileLook} transition hover:bg-well`}>
+                {inside}
+              </Link>
+            ) : (
+              <div className={tileLook}>{inside}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** One date on a `DatesLine`: `at` is how far along the line it falls, 0 at the start to 1 at the end. */
+export type DateDot = { name: string; at: number; slot: SeriesSlot };
+
+/**
+ * Dates along one line, as portfolio-v3.html draws the dividends coming: a dot for each date in its
+ * holding's colour, on its true place between the two ends, with the months named under the line. It is a
+ * picture of WHEN only: put `ChartKeys` under it to say which holding, what day and how much. `ticks` are
+ * the words under the line and where they sit (0 to 1). `label` is what a screen reader hears, in the
+ * caller's words ("Three dividends from January to April: ..."). A dot outside 0 to 1 is left out.
+ */
+export function DatesLine({ dots, ticks, label }: { dots: DateDot[]; ticks: Array<{ text: string; at: number }>; label: string }) {
+  const inside = (at: number) => Number.isFinite(at) && at >= 0 && at <= 1;
+  const shown = dots.filter((dot) => inside(dot.at));
+  if (shown.length === 0) return null;
+  return (
+    <div role="img" aria-label={label} className="px-[8px] pb-[28px] pt-[12px]">
+      <div className="relative h-[2px] bg-line-strong">
+        {shown.map((dot, place) => (
+          <span key={`${dot.name}-${place}`} data-date-dot={dot.name} className={`absolute top-1/2 h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-panel ${look(dot.slot).bg}`} style={{ left: `${(dot.at * 100).toFixed(1)}%` }} />
+        ))}
+        {ticks.filter((tick) => inside(tick.at)).map((tick, place) => {
+          const lean = tick.at === 0 ? '' : tick.at === 1 ? '-translate-x-full' : '-translate-x-1/2';
+          return (
+            <span key={`${tick.text}-${place}`} className={`absolute top-full mt-[10px] whitespace-nowrap text-small text-ink-3 ${lean}`} style={{ left: `${(tick.at * 100).toFixed(1)}%` }}>
+              {tick.text}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A dot a check, as portfolio-v3.html draws a holding's health: filled for a check that passed and hollow
+ * for one that did not. A check that did not pass differs by shape, never by red (the founder, 24 Dec 2026).
+ * It says the count aloud ("5 of 6 checks pass") unless the row's own words already do, when the caller
+ * passes `quiet`. Which check it was is one tap down, not here. Nothing draws with no checks.
+ */
+export function CheckDots({ passed, total, quiet = false }: { passed: number; total: number; quiet?: boolean }) {
+  const all = Math.max(0, Math.floor(total));
+  const good = Math.max(0, Math.min(all, Math.floor(passed)));
+  if (all === 0) return null;
+  const said = quiet ? { 'aria-hidden': true } : { role: 'img', 'aria-label': `${good} of ${all} checks pass` };
+  return (
+    <span {...said} className="inline-flex shrink-0 gap-[4px]">
+      {Array.from({ length: all }, (_, place) => (
+        <span key={place} data-check={place < good ? 'pass' : 'not'} className={`h-[10px] w-[10px] rounded-full ${place < good ? 'bg-ink-2' : 'border-2 border-line-strong'}`} />
+      ))}
+    </span>
   );
 }
