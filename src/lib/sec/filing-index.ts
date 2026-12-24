@@ -63,16 +63,52 @@ function acceptedBefore(a: IndexedFiling, b: IndexedFiling): boolean {
 }
 const orderKey = (filing: IndexedFiling) => filing.acceptedAt ?? filing.filed;
 
+export type YearEarlierReport = { state: 'filed'; filing: IndexedFiling } | { state: 'none' } | { state: 'unknown' };
+
+/**
+ * The report for the same quarter a year before this one. `none` only when the index reached back past the
+ * end of that quarter and lists no report for it; anything less is `unknown`, never said as none.
+ */
+export function yearEarlierReport(index: { filings: IndexedFiling[]; reach?: string | null }, accession: string): YearEarlierReport {
+  const filing = index.filings.find((entry) => entry.accession === accession);
+  if (!filing || filing.form !== '10-Q' || filing.period === null) return { state: 'unknown' };
+  const tied = index.filings.find((entry) => entry.accession === filing.yearEarlier);
+  if (tied) return { state: 'filed', filing: tied };
+  // Something was filed for that quarter and could not be tied to it, or a report carries no period: not known.
+  const quarterly = index.filings.filter((entry) => baseForm(entry.form) === '10-Q');
+  if (quarterly.some((entry) => entry.period === null || within(daysBetween(filing.period!, entry.period), YEAR_GAP))) return { state: 'unknown' };
+  const firstEnd = new Date(Date.parse(filing.period) - YEAR_GAP[1] * DAY_MS).toISOString().slice(0, 10);
+  return index.reach && index.reach <= firstEnd ? { state: 'none' } : { state: 'unknown' };
+}
+
 export function filingUrl(cik: number, filing: Pick<IndexedFiling, 'accession' | 'doc'>): string {
   return archiveUrl(cik, filing.accession, filing.doc);
 }
 
+export interface ReachedIndex {
+  filings: IndexedFiling[];
+  /**
+   * The first day from which every report filed is known to be in `filings`, or null when that is not known.
+   * SEC's recent list is cut at about a thousand filings, so for a company that files often it can start
+   * later than the index does. Before this day, a report that is not listed is not known to be missing.
+   */
+  reach: string | null;
+}
+
 /** One company's indexed reports, newest first. */
 export function filingIndex(submissions: Submissions, nowMs: number): IndexedFiling[] {
+  return reachedIndex(submissions, nowMs).filings;
+}
+
+/** The same, with how far back the list is whole. */
+export function reachedIndex(submissions: Submissions, nowMs: number): ReachedIndex {
   const recent = submissions.filings?.recent;
   const start = new Date(nowMs - INDEX_DAYS * DAY_MS).toISOString().slice(0, 10);
   // A filing dated after tomorrow is a fault in the list, not a filing.
   const end = new Date(nowMs + DAY_MS).toISOString().slice(0, 10);
+
+  /** A report SEC lists that could not be read: the list then has a hole, and its reach is not known. */
+  let hole = false;
 
   const byAccession = new Map<string, IndexedFiling | null>();
   (recent?.form ?? []).forEach((form, i) => {
@@ -82,22 +118,32 @@ export function filingIndex(submissions: Submissions, nowMs: number): IndexedFil
     const accession = recent?.accessionNumber?.[i];
     const filed = recent?.filingDate?.[i];
     const doc = recent?.primaryDocument?.[i];
-    if (typeof accession !== 'string' || !isAccession(accession) || !isDay(filed) || !isDoc(doc)) return;
+    if (typeof accession !== 'string' || !isAccession(accession) || !isDay(filed) || !isDoc(doc)) {
+      if (!isDay(filed) || filed > start) hole = true;
+      return;
+    }
     const accepted = recent?.acceptanceDateTime?.[i];
     const acceptedAt = isTime(accepted) ? accepted : null;
-    if (filed <= start || filed > end || (acceptedAt !== null && acceptedAt.slice(0, 10) > end)) return;
+    if (filed <= start) return;
+    if (filed > end || (acceptedAt !== null && acceptedAt.slice(0, 10) > end)) {
+      hole = true;
+      return;
+    }
     const reported = recent?.reportDate?.[i];
     const entry: IndexedFiling = { accession, form, filed, period: isDay(reported) && reported <= filed ? reported : null, acceptedAt, doc };
     const seen = byAccession.get(accession);
     // One accession written two ways: neither is believed.
     if (seen === undefined) byAccession.set(accession, entry);
-    else if (seen === null || JSON.stringify(seen) !== JSON.stringify(entry)) byAccession.set(accession, null);
+    else if (seen === null || JSON.stringify(seen) !== JSON.stringify(entry)) {
+      byAccession.set(accession, null);
+      hole = true;
+    }
   });
 
-  const all = [...byAccession.values()]
+  const listed = [...byAccession.values()]
     .filter((filing): filing is IndexedFiling => filing !== null)
-    .sort((a, b) => orderKey(b).localeCompare(orderKey(a)) || b.accession.localeCompare(a.accession))
-    .slice(0, MAX_FILINGS);
+    .sort((a, b) => orderKey(b).localeCompare(orderKey(a)) || b.accession.localeCompare(a.accession));
+  const all = listed.slice(0, MAX_FILINGS);
   const originals = all.filter((filing) => !isAmendment(filing.form) && filing.period !== null);
   /** The one original report of these kinds whose period ended `gap` days before this one's, accepted before it. */
   const oneBefore = (filing: IndexedFiling, kinds: string[], gap: readonly [number, number]): string | undefined => {
@@ -133,5 +179,14 @@ export function filingIndex(submissions: Submissions, nowMs: number): IndexedFil
     const original = byId.get(filing.amends)!;
     (original.amendedBy ??= []).push(filing.accession);
   }
-  return all;
+
+  /** The list is whole from the day after its oldest entry: a cut can fall in the middle of that day. */
+  const dayAfter = (day: string) => new Date(Date.parse(day) + DAY_MS).toISOString().slice(0, 10);
+  // An empty `files` is SEC saying nothing older exists. Otherwise the recent list may have been cut at its oldest day.
+  const older = submissions.filings?.files;
+  const oldest = (recent?.filingDate ?? []).filter(isDay).sort()[0];
+  const cuts = [dayAfter(start)];
+  if (!(Array.isArray(older) && older.length === 0)) cuts.push(oldest ? dayAfter(oldest) : '');
+  if (listed.length > all.length) cuts.push(dayAfter(all.map((filing) => filing.filed).sort()[0]!));
+  return { filings: all, reach: hole || cuts.includes('') ? null : cuts.sort().at(-1)! };
 }

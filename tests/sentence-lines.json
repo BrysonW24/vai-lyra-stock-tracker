@@ -150,7 +150,6 @@
   "src/lib/catalysts.ts": 1,
   "src/lib/chart-pack.ts": 1,
   "src/lib/circle/converse.ts": 7,
-  "src/lib/circle/cues.ts": 1,
   "src/lib/circle/handle.ts": 26,
   "src/lib/circle/reads.ts": 8,
   "src/lib/circle/ui.ts": 22,

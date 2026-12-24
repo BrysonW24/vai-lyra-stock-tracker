@@ -102,3 +102,12 @@ export function saveLocalWatchlist(items: LocalWatchItem[]): boolean {
     return false;
   }
 }
+
+/** True once a list of watched names has been kept on this device. One the person has since emptied counts. */
+export function keepsWatchlistHere(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
+}
