@@ -2,7 +2,7 @@
   "title": "A day's move is never shown as 0.0% when it was not read",
   "highlights": [
     "When Lyra has no price for the session before, a share's move for the day is now left blank or said to be not read. Before, it could show +0.0%, or two days' move as one.",
-    "This holds on the stock page, Today, Watchlist, Compare, the market story and Ask. A share with no move read is left out of the biggest moves.",
+    "This holds on Setups turning up, Portfolio, the stock page, Today, Watchlist, Compare, the market story and Ask. A share with no move read is left out of the biggest moves.",
     "For signed-in accounts, a holding or watched share outside the scan now names the day its price is from."
   ]
 }
