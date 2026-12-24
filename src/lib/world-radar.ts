@@ -383,6 +383,9 @@ const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 
 const EXPOSURE_FIT: Record<ExposureType, number> = { direct: 90, supplier: 72, 'second-order': 52 };
 
+/** The Lyra score that counts as momentum confirmed here. Under the app's strong line of 75, so its words never say strong. */
+const CONFIRMED_SCORE = 70;
+
 /**
  * Deterministic opportunity score. Rewards evidence and bottleneck exposure; penalises
  * hype, dilution and crowding. `momentum` joins the existing signal engine's 0-100 score
@@ -425,7 +428,7 @@ export function scoreCompany(
   else if (company.evidence < 40) state = 'Early but unproven';
   else if (company.evidence >= 60 && company.crowding >= 70) state = 'High quality but crowded';
   else if (total >= 72) state = 'Deep research candidate';
-  else if (momentumMeasured && mom >= 70 && company.evidence >= 50) state = 'Momentum confirmed';
+  else if (momentumMeasured && mom >= CONFIRMED_SCORE && company.evidence >= 50) state = 'Momentum confirmed';
   else if (total >= 58) state = 'Watchlist candidate';
   else state = 'Monitor';
 
@@ -595,20 +598,50 @@ export function themeStageLine(maturity: ThemeMaturity, companies: number): stri
   return `${themeStage(maturity)} · ${companies} ${companies === 1 ? 'company' : 'companies'}`;
 }
 
-export const ACTION_TONE: Record<ResearchAction, string> = {
-  Research: 'border-[#1f5132] bg-[#0f2417] text-[#5fd08a]',
-  Watch: 'border-[#9a6a1f] bg-[#2a1f0f] text-[#f3a33a]',
-  Monitor: 'border-[#3a4754] bg-[#0d141c] text-[#a8b5c2]',
-  'Review risk': 'border-[#7a2630] bg-[#260f12] text-[#f0758a]',
+/** A company's size, in words. */
+export const SIZE_WORDS: Record<SizeBucket, string> = {
+  mega: 'Very large',
+  large: 'Large',
+  mid: 'Mid-sized',
+  small: 'Small',
+  micro: 'Very small',
 };
 
-export const SIZE_LABEL: Record<SizeBucket, string> = {
-  mega: 'Mega cap',
-  large: 'Large cap',
-  mid: 'Mid cap',
-  small: 'Small cap',
-  micro: 'Micro cap',
+/** How a company is tied to its theme, in words. */
+export const EXPOSURE_WORDS: Record<ExposureType, string> = {
+  direct: 'Works in it directly',
+  supplier: 'Supplies the companies in it',
+  'second-order': 'Gains from it indirectly',
 };
+
+/** What the research makes of a company, in words. Never a step for the reader to take. */
+export const STATE_WORDS: Record<OpportunityState, string> = {
+  'Deep research candidate': 'One of the stronger cases',
+  'Watchlist candidate': 'A fair case so far',
+  'Momentum confirmed': `Fair evidence, and a Lyra score of ${CONFIRMED_SCORE} or more`,
+  'High quality but crowded': 'Strong evidence, but widely held',
+  'Early but unproven': 'Early, with little evidence yet',
+  'Interesting but risky': 'Little evidence, and a lot of hype',
+  'Avoid - hype/dilution risk': 'High risk: a lot of hype, or many new shares',
+  Monitor: 'Not a strong case yet',
+};
+
+/**
+ * What a company's score is made of, each figure out of 100 under a name that says what it measures. A name the scan
+ * does not cover carries a stand-in 50 for momentum, which is never shown: the words say why, as Small Caps does.
+ */
+export function scoreParts(score: OpportunityBreakdown, scanFailed = false): { label: string; value: string }[] {
+  return [
+    { label: 'Fit with the theme', value: String(score.themeFit) },
+    { label: 'How hard its part is to replace', value: String(score.bottleneck) },
+    { label: 'Strength of the evidence', value: String(score.evidence) },
+    { label: 'Momentum', value: score.momentumMeasured ? String(score.momentum) : scanFailed ? 'Data unavailable' : 'Not measured' },
+    { label: 'Financial strength', value: String(score.financialQuality) },
+    { label: 'Money going into the theme', value: String(score.capitalFlow) },
+    { label: 'Easy to buy and sell', value: String(score.liquidity) },
+    ...(score.riskPenalty > 0 ? [{ label: 'Taken off for risk', value: `${score.riskPenalty} ${score.riskPenalty === 1 ? 'point' : 'points'}` }] : []),
+  ];
+}
 
 /** Standing caveat for all fund-filing surfaces. Show it wherever 13F data renders. */
 export const FILING_CAVEAT =

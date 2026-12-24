@@ -83,7 +83,7 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from('user_trade_logs')
-      .select('id, symbol, side, notional_value, quantity_delta, fill_price, cash_delta, status, source, created_at, undone_at, currency')
+      .select('id, symbol, side, notional_value, quantity_delta, fill_price, cash_delta, status, source, created_at, undone_at, currency, traded_on')
       .order('created_at', { ascending: false })
       .limit(100);
     if (error) return NextResponse.json({ ok: false, error: error.message, logs: [] }, { status: 400 });
@@ -175,6 +175,8 @@ export async function POST(request: NextRequest) {
       ...(fee > 0 ? { p_fee: round4(fee) } : {}),
       ...(tradedOn ? { p_traded_on: tradedOn } : {}),
     });
+    // A refusal by the database has a code. With none, its answer was lost on the way back, so the trade may be saved.
+    if (error && !error.code) return NextResponse.json({ ok: false, error: 'Lyra could not confirm this was logged, so check your trade log before you try again.' }, { status: 503 });
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
 
     await countTradeAfterMessage(supabase, user.id);

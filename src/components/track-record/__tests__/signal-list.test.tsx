@@ -64,6 +64,16 @@ const open = () => {
 const listAsked = () => asked.filter((url) => url.startsWith('/api/track-record/signals'));
 
 describe('Every signal and what happened', () => {
+  it('prints a return that rounds to nothing as 0.0%, in no colour', async () => {
+    const [day, week, ...later] = signal('a', 'NVDA').periods;
+    serve({ [FIRST]: page([signal('a', 'NVDA', { periods: [{ ...day, returnPct: -0.04 }, week, ...later] })], 1) });
+    await shown();
+    open();
+    const flat = await screen.findByText('1 day 0.0%');
+    expect(flat.className).not.toBe(screen.getByText('5 days -1.2%').className);
+    expect(document.body.textContent).not.toContain('-0.0');
+  });
+
   it('reads the list only once its row is opened', async () => {
     serve({ [FIRST]: page([signal('a', 'NVDA')], 40) });
     await shown();

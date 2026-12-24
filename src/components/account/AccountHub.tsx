@@ -11,6 +11,7 @@ import { loadAi, loadProfile } from '@/lib/account';
 import { loadDeviceProfile } from '@/lib/preferences/device';
 import type { Schedule } from '@/lib/preferences/schedule';
 import { getStoredTheme } from '@/lib/theme';
+import { signOutOfThisDevice } from '@/lib/auth/sign-out';
 import { forgetAccount } from '@/lib/feedback/own';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -109,10 +110,10 @@ export function AccountHub({ yourFeedback = false }: { /** Feedback becomes a Gi
     };
   }, []);
 
-  async function signOut() {
+  function signOut() {
     const supabase = createSupabaseBrowserClient();
     if (!supabase) return;
-    await supabase.auth.signOut();
+    signOutOfThisDevice(supabase.auth);
     forgetAccount();
     router.push('/welcome');
     router.refresh();

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { forgetOwner } from '@/lib/device-owner';
+import { fillFromAccount } from '@/lib/own-from-account';
 import { emailProblem } from '@/components/forms/checks';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, Notice } from '@/components/ScreenKit';
@@ -103,6 +105,8 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: pin });
       if (signInError) setError({ box: 'pin', text: plainAuthError(signInError.message, 'login') });
       else {
+        forgetOwner();
+        void fillFromAccount();
         router.push('/');
         router.refresh();
       }

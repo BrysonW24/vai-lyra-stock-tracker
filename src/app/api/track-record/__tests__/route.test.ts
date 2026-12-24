@@ -7,10 +7,18 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const hoisted = vi.hoisted(() => ({ client: null as unknown }));
+const hoisted = vi.hoisted(() => ({ client: null as unknown, publicClient: null as unknown }));
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => hoisted.client,
+  createSupabasePublicClient: () => hoisted.publicClient,
+}));
+
+// after() needs a request scope; here its work is started at once and kept, so a test can see it and wait for it.
+const afterwards = vi.hoisted(() => ({ work: [] as Promise<unknown>[] }));
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: (work: () => Promise<unknown>) => void afterwards.work.push(work()),
 }));
 
 // Rate limiter degrades to in-memory allow in tests; keep it out of the way.
@@ -41,12 +49,86 @@ function clientWithRows(rows: unknown[], cap = 1000) {
 describe('GET /api/track-record', () => {
   afterEach(() => {
     hoisted.client = null;
+    hoisted.publicClient = null;
+    afterwards.work = [];
+    vi.useRealTimers();
     resetCacheForTests();
+  });
+
+  describe('the last good answer', () => {
+    interface Kept { ok: boolean; totalOutcomes: number; measuredAt: string }
+    const outcomes = (count: number) => Array.from({ length: count }, (_, i) => ({
+      symbol: `S${i}`, signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', signal_score: 80, return_1d: 1, return_5d: null, return_20d: null, return_60d: null,
+      signal_candle_time: '2026-12-22T14:30:00+00:00',
+    }));
+    const failing = (answer: () => Promise<unknown>) => {
+      const chain = { select: () => chain, order: () => chain, range: answer };
+      return { from: () => chain };
+    };
+    const at = (iso: string) => vi.setSystemTime(new Date(iso));
+    const ask = async () => (await (await GET(request())).json()) as Kept;
+    /** Measured with two results at 10:00pm UTC. The reader's own client then fails, so only the kept answer can answer. */
+    const measuredLastNight = async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      at('2026-12-23T22:00:00Z');
+      hoisted.client = clientWithRows(outcomes(2));
+      const first = await ask();
+      hoisted.client = failing(() => Promise.reject(new Error('the reader waited for the table')));
+      return first;
+    };
+
+    it('is given at once with its date, however long nobody looked, and the new one is there for the next reader', async () => {
+      expect(await measuredLastNight()).toMatchObject({ totalOutcomes: 2, measuredAt: '2026-12-23T22:00:00.000Z' });
+      at('2026-12-26T09:00:00Z');
+      let arrive = () => {};
+      const slow = new Promise<void>((resolve) => { arrive = resolve; });
+      hoisted.publicClient = failing(async () => { await slow; return { data: outcomes(3), error: null }; });
+
+      // The table has not answered yet, and the reader already has the record.
+      expect(await ask()).toMatchObject({ ok: true, totalOutcomes: 2, measuredAt: '2026-12-23T22:00:00.000Z' });
+      arrive();
+      await Promise.all(afterwards.work);
+      expect(await ask()).toMatchObject({ ok: true, totalOutcomes: 3, measuredAt: '2026-12-26T09:00:00.000Z' });
+    });
+
+    it('is not measured again within five minutes, and is by one reader only after that', async () => {
+      await measuredLastNight();
+      const client = clientWithRows(outcomes(3));
+      const from = vi.spyOn(client, 'from');
+      hoisted.publicClient = client;
+      at('2026-12-23T22:04:59Z');
+      await ask();
+      expect(from).not.toHaveBeenCalled();
+      at('2026-12-23T22:05:00Z');
+      await ask();
+      await ask();
+      await Promise.all(afterwards.work);
+      expect(from).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['throws', () => Promise.reject(new Error('connection reset'))],
+      ['stops part way', () => Promise.resolve({ data: null, error: { message: 'timeout' } })],
+      ['comes back empty', () => Promise.resolve({ data: [], error: null })],
+    ])('stays when the new measurement %s, and is measured again a minute later', async (_how, answer) => {
+      const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await measuredLastNight();
+      at('2026-12-24T22:00:00Z');
+      hoisted.publicClient = failing(answer as () => Promise<unknown>);
+      await ask();
+      await Promise.all(afterwards.work);
+      hoisted.publicClient = clientWithRows(outcomes(3));
+      at('2026-12-24T22:01:00Z');
+      expect(await ask()).toMatchObject({ ok: true, totalOutcomes: 2, measuredAt: '2026-12-23T22:00:00.000Z' });
+      await Promise.all(afterwards.work);
+      expect(await ask()).toMatchObject({ ok: true, totalOutcomes: 3, measuredAt: '2026-12-24T22:01:00.000Z' });
+      quiet.mockRestore();
+    });
   });
 
   it('reads the table once, then answers from the cache', async () => {
     const client = clientWithRows([
-      { signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
+      { symbol: 'AAAA', signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
     ]);
     const from = vi.spyOn(client, 'from');
     hoisted.client = client;
@@ -65,7 +147,7 @@ describe('GET /api/track-record', () => {
     hoisted.client = { from: () => chain };
     expect((await GET(request())).status).toBe(500);
     hoisted.client = clientWithRows([
-      { signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
+      { symbol: 'AAAA', signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
     ]);
     expect(((await (await GET(request())).json()) as { provenance: string }).provenance).toBe('measured');
   });
@@ -84,9 +166,9 @@ describe('GET /api/track-record', () => {
   it('aggregates real rows into measured per-status stats with the friction-floor win rate', async () => {
     hoisted.client = clientWithRows([
       // strong_setup: +5 win, +0.1 below floor (not a win), -2 loss => 1/3 clears 0.3%
-      { signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
-      { signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 0.1, signal_candle_time: '2026-07-11T00:00:00Z' },
-      { signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: -2, signal_candle_time: '2026-07-12T00:00:00Z' },
+      { symbol: 'AAAA', signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
+      { symbol: 'BBBB', signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 0.1, signal_candle_time: '2026-07-11T00:00:00Z' },
+      { symbol: 'CCCC', signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: -2, signal_candle_time: '2026-07-12T00:00:00Z' },
     ]);
     const res = await GET(request());
     const data = (await res.json()) as {
@@ -101,6 +183,39 @@ describe('GET /api/track-record', () => {
     const h20 = data.groups[0].horizons.find((h) => h.horizon === '20d')!;
     expect(h20.n).toBe(3);
     expect(h20.winRatePct).toBeCloseTo(33.333, 2); // 1 of 3 beats the 0.3% floor
+  });
+
+  describe('the status groups', () => {
+    interface Reply { provenance: string; totalOutcomes: number; signalTypes: string[]; window: { from: string; to: string }; groups: { signalStatus: string; totalRows: number; newest: string; oldest: string; horizons: { horizon: string; n: number; winRatePct: number | null }[] }[]; scoreTest: { bands: { signalStatus: string; setups: number }[] } }
+    const flagged = (symbol: string, day: number, hour: number, return_20d: number | null, signal_status = 'strong_setup') => ({
+      symbol, signal_type: 'momentum_recovery_v1', signal_status, signal_score: 80, return_1d: null, return_5d: null, return_20d, return_60d: null,
+      signal_candle_time: new Date(Date.UTC(2026, 5, 15 + day, hour, 30)).toISOString().replace('.000Z', '+00:00'),
+    });
+    const read = async (rows: unknown[]) => {
+      hoisted.client = clientWithRows(rows);
+      return (await (await GET(request())).json()) as Reply;
+    };
+
+    it('count a stock once in four weeks, at its first signal, exactly as the test above them does', async () => {
+      const data = await read([
+        // Six hours in one day: the first fell, the rest rose. One setup, and it fell.
+        ...[14, 15, 16, 17, 18, 19].map((hour) => flagged('AAAA', 0, hour, hour === 14 ? -2 : 5)),
+        // Five weeks on, a new setup. Two more stocks, one of them also on the watchlist.
+        flagged('AAAA', 35, 14, 6), flagged('BBBB', 3, 14, 4), flagged('CCCC', 4, 14, -1), flagged('BBBB', 1, 14, 2, 'watchlist_setup'),
+      ]);
+      const strong = data.groups.find((group) => group.signalStatus === 'strong_setup')!;
+      expect(strong.totalRows).toBe(4);
+      expect(strong.horizons.find((row) => row.horizon === '20d')).toMatchObject({ n: 4, winRatePct: 50 });
+      expect(data.groups.map((group) => [group.signalStatus, group.totalRows]).sort()).toEqual(data.scoreTest.bands.map((band) => [band.signalStatus, band.setups]).sort());
+      // The record itself is still every signal.
+      expect(data).toMatchObject({ provenance: 'measured', totalOutcomes: 10, window: { from: '2026-06-15', to: '2026-07-20' }, signalTypes: ['momentum_recovery_v1'] });
+    });
+
+    it('keep the dates of all their signals, so a record flagged today never looks weeks old', async () => {
+      const data = await read(Array.from({ length: 21 }, (_, day) => flagged('AAAA', day, 14, null)));
+      expect(data.groups).toHaveLength(1);
+      expect(data.groups[0]).toMatchObject({ totalRows: 1, oldest: '2026-06-15', newest: '2026-07-05' });
+    });
   });
 
   it('compares each setup with its yardsticks, counting it once', async () => {

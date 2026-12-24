@@ -40,7 +40,7 @@ describe('Sheet without wide', () => {
     const { outer, backdrop, dialog, handle } = parts();
     expect(outer.className).toBe('fixed inset-0 z-50 flex items-end justify-center sm:items-center');
     expect(backdrop.className).toBe('absolute inset-0 bg-black/40');
-    expect(dialog.className).toBe('relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-panel');
+    expect(dialog.className).toBe('relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 text-left pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-panel');
     expect(handle.className).toBe('mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong sm:hidden');
     expect(dialog.hasAttribute('data-sheet')).toBe(false);
   });

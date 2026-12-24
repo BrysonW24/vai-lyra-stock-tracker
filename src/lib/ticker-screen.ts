@@ -1,4 +1,5 @@
 import { isStoredRead } from '@/lib/bar-basis';
+import { dateWords } from '@/lib/date-words';
 import { moveDayWords } from '@/lib/home-words';
 import { formatCurrency, formatSignedPercent, relativeTime } from '@/lib/format';
 import { dayInWords } from '@/lib/local-day';
@@ -105,13 +106,12 @@ export const STRONG_LINE = `Strong setups start at ${STRONG_SCORE}`;
  * browser with different date libraries print the same text.
  */
 export function readClock(iso: string | null | undefined, zone: string, now: Date = new Date()): string | null {
-  const at = iso ? new Date(iso) : null;
-  if (!at || !Number.isFinite(at.getTime())) return null;
-  const time = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: zone }).format(at).replace(/\s/g, '').toLowerCase();
-  const day = (moment: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(moment);
-  if (day(at) === day(now)) return time;
-  const date = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', timeZone: zone }).format(at).replace(/\s+/g, ' ').trim();
-  return `${date}, ${time}`;
+  const at = iso ? dateWords(new Date(iso), zone) : null;
+  if (!at) return null;
+  const time = at.clock.replace(' ', '');
+  const today = dateWords(now, zone);
+  if (today && at.day === today.day && at.month === today.month && at.year === today.year) return time;
+  return `${at.day} ${at.month}, ${time}`;
 }
 
 /* ---------------------------------------------------------------------------

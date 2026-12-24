@@ -4,18 +4,18 @@ import { SimpleSection } from '@/components/simple/SimpleSection';
 import { moneyNamed } from '@/lib/money-named';
 import type { PaperAccountSummary } from '@/lib/trading/paper-account-store';
 
-/** The practice account's change since it started, in US dollars named and as a percentage. Null when it has no starting figure. */
-export function practiceChange(account: Pick<PaperAccountSummary, 'equity' | 'startingEquity'>): { text: string; tone: 'up' | 'down' | 'flat' } | null {
+/** The practice account's change since it started, in its own currency and as a percentage. Null when it has no starting figure. */
+export function practiceChange(account: Pick<PaperAccountSummary, 'equity' | 'startingEquity' | 'currency'>): { text: string; tone: 'up' | 'down' | 'flat' } | null {
   if (!(account.startingEquity > 0)) return null;
   const diff = account.equity - account.startingEquity;
   const pct = (diff / account.startingEquity) * 100;
   const sign = diff > 0 ? '+' : diff < 0 ? '-' : '';
-  const money = moneyNamed(Math.abs(diff), 'USD');
+  const money = moneyNamed(Math.abs(diff), account.currency ?? 'USD');
   return { text: `${sign}${money} (${sign}${Math.abs(pct).toFixed(1)}%) since you started`, tone: diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat' };
 }
 
 /**
- * "Practice trading" on Home: pretend money, said as pretend money in US dollars, so it is never read as the real book.
+ * "Practice trading" on Home: pretend money, said as pretend money with its currency named, so it is never read as the real book.
  * How many trades are open and closed is on its page. No trades yet is the header alone and a way into the first one.
  */
 export function SimplePractice({ account }: { account: PaperAccountSummary | null }) {
@@ -25,12 +25,15 @@ export function SimplePractice({ account }: { account: PaperAccountSummary | nul
   if (!hasTraded) {
     return <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="No paper trades yet" href="/paper-bot?tour=true" linkLabel="Start your first paper trade" />;
   }
-  // With a share left out, the figure is not the whole account and a gain or loss on it would be wrong.
-  const change = account.notCounted ? null : practiceChange(account);
+  // Money in two currencies with no rate between them has no total, so none is drawn.
+  if (account.notCounted) {
+    return <SimpleSection title="Practice trading" icon={Bot} group="practice" sub={`No total: no exchange rate for ${account.notCounted.join(', ')}`} href="/paper-bot" linkLabel="Open practice trading" />;
+  }
+  const change = practiceChange(account);
   return (
-    <SimpleSection title="Practice trading" icon={Bot} group="practice" sub={account.notCounted ? `Pretend money, ${account.notCounted.join(', ')} not counted` : 'Pretend money'} href="/paper-bot" linkLabel="Open practice trading">
+    <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="Pretend money" href="/paper-bot" linkLabel="Open practice trading">
       <div className="pb-2">
-        <HeadlineFigure value={moneyNamed(account.equity, 'USD')} change={change?.text} tone={change?.tone} />
+        <HeadlineFigure value={moneyNamed(account.equity, account.currency ?? 'USD')} change={change?.text} tone={change?.tone} />
       </div>
     </SimpleSection>
   );

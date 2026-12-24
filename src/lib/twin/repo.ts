@@ -3,10 +3,13 @@
  * behavioural rows (RLS-enforced, owner-only), maps them onto the pure model's inputs, and returns
  * the deterministic reflection. Keeping all IO here means model.ts / reconcile.ts / reflect.ts stay
  * pure and fully unit-tested. A failed read of the trades or the watchlist gives no profile at all, so
- * the page says it could not load; only the attention read degrades to none.
+ * the page says it could not load. A failed read of the practice account gives a profile with no average position,
+ * and says why. Only the attention read degrades to none.
  */
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getUserConstraints } from '@/lib/ai/user-context';
+import { tradingCurrency } from '@/lib/fx';
+import { paperRates } from '@/lib/trading/paper-money';
 import {
   computeTwinProfile,
   type TwinInputs,
@@ -55,12 +58,32 @@ function kindsFromSnapshot(snap: Record<string, unknown>): SignalKind[] {
 }
 
 /**
+ * Every trade's size in one currency: the capital's, at the latest daily rate, as the practice account shows it.
+ * A trade with no rate gets no size here, never the size at a rate of 1. With no currency saved for the capital the
+ * sizes are in US dollars, only so they can be compared with each other: there is no capital to divide them by.
+ */
+async function withSizes(inputs: TwinInputs, currency: string | null): Promise<TwinInputs> {
+  const sized = inputs.trades.filter((t) => t.ownSize);
+  if (sized.length === 0) return inputs;
+  const rates = await paperRates(sized.map((t) => t.symbol), currency ?? 'USD');
+  return {
+    ...inputs,
+    trades: inputs.trades.map((t) => {
+      const rate = t.ownSize ? rates.perUnit(t.symbol) : null;
+      return { ...t, notional: t.ownSize && rate !== null ? t.ownSize.amount * rate : null };
+    }),
+  };
+}
+
+/**
  * Load + map the signed-in user's behavioural rows into the pure model's inputs (+ their stated
  * constraints). Shared by the reflection and affinity loaders so the DB read lives in one place.
  * Returns null when there is no signed-in user / Supabase is unconfigured.
  */
 async function loadTwinContext(): Promise<{
   inputs: TwinInputs;
+  /** The currency `inputs.capital` is in. Null when none is saved, and then there is no capital either. */
+  currency: string | null;
   constraints: Awaited<ReturnType<typeof getUserConstraints>>;
 } | null> {
   try {
@@ -84,7 +107,13 @@ async function loadTwinContext(): Promise<{
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(500),
-      supabase.from('paper_accounts').select('starting_cash').eq('user_id', user.id).maybeSingle(),
+      // The oldest one, as the practice page does. Asked for as a single row, two accounts would come back as an error.
+      supabase
+        .from('paper_accounts')
+        .select('starting_cash, currency')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: true })
+        .limit(1),
       // Opt-in attention capture. The table may not exist / be empty; a failed read degrades to [].
       supabase
         .from('interaction_events')
@@ -105,7 +134,7 @@ async function loadTwinContext(): Promise<{
       const symbol = String((row as { symbol?: unknown }).symbol ?? '');
       const entryPrice = Number((row as { entry_price?: unknown }).entry_price ?? NaN);
       const quantity = Number((row as { quantity?: unknown }).quantity ?? NaN);
-      const notional = Number.isFinite(entryPrice) && Number.isFinite(quantity) ? entryPrice * quantity : null;
+      const amount = entryPrice * quantity;
       const realised = (row as { realised_pnl?: unknown }).realised_pnl;
       return {
         symbol,
@@ -114,7 +143,7 @@ async function loadTwinContext(): Promise<{
         stage: stageFromSnapshot(snap),
         openedAt: (row as { entry_time?: string | null }).entry_time ?? null,
         closedAt: (row as { exit_time?: string | null }).exit_time ?? null,
-        notional,
+        ownSize: Number.isFinite(amount) ? { amount, currency: tradingCurrency(symbol) } : null,
         realisedPnl: typeof realised === 'number' ? realised : null,
       };
     });
@@ -151,12 +180,21 @@ async function loadTwinContext(): Promise<{
       };
     });
 
-    const capital =
-      (acctRes.data as { starting_cash?: number } | null)?.starting_cash ??
-      (typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : null);
+    // An amount and its currency come from the same place. Cash with no currency saved is not taken for US dollars.
+    // The cash saved in setup stands in only when there is no practice account. One that could not be read is not
+    // a missing one: its cash is unknown, and dividing by the setup figure gives a percentage of the wrong money.
+    const account = (acctRes.data as Array<{ starting_cash: number | null; currency: string | null }> | null)?.[0];
+    const capitalFrom = acctRes.error ? 'unread' : account ? 'practice_account' : 'setup';
+    const cash = {
+      unread: { amount: null, code: null },
+      practice_account: { amount: account?.starting_cash ?? null, code: account?.currency },
+      setup: { amount: constraints?.cashAvailable ?? null, code: constraints?.baseCurrency },
+    }[capitalFrom];
+    const code = String(cash.code ?? '').trim().toUpperCase();
+    const currency = /^[A-Z]{3}$/.test(code) ? code : null;
 
-    const inputs: TwinInputs = { trades, watches, attention, capital };
-    return { inputs, constraints };
+    const inputs: TwinInputs = { trades, watches, attention, capital: currency ? cash.amount : null, capitalFrom };
+    return { inputs, currency, constraints };
   } catch {
     return null;
   }
@@ -169,7 +207,8 @@ async function loadTwinContext(): Promise<{
 export async function loadTwinReflection(nowMs: number = Date.now()): Promise<TwinReflection | null> {
   const ctx = await loadTwinContext();
   if (!ctx) return null;
-  return buildReflection(computeTwinProfile(ctx.inputs, nowMs), ctx.constraints);
+  const inputs = await withSizes(ctx.inputs, ctx.currency);
+  return buildReflection(computeTwinProfile(inputs, nowMs), ctx.constraints);
 }
 
 /** The user's affinity weights (symbols + themes) for the deterministic ranking tiebreak, or null. */

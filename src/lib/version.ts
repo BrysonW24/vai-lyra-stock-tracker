@@ -23,6 +23,213 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.946.1',
+    date: '2026-12-25',
+    title: 'Open a stock from its theme',
+    highlights: [
+      'Open a company inside a theme and go straight to its stock page. If Lyra does not scan it, the row says so.',
+      'The opened company now explains its size, its tie to the theme and its score in plain words.',
+    ],
+  },
+  {
+    version: '0.946.0',
+    date: '2026-12-25',
+    title: 'A stock\'s page, in a clearer order',
+    highlights: [
+      'On a phone, a stock\'s page now goes from the price, to why it is one to watch, how it is doing, the news and what is new, and then to your own position.',
+      'On a laptop, the price and the reading are on the left. The buttons and your position are on the right.',
+      'A "More about" row near the end opens every figure, filing and trade. Tapping the company\'s name at the top still opens the same page.',
+    ],
+  },
+  {
+    version: '0.945.0',
+    date: '2026-12-25',
+    title: 'The Send feedback sheet reads from the left',
+    highlights: [
+      'Opened from Your feedback, its label and post preview now line up on the left, as they do from Home.',
+    ],
+  },
+  {
+    version: '0.944.5',
+    date: '2026-12-25',
+    title: 'The first half of trying an idea with pretend money',
+    highlights: [
+      'Lyra can now check and fill a pretend trade without asking an AI, keep your reason, stop and target with it, and work out each night how it did beside an index fund. No page offers this yet.',
+    ],
+  },
+  {
+    version: '0.944.3',
+    date: '2026-12-25',
+    title: 'Your trading profile says when it couldn\'t read your practice account',
+    highlights: [
+      'If your practice account can\'t be read, your trading profile now says so and leaves your average position out. Before, it quietly used the cash you saved in setup and could show the wrong percentage.',
+      'The cash you saved in setup is used only when you have no practice account, and the line says so.',
+    ],
+  },
+  {
+    version: '0.944.2',
+    date: '2026-12-25',
+    title: 'A pretend sale needs a real price',
+    highlights: [
+      'If Lyra has no price for a share in your practice account, it no longer sells it at what you paid. It says so and leaves the holding as it was.',
+    ],
+  },
+  {
+    version: '0.944.1',
+    date: '2026-12-25',
+    title: 'New listings sort only by what Lyra holds',
+    highlights: [
+      'New listings offers a sort only when at least one listing has that figure. Empty figures come last, and ties run in date order.',
+      'The listing summary leaves out figures Lyra does not have.',
+    ],
+  },
+  {
+    version: '0.944.0',
+    date: '2026-12-25',
+    title: 'Each account keeps its own settings on a shared browser',
+    highlights: [
+      'Your name, setup answers and trade reasons kept in the browser now belong to your account, so everyone who shares it has their own.',
+      'If you added your own AI key, you may need to add it again.',
+      'Signing out also stops alerts to this browser. Turn them on again when you are back.',
+      'Back after Sign out opens the welcome page.',
+    ],
+  },
+  {
+    version: '0.943.1',
+    date: '2026-12-25',
+    title: 'Your trading profile counts every trade in one currency',
+    highlights: [
+      'Your average position is now each trade turned into your account\'s currency, then divided by your starting cash. Before, US$1,000 of shares was divided by A$10,000 as if the two dollars were the same.',
+      'How much bigger you trade after a loss is compared in one currency too.',
+      'A trade Lyra has no exchange rate for is left out, and the line says how many were. If none can be turned into your currency, no percentage is shown.',
+    ],
+  },
+  {
+    version: '0.943.0',
+    date: '2026-12-25',
+    title: 'Track Record counts each stock once',
+    highlights: [
+      'How often Strong setups rose, and the score bands, now count a stock once in four weeks, as the verdict above them does. Before, a stock was counted again for every hour it stayed a setup.',
+      'The counts are much smaller, and the rates and averages can change with them. Radar\'s note on past results uses the same count.',
+      'The note that Strong has done no better than Watchlist now stays until Strong leads by a full point over 20 days.',
+    ],
+  },
+  {
+    version: '0.942.0',
+    date: '2026-12-25',
+    title: 'Telegram says when a price is not a close yet',
+    highlights: [
+      'In the morning read and /world, gold, oil, currencies and bitcoin give the Sydney time of their price until their day ends.',
+      'Answers in the chat no longer call one of these prices a close before its day has finished.',
+    ],
+  },
+  {
+    version: '0.941.0',
+    date: '2026-12-25',
+    title: 'Moves read properly in the written market read',
+    highlights: [
+      'A sentence such as "led that group with up 6.6%" now reads "led that group, up 6.6%".',
+      'It works the same for a rise, a fall and a flat day, and the figure never changes.',
+    ],
+  },
+  {
+    version: '0.939.2',
+    date: '2026-12-25',
+    title: 'Pretend trades stay within your practice cash',
+    highlights: [
+      'A pretend buy that costs more than your practice cash, fee included, is refused, and Lyra shows both amounts.',
+      'The size check on a pretend trade now uses your practice account. Before, it used your real holdings.',
+      'A large pretend position is a warning now. It no longer stops the trade.',
+      'A practice holding can always be sold in full, however large it has grown.',
+    ],
+  },
+  {
+    version: '0.939.1',
+    date: '2026-12-25',
+    title: 'Practice trading in your own currency',
+    highlights: [
+      'A new practice account opened from your saved cash is kept in your own currency, so A$10,000 starts and stays A$10,000. With no cash saved it still starts at US$5,000.',
+      'A share in another currency is turned into yours before it is added up, with the rate and its day shown.',
+      'If Lyra has no exchange rate, it shows each part in its own currency and no total.',
+      'If you saved cash but not its currency, Lyra asks for it before it opens the account.',
+    ],
+  },
+  {
+    version: '0.939.0',
+    date: '2026-12-25',
+    title: 'Reward to risk counts the cost to buy and sell',
+    highlights: [
+      'Plan a trade: reward to risk is now the gain and the loss shown under it, one over the other. Buy at 342, stop at 325, target 376 read 2 to 1; with the cost to buy and sell it is 1.5 to 1.',
+      'The win rate to break even in the copied plan, and in what Ask reads, counts those costs too.',
+      'Calculators: Profit target now counts the cost to buy and sell in its profit, its risk to reward and its win rate.',
+      'Simulation: with no stop or no target set, the result for it shows n/a, not the cost of the trade.',
+    ],
+  },
+  {
+    version: '0.938.0',
+    date: '2026-12-25',
+    title: 'Ones to watch reads whole on a phone',
+    highlights: [
+      'On a phone, each company name in Home\'s Ones to watch now has the full width of its row.',
+      'The small line of the last 30 days sits at the end of the name, and the price stays beside the ticker.',
+    ],
+  },
+  {
+    version: '0.937.0',
+    date: '2026-12-25',
+    title: 'Every market price says when it is from',
+    highlights: [
+      'On Home, a finished market says which day\'s close it is, and one still trading, usually gold, gives its time.',
+      'World markets in Updates gives the time on gold, oil, currencies and bitcoin while their day is still going.',
+      'On Commodities, a price from an earlier close than the rest says so on its own row.',
+    ],
+  },
+  {
+    version: '0.936.0',
+    date: '2026-12-25',
+    title: 'Log a trade on a stock\'s page opens the form with that stock filled in',
+    highlights: [
+      'Log a trade on a stock\'s page now opens the trade form with that stock already in it. When you were signed in, it used to open a page with no form at all.',
+      'Signed in, you can now log a buy on the Trade log page. It is a record in your account, with the same Undo as a trade logged in chat, and no order is placed with a broker. A new holding is dated today, not the day you bought it. To set that day, or to record a sale, the form links to your holdings.',
+      'If a trade can\'t be logged because your currency or cash isn\'t saved, the form says so and links to the page that sets it.',
+    ],
+  },
+  {
+    version: '0.935.0',
+    date: '2026-12-25',
+    title: 'Feedback never waits for ever',
+    highlights: [
+      'If a post gets no answer, Lyra says so and keeps your words.',
+    ],
+  },
+  {
+    version: '0.934.0',
+    date: '2026-12-25',
+    title: 'Times read the same in Safari, and the looking-around note stays put',
+    highlights: [
+      'Dates with a time now read the same in Safari as everywhere else, so those pages no longer redraw as they open.',
+      'The "You are looking around" note is there from the first moment, so the page no longer jumps down as it opens.',
+      'Not now puts the note away until you close the browser.',
+    ],
+  },
+  {
+    version: '0.933.1',
+    date: '2026-12-25',
+    title: 'Charts draws six commodities',
+    highlights: [
+      'Charts > Commodities now draws silver, copper, natural gas and platinum beside gold and crude oil.',
+      'Each price names what it buys, such as per pound, and the day it is from. A chart appears once Lyra has recorded two closes.',
+    ],
+  },
+  {
+    version: '0.933.0',
+    date: '2026-12-25',
+    title: 'Sign out no longer waits for the sign-in service',
+    highlights: [
+      'Pressing Sign out now clears your sign-in on this device at once, even when the sign-in service does not answer.',
+    ],
+  },
+  {
     version: '0.932.0',
     date: '2026-12-25',
     title: 'Figures say where they come from',

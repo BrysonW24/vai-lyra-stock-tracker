@@ -1,5 +1,6 @@
 /** Which sales of a broker file are new, which are already kept, and how kept ones are read back for the return. */
 import { describe, expect, it } from 'vitest';
+import { parseBrokerFiles, splitCsv } from '@/lib/portfolio-import/parse';
 import { isSoldLot, planSales, soldFromLots, soldLots, type FileSale, type SoldLot, type StoredLot } from '@/lib/true-return/sold-lots';
 
 const sale = (over: Partial<FileSale> = {}): FileSale => ({
@@ -98,6 +99,112 @@ describe('planSales', () => {
 
   it('keeps the trade number when a fuller file has none', () => {
     expect(plan([sale()], uncosted(sale({ tradeNumber: 'commsec:123' }))).insert).toMatchObject([{ tradeNumber: 'commsec:123', cost: 1010 }]);
+  });
+});
+
+/** Trades of one share in the order they were made, and the sales a file of them gives, oldest purchase first. */
+type Trade = { broker: 'a' | 'b'; day: string; shares: number; price: number; sell?: true };
+const fromFile = (trades: Trade[]): FileSale[] => {
+  const open: { shares: number; boughtOn: string; price: number }[] = [];
+  return trades.flatMap(({ day, shares, price, sell }) => {
+    if (!sell) return open.push({ shares, boughtOn: day, price }), [];
+    const pieces: FileSale['pieces'] = [];
+    for (let left = shares; left > 0 && open.length;) {
+      const used = Math.min(left, open[0].shares);
+      pieces.push({ shares: used, boughtOn: open[0].boughtOn, cost: used * open[0].price });
+      left -= used;
+      open[0].shares -= used;
+      if (!open[0].shares) open.shift();
+    }
+    return [sale({ soldOn: day, shares, price, fee: 0, pieces })];
+  });
+};
+/** The purchases counted more often than they were made. Every purchase here has a price of its own. */
+const countedTwice = (rows: StoredLot[], trades: Trade[]) =>
+  trades.filter(({ sell, shares, price }) => !sell && rows.filter(({ cost, quantity }) => Math.abs(cost! / quantity - price) < 0.001).reduce((sum, { quantity }) => sum + quantity, 0) > shares + 0.001);
+const paid = (rows: StoredLot[]) => rows.reduce((sum, { cost }) => sum + cost!, 0);
+
+describe('one purchase is never counted for two sales', () => {
+  it('when two brokers are saved one at a time, then both together', () => {
+    const trades: Trade[] = [
+      { broker: 'a', day: '2025-01-06', shares: 10, price: 100 }, { broker: 'b', day: '2025-02-03', shares: 10, price: 140 },
+      { broker: 'b', day: '2026-03-02', shares: 10, price: 150, sell: true }, { broker: 'a', day: '2026-04-06', shares: 10, price: 160, sell: true },
+    ];
+    const one = after([], fromFile(trades.filter(({ broker }) => broker === 'a')));
+    const both = after(after(one, fromFile(trades.filter(({ broker }) => broker === 'b'))), fromFile(trades));
+    expect(countedTwice(both, trades)).toEqual([]);
+    expect(paid(both)).toBe(2400);
+  });
+
+  it('when a file saved at midday is followed by the whole day', () => {
+    // The whole day's file lists the two purchases of one day the other way round.
+    const cheap = { shares: 10, boughtOn: '2026-05-04', cost: 500 };
+    const dear = { shares: 10, boughtOn: '2026-05-04', cost: 800 };
+    const day = after(kept(sale({ pieces: [cheap] })), [sale({ pieces: [dear] }), sale({ price: 155, pieces: [cheap] })]);
+    expect(day.map(({ cost }) => cost).sort()).toEqual([500, 800]);
+  });
+
+  it('when a shorter file adds a sale, and what the longer one found is kept', () => {
+    const trades: Trade[] = [
+      { broker: 'a', day: '2025-01-06', shares: 10, price: 100 }, { broker: 'a', day: '2025-06-02', shares: 20, price: 120 },
+      { broker: 'a', day: '2026-03-02', shares: 10, price: 150, sell: true }, { broker: 'a', day: '2026-04-06', shares: 10, price: 160, sell: true },
+    ];
+    const rows = after(after([], fromFile(trades.slice(0, 3))), fromFile(trades.slice(1)));
+    expect(countedTwice(rows, trades)).toEqual([]);
+    expect(paid(rows)).toBe(2200);
+  });
+
+  describe('read from the files themselves, ends as the files read together from the start', () => {
+    const file = (name: string, ...lines: string[]) =>
+      ({ name, sources: [{ lines: splitCsv(['Date,Reference,Type,Code,Quantity,Unit Price,Brokerage', ...lines].join('\n')) }] });
+    const saved = (stored: StoredLot[], ...files: ReturnType<typeof file>[]) => {
+      const read = parseBrokerFiles(files, { market: 'ASX' });
+      if (!read.ok) throw new Error(read.error);
+      return after(stored, read.sales);
+    };
+    const facts = (rows: StoredLot[]) => rows.map(({ soldOn, quantity, boughtOn, cost }) => `${soldOn} ${quantity} ${boughtOn} ${cost}`).sort();
+
+    it('for two brokers, one at a time and then together', () => {
+      const a = file('a.csv', '03/02/2023,A1,B,ZZA,10,100,0', '04/03/2025,A2,S,ZZA,-10,150,0', '05/03/2025,A3,B,ZZA,1,150,0');
+      const b = file('b.csv', '05/02/2024,B1,B,ZZA,10,140,0', '04/06/2024,B2,S,ZZA,-10,145,0', '05/06/2024,B3,B,ZZA,1,145,0');
+      const rows = saved(saved(saved([], a), b), a, b);
+      expect(paid(rows)).toBe(2400);
+      expect(facts(rows)).toEqual(facts(saved([], a, b)));
+    });
+
+    it('for a file made at midday, then the whole day', () => {
+      const midday = ['03/02/2023,N1,B,ZZA,10,100,0', '03/02/2024,N2,B,ZZA,10,200,0', '04/05/2026,N3,S,ZZA,-9,250,0'];
+      const whole = file('n.csv', ...midday, '04/05/2026,N4,S,ZZA,-4,251,0');
+      const rows = saved(saved([], file('n.csv', ...midday)), whole);
+      expect(paid(rows)).toBe(1600);
+      expect(facts(rows)).toEqual(facts(saved([], whole)));
+    });
+  });
+
+  it('in any of 2,000 made-up histories, saved broker by broker or part by part, then whole', () => {
+    let seed = 7;
+    const under = (most: number) => (seed = (seed * 48271) % 2147483647) % most;
+    for (let run = 0; run < 2000; run += 1) {
+      const held = { a: 0, b: 0 };
+      const trades = Array.from({ length: 4 + under(8) }, (_, i): Trade => {
+        const broker = under(2) ? 'a' : 'b';
+        const day = new Date(Date.UTC(2025, 0, 6) + Math.floor(i / 2) * 86_400_000 * 9).toJSON().slice(0, 10);
+        const shares = 1 + under(9);
+        if (held[broker] >= shares && under(2)) {
+          held[broker] -= shares;
+          return { broker, day, shares, price: 200 + i, sell: true };
+        }
+        held[broker] += shares;
+        return { broker, day, shares, price: 100 + i * 7 };
+      });
+      const cut = 1 + under(trades.length);
+      const parts = under(2)
+        ? [trades.filter(({ broker }) => broker === 'a'), trades.filter(({ broker }) => broker === 'b')]
+        : [trades.slice(0, cut)];
+      const rows = [...parts, trades].reduce((stored, part) => after(stored, fromFile(part)), [] as StoredLot[]);
+      expect(countedTwice(rows, trades), JSON.stringify(trades)).toEqual([]);
+      expect(new Set(rows.map(({ fingerprint }) => fingerprint)).size).toBe(trades.filter(({ sell }) => sell).length);
+    }
   });
 });
 

@@ -99,6 +99,7 @@ function Row({ move, against }: { move: InstrumentMove; against: string | null }
         <span className="block text-xs text-ink-3">
           {formatLevel(move)} · five days {formatChange(move.change5d, move.unit)} · {move.market}
           {move.trading ? ' · live' : ''}
+          {move.movingAt ? <> · at <LocalTime iso={move.movingAt} /></> : null}
           {own ? ` · ${sessionLabel(own)}` : ''}
           {since ? ` · change since ${sessionLabel(since)}` : ''}
         </span>
@@ -146,7 +147,12 @@ function RegionCard({ region, mood }: { region: RegionMoves; mood?: CryptoMood |
       <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-1 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold text-ink">{region.region === 'macro' ? MACRO_TITLE : region.label}</span>
-          <span className="block text-xs text-ink-3">{[line, status].filter(Boolean).join(' · ')}</span>
+          <span className="block text-xs text-ink-3">
+            {line}
+            {lead?.movingAt ? <> at <LocalTime iso={lead.movingAt} /></> : null}
+            {line && status ? ' · ' : ''}
+            {status}
+          </span>
         </span>
         {figure && (
           <span className="max-w-[45%] text-right">
