@@ -25,7 +25,7 @@ describe('what each tab draws', () => {
     const markets = chartedInstruments('Markets');
     expect(markets.map((i) => i.label)).toEqual(expect.arrayContaining(['S&P 500', 'ASX 200', 'Nikkei 225']));
     expect(markets.every((i) => i.kind === 'index' && i.featured && !i.offBoard)).toBe(true);
-    expect(chartedInstruments('Commodities').map((i) => i.label)).toEqual(['Gold', 'Crude oil']);
+    expect(chartedInstruments('Commodities').map((i) => i.label)).toEqual(['Gold', 'Crude oil', 'Silver', 'Copper', 'Natural gas', 'Platinum']);
   });
 
   it('one read stays under the 1,000 rows the database returns at most', () => {
@@ -62,6 +62,14 @@ describe('readChartedCloses', () => {
     expect(calls.every((call) => call.startsWith(`${URL_}/rest/v1/world_sessions?`))).toBe(true);
     expect(calls.every((call) => call.includes('session_date=gte.2026-06-24'))).toBe(true);
     expect(calls.some((call) => call.includes('"GC=F","CL=F"'))).toBe(true);
+  });
+
+  it('draws silver, copper, natural gas and platinum once two closes are recorded', async () => {
+    const rows = ['SI=F', 'HG=F', 'NG=F', 'PL=F'].flatMap((symbol) => [row(symbol, '2026-12-22', '4.10'), row(symbol, '2026-12-23', '4.25')]);
+    const read = await readChartedCloses(NOW, database(rows), URL_, KEY);
+    expect(read.status === 'ok' && read.series.map((s) => [s.name, s.tab, s.kind, s.closes])).toEqual(
+      ['Silver', 'Copper', 'Natural gas', 'Platinum'].map((name) => [name, 'Commodities', 'commodity', [4.1, 4.25]]),
+    );
   });
 
   it('leaves out a series with one recorded close, or none: there is no line to draw', async () => {

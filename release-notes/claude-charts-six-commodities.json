@@ -1,0 +1,8 @@
+{
+  "title": "Charts draws six commodities",
+  "highlights": [
+    "Charts > Commodities now draws silver, copper, natural gas and platinum beside gold and crude oil.",
+    "Each one appears once Lyra has recorded two closes for it."
+  ],
+  "bump": "patch"
+}

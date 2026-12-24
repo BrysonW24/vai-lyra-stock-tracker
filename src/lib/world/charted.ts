@@ -25,15 +25,15 @@ export interface ChartedSeries {
 export type ChartedRead = { status: 'none' } | { status: 'failed' } | { status: 'ok'; series: ChartedSeries[] };
 
 /**
- * Six months of calendar days. One read returns at most 1,000 rows, and nine series over about 125
- * sessions each is more than that, so each tab is its own read.
+ * Six months of calendar days. One read returns at most 1,000 rows, and both tabs' series over about
+ * 131 sessions each are more than that, so each tab is its own read.
  */
 export const CHARTED_WINDOW_DAYS = 183;
 
 const tabOf = (instrument: WorldInstrument): ChartedTab | null => {
-  if (isOffBoard(instrument)) return null;
+  // Every commodity recorded, including those kept off the regional board (silver, copper, natural gas, platinum).
   if (instrument.kind === 'commodity') return 'Commodities';
-  if (instrument.kind === 'index' && instrument.featured) return 'Markets';
+  if (instrument.kind === 'index' && instrument.featured && !isOffBoard(instrument)) return 'Markets';
   return null;
 };
 
