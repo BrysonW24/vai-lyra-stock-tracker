@@ -7,10 +7,8 @@
  *   - `execute` only fills an intent that has been `approve`d (the engine re-checks risk at fill).
  *   - Unknown / live-sounding input is refused, never guessed into an action.
  *
- * State is a pending intent keyed by CALLER IDENTITY (user id when signed in, else IP), so one
- * caller's pending order can never be approved/executed by another - closing the cross-user state
- * bleed the security audit flagged. Still in-memory (best-effort on serverless); durable per-user
- * sessions arrive with the Supabase persistence pass.
+ * No order waits here. The page that typed it holds the draft, signed for that caller, and sends it back
+ * with the next command. A draft signed for someone else, changed, or older than 15 minutes is refused.
  */
 import { z } from 'zod';
 import type { AiCreds } from '@/lib/ai/run-agent';

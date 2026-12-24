@@ -11,7 +11,8 @@
  * Verification boundary: the pure mapping (averaging, rollup) is unit-tested; the live round-trip
  * requires a configured Supabase project + an authenticated session (the demo/sim has neither).
  */
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
+import { configuredSecret } from './intent-signing';
 import { DEMO_OWNER } from './notifications-store';
 import { siteHasAccounts } from './site-accounts';
 import { markPrice } from '@/lib/mark-price';
@@ -212,9 +213,15 @@ export async function alertOwner(caller: { authenticated: boolean; identity: str
 
 export const SIGN_IN_UNREAD = 'Nothing was done because Lyra could not check your sign-in, so try again.';
 
-/** The one id a person's first account can have, so two requests at once cannot each open one. */
-function firstAccountId(userId: string): string {
-  const hex = createHash('sha256').update(`lyra-paper-account:${userId}`).digest('hex');
+/**
+ * The one id a person's first account can have, so two requests at once cannot each open one. Signed with
+ * the server's secret, so nobody else can work it out. Null with no secret set: no account is opened then.
+ * An account already open is found by its owner, never by this id, so a changed secret loses nothing.
+ */
+function firstAccountId(userId: string): string | null {
+  const secret = configuredSecret();
+  if (!secret) return null;
+  const hex = createHmac('sha256', secret).update(`lyra-paper-account:${userId}`).digest('hex');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
@@ -233,6 +240,11 @@ async function getOrCreateAccount(supabase: ServerClient, userId: string): Promi
   // An unread account is not a missing one. Making another would put the next trade where nobody looks.
   if (readErr) return null;
   if (existing) return existing as { id: string; starting_cash: number };
+  const firstId = firstAccountId(userId);
+  if (!firstId) {
+    console.warn(JSON.stringify({ event: 'lyra.paper_account_no_server_secret' }));
+    return null;
+  }
   // Start a NEW account from the user's real available cash, not a $100k fantasy - a beginner
   // should build a track record at the size they can actually deploy. Fall back to a realistic
   // small-account default when no cash is on file yet.
@@ -247,7 +259,7 @@ async function getOrCreateAccount(supabase: ServerClient, userId: string): Promi
   const startingCash = Number.isFinite(realCash) && realCash > 0 ? Math.round(realCash) : DEFAULT_PAPER_STARTING_CASH;
   const account = { user_id: userId, name: PAPER_ACCOUNT_NAME, starting_cash: startingCash, current_cash: startingCash, currency: 'USD' };
   const open = (row: Record<string, unknown>) => supabase.from('paper_accounts').insert([row]).select('id, starting_cash').single();
-  let { data: created, error } = await open({ id: firstAccountId(userId), ...account });
+  let { data: created, error } = await open({ id: firstId, ...account });
   if (error?.code === '23505') {
     // Another request opened it between the read and the write, so use that one.
     ({ data: created, error } = await readAccount(supabase, userId));
@@ -384,24 +396,26 @@ async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: 
   }
 }
 
-/** The latest sale of a name, as it was saved. One close gives all its rows the same exit time. */
-async function lastSale(supabase: ServerClient, accountId: string, symbol: string): Promise<{ quantity: number; exitPrice: number; realisedPnl: number } | null | 'unread'> {
+/** The newest sales of a name that add up to `quantity` shares, at the price and profit that were saved. */
+async function newestSales(supabase: ServerClient, accountId: string, symbol: string, quantity: number): Promise<{ quantity: number; proceeds: number; realisedPnl: number } | 'unread'> {
+  const sold = { quantity: 0, proceeds: 0, realisedPnl: 0 };
+  if (!(quantity > 1e-9)) return sold;
   const { data, error } = await supabase
     .from('paper_trades')
     .select('quantity, exit_price, realised_pnl, exit_time')
     .eq('paper_account_id', accountId)
     .eq('symbol', symbol);
   if (error) return 'unread';
-  const closed = ((data ?? []) as Array<{ quantity: number; exit_price: number | null; realised_pnl: number | null; exit_time: string | null }>).filter((row) => row.exit_time);
-  const at = (row: { exit_time: string | null }) => Date.parse(row.exit_time ?? '');
-  const latest = Math.max(...closed.map(at));
-  const sale = closed.filter((row) => at(row) === latest);
-  if (!sale.length) return null;
-  return {
-    quantity: sale.reduce((sum, row) => sum + Number(row.quantity), 0),
-    exitPrice: Number(sale[0]!.exit_price),
-    realisedPnl: sale.reduce((sum, row) => sum + Number(row.realised_pnl ?? 0), 0),
-  };
+  const closed = ((data ?? []) as Array<{ quantity: number; exit_price: number | null; realised_pnl: number | null; exit_time: string | null }>)
+    .filter((row) => row.exit_time)
+    .sort((a, b) => Date.parse(b.exit_time ?? '') - Date.parse(a.exit_time ?? ''));
+  for (const row of closed) {
+    if (sold.quantity >= quantity - 1e-9) break;
+    sold.quantity += Number(row.quantity);
+    sold.proceeds += Number(row.quantity) * Number(row.exit_price);
+    sold.realisedPnl += Number(row.realised_pnl ?? 0);
+  }
+  return sold;
 }
 
 /**
@@ -429,12 +443,15 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
     if (error) return 'not_saved';
 
     const open = (openTrades ?? []) as Array<{ id: string; entry_price: number; quantity: number; fees: number | null }>;
-    // Shares still held with no open trade: an earlier close kept the sale and not the position. Finish that
-    // one, at its own price and profit.
-    const kept = open.length ? null : await lastSale(supabase, account.id, sym);
-    if (kept === 'unread') return 'not_saved';
-    const totalQty = kept ? kept.quantity : open.reduce((sum, t) => sum + Number(t.quantity), 0);
-    const realisedRows = kept ? [kept.realisedPnl] : realisedForClose(open, exitPrice, exitFee);
+    const openQty = open.reduce((sum, t) => sum + Number(t.quantity), 0);
+    const { data: held, error: heldErr } = await supabase.from('paper_positions').select('quantity').eq('paper_account_id', account.id).eq('symbol', sym).maybeSingle();
+    if (heldErr) return 'not_saved';
+    // More shares held than there are open trades: an earlier close kept some of the sale and stopped. This
+    // finishes it, and those shares keep the price and profit they were saved with.
+    const earlier = await newestSales(supabase, account.id, sym, Number(held?.quantity ?? 0) - openQty);
+    if (earlier === 'unread') return 'not_saved';
+    const totalQty = openQty + earlier.quantity;
+    const realisedRows = realisedForClose(open, exitPrice, totalQty > 0 ? (exitFee * openQty) / totalQty : exitFee);
     for (const [i, t] of open.entries()) {
       const { error: rowErr } = await supabase
         .from('paper_trades')
@@ -454,7 +471,11 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
     ]);
     if (orderErr) console.warn(JSON.stringify({ event: 'lyra.paper_order_line_failed', code: orderErr.code ?? 'unknown' }));
     await snapshotEquity(supabase, userId, account);
-    return { realisedPnl: round2(realisedRows.reduce((sum, pnl) => sum + pnl, 0)), exitPrice: kept ? kept.exitPrice : exitPrice };
+    return {
+      realisedPnl: round2(realisedRows.reduce((sum, pnl) => sum + pnl, earlier.realisedPnl)),
+      // One price for the whole close: the average, when part of it was sold earlier at another one.
+      exitPrice: earlier.quantity ? Math.round(((earlier.proceeds + openQty * exitPrice) / totalQty) * 10_000) / 10_000 : exitPrice,
+    };
   } catch {
     return started ? 'unsure' : 'not_saved';
   }
