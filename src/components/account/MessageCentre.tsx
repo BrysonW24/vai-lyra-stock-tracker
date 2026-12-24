@@ -43,19 +43,24 @@ function groupByDay(rows: SentMessage[]) {
 
 const channelNames: Record<string, string> = { telegram: 'Telegram', slack: 'Slack', whatsapp: 'WhatsApp' };
 
-const via = (message: SentMessage) => message.channels.map((channel) => channelNames[channel] ?? channel).join(', ');
+const named = (channels: string[]) => channels.map((channel) => channelNames[channel] ?? channel).join(', ');
+const via = (message: SentMessage) => named(message.channels);
+
+/** Refused, or sent with no clear answer. */
+const notConfirmed = (message: SentMessage) => message.outcome === 'failed' || message.outcome === 'unsure';
 
 /** How it went, in full, for the opened row. */
 function outcomeLine(message: SentMessage): string {
   if (message.outcome === 'waiting') return 'Not sent yet - waiting for quiet hours or your hourly limit';
   if (message.outcome === 'failed') return `Could not be delivered by ${via(message)}`;
+  if (message.outcome === 'unsure') return `May not have arrived on ${via(message)}`;
   return `Sent by ${via(message)}${message.opened ? ' - opened' : ''}`;
 }
 
-/** After the time on the row, as drawn: the channel ("8:12 am, Telegram"), "held", or that it failed. */
+/** After the time on the row, as drawn: the channel ("8:12 am, Telegram"), "held", or how it went wrong. */
 function rowLine(message: SentMessage): string {
   if (message.outcome === 'waiting') return ', held';
-  if (message.outcome === 'failed') return ` \u00b7 Could not be delivered by ${via(message)}`;
+  if (notConfirmed(message)) return ` \u00b7 ${outcomeLine(message)}`;
   return `, ${via(message)}`;
 }
 
@@ -93,9 +98,11 @@ function MessageRow({ message }: { message: SentMessage }) {
           <p>Why: {message.why}.</p>
           {message.detail && <p>{message.detail}</p>}
           {/* Said once in the down colour, here and not on the row (account-messages-delivery.html). */}
-          <p className={message.outcome === 'failed' ? 'font-semibold text-negative' : undefined}>{outcomeLine(message)}.</p>
+          <p className={notConfirmed(message) ? 'font-semibold text-negative' : undefined}>{outcomeLine(message)}.</p>
+          {message.alsoUnsure && <p>May not have arrived on {named(message.alsoUnsure)}.</p>}
+          {message.notSentAgain && <p>It was not sent again.</p>}
           <p className="flex flex-wrap gap-x-4">
-            {message.outcome === 'failed' && message.channels.includes('telegram') && <TextAction href="/telegram" label="Reconnect Telegram" />}
+            {notConfirmed(message) && message.channels.includes('telegram') && <TextAction href="/telegram" label="Reconnect Telegram" />}
             <TextAction href="/account/notifications" label="Change what Lyra sends" />
             <TextAction href="/account/schedule" label="Quiet hours" />
           </p>

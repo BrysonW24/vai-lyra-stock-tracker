@@ -4,6 +4,7 @@
  * opens), under the reader's session so row access holds them to their own rows. Nothing is
  * inferred: a message with no delivery on record is left out, and a failed read is `unavailable`.
  */
+import { kindFromStored, taggedKind } from '@/lib/notifications/delivery-kind';
 import type { NotificationType } from '@/lib/notifications/types';
 
 /** One line per message type, in the words after "Why:". A new type will not compile without one. */
@@ -41,7 +42,8 @@ export const SENT_BY: Record<NotificationType, string> = {
   test_notification: 'you asked for a test message',
 };
 
-export type Outcome = 'sent' | 'waiting' | 'failed';
+/** `unsure`: the send got no clear answer, so it may have arrived and may not. */
+export type Outcome = 'sent' | 'waiting' | 'failed' | 'unsure';
 
 export interface SentMessage {
   id: string;
@@ -53,8 +55,12 @@ export interface SentMessage {
   /** What set it off, when the record says more than the message itself. */
   detail: string | null;
   outcome: Outcome;
-  /** Channels it reached (for `failed`, the ones that refused it). */
+  /** Channels it reached (for `failed`, the ones that refused it; for `unsure`, the ones that gave no clear answer). */
   channels: string[];
+  /** On a `failed` message, any other channel that gave no clear answer. */
+  alsoUnsure?: string[];
+  /** True only when the record shows one try and no other can follow it. */
+  notSentAgain?: boolean;
   opened: boolean;
 }
 
@@ -71,12 +77,32 @@ export interface DeliveryRow {
   event_id: string;
   channel: string;
   status: string;
+  /** Read here to tell a refusal from no clear answer. It is a provider's own words, so it never leaves this file. */
+  error_message?: string | null;
 }
 
 /** `router` and `held` are the router's own notes, not places a message can arrive. */
 const REAL = (channel: string) => channel !== 'router' && channel !== 'held';
 
-export function toMessages(events: EventRow[], deliveries: DeliveryRow[], openedIds: ReadonlySet<string>): SentMessage[] {
+/**
+ * A failed send that may have arrived all the same. Only Telegram's stored words can be read for this; for the
+ * other channels it takes the kind written with the row. A row with no reason stays a plain failure.
+ */
+const unsure = (row: DeliveryRow): boolean =>
+  Boolean(row.error_message) && (row.channel === 'telegram' ? kindFromStored(row.error_message) : taggedKind(row.error_message)) === 'unknown';
+
+/** The sweep tries a failed send once more, inside a day (dispatch.ts). */
+const RETRY_DAY_MS = 24 * 60 * 60 * 1000;
+
+/** One try on each channel, and none to come: the kind says it is never sent again, or its day has passed. */
+function triedOnce(rows: DeliveryRow[], sentAt: string, now: number): boolean {
+  const failed = rows.filter((row) => row.status === 'failed');
+  const again = rows.some((row) => row.status === 'retrying') || new Set(failed.map((row) => row.channel)).size < failed.length;
+  const over = now - Date.parse(sentAt) > RETRY_DAY_MS;
+  return !again && failed.every((row) => over || ['unknown', 'refused_final'].includes(taggedKind(row.error_message) ?? ''));
+}
+
+export function toMessages(events: EventRow[], deliveries: DeliveryRow[], openedIds: ReadonlySet<string>, now = Date.now()): SentMessage[] {
   const byEvent = new Map<string, DeliveryRow[]>();
   for (const row of deliveries) byEvent.set(row.event_id, [...(byEvent.get(row.event_id) ?? []), row]);
 
@@ -84,9 +110,10 @@ export function toMessages(events: EventRow[], deliveries: DeliveryRow[], opened
     const rows = byEvent.get(event.id) ?? [];
     const channelsWith = (status: string) => [...new Set(rows.filter((r) => REAL(r.channel) && r.status === status).map((r) => r.channel))];
     const sent = channelsWith('sent');
-    const failed = channelsWith('failed');
+    const noAnswer = [...new Set(rows.filter((r) => REAL(r.channel) && r.status === 'failed' && unsure(r)).map((r) => r.channel))];
+    const failed = channelsWith('failed').filter((channel) => !noAnswer.includes(channel));
     const waiting = rows.some((r) => r.channel === 'held' && (r.status === 'held' || r.status === 'releasing'));
-    const outcome: Outcome | null = sent.length ? 'sent' : waiting ? 'waiting' : failed.length ? 'failed' : null;
+    const outcome: Outcome | null = sent.length ? 'sent' : waiting ? 'waiting' : failed.length ? 'failed' : noAnswer.length ? 'unsure' : null;
     if (!outcome) return [];
     const reason = event.trigger_reason?.trim();
     return [
@@ -98,7 +125,9 @@ export function toMessages(events: EventRow[], deliveries: DeliveryRow[], opened
         why: SENT_BY[event.type as NotificationType] ?? 'a Lyra alert',
         detail: reason && reason !== event.body.trim() ? reason : null,
         outcome,
-        channels: outcome === 'sent' ? sent : outcome === 'failed' ? failed : [],
+        channels: outcome === 'sent' ? sent : outcome === 'failed' ? failed : outcome === 'unsure' ? noAnswer : [],
+        ...(outcome === 'failed' && noAnswer.length ? { alsoUnsure: noAnswer } : {}),
+        ...((outcome === 'failed' || outcome === 'unsure') && triedOnce(rows, event.created_at, now) ? { notSentAgain: true } : {}),
         opened: openedIds.has(event.id),
       },
     ];
@@ -145,7 +174,7 @@ export async function readSentMessages(client: MessageReader, userId: string): P
 
   const ids = rows.map((row) => row.id);
   const [deliveries, opens] = (await Promise.all([
-    client.from('notification_deliveries').select('event_id, channel, status').eq('user_id', userId).in('event_id', ids),
+    client.from('notification_deliveries').select('event_id, channel, status, error_message').eq('user_id', userId).in('event_id', ids),
     client.from('notification_engagements').select('event_id').eq('user_id', userId).in('event_id', ids),
   ])) as [Result<DeliveryRow>, Result<{ event_id: string }>];
   if (deliveries.error) return { status: 'unavailable' };

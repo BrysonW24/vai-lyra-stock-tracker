@@ -69,4 +69,25 @@ describe('the message centre', () => {
     expect(row('Opened one').querySelector('a[href="/telegram"]')).toBeNull();
     expect(row('Failed one').querySelector('a[href="/account/schedule"]')).toBeTruthy();
   });
+
+  it('says a send with no clear answer may not have arrived, and that it was not sent again', async () => {
+    accounts();
+    const base = { body: 'b', why: 'schedule - your morning and evening read', detail: null, opened: false, at: '2026-12-07T09:00:00Z' };
+    const messages = [
+      { ...base, id: 'u', title: 'Unsure one', outcome: 'unsure', channels: ['telegram'], notSentAgain: true },
+      { ...base, id: 'f', title: 'Failed one', outcome: 'failed', channels: ['telegram'], alsoUnsure: ['slack'] },
+    ];
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, messages })));
+    render(<MessageCentre />);
+    const row = (title: string) => screen.getByText(title).closest('li') as HTMLElement;
+    await screen.findByText('Unsure one');
+    expect(row('Unsure one').querySelector('time')?.parentElement?.textContent).toMatch(/m \u00b7 May not have arrived on Telegram$/);
+    expect(row('Unsure one').textContent).toContain('May not have arrived on Telegram.');
+    expect(row('Unsure one').textContent).toContain('It was not sent again.');
+    expect(row('Unsure one').querySelector('a[href="/telegram"]')?.textContent).toBe('Reconnect Telegram');
+    // Nothing is claimed about another try unless the record settles it.
+    expect(row('Failed one').textContent).not.toContain('It was not sent again.');
+    expect(row('Failed one').textContent).toContain('Could not be delivered by Telegram.');
+    expect(row('Failed one').textContent).toContain('May not have arrived on Slack.');
+  });
 });
