@@ -33,7 +33,8 @@ const account: Account = {
 const australian: Account = {
   ...account,
   positions: [{ symbol: 'BHP.AX', quantity: 10, avgEntryPrice: 40, currentPrice: 44, marketValue: 286, unrealisedPnl: 24.7, unrealisedPnlPct: 9.5, currency: 'AUD' }],
-  audRate: { rate: 0.65, session: '2026-12-24' },
+  currency: 'USD',
+  rates: [{ rate: 0.65, from: 'AUD', to: 'USD', session: '2026-12-24' }],
 };
 
 const props = { tourStep: 0, closing: null, onClosePosition: () => {}, onTourDismiss: () => {}, onTourReplay: () => {} };
@@ -65,16 +66,42 @@ describe('PaperAccountPanel figures', () => {
     const words = container.textContent ?? '';
     expect(words).toContain('10 at A$40.00');
     expect(words).toContain('Last price A$44.00');
-    expect(words).toContain('$286');
-    expect(words).toContain('US$0.6500, 24 Dec');
+    expect(words).toContain('US$286');
+    expect(words).toContain('A$1 counted as');
+    expect(words).toContain('0.6500 USD, 24 Dec');
   });
 
-  it('says which share is not counted, and shows no gain on a total that is missing it', () => {
-    const left: Account = { ...australian, audRate: undefined, notCounted: ['BHP.AX'], positions: [{ ...australian.positions[0], notCounted: true }] };
+  it('shows each part in its own currency and no total when there is no rate', () => {
+    const left: Account = { ...australian, rates: undefined, notCounted: ['BHP.AX'], positions: [{ ...australian.positions[0], marketValue: 440, unrealisedPnl: 38, notCounted: true }] };
     const { container } = render(<PaperAccountPanel account={left} {...props} />);
     const words = container.textContent ?? '';
-    expect(words).toContain('BHP.AX not counted: no exchange rate right now.');
+    expect(words).toContain('Lyra has no exchange rate for BHP.AX right now, so nothing is added up.');
+    expect(words).toContain('A$440');
+    expect(words).toContain('+A$38.00 unrealised');
+    expect(words).not.toMatch(/US\$[1-9]/);
     expect(words).not.toContain('since you started');
-    expect(words).not.toContain('$286');
+  });
+
+  it('names the account\'s own currency on every figure', () => {
+    const { container } = render(<PaperAccountPanel account={{ ...account, currency: 'AUD', positions: account.positions.map((held) => ({ ...held, currency: 'AUD' as const })) }} {...props} />);
+    const words = container.textContent ?? '';
+    expect(words).toContain('A$5,199');
+    expect(words).toContain('A$3,999');
+    expect(words).not.toMatch(/(^|[^A])\$\d/);
+  });
+
+  it('names US dollars on an account opened with no cash saved, and calls it pretend money', () => {
+    const opened: Account = { ...account, currency: 'USD', positions: [], openPositions: 0, closedTrades: 0, fillCount: 0, marketValue: 0, equity: 5000, equityCurve: [5000] };
+    const words = render(<PaperAccountPanel account={opened} {...props} />).container.textContent ?? '';
+    expect(words).toContain('US$5,000');
+    expect(words).toContain('Pretend money to practise with.');
+    expect(words).not.toMatch(/(^|[^S])\$\d/);
+  });
+
+  it('asks for a currency, and shows no figure, when none is saved', () => {
+    const { container } = render(<PaperAccountPanel account={{ ...account, positions: [], needsCurrency: true }} {...props} />);
+    expect(container.textContent).toContain("Your currency isn't set.");
+    expect(container.textContent).not.toMatch(/\d/);
+    expect(screen.getByRole('link', { name: 'Set it in Your money' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
   });
 });

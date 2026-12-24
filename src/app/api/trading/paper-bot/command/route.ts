@@ -10,12 +10,14 @@ export const dynamic = 'force-dynamic';
 interface CommandBody {
   line?: unknown;
   ai?: AiCreds;
+  /** The draft this page holds from an earlier command, signed by the server. */
+  draft?: unknown;
 }
 
 /**
  * Paper-bot CLI endpoint. POST { line, ai } -> runs one command through the same paper-only engine the
  * UI buttons use. No live path exists in the command allowlist. Guarded: rate-limited, size-capped,
- * and the pending-intent state is keyed by the guard's caller identity so it cannot bleed across users.
+ * and a draft waiting for approval is held, signed, by the page that made it.
  */
 export async function POST(req: NextRequest) {
   const guard = await guardAiRoute<CommandBody>(req, { scope: 'paper-bot' });
@@ -27,9 +29,9 @@ export async function POST(req: NextRequest) {
   // only when a command actually asks a model (`propose`); the other commands are engine-only.
   const resolved = proposalCredentials(guard.body.ai);
   const creds: AiCreds = { provider: resolved.provider, apiKey: resolved.apiKey, model: resolved.model, source: resolved.source };
-  // identity scopes the pending-intent state (per-caller); alerts.owner scopes the notification feed.
+  // The draft is signed for this identity; alerts.owner scopes the notification feed.
   const alerts = await alertOwner(guard);
   if (alerts === 'unread') return NextResponse.json({ ok: false, kind: 'error', lines: [SIGN_IN_UNREAD] });
-  const result = await runPaperBotCommand(line, creds, guard.identity, alerts.owner);
+  const result = await runPaperBotCommand(line, creds, guard.identity, alerts.owner, guard.body.draft);
   return NextResponse.json(result);
 }

@@ -77,6 +77,19 @@ describe('a row with its reasons', () => {
     expect(heard.indexOf('Volume 2x usual')).toBeGreaterThan(heard.indexOf('+4.1% today'));
   });
 
+  it('gives the company a line of its own, apart from the price, with the small line at its end', () => {
+    const { container } = render(
+      <ul>
+        <TickerRow symbol="NWR" company="Northwind Robotics" value="US$48.10" sub="+4.1% today" subTone="up" href="/tickers/NWR" reasons={['Volume 2x usual']} spark={<svg data-testid="line" />} />
+      </ul>,
+    );
+    const line = container.querySelector('[data-company]');
+    expect(line?.textContent).toBe('Northwind Robotics');
+    expect(line?.contains(screen.getByTestId('line'))).toBe(true);
+    expect(line?.contains(screen.getByText('US$48.10'))).toBe(false);
+    expect(screen.getAllByTestId('line')).toHaveLength(1);
+  });
+
   it('keeps the whole row one button when the row opens its own view', () => {
     const open = vi.fn();
     render(

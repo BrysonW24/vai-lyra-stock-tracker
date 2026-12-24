@@ -97,6 +97,45 @@ def test_nothing_is_written_before_the_fifth_day():
     assert client.updates == {}
 
 
+def bought_on_sunday(price_day, **over):
+    """Sunday 6 December 2026 in New York, at Friday the 4th's close."""
+    return idea(bought_at="2026-12-06T18:00:00+00:00", paper_trades={"entry_price": "100", "price_day": price_day}, **over)
+
+
+# Closes of 101 on Wednesday 2 December, 102 on Thursday, 103 on Friday the 4th, and so on.
+@pytest.mark.parametrize(
+    ("price_day", "fifth_close"),
+    [
+        ("2026-12-04", 108),  # Monday the 7th is the first day, so the fifth is Friday the 11th.
+        ("2026-12-03", 107),  # A price from Thursday starts on Friday.
+        (None, 108),  # Kept before the day was: counted from the Sunday, which is the same Monday.
+        ("2026-12-09", 108),  # A price cannot be from after the buy.
+        ("soon", 108),
+    ],
+)
+def test_the_days_are_counted_from_the_day_the_price_is_from(price_day, fifth_close):
+    client = Client([bought_on_sunday(price_day)])
+    label_pretend_buys(client, History(BOTH), NOW)
+    assert client.updates["t1"]["return_5d"] == fifth_close - 100
+    assert client.updates["t1"]["index_return_5d"] == (fifth_close - 100)  # 5 on 500 a day is the same 1%.
+
+
+def test_a_morning_buy_at_the_last_close_counts_that_day_as_the_first():
+    # 9am on Monday the 7th in New York, before the open, at Friday's close.
+    row = idea(bought_at="2026-12-07T14:00:00+00:00", paper_trades={"entry_price": "103", "price_day": "2026-12-04"}, entry_price="103")
+    client = Client([row])
+    label_pretend_buys(client, History(BOTH), NOW)
+    assert client.updates["t1"]["return_5d"] == round((108 / 103 - 1) * 100, 4)
+
+
+def test_a_split_between_the_price_and_the_buy_is_counted():
+    closes = [(day, value / 10) for day, value in series(21, 100, 1)]
+    row = idea(bought_at="2026-12-07T14:00:00+00:00", paper_trades={"entry_price": "100", "price_day": "2026-12-04"})
+    client = Client([row])
+    label_pretend_buys(client, History({**BOTH, "ZZZQ": closes}, {"ZZZQ": [("2026-12-07", 10.0)]}), NOW)
+    assert client.updates["t1"]["return_5d"] == 8.0
+
+
 def test_a_share_split_since_the_buy_does_not_read_as_a_loss():
     closes = [(day, value / 10) for day, value in series(5, 100, 1)]
     client = Client([idea()])

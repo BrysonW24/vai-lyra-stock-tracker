@@ -153,6 +153,9 @@ class PortfolioPosition:
     # Multi-user: which user owns this position. None in single-operator mode.
     user_id: str | None = None
     created_at: str | None = None
+    # Set by splits.adjust_positions_for_splits, never stored: the split history could not be read, so the count
+    # and cost may be from before a split. No value, weight or gain may be worked out from them.
+    splits_unread: bool = False
 
     @property
     def cost_base(self) -> float | None:
@@ -171,7 +174,8 @@ class PortfolioOverlay:
     market_value: float
     unrealised_pl: float | None
     unrealised_pl_pct: float | None
-    portfolio_weight_pct: float
+    # None when part of what they hold could not be measured.
+    portfolio_weight_pct: float | None
     signal_score: float
     signal_status: str
     action_state: str

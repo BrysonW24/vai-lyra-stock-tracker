@@ -38,14 +38,38 @@ describe('Check a trade first', () => {
     type('Price per share', '100');
     const facts = (await screen.findByRole('region', { name: 'What this trade would do' })).textContent;
     expect(facts).toContain('You get');
-    expect(facts).toContain('Cost to buy and sell');
-    expect(facts).toContain('Gain before tax');
+    expect(facts).toContain('Cost to sellAbout A$7.56');
+    // $80 on the price of 4 shares, less US$5.04 to sell them.
+    expect(facts).toContain('Gain after costs, before taxUS$74.96');
     expect(facts).toMatch(/capital gains tax discount\.\s*You reach 12 months after \d+ \w{3} \d{4}, 26\d days away\./);
     expect(facts).not.toMatch(/should|recommend/i);
     // Breaking even is only a buyer's question.
     expect(facts).not.toContain('would have to rise');
     fireEvent.click(screen.getByRole('button', { name: 'Buying' }));
     expect(screen.getByRole('region', { name: 'What this trade would do' }).textContent).toContain('would have to rise');
+  });
+
+  it('names the rate, its source and its day once a figure is converted, and not for a book all in one currency', async () => {
+    const check = async (holdings: PortfolioHolding[], ticker: string) => {
+      render(<ul><TradeCheckRow holdings={holdings} base="AUD" limit={oneNameLimit()} /></ul>);
+      type('Ticker', ticker);
+      type('Shares', '1');
+      type('Price per share', '100');
+      return (await screen.findByRole('region', { name: 'What this trade would do' })).querySelector('[data-rate-from]')?.textContent ?? null;
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: 1.5, rateSession: '2026-12-23' }))));
+    expect(await check([], 'NVDA')).toBe('Converted at 1.5 AUD per USD (Yahoo Finance, Wed 23 Dec)');
+    cleanup();
+    // An Australian buy beside a US holding: the share is worked out through the rate.
+    expect(await check([nvda], 'CBA.AX')).toBe('Converted at 1.5 AUD per USD (Yahoo Finance, Wed 23 Dec)');
+    cleanup();
+    expect(await check([], 'CBA.AX')).toBeNull();
+    cleanup();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: 1.5 }))));
+    expect(await check([], 'NVDA')).toBe('Converted at 1.5 AUD per USD (Yahoo Finance)');
+    cleanup();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: null }))));
+    expect(await check([], 'NVDA')).toBeNull();
   });
 
   it('keeps the reason on this device under the ticker', () => {

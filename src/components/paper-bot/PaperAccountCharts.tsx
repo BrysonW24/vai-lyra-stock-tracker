@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { PieChart, BarChart2, TrendingUp, Globe } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
-import { moneyNamed } from '@/lib/money-named';
+import { moneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 
 const SECTOR_MAP: Record<string, string> = {
   AAPL:'Tech',MSFT:'Tech',NVDA:'Tech',AMD:'Tech',GOOGL:'Tech',GOOG:'Tech',
@@ -61,6 +61,12 @@ interface Position {
 
 /** A share's price in the currency it trades in; plain dollars when the account does not name one. */
 const priceOf = (p: Position, price: number) => (p.currency === undefined ? `$${price.toFixed(2)}` : moneyNamed(price, p.currency));
+
+/** A profit in the account's currency, its sign first: "+A$27", "-US$50". Plain dollars when the account does not name one. */
+const profitOf = (value: number, currency?: string) => {
+  const size = Math.abs(value);
+  return `${value < 0 ? '-' : '+'}${currency === undefined ? `$${size.toFixed(0)}` : wholeMoneyNamed(size, currency)}`;
+};
 
 interface Benchmark { label: string; symbol: string; points: number[]; }
 
@@ -165,7 +171,7 @@ function HorizBars({ bars }: { bars: { label: string; pct: number; color: string
 }
 
 // ─── P&L per position ────────────────────────────────────────────────────────
-function PnlBars({ positions, colors }: { positions: Position[]; colors: string[] }) {
+function PnlBars({ positions, colors, currency }: { positions: Position[]; colors: string[]; currency?: string }) {
   const max = Math.max(...positions.map(p => Math.abs(p.unrealisedPnlPct)), 0.1);
   return (
     <ul className="space-y-3">
@@ -181,7 +187,7 @@ function PnlBars({ positions, colors }: { positions: Position[]; colors: string[
                 <span className="font-mono text-xs font-bold text-ink-title">{p.symbol}</span>
               </div>
               <span className={`font-mono text-xs font-semibold tabular-nums ${up ? 'text-positive' : 'text-negative'}`}>
-                {up ? '+' : ''}{p.unrealisedPnlPct.toFixed(2)}% · {up ? '+' : ''}${p.unrealisedPnl.toFixed(0)}
+                {up ? '+' : ''}{p.unrealisedPnlPct.toFixed(2)}% · {profitOf(p.unrealisedPnl, currency)}
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-panel">
@@ -363,9 +369,11 @@ interface PaperAccountChartsProps {
   totalMarketValue: number;
   equityCurve: number[];
   startingEquity: number;
+  /** The currency the account is in, and so its values and profits. */
+  currency?: string;
 }
 
-export function PaperAccountCharts({ positions, totalMarketValue, equityCurve, startingEquity }: PaperAccountChartsProps) {
+export function PaperAccountCharts({ positions, totalMarketValue, equityCurve, startingEquity, currency }: PaperAccountChartsProps) {
   const [tab, setTab] = useState<Tab>('allocation');
   const [benchmarks, setBenchmarks] = useState<Benchmark[]>([]);
   const [benchmarkLoading, setBenchmarkLoading] = useState(false);
@@ -441,7 +449,7 @@ export function PaperAccountCharts({ positions, totalMarketValue, equityCurve, s
         {tab === 'pnl' && (
           <>
             <p className="mb-3 text-xs text-ink-dim/80">Unrealised return per position</p>
-            <PnlBars positions={positions} colors={POSITION_COLORS} />
+            <PnlBars currency={currency} positions={positions} colors={POSITION_COLORS} />
           </>
         )}
         {tab === 'benchmark' && (

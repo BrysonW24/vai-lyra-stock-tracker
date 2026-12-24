@@ -199,6 +199,18 @@ export function oncePerStretch<T extends ScoreTestRow>(rows: readonly T[], from:
   return [...first.values()];
 }
 
+/**
+ * The rows every count of setups starts from: signals since the score last changed (`live`), the first of them
+ * (`from`, where the stretches start), and each stock once a stretch (`setups`). The test and the Track Record's
+ * status groups both read this, so they can never count differently.
+ */
+export function countedOnce<T extends ScoreTestRow>(rows: readonly T[], restartedOn: string | null = SCORE_CHANGED_ON): { live: T[]; from: number; setups: T[] } {
+  const since = restartedOn ? Date.parse(restartedOn) : -Infinity;
+  const live = rows.filter((row) => row.symbol && timeOf(row) >= since);
+  const from = live.reduce((earliest, row) => Math.min(earliest, timeOf(row)), Infinity);
+  return { live, from, setups: oncePerStretch(live, from) };
+}
+
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
 type Judgement = Pick<YardstickComparison, 'spells' | 'verdict' | 'detectablePct' | 'enoughFrom'>;
@@ -309,12 +321,10 @@ function markOf(month: ScoreTestHorizon | undefined): PassMark {
 }
 
 export function testScore(rows: readonly ScoreTestRow[], restartedOn: string | null = SCORE_CHANGED_ON): ScoreTest {
-  const since = restartedOn ? Date.parse(restartedOn) : -Infinity;
-  const live = rows.filter((row) => row.symbol && timeOf(row) >= since);
+  const { live, from, setups: counted } = countedOnce(rows, restartedOn);
   if (!live.length) return { bands: [], passMark: 'too_early', waitingOn: null, listBeatFund: false };
-  const from = live.reduce((earliest, row) => Math.min(earliest, timeOf(row)), Infinity);
   const byBand = new Map<string, ScoreTestRow[]>();
-  for (const row of oncePerStretch(live, from)) byBand.set(row.signal_status, [...(byBand.get(row.signal_status) ?? []), row]);
+  for (const row of counted) byBand.set(row.signal_status, [...(byBand.get(row.signal_status) ?? []), row]);
   const bands = [...byBand.entries()]
     .map(([signalStatus, setups]) => ({
       signalStatus,

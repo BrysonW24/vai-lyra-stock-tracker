@@ -7,24 +7,28 @@
  *   - `execute` only fills an intent that has been `approve`d (the engine re-checks risk at fill).
  *   - Unknown / live-sounding input is refused, never guessed into an action.
  *
- * State is a pending intent keyed by CALLER IDENTITY (user id when signed in, else IP), so one
- * caller's pending order can never be approved/executed by another - closing the cross-user state
- * bleed the security audit flagged. Still in-memory (best-effort on serverless); durable per-user
- * sessions arrive with the Supabase persistence pass.
+ * No order waits here. The page that typed it holds the draft, signed for that caller, and sends it back
+ * with the next command. A draft signed for someone else, changed, or older than 15 minutes is refused.
  */
-import { moneyNamed, signedMoneyNamed } from '@/lib/money-named';
+import { z } from 'zod';
+import { tradingCurrency } from '@/lib/fx';
+import { moneyNamed, signedMoneyNamed, wholeMoneyNamed } from '@/lib/money-named';
 import type { AiCreds } from '@/lib/ai/run-agent';
 import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
 import { proposeBotRun, executeBotRun, runClose } from './paper-bot';
 import { getPaperAccountSummaryAuthAware as getPaperAccountSummary } from './paper-account-repo';
 import { listFlags } from './notifications-store';
 import { activeChannels } from './notify-delivery';
-import type { OrderIntent } from './types';
+import { claimFor, signClaim, verifyClaim, type IntentStage } from './intent-signing';
+import { siteHasAccounts } from './site-accounts';
+import type { OrderIntent, PreTradeCheck } from './types';
 
 export interface CommandResult {
   ok: boolean;
   kind: string;
   lines: string[];
+  /** The draft for the page to hold and send with its next command. Null: let go of it. Absent: no change. */
+  draft?: SignedDraft | null;
 }
 
 /** Why a proposal could not be assessed, in words - never a bare code or a check's own text. */
@@ -33,19 +37,37 @@ function proposeFailureWords(error: string | undefined, symbol: string): string 
   return aiFailureMessage(normaliseAiFailureReason(error));
 }
 
-const MAX_PENDING = 10_000;
-const pendingByIdentity = new Map<string, OrderIntent>();
-
-function getPending(identity: string): OrderIntent | null {
-  return pendingByIdentity.get(identity) ?? null;
+/**
+ * The page that made a draft holds it, signed, and sends it back with the next command. The server keeps
+ * none, so a draft also outlives a restart.
+ */
+export interface SignedDraft {
+  intent: OrderIntent;
+  token: string;
 }
-function setPending(identity: string, intent: OrderIntent | null): void {
-  if (intent === null) {
-    pendingByIdentity.delete(identity);
-    return;
-  }
-  if (pendingByIdentity.size > MAX_PENDING) pendingByIdentity.clear(); // crude memory guard
-  pendingByIdentity.set(identity, intent);
+
+/** A draft is good for this long. After it the price may have moved, so it has to be proposed again. */
+export const DRAFT_GOOD_FOR_MS = 15 * 60 * 1000;
+const TOO_OLD: CommandResult = { ok: false, kind: 'expired', lines: ['This order is more than 15 minutes old, so `propose` it again.'], draft: null };
+
+const draftShape = z.object({
+  intent: z.object({ id: z.string(), symbol: z.string(), side: z.enum(['buy', 'sell']), quantity: z.number().positive() }).passthrough(),
+  token: z.string(),
+});
+
+const sign = (intent: OrderIntent, identity: string, stage: IntentStage): SignedDraft => ({ intent, token: signClaim(claimFor(intent, identity, stage, false)) });
+
+/** The draft the page sent and the step its signature proves. Null for none, or one Lyra did not sign for this caller. */
+function readDraft(sent: unknown, identity: string): { intent: OrderIntent; stage: IntentStage; tooOld: boolean } | null {
+  const draft = draftShape.safeParse(sent);
+  if (!draft.success) return null;
+  const intent = draft.data.intent as unknown as OrderIntent;
+  // The id ends in the time the order was made, and the signature covers the id.
+  const madeAt = Number(/_(\d{13})$/.exec(intent.id)?.[1]);
+  const tooOld = !(Date.now() - madeAt <= DRAFT_GOOD_FOR_MS);
+  if (verifyClaim(claimFor(intent, identity, 'approved', false), draft.data.token)) return { intent: { ...intent, status: 'approved' }, stage: 'approved', tooOld };
+  if (verifyClaim(claimFor(intent, identity, 'proposed', false), draft.data.token)) return { intent, stage: 'proposed', tooOld };
+  return null;
 }
 
 const HELP: string[] = [
@@ -67,23 +89,29 @@ const money = (n: number) => `$${n.toLocaleString()}`;
 const ownPrice = (n: number, currency: string | null | undefined) => (currency === undefined ? `${n}` : moneyNamed(n, currency));
 const signed = (n: number) => `${n >= 0 ? '+' : ''}${n}`;
 
+/** An account's own total, with its currency named. The session store does not name one. */
+const total = (n: number, currency: string | undefined) => (currency === undefined ? money(n) : moneyNamed(n, currency));
+const checkLines = (checks: PreTradeCheck[] = []) => checks.map((check) => `  - ${check.label}: ${check.detail}`);
+const NO_CURRENCY: CommandResult = { ok: false, kind: 'no_currency', lines: ["Your currency isn't set, so set it in Your money before you start."] };
+/** Money in two currencies with no rate between them has no total. */
+const noTotal = (left: string[]) => `No total right now: Lyra has no exchange rate for ${left.join(', ')}.`;
+
 const UNREAD: CommandResult = { ok: false, kind: 'error', lines: ['Lyra could not read your practice account just now, so try again soon.'] };
 
 function statusLines(s: NonNullable<Awaited<ReturnType<typeof getPaperAccountSummary>>>): string[] {
   return [
-    ...(s.notCounted ? [`not counted, no exchange rate: ${s.notCounted.join(', ')}`] : []),
-    `equity ${money(s.equity)}  ·  unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%)`,
+    s.notCounted ? noTotal(s.notCounted) : `equity ${total(s.equity, s.currency)}  ·  unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%)`,
     `${s.openPositions} open position${s.openPositions === 1 ? '' : 's'}  ·  ${s.fillCount} fill${s.fillCount === 1 ? '' : 's'}`,
   ];
 }
 
 /**
- * Execute one command line for a specific caller. `identity` scopes the pending-intent state so
- * one user's proposal cannot be approved/executed by another; `flagOwner` (from
+ * Execute one command line for a specific caller. `sent` is the draft their page holds, signed for
+ * `identity`, so one person's proposal cannot be approved or executed by another; `flagOwner` (from
  * alertOwner; null for a visitor) scopes the notification feed so one user's flags never surface to another.
  * Reads/writes the in-memory stores and the engine.
  */
-export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identity: string, flagOwner: string | null): Promise<CommandResult> {
+export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identity: string, flagOwner: string | null, sent?: unknown): Promise<CommandResult> {
   const line = rawLine.trim();
   if (!line) return { ok: false, kind: 'noop', lines: ['Type `help` for commands.'] };
   const [verb, ...args] = line.split(/\s+/);
@@ -102,22 +130,25 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
     case 'status': {
       const s = await getPaperAccountSummary();
       if (!s) return UNREAD;
+      if (s.needsCurrency) return NO_CURRENCY;
       const channels = activeChannels();
-      return { ok: true, kind: 'status', lines: [...statusLines(s), `channels: ${channels.length ? channels.join(', ') : 'in-app only (set TELEGRAM_* to enable Telegram)'}`] };
+      return { ok: true, kind: 'status', lines: [...statusLines(s), `channels: ${channels.length ? channels.join(', ') : siteHasAccounts() ? 'in the app only' : 'in-app only (set TELEGRAM_* to enable Telegram)'}`] };
     }
 
     case 'pos':
     case 'positions': {
       const s = await getPaperAccountSummary();
       if (!s) return UNREAD;
+      if (s.needsCurrency) return NO_CURRENCY;
       if (!s.positions.length) return { ok: true, kind: 'positions', lines: ['No open paper positions. Try `propose NVDA 10`.'] };
-      return { ok: true, kind: 'positions', lines: s.positions.map((p) => `${p.symbol}  ${p.quantity} @ ${ownPrice(p.avgEntryPrice, p.currency)} -> ${ownPrice(p.currentPrice, p.currency)}  ${p.notCounted ? 'not counted' : signed(p.unrealisedPnl)} (${signed(p.unrealisedPnlPct)}%)`) };
+      return { ok: true, kind: 'positions', lines: s.positions.map((p) => `${p.symbol}  ${p.quantity} @ ${ownPrice(p.avgEntryPrice, p.currency)} -> ${ownPrice(p.currentPrice, p.currency)}  ${p.notCounted ? signedMoneyNamed(p.unrealisedPnl, p.currency) : signed(p.unrealisedPnl)} (${signed(p.unrealisedPnlPct)}%)`) };
     }
 
     case 'pnl': {
       const s = await getPaperAccountSummary();
       if (!s) return UNREAD;
-      return { ok: true, kind: 'pnl', lines: [`unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%) across ${s.openPositions} position${s.openPositions === 1 ? '' : 's'}  ·  equity ${money(s.equity)}`] };
+      if (s.needsCurrency) return NO_CURRENCY;
+      return { ok: true, kind: 'pnl', lines: [s.notCounted ? noTotal(s.notCounted) : `unrealised P/L ${signed(s.unrealisedPnl)} (${signed(s.unrealisedPnlPct)}%) across ${s.openPositions} position${s.openPositions === 1 ? '' : 's'}  ·  equity ${total(s.equity, s.currency)}`] };
     }
 
     case 'propose': {
@@ -128,9 +159,8 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       if (run.status === 'error') return { ok: false, kind: 'error', lines: [`Could not assess ${symbol}: ${proposeFailureWords(run.error, symbol)}`] };
       if (run.status !== 'proposed') {
         const v = run.verdict as { readiness?: string; reasons?: string[] } | undefined;
-        return { ok: true, kind: run.status, lines: [`${symbol}: ${run.status.replace(/_/g, ' ')}`, ...(v?.reasons ?? []).slice(0, 2).map((r) => `  - ${r}`)] };
+        return { ok: true, kind: run.status, lines: [`${symbol}: ${run.status.replace(/_/g, ' ')}`, ...(run.report ? checkLines(run.report.blocking) : (v?.reasons ?? []).slice(0, 2).map((r) => `  - ${r}`))] };
       }
-      setPending(identity, run.intent ?? null);
       const v = run.verdict as { readiness?: string; confidence?: number; reasons?: string[] } | undefined;
       return {
         ok: true,
@@ -138,40 +168,38 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
         lines: [
           `${symbol}: paper-eligible (confidence ${Math.round((v?.confidence ?? 0) * 100)}%)`,
           ...(v?.reasons ?? []).slice(0, 2).map((r) => `  - ${r}`),
-          `intent: ${run.intent?.side.toUpperCase()} ${run.intent?.quantity} ${symbol} · ${money(run.intent?.notionalValue ?? 0)} · ${run.intent?.status}`,
+          `intent: ${run.intent?.side.toUpperCase()} ${run.intent?.quantity} ${symbol} · ${wholeMoneyNamed(run.intent?.notionalValue ?? 0, tradingCurrency(symbol))} · ${run.intent?.status}`,
+          ...checkLines(run.report?.warnings),
           'Type `approve` then `execute` to simulate the fill.',
         ],
+        draft: run.intent ? sign(run.intent, identity, 'proposed') : null,
       };
     }
 
     case 'approve': {
-      const pending = getPending(identity);
+      const pending = readDraft(sent, identity);
       if (!pending) return { ok: false, kind: 'nothing', lines: ['Nothing to approve. `propose <SYM> <QTY>` first.'] };
-      if (pending.status !== 'pending_approval' && pending.status !== 'approved') {
-        return { ok: false, kind: 'nothing', lines: [`Pending order is ${pending.status}, not approvable.`] };
-      }
-      const approved = { ...pending, status: 'approved' as const };
-      setPending(identity, approved);
-      return { ok: true, kind: 'approved', lines: [`Approved ${approved.side.toUpperCase()} ${approved.quantity} ${approved.symbol}. Type \`execute\` to fill on paper.`] };
+      if (pending.tooOld) return TOO_OLD;
+      const approved = { ...pending.intent, status: 'approved' as const };
+      return { ok: true, kind: 'approved', lines: [`Approved ${approved.side.toUpperCase()} ${approved.quantity} ${approved.symbol}. Type \`execute\` to fill on paper.`], draft: sign(approved, identity, 'approved') };
     }
 
     case 'fill':
     case 'execute': {
-      const toFill = getPending(identity);
+      const toFill = readDraft(sent, identity);
       if (!toFill) return { ok: false, kind: 'nothing', lines: ['Nothing to execute. `propose` then `approve` first.'] };
-      if (toFill.status !== 'approved') return { ok: false, kind: 'guard', lines: ['Order is not approved. Type `approve` first.'] };
-      const run = await executeBotRun(toFill, flagOwner);
+      if (toFill.tooOld) return TOO_OLD;
+      if (toFill.stage !== 'approved') return { ok: false, kind: 'guard', lines: ['Order is not approved. Type `approve` first.'] };
+      const run = await executeBotRun(toFill.intent, flagOwner);
       if (run.saved) {
-        // Not known to be unsaved: a second `execute` could buy it twice, so the order is dropped.
-        if (run.saved === 'unsure') setPending(identity, null);
-        return { ok: false, kind: run.saved, lines: [run.error ?? 'This pretend trade was not saved.'] };
+        // Only an order known to be unsaved is kept to try again. Any other could buy it twice.
+        return { ok: false, kind: run.saved, lines: [run.error ?? 'This pretend trade was not saved.'], ...(run.saved === 'unsure' || run.saved === 'already_filled' ? { draft: null } : {}) };
       }
       if (run.status !== 'paper_executed' || !run.fill) {
         return { ok: false, kind: run.status, lines: [`Execution ${run.status.replace(/_/g, ' ')}${run.error ? `: ${run.error}` : ''}.`] };
       }
-      setPending(identity, null);
       const f = run.fill;
-      return { ok: true, kind: 'filled', lines: [`Paper filled ${f.side.toUpperCase()} ${f.quantity} ${f.symbol} @ ${moneyNamed(f.fillPrice, f.currency)} · notional ${moneyNamed(f.notional, f.currency)} (fee ${moneyNamed(f.simulatedFee, f.currency)}, slippage ${moneyNamed(f.simulatedSlippage, f.currency)}).`] };
+      return { ok: true, kind: 'filled', lines: [`Paper filled ${f.side.toUpperCase()} ${f.quantity} ${f.symbol} @ ${moneyNamed(f.fillPrice, f.currency)} · notional ${moneyNamed(f.notional, f.currency)} (fee ${moneyNamed(f.simulatedFee, f.currency)}, slippage ${moneyNamed(f.simulatedSlippage, f.currency)}).`], draft: null };
     }
 
     case 'close': {
@@ -199,7 +227,9 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
         kind: 'channels',
         lines: ch.length
           ? [`Flags are delivered to: ${ch.join(', ')}.`]
-          : ['In-app only. Set TELEGRAM_BOT_TOKEN + TELEGRAM_PAPER_CHAT_ID to deliver flags to Telegram. WhatsApp is the next provider.'],
+          : siteHasAccounts()
+            ? ['These alerts show in the app only.']
+            : ['In-app only. Set TELEGRAM_BOT_TOKEN + TELEGRAM_PAPER_CHAT_ID to deliver flags to Telegram. WhatsApp is the next provider.'],
       };
     }
 

@@ -75,7 +75,7 @@ test('phone fit: a track record with measured rows', async ({ page }) => {
   await page.goto('/track-record');
   // The win rate is one tap down: its closed row says the rate, and the figure opens under it.
   const rose = page.locator('summary').filter({ hasText: 'How often Strong setups rose' });
-  await expect(rose).toContainText('54% rose above costs after 20 days');
+  await expect(rose).toContainText('54% after 20 days');
   await fits(page);
   await rose.click();
   await expect(page.getByRole('list', { name: 'Strong setups by how long you wait', exact: true })).toBeVisible();
@@ -88,9 +88,9 @@ test('phone fit: a track record with measured rows', async ({ page }) => {
   // The score bands open one tap deeper, and fit too.
   // The row's summary takes the tap (the name inside it reads as covered to Playwright).
   await page.locator('summary').filter({ hasText: 'By score band' }).click();
-  // Each band is a section named for it; its heading also carries the count ("Strong setup 120 signals").
+  // Each band is a section named for it; its heading also carries the count ("Strong setup 120 setups").
   const band = page.getByRole('region', { name: 'Strong setup', exact: true });
   await expect(band).toBeVisible();
-  await expect(band.getByRole('heading')).toContainText('120 signals');
+  await expect(band.getByRole('heading')).toContainText('120 setups');
   await fits(page);
 });

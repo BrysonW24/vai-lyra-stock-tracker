@@ -61,7 +61,12 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIMED = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 
 const no = (why: NotPlaced): DotPlace => ({ placed: false, why });
-const isDay = (day: string) => DAY.test(day) && Number.isFinite(Date.parse(`${day}T00:00:00Z`));
+/** A day the calendar has. Date.parse rolls 30 February over to 2 March, so the day is read back and compared. */
+const isDay = (day: string) => {
+  if (!DAY.test(day)) return false;
+  const ms = Date.parse(`${day}T00:00:00Z`);
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === day;
+};
 const dayBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 /** New York's clock at an instant, as minutes after midnight on its own day. */
@@ -97,7 +102,8 @@ function publishedAt(at: string, days: string[], symbol: string): DotPlace {
   if (DAY.test(stamp)) return no('no-time');
   if (!TIMED.test(stamp)) return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(stamp) ? no('no-time') : no('unreadable');
   const when = Date.parse(stamp);
-  if (!Number.isFinite(when)) return no('unreadable');
+  // The day as written must be one the calendar has: 30 February is not read as 2 March.
+  if (!Number.isFinite(when) || !isDay(stamp.slice(0, 10))) return no('unreadable');
   // Lyra holds New York's closing times and its short days. It holds none for the ASX, whose last sessions
   // before Christmas and the new year close early, so a published item there is not placed.
   if (exchangeOf(symbol) !== 'US') return no('close-unknown');

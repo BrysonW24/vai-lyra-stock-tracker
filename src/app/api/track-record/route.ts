@@ -1,7 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { aggregateTrackRecord, type OutcomeRow, type TrackRecord } from '@/lib/track-record';
-import { testScore, YARDSTICK_COLUMNS, type ScoreTest, type ScoreTestRow } from '@/lib/score-test';
+import { aggregateTrackRecord, type OutcomeRow, type TrackRecord, type TrackRecordGroup } from '@/lib/track-record';
+import { flagCalibration, type FlagCalibration, type FlagRow } from '@/lib/flag-calibration';
+import { countedOnce, testScore, YARDSTICK_COLUMNS, type ScoreTest } from '@/lib/score-test';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
 import { SIGNAL_OUTCOMES_MAX_PAGES, fetchAllRows } from '@/lib/supabase/paging';
@@ -26,18 +27,33 @@ export const maxDuration = 60;
 
 // Every signal list reads this on load and the record only moves when outcomes are labelled, so a
 // few minutes of the same answer beats reading the whole table each time.
-const CACHE_KEY = 'track-record:v2';
+// v3: the groups count each stock once in four weeks, so a v2 reply must never be read as one.
+const CACHE_KEY = 'track-record:v3';
 const CACHE_TTL_SECONDS = 300;
 
 // The record is ALL-TIME, so it must be built from every row. One request cannot do that:
 // PostgREST returns at most 1000 rows whatever the limit says (see lib/supabase/paging). This
 // route asked for 5000, silently received 1000 of 1,587, and reported that as the whole history.
 
-type WindowRow = OutcomeRow & ScoreTestRow & { signal_candle_time: string | null };
+type WindowRow = OutcomeRow & FlagRow & { signal_candle_time: string | null };
 
-const SELECT = 'symbol, signal_type, signal_status, return_1d, return_5d, return_20d, return_60d, signal_candle_time';
+const SELECT = 'symbol, signal_type, signal_status, signal_score, return_1d, return_5d, return_20d, return_60d, signal_candle_time';
 
-type Reply = TrackRecord & { window: { from: string; to: string } | null; scoreTest: ScoreTest | null };
+/** `calibration` is left out of a reply cached before it existed: read it as missing, never as no flags. */
+type Reply = TrackRecord & { window: { from: string; to: string } | null; scoreTest: ScoreTest | null; calibration?: FlagCalibration | null };
+
+/**
+ * The status groups, each stock counted once in four weeks as the test counts it. A stock is flagged every hour it
+ * stays a setup, so counting flags let one stock stand for dozens. A group's dates still come from all its signals:
+ * the first signal of a stretch can be four weeks old, which would make a live record look stale.
+ *
+ * CHANGED on 25 December 2026, after results had been seen. Until then every hourly signal counted here.
+ */
+function groupsCountedOnce(rows: WindowRow[]): TrackRecordGroup[] {
+  const { live, setups } = countedOnce(rows);
+  const dates = new Map(aggregateTrackRecord(live).groups.map(({ signalStatus, newest, oldest }) => [signalStatus, { newest, oldest }]));
+  return aggregateTrackRecord(setups).groups.map((group) => ({ ...group, ...dates.get(group.signalStatus) }));
+}
 
 /** Only the one case migration 124 explains: its columns are not there yet. Any other failure is a failure. */
 function yardsticksMissing(error: unknown): boolean {
@@ -65,6 +81,7 @@ export async function GET(request: NextRequest) {
     groups: [],
     window: null,
     scoreTest: null,
+    calibration: null,
   };
 
   const supabase = await createSupabaseServerClient();
@@ -102,7 +119,7 @@ export async function GET(request: NextRequest) {
       ? { from: times[0].slice(0, 10), to: times[times.length - 1].slice(0, 10) }
       : null;
 
-    const reply: Reply = { ...record, window, scoreTest: rows.length ? testScore(rows) : null };
+    const reply: Reply = { ...record, groups: groupsCountedOnce(rows), window, scoreTest: rows.length ? testScore(rows) : null, calibration: flagCalibration(rows) };
 
     // Only a measured record is kept: a failed or empty read is asked again next time.
     if (record.provenance === 'measured') await cacheSet(CACHE_KEY, reply, CACHE_TTL_SECONDS);

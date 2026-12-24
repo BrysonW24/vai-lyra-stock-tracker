@@ -269,6 +269,14 @@ describe('the older door: set or clear the target figure (POST)', () => {
     expect(db.upsert).toHaveBeenCalledExactlyOnceWith({ user_id: 'owner', goal_target_amount: amount }, { onConflict: 'user_id' });
   });
 
+  it('says what to do, and writes nothing else, when the goal was set in another currency', async () => {
+    db.functions.set_goal_figure = { error: { code: '22023' } };
+    const response = await post(JSON.stringify({ targetAmount: 400000 }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ ok: false, error: 'Your goal was set in another currency, so remove it first and then set the new figure.' });
+    expect(db.upsert).not.toHaveBeenCalled();
+  });
+
   it('fails without a second write when the call fails for another reason', async () => {
     db.functions.set_goal_figure = { error: { code: '57014', message: 'timeout' } };
     const response = await post(JSON.stringify({ targetAmount: 5000 }));

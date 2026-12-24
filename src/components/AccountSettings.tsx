@@ -149,12 +149,17 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   useEffect(() => {
     if (deleteOpen) deleteFormRef.current?.querySelector('input')?.focus();
   }, [deleteOpen]);
-  /** Closing forgets what was typed and hands focus back to the row that opened the sheet. */
+  /**
+   * Closing forgets what was typed and hands focus back to the row that opened the sheet. A delete that
+   * is under way cannot be walked away from: the sheet stays (Close, the scrim, Escape and Cancel all do
+   * nothing) until the server has answered.
+   */
   const closeDelete = useCallback(() => {
+    if (serverDeleteBusy) return;
     setDeleteConfirmation(null);
     setPrivacyNote(null);
     deleteOpenerRef.current?.focus();
-  }, []);
+  }, [serverDeleteBusy]);
   const [clearOpen, setClearOpen] = useState(false);
   const closeClear = useCallback(() => setClearOpen(false), []);
   // Export and delete act on an account; a reader with no session has none to export or delete.
@@ -725,6 +730,8 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
               void deleteServerAccount();
             }}
           >
+            {/* While the delete runs the box and both buttons are switched off: nothing typed then can count. */}
+            <fieldset disabled={serverDeleteBusy} className="min-w-0 space-y-3">
             <Notice kind="trouble" headline={DELETE_ACCOUNT_LOSS} />
             {/* What goes and what deleting leaves behind, whole, one sentence to a line. */}
             <p className="text-sub text-ink-2">
@@ -750,6 +757,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 Cancel
               </Action>
             </div>
+            </fieldset>
           </form>
         </Sheet>
         {/* Lyra-comms, 24 Dec: the foot says "Private to you." and makes no "never sold" promise. */}

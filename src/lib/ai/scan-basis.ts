@@ -1,3 +1,4 @@
+import { dateWords } from '@/lib/date-words';
 import { pageGuide, type PageReader } from './prompts/page-guide';
 /**
  * What the chat is told about HOW FRESH its figures are and WHERE the reader is (board row 561).
@@ -29,12 +30,8 @@ export function ageWords(iso: string | null | undefined, now: Date): string | nu
 export function scanBasisLine(finishedAt: string | null | undefined, now: Date, timeZone?: string): string {
   const age = ageWords(finishedAt, now);
   const zone = validTimezone(timeZone);
-  const at = age && finishedAt && zone
-    ? new Intl.DateTimeFormat('en-AU', {
-        timeZone: zone, year: 'numeric', month: 'short', day: 'numeric',
-        hour: 'numeric', minute: '2-digit', hour12: true,
-      }).format(new Date(finishedAt))
-    : null;
+  const words = age && finishedAt && zone ? dateWords(new Date(finishedAt), zone) : null;
+  const at = words && `${words.day} ${words.month} ${words.year}, ${words.clock}`;
   const date = at && zone
     ? ` Prices and scores were last read at ${at} (${zone}). When asked when those figures were read, use this timestamp.`
     : '';

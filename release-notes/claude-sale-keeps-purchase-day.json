@@ -1,7 +1,0 @@
-{
-  "title": "Logging a sale no longer changes the day you bought",
-  "highlights": [
-    "A sale dated before your purchase day could move that day back, and make the 12-month tax date look passed. The day you bought now changes only when you log a buy. If you logged a sale with an early date before this, check the purchase day on Portfolio."
-  ],
-  "bump": "patch"
-}

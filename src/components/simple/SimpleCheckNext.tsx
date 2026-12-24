@@ -19,8 +19,8 @@ const SHOWN = 3;
 
 type Scored = NbaSignal & { scoreDelta?: number | null };
 
-/** The latest session as a row names it: "Fri", or "Today" while it is still open. */
-const shortDay = (session: { open: boolean; day: string }): string => (session.open ? 'Today' : session.day.slice(0, 3));
+/** The latest session as a row names it: "Fri", "Fri 11 Dec" once it is a week old, or "Today" while it is still open. */
+const shortDay = (session: { open: boolean; day: string }): string => (session.open ? 'Today' : /\d/.test(session.day) ? session.day : session.day.slice(0, 3));
 
 /**
  * One short fact for the row's right side: the day of the close it is from, then what happened. None says what

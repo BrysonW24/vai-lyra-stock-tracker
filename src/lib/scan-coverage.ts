@@ -29,9 +29,10 @@ export function scanCoverageLine(coverage: ScannerRun['coverage'] | null | undef
 }
 
 export function scanCoverageText(coverage: ScannerRun['coverage'] | null | undefined): string {
-  return coverage
+  if (!coverage) return 'Coverage counts are unavailable for the last completed scan.';
+  return coverage.priceOnly > 0
     ? `Scored on the last completed scan: ${coverage.scored} of ${coverage.listed} listed names. Prices only: ${coverage.priceOnly}.`
-    : 'Coverage counts are unavailable for the last completed scan.';
+    : `Scored on the last completed scan: ${coverage.scored} of ${coverage.listed} listed names.`;
 }
 
 /**

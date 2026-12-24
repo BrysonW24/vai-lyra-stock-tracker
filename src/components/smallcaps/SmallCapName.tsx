@@ -1,4 +1,4 @@
-import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
+import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { FactorCard } from '@/components/ScreenKitCards';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { SourceLink } from '@/components/SourceLink';
@@ -45,6 +45,7 @@ export function SmallCapName({ detail, tickerPage }: { detail: SmallCapDetail; t
       ) : (
         <p className="text-sub text-ink-2">{noTickerPageWords(detail.symbol, tickerPage)}</p>
       )}
+      <SourceLine words={`Lyra research, written ${RESEARCH_AS_OF}`} />
     </div>
   );
 }

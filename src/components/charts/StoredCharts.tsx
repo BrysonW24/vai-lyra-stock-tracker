@@ -56,7 +56,7 @@ function LeadChart({ series }: { series: ChartedSeries }) {
         label={series.name}
         value={closeText(series, last)}
         lines={move === null ? [] : [{ figure: formatSignedPercent(move), tone: toneOf(move), words: 'on the day' }]}
-        note={`${series.kind === 'commodity' ? 'Futures, US dollars · ' : ''}At the close ${formatSessionDay(lastDay)}`}
+        note={`${series.kind === 'commodity' ? `Futures, US dollars${series.per ? ` per ${series.per}` : ''} · ` : ''}At the close ${formatSessionDay(lastDay)}`}
       />
       <LineChart
         height={120}
@@ -100,6 +100,7 @@ export function StoredCharts({ series, more, after }: { series: ChartedSeries[];
                   key={one.symbol}
                   tall
                   name={one.name}
+                  second={`${one.per ? `Per ${one.per} · ` : ''}${formatSessionDay(one.days[one.days.length - 1])}`}
                   value={move === null ? close : `${close} ${formatSignedPercent(move)}`}
                   tone={toneOf(move)}
                   onClick={() => setChosen(one.symbol)}

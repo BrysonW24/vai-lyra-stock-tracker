@@ -286,6 +286,20 @@ function monthsOn(from: Ymd, months: number): Ymd {
   return { y, m, d: Math.min(from.d, daysIn(y, m)) };
 }
 
+const written = (day: Ymd) => `${String(day.y).padStart(4, '0')}-${String(day.m).padStart(2, '0')}-${String(day.d).padStart(2, '0')}`;
+
+/** The day `months` months on from a day (below zero for earlier), kept inside a shorter month. Null when it is not a day. */
+export function addMonths(day: string, months: number): string | null {
+  const parsed = parseDay(day);
+  return parsed && written(monthsOn(parsed, months));
+}
+
+/** The day `days` days on from a day (below zero for earlier). Null when it is not a day. */
+export function addDays(day: string, days: number): string | null {
+  const parsed = parseDay(day);
+  return parsed && new Date((dayCount(parsed) + days) * 86_400_000).toISOString().slice(0, 10);
+}
+
 /**
  * Months from one day to a later one: whole calendar months, plus the part of the next one by its
  * days. 0 when `to` is not after `from` or either is not a day. No clock and no timezone: both are

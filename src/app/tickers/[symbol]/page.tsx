@@ -6,6 +6,10 @@ import { TickerDetail } from '@/components/TickerDetail';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { HowItIsDoing, HowItIsDoingLoading } from '@/components/tickers/HowItIsDoing';
 import { YourBookOnName } from '@/components/YourBookOnName';
+import { WhatIsNew } from '@/components/tickers/WhatIsNew';
+import { SourcedWatchTags } from '@/components/tickers/SourcedWatchTags';
+import { WatchTags } from '@/components/tickers/WhyOneToWatch';
+import { scanReasons } from '@/components/tickers/scan-reasons';
 import { YourPositionCard } from '@/components/tickers/YourPositionCard';
 import { closesOf, yourPosition } from '@/components/tickers/your-position';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
@@ -74,6 +78,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   }
 
   const watch = data.watchlist.find((row) => row.symbol.toUpperCase() === signal.symbol.toUpperCase());
+  const scan = scanReasons(signal, data.mode === 'solo');
   const held = data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase());
   // An account's holdings arrive priced, so the card can draw their figures. A browser with no database keeps
   // its lots on the device, unpriced and with their splits unread: it keeps the plain sentence for now.
@@ -105,6 +110,23 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             data.mode !== 'demo' && signal.sample !== true ? (
               <Suspense fallback={<HowItIsDoingLoading />}>
                 <HowItIsDoing symbol={signal.symbol} />
+              </Suspense>
+            ) : undefined
+          }
+          // Read from the stored filings and awards once the page is open, so the page never waits on it. A sample
+          // row is not a real name's read, and a copy with no database has nothing stored.
+          whatIsNew={
+            data.mode === 'supabase' && signal.sample !== true ? (
+              <Suspense fallback={null}>
+                <WhatIsNew symbol={signal.symbol} />
+              </Suspense>
+            ) : undefined
+          }
+          // The same read, once a page: the scan's own reasons show at once, and a contract or a purchase joins them.
+          watchTags={
+            data.mode === 'supabase' && scan.length > 0 ? (
+              <Suspense fallback={<WatchTags scan={scan} />}>
+                <SourcedWatchTags symbol={signal.symbol} scan={scan} />
               </Suspense>
             ) : undefined
           }

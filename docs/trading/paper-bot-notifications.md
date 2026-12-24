@@ -59,7 +59,8 @@ endpoint backs a future chat-bot command parser.
 
 Source: `notify-delivery.ts`. The same flag the user sees in-app is pushed to any **enabled** channel.
 Delivery is **config-gated**: with no channel env set (the sim/demo default), every adapter is a no-op,
-so nothing leaks and nothing breaks.
+so nothing leaks and nothing breaks. A channel here is one chat for the whole site, so it is only for a
+site with no accounts. Where people sign in, it sends nothing and their own channels are used.
 
 ### Telegram (implemented)
 

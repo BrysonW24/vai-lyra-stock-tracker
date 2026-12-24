@@ -52,7 +52,15 @@ describe('CommoditiesCard', () => {
     expect(within(rowOf('Crude oil')).getByText('$58.50 -2.5%')).toBeTruthy();
     for (const c of COMMODITIES.filter((c) => !PRICES[c.name])) expect(rowOf(c.name).textContent).not.toMatch(FIGURE);
     expect(within(screen.getByRole('status')).getByText(`Prices for 2 of ${COMMODITIES.length} so far.`)).toBeTruthy();
+    expect(screen.getByText("Futures prices are Yahoo Finance's, in US dollars, at the close Wed 23 Dec.")).toBeTruthy();
+  });
+
+  it('dates a price itself when its close is older than the day the notice gives', () => {
+    render(<CommoditiesCard prices={{ ...PRICES, Gold: { ...PRICES.Gold!, session: '2026-12-22' } }} />);
     expect(screen.getByText(/at the close Wed 23 Dec/)).toBeTruthy();
+    expect(rowOf('Gold').textContent).toContain('Close Tue 22 Dec');
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${COMMODITIES.length}` }));
+    expect(rowOf('Crude oil').textContent).not.toContain('Close');
   });
 
   it('shows the price alone when the move is not known, never +0.0%', () => {

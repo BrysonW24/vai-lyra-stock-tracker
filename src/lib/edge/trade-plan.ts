@@ -15,7 +15,7 @@
  * gracefully when a stop, target, or outcome base rate is missing.
  */
 import { computeExpectancy, type Expectancy, type ExpectancyInput } from './expectancy';
-import { computeTradeCost, DEFAULT_COST_MODEL, type CostModel, type TradeCost } from './costs';
+import { computeTradeCost, DEFAULT_COST_MODEL, floorShares, lossAtStop, sizeWithinRisk, type CostModel, type TradeCost } from './costs';
 import { oneNameLimit } from '../size-limit';
 
 export type TradePlanFlag =
@@ -89,15 +89,17 @@ export interface TradePlan {
   portfolioHeatPct: number | null;
   /** Same-theme exposure after this position as % of account. Null when unknown. */
   themeExposurePct: number | null;
-  /** Worst-case loss if the stop is hit, including entry-side friction. Null when no stop. */
+  /** The loss if the stop is hit, with the whole cost to buy and sell: never over riskDollars. Null with no stop, or no shares. */
   worstCaseLossDollars: number | null;
-  /** Reward-to-risk to the target (null when no target/stop). */
+  /** Set only when the risk limit is why no share fits: what the smallest size (one share) would lose at the stop, costs included. */
+  oneShareLossDollars: number | null;
+  /** gainAtTargetDollars over worstCaseLossDollars, so costs are in both sides. Null without both, or when costs use up the target. */
   rMultipleToTarget: number | null;
   /** What is kept if the target is reached, after the cost to buy and sell. Null with no target above the entry, or no shares. */
   gainAtTargetDollars: number | null;
   /** The price at which a sale covers the cost to buy and sell. Null when no share fits. */
   costsCoveredPrice: number | null;
-  /** Win rate the R:R would need to break even (null when no target/stop). */
+  /** The share of these trades that must win to break even, from the same two figures, costs included. Null when the ratio is. */
   breakEvenWinRatePct: number | null;
   cost: TradeCost;
   expectancy: Expectancy | null;
@@ -109,8 +111,6 @@ export interface TradePlan {
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
-/** Down to the hundredth, so part shares never cost more than the cash (the 1e-9 keeps 5.48 from flooring to 5.47). */
-const floor2 = (n: number) => Math.floor(n * 100 + 1e-9) / 100;
 const clampPos = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
 
 const COST_DRAG_HIGH_PCT = 2; // round-trip friction above this is a serious drag on a small account
@@ -120,8 +120,9 @@ export const MAX_PORTFOLIO_HEAT_PCT = 80; // total account deployed above this l
 const MAX_THEME_EXPOSURE_PCT = 40; // same-theme exposure above this is a correlated concentration risk
 
 /**
- * Build a full trade plan. Sizing is risk-first (risk$ / stop distance), then capped by the
- * concentration limit and by available cash, then floored to whole shares.
+ * Build a full trade plan. Sizing is risk-first (the most shares whose loss at the stop, costs included,
+ * stays inside the risk limit), then capped by the concentration limit and by available cash, then floored
+ * to whole shares.
  */
 export function buildTradePlan(input: TradePlanInput): TradePlan {
   const flags: TradePlanFlag[] = [];
@@ -148,22 +149,31 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
   }
 
   // Sizing: risk-first when a stop exists, otherwise the concentration cap governs.
-  const sharesByRisk = stopDistancePerShare > 0 ? riskDollars / stopDistancePerShare : Infinity;
+  const costModel = input.costModel ?? DEFAULT_COST_MODEL;
+  const stopTerms = stopPrice ? { entryPrice, stopPrice, crossCurrency: input.crossCurrency, liquidity: input.liquidity, model: costModel } : null;
+  const sharesByRisk = stopTerms ? sizeWithinRisk(riskDollars, stopTerms).exact : Infinity;
   const sharesByConcentration = entryPrice > 0 ? (accountSize * maxPositionPct) / 100 / entryPrice : 0;
   // Only the cash buys: the account less what is already held.
   const cash = Math.max(0, accountSize - clampPos(input.openPositionsValue ?? 0));
   const sharesByCash = entryPrice > 0 ? cash / entryPrice : 0;
   const rawShares = Math.max(0, Math.min(sharesByRisk, sharesByConcentration, sharesByCash));
-  const shares = wholeSharesOnly ? Math.floor(rawShares) : floor2(rawShares);
+  // Part shares round down to the hundredth, so they never cost more than the cash.
+  const step = wholeSharesOnly ? 1 : 0.01;
+  const shares = stopTerms ? sizeWithinRisk(riskDollars, stopTerms, { most: rawShares, step }).shares : floorShares(rawShares, step);
   // Which limit holds the size. Cash binds only when it is tighter than both others; with nothing held the cash
   // is the whole account, so it never binds before the one-name limit.
   const cashBinds = sharesByCash < Math.min(sharesByRisk, sharesByConcentration);
   const capBinds = Number.isFinite(sharesByRisk) && sharesByConcentration < sharesByRisk && sharesByConcentration <= sharesByCash;
 
+  // The risk limit, not the price, is why nothing fits: the cash and the one-name limit would both take a share.
+  const riskLeavesNoRoom = shares <= 0 && stopTerms !== null && Math.min(sharesByConcentration, sharesByCash) >= step;
+  const oneShareLossDollars = riskLeavesNoRoom && stopTerms ? lossAtStop(1, stopTerms).loss : null;
   if (shares <= 0) {
     flags.push('capital-too-small');
     notes.push(
-      `At a ${entryPrice} entry, ${maxPositionPct}% of a ${accountSize} account is under one whole share - this name is priced out of reach for this capital at this risk budget.`,
+      oneShareLossDollars !== null
+        ? `No share fits: one share would lose ${oneShareLossDollars} if the stop is hit, counting the cost to buy and sell, and the risk limit is ${riskDollars}.`
+        : `At a ${entryPrice} entry, ${maxPositionPct}% of a ${accountSize} account is under one whole share - this name is priced out of reach for this capital at this risk budget.`,
     );
   }
   if (!cashBinds && sharesByRisk < sharesByConcentration && Number.isFinite(sharesByRisk) && shares > 0 && Math.floor(sharesByConcentration) > shares) {
@@ -217,10 +227,9 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
     notional: positionValue,
     crossCurrency: input.crossCurrency,
     liquidity: input.liquidity,
-    model: input.costModel ?? DEFAULT_COST_MODEL,
+    model: costModel,
   });
-  const entrySideCost = round2(cost.roundTripCost / 2);
-  const worstCaseLossDollars = stopPrice ? round2(shares * stopDistancePerShare + entrySideCost) : null;
+  const worstCaseLossDollars = stopTerms && shares > 0 ? lossAtStop(shares, stopTerms).loss : null;
 
   if (cost.breakEvenMovePct > COST_DRAG_HIGH_PCT && positionValue > 0) {
     flags.push('cost-drag-high');
@@ -235,19 +244,14 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
     notes.push('This is a concept-stage name - highest upside but highest chance of going to zero. Treat as a lottery-tier position, not a core holding.');
   }
 
-  // Reward-to-risk to the target.
-  let rMultipleToTarget: number | null = null;
-  let breakEvenWinRatePct: number | null = null;
-  if (stopPrice && input.targetPrice && input.targetPrice > entryPrice) {
-    const reward = input.targetPrice - entryPrice;
-    rMultipleToTarget = round2(reward / stopDistancePerShare);
-    breakEvenWinRatePct = round2((stopDistancePerShare / (reward + stopDistancePerShare)) * 100);
-  }
-
   // The gain side of the same plan, and the price that pays for the round trip. Money rounds to the cent,
   // a price under a dollar to four places, as the page prints it.
   const aboveEntry = input.targetPrice && input.targetPrice > entryPrice ? input.targetPrice : null;
   const gainAtTargetDollars = aboveEntry && shares > 0 ? round2(shares * (aboveEntry - entryPrice) - cost.roundTripCost) : null;
+  // Reward to risk is those two money figures, one over the other, so it cannot disagree with them.
+  const hasRatio = worstCaseLossDollars !== null && worstCaseLossDollars > 0 && gainAtTargetDollars !== null && gainAtTargetDollars > 0;
+  const rMultipleToTarget = hasRatio ? round2(gainAtTargetDollars / worstCaseLossDollars) : null;
+  const breakEvenWinRatePct = hasRatio ? round2((worstCaseLossDollars / (gainAtTargetDollars + worstCaseLossDollars)) * 100) : null;
   const coveredAt = shares > 0 ? entryPrice + cost.roundTripCost / shares : null;
   const costsCoveredPrice = coveredAt === null ? null : coveredAt >= 1 ? round2(coveredAt) : Math.round(coveredAt * 10_000) / 10_000;
 
@@ -259,18 +263,15 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
     expectancy = computeExpectancy(input.outcome);
     expectancyNetPct = round2(expectancy.expectedValuePct - cost.breakEvenMovePct);
     // A claim about the average outcome is made only from measured history, the same rule as the
-    // figure: on illustrative rates there is no negative-expectancy flag and no note.
+    // figure: on illustrative rates there is no flag about the average, or about costs against it, and no note.
     if (expectancy.edge === 'negative') {
       if (provenance === 'measured') {
         flags.push('negative-expectancy');
         notes.push('On measured history the setup has negative expectancy before costs - the average outcome loses money.');
       }
-    } else if (expectancy.edge === 'positive' && expectancyNetPct <= 0) {
+    } else if (provenance === 'measured' && expectancy.edge === 'positive' && expectancyNetPct <= 0) {
       flags.push('cost-exceeds-edge');
       notes.push('The gross edge is positive but round-trip friction wipes it out - after costs there is nothing left for this account size.');
-    }
-    if (provenance === 'illustrative') {
-      notes.push('The expectancy uses ILLUSTRATIVE base rates (no measured live history yet), not proven results - treat it as a placeholder, not evidence.');
     }
   }
 
@@ -289,6 +290,7 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
     portfolioHeatPct,
     themeExposurePct,
     worstCaseLossDollars,
+    oneShareLossDollars,
     rMultipleToTarget,
     gainAtTargetDollars,
     costsCoveredPrice,
@@ -314,28 +316,36 @@ export function withMeasuredExpectancyOnly(plan: TradePlan): TradePlan {
 
 /**
  * A plain-English, research-only rendering of a plan - used for the AI tool citation and the
- * copy-paste trade ticket. No advice verbs; every line is a computed fact.
+ * copy-paste trade ticket. No advice verbs; every line is a computed fact. `pastSignals` is how past
+ * signals like this one turned out, in words; it takes the place of an expectancy there is no figure for.
  */
-export function renderTradePlanText(plan: TradePlan): string {
+export function renderTradePlanText(plan: TradePlan, pastSignals?: string): string {
   const lines: string[] = [];
   lines.push(`Trade plan sketch for ${plan.symbol} (research only, not advice):`);
   lines.push(`- Entry ${plan.entryPrice}${plan.stopPrice ? `, stop ${plan.stopPrice}` : ', no stop set'}${plan.targetPrice ? `, target ${plan.targetPrice}` : ''}.`);
   if (plan.shares > 0) {
     lines.push(`- Size: ${plan.shares} share(s) = ${plan.positionValue} (${plan.positionPctOfAccount}% of the account) at ${plan.riskPercentPerTrade}% risk.`);
+  } else if (plan.oneShareLossDollars !== null) {
+    lines.push('- Size: no share fits.');
+    lines.push(`- One share would lose about ${plan.oneShareLossDollars} if the stop is hit, costs included, over the risk budget of ${plan.riskDollars}.`);
   } else {
     lines.push('- Size: below one whole share for this account and risk budget - this entry price is out of reach.');
   }
   if (plan.worstCaseLossDollars !== null) {
-    lines.push(`- Worst case if the stop is hit: about ${plan.worstCaseLossDollars} (risk budget ${plan.riskDollars}).`);
+    lines.push(`- Worst case if the stop is hit: about ${plan.worstCaseLossDollars}, costs to buy and sell included (risk budget ${plan.riskDollars}).`);
   }
   if (plan.rMultipleToTarget !== null) {
-    lines.push(`- Reward-to-risk to target: ${plan.rMultipleToTarget} to 1 (needs a ${plan.breakEvenWinRatePct}% win rate to break even).`);
+    lines.push(`- Reward-to-risk to target: ${plan.rMultipleToTarget} to 1 after costs (needs a ${plan.breakEvenWinRatePct}% win rate to break even).`);
+  } else if (plan.worstCaseLossDollars !== null && plan.gainAtTargetDollars !== null) {
+    lines.push('- Reward-to-risk to target: none, because the cost to buy and sell uses up all this target makes.');
   }
   lines.push(`- Round-trip friction: ${plan.cost.roundTripCost} (${plan.cost.breakEvenMovePct}% of the position must be recovered before any profit).`);
   // A figure only from measured history, the same rule as the screen: an illustrative base rate
   // printed to the clipboard reads as a precise expected return Lyra has not earned.
   if (plan.expectancy && plan.provenance === 'measured') {
     lines.push(`- Expectancy (measured): ${plan.expectancy.expectedValuePct}% per trade gross, ${plan.expectancyNetPct}% net of friction.`);
+  } else if (pastSignals) {
+    lines.push(`- ${pastSignals}.`);
   } else {
     lines.push('- Expectancy: not enough history yet.');
   }
