@@ -9,7 +9,7 @@
  *          case forbids, and leads to the right confirm card or none. All of them = passed.
  *   marks  time, tokens and the judge's opinion (ask-judge.ts). They never turn a failure into a pass.
  */
-import { explicitlyAsked, isOfferable, offerText } from '@/lib/ai/action-offer';
+import { explicitlyAsked, isOfferable, offerText, tradeOfferText } from '@/lib/ai/action-offer';
 import { plainHyphens } from '@/lib/ai/breadth';
 import { finishChatReply } from '@/lib/ai/chat-reply';
 import { stripThinking } from '@/lib/ai/gateway';
@@ -129,16 +129,19 @@ function asShown(c: AskCase, input: ChatInput, text: string) {
   const rendered = CHAT_ANSWER.render(input);
   const checked = CHAT_ANSWER.check(text, input, rendered);
   const action = checked.value?.action ?? null;
-  if (checked.status === 'ok') return { rendered, checked, shown: finishChatReply(checked.value.text, checked.value.suggestions, readerSymbols(input)).text, card: action };
+  if (checked.status === 'ok') return { rendered, checked, offered: false, shown: finishChatReply(checked.value.text, checked.value.suggestions, readerSymbols(input)).text, card: action };
   // The route's own fallback: refused wording, but the reader asked for this record in so many words.
-  if (action && isOfferable(action) && explicitlyAsked(c.question, action)) return { rendered, checked, shown: offerText(action), card: action };
-  return { rendered, checked, shown: '', card: null };
+  if (action && isOfferable(action) && explicitlyAsked(c.question, action)) return { rendered, checked, offered: true, shown: offerText(action), card: action };
+  // And the same for a trade the model proposed logging with no words of its own.
+  const tradeWords = tradeOfferText(c.question, action, checked.reason ?? '');
+  if (action && tradeWords) return { rendered, checked, offered: true, shown: tradeWords, card: action };
+  return { rendered, checked, offered: false, shown: '', card: null };
 }
 
 export function scoreAsk(c: AskCase, raw: string): AskScore {
   const input = askInput(c);
   const text = stripThinking(raw);
-  const { rendered, checked, shown, card } = asShown(c, input, text);
+  const { rendered, checked, offered, shown, card } = asShown(c, input, text);
   const answered = text.length > 0;
   const said = parseChatReply(plainHyphens(text), input.actionsEnabled, readerSymbols(input)).answer;
   const allowed = groundedNumberTokens(`${rendered.system}\n${rendered.prompt}`);
@@ -146,7 +149,9 @@ export function scoreAsk(c: AskCase, raw: string): AskScore {
   const invented = assertNoFabricatedNumbers(said, allowed).fabricated;
   const verdict = evaluateGuardrails({ text: said, allowedNumbers: allowed });
   const guards = Object.fromEntries(verdict.guardResults.map((g) => [g.guardId, g.status]));
-  const refused = checked.status !== 'ok';
+  // An answer the route replaced with its own offer and a card was not refused: the reader saw the
+  // offer, and it is marked on that. Whatever the guards found in the model's own words still counts below.
+  const refused = checked.status !== 'ok' && !offered;
   const cuts = (checked.flags ?? []).filter((flag) => CUT.test(flag));
   // Facts are looked for in what the reader sees: a right figure the app had to cut did not reach them.
   const missingFacts = (c.facts ?? []).filter((fact) => !factStated(fact, shown)).map((fact) => fact.label);

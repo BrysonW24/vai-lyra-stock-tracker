@@ -20,6 +20,7 @@ import { buildTradePlan, renderTradePlanText, withMeasuredExpectancyOnly } from 
 import { fxRate, tradingCurrency, type FxRate } from '@/lib/fx';
 import { onePerName } from '@/lib/portfolio-totals';
 import { byScoreDesc, changeText, isKnown, knownScores, NO_SCORE_YET } from '@/lib/score-words';
+import { oneNameLimit } from '@/lib/size-limit';
 
 /** Matches the agent registry's evidenceItemSchema: { id, text }. */
 export interface EvidenceItem {
@@ -258,7 +259,7 @@ export async function readTradePlan(args: {
     targetPrice: typeof args.targetPrice === 'number' ? inBase(args.targetPrice) : undefined,
     accountSize,
     riskPercentPerTrade: typeof args.riskPercentPerTrade === 'number' ? args.riskPercentPerTrade : 1,
-    maxPositionPct: typeof constraints?.maxPositionSizePct === 'number' ? constraints.maxPositionSizePct : 20,
+    maxPositionPct: oneNameLimit(constraints?.maxPositionSizePct).pct,
     crossCurrency: fx !== null,
     liquidity,
     lifecycleStage,

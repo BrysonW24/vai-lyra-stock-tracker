@@ -146,6 +146,8 @@ const FEEDBACK_KEPT = 500;
 const FEEDBACK_CHARS = 1_000;
 const RATING_TTL = 90 * 86_400;
 const LAST_READ_TTL = 3 * 86_400;
+/** The reads go Monday to Friday: from Friday evening's last one to Monday morning's is about 63 hours, so two days would forget over every weekend. */
+const STOPS_TTL = 3 * 86_400;
 /** A day longer than the week a short read looks back over, so nothing is repeated within it. */
 const SHORT_READ_TTL = 8 * 86_400;
 const PREFIX = 'lyra:circle:';
@@ -283,6 +285,7 @@ export class CircleStore {
     await this.redis(['SREM', `${PREFIX}owners`, chatId]);
     await this.redis(['SREM', `${PREFIX}members`, chatId]);
     await this.redis(['SREM', `${PREFIX}short-told`, chatId]);
+    await this.redis(['SREM', `${PREFIX}stops`, chatId]);
     await this.bumpEpoch(chatId);
     const rated = asStrings(await this.redis(['SMEMBERS', `${PREFIX}rated:${chatId}`]));
     for (const readId of rated) await this.redis(['HDEL', `${PREFIX}ratings:${readId}`, chatId]);
@@ -436,6 +439,25 @@ export class CircleStore {
 
   async markShortTold(chatId: string): Promise<void> {
     await this.redis(['SADD', `${PREFIX}short-told`, chatId]);
+  }
+
+  // --- the last known answer about a linked account's stop (account-hold.ts) ---------------------
+
+  /**
+   * Remember, after a lookup that worked, whether this chat's linked account had stopped. Only the
+   * chats that had stopped are kept, by the chat reference the friends list already holds. The record
+   * lives three days past the last good lookup, so Friday's answer still stands on Monday morning.
+   */
+  async rememberStop(chatId: string, stopped: boolean): Promise<void> {
+    await this.redis([stopped ? 'SADD' : 'SREM', `${PREFIX}stops`, chatId]);
+    await this.redis(['EXPIRE', `${PREFIX}stops`, STOPS_TTL]);
+    await this.redis(['SET', `${PREFIX}stops-known`, '1', 'EX', STOPS_TTL]);
+  }
+
+  /** Whether this chat had stopped at the last good lookup; null when there is no such lookup in three days. */
+  async lastKnownStop(chatId: string): Promise<boolean | null> {
+    if ((await this.redis(['GET', `${PREFIX}stops-known`])) === null) return null;
+    return asStrings(await this.redis(['SMEMBERS', `${PREFIX}stops`])).includes(chatId);
   }
 
   // --- once markers -----------------------------------------------------------------------------

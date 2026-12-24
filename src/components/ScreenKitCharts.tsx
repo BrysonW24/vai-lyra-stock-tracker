@@ -91,7 +91,9 @@ const finite = (value: number | null | undefined): value is number => typeof val
  * gridlines with their figures down the right edge and the days along the foot. Every line is a change from
  * the period's start (percent by default), so one scale serves them all: never a second axis.
  *
- * A line draws from its first figure, so a share bought part-way starts part-way along. The chart names no
+ * A line draws from its first figure, so a share bought part-way starts part-way along. Every list ends on
+ * the same last day: a list shorter than the longest is taken to have started later, and is drawn up against
+ * the right edge, never from the left. The chart names no
  * line itself: put `ChartKeys` under it. `label` is what a screen reader hears, in words the caller builds
  * from the same figures ("Four holdings over six months against the S&P 500: NVDA up 38%, ..."). It brings
  * its own room for the figures (48px right, 24px under) and no padding. Nothing draws until one line has two
@@ -117,12 +119,16 @@ export function LinesChart({
   format?: (value: number) => string;
   pins?: LinePin[];
 }) {
-  const drawn = lines.filter((line) => line.points.filter(finite).length >= 2);
-  if (drawn.length === 0) return null;
-  const reference = index && index.filter(finite).length >= 2 ? index : null;
+  const kept = lines.filter((line) => line.points.filter(finite).length >= 2);
+  if (kept.length === 0) return null;
+  const given = index && index.filter(finite).length >= 2 ? index : null;
+  const length = Math.max(...kept.map((line) => line.points.length), given?.length ?? 0);
+  // Every list ends on the last day, so a shorter one is moved up against the right edge.
+  const toEnd = (points: Array<number | null>) => (points.length < length ? [...Array<null>(length - points.length).fill(null), ...points] : points);
+  const drawn = kept.map((line) => ({ ...line, points: toEnd(line.points) }));
+  const reference = given ? toEnd(given) : null;
   const every = [...drawn.flatMap((line) => line.points), ...(reference ?? [])].filter(finite);
   const { marks, top, bottom } = scaleFor(Math.min(...every), Math.max(...every));
-  const length = Math.max(...drawn.map((line) => line.points.length), reference?.length ?? 0);
   const x = (position: number) => (length > 1 ? (position / (length - 1)) * 100 : 0);
   const y = (value: number) => ((top - value) / (top - bottom || 1)) * 100;
   const path = (points: Array<number | null>) => {
@@ -232,7 +238,8 @@ export type MoveBar = { name: string; value: number; text: string; slot?: Series
  * of the row in the same green or red. Every bar is on one scale, and the line sits where the largest fall
  * and the largest rise leave it, so a day with small falls does not waste half the width. A `slot` puts the
  * name's own colour dot before it. The caller orders the rows and formats each figure. `label` names the
- * list for a screen reader.
+ * list for a screen reader. The name has 84px, enough for a symbol: pass the symbol, not the company. A
+ * longer name is cut with its full words kept for a pointer and a screen reader.
  */
 export function MoveBars({ rows, label }: { rows: MoveBar[]; label: string }) {
   const shown = rows.filter((row) => Number.isFinite(row.value));
@@ -250,7 +257,7 @@ export function MoveBars({ rows, label }: { rows: MoveBar[]; label: string }) {
           <li key={name} className="grid min-h-[28px] grid-cols-[84px_minmax(0,1fr)_auto] items-center gap-[8px]">
             <span className="inline-flex min-w-0 items-center gap-[6px] font-semibold text-ink">
               {slot === undefined ? null : <span aria-hidden className={`h-[10px] w-[10px] shrink-0 rounded-full ${look(slot).bg}`} />}
-              <span className="truncate">{name}</span>
+              <span className="truncate" title={name}>{name}</span>
             </span>
             <span aria-hidden className="relative block h-[12px]">
               <span className="absolute bottom-[-6px] top-[-6px] w-px bg-line-strong" style={{ left: `${nought}%` }} />
@@ -338,11 +345,15 @@ const MOVE_TEXT = { up: 'text-positive', down: 'text-negative-soft', flat: 'text
  * One market in `MarketTiles`. `name` is the region ("Asia"); `sub` names what the figure is, under it
  * ("Nikkei 225"); `move` is the move as printed ("+0.4%"). `values` is its small line over the card's span:
  * leave it out where there is no real series, and the tile draws no line. `href` opens a page; `onOpen`
- * makes the tile a button, and `open` says whether what it opens is showing.
+ * makes the tile a button, and `open` says whether what it opens is showing. `day` is the day the figure is
+ * from ("Fri"), at the tile's top right: pass it only where a tile's day is not the one the card's second
+ * line says, as regions close on different days. The move's colour says that day; the line's colour says
+ * whether the whole span rose or fell, so the two can differ.
  */
 export type MarketTile = {
   name: string;
   sub?: string;
+  day?: string;
   move: string;
   tone: keyof typeof MOVE_TEXT;
   values?: Array<number | null>;
@@ -363,10 +374,18 @@ export function MarketTiles({ tiles, label }: { tiles: MarketTile[]; label: stri
   const tileLook = 'grid w-full min-w-0 content-start gap-[6px] rounded-control border border-line p-[8px] text-left';
   return (
     <ul aria-label={label} className="grid grid-cols-2 gap-[8px]">
-      {tiles.map(({ name, sub, move, tone, values, href, onOpen, open }) => {
+      {tiles.map(({ name, sub, day, move, tone, values, href, onOpen, open }) => {
+        const region = <span className="block truncate text-sub font-semibold text-ink">{name}</span>;
         const inside = (
           <>
-            <span className="block truncate text-sub font-semibold text-ink">{name}</span>
+            {day ? (
+              <span className="flex min-w-0 items-baseline justify-between gap-x-[8px]">
+                <span className="min-w-0">{region}</span>
+                <span data-tile-day className="shrink-0 text-small text-ink-3">{day}</span>
+              </span>
+            ) : (
+              region
+            )}
             <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-[8px]">
               {sub ? <span className="min-w-0 truncate text-small text-ink-3">{sub}</span> : null}
               <span className={`text-body font-semibold tabular-nums ${MOVE_TEXT[tone]}`}>{move}</span>
@@ -468,7 +487,19 @@ export function AgainstIndexChart({
   const y = (value: number) => ((top - value) / (top - bottom || 1)) * 100;
   const both = reference ? own.map((value, position) => ({ position, mine: value, theirs: reference[position] })).filter((day): day is { position: number; mine: number; theirs: number } => finite(day.mine) && finite(day.theirs)) : [];
   const spot = (position: number, value: number) => `${x(position).toFixed(1)} ${y(value).toFixed(1)}`;
-  const between = both.length >= 2 ? `M${both.map((day) => spot(day.position, day.mine)).join(' L')} L${[...both].reverse().map((day) => spot(day.position, day.theirs)).join(' L')} Z` : null;
+  // One wash for each run of days in a row that has both figures: where a day has none the lines break,
+  // and the wash breaks with them, so nothing is shaded across a day Lyra holds no figure for.
+  const runs: Array<typeof both> = [];
+  for (const day of both) {
+    const run = runs[runs.length - 1];
+    if (run && run[run.length - 1]!.position === day.position - 1) run.push(day);
+    else runs.push([day]);
+  }
+  const between =
+    runs
+      .filter((run) => run.length >= 2)
+      .map((run) => `M${run.map((day) => spot(day.position, day.mine)).join(' L')} L${[...run].reverse().map((day) => spot(day.position, day.theirs)).join(' L')} Z`)
+      .join(' ') || null;
   const theirLine = both.map((day) => spot(day.position, day.theirs)).join(' L');
   const first = both[0]?.position ?? 0;
   const last = both[both.length - 1]?.position ?? 0;

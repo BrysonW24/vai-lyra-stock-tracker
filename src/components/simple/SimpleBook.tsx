@@ -11,12 +11,13 @@ import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashb
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
 import Link from 'next/link';
-import { addPurchaseDateHref, bookOf, isPriced, splitUnclearFix, splitUnclearNote, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
+import { addPurchaseDateHref, bookOf, convert, currencyOf, isPriced, splitUnclearFix, splitUnclearNote, splitUnresolved, uniqueNames } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { HeadlineFigure, Notice } from '@/components/ScreenKit';
 import { SKELETON } from '@/components/phone/Figure';
 import { SimpleSection } from '@/components/simple/SimpleSection';
-import { latestSession } from '@/lib/home-words';
+import { moveDayWords } from '@/lib/home-words';
+import { dayMove, type DayMove, type MoveDay } from '@/lib/day-move';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { formatCurrency, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
 
@@ -53,24 +54,30 @@ function BookCard({ sub, children }: { sub?: string; children?: ReactNode }) {
   );
 }
 
+/** Each holding's move for its latest session, by the one rule (lib/day-move): a figure with its day, or null for not known. */
+function movesOf(data: DashboardData, holdings: PortfolioHolding[], quotes: LocalQuotes): (DayMove | null)[] {
+  const signals = new Map(data.signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
+  return holdings.map((holding) => dayMove(holding.symbol, { signal: signals.get(holding.symbol), quote: quotes[holding.symbol], holding }));
+}
+
 /** Each holding as it stood before its latest session's move, or null where no move was read for it. */
 function beforeMove(data: DashboardData, holdings: PortfolioHolding[], quotes: LocalQuotes): (PortfolioHolding | null)[] {
-  const signals = new Map(data.signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
-  return holdings.map((holding) => {
-    const signal = signals.get(holding.symbol);
-    // A stored signal with no day change holds a placeholder 0: that is not known, never a flat day.
-    const scanned = signal?.dayChangeUnread ? undefined : signal?.priceChange1d;
-    // The scan's own change first, then this device's quote (Solo), then the change the server's quote carried.
-    const move = scanned !== undefined && Number.isFinite(scanned) ? scanned : (quotes[holding.symbol]?.changePercent ?? holding.dayChangePct);
-    return typeof move === 'number' && Number.isFinite(move) && move > -100
-      ? { ...holding, marketValue: holding.marketValue / (1 + move / 100) }
-      : null;
-  });
+  const moves = movesOf(data, holdings, quotes);
+  return holdings.map((holding, index) => (moves[index] ? { ...holding, marketValue: holding.marketValue / (1 + moves[index]!.pct / 100) } : null));
+}
+
+/**
+ * Where each read move is dated. An ASX name, or a US name over a holiday, can be on another day than the rest
+ * of the book, so the line names one day only when these agree.
+ */
+export function bookMoveSources(data: DashboardData, holdings: PortfolioHolding[], quotes: LocalQuotes): MoveDay[] {
+  return movesOf(data, holdings, quotes).flatMap((move) => (move ? [move.day] : []));
 }
 
 /**
  * The book's move over the latest session, in the total's currency, or null when any holding in the
  * total has no move read: a change over only part of the book is not the book's change.
+ * `data.baseCurrency` must be the one `book` was worked out with, so that both days are counted the same way.
  */
 export function bookDayChange(
   data: DashboardData,
@@ -80,14 +87,15 @@ export function bookDayChange(
 ): { money: number; pct: number } | null {
   const before = beforeMove(data, holdings, quotes);
   if (before.length === 0 || before.some((holding) => holding === null)) return null;
-  const then = bookOf({ ...data, baseCurrency: book.currency }, before as PortfolioHolding[]).value;
+  // With no currency saved the total converts nothing, so the day before converts nothing either.
+  const then = bookOf({ ...data, baseCurrency: book.currency, fx: data.baseCurrency == null ? null : data.fx }, before as PortfolioHolding[]).value;
   return then > 0 ? { money: book.value - then, pct: (book.value / then - 1) * 100 } : null;
 }
 
 /**
  * When some holdings have a move and some do not: the money moved by the part that was read, how many names that is
  * of how many, and which were not read. It is said as a part, never as the book's own move. Null when every name was
- * read (bookDayChange has the whole) or none was.
+ * read (bookDayChange has the whole) or none was. `data.baseCurrency` must be the one the total was worked out with.
  */
 export function bookPartMove(
   data: DashboardData,
@@ -97,13 +105,19 @@ export function bookPartMove(
 ): { money: number; read: number; of: number; unread: string[] } | null {
   const before = beforeMove(data, holdings, quotes);
   const unread = uniqueNames(holdings.filter((_, index) => before[index] === null));
-  const names = uniqueNames(holdings);
-  const known = holdings.filter((holding) => !unread.includes(holding.symbol));
-  if (unread.length === 0 || known.length === 0) return null;
-  const scope = { ...data, baseCurrency: currency };
-  const now = bookOf(scope, known).value;
-  const then = bookOf(scope, before.filter((holding): holding is PortfolioHolding => holding !== null && !unread.includes(holding.symbol))).value;
-  return Number.isFinite(now) && then > 0 ? { money: now - then, read: names.length - unread.length, of: names.length, unread } : null;
+  if (unread.length === 0) return null;
+  // Each name's own money, then into the total's currency. Never a book of the read part alone: with no holding in the
+  // total's currency, that book counts in another one, and US$10 would print as A$10. As in the total, nothing is
+  // converted for a reader who saved no currency, and a name that cannot be converted is not in it.
+  const rates = data.baseCurrency == null ? null : (data.fx ?? null);
+  const moved = holdings.flatMap((holding, index) => {
+    const then = unread.includes(holding.symbol) ? null : before[index];
+    const money = then ? convert(holding.marketValue - then.marketValue, currencyOf(holding), currency, rates) : null;
+    return money !== null && Number.isFinite(money) ? [{ symbol: holding.symbol, money }] : [];
+  });
+  // Only the names whose money is in the figure are counted as read.
+  const read = new Set(moved.map((move) => move.symbol)).size;
+  return read > 0 ? { money: moved.reduce((sum, move) => sum + move.money, 0), read, of: uniqueNames(holdings).length, unread } : null;
 }
 
 /**
@@ -271,15 +285,19 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
     );
   }
 
-  const book = bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, counted);
-  const change = bookDayChange(data, counted, soloMode ? visibleQuotes : {}, book);
+  // The total and its move in one currency: the account's, or the one chosen on this device.
+  const own = { ...data, baseCurrency: data.baseCurrency ?? deviceCurrency };
+  const book = bookOf(own, counted);
+  const change = bookDayChange(own, counted, soloMode ? visibleQuotes : {}, book);
   // Some names read and some not: the part that was read is shown as a part, with the rest named.
-  const part = change ? null : bookPartMove(data, counted, soloMode ? visibleQuotes : {}, book.currency);
+  const part = change ? null : bookPartMove(own, counted, soloMode ? visibleQuotes : {}, book.currency);
   const moved = change?.money ?? part?.money ?? 0;
   const unclearNote = unresolved.length ? splitUnclearNote(unresolved) : null;
   const unclearFix = splitUnclearFix(unresolved, holdings);
-  const session = latestSession(data);
-  const when = session ? (session.open ? 'today' : `on ${session.day}`) : 'over the last session';
+  // One day is named only when every move in the figure is from that day; otherwise no single date is claimed.
+  const day = moveDayWords(bookMoveSources(data, counted, soloMode ? visibleQuotes : {}));
+  const oneDay = day !== 'last session';
+  const when = oneDay ? day : "over each holding's latest session";
   const sign = moved < 0 ? '-' : '+';
   const doubted = counted.some((h) => h.splitCheck);
   const index = indexMove(market, data.mode === 'demo');
@@ -303,7 +321,7 @@ export function SimpleBook({ data, market }: { data: DashboardData; /** The page
           sub={change || part ? undefined : 'Latest move not known'}
           lines={[
             // The figure leads; then how much of the book it covers and what was not read. A long list is counted, not named.
-            ...(part ? [{ figure: `${part.read} of ${part.of} holdings`, tone: 'flat' as const, words: `· no price move for ${part.unread.length > MAX_NAMED ? `${part.unread.length} holdings` : part.unread.join(', ')} ${when}` }] : []),
+            ...(part ? [{ figure: `${part.read} of ${part.of} holdings`, tone: 'flat' as const, words: `· no move read for ${part.unread.length > MAX_NAMED ? `${part.unread.length} holdings` : part.unread.join(', ')}${oneDay ? ` ${when}` : ''}` }] : []),
             ...(index ? [{ figure: formatSignedPercent(index.pct, 2), tone: indexSide === 'up' ? ('up' as const) : indexSide === 'down' ? ('down' as const) : ('flat' as const), words: `S&P 500, its latest session${index.sample ? ' (sample)' : ''}` }] : []),
           ]}
           note={index ? undefined : 'S&P 500 move not known'}

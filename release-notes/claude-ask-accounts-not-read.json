@@ -1,0 +1,8 @@
+{
+  "title": "Ask Lyra says when a company's accounts were not read",
+  "highlights": [
+    "The first time anyone asks about a company, its annual accounts can take longer to arrive from SEC EDGAR than an answer waits. Ask used to carry on as if the company had none. It is now told the accounts were still being read, so it can say so.",
+    "The same goes when SEC does not answer, and when SEC holds no recent US-dollar annual accounts for the company. The words are the ones the company's page uses."
+  ],
+  "bump": "patch"
+}

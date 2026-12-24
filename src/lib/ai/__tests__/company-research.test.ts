@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { demoDashboardData } from '@/lib/demo-data';
 import { researchFor, researchText } from '@/lib/ai/company-research';
-import { addStoredResearch, companyLines, storedLines } from '@/lib/ai/company-research-live';
+import { addStoredResearch, companyLines, NO_ACCOUNTS, storedLines, usdInWords } from '@/lib/ai/company-research-live';
 import { getIntelligenceLive, type IntelligenceDataset } from '@/lib/intelligence-live';
 import { getTickerFundamentals, type FundamentalsRead } from '@/lib/fundamentals-live';
 import type { NewContractList } from '@/lib/ingestion/new-contracts';
@@ -68,9 +68,28 @@ describe('Behind the read', () => {
   });
 
   it('requires a linked award, with a date, without treating it as revenue', () => {
-    const awards = { status: 'ok', contracts: [{ tickers: ['NVDA'], agency: 'Example department', amountUsd: 10000, awardedOn: '2026-12-18', sourceUrl: 'https://www.usaspending.gov/award/test' }] } as NewContractList;
+    const row = { tickers: ['NVDA'], agency: 'Example department', amountUsd: 10000, awardedOn: '2026-12-18', sourceUrl: 'https://www.usaspending.gov/award/test' };
+    const awards = { status: 'ok', contracts: [row] } as NewContractList;
     expect(storedLines('NVDA', now, undefined, undefined, awards)[0]?.detail).toContain('US$10,000. Award value is separate from revenue');
+    // From a million up the line also says it the short way, so an answer that does is not cut as an invented figure.
+    const award = (amountUsd: number) => storedLines('NVDA', now, undefined, undefined, { status: 'ok', contracts: [{ ...row, amountUsd }] } as NewContractList)[0]?.detail;
+    expect(award(38_000_000)).toBe('Example department contract for US$38,000,000 (US$38 million). Award value is separate from revenue.');
+    expect(award(38_449_120)).toBe('Example department contract for US$38,449,120 (about US$38.4 million). Award value is separate from revenue.');
+    expect(award(1_234_567_890)).toBe('Example department contract for US$1,234,567,890 (about US$1.2 billion). Award value is separate from revenue.');
+    expect(award(999_999)).toBe('Example department contract for US$999,999. Award value is separate from revenue.');
     expect(storedLines('AMD', now, undefined, undefined, awards)).toEqual([]);
+  });
+
+  it('says an amount the short way only when it can say it truly', () => {
+    expect(usdInWords(1_000_000)).toBe('US$1 million');
+    expect(usdInWords(12_500_000_000)).toBe('US$12.5 billion');
+    // Rounded to one decimal, and said as about.
+    expect(usdInWords(1_250_000)).toBe('about US$1.3 million');
+    expect(usdInWords(38_449_120.55)).toBe('about US$38.4 million');
+    // Never "1000 million".
+    expect(usdInWords(999_949_999)).toBe('about US$999.9 million');
+    expect(usdInWords(999_950_000)).toBe('about US$1 billion');
+    for (const none of [999_999, 10_000, 0, -5_000_000, Number.NaN, Number.POSITIVE_INFINITY]) expect(usdInWords(none), String(none)).toBeNull();
   });
 
   it('keeps the other sources when a news read stalls', async () => {
@@ -131,12 +150,24 @@ describe('Behind the read', () => {
     expect(line([filing('2026-12-11', 'javascript:alert(1)')])?.url).toBeUndefined();
   });
 
-  it('leaves out another company\'s accounts, a failed read and an old insider read', () => {
+  it('leaves out another company\'s accounts and an old insider read', () => {
     expect(companyLines('AMD', now, { accounts, price: null, insiders: insiders('2026-11-01T00:00:00Z') })).toEqual([]);
-    expect(companyLines('AMD', now, { accounts: { symbol: 'AMD', name: 'AMD', state: 'failed' }, insiders: { status: 'unavailable' } })).toEqual([]);
+    expect(companyLines('AMD', now, { accounts: { symbol: 'NVDA', name: 'Nvidia', state: 'failed' }, insiders: { status: 'unavailable' } })).toEqual([]);
+    expect(companyLines('AMD', now, { accounts: null })).toEqual([]);
   });
 
-  it('answers without the accounts when SEC is slow', async () => {
+  it('says why a company\'s accounts are missing, and never as figures', () => {
+    const missing = (state: 'none' | 'pending' | 'failed' | 'unclear') => companyLines('AMD', now, { accounts: { symbol: 'AMD', name: 'AMD', state }, insiders: { status: 'unavailable' } });
+    expect(missing('failed')).toEqual([{ title: 'SEC annual accounts', detail: 'SEC EDGAR did not answer just now, so the health checks are missing, not empty.' }]);
+    expect(missing('none')).toEqual([{ title: 'SEC annual accounts', detail: 'SEC has no recent US-dollar annual accounts for this company, so its health is not checked.' }]);
+    expect(missing('pending')).toEqual([{ title: 'SEC annual accounts', detail: 'Lyra was still reading them from SEC EDGAR when this was answered, so the health checks are missing, not empty.' }]);
+    // A ticker the SEC lists for two companies: the same sentence the company page shows.
+    expect(missing('unclear')).toEqual([{ title: 'SEC annual accounts', detail: "The SEC's records do not point to one company for this ticker, so its health is not checked." }]);
+    // Nothing here is a number an answer could repeat as a figure.
+    for (const words of Object.values(NO_ACCOUNTS)) expect(words).not.toMatch(/\d/);
+  });
+
+  it('answers without the accounts when SEC is slow, and says they were still being read', async () => {
     vi.useFakeTimers();
     own.accounts.mockReturnValue(new Promise(() => {}));
     own.price.mockResolvedValue({ measure: 'sales', value: 12, middle: 9, others: 60, place: 'middle' });
@@ -146,6 +177,7 @@ describe('Behind the read', () => {
     const text = researchText(await work);
     expect(text).toContain('It made no profit over the last 12 months, and the price is 12.0 times a year of its sales.');
     expect(text).toContain('Operating margin 15.2%');
-    expect(text).not.toContain('SEC annual accounts');
+    expect(text).toContain('SEC annual accounts: Lyra was still reading them from SEC EDGAR when this was answered, so the health checks are missing, not empty.');
+    expect(text).not.toContain('SEC annual accounts, year to');
   });
 });

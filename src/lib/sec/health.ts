@@ -32,7 +32,7 @@ export interface CompanyHealth {
  * read from the annual report filed by that day; setups that passed more checks were compared with the rest inside
  * each four-week stretch, over 20 days. Re-measure before changing a word of it.
  */
-export const HEALTH_TESTED = 'Tested once, on 566 Strong setups over six four-week stretches: passing more checks showed no clear lift.';
+export const HEALTH_TESTED = 'Tested once, in December 2026, on 566 Strong setups over six four-week stretches: passing more checks showed no clear lift.';
 
 /** Years of this year's free cash, on top of the cash held, a company may need to clear its long-term debt. */
 export const DEBT_YEARS = 4;
