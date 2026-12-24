@@ -27,6 +27,7 @@ describe('the privacy page says what the code does (rows 307, 318, 328, 338)', (
     expect(text).toContain('each time Ask or Explore is opened from the menu');
     expect(text).toContain("Counts never carry a share's name, a page's full address, or what a button or row says");
     expect(text).not.toContain('can name a share');
+    expect(text).toContain('Error reports (via Sentry): when something breaks');
     expect(text).not.toContain('page views and interaction counts');
     expect(text).toContain('When you open the link in an alert, Lyra notes that you did');
   });

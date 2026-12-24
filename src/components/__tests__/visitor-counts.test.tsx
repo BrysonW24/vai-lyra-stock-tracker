@@ -3,10 +3,11 @@
  * What leaves the page for the visitor counts. The real Vercel packages run here and queue what their script
  * would send; `sent` then does what that script does with the queue (its address goes through beforeSend, its
  * route does not). The rows are the real screens with made-up holdings, trades and words, and every button and
- * link on them is pressed.
+ * link on them is pressed. Sentry runs too, with the options the browser gets, and hands its reports to the test.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as Sentry from '@sentry/nextjs';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
 import { ChatWidget } from '@/components/chat/ChatWidget';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
@@ -15,6 +16,7 @@ import { UsageTracker } from '@/components/UsageTracker';
 import { VisitorCounts } from '@/components/VisitorCounts';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { demoDashboardData } from '@/lib/demo-data';
+import { browserSentryOptions } from '@/lib/sentry-browser';
 import type { DashboardData, WatchlistRow } from '@/types/scanner';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
@@ -56,6 +58,28 @@ function sent(): Record<string, unknown>[] {
 }
 const presses = () => sent().filter((body) => body.name === 'ui_click');
 
+/** What Sentry would post. */
+let reports: string[] = [];
+const answer = async (input: unknown) =>
+  Response.json(String(input).includes('/trades') ? { ok: true, logs: [trade] } : { ok: true, account: false, owner: null, plans: [], freeAvailable: true, authenticated: true, valid: true, price: 91.43, currency: 'USD' });
+const realFetch = globalThis.fetch;
+beforeAll(() => {
+  // Before Sentry starts, so that it notes each request the way it does in a browser.
+  globalThis.fetch = answer as typeof fetch;
+  Sentry.init({
+    ...browserSentryOptions('https://key@sentry.example/1'),
+    tracesSampleRate: 1,
+    transport: () => Sentry.createTransport({ recordDroppedEvent: () => {} }, async (request) => {
+      reports.push(typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body));
+      return { statusCode: 200 };
+    }),
+  });
+});
+afterAll(async () => {
+  await Sentry.close();
+  globalThis.fetch = realFetch;
+});
+
 function visit(address: string, page: string, params: Record<string, string> = {}) {
   window.history.replaceState(null, '', address);
   nav.path = page;
@@ -64,6 +88,8 @@ function visit(address: string, page: string, params: Record<string, string> = {
 const stayOnPage = (event: Event) => event.preventDefault();
 
 beforeEach(() => {
+  reports = [];
+  Sentry.getIsolationScope().clear();
   installMemoryStorage();
   Element.prototype.scrollTo = () => {};
   Element.prototype.scrollIntoView = () => {};
@@ -129,6 +155,32 @@ const FROM_THE_PAGE = /QZXW|Quillon|1,?234|87\.65|91\.43|108,?160|Smelter|trim|r
 const shown = () => [...document.querySelectorAll<HTMLElement>('button, a[href]')];
 const words = (el: HTMLElement) => `${el.getAttribute('aria-label') ?? ''} ${el.textContent ?? ''} ${el.getAttribute('href') ?? ''}`;
 
+/** What the row, the plan or the question holds, as it could be found in a report full of times and ids. */
+const PRIVATE = /QZXW|Quillon|(?<![\d.])(?:1,?234\b(?!\.)|87\.65|91\.43|108,?160)|Smelter|Should I trim/;
+
+/** Something breaks after the presses, with a timing named as Sentry names them, and everything it would post is read. */
+async function breakAndReport(pressed: HTMLElement) {
+  const label = `button[aria-label="${words(pressed)}"]`;
+  const here = window.location.href;
+  Sentry.startSpan({ name: here, op: 'pageload', forceTransaction: true, attributes: { 'lcp.element': label, 'cls.source.1': label, 'url.full': here } }, () => {
+    Sentry.startInactiveSpan({ name: label, op: 'ui.webvital.lcp' }).end();
+    Sentry.startInactiveSpan({ name: here, op: 'browser.request' }).end();
+    Sentry.startInactiveSpan({ name: `GET /api/signals/QZXW?shares=1234`, op: 'http.client', attributes: { 'http.url': '/api/signals/QZXW', 'http.query': '?shares=1234' } }).end();
+  });
+  Sentry.startInactiveSpan({ name: label, op: 'ui.interaction.click', experimental: { standalone: true } }).end();
+  window.onerror!('Uncaught Error: it broke', here, 1, 1, new Error('it broke'));
+  await Sentry.flush(2000);
+  const all = reports.join('\n');
+  // The error, the page's timing and the press's own timing all came through.
+  expect(all).toContain('it broke');
+  expect(all).toContain('"type":"transaction"');
+  expect(all).toContain('ui.interaction.click');
+  expect(all).not.toMatch(PRIVATE);
+  expect(all).not.toContain('"category":"ui.');
+  expect(all).toContain('"infer_ip":"never"');
+  return all;
+}
+
 /** Press everything, and everything those presses open, once each. */
 async function pressAll() {
   const pressed = new Set<HTMLElement>();
@@ -157,11 +209,6 @@ async function open(page: string, screenShown: ReactElement, ready: () => unknow
 }
 
 describe('a press', () => {
-  beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
-      Response.json(String(url).includes('/trades') ? { ok: true, logs: [trade] } : { ok: true, account: false, owner: null, plans: [], freeAvailable: true, authenticated: true, valid: true, price: 91.43, currency: 'USD' })));
-  });
-
   it.each([
     ['a Trade log row', '/trades', <TradeLogView key="t" />, () => expect(shown().some((el) => /BUY QZXW 1,234 shares/.test(words(el)))).toBe(true)],
     ['a holding', '/portfolio', <PortfolioView key="p" data={data} />, () => expect(shown().some((el) => /QZXW details/.test(words(el)))).toBe(true)],
@@ -173,6 +220,7 @@ describe('a press', () => {
     expect([...pressed].some((el) => FROM_THE_PAGE.test(words(el)))).toBe(true);
     expect(presses()).toEqual([]);
     expect(JSON.stringify(sent())).not.toMatch(FROM_THE_PAGE);
+    await breakAndReport([...pressed].find((el) => el.isConnected && FROM_THE_PAGE.test(words(el))) ?? [...pressed].find((el) => FROM_THE_PAGE.test(words(el)))!);
   });
 
   it('on Plan, with a reason written, sends nothing', async () => {
@@ -185,6 +233,7 @@ describe('a press', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save plan' }));
     });
+    await breakAndReport(screen.getAllByRole('button', { name: /plan for QZXW/, hidden: true })[0]!);
     expect(presses()).toEqual([]);
     expect(JSON.stringify(sent())).not.toMatch(FROM_THE_PAGE);
   });
@@ -194,8 +243,20 @@ describe('a press', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^send/i }));
     });
+    await breakAndReport(screen.getByText(QUESTION));
     expect(presses()).toEqual([]);
     expect(JSON.stringify(sent())).not.toMatch(FROM_THE_PAGE);
+  });
+
+  it('leaves a request in the report as its method, route and status', async () => {
+    visit('/portfolio', '/portfolio');
+    await fetch('/api/signals/QZXW?shares=1234', { method: 'POST', body: 'Smelter' });
+    const button = document.createElement('button');
+    button.setAttribute('aria-label', 'BUY QZXW');
+    const all = await breakAndReport(button);
+    expect(all).toContain('"data":{"method":"POST","url":"/api/signals/[symbol]","status_code":200}');
+    expect(Sentry.getClient()!.getIntegrationByName('Replay')).toBeUndefined();
+    expect(Sentry.getClient()!.getIntegrationByName('Feedback')).toBeUndefined();
   });
 
   it('is counted only under a name from the fixed list, with the kind of page', async () => {
