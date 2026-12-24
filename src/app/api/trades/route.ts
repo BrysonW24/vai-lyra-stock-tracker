@@ -18,6 +18,8 @@ interface LogTradeRequest {
   /** A brokerage fee and the day the reader typed with that count and price (YYYY-MM-DD). Kept with the lot on an account (migration 093). */
   fee?: number;
   tradedOn?: string;
+  /** The reader does not know the day, so none is saved. Left out with no day, the database dates the buy today, as chat means it. */
+  dayUnknown?: boolean;
   /** The reader's IANA zone (the browser's). "Today" and "the future" are decided in it, never in UTC. */
   timezone?: string;
   rawText?: string;
@@ -162,7 +164,9 @@ export async function POST(request: NextRequest) {
     const fillPrice = typed ? typed.price : quote.price;
     const quantity = round6(typed ? typed.shares : notional / quote.price);
 
-    const { data, error } = await supabase.rpc('log_buy_trade', {
+    // Migration 138: the same buy, with no day saved in place of today.
+    const dayUnknown = !!typed && !tradedOn && body.dayUnknown === true;
+    const { data, error } = await supabase.rpc(dayUnknown ? 'log_buy_trade_day_unknown' : 'log_buy_trade', {
       p_symbol: symbol,
       p_notional: round4(notional),
       p_quantity_delta: quantity,

@@ -52,6 +52,17 @@ describe('POST /api/trades', () => {
     expect(rpc.mock.calls[0][1]).toMatchObject({ p_currency: 'AUD' });
   });
 
+  it('saves no day when the reader says they do not know it, and never drops a day they gave', async () => {
+    await post({ notional: 1, shares: 2, price: 50, dayUnknown: true });
+    await post({ notional: 1, shares: 2, price: 50, dayUnknown: true, tradedOn: '2026-12-01', timezone: 'UTC' });
+    await post({ notional: 1, shares: 2, price: 50 });
+    // Chat's buy with no day still means today, which the database fills in.
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(['log_buy_trade_day_unknown', 'log_buy_trade', 'log_buy_trade']);
+    // The database refuses a call with an argument its function does not have.
+    expect(rpc.mock.calls[0][1]).not.toHaveProperty('p_traded_on');
+    expect(rpc.mock.calls[1][1]).toMatchObject({ p_traded_on: '2026-12-01' });
+  });
+
   it('declines a trade, and links to setting it, when the reader has saved no currency', async () => {
     saved.currency = null;
     const res = (await post({ notional: 500 })) as { ok: boolean; error?: string; code?: string };
