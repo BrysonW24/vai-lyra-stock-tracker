@@ -12,7 +12,9 @@ import { env } from '@/lib/env';
 import { secCikMap } from './client';
 import { secTicker } from './form4';
 import { companyNumber, sameCompany, tickerNumbers, type ListedTicker } from './identity';
+import { keptFilingIndex } from './filings-live';
 import { SCANNED_NAMES } from './names';
+import { quarterlyFigures, type Quarter } from './quarters';
 import { parseCompanyFacts, type AnnualFigures, type CompanyFacts } from './parse';
 
 const TICKERS_URL = 'https://www.sec.gov/files/company_tickers.json';
@@ -29,6 +31,38 @@ const KEEP_SECONDS = 7 * 86_400;
 const REQUEST_TIMEOUT_MS = 10_000;
 const SPACING_MS = 150;
 const CONCURRENCY = 4;
+
+/** One company's last quarters (./quarters.ts). A key of its own per company, so the board's one value stays small. */
+const QUARTERS_KEY = (symbol: string) => `sec:quarters:v1:${symbol}`;
+
+export interface CompanyQuarters {
+  readAt: string;
+  cik: number;
+  /** Oldest first, at most eight. Empty when SEC holds no US-dollar quarterly figures for the company. */
+  quarters: Quarter[];
+}
+
+/**
+ * Kept from the company facts reply the annual figures already read, so no company is read twice.
+ * Another company's file keeps an empty list.
+ */
+async function keepQuarters(symbol: string, cik: number, readAt: string, facts: CompanyFacts | null): Promise<void> {
+  let quarters: Quarter[] = [];
+  if (facts) {
+    // SEC's acceptance times, where the filing index holds them, order two filings of one day.
+    const index = await keptFilingIndex(symbol);
+    const accepted = Object.fromEntries((index?.filings ?? []).flatMap((filing) => (filing.acceptedAt ? [[filing.accession, filing.acceptedAt]] : [])));
+    quarters = quarterlyFigures(facts, accepted);
+  }
+  await cacheSet(QUARTERS_KEY(symbol), { readAt, cik, quarters } satisfies CompanyQuarters, KEEP_SECONDS);
+}
+
+/** The quarters kept for one scanned name, or null when its company facts have not been read since they began. Never asks SEC. */
+export async function keptQuarters(symbol: string): Promise<CompanyQuarters | null> {
+  const ticker = symbol.toUpperCase();
+  if (!SCANNED_NAMES.some(([scanned]) => scanned === ticker)) return null;
+  return (await cacheGet<CompanyQuarters>(QUARTERS_KEY(ticker))) ?? null;
+}
 
 export interface CompanyReading {
   /** When SEC was read (ISO). */
@@ -137,7 +171,9 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
             const facts = (await res.json()) as CompanyFacts & { cik?: unknown };
             // Another company's file is not this company's figures. It is kept as unclear, so SEC is asked again
             // after a day like any other reading, not on every view.
-            kept[symbol] = sameCompany(facts, cik, symbol) ? { readAt, cik, figures: parseCompanyFacts(facts, nowMs) } : { readAt, figures: null, unclear: true };
+            const same = sameCompany(facts, cik, symbol);
+            kept[symbol] = same ? { readAt, cik, figures: parseCompanyFacts(facts, nowMs) } : { readAt, figures: null, unclear: true };
+            await keepQuarters(symbol, cik, readAt, same ? facts : null);
           } else failed.add(symbol);
         } catch (error) {
           if (error instanceof Refused) refused = true;
@@ -204,7 +240,9 @@ export async function readSecCompany(symbol: string, { nowMs = Date.now(), fetch
       if (!res.ok && res.status !== 404) throw new Error(`SEC ${res.status}`);
       if (res.ok) {
         const facts = (await res.json()) as CompanyFacts & { cik?: unknown };
-        reading = sameCompany(facts, cik, ticker) ? { readAt, cik, figures: parseCompanyFacts(facts, nowMs) } : { readAt, figures: null, unclear: true };
+        const same = sameCompany(facts, cik, ticker);
+        reading = same ? { readAt, cik, figures: parseCompanyFacts(facts, nowMs) } : { readAt, figures: null, unclear: true };
+        await keepQuarters(ticker, cik, readAt, same ? facts : null);
       }
     }
     await cacheSet(COMPANY_KEY(ticker), reading, KEEP_SECONDS);
