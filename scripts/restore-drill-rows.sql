@@ -22,6 +22,7 @@ insert into made_up values
   ('circle_members', 'paused_by', $v$'blocked'$v$),
   ('community_idea_votes', 'user_id', 'null'),
   ('community_idea_votes', 'voter_key', $v$'voter {i}'$v$),
+  ('company_values', 'no_profit_reason', 'null'),
   ('confirmed_changes', 'symbol', $v$'TST{i}'$v$),
   ('feedback_issues', 'url', $v$'https://github.com/made-up/repo/issues/{i}'$v$),
   ('filing_summaries', 'lines', $v$'["line one é", "line \"two\""]'$v$),
