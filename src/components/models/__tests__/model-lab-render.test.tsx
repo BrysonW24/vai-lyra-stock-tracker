@@ -14,6 +14,9 @@ import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
  * is one tap deeper: the off lines under How it works, which sources a model reads under Why this model?.
  */
 
+// The lab's own Back is a button that asks the router to step back.
+const router = vi.hoisted(() => ({ back: vi.fn(), push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={href} {...rest}>
@@ -49,6 +52,27 @@ describe('Model Lab, as learn-model-lab.html draws it', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Model Lab' })).toBeTruthy();
     const { metadata } = await import('@/app/models/page');
     expect(metadata.title).toBe('Model Lab');
+  });
+
+  it('has the drawn back arrow in its head: to Learn for a reader who opened the lab from outside Lyra', () => {
+    router.push.mockClear();
+    router.back.mockClear();
+    render(<ModelLab data={DATA} ew={OFF} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(router.push).toHaveBeenCalledWith('/education');
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it('draws the question rows with their tiles: a flask, a target, a tag, a list and a database', () => {
+    render(<ModelLab data={DATA} ew={OFF} />);
+    const rows = within(screen.getByRole('region', { name: 'The question' })).getAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('svg')?.getAttribute('class')?.match(/lucide-[a-z0-9-]+/)?.[0])).toEqual([
+      'lucide-flask-conical',
+      'lucide-target',
+      'lucide-tag',
+      'lucide-list',
+      'lucide-database',
+    ]);
   });
 
   it('heads the question with a small capitals label and reads the outcome as Winner resemblance', () => {

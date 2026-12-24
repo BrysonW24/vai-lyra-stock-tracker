@@ -70,6 +70,12 @@ export interface SimpleHomeProps {
    */
   economySlot?: ReactNode;
   comingUpSlot?: ReactNode;
+  /**
+   * "Ones to watch" with its 30-day lines. A SLOT, as the economy read is: the page passes the card inside
+   * Suspense, so a slow price source streams the lines in and never holds Home back. Left out, the card is
+   * drawn with no lines.
+   */
+  setupsSlot?: ReactNode;
   /** The page's market read: Your book sets the S&P 500's move beside its own. */
   market?: MarketContextSnapshot;
 }
@@ -85,6 +91,7 @@ export function homeWidgets({
   setupStatus,
   economySlot,
   comingUpSlot,
+  setupsSlot,
   market,
 }: SimpleHomeProps): CommandSectionNode[] {
   const movers = topMovers(data);
@@ -101,7 +108,7 @@ export function homeWidgets({
   return [
     { id: 'book', node: <CardErrorBoundary><SimpleBook data={data} market={market} /></CardErrorBoundary> },
     { id: 'watching', node: <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary> },
-    { id: 'setups', node: <CardErrorBoundary><SimpleSetups data={data} /></CardErrorBoundary> },
+    { id: 'setups', node: <CardErrorBoundary>{setupsSlot ?? <SimpleSetups data={data} />}</CardErrorBoundary> },
     {
       // With no real move to show there is no card at all: an empty box only said it was empty.
       id: 'movers',

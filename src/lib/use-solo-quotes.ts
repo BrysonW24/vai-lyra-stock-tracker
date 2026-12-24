@@ -77,7 +77,7 @@ export function useSoloQuotes(signals: SignalRow[], enabled = true): LocalQuotes
         next[holding.symbol] = { ...entry, splitsRead: known ? 'ok' : 'failed' };
         if (!known) continue;
         const price = scanned.get(holding.symbol) ?? entry.price;
-        const split = holdingSplit({ purchaseDate: holding.purchaseDate, averagePrice: holding.averageBuyPrice }, known, sessionDay(nowStamp, holding.symbol) ?? nowStamp.slice(0, 10), price);
+        const split = holdingSplit({ purchaseDate: holding.purchaseDate, averagePrice: holding.averageBuyPrice, countedOn: holding.countedOn }, known, sessionDay(nowStamp, holding.symbol) ?? nowStamp.slice(0, 10), price);
         if (split && split.state !== 'after') next[holding.symbol] = { ...next[holding.symbol]!, split };
       }
       if (live && Object.keys(next).length > 0) setQuotes(next);

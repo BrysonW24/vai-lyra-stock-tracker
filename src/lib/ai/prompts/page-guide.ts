@@ -68,7 +68,7 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
       return ['Live trading', 'Live trading is off. The example blocked order uses a made-up ticker. Safety switches are display only. There is no activation control and no broker execution. Open the Paper Bot leads to simulated practice only. Never offer to enable trading or place an order.'];
     case '/paper-bot':
       return ['Paper Bot', [
-        'Simulated practice with fake money, on a page headed Practice account. Propose a paper trade starts a draft. Review paper trade shows the evidence, code-built order and risk checks. A blocked order cannot be approved. An eligible draft still needs the reader to tap Approve paper fill. Tour fills are examples and leave the practice account unchanged. There are no real orders.',
+        'Simulated practice with pretend money, on a page headed Practice account. Propose a paper trade starts a draft. Review paper trade shows the evidence, code-built order and risk checks. A blocked order cannot be approved. An eligible draft still needs the reader to tap Approve paper fill. Tour fills are examples and leave the practice account unchanged. There are no real orders.',
         ...(visitor ? ['A visitor is not signed in, so a fill made now is not saved. Saving one needs an account.'] : []),
         ...(solo ? ['Solo keeps practice fills only while its server is running, so they can disappear.'] : []),
       ].join(' ')];
@@ -78,7 +78,7 @@ export function pageGuide(path: string, reader: PageReader): [label: string, fac
         solo
           ? 'Solo saves on this device. An unknown cost is left out along with fees.'
           : visitor
-            ? 'A visitor’s holdings are saved on this device, not to an account.'
+            ? 'A visitor’s holdings are saved on this device, not to an account. An unknown cost is left out along with fees.'
             : 'Only confirmed rows go to the account. The file itself stays on the device.',
         'Do not ask for a broker statement or infer a position from a draft.',
       ].join(' ')];

@@ -444,7 +444,8 @@ export function BriefingView({ briefings, source, failed = false, companies = {}
         <>
           <Notice kind="trouble" headline="This page did not load." lines={['Nothing is shown rather than something out of date.']} />
           <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>
-          <SourceLine />
+          {/* The render's failed frame ends on this line and the way to How it works. */}
+          <SourceLine words="If a last good read is kept, it shows here with its time" />
         </>
       ) : none ? (
         <>

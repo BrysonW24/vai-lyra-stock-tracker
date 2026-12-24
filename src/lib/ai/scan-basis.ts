@@ -248,6 +248,13 @@ export function catalystListLines(now: Date, catalysts: Catalyst[] = CATALYSTS, 
 /** "there are no upcoming events", "nothing is coming up": what a hand-kept list can never show. */
 const NOTHING_COMING = /\b(?:nothing(?:\s+(?:big|major|notable|significant|else))?\s+(?:is\s+)?(?:coming|ahead|scheduled|on the horizon|upcoming)|no\s+(?:upcoming|scheduled|known)\s+(?:catalysts?|events?)|(?:are|is)\s+no\s+(?:catalysts?|events?)\s+(?:coming|ahead|scheduled|upcoming))\b/i;
 
+/** The same words with a "not" in front of them: "not a guarantee nothing is coming", "that does not mean there are no events ahead". */
+const NOT_SAYING_SO = new RegExp(
+  String.raw`\b(?:not|never|cannot|no|\w+n['\u2019]t)\s+(?:(?:a|an|any|necessarily|actually|by itself)\s+)*(?:guarantee|promise|proof|prove|sign|mean|show|say)(?:s|ing)?\s+(?:that\s+)?(?:there\s+(?:(?:is|are)\s+)?)?${NOTHING_COMING.source}`,
+  'gi',
+);
+const saysNothingComing = (sentence: string) => NOTHING_COMING.test(sentence.replace(NOT_SAYING_SO, ' '));
+
 /** The words that tie an answer to one item on the list: its leading name, and what kind of moment it is. */
 const MOMENT: Record<Catalyst['category'], RegExp> = {
   ipo: /\b(?:ipo|listing|listed|lists|float)\b/i,
@@ -275,7 +282,7 @@ export function datedCatalystAnswer(text: string, context: string, catalysts: Ca
   const listTruth = updated ? `Lyra's catalyst list is kept by hand and was last updated ${updated}, so it cannot show that nothing is coming.` : null;
   // The stored calendar, when the model was given it, decides first: a sentence it makes true is left alone.
   const fixes = splitSentences(text)
-    .filter((sentence) => NOTHING_COMING.test(sentence))
+    .filter(saysNothingComing)
     .flatMap((sentence) => {
       const byCalendar = calendarNothingComing(sentence, context);
       const truth = byCalendar === undefined ? listTruth : byCalendar;

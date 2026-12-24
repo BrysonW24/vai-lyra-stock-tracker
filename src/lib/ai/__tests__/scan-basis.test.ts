@@ -223,6 +223,8 @@ describe('page help in the rendered Ask Lyra prompt', () => {
     expect(as('/trades')).not.toContain('A sale cannot be logged');
     expect(as('/holdings')).toContain('saved on this device, not to an account');
     expect(as('/holdings')).not.toContain('go to the account');
+    expect(as('/holdings')).toContain('An unknown cost is left out');
+    expect(guideOf(ask('/holdings'))).not.toContain('An unknown cost is left out');
     expect(as('/twin')).toContain('This page needs an account');
     expect(as('/twin')).not.toContain('Why Lyra says so');
     expect(as('/account/notifications')).toContain('switched off until they sign in');
