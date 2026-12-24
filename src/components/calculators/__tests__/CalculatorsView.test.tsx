@@ -65,7 +65,7 @@ describe('CalculatorsView', () => {
       ['Position size', /^Position size87shares/, ['Risk a trade', 'Cost to buy and sell', 'Most you could hold']],
       ['Growth rate and Rule of 72', /^Growth rate \(CAGR\)14\.9%a year$/, ['Doubling time']],
       ['Dollar-cost averaging', /^Worth now\$12,\d{3}\.\d\d\+\$\d+\.\d\d \(\+\d\.\d%\)You put in \$12,000\.$/, ['Units bought', 'Average cost']],
-      ['Profit target', /^Target price\$110\.00\$1,000 profit at the target\.$/, ['Risk to reward', 'Win rate to break even']],
+      ['Profit target', /^Target price\$110\.00\$928 profit at the target after costs\.$/, ['Risk to reward', 'Cost to buy and sell', 'Win rate to break even']],
     ];
     for (const [tab, figure, rows] of results) {
       open(tab);
