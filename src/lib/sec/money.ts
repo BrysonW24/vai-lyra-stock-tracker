@@ -45,8 +45,8 @@ export interface QuarterMoney {
   profit: AgainstYearEarlier | null;
   /** The filings the figures were read from, newest first, each once. */
   filings: Filing[];
-  /** A company's last quarter is the year less its first nine months. The nine-month reports taken away, by accession; empty for a quarter filed on its own. */
-  nineMonths: string[];
+  /** A company's last quarter is the year less its first nine months. The nine-month reports taken away; empty for a quarter filed on its own. */
+  nineMonths: Filing[];
 }
 
 /** Diluted, and the one figure a company in loss files when the two are the same. */
@@ -68,6 +68,8 @@ export function profitAShare(facts: CompanyFacts): PerShare | null {
         const before = own.filter((row) => within(days(row.end, newest), YEAR_DAYS));
         // Two figures for one period in one filing: which is the total is not known.
         if (new Set(now.map((row) => row.val)).size !== 1 || new Set(before.map((row) => `${row.end}|${row.val}`)).size !== 1) continue;
+        // A later filing gave the newest figure again as another, with no year earlier beside it: this pair is out of date.
+        if (rows.some((row) => row.end === newest && row.accession === filings[0] && row.val !== now[0]!.val)) return null;
         const { form, filed } = now[0]!;
         return { span, now: now[0]!.val, before: before[0]!.val, periodEnd: newest, beforeEnd: before[0]!.end, filing: { form, filed, accession } };
       }
@@ -84,8 +86,19 @@ function latest(figure: QuarterFigure | null): { value: number; filing: Filing; 
   return { value: from.value, filing: { form: from.form, filed: from.filed, accession: from.accession }, nineMonths: from.derivedFrom?.nineMonthsAccession };
 }
 
+/** The nine-month reports that last quarters were worked out from, by accession: a quarter keeps only their number. */
+export function nineMonthReports(facts: CompanyFacts, quarters: Quarter[]): Record<string, Filing> {
+  const wanted = new Set(quarters.flatMap((quarter) => [quarter.sales, quarter.netIncome]).flatMap((figure) => (figure ? [figure, ...(figure.revisions ?? [])] : [])).flatMap((from) => from.derivedFrom?.nineMonthsAccession ?? []));
+  const found: Record<string, Filing> = {};
+  if (!wanted.size) return found;
+  for (const tag of Object.keys(facts.facts?.['us-gaap'] ?? {})) {
+    for (const { accession, form, filed } of rowsOf(facts, tag)) if (wanted.has(accession)) found[accession] = { form, filed, accession };
+  }
+  return found;
+}
+
 /** The newest quarter's sales and profit beside a year earlier, or null when it is not known, has no year earlier, or is old. */
-export function quarterMoney(quarters: Quarter[], newestEnd: string | null, nowMs: number): QuarterMoney | null {
+export function quarterMoney(quarters: Quarter[], newestEnd: string | null, nowMs: number, reports: Record<string, Filing> = {}): QuarterMoney | null {
   const pair = againstYearEarlier(quarters, newestEnd);
   if (!pair || (nowMs - Date.parse(pair.latest.periodEnd)) / 86_400_000 > QUARTER_MAX_AGE_DAYS) return null;
   const used = new Map<string, Filing>();
@@ -109,6 +122,6 @@ export function quarterMoney(quarters: Quarter[], newestEnd: string | null, nowM
     sales,
     profit,
     filings: [...used.values()].sort((a, b) => b.filed.localeCompare(a.filed)),
-    nineMonths: [...nineMonths],
+    nineMonths: [...nineMonths].map((accession) => reports[accession] ?? { form: '10-Q', filed: '', accession }),
   };
 }

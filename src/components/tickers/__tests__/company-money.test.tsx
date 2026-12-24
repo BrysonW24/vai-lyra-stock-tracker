@@ -72,11 +72,11 @@ describe('How it makes money', () => {
   });
 
   it('links every figure to the filing it came from', () => {
-    card({ quarter: { ...QUARTER, nineMonths: ['0000000011-25-000009'] } });
+    card({ quarter: { ...QUARTER, nineMonths: [{ form: '10-Q', filed: '2025-08-01', accession: '0000000011-25-000009' }] } });
     const links = screen.getAllByRole('link', { hidden: true }).map((link) => `${link.textContent} ${link.getAttribute('href')}`);
     expect(links).toEqual([
       '10-Q filed 1 Nov 2026 https://www.sec.gov/Archives/edgar/data/11/000000001126000003/0000000011-26-000003-index.htm',
-      'First nine months https://www.sec.gov/Archives/edgar/data/11/000000001125000009/0000000011-25-000009-index.htm',
+      'First nine months, 10-Q filed 1 Aug 2025 https://www.sec.gov/Archives/edgar/data/11/000000001125000009/0000000011-25-000009-index.htm',
       '10-Q filed 1 Nov 2026 https://www.sec.gov/Archives/edgar/data/11/000000001126000003/0000000011-26-000003-index.htm',
       '10-K filed 10 Feb 2026 https://www.sec.gov/Archives/edgar/data/11/000000001126000001/0000000011-26-000001-index.htm',
       '10-K filed 10 Feb 2026 https://www.sec.gov/Archives/edgar/data/11/000000001126000001/0000000011-26-000001-index.htm',
@@ -99,7 +99,7 @@ describe('How it makes money', () => {
     ['none', /no recent US-dollar yearly accounts/],
     ['unclear', /do not point to one company/],
     ['failed', /did not answer just now, so its accounts have not been read/],
-    ['elsewhere', /^Not read\. Lyra reads accounts from the SEC/],
+    ['elsewhere', /^Lyra reads accounts from the SEC/],
   ] as const)('says why there is nothing when the read is %s, with no figure', (state, words) => {
     render(<CompanyMoneyCard read={{ state, symbol: 'KSTL' }} />);
     expect(screen.getByText(words)).toBeTruthy();
