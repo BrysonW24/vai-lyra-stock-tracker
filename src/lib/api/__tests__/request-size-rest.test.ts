@@ -1,4 +1,5 @@
 /** The remaining routes that take a body: the biggest real request goes through, and an oversized one stops part way with nothing done. */
+import { createHmac } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,6 +22,7 @@ vi.mock('@/lib/notifications/dispatch', async (actual) => ({
   dispatchNotificationEvent: async () => touch({ ok: true }),
   sweepNotifications: async () => touch({ usersSwept: 0, released: 0, retried: 0, errors: [] }),
 }));
+vi.mock('@/lib/notifications/whatsapp', async (actual) => ({ ...(await actual<object>()), sendWhatsAppMessage: async () => touch({ ok: true }) }));
 vi.mock('@/lib/updates/store', async (actual) => ({ ...(await actual<object>()), updatesAvailable: () => true }));
 vi.mock('@/lib/circle/store', async (actual) => ({ ...(await actual<object>()), circleStoreConfigured: () => true }));
 
@@ -38,6 +40,7 @@ import { POST as lookup } from '@/app/api/ticker-lookup/route';
 import { POST as prices } from '@/app/api/trades/prices/route';
 import { DELETE as removeReason, POST as saveReason } from '@/app/api/trades/reasons/route';
 import { POST as publish } from '@/app/api/updates/publish/route';
+import { POST as whatsapp } from '@/app/api/webhooks/whatsapp/route';
 import { guardAiRoute } from '@/lib/api/ai-guard';
 import { SETTINGS_SAVE_BYTES } from '@/lib/api/body';
 import { readTextCapped } from '@/lib/api/size-limit';
@@ -169,6 +172,47 @@ describe('scheduled jobs', () => {
     const { state, body } = pieces(5_000);
     expect((await send(ask('POST', body))).status).toBe(413);
     expect(state.sent).toBeLessThan((limit * 3) / 1_000 + 20);
+  });
+});
+
+describe('messages arriving from WhatsApp', () => {
+  const sign = (text: string) => ({ 'x-hub-signature-256': `sha256=${createHmac('sha256', SECRET).update(text, 'utf8').digest('hex')}` });
+  const message = { from: '61400000000', id: 'made-up', timestamp: '1798156800', type: 'text', text: { body: 'help' } };
+  /** One message and enough delivery notes to reach three million bytes, the most the sender allows. */
+  const biggest = () => {
+    const filled = (note: string) => JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'messages', value: { messages: [message], statuses: [{ note }] } }] }] });
+    return filled('n'.repeat(3_000_000 - filled('').length));
+  };
+  beforeEach(() => vi.stubEnv('WHATSAPP_APP_SECRET', SECRET));
+
+  it('takes the biggest one the sender allows, and answers its message once', async () => {
+    const text = biggest();
+    expect(text).toHaveLength(3_000_000);
+    const response = await whatsapp(ask('POST', text, sign(text)));
+    expect([response.status, await response.json()]).toEqual([200, { ok: true }]);
+    expect(app.touched).toBe(1);
+  });
+
+  it('refuses one whose signature is for another text', async () => {
+    const text = biggest();
+    expect((await whatsapp(ask('POST', `${text} `, sign(text)))).status).toBe(401);
+    expect(app.touched).toBe(0);
+  });
+
+  it('stops an oversized one part way, whatever its signature says', async () => {
+    const { state, body } = pieces(9_000);
+    const response = await whatsapp(ask('POST', body, sign('made up')));
+    expect([response.status, await response.json()]).toEqual([413, { ok: false, error: 'That is too much to send at once, so nothing was read.' }]);
+    expect(state.sent).toBeLessThan(4_300);
+    expect(app.touched).toBe(0);
+  });
+
+  it.each([['no signature', SECRET, {}], ['no secret to check it with', '', sign('made up')]])('reads nothing when there is %s', async (_, secret, headers) => {
+    vi.stubEnv('WHATSAPP_APP_SECRET', secret);
+    const { state, body } = pieces(9_000);
+    expect((await whatsapp(ask('POST', body, headers as Record<string, string>))).status).toBe(401);
+    // A stream fills its first piece by itself, before anyone reads it.
+    expect(state.sent).toBeLessThan(3);
   });
 });
 
