@@ -17,6 +17,8 @@ import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
 import type { DashboardData } from '@/types/scanner';
 import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
 
+// The lab's own Back is a button that asks the router to step back.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>

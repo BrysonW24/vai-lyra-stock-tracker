@@ -10,6 +10,7 @@ import { getPushSupportStatus, subscribeToPush } from '@/lib/push/client';
 import { useIsNativeShell } from '@/lib/native/platform';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { STRONG_SCORE } from '@/lib/score-bands';
+import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
 interface AlertPreferencePanelProps {
   alerts: AlertPreferences;
@@ -31,16 +32,17 @@ type AlertToggleKey =
   | 'macroAlerts'
   | 'dailyDigest';
 
-const ALERT_TYPES: { key: AlertToggleKey; label: string }[] = [
+const UNSENT = WATCHLIST_ALERTS_SENT ? undefined : 'Not sent yet';
+const ALERT_TYPES: { key: AlertToggleKey; label: string; note?: string }[] = [
   { key: 'pushEnabled', label: 'iPhone push alerts' },
   { key: 'strongSetupAlerts', label: 'Strong setups' },
   { key: 'portfolioRiskAlerts', label: 'Portfolio risk' },
-  { key: 'watchlistTriggerAlerts', label: 'Watchlist triggers' },
-  { key: 'watchlistMovementAlerts', label: 'Watchlist +/- moves' },
+  { key: 'watchlistTriggerAlerts', label: 'Watchlist triggers', note: UNSENT },
+  { key: 'watchlistMovementAlerts', label: 'Watchlist +/- moves', note: UNSENT },
   { key: 'portfolioMovementAlerts', label: 'Portfolio +/- moves' },
   { key: 'signalInvalidationAlerts', label: 'Signal invalidations' },
   { key: 'paperBotAlerts', label: 'Paper bot alerts' },
-  { key: 'orderApprovalAlerts', label: 'Approval prompts' },
+  { key: 'orderApprovalAlerts', label: 'Approval prompts', note: 'Not sent yet' },
   { key: 'themeAlerts', label: 'Theme alerts' },
   { key: 'macroAlerts', label: 'Macro alerts' },
   { key: 'dailyDigest', label: 'Daily digest' },
@@ -248,10 +250,10 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
               </p>
             )}
           </div>
-          {ALERT_TYPES.map(({ key, label }) => (
+          {ALERT_TYPES.map(({ key, label, note }) => (
             <div key={key}>
               <div className="flex min-h-11 items-center justify-between gap-3 px-3 py-1">
-                <span className="text-[13px] font-medium text-ink">{label}</span>
+                <span className="text-[13px] font-medium text-ink">{label}{note && <span className="block text-xs font-normal text-ink-3">{note}</span>}</span>
                 <Toggle
                   checked={Boolean(alerts[key])}
                   onChange={(v) => handleToggle(key, v)}

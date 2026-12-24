@@ -52,10 +52,10 @@ describe('the plan, as drawn', () => {
     card(1000);
     pick('AMD');
     fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '150' } });
-    expect(screen.getByText(/more warning/).textContent).toBe('1 more warning · average result');
+    expect(screen.getByText(/more warning/).textContent).toBe('1 more warning · Costs and the average result');
     cleanup();
     card(1000);
     pick('AMD');
-    expect(screen.getByText(/more warning/).textContent).toBe('2 more warnings · average result');
+    expect(screen.getByText(/more warning/).textContent).toBe('2 more warnings · Costs and the average result');
   });
 });

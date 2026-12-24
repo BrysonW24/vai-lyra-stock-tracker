@@ -1,9 +1,0 @@
-{
-  "title": "A trade your broker file lists twice is counted once",
-  "highlights": [
-    "When one file lists the same trade number twice with the same figures, the import counts it once and names the trade before you save.",
-    "Two equal trades with no number on them still count as two.",
-    "When rows under one trade number disagree, every one of them is named, not only the first pair."
-  ],
-  "bump": "patch"
-}

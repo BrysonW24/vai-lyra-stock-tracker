@@ -104,6 +104,15 @@ export const AI_AGENT_NAMES = [
 export type AiAgentName = (typeof AI_AGENT_NAMES)[number];
 
 /**
+ * Declared so the gate can govern them, but called by no code path. A reader is never shown one of
+ * these as a helper Lyra has: the screens list `WIRED_AI_AGENT_NAMES`.
+ */
+export const AI_AGENTS_NOT_WIRED: readonly AiAgentName[] = ['alert_composer'];
+
+/** The helpers that do work for a reader today, in the policy's order. */
+export const WIRED_AI_AGENT_NAMES: readonly AiAgentName[] = AI_AGENT_NAMES.filter((name) => !AI_AGENTS_NOT_WIRED.includes(name));
+
+/**
  * Least-privilege tool grants per agent. The registry builds its allowedTools
  * from this matrix so policy and registry can never drift apart.
  */

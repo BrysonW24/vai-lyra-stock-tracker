@@ -59,6 +59,28 @@ describe('/smart-money with events', () => {
 });
 
 describe('sameCompany', () => {
+  it('says a failed read in the render\'s words, with Try again and no events or figure in its place', async () => {
+    read.mode = 'supabase';
+    read.value = { status: 'unavailable' };
+    render(await Page());
+    const frame = screen.getByRole('region', { name: 'Data unavailable' });
+    expect(frame.textContent!.replace(/\s+/g, ' ')).toContain('Lyra could not read the latest headlines. Nothing is shown in its place.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByText('events')).toBeNull();
+    expect(read.card).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Smart Money' })).toBeTruthy();
+  });
+
+  it('keeps Solo\'s own line, with nothing to retry, where this copy reads no news', async () => {
+    read.mode = 'solo';
+    read.value = { status: 'unavailable' };
+    render(await Page());
+    expect(screen.getByText('Solo has no headlines feed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByText('Data unavailable')).toBeNull();
+    read.mode = 'supabase';
+  });
+
   it('matches a company written with or without its legal ending, and nothing else', () => {
     expect(sameCompany('Rocket Lab', 'Rocket Lab USA, Inc.')).toBe(true);
     expect(sameCompany('Oklo Inc.', 'Oklo')).toBe(true);

@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { Action, Notice, SourceLine } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { AppShell } from '@/components/AppShell';
-import { DataUnavailable } from '@/components/DataUnavailable';
+import { RunUnread } from '@/components/emerging-winner/NoRun';
 import { OpenedName } from '@/components/emerging-winner/EmergingWinnerView';
 import { NoRun } from '@/components/emerging-winner/NoRun';
 import { getDashboardData } from '@/lib/data';
@@ -36,7 +36,7 @@ export default async function EmergingWinnerNamePage({ params }: { params: Promi
       <AppShell data={data}>
         <div className="mx-auto max-w-3xl space-y-3">
           {back}
-          <DataUnavailable what="the Emerging Winner run" />
+          <RunUnread />
         </div>
       </AppShell>
     );

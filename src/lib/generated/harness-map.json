@@ -391,6 +391,7 @@
         "src/lib/holding-plans.ts",
         "src/lib/local-trades.ts",
         "src/lib/demo-carryover.ts",
+        "src/lib/come-along.ts",
         "src/lib/activation/"
       ],
       "chains": [
@@ -893,6 +894,7 @@
         "src/lib/home-account.ts",
         "src/lib/home-gradient.ts",
         "src/lib/home-words.ts",
+        "src/lib/watch-lines.ts",
         "src/lib/watch-reasons.ts",
         "src/lib/education.ts",
         "src/lib/lessons.ts",

@@ -1,6 +1,0 @@
-{
-  "title": "One person's failed read no longer holds up everyone else's",
-  "highlights": [
-    "If Lyra hits an error while preparing one person's Telegram read, everyone after them now gets theirs on time. Before, they waited for the next try, up to half an hour later. Nobody is sent the same read twice."
-  ]
-}
