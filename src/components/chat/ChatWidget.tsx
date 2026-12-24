@@ -200,8 +200,7 @@ interface AiRuntimeStatus {
   // Whether a session exists (the signed-in status shape). With the fields above it is what
   // whoAnswers() needs to say, before anything is sent, who will answer this reader.
   authenticated?: boolean;
-  // Whether a signed-in reader holds or watches anything. Absent when it could not be read.
-  holds?: boolean;
+  // Whether a signed-in reader watches anything. Absent when it could not be read.
   watches?: boolean;
 }
 
@@ -779,13 +778,13 @@ export function ChatWidget({ open, onClose, ask, pageFigures = false }: ChatWidg
     </>
   );
   // Three to start with; the rest of the questions, and the saved ones, sit in the How it works fold. An account
-  // whose rows could not be read is offered both of its own questions: "nothing held" is never assumed.
+  // whose watchlist could not be read is still offered that question: "nothing watched" is never assumed.
   const starters = starterQuestions(
     bookless
-      ? { holds: false, watches: false }
+      ? { watches: false }
       : soloMode
-        ? { holds: loadLocalHoldings().length > 0, watches: loadLocalWatchlist().length > 0 }
-        : { holds: runtime?.holds !== false, watches: runtime?.watches !== false },
+        ? { watches: loadLocalWatchlist().length > 0 }
+        : { watches: runtime?.watches !== false },
   );
   // Under the title: the card a question came from, else what Ask can be asked about, once that is known.
   const under = onCard ? `From ${onCard.card}` : runtime == null ? null : `About any name or ${bookless ? 'the market' : 'your portfolio'}`;

@@ -123,7 +123,7 @@ describe('GET /api/ai/status', () => {
     expect(await (await GET()).json()).toMatchObject({ freeAvailable: true, hostedOpenAi: true, sharedGoogle: false, aiIncluded: true, authenticated: true });
   });
 
-  describe('whether the reader holds or watches anything, for the questions Ask opens on', () => {
+  describe('whether the reader watches anything, for the questions Ask opens on', () => {
     /** Live rows by table, and what was asked for: the reader's own, live, and only a count. */
     function rowsClient(rows: Record<string, number | Error>) {
       const reads: unknown[] = [];
@@ -151,16 +151,16 @@ describe('GET /api/ai/status', () => {
     }
 
     it('says yes or no from the reader\'s own live rows, and reads no row itself', async () => {
-      const reads = rowsClient({ portfolio_positions: 3, watchlist_items: 0 });
-      expect(await (await GET()).json()).toMatchObject({ authenticated: true, holds: true, watches: false });
-      expect(reads).toEqual(['portfolio_positions', 'watchlist_items'].map((table) => ({ table, options: { count: 'exact', head: true }, filters: { user_id: 'u5', is_active: true } })));
+      const reads = rowsClient({ watchlist_items: 0 });
+      expect(await (await GET()).json()).toMatchObject({ authenticated: true, watches: false });
+      expect(reads).toEqual([{ table: 'watchlist_items', options: { count: 'exact', head: true }, filters: { user_id: 'u5', is_active: true } }]);
     });
 
     it('leaves out what it could not read, never a "no"', async () => {
-      rowsClient({ portfolio_positions: new Error('timeout'), watchlist_items: 2 });
+      rowsClient({ watchlist_items: new Error('timeout') });
       const body = await (await GET()).json();
-      expect(body).not.toHaveProperty('holds');
-      expect(body).toMatchObject({ watches: true });
+      expect(body).toMatchObject({ authenticated: true });
+      expect(body).not.toHaveProperty('watches');
     });
   });
 });

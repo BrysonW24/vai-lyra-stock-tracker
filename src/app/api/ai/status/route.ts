@@ -9,10 +9,10 @@ export const dynamic = 'force-dynamic';
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
 
-/** Whether the reader has any live row in a table of theirs. Left out when it could not be read: never a "no". */
-async function hasAny(supabase: Client, table: 'portfolio_positions' | 'watchlist_items', userId: string): Promise<boolean | undefined> {
+/** Whether the reader watches any name. Left out when it could not be read: never a "no". */
+async function watchesAny(supabase: Client, userId: string): Promise<boolean | undefined> {
   try {
-    const { count, error } = await supabase.from(table).select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('is_active', true);
+    const { count, error } = await supabase.from('watchlist_items').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('is_active', true);
     return error || count === null ? undefined : count > 0;
   } catch {
     return undefined;
@@ -33,8 +33,7 @@ async function hasAny(supabase: Client, table: 'portfolio_positions' | 'watchlis
  * selected in the browser (the house may hold a key for one provider and not the other). The UI
  * works it out from these facts with whoAnswers() in src/lib/ai/who-answers.ts.
  *
- * `holds` and `watches` say only that a signed-in reader has a holding or a watched name, so Ask opens on
- * questions about what is there.
+ * `watches` says only that a signed-in reader has a watched name, so Ask opens on questions about what is there.
  */
 export async function GET() {
   const status = getAiRuntimeStatus();
@@ -55,7 +54,7 @@ export async function GET() {
 
   // Every signed-in account is included; `granted` only marks the owner's account (AI_INCLUDED_EMAILS).
   const { included, granted } = resolveHostedEntitlement(user);
-  const [holds, watches] = await Promise.all([hasAny(supabase, 'portfolio_positions', user.id), hasAny(supabase, 'watchlist_items', user.id)]);
+  const watches = await watchesAny(supabase, user.id);
 
   return NextResponse.json({
     ...status,
@@ -68,7 +67,6 @@ export async function GET() {
     aiIncluded: included,
     granted,
     authenticated: true,
-    holds,
     watches,
     breakers: providerBreakerStatus(),
   });

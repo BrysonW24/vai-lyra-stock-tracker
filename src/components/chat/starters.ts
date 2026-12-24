@@ -1,4 +1,4 @@
-import { CalendarDays, Newspaper, PieChart, Radar, Star, type LucideIcon } from 'lucide-react';
+import { CalendarDays, Newspaper, Radar, Star, type LucideIcon } from 'lucide-react';
 
 export interface Starter {
   q: string;
@@ -7,18 +7,14 @@ export interface Starter {
 }
 
 /**
- * Three questions to start from, by what Ask can read for this reader: their portfolio when they hold something, their
- * watchlist when they watch something, and otherwise the market, the calendar and the radar. None is about the score.
+ * Three questions to start from, by what Ask can read for this reader: their watchlist when they watch something, and
+ * otherwise the market, the calendar and the radar. None is about the score. "What moved my portfolio today?" is not
+ * one of them: Ask is not given a holding's move for the day, so it could not answer.
  */
-export function starterQuestions({ holds, watches }: { holds: boolean; watches: boolean }): Starter[] {
+export function starterQuestions({ watches }: { watches: boolean }): Starter[] {
   const market: Starter = { q: 'What moved the market today?', icon: Newspaper, group: 'research' };
-  const own: Starter[] = [
-    ...(holds ? [{ q: 'What moved my portfolio today?', icon: PieChart, group: 'desk' as const }] : []),
-    ...(watches ? [{ q: 'What changed on my watchlist?', icon: Star, group: 'practice' as const }] : []),
-  ];
-  return [
-    ...(own.length > 0 ? own : [market]),
-    { q: 'What is on the calendar this week?', icon: CalendarDays, group: 'research' as const },
-    ...(own.length > 0 ? [market] : [{ q: 'What is new on the radar today?', icon: Radar, group: 'discover' as const }]),
-  ].slice(0, 3);
+  const calendar: Starter = { q: 'What is on the calendar this week?', icon: CalendarDays, group: 'research' };
+  return watches
+    ? [{ q: 'What changed on my watchlist?', icon: Star, group: 'practice' }, calendar, market]
+    : [market, calendar, { q: 'What is new on the radar today?', icon: Radar, group: 'discover' }];
 }
