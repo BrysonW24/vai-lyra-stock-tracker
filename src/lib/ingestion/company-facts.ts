@@ -8,7 +8,8 @@
  * - a link that is not on its source's own site;
  * - the rank, when fewer than five other companies share the industry.
  * An insider is a role (officer, director, large owner), never a person. The chief executive is named only when an SEC
- * filing and Wikidata agree. "No trades in twelve months" is an answer (empty lists); "not known" is an absent field.
+ * filing and Wikidata agree. "No trades in twelve months" is an answer (empty lists); "not known" is an absent field;
+ * "could not be read just now" is `unread`, so a page can say which it was.
  */
 
 /** Weekly job, so this allows four missed weeks. */
@@ -41,7 +42,7 @@ export interface CompanyFacts {
     /** The filing that gives this person the title, and the day it was filed. */
     filed: string;
     sourceUrl: string;
-    /** Wikidata's start date: a year ("2014") or a day ("2014-10-08"). */
+    /** Wikidata's start date, only as exact as Wikidata has it: a year ("2014"), a month ("2017-07") or a day ("2014-10-08"). */
     since?: string;
     wikidataUrl: string;
     wikipediaUrl?: string;
@@ -76,6 +77,12 @@ export interface CompanyFacts {
     sourceUrl: string;
     readAt: string;
   };
+}
+
+export interface CompanyFactsRead {
+  facts: CompanyFacts;
+  /** What could not be read just now. 'all': none of it, and `facts` is empty. 'rank': the place by size only. Absent when everything was read: a missing fact is then not known. */
+  unread?: 'all' | 'rank';
 }
 
 type Row = Record<string, unknown>;
@@ -120,12 +127,14 @@ function licencePage(licence: string): string | undefined {
   return /^CC0\b/i.test(licence) ? 'https://creativecommons.org/publicdomain/zero/1.0/' : undefined;
 }
 
-async function rows(query: Query): Promise<Row[]> {
+/** The rows, or null when they could not be read. A table not created yet holds nothing, which is an answer. */
+async function rows(query: Query): Promise<Row[] | null> {
   try {
     const { data, error } = await query;
-    return error ? [] : list(data);
+    if (!error) return list(data);
+    return ['PGRST205', '42P01'].includes(String(object(error)?.code)) ? [] : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -143,7 +152,8 @@ function whoRunsIt(row: Row | undefined, now: Date): CompanyFacts['runs'] {
   const sourceUrl = linkOn(row?.source_url, 'www.sec.gov');
   const person = text(value?.wikidata);
   if (!row || !value || !name || !sourceUrl || !person || !/^Q\d+$/.test(person) || !isDay(row.as_of) || !within(row.read_at, FACT_DAYS, now)) return undefined;
-  const since = text(value.since);
+  const start = text(value.since);
+  const since = start && /^\d{4}(-\d{2}(-\d{2})?)?$/.test(start) ? start : undefined;
   const article = text(value.wikipedia);
   const handle = text(value.linkedin);
   const photo = object(value.photo);
@@ -197,12 +207,13 @@ function insiderStrip(row: Row | undefined, cik: unknown, now: Date): CompanyFac
   return { from, to, months, latest, sourceUrl, readAt: String(row.read_at) };
 }
 
-/** Its place by size among the companies Lyra scans in the same SEC industry. Two share classes are one company. */
-async function rankBySize(db: FactsDb, symbol: string, own: Row | undefined, now: Date): Promise<CompanyFacts['rank']> {
+/** Its place by size among the companies Lyra scans in the same SEC industry. Two share classes are one company. 'unread' when a read failed. */
+async function rankBySize(db: FactsDb, symbol: string, own: Row | undefined, now: Date): Promise<CompanyFacts['rank'] | 'unread'> {
   const mine = object(own?.value);
   const industry = text(mine?.industry);
   if (!own || !mine || !industry || !text(mine.sic) || !Number.isInteger(mine.cik) || !within(own.read_at, FACT_DAYS, now)) return undefined;
   const group = await rows((db.from('company_facts') as Query).select('symbol,value,read_at').eq('fact', 'sits').eq('value->>sic', mine.sic).limit(1000));
+  if (!group) return 'unread';
   const ciks = new Map(group.filter((row) => within(row.read_at, FACT_DAYS, now)).map((row) => [String(row.symbol), object(row.value)?.cik]));
   if (ciks.size <= MIN_PEERS) return undefined;
   const symbols = [...ciks.keys()];
@@ -210,6 +221,7 @@ async function rankBySize(db: FactsDb, symbol: string, own: Row | undefined, now
     rows((db.from('stock_tickers') as Query).select('symbol').in('symbol', symbols).eq('is_active', true).eq('scan_enabled', true).limit(1000)),
     rows((db.from('reference_stocks') as Query).select('symbol,market_cap_m,currency,profiled_at').in('symbol', symbols).limit(1000)),
   ]);
+  if (!scanned || !sizes) return 'unread';
   const active = new Set(scanned.map((row) => String(row.symbol)));
   if (!active.has(symbol)) return undefined;
   const known = new Map(sizes.map((row) => [String(row.symbol), row]));
@@ -231,20 +243,25 @@ async function rankBySize(db: FactsDb, symbol: string, own: Row | undefined, now
   };
 }
 
-/** Everything known about one company. A failed read gives an empty answer, never a guess and never an error. */
-export async function readCompanyFacts(db: FactsDb, rawSymbol: string, { now = new Date() }: { now?: Date } = {}): Promise<CompanyFacts> {
+/** Everything known about one company, and what could not be read just now. Never a guess and never an error. */
+export async function readCompanyFacts(db: FactsDb, rawSymbol: string, { now = new Date() }: { now?: Date } = {}): Promise<CompanyFactsRead> {
   const symbol = rawSymbol.trim().toUpperCase();
-  if (!symbol) return {};
+  if (!symbol) return { facts: {} };
   const found = await rows(
     (db.from('company_facts') as Query).select('fact,value,source_url,as_of,read_at').eq('symbol', symbol).in('fact', ['does', 'runs', 'sits', 'insiders']).limit(4),
   );
+  if (!found) return { facts: {}, unread: 'all' };
   const of = (fact: string) => found.find((row) => row.fact === fact);
+  const rank = await rankBySize(db, symbol, of('sits'), now);
   const facts: CompanyFacts = {
     does: whatItDoes(of('does'), now),
     runs: whoRunsIt(of('runs'), now),
     sits: whereItSits(of('sits'), now),
-    rank: await rankBySize(db, symbol, of('sits'), now),
+    rank: rank === 'unread' ? undefined : rank,
     insiders: insiderStrip(of('insiders'), object(of('sits')?.value)?.cik, now),
   };
-  return Object.fromEntries(Object.entries(facts).filter(([, fact]) => fact !== undefined)) as CompanyFacts;
+  return {
+    facts: Object.fromEntries(Object.entries(facts).filter(([, fact]) => fact !== undefined)) as CompanyFacts,
+    ...(rank === 'unread' ? { unread: 'rank' as const } : {}),
+  };
 }

@@ -145,7 +145,7 @@ def form4(role="isOfficer", title="Chief Executive Officer", name="Su Lisa T", r
 
 def test_only_open_market_trades_count_and_no_person_is_kept():
     read = insiders.trades(form4(rows=(("P", "A", 10, 5), ("S", "D", 100, 50), ("A", "A", 999, 9), ("M", "A", 999, 9), ("F", "D", 999, 9), ("S", "D", 5, 0))))
-    assert read == {"role": "o", "bought": 50.0, "sold": 5000.0, "planned_sold": 0.0, "shares_bought": 10.0, "shares_sold": 100.0}
+    assert read == {"role": "o", "bought": 50.0, "sold": 5000.0, "planned_sold": 0.0, "shares_bought": 10.0, "shares_sold": 100.0, "unpriced": 1}
     strip = insiders.totals([("2026-12-02", read), ("2026-12-09", insiders.trades(form4(planned=True))), ("2026-11-30", insiders.trades(form4(role="isDirector")))])
     assert strip == {"2026-11": {"d": [0, 5000, 0]}, "2026-12": {"o": [50, 10000, 5000]}}
     assert "Su" not in json.dumps(strip) and "99" not in json.dumps(strip)
@@ -178,10 +178,10 @@ def wikidata(ticker="NWR", person="Lisa Su", co="Q1", ceo="Q2", **more):
 def test_wikidata_answers_only_with_one_person_at_one_company():
     image = "http://commons.wikimedia.org/wiki/Special:FilePath/Lisa%20Su%202019.jpg"
     found = people.wikidata_people([
-        wikidata(img=image, li="lisasu", since="2014-10-08T00:00:00Z", article="https://en.wikipedia.org/wiki/Lisa_Su"),
+        wikidata(img=image, li="lisasu", since="2014-10-08T00:00:00Z", precision="11", article="https://en.wikipedia.org/wiki/Lisa_Su"),
         wikidata("TWO", "A B", ceo="Q3"), wikidata("TWO", "C D", ceo="Q4"),
         wikidata("CLASH", "A B", co="Q8"), wikidata("CLASH", "A B", co="Q9"),
-        wikidata("NONAME", "Q77"), wikidata("YEAR", "E F", since="2020-01-01T00:00:00Z", li="https://evil.example/x"),
+        wikidata("NONAME", "Q77"), wikidata("YEAR", "E F", since="2020-01-01T00:00:00Z", precision="9", li="https://evil.example/x"),
     ])
     assert set(found) == {"NWR", "YEAR"}
     assert found["NWR"] == {
@@ -189,6 +189,15 @@ def test_wikidata_answers_only_with_one_person_at_one_company():
         "linkedin": "lisasu", "wikipedia": "Lisa_Su",
     }
     assert found["YEAR"]["since"] == "2020" and found["YEAR"]["linkedin"] is None
+
+
+@pytest.mark.parametrize(("value", "precision", "kept"), [
+    ("2017-07-01T00:00:00Z", "10", "2017-07"), ("2017-07-01T00:00:00Z", "11", "2017-07-01"), ("2020-01-01T00:00:00Z", "11", "2020-01-01"),
+    ("2010-01-01T00:00:00Z", "8", None), ("2017-07-01T00:00:00Z", None, None), (None, None, None), ("http://www.wikidata.org/.well-known/genid/x", "11", None),
+])
+def test_a_start_date_is_only_as_exact_as_wikidata_has_it(value, precision, kept):
+    assert people.start_date(value, precision) == kept
+    assert "timePrecision ?precision" in people.QUERY
 
 
 def commons(name, licence, artist="Jo Bloggs", link="https://creativecommons.org/licenses/by/4.0"):
@@ -201,6 +210,7 @@ def test_a_photo_needs_a_free_licence_and_the_credit_it_asks_for():
         commons("a.jpg", "CC BY-SA 4.0", '<a href="x">Jo&nbsp;Bloggs</a>'), commons("b.jpg", "CC BY 2.0", ""), commons("c.jpg", "Fair use"),
         commons("d.jpg", "CC BY-NC 4.0"), commons("g.jpg", "CC BY 4.0", link="https://example.com/licence"), commons("e.jpg", "Public domain", "", ""), {"title": "File:f.jpg", "missing": True},
     ]}})
+    assert people.photo_licences(None) is None and people.photo_licences({"error": {"code": "maxlag"}}) is None
     assert set(found) == {"a.jpg", "e.jpg"} and found["a.jpg"]["credit"] == "Jo Bloggs" and "credit" not in found["e.jpg"]
 
 
@@ -283,7 +293,7 @@ def test_a_company_gets_its_four_facts_each_with_its_source_and_day():
     assert does["value"]["text"] == GOOD and does["as_of"] == "2026-02-20" and does["source_url"].endswith("/7/000000000726000001/report.htm")
     assert does["value"]["period"] == "2025-12-31"
     assert sits["value"] == {"cik": 7, "sic": "3569", "industry": "General Industrial Machinery", "town": "Pittsburgh", "state": "PA", "country": "United States"}
-    assert runs["value"] == {"name": "Lisa Su", "as_filed": "Su Lisa T", "wikidata": "Q2"} and runs["as_of"] == "2026-12-10" and runs["source_url"].endswith("dec.xml")
+    assert runs["value"] == {"name": "Lisa Su", "as_filed": "Su Lisa T", "first": "2026-12-10", "wikidata": "Q2"} and runs["as_of"] == "2026-12-10" and runs["source_url"].endswith("dec.xml")
     assert strip["value"]["months"] == {"2026-11": {"d": [200, 0, 0]}, "2026-12": {"o": [0, 5000, 0]}}
     assert [row[:5] for row in strip["value"]["latest"]] == [["o", "s", "2026-12-10", 5000, 100], ["d", "b", "2026-11-10", 200, 10]]
     assert all(row["read_at"] == NOW.isoformat() and row["source_url"] for row in rows.values())
@@ -293,12 +303,88 @@ def test_a_company_gets_its_four_facts_each_with_its_source_and_day():
 @pytest.mark.parametrize("bindings", [[], [wikidata(person="Pat Gelsinger")], [wikidata(), wikidata(person="Jo Two", ceo="Q9")]])
 def test_nobody_is_named_unless_the_filing_and_wikidata_agree(bindings):
     rows, *_ = go({**PAGES, "sparql": {"results": {"bindings": bindings}}})
+    assert rows[("NWR", "runs")]["value"] == {"waiting": True}  # the filing's link, and no name
+    assert rows[("NWR", "runs")]["source_url"].endswith("dec.xml")
+
+
+def test_with_no_filing_that_gives_the_title_there_is_nobody():
+    rows, *_ = go({**PAGES, "dec.xml": form4(role="isDirector", title="")})
     assert rows[("NWR", "runs")]["value"] is None and rows[("NWR", "runs")]["source_url"] is None
 
 
-def test_when_wikidata_does_not_answer_the_name_stored_before_is_left_alone():
-    rows, counts, stopped, _ = go({**PAGES, "sparql": 503})
-    assert ("NWR", "runs") not in rows and ("NWR", "sits") in rows and stopped is None and counts["wikidata_answered"] == 0
+WEEK_LATER = datetime(2026, 12, 31, 7, tzinfo=timezone.utc)
+# The only filing with the title is November's; the second week reads December's alone.
+IN_NOVEMBER = {**PAGES, "dec.xml": form4(role="isDirector", title="", name="Someone Else"), "nov.xml": form4()}
+ANOTHER = {"results": {"bindings": [wikidata(person="Jo Bloggs", ceo="Q3")]}}
+
+
+def then(first, second, now=WEEK_LATER):
+    """Two weekly reads, the second knowing what the first stored."""
+    rows, *_ = go(first)
+    kept = {fact: row for (_, fact), row in rows.items()}
+    again, counts, _, web = go(second, {"NWR": kept}, now=now)
+    return kept.get("runs"), again.get(("NWR", "runs")), counts, web
+
+
+@pytest.mark.parametrize(("sparql", "label"), [(503, "wikidata silent"), (ANOTHER, "the two disagree")])
+def test_a_name_missed_in_the_first_week_is_found_in_the_next(sparql, label):
+    first, second, counts, web = then({**IN_NOVEMBER, "sparql": sparql}, IN_NOVEMBER)
+    assert first["value"] == {"waiting": True} and first["as_of"] == "2026-11-10", label
+    assert second["value"]["name"] == "Lisa Su" and second["as_of"] == "2026-11-10" and counts["runs:named"] == 1
+    assert sum("nov.xml" in url for url in web.asked) == 1
+
+
+def test_the_link_is_kept_when_that_filing_cannot_be_read_again():
+    first, second, counts, _ = then({**IN_NOVEMBER, "sparql": 503}, {**IN_NOVEMBER, "nov.xml": 500})
+    assert first["value"] == {"waiting": True} and second is None and counts["runs:filing_unread"] == 1
+
+
+def test_a_silent_wikidata_leaves_the_name_but_not_when_someone_new_has_the_title():
+    first, second, counts, _ = then(IN_NOVEMBER, {**IN_NOVEMBER, "sparql": 503})
+    assert second["value"]["name"] == "Lisa Su" and second["read_at"] == first["read_at"] and counts["runs:kept"] == 1
+    _, second, *_ = then(IN_NOVEMBER, {**IN_NOVEMBER, "sparql": 503, "dec.xml": form4()})
+    assert second["value"]["name"] == "Lisa Su" and second["as_of"] == "2026-12-10" and second["read_at"] == first["read_at"]
+    _, second, *_ = then(IN_NOVEMBER, {**IN_NOVEMBER, "sparql": 503, "dec.xml": form4(name="Bloggs Jo")})
+    assert second["value"] == {"waiting": True} and second["as_of"] == "2026-12-10"
+
+
+def test_a_start_date_after_a_filing_that_already_gives_the_title_is_left_out():
+    def since(day, pages=PAGES):
+        return {**pages, "sparql": {"results": {"bindings": [wikidata(since=f"{day}T00:00:00Z", precision="11")]}}}
+
+    rows, *_ = go(since("2026-11-23", IN_NOVEMBER))
+    assert rows[("NWR", "runs")]["value"]["name"] == "Lisa Su" and "since" not in rows[("NWR", "runs")]["value"]
+    _, second, *_ = then(since("2026-11-23", IN_NOVEMBER), since("2026-11-23", {**IN_NOVEMBER, "dec.xml": form4()}))
+    assert second["as_of"] == "2026-12-10" and "since" not in second["value"]  # November is still remembered
+    rows, *_ = go(since("2026-11-23"))
+    assert rows[("NWR", "runs")]["value"]["since"] == "2026-11-23"
+
+
+def test_a_photo_stays_only_when_commons_did_not_answer_about_the_same_file():
+    def pages(answer, image="a.jpg"):
+        link = f"http://commons.wikimedia.org/wiki/Special:FilePath/{image}"
+        return {**PAGES, "commons.wikimedia.org/w/api": answer, "sparql": {"results": {"bindings": [wikidata(img=link)]}}}
+
+    free = {"query": {"pages": [commons("a.jpg", "CC BY 4.0")]}}
+    first, second, *_ = then(pages(free), pages(503))
+    assert first["value"]["photo"]["file"] == "a.jpg" and second["value"]["photo"] == first["value"]["photo"]
+    assert "photo" not in then(pages(free), pages(503, "b.jpg"))[1]["value"]
+    assert "photo" not in then(pages(free), pages({"query": {"pages": [commons("a.jpg", "Fair use")]}}))[1]["value"]
+
+
+def test_a_filing_missed_once_is_asked_for_once_more():
+    answers = [500, form4(role="isDirector", title="", rows=(("P", "A", 10, 20),))]
+
+    class Flaky(Web):
+        def __call__(self, request, timeout):
+            if "nov.xml" in request.full_url:
+                self.pages = {**self.pages, "nov.xml": answers.pop(0)}
+            return super().__call__(request, timeout)
+
+    saved = []
+    models = Models(writer_model=[draft()] * 9, judge_model=[{"supported": True}] * 9)
+    counts, _ = facts.run({"NWR": 7}, {}, saved.extend, facts.Reader(Flaky(PAGES), lambda _: None), CHAIN, models, NOW)
+    assert answers == [] and counts["insiders:stored"] == 1 and "insider_filing_unread" not in counts
 
 
 def test_a_company_buying_another_companys_shares_is_not_its_insiders_buying():
@@ -352,6 +438,23 @@ def test_one_odd_company_does_not_hold_up_the_rest():
 def test_a_share_class_is_asked_for_as_wikidata_writes_it():
     rows, _, _, web = go({**PAGES, "sparql": {"results": {"bindings": [wikidata("BRK.B")]}}}, names={"BRK-B": 7})
     assert rows[("BRK-B", "runs")]["value"]["name"] == "Lisa Su"
+
+
+def test_a_ticker_listed_for_two_companies_is_never_guessed():
+    listing = {"0": {"cik_str": 7, "ticker": "NWR"}, "1": {"cik_str": 8, "ticker": "TWO"}, "2": {"cik_str": 9, "ticker": "TWO"}, "3": {"cik_str": 5, "ticker": "ABC-B"}}
+    assert facts.company_numbers(listing, ["NWR", "TWO", "ABC.B", "BHP.AX"]) == ({"NWR": 7, "ABC.B": 5}, ["TWO"])
+
+
+@pytest.mark.parametrize("reply", [{"tickers": ["OTHR"]}, {"cik": "0000000008", "tickers": ["NWR"]}])
+def test_a_reply_about_another_company_empties_the_facts_and_reads_no_more(reply):
+    rows, counts, stopped, web = go({**PAGES, "submissions/": {**company(DEC, NOV), **reply}})
+    assert {fact for _, fact in rows} == set(facts.FACTS) and all(row["value"] is None for row in rows.values())
+    assert counts["company_unclear"] == 1 and stopped is None and not any("report.htm" in url or ".xml" in url for url in web.asked)
+
+
+def test_a_reply_that_names_its_ticker_is_used():
+    rows, *_ = go({**PAGES, "submissions/": {**company(DEC, NOV), "cik": "0000000007", "tickers": ["NWR"]}})
+    assert rows[("NWR", "sits")]["value"]["cik"] == 7
 
 
 def test_the_sentence_is_only_ever_written_by_open_models():

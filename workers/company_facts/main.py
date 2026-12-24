@@ -10,7 +10,8 @@ a run) and Wikimedia Commons (one request a run). SEC saying "too many requests"
 so do five failed reads in a row: nothing is asked again until the next day. LinkedIn is never read.
 
 What it will not do: guess. A fact that is not certain is stored as null ("looked, nothing certain") and no card is drawn.
-A read that FAILED stores nothing, so the last good fact stays until the reader's own age limit drops it.
+A read that FAILED stores nothing, so the last good fact stays until the reader's own age limit drops it. The one row
+that is neither: "who runs it" holds only a link to the filing while SEC and Wikidata do not agree (who_runs_it).
 
 This repository's logs are public: they carry counts and labels only.
 """
@@ -27,10 +28,10 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
 from workers.company_facts import insiders, people, sentence
-from workers.company_measure.main import is_chief_executive, officers
+from workers.company_measure.main import is_chief_executive, names_agree, officers, own_ticker_state, sec_ticker, ticker_claims
 from workers.emerging_winner.form4_source import FORM4_DOC_URL
 from workers.emerging_winner.submissions_source import SUBMISSIONS_URL
-from workers.emerging_winner.universe_source import DEFAULT_UA, cik_by_symbol
+from workers.emerging_winner.universe_source import DEFAULT_UA, SEC_TICKERS_URL
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
@@ -41,6 +42,7 @@ from workers.stock_scanner.supabase_repo import SupabaseRepository
 LOGGER = get_logger("company_facts")
 
 TABLE = "company_facts"
+FACTS = ("does", "runs", "sits", "insiders")
 REFRESH_DAYS = 7
 MAX_NAMES = 20
 TIME_BUDGET_SECONDS = 35 * 60
@@ -66,7 +68,7 @@ CANADA = frozenset("A0 A1 A2 A3 A4 A5 A6 A7 A8 A9 B0 Z4".split())  # SEC's codes
 
 WRITER_SYSTEM = (
     "You say what one company does, for a reader who has never heard of it. From the business section of its annual report, "
-    "copy one passage of 30 to 400 characters, word for word, that says what the company makes, sells or does today. Then "
+    "copy one passage of 30 to 240 characters, word for word, that says what the company makes, sells or does today. Then "
     "write one plain sentence of under 120 characters from that passage alone. Start with one of these words: Makes, Builds, "
     "Designs, Develops, Sells, Provides, Offers, Supplies, Runs, Operates, Owns, Rents, Helps. Use the passage's own words "
     "for its products and customers. No figures, no praise, no 'we', no company name at the start, nothing from outside the "
@@ -215,8 +217,58 @@ def write_sentence(section: str, chain: list[Target], ask: Callable[..., Complet
     return None, label
 
 
+def company_numbers(listing: Any, symbols: list[str]) -> tuple[dict[str, int], list[str]]:
+    """({ticker: its one company number}, the tickers SEC lists for two companies). A shared ticker is never guessed."""
+    claims = ticker_claims(listing)
+    found = {symbol: claims.get(sec_ticker(symbol), set()) for symbol in symbols}
+    return {s: next(iter(c)) for s, c in found.items() if len(c) == 1}, sorted(s for s, c in found.items() if len(c) > 1)
+
+
+def nothing_certain(symbol: str, now: datetime) -> list[dict[str, Any]]:
+    """Four empty facts, for a ticker SEC does not tie to one company: what was stored may be about the other one."""
+    return [_row(symbol, fact, None, now) for fact in FACTS]
+
+
+def title_holders(xml: str, filed: str, url: str) -> list[dict[str, str]]:
+    return [{"name": o["name"], "filed": filed, "url": url} for o in officers(xml) if is_chief_executive(o["title"])]
+
+
+def who_runs_it(
+    symbol: str, last: dict[str, Any], titled: list[dict[str, str]], known: dict[str, Any] | None, photos: dict[str, dict[str, str]] | None,
+    wikidata_answered: bool, oldest: str, reader: Reader, now: datetime,
+) -> tuple[dict[str, Any] | None, str]:
+    """(the "runs" row to store, or None to leave what is stored; a label). `titled`: this read's filings that give someone
+    the title. A name is kept only while the newest such filing and Wikidata agree.
+
+    Until they agree the row holds that filing's link and no name ({"waiting": true}; the page draws no card). Later reads
+    cover only the newest month, so without the link a filing from the first read could never be compared again."""
+    held = (last.get("value") or {}) if str(last.get("as_of") or "") >= oldest else {}
+    if held:
+        filed, url = str(last["as_of"]), str(last["source_url"])
+        if held.get("name"):
+            titled = [*titled, {"name": held["as_filed"], "filed": filed, "url": url, "first": held["first"]}]
+        else:
+            xml = reader.sec(url) or reader.sec(url)
+            if xml is None:
+                return None, "filing_unread"
+            titled = [*titled, *title_holders(xml, filed, url)]
+    newest = max(titled, key=lambda f: f["filed"], default=None)
+    if newest is None:
+        return (_row(symbol, "runs", None, now), "no_filing") if wikidata_answered else (None, "wikidata_silent")
+    newest = {**newest, "first": min(f.get("first", f["filed"]) for f in titled if names_agree(f["name"], newest["name"]) or f is newest)}
+    card = people.chief_card(newest, known, photos, held)
+    if card:
+        return _row(symbol, "runs", card, now, newest["url"], newest["filed"]), "named"
+    if not wikidata_answered and held.get("name") and names_agree(newest["name"], held["name"]):
+        # Still the same person: move on to the newer filing, dated when both sources last agreed.
+        value = {**held, "as_filed": newest["name"], "first": newest["first"]}
+        return {**_row(symbol, "runs", value, now, newest["url"], newest["filed"]), "read_at": last["read_at"]}, "kept"
+    label = "wikidata_silent" if not wikidata_answered else "disagree" if known else "not_in_wikidata"
+    return _row(symbol, "runs", {"waiting": True}, now, newest["url"], newest["filed"]), label
+
+
 def read_company(
-    symbol: str, cik: int, before: dict[str, dict[str, Any]], known: dict[str, Any] | None, photos: dict[str, dict[str, str]],
+    symbol: str, cik: int, before: dict[str, dict[str, Any]], known: dict[str, Any] | None, photos: dict[str, dict[str, str]] | None,
     wikidata_answered: bool, reader: Reader, chain: list[Target], ask: Callable[..., Completion], now: datetime, counts: Counter[str],
 ) -> list[dict[str, Any]]:
     """The rows to store for one company. A fact whose read failed has no row, so what is stored stays."""
@@ -229,6 +281,9 @@ def read_company(
     if not isinstance(submissions, dict):
         counts["company_unread"] += 1
         return []
+    if str(submissions.get("cik", cik)).lstrip("0") != str(cik) or own_ticker_state(symbol, submissions) == "other tickers only":
+        counts["company_unclear"] += 1
+        return nothing_certain(symbol, now)
     listed = filings(submissions)
     company_page = f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}"
     rows = [_row(symbol, "sits", where_it_sits(cik, submissions), now, company_page, today.isoformat())]
@@ -262,7 +317,8 @@ def read_company(
     traded: list[tuple[str, str, dict[str, Any]]] = []
     titled: list[dict[str, str]] = []
     for filing in wanted[:MAX_FILINGS]:
-        xml = reader.sec(doc_url(cik, filing))
+        url = doc_url(cik, filing)
+        xml = reader.sec(url) or reader.sec(url)  # asked once more: one miss would leave the strip out for a week
         if xml is None or insiders.issuer(xml) is None:
             whole = False
             counts["insider_filing_unread"] += 1
@@ -270,10 +326,11 @@ def read_company(
         if insiders.issuer(xml) != cik:
             counts["insider_filing_of_another_company"] += 1
             continue
-        titled += [{"name": o["name"], "filed": filing["filed"], "url": doc_url(cik, filing)} for o in officers(xml) if is_chief_executive(o["title"])]
+        titled += title_holders(xml, filing["filed"], url)
         if filing["form"] == "4":
             trade = insiders.trades(xml)
             if trade:
+                counts["insider_trades_without_a_price"] += trade["unpriced"]
                 traded.append((filing["filed"], filing["accession"], trade))
     if report is None or report["form"] != "10-K":
         rows.append(_row(symbol, "insiders", None, now))  # a foreign company's insiders had no duty to file until March 2026
@@ -286,19 +343,9 @@ def read_company(
     else:
         counts["insiders:incomplete"] += 1
 
-    # Who runs it: kept only while both sources agree. With no answer from Wikidata, nothing is changed.
-    if wikidata_answered:
-        last = before.get("runs") or {}
-        if last.get("value") and str(last.get("as_of") or "") >= oldest:
-            titled.append({"name": last["value"]["as_filed"], "filed": str(last["as_of"]), "url": str(last["source_url"])})
-        newest = max(titled, key=lambda f: f["filed"], default=None)
-        card = people.chief_card(newest, known, photos)
-        if card and newest:
-            rows.append(_row(symbol, "runs", card, now, newest["url"], newest["filed"]))
-        else:
-            rows.append(_row(symbol, "runs", None, now))
-        counts["runs:named" if card else "runs:no_filing" if not newest else "runs:not_in_wikidata" if not known else "runs:disagree"] += 1
-    return rows
+    runs, label = who_runs_it(symbol, before.get("runs") or {}, titled, known, photos, wikidata_answered, oldest, reader, now)
+    counts[f"runs:{label}"] += 1
+    return rows + [runs] if runs else rows
 
 
 def _reaches(submissions: dict[str, Any], listed: list[dict[str, str]], since: str) -> bool:
@@ -329,9 +376,10 @@ def run(
     answer = reader.wikimedia(people.WIKIDATA_URL, people.wikidata_query([name.replace("-", ".") for name in chosen]), accept="application/sparql-results+json")
     known = people.wikidata_people(((answer or {}).get("results") or {}).get("bindings") or [])
     files = sorted({person["photo"] for person in known.values() if person["photo"]})[:50]
-    photos = people.photo_licences(reader.wikimedia(people.COMMONS_URL, people.commons_query(files)) or {}) if files else {}
+    photos = people.photo_licences(reader.wikimedia(people.COMMONS_URL, people.commons_query(files))) if files else {}
     counts["wikidata_answered"] = int(answer is not None)
-    counts["photos_free_to_use"] = len(photos)
+    counts["photos_answered"] = int(photos is not None)
+    counts["photos_free_to_use"] = len(photos or {})
     started = clock()
     for symbol in chosen:
         if clock() - started > TIME_BUDGET_SECONDS:
@@ -368,16 +416,21 @@ def main() -> None:
     chain = chain_from_env(variable="COMPANY_SENTENCE_CHAIN") or chain_from_env()
     run_id = repo.create_run("company_facts", "1d")
     try:
-        ciks = cik_by_symbol()
-        names = {t.symbol: ciks[t.symbol] for t in repo.load_active_tickers() if ciks.get(t.symbol)}
+        reader = Reader()
+        names, shared = company_numbers(json.loads(reader.sec(SEC_TICKERS_URL) or "{}"), [t.symbol for t in repo.load_active_tickers()])
         if not names:
             raise RuntimeError("SEC gave no company numbers")
         stored: dict[str, dict[str, dict[str, Any]]] = {}
         for row in have:
             stored.setdefault(row["symbol"], {})[row["fact"]] = row
-        reader = Reader()
-        counts, stopped = run(names, stored, lambda rows: repo.client.table(TABLE).upsert(rows, on_conflict="symbol,fact").execute(), reader, chain)
-        payload = {**dict(counts), "requests": reader.asked, "stopped_early": stopped}
+
+        def save(rows: list[dict[str, Any]]) -> None:
+            repo.client.table(TABLE).upsert(rows, on_conflict="symbol,fact").execute()
+
+        for symbol in shared:
+            save(nothing_certain(symbol, datetime.now(timezone.utc)))
+        counts, stopped = run(names, stored, save, reader, chain)
+        payload = {**dict(counts), "shared_tickers": len(shared), "requests": reader.asked, "stopped_early": stopped}
         print(json.dumps(payload, indent=2))
         refused = bool(stopped) and stopped != "time budget"
         repo.finish_run(run_id, status="failed" if refused else "success", payload=payload)

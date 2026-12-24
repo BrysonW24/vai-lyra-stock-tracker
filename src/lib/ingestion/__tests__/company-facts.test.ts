@@ -41,7 +41,8 @@ const STRIP = {
   months: { '2026-12': { o: [0, 5000, 2000], d: [200, 0, 0] }, '2026-03': { l: [900, 0, 0] } },
   latest: [['o', 's', '2026-12-10', 5000, 100, '0000000007-26-000050', 1]],
 };
-const read = (facts: Row[], more: Record<string, Row[] | 'broken'> = {}) => readCompanyFacts(database({ company_facts: facts, ...more }), 'nwr', { now: NOW });
+const readAll = (facts: Row[], more: Record<string, Row[] | 'broken'> = {}) => readCompanyFacts(database({ company_facts: facts, ...more }), 'nwr', { now: NOW });
+const read = async (facts: Row[], more: Record<string, Row[] | 'broken'> = {}) => (await readAll(facts, more)).facts;
 
 describe('readCompanyFacts', () => {
   it('gives each fact with its source and the day it was read', async () => {
@@ -98,8 +99,23 @@ describe('readCompanyFacts', () => {
     expect([facts.runs?.wikipediaUrl, facts.runs?.linkedinUrl, facts.runs?.photo]).toEqual([undefined, undefined, undefined]);
   });
 
-  it('answers with nothing when the table cannot be read', async () => {
-    expect(await readCompanyFacts(database({ company_facts: 'broken' }), 'NWR', { now: NOW })).toEqual({});
+  it('tells a read that failed from a company nothing is known about', async () => {
+    expect(await readCompanyFacts(database({ company_facts: 'broken' }), 'NWR', { now: NOW })).toEqual({ facts: {}, unread: 'all' });
+    expect(await readAll([])).toEqual({ facts: {} });
+  });
+
+  it('treats a table that is not there yet as empty', async () => {
+    const query: Record<string, unknown> = { then: (done: (result: unknown) => unknown) => Promise.resolve({ data: null, error: { code: 'PGRST205' } }).then(done) };
+    for (const step of ['select', 'eq', 'in', 'limit']) query[step] = () => query;
+    expect(await readCompanyFacts({ from: () => query }, 'NWR', { now: NOW })).toEqual({ facts: {} });
+  });
+
+  it('names nobody while the filing and Wikidata do not agree', async () => {
+    expect(await readAll([fact('runs', { waiting: true }, { source_url: FORM4 })])).toEqual({ facts: {} });
+  });
+
+  it.each([['2014', '2014'], ['2017-07', '2017-07'], ['2014-10-08', '2014-10-08'], ['July 2017', undefined]])('gives a start date of %s as %s', async (since, shown) => {
+    expect((await read([fact('runs', { ...CHIEF, since }, { source_url: FORM4 })])).runs?.since).toBe(shown);
   });
 });
 
@@ -128,6 +144,12 @@ describe('the rank by size', () => {
     const more = await rank([...group, sits('EUR', 90), sits('OLD', 91)], [...tickers, ticker('EUR'), ticker('OLD')],
       [...caps, size('EUR', 99_000, { currency: 'EUR' }), size('OLD', 99_000, { profiled_at: daysAgo(SIZE_DAYS + 1) })]);
     expect(more).toMatchObject({ place: 2, of: 6, withoutSize: 2 });
+  });
+
+  it.each(['stock_tickers', 'reference_stocks'])('says so when %s could not be read, and keeps the other facts', async (table) => {
+    const answer = await readAll(group, { stock_tickers: tickers, reference_stocks: caps, [table]: 'broken' });
+    expect(answer.unread).toBe('rank');
+    expect(Object.keys(answer.facts)).toEqual(['sits']);
   });
 
   it('is left out with fewer than five others, when its own size is unknown, or when it is not scanned', async () => {

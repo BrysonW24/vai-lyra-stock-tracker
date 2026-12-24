@@ -43,19 +43,22 @@ def issuer(xml_text: str) -> int | None:
 
 
 def trades(xml_text: str) -> dict[str, Any] | None:
-    """{role, bought, sold, planned_sold} in dollars, with the shares behind each, or None when it cannot be read."""
+    """{role, bought, sold, planned_sold} in dollars, with the shares behind each, or None when it cannot be read.
+    `unpriced` counts the open-market trades with no usable share count or price: they are in no total."""
     root = _root(xml_text)
     if root is None:
         return None
     relation = root.find("reportingOwner/reportingOwnerRelationship")
     role = next((name for field, name in ROLES if relation is not None and _true(relation.findtext(field))), None)
     bought = sold = shares_bought = shares_sold = 0.0
+    unpriced = 0
     for trade in root.iter("nonDerivativeTransaction"):
         code = (trade.findtext("transactionCoding/transactionCode") or "").strip().upper()
         side = (trade.findtext("transactionAmounts/transactionAcquiredDisposedCode/value") or "").strip().upper()
         shares = _number(trade.find("transactionAmounts/transactionShares"))
         price = _number(trade.find("transactionAmounts/transactionPricePerShare"))
         if not shares or not price or shares <= 0 or price <= 0:
+            unpriced += (code, side) in (("P", "A"), ("S", "D"))
             continue
         if code == "P" and side == "A":
             bought, shares_bought = bought + shares * price, shares_bought + shares
@@ -64,7 +67,7 @@ def trades(xml_text: str) -> dict[str, Any] | None:
     planned = _true(root.findtext("aff10b5One"))
     return {
         "role": role, "bought": bought, "sold": sold, "planned_sold": sold if planned else 0.0,
-        "shares_bought": shares_bought, "shares_sold": shares_sold,
+        "shares_bought": shares_bought, "shares_sold": shares_sold, "unpriced": unpriced,
     }
 
 
