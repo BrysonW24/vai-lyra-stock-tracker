@@ -29,6 +29,12 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   'Code,Company,Date,Type,Quantity,Unit Price ($),Trade Value ($),Brokerage+GST ($),GST ($),Contract Note,Total Value ($)': {
     broker: 'commsec', verified: false, note: 'CommSec end of year Transaction Summary, from one public parser only; which download it is has not been confirmed',
   },
+  'Date,Code,Quantity,Price,Notes': {
+    broker: 'unknown', verified: false, note: 'a made-up dated list of holdings with the holder\'s own notes',
+  },
+  'Date,Code,Comment,Deal,Quantity,Price': {
+    broker: 'unknown', verified: false, note: 'a made-up trades file with a comment before its Buy and Sell column',
+  },
   'Symbol,Side,Units,Price,Currency': {
     broker: 'stake', verified: false, note: 'Stake-like file with no date column',
   },
@@ -49,12 +55,6 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   },
   '"ClientAccountID","CurrencyPrimary","AssetClass","Symbol","Quantity","MarkPrice","CostBasisPrice","OpenDateTime","LevelOfDetail"': {
     broker: 'ibkr', verified: false, note: 'Interactive Brokers Flex Query open positions; its reporting guide has the fields, the exact spelling here is not confirmed',
-  },
-  'Date,Code,Quantity,Price,Notes': {
-    broker: 'unknown', verified: false, note: 'a made-up dated list of holdings with the holder\'s own notes',
-  },
-  'Date,Code,Comment,Deal,Quantity,Price': {
-    broker: 'unknown', verified: false, note: 'a made-up trades file with a comment before its Buy and Sell column',
   },
   'Statement,Header,Field Name,Field Value': {
     broker: 'ibkr', verified: false, note: 'Interactive Brokers activity statement, two sections only',
