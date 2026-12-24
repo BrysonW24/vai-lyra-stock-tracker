@@ -293,24 +293,25 @@ export function digestWords(i: EconomyIndicator): string | null {
   // "The last figures" may be older than the period just before: across a left-out period each line names it.
   const gap = gapPeriod(i);
   const then = gap ? ` in ${periodLabel(gap)}` : '';
-  const asThen = gap ? `, as in ${periodLabel(gap)}` : '';
+  // "Held" would speak for the period left out as well, so across a gap the two readings are only said to be the same.
+  const same = (name: string, of = '') => (gap ? `${name} is ${latest}${of}, as it was in ${periodLabel(gap)}.` : `${name} held at ${latest}${of}.`);
   switch (i.id) {
     case 'gdp':
       // The year's growth has no earlier year's figure beside it here, so the digest compares the quarters.
-      return held ? `Growth held at ${latest} in the quarter${asThen}.` : `Growth ${up ? 'picked up' : 'slowed'} to ${latest} in the quarter, from ${prior}${then}.`;
+      return held ? same('Growth', ' in the quarter') : `Growth ${up ? 'picked up' : 'slowed'} to ${latest} in the quarter, from ${prior}${then}.`;
     case 'unemployment': {
-      if (held) return `Unemployment held at ${latest}${asThen}.`;
+      if (held) return same('Unemployment');
       // A move of one tenth of a point is the render's "edged".
       const tenth = Math.abs(Number(i.value.toFixed(1)) - Number(i.previous.toFixed(1))).toFixed(1) === '0.1';
       // "Edged" names no earlier figure, so across a gap the line gives the figure and its period.
       return tenth && !gap ? `Unemployment edged ${up ? 'up' : 'down'} to ${latest}.` : `Unemployment ${up ? 'rose' : 'fell'} to ${latest}, from ${prior}${then}.`;
     }
     case 'savingRatio':
-      return held ? `Household saving held at ${latest} of income${asThen}.` : `Households saved ${up ? 'more' : 'less'}: ${latest} of income, from ${prior}${then}.`;
+      return held ? same('Household saving', ' of income') : `Households saved ${up ? 'more' : 'less'}: ${latest} of income, from ${prior}${then}.`;
     default: {
       // It is the month's average, which can sit off the RBA's target, so it is not given the bare name.
       const label = i.id === 'cashRate' ? 'Average cash rate' : labelOf(i);
-      return held ? `${label} held at ${latest}${asThen}.` : `${label} ${up ? 'rose' : 'fell'} to ${latest}, from ${prior}${then}.`;
+      return held ? same(label) : `${label} ${up ? 'rose' : 'fell'} to ${latest}, from ${prior}${then}.`;
     }
   }
 }

@@ -139,7 +139,8 @@ function moveLine(i: EconomyIndicator, show: (i: EconomyIndicator, value: number
   // When the agency left a period out, the reading before is older than it looks: the line names its period.
   const gap = gapPeriod(i);
   const since = gap ? ` since ${shortLabel(gap)}` : '';
-  if (before === show(i, i.value)) return { text: `No change${since}`, move: 0 };
+  // "No change since" would speak for the period left out as well: only the two readings are known to be the same.
+  if (before === show(i, i.value)) return { text: gap ? `Same as ${shortLabel(gap)}` : 'No change', move: 0 };
   const move = sign(i.value - i.previous);
   const way = move > 0 ? 'Up' : 'Down';
   // A growth rate moves from one rate to another ("Up from +0.4%").

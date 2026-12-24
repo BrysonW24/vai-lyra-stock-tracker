@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
 
-import { EconomyReport } from '@/components/economy/EconomyReport';
+import { EconomyReport, digestWords } from '@/components/economy/EconomyReport';
 import { secondaryFigure } from '@/components/economy/economy-format';
 import { secondLine } from '@/components/economy/figure-words';
 import { JUNE_2026, indicator } from '@/lib/economy/__tests__/fixtures';
@@ -29,7 +29,7 @@ describe('the line under a tile', () => {
     expect(secondLine(from('unemployment', [{ period: '2026-08', value: 4.2 }, { period: '2026-09', value: 4.5 }]), [])).toEqual({ text: 'Up 0.3 pts', move: 1 });
     expect(secondLine(from('unemployment', [{ period: '2026-07', value: 4.2 }, { period: '2026-09', value: 4.5 }]), [])).toEqual({ text: 'Up 0.3 pts since Jul 2026', move: 1 });
     expect(secondLine(from('savingRatio', [{ period: '2025-Q4', value: 6.5 }, { period: '2026-Q2', value: 6.2 }]), [])).toEqual({ text: 'Down 0.3 pts since Dec qtr 2025', move: -1 });
-    expect(secondLine(from('unemployment', [{ period: '2026-07', value: 4.5 }, { period: '2026-09', value: 4.5 }]), [])).toEqual({ text: 'No change since Jul 2026', move: 0 });
+    expect(secondLine(from('unemployment', [{ period: '2026-07', value: 4.5 }, { period: '2026-09', value: 4.5 }]), [])).toEqual({ text: 'Same as Jul 2026', move: 0 });
   });
 
   it('a growth rate across a gap names the quarter it moved from', () => {
@@ -74,6 +74,12 @@ describe('What changed since the last figures', () => {
   it('a left-out month: the line names the month it is compared with', () => {
     const digest = digestFor([{ period: '2026-07', value: 4.2 }, { period: '2026-09', value: 4.5 }], [{ period: '2026-08', value: 4.6 }, { period: '2026-10', value: 4.6 }]);
     expect(digest.getByText('Unemployment rose to 4.5%, from 4.2% in July 2026.')).toBeTruthy();
-    expect(digest.getByText('Average cash rate held at 4.60%, as in August 2026.')).toBeTruthy();
+    expect(digest.getByText('Average cash rate is 4.60%, as it was in August 2026.')).toBeTruthy();
+  });
+
+  it('the same reading across a left-out period never says it held in between', () => {
+    expect(digestWords(from('unemployment', [{ period: '2026-07', value: 4.5 }, { period: '2026-09', value: 4.5 }]))).toBe('Unemployment is 4.5%, as it was in July 2026.');
+    expect(digestWords(from('savingRatio', [{ period: '2025-Q4', value: 6.2 }, { period: '2026-Q2', value: 6.2 }]))).toBe('Household saving is 6.2% of income, as it was in December quarter 2025.');
+    expect(digestWords(from('savingRatio', [{ period: '2026-Q1', value: 6.2 }, { period: '2026-Q2', value: 6.2 }]))).toBe('Household saving held at 6.2% of income.');
   });
 });
