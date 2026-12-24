@@ -281,6 +281,27 @@ export function economySeriesById(id: string): EconomySeriesDef | undefined {
   return ECONOMY_SERIES.find((s) => s.id === id) ?? CONTEXT_SERIES.find((s) => s.id === id);
 }
 
+/** The ABS's own name for each release Lyra reads, in the short form explore-economy.html credits a chart with ("Monthly CPI Indicator"). */
+const ABS_PUBLICATION: Record<string, string> = {
+  ANA_AGG: 'National Accounts',
+  ANA_EXP: 'National Accounts',
+  CPI: 'Monthly CPI Indicator',
+  LF: 'Labour Force',
+  LF_UNDER: 'Labour Force',
+  WPI: 'Wage Price Index',
+  ERP_Q: 'National, State and Territory Population',
+  RES_DWELL_ST: 'Total Value of Dwellings',
+};
+
+/**
+ * Where a series is published, in words a reader can look up: the ABS release by name, the RBA's
+ * statistical table by its number ("statistical table F11.1"). Undefined for an ABS dataflow with no
+ * name here, so the caller falls back to the series key and nothing is credited to a release by guess.
+ */
+export function publicationOf(def: EconomySeriesDef): string | undefined {
+  return def.source.agency === 'ABS' ? ABS_PUBLICATION[def.source.dataflow] : `statistical table ${def.source.table.toUpperCase()}`;
+}
+
 /** Human label for an agency series key, for the "where this came from" line. */
 export function seriesKeyLabel(def: EconomySeriesDef): string {
   return def.source.agency === 'ABS'

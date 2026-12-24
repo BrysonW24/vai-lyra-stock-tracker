@@ -37,6 +37,9 @@ it('draws the chart in a card from 3 years, then the parts and the next figures'
   expect(container.querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2023');
   // The credit keeps its last two words together, with a no-break space.
   expect(container.querySelector('figcaption')?.textContent).toMatch(/^Lyra's chart from ABS\sdata\./);
+  // It names the publication and the period as frame 3 writes them, not the agency's code for the series.
+  expect(container.querySelector('figcaption')?.textContent?.replace(/\u00a0/g, ' ')).toContain('Source: ABS, Monthly CPI Indicator, Sep 2026.');
+  expect(container.querySelector('figcaption')?.textContent).not.toContain('3.10001');
   // The card as frame 3 draws it: the chart, the ranges under it, the credit. The page is headed with the
   // figure's name, so the card does not repeat it, and the chosen range says how far back the line goes.
   const figure = container.querySelector('figure')!;
@@ -61,7 +64,7 @@ it('credits an RBA chart without naming the RBA twice, and says where the line s
   // Sentences keeps the last two words of a line together with a no-break space.
   const words = container.querySelector('figure')?.textContent?.replace(/\u00a0/g, ' ') ?? '';
   expect(words).toContain("Lyra's chart from RBA data.");
-  expect(words).toContain('Source: RBA, f11.1 FXRUSD, 17 Dec 2026.');
+  expect(words).toContain('Source: RBA, statistical table F11.1, 17 Dec 2026.');
   expect(words).toContain('17 Nov 2026 · US$0.6520');
   expect(words).toContain('17 Dec 2026 · US$0.6603');
 });
@@ -86,6 +89,8 @@ it('opens its Chart Pack section and what it measures from one card of kit rows,
   const measures = within(card).getByText('What this measures').closest('details')!;
   expect(measures.open).toBe(false);
   expect(measures.textContent).toContain('ABS release');
+  // The agency's own key for the series, which the chart's credit no longer carries, is kept here.
+  expect(within(measures).getByText(/^Series: /).textContent).toBe(`Series: ${readEconomy(JUNE_2026).questions.flatMap((q) => q.indicators).find((i) => i.id === 'cpi')!.seriesKey}`);
   expect(measures.querySelector('a[href="https://www.abs.gov.au/release-calendar/future-releases"]')?.getAttribute('target')).toBe('_blank');
   // Ask is the card's middle row, as drawn, and starts from a question about this figure, which the reader sends.
   expect(within(card).getAllByRole('listitem').slice(0, 2).map((row) => row.textContent)).toEqual([expect.stringContaining('In the Chart Pack'), 'Ask Lyra about inflation']);
