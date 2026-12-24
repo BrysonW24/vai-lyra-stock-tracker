@@ -39,7 +39,10 @@ THEME_PHRASES: dict[str, tuple[str, ...]] = {
         "high voltage line", "high voltage cable", "power line", "substation", "switchgear", "power transformer",
         "solid state transformer", "grid transformer", "battery storage", "energy storage", "BESS",
         "electricity demand", "power demand", "electricity generation", "generating capacity", "electric utility",
-        "ERCOT", "PJM", "MISO", "National Grid",
+        "electricity", "the grid", "grid power", "grid equipment", "grid infrastructure", "grid upgrade",
+        "grid expansion", "grid buildout", "grid investment", "grid capacity", "grid modernization",
+        "grid modernisation", "Texas grid", "US grid", "U.S. grid", "transmission cost", "transmission spending",
+        "transformer shortage", "transformer steel", "ERCOT", "PJM", "MISO", "National Grid",
     ),
     "nuclear-uranium": (
         "uranium", "nuclear power", "nuclear energy", "nuclear plant", "nuclear power plant", "nuclear reactor",
@@ -114,3 +117,21 @@ BROAD_COMPANIES = frozenset({
     "CRS", "E", "ETN", "FORM", "GEV", "GOOGL", "HEI", "HUBB", "HWM", "IBM", "KTOS", "LDOS", "LIN", "MOD", "MSFT",
     "NUE", "NVDA", "PLTR", "RRX", "SCCO", "SERV", "SYM", "TSLA", "TSM", "TXN", "VST",
 })
+
+# A headline calls most companies by the first word of their name ("Rigetti", "Northrop"), so that is what is looked
+# for. These first words are an ordinary word, a person, a place, a metal, a currency or someone else's name, so the
+# whole name on the company list is looked for instead.
+WHOLE_NAME_ONLY = frozenset({
+    "AMSC", "APLD", "ASTS", "ATEN", "CRDO", "DRS", "FEIM", "FLNC", "IRDM", "ISRG", "LAC", "LUNR", "MP", "MRCY", "ONTO",
+    "PANW", "PL", "POWL", "PWR", "QUBT", "RCAT", "RKLB", "UMAC", "USAR", "UUUU", "VOYG",
+})
+# The four whose name on the list is not what a headline prints either ("IREN" is found as a ticker).
+HEADLINE_NAMES = {"EOSE": "Eos Energy", "IREN": "Iren", "MYRG": "MYR Group", "TMC": "The Metals Company"}
+
+# Phrases that hold a theme's word and mean something else. Taken out of the text before anything is looked for, by the
+# same rule for capitals: "Old Navy" is the shop, "old Navy site" is not.
+ORDINARY_PHRASES = (
+    "Old Navy", "Navy Federal", "Salvation Army", "Army of", "Cobalt Strike", "cobalt blue", "Microsoft Foundry",
+    "Azure AI Foundry", "Palantir Foundry", "Threat Intel", "House Intel", "Senate Intel", "Intel Committee",
+    "Lunar New Year", "satellite office", "satellite campus", "submarine cable", "off the grid", "Clean Energy Fuels",
+)

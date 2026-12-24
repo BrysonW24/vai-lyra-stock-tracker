@@ -7,8 +7,10 @@ import pytest
 
 from tests.test_scout_worker import FakeLiveRepo, item
 from workers.scout import main as scout_main
-from workers.scout.attach import GENERATED, LABEL_RULE, attach, why
-from workers.scout.theme_phrases import BROAD_COMPANIES, THEME_PHRASES
+from workers.scout.attach import GENERATED, LABEL_RULE, attach, headline_name, why
+from workers.scout.theme_phrases import BROAD_COMPANIES, HEADLINE_NAMES, THEME_PHRASES, WHOLE_NAME_ONLY
+
+COMPANIES = json.loads((GENERATED / "theme-companies.json").read_text())
 
 
 def test_every_theme_has_phrases_and_no_phrase_list_is_left_over():
@@ -17,9 +19,61 @@ def test_every_theme_has_phrases_and_no_phrase_list_is_left_over():
     assert all(THEME_PHRASES.values())
 
 
-def test_every_broad_company_is_on_the_map():
-    symbols = {c["symbol"] for c in json.loads((GENERATED / "theme-companies.json").read_text())}
-    assert BROAD_COMPANIES <= symbols
+def test_every_company_with_a_rule_of_its_own_is_on_the_map():
+    assert BROAD_COMPANIES | WHOLE_NAME_ONLY | set(HEADLINE_NAMES) <= {company["symbol"] for company in COMPANIES}
+
+
+@pytest.mark.parametrize("company", [c for c in COMPANIES if c["symbol"] not in BROAD_COMPANIES], ids=lambda c: c["symbol"])
+def test_every_company_gets_its_theme_from_the_name_a_headline_uses(company):
+    assert company["theme"] in attach(f"{headline_name(company)} wins a new contract", "").matched_themes
+
+
+@pytest.mark.parametrize(
+    ("headline", "theme"),
+    [
+        ("Rigetti shares fall after earnings", "quantum-computing"),
+        ("D-Wave books record orders", "quantum-computing"),
+        ("NuScale wins Romanian reactor deal", "nuclear-uranium"),
+        ("Centrus wins enrichment contract", "nuclear-uranium"),
+        ("NexGen gets Rook I approval", "nuclear-uranium"),
+        ("Northrop beats estimates", "defence-drones"),
+        ("L3Harris wins contract", "defence-drones"),
+        ("Arista raises outlook", "agi-infrastructure"),
+        ("Iren wins a hosting deal", "agi-infrastructure"),
+        ("BlackSky wins contract", "space-economy"),
+        ("Texas grid braces for winter storm", "power-grid"),
+        ("Grid upgrades cost Europe 584bn euros", "power-grid"),
+        ("Transformer shortage delays utility projects", "power-grid"),
+        ("Fortra revokes all Cobalt Strike license keys after cyberattack", "cybersecurity"),
+        ("Data center eyed at old Navy site", "defence-drones"),
+    ],
+)
+def test_the_words_a_headline_really_uses(headline, theme):
+    assert theme in attach(headline, "").matched_themes
+
+
+@pytest.mark.parametrize(
+    "headline",
+    [
+        "Gap shares jump as Old Navy sales beat estimates",
+        "Salvation Army kettle donations fall short",
+        "Microsoft Foundry adds new models",
+        "Palantir Foundry wins NHS contract extension",
+        "Daily Threat Intel: what to watch this week",
+        "House Intel Chair Crawford speaks",
+        "Lunar New Year travel boosts airline bookings",
+        "Rolls-Royce opens satellite office in Derby",
+        "Powell says rates may stay where they are",
+        "Mercury and Planet Fitness open in Voyager Mall",
+        "Iridium price hits a record",
+    ],
+)
+def test_the_same_words_meaning_something_else(headline):
+    assert attach(headline, "").matched_themes == ()
+
+
+def test_cobalt_strike_is_not_a_mineral():
+    assert attach("Fortra revokes all Cobalt Strike license keys after cyberattack", "").matched_themes == ("cybersecurity",)
 
 
 @pytest.mark.parametrize(
