@@ -21,7 +21,7 @@ export const SECTOR_LINES: Record<SectorId, { us: string; asx: string }> = {
   energy: { us: 'XLE', asx: '^AXEJ' },
   materials: { us: 'XLB', asx: '^AXMJ' },
   utilities: { us: 'XLU', asx: '^AXUJ' },
-  property: { us: 'XLRE', asx: '^AXPJ' },
+  property: { us: 'XLRE', asx: '^AXRE' },
 };
 
 export interface SectorLine extends DailyCloses {
@@ -50,8 +50,9 @@ export interface RelativePoint {
   value: number;
 }
 
-const finishedDays = (series: IndexSeries & { lastDayFinished?: boolean }) =>
-  new Map(series.dates.slice(0, series.lastDayFinished === false ? -1 : undefined).map((date, index) => [date, series.closes[index]!]));
+/** Every entry on a day still open is left out: the source can send more than one for it. */
+const finishedDays = ({ dates, closes, lastDayFinished }: IndexSeries & { lastDayFinished?: boolean }) =>
+  new Map(dates.map((date, index) => [date, closes[index]!] as const).filter(([date]) => lastDayFinished !== false || date !== dates.at(-1)));
 
 /**
  * The stock divided by the line on every finished day both have, from `from` (YYYY-MM-DD) on, starting at 100.

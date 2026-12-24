@@ -68,6 +68,9 @@ describe('a stock divided by a line', () => {
     const steady = { dates, closes: [50, 50, 50] };
     expect(relativeStrength({ dates, closes: [100, 100, 130], lastDayFinished: false }, steady)).toHaveLength(2);
     expect(relativeStrength({ dates, closes: [100, 100, 130] }, { ...steady, lastDayFinished: false })).toHaveLength(2);
+    // Two prices for the day still open: neither is a close.
+    const twice = { dates: [...dates, dates.at(-1)!], closes: [100, 100, 120, 130], lastDayFinished: false };
+    expect(relativeStrength(twice, steady).map((point) => point.date)).toEqual(dates.slice(0, 2));
   });
 
   it('draws nothing from fewer than two shared days, or from a price of zero', () => {
