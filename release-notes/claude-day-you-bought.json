@@ -1,0 +1,9 @@
+{
+  "title": "Say which day you bought",
+  "highlights": [
+    "When you log a trade in your account, you can now choose the day you bought. Before, a new holding was always dated today.",
+    "If you don't know the day, leave it empty. Lyra says it isn't known, instead of guessing one.",
+    "If Lyra can't tell whether a trade was saved, it takes you to your trade log instead of offering to log it a second time."
+  ],
+  "bump": "minor"
+}

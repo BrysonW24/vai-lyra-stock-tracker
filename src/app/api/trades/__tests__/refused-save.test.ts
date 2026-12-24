@@ -27,6 +27,7 @@ const ask = async (call: typeof POST, body: unknown, error: Refusal) => {
   return { status: res.status, error: ((await res.json()) as { error: string }).error };
 };
 const log = (error: Refusal) => ask(POST, { side: 'buy', symbol: 'NVDA', shares: 5, price: 100, tradedOn: '2026-12-21' }, error);
+const logNoDay = (error: Refusal) => ask(POST, { side: 'buy', symbol: 'NVDA', shares: 5, price: 100, dayUnknown: true }, error);
 const undo = (error: Refusal) => ask(DELETE, { id: 'log-1' }, error);
 
 const DUPLICATE = { code: '23505', message: 'duplicate key value violates unique constraint "uq_portfolio_positions_lot"' };
@@ -48,6 +49,19 @@ describe('a trade the database refuses', () => {
   it('says nothing was saved for any other refusal', async () => {
     const refused = await log(TIMEOUT);
     expect(refused.error).toBe('Lyra could not log this trade, so nothing was saved and your cash is as it was.');
+  });
+
+  it('keeps its own words for a buy with no day', async () => {
+    for (const code of ['PGRST202', '42883']) {
+      expect(await logNoDay({ code, message: 'Could not find the function' })).toEqual({ status: 400, error: "Lyra couldn't save this without a day, so nothing was saved." });
+    }
+    expect((await logNoDay(DUPLICATE)).error).toMatch(/already has NVDA saved at this price with today as its day/);
+    expect((await logNoDay({ code: '', message: 'TypeError: fetch failed' })).status).toBe(503);
+  });
+
+  it('leaves the cash sentence as the form reads it, so it can offer to set the cash', async () => {
+    const sentence = 'Set available cash in onboarding before logging trades.';
+    expect((await log({ code: 'P0001', message: sentence })).error).toBe(sentence);
   });
 
   it('passes on a sentence written for the reader, on a log and on an undo', async () => {

@@ -1,5 +1,5 @@
 import { latestDayAnywhere } from '@/lib/latest-day-anywhere';
-import { localDayIso } from '@/lib/local-day';
+import { EARLIEST_BUY_DAY, localDayIso, TOO_EARLY } from '@/lib/local-day';
 import { validTimezone } from '@/lib/timezone';
 import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { isTypedPair } from '@/lib/trading/trade-intent';
@@ -19,6 +19,8 @@ interface LogTradeRequest {
   /** A brokerage fee and the day the reader typed with that count and price (YYYY-MM-DD). Kept with the lot on an account (migration 093). */
   fee?: number;
   tradedOn?: string;
+  /** The reader does not know the day, so none is saved. Left out with no day, the database dates the buy today, as chat means it. */
+  dayUnknown?: boolean;
   /** The reader's IANA zone (the browser's). "Today" and "the future" are decided in it, never in UTC. */
   timezone?: string;
   rawText?: string;
@@ -84,7 +86,7 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from('user_trade_logs')
-      .select('id, symbol, side, notional_value, quantity_delta, fill_price, cash_delta, status, source, created_at, undone_at, currency')
+      .select('id, symbol, side, notional_value, quantity_delta, fill_price, cash_delta, status, source, created_at, undone_at, currency, traded_on')
       .order('created_at', { ascending: false })
       .limit(100);
     if (error) return NextResponse.json({ ok: false, error: error.message, logs: [] }, { status: 400 });
@@ -133,6 +135,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ ok: false, error: 'The day must be a real date, as YYYY-MM-DD.' }, { status: 400 });
         }
         if (day > (validTimezone(body.timezone) ? localDayIso(new Date(), body.timezone) : latestDayAnywhere())) return NextResponse.json({ ok: false, error: 'A trade cannot be dated in the future.' }, { status: 400 });
+        if (day < EARLIEST_BUY_DAY) return NextResponse.json({ ok: false, error: TOO_EARLY }, { status: 400 });
         tradedOn = day;
       }
     }
@@ -163,7 +166,9 @@ export async function POST(request: NextRequest) {
     const fillPrice = typed ? typed.price : quote.price;
     const quantity = round6(typed ? typed.shares : notional / quote.price);
 
-    const { data, error } = await supabase.rpc('log_buy_trade', {
+    // Migration 138: the same buy, with no day saved in place of today.
+    const dayUnknown = !!typed && !tradedOn && body.dayUnknown === true;
+    const { data, error } = await supabase.rpc(dayUnknown ? 'log_buy_trade_day_unknown' : 'log_buy_trade', {
       p_symbol: symbol,
       p_notional: round4(notional),
       p_quantity_delta: quantity,
@@ -178,9 +183,14 @@ export async function POST(request: NextRequest) {
     });
     // A refusal by the database has a code. With none, its answer was lost on the way back, so the trade may be saved.
     if (error && !error.code) return NextResponse.json({ ok: false, error: 'Lyra could not confirm this was logged, so check your trade log before you try again.' }, { status: 503 });
+    // The database has no such function yet (migration 138): nothing ran, so nothing was saved, and its own words mean nothing to a reader.
+    if (error && dayUnknown && (error.code === 'PGRST202' || error.code === '42883')) {
+      return NextResponse.json({ ok: false, error: "Lyra couldn't save this without a day, so nothing was saved." }, { status: 400 });
+    }
     if (error) {
+      // A buy with no day is first saved as today's (migration 138), so that is the day it can clash with.
       const words = error.code === '23505'
-        ? `This trade was not logged and your cash is as it was, because Lyra already has ${symbol} saved at this price on this day, perhaps from a buy you undid or a holding you removed.`
+        ? `This trade was not logged and your cash is as it was, because Lyra already has ${symbol} saved at this price ${dayUnknown ? 'with today as its day' : 'on this day'}, perhaps from a buy you undid or a holding you removed.`
         : 'Lyra could not log this trade, so nothing was saved and your cash is as it was.';
       return NextResponse.json({ ok: false, error: saveRefused(error, 'trades.log', words) }, { status: 400 });
     }
