@@ -101,7 +101,7 @@ function YardstickRow({ name, result }: { name: string; result: YardstickCompari
   );
 }
 
-/** Strong setups, each counted once, against holding over the same 20 days. */
+/** Strong setups, each stock counted once in a four-week stretch, against holding over the same 20 days. */
 export function AgainstTheMarket({ test, today = new Date().toISOString().slice(0, 10) }: { test: ScoreTest; today?: string }) {
   const month = test.bands.find((band) => band.signalStatus === 'strong_setup')?.horizons.find((row) => row.horizon === '20d');
   // Nothing has a yardstick yet: say nothing rather than draw an empty comparison.
@@ -111,9 +111,19 @@ export function AgainstTheMarket({ test, today = new Date().toISOString().slice(
     month.index ? verdictWords(month.index.verdict, 'a Nasdaq-100 fund') : null,
     // Ahead of the fund alone is not the score's doing when any scanned stock was.
     test.listBeatFund ? 'The average scanned stock beat the fund too, so that lead comes from the list, not the score.' : null,
+    // The counting changed after some results had been seen, so the first count's gaps always stand beside these.
+    firstCountWords(test),
   ].filter((line): line is string => line !== null);
   const facts = [
-    `Each setup counts once, until its stock has been out of the band for ${NEW_SETUP_AFTER_DAYS} days.`,
+    // A reply cached before the counting changed is still counted the first way.
+    ...(test.firstCounting
+      ? [
+          'Each stock counts once in each four-week stretch.',
+          `The test first counted a stock again once it had been out of the band for ${NEW_SETUP_AFTER_DAYS} days.`,
+          'That changed on 24 Dec 2026, after some results had been seen.',
+        ]
+      : [`Each setup counts once, until its stock has been out of the band for ${NEW_SETUP_AFTER_DAYS} days.`]),
+    ...(test.basis === 'hourly' ? ['The scores tested here come from hourly prices.', 'The score on your screens comes from daily prices.'] : []),
     `${ROUND_TRIP_COST_PCT}% comes off for trading costs.`,
     'To pass, Strong setups must beat both, in rising and in falling markets.',
   ];
@@ -136,6 +146,15 @@ export function AgainstTheMarket({ test, today = new Date().toISOString().slice(
       <Notice headline={PASS_WORDS[test.passMark]} lines={words} facts={facts} />
     </>
   );
+}
+
+/** The gaps as the test first counted them, for the yardsticks shown above; null on a reply from before the change. */
+function firstCountWords({ firstCounting }: ScoreTest): string | null {
+  const gaps = [
+    firstCounting?.scan ? `${formatPct(firstCounting.scan.differencePct)} against the average scanned stock` : null,
+    firstCounting?.index ? `${formatPct(firstCounting.index.differencePct)} against the fund` : null,
+  ].filter((gap): gap is string => gap !== null);
+  return gaps.length ? `As the test first counted setups, the gap was ${gaps.join(' and ')}.` : null;
 }
 
 const PASS_WORDS: Record<PassMark, string> = {
