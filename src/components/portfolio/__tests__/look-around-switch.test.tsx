@@ -11,7 +11,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
-import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
+import { addLocalHolding, loadLocalHoldings, removeLocalHolding, saveLocalHoldings } from '@/lib/local-portfolio';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -161,6 +161,24 @@ describe('Look around on Portfolio', () => {
     // The add page has no switch of its own: back on Portfolio, it says Mine.
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(chosen()).toBe('Mine'));
+  });
+
+  it('a visitor who never tapped the switch stays on Mine after removing their last holding', async () => {
+    render(<PortfolioView data={visitor} sample={SAMPLE} />);
+    await screen.findAllByText('NVDA');
+    await act(async () => {
+      addLocalHolding(BHP);
+    });
+    await waitFor(() => expect(chosen()).toBe('Mine'));
+    await act(async () => {
+      removeLocalHolding('BHP.AX');
+    });
+    // Frame 3, Mine before anything is added: never the sample's holdings in its place.
+    expect(await screen.findByText('Nothing of yours here yet')).toBeTruthy();
+    expect(chosen()).toBe('Mine');
+    expect(screen.queryByText('NVDA')).toBeNull();
+    expect(sampleTag()).toHaveLength(0);
+    expect(loadLocalHoldings()).toEqual([]);
   });
 
   it('is not drawn for an account, on Solo, or on a page that was handed no sample', async () => {
