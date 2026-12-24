@@ -21,6 +21,9 @@ import { AppShellClient } from '@/components/AppShellClient';
 import { ScanAgeStrip } from '@/components/ScanAgeStrip';
 import { scanAge } from '@/lib/scan-freshness';
 
+/** The kit keeps a line's last words together with a no-break space; a reader sees a plain space. */
+const words = (el: Element) => (el.textContent ?? '').replace(/\u00a0/g, ' ');
+
 // One fixed instant for every case, so the file reads the same on any day and in any zone.
 const NOW = Date.parse('2026-12-24T09:00:00Z');
 const before = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString();
@@ -71,18 +74,18 @@ describe('the age of the scan, in words', () => {
 describe('the strip', () => {
   it('names how long ago the scan finished and carries the moment itself', () => {
     render(<ScanAgeStrip run={{ status: 'success', finishedAt: before(6.5) }} />);
-    const strip = screen.getByRole('status');
-    expect(strip.textContent).toContain('The last scan finished 6 hours ago.');
-    expect(strip.textContent).toContain('Scores and setups are from');
+    const strip = screen.getByTestId('scan-age');
+    expect(words(strip)).toContain('The last scan finished 6 hours ago.');
+    expect(words(strip)).toContain('Scores and setups are from');
     expect(strip.querySelector('time')?.getAttribute('datetime')).toBe(before(6.5));
   });
 
   it('says a scan that stopped early did not finish, and that scores may be older', () => {
     render(<ScanAgeStrip run={{ status: 'failed', finishedAt: before(0.5) }} />);
-    const strip = screen.getByRole('status');
-    expect(strip.textContent).toContain('The last scan did not finish.');
-    expect(strip.textContent).toContain('It stopped at');
-    expect(strip.textContent).toContain('Scores may be from an earlier scan.');
+    const strip = screen.getByTestId('scan-age');
+    expect(words(strip)).toContain('The last scan did not finish.');
+    expect(words(strip)).toContain('It stopped at');
+    expect(words(strip)).toContain('Scores may be from an earlier scan.');
     expect(strip.querySelector('time')?.getAttribute('datetime')).toBe(before(0.5));
   });
 
@@ -93,7 +96,7 @@ describe('the strip', () => {
 
   it('is for widths under 640px only, where the header mark is not drawn', () => {
     render(<ScanAgeStrip run={{ status: 'success', finishedAt: before(30) }} />);
-    expect(screen.getByRole('status').className.split(/\s+/)).toContain('sm:hidden');
+    expect(screen.getByTestId('scan-age').className.split(/\s+/)).toContain('sm:hidden');
   });
 });
 
@@ -120,7 +123,7 @@ const shell = (data: DashboardData, signedOut = false) =>
 describe('in the frame around every page', () => {
   it('a five-hour-old scan is said above the page', () => {
     shell(page());
-    expect(screen.getByTestId('scan-age').textContent).toContain('The last scan finished 5 hours ago.');
+    expect(words(screen.getByTestId('scan-age'))).toContain('The last scan finished 5 hours ago.');
   });
 
   it('a fresh scan adds no strip', () => {
