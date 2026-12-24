@@ -46,8 +46,12 @@ class YahooSplits:
         if symbol not in self._splits:
             import yfinance as yf
 
-            series = yf.Ticker(symbol).splits
-            self._splits[symbol] = [(stamp.date().isoformat(), float(factor)) for stamp, factor in series.items() if factor > 0]
+            # A lost connection comes back as an empty history, not an error. A share that trades has days, so
+            # no days at all means unread, never "no splits". The callers count an error as not checked.
+            frame = yf.Ticker(symbol).history(period="max")
+            if frame.empty:
+                raise ConnectionError("no split history came back")
+            self._splits[symbol] = [(stamp.date().isoformat(), float(factor)) for stamp, factor in frame["Stock Splits"].items() if factor > 0]
         return self._splits[symbol]
 
     def close_on(self, symbol: str, day: str) -> float | None:

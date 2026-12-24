@@ -1,0 +1,7 @@
+{
+  "title": "A share split history that can't be read is no longer taken as no splits",
+  "highlights": [
+    "When Yahoo sends no history back, Lyra leaves your price levels unchecked for that run and says so. Before, it could treat the share as one that had never split."
+  ],
+  "bump": "patch"
+}
