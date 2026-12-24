@@ -7,8 +7,9 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as Sentry from '@sentry/nextjs';
+import { PathnameContext, PathParamsContext, SearchParamsContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { ChatWidget } from '@/components/chat/ChatWidget';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import { TradeLogView } from '@/components/trades/TradeLogView';
@@ -28,8 +29,24 @@ vi.mock('next/navigation', async (importOriginal) => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, prefetch: () => {}, back: () => {} }),
 }));
+// Tests run in Node, which would load Sentry's server build. This is the one a browser gets.
+vi.mock('@sentry/nextjs', async () => {
+  const { createRequire } = await import('node:module');
+  return { ...createRequire(`${process.cwd()}/package.json`)(`${process.cwd()}/node_modules/@sentry/nextjs/build/cjs/index.client.js`) };
+});
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({}) }));
 vi.mock('@/lib/use-split-history', () => ({ useSplitHistory: () => () => ({ splits: [] }) }));
+
+/** The page, as Next.js tells it to Vercel's packages. They read it themselves, so the mock above doesn't reach them. */
+function Page({ children }: { children: ReactNode }) {
+  return (
+    <PathnameContext.Provider value={nav.path}>
+      <PathParamsContext.Provider value={nav.params}>
+        <SearchParamsContext.Provider value={new URLSearchParams(window.location.search)}>{children}</SearchParamsContext.Provider>
+      </PathParamsContext.Provider>
+    </PathnameContext.Provider>
+  );
+}
 
 type Queued = [string, unknown];
 type Cut = (event: { type: string; url: string }) => { url: string; route?: string } | null;
@@ -65,7 +82,8 @@ const answer = async (input: unknown) =>
 const realFetch = globalThis.fetch;
 beforeAll(() => {
   // Before Sentry starts, so that it notes each request the way it does in a browser.
-  globalThis.fetch = answer as typeof fetch;
+  // Sentry only follows the browser's own fetch, so this one says it is.
+  globalThis.fetch = Object.assign(answer, { toString: () => 'function fetch() { [native code] }' }) as typeof fetch;
   Sentry.init({
     ...browserSentryOptions('https://key@sentry.example/1'),
     tracesSampleRate: 1,
@@ -116,7 +134,7 @@ describe('page views and page speeds', () => {
     ['/portfolio#check-buy-QZXW', '/portfolio', {}, '/portfolio'],
   ])('sends %s as its kind of page', (address, page, params, pattern) => {
     visit(address, page, params as Record<string, string>);
-    render(<VisitorCounts />);
+    render(<VisitorCounts />, { wrapper: Page });
     expect(sent()).toEqual([{ kind: 'pageview', address: `${window.location.origin}${pattern}`, route: pattern }]);
     const speed = [...document.head.querySelectorAll('script')].find((script) => script.src.includes('speed-insights'))!;
     expect(speed.dataset.route).toBe(pattern);
@@ -127,7 +145,7 @@ describe('page views and page speeds', () => {
 
   it('counts a second stock page as another view of the same kind', () => {
     visit('/tickers/QZXW', '/tickers/QZXW', { symbol: 'QZXW' });
-    const view = render(<VisitorCounts />);
+    const view = render(<VisitorCounts />, { wrapper: Page });
     visit('/tickers/QZXY', '/tickers/QZXY', { symbol: 'QZXY' });
     view.rerender(<VisitorCounts />);
     expect(sent().map((body) => body.route)).toEqual(['/tickers/[symbol]', '/tickers/[symbol]']);
@@ -207,6 +225,7 @@ async function open(page: string, screenShown: ReactElement, ready: () => unknow
       <VisitorCounts />
       {screenShown}
     </>,
+    { wrapper: Page },
   );
   await waitFor(ready);
 }
@@ -275,6 +294,7 @@ describe('a press', () => {
         <button type="button">Worth $108,160</button>
         <a href="/holdings?date=QZXW#lot-1234">Add the date</a>
       </>,
+      { wrapper: Page },
     );
     const pressed = await pressAll();
     expect(pressed.size).toBe(3);
@@ -294,6 +314,7 @@ describe('a press', () => {
         <button type="button" data-count="ask-open" aria-label="Ask about QZXW"><span>Ask QZXW</span></button>
         <button type="button" data-count="QZXW">A name that isn’t on the list</button>
       </>,
+      { wrapper: Page },
     );
     fireEvent.click(screen.getByText('Ask QZXW'));
     fireEvent.click(screen.getByText('A name that isn’t on the list'));
@@ -310,6 +331,7 @@ describe('time on a page', () => {
         <UsageTracker />
         <VisitorCounts />
       </>,
+      { wrapper: Page },
     );
     fireEvent.pointerDown(window);
     vi.advanceTimersByTime(20_000);
