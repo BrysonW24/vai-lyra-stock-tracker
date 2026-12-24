@@ -6,7 +6,7 @@ import { AgainstIndexChart, ChartKeys, ChartOutline, LinesChart, seriesSlots, ty
 import { Segmented } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import type { ClosesRange } from '@/lib/market/daily-closes';
-import { canDrawYou, firstSpan, holdingsCard, youCard, type CardView } from '@/lib/portfolio-first-card';
+import { canDrawYou, firstSpan, firstView, holdingsCard, YOUR_LABELS, youCard, type CardLabels, type CardView } from '@/lib/portfolio-first-card';
 import { namesBySize, rangeFor, type ClosesBySymbol, type LineSpan } from '@/lib/portfolio-lines';
 import { addPurchaseDateHref } from '@/lib/portfolio-totals';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
@@ -14,10 +14,6 @@ import { requestHoldingCloses } from '@/lib/request-holding-closes';
 import { requestPortfolioFrame, type FrameMarket } from '@/lib/request-portfolio-frame';
 import type { PortfolioHolding } from '@/types/scanner';
 
-const VIEWS: Array<{ value: CardView; label: string }> = [
-  { value: 'you', label: 'You' },
-  { value: 'holdings', label: 'By holding' },
-];
 const SPANS: Array<{ value: LineSpan; label: string }> = [
   { value: '1W', label: '1W' },
   { value: '1M', label: '1M' },
@@ -59,10 +55,15 @@ function Under({ facts, open = [] }: { facts: string[]; open?: string[] }) {
  * A book with holdings outside US dollars has no "You" view: one figure against a US index needs each day's
  * exchange rate, which is not read yet. The card then shows a line for each holding and says nothing of the rest.
  */
-export function AgainstIndexCard({ holdings, account = false }: { holdings: PortfolioHolding[]; account?: boolean }) {
+export function AgainstIndexCard({ holdings, account = false, labels = YOUR_LABELS }: {
+  holdings: PortfolioHolding[];
+  account?: boolean;
+  /** What the card calls these holdings. Yours unless said otherwise, such as a sample's. */
+  labels?: CardLabels;
+}) {
   const held = holdingsKey(holdings);
   const you = canDrawYou(holdings);
-  const [view, setView] = useState<CardView>('you');
+  const [view, setView] = useState<CardView>(() => firstView(holdings));
   const [span, setSpan] = useState<LineSpan>(() => firstSpan(holdings));
   const [base, setBase] = useState<{ market: FrameMarket | null; actions: ActionsBySymbol | null } | null>(null);
   const [closes, setCloses] = useState<Partial<Record<ClosesRange, { key: string; read: ClosesBySymbol | null }>>>({});
@@ -102,7 +103,7 @@ export function AgainstIndexCard({ holdings, account = false }: { holdings: Port
 
   const switches = (
     <div className="mt-[12px] grid gap-[8px]">
-      {you ? <Segmented label="What the chart draws" value={shown} onChange={setView} options={VIEWS} /> : null}
+      {you ? <Segmented label="What the chart draws" value={shown} onChange={setView} options={[{ value: 'you', label: labels.one }, { value: 'holdings', label: 'By holding' }]} /> : null}
       <Segmented label="Period" value={span} onChange={setSpan} options={SPANS} />
     </div>
   );
@@ -114,7 +115,7 @@ export function AgainstIndexCard({ holdings, account = false }: { holdings: Port
         <Sentences plain headline={notes[0]!} lines={notes.slice(1)} />
       </p>
     ) : null;
-  let head = <h2 className={kitLabelClass}>{shown === 'you' ? `You against the ${INDEX}` : `Your holdings against the ${INDEX}`}</h2>;
+  let head = <h2 className={kitLabelClass}>{shown === 'you' && span === 'Bought' ? labels.since : labels.period}</h2>;
   let body = (
     <div className="mt-[12px]">
       <ChartOutline tall={shown === 'you' ? 112 : 176} />
@@ -130,7 +131,7 @@ export function AgainstIndexCard({ holdings, account = false }: { holdings: Port
     );
   } else if (!loading && market) {
     // The whole book's figure, where there is one, leads both views: By holding changes the picture, not the figure.
-    const mine = you ? youCard(holdings, market, read!.read, base!.actions, span) : null;
+    const mine = you ? youCard(holdings, market, read!.read, base!.actions, span, labels) : null;
     const each = shown === 'holdings' ? holdingsCard(holdings, market, read!.read, span) : null;
     const notes = each ? each.notes : mine!.head.notes;
     const figure = mine?.head;
@@ -139,7 +140,7 @@ export function AgainstIndexCard({ holdings, account = false }: { holdings: Port
         {figure?.value ? (
           <HeadlineFigure label={figure.label} value={figure.value} change={figure.change} tone={figure.tone} />
         ) : (
-          <h2 className={kitLabelClass}>{figure?.label ?? `Your holdings against the ${INDEX}`}</h2>
+          <h2 className={kitLabelClass}>{(each ? null : figure?.label) ?? labels.period}</h2>
         )}
         {under(notes)}
       </>
@@ -176,7 +177,7 @@ export function AgainstIndexCard({ holdings, account = false }: { holdings: Port
   }
 
   return (
-    <section className="terminal-panel rounded-panel p-4" aria-label={`Your holdings against the ${INDEX}`} aria-busy={loading || undefined} data-against-index={shown}>
+    <section className="terminal-panel rounded-panel p-4" aria-label={labels.period} aria-busy={loading || undefined} data-against-index={shown}>
       {head}
       {switches}
       {body}

@@ -15,7 +15,8 @@ vi.mock('@/lib/request-holding-actions', async (original) => ({
   requestHoldingActions: vi.fn(),
 }));
 
-const DAYS = ['2026-01-02', '2026-01-05', '2026-06-01', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'];
+// 27 November is the day a week back from the last close.
+const DAYS = ['2026-01-02', '2026-01-05', '2026-06-01', '2026-11-27', '2026-12-02', '2026-12-03', '2026-12-04'];
 const on = (closes: number[]) => ({ dates: DAYS, closes });
 const index = on([98, 100, 110, 117, 118, 119, 120]);
 const nvda = on([95, 100, 130, 144, 146, 148, 150]);
@@ -52,7 +53,7 @@ describe('a book in US dollars', () => {
     expect(card.getAttribute('aria-busy')).toBeNull();
     expect(within(card).getByText('You against the S&P 500')).toBeTruthy();
     expect(within(card).getByText('+50.0% against +20.0%')).toBeTruthy();
-    expect(within(card).getByText('Since you bought.')).toBeTruthy();
+    expect(within(card).getByText('Since you bought, to Fri 4 Dec.')).toBeTruthy();
     expect(within(card).getByText('Price only on both sides: no dividends in either.')).toBeTruthy();
     expect(radio(card, 'You').getAttribute('aria-checked')).toBe('true');
     expect(radio(card, 'Since bought').getAttribute('aria-checked')).toBe('true');
@@ -90,7 +91,7 @@ describe('a book in US dollars', () => {
     expect(within(card).getByText('Your holdings against the S&P 500')).toBeTruthy();
     expect(within(card).getByText('+4.2% against +2.6%')).toBeTruthy();
     expect(within(card).getByText('The week to Fri 4 Dec.')).toBeTruthy();
-    expect(within(card).getByText('Each day, the move of what you held.')).toBeTruthy();
+    expect(within(card).getByText('Each day, the price move of what you held.')).toBeTruthy();
     expect(within(card).getByRole('list', { name: 'Lines in the chart' }).textContent).toBe('S&P 500+2.6%');
     expect(closes).toHaveBeenCalledWith('NVDA', '1y');
     expect(radio(card, '1W').getAttribute('aria-checked')).toBe('true');
@@ -101,7 +102,7 @@ describe('a book in US dollars', () => {
     const card = theCard();
     expect(await within(card).findByText('Part of your holdings against the S&P 500')).toBeTruthy();
     expect(within(card).getByText('1 of your 2 holdings, 75% of their value.')).toBeTruthy();
-    expect(within(card).getByText('Since you bought.')).toBeTruthy();
+    expect(within(card).getByText('Since you bought, to Fri 4 Dec.')).toBeTruthy();
     expect(within(card).getByText('Left out: AMD (no purchase date).')).toBeTruthy();
     expect(within(card).getByRole('link', { name: 'Open AMD to add its purchase date' }).getAttribute('href')).toBe('/holdings?date=AMD');
   });
@@ -113,7 +114,7 @@ describe('a book with Australian dollar holdings', () => {
     const card = theCard();
     expect(await within(card).findByRole('img', { name: 'Each holding since you bought it: NVDA +50.0%, CBA.AX +8.0%. The S&P 500 +20.0%' })).toBeTruthy();
     expect(within(card).getByText('Your holdings against the S&P 500')).toBeTruthy();
-    expect(within(card).getByText('Since you bought.')).toBeTruthy();
+    expect(within(card).getByText('Since you bought, to Fri 4 Dec.')).toBeTruthy();
     expect(within(card).getByText('Each line starts on the day you bought.')).toBeTruthy();
     // No "You" view to choose, and the period switch is still there.
     expect(within(card).queryByRole('radiogroup', { name: 'What the chart draws' })).toBeNull();
@@ -133,10 +134,32 @@ describe('a book with no purchase dates, as a broker file brings it', () => {
     expect(within(card).getByRole('list', { name: 'Holdings in the chart' }).querySelectorAll('li')).toHaveLength(6);
 
     fireEvent.click(radio(card, 'Since bought'));
-    expect(await within(card).findByText('No line for CBA.AX, AMD, NVDA and 2 more (no purchase date).')).toBeTruthy();
+    // The largest first: CBA's 1,500 Australian dollars is less than the others' 1,500 US dollars.
+    expect(await within(card).findByText('No line for AMD, MSFT, NVDA and 2 more (no purchase date).')).toBeTruthy();
     expect(within(card).queryByRole('img')).toBeNull();
     // The first few can be opened from the card; the sentence counts the rest.
-    expect(within(card).getAllByRole('link').map((link) => link.textContent)).toEqual(['Open CBA.AX', 'Open AMD', 'Open NVDA']);
+    expect(within(card).getAllByRole('link').map((link) => link.textContent)).toEqual(['Open AMD', 'Open MSFT', 'Open NVDA']);
+  });
+
+  it('opens on By holding for a US dollar book too, with You one tap away to say what is missing', async () => {
+    render(<AgainstIndexCard holdings={[held({ purchaseDate: undefined })]} />);
+    const card = theCard();
+    expect(await within(card).findByRole('img', { name: /^Each holding over the year: / })).toBeTruthy();
+    expect(radio(card, 'By holding').getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(radio(card, 'You'));
+    expect(within(card).getByText('Left out: NVDA (no purchase date).')).toBeTruthy();
+    expect(within(card).queryByRole('img')).toBeNull();
+  });
+});
+
+describe('holdings that are not the reader\'s own', () => {
+  it('takes its names from the page: the region, the figure and the switch', async () => {
+    const labels = { since: 'A sample against the S&P 500', period: 'Sample holdings against the S&P 500', part: 'Part of the sample against the S&P 500', one: 'Together' };
+    render(<AgainstIndexCard holdings={[held({})]} labels={labels} />);
+    const card = screen.getByRole('region', { name: 'Sample holdings against the S&P 500' });
+    expect(await within(card).findByText('A sample against the S&P 500')).toBeTruthy();
+    expect(radio(card, 'Together').getAttribute('aria-checked')).toBe('true');
+    expect(within(card).queryByRole('radio', { name: 'You' })).toBeNull();
   });
 });
 
