@@ -28,9 +28,9 @@ describe('horizon basis', () => {
     const card = await screen.findByRole('list', { name: 'Strong setups by how long you wait' });
     const [day, , month, quarter] = within(card).getAllByRole('listitem');
     expect(within(day).getByText('1 day')).toBeTruthy();
-    expect(within(day).getByText('45 signals')).toBeTruthy();
+    expect(within(day).getByText('45 setups')).toBeTruthy();
     expect(within(month).getByText('20 days')).toBeTruthy();
-    expect(within(month).getByText('40 signals')).toBeTruthy();
+    expect(within(month).getByText('40 setups')).toBeTruthy();
     expect(within(quarter).getByText('60 days')).toBeTruthy();
     expect(within(quarter).getByText('Not measured yet')).toBeTruthy();
     expect(quarter.textContent).not.toMatch(/%/);

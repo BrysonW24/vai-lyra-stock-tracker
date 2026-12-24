@@ -1,3 +1,4 @@
+import { dateWords } from '@/lib/date-words';
 import { validTimezone } from '@/lib/timezone';
 
 /** Where "today" is read when a reader has saved no zone: the zone Lyra's schedules and calendar use. */
@@ -19,11 +20,8 @@ export function localDayIso(now: Date, zone?: string | null): string {
  */
 export function dayLabel(day: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
-  const at = new Date(`${day}T12:00:00Z`);
-  if (Number.isNaN(at.getTime())) return day;
-  const parts = new Intl.DateTimeFormat('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).formatToParts(at);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${get('weekday')} ${get('day')} ${get('month')}`;
+  const at = dateWords(new Date(`${day}T12:00:00Z`), 'UTC');
+  return at ? `${at.weekday} ${at.day} ${at.month}` : day;
 }
 
 /**

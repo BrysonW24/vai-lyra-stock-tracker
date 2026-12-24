@@ -38,13 +38,21 @@ export function troubleFrom(answer: FeedbackAnswer, publicly: boolean): Trouble 
   return { why: 'failed', headline: 'Something went wrong.', lines: [KEPT, 'Please try again.'] };
 }
 
+/** A little over the 30 seconds the route itself may take, so its own answer always comes first. */
+const POST_MS = 35_000;
+
 /** `agreedPublic` only after the reader was shown the post and pressed the button that posts it. */
 export async function postFeedback(body: { type: FeedbackType; message: string; email: string; agreedPublic?: boolean; from?: SentFrom }): Promise<FeedbackAnswer> {
   try {
-    const res = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await fetch('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(POST_MS),
+    });
     return (await res.json()) as FeedbackAnswer;
   } catch {
-    // The connection dropped, so a public post may have gone up.
+    // The connection dropped or no answer came in time, so a public post may have gone up.
     return { unsure: true };
   }
 }

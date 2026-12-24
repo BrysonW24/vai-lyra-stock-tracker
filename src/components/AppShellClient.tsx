@@ -44,6 +44,7 @@ import { ExploreMenu } from '@/components/ExploreMenu';
 import { menuPages, NAV_BUCKETS, NAV_ITEMS, type NavItem } from '@/lib/nav-pages';
 import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { DEFAULT_VIEW_MODE, SHORT_NAV_HREFS, VIEW_HINT_SLOT_ID, SHORT_NAV_NAMES, SIMPLE_NAV_HREFS, SIMPLE_NAV_NAMES, type ViewMode } from '@/lib/view-mode';
+import type { LookingAround } from '@/lib/looking-around';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { openLauncher } from '@/lib/launcher-events';
 import { briefingNavLabel } from '@/lib/nav-labels';
@@ -104,13 +105,15 @@ export interface AppShellProps {
   signedOut?: boolean;
   /** This page's own figures are among what Ask answers from (the economy pages), so Ask's source line names them. */
   pageFigures?: boolean;
+  /** Whether this request is a visitor looking around, from the server, so the note is in the first HTML. */
+  lookingAround?: LookingAround;
 }
 
 /**
  * The interactive shell. Render it through `AppShell` (the server wrapper in ./AppShell), which
  * resolves the view mode; import this directly only where there is no request to read (tests).
  */
-export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true, showYourFeedback = false, pageFigures = false }: AppShellProps) {
+export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true, showYourFeedback = false, pageFigures = false, lookingAround = null }: AppShellProps) {
   const ago = useRelativeTime();
   const pathname = usePathname();
   const isSimple = viewMode === 'simple';
@@ -545,7 +548,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         {/* One page width for every page (walk 20 Dec: at 1280 the column sat at x 19, 58, 276, 366...):
             the laptop frames' column, 1120px centred with 24px inside, so pages start where Home does. */}
         <main id="main" tabIndex={-1} className="mx-auto min-h-[calc(100dvh-64px)] w-full max-w-[1120px] px-[16px] py-[12px] outline-none md:px-[24px] md:py-4">
-          <DemoConversionCta />
+          <DemoConversionCta start={lookingAround} />
           {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>
 

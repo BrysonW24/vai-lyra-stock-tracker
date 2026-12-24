@@ -2,6 +2,9 @@
 Unit tests for market context regime classification (testable without network).
 """
 
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
 import pytest
 from workers.stock_scanner.market_context import _classify_regime
 
@@ -275,3 +278,67 @@ def test_each_figure_keeps_its_own_trading_day(monkeypatch):
     # A figure whose day was not read is absent, never given another's.
     assert payload["session_dates"] == {"sp500": "2026-12-23", "dow": "2026-12-23", "gold": "2026-12-24", "axjo": "2026-12-24"}
     assert payload["us_session_date"] == "2026-12-23"
+
+
+def _chart(symbol_zone: str, days: list[str], traded: str) -> dict:
+    zone = ZoneInfo(symbol_zone)
+    stamps = [int(datetime.fromisoformat(day).replace(tzinfo=zone).timestamp()) for day in days]
+    return {
+        "meta": {"regularMarketPrice": 3660.0, "regularMarketTime": int(datetime.fromisoformat(traded).timestamp()), "exchangeTimezoneName": symbol_zone,
+                 "gmtoffset": int(datetime.fromisoformat(traded).astimezone(zone).utcoffset().total_seconds())},
+        "timestamp": stamps,
+        "indicators": {"quote": [{"close": [3607.3, 3618.6, 3660.0][-len(days):]}]},
+    }
+
+
+@pytest.mark.parametrize(
+    ("symbol", "zone", "now", "finished"),
+    [
+        ("GC=F", "America/New_York", "2026-12-24T14:15:00+00:00", False),  # 9:15am in New York: gold is trading
+        ("GC=F", "America/New_York", "2026-12-25T04:59:00+00:00", False),  # a minute before the day ends
+        ("GC=F", "America/New_York", "2026-12-25T05:01:00+00:00", True),
+        ("^AXJO", "Australia/Sydney", "2026-12-24T03:00:00+00:00", False),  # 2pm in Sydney
+        ("^AXJO", "Australia/Sydney", "2026-12-24T14:15:00+00:00", True),
+        ("^GSPC", "America/New_York", "2026-12-24T16:00:00+00:00", False),
+        ("^GSPC", "America/New_York", "2026-12-24T22:00:00+00:00", True),
+    ],
+)
+def test_a_price_is_still_moving_exactly_until_its_close_is_recorded(symbol, zone, now, finished):
+    """The hourly job and the job that records closes must agree on what a close is."""
+    from workers.stock_scanner.market_context import _moving_at, _session_change
+    from workers.world_sessions.sessions import completed_sessions, load_contract
+
+    contract = load_contract()
+    exchange = next(row["exchange"] for row in contract["instruments"] if row["symbol"] == symbol)
+    at = datetime.fromisoformat(now)
+    chart = _chart(zone, ["2026-12-22", "2026-12-23", "2026-12-24"], "2026-12-24T02:55:00+00:00" if symbol == "^AXJO" else "2026-12-24T14:05:00+00:00")
+    figure = _session_change(chart)
+    assert figure["session_date"] == "2026-12-24"
+
+    recorded, _ = completed_sessions(chart, contract["markets"].get(exchange), at, contract["settle_minutes"])
+    assert (recorded[-1].session_date.isoformat() == "2026-12-24") is finished
+    moving = _moving_at(symbol, chart, figure["session_date"], at)
+    if finished:
+        assert moving is None
+        assert recorded[-1].close == figure["price"]
+    else:
+        assert datetime.fromisoformat(moving).timestamp() == chart["meta"]["regularMarketTime"]
+
+
+def test_a_moving_price_with_no_trade_time_gives_the_time_it_was_read():
+    from workers.stock_scanner.market_context import _moving_at
+
+    now = datetime(2026, 12, 24, 14, 15, tzinfo=timezone.utc)
+    assert _moving_at("GC=F", {"meta": {"exchangeTimezoneName": "America/New_York"}}, "2026-12-24", now) == now.isoformat()
+
+
+def test_the_snapshot_times_only_the_markets_home_shows(monkeypatch):
+    from workers.stock_scanner import market_context
+
+    moving = {"GC=F": "2026-12-24T14:05:00+00:00", "CL=F": "2026-12-24T14:05:00+00:00"}
+    monkeypatch.setattr(
+        market_context, "_fetch_yahoo", lambda symbol: {"price": 100.0, "change_pct": 0.1, "session_date": "2026-12-24", "moving_at": moving.get(symbol)}
+    )
+    monkeypatch.setattr(market_context, "_fetch_crypto_btc", lambda: {})
+    monkeypatch.setattr(market_context, "_fetch_fear_greed", lambda: (None, None))
+    assert market_context.build_market_context().to_dict()["moving_at"] == {"gold": "2026-12-24T14:05:00+00:00"}

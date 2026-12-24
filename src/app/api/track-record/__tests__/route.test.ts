@@ -46,7 +46,7 @@ describe('GET /api/track-record', () => {
 
   it('reads the table once, then answers from the cache', async () => {
     const client = clientWithRows([
-      { signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
+      { symbol: 'AAAA', signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
     ]);
     const from = vi.spyOn(client, 'from');
     hoisted.client = client;
@@ -65,7 +65,7 @@ describe('GET /api/track-record', () => {
     hoisted.client = { from: () => chain };
     expect((await GET(request())).status).toBe(500);
     hoisted.client = clientWithRows([
-      { signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
+      { symbol: 'AAAA', signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
     ]);
     expect(((await (await GET(request())).json()) as { provenance: string }).provenance).toBe('measured');
   });
@@ -84,9 +84,9 @@ describe('GET /api/track-record', () => {
   it('aggregates real rows into measured per-status stats with the friction-floor win rate', async () => {
     hoisted.client = clientWithRows([
       // strong_setup: +5 win, +0.1 below floor (not a win), -2 loss => 1/3 clears 0.3%
-      { signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
-      { signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 0.1, signal_candle_time: '2026-07-11T00:00:00Z' },
-      { signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: -2, signal_candle_time: '2026-07-12T00:00:00Z' },
+      { symbol: 'AAAA', signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
+      { symbol: 'BBBB', signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 0.1, signal_candle_time: '2026-07-11T00:00:00Z' },
+      { symbol: 'CCCC', signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: -2, signal_candle_time: '2026-07-12T00:00:00Z' },
     ]);
     const res = await GET(request());
     const data = (await res.json()) as {
@@ -101,6 +101,39 @@ describe('GET /api/track-record', () => {
     const h20 = data.groups[0].horizons.find((h) => h.horizon === '20d')!;
     expect(h20.n).toBe(3);
     expect(h20.winRatePct).toBeCloseTo(33.333, 2); // 1 of 3 beats the 0.3% floor
+  });
+
+  describe('the status groups', () => {
+    interface Reply { provenance: string; totalOutcomes: number; signalTypes: string[]; window: { from: string; to: string }; groups: { signalStatus: string; totalRows: number; newest: string; oldest: string; horizons: { horizon: string; n: number; winRatePct: number | null }[] }[]; scoreTest: { bands: { signalStatus: string; setups: number }[] } }
+    const flagged = (symbol: string, day: number, hour: number, return_20d: number | null, signal_status = 'strong_setup') => ({
+      symbol, signal_type: 'momentum_recovery_v1', signal_status, signal_score: 80, return_1d: null, return_5d: null, return_20d, return_60d: null,
+      signal_candle_time: new Date(Date.UTC(2026, 5, 15 + day, hour, 30)).toISOString().replace('.000Z', '+00:00'),
+    });
+    const read = async (rows: unknown[]) => {
+      hoisted.client = clientWithRows(rows);
+      return (await (await GET(request())).json()) as Reply;
+    };
+
+    it('count a stock once in four weeks, at its first signal, exactly as the test above them does', async () => {
+      const data = await read([
+        // Six hours in one day: the first fell, the rest rose. One setup, and it fell.
+        ...[14, 15, 16, 17, 18, 19].map((hour) => flagged('AAAA', 0, hour, hour === 14 ? -2 : 5)),
+        // Five weeks on, a new setup. Two more stocks, one of them also on the watchlist.
+        flagged('AAAA', 35, 14, 6), flagged('BBBB', 3, 14, 4), flagged('CCCC', 4, 14, -1), flagged('BBBB', 1, 14, 2, 'watchlist_setup'),
+      ]);
+      const strong = data.groups.find((group) => group.signalStatus === 'strong_setup')!;
+      expect(strong.totalRows).toBe(4);
+      expect(strong.horizons.find((row) => row.horizon === '20d')).toMatchObject({ n: 4, winRatePct: 50 });
+      expect(data.groups.map((group) => [group.signalStatus, group.totalRows]).sort()).toEqual(data.scoreTest.bands.map((band) => [band.signalStatus, band.setups]).sort());
+      // The record itself is still every signal.
+      expect(data).toMatchObject({ provenance: 'measured', totalOutcomes: 10, window: { from: '2026-06-15', to: '2026-07-20' }, signalTypes: ['momentum_recovery_v1'] });
+    });
+
+    it('keep the dates of all their signals, so a record flagged today never looks weeks old', async () => {
+      const data = await read(Array.from({ length: 21 }, (_, day) => flagged('AAAA', day, 14, null)));
+      expect(data.groups).toHaveLength(1);
+      expect(data.groups[0]).toMatchObject({ totalRows: 1, oldest: '2026-06-15', newest: '2026-07-05' });
+    });
   });
 
   it('compares each setup with its yardsticks, counting it once', async () => {
