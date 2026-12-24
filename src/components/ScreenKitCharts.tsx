@@ -14,7 +14,7 @@
  * Portfolio's pictures (portfolio-v3.html) close the file: marks on your line with the label a touch opens,
  * a tile a holding, dates along a line, and a dot a check.
  */
-import { Fragment, useId } from 'react';
+import { Fragment, useId, type CSSProperties, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { SKELETON } from '@/components/phone/Figure';
 import { loadsAhead } from '@/components/kitLink';
@@ -452,6 +452,10 @@ export function TilesOutline({ count = 4, lines = true }: { count?: number; line
   );
 }
 
+/** A numbered dot's press area: 22px either side of the dot (`--at`), or less where it meets a neighbour's (`--from`, `--to`). */
+const PRESS_AREA =
+  'absolute z-10 -mt-[22px] h-[44px] rounded-control left-[max(calc(var(--at)-22px),var(--from))] right-[max(calc(100%-var(--at)-22px),calc(100%-var(--to)))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus';
+
 /**
  * Yours against the index, as home-v3.html draws "Your portfolio today": your line in ink, the index dashed
  * in grey, and the space between them washed green wherever you are ahead and red wherever you are behind.
@@ -468,6 +472,12 @@ export function TilesOutline({ count = 4, lines = true }: { count?: number; line
  * reach past the plot. Without `onPin` the marks are silent shapes, so `label` must say them. Marks
  * closer together than 44px would sit on each other, so the caller thins them first. A pin on a day with
  * no figure is left out.
+ *
+ * Numbered marks may sit closer than that, down to a dot's own width (20px), and none is dropped for it. Each
+ * press area is 44px tall and up to 44px wide, and stops halfway to the next dot; a press opens the dot whose
+ * centre is nearest. The 44px floor gives way only here (Lyra-comms, 25 Dec 2026), because the numbered row
+ * under the chart holds the same words at full size: number a mark only when it has such a row. The
+ * keyboard reaches the numbered marks in date order.
  */
 export function AgainstIndexChart({
   own,
@@ -519,6 +529,33 @@ export function AgainstIndexChart({
     const value = own[position];
     if (finite(value)) end = { left: `${x(position).toFixed(1)}%`, top: `${y(value).toFixed(1)}%` };
   }
+  // Numbered dots in date order, each where it is drawn: the ends of its press area and the nearest one to a press come from these.
+  const dots = pins
+    .flatMap((pin, place) => (pin.number !== undefined && finite(own[pin.at]) ? [{ place, left: x(pin.at), down: y(own[pin.at] as number) }] : []))
+    .sort((a, b) => a.left - b.left);
+  const inOrder = pins.map((pin, place) => ({ pin, place }));
+  if (dots.length > 0) inOrder.sort((a, b) => a.pin.at - b.pin.at);
+  const pressArea = (place: number) => {
+    const found = dots.findIndex((dot) => dot.place === place);
+    const { left, down } = dots[found]!;
+    const before = dots[found - 1];
+    const after = dots[found + 1];
+    // Halfway to each neighbour, or well past the plot where there is none. PRESS_AREA keeps whichever end is nearer the dot.
+    return {
+      '--at': `${left.toFixed(2)}%`,
+      '--from': before ? `${((before.left + left) / 2).toFixed(2)}%` : '-100%',
+      '--to': after ? `${((left + after.left) / 2).toFixed(2)}%` : '200%',
+      top: `${down.toFixed(1)}%`,
+    } as CSSProperties;
+  };
+  /** The dot nearest a press. A keyboard or a screen reader presses with no point on the screen, so it opens its own. */
+  const nearest = (event: MouseEvent<HTMLButtonElement>, place: number) => {
+    // The button sits in the plot itself, so the plot is its parent.
+    const box = event.currentTarget.parentElement?.getBoundingClientRect();
+    if (event.detail === 0 || !box || box.width === 0) return place;
+    const away = (dot: (typeof dots)[number]) => Math.hypot(event.clientX - box.left - (dot.left / 100) * box.width, event.clientY - box.top - (dot.down / 100) * box.height);
+    return dots.reduce((best, dot) => (away(dot) < away(best) ? dot : best)).place;
+  };
   return (
     <div className="pb-[24px] pr-[48px]">
       <div className="relative h-[112px]">
@@ -560,7 +597,7 @@ export function AgainstIndexChart({
             </span>
           );
         })}
-        {pins.map((pin, place) => {
+        {inOrder.map(({ pin, place }) => {
           const value = own[pin.at];
           if (!finite(value)) return null;
           const left = x(pin.at);
@@ -578,9 +615,23 @@ export function AgainstIndexChart({
           const shape = pin.number !== undefined ? <NumberDot number={pin.number} /> : pin.kind ? <PinShape kind={pin.kind} /> : null;
           return (
             <Fragment key={`${pin.kind ?? pin.number}-${pin.at}-${place}`}>
-              <span data-pin={pin.kind ?? 'number'} className={`absolute -translate-x-1/2 -translate-y-1/2 ${open ? 'z-10' : ''}`} style={{ left: `${left.toFixed(1)}%`, top: `${down.toFixed(1)}%` }}>
-                {onPin ? (
-                  <button type="button" aria-label={pin.number !== undefined ? `${pin.number}. ${words}` : words} aria-pressed={open} onClick={() => onPin(open ? null : place)} className={`${target} rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus`}>
+              {onPin && pin.number !== undefined ? (
+                <button
+                  type="button"
+                  data-pin-press={pin.number}
+                  aria-label={`${pin.number}. ${words}`}
+                  aria-pressed={open}
+                  onClick={(event) => {
+                    const pressed = nearest(event, place);
+                    onPin(openPin === pressed ? null : pressed);
+                  }}
+                  className={PRESS_AREA}
+                  style={pressArea(place)}
+                />
+              ) : null}
+              <span data-pin={pin.kind ?? 'number'} className={`absolute -translate-x-1/2 -translate-y-1/2 ${pin.number !== undefined ? 'pointer-events-none' : ''} ${open ? 'z-10' : ''}`} style={{ left: `${left.toFixed(1)}%`, top: `${down.toFixed(1)}%` }}>
+                {onPin && pin.number === undefined ? (
+                  <button type="button" aria-label={words} aria-pressed={open} onClick={() => onPin(open ? null : place)} className={`${target} rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus`}>
                     {shape}
                   </button>
                 ) : (
