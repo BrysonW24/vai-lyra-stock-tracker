@@ -12,6 +12,7 @@
  * is cached for half an hour in the shared store: the free plan allows 60 calls a minute, and the
  * same answer serves every reader.
  */
+import { dateWords } from '@/lib/date-words';
 import { validTimezone } from '@/lib/timezone';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { cacheGet, cacheSet } from '@/lib/cache';
@@ -61,9 +62,9 @@ async function getJson(path: string, params: Record<string, string>, fetchImpl: 
 
 /** A headline's time in the reader's zone (Sydney time when none is known), named, never a bare UTC stamp. */
 function zoneStamp(iso: string, zone = 'Australia/Sydney'): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return 'time unknown';
-  return `${new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: zone }).format(at)} ${(zone.split('/').pop() ?? zone).replace(/_/g, ' ')} time`;
+  const at = dateWords(new Date(iso), zone);
+  if (!at) return 'time unknown';
+  return `${at.day} ${at.month}, ${at.clock} ${(zone.split('/').pop() ?? zone).replace(/_/g, ' ')} time`;
 }
 
 const clean = (value: unknown, max: number): string => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '');

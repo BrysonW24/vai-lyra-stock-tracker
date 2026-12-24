@@ -37,6 +37,8 @@ export interface DailyBars {
   timezone: string;
   /** The regular session the source calls current, in epoch seconds, when it said. */
   period: { start: number; end: number } | null;
+  /** Epoch seconds of the source's latest trade, when it said. Recorded closes have none. */
+  traded?: number;
 }
 
 export type MoveFlag =
@@ -65,6 +67,12 @@ export interface InstrumentMove {
   priorSession?: string;
   /** The exchange's regular session is open now, so `last` and the day's change are still moving. */
   trading: boolean;
+  /**
+   * When `last` traded (ISO), for a market `trading` does not cover whose day has not finished: gold, currencies
+   * and bitcoin until the day ends, the VIX and the 10-year yield until their bell. The price is still moving,
+   * so the day alone would read as a close. Absent once the day is done.
+   */
+  movingAt?: string;
   /** 'points' for a yield (percentage points), 'percent' for everything else. */
   unit: 'percent' | 'points';
   change1d: number | null;
@@ -228,6 +236,21 @@ function changeOver(closes: number[], sessions: number, unit: 'percent' | 'point
   return then > 0 ? round((now / then - 1) * 100, 1) : null;
 }
 
+/** After a bell, how long the last price can take to arrive: the wait the recorded closes use too. */
+const LATE_PRICE_SEC = 30 * 60;
+
+/**
+ * Whether a gauge that has a closing bell (the VIX, the 10-year yield) has rung it. Only the end of Yahoo's
+ * trading period is used: the yield trades for an hour before the start it gives. The period can be for another
+ * day than the price: a later one means this day is over, an earlier one says nothing about it yet.
+ */
+function gaugeClosed(bars: DailyBars, session: string, nowSec: number): boolean {
+  if (!bars.period || bars.traded === undefined) return false;
+  const periodDay = dayIn(bars.period.end, bars.timezone);
+  if (periodDay !== session) return periodDay > session;
+  return bars.traded >= bars.period.end || nowSec >= bars.period.end + LATE_PRICE_SEC;
+}
+
 /** One instrument's move, or null when there are too few sessions to say anything. */
 export function describeMove(instrument: WorldInstrument, bars: DailyBars, nowMs: number): InstrumentMove | null {
   const { closes, days } = cleanBars(bars);
@@ -244,6 +267,10 @@ export function describeMove(instrument: WorldInstrument, bars: DailyBars, nowMs
   const nowSec = nowMs / 1000;
   const sessionKinds: ReadonlySet<InstrumentKind> = new Set(['index', 'stock', 'fund']);
   const trading = sessionKinds.has(instrument.kind) && bars.period !== null && nowSec >= bars.period.start && nowSec < bars.period.end;
+
+  const session = days[days.length - 1]!;
+  const hasBell = instrument.kind === 'volatility' || instrument.kind === 'rate';
+  const moving = !sessionKinds.has(instrument.kind) && bars.traded !== undefined && dayIn(nowSec, bars.timezone) <= session && !(hasBell && gaugeClosed(bars, session, nowSec));
 
   const t = THRESHOLDS[instrument.kind];
   const flags: MoveFlag[] = [];
@@ -265,9 +292,10 @@ export function describeMove(instrument: WorldInstrument, bars: DailyBars, nowMs
     tech: Boolean(instrument.tech),
     smallCap: Boolean(instrument.smallCap),
     last: keepLast(last),
-    session: days[days.length - 1]!,
+    session,
     priorSession: days[days.length - 2]!,
     trading,
+    ...(moving ? { movingAt: new Date(bars.traded! * 1000).toISOString() } : {}),
     unit,
     change1d,
     change5d,

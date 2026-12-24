@@ -3,6 +3,7 @@ import { createServerClient } from '@supabase/ssr';
 import { rememberDestination, resumeDestination } from '@/lib/auth/return-to';
 import { checkSignIn } from '@/lib/auth/sign-in-check';
 import { SIGN_IN_UNCHECKED_PAGE } from '@/lib/auth/unchecked-page';
+import { signInOnly, wasSignedOut } from '@/lib/auth/saved-sign-in';
 
 /**
  * Refreshes the Supabase auth session on every request, and gates the app behind
@@ -50,8 +51,8 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
-/** A saved sign-in, as @supabase/ssr names its cookies. A visitor on the read-only tour has none. */
-const holdsSignIn = (request: NextRequest): boolean => request.cookies.getAll().some(({ name }) => /^sb-.+-auth-token(\.\d+)?$/.test(name));
+/** True with a saved sign-in. A visitor on the read-only tour has none. */
+const holdsSignIn = (request: NextRequest): boolean => signInOnly(request.cookies.getAll()).length > 0;
 
 /** The sign-in could not be checked, so no page is served and no one is called signed out: this same address says so. */
 function unchecked(kept: NextResponse): NextResponse {
@@ -61,7 +62,21 @@ function unchecked(kept: NextResponse): NextResponse {
   return page;
 }
 
+/**
+ * Sign out always wins. A renewal that was on its way when it was pressed can put the sign-in back afterwards, so one
+ * this browser signed out of is dropped before any page or route sees it, whatever the service has heard. The code of a
+ * new sign-in still under way stays, or its email link would not open.
+ */
 export async function middleware(request: NextRequest) {
+  const cookies = request.cookies.getAll();
+  const ended = wasSignedOut(cookies, process.env.NEXT_PUBLIC_SUPABASE_URL ?? '') ? signInOnly(cookies) : [];
+  for (const { name } of ended) request.cookies.delete(name);
+  const response = await gate(request);
+  for (const { name } of ended) response.cookies.set(name, '', { path: '/', maxAge: 0 });
+  return response;
+}
+
+async function gate(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

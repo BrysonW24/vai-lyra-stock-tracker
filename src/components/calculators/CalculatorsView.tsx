@@ -271,6 +271,7 @@ export function CalculatorsView() {
   });
   const dcaResult = dcaOk ? calculateDCA(dcaAmount, dcaPeriods, dcaPrices, dcaCurrentPrice) : null;
   const profitResult = ok('profitEntry', 'profitTarget', 'profitStop', 'profitShares') ? calculateProfitTarget(profitEntry, profitTarget, profitStop, profitShares) : null;
+  const noProfitRatio = profitStop > 0 ? 'Costs use up the target' : 'No stop set';
 
   return (
     <div className="space-y-3 pb-20 md:pb-0">
@@ -438,7 +439,7 @@ export function CalculatorsView() {
           answer={
             profitResult && {
               figure: <HeadlineFigure label="Target price" value={formatCurrency(profitResult.targetPrice)} />,
-              line: `${money(profitResult.profitAtTarget)} profit at the target.`,
+              line: `${money(Math.abs(profitResult.profitAtTarget))} ${profitResult.profitAtTarget < 0 ? 'loss' : 'profit'} at the target after costs.`,
               rows: (
                 <>
                   {/* Tinted by a stated threshold (>= 1 favourable) - hardcoded green
@@ -446,14 +447,15 @@ export function CalculatorsView() {
                   <PlainRow
                     tall
                     name="Risk to reward"
-                    value={profitResult.riskRewardRatio === null ? 'No stop set' : `1:${profitResult.riskRewardRatio.toFixed(2)}`}
+                    value={profitResult.riskRewardRatio === null ? noProfitRatio : `1:${profitResult.riskRewardRatio.toFixed(2)}`}
                     tone={profitResult.riskRewardRatio !== null && profitResult.riskRewardRatio >= 1 ? 'up' : 'flat'}
                   />
-                  <PlainRow tall name="Win rate to break even" value={profitResult.winRateRequired === null ? 'No stop set' : `${profitResult.winRateRequired.toFixed(1)}%`} />
+                  <PlainRow tall name="Cost to buy and sell" second="Lyra's estimate, no currency cost" value={money(profitResult.tradeCost)} />
+                  <PlainRow tall name="Win rate to break even" value={profitResult.winRateRequired === null ? noProfitRatio : `${profitResult.winRateRequired.toFixed(1)}%`} />
                   {explained(
                     'How breaking even works',
                     profitResult.winRateRequired === null
-                      ? ['Set a stop loss above 0% to see the win rate you need to break even.']
+                      ? [profitStop > 0 ? 'The cost to buy and sell uses up all this target makes, so even a win makes no money.' : 'Set a stop loss above 0% to see the win rate you need to break even.']
                       : [`If you win ${profitResult.winRateRequired.toFixed(1)}% of trades at this risk-reward ratio, you break even.`, 'The higher your win rate, the more profitable.'],
                   )}
                 </>
