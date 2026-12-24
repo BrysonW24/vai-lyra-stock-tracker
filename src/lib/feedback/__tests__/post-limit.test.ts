@@ -19,5 +19,7 @@ it('ends as "GitHub did not answer", and not before the route has had all its ti
   limit.abort();
   const answer = await posted;
   expect(answer).toEqual({ unsure: true });
+  // The first may have gone through, so there is no second try.
+  expect(fetch).toHaveBeenCalledTimes(1);
   expect(troubleFrom(answer, true).lines).toContain('Lyra cannot tell whether it was posted.');
 });
