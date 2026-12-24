@@ -135,7 +135,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
   }
 
   const outcomes = OUTCOME_DAYS.map((days) => outcomeAfter(series ?? null, tradeAt(trade), days));
-  // With no day given the count starts when it was logged, and says so.
+  // With no day given the days are counted from when it was logged, and the line says so.
   const given = savedDay(trade).kind === 'given';
   const late = daysAfterTrade(tradeAt(trade), saved.createdAt);
   return (
@@ -144,6 +144,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
       <p className="my-1 break-words text-sub leading-5 text-ink-title">{saved.reason}</p>
       <p className="text-xs leading-4 text-ink-3">
         {late > 0 ? `Written ${late} day${late === 1 ? '' : 's'} after ${given ? 'the trade' : 'you logged it'}. ` : ''}
+        {due && !given ? 'Days are counted from when you logged it. ' : ''}
         {saved.engineScore !== null
           ? `Engine when you wrote it: score ${Math.round(saved.engineScore)}, ${(saved.engineStatus ?? 'no status').replaceAll('_', ' ')}.`
           : 'No engine reading was recorded.'}
@@ -158,7 +159,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
                 : series === undefined
                   ? 'loading'
                   : 'no price';
-          return `${outcome.days} days ${given ? 'on' : 'after you logged it'}: ${value}.`;
+          return `${outcome.days} days on: ${value}.`;
         }).join(' ')}
       </p>}
       {outcomes.some((outcome) => outcome.state === 'measured') && <p className="text-xs leading-4 text-ink-3">From Yahoo Finance daily closes</p>}
