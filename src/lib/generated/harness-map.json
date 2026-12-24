@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 44,
+    "sections": 45,
     "chains": 16,
     "gates": 12,
     "layers": 5
@@ -138,7 +138,6 @@
         "src/lib/strategy.ts",
         "src/lib/universe.ts",
         "src/lib/watchlist-rule.ts",
-        "src/lib/day-change.ts",
         "src/lib/twin/",
         "src/lib/request-signal.ts",
         "src/lib/calls/",
@@ -587,6 +586,15 @@
       ]
     },
     {
+      "section": "True return (what a sale sold and its tax dates, and the return with sold shares, dividends and currency counted)",
+      "paths": [
+        "src/lib/true-return/"
+      ],
+      "chains": [
+        "data-integrity"
+      ]
+    },
+    {
       "section": "World markets (the shared instrument list, the recorded sessions job and the store-first board read)",
       "paths": [
         "workers/world_sessions/",
@@ -730,6 +738,7 @@
       "paths": [
         "src/lib/findings/",
         "src/lib/next-best-actions.ts",
+        "src/lib/next-rows.ts",
         "src/lib/goal.ts",
         "src/lib/portfolio-actions.ts",
         "src/lib/orientation.ts",
@@ -878,6 +887,7 @@
         "src/lib/home-account.ts",
         "src/lib/home-gradient.ts",
         "src/lib/home-words.ts",
+        "src/lib/watch-reasons.ts",
         "src/lib/education.ts",
         "src/lib/lessons.ts",
         "src/lib/glossary.ts",
