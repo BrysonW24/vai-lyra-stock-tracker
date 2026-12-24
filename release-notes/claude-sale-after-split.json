@@ -1,0 +1,7 @@
+{
+  "title": "Your trades: selling after a share split",
+  "highlights": [
+    "If a share split after you saved it, a sale you log now counts today's shares. Before, Lyra could refuse the sale, or take away the whole holding when only some of it was sold. It tells you when it has done this, and Undo puts your saved shares back as they were."
+  ],
+  "bump": "patch"
+}
