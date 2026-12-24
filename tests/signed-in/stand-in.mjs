@@ -10,13 +10,14 @@
  *   - who the reader is (/auth/v1/user), from the made-up session the test puts in a cookie
  *   - table reads (/rest/v1/<table>), from rows.json, with the plain filters the app uses
  *   - everything else with an empty answer, so a write or an unknown call does nothing
- * It never keeps a write. Every request is listed in REQUEST_LOG, so a screen that asks for a table
- * with no sample rows can be seen.
+ * It never keeps a write, unless it is started to (KEEP_WRITES=1, for the loop test: keeps.mjs). Every request is
+ * listed in REQUEST_LOG, so a screen that asks for a table with no sample rows can be seen.
  */
 import { createServer } from 'node:http';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { call, knows, write } from './keeps.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const STAND_IN_PORT = 54399;
@@ -107,29 +108,43 @@ const CORS = {
   'access-control-expose-headers': 'content-range',
 };
 
-export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows.json'), logFile = process.env.REQUEST_LOG } = {}) {
+export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows.json'), logFile = process.env.REQUEST_LOG, keep = false, now = () => new Date().toISOString() } = {}) {
   // "@now-2h" in a sample row is a time that long before the run, so "Today" and "Yesterday" stay true.
   const started = Date.now();
   const UNIT = { m: 60_000, h: 3_600_000, d: 86_400_000 };
-  const data = JSON.parse(readFileSync(rowsFile, 'utf8'), (_key, value) => {
+  const sample = () => JSON.parse(readFileSync(rowsFile, 'utf8'), (_key, value) => {
     const ago = typeof value === 'string' ? /^@now(?:-(\d+)([mhd]))?$/.exec(value) : null;
     return ago ? new Date(started - Number(ago[1] ?? 0) * UNIT[ago[2] ?? 'm']).toISOString() : value;
   });
+  let data = sample();
   if (logFile) {
     mkdirSync(dirname(logFile), { recursive: true });
     writeFileSync(logFile, '');
   }
   const note = (line) => logFile && appendFileSync(logFile, `${line}\n`);
 
-  const server = createServer((request, response) => {
+  const sentBy = async (request) => {
+    const parts = [];
+    for await (const part of request) parts.push(part);
+    const text = Buffer.concat(parts).toString();
+    return text ? JSON.parse(text) : {};
+  };
+
+  const server = createServer(async (request, response) => {
     const url = new URL(request.url, `http://${request.headers.host}`);
     const send = (status, body, headers = {}) => {
       response.writeHead(status, { 'content-type': 'application/json', ...CORS, ...headers });
       response.end(request.method === 'HEAD' || body === undefined ? undefined : JSON.stringify(body));
     };
+    const sent = keep && request.method !== 'GET' && request.method !== 'HEAD' ? await sentBy(request).catch(() => ({})) : null;
     request.resume();
     if (request.method === 'OPTIONS') return send(204);
     if (url.pathname === '/') return send(200, { standIn: true });
+    // The sample rows again, as they were at the start: each loop test, and each second try of one, begins there.
+    if (keep && url.pathname === '/start-again') {
+      data = sample();
+      return send(200, { startedAgain: true });
+    }
 
     if (url.pathname.startsWith('/auth/v1/')) {
       const user = data.users.find((candidate) => candidate.id === userIdIn(request.headers.authorization));
@@ -143,6 +158,11 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
 
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
       const name = url.pathname.slice('/rest/v1/rpc/'.length);
+      if (keep && knows(name)) {
+        const answer = call(data, name, userIdIn(request.headers.authorization), sent, now());
+        note(`rpc ${name} kept, answered ${answer.status}`);
+        return send(answer.status, answer.body);
+      }
       const known = name in (data.rpc ?? {});
       note(`rpc ${name} ${known ? 'sample' : 'NO SAMPLE, answered null'}`);
       return send(200, known ? data.rpc[name] : null);
@@ -151,6 +171,12 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
     if (url.pathname.startsWith('/rest/v1/')) {
       const table = url.pathname.slice('/rest/v1/'.length);
       const known = table in data.tables;
+      if (keep && sent) {
+        const wrote = write(data, table, request.method, sent, request.method === 'PATCH' ? read(data.tables[table] ?? [], url.searchParams) : []);
+        note(`write ${request.method} ${table} kept, ${wrote.length} rows`);
+        const one = (request.headers.accept ?? '').includes('vnd.pgrst.object');
+        return send(request.method === 'POST' ? 201 : 200, one ? wrote[0] : wrote);
+      }
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         note(`write ${request.method} ${table} (not kept)`);
         return send(request.method === 'POST' ? 201 : 200, []);
@@ -172,6 +198,9 @@ export function startStandIn({ port = STAND_IN_PORT, rowsFile = join(HERE, 'rows
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await startStandIn();
+  const { ROWS_FILE, KEEP_WRITES, STARTS_AT } = process.env;
+  // With STARTS_AT its clock begins there, as the app's does (fixed-day.cjs), so a trade is stamped on the same day.
+  const ahead = STARTS_AT ? Date.parse(STARTS_AT) - Date.now() : 0;
+  await startStandIn({ ...(ROWS_FILE ? { rowsFile: join(HERE, ROWS_FILE) } : {}), keep: KEEP_WRITES === '1', now: () => new Date(Date.now() + ahead).toISOString() });
   console.log(`stand-in for Supabase on http://127.0.0.1:${STAND_IN_PORT}`);
 }

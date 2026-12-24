@@ -48,12 +48,21 @@ jobs:
       - name: Start the stand-in for Supabase
         run: |
           node tests/signed-in/stand-in.mjs > stand-in.log 2>&1 &
+          echo $! > stand-in.pid
           for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:54399/ > /dev/null && exit 0; sleep 1; done
           cat stand-in.log; exit 1
       - name: Build (against the stand-in)
         run: npm run build
       - name: Take the pictures
         run: npx playwright test -c playwright.signed-in.config.ts
+      # The goal's whole loop, on the same build: a goal, an idea, two taps, a result (tests/signed-in/goal.loop.ts).
+      # It starts a stand-in of its own at the same address, and must not read prices the pictures' run saved.
+      - name: Walk the goal's whole loop
+        if: ${{ !cancelled() }}
+        run: |
+          kill "$(cat stand-in.pid)" || true
+          rm -rf .next/cache/fetch-cache
+          npx playwright test -c playwright.loop.config.ts
       # One line a person can compare run to run: how many pictures, and how many pressable things are under the floor.
       - name: Say what was made
         if: always()
