@@ -1,0 +1,8 @@
+{
+  "title": "Clearer words when a trade meets a share split",
+  "highlights": [
+    "If the price of an older trade doesn't show which side of a share split it was typed on, Lyra now tells you and asks you to check your shares.",
+    "Logging an older trade typed in today's shares no longer hides the value of the holding."
+  ],
+  "bump": "patch"
+}

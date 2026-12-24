@@ -434,12 +434,13 @@ export async function addLocalTradeLog(input: {
     const tradeFactor = tradedBefore?.state === 'before' ? tradedBefore.factor : 1;
     // Both from before the same splits: they are in the same shares already, and stay as saved.
     if (oldPrice || (factor !== 1 && Math.abs(Math.log(factor / tradeFactor)) < 1e-9)) return { split };
-    if (!split && tradeFactor === 1) return { split };
+    // Dated before a split but typed in today's shares: the holding is in them too, though its purchase day may now move back.
+    if (!split && !tradedBefore) return { split };
     return { split, countedOn: deviceToday(), ...(factor !== 1 ? { factor } : {}), ...(tradeFactor !== 1 ? { tradeFactor } : {}) };
   };
   /** The trade's own shares in today's, rounded as a holding is. */
   const tradeToday = (shares: number, tradeFactor: number) => inNewShares(shares, 0, { state: 'before', factor: tradeFactor, splits: [] }).quantity;
-  const tradeNote = (shares: number, tradeFactor: number) => `${symbol} split ${splitDays(tradedBefore!)}, after this trade, so its ${formatShares(shares)} shares were counted as ${formatShares(tradeToday(shares, tradeFactor))}.`;
+  const tradeNote = (shares: number, tradeFactor: number) => `${symbol} split ${splitDays(tradedBefore!)}, after this trade, so its ${sharesWere(shares)} counted as ${formatShares(tradeToday(shares, tradeFactor))}.`;
   const refuseSale = (shares: number, held: LocalHolding | null, { split, factor, tradeFactor }: ReturnType<typeof countOf>): boolean => {
     if (side !== 'sell') return false;
     const quantity = tradeFactor ? tradeToday(shares, tradeFactor) : shares;
@@ -551,12 +552,18 @@ export async function addLocalTradeLog(input: {
     return null;
   }
   const notes = plan.note ? [plan.note] : [];
-  if (split && factor && before) notes.push(`${symbol} split ${splitDays(split)}, after you bought, so your ${formatShares(before.quantity)} saved shares were counted as ${formatShares(inTodaysShares(before, factor).quantity)}.`);
+  if (split && factor && before) notes.push(`${symbol} split ${splitDays(split)}, after you bought, so your ${sharesWere(before.quantity, 'saved ')} counted as ${formatShares(inTodaysShares(before, factor).quantity)}.`);
   if (tradeFactor) notes.push(tradeNote(shares, tradeFactor));
+  if (before && tradedBefore?.state === 'unknown') {
+    notes.push(`${symbol} split ${splitDays(tradedBefore)}, after this trade, and its price does not say if its ${sharesWere(shares)} typed before or after that, so Lyra counted ${formatShares(shares)}.`, `Check your ${symbol} shares on Portfolio.`);
+  }
   if (factor || tradeFactor) notes.push(`You hold ${formatShares(log.holding_after?.quantity ?? 0)} now.`);
   if (notes.length) input.onNotice?.(notes.join(' '));
   return log;
 }
+
+/** "1 share was", "4 saved shares were". */
+const sharesWere = (shares: number, which = '') => `${formatShares(shares)} ${which}${shares === 1 ? 'share was' : 'shares were'}`;
 
 /** The holding as it stands now, copied, or null when none is held. */
 function snapshotHolding(symbol: string): LocalHolding | null {

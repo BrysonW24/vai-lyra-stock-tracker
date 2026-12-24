@@ -132,6 +132,27 @@ describe('a trade dated before the split, logged after the holding was counted i
     expect(readsAs()).toBeNull();
   });
 
+  it('keeps the value of a holding whose purchase day moves back, when the trade was typed in today\'s shares', async () => {
+    saveLocalHoldings([{ symbol: 'NVDA', quantity: 100, averageBuyPrice: 180, purchaseDate: '2026-12-01' }]);
+    await trade('buy', 10, 54, '2024-01-10');
+    expect(held()).toMatchObject({ quantity: 110, purchaseDate: '2024-01-10' });
+    expect(readsAs()).toBeNull();
+  });
+
+  it('says so when the price fits neither side of the split, and counts it as typed', async () => {
+    await count();
+    const { said } = await trade('buy', 4, 200, '2024-01-10');
+    expect(held()!.quantity).toBe(109);
+    expect(said).toContain('its price does not say if its 4 shares were typed before or after that, so Lyra counted 4. Check your NVDA shares on Portfolio.');
+  });
+
+  it('speaks of one share as one', async () => {
+    await count();
+    expect((await trade('sell', 1, 820, '2024-03-01')).said).toContain('so its 1 share was counted as 10.');
+    saveLocalHoldings([{ ...saved, quantity: 1 }]);
+    expect((await trade('buy', 5, 124)).said).toContain('so your 1 saved share was counted as 10.');
+  });
+
   it('keeps today\'s shares when the price says it was typed in them', async () => {
     await count();
     await trade('sell', 40, 82, '2024-03-01');
