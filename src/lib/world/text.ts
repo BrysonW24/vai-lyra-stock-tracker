@@ -337,6 +337,8 @@ export interface WorldCardRow {
   label: string;
   /** The headline index's name, or null when none was read for the region's day. */
   index: string | null;
+  /** Its symbol ("^N225"), which a tile's 30-session line is asked for by; null with no index. Absent on an answer from before it was sent. */
+  symbol?: string | null;
   /** "-3.8%", or null with no index. */
   change: string | null;
   tone: 'up' | 'down' | 'flat';
@@ -372,13 +374,14 @@ export function worldCard(snapshot: WorldSnapshot, freshUntil: string): WorldCar
     .map((region): WorldCardRow => {
       const { current } = regionParts(region);
       const index = current.find((move) => move.kind === 'index' && move.session === region.session && move.change1d !== null) ?? null;
-      if (!index) return { region: region.region, label: region.label, index: null, change: null, tone: 'flat', trading: false, day: 'No index close read', session: null, since: null };
+      if (!index) return { region: region.region, label: region.label, index: null, change: null, symbol: null, tone: 'flat', trading: false, day: 'No index close read', session: null, since: null };
       const since = dayChangeSince(index);
       const change = index.change1d as number;
       return {
         region: region.region,
         label: region.label,
         index: cardIndexName(index.label),
+        symbol: index.symbol,
         change: formatChange(change, index.unit),
         tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
         trading: region.trading,
@@ -422,13 +425,14 @@ export function recordedWorldCard(series: ReadonlyMap<string, StoredSeries>): Re
       });
     const day = recorded.reduce<string | null>((newest, entry) => (newest === null || entry.stored.latest > newest ? entry.stored.latest : newest), null);
     const pick = recorded.find((entry) => entry.stored.latest === day);
-    if (!pick || !day) return { region, label, index: null, change: null, tone: 'flat', trading: false, day: 'No index close recorded', session: null, since: null };
+    if (!pick || !day) return { region, label, index: null, change: null, symbol: null, tone: 'flat', trading: false, day: 'No index close recorded', session: null, since: null };
     const closes = pick.stored.bars.closes;
     const change = ((closes[closes.length - 1] as number) / (closes[closes.length - 2] as number) - 1) * 100;
     return {
       region,
       label,
       index: cardIndexName(pick.instrument.label),
+      symbol: pick.instrument.symbol,
       change: formatChange(change),
       tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
       trading: false,
@@ -438,6 +442,36 @@ export function recordedWorldCard(series: ReadonlyMap<string, StoredSeries>): Re
     };
   });
   return { rows };
+}
+
+/** How many sessions a region tile's small line covers (Home v3's Markets tiles). */
+export const REGION_LINE_SESSIONS = 30;
+/** Calendar days that hold 30 sessions with room for holidays. */
+export const REGION_LINE_WINDOW_DAYS = 50;
+
+/** A region tile's small line: one index's recorded closes, oldest first, with the days they run between. */
+export interface RegionLine {
+  symbol: string;
+  closes: number[];
+  /** The first and last recorded day drawn, YYYY-MM-DD in the market's own time. */
+  from: string;
+  to: string;
+}
+
+/**
+ * The last 30 recorded closes of one index, for the small line on its region tile. Recorded closes
+ * only: never a figure worked out to fill a gap. Fewer than two closes is no line, and null says so.
+ */
+export function regionLine(series: ReadonlyMap<string, StoredSeries>, symbol: string, sessions: number = REGION_LINE_SESSIONS): RegionLine | null {
+  const bars = series.get(symbol)?.bars;
+  if (!bars) return null;
+  const points = bars.closes
+    .map((close, index) => ({ close, day: new Date((bars.times[index] ?? Number.NaN) * 1000) }))
+    .filter((point) => Number.isFinite(point.close) && point.close > 0 && Number.isFinite(point.day.getTime()))
+    .slice(-sessions);
+  if (points.length < 2) return null;
+  const day = (point: (typeof points)[number]) => point.day.toISOString().slice(0, 10);
+  return { symbol, closes: points.map((point) => point.close), from: day(points[0]!), to: day(points[points.length - 1]!) };
 }
 
 /** A day as Home writes it, "Fri 18 Dec": some date data puts a comma after the weekday, which Updates and Telegram keep. */
