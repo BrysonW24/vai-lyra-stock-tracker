@@ -432,7 +432,7 @@ export async function addLocalTradeLog(input: {
     if (quantity > heldNow + 1e-9) {
       input.onRefused?.(
         split?.state === 'unknown'
-          ? `You have ${heldNow} ${symbol} saved, and ${symbol} split ${splitDays(split)}. Lyra can't tell if your saved shares are from before that. Check them on Portfolio, then log this sale.`
+          ? `${symbol} split ${splitDays(split)}, and Lyra can't tell if your ${heldNow} saved shares are from before that, so check them on Portfolio, then log this sale.`
           : `You hold ${heldNow} ${symbol}, so you cannot sell ${quantity}.`,
         'shares',
       );
@@ -531,7 +531,7 @@ export async function addLocalTradeLog(input: {
   const notes = plan.note ? [plan.note] : [];
   if (split && factor && before) {
     const now = inTodaysShares(before, factor).quantity;
-    notes.push(`${symbol} split ${splitDays(split)}, after you bought, so your ${formatShares(before.quantity)} saved shares were counted as ${formatShares(now)}. You hold ${formatShares(log.holding_after?.quantity ?? 0)} now.`);
+    notes.push(`${symbol} split ${splitDays(split)}, after you bought, so your ${formatShares(before.quantity)} saved shares were counted as ${formatShares(now)} and you hold ${formatShares(log.holding_after?.quantity ?? 0)} now.`);
   }
   if (notes.length) input.onNotice?.(notes.join(' '));
   return log;
