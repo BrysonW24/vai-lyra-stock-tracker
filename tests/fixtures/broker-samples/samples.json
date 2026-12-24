@@ -1,0 +1,62 @@
+{
+  "commsec/confirmations.csv": {
+    "broker": "commsec",
+    "kind": "trades (Trading, Confirmations, CSV)",
+    "source": "The eleven column names and the B and S letters as in a public importer sheet (Stock Profit) and a public import guide (ShareSync). The word for a cancelled confirmation was not found in a file. LYR is not a real share.",
+    "verified": false
+  },
+  "stake/investment-activity.xlsx.json": {
+    "broker": "stake",
+    "kind": "trades (Investment activity workbook)",
+    "source": "Sheet names (Summary, Disclaimers, Aus Equities, Wall St Equities) and the thirteen columns as in two public parsers' test files (ultish/risu, Kevinwochan/CapitalGains), with the fee and its GST apart and a sale's Value negative. Kept as the sheets of the workbook; the test zips them into a real .xlsx.",
+    "verified": false
+  },
+  "ibkr/activity-statement.csv": {
+    "broker": "ibkr",
+    "kind": "holdings with trades (Activity Statement, CSV)",
+    "source": "Section, column and line shapes match two public made-up statements (chrisudf/ibkr-tax-report, angriman/scrooge), with the sub-total, total, corporate action and dividend lines a statement carries. The account is not a real one.",
+    "verified": false
+  },
+  "commsec/contract-note-buy.pdf.txt": {
+    "broker": "commsec",
+    "kind": "one trade (contract note, PDF)",
+    "source": "Line order and labels follow the buy contract note in Portfolio Performance's public test fixtures (text as a PDF reader gives it); every name, number and figure is invented. The test draws the lines into a real PDF, one under the next.",
+    "verified": false
+  },
+  "commsec/contract-note-sell.pdf.txt": {
+    "broker": "commsec",
+    "kind": "one trade (contract note, PDF)",
+    "source": "Line order and labels follow the sell contract note in Portfolio Performance's public test fixtures (text as a PDF reader gives it); every name, number and figure is invented. The test draws the lines into a real PDF, one under the next.",
+    "verified": false
+  },
+  "commsec/transactions.csv": {
+    "broker": "commsec",
+    "kind": "cash ledger (Portfolio, Accounts, Transactions, CSV)",
+    "source": "Header and the wording of a buy, a sale and a credit as in three public parsers' samples. Lyra does not read this file: it names the Confirmations file to use instead.",
+    "verified": false
+  },
+  "commsec/holdings.csv": {
+    "broker": "commsec",
+    "kind": "holdings (Portfolio, Holdings, CSV)",
+    "source": "Column names from one old public parser (smacken/trading-start), which also skips two lines above them. Their order, the lines above and the total line are guesses.",
+    "verified": false
+  },
+  "stake/investment-activity-variant.xlsx.json": {
+    "broker": "stake",
+    "kind": "trades (Investment activity workbook, other spellings)",
+    "source": "The spellings a public parser (zgrg29/stock_tax_income) allows for: day-first dates, a .ASX suffix, BUY and SELL in capitals. Not seen in a real file.",
+    "verified": false
+  },
+  "ibkr/flex-trades.csv": {
+    "broker": "ibkr",
+    "kind": "trades (Flex Query, executions, CSV)",
+    "source": "Field names, quoting and the date written as 20240110;103000 as in a public example (aymanfouda/ibkr-trade-journal). A Flex Query's columns are chosen by its owner, so no one header is the real one.",
+    "verified": false
+  },
+  "stake/investment-activity-aud-columns.xlsx.json": {
+    "broker": "stake",
+    "kind": "trades (Investment activity workbook, columns ending (AUD))",
+    "source": "The same public parser also accepts Avg. Price (AUD), Fees (AUD) and GST (AUD) on the Australian sheet. Whether Stake writes them is not confirmed.",
+    "verified": false
+  }
+}
