@@ -52,7 +52,7 @@ export interface BotRun {
   requiresApproval?: boolean;
   error?: string;
   /** Set when a signed-in reader's account did not keep the fill. */
-  saved?: Exclude<SaveOutcome, 'saved'>;
+  saved?: Exclude<SaveOutcome, 'saved'> | 'already_filled';
 }
 
 /**
@@ -111,7 +111,8 @@ function buildPaperContext(settings: TradingSettings, portfolioValue: number): P
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** What a reader is told when their practice account did not keep the trade. Never "filled" or "closed". */
-const FILL_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'>, string> = {
+const FILL_NOT_KEPT: Record<Exclude<SaveOutcome, 'saved'> | 'already_filled', string> = {
+  already_filled: 'This order was filled before, so nothing more was bought.',
   not_saved: 'Nothing was bought because Lyra could not save it, so try again.',
   unsure: 'Check your practice account before you try again, because Lyra cannot tell if this trade was saved.',
 };
@@ -269,10 +270,12 @@ export async function runClose(symbol: string, owner: string | null): Promise<Cl
   const report = runPreTradeChecks(intent, buildPaperContext(PAPER_SETTINGS, portfolioValue));
   if (!report.passed) return { status: 'blocked_by_risk', symbol: sym, report };
 
-  const fill = simulatePaperFill(intent, referencePrice);
-  const kept = await persistCloseIfAuthed(sym, fill.fillPrice, fill.simulatedFee); // durable if authed
+  const simulated = simulatePaperFill(intent, referencePrice);
+  const kept = await persistCloseIfAuthed(sym, simulated.fillPrice, simulated.simulatedFee); // durable if authed
   if (typeof kept === 'string') return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT[kept] };
   if (!kept && siteHasAccounts()) return { status: 'error', symbol: sym, error: CLOSE_NOT_KEPT.not_saved };
+  // The price the account kept, which is an earlier one when this finished an earlier close.
+  const fill = kept ? { ...simulated, fillPrice: kept.exitPrice, notional: round2(kept.exitPrice * simulated.quantity) } : simulated;
   // The figure comes from the reader's own saved trades; the session store only on a site with no accounts.
   const realisedPnl = kept ? kept.realisedPnl : closePaperPosition(sym, fill.fillPrice, fill.simulatedFee)?.realisedPnl;
   recordFlag(owner, {

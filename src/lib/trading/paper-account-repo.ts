@@ -11,6 +11,7 @@
  * Verification boundary: the pure mapping (averaging, rollup) is unit-tested; the live round-trip
  * requires a configured Supabase project + an authenticated session (the demo/sim has neither).
  */
+import { createHash } from 'node:crypto';
 import { DEMO_OWNER } from './notifications-store';
 import { siteHasAccounts } from './site-accounts';
 import { markPrice } from '@/lib/mark-price';
@@ -26,11 +27,11 @@ type ServerClient = NonNullable<Awaited<ReturnType<typeof createSupabaseServerCl
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const PAPER_ACCOUNT_NAME = 'Lyra Paper';
 
-// One saved fill for each approved order, for this server process only: a retry of the same order (a
-// network hiccup, a double tap) is not saved twice. Keyed by account and order. Not by the intent's
+// Each approved order is saved once by this server process: a second send, even while the first is still
+// being saved, waits for that answer and adds nothing. Keyed by account and order. Not by the intent's
 // idempotencyKey, which is the same for every buy of a name on one day: a second buy that day was
 // taken for a retry, saved nowhere and still called filled.
-const savedFills = new Set<string>();
+const fillSaves = new Map<string, Promise<SaveOutcome>>();
 
 /**
  * What became of a write to the signed-in reader's practice account.
@@ -211,14 +212,24 @@ export async function alertOwner(caller: { authenticated: boolean; identity: str
 
 export const SIGN_IN_UNREAD = 'Nothing was done because Lyra could not check your sign-in, so try again.';
 
-async function getOrCreateAccount(supabase: ServerClient, userId: string): Promise<{ id: string; starting_cash: number } | null> {
-  const { data: existing, error: readErr } = await supabase
+/** The one id a person's first account can have, so two requests at once cannot each open one. */
+function firstAccountId(userId: string): string {
+  const hex = createHash('sha256').update(`lyra-paper-account:${userId}`).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+async function readAccount(supabase: ServerClient, userId: string) {
+  return supabase
     .from('paper_accounts')
     .select('id, starting_cash')
     .eq('user_id', userId)
     .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle();
+}
+
+async function getOrCreateAccount(supabase: ServerClient, userId: string): Promise<{ id: string; starting_cash: number } | null> {
+  const { data: existing, error: readErr } = await readAccount(supabase, userId);
   // An unread account is not a missing one. Making another would put the next trade where nobody looks.
   if (readErr) return null;
   if (existing) return existing as { id: string; starting_cash: number };
@@ -234,11 +245,15 @@ async function getOrCreateAccount(supabase: ServerClient, userId: string): Promi
   if (cashErr) return null;
   const realCash = Number(profile?.cash_available);
   const startingCash = Number.isFinite(realCash) && realCash > 0 ? Math.round(realCash) : DEFAULT_PAPER_STARTING_CASH;
-  const { data: created, error } = await supabase
-    .from('paper_accounts')
-    .insert([{ user_id: userId, name: PAPER_ACCOUNT_NAME, starting_cash: startingCash, current_cash: startingCash, currency: 'USD' }])
-    .select('id, starting_cash')
-    .single();
+  const account = { user_id: userId, name: PAPER_ACCOUNT_NAME, starting_cash: startingCash, current_cash: startingCash, currency: 'USD' };
+  const open = (row: Record<string, unknown>) => supabase.from('paper_accounts').insert([row]).select('id, starting_cash').single();
+  let { data: created, error } = await open({ id: firstAccountId(userId), ...account });
+  if (error?.code === '23505') {
+    // Another request opened it between the read and the write, so use that one.
+    ({ data: created, error } = await readAccount(supabase, userId));
+    // The id is taken and not by this person: the database picks another.
+    if (!error && !created) ({ data: created, error } = await open(account));
+  }
   if (error || !created) return null;
   return created as { id: string; starting_cash: number };
 }
@@ -259,17 +274,30 @@ async function snapshotEquity(supabase: ServerClient, userId: string, account: {
 }
 
 /**
- * Save a simulated fill for a signed-in reader: the trade, then the averaged position, then the order
- * line and a point on the equity curve. Answers false when there is no account to save to. Never throws.
+ * Save a simulated fill for a signed-in reader, once for each order. Answers false when there is no
+ * account to save to, and `already_filled` for an order that was saved before. Never throws.
  */
-export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent): Promise<false | SaveOutcome> {
+export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent): Promise<false | SaveOutcome | 'already_filled'> {
+  const writer = await resolveWriter().catch(() => 'not_saved' as const);
+  if (!writer || writer === 'not_saved') return writer;
+  const key = `${writer.userId}:${intent.id}`;
+  const first = fillSaves.get(key);
+  if (first) {
+    const outcome = await first;
+    return outcome === 'saved' ? 'already_filled' : outcome;
+  }
+  const save = saveFill(writer, fill, intent);
+  fillSaves.set(key, save);
+  const outcome = await save;
+  // Nothing was kept, so the same order can be tried again. An unsure one is not: it could buy twice.
+  if (outcome === 'not_saved') fillSaves.delete(key);
+  return outcome;
+}
+
+/** The trade, then the averaged position, then the order line and a point on the equity curve. */
+async function saveFill({ supabase, userId }: { supabase: ServerClient; userId: string }, fill: PaperFill, intent: OrderIntent): Promise<SaveOutcome> {
   let started = false;
   try {
-    const writer = await resolveWriter();
-    if (!writer || writer === 'not_saved') return writer;
-    const { supabase, userId } = writer;
-    const key = `${userId}:${intent.id}`;
-    if (savedFills.has(key)) return 'saved';
     const account = await getOrCreateAccount(supabase, userId);
     if (!account) return 'not_saved';
 
@@ -332,7 +360,6 @@ export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent):
       const { error: undoErr } = await supabase.from('paper_trades').delete().eq('id', (trade as { id: string }).id);
       return undoErr ? 'unsure' : 'not_saved';
     }
-    savedFills.add(key);
 
     // The account is now right. The order line and the curve are a record beside it.
     const { error: orderErr } = await supabase.from('paper_orders').insert([
@@ -357,12 +384,32 @@ export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent):
   }
 }
 
+/** The latest sale of a name, as it was saved. One close gives all its rows the same exit time. */
+async function lastSale(supabase: ServerClient, accountId: string, symbol: string): Promise<{ quantity: number; exitPrice: number; realisedPnl: number } | null | 'unread'> {
+  const { data, error } = await supabase
+    .from('paper_trades')
+    .select('quantity, exit_price, realised_pnl, exit_time')
+    .eq('paper_account_id', accountId)
+    .eq('symbol', symbol);
+  if (error) return 'unread';
+  const closed = ((data ?? []) as Array<{ quantity: number; exit_price: number | null; realised_pnl: number | null; exit_time: string | null }>).filter((row) => row.exit_time);
+  const at = (row: { exit_time: string | null }) => Date.parse(row.exit_time ?? '');
+  const latest = Math.max(...closed.map(at));
+  const sale = closed.filter((row) => at(row) === latest);
+  if (!sale.length) return null;
+  return {
+    quantity: sale.reduce((sum, row) => sum + Number(row.quantity), 0),
+    exitPrice: Number(sale[0]!.exit_price),
+    realisedPnl: sale.reduce((sum, row) => sum + Number(row.realised_pnl ?? 0), 0),
+  };
+}
+
 /**
  * Save a full close for a signed-in reader: mark the open trade rows closed with their realised P/L,
  * delete the position, then the sell line and a point on the equity curve. Answers false when there is
  * no account to save to. Never throws. A saved close carries its realised P/L, from the reader's own rows.
  */
-export async function persistCloseIfAuthed(symbol: string, exitPrice: number, exitFee: number): Promise<false | Exclude<SaveOutcome, 'saved'> | { realisedPnl: number }> {
+export async function persistCloseIfAuthed(symbol: string, exitPrice: number, exitFee: number): Promise<false | Exclude<SaveOutcome, 'saved'> | { realisedPnl: number; exitPrice: number }> {
   let started = false;
   try {
     const writer = await resolveWriter();
@@ -382,8 +429,12 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
     if (error) return 'not_saved';
 
     const open = (openTrades ?? []) as Array<{ id: string; entry_price: number; quantity: number; fees: number | null }>;
-    const totalQty = open.reduce((sum, t) => sum + Number(t.quantity), 0);
-    const realisedRows = realisedForClose(open, exitPrice, exitFee);
+    // Shares still held with no open trade: an earlier close kept the sale and not the position. Finish that
+    // one, at its own price and profit.
+    const kept = open.length ? null : await lastSale(supabase, account.id, sym);
+    if (kept === 'unread') return 'not_saved';
+    const totalQty = kept ? kept.quantity : open.reduce((sum, t) => sum + Number(t.quantity), 0);
+    const realisedRows = kept ? [kept.realisedPnl] : realisedForClose(open, exitPrice, exitFee);
     for (const [i, t] of open.entries()) {
       const { error: rowErr } = await supabase
         .from('paper_trades')
@@ -403,7 +454,7 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
     ]);
     if (orderErr) console.warn(JSON.stringify({ event: 'lyra.paper_order_line_failed', code: orderErr.code ?? 'unknown' }));
     await snapshotEquity(supabase, userId, account);
-    return { realisedPnl: round2(realisedRows.reduce((sum, pnl) => sum + pnl, 0)) };
+    return { realisedPnl: round2(realisedRows.reduce((sum, pnl) => sum + pnl, 0)), exitPrice: kept ? kept.exitPrice : exitPrice };
   } catch {
     return started ? 'unsure' : 'not_saved';
   }

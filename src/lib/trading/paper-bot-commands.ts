@@ -46,6 +46,10 @@ export interface SignedDraft {
   token: string;
 }
 
+/** A draft is good for this long. After it the price may have moved, so it has to be proposed again. */
+export const DRAFT_GOOD_FOR_MS = 15 * 60 * 1000;
+const TOO_OLD: CommandResult = { ok: false, kind: 'expired', lines: ['This order is more than 15 minutes old, so `propose` it again.'], draft: null };
+
 const draftShape = z.object({
   intent: z.object({ id: z.string(), symbol: z.string(), side: z.enum(['buy', 'sell']), quantity: z.number().positive() }).passthrough(),
   token: z.string(),
@@ -54,12 +58,15 @@ const draftShape = z.object({
 const sign = (intent: OrderIntent, identity: string, stage: IntentStage): SignedDraft => ({ intent, token: signClaim(claimFor(intent, identity, stage, false)) });
 
 /** The draft the page sent and the step its signature proves. Null for none, or one Lyra did not sign for this caller. */
-function readDraft(sent: unknown, identity: string): { intent: OrderIntent; stage: IntentStage } | null {
+function readDraft(sent: unknown, identity: string): { intent: OrderIntent; stage: IntentStage; tooOld: boolean } | null {
   const draft = draftShape.safeParse(sent);
   if (!draft.success) return null;
   const intent = draft.data.intent as unknown as OrderIntent;
-  if (verifyClaim(claimFor(intent, identity, 'approved', false), draft.data.token)) return { intent: { ...intent, status: 'approved' }, stage: 'approved' };
-  if (verifyClaim(claimFor(intent, identity, 'proposed', false), draft.data.token)) return { intent, stage: 'proposed' };
+  // The id ends in the time the order was made, and the signature covers the id.
+  const madeAt = Number(/_(\d{13})$/.exec(intent.id)?.[1]);
+  const tooOld = !(Date.now() - madeAt <= DRAFT_GOOD_FOR_MS);
+  if (verifyClaim(claimFor(intent, identity, 'approved', false), draft.data.token)) return { intent: { ...intent, status: 'approved' }, stage: 'approved', tooOld };
+  if (verifyClaim(claimFor(intent, identity, 'proposed', false), draft.data.token)) return { intent, stage: 'proposed', tooOld };
   return null;
 }
 
@@ -159,6 +166,7 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
     case 'approve': {
       const pending = readDraft(sent, identity);
       if (!pending) return { ok: false, kind: 'nothing', lines: ['Nothing to approve. `propose <SYM> <QTY>` first.'] };
+      if (pending.tooOld) return TOO_OLD;
       const approved = { ...pending.intent, status: 'approved' as const };
       return { ok: true, kind: 'approved', lines: [`Approved ${approved.side.toUpperCase()} ${approved.quantity} ${approved.symbol}. Type \`execute\` to fill on paper.`], draft: sign(approved, identity, 'approved') };
     }
@@ -167,11 +175,12 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
     case 'execute': {
       const toFill = readDraft(sent, identity);
       if (!toFill) return { ok: false, kind: 'nothing', lines: ['Nothing to execute. `propose` then `approve` first.'] };
+      if (toFill.tooOld) return TOO_OLD;
       if (toFill.stage !== 'approved') return { ok: false, kind: 'guard', lines: ['Order is not approved. Type `approve` first.'] };
       const run = await executeBotRun(toFill.intent, flagOwner);
       if (run.saved) {
-        // Not known to be unsaved: a second `execute` could buy it twice, so the order is dropped.
-        return { ok: false, kind: run.saved, lines: [run.error ?? 'This pretend trade was not saved.'], ...(run.saved === 'unsure' ? { draft: null } : {}) };
+        // Only an order known to be unsaved is kept to try again. Any other could buy it twice.
+        return { ok: false, kind: run.saved, lines: [run.error ?? 'This pretend trade was not saved.'], ...(run.saved === 'not_saved' ? {} : { draft: null }) };
       }
       if (run.status !== 'paper_executed' || !run.fill) {
         return { ok: false, kind: run.status, lines: [`Execution ${run.status.replace(/_/g, ' ')}${run.error ? `: ${run.error}` : ''}.`] };
