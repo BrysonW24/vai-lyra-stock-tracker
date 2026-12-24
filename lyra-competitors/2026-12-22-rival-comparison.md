@@ -191,6 +191,8 @@ The record starts on 15 June, so 20-day results cover about six stretches. That 
 
 The second date is the fund's, now the later of the two. Against the average of the 99 it is 9 August 2027. Nothing else about the test changed: not the pass mark, the costs, the yardsticks or how the date is worked out. The scores tested are the hourly scan's own, made from hourly prices; the score on screen is made from daily prices.
 
+**A counting fault was fixed on 24 December 2026, also after some results had been seen.** To pass, setups must be measured in at least two stretches when the Nasdaq-100 rose and two when it fell. Those stretches were counted from 1 January 1970, while the verdict's are counted from the first signal, so one stretch could count as two. A made-up history with a single falling stretch passed. Both now start from the first signal. On that evening's record the count goes from five rising and four falling to four rising and five falling, so the verdict does not change. The fix can make a pass harder or easier, depending on where the stretches fall. The pass mark itself did not change.
+
 ### Two rules that keep the test honest
 
 Added on 24 December 2026. There is no held-back sample: the protection is that the pass mark was written before any result, and that the score may not change before it passes. Setting aside the last month of each quarter, a third of the history, would only push the first date a 1-point gap could show from 25 January to about mid May 2027.

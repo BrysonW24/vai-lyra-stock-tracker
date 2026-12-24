@@ -17,6 +17,11 @@ export interface LocalHolding {
   brokerageFee?: number;
   purchaseDate?: string;
   notes?: string;
+  /**
+   * The day the shares and price were last known to be in that day's shares, YYYY-MM-DD. Set by a trade that met a
+   * share split: its average then mixes old and new prices, so the price no longer says which shares it is in.
+   */
+  countedOn?: string;
 }
 
 const KEY = 'lyra.portfolio.holdings';
@@ -61,6 +66,7 @@ function normaliseHolding(input: unknown): LocalHolding | null {
     ...(Number.isFinite(brokerageFee) && brokerageFee > 0 ? { brokerageFee } : {}),
     ...(typeof raw.purchaseDate === 'string' ? { purchaseDate: raw.purchaseDate.slice(0, 32) } : {}),
     ...(typeof raw.notes === 'string' ? { notes: raw.notes.slice(0, 500) } : {}),
+    ...(typeof raw.countedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.countedOn) ? { countedOn: raw.countedOn } : {}),
   };
 }
 
@@ -119,6 +125,9 @@ export function addLocalHolding(holding: LocalHolding): boolean {
   const cleaned = normaliseHolding(holding);
   if (!cleaned) return false;
   const all = loadLocalHoldings();
+  const old = all.find((h) => h.symbol === cleaned.symbol);
+  // A form that changed only the note, the fee or the day leaves the shares as they were counted.
+  if (old?.countedOn && !cleaned.countedOn && old.quantity === cleaned.quantity && old.averageBuyPrice === cleaned.averageBuyPrice) cleaned.countedOn = old.countedOn;
   const next = all.filter((h) => h.symbol !== cleaned.symbol);
   next.push(cleaned);
   return persist(next);

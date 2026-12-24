@@ -41,12 +41,12 @@ describe('/ipos as explore-ipos.html draws it', () => {
   });
 
   it('puts Sort and Show all side by side under the list, then the Summary row, then the source line', () => {
-    const { container } = render(<IpoExplorer ipos={ipos} source="live" updatedAt="2026-12-09T00:00:00Z" />);
+    render(<IpoExplorer ipos={ipos} source="live" updatedAt="2026-12-09T00:00:00Z" />);
     const sort = screen.getByRole('button', { name: 'Sort' });
     const more = screen.getByRole('button', { name: /^Show all \d+$/ });
     expect(sort.parentElement).toBe(more.parentElement);
     expect(sort.parentElement?.className).toContain('grid-cols-2');
-    const list = container.querySelector('.md\\:hidden.divide-y');
+    const list = screen.getByRole('list', { name: 'Listing rows' });
     expect(after(list, sort)).toBe(true);
     const summary = screen.getByText(/^Listing summary · /).closest('details');
     expect(after(sort, summary)).toBe(true);
