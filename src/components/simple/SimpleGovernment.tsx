@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Layers } from 'lucide-react';
 import { PlainRow } from '@/components/ScreenKit';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { readLine, useReaderZone } from '@/components/useReadClock';
 
@@ -83,7 +84,7 @@ export function SimpleGovernment({
     <SimpleSection {...header} rows>
       <ul>
         <PlainRow name="Where government money went" second={awardWords(awards, zone)} href="/awards" chevron tall />
-        <PlainRow name="Small companies with backing" second={backed === 0 ? 'None in the research' : `${backed} ${backed === 1 ? 'name' : 'names'} in Lyra's research`} href="/small-caps" chevron tall />
+        <PlainRow name="Small companies with backing" second={backed === 0 ? 'None in the research' : `${backed} ${backed === 1 ? 'name' : 'names'} in Lyra's ${RESEARCH_AS_OF} research`} href="/small-caps" chevron tall />
         <PlainRow name="Themes running now" second={leadWords(leaders)} href="/themes" chevron tall />
       </ul>
     </SimpleSection>

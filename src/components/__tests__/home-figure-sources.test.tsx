@@ -106,5 +106,5 @@ it('dates the count of government awards by when USAspending was read', async ()
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, source: 'live', fetchedAt: READ, awards: [{ id: 'a' }, { id: 'b' }] }) }));
   render(<SimpleGovernment backed={3} leaders={['Power Grid']} />);
   expect(await screen.findByText('2 awards on record · USAspending, read 9:05pm')).toBeTruthy();
-  expect(screen.getByText("3 names in Lyra's research")).toBeTruthy();
+  expect(screen.getByText("3 names in Lyra's June 2026 research")).toBeTruthy();
 });

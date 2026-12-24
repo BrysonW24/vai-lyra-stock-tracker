@@ -30,7 +30,7 @@ describe('Government money and themes', () => {
     await screen.findByText('16 awards on record · USAspending');
     expect(rows()).toEqual([
       ['/awards', 'Where government money went16 awards on record · USAspending'],
-      ['/small-caps', 'Small companies with backing18 names in Lyra\'s research'],
+      ['/small-caps', 'Small companies with backing18 names in Lyra\'s June 2026 research'],
       ['/themes', 'Themes running nowPower Grid leads'],
     ]);
     for (const link of within(card()).getAllByRole('listitem').map((row) => row.querySelector('a')!)) expect(link.className).toContain('min-h-[52px]');
@@ -41,7 +41,7 @@ describe('Government money and themes', () => {
     feed(1);
     render(<SimpleGovernment backed={1} leaders={['Power Grid']} />);
     await screen.findByText('1 award on record · USAspending');
-    expect(screen.getByText("1 name in Lyra's research")).toBeTruthy();
+    expect(screen.getByText("1 name in Lyra's June 2026 research")).toBeTruthy();
     expect(card().textContent).not.toMatch(/this week/);
   });
 
@@ -62,7 +62,7 @@ describe('Government money and themes', () => {
     expect(screen.getByText('Awards did not load')).toBeTruthy();
     expect(screen.queryByText('No award records available')).toBeNull();
     // The other two rows do not wait on it.
-    expect(screen.getByText("18 names in Lyra's research")).toBeTruthy();
+    expect(screen.getByText("18 names in Lyra's June 2026 research")).toBeTruthy();
     expect(screen.getByText('Power Grid leads')).toBeTruthy();
   });
 
