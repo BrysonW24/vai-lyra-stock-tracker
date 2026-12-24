@@ -67,6 +67,13 @@ describe('dividends', () => {
     expect(row).toMatchObject({ withDividends: true, index: 'S&P 500 fund (SPY)' });
   });
 
+  it('end at the fund\'s last day when the shares were sold after it', () => {
+    const late = paid([['2026-12-23', 1], ['2026-12-24', 1]]);
+    const row = trueReturn(parcelsOf([], sold(gone({ soldOn: '2026-12-24' }))), 'USD', market, { AMD: late })!;
+    expect(row.sold.dividends).toBe(10);
+    expect(row.sold.indexGain).toBeCloseTo(600, 9);
+  });
+
   it('count on neither side when one sold share\'s are not known, or are in another currency', () => {
     for (const AMD of [null, paid([['2026-02-02', 1]], 'EUR')]) {
       const row = trueReturn(parcelsOf([held({})], sold(gone({}))), 'USD', market, { NVDA: dates, AMD })!;

@@ -132,13 +132,14 @@ export function parcelsOf(holdings: PortfolioHolding[], sold: SoldShares): Parce
 }
 
 /**
- * Dividends the shares went ex on after the day they were bought, up to the day they were sold or `until`. Shares
- * bought on the ex-date do not get that dividend; shares sold on it do. Null when not known.
+ * Dividends the shares went ex on after the day they were bought, up to the day they were sold or `until`, the
+ * fund's last day, whichever is first: past that day the fund has none to set against them. Shares bought on the
+ * ex-date do not get that dividend; shares sold on it do. Null when not known.
  */
 function dividendsOf(parcel: Parcel, until: string, actions: ActionsBySymbol): number | null {
   const known = actions[parcel.symbol];
   if (!known || (known.dividends.length > 0 && known.currency !== parcel.currency)) return null;
-  const end = parcel.soldOn ?? until;
+  const end = parcel.soldOn && parcel.soldOn < until ? parcel.soldOn : until;
   return known.dividends.reduce((sum, { exDate, amount }) => (exDate > parcel.boughtOn && exDate <= end ? sum + amount * parcel.sharesToday : sum), 0);
 }
 
