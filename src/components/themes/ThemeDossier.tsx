@@ -10,10 +10,12 @@ import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { writtenDay } from '@/lib/local-day';
+import { noTickerPageWords, type TickerPageState } from '@/lib/scan-coverage';
 import {
-  ACTION_TONE,
+  EXPOSURE_WORDS,
   FILING_CAVEAT,
-  SIZE_LABEL,
+  SIZE_WORDS,
+  STATE_WORDS,
   themeStageLine,
   type CapitalEvent,
   type Investor,
@@ -28,6 +30,7 @@ import {
   capitalEventWords,
   crowdingWord,
   newsWord,
+  scoreParts,
 } from '@/lib/world-radar';
 
 interface ThemeDossierProps {
@@ -35,6 +38,8 @@ interface ThemeDossierProps {
   nodes: SupplyChainNode[];
   companies: ScoredCompany[];
   events: CapitalEvent[];
+  /** Whether each company has a stock page to open. A symbol not named here was not read. */
+  tickerPages?: Record<string, TickerPageState>;
   investors: Investor[];
   /** True when the stored filings could not be read: the hand-typed list is then NOT shown in their place. */
   investorsFailed?: boolean;
@@ -181,7 +186,7 @@ function quarterOf(periodEnd: string | undefined): string | null {
 /** How many companies show before Show all, as the render keeps the list short. */
 const TOP_COMPANIES = 5;
 
-export function ThemeDossier({ theme, nodes, companies, events, investors: allInvestors, investorsFailed = false, filingsConnected = true }: ThemeDossierProps) {
+export function ThemeDossier({ theme, nodes, companies, events, tickerPages = {}, investors: allInvestors, investorsFailed = false, filingsConnected = true }: ThemeDossierProps) {
   // Only managers whose filing is stored are shown, each with its quarter. A hand-typed list is never passed off as a filing.
   const investors = allInvestors.filter((i) => i.source === 'sec');
   const [openNode, setOpenNode] = useState<string | null>(null);
@@ -227,7 +232,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
           <h2 className="text-body font-[650] text-ink">How it scores</h2>
           <HelpDrawer title="What the scores mean" ariaLabel="What the theme scores mean" terms={TERMS}
             intro={`These research scores run from 0 to 100 and were written up to ${RESEARCH_AS_OF}.`}
-            footnote="Only the momentum part of a company score comes from the scanner." />
+            footnote="In a company's score, only Lyra's stock score comes from the scan." />
         </div>
         {/* Crowding and News read in words, as drawn; the bar keeps the level, in the kit's one colour, so Crowding is not drawn as a score. */}
         <FactorMeters label="The six readings" factors={readings.map(({ label, value, word }) => ({ name: label, reading: word ?? String(value), share: value / 100 }))} />
@@ -245,6 +250,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
         {shownCompanies.map((company) => {
           const open = openCompany === company.symbol;
           const what = nodeName(company);
+          const tickerPage = tickerPages[company.symbol] ?? 'unread';
           return (
             <li key={company.symbol} className="border-b border-line last:border-b-0">
               <button
@@ -262,40 +268,24 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
               </button>
               {open && (
                 <div className="mb-3 space-y-2 rounded-control bg-ground p-[12px]">
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className={`rounded border px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.08em] ${ACTION_TONE[company.score.action]}`}>
-                      {company.score.action}
-                    </span>
-                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-xs text-ink-2">
-                      {SIZE_LABEL[company.sizeBucket]}
-                    </span>
-                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-xs text-ink-2">
-                      {company.exposure}
-                    </span>
-                    <span className="rounded border border-blue-info/40 bg-blue-tint px-1.5 py-0.5 font-mono text-xs text-blue-info">
-                      {company.score.state}
-                    </span>
+                  <div className="space-y-1 text-sub">
+                    <KeyValueLine label="Company size" value={SIZE_WORDS[company.sizeBucket]} />
+                    <KeyValueLine label="Tie to the theme" value={EXPOSURE_WORDS[company.exposure]} />
                   </div>
+                  <DetailBlock label="The research so far" body={STATE_WORDS[company.score.state]} />
+                  {/* A button must lead somewhere: the stock page only for a name the scan carries, and otherwise the words that say why not. */}
+                  {tickerPage === 'scanned' ? (
+                    <Action quiet wide href={`/tickers/${encodeURIComponent(company.symbol)}`} prefetch={false}>Open {company.symbol}</Action>
+                  ) : (
+                    <p className="text-sub text-ink-2">{noTickerPageWords(company.symbol, tickerPage)}</p>
+                  )}
                   <DetailBlock label="Why it matters" body={company.whyItMatters} tone="text-pending" />
                   <DetailBlock label="Evidence" body={company.evidenceSummary} tone="text-positive" />
-                  <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-                    {(
-                      [
-                        ['Theme fit', company.score.themeFit, 'text-ink-title'],
-                        ['Bottleneck', company.score.bottleneck, 'text-ink-title'],
-                        ['Evidence', company.score.evidence, 'text-ink-title'],
-                        ['Momentum', company.score.momentum, 'text-ink-title'],
-                        ['Quality', company.score.financialQuality, 'text-ink-title'],
-                        ['Capital', company.score.capitalFlow, 'text-ink-title'],
-                        ['Liquidity', company.score.liquidity, 'text-ink-title'],
-                        ['Penalty', -company.score.riskPenalty, 'text-negative-soft'],
-                      ] as const
-                    ).map(([label, value, tone]) => (
-                      <div key={label} className="rounded border border-line bg-panel p-1.5">
-                        <p className="text-xs uppercase tracking-[0.12em] text-ink-3">{label}</p>
-                        <p className={`mt-0.5 font-mono text-xs font-semibold ${tone}`}>{value}</p>
-                      </div>
-                    ))}
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">What went into its score</p>
+                    <div className="mt-1 space-y-1 text-sub">
+                      {scoreParts(company.score).map(({ label, value }) => <KeyValueLine key={label} label={label} value={value} />)}
+                    </div>
                   </div>
                   {company.risks.length > 0 && (
                     <div>

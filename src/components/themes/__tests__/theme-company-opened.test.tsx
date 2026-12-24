@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+/** A company opened inside a theme leads to its stock page when Lyra scans it, and says everything in plain words. */
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => '/themes', useSearchParams: () => new URLSearchParams() }));
+
+import { ThemeDossier } from '@/components/themes/ThemeDossier';
+import type { TickerPageState } from '@/lib/scan-coverage';
+import { getThemes, scoreCompany, type ScoredCompany, type ThemeCompany } from '@/lib/world-radar';
+
+afterEach(cleanup);
+
+const theme = getThemes().find((t) => t.slug === 'power-grid')!;
+const company = (patch: Partial<ThemeCompany> = {}, momentum?: number): ScoredCompany => {
+  const base: ThemeCompany = {
+    symbol: 'ZZGRID', name: 'Zed Grid', theme: 'power-grid', nodes: [], sizeBucket: 'mid', exposure: 'direct', whyItMatters: 'It makes switches.',
+    evidence: 55, evidenceSummary: 'Two signed orders.', financialQuality: 61, liquidity: 47, crowding: 36, hypeRisk: 36, dilutionRisk: 36, risks: ['One large customer'], ...patch,
+  };
+  return { ...base, score: scoreCompany(base, momentum, []) };
+};
+/** The theme with one company, opened. */
+function open(one: ScoredCompany, tickerPages?: Record<string, TickerPageState>) {
+  render(<ThemeDossier theme={theme} nodes={[]} companies={[one]} events={[]} investors={[]} tickerPages={tickerPages} />);
+  const row = within(screen.getByRole('region', { name: 'Top companies' })).getByRole('button');
+  fireEvent.click(row);
+  return row.nextElementSibling as HTMLElement;
+}
+/** The figure beside a name. */
+const beside = (opened: HTMLElement, label: string) => within(opened).getByText(label).nextElementSibling?.textContent;
+
+describe('a company opened inside a theme', () => {
+  it('opens the stock page of a company Lyra scans, its symbol made safe for an address', () => {
+    expect(within(open(company(), { ZZGRID: 'scanned' })).getByRole('link', { name: 'Open ZZGRID' }).getAttribute('href')).toBe('/tickers/ZZGRID');
+    cleanup();
+    expect(within(open(company({ symbol: 'ZZ/B' }), { 'ZZ/B': 'scanned' })).getByRole('link', { name: 'Open ZZ/B' }).getAttribute('href')).toBe('/tickers/ZZ%2FB');
+  });
+
+  it('says so, with no link, for a company Lyra does not scan, and does not guess when the scan was not read', () => {
+    let opened = open(company(), { ZZGRID: 'not-scanned' });
+    expect(within(opened).queryByRole('link')).toBeNull();
+    expect(opened.textContent).toContain('Lyra does not scan ZZGRID yet');
+    cleanup();
+    opened = open(company());
+    expect(within(opened).queryByRole('link')).toBeNull();
+    expect(opened.textContent).toContain('could not read its scan');
+    expect(opened.textContent).not.toContain('does not scan');
+  });
+
+  it('writes the size, the tie to the theme and the research in words, with no raw label left', () => {
+    const opened = open(company(), { ZZGRID: 'scanned' });
+    expect(beside(opened, 'Company size')).toBe('Mid-sized');
+    expect(beside(opened, 'Tie to the theme')).toBe('Works in it directly');
+    expect(beside(opened, 'Strength of the evidence')).toBe('55 of 100');
+    // Crowding, hype and new shares at 36 each take 36 x 0.25 = 9 points off.
+    expect(beside(opened, 'Taken off for risk')).toBe('9 points');
+    expect(opened.textContent).not.toMatch(/\bmonitor\b|\bdirect\b|penalty|second-order|dilution|-9/i);
+  });
+
+  it('shows Lyra\'s stock score only when the scan measured it, never the 50 kept in its place', () => {
+    expect(within(open(company())).queryByText("Lyra's stock score")).toBeNull();
+    cleanup();
+    expect(beside(open(company({}, 71)), "Lyra's stock score")).toBe('71 of 100');
+  });
+});

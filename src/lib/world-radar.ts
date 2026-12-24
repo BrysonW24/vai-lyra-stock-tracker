@@ -595,20 +595,51 @@ export function themeStageLine(maturity: ThemeMaturity, companies: number): stri
   return `${themeStage(maturity)} · ${companies} ${companies === 1 ? 'company' : 'companies'}`;
 }
 
-export const ACTION_TONE: Record<ResearchAction, string> = {
-  Research: 'border-[#1f5132] bg-[#0f2417] text-[#5fd08a]',
-  Watch: 'border-[#9a6a1f] bg-[#2a1f0f] text-[#f3a33a]',
-  Monitor: 'border-[#3a4754] bg-[#0d141c] text-[#a8b5c2]',
-  'Review risk': 'border-[#7a2630] bg-[#260f12] text-[#f0758a]',
+/** A company's size, in words. */
+export const SIZE_WORDS: Record<SizeBucket, string> = {
+  mega: 'Very large',
+  large: 'Large',
+  mid: 'Mid-sized',
+  small: 'Small',
+  micro: 'Very small',
 };
 
-export const SIZE_LABEL: Record<SizeBucket, string> = {
-  mega: 'Mega cap',
-  large: 'Large cap',
-  mid: 'Mid cap',
-  small: 'Small cap',
-  micro: 'Micro cap',
+/** How a company is tied to its theme, in words. */
+export const EXPOSURE_WORDS: Record<ExposureType, string> = {
+  direct: 'Works in it directly',
+  supplier: 'Supplies the companies in it',
+  'second-order': 'Gains from it indirectly',
 };
+
+/** What the research makes of a company, in words. Never a step for the reader to take. */
+export const STATE_WORDS: Record<OpportunityState, string> = {
+  'Deep research candidate': 'One of the stronger cases',
+  'Watchlist candidate': 'A fair case so far',
+  'Momentum confirmed': 'Fair evidence, and a strong Lyra score',
+  'High quality but crowded': 'Strong evidence, but widely held',
+  'Early but unproven': 'Early, with little evidence yet',
+  'Interesting but risky': 'Little evidence, and a lot of hype',
+  'Avoid - hype/dilution risk': 'High risk: a lot of hype, or many new shares',
+  Monitor: 'Not a strong case yet',
+};
+
+/**
+ * What a company's score is made of, each figure under a name that says what it measures. Lyra's own stock score
+ * is left out when the scan did not measure it: the 50 kept in its place is a stand-in, not a reading.
+ */
+export function scoreParts(score: OpportunityBreakdown): { label: string; value: string }[] {
+  const of100 = (label: string, value: number) => ({ label, value: `${value} of 100` });
+  return [
+    of100('Fit with the theme', score.themeFit),
+    of100('How hard its part is to replace', score.bottleneck),
+    of100('Strength of the evidence', score.evidence),
+    ...(score.momentumMeasured ? [of100("Lyra's stock score", score.momentum)] : []),
+    of100('Financial strength', score.financialQuality),
+    of100('Money going into the theme', score.capitalFlow),
+    of100('Easy to buy and sell', score.liquidity),
+    ...(score.riskPenalty > 0 ? [{ label: 'Taken off for risk', value: `${score.riskPenalty} ${score.riskPenalty === 1 ? 'point' : 'points'}` }] : []),
+  ];
+}
 
 /** Standing caveat for all fund-filing surfaces. Show it wherever 13F data renders. */
 export const FILING_CAVEAT =
