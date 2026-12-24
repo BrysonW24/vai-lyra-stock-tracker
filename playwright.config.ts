@@ -4,7 +4,8 @@ import { defineConfig, devices } from '@playwright/test';
  * Browser smoke suite. It runs against the app in demo mode (no Supabase, no keys), which is the
  * same build Solo ships. CI builds first; see .github/workflows/e2e-smoke.yml.
  *
- * Lyra is used mostly on phones, so every spec runs at phone size. The page sweep also runs on desktop.
+ * Lyra is used mostly on phones, so every spec runs at phone size. The page sweep also runs on desktop,
+ * and two short files run in Safari's engine.
  */
 const PORT = 3043;
 
@@ -29,10 +30,10 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'phone', use: { ...devices['Pixel 7'] } },
+    { name: 'phone', use: { ...devices['Pixel 7'] }, testIgnore: '**/safari.e2e.ts' },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testMatch: '**/pages.e2e.ts' },
-    // Safari's engine, for what differs there: how the browser keeps its history.
-    { name: 'iphone', use: { ...devices['iPhone 15'] }, testMatch: '**/back-after-hash.e2e.ts' },
+    // Safari's engine, for the few checks where it differs from Chrome's: its own file, and how it keeps history.
+    { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: ['**/safari.e2e.ts', '**/back-after-hash.e2e.ts'] },
   ],
   webServer: {
     command: `npx next start -p ${PORT}`,

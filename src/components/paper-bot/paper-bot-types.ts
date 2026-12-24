@@ -90,9 +90,9 @@ export interface AccountPosition {
   unrealisedPnlPct: number;
   /** No scan price: marked at entry, so the P/L is fees only. */
   priceMissing?: boolean;
-  /** The currency its two prices are in; null when Lyra cannot name it. The value and profit are US dollars. */
+  /** The currency its two prices are in; null when Lyra cannot name it. The value and profit are in the account's. */
   currency?: 'USD' | 'AUD' | null;
-  /** No rate into US dollars: listed, and in none of the totals. */
+  /** No rate into the account's currency: listed in its own, and in none of the totals. */
   notCounted?: boolean;
 }
 
@@ -114,12 +114,16 @@ export interface Account {
   avgLoss: number;
   expectancy: number;
   dataSource: 'persisted' | 'demo';
-  /** US dollars for one Australian dollar, and the trading day of that rate. */
-  audRate?: { rate: number; session: string };
+  /** The currency the totals are in. Absent for a session with no account of its own. */
+  currency?: string;
+  /** The rates shares were turned into it at, each with its trading day. */
+  rates?: Array<{ rate: number; from: string; to: string; session: string }>;
   /** Shares, held or sold, that no total holds because Lyra had no rate for them. */
   notCounted?: string[];
   /** The site has accounts and nobody is signed in: a fill made now is saved nowhere. */
   signedOut?: boolean;
+  /** Signed in, and no currency is saved to open an account in. */
+  needsCurrency?: boolean;
 }
 
 export interface Flag {

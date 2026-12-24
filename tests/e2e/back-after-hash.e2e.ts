@@ -24,6 +24,12 @@ const sameLoad = (page: Page) => page.evaluate(() => (window as unknown as { sam
 const title = (page: Page, name: string) => expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 const at = (page: Page, address: string) => expect.poll(() => { const { pathname, hash } = new URL(page.url()); return pathname + hash; }).toBe(address);
 const contents = (page: Page, name: string) => page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name });
+/** The browser has put the reader back and stopped moving: away from the top, at one place for twenty frames running. */
+const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => {
+  let last = -1; let still = 0;
+  const look = () => { still = scrollY > 0 && scrollY === last ? still + 1 : 0; last = scrollY; if (still >= 20) done(); else requestAnimationFrame(look); };
+  look();
+}));
 const other = (page: Page, name: string) => page.getByRole('navigation', { name: 'Other pages' }).getByRole('link', { name });
 
 // Ten times over: this one failed once on GitHub and passed on its second try, when a link was pressed soon after.
@@ -37,8 +43,10 @@ for (let run = 1; run <= 10; run += 1) test(`after Skip to content and a link, B
   // The keyboard is on the content, and stays there.
   await expect(page.locator('main#main')).toBeFocused();
 
+  // Home has arrived before Back is pressed. Back while a page is still loading is a separate fault, of Next.js itself.
   await page.getByRole('link', { name: 'Lyra home' }).first().click();
   await at(page, '/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeAttached();
   await expect(page.getByRole('heading', { level: 1, name: "Today's scan" })).toHaveCount(0);
 
   await page.goBack();
@@ -64,6 +72,8 @@ test('after two contents links on Privacy, one pressed twice, every step Back an
   await page.goBack();
   await at(page, '/privacy#what-we-do-not-collect');
   await title(page, 'Privacy Policy');
+  // A second Back while the page is still moving can land elsewhere, on plain pages too.
+  await settled(page);
   await page.goBack();
   await at(page, '/privacy#your-rights');
   // Where the reader was when they left this entry, at the link they pressed, as the plain pages below show.
@@ -104,6 +114,7 @@ test('on plain pages with no app, the same steps bring the reader back to the li
 
   await page.goBack();
   await at(page, '/plain/contents#b');
+  await settled(page);
   await page.goBack();
   await at(page, '/plain/contents#a');
   await expect(page.getByRole('link', { name: 'Part B' })).toBeInViewport();

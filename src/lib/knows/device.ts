@@ -1,5 +1,6 @@
 /** The same sections, built from what this browser holds - and the erasing of them. */
 import { chosenProfileCurrency, loadAi, loadProfile } from '@/lib/account';
+import { readOwn } from '@/lib/device-owner';
 import { loadAlertPrefs } from '@/lib/alert-prefs';
 import { loadDevicePlans } from '@/lib/holding-plans';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
@@ -26,7 +27,7 @@ export function deviceAiSection(): KnowsSection {
 
 export function deviceSections(): KnowsSection[] {
   const summary = loadOnboardingSummary();
-  const account = saved('lyra.account.profile') ? loadProfile() : null;
+  const account = readOwn('lyra.account.profile') !== null ? loadProfile() : null;
   const watchlist = loadLocalWatchlist();
   const alerts = loadAlertPrefs();
   const preference = saved('lyra.preferences.v1') ? loadDeviceProfile() : null;

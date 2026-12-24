@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-app
-      - name: Install the browsers (versions pinned by @playwright/test)
+      - name: Install the browsers (version pinned by @playwright/test)
         run: npx playwright install --with-deps chromium webkit
       - name: Build (demo mode)
         run: npm run build
