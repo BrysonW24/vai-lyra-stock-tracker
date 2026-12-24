@@ -1,8 +1,0 @@
-{
-  "title": "Charts draws six commodities",
-  "highlights": [
-    "Charts > Commodities now draws silver, copper, natural gas and platinum beside gold and crude oil.",
-    "Each price names what it buys, such as per pound, and the day it is from. A chart appears once Lyra has recorded two closes."
-  ],
-  "bump": "patch"
-}
