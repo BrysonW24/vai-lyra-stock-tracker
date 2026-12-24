@@ -450,11 +450,10 @@ export function PushNotificationSetup() {
                 choices={VOICE_PRESETS.map(({ id, name }) => ({ value: id, label: name, second: voices[id] }))}
                 onChange={(voice) => updatePrefs({ voice })} />
               <VoicePreview voice={prefs.voice} firstName={account.voiceFirstName} />
+              <p className="text-xs text-ink-3">The numbers never change, only the wording.</p>
               <details className="text-xs text-ink-3">
-                <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-1 [&::-webkit-details-marker]:hidden">
-                  The numbers never change, only the wording. <span className="text-blue-info underline underline-offset-2">More</span>
-                </summary>
-                Voice changes the introduction on Telegram and Slack, while WhatsApp uses fixed wording.
+                <summary className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center text-blue-info underline underline-offset-2 [&::-webkit-details-marker]:hidden">More</summary>
+                <p>Voice changes the introduction on Telegram and Slack, while WhatsApp uses fixed wording.</p>
               </details>
             </>
           )}

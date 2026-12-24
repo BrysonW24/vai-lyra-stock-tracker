@@ -28,7 +28,7 @@ it('names each voice in the drawn words, and keeps the WhatsApp exception one ta
     expect(sheet.getByText(name).closest('li, button, label')?.textContent).toContain(sound);
   }
   const more = sheet.getByText('More').closest('details') as HTMLDetailsElement;
-  expect(more.textContent).toContain('The numbers never change, only the wording.');
+  expect(sheet.getByText('The numbers never change, only the wording.')).toBeTruthy();
   expect(more.open).toBe(false);
   expect(more.textContent).toContain('WhatsApp uses fixed wording.');
 });
