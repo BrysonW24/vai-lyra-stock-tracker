@@ -135,7 +135,7 @@ export function VisualShowcase() {
             />
             <ChartKeys label="Example names in the chart" keys={[{ name: 'EXA', value: '+38%', slot: slot.get('EXA')! }, { name: 'EXB', value: '+3%', slot: slot.get('EXB')! }, { name: 'EXC', value: '-9%', slot: slot.get('EXC')! }, { name: 'Example index', value: '+11%', slot: 'index' }]} />
             <SplitBar label="Example: EXA 50%, EXB 30%, EXC 20%" parts={[{ name: 'EXA', share: 50, tone: slot.get('EXA')! }, { name: 'EXB', share: 30, tone: slot.get('EXB')! }, { name: 'EXC', share: 20, tone: slot.get('EXC')! }]} />
-            <SplitBar label="Example: passes 4 of 5 checks" parts={[1, 2, 3, 4].map((check) => ({ name: `Check ${check}`, share: 1, tone: 'positive' as const })).concat([{ name: 'Check 5', share: 1, tone: 'off' as const }])} />
+            <SplitBar label="Example: passes 4 of 5 checks" parts={[...[1, 2, 3, 4].map((check) => ({ name: `Check ${check}`, share: 1, tone: 'positive' as const })), { name: 'Check 5', share: 1, tone: 'off' as const }]} />
             <MoveBars label="Example: what moved today" rows={[{ name: 'EXA', value: 410, text: '+$410', slot: slot.get('EXA')! }, { name: 'EXB', value: 265, text: '+$265', slot: slot.get('EXB')! }, { name: 'EXC', value: -115, text: '-$115', slot: slot.get('EXC')! }]} />
           </div>
         );
