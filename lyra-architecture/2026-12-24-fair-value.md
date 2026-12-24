@@ -2,7 +2,7 @@
 
 Status: method only, for the founder's yes. Nothing is built. Written 24 December 2026 against main v0.736.4.
 
-**Proposal:** show three price ranges per stock, each from a different method, side by side with their inputs and dates. Never one number, never a blend, and nothing at all where the methods do not fit the company. No analyst forecasts are used, so every input is free.
+**Proposal:** show price ranges per stock from three different methods, side by side with their inputs and dates. Never one number, never a blend, and nothing at all where the methods do not fit the company. No analyst forecasts are used, so every input is free.
 
 ## 1. The methods
 
@@ -16,10 +16,15 @@ Cash-flow assumptions, fixed for every company and printed on screen:
 
 - **Starting cash:** the average of the last three years of cash from operations, less spending on plant and equipment, less pay given in shares (a real cost that the cash figure hides).
 - **Growth:** the company's own three-year sales growth, never an outside forecast. High case: that rate, capped at 15% a year. Low case: half of it, capped at 8%. Both fade in a straight line to 2.5% by year ten.
+- **Shrinking sales:** the cases swap so the low case is always the worse one. High case: half the fall. Low case: the whole fall, no worse than 10% a year. Both still fade to 2.5%.
 - **Discount rate:** 8% in the high case, 11% in the low case, the same for every company. No per-company risk figure: it would add a number nobody can check.
 - **Long-run growth:** 2.5% a year after year ten.
 
-Each range is shown on its own. The headline is one sentence saying where today's price sits: below, inside or above each range.
+**One line per ratio, never combined.** The two ratio methods each give up to three ranges (sales, profit, free cash), and each gets its own line on screen. With the cash-flow range that is up to seven lines under three headings. The headline is one sentence counting where today's price sits: below, inside or above each.
+
+- **The middle half, exactly:** with five year-ends it is the second to the fourth value; with four, the second to the third. For peers it is the 25th to the 75th percentile.
+- **A year with a loss or negative free cash** has no meaning for that ratio and is left out of it. A ratio needs four usable year-ends of the five, and a positive figure this year, or its line shows nothing.
+- **A peer** with a loss or negative free cash is left out of that ratio. Each ratio needs five usable peers.
 
 ## 2. Data: what main has and what is needed
 
@@ -49,7 +54,7 @@ One plain sentence replaces the estimate. The peer table can still show where it
 | Stale accounts | Latest year ended more than 550 days ago (the existing rule) | |
 | Share count cannot be trusted | A split the figures cannot be put on one basis for, or share classes with no combined count | |
 | Too few peers | Under five: no peer range; the other two can still show | |
-| A result that is not believable | A range below a fifth or above five times today's price, or a high end more than four times the low end. Shown as nothing and logged as a likely data fault | |
+| A result that is not believable | A range below a fifth or above five times today's price, or a high end more than four times the low end. Shown as nothing and logged as a likely data fault. This is a guard against bad data, not a filter: see check 5 | |
 
 ## 4. How it is tested
 
@@ -59,25 +64,41 @@ Assumptions are fixed in this page before any run. A later change is dated here 
 2. **Five worked by hand.** Figures keyed from the annual report into a spreadsheet; the code must match to the cent.
 3. **Rules that must always hold.** Low is under high. A higher discount rate never raises a value. Higher growth never lowers one. A split changes nothing (AAPL 2020, GOOGL 2022, NVDA 2024).
 4. **Inputs cross-checked.** Price to sales and price to profit against Finnhub's free ratios where that key is set; any gap over 10% is listed.
-5. **A look back, published whatever it shows.** For each of the last five year-ends, the ranges are worked out using only reports filed by that day. Lyra records where the price sat and how the stock did over the next year against the S&P 500. Forty companies over five years cannot prove the estimate works, and Track Record will say so.
+5. **A look back, published whatever it shows.** For each of the six year-ends from 2019 to 2024, the ranges are worked out as they would have been that day, and Lyra records where the price sat and how the stock did over the next year.
+
+**The pass mark, written before any run:** the estimate counts as working only if stocks priced below most of their ranges did better over the next year than stocks priced above most of them, after the same costs the score test takes off, by more than the smallest gap this much history could show. Anything else reads "no edge shown". Under six year-ends it reads "Not enough history", whatever the figures say.
+
+Guards on the look back:
+
+- **Figures as first filed.** EDGAR keeps a later restatement under the same period; the look back takes the earliest filing, and only reports filed by that day.
+- **The price of that same day** in every rule, including "not believable". The count of estimates that rule hid is published beside the result, since what survives it sits near the price by construction.
+- **Two yardsticks:** the S&P 500 and the average of the 40 themselves, so a lead that belongs to the list is not credited to the estimate.
+- **Survivors.** The 40 were picked on 24 December 2026, so all of them lasted until then. Track Record says so, and says that 40 companies cannot prove the estimate works even on a pass.
+- **Judging is shared with the score test** (`judge()` in `src/lib/score-test.ts`, taking a one-year stretch). Its storage is not: no rows in `signal_outcomes`, no nightly job.
 
 ## 5. The words on screen
 
 Title: **Fair-value estimate**
 
 > Lyra's estimate, worked out 24 Dec 2026 from the annual report filed 1 Nov 2026 and the close of 23 Dec.
-> Against its own past five years: $150 to $210
-> Against 8 similar companies: $140 to $230
-> From its cash flow: $120 to $260
-> Today's price, $183, is inside all three.
+> **Against its own past five years**
+> On sales: $160 to $205
+> On profit: $150 to $210
+> On free cash: $145 to $200
+> **Against 8 similar companies**
+> On sales: $140 to $230
+> On profit: $155 to $240
+> On free cash: no range, too few profitable peers
+> **From its cash flow:** $120 to $260
+> Today's price, $183, is inside all 6 ranges.
 
 "How this was worked out" opens every input with its source and date, and the assumptions above.
 
-Under it, always: "An estimate, not advice. Small changes in the assumptions move it a long way. A price below the range is not a reason to buy on its own: check the company's health and why it fell."
+Under it, always: "An estimate, not advice. Small changes in the assumptions move it a long way. A price below a range is not a reason to buy. Check the company's health and why it fell."
 
 When nothing is shown: "No estimate for JPM. Banks' cash and debt do not fit these methods."
 
-Lyra says below, inside or above the range. It does not say cheap, undervalued, bargain or overvalued. Ask Lyra may quote a range only with its date and the same sentence, under the existing guard.
+Lyra says below, inside or above a range. It does not say cheap, undervalued, bargain or overvalued. Ask Lyra may quote a range only with its date and the same sentence, under the existing guard.
 
 ## 6. Storage
 
