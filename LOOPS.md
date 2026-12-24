@@ -1079,6 +1079,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `broker-samples.yml` | 11 | nightly 20:40 UTC; loads the made-up broker files in `tests/fixtures/broker-samples` and checks the holdings, sold shares, splits and return read from them; pages the operator on a red; no secret, no database |
+| `tests-ahead.yml` | 11 | nightly 17:20 UTC; the unit and worker tests with the clock a day and a week ahead, so a test that fails on a coming date is found before it turns every pull request red; gates nothing; pages the operator on a red; no secret, no database |
 | `deploy-smoke.yml` | 11 |  |
 | `e2e-smoke.yml` | 11 | browser smoke tests of the built app |
 | `restore-drill.yml` | 11 | runs when a migration or a backup script changes, and by hand; backs up a database of made-up rows, restores it into an empty one and compares the two. It has no address for the real database, stores nothing and uploads nothing |
