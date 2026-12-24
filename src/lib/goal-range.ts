@@ -7,6 +7,9 @@ import { formatWholeCurrency } from '@/lib/format';
  * A stretch is the plan's length in months. One starts in every month the history can hold a whole one, so none
  * is picked. Stretches overlap, so how many were replayed says little: only `separate`, the number that fit end
  * to end without sharing a month, is given out.
+ *
+ * Only the market's monthly moves are used, as percentages of the reader's own money. So every amount given back
+ * is already in the plan's currency: never convert it again. Moves in the exchange rate are not in it.
  */
 
 /** The shortest and longest plan this answers for. */
@@ -49,10 +52,11 @@ export interface PriceHistory {
 }
 
 export interface RangePlan {
+  /** What the reader has today, in the plan's own currency. */
   startAmount: number;
   /** Added at the end of each month, after that month's move. */
   monthlyAmount: number;
-  /** From SHORTEST_RANGE_YEARS to LONGEST_RANGE_YEARS. Part years are taken to the nearest month. */
+  /** From SHORTEST_RANGE_YEARS to LONGEST_RANGE_YEARS, once taken to the nearest month. */
   years: number;
 }
 
@@ -82,6 +86,8 @@ export type GoalRange =
     } & Drawn)
   | ({ status: 'only_one' } & Drawn)
   | ({ status: 'too_short' } & Drawn)
+  /** The goal is nearer than SHORTEST_RANGE_YEARS or further than LONGEST_RANGE_YEARS. */
+  | { status: 'outside_years' }
   | { status: 'unreadable' };
 
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
@@ -121,9 +127,10 @@ export function replayPlan(history: MarketHistory, plan: RangePlan, prices?: Pri
   const months = monthsIn(years);
   const { firstMonth, moves } = history;
   if (!isMoney(startAmount) || !isMoney(monthlyAmount) || startAmount + monthlyAmount === 0) return { status: 'unreadable' };
-  if (!(years >= SHORTEST_RANGE_YEARS && years <= LONGEST_RANGE_YEARS)) return { status: 'unreadable' };
+  if (!(months > 0)) return { status: 'unreadable' };
   if (!MONTH.test(firstMonth) || moves.length === 0 || !moves.every((move) => Number.isFinite(move) && move > 0)) return { status: 'unreadable' };
 
+  if (months < SHORTEST_RANGE_YEARS * 12 || months > LONGEST_RANGE_YEARS * 12) return { status: 'outside_years' };
   const levels = prices ? levelsFor(history, prices) : null;
   if (prices && !levels) return { status: 'unreadable' };
 
@@ -179,13 +186,14 @@ export interface RangeWords {
  */
 export function rangeWords(plan: RangePlan, planCurrency: string, range: GoalRange, real?: GoalRange): RangeWords {
   if (range.status === 'unreadable') return { lead: ['The past range could not be worked out.'], about: [] };
+  if (range.status === 'outside_years') return { lead: [`This range is only worked out for goals ${SHORTEST_RANGE_YEARS} to ${LONGEST_RANGE_YEARS} years away.`], about: [] };
   const months = monthsIn(plan.years);
   const since = range.firstMonth.slice(0, 4);
   if (range.status === 'too_short') return { lead: [`US market history here starts in ${since}, so it holds no ${stretchName(months, false)}.`], about: [] };
   if (range.status === 'only_one') return { lead: [`Only one separate ${stretchName(months, false)} to go on, so there's no range to draw.`], about: [] };
 
   const money = (value: number) => formatWholeCurrency(value, planCurrency);
-  const long = plan.years >= INFLATION_BESIDE_YEARS;
+  const long = months >= INFLATION_BESIDE_YEARS * 12;
   const inReal = real?.status === 'ready' ? real : null;
   const main = long && inReal ? inReal : range;
   const other = !inReal ? null : long ? range : inReal;
