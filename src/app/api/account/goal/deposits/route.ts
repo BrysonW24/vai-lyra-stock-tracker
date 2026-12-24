@@ -114,9 +114,12 @@ export async function PUT(request: NextRequest) {
       const { error } = await session.supabase.from('account_deposits').upsert([askedRow(session.userId, ask, today)], once);
       if (error) return failed();
     }
+    // The same answer again keeps its first day: "next month" is counted from it, and must not move.
+    const before = held.months.find((kept) => kept.month === month);
+    const answeredOn = (before?.answer === answer && before.answeredOn) || today;
     const { data, error } = await session.supabase
       .from('account_deposits')
-      .update({ answer, reason: reason || null, answered_on: today })
+      .update({ answer, reason: reason || null, answered_on: answeredOn })
       .eq('user_id', session.userId)
       .eq('month', month)
       .select('month');
