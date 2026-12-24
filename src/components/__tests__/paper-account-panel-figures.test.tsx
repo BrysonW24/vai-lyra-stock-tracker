@@ -90,6 +90,14 @@ describe('PaperAccountPanel figures', () => {
     expect(words).not.toMatch(/(^|[^A])\$\d/);
   });
 
+  it('names US dollars on an account opened with no cash saved, and calls it pretend money', () => {
+    const opened: Account = { ...account, currency: 'USD', positions: [], openPositions: 0, closedTrades: 0, fillCount: 0, marketValue: 0, equity: 5000, equityCurve: [5000] };
+    const words = render(<PaperAccountPanel account={opened} {...props} />).container.textContent ?? '';
+    expect(words).toContain('US$5,000');
+    expect(words).toContain('Pretend money to practise with.');
+    expect(words).not.toMatch(/(^|[^S])\$\d/);
+  });
+
   it('asks for a currency, and shows no figure, when none is saved', () => {
     const { container } = render(<PaperAccountPanel account={{ ...account, positions: [], needsCurrency: true }} {...props} />);
     expect(container.textContent).toContain("Your currency isn't set.");

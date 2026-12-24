@@ -378,7 +378,16 @@ describe('a practice account that cannot be read', () => {
     expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ currency: 'AUD', equity: 10_000 });
   });
 
-  it('is asked about, and nothing is bought, when they have saved no currency, and the same order fills once they have', async () => {
+  it.each(['AUD', 'JPY', null])('is opened at 5,000 US dollars when no cash is saved, whatever their currency is (%s)', async (base_currency) => {
+    db.tables.profiles = [{ id: 'reader-a', base_currency }];
+    const summary = await getPaperAccountSummaryAuthAware();
+    expect(summary).toMatchObject({ currency: 'USD', startingEquity: 5000, equity: 5000 });
+    expect(summary?.needsCurrency).toBeUndefined();
+    expect(db.tables.paper_accounts).toMatchObject([{ currency: 'USD', starting_cash: 5000, current_cash: 5000 }]);
+  });
+
+  it('is asked about, and nothing is bought, when they saved cash but no currency, and the same order fills once they have', async () => {
+    db.tables.operator_profiles = [{ user_id: 'reader-a', cash_available: 10_000 }];
     db.tables.profiles = [{ id: 'reader-a', base_currency: null }];
     expect(await getPaperAccountSummaryAuthAware()).toMatchObject({ needsCurrency: true, positions: [] });
     const waiting = order(2);
