@@ -1,14 +1,15 @@
 import { listingOf } from '@/lib/price-as-of';
-import { localDayIso } from '@/lib/local-day';
+import { localDayIso, sessionDayWords } from '@/lib/local-day';
 import { knownGroupName } from '@/lib/group-names';
 import { newYorkDay } from '@/lib/live-signals';
 import type { DashboardData } from '@/types/scanner';
 
 /**
- * Which session Home's moves come from, in words: 'today' while it is still open, else 'on Friday'.
- * Read from the scored rows themselves, never from the clock; null when no real row carries a date.
+ * Which session Home's moves come from, in words: 'today' while it is still open, else 'Friday', or 'Fri 11 Dec' once it is a week old.
+ * The day is read from the scored rows themselves, never from the clock, which only says how old it is; null when no
+ * real row carries a date.
  */
-export function latestSession(data: Pick<DashboardData, 'signals' | 'unavailable'>): { open: boolean; day: string } | null {
+export function latestSession(data: Pick<DashboardData, 'signals' | 'unavailable'>, now?: Date): { open: boolean; day: string } | null {
   if (data.unavailable) return null;
   const real = data.signals.filter((signal) => !signal.sample);
   if (real.some((signal) => signal.priceFinal === false)) return { open: true, day: 'today' };
@@ -19,7 +20,7 @@ export function latestSession(data: Pick<DashboardData, 'signals' | 'unavailable
   });
   const last = days.sort().at(-1);
   if (!last) return null;
-  return { open: false, day: new Date(`${last}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' }) };
+  return { open: false, day: sessionDayWords(last, now) };
 }
 
 type MoveSource = {
@@ -40,15 +41,15 @@ export function moveSession(source: MoveSource) {
   if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const noon = new Date(day + 'T12:00:00Z');
   if (!Number.isFinite(noon.getTime()) || noon.toISOString().slice(0, 10) !== day) return null;
-  return { day, open: source.priceFinal === false, noon };
+  return { day, open: source.priceFinal === false };
 }
 
 /** A book headline may name a day only when every included price agrees, including the year and week. */
-export function moveDayWords(sources: readonly MoveSource[]): string {
+export function moveDayWords(sources: readonly MoveSource[], now?: Date): string {
   const sessions = sources.filter((source) => !source.sample).map(moveSession);
   const first = sessions[0];
   if (!first || !sessions.every((session) => session?.day === first.day && session.open === first.open)) return 'last session';
-  return first.open ? 'today' : 'on ' + first.noon.toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
+  return first.open ? 'today' : `on ${sessionDayWords(first.day, now)}`;
 }
 
 /** The name's group as the worker files it, or undefined when it is not one of the worker's groups. */

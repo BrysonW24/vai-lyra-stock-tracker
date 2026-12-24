@@ -174,6 +174,10 @@ describe('/plan account size, signed in', () => {
 });
 
 describe('/saved', () => {
+  // The Monday after the closes below: a day name is only used within a week.
+  beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-14T02:00:00Z'), toFake: ['Date'] }));
+  afterEach(() => void vi.useRealTimers());
+
   it('shows the price and score now for a scored name and none for a sample one', async () => {
     window.localStorage.setItem(
       'lyra.researchQueue.v1',
