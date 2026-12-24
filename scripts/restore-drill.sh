@@ -118,7 +118,7 @@ damage "a missing policy" "policy" "do \$\$ begin execute (select format('drop p
 damage "row security switched off" "row security" "alter table public.portfolio_positions disable row level security"
 damage "a missing foreign key" "constraint" "do \$\$ begin execute (select format('alter table %s drop constraint %I', conrelid::regclass, conname) from pg_constraint where contype = 'f' and conrelid = 'public.portfolio_positions'::regclass order by 1 limit 1); end \$\$"
 damage "a missing index" "index" "do \$\$ begin execute (select format('drop index public.%I', indexname) from pg_indexes i where schemaname = 'public' and not exists (select 1 from pg_constraint c where c.conname = i.indexname) order by 1 limit 1); end \$\$"
-damage "a right given to everyone" "grant" "grant select on public.portfolio_positions to anon"
+damage "a right given to everyone" "grant" "grant select on public.portfolio_positions to public"
 damage "a closed function opened" "grant" "do \$\$ begin execute (select format('grant execute on function %s to anon', p.oid::regprocedure) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef and not has_function_privilege('anon', p.oid, 'execute') order by 1 limit 1); end \$\$"
 damage "a sequence set back" "sequence" "alter sequence public.scout_runs_id_seq restart with 1"
 damage "no rights on the next table" "default right" "alter default privileges for role $ROLE in schema public revoke all on tables from anon, authenticated, service_role"
