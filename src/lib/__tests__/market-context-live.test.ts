@@ -68,6 +68,11 @@ describe('getMarketContextLive', () => {
     expect(snapshot.goldPrice).toBeNull();
   });
 
+  it('never makes up a read time the row does not hold', async () => {
+    state.row = { captured_at: null, regime: 'risk_off', payload: { sp500_price: 6100.5 } };
+    expect((await getMarketContextLive()).capturedAt).toBe('');
+  });
+
   it('shows the sample only with no database; an error or empty table is unavailable', async () => {
     state.client = false;
     expect((await getMarketContextLive()).source).toBe('sample');
@@ -101,6 +106,9 @@ describe('getMacroContextLive', () => {
     const macro = await getMacroContextLive();
     expect(macro.liveOverlay).toEqual(['AUD/USD', 'ASX 200']);
     const aud = macro.indicators.find((i) => i.label === 'AUD/USD');
+    // The live figure is Yahoo's: it carries that name, link and read time, not the seeded row's.
+    expect(aud).toMatchObject({ source: 'Yahoo Finance', readAt: '2026-07-17T13:00:00Z' });
+    expect(aud?.sourceUrl).toContain('finance.yahoo.com');
     expect(aud?.value).toBe('0.6584');
     expect(aud?.change).toBe('-0.42% since the previous close');
     expect(macro.asOf).toBe('2026-07-17');

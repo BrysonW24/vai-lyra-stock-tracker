@@ -29,6 +29,10 @@ export interface MacroIndicator {
   source?: string;
   /** Link to the primary source release - tapping the indicator opens it. */
   sourceUrl?: string;
+  /** The published period of a live figure, in words ("Nov 2026"). */
+  period?: string;
+  /** When a live price was read (ISO). */
+  readAt?: string;
   /** Plain-English "so what" - why this number matters for markets right now. */
   implication?: string;
 }
