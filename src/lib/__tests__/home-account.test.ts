@@ -67,6 +67,60 @@ describe('Your alerts: the names an alert would go out for now', () => {
     expect(alertsNow(rows, null, mutes, now, true)).toEqual({ state: 'on', names: 1 });
   });
 
+  it('leaves out a name the reader turned off, however its letters were saved', () => {
+    const rows = [row('TXN', { target_price: 170 }), row('NVDA', { movement_alert_pcts: [5] }), row('AMD', { target_price: 90 })];
+    expect(alertsLine(alertsNow(rows, { muted_symbols: ['NVDA'] }, [], now, true))).toBe('On for 2 names');
+    expect(alertsLine(alertsNow(rows, { muted_symbols: [' txn ', 'nvda'] }, [], now, true))).toBe('On for 1 name');
+    expect(alertsLine(alertsNow(rows, { muted_symbols: ['TXN', 'NVDA', 'AMD'] }, [], now, true))).toBe('No alerts on yet');
+    // A name turned off that is not watched changes nothing, and an account with no such column counts every name.
+    expect(alertsLine(alertsNow(rows, { muted_symbols: ['TSLA'] }, [], now, true))).toBe('On for 3 names');
+    expect(alertsLine(alertsNow(rows, { muted_symbols: null }, [], now, true))).toBe('On for 3 names');
+    // While the scanner sends no moves the count is of price levels, less the names turned off.
+    expect(alertsLine(alertsNow(rows, { muted_symbols: [' txn '] }, [], now))).toBe('Price levels on 1 name');
+    expect(alertsLine(alertsNow(rows, { muted_symbols: ['TXN', 'AMD'] }, [], now))).toBe('Price levels are muted');
+  });
+
+  it('counts from where a turned-off name is really saved: the reader\'s own alert settings row', async () => {
+    /** One table's answer, whichever way the read ends: awaited as it is, or through limit or maybeSingle. */
+    const answer = (result: { data: unknown; error?: unknown }) => {
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        limit: async () => result,
+        maybeSingle: async () => result,
+        then: (done: (value: typeof result) => unknown) => Promise.resolve(result).then(done),
+      };
+      return chain;
+    };
+    const tables: Record<string, { data: unknown; error?: unknown }> = {
+      notification_channels: { data: [{ id: 'chat' }] },
+      watchlist_items: { data: [row('TXN', { target_price: 170 }), row('NVDA', { target_price: 120 }), row('AMD', { movement_alert_pcts: [5] })] },
+      // What /api/notifications saves when a name is turned off on the Watchlist.
+      user_alert_preferences: { data: { alerts_enabled: true, muted_symbols: ['NVDA'] } },
+      // The older table the count used to read. Nothing writes it, so it has no row for NVDA.
+      ticker_alert_preferences: { data: [] },
+    };
+    const asked: string[] = [];
+    const session = {
+      auth: { getUser: async () => ({ data: { user: { id: 'reader' } } }) },
+      from: (table: string) => {
+        asked.push(table);
+        return answer(tables[table] ?? { data: null, error: { message: `unexpected table ${table}` } });
+      },
+    };
+    client.mockResolvedValueOnce(session);
+    const account = await getHomeAccount();
+    // AMD has only a move step, which is not sent, so TXN's level is the one that counts.
+    expect(account.alerts).toEqual({ state: 'on', names: 1, levels: 'on' });
+    expect(alertsLine(account.alerts!)).toBe('Price levels on 1 name');
+    expect(asked).toContain('user_alert_preferences');
+
+    // The same account with nothing turned off counts both levels, so the row above is what took NVDA out.
+    tables.user_alert_preferences = { data: { alerts_enabled: true, muted_symbols: [] } };
+    client.mockResolvedValueOnce(session);
+    expect((await getHomeAccount()).alerts).toEqual({ state: 'on', names: 2, levels: 'on' });
+  });
+
   it('says off or muted for the whole account, never a count that is not sent', () => {
     const rows = [row('TXN', { target_price: 170 })];
     expect(alertsLine(alertsNow(rows, { alerts_enabled: false }, [], now))).toBe('Off for every name');

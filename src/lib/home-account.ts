@@ -39,6 +39,11 @@ export interface AlertPrefsRow {
   alert_mode?: string | null;
   level_alerts?: boolean | null;
   watchlist_movement_alerts?: boolean | null;
+  /**
+   * The names the reader turned off, where the app and the Telegram buttons save them (migration 051,
+   * /api/notifications, telegram-actions). The router drops every alert about one of these names.
+   */
+  muted_symbols?: string[] | null;
 }
 
 export interface NameMuteRow {
@@ -50,9 +55,11 @@ export interface NameMuteRow {
 /**
  * The same gates the worker and the router apply before a watched name's level or move alert goes
  * out (workers/stock_scanner/alert_engine.should_send_alert_to_user, setup-status readAlertHealth):
- * alerts switched off, every alert muted, the level or move kind switched off, the name muted until
- * a later time. Held names' automatic alerts are not counted: they are not set by the reader. Nor is a
- * name with only move steps while the scanner sends no moves.
+ * alerts switched off, every alert muted, the level or move kind switched off, the name turned off
+ * by the reader (`muted_symbols`, matched without regard to capitals, as the router does), or the name
+ * muted until a later time in the older per-name table, which the worker still honours. Held names'
+ * automatic alerts are not counted: they are not set by the reader. Nor is a name with only move steps
+ * while the scanner sends no moves.
  */
 export function alertsNow(rows: WatchAlertRow[], prefs: AlertPrefsRow | null, mutes: NameMuteRow[], now = new Date(), movesSent = WATCHLIST_ALERTS_SENT): NonNullable<HomeAccount['alerts']> {
   if (prefs?.alerts_enabled === false) return { state: 'off' };
@@ -60,12 +67,14 @@ export function alertsNow(rows: WatchAlertRow[], prefs: AlertPrefsRow | null, mu
   if (prefs?.mute_all || snoozed || prefs?.alert_mode === 'muted') return { state: 'muted' };
   const levels = prefs?.level_alerts !== false;
   const moves = movesSent && prefs?.watchlist_movement_alerts !== false;
-  const muted = new Set(
-    mutes.filter((row) => row.is_muted && row.muted_until && Date.parse(row.muted_until) > now.getTime()).map((row) => row.symbol),
-  );
+  const key = (symbol: string) => symbol.trim().toUpperCase();
+  const muted = new Set([
+    ...(Array.isArray(prefs?.muted_symbols) ? prefs.muted_symbols : []).filter((symbol): symbol is string => typeof symbol === 'string').map(key),
+    ...mutes.filter((row) => row.is_muted && row.muted_until && Date.parse(row.muted_until) > now.getTime()).map((row) => key(row.symbol)),
+  ]);
   const names = new Set(
     rows
-      .filter((row) => !muted.has(row.symbol) && ((levels && row.target_price !== null) || (moves && watchMoveSteps(row).length > 0)))
+      .filter((row) => !muted.has(key(row.symbol)) && ((levels && row.target_price !== null) || (moves && watchMoveSteps(row).length > 0)))
       .map((row) => row.symbol),
   );
   if (movesSent) return { state: 'on', names: names.size };
@@ -106,6 +115,7 @@ export async function getHomeAccount(): Promise<HomeAccount> {
       // Every column, as the worker reads it: a database without migration 113 still answers.
       supabase.from('watchlist_items').select('*').eq('user_id', user.id).eq('is_active', true),
       supabase.from('user_alert_preferences').select('*').eq('user_id', user.id).maybeSingle(),
+      // Older, time-limited mutes. Nothing in the app writes this table now: a name turned off is in prefs.muted_symbols.
       supabase.from('ticker_alert_preferences').select('symbol, is_muted, muted_until').eq('user_id', user.id),
     ]);
     const unread = watched.error || prefs.error || mutes.error;
