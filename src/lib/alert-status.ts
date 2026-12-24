@@ -90,13 +90,15 @@ export function alertFactsFromRow(
 }
 
 /** Why a level the reader sets sends no alert, in the senders' order (should_send_alert_to_user, then router.ts isReaderLevel). */
-export type LevelHold = 'briefs' | 'paused' | 'off';
+export type LevelHold = 'briefs' | 'paused' | 'nowhere' | 'off' | 'name';
 
 /** Said wherever a level is set or listed, here and on Telegram, so nobody waits for an alert that will not come. */
 export const LEVEL_HELD: Record<LevelHold, string> = {
   briefs: 'Your account gets the daily reads only, so no alert will be sent.',
   paused: 'Your alerts are paused, so no alert will be sent.',
+  nowhere: 'No place is connected, so no alert will be sent.',
   off: 'Your price level alerts are off, so no alert will be sent.',
+  name: 'Your alerts about this name are off, so no alert will be sent.',
 };
 
 /** The same words after what is still done: the price itself is saved. */

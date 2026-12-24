@@ -43,6 +43,13 @@ describe('the chat-connected message', () => {
     }
   });
 
+  it('with only level alerts off, still says the two reads that come', () => {
+    const text = connectedReply('https://lyra.example', true, 'off').text;
+    expect(text).toContain('\n\nA morning and an evening read arrive at your message times.\nYour price level alerts are off.\nSummaries follow your settings.\n');
+    expect(text).not.toMatch(/no alert will be sent|crosses a level/);
+    expect(connectedReply('https://lyra.example', false, 'off').text).toContain('\n\nYour price level alerts are off.\nSummaries follow your settings.\n');
+  });
+
   it('carries one button to the alert settings', () => {
     expect(connectedReply('https://lyra.example', false).keyboard).toEqual({
       inline_keyboard: [[{ text: 'Choose your alerts', url: 'https://lyra.example/account/notifications' }]],

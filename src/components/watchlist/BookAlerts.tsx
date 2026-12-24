@@ -50,15 +50,15 @@ async function readAlerts(signal?: AbortSignal) {
 const BellContext = createContext<(symbol: string) => ReactNode>(() => undefined);
 const SheetOpenContext = createContext(false);
 type LevelHeld = { line: string; settings: boolean } | null;
-const LevelHeldContext = createContext<LevelHeld>(null);
+const LevelHeldContext = createContext<(symbol: string) => LevelHeld>(() => null);
 
 export function useBookBell() {
   return useContext(BellContext);
 }
 
-/** Why a level set on this page sends no alert, or null when it does. */
-export function useLevelHeld(): LevelHeld {
-  return useContext(LevelHeldContext);
+/** Why a level set here on this name sends no alert, or null when it does. */
+export function useLevelHeld(symbol: string): LevelHeld {
+  return useContext(LevelHeldContext)(symbol.trim().toUpperCase());
 }
 
 /** True while the alert sheet is over the page, so the page's own gradient button can go quiet behind it. */
@@ -168,10 +168,12 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     : levelsOnly ? 'For now, only a price level you set sends an alert.'
     : 'You have not chosen your alerts, so none are sent.';
   // Settings has no way off briefs only, so that line offers no link.
-  const levelHeld: LevelHeld = setup === 'Briefs only' ? { line: LEVEL_HELD.briefs, settings: false }
+  const everyLevel: LevelHeld = setup === 'Briefs only' ? { line: LEVEL_HELD.briefs, settings: false }
     : setup === 'Alerts paused' ? { line: LEVEL_HELD.paused, settings: true }
-    : setup === 'Connect alerts' ? { line: 'No place is connected, so no alert will be sent.', settings: true }
+    : setup === 'Connect alerts' ? { line: LEVEL_HELD.nowhere, settings: true }
     : prefs.levelAlerts === false ? { line: LEVEL_HELD.off, settings: true } : null;
+  // A name is turned back on at its own bell, so that line offers no link.
+  const levelHeld = (symbol: string): LevelHeld => everyLevel ?? (muted.has(symbol) ? { line: LEVEL_HELD.name, settings: false } : null);
   const selected = unique.find((name) => name.symbol === open?.symbol);
   const portfolio = kind === 'portfolio';
   const movement = portfolio ? 'portfolioMovementAlerts' : 'watchlistMovementAlerts';
@@ -309,13 +311,15 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   return { bell, line, sheet, levelHeld, sheetOpen: !!open, closeSheet: close };
 }
 
+const NOT_HELD = () => null;
+
 /** Watchlist's count and list are siblings in the server-rendered page. */
 export function WatchlistAlerts({ names, children }: { names: Name[]; children: ReactNode }) {
   const { bell, line, sheet, levelHeld, sheetOpen } = useBookAlerts({ kind: 'watchlist', names, solo: false });
   return (
     <BellContext.Provider value={bell}>
       {names.length > 0 && line}
-      <LevelHeldContext.Provider value={levelHeld ?? null}>
+      <LevelHeldContext.Provider value={levelHeld ?? NOT_HELD}>
         <SheetOpenContext.Provider value={sheetOpen}>{children}</SheetOpenContext.Provider>
       </LevelHeldContext.Provider>
       {sheet}

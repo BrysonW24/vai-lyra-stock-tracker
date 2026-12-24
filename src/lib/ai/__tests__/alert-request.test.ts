@@ -153,6 +153,14 @@ describe('what Lyra offers for it', () => {
     expect(say('Tell me if AMD drops below $80', { held }).text).toBe(`Your AMD level is already set at US$80.00.\n${held}`);
   });
 
+  it('says so when the reader turned that one name off, and only for that name', () => {
+    const reply = say('Tell me if NVDA drops below $200', { off: ['NVDA'] });
+    expect(reply).toMatchObject({ offer: { symbol: 'NVDA', silent: true }, link: { href: '/watchlist' } });
+    expect(reply.text).toContain('I can save a price level on NVDA at US$200.00.\nYour alerts about this name are off, so no alert will be sent.\n');
+    expect(reply.text).not.toContain('tells you when');
+    expect(say('Tell me if NVDA drops below $200', { off: ['AMD'] }).text).toContain('tells you when');
+  });
+
   it('offers no card for a level that is already set', () => {
     const reply = say('Tell me if AMD drops below $80');
     expect(reply).toMatchObject({ offer: null, text: 'Your AMD alert is already set at US$80.00.' });

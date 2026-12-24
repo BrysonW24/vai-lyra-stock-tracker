@@ -312,4 +312,18 @@ describe('alerts for a book', () => {
     expect(note()?.textContent).toContain(words);
     expect(Boolean(note()?.querySelector('a[href="/account/notifications"]'))).toBe(link);
   });
+
+  it('says it for the one name whose alerts are off, once that name is typed', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, push: { activeSubscriptions: 1, vapidPublicKey: '', configured: false }, channels: [{ channelType: 'telegram', destination: '1', isVerified: true, isActive: true }], preferences: { ...preferences, mutedSymbols: ['nvda'] } })));
+    const { container } = render(<WatchlistAlerts names={[]}><AddWatchRuleForm /></WatchlistAlerts>);
+    await act(async () => {});
+    const type = (name: string, value: string) => fireEvent.change(container.querySelector(`input[name="${name}"]`)!, { target: { value } });
+    const note = () => container.querySelector('[data-level-held]');
+    type('targetPrice', '150');
+    type('symbol', 'NVD');
+    expect(note()).toBeNull();
+    type('symbol', 'nvda');
+    await waitFor(() => expect(note()?.textContent).toContain('Lyra saves this price, but your alerts about this name are off, so no alert will be sent.'));
+    expect(note()?.querySelector('a')).toBeNull();
+  });
 });

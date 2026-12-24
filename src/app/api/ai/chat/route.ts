@@ -328,14 +328,15 @@ export async function POST(request: NextRequest) {
       const guest = !authenticated && !soloMode;
       const data = guest || soloMode ? null : await getDashboardData().catch(() => null);
       const own = data && data.mode === 'supabase' && !data.unavailable ? data : null;
-      const hold = own ? await getLevelHold() : null;
+      const levels = own ? await getLevelHold() : null;
       const reply = alertReply(alerting, {
         guest,
         solo: soloMode,
         names: [...(own?.tickers ?? []).map((row) => ({ symbol: row.symbol, name: row.companyName })), ...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS],
         scanned: own ? new Map(own.signals.filter((row) => !row.sample).map((row) => [row.symbol, row.close])) : null,
         watching: own?.watchlist ?? [],
-        ...(hold ? { held: LEVEL_HELD[hold] } : {}),
+        ...(levels?.hold ? { held: LEVEL_HELD[levels.hold] } : {}),
+        off: levels?.off,
       });
       if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({

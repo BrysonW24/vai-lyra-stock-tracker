@@ -58,7 +58,9 @@ export function connectedReply(base: string, reads: boolean, hold: LevelHold | n
   const text = [
     '<b>Telegram is connected ✅</b>',
     '',
-    hold ? LEVEL_HELD[hold] : reads ? 'A morning and an evening read arrive at your message times, with alerts on your names.' : 'You get a message when a price crosses a level you set.',
+    // Level alerts off stops only those: the reads still come.
+    ...(hold === 'off' && reads ? ['A morning and an evening read arrive at your message times.'] : []),
+    hold === 'off' ? 'Your price level alerts are off.' : hold ? LEVEL_HELD[hold] : reads ? 'A morning and an evening read arrive at your message times, with alerts on your names.' : 'You get a message when a price crosses a level you set.',
     'Summaries follow your settings.',
     // With no button to carry it, the way to the settings is said in words.
     ...(button ? [] : ['Choose your alerts under Account > Notifications.']),

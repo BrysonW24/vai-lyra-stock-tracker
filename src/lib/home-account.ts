@@ -4,7 +4,8 @@ import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 import { BRIEFINGS_ONLY } from '@/lib/notifications/briefing-mode';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
 import { alertFactsFromRow, alertStatus, levelHold, type AlertStatusRow, type AlertStatusWord, type LevelHold } from '@/lib/alert-status';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { withProvenTelegram } from '@/lib/notifications/chat-proof';
+import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 
 export interface HomeAccount {
   /** An active, verified Telegram chat is linked to this account. Null when the channel is unknown. */
@@ -106,16 +107,32 @@ export async function getTelegramConnected(): Promise<boolean | null> {
   }
 }
 
-/** Why a level this reader sets sends no alert. Null when one does, and when the settings could not be read. */
-export async function getLevelHold(): Promise<LevelHold | null> {
+const NOT_KNOWN: { hold: LevelHold | null; off: string[] } = { hold: null, off: [] };
+
+/**
+ * Why a level this reader sets sends no alert, and the names whose alerts they turned off. `hold` is null when an
+ * alert is sent, and when that could not be read. A place counts as connected as the sender counts it (dispatch.ts).
+ */
+export async function getLevelHold(): Promise<{ hold: LevelHold | null; off: string[] }> {
   try {
     const supabase = await createSupabaseServerClient();
     const user = supabase ? (await supabase.auth.getUser()).data.user : null;
-    if (!supabase || !user) return null;
-    const { data, error } = await supabase.from('user_alert_preferences').select('*').eq('user_id', user.id).maybeSingle();
-    return error ? null : levelHold(data as AlertStatusRow | null, DEFAULT_NOTIFICATION_PREFERENCES);
+    if (!supabase || !user) return NOT_KNOWN;
+    const [prefs, chats, phones] = await Promise.all([
+      supabase.from('user_alert_preferences').select('*').eq('user_id', user.id).maybeSingle(),
+      supabase.from('notification_channels').select('channel_type, destination, is_verified').eq('user_id', user.id).eq('is_active', true),
+      supabase.from('push_subscriptions').select('id').eq('user_id', user.id).eq('is_active', true).limit(1),
+    ]);
+    if (prefs.error) return NOT_KNOWN;
+    const row = prefs.data as (AlertStatusRow & AlertPrefsRow) | null;
+    const off = (row?.muted_symbols ?? []).map((symbol) => symbol.toUpperCase());
+    const hold = levelHold(row, DEFAULT_NOTIFICATION_PREFERENCES);
+    if (hold || chats.error || phones.error || phones.data?.length) return { hold, off };
+    const usable = (chats.data ?? []).filter((chat) => chat.destination && chat.is_verified !== false);
+    const reached = await withProvenTelegram(createSupabaseServiceClient(), user.id, usable);
+    return { hold: reached.length ? null : 'nowhere', off };
   } catch {
-    return null;
+    return NOT_KNOWN;
   }
 }
 

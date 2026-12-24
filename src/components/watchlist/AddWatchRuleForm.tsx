@@ -40,7 +40,6 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
   const outsideScan = (symbol: string) => scored !== undefined && outsideList(symbol, scored);
   // The alert sheet has its own gradient button, so Add goes quiet behind it: one gradient on the screen.
   const alertSheetOpen = useAlertSheetOpen();
-  const levelHeld = useLevelHeld();
   const [formData, setFormData] = useState({
     symbol: '',
     targetPrice: '',
@@ -53,6 +52,7 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
     requireVolumeRatio: '0.0',
     notes: '',
   });
+  const levelHeld = useLevelHeld(formData.symbol);
   const [status, setStatus] = useState<{ type: 'idle' | 'loading' | 'success' | 'error'; message?: string }>({
     type: 'idle',
   });
