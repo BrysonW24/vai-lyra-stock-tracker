@@ -12,7 +12,7 @@
 --
 -- Additive only. No table, column, default, policy, existing function or existing row is changed. Both day columns
 -- already allow an empty value. The app on main never calls this, so it works the same before and after.
--- APPLY ORDER: after 131, and before the app that calls it. HELD, NOT APPLIED: waits for the founder's yes on the box.
+-- APPLY ORDER: after 131, and before the app that calls it. NOT APPLIED here: Lyra-comms applies it.
 -- Idempotent: create or replace keeps the one signature.
 -- To reverse: drop function public.log_buy_trade_day_unknown(text, numeric, numeric, numeric, text, text, text, numeric);
 
@@ -59,7 +59,8 @@ begin
         and user_id = v_user;
   end if;
 
-  return v_saved || jsonb_build_object('tradedOn', null);
+  -- holdingHasDay: whether the holding still has a day of its own, so the app says what is true of it.
+  return v_saved || jsonb_build_object('tradedOn', null, 'holdingHasDay', v_log.previous_purchase_date is not null);
 end;
 $$;
 

@@ -30,6 +30,7 @@ begin
   r := public.log_buy_trade_day_unknown('DAYNEW', 600, 5, 120, 'form', null, 'USD', 9.5);
   insert into du_ids values ('new', (r->>'id')::uuid);
   if not (r ? 'tradedOn') or r->>'tradedOn' is not null then raise exception 'the answer names a day: %', r; end if;
+  if (r->>'holdingHasDay')::boolean is distinct from false then raise exception 'a new holding with no day is said to have one: %', r; end if;
   select * into pos from public.portfolio_positions where user_id = auth.uid() and symbol = 'DAYNEW' and is_active;
   if pos.purchase_date is not null or pos.quantity <> 5 or pos.average_buy_price <> 120 or pos.brokerage_fee <> 9.5 then
     raise exception 'new holding: date %, qty %, avg %, fee %', pos.purchase_date, pos.quantity, pos.average_buy_price, pos.brokerage_fee;
@@ -73,6 +74,7 @@ declare r jsonb;
 begin
   r := public.log_buy_trade_day_unknown('DAYHAD', 220, 2, 110, 'form', null, 'USD', 0);
   insert into du_ids values ('had', (r->>'id')::uuid);
+  if (r->>'holdingHasDay')::boolean is distinct from true then raise exception 'a holding that kept its day is said to have none: %', r; end if;
   if not exists (select 1 from public.portfolio_positions where user_id = auth.uid() and symbol = 'DAYHAD' and is_active and quantity = 12 and purchase_date = date '2024-03-08') then
     raise exception 'a buy with no day took the day off a holding that had one';
   end if;
