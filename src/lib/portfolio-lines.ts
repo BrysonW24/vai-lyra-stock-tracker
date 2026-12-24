@@ -9,7 +9,9 @@ import { currencyOf, hasCost, isPriced } from '@/lib/portfolio-totals';
 import type { ClosesRange } from '@/lib/market/daily-closes';
 import type { PortfolioHolding } from '@/types/scanner';
 
-export type ClosesBySymbol = Record<string, IndexSeries | null | undefined>;
+/** Daily closes as /api/holdings/closes sends them. An index series carries no word on its last day. */
+type Closes = IndexSeries & { lastDayFinished?: boolean };
+export type ClosesBySymbol = Record<string, Closes | null | undefined>;
 
 /** The one period switch (visual standard v3, 24 Dec 2026): a week, a month, a year, or since each share was bought. */
 export const LINE_SPANS = ['1W', '1M', '1Y', 'Bought'] as const;
@@ -29,6 +31,11 @@ export interface ChangeLine {
 
 export interface HoldingLine extends ChangeLine {
   symbol: string;
+  /**
+   * True when the line's last point is a day still trading as it was read: the latest trade, not yet a close.
+   * The price on the holding's row can be newer than it, so the screen says the line is of the day so far.
+   */
+  lastDayOpen: boolean;
 }
 
 export interface HoldingLines {
@@ -134,7 +141,7 @@ export function holdingLines(holdings: PortfolioHolding[], closes: ClosesBySymbo
     const inside = seriesOf(row).dates.some((day) => day >= start && day <= end);
     const values = along(seriesOf(row), days).map((value, place) => (days[place]! < start ? null : value));
     const made = inside ? changes(values, span === 'Bought' ? row.paid / row.shares : undefined) : null;
-    if (made) lines.push({ symbol: row.symbol, ...made });
+    if (made) lines.push({ symbol: row.symbol, ...made, lastDayOpen: seriesOf(row).lastDayFinished === false });
     else leftOut.push(row.symbol);
   }
   return lines.length ? { span, days, lines, leftOut } : null;
@@ -181,10 +188,13 @@ export function dayPushes(holdings: PortfolioHolding[], moveOf: (holding: Portfo
   return { totalPct: pushes.reduce((sum, push) => sum + push.points, 0), pushes, leftOut: leftOut.filter((name) => !changes.has(name)) };
 }
 
-/** An index's move over its latest session, from its last two closes. Null with under two. */
-export function latestMove(series: IndexSeries | null | undefined): { changePct: number; session: string } | null {
+/**
+ * A series' move over its latest session, from its last two closes. Null with under two.
+ * `finished` is false when the source said that session was still trading, so the move is of the day so far.
+ */
+export function latestMove(series: Closes | null | undefined): { changePct: number; session: string; finished: boolean } | null {
   const count = series?.closes.length ?? 0;
   if (!series || count < 2) return null;
   const [was, now] = [series.closes[count - 2]!, series.closes[count - 1]!];
-  return was > 0 ? { changePct: (now / was - 1) * 100, session: series.dates[count - 1]! } : null;
+  return was > 0 ? { changePct: (now / was - 1) * 100, session: series.dates[count - 1]!, finished: series.lastDayFinished !== false } : null;
 }

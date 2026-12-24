@@ -148,6 +148,16 @@ describe('what the lines leave out', () => {
     expect(lines.leftOut).toEqual(['GONE']);
   });
 
+  it('says which lines end on a day still trading, so the screen does not call that figure a close', () => {
+    const book = [held({}), held({ symbol: 'BHP.AX', currency: 'AUD', marketValue: 900 })];
+    const trading = { ...series([['2026-11-23', 40], ['2026-12-24', 42]]), lastDayFinished: false };
+    const lines = holdingLines(book, { NVDA: { ...nvda, lastDayFinished: true }, 'BHP.AX': trading }, 1.5, '1M')!;
+    expect(lineOf(lines, 'BHP.AX').lastDayOpen).toBe(true);
+    expect(lineOf(lines, 'NVDA').lastDayOpen).toBe(false);
+    // A series with no word on its last day is not called open.
+    expect(holdingLines([held({})], { NVDA: nvda }, 1.5, '1M')!.lines[0]!.lastDayOpen).toBe(false);
+  });
+
   it('draws nothing when no holding can be drawn', () => {
     expect(holdingLines([], {}, 1.5, '1M')).toBeNull();
     expect(holdingLines([held({})], {}, 1.5, '1M')).toBeNull();
@@ -210,7 +220,10 @@ describe('what moved the book on the day', () => {
   });
 
   it('reads an index move from its last two closes, with the day it is for', () => {
-    expect(latestMove(series([['2026-12-21', 5000], ['2026-12-22', 5500], ['2026-12-23', 5522]]))).toEqual({ changePct: expect.closeTo(0.4, 6), session: '2026-12-23' });
+    const closes = series([['2026-12-21', 5000], ['2026-12-22', 5500], ['2026-12-23', 5522]]);
+    expect(latestMove(closes)).toEqual({ changePct: expect.closeTo(0.4, 6), session: '2026-12-23', finished: true });
+    // While that session is still trading the move is of the day so far, and says so.
+    expect(latestMove({ ...closes, lastDayFinished: false })).toMatchObject({ session: '2026-12-23', finished: false });
     expect(latestMove(series([['2026-12-23', 5522]]))).toBeNull();
     expect(latestMove(null)).toBeNull();
   });

@@ -14,7 +14,10 @@ function answer(reply: (symbols: string[]) => Response) {
 }
 const closesFor = (symbols: string[]) => Response.json({ closes: Object.fromEntries(symbols.map((symbol) => [symbol, series])) });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe('the read of daily closes', () => {
   it('sends the tickers and the range in the body, with no session and nothing about the holding', async () => {
@@ -41,6 +44,29 @@ describe('the read of daily closes', () => {
     const closes = await requestHoldingCloses(names.join(','), '1y');
     expect(sent.map((request) => (JSON.parse(String(request.init.body)) as { symbols: string[] }).symbols.length)).toEqual([30, 1]);
     expect(Object.keys(closes!)).toHaveLength(31);
+  });
+
+  it('asks again after a few minutes when a day in the answer was still trading, and after half an hour when none was', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-24T04:00:00Z'));
+    answer((symbols) => Response.json({ closes: Object.fromEntries(symbols.map((symbol) => [symbol, { ...series, lastDayFinished: symbol !== 'OPEN.AX' }])) }));
+    await requestHoldingCloses('OPEN.AX,SHUT', '1y');
+    await requestHoldingCloses('DONE', '1y');
+    expect(sent).toHaveLength(2);
+    // Four minutes on, both answers are still the ones kept.
+    vi.setSystemTime(new Date('2026-12-24T04:04:00Z'));
+    await requestHoldingCloses('OPEN.AX,SHUT', '1y');
+    await requestHoldingCloses('DONE', '1y');
+    expect(sent).toHaveLength(2);
+    // Ten minutes on, the book with a day still trading is read again; the finished one is not.
+    vi.setSystemTime(new Date('2026-12-24T04:10:00Z'));
+    await requestHoldingCloses('OPEN.AX,SHUT', '1y');
+    await requestHoldingCloses('DONE', '1y');
+    expect(sent).toHaveLength(3);
+    // Forty minutes on, the finished one is read again too.
+    vi.setSystemTime(new Date('2026-12-24T04:40:00Z'));
+    await requestHoldingCloses('DONE', '1y');
+    expect(sent).toHaveLength(4);
   });
 
   it('gives nothing when a read fails, and asks again next time', async () => {

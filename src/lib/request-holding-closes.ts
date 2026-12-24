@@ -6,9 +6,16 @@ import type { ClosesRange } from '@/lib/market/daily-closes';
 import type { ClosesBySymbol } from '@/lib/portfolio-lines';
 
 const TTL_MS = 30 * 60_000;
+/** An answer with a day still trading in it is asked for again after this: the server keeps such a series only that long. */
+const OPEN_TTL_MS = 5 * 60_000;
 /** The route's limit for one request. */
 const BATCH = 30;
-const cache = new Map<string, { at: number; result: Promise<ClosesBySymbol | null> }>();
+interface Kept {
+  at: number;
+  keep: number;
+  result: Promise<ClosesBySymbol | null>;
+}
+const cache = new Map<string, Kept>();
 
 async function post(symbols: string[], range: ClosesRange): Promise<ClosesBySymbol | null> {
   const response = await fetch('/api/holdings/closes', {
@@ -27,16 +34,18 @@ async function post(symbols: string[], range: ClosesRange): Promise<ClosesBySymb
 export function requestHoldingCloses(key: string, range: ClosesRange): Promise<ClosesBySymbol | null> {
   const cacheKey = `${range}:${key}`;
   const hit = cache.get(cacheKey);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.result;
+  if (hit && Date.now() - hit.at < hit.keep) return hit.result;
   const symbols = key.split(',').filter(Boolean);
   const batches = Array.from({ length: Math.ceil(symbols.length / BATCH) }, (_, i) => symbols.slice(i * BATCH, (i + 1) * BATCH));
-  const result = Promise.all(batches.map((batch) => post(batch, range)))
+  const kept: Kept = { at: Date.now(), keep: TTL_MS, result: Promise.resolve(null) };
+  kept.result = Promise.all(batches.map((batch) => post(batch, range)))
     .then((parts) => (parts.every(Boolean) ? (Object.assign({}, ...parts) as ClosesBySymbol) : null))
     .catch(() => null)
     .then((closes) => {
       if (!closes) cache.delete(cacheKey);
+      else if (Object.values(closes).some((series) => series?.lastDayFinished === false)) kept.keep = OPEN_TTL_MS;
       return closes;
     });
-  cache.set(cacheKey, { at: Date.now(), result });
-  return result;
+  cache.set(cacheKey, kept);
+  return kept.result;
 }

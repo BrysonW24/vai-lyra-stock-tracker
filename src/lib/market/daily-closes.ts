@@ -1,18 +1,48 @@
 /** Public daily closes for one ticker, for the lines Portfolio draws. Share splits are already taken out by the source; dividends are not put back in. */
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { parseChart } from '@/lib/world/fetch';
+import type { DailyBars } from '@/lib/world/compute';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 
 /** A year covers the one month, six month and one year views. Five years is asked for only by the longest view. */
 export const CLOSES_RANGES = ['1y', '5y'] as const;
 export type ClosesRange = (typeof CLOSES_RANGES)[number];
 
-const KEEP_SECONDS = 6 * 3600;
+/** Daily closes, with whether the last one is a finished day's. */
+export interface DailyCloses extends IndexSeries {
+  /**
+   * False when the last day's session was still open, or only just shut, as this was read.
+   * Its figure is then the latest trade and not yet that day's close, so a screen can say so.
+   */
+  lastDayFinished: boolean;
+}
 
-/** Null when the source did not answer, or had under two closes. A failed read is not kept, so it is tried again. */
-export async function readDailyCloses(symbol: string, range: ClosesRange, fetchImpl: typeof fetch = fetch): Promise<IndexSeries | null> {
+/** A finished day's close does not change, so it is kept for six hours. */
+const KEEP_SECONDS = 6 * 3600;
+/** A day still trading is kept only minutes, so its line cannot sit hours behind the price drawn beside it. */
+const OPEN_KEEP_SECONDS = 5 * 60;
+/** The closing auction, and the source writing the day's bar, come after the bell. */
+const SETTLE_SECONDS = 30 * 60;
+
+/**
+ * Whether the last bar is a finished day's. The source says when the exchange's current session starts and ends.
+ * A bar from that session's day is finished once the session has ended and settled. Without those times,
+ * a bar dated today on the exchange's own clock is taken as still open.
+ */
+function lastDayFinished(bars: DailyBars, day: Intl.DateTimeFormat, nowSeconds: number): boolean {
+  const dayOf = (seconds: number) => day.format(new Date(seconds * 1000));
+  const last = dayOf(bars.times[bars.times.length - 1]!);
+  if (!bars.period) return last !== dayOf(nowSeconds);
+  return last !== dayOf(bars.period.start) || nowSeconds >= bars.period.end + SETTLE_SECONDS;
+}
+
+/**
+ * Null when the source did not answer, or had under two closes. A failed read is not kept, so it is tried again.
+ * `now` is the clock in milliseconds, passed in by tests.
+ */
+export async function readDailyCloses(symbol: string, range: ClosesRange, fetchImpl: typeof fetch = fetch, now: () => number = Date.now): Promise<DailyCloses | null> {
   const key = `holdings:closes:${range}:${symbol}`;
-  const kept = await cacheGet<IndexSeries>(key);
+  const kept = await cacheGet<DailyCloses>(key);
   if (kept) return kept;
   try {
     const res = await fetchImpl(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`, {
@@ -24,8 +54,13 @@ export async function readDailyCloses(symbol: string, range: ClosesRange, fetchI
     if (!bars || bars.closes.length < 2) return null;
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: bars.timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
     // Four decimal places is finer than any price is quoted, and keeps a book of thirty names small on a phone.
-    const series: IndexSeries = { dates: bars.times.map((time) => day.format(new Date(time * 1000))), closes: bars.closes.map((close) => Number(close.toFixed(4))) };
-    await cacheSet(key, series, KEEP_SECONDS);
+    const finished = lastDayFinished(bars, day, now() / 1000);
+    const series: DailyCloses = {
+      dates: bars.times.map((time) => day.format(new Date(time * 1000))),
+      closes: bars.closes.map((close) => Number(close.toFixed(4))),
+      lastDayFinished: finished,
+    };
+    await cacheSet(key, series, finished ? KEEP_SECONDS : OPEN_KEEP_SECONDS);
     return series;
   } catch {
     return null;
