@@ -61,7 +61,13 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
   `external`, which opens a new tab and shows the arrow out.
 - `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label. Its kinds are the
   renders' tags: `info` blue, `good` (.tag.ok), `caution` (.tag.amb, .warn, .gold) and `muted` (.tag.mut, the
-  well in ink-2: Not met, Inactive, Sample).
+  well in ink-2: Not met, Inactive, Sample). `plain` is the render kit's .tag.plain (kit v1.3): the same
+  grey with a hairline round it, for words that are read and never tapped.
+- `ReasonTags` and `TickerRow reasons`: why a name is one to watch (home-v3.html, ticker-v3.html), as
+  plain tags, three at most, each a fact the caller holds with its number where there is one; a reason
+  with no true fact is left out, never filled. Blue stays for what can be tapped, so a reason is never
+  blue. Under a row use `TickerRow reasons`: the tags sit inside the row's own link or button, so the
+  whole row is one tap. On a card use `ReasonTags`.
 - `IconTile`: an icon in a soft tile, coloured by group.
 - `AppHeader`: the Lyra mark, search ticker, profile. Nothing else; settings live in Account.
 - `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `under` adds a quiet
@@ -299,18 +305,22 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - `LinesChart`: several named lines against a dashed index on ONE scale, each a change from the
   period's start. 176px, gridlines with their figures down the right, days along the foot, a dot
   where each line ends. Never a second axis. Put `ChartKeys` under it: a dot, the name in bold ink,
-  its figure. `LineChart` stays the bare single line.
+  its figure. Every list ends on the same last day: a shorter one started later and is drawn up
+  against the right edge. `LineChart` stays the bare single line.
 - `MoveBars`: up and down bars from one line ("What moved your portfolio today", "Biggest moves"),
-  green right and red left, the figure at the row's end. The caller orders the rows and formats
+  green right and red left, the figure at the row's end. The name has 84px: pass the symbol. The caller orders the rows and formats
   each figure.
 - `SplitBar`: one 8px bar in named parts. A book by holding takes each holding's colour; health
   checks take `positive` for a pass and `off`, a hollow part, for one that did not pass. A part
   that did not pass differs by shape, never by red (the founder, 24 Dec 2026).
 - Home's pictures (home-v3.html), same file. `AgainstIndexChart`: your line in ink against the
-  dashed index, the space between washed green where you are ahead and red where you are behind.
+  dashed index, the space between washed green where you are ahead and red where you are behind;
+  the wash breaks at a day with no figure, as the lines do.
   `MarketTiles`: markets two across, each its region, under it what the figure is with the move
   beside that, then a small line across the tile only where there is a real series; a tile opens a
-  page (`href`) or the rest of its region in place (`onOpen`). `ChartOutline` and `TilesOutline`:
+  page (`href`) or the rest of its region in place (`onOpen`). A tile takes a `day` ("Fri") only
+  where its figure is from another day than the card's second line says; the move's colour is that
+  day's, the line's colour is the span's, so the two can differ. `ChartOutline` and `TilesOutline`:
   the grey shapes those two leave while they load, the same height, silent. `Spark`: the small line
   itself, 44 by 24 in a row (`TickerRow spark`, dropped under 360px wide) or across a tile; green
   when it ends up, red when it ends down, with a faint dashed line at the level it started; it says
@@ -319,6 +329,19 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   their span once in its second line ("lines show 30 days") and gives every line the same span.
   `ThemeMap`: one block a theme, its area by how many names Lyra scans in it, pale under 1% and
   solid from 1%. Here green and red do mean a rise and a fall, and every piece prints the figure.
+- Portfolio's pictures (portfolio-v3.html), same file. Marks on your line: `AgainstIndexChart pins`,
+  each on the day it happened, told apart by shape and never by colour (a triangle up for a buy,
+  down for a sale, a dot for a dividend, a diamond for results day, a ring for insider buying);
+  `PinKeys` under the chart names the shapes it shows. With `onPin` a mark is a 44px button named
+  by its words and the open one shows them above it; the caller keeps which is open and thins marks
+  that would sit closer than 44px. `HoldingTiles`: a small chart a holding, two across, its line in
+  the colour that holding keeps everywhere (`Spark slot`), with its return, price and today's move.
+  `DatesLine`: dates along one line, a dot each in its holding's colour, months under it; it shows
+  WHEN only, so `ChartKeys` under it says which, what day and how much. `CheckDots`: a dot a check,
+  filled for a pass and hollow for one that did not, never red. The money map is `ThemeMap` with a
+  block a holding and `weight` the money held. A mark can carry a `number` in place of a kind
+  (ticker-v3.html, What is new): a numbered ink dot on the line, and `NumberDot` puts the same dot
+  at the start of its row so a reader can match the two.
 - For figures side by side use `StatTiles`, not the older `phone/StatTile`, which only the gallery draws.
   It (21 Dec, practice-paper-bot.html, practice-simulation.html, economy-chart-pack.html) puts
   two or three figures side by side, each in its own card: a 12px label, the figure at 20px, at most

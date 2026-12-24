@@ -4,11 +4,11 @@ import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useState } from 'react';
 import { BookOpen, Briefcase, Compass, Eye, GraduationCap, Link2, PenLine, Smartphone, Sparkles, Star, TrendingUp } from 'lucide-react';
 import { openLauncher } from '@/lib/launcher-events';
-import { Action, AlertBell, AlertsLine, AppHeader, AskRow, CompareTable, EmptyState, EndsLine, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, ListCard, Notice, PlainRow, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
+import { Action, AlertBell, AlertsLine, AppHeader, AskRow, CompareTable, EmptyState, EndsLine, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, ListCard, Notice, PlainRow, ReasonTags, RowActions, ScoreChip, ScoreMeter, SourceLine, Tag, TextAction, TickerRow, BrandBar } from '@/components/ScreenKit';
 import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, StaticChips, StepHeader, SwitchRow, TextArea, TextField, TickRow } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ActionCard, AnswerCard, AnswerSources, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextStepRow, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
-import { AgainstIndexChart, ChartKeys, ChartOutline, LinesChart, MarketTiles, MoveBars, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
+import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, NumberDot, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
 import { GitHubMark } from '@/components/GitHubMark';
 import { TelegramLogo } from '@/components/TelegramLogo';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -43,6 +43,7 @@ export function VisualShowcase() {
   const [asking, setAsking] = useState(false);
   const [voice, setVoice] = useState('analyst');
   const [sortBy, setSortBy] = useState('score');
+  const [openPin, setOpenPin] = useState<number | null>(0);
   const [level, setLevel] = useState('new');
   const [answer, setAnswer] = useState<string | null>(null);
   const [kept, setKept] = useState(false);
@@ -83,7 +84,8 @@ export function VisualShowcase() {
       {frame('App header', <AppHeader onSearch={() => undefined} />)}
       {frame('Ticker rows', <ul><TickerRow symbol="NVDA" company="NVIDIA Corporation" value="$182.40" sub="+1.2%" tone="up" href="/welcome" /><TickerRow symbol="ADBE" company="Adobe Inc." score={78} /></ul>)}
       {frame('Notices', <div className="grid gap-2"><Notice headline="Example: you are looking around." lines={['A free account keeps your setup.']} /><Notice kind="trouble" headline="Example: live data is unavailable right now." facts={['Last good read 9:41pm, 13 Dec']} /><Notice headline="Example: add your cash to size against it." lines={['Lyra is using an example $10,000.']} link={{ label: 'Your money, in setup', href: '/visual-library' }} /><Notice headline="Example: removed from this list." lines={['Example #12 is still on GitHub.']} link={{ label: 'Example: open #12', href: 'https://github.com', external: true }} /></div>)}
-      {frame('Score chips and tags', <div className="flex flex-wrap items-center gap-2"><ScoreChip score={78} /><ScoreChip score={61} /><ScoreChip score={34} /><Tag>AI chips</Tag><Tag kind="good">Held</Tag><Tag kind="caution">Example</Tag><Tag kind="muted">Example: not met</Tag></div>)}
+      {frame('Score chips and tags', <div className="flex flex-wrap items-center gap-2"><ScoreChip score={78} /><ScoreChip score={61} /><ScoreChip score={34} /><Tag>AI chips</Tag><Tag kind="good">Held</Tag><Tag kind="caution">Example</Tag><Tag kind="muted">Example: not met</Tag><Tag kind="plain">Example: a reason</Tag></div>)}
+      {frame('Reasons, alone and under a row', <div className="grid gap-3"><ReasonTags label="Example reasons" reasons={['Example: volume 2x usual', 'Example: above its 50-day average']} /><ul><TickerRow symbol="EXA" company="Example Robotics" value="US$48.10" sub="+4.1% today" subTone="up" href="/radar" prefetch={false} reasons={['Example: volume 2x usual', 'Example: bounced off its low']} /></ul></div>)}
       {frame('Icon tiles, by Explore group', <div className="flex gap-2"><IconTile icon={TrendingUp} /><IconTile icon={Briefcase} group="discover" /><IconTile icon={Compass} group="research" /><IconTile icon={TrendingUp} group="practice" /><IconTile icon={BookOpen} group="learn" /></div>)}
       {frame('What moved: up beside down', <div className="terminal-panel rounded-panel"><MoverPair up={[{ symbol: 'AVGO', move: '+8.7%', tone: 'up', company: 'Example Inc.', group: 'Chips', href: '/tickers/AVGO' }, { symbol: 'AFRM', move: '+7.3%', tone: 'up', company: 'Example Holdings', group: 'Payments', href: '/tickers/AFRM' }]} down={[{ symbol: 'DELL', move: '-8.8%', tone: 'down', company: 'Example Technologies', group: 'Hardware', href: '/tickers/DELL' }]} /></div>)}
       {frame('Status card: Telegram, connected on Home', <StatusCard icon={<TelegramLogo size={36} />} title="Example: Telegram is on" line="Example: next summary at 8:30am" rows={[{ name: 'Example alerts', second: 'Example second line', value: 'On' }, { name: 'Example summary', second: 'Example second line', value: 'On' }]} link={{ label: 'Manage', href: '/settings' }} />)}
@@ -128,6 +130,25 @@ export function VisualShowcase() {
           <ThemeMap label="Example themes" blocks={[{ name: 'Example one', weight: 8, move: 3.1, text: '+3.1%' }, { name: 'Example two', weight: 5, move: 0.6, text: '+0.6%' }, { name: 'Example three', weight: 3, move: 1.2, text: '+1.2%' }, { name: 'Example four', weight: 4, move: -0.3, text: '-0.3%' }, { name: 'Example five', weight: 4, move: -2.4, text: '-2.4%' }]} />
           <ChartOutline />
           <TilesOutline count={2} />
+        </div>
+      ))}
+      {frame('Marks on your line, a tile a holding, dates along a line, a dot a check', (
+        <div className="grid gap-3">
+          <AgainstIndexChart
+            label="Example: yours up 18% since bought against an index up 16%, with a buy, a dividend and a sale marked"
+            days={['Nov 2024', 'Jul 2025', 'Mar 2026']}
+            own={[0, 3, 2, 6, 9, 8, 13, 15, 18]}
+            index={[0, 2, 4, 5, 7, 9, 12, 14, 16]}
+            pins={[{ at: 0, kind: 'buy', title: 'Example: bought', detail: '20 EXA at $141.20' }, { at: 3, kind: 'dividend', title: 'Example: dividend', detail: '$38.00' }, { at: 5, kind: 'results', title: 'Example: results day' }, { at: 7, kind: 'sell', title: 'Example: sold', detail: '10 EXB at $262.40' }]}
+            openPin={openPin}
+            onPin={setOpenPin}
+          />
+          <PinKeys label="Example marks" kinds={['buy', 'sell', 'dividend', 'results', 'insider']} />
+          <HoldingTiles label="Example holdings" tiles={[{ symbol: 'EXA', company: 'Example Software', since: '+22.0%', sinceTone: 'up', price: '$158.20', day: '+0.8% today', dayTone: 'up', values: [0, 2, 1, 5, 9, 14, 22], slot: 0 }, { symbol: 'EXB', company: 'Example Mining', since: '-4.1%', sinceTone: 'down', price: '$41.10', day: '-0.9% today', dayTone: 'down', values: [0, -1, 1, -2, -3, -2, -4], slot: 1 }]} />
+          <DatesLine label="Example: three dividends between January and April" dots={[{ name: 'EXA', at: 0.27, slot: 0 }, { name: 'EXB', at: 0.46, slot: 1 }, { name: 'EXC', at: 0.71, slot: 2 }]} ticks={[{ text: 'Jan', at: 0 }, { text: 'Feb', at: 1 / 3 }, { text: 'Mar', at: 2 / 3 }, { text: 'Apr', at: 1 }]} />
+          <ChartKeys label="Example dividends" keys={[{ name: 'EXA', value: '19 Feb', slot: 0 }, { name: 'EXB', value: '12 Mar', slot: 1 }, { name: 'EXC', value: '3 Apr', slot: 2 }]} />
+          <p className="flex items-center gap-2 text-small text-ink-2"><CheckDots passed={5} total={6} quiet />Example: 5 of 6 checks pass</p>
+          <p className="flex items-center gap-2 text-small text-ink-2"><NumberDot number={2} />Example: a numbered mark, as it leads its row</p>
         </div>
       ))}
       {frame('Opening row with a tile, add-row box', <div className="grid gap-3"><ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example dividends line</OpeningRow><OpeningRow name="Example: a value" icon={Briefcase} group="discover" value="$0.80 a year">Example dividends line</OpeningRow></ul><TextField label="Ticker" hideLabel compact placeholder="Ticker" value={tickerTyped} onChange={setTickerTyped} /></div>)}

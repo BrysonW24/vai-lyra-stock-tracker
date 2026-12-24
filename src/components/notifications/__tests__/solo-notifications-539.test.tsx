@@ -26,7 +26,9 @@ describe('/account/notifications on Solo (V6-017)', () => {
   it('says there is no delivery on Solo and offers nothing that would send', async () => {
     const { container } = render(<AccountSettings section="notifications" />);
     expect(container.querySelectorAll('a[href="/account"]')).toHaveLength(1);
-    expect(await screen.findByText('No notification delivery in Solo')).toBeTruthy();
+    // One card, as the render's notes draw it: the one line and the one button.
+    expect(await screen.findByRole('heading', { name: 'Solo shows changes while Lyra is open.' })).toBeTruthy();
+    expect(screen.queryByText(/No notification delivery/)).toBeNull();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Notifications');
     // None of the account controls: no settings group, no channel pills, no push or Telegram buttons.
     expect(container.querySelector('fieldset[aria-label="Notification settings"]')).toBeNull();
