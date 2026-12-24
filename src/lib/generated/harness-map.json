@@ -531,7 +531,9 @@
         "src/lib/source-urls.ts",
         "src/lib/recent-tickers.ts",
         "src/lib/ticker-words.ts",
-        "src/lib/request-holding-closes.ts"
+        "src/lib/request-holding-closes.ts",
+        "src/lib/request-portfolio-frame.ts",
+        "src/lib/portfolio-first-card.ts"
       ],
       "chains": [
         "data-integrity"

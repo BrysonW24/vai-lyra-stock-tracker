@@ -22,6 +22,7 @@ import { companyLine, groupsBySymbol } from '@/lib/group-names';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { barPriceAsOf, closeDayOf, lastCloseWords, sharedCloseDay, type PriceStamp } from '@/lib/price-as-of';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
+import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
@@ -653,6 +654,10 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
             }
           />
         </div>
+      )}
+      {/* The first card of portfolio-v3.html: the holdings against the S&P 500 as a picture. A sample book gets its own later. */}
+      {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && (
+        <AgainstIndexCard holdings={holdings} account={data.mode === 'supabase'} />
       )}
       {bookRead && !empty && !adding && !opened && (
       <div className="space-y-2">
