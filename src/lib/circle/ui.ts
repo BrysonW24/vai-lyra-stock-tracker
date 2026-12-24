@@ -53,7 +53,7 @@ export function welcomeText(member: CircleMember, ownerNames: readonly string[])
 
 /**
  * Help, as the 21 Dec mock draws it: ask in your own words, the four things people reach for, and the way out.
- * Telegram HTML. Every other command is one tap deeper, under "All commands" (COMMANDS_TEXT).
+ * Telegram HTML. Every other command is one tap deeper, under "All commands" (HELP_TEXT).
  */
 export const HELP_HTML = [
   '<b>Just ask, in your own words</b>',
@@ -68,7 +68,7 @@ export const HELP_HTML = [
 export const HELP_KEYBOARD = { inline_keyboard: [[{ text: 'All commands', callback_data: 'cl:hc' }]] };
 
 /** Every command a member has, in the words Help used before it was shortened. */
-export const COMMANDS_TEXT = [
+export const HELP_TEXT = [
   '🧭 Your Lyra circle',
   'Ask a question here, like “What moved in Asia?”',
   '',
