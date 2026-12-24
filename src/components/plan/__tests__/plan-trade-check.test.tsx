@@ -128,6 +128,41 @@ describe('the check before a planned trade', () => {
     expect(check().getByRole('link', { name: /Selling instead\?/ })).toBeTruthy();
   });
 
+  // lyra-wave10's case: a typed account is "your account", so what is held of the name must count in it.
+  const typeAccount = (amount: string) => {
+    fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
+    fireEvent.change(screen.getByLabelText(/^Account size/), { target: { value: amount } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  };
+
+  it('on this device with no cash saved, counts the name held against the account size the reader types', () => {
+    saveLocalHoldings([{ symbol: 'KESTR', quantity: 16, averageBuyPrice: 80 }]);
+    card({ soloMode: true, hasCapitalOnFile: false, defaultAccountSize: 5000, heldValue: undefined, heldByName: undefined, heldNames: [] });
+    act(() => {});
+    pick();
+    // The example first: only this plan, and the row says so.
+    expect(row('KESTR in the example account')).toEqual(['10.0%', 'Your limit 10%']);
+    typeAccount('20000');
+    // 16 KESTR at its $100 close is $1,600 held; $2,000 planned; of the $20,000 typed.
+    expect(row('KESTR in your account')).toEqual(['8.0% to 18.0%', 'Your limit 10%']);
+    expect(screen.getByText('With what you hold, over your 10% limit')).toBeTruthy();
+  });
+
+  it('for an account with holdings and no cash on file, says a held name is not known, never the purchase alone', () => {
+    card({ hasCapitalOnFile: false, defaultAccountSize: 5000, heldValue: undefined, heldByName: {}, heldNames: ['KESTR'] });
+    pick();
+    typeAccount('20000');
+    expect(row('KESTR in your account')).toEqual(['Not known', 'Needs your cash in setup']);
+    expect(screen.queryByText(/With what you hold/)).toBeNull();
+  });
+
+  it('with a typed account and no cash on file, a name that is not held is the purchase alone', () => {
+    card({ hasCapitalOnFile: false, defaultAccountSize: 5000, heldValue: undefined, heldByName: {}, heldNames: ['MARLO'] });
+    pick();
+    typeAccount('20000');
+    expect(row('KESTR in your account')).toEqual(['10.0%', 'Your limit 10%']);
+  });
+
   it('is gone with the size when no share fits', () => {
     card({ defaultAccountSize: 500 });
     pick();

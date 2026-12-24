@@ -477,12 +477,21 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const source = ctx ? `Prices: Yahoo Finance${priceTime ? `, ${priceTime}` : ''}` : SUMS;
   const rateTime = audRate ? sourceTimeWords({ symbol: 'AUDUSD=X', priceDay: audRate.session, priceFinal: true }) : null;
   // The check before the trade. Size: this name in the account, counting what is already held of it. With the
-  // example amount no holding is counted, as everywhere on this page; with a book that cannot be valued in
-  // full, it is not known.
+  // example amount no holding is counted, as everywhere on this page, and the row says the account is an
+  // example; with a book that cannot be valued in full, it is not known.
   const nameKey = symbol.toUpperCase();
-  const heldOfName = !capitalOnFile ? 0 : held === undefined ? undefined : soloMode ? (soloBook?.byName.get(nameKey) ?? 0) : (heldByName?.[nameKey] ?? 0);
-  const sizeCheck = planSizeCheck({ positionValue: plan.positionValue, heldOfName, account: planNumber(accountSize), limitPct: oneNameLimit(planNumber(maxPositionPct)).pct });
   const holdsName = (soloMode ? localHeld.map((holding) => holding.symbol) : heldNames).some((name) => name.toUpperCase() === nameKey);
+  // An account size the reader typed, with no cash saved: the row says "your account", so what is held of the
+  // name counts here too. On this device its worth is known; for an account it is only worked out once cash is
+  // in setup, so a held name is then not known rather than counted as nothing.
+  const heldTyped = !holdsName ? 0 : soloMode ? soloBook?.byName.get(nameKey) : undefined;
+  const heldOfName = exampleInUse
+    ? 0
+    : !capitalOnFile
+      ? heldTyped
+      : held === undefined ? undefined : soloMode ? (soloBook?.byName.get(nameKey) ?? 0) : (heldByName?.[nameKey] ?? 0);
+  const sizeCheck = planSizeCheck({ positionValue: plan.positionValue, heldOfName, account: planNumber(accountSize), limitPct: oneNameLimit(planNumber(maxPositionPct)).pct });
+  const sizeNotKnown = !capitalOnFile && !soloMode ? 'Needs your cash in setup' : 'A holding could not be valued';
   const flags = WARNING_ORDER.filter((flag) => (flag === 'held-over-limit' ? sizeCheck?.over === true : plan.flags.includes(flag)));
   const [first, ...rest] = flags;
   const warning = (flag: PlanWarning) => flag === 'over-concentration'
@@ -638,7 +647,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                   <Row
                     label={`${symbol} in ${exampleInUse ? 'the example' : 'your'} account`}
                     value={!sizeCheck ? 'Not known' : sizeCheck.beforePct > 0 ? `${sizeCheck.beforePct.toFixed(1)}% to ${sizeCheck.afterPct.toFixed(1)}%` : `${sizeCheck.afterPct.toFixed(1)}%`}
-                    sub={!sizeCheck ? 'A holding could not be valued' : `Your limit ${maxPositionPct}%`}
+                    sub={!sizeCheck ? sizeNotKnown : `Your limit ${maxPositionPct}%`}
                   />
                 </li>
                 {today && (
