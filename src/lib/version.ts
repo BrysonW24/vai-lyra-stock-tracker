@@ -27,6 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-25',
     title: 'Figures say where they come from',
     highlights: [
+      'Figures now say where they come from and which day they are from, on Home, Portfolio, the stock page, Watchlist, Discover, Commodities and Trades.',
       'Each market on Home gives its own day, so a Sydney close never looks like a New York one.',
       'A stock with only a price says when that price is from in plain words, and Charts and Radar both call a setup on its way Forming.',
     ],
@@ -92,14 +93,6 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.929.0',
-    date: '2026-12-25',
-    title: 'Portfolio\'s chart says where its closes come from',
-    highlights: [
-      'Your holdings against the S&P 500 now names Yahoo Finance as the source of the daily closes.',
-    ],
-  },
-  {
     version: '0.928.1',
     date: '2026-12-25',
     title: 'A loss at your stop now counts the full cost',
@@ -124,14 +117,6 @@ export const RELEASES: Release[] = [
     title: 'Made-up win rates are gone from the preset strategies',
     highlights: [
       'The seven preset strategies no longer hold example win rates and returns. No screen was showing them, and now none can.',
-    ],
-  },
-  {
-    version: '0.926.0',
-    date: '2026-12-25',
-    title: 'Materials name where their prices come from',
-    highlights: [
-      'Commodities now names Yahoo Finance for its futures prices, and each exposed company\'s move says which day it is for.',
     ],
   },
   {
@@ -168,14 +153,6 @@ export const RELEASES: Release[] = [
       'If a newer figure was due since then, the page says so. An older figure is never described as a new move.',
       'Calendar > Economy now lists the ABS dates Lyra already held, such as inflation on 6 Jan and jobs on 21 Jan. They still show when the rest of the calendar cannot be read.',
       'Economy says "Nothing due in the next 30 days" only when that is true.',
-    ],
-  },
-  {
-    version: '0.921.0',
-    date: '2026-12-25',
-    title: 'Figures say where they come from',
-    highlights: [
-      'Scores on Calendar and Smart Money now give the close they count to, and Radar and Small Caps say where their figures come from.',
     ],
   },
   {
@@ -296,22 +273,6 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.911.0',
-    date: '2026-12-25',
-    title: 'Watchlist says where its readings come from',
-    highlights: [
-      'An opened Watchlist row now names Yahoo Finance and the last day counted under its RSI, MACD and volume.',
-    ],
-  },
-  {
-    version: '0.910.0',
-    date: '2026-12-25',
-    title: 'Figures say where they come from',
-    highlights: [
-      'Trades and Check a trade first now name the source and day of the exchange rate, and whose closes your 30 and 90 day results use.',
-    ],
-  },
-  {
     version: '0.909.0',
     date: '2026-12-25',
     title: 'What is new on a stock\'s page',
@@ -322,35 +283,11 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.908.0',
-    date: '2026-12-25',
-    title: 'Figures say where they come from',
-    highlights: [
-      'A stock\'s More page now says where its earnings date and score come from, and when a research summary was written.',
-    ],
-  },
-  {
-    version: '0.907.0',
-    date: '2026-12-25',
-    title: 'How it is doing says where its closes come from',
-    highlights: [
-      'The card on a stock\'s page names Yahoo Finance and the last day its figures run to.',
-    ],
-  },
-  {
     version: '0.906.0',
     date: '2026-12-25',
     title: 'Saved leaves a price out when it has none to show',
     highlights: [
       'A saved name whose price cannot be used no longer shows a lone dash where the price goes. The row leads with the day\'s move, or says the move was not read.',
-    ],
-  },
-  {
-    version: '0.905.0',
-    date: '2026-12-25',
-    title: 'Price against other names says where it comes from',
-    highlights: [
-      'On a stock\'s More page, the price beside other names now gives its source and the day the figures were stored.',
     ],
   },
   {

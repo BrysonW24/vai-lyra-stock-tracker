@@ -12,6 +12,7 @@ Figures say where they come from.
 
 ### Changed
 
+- Figures now say where they come from and which day they are from, on Home, Portfolio, the stock page, Watchlist, Discover, Commodities and Trades.
 - Each market on Home gives its own day, so a Sydney close never looks like a New York one.
 - A stock with only a price says when that price is from in plain words, and Charts and Radar both call a setup on its way Forming.
 
@@ -75,14 +76,6 @@ A typed practice order stays with the page that made it.
 - If your practice account takes too long to read, Lyra says so instead of leaving you waiting.
 - Closing a practice position again after a save that half failed now counts the part that was already sold.
 
-## [0.929.0] - 2026-12-25
-
-Portfolio's chart says where its closes come from.
-
-### Changed
-
-- Your holdings against the S&P 500 now names Yahoo Finance as the source of the daily closes.
-
 ## [0.928.1] - 2026-12-25
 
 A loss at your stop now counts the full cost.
@@ -109,14 +102,6 @@ Made-up win rates are gone from the preset strategies.
 ### Changed
 
 - The seven preset strategies no longer hold example win rates and returns. No screen was showing them, and now none can.
-
-## [0.926.0] - 2026-12-25
-
-Materials name where their prices come from.
-
-### Changed
-
-- Commodities now names Yahoo Finance for its futures prices, and each exposed company's move says which day it is for.
 
 ## [0.925.0] - 2026-12-25
 
@@ -153,14 +138,6 @@ Economy keeps its last figures, and the Calendar shows the ABS dates.
 - If a newer figure was due since then, the page says so. An older figure is never described as a new move.
 - Calendar > Economy now lists the ABS dates Lyra already held, such as inflation on 6 Jan and jobs on 21 Jan. They still show when the rest of the calendar cannot be read.
 - Economy says "Nothing due in the next 30 days" only when that is true.
-
-## [0.921.0] - 2026-12-25
-
-Figures say where they come from.
-
-### Changed
-
-- Scores on Calendar and Smart Money now give the close they count to, and Radar and Small Caps say where their figures come from.
 
 ## [0.920.4] - 2026-12-25
 
@@ -279,22 +256,6 @@ Three figures now name the right source and day.
 - A small company's price momentum gives the day of its scan, not June 2026.
 - The recovery signal's test score says the day it was measured, not that it ran just now.
 
-## [0.911.0] - 2026-12-25
-
-Watchlist says where its readings come from.
-
-### Changed
-
-- An opened Watchlist row now names Yahoo Finance and the last day counted under its RSI, MACD and volume.
-
-## [0.910.0] - 2026-12-25
-
-Figures say where they come from.
-
-### Changed
-
-- Trades and Check a trade first now name the source and day of the exchange rate, and whose closes your 30 and 90 day results use.
-
 ## [0.909.0] - 2026-12-25
 
 What is new on a stock's page.
@@ -305,22 +266,6 @@ What is new on a stock's page.
 - Each row shows the day and, where the source gives one, the amount. A contract's amount is the money committed so far. Tap a row to open the filing or the award on its source's own site.
 - Insiders are named by role only, such as an officer or a director. A stock with nothing new shows no list.
 
-## [0.908.0] - 2026-12-25
-
-Figures say where they come from.
-
-### Changed
-
-- A stock's More page now says where its earnings date and score come from, and when a research summary was written.
-
-## [0.907.0] - 2026-12-25
-
-How it is doing says where its closes come from.
-
-### Changed
-
-- The card on a stock's page names Yahoo Finance and the last day its figures run to.
-
 ## [0.906.0] - 2026-12-25
 
 Saved leaves a price out when it has none to show.
@@ -328,14 +273,6 @@ Saved leaves a price out when it has none to show.
 ### Changed
 
 - A saved name whose price cannot be used no longer shows a lone dash where the price goes. The row leads with the day's move, or says the move was not read.
-
-## [0.905.0] - 2026-12-25
-
-Price against other names says where it comes from.
-
-### Changed
-
-- On a stock's More page, the price beside other names now gives its source and the day the figures were stored.
 
 ## [0.904.2] - 2026-12-25
 

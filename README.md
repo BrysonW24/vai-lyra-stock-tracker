@@ -329,16 +329,13 @@ BUILD    DATE        FEATURE THEME
 0.929.3  2026-12-25  Pretend trades add up in one currency
 0.929.2  2026-12-25  A pretend trade is saved once, and in one go
 0.929.1  2026-12-25  A typed practice order stays with the page that made it
-0.929.0  2026-12-25  Portfolio's chart says where its closes come from
 0.928.1  2026-12-25  A loss at your stop now counts the full cost
 0.928.0  2026-12-25  An old day shows its date
 0.927.0  2026-12-25  Made-up win rates are gone from the preset strategies
-0.926.0  2026-12-25  Materials name where their prices come from
 0.925.0  2026-12-25  A goal's past range in today's money
 0.924.0  2026-12-25  A corrected insider filing replaces the first one
 0.923.0  2026-12-25  Feedback checks your tickers once
 0.922.0  2026-12-25  Economy keeps its last figures, and the Calendar shows the ABS dates
-0.921.0  2026-12-25  Figures say where they come from
 0.920.4  2026-12-25  Getting ready to compare a stock with its sector
 0.920.3  2026-12-25  Getting ready to show what each company is worth
 0.920.2  2026-12-25  Ask keeps more true answers about your watchlist
@@ -352,13 +349,8 @@ BUILD    DATE        FEATURE THEME
 0.914.0  2026-12-25  The daily goal message is written, and is not sent yet
 0.913.0  2026-12-25  Past setups are counted one stock at a time
 0.912.0  2026-12-25  Three figures now name the right source and day
-0.911.0  2026-12-25  Watchlist says where its readings come from
-0.910.0  2026-12-25  Figures say where they come from
 0.909.0  2026-12-25  What is new on a stock's page
-0.908.0  2026-12-25  Figures say where they come from
-0.907.0  2026-12-25  How it is doing says where its closes come from
 0.906.0  2026-12-25  Saved leaves a price out when it has none to show
-0.905.0  2026-12-25  Price against other names says where it comes from
 0.904.2  2026-12-25  A pretend trade says so if it was not saved
 0.904.1  2026-12-25  A practice account that can't be read says so
 0.904.0  2026-12-25  Past results are always real, or Lyra says there are none
@@ -1632,7 +1624,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(1309 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(1301 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
