@@ -20,5 +20,7 @@ if (dsn) {
     integrations: [plainEnvelopes],
     beforeSend: (event) => scrubSentryEvent(event),
     beforeSendTransaction: (event) => scrubSentryEvent(event),
+    // No request to another service carries Sentry's headers.
+    tracePropagationTargets: [],
   });
 }
