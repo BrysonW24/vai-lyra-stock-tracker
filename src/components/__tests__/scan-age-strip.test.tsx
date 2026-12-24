@@ -131,7 +131,8 @@ describe('in the frame around every page', () => {
   it('data that could not be read keeps its own strip and gets no second one', () => {
     shell(page({ unavailable: true, latestRun: { finishedAt: '', status: 'failed', timeframe: '1h' } as DashboardData['latestRun'] }));
     expect(screen.queryByTestId('scan-age')).toBeNull();
-    expect(document.body.textContent).toContain('Live data is unavailable right now.');
+    // The kit keeps a line's last words together with a no-break space.
+    expect(document.body.textContent?.replace(/\u00a0/g, ' ')).toContain('Live data is unavailable right now.');
   });
 
   it('sample data says nothing about a scan', () => {
