@@ -389,6 +389,7 @@
         "src/lib/local-portfolio.ts",
         "src/lib/holding-plans.ts",
         "src/lib/local-trades.ts",
+        "src/lib/account-trade.ts",
         "src/lib/demo-carryover.ts",
         "src/lib/come-along.ts",
         "src/lib/activation/"
@@ -877,6 +878,7 @@
       "paths": [
         "src/components/",
         "src/lib/action-state-facts.ts",
+        "src/lib/hand-over.ts",
         "src/lib/brand.ts",
         "src/lib/price-as-of.ts",
         "src/lib/price-range.ts",
