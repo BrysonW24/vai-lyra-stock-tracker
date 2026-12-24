@@ -79,7 +79,8 @@ test('a mouse press on the edge of the search box lands in the field', async ({ 
   const header = page.locator('header').first();
   const field = header.getByRole('textbox', { name: 'Search a ticker' });
   await expect(field).toBeVisible();
-  const box = await header.locator('label', { has: field }).boundingBox();
+  // The inner locator starts from the label, so it must not reach for the header from in there.
+  const box = await header.locator('label').filter({ has: page.getByRole('textbox', { name: 'Search a ticker' }) }).boundingBox();
   if (!box) throw new Error('The search box is not on the page.');
 
   // Four pixels in from the left edge: the padding beside the magnifier, not the line of text.
