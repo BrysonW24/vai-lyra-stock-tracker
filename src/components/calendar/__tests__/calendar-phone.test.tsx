@@ -213,7 +213,8 @@ describe('the event types sheet', () => {
     const only = events.filter((e) => e.type === 'earnings');
     render(<CalendarView signals={signals} events={only} source="live" todayIso="2026-12-10" />);
     fireEvent.click(screen.getByRole('button', { name: 'Economy' }));
-    expect(screen.getByText('No economy in the next 30 days')).toBeTruthy();
+    expect(screen.getByText('Nothing due in the next 30 days')).toBeTruthy();
+    expect(screen.getByText('Other event types have events in this window.')).toBeTruthy();
     expect(screen.queryByText('Nothing in the next 30 days')).toBeNull();
     expect(screen.getByRole('button', { name: 'Show all events' })).toBeTruthy();
   });

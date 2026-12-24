@@ -70,7 +70,7 @@ describe('/commodities/[slug]', () => {
   const [first, second] = companiesExposedTo('Copper');
 
   it('opens copper with no price card, and lists the scanned companies on a link that uses it', async () => {
-    serve(visitor([stored(first!.symbol, { close: 120, priceChange1d: 2 }), stored(second!.symbol, { close: 50, priceChange1d: Number.NaN }), stored('NOTEXPOSED', { close: 9 })]), {
+    serve(visitor([stored(first!.symbol, { close: 120, priceChange1d: 2, priceDay: '2026-12-23', priceFinal: false }), stored(second!.symbol, { close: 50, priceChange1d: Number.NaN }), stored('NOTEXPOSED', { close: 9 })]), {
       status: 'ok',
       prices: { Gold: GOLD },
     });
@@ -82,10 +82,28 @@ describe('/commodities/[slug]', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain(first!.symbol);
     expect(rows[0]!.textContent).toContain('$120.00');
-    expect(rows[0]!.textContent).toContain('+2.0%');
+    // The move names its day, and the foot names whose prices these are.
+    expect(rows[0]!.textContent).toContain('+2.0% today');
+    expect(screen.getByText(/not from filings · Their prices: Yahoo Finance ·$/)).toBeTruthy();
     // The stored row with no day change shows its price and no move.
     expect(rows[1]!.textContent).toContain('$50.00');
     expect(rows[1]!.textContent).not.toMatch(/%/);
+  });
+
+  it('names no price source for example companies, whatever else the scan holds', async () => {
+    serve(visitor([stored(first!.symbol, { close: 120, priceChange1d: 2, sample: true }), stored('NOTEXPOSED', { close: 10 })]), { status: 'none' });
+    render(await open('copper'));
+    expect(screen.getByText(/not from filings/).textContent).not.toMatch(/Yahoo/);
+  });
+
+  it('marks each sample price in a list that has both, and does not credit it', async () => {
+    serve(visitor([stored(first!.symbol, { close: 120, priceChange1d: 2 }), stored(second!.symbol, { close: 50, priceChange1d: 1, sample: true })]), { status: 'none' });
+    render(await open('copper'));
+    const rows = within(screen.getByRole('region', { name: 'Scanned companies exposed' })).getAllByRole('listitem');
+    const rowOf = (symbol: string) => rows.find((row) => row.textContent?.includes(symbol));
+    expect(rowOf(first!.symbol)!.textContent).not.toContain('sample price');
+    expect(rowOf(second!.symbol)!.textContent).toContain('sample price');
+    expect(screen.getByText(/Their prices: Yahoo Finance, except where a row says sample price/)).toBeTruthy();
   });
 
   it('opens gold with its price, the unit and the day of the close, whatever the case of the address', async () => {
@@ -93,7 +111,7 @@ describe('/commodities/[slug]', () => {
     render(await open('Gold'));
     expect(screen.getByText('Price per troy ounce')).toBeTruthy();
     expect(screen.getByText('$4,545')).toBeTruthy();
-    expect(screen.getByText(/At the close Wed 23 Dec/)).toBeTruthy();
+    expect(screen.getByText('Yahoo Finance futures, US dollars · At the close Wed 23 Dec')).toBeTruthy();
     expect(screen.queryByText('Scanned companies exposed')).toBeNull();
   });
 

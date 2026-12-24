@@ -36,7 +36,8 @@ describe('the server read comes with its source and time (row 530, main)', () =>
     const text = screen.getByTestId('not-scanned-price').textContent ?? '';
     expect(text).toContain('BHP Group (BHP.AX) is A$45.20');
     expect(text).toContain('Yahoo Finance');
-    expect(text).toContain('read');
+    expect(text).toMatch(/Market price at .*\d{1,2}:\d{2}/);
+    expect(text).not.toContain('timestamp');
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

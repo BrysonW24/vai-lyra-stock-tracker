@@ -40,6 +40,8 @@ interface ThemeDossierProps {
   investorsFailed?: boolean;
   /** False on a site with no database: the filings are not connected, which is not the same as none naming this theme. */
   filingsConnected?: boolean;
+  /** True when today's scan could not be read: a company's momentum is then unavailable, not unmeasured. */
+  scanFailed?: boolean;
 }
 
 /** What a manager's filing shows they did - past tense, so it never reads as a step for the reader. */
@@ -181,7 +183,7 @@ function quarterOf(periodEnd: string | undefined): string | null {
 /** How many companies show before Show all, as the render keeps the list short. */
 const TOP_COMPANIES = 5;
 
-export function ThemeDossier({ theme, nodes, companies, events, investors: allInvestors, investorsFailed = false, filingsConnected = true }: ThemeDossierProps) {
+export function ThemeDossier({ theme, nodes, companies, events, investors: allInvestors, investorsFailed = false, filingsConnected = true, scanFailed = false }: ThemeDossierProps) {
   // Only managers whose filing is stored are shown, each with its quarter. A hand-typed list is never passed off as a filing.
   const investors = allInvestors.filter((i) => i.source === 'sec');
   const [openNode, setOpenNode] = useState<string | null>(null);
@@ -284,7 +286,10 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
                         ['Theme fit', company.score.themeFit, 'text-ink-title'],
                         ['Bottleneck', company.score.bottleneck, 'text-ink-title'],
                         ['Evidence', company.score.evidence, 'text-ink-title'],
-                        ['Momentum', company.score.momentum, 'text-ink-title'],
+                        // A name the scan does not cover carries a stand-in 50 (world-radar), which is never drawn. Same words as Small Caps.
+                        company.score.momentumMeasured
+                          ? ['Momentum', company.score.momentum, 'text-ink-title']
+                          : ['Momentum', scanFailed ? 'Data unavailable' : 'Not measured', 'text-ink-3'],
                         ['Quality', company.score.financialQuality, 'text-ink-title'],
                         ['Capital', company.score.capitalFlow, 'text-ink-title'],
                         ['Liquidity', company.score.liquidity, 'text-ink-title'],

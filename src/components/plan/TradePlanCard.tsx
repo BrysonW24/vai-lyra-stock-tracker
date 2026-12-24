@@ -63,7 +63,7 @@ export interface PlanSymbolContext {
   lifecycleStage?: string;
   outcome: ExpectancyInput | null;
   provenance?: 'illustrative' | 'measured';
-  /** How past signals of this name's status turned out. Missing for a name Lyra has not scored. */
+  /** How past setups of this name's status turned out. Missing for a name Lyra has not scored. */
   history?: SignalHistory;
   /** Human label for the name's theme/cohort (drives the concentration guard note). */
   themeLabel?: string;
@@ -518,7 +518,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   // The book's figures are the reader's own only with money on file; the example counts this plan alone.
   const showBook = capitalOnFile && plan.portfolioHeatPct !== null;
   const showTheme = capitalOnFile && plan.themeExposurePct !== null;
-  const moreWords = [rest.length ? `${rest.length} more warning${rest.length === 1 ? '' : 's'}` : null, showBook ? 'Costs and your book' : ctx?.history ? 'Costs and past signals' : 'Costs and the average result']
+  const moreWords = [rest.length ? `${rest.length} more warning${rest.length === 1 ? '' : 's'}` : null, showBook ? 'Costs and your book' : ctx?.history ? 'Costs and past setups' : 'Costs and the average result']
     .filter(Boolean)
     .join(' · ');
   // The plan as a picture: the engine's own prices and figures, placed on one line.
@@ -610,6 +610,14 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
               headline={wholeShares ? 'Your cash buys less than one share.' : 'Your cash buys less than 0.01 of a share.'}
               lines={[wholeShares ? 'Add cash, or allow part shares.' : 'Add cash.']}
             />
+          ) : !fits && plan.oneShareLossDollars !== null ? (
+            <Notice
+              kind="caution"
+              headline={wholeShares ? 'No whole share fits.' : 'No share fits.'}
+              lines={wholeShares
+                ? [`One share would lose ${cur(plan.oneShareLossDollars)} at the stop, costs included.`, `Your limit is ${cur(plan.riskDollars)}.`]
+                : [`Buying and selling costs at least ${cur(plan.cost.roundTripCost)}.`, `Your limit is ${cur(plan.riskDollars)}.`]}
+            />
           ) : !fits ? (
             <Notice
               kind="caution"
@@ -651,7 +659,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                     {showTheme && <Row label="In this theme" value={`${plan.themeExposurePct}%`} />}
                     <Link prefetch={false} href="/track-record" className="flex min-h-[48px] items-center gap-3 py-2 text-sub">
                       <span className="min-w-0 flex-1">
-                        <b className="block font-semibold text-ink">{ctx?.history ? 'Past signals like this' : 'Average result per trade'}</b>
+                        <b className="block font-semibold text-ink">{ctx?.history ? 'Separate past setups' : 'Average result per trade'}</b>
                         <span className="block text-xs text-ink-3">{ctx?.history ? 'After costs, 20 days on' : 'Measured from past signals'}</span>
                       </span>
                       <span className="min-w-0 break-words text-right tabular-nums text-ink-2">{measured ?? historyShort(ctx?.history)}</span>

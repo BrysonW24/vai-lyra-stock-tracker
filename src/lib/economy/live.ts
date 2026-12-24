@@ -6,7 +6,7 @@ import { readEconomy } from './read';
 import { getEconomySnapshot } from './snapshot';
 import type { EconomyRead } from './types';
 
-export async function getEconomyRead(options: { charts?: boolean } = {}): Promise<EconomyRead> {
+export async function getEconomyRead(options: { charts?: boolean; kept?: boolean } = {}): Promise<EconomyRead> {
   try {
     const snapshot = await getEconomySnapshot(options);
     return readEconomy(snapshot.indicators);
