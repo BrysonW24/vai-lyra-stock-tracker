@@ -70,6 +70,8 @@ function table(name: string) {
 }
 
 vi.mock('@/lib/supabase/server', () => ({
+  // As the real one: an unchecked sign-in answers with nobody, the same as a visitor.
+  getSessionUser: async () => (db.user ? { id: db.user } : null),
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: db.user ? { id: db.user } : null }, error: db.signInError }) },
     from: table,
