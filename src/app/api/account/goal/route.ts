@@ -122,6 +122,10 @@ export async function POST(request: NextRequest) {
     }
 
     const together = await supabase.rpc('set_goal_figure', { p_amount: target });
+    // The account's currency has changed since the goal was set, so its other amounts are in the old one.
+    if (together.error?.code === '22023') {
+      return NextResponse.json({ ok: false, error: 'Your goal was set in another currency, so remove it first and then set the new figure.' }, { status: 409 });
+    }
     if (together.error && !notApplied(together.error.code)) return NextResponse.json({ ok: false, error: 'Could not save your target.' }, { status: 500 });
     if (together.error) {
       const { error } = await supabase
