@@ -32,7 +32,7 @@ describe('sign up after a look around', () => {
     saveLocalWatchlist([{ symbol: 'NVDA' }, { symbol: 'BHP.AX' }]);
     render(<AuthForm mode="signup" />);
     expect(await screen.findByText('Your 4 holdings come along')).toBeTruthy();
-    expect(notice()).toBe('Your 4 holdings come alongSo do the 2 names you watch. They move to your account when you sign in.');
+    expect(notice()).toBe('Your 4 holdings come along So do the 2 names you watch. They move to your account when you sign in.');
     // The form is the same form under it.
     expect(screen.getByLabelText('First name')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create account' })).toBeTruthy();
