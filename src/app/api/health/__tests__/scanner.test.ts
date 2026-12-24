@@ -97,6 +97,21 @@ describe('US scanner coverage', () => {
     }
   });
 
+  it('reads an empty country or timeframe as the worker does: US and hourly', () => {
+    for (const patch of [{ country: null }, { scan_timeframe: null }, { country: '', scan_timeframe: '' }]) {
+      const rows: Parameters<typeof assessScan>[1] = roster();
+      Object.assign(rows[0], patch);
+      expect(assessScan(run(), rows, 2, now)).toMatchObject({ status: 'current', verifiedScores: 2 });
+      // The last shared bar of an incomplete scan is found the same way.
+      rows[1].stock_signals.shift();
+      expect(assessScan(run(), rows, 2, now)).toMatchObject({ status: 'partial', savedBarAt: '2026-12-21T19:30:00.000Z' });
+    }
+    // An empty country does not excuse an Australian listing.
+    const rows: Parameters<typeof assessScan>[1] = roster();
+    Object.assign(rows[0], { symbol: 'BHP.AX', country: null });
+    expect(assessScan(run(), rows, 2, now).status).toBe('invalid');
+  });
+
   it('independently ages stored prices and the completed job', () => {
     expect(assessScan(run(), roster(), 2, now + 3_600_000).status).toBe('delayed');
     expect(assessScan(run(), roster(), 2, now + 7_200_000).status).toBe('stale');

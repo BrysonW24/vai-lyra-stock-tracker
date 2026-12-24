@@ -17,8 +17,8 @@ type Run = {
 };
 type Listing = {
   symbol: string;
-  country: string;
-  scan_timeframe: string;
+  country: string | null;
+  scan_timeframe: string | null;
   stock_signals: { candle_time: string; signal_score: number | null }[];
 };
 
@@ -35,6 +35,12 @@ export type ScanHealth = {
   verifiedScores: number | null;
   enabled: number | null;
 };
+
+// The worker reads an empty country as US and an empty timeframe as hourly (supabase_repo.py,
+// DEFAULT_TIMEFRAME), and scans the name. Read them the same way, or one such row would turn
+// a complete scan into an unverified one for good. A value that is set and wrong still fails.
+const usHourly = (row: Listing): boolean =>
+  (row.country || 'US') === 'US' && (row.scan_timeframe || '1h') === '1h' && exchangeOf(row.symbol) === 'US';
 
 function timestamp(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(value)
@@ -74,8 +80,7 @@ function commonSavedHour(rows: Listing[], count: number | null, now: number): st
   if (!roster?.length || count !== rows.length || new Set(roster).size !== count) return null;
   let candidates: number[] | null = null;
   for (const row of rows) {
-    if (!row.symbol || row.country !== 'US' || row.scan_timeframe !== '1h' ||
-        exchangeOf(row.symbol) !== 'US' || !Array.isArray(row.stock_signals)) return null;
+    if (!row.symbol || !usHourly(row) || !Array.isArray(row.stock_signals)) return null;
     const stamps = row.stock_signals.filter((bar) => timestamp(bar.candle_time) &&
       bar.signal_score != null && Number.isFinite(bar.signal_score) && bar.signal_score >= 0 && bar.signal_score <= 100)
       .map((bar) => Date.parse(bar.candle_time));
@@ -111,7 +116,7 @@ export function assessScan(run: Run | null, rows: Listing[], count: number | nul
   if (count !== rows.length) return fail('partial'); // PostgREST row limit or truncated response
   const roster = names(rows.map((r) => r.symbol));
   if (!roster || new Set(roster).size !== count) return fail('invalid');
-  if (rows.some((r) => r.country !== 'US' || exchangeOf(r.symbol) !== 'US' || r.scan_timeframe !== '1h')) return fail('invalid');
+  if (rows.some((r) => !usHourly(r))) return fail('invalid');
   result.enabled = count;
 
   const scored = names(run.payload?.symbols_scanned);
