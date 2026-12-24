@@ -1,7 +1,0 @@
-{
-  "title": "On Look around a holding can be added without its cost",
-  "highlights": [
-    "A visitor adding a holding can tick \"I don't know my cost\", as on Solo. The holding is kept on this device with no cost saved, and shows no gain until one is added."
-  ],
-  "bump": "patch"
-}

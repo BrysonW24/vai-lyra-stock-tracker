@@ -1,7 +1,0 @@
-{
-  "title": "Company figures says plainly when it did not load",
-  "highlights": [
-    "When no company's figures can be read, the page now shows one red notice, This page did not load, with Try again, and its subtitle reads Could not load.",
-    "The line under it names the source and says no earlier read is kept."
-  ]
-}
