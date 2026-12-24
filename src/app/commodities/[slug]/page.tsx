@@ -8,6 +8,7 @@ import { formatListingPrice, formatSignedPercent } from '@/lib/format';
 import { moveDayWords } from '@/lib/home-words';
 import { scannedCompaniesExposedTo } from '@/lib/value-chain';
 import { readCommodityPrices } from '@/lib/world/commodity-prices';
+import { readMonthlyPrices } from '@/lib/world/monthly-prices';
 import type { SignalRow } from '@/types/scanner';
 
 /** The tab is named for the material: "Copper · Lyra". */
@@ -41,7 +42,7 @@ export default async function CommodityPage({ params }: { params: Promise<{ slug
   const { slug } = await params;
   const commodity = commodityBySlug(decodeURIComponent(slug));
   if (!commodity) notFound();
-  const [data, read] = await Promise.all([getDashboardData(), readCommodityPrices()]);
+  const [data, read, monthly] = await Promise.all([getDashboardData(), readCommodityPrices(), readMonthlyPrices()]);
   const failed = read.status === 'failed';
 
   return (
@@ -54,6 +55,7 @@ export default async function CommodityPage({ params }: { params: Promise<{ slug
           <CommodityOpened
             commodity={commodity}
             price={read.status === 'ok' ? read.prices[commodity.name] : undefined}
+            monthly={monthly}
             {...exposed(commodity.name, data.signals)}
             scanUnread={data.unavailable === true}
           />

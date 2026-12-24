@@ -5,15 +5,17 @@ import { Flame, Gem, Zap } from 'lucide-react';
 import { Chips } from '@/components/ScreenKitForms';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { TryAgain } from '@/components/TryAgain';
-import { COMMODITIES, commoditySlug, type Commodity } from '@/lib/commodities';
+import { COMMODITIES, commoditySlug, IMF_PRICES_URL, MONTHLY_SERIES, type Commodity } from '@/lib/commodities';
 import { formatCurrency, formatSessionDay, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
+import { periodLabel } from '@/lib/economy/period';
 import type { CommodityPrice } from '@/lib/world/commodity-prices';
+import type { MonthlyPrice, MonthlyPrices } from '@/lib/world/monthly-prices';
 
 /**
  * Commodities as explore-commodities.html draws it: what is tracked, chips to narrow the list, and one
  * row a material that leads with its price and the day's move and opens the material's own page.
- * A price is the last recorded close of the material's future; a material Lyra records no future for
- * shows no figure, and with none at all the page carries "Sample commentary. No prices yet.".
+ * A price is the last recorded close of the material's future. A material with no future shows the IMF's
+ * average for a month, named as one and with no day's move; one with neither shows no figure, and with none at all the page carries "Sample commentary. No prices yet.".
  */
 
 const groups = ['All', 'AI build-out', 'Metals', 'Energy'] as const;
@@ -38,6 +40,15 @@ const newestSession = (prices: Record<string, CommodityPrice>) =>
     .sort()
     .pop();
 
+/** "November", for a month written "2026-11". */
+const monthName = (month: string) => periodLabel(month).split(' ')[0]!;
+/** The IMF's month before the one priced, for "+1.4% on October". */
+const monthBefore = (month: string) => {
+  const [year, number] = month.split('-').map(Number) as [number, number];
+  return monthName(number === 1 ? `${year - 1}-12` : `${year}-${String(number - 1).padStart(2, '0')}`);
+};
+const monthlyOf = (read?: MonthlyPrices): Record<string, MonthlyPrice> => (read?.status === 'ok' ? read.prices : {});
+
 /** The render's third frame: one red notice, Try again, and nothing that could be out of date. */
 export function CommoditiesFailed() {
   return (
@@ -49,7 +60,8 @@ export function CommoditiesFailed() {
   );
 }
 
-export function CommoditiesCard({ prices = {} }: { prices?: Record<string, CommodityPrice> }) {
+export function CommoditiesCard({ prices = {}, monthly }: { prices?: Record<string, CommodityPrice>; monthly?: MonthlyPrices }) {
+  const averages = monthlyOf(monthly);
   const [group, setGroup] = useState<(typeof groups)[number]>('All');
   const [all, setAll] = useState(false);
   const materials = LISTED.filter((item) => {
@@ -58,7 +70,7 @@ export function CommoditiesCard({ prices = {} }: { prices?: Record<string, Commo
     return group === 'Energy' ? energy.has(item.name) : !energy.has(item.name);
   });
   const shown = all ? materials : materials.slice(0, FIRST);
-  const priced = COMMODITIES.filter((material) => prices[material.name]).length;
+  const priced = COMMODITIES.filter((material) => prices[material.name] ?? averages[material.name]).length;
   const session = newestSession(prices);
   return (
     <section className="space-y-[12px]">
@@ -69,6 +81,8 @@ export function CommoditiesCard({ prices = {} }: { prices?: Record<string, Commo
           ...(priced === 0 ? ['No prices yet.'] : priced < COMMODITIES.length ? [`Prices for ${priced} of ${COMMODITIES.length} so far.`] : []),
           // Each sentence is its own part, so each takes its own line.
           ...(session ? [`Futures prices are Yahoo Finance's, in US dollars, at the close ${formatSessionDay(session)}.`] : []),
+          ...(Object.keys(averages).length > 0 ? ["Monthly averages are the International Monetary Fund's, in US dollars."] : []),
+          ...(monthly?.status === 'failed' ? ['Monthly averages did not load.'] : []),
         ]}
       />
       <div className="terminal-panel rounded-panel p-[16px]">
@@ -84,6 +98,7 @@ export function CommoditiesCard({ prices = {} }: { prices?: Record<string, Commo
       <ListCard label="Materials">
         {shown.map((c) => {
           const price = prices[c.name];
+          const average = price ? undefined : averages[c.name];
           return (
             <PlainRow
               key={c.name}
@@ -92,8 +107,9 @@ export function CommoditiesCard({ prices = {} }: { prices?: Record<string, Commo
               group="research"
               name={c.name}
               // The notice gives the newest close; a price from an earlier one says so itself.
-              second={price && price.session !== session ? `${c.from} · Close ${formatSessionDay(price.session)}` : c.from}
-              value={price ? [commodityPrice(price.price), price.dayPct === null ? '' : formatSignedPercent(price.dayPct)].filter(Boolean).join(' ') : undefined}
+              second={price && price.session !== session ? `${c.from} · Close ${formatSessionDay(price.session)}` : average?.product ? `${c.from} · Price of ${average.product}` : c.from}
+              value={price ? [commodityPrice(price.price), price.dayPct === null ? '' : formatSignedPercent(price.dayPct)].filter(Boolean).join(' ') : average ? commodityPrice(average.price) : undefined}
+              valueNote={average ? `${monthName(average.month)} average` : undefined}
               tone={price ? toneOf(price.dayPct) : 'flat'}
               href={`/commodities/${commoditySlug(c.name)}`}
             />
@@ -123,18 +139,21 @@ export interface ExposedRow {
 }
 
 /**
- * A commodity opened, as the render's second frame: its price where Lyra records one, the line of
+ * A commodity opened, as the render's second frame: its price where there is one, the line of
  * commentary, and the scanned companies that sit on a supply-chain link using it.
  */
 export function CommodityOpened({
   commodity,
   price,
+  monthly,
   companies,
   pricedBy,
   scanUnread = false,
 }: {
   commodity: Commodity;
   price?: CommodityPrice;
+  /** The monthly averages, for a material with no recorded close. */
+  monthly?: MonthlyPrices;
   companies: ExposedRow[];
   /** Whose prices the companies' are; left out for example rows. */
   pricedBy?: string;
@@ -143,9 +162,11 @@ export function CommodityOpened({
 }) {
   const [all, setAll] = useState(false);
   const shown = all ? companies : companies.slice(0, FIRST);
+  const average = price ? undefined : monthlyOf(monthly)[commodity.name];
+  const unread = !price && monthly?.status === 'failed' && commodity.name in MONTHLY_SERIES;
   return (
     <section className="space-y-[12px]">
-      <Notice kind="caution" headline="Sample commentary." lines={[price ? 'The price is a recorded close.' : 'No price yet.']} />
+      <Notice kind="caution" headline="Sample commentary." lines={[price ? 'The price is a recorded close.' : average ? 'The price is an average for the month.' : unread ? 'The monthly price did not load.' : 'No price yet.']} />
       {price ? (
         <div className="terminal-panel rounded-panel p-[16px]">
           <HeadlineFigure
@@ -155,6 +176,22 @@ export function CommodityOpened({
             tone={toneOf(price.dayPct)}
             note={`Yahoo Finance futures, US dollars · At the close ${formatSessionDay(price.session)}`}
           />
+        </div>
+      ) : average ? (
+        <div className="terminal-panel rounded-panel p-[16px]">
+          <HeadlineFigure
+            label={`Price per ${average.per}${average.product ? ` of ${average.product}` : ''}`}
+            value={commodityPrice(average.price)}
+            change={average.monthPct === null ? undefined : `${formatSignedPercent(average.monthPct)} on ${monthBefore(average.month)}`}
+            tone={toneOf(average.monthPct)}
+            note={`US dollars · Average for ${periodLabel(average.month)}`}
+          />
+          <p className="mt-[4px] text-xs text-ink-3">
+            Source:{' '}
+            <a href={IMF_PRICES_URL} target="_blank" rel="noopener noreferrer" className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
+              International Monetary Fund, Primary Commodity Prices
+            </a>
+          </p>
         </div>
       ) : null}
       <div className="terminal-panel rounded-panel p-[16px]">
