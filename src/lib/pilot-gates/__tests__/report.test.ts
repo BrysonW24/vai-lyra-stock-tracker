@@ -161,6 +161,17 @@ describe('gate 5', () => {
     expect((await line(s, 5, /sent twice/)).value).toBe('1 repeats in 5 sends');
   });
 
+  it('does not count a send that did not go: a failed try and then the read is one message, not a repeat', async () => {
+    const s = later({
+      message_log: [
+        sent('u1', 'schedule:daily_read_not_delivered', '2026-12-12T09:00:00.000Z'),
+        sent('u1', 'schedule:daily_read_not_delivered', '2026-12-12T09:10:00.000Z'),
+        sent('u1', 'schedule:daily_read', '2026-12-12T09:30:00.000Z'),
+      ],
+    });
+    expect((await line(s, 5, /sent twice/)).value).toBe('0 repeats in 1 sends');
+  });
+
   it('says not enough data when nothing is logged, and gives no number for what is not recorded', async () => {
     expect((await line(later({}), 5, /sent twice/)).value).toBeNull();
     expect((await line(later({}), 5, /reflection/)).value).toBeNull();
