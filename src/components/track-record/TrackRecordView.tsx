@@ -206,20 +206,33 @@ function StretchBars({ gaps }: { gaps: StretchGap[] }) {
   );
 }
 
+/** Two missed nights. The record is measured after each night's results, and again when someone opens the page. */
+const MEASURED_LATE_MS = 2 * DAY_MS;
+
+/** "Measured 25 Dec", in the reader's own day; over two days old, that nothing newer has been measured. Null when a reply gives no time. */
+function measuredWords(measuredAt: string | undefined, now: Date): string | null {
+  const at = new Date(measuredAt ?? '');
+  if (Number.isNaN(at.getTime())) return null;
+  const day = `Measured ${at.getDate()} ${MONTHS[at.getMonth()]}`;
+  return now.getTime() - at.getTime() > MEASURED_LATE_MS ? `${day}, and the measuring has not run since` : day;
+}
+
 /**
  * The page's answer, first and largest: does the score beat simply holding? Two or three words, ONE sentence
  * on what they mean for a reader, then the picture and the two comparisons they rest on. Nothing else: the
  * founder's "why so much writing" (24 December 2026) is about this view, so every rule, gap size and date is
- * one tap down. A fail is said as plainly as a pass (src/lib/score-verdict.ts). The figure stays in ink: only
+ * one tap down, but the day it was all measured: a kept answer can be 30 days old, and must say so here. A fail is said as plainly as a pass (src/lib/score-verdict.ts). The figure stays in ink: only
  * the bars are green and red.
  */
-export function ScoreVerdictCard({ test }: { test: ScoreTest }) {
+export function ScoreVerdictCard({ test, measuredAt, now = new Date() }: { test: ScoreTest; measuredAt?: string; now?: Date }) {
   const month = strongMonth(test);
   const verdict = scoreVerdict(test);
+  const measured = measuredWords(measuredAt, now);
   return (
     <ListCard label="Does the score beat simply holding?">
       <li className="border-b border-line py-[12px]">
         <HeadlineFigure label="Does the score beat simply holding?" value={verdict.short} sub={verdict.say} />
+        {measured ? <p className="mt-[4px] text-xs text-ink-3">{measured}</p> : null}
       </li>
       {month ? <StretchBars gaps={stretchesOf(month)} /> : null}
       <YardstickRow name="Average scanned stock" result={month?.scan ?? null} />
@@ -359,7 +372,7 @@ export function TrackRecordView({ mine = false }: { mine?: boolean } = {}) {
           )}
 
           <div className={test ? 'grid gap-[12px] xl:grid-cols-[3fr_2fr] xl:items-start xl:gap-[16px]' : 'grid gap-[12px]'}>
-            {test ? <ScoreVerdictCard test={test} /> : null}
+            {test ? <ScoreVerdictCard test={test} measuredAt={data.measuredAt} /> : null}
 
             <div className="grid gap-[12px]">
               <ListCard>

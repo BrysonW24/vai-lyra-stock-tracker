@@ -4,6 +4,7 @@
     "Track Record now has a row for your own pretend trades: each one after 5, 20 and 60 trading days, beside an index fund over the same days.",
     "A result that is not in yet shows the day it is due, never 0%.",
     "Tap a stock for what you paid, your reason, and how it did when you sold.",
-    "Only you see them. The share button on that page is now named Share the score test, because that is all it sends."
+    "Only you see them. The share button on that page is now named Share the score test, because that is all it sends.",
+    "The score test's answer now says the day it was measured, and says so when that was more than two days ago."
   ]
 }
