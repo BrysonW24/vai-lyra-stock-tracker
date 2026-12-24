@@ -3,7 +3,7 @@
  * its recorded closes over 30 sessions. The reads for the card and for the lines are kept apart.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { readRecordedCloses, resetRecordedClosesForTests, toSeries } from '@/lib/world/stored';
+import { readRecordedCloses, recordedClosesKeptForTests, resetRecordedClosesForTests, toSeries } from '@/lib/world/stored';
 import { recordedWorldCard, regionLine } from '@/lib/world/text';
 
 const NOW = Date.parse('2026-12-24T02:00:00Z');
@@ -48,5 +48,14 @@ describe('readRecordedCloses, asked further back', () => {
     await readRecordedCloses(['^N225'], NOW + 60_000, fetchImpl, URL_, KEY, 50);
     await readRecordedCloses(['^N225'], NOW + 60_000, fetchImpl, URL_, KEY);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops a kept read once it is too old to hand back, so the kept reads do not pile up', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async () => new Response('[]'));
+    await readRecordedCloses(['^N225'], NOW, fetchImpl, URL_, KEY);
+    await readRecordedCloses(['^GSPC'], NOW, fetchImpl, URL_, KEY);
+    expect(recordedClosesKeptForTests()).toBe(2);
+    await readRecordedCloses(['^AXJO'], NOW + 16 * 60_000, fetchImpl, URL_, KEY);
+    expect(recordedClosesKeptForTests()).toBe(1);
   });
 });

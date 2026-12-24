@@ -81,7 +81,7 @@ function MessageRow({ message }: { message: SentMessage }) {
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-2 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 flex-1">
             <span className="block break-words text-body font-semibold text-ink">{message.title}</span>
-            <span className={`mt-0.5 block text-xs ${message.outcome === 'failed' ? 'text-negative' : 'text-ink-3'}`}>
+            <span className="mt-0.5 block text-xs text-ink-3">
               <time dateTime={message.at}>{new Date(message.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}</time>
               {rowLine(message)}
             </span>
@@ -92,8 +92,10 @@ function MessageRow({ message }: { message: SentMessage }) {
           <p className="whitespace-pre-line text-body text-ink">{message.body}</p>
           <p>Why: {message.why}.</p>
           {message.detail && <p>{message.detail}</p>}
-          <p>{outcomeLine(message)}.</p>
+          {/* Said once in the down colour, here and not on the row (account-messages-delivery.html). */}
+          <p className={message.outcome === 'failed' ? 'font-semibold text-negative' : undefined}>{outcomeLine(message)}.</p>
           <p className="flex flex-wrap gap-x-4">
+            {message.outcome === 'failed' && message.channels.includes('telegram') && <TextAction href="/telegram" label="Reconnect Telegram" />}
             <TextAction href="/account/notifications" label="Change what Lyra sends" />
             <TextAction href="/account/schedule" label="Quiet hours" />
           </p>
