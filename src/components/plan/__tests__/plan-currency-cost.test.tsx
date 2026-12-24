@@ -103,6 +103,35 @@ describe('where the switch starts', () => {
     expect(screen.queryByText('No currency cost counted.')).toBeNull();
   });
 
+  // "CBA" is an ASX share, but only the lookup knows it. "KO" looks the same until it is read.
+  it.each(['cba', 'ko'])('%s: a price that could not be read leaves the currency unknown, so no cost is assumed', async (ticker) => {
+    card('AUD');
+    pick(ticker);
+    const name = ticker.toUpperCase();
+    expect(await screen.findByText(`Lyra can't tell which currency ${name} is priced in.`)).toBeTruthy();
+    type(/^Price you would buy at/, '160');
+    type(/^Get out at/, '150');
+    type(/^Hope to sell at/, '180');
+    expect(currencyCost()).toBe(false);
+    expect(screen.getByText('No currency cost counted.')).toBeTruthy();
+  });
+
+  it('an ASX ticker says its own currency, so a price that could not be read changes nothing', async () => {
+    answers['BHP.AX'] = { valid: false };
+    card('USD');
+    pick('bhp.ax');
+    expect(await screen.findByText("BHP.AX's price could not be read just now.")).toBeTruthy();
+    expect(currencyCost()).toBe(true);
+    expect(screen.queryByText('No currency cost counted.')).toBeNull();
+  });
+
+  it('with no currency saved, a bare ticker nobody could read is not planned in US dollars', async () => {
+    card(null);
+    pick('cba');
+    expect(await screen.findByText("CBA's price could not be read just now.")).toBeTruthy();
+    expect(entry().placeholder).toBe('Type a price');
+  });
+
   it('stays where the reader puts it, on the next name too', async () => {
     card('AUD');
     pick('nvda');
