@@ -5,7 +5,10 @@
  * from the friends list alone, and the account read leaves such a chat to the friends read, so an
  * account's stop reached neither. This asks the account, for one chat, at the moment of sending.
  *
- * - No account has this chat as its active Telegram link: nothing to ask, the friends list decides.
+ * - The account is the one that confirmed the chat and still has it switched on (`pairedAccountForChat`:
+ *   the proof first, then that account's active link). A signed-in person can write a link row with any
+ *   chat id themselves, so a link with no proof says nothing about the chat.
+ * - No such account: nothing to ask, the friends list decides.
  * - The account stopped (everything muted, alerts muted, a timed mute still running, or the reads
  *   switched off, which is what the Stop button under a read does): held, `stopped`. The stored
  *   Telegram flag is NOT read: false is only its default, and the person's own settings screen shows
@@ -20,6 +23,7 @@
  * It can only make sends fewer.
  */
 import { isWithinQuietHours } from '@/lib/notifications/router';
+import { pairedAccountForChat } from '@/lib/notifications/telegram-pairing';
 import { marketReadsOf } from '@/lib/preferences/market-reads';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 
@@ -47,18 +51,18 @@ function quiet(pref: Row, nowMs: number): boolean {
 
 export async function accountHold(client: SupabaseLike, chatId: string, nowMs: number): Promise<AccountHold | null> {
   try {
-    const links = await rows(client.from('notification_channels').select('user_id').eq('channel_type', 'telegram').eq('is_active', true).eq('destination', chatId));
-    const ids = [...new Set(links.map((row) => text(row.user_id)).filter(Boolean))];
-    if (!ids.length) return null;
+    let unreadable = false;
+    const account = await pairedAccountForChat(client, chatId, () => (unreadable = true));
+    if (unreadable) return 'unreadable';
+    if (!account) return null;
+    const { userId } = account;
     const [prefs, profiles] = await Promise.all([
-      rows(client.from('user_alert_preferences').select('user_id, mute_all, alert_mode, muted_until, quiet_hours_enabled, quiet_start, quiet_end, timezone').in('user_id', ids)),
-      rows(client.from('preference_profiles').select('user_id, profile').in('user_id', ids)),
+      rows(client.from('user_alert_preferences').select('user_id, mute_all, alert_mode, muted_until, quiet_hours_enabled, quiet_start, quiet_end, timezone').eq('user_id', userId)),
+      rows(client.from('preference_profiles').select('user_id, profile').eq('user_id', userId)),
     ]);
-    const of = (list: Row[], userId: string): Row => list.find((row) => row.user_id === userId) ?? {};
-    // One stopped account is enough: the chat is theirs.
-    if (ids.some((userId) => stopped(of(prefs, userId), of(profiles, userId).profile, nowMs))) return 'stopped';
-    if (ids.some((userId) => quiet(of(prefs, userId), nowMs))) return 'quiet';
-    return null;
+    const pref = prefs[0] ?? {};
+    if (stopped(pref, profiles[0]?.profile, nowMs)) return 'stopped';
+    return quiet(pref, nowMs) ? 'quiet' : null;
   } catch {
     return 'unreadable';
   }
