@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /**
- * "Setups turning up" leads with the price and its move (push goal F1). The founder, 24 Dec 2026, on this
- * card: "the numbers and strong is kind of meaningless - I want to make sure every single data point is
- * useful like the stock price or something and the movement not this random score thing, we can show that
- * if it's clicked". So a shut row reads the price and the day's move, and the score with its plain read is
- * what the row opens to.
+ * A row of "Ones to watch" on Home, as home-v3.html draws it (the founder's yes, 24 Dec 2026). His words on
+ * this card: "every single data point is useful like the stock price or something and the movement not
+ * this random score thing", then "I really want to see the list of stocks that are ones to watch, then
+ * have the reasons why". So a row reads the name, its price and the day's move, with the reasons under
+ * it; a tap on the row opens the stock; and the score is not on Home at all.
  */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -16,61 +16,68 @@ vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 afterEach(cleanup);
 
 const base = demoDashboardData.signals[0]!;
+/** A strong setup on an ordinary day: no fact that would be a reason. */
 const strong = (symbol: string, extra: Partial<SignalRow> = {}): SignalRow => ({
   ...base, symbol, companyName: `${symbol} Inc`, score: 91, status: 'strong_setup', sample: false, close: 182.4, priceChange1d: 1.2,
-  priceFinal: true, priceDay: '2026-12-11', scoredOn: 'daily', macdState: 'Recovering', distanceFromLow: 4.2, explanation: { ...base.explanation, plainRead: undefined }, ...extra,
+  priceFinal: true, priceDay: '2026-12-11', scoredOn: 'daily', volumeRatio: 1, distanceFromLow: 30, priceVsSma50: -4, ...extra,
 });
 const account = (signals: SignalRow[]): DashboardData => ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals, watchlist: [] }) as DashboardData;
-/** The row's words with its opened area taken out: what a reader sees before a tap. */
-function shut(row: HTMLElement) {
-  const open = within(row).getByRole('button');
-  const area = document.getElementById(open.getAttribute('aria-controls') ?? '') as HTMLElement;
-  return { open, area, words: row.textContent?.replace(area.textContent ?? '', '') ?? '' };
-}
+/** The rows that are names, without the card's last row, which opens the radar. */
+const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText('Open radar'));
 
-it('reads the price and the move on the day it closed, and no score, while the row is shut', () => {
-  render(<SimpleSetups data={account([strong('AAA')])} />);
-  const { open, area, words } = shut(screen.getByRole('listitem'));
-  expect(words).toContain('$182.40');
-  expect(words).toContain('+1.2% on Friday');
-  expect(words).not.toMatch(/91|Strong|out of 100/);
-  expect(open.getAttribute('aria-expanded')).toBe('false');
-  expect(area.hidden).toBe(true);
+it('reads the price and the move on the day it closed, and no score anywhere on the card', () => {
+  const { container } = render(<SimpleSetups data={account([strong('AAA')])} />);
+  const [row] = names();
+  expect(row?.textContent).toContain('$182.40');
+  expect(row?.textContent).toContain('+1.2% on Friday');
+  expect(container.textContent).not.toMatch(/91|Strong|out of 100|score/i);
 });
 
 it('says "today" for the move while the session is still open, and shows a fall as a fall', () => {
   render(<SimpleSetups data={account([strong('AAA', { priceFinal: false, priceChange1d: -0.4 })])} />);
-  expect(shut(screen.getByRole('listitem')).words).toContain('-0.4% today');
+  expect(names()[0]?.textContent).toContain('-0.4% today');
 });
 
 it('says the move was not read, rather than a nought', () => {
   render(<SimpleSetups data={account([strong('AAA', { priceChange1d: Number.NaN })])} />);
-  const { words } = shut(screen.getByRole('listitem'));
-  expect(words).toContain('Move not read');
-  expect(words).not.toMatch(/0\.0%/);
+  expect(names()[0]?.textContent).toContain('Move not read');
+  expect(names()[0]?.textContent).not.toMatch(/0\.0%/);
 });
 
-it('opens to the score, its word and the plain read, and shuts again', () => {
+it('shows the reasons why under the name, each a fact the row holds', () => {
+  render(<SimpleSetups data={account([strong('AAA', { volumeRatio: 2, distanceFromLow: 4.2, priceVsSma50: 1.5 })])} />);
+  const reasons = [...(names()[0]?.querySelectorAll('[data-reasons] > span') ?? [])].map((tag) => tag.textContent);
+  expect(reasons).toEqual(['Volume 2x usual', 'Bounced off its low', 'Above its 50-day line']);
+});
+
+it('draws no reason it has no fact for, and the row is still there', () => {
   render(<SimpleSetups data={account([strong('AAA')])} />);
-  const row = screen.getByRole('listitem');
-  fireEvent.click(within(row).getByRole('button', { name: 'AAA score' }));
-  const { open, area } = shut(row);
-  expect(open.getAttribute('aria-expanded')).toBe('true');
-  expect(area.hidden).toBe(false);
-  expect(area.textContent).toContain('Score 91');
-  expect(area.textContent).toContain('Strong');
-  expect(area.textContent).toContain("Lyra's score, out of 100");
-  expect(area.textContent).toContain('Beaten down and turning up. Momentum is improving but has not confirmed. It sits 4% above its 60-day low.');
-  fireEvent.click(open);
-  expect(shut(row).area.hidden).toBe(true);
+  expect(names()).toHaveLength(1);
+  expect(names()[0]?.querySelector('[data-reasons]')).toBeNull();
 });
 
-it('keeps the order by score, highest first, though the row no longer prints it', () => {
+it('opens the stock from anywhere on the row, the reasons included, without loading it ahead', () => {
+  render(<SimpleSetups data={account([strong('AAA', { volumeRatio: 3 })])} />);
+  const [row] = names();
+  const links = within(row!).getAllByRole('link');
+  expect(links).toHaveLength(1);
+  expect(links[0]?.getAttribute('href')).toBe('/tickers/AAA');
+  expect(within(links[0]!).getByText('Volume 3x usual')).toBeTruthy();
+  // Nothing on the row opens in place any more: the score and its read are on the stock page.
+  expect(within(row!).queryByRole('button')).toBeNull();
+});
+
+it('keeps the order by score, highest first, though no row prints it', () => {
   render(<SimpleSetups data={account([strong('LOW', { score: 76 }), strong('TOP', { score: 95 }), strong('MID', { score: 84 })])} />);
-  expect(screen.getAllByRole('listitem').map((row) => within(row).getByRole('link').textContent)).toEqual(['TOP', 'MID', 'LOW']);
+  expect(names().map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual(['/tickers/TOP', '/tickers/MID', '/tickers/LOW']);
 });
 
-it('still takes the reader to the ticker page from the symbol', () => {
-  render(<SimpleSetups data={account([strong('AAA')])} />);
-  expect(screen.getByRole('link', { name: 'AAA' }).getAttribute('href')).toBe('/tickers/AAA');
+it('ends in a row that opens the radar, and says how many names Lyra scores', () => {
+  render(<SimpleSetups data={account([strong('AAA'), strong('BBB'), { ...strong('CCC'), status: 'no_signal', score: 40 }])} />);
+  const radar = screen.getByRole('link', { name: /Open radar/ });
+  expect(radar.getAttribute('href')).toBe('/radar');
+  expect(radar.textContent).toContain('All 3 names Lyra is watching');
+  // It is the last row, after the names.
+  const rows = screen.getAllByRole('listitem');
+  expect(rows[rows.length - 1]?.contains(radar)).toBe(true);
 });

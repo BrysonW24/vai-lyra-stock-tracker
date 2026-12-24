@@ -62,7 +62,7 @@ describe('Simple home leads with the reader’s names', () => {
   it('orders the book, watched names, setups and coming up before broader discovery, which waits in Customise', () => {
     const { container } = render(<HomeFrame {...props} />);
     const headings = [...container.querySelectorAll('h2')].map((h) => h.textContent);
-    expect(headings.slice(0, 4)).toEqual(['Your book', 'Names you watch', 'Setups turning up', 'Coming up']);
+    expect(headings.slice(0, 4)).toEqual(['Your book', 'Names you watch', 'Ones to watch', 'Coming up']);
     // Broader discovery and the setup list are off Home until the reader adds them in Customise.
     expect(container.textContent).not.toContain('Government money and themes');
     expect(container.textContent).not.toContain('Finish setting up');
@@ -76,32 +76,27 @@ describe('Simple home leads with the reader’s names', () => {
     expect(within(container).getByText('Finish setting up')).toBeTruthy();
   });
 
-  it('shows up to three names that are setting up, each leading with its price and move, the score one tap in, and no prefetch', () => {
+  it('shows up to three ones to watch, each leading with its price and move and opening the stock, with no score and no prefetch', () => {
     render(<AllWidgets {...props} />);
-    const section = screen.getByRole('heading', { name: 'Setups turning up' }).closest('section') as HTMLElement;
-    const rows = within(section).getAllByRole('listitem');
+    const section = screen.getByRole('heading', { name: 'Ones to watch' }).closest('section') as HTMLElement;
+    const rows = within(section).getAllByRole('listitem').filter((row) => !within(row).queryByText('Open radar'));
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.length).toBeLessThanOrEqual(3);
     expect(section.textContent).not.toContain('No Signal');
     for (const row of rows) {
-      // The founder, 24 Dec 2026: the row leads with the price and the movement; the score shows when it is opened.
-      const open = within(row).getByRole('button', { name: /score$/ });
-      const score = document.getElementById(open.getAttribute('aria-controls') ?? '') as HTMLElement;
-      expect(open.getAttribute('aria-expanded')).toBe('false');
-      expect(score.hidden).toBe(true);
-      expect(score.textContent).toMatch(/Score \d+/);
-      const shown = row.textContent?.replace(score.textContent ?? '', '') ?? '';
-      expect(shown).toMatch(/\$\d/);
-      expect(shown).toMatch(/[+-]?\d+\.\d%/);
-      expect(shown).not.toMatch(/Score \d+|Strong|Watch/);
-      const link = row.querySelector('a');
-      expect(link?.getAttribute('href')).toMatch(/^\/tickers\//);
-      expect(link?.getAttribute('data-prefetch')).toBe('false');
+      // The founder, 24 Dec 2026: the row leads with the price and the movement. The score is on the stock page.
+      expect(row.textContent).toMatch(/\$\d/);
+      expect(row.textContent).toMatch(/[+-]?\d+\.\d%/);
+      expect(row.textContent).not.toMatch(/Score \d+|Strong|Watch/);
+      // The whole row is the one way in: nothing on it opens in place.
+      expect(within(row).queryByRole('button')).toBeNull();
+      const links = row.querySelectorAll('a');
+      expect(links).toHaveLength(1);
+      expect(links[0]?.getAttribute('href')).toMatch(/^\/tickers\//);
+      expect(links[0]?.getAttribute('data-prefetch')).toBe('false');
     }
-    fireEvent.click(within(rows[0]!).getByRole('button', { name: /score$/ }));
-    const first = within(rows[0]!).getByRole('button', { name: /score$/ });
-    expect(first.getAttribute('aria-expanded')).toBe('true');
-    expect((document.getElementById(first.getAttribute('aria-controls') ?? '') as HTMLElement).hidden).toBe(false);
+    // The card's last row opens the radar, where every scored name is.
+    expect(within(section).getByRole('link', { name: /Open radar/ }).getAttribute('href')).toBe('/radar');
     expect(section.querySelector('table')).toBeNull();
   });
 

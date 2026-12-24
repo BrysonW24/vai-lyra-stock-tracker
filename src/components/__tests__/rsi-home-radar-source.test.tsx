@@ -35,7 +35,7 @@ const homeProps = (signal: SignalRow, mode: 'solo' | 'supabase' = 'supabase'): S
 describe('A08 on Home and Radar', () => {
   it('shows no RSI figure on Home, so no figure there is left without its source', () => {
     render(<AllWidgets {...homeProps(daily)} />);
-    const section = screen.getByRole('heading', { name: 'Setups turning up' }).closest('section') as HTMLElement;
+    const section = screen.getByRole('heading', { name: 'Ones to watch' }).closest('section') as HTMLElement;
     expect(section.textContent).not.toContain('RSI');
     expect(within(section).queryByRole('button', { name: 'Where RSI comes from' })).toBeNull();
   });

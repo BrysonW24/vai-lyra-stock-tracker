@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /**
- * "Setups turning up" with nothing to add (home-widgets-extras.html draws the empty card): it says
- * which, in the same day words as its count, instead of vanishing. With no real scored row at all
- * (examples only), neither line would be true, so the card is still left out.
+ * "Ones to watch" with none, and its count (home-v3.html, the founder's yes on 24 Dec 2026): a quiet day
+ * says so and offers the radar, never an empty box; the list failing to read says that; and with no real
+ * scored row at all (examples only) neither would be true, so the card is left out.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SimpleSetups } from '@/components/simple/SimpleSetups';
 import { buildDailyBrief } from '@/lib/daily-brief';
@@ -22,23 +22,32 @@ const sig = (symbol: string, score: number, status: SignalStatus, extra: Partial
 const watched = (symbol: string): WatchlistRow => ({ ...demoDashboardData.watchlist[0]!, symbol, companyName: symbol });
 const account = (signals: SignalRow[], watch: string[] = []): DashboardData =>
   ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals, watchlist: watch.map(watched) }) as DashboardData;
+/** The rows that are names, without the card's last row, which opens the radar. */
+const names = () => screen.getAllByRole('listitem').filter((row) => !within(row).queryByText('Open radar'));
 
-it('says there is none, on the session day the count would use, without the word strong', () => {
+it('says nothing is new to watch on a quiet day, and offers the radar', () => {
   render(<SimpleSetups data={account([sig('AAA', 52, 'no_signal')])} />);
-  expect(screen.getByRole('heading', { name: 'Setups turning up' })).toBeTruthy();
-  expect(screen.getByText('None on Friday')).toBeTruthy();
-  expect(screen.queryByText(/strong/i)).toBeNull();
+  const card = screen.getByRole('region', { name: 'Ones to watch' });
+  expect(within(card).getByText('Nothing new to watch today')).toBeTruthy();
+  expect(within(card).getByRole('link', { name: 'Open radar' }).getAttribute('href')).toBe('/radar');
+  expect(within(card).queryByRole('listitem')).toBeNull();
+  expect(card.textContent).not.toMatch(/strong/i);
 });
 
-it('says "today" while the session is still open', () => {
-  render(<SimpleSetups data={account([sig('AAA', 52, 'no_signal', { priceFinal: false })])} />);
-  expect(screen.getByText('None today')).toBeTruthy();
-});
-
-it('says every strong setup is already on the watchlist, rather than none exist', () => {
+it('says the same when every one is already on the watchlist: none of them is new', () => {
   render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup'), sig('BBB', 40, 'no_signal')], ['AAA'])} />);
-  expect(screen.getByText('All on your watchlist')).toBeTruthy();
-  expect(screen.queryByText(/^None /)).toBeNull();
+  expect(screen.getByText('Nothing new to watch today')).toBeTruthy();
+  expect(screen.queryByText('AAA')).toBeNull();
+});
+
+it('says the list could not be read, and that nothing has changed, when scores are unavailable', () => {
+  render(<SimpleSetups data={{ ...account([sig('AAA', 90, 'strong_setup')]), unavailable: true }} />);
+  expect(screen.getByRole('heading', { name: 'Ones to watch' })).toBeTruthy();
+  const alert = screen.getByRole('alert');
+  expect(alert.textContent).toContain('The list could not be read just now.');
+  expect(alert.textContent).toContain('Nothing here has changed.');
+  expect(alert.textContent).toContain('Try again in a minute.');
+  expect(screen.queryByText('AAA')).toBeNull();
 });
 
 it('is still left out when every row is an example', () => {
@@ -46,21 +55,34 @@ it('is still left out when every row is an example', () => {
   expect(container.textContent).toBe('');
 });
 
-it('still lists the strong setups the reader does not watch, with the count on the same day', () => {
+it('carries its name, and counts the ones to watch on the day the session closed', () => {
   render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup'), sig('BBB', 82, 'strong_setup')])} />);
+  expect(screen.getByRole('heading', { name: 'Ones to watch' })).toBeTruthy();
   expect(screen.getByText('2 on Friday')).toBeTruthy();
-  expect(screen.getByText('AAA')).toBeTruthy();
+  expect(names()).toHaveLength(2);
 });
 
-it('counts every strong setup in the scan, as the Daily brief does, while it lists three', () => {
+it('says "today" in the count while the session is still open', () => {
+  render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup', { priceFinal: false })])} />);
+  expect(screen.getByText('1 today')).toBeTruthy();
+});
+
+it('counts every one to watch, as the Daily brief counts strong setups, while it lists three', () => {
   const strong = Array.from({ length: 17 }, (_, index) => sig(`S${index}`, 100 - index, 'strong_setup'));
   const data = account([...strong, sig('WAT', 60, 'watchlist_setup')]);
   render(<SimpleSetups data={data} />);
   expect(screen.getByText('17 on Friday')).toBeTruthy();
-  expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  expect(names()).toHaveLength(3);
+  expect(buildDailyBrief(data, demoMarketContext).headline).toContain('17 strong setups');
 });
 
-it('leaves a row kept from the authored sample out of the count, and gives the number the Daily brief gives', () => {
+it('leaves the names the reader already watches out of the count, so it matches the list', () => {
+  render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup'), sig('BBB', 82, 'strong_setup'), sig('CCC', 80, 'strong_setup')], ['AAA'])} />);
+  expect(screen.getByText('2 on Friday')).toBeTruthy();
+  expect(names().map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual(['/tickers/BBB', '/tickers/CCC']);
+});
+
+it('leaves a row kept from the authored sample out of the list and the count', () => {
   // A guest whose live recompute failed keeps the authored sample rows beside the real ones.
   const data = account([sig('AAA', 90, 'strong_setup'), sig('BBB', 82, 'strong_setup'), sig('OLD', 95, 'strong_setup', { sample: true })]);
   render(<SimpleSetups data={data} />);

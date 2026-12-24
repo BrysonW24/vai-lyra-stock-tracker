@@ -85,7 +85,7 @@ describe('the lower modules are off the first home until added (V5-027, V5-045)'
 
   it('draws the reader\u2019s names, the setups and coming up on arrival', () => {
     const { container } = view();
-    for (const text of ['Names you watch', 'Your book', 'Setups turning up', 'Coming up']) {
+    for (const text of ['Names you watch', 'Your book', 'Ones to watch', 'Coming up']) {
       expect(within(container).getByText(text)).toBeTruthy();
     }
     expect(container.textContent).not.toContain('What moved');
