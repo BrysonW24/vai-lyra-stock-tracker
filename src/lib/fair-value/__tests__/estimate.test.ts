@@ -36,8 +36,10 @@ const company = (over: Partial<CompanyInput> = {}): CompanyInput => ({
   splits: [],
   ...over,
 });
+/** A made-up ticker, letters only as US ones are: PA, PB, PC. */
+const ticker = (n: number) => `P${String.fromCharCode(64 + n)}`;
 const peer = (n: number, price: number, over: Partial<CompanyInput> = {}) =>
-  company({ symbol: `P${n}`, name: `Peer ${n}`, cik: 100 + n, prices: { dates: [TODAY], closes: [price] }, ...over });
+  company({ symbol: ticker(n), name: `Peer ${n}`, cik: 100 + n, prices: { dates: [TODAY], closes: [price] }, ...over });
 const shown = (value: FairValue) => {
   if (value.state !== 'shown') throw new Error(`no estimate: ${value.reason}`);
   return value;
@@ -118,7 +120,7 @@ describe('similar companies', () => {
   it('names five at most, while the range uses all of them', () => {
     const many = [1, 2, 3, 4, 5, 6, 7].map((n) => peer(n, 40, { accounts: accounts({}, () => ({ sales: 1_000 * n })) }));
     const got = fairValue(company(), many, TODAY).peers;
-    expect(got.named.map((row) => row.symbol)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5']);
+    expect(got.named.map((row) => row.symbol)).toEqual(['PA', 'PB', 'PC', 'PD', 'PE']);
     expect(got.found).toBe(7);
     expect(got.middle.sales?.peers).toBe(7);
   });
@@ -155,7 +157,7 @@ describe('similar companies', () => {
   it('uses a peer’s year before when its newest ended over three months after this company’s', () => {
     const later = accounts({ years: [year('2025-09-30', { sales: 500 }), year('2026-09-30', { sales: 2_000 })] });
     const got = fairValue(company(), [...three.slice(1), peer(1, 20, { accounts: later })], TODAY);
-    expect(got.peers.named.find((row) => row.symbol === 'P1')).toMatchObject({ periodEnd: '2025-09-30', sales: 500 });
+    expect(got.peers.named.find((row) => row.symbol === 'PA')).toMatchObject({ periodEnd: '2025-09-30', sales: 500 });
   });
 });
 
