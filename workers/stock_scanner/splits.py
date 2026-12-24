@@ -261,7 +261,8 @@ def adjust_positions_for_splits(
 ) -> list[PortfolioPosition]:
     """Positions counted in today's shares. A history that cannot be read leaves the count and cost as they
     are, with no stop or take-profit to check, and marks the holding `splits_unread`: today's price must not be
-    set against that count or cost. `today` is the instant of the run: each holding reads it
+    set against that count or cost. Every lot of that share is marked, because a gain or value from some of its
+    lots would read as the whole holding's. `today` is the instant of the run: each holding reads it
     on its own exchange session."""
     adjusted: list[PortfolioPosition] = []
     converted = withheld = unread = 0
@@ -308,6 +309,9 @@ def adjust_positions_for_splits(
             )
         else:
             adjusted.append(position)
+    unread_names = {position.symbol for position in adjusted if position.splits_unread}
+    if unread_names:
+        adjusted = [replace(position, splits_unread=True) if position.symbol in unread_names else position for position in adjusted]
     # Counts only: these logs are public.
     if converted or withheld or unread:
         LOGGER.info("Share splits: converted=%s withheld=%s history_unread=%s", converted, withheld, unread)

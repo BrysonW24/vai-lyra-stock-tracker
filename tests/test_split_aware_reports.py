@@ -194,3 +194,35 @@ def test_no_12_month_notice_is_sent_on_a_gain_that_could_be_from_before_a_split(
     settings = SimpleNamespace(notification_dispatch_enabled=True, default_timeframe="1h", default_user_id=None)
     cgt_radar.send_cgt_notices(repo, settings, NOW, NoAnswer())
     assert not sent.called
+
+
+def test_one_unread_lot_leaves_out_every_lot_of_that_share():
+    """Together the lots are up. The later lot alone is down 9.1%, which must not be told as the holding's move."""
+    lots = [lot(quantity=100, paid=50.0, lot_id="a"), lot(quantity=1, paid=121.0, bought="2026-07-01", lot_id="b"), lot("KO", 10, 100, "2026-01-05", "c")]
+
+    class Lost(Splits):
+        reads = 0
+
+        def splits(self, symbol):
+            if symbol == "KO":
+                return []
+            self.reads += 1
+            if self.reads == 1:
+                raise ConnectionError("no split history came back")
+            return []
+
+    held, _ = split_adjusted(lots, [], {"NVDA": 110.0, "KO": 102.0}, Lost(), "u1", NOW)
+    assert [(position.id, position.splits_unread) for position in held] == [("a", True), ("b", True), ("c", False)]
+
+
+def test_no_weight_is_saved_while_part_of_the_book_is_unread():
+    prices = {symbol: SimpleNamespace(symbol=symbol, close=100.0, candle_time=NOW, rsi_14=50.0) for symbol in ("NVDA", "KO")}
+    signals = {symbol: SimpleNamespace(signal_score=50, signal_status="neutral", action_state="watch") for symbol in prices}
+    lots = [lot(quantity=4), lot("KO", 10, 100, "2026-01-05", "b")]
+
+    def weights(history):
+        held, _ = split_adjusted(lots, [], {"NVDA": 100.0, "KO": 100.0}, history, "u1", NOW)
+        return {overlay.symbol: overlay.portfolio_weight_pct for overlay in calculate_portfolio_overlays(held, prices, signals)}
+
+    assert weights(Splits()) == {"NVDA": pytest.approx(80.0), "KO": pytest.approx(20.0)}
+    assert weights(NoAnswer()) == {"KO": None}

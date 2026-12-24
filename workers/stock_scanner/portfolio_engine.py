@@ -27,7 +27,11 @@ def calculate_portfolio_overlays(
     signal_by_symbol: dict[str, SignalResult],
 ) -> list[PortfolioOverlay]:
     # A count that may be from before a split has no value today, so it is not measured until it can be read.
-    positions = [position for position in positions if not position.splits_unread]
+    measured = [position for position in positions if not position.splits_unread]
+    # A weight is a share of everything held, so with one holding unread there is none to save. The app then
+    # works the weights out from its own values.
+    all_measured = len(measured) == len(positions)
+    positions = measured
     # Every lot counts: two lots of one name are two positions, not one value written twice.
     total_value = sum(
         position.quantity * (latest_by_symbol[position.symbol].close or 0)
@@ -47,7 +51,7 @@ def calculate_portfolio_overlays(
         cost_base = position.cost_base
         unrealised_pl = market_value - cost_base if cost_base else None
         unrealised_pl_pct = (unrealised_pl / cost_base) * 100 if cost_base else None
-        portfolio_weight_pct = (market_value / total_value) * 100 if total_value else 0
+        portfolio_weight_pct = ((market_value / total_value) * 100 if total_value else 0) if all_measured else None
         risk_state = risk_state_for(position, indicator, signal)
 
         overlays.append(
