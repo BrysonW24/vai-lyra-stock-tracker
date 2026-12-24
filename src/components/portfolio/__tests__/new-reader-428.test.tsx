@@ -10,7 +10,8 @@ let portfolio: unknown[] = [];
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock('@/components/portfolio/PortfolioView', () => ({ PortfolioView: () => null }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ ...demoDashboardData, portfolio, unavailable: false }) }));
+// The page also asks for the Look around sample, which is null for everyone but a visitor on Look around.
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ ...demoDashboardData, portfolio, unavailable: false }), getSampleBook: async () => null }));
 
 import PortfolioPage from '@/app/portfolio/page';
 
