@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BRIEFINGS_ONLY, SYDNEY } from '@/lib/notifications/briefing-mode';
 import { withProvenTelegram } from '@/lib/notifications/chat-proof';
-import { recoveryOn, taggedKind, tagReason } from '@/lib/notifications/delivery-kind';
+import { recoveryOn, SEND_TIMEOUT_MS, taggedKind, tagReason } from '@/lib/notifications/delivery-kind';
 import { isWithinQuietHours } from '@/lib/notifications/router';
 import type { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { visibleText } from '@/lib/notifications/telegram-templates';
@@ -15,6 +15,25 @@ import { companyInputs, marketInputs, ownNames, rows, scanInputs, type LiveSourc
 
 /** Room for Telegram's own words on both tries, and no more. */
 const ERROR_CHARS = 500;
+
+/** The longest wait for Telegram's answer: a slow yes or no beats a fast "nobody knows". */
+const READ_WAIT_MS = 20_000;
+/** The job is stopped at 60 seconds (maxDuration, api/notifications/briefings). The last 5 are for the record. */
+const SENT_BY_MS = 55_000;
+
+/**
+ * How long this read may wait, given how long it has taken so far. There is one chat, and at most two
+ * sends to it (formatted, then plain if Telegram refuses the markup), so each may have half of what is
+ * left. Never under the usual 8 seconds.
+ */
+export function readWait(elapsedMs: number): number {
+  return Math.max(SEND_TIMEOUT_MS, Math.min(READ_WAIT_MS, Math.floor((SENT_BY_MS - elapsedMs) / 2)));
+}
+
+/** Too little time to ask Telegram and hear back. */
+const TOO_LATE_MS = 2_000;
+/** The same for a read's later messages, which share what the first one left. They have no least wait. */
+const laterWait = (elapsedMs: number, toGo: number) => Math.min(READ_WAIT_MS, Math.floor((SENT_BY_MS - elapsedMs) / (2 * toGo)));
 
 interface IO extends LiveSources {
   client: SupabaseLike;
@@ -35,6 +54,9 @@ const within = <T>(work: Promise<T>, otherwise: T): Promise<T> => {
   });
   return Promise.race([work.catch(() => otherwise), late]).finally(() => clearTimeout(timer));
 };
+
+/** The morning lists every holding. This many fill about four messages. */
+const HOLDINGS_LISTED = 200;
 
 /** One read as it goes out: its messages in order, and what each of them shows. */
 interface Edition {
@@ -188,7 +210,7 @@ export async function sendEdition(io: IO) {
     marketInputs(window.slot === 'morning' ? io : { ...io, pulse: undefined }, ms),
     scanInputs(client, ms),
     companyInputs(client, ms),
-    ownNames(client, user),
+    ownNames(client, user, window.slot === 'morning' ? HOLDINGS_LISTED : undefined),
   ]);
   const data = { ...market, ...scan, ...company, ...own };
   const morning = window.slot === 'morning';
@@ -228,7 +250,7 @@ export async function sendEdition(io: IO) {
       ],
     ],
   };
-  if (claimed) return retryEdition(io, claimed.id, user, confirmed.chat, edition, body, replyMarkup);
+  if (claimed) return retryEdition(io, ms, claimed.id, user, confirmed.chat, edition, body, replyMarkup);
   const { data: event, error } = await client
     .from('notification_events')
     .insert({
@@ -238,7 +260,7 @@ export async function sendEdition(io: IO) {
       title: edition.label,
       body,
       trigger_reason: 'Sydney briefing schedule',
-      payload: { editionKeys: edition.keys.flat() },
+      payload: { editionKeys: edition.keys[0] ?? [] },
       dedupe_key: key,
       idempotency_key: randomUUID(),
       created_at: new Date(ms).toISOString(),
@@ -248,7 +270,7 @@ export async function sendEdition(io: IO) {
   if (error?.code === '23505') return 'already_claimed';
   if (error || !event?.id) throw new Error('claim_failed');
   const attemptedAt = new Date(io.now()).toISOString();
-  const sent = await io.send(confirmed.chat, edition.messages[0]!, `${event.id}:telegram`, { userId: user, eventId: event.id, parseMode: 'HTML', ...buttonsOn(edition, 0, replyMarkup) });
+  const sent = await io.send(confirmed.chat, edition.messages[0]!, `${event.id}:telegram`, { userId: user, eventId: event.id, parseMode: 'HTML', ...buttonsOn(edition, 0, replyMarkup), timeoutMs: readWait(io.now() - ms) });
   // Why it failed: the sender has already taken the bot token out of its reason.
   const failure = sent.status === 'sent' ? null : (sent.errorMessage ?? sent.status).slice(0, ERROR_CHARS);
   const { error: logError } = await client.from('notification_deliveries').insert({
@@ -263,7 +285,7 @@ export async function sendEdition(io: IO) {
     ...(recovery ? { provider_message_id: sent.providerMessageId ?? null, attempt: 1, attempted_at: attemptedAt } : {}),
   });
   if (logError || failure !== null) throw new Error('check_delivery');
-  await sendRest(io, event.id, user, confirmed.chat, edition, replyMarkup);
+  await sendRest(io, ms, event.id, user, confirmed.chat, edition, replyMarkup);
   return 'sent';
 }
 
@@ -272,17 +294,28 @@ const buttonsOn = (edition: Edition, part: number, replyMarkup: unknown) => (par
 
 /**
  * The messages after the first, each with a delivery row of its own. It stops at the first that fails, so
- * a reader never has a third part without its second. A part Telegram refused never reached the reader:
- * what it held is taken off the read's record, so the next read may still show it.
+ * a reader never has a third part without its second.
+ *
+ * The read's record of what it showed starts with the first message and grows as each later one goes out.
+ * One that timed out may have arrived, so it counts as shown. One that Telegram refused, or that was never
+ * sent, does not, and the next read may still show what it held.
  */
-async function sendRest(io: IO, eventId: string, user: string, chat: string, edition: Edition, replyMarkup: unknown): Promise<void> {
+async function sendRest(io: IO, startedAt: number, eventId: string, user: string, chat: string, edition: Edition, replyMarkup: unknown): Promise<void> {
   const recovery = recoveryOn();
   for (let part = 1; part < edition.messages.length; part += 1) {
     const attemptedAt = new Date(io.now()).toISOString();
     const key = `telegram:part${part + 1}`;
-    const sent = await io.send(chat, edition.messages[part]!, `${eventId}:${key}`, { userId: user, eventId, parseMode: 'HTML', ...buttonsOn(edition, part, replyMarkup) });
+    // The job is stopped at 60 seconds. A message with no time left is recorded as not sent, never half sent.
+    const timeoutMs = laterWait(io.now() - startedAt, edition.messages.length - part);
+    const sent: Pick<Awaited<ReturnType<IO['send']>>, 'status' | 'failureKind' | 'errorMessage' | 'providerMessageId'> =
+      timeoutMs < TOO_LATE_MS
+        ? { status: 'failed', failureKind: 'refused_retry', errorMessage: 'not sent: the read ran out of time' }
+        : await io.send(chat, edition.messages[part]!, `${eventId}:${key}`, { userId: user, eventId, parseMode: 'HTML', ...buttonsOn(edition, part, replyMarkup), timeoutMs });
     const failure = sent.status === 'sent' ? null : (sent.errorMessage ?? sent.status).slice(0, ERROR_CHARS);
     const kind = sent.failureKind ?? 'unknown';
+    if (failure === null || kind === 'unknown') {
+      await io.client.from('notification_events').update({ payload: { editionKeys: edition.keys.slice(0, part + 1).flat() } }).eq('id', eventId);
+    }
     const { error } = await io.client.from('notification_deliveries').insert({
       event_id: eventId,
       user_id: user,
@@ -293,9 +326,6 @@ async function sendRest(io: IO, eventId: string, user: string, chat: string, edi
       delivered_at: failure === null ? new Date(io.now()).toISOString() : null,
       ...(recovery ? { provider_message_id: sent.providerMessageId ?? null, attempt: 1, attempted_at: attemptedAt } : {}),
     });
-    if (failure !== null && kind !== 'unknown') {
-      await io.client.from('notification_events').update({ payload: { editionKeys: edition.keys.slice(0, part).flat() } }).eq('id', eventId);
-    }
     if (error || failure !== null) throw new Error('check_delivery');
   }
 }
@@ -307,6 +337,7 @@ async function sendRest(io: IO, eventId: string, user: string, chat: string, edi
  */
 async function retryEdition(
   io: IO,
+  startedAt: number,
   eventId: string,
   user: string,
   chat: string,
@@ -328,8 +359,8 @@ async function retryEdition(
   });
   if (claimError) return 'already_claimed';
   // What this try shows, so the next read does not repeat it. Losing this write loses nothing sent.
-  await client.from('notification_events').update({ title: edition.label, body, payload: { editionKeys: edition.keys.flat() } }).eq('id', eventId);
-  const sent = await io.send(chat, edition.messages[0]!, `${eventId}:telegram:retry1`, { userId: user, eventId, parseMode: 'HTML', ...buttonsOn(edition, 0, replyMarkup), attempt: 2 });
+  await client.from('notification_events').update({ title: edition.label, body, payload: { editionKeys: edition.keys[0] ?? [] } }).eq('id', eventId);
+  const sent = await io.send(chat, edition.messages[0]!, `${eventId}:telegram:retry1`, { userId: user, eventId, parseMode: 'HTML', ...buttonsOn(edition, 0, replyMarkup), attempt: 2, timeoutMs: readWait(io.now() - startedAt) });
   const failure = sent.status === 'sent' ? null : (sent.errorMessage ?? sent.status).slice(0, ERROR_CHARS);
   const { error: logError } = await client
     .from('notification_deliveries')
@@ -341,6 +372,6 @@ async function retryEdition(
     })
     .eq('idempotency_key', retryKey);
   if (logError || failure !== null) throw new Error('check_delivery');
-  await sendRest(io, eventId, user, chat, edition, replyMarkup);
+  await sendRest(io, startedAt, eventId, user, chat, edition, replyMarkup);
   return 'sent';
 }

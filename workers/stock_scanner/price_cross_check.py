@@ -12,8 +12,10 @@ way: with the last trade on session D, `pc` is the close of the session before D
 bars give the same figure. `c` against Yahoo's close of D is counted separately, and that count is
 the answer to the after-hours question.
 
-OFF unless PRICE_CROSS_CHECK is `counts` or `on`. This repository is public, so its logs are: the
-built-in US list is public, and nothing else is printed but counts and percentages.
+OFF unless PRICE_CROSS_CHECK is `counts` or `on`. This repository is public, so its logs are. A gap
+beside a stock's name gives the second source's price away to anyone holding the first, and no free
+price source allows its prices to be passed on. So no gap is ever printed, for one stock or as the
+night's largest: only how many stocks fell within each of GAP_STEPS, and which stocks disagreed.
 
 Two settings, because the limit is only a proposal until a week of counts is in:
   counts  records the counts in the run's summary and pages nobody about a disagreement. The run
@@ -42,7 +44,8 @@ SWITCH = "PRICE_CROSS_CHECK"
 AGREE_WITHIN_PERCENT = 0.5
 # Enough daily bars to span a long weekend and still hold two sessions.
 LOOKBACK_DAYS = 10
-LARGEST_SHOWN = 10
+# How many names fell within each of these gaps is printed, so a week of counts can settle the limit.
+GAP_STEPS = (0.05, 0.1, 0.25, 0.5, 1.0, 2.0)
 # The pager line names this many tickers and counts the rest.
 TICKERS_IN_PAGE = 10
 
@@ -142,8 +145,14 @@ def compare(first_closes: dict[date, float], quote: Any, limit: float = AGREE_WI
     )
 
 
+def _within_steps(gaps: list[float]) -> str:
+    """How many of the gaps sit within each step, and how many past the last. Never a gap itself."""
+    within = " | ".join(f"within {step:g}%: {sum(1 for gap in gaps if gap <= step)}" for step in GAP_STEPS)
+    return f"{within} | over {GAP_STEPS[-1]:g}%: {sum(1 for gap in gaps if gap > GAP_STEPS[-1])}"
+
+
 def summarise(results: dict[str, Comparison], limit: float = AGREE_WITHIN_PERCENT) -> list[str]:
-    """The lines the job prints. Counts, percentages and public symbols only."""
+    """The lines the job prints: how many names, never a gap that was measured."""
     counts = {verdict: sum(1 for r in results.values() if r.verdict == verdict) for verdict in VERDICTS}
     checked = counts[AGREED] + counts[DISAGREED]
     headline = (
@@ -152,19 +161,14 @@ def summarise(results: dict[str, Comparison], limit: float = AGREE_WITHIN_PERCEN
         f" | {DIFFERENT_DAY} {counts[DIFFERENT_DAY]} | limit {limit}%"
     )
     lines = [headline]
-    gaps = sorted(
-        ((r.gap_percent, symbol) for symbol, r in results.items() if r.gap_percent is not None), reverse=True,
-    )
+    gaps = [r.gap_percent for r in results.values() if r.gap_percent is not None]
     if gaps:
-        ordered = sorted(gap for gap, _ in gaps)
-        lines.append(f"gap between previous closes: median {ordered[len(ordered) // 2]:.3f}% | largest {ordered[-1]:.3f}%")
-        lines.append("largest gaps: " + ", ".join(f"{symbol} {gap:.3f}%" for gap, symbol in gaps[:LARGEST_SHOWN]))
+        lines.append(f"previous closes, of {len(gaps)} compared: {_within_steps(gaps)}")
     last = [r.last_price_gap_percent for r in results.values() if r.last_price_gap_percent is not None]
     if last:
-        same = sum(1 for gap in last if gap <= limit)
         lines.append(
-            f"last price against the same session's close: {same} of {len(last)} within {limit}%"
-            f" | largest {max(last):.3f}% (many outside means the last price is an after-hours trade)"
+            f"last price against the same session's close, of {len(last)}: {_within_steps(last)}"
+            " (many far out means the last price is an after-hours trade)"
         )
     return lines
 

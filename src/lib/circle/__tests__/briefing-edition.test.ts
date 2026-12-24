@@ -7,7 +7,7 @@ import { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { visibleText } from '@/lib/notifications/telegram-templates';
 import { currentEdition, type Inputs, type Scan } from '../briefing-edition';
 import { NOTE_CHARS } from '../morning-note';
-import { sendEdition } from '../send-edition';
+import { sendEdition, readWait } from '../send-edition';
 import { loadAccountReaders } from '../account-reads';
 import owed from '../../../../tests/fixtures/scheduled_read_owed.json';
 
@@ -408,12 +408,103 @@ describe('private delivery', () => {
       expect(io.send).toHaveBeenCalledTimes(2);
     });
 
+    describe('a morning of three messages', () => {
+      // The news and the new listing are in the last message, so what it held is easy to tell.
+      const long = () => {
+        const rig = start();
+        rig.tables.ipos = [{ symbol: 'QRYL', company_name: 'Quarry Labs', ipo_date: '2026-12-15', exchange: 'NYSE', status: 'priced', offer_price: '18' }];
+        rig.tables.portfolio_positions = Array.from({ length: 110 }, (_, i) => ({ user_id: 'only', is_active: true, symbol: `H${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}` }));
+        return rig;
+      };
+      const shown = (rig: ReturnType<typeof long>) => (rig.tables.notification_events![0]!.payload as { editionKeys: string[] }).editionKeys.join();
+
+      it('records what all three held when all three arrive', async () => {
+        const rig = long();
+        expect(await sendEdition(rig.io)).toBe('sent');
+        expect(rig.io.send).toHaveBeenCalledTimes(3);
+        for (const { symbol } of rig.tables.portfolio_positions as Array<{ symbol: string }>) expect(everyWord(rig.io)).toContain(`<b>${symbol}</b>`);
+        expect(String(rig.io.send.mock.calls[2]![1])).toContain('Quarry Labs');
+        expect(shown(rig)).toContain('ipo/QRYL');
+      });
+
+      it('leaves what the third held for the next read when the second times out', async () => {
+        const rig = long();
+        rig.io.send.mockResolvedValueOnce({ status: 'sent', providerMessageId: '77' }).mockResolvedValueOnce(timedOut);
+        await expect(sendEdition(rig.io)).rejects.toThrow('check_delivery');
+        expect(rig.io.send).toHaveBeenCalledTimes(2);
+        expect(shown(rig)).not.toContain('ipo/QRYL');
+      });
+
+      it('ends inside the 60-second job however slowly Telegram answers', async () => {
+        const rig = long();
+        let clock = morning;
+        rig.io.now = () => clock;
+        rig.io.world.mockImplementation(async () => {
+          clock += 14_000;
+          return world();
+        });
+        // Every answer takes both tries and all the time it was given.
+        rig.io.send.mockImplementation(async (...args: unknown[]) => {
+          clock += 2 * (args[3] as { timeoutMs: number }).timeoutMs;
+          return { status: 'sent' };
+        });
+        await sendEdition(rig.io).catch(() => null);
+        expect(clock - morning).toBeLessThanOrEqual(55_000);
+      });
+
+      it('sends all three after one slow yes', async () => {
+        const rig = long();
+        let clock = morning + 14_000;
+        rig.io.now = () => clock;
+        rig.io.send.mockImplementationOnce(async () => {
+          clock += 20_000;
+          return { status: 'sent' };
+        });
+        expect(await sendEdition(rig.io)).toBe('sent');
+        expect(rig.io.send).toHaveBeenCalledTimes(3);
+      });
+
+      it('does not start a message it has no time for, and says so', async () => {
+        const rig = long();
+        let clock = morning;
+        rig.io.now = () => clock;
+        rig.io.send.mockImplementation(async () => {
+          clock += 53_000;
+          return { status: 'sent' };
+        });
+        await expect(sendEdition(rig.io)).rejects.toThrow('check_delivery');
+        expect(rig.io.send).toHaveBeenCalledOnce();
+        expect(rig.tables.notification_deliveries).toMatchObject([{ status: 'sent' }, { status: 'failed', error_message: '[refused_retry] not sent: the read ran out of time' }]);
+        expect(shown(rig)).not.toContain('ipo/QRYL');
+      });
+    });
+
     it('counts a second message that may have arrived as shown', async () => {
       const { tables, io } = start();
       io.send.mockResolvedValueOnce({ status: 'sent', providerMessageId: '77' }).mockResolvedValueOnce(timedOut);
       await expect(sendEdition(io)).rejects.toThrow('check_delivery');
       expect((tables.notification_events![0]!.payload as { editionKeys: string[] }).editionKeys.join()).toContain('example.test/article');
     });
+  });
+
+  it('gives Telegram 20 seconds to answer, less when the read was slow to write', async () => {
+    const { io } = setup();
+    io.now = () => morning;
+    expect(await sendEdition(io)).toBe('sent');
+    expect(io.send.mock.calls[0]![3]).toMatchObject({ timeoutMs: 20_000 });
+
+    const slow = setup();
+    let asked = 0;
+    slow.io.now = () => morning + (asked++ ? 30_000 : 0);
+    expect(await sendEdition(slow.io)).toBe('sent');
+    expect(slow.io.send.mock.calls[0]![3]).toMatchObject({ timeoutMs: 12_500 });
+  });
+
+  it('ends inside the 60-second job even when both tries time out', () => {
+    // 14 seconds is a usual morning; 39 is the slowest that still leaves the usual 8 seconds twice.
+    for (const elapsed of [0, 7_000, 14_000, 25_000, 39_000]) expect(elapsed + 2 * readWait(elapsed)).toBeLessThanOrEqual(55_000);
+    expect(readWait(14_000)).toBe(20_000);
+    expect(readWait(50_000)).toBe(8_000);
   });
 
   it('with recovery off, a refused read is not tried again and its row is as before', async () => {

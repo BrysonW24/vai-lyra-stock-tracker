@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EconomyIndicator } from '@/lib/economy/types';
 import { visibleText } from '@/lib/notifications/telegram-templates';
 import type { InstrumentMove } from '@/lib/world/compute';
-import { composeMorning, NOTE_CHARS, type MorningInputs } from '../morning-note';
+import { calendarLine, composeMorning, NOTE_CHARS, type MorningInputs } from '../morning-note';
 import { APP, board, eightAm, HOUR, monday, move, quiet } from './read-fixtures';
 
 const DATE = '2026-12-21';
@@ -83,6 +83,45 @@ describe('the morning read in full', () => {
   it('puts what is due today first, and says whose results they are', () => {
     const input = { ...monday(), earnings: [{ symbol: 'BWCL', date: DATE, source: null }, { symbol: 'ORDV', date: DATE, source: null }] };
     expect(part(words(input), 'Coming up')).toContain('🗓️ Coming up\n• Today: Brightwater Cloud results, yours\n• Today: 1 other company Lyra follows reports\n');
+  });
+
+  describe('with the rows workers/stock_scanner/macro_calendar.py stores', () => {
+    const RBA = 'RBA board meeting schedule';
+    const row = (event_date: string, title: string, importance: string, source_name = RBA) => ({ event_date, title, importance, source_name });
+    const calendar = [
+      row('2027-01-27', 'FOMC rate decision (2:00pm ET)', 'high', 'Federal Reserve FOMC calendar'),
+      row('2027-02-09', 'RBA Monetary Policy Decision (2:30pm Sydney)', 'high'),
+      row('2027-02-10', 'RBA Chart Pack release (11:30am Sydney)', 'medium'),
+      row('2027-02-23', 'RBA Board Minutes (11:30am Sydney)', 'medium'),
+    ];
+    const due = (date: string) => part(words({ ...quiet(board(FRI)), calendar }, eightAm(date), date), 'Coming up');
+
+    it('tells the RBA decision once, on the way to it and on its day', () => {
+      for (const date of ['2027-01-26', '2027-02-08']) expect(due(date).match(/RBA .*decision[^·]*(?= ·)/g)).toEqual(['RBA cash rate decision, 2:30pm']);
+      expect(due('2027-02-09')).toContain('• Today: RBA cash rate decision, 2:30pm · RBA');
+      expect(due('2027-02-09').match(/decision/g)).toHaveLength(1);
+    });
+
+    it('tells the minutes and the chart pack, and never calls their day empty', () => {
+      expect(due('2027-02-10')).toContain('• Today: RBA Chart Pack release, 11:30am · RBA');
+      expect(due('2027-02-23')).toContain('• Today: RBA Board Minutes, 11:30am · RBA');
+      for (const date of ['2027-02-10', '2027-02-23']) expect(due(date)).not.toContain('nothing on the calendars');
+    });
+
+    it('gives the Fed’s decision its day and time in Sydney, and drops it once it is past', () => {
+      expect(due('2027-01-27')).toContain('• Thu 28 Jan: US Fed rate decision, 6am · Federal Reserve');
+      expect(due('2027-01-28')).not.toContain('Fed');
+      // New York on summer time, Sydney on standard time: the same rule, another gap.
+      expect(calendarLine(row('2027-06-16', 'FOMC rate decision (2:00pm ET)', 'high', 'Federal Reserve FOMC calendar'))).toMatchObject({ on: '2027-06-17', text: 'US Fed rate decision, 4am · Federal Reserve' });
+    });
+
+    it('never calls the day empty when a calendar could not be read', () => {
+      for (const unread of [{ calendarUnread: true }, { earningsUnread: true }]) {
+        const text = part(words({ ...quiet(board(FRI)), ...unread }), 'Coming up');
+        expect(text).toContain('A calendar could not be read, so something may be missing here');
+        expect(text).not.toContain('nothing on the calendars');
+      }
+    });
   });
 
   it('tells a story once, and not again on a later morning', () => {

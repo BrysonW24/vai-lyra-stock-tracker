@@ -12,11 +12,13 @@ import type { EconomyIndicator } from '@/lib/economy/types';
 import { nextAbsRelease, nextRbaDecision } from '@/lib/economy/release-dates';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { escapeHtml as esc, visibleText } from '@/lib/notifications/telegram-templates';
+import { nyParts } from '@/lib/market-calendar';
+import { SYDNEY } from '@/lib/notifications/briefing-mode';
 import { tradeCurrency } from '@/lib/symbols';
 import { dayChangeSince, type InstrumentMove, type TechPulse, type WorldSnapshot } from '@/lib/world/compute';
 import type { WorldRegion } from '@/lib/world/instruments';
 import { formatChange, formatLevel, notableHtml, regionParts, sessionLabel as withComma } from '@/lib/world/text';
-import { addDays, articles, companyReports, day, dollars, finite, https, inPast, link, nameDays, stamp, valid, type Inputs, type NameDay } from './briefing-edition';
+import { addDays, articles, companyReports, day, dollars, finite, https, inPast, link, nameDays, stamp, valid, type CalendarItem, type Inputs, type NameDay } from './briefing-edition';
 import { bellRung, forReader } from './daily-read';
 import { pulse, pulseSentence } from './pulse';
 import { usSession, type CapMove } from './pulse-inputs';
@@ -229,7 +231,29 @@ function mostDays(names: Name[]): string | null {
   return [...count].sort(([a, x], [b, y]) => y - x || b.localeCompare(a))[0]?.[0] ?? null;
 }
 
-function comingUp(input: Inputs, date: string, own: Set<string>, name: (symbol: string) => string): Section | null {
+/** An instant from a New York clock time, whatever the season. */
+function newYork(date: string, minutes: number): number {
+  const guess = Date.parse(`${date}T17:00:00Z`);
+  return guess + (minutes - nyParts(new Date(guess)).minutes) * 60_000;
+}
+const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-US', { timeZone: SYDNEY, hour: 'numeric', minute: '2-digit' }).replace(':00', '').replace(/\s/g, '').toLowerCase();
+
+/**
+ * One row of the stored calendar in Sydney's day and time. The worker writes the time into the title:
+ * "RBA Board Minutes (11:30am Sydney)", "FOMC rate decision (2:00pm ET)", dated by the day in New York.
+ */
+export function calendarLine(row: CalendarItem): { on: string; at: number | null; text: string } {
+  const on = row.event_date.slice(0, 10);
+  const from = row.source_name?.replace(/^(RBA|Federal Reserve)\b.*/, '$1');
+  const [whole, hour, minute, half, zone] = /\s*\((\d{1,2}):(\d{2})(am|pm) (Sydney|ET)\)$/.exec(row.title) ?? [];
+  if (!whole) return { on, at: null, text: dots([esc(row.title), from && esc(from)]) };
+  const title = esc(row.title.slice(0, -whole.length).replace(/^FOMC\b/, 'US Fed'));
+  if (zone === 'Sydney') return { on, at: null, text: dots([`${title}, ${hour}${minute === '00' ? '' : `:${minute}`}${half}`, from && esc(from)]) };
+  const at = newYork(on, ((Number(hour) % 12) + (half === 'pm' ? 12 : 0)) * 60 + Number(minute));
+  return { on: new Date(at).toLocaleDateString('en-CA', { timeZone: SYDNEY }), at, text: dots([`${title}, ${clock(at)}`, from && esc(from)]) };
+}
+
+function comingUp(input: Inputs, date: string, ms: number, own: Set<string>, name: (symbol: string) => string): Section | null {
   const until = addDays(date, 14);
   const items: Array<{ on: string; rank: number; text: string }> = [];
   const reporting = new Map<string, string[]>();
@@ -241,20 +265,25 @@ function comingUp(input: Inputs, date: string, own: Set<string>, name: (symbol: 
     for (const s of yours) items.push({ on, rank: 0, text: `${esc(name(s))} results, yours` });
     if (others) items.push({ on, rank: 2, text: `${others}${yours.length ? ' other' : ''} ${others === 1 ? 'company' : 'companies'} Lyra follows ${others === 1 ? 'reports' : 'report'}${yours.length ? '' : ', none yours'}` });
   }
-  for (const e of input.calendar ?? []) {
-    const on = e.event_date.slice(0, 10);
-    if (e.importance === 'high' && e.title && on >= date && on <= until) items.push({ on, rank: 1, text: dots([esc(e.title), e.source_name && esc(e.source_name)]) });
-  }
   const rba = nextRbaDecision(date);
+  for (const e of input.calendar ?? []) {
+    if (e.importance === 'low' || !e.title) continue;
+    const { on, at, text } = calendarLine(e);
+    // The stored calendar has the RBA's decision too: it is told once, from the RBA's own schedule below.
+    if (on < date || on > until || (at !== null && at <= ms) || (on === rba && /^RBA\b.*\bdecision\b/i.test(e.title))) continue;
+    items.push({ on, rank: 1, text });
+  }
   if (rba) items.push({ on: rba, rank: 1, text: 'RBA cash rate decision, 2:30pm · RBA' });
   for (const [release, text] of [['cpi', 'Australian inflation, 11:30am · ABS'], ['labourForce', 'Australian jobs, 11:30am · ABS']] as const) {
     const on = nextAbsRelease(release, date);
     if (on) items.push({ on, rank: 1, text });
   }
   const sorted = items.sort((a, b) => a.on.localeCompare(b.on) || a.rank - b.rank).slice(0, 10);
-  // Said even when it is nothing, because "what is due today" is a question the read answers.
-  const today = sorted.some((i) => i.on === date) ? [] : ['• Today: nothing on the calendars Lyra reads'];
-  return sorted.length ? { head: `🗓️ ${bold('Coming up')}`, lines: [...today, ...sorted.map((i) => `• ${i.on === date ? bold('Today') : esc(sessionLabel(i.on))}: ${i.text}`)] } : null;
+  // Said even when it is nothing, because "what is due today" is a question the read answers. A calendar
+  // that could not be read is not an empty one, and the list then says that something may be missing.
+  const unread = input.calendarUnread || input.earningsUnread;
+  const today = unread ? ['• A calendar could not be read, so something may be missing here'] : sorted.some((i) => i.on === date) ? [] : ['• Today: nothing on the calendars Lyra reads'];
+  return sorted.length || unread ? { head: `🗓️ ${bold('Coming up')}`, lines: [...today, ...sorted.map((i) => `• ${i.on === date ? bold('Today') : esc(sessionLabel(i.on))}: ${i.text}`)] } : null;
 }
 
 /** "Nov" for 2026-11, "Sep quarter" for 2026-Q3. */
@@ -405,7 +434,7 @@ export function composeMorning(date: string, ms: number, raw: MorningInputs, app
         }
       : null,
     near.length ? { head: `✋ ${bold('Needs you')}`, lines: near.map((n) => `• ${esc(n.symbol)} is ${Math.abs(close(n)!).toFixed(1)}% from the level you set.`) } : null,
-    comingUp(input, date, mine, (s) => companies.get(s)?.company_name ?? s),
+    comingUp(input, date, ms, mine, (s) => companies.get(s)?.company_name ?? s),
     economy(raw.economy),
     filed.length ? { head: `📄 ${bold('Filings')}`, lines: filed.map((r) => `• ${esc(companies.get(r.symbols[0]!)?.company_name ?? r.symbols[0]!)} ${esc(r.said)}, ${esc(stamp(r.at))} · ${link(r.key, 'SEC filing')}`), keys: filed.map((r) => r.key) } : null,
     listed.length
