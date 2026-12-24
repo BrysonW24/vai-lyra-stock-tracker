@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 type Result = { data?: { profile: unknown } | null; error?: { code: string } | null };
-const db = { user: 'u1' as string | null, read: {} as Result, write: {} as Result, written: [] as Array<{ user_id: string; profile: { capTiers: string[]; subjects: string[] } }> };
+const db = { user: 'u1' as string | null, read: {} as Result, write: {} as Result, written: [] as Array<{ user_id: string; profile: { capTiers: string[]; subjects: string[]; notNow?: string[] } }> };
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
@@ -57,5 +57,23 @@ describe('/api/preferences', () => {
     db.read = {};
     expect(await (await GET()).json()).toMatchObject({ stored: false });
     expect((await put({})).status).toBe(400);
+  });
+
+  it('puts a Home row away without storing anything the person did not choose', async () => {
+    // No row yet: stored message times would be read as this person's own and could move their messages.
+    expect(await put({ notNow: { add: 'setup' } })).toMatchObject({ ok: true, profile: { notNow: ['setup'] } });
+    expect(db.written[0]).toMatchObject({ user_id: 'u1' });
+    expect(db.written[0].profile).toEqual({ notNow: ['setup'] });
+    db.read = { data: { profile: { notNow: ['setup'] } } };
+    expect(await (await GET()).json()).toMatchObject({ stored: false, profile: { notNow: ['setup'] } });
+  });
+
+  it('adds and drops against what is kept now, and another save leaves the put-away rows alone', async () => {
+    db.read = { data: { profile: { subjects: ['ipo'], notNow: ['setup', 'telegram'] } } };
+    await put({ notNow: { add: 'level:NVDA:150', drop: ['setup'] } });
+    expect(db.written[0].profile).toEqual({ subjects: ['ipo'], notNow: ['telegram', 'level:NVDA:150'] });
+    await put({ capTiers: ['mega'] });
+    expect(db.written[1].profile).toMatchObject({ capTiers: ['mega'], notNow: ['setup', 'telegram'] });
+    for (const bad of [{ add: '' }, { add: 'x'.repeat(401) }, { drop: 'setup' }]) expect((await put({ notNow: bad })).status).toBe(400);
   });
 });
