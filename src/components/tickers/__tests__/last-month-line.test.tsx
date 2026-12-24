@@ -21,7 +21,7 @@ describe('the last month beside the price', () => {
   });
 
   it('is drawn as a fall when the month ended lower, whatever the year did', () => {
-    const turned = points.map((point, i) => ({ ...point, value: i < 336 ? point.value : 800 - i }));
+    const turned = points.map((point, i) => ({ ...point, value: i < 336 ? point.value : 700 - i }));
     expect(line({ currency: 'USD', points: turned }).querySelector('[data-line="down"]')).toBeTruthy();
   });
 
