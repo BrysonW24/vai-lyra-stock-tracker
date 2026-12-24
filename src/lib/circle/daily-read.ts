@@ -3,9 +3,7 @@
  * short message each, composed by code from what Lyra stores. No model writes any of it.
  * The 8:00 read for the "briefings only" account is the fuller one in morning-note.ts.
  *
- * The world pulse is the health check and comes first. In the morning the reader's own holdings come
- * straight under it, the first time a session's close is told: how many rose and fell, and the two that
- * moved most. What is new comes next. New means it reached
+ * The world pulse is the health check and comes first; what is new comes next. New means it reached
  * Lyra after the read before and was not sent before, so a later read never repeats an earlier one, and
  * a section with nothing to say is left out. When room is short, every section's first line comes
  * before the folded list of the other exchanges, which the Full read page shows in full.
@@ -25,22 +23,11 @@ import { pulse, pulseSentence, type Pulse } from './pulse';
 import { usSession, type CapMove, type ThemeRank } from './pulse-inputs';
 import contract from '../../../contracts/world/instruments.json';
 
-/**
- * What the holdings may add to a morning read whose sections already fill it: the heading, the count and
- * the largest move with its day.
- */
-const OPENING_CHARS = 140;
 /** The most a reader sees in each read. Telegram allows 4,096; these are about what a person reads. */
-export const READ_CHARS: Record<Edition, number> = { morning: 1_500 + OPENING_CHARS, noon: 600, evening: 700 };
+export const READ_CHARS: Record<Edition, number> = { morning: 1_500, noon: 600, evening: 700 };
 
 const TITLE: Record<Edition, string> = { morning: 'Lyra morning read', noon: 'Lyra midday', evening: 'Lyra evening read' };
 const OWN = 'Your names';
-/** What the reader's holdings did: the first section under the pulse. */
-const HELD = 'Your holdings';
-/** How many holdings the first section names: the ones that moved most. */
-const HELD_NAMES = 2;
-/** A holding leads from a 1% move: under that it did not move the reader's holdings much. */
-const HELD_FLOOR = 1;
 const FOOTER = '<i>Times in Sydney · Research, not advice</i>';
 /** Room for a headline that explains itself without taking over the message. */
 const HEADLINE_CHARS = 110;
@@ -101,12 +88,6 @@ interface Line {
   lead?: string;
   /** The keys that are the line's own and not its story's: what it keeps when it is cut to its lead. */
   own?: string[];
-  /** Its place in the holdings section that opens the read, for a line that belongs there. */
-  opens?: number;
-  /** The line shows no story, only that another line does. */
-  points?: true;
-  /** Words added to the line once the read is laid out, so that they take no room from another section. */
-  after?: string;
 }
 interface Section {
   head: string;
@@ -287,38 +268,27 @@ function themeLines(c: Context): Line[] {
   ];
 }
 
-/**
- * Everything about the reader's own names, most worth reading first, and the lines of it that open the
- * read: how many of their holdings rose and fell in the session, then the two that moved most, each with
- * what is on file about it. An opening line is told at the top only, so nothing is said twice.
- */
-function yourLines(c: Context): { all: Line[]; opening: Line[] } {
+function yourLines(c: Context): Line[] {
   const items: Array<{ rank: number; symbol: string; line: Line }> = [];
   const soon = new Map((c.input.earnings ?? []).filter((e) => e.date >= c.date && e.date <= addDays(c.date, 7)).map((e) => [e.symbol, e.date]));
   const mine = [...c.holdings, ...c.watched.map((w) => w.symbol).filter((s) => !c.holdings.includes(s))];
   const moved = c.holdings.flatMap((s) => c.days.get(s)?.change ?? []);
-  const moves: Array<{ size: number; line: Line }> = [];
   for (const symbol of mine) {
     const due = soon.get(symbol);
     if (due) items.push({ rank: 90, symbol, line: line(`• ${c.ticker(symbol)} reports ${due === c.date ? 'today' : `on ${esc(sessionLabel(due))}`}`) });
     const scanned = c.days.get(symbol)?.change ?? null;
     const listed = scanned === null ? c.world?.moves.find((m) => m.symbol === symbol) : undefined;
     const change = scanned ?? listed?.change1d ?? null;
-    if (change === null) continue;
-    const held = c.holdings.includes(symbol);
-    // A holding can lead the read from a 1% move. Any other move of the reader's names is told from 3% up.
-    if (Math.abs(change) < (held ? HELD_FLOOR : 3)) continue;
-    // A move carries its day: the last close is shown again on a weekend morning, and must not read as today's.
-    const on = scanned !== null ? c.session : (listed?.session ?? null);
-    // Whole or cut to its lead, the line says its own day. The section's first line gives a day too, but
-    // that line can be dropped for room while this one is kept, so nothing here leans on it.
-    const when = on === null ? '' : moveDay(on, c.ms, c.date, scanned === null && Boolean(listed?.trading), null);
-    const news = onFile(c, symbol);
-    const lead = `• ${c.ticker(symbol)} ${signed(change)}${when}`;
-    const told = { ...line(`${lead}${news.html}`, ...news.keys), symbol, lead };
-    // Only a holding the count below includes can lead, so the lines never disagree with the count above them.
-    if (held && scanned !== null) moves.push({ size: Math.abs(change), line: told });
-    if (Math.abs(change) >= 3) items.push({ rank: 60 + Math.abs(change), symbol, line: told });
+    if (change !== null && Math.abs(change) >= 3) {
+      // A move carries its day: the last close is shown again on a weekend morning, and must not read as today's.
+      const on = scanned !== null ? c.session : (listed?.session ?? null);
+      // Whole or cut to its lead, the line says its own day. The section's first line gives a day too, but
+      // that line can be dropped for room while this one is kept, so nothing here leans on it.
+      const when = on === null ? '' : moveDay(on, c.ms, c.date, scanned === null && Boolean(listed?.trading), null);
+      const news = onFile(c, symbol);
+      const lead = `• ${c.ticker(symbol)} ${signed(change)}${when}`;
+      items.push({ rank: 60 + Math.abs(change), symbol, line: { ...line(`${lead}${news.html}`, ...news.keys), symbol, lead } });
+    }
   }
   for (const w of c.watched) {
     const close = c.days.get(w.symbol)?.close ?? null;
@@ -328,17 +298,8 @@ function yourLines(c: Context): { all: Line[]; opening: Line[] } {
   }
   const up = moved.filter((n) => n > 0).length;
   const down = moved.filter((n) => n < 0).length;
-  // The count is of the holdings the scan read. When that is not all of them it says so, as Home does.
-  const part = moved.length < c.holdings.length ? `, from ${moved.length} of ${c.holdings.length} holdings` : '';
-  const count = `${up} up and ${down} down${c.session ? ` on ${esc(dayOf(c.session, c.ms))}` : ''}`;
-  // The holdings open the read once a session: the first read after it closes. On a weekend morning the
-  // same close is not news a second time, so the count and the moves stay with the rest of the names.
-  // With no holding up or down there is nothing that moved, and nothing to open with.
-  const key = c.session && up + down > 0 ? `held/${c.session}` : null;
-  const opens = key !== null && !c.input.previous.has(key);
-  const counted: Line = { ...line(count, ...(opens ? [key] : [])), ...(part ? { after: part } : {}), ...(opens ? { opens: 0 } : {}) };
-  const most = opens ? moves.sort((a, b) => b.size - a.size).slice(0, HELD_NAMES).map((m, i) => Object.assign(m.line, { opens: i + 1 })) : [];
-  return { all: [...(moved.length ? [counted] : []), ...items.sort((a, b) => b.rank - a.rank).map((i) => i.line)], opening: opens ? [counted, ...most] : [] };
+  const summary = moved.length ? [line(`${up} up and ${down} down${c.session ? ` on ${esc(dayOf(c.session, c.ms))}` : ''}`)] : [];
+  return [...summary, ...items.sort((a, b) => b.rank - a.rank).map((i) => i.line)];
 }
 
 /** The next 9:30am New York opening within 16 hours of `ms`, on Sydney's clock: "1:30am". Null when it is shut. */
@@ -379,9 +340,6 @@ function tonightLines(c: Context): Line[] {
   ];
 }
 
-/** The line with its story told elsewhere in the read. Which way it lies is known once every line is placed. */
-const point = (l: Line): Line => ({ ...l, html: `${l.lead}: news below`, points: true });
-
 const render = (section: Section, count: number) => [`<b>${section.head}</b>`, ...section.lines.slice(0, count).map((l) => l.html), ...(section.note ? [`<i>${esc(section.note)}</i>`] : [])].join('\n');
 
 /**
@@ -392,18 +350,13 @@ const render = (section: Section, count: number) => [`<b>${section.head}</b>`, .
  *
  * The folded list of the other exchanges comes after every section's first turn and before anyone's
  * second: on a busy day what is new is not crowded out by it. It is shown whole or not at all.
- *
- * `opens` is what the reader's holdings did. The read is laid out as if it did not open with them, then
- * those of its lines that were shown are lifted to the top, and the ones that found no room are added
- * there within OPENING_CHARS. A line's `after` words come out of that same room. So no section loses a word to the opening: on a full morning it is short.
  */
-function fit(head: string, board: Pulse | null, sections: Section[], limit: number, opens: Line[] = [], previous: ReadonlySet<string> = new Set()): { html: string; keys: string[] } {
+function fit(head: string, board: Pulse | null, sections: Section[], limit: number): { html: string; keys: string[] } {
   const lines = sections.map((s) => ({ ...s, lines: [...s.lines] }));
   const taken = lines.map(() => 0);
   let rest = false;
-  const opening: Line[] = [];
   const compose = (counts: number[], withRest = rest) =>
-    [head, board ? `${board.html}${withRest && board.rest ? `\n${board.rest}` : ''}` : '', opening.length ? render({ head: HELD, lines: opening }, opening.length) : '', ...lines.flatMap((s, i) => (counts[i] ? [render(s, counts[i]!)] : [])), FOOTER].filter(Boolean).join('\n\n');
+    [head, board ? `${board.html}${withRest && board.rest ? `\n${board.rest}` : ''}` : '', ...lines.flatMap((s, i) => (counts[i] ? [render(s, counts[i]!)] : [])), FOOTER].filter(Boolean).join('\n\n');
   const rounds = Math.max(0, ...lines.map((s) => s.lines.length));
   for (let round = 0; round < rounds + 1; round += 1) {
     lines.forEach((section, i) => {
@@ -415,7 +368,7 @@ function fit(head: string, board: Pulse | null, sections: Section[], limit: numb
           section.lines.splice(taken[i]!, 1);
           continue;
         }
-        if (told >= 0) section.lines[taken[i]!] = point(candidate);
+        if (told >= 0) section.lines[taken[i]!] = { ...candidate, html: `${candidate.lead}: news ${told <= i ? 'above' : 'below'}` };
         const next = taken.map((n, at) => (at === i ? n + 1 : n));
         if (visibleLength(compose(next)) <= limit) {
           taken[i] = next[i]!;
@@ -426,50 +379,13 @@ function fit(head: string, board: Pulse | null, sections: Section[], limit: numb
         // it, its day) is tried once more as that lead alone, keeping only its own keys, so it is not
         // passed over for a later, shorter line of its section. Cut, it has no lead left, and a second
         // miss drops it. A line with no lead is dropped at once: the next may be shorter.
-        if (long.lead && long.html !== long.lead) section.lines[taken[i]!] = { ...long, html: long.lead, keys: long.own ?? [], lead: undefined, points: undefined };
+        if (long.lead && long.html !== long.lead) section.lines[taken[i]!] = { ...long, html: long.lead, keys: long.own ?? [], lead: undefined };
         else section.lines.splice(taken[i]!, 1);
       }
     });
     if (round === 0) rest = visibleLength(compose(taken, true)) <= limit;
   }
-  // Said only now: the read above was laid out without these words.
-  const whole = (l: Line): Line => (l.after ? { ...l, html: `${l.html}${l.after}`, after: undefined } : l);
-  for (const section of lines) section.lines = section.lines.map(whole);
-  const shown = () => [...opening, ...lines.flatMap((section, i) => section.lines.slice(0, taken[i]))];
-  const sameStory = (one: Line, other: Line) => one.keys.some((key) => other.keys.includes(key));
-  if (opens.length) {
-    // Lifted to the top as they were laid out.
-    lines.forEach((section, i) => {
-      const kept = section.lines.slice(0, taken[i]);
-      opening.push(...kept.filter((l) => l.opens !== undefined));
-      section.lines = kept.filter((l) => l.opens === undefined);
-      taken[i] = section.lines.length;
-    });
-    const fits = () => visibleLength(compose(taken)) <= limit + OPENING_CHARS;
-    // The ones that found no room: the count and the moves first, then what is on file about each move.
-    const missing = opens.filter((l) => !opening.some((one) => one.opens === l.opens)).map(whole);
-    for (const l of missing) {
-      opening.push(l.lead ? { ...l, html: l.lead, keys: l.own ?? [] } : l);
-      if (!fits()) opening.pop();
-    }
-    for (const full of missing) {
-      const at = opening.findIndex((l) => l.opens === full.opens);
-      if (at < 0 || !full.lead || full.keys.some((key) => previous.has(key))) continue;
-      const short = opening[at]!;
-      opening[at] = shown().some((l) => sameStory(l, full)) ? point(full) : full;
-      if (!fits()) opening[at] = short;
-    }
-    opening.sort((x, y) => x.opens! - y.opens!);
-  }
-  // Every line is in its place, so a line that points to a story can say which way.
-  const placed = shown();
-  const aim = (l: Line): Line => {
-    const told = l.points ? placed.findIndex((o) => !o.points && sameStory(o, l)) : -1;
-    return told >= 0 && told < placed.indexOf(l) ? { ...l, html: `${l.lead}: news above` } : l;
-  };
-  opening.splice(0, opening.length, ...opening.map(aim));
-  for (const section of lines) section.lines = section.lines.map(aim);
-  return { html: compose(taken), keys: placed.flatMap((l) => l.keys) };
+  return { html: compose(taken), keys: lines.flatMap((s, i) => s.lines.slice(0, taken[i]).flatMap((l) => l.keys)) };
 }
 
 export interface ComposedRead {
@@ -537,7 +453,7 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
   const small = smallCapLines(c);
   const large = capLines(c, input.largeCaps);
   const yours = yourLines(c);
-  const fresh = newLines(c, slot === 'morning' ? [small, large, yours.all].flatMap((lines) => lines.slice(0, 3)) : []).slice(0, slot === 'morning' ? 4 : 3);
+  const fresh = newLines(c, slot === 'morning' ? [small, large, yours].flatMap((lines) => lines.slice(0, 3)) : []).slice(0, slot === 'morning' ? 4 : 3);
   const sections: Section[] =
     slot === 'morning'
       ? [
@@ -546,7 +462,7 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
           { head: 'Large caps', lines: large },
           { head: 'Government spending', lines: governmentLines(c), note: input.govContracts?.covers },
           { head: 'Themes on the move', lines: themeLines(c) },
-          { head: OWN, lines: yours.all },
+          { head: OWN, lines: yours },
         ]
       : [
           { head: `New since ${after}`, lines: fresh },
@@ -560,6 +476,6 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
   const missing = world ? [] : slot === 'morning' ? ['the world pulse', ...(has('Small caps') ? [] : ['small caps']), ...(has('Themes on the move') ? [] : ['themes'])] : ['the exchange table'];
   const unread = missing.length ? `World markets could not be read, so ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)} are` : `${missing[0]} is`} missing.` : '';
   const words = [board ? pulseSentence(board, slot) : shut || unread, fresh.length ? '' : slot === 'morning' ? 'Nothing new since yesterday.' : `Nothing new since ${after}.`].filter(Boolean).join(' ');
-  const { html, keys } = fit([`<b>${TITLE[slot]}</b> · ${esc(sessionLabel(date))}`, words].filter(Boolean).join('\n'), board, sections, READ_CHARS[slot] - (slot === 'morning' ? OPENING_CHARS : 0), slot === 'morning' ? yours.opening : [], input.previous);
+  const { html, keys } = fit([`<b>${TITLE[slot]}</b> · ${esc(sessionLabel(date))}`, words].filter(Boolean).join('\n'), board, sections, READ_CHARS[slot]);
   return { label: TITLE[slot], html, keys: [...new Set(keys)] };
 }

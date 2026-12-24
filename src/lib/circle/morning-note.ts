@@ -213,7 +213,9 @@ function scored({ symbol, scan }: Name): string {
   if (!scan) return symbol.includes('.') ? 'not scored: Lyra scores US names' : 'not in the scan';
   const now = SETUP[scan.status];
   const was = SETUP[scan.priorStatus ?? ''];
-  const state = now ? `${now === was ? 'a' : 'now a'} ${now}` : was ? `no longer a ${was}` : 'no setup';
+  // "Now" says that something changed, so it needs an earlier scan to have changed from.
+  const changed = typeof scan.priorStatus === 'string' && now !== was;
+  const state = now ? `${changed ? 'now a' : 'a'} ${now}` : was ? `no longer a ${was}` : 'no setup';
   if (scan.score === null) return state;
   const from = scan.priorScore !== null && Math.round(scan.priorScore) !== Math.round(scan.score) ? `${Math.round(scan.priorScore)} to ` : '';
   return `score ${from}${Math.round(scan.score)}, ${state}`;

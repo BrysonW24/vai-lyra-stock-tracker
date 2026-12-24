@@ -47,6 +47,15 @@ describe('the morning read in full', () => {
     expect(own).toContain('➖ NONE\nno price read · not in the scan');
   });
 
+  it('says "now" only of a name whose earlier scan was read', () => {
+    const base = monday();
+    const scans = base.scans.map((s) => (s.symbol === 'KSTL' ? { ...s, signal_status: 'watchlist_setup' } : s));
+    expect(part(words({ ...base, scans }), 'Your names')).toContain('now a watch setup');
+    const own = part(words({ ...base, scans, prior: [] }), 'Your names');
+    expect(own).toContain(', a watch setup');
+    expect(own).not.toContain('now a');
+  });
+
   it('says the day of a name priced on another session, and that an open market is not finished', () => {
     const prices = new Map([share('KSTL', 52.4, 6.5, 4.8), share('BWCL', 118.2, -0.8, 2.3), share('HQB.AX', 38.6, 0.4, 1.2, { session: '2026-12-17' })]);
     expect(words({ ...monday(), holdings: ['KSTL', 'BWCL', 'HQB.AX'], prices })).toContain('A$38.60 · +0.4% (Thu 17 Dec)');
