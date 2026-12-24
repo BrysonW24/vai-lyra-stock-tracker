@@ -1,0 +1,9 @@
+{
+  "title": "Lyra now keeps the period and acceptance time of each company report",
+  "highlights": [
+    "Behind the scenes, each company report is now kept with the period it covers and when the SEC accepted it.",
+    "An amended report is tied to its original, and each quarter to the one before and to the same quarter a year earlier.",
+    "Nothing on screen changes yet. This is groundwork for the new stock page."
+  ],
+  "bump": "patch"
+}
