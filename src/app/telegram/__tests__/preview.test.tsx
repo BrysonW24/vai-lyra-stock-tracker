@@ -30,8 +30,10 @@ describe('What reaches you', () => {
     });
     expect(container.querySelector('a')).toBeNull();
     const [level, digest] = bubbles.map((bubble) => bubble.textContent ?? '');
-    expect(level).toContain('📍 Your level · $XORB1');
-    expect(level).toContain('US$41.20');
+    expect(level).toContain('Fell below your US$42 level');
+    expect(level).toContain('Example Orbital Co (XORB1) · satellites');
+    expect(level).toContain('🔻 US$41.20 at the last hourly close');
+    expect(level).toContain('You set US$42.00 on 3 Dec.');
     expect(digest).toContain('2 strong setups and 4 to watch today');
     expect(digest.split('Research, not advice.')).toHaveLength(2);
   });

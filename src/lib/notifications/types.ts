@@ -115,6 +115,8 @@ export interface NotificationEvent {
   relatedEntityType?: string;
   relatedEntityId?: string;
   url?: string;
+  /** The figures the sender stored with the event (price, move, level). A short message is drawn from these, never from prose. */
+  payload?: Record<string, unknown>;
   /** 0-100 relevance from the deterministic engine. */
   relevanceScore: number;
   /**

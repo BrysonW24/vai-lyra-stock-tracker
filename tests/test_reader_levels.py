@@ -56,6 +56,19 @@ def _dated(stamp):
     return reader_level_decisions([one], {"NVDA": 121.0})[0].reason
 
 
+def test_the_short_message_gets_the_level_price_and_set_date_as_figures_of_their_own():
+    one = overlay(118.4)
+    one.explanation["target_price_set_at"] = "2026-12-02T20:00:00+00:00"
+    [decision] = reader_level_decisions([one], {"NVDA": 121.0})
+    assert decision.payload["target_price"] == 120.0
+    assert decision.payload["current_price"] == 118.4
+    assert decision.payload["target_price_set_at"] == "2026-12-02T20:00:00+00:00"
+    assert decision.payload["level_note"] == ""
+    # No date held: the figure is empty, never a guess.
+    [undated] = reader_level_decisions([overlay(118.4)], {"NVDA": 121.0})
+    assert undated.payload["target_price_set_at"] is None
+
+
 def test_the_date_the_level_was_set_is_said_in_sydney_time():
     assert _dated("2026-12-02T20:00:00+00:00").endswith("the US$120.00 level you set on 3 December.")
     assert _dated("2025-11-30T01:00:00Z").endswith("level you set on 30 November 2025.")

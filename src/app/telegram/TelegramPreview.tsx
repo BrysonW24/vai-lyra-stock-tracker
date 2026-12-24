@@ -34,6 +34,8 @@ export const PREVIEW_EVENTS: NotificationEvent[] = [
     url: `${PROD_ORIGIN}/tickers/${ORB}`,
     relevanceScore: 100,
     dedupeKey: `reader_level:${ORB}:below:42.00:2026-12-17`,
+    // The figures a worker stores with the event; the short message is drawn from these.
+    payload: { target_price: 42, current_price: 41.2, target_price_set_at: '2026-12-02T20:00:00Z', ticker_name: 'Example Orbital Co', ticker_what: 'satellites' },
   },
   {
     ...base,

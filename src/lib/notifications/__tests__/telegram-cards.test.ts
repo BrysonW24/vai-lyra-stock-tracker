@@ -1,0 +1,307 @@
+/**
+ * The short Telegram messages, read as a person receives them: the composed text and the button
+ * under it. The layouts are the approved ones in the Telegram mockup of 15 Dec 2026.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dispatchNotificationEvent, sweepNotifications } from '../dispatch';
+import { openKeyboard } from '../telegram-actions';
+import { buildTelegramTextForEvent } from '../telegram-templates';
+import type { NotificationEvent } from '../types';
+import { fakeSupabase, type Row } from './fake-supabase';
+
+const event = (over: Partial<NotificationEvent>): NotificationEvent => ({
+  id: 'e1',
+  type: 'watchlist_price_move',
+  severity: 'medium',
+  userId: 'u1',
+  triggerReason: 'TXN closed the hour at US$168.40, below the US$170.00 level you set on 2 December.',
+  title: 'TXN: your level',
+  body: 'TXN closed the hour at US$168.40, below the US$170.00 level you set on 2 December.',
+  evidenceRefs: [],
+  relatedEntityType: 'symbol',
+  relatedEntityId: 'TXN',
+  url: '/watchlist',
+  relevanceScore: 95,
+  dedupeKey: 'reader_level:TXN:below:170.00:2026-12-14',
+  idempotencyKey: 'i1',
+  createdAt: '2026-12-14T21:45:00.000Z',
+  ...over,
+});
+
+const level = (over: Partial<NotificationEvent> = {}, figures: Record<string, unknown> = {}) =>
+  buildTelegramTextForEvent(event({ payload: { target_price: 170, current_price: 168.4, target_price_set_at: '2026-12-02T03:00:00Z', ...figures }, ...over }));
+
+const holding = (figures: Record<string, unknown>, over: Partial<NotificationEvent> = {}) =>
+  buildTelegramTextForEvent(
+    event({
+      type: 'portfolio_price_move',
+      severity: 'high',
+      title: 'TXN portfolio price move down 10',
+      body: 'Portfolio holding TXN moved -10.4% from cost basis, crossing -10%.',
+      triggerReason: 'Portfolio holding TXN moved -10.4% from cost basis, crossing -10%.',
+      url: '/portfolio',
+      dedupeKey: 'portfolio_price_move:TXN:down:10',
+      payload: figures,
+      ...over,
+    }),
+  );
+
+const watched = (figures: Record<string, unknown>, over: Partial<NotificationEvent> = {}) =>
+  buildTelegramTextForEvent(
+    event({
+      title: 'MU watchlist price move up 10',
+      body: 'Watchlist item MU moved 11.2% from its add-time price, crossing +10%.',
+      triggerReason: 'Watchlist item MU moved 11.2% from its add-time price, crossing +10%.',
+      relatedEntityId: 'MU',
+      dedupeKey: 'watchlist_price_move:MU:up:10',
+      payload: figures,
+      ...over,
+    }),
+  );
+
+describe('a level the reader set, crossed', () => {
+  it('reads as the approved message: what happened, the company, the price, their own level', () => {
+    expect(level()).toBe(
+      [
+        '<b>Fell below your US$170 level</b>',
+        '<b>Texas Instruments</b> (TXN) · chips',
+        '',
+        '🔻 <b>US$168.40</b> at the last hourly close',
+        'You set US$170.00 on 2 Dec.',
+        '<i>Research, not advice.</i>',
+      ].join('\n'),
+    );
+  });
+
+  it('says a rise the same way, and keeps the cents of a level that has them', () => {
+    const text = level({ dedupeKey: 'reader_level:TXN:above:170.50:2026-12-14' }, { target_price: 170.5, current_price: 171.05 });
+    expect(text).toContain('<b>Rose above your US$170.50 level</b>');
+    expect(text).toContain('🔺 <b>US$171.05</b> at the last hourly close');
+    expect(text).toContain('You set US$170.50 on 2 Dec.');
+  });
+
+  it('gives the day in Sydney, with the year once it is not this one, and no day when none is held', () => {
+    // 2pm UTC on 1 December is already 2 December in Sydney.
+    expect(level({}, { target_price_set_at: '2026-12-01T14:00:00Z' })).toContain('You set US$170.00 on 2 Dec.');
+    expect(level({}, { target_price_set_at: '2025-11-20T03:00:00Z' })).toContain('You set US$170.00 on 20 Nov 2025.');
+    expect(level({}, { target_price_set_at: null })).toContain('You set US$170.00.\n');
+    expect(level({}, { target_price_set_at: 'not a date' })).toContain('You set US$170.00.\n');
+  });
+
+  it('names Australian dollars for an ASX name, and never calls an unknown currency dollars', () => {
+    const asx = level({ relatedEntityId: 'CBA.AX', dedupeKey: 'reader_level:CBA.AX:below:120.00:2026-12-14' }, { target_price: 120, current_price: 119.5 });
+    expect(asx).toContain('<b>Fell below your A$120 level</b>');
+    expect(asx).toContain('<b>A$119.50</b>');
+    const london = level({ relatedEntityId: 'ZZZ.L', dedupeKey: 'reader_level:ZZZ.L:below:120.00:2026-12-14' }, { target_price: 120, current_price: 119.5 });
+    expect(london).toContain('119.50 (currency not known)');
+    expect(london).not.toContain('$');
+  });
+
+  it('keeps a note about the level on a line of its own', () => {
+    expect(level({}, { level_note: 'Your level was US$340.00 before the 2-for-1 split.' })).toContain(
+      'You set US$170.00 on 2 Dec.\nYour level was US$340.00 before the 2-for-1 split.\n<i>Research, not advice.</i>',
+    );
+  });
+
+  it('keeps the older message when the figures were not stored with the event', () => {
+    for (const payload of [undefined, {}, { target_price: 170 }, { target_price: '170', current_price: 168.4 }]) {
+      const text = buildTelegramTextForEvent(event({ payload }));
+      expect(text).toContain('📍 <b>Your level</b>');
+      expect(text).toContain('TXN closed the hour at US$168.40, below the US$170.00 level you set on 2 December.');
+    }
+  });
+});
+
+describe('a holding that has moved from what was paid', () => {
+  it('reads as the approved message', () => {
+    expect(holding({ current_move_pct: -10.4, threshold_pct: -10, current_price: 168.4 })).toBe(
+      [
+        '<b>Now 10% under what you paid</b>',
+        '<b>Texas Instruments</b> (TXN) · chips',
+        '',
+        '🔻 <b>-10.4%</b> since you bought',
+        'Price US$168.40.',
+        '<i>Research, not advice.</i>',
+      ].join('\n'),
+    );
+  });
+
+  it('says a gain the same way, with the move it has reached and not only the step it crossed', () => {
+    const text = holding({ current_move_pct: 23.6, threshold_pct: 10, current_price: 204.1 });
+    expect(text).toContain('<b>Now 24% over what you paid</b>');
+    expect(text).toContain('🔺 <b>+23.6%</b> since you bought');
+  });
+
+  it('says so when lots with no cost saved are left out of the figure', () => {
+    expect(holding({ current_move_pct: -10.4, current_price: 168.4, uncosted_lots: true })).toContain(
+      'Price US$168.40.\nLots with no cost saved are not in this figure.\n<i>Research, not advice.</i>',
+    );
+    expect(holding({ current_move_pct: -10.4, current_price: 168.4, uncosted_lots: false })).not.toContain('no cost saved');
+  });
+
+  it('leaves the price line out when no price came with the move', () => {
+    expect(holding({ current_move_pct: -10.4, current_price: null })).toContain('🔻 <b>-10.4%</b> since you bought\n<i>Research, not advice.</i>');
+  });
+
+  it('keeps the older message when the move was not stored with the event', () => {
+    const text = holding({ threshold_pct: -10 });
+    expect(text).toContain('TXN portfolio price move down 10');
+    expect(text).toContain('Portfolio holding TXN moved -10.4% from cost basis, crossing -10%.');
+  });
+});
+
+describe('a watched name that has moved since it was added', () => {
+  it('reads as the approved message', () => {
+    expect(watched({ current_move_pct: 11.2, threshold_pct: 10, current_price: 98.4 })).toBe(
+      ['<b>Up 11% since you added it</b>', '<b>Micron Technology</b> (MU) · memory chips', '', '🔺 <b>+11.2%</b> since you started watching', '<i>Research, not advice.</i>'].join('\n'),
+    );
+  });
+
+  it('says a fall the same way', () => {
+    const text = watched({ current_move_pct: -5.3, threshold_pct: -5 });
+    expect(text).toContain('<b>Down 5% since you added it</b>');
+    expect(text).toContain('🔻 <b>-5.3%</b> since you started watching');
+  });
+});
+
+describe('the company line', () => {
+  it('uses the words stored with the event before the ones that ship with the app', () => {
+    const text = watched({ current_move_pct: 11.2, ticker_name: 'Micron', ticker_what: 'computer memory' });
+    expect(text).toContain('<b>Micron</b> (MU) · computer memory');
+  });
+
+  it('shows the ticker alone for a name Lyra has no words for, and never guesses', () => {
+    const text = watched({ current_move_pct: 11.2 }, { relatedEntityId: 'QQZZ', dedupeKey: 'watchlist_price_move:QQZZ:up:10' });
+    expect(text.split('\n')[1]).toBe('<b>QQZZ</b>');
+  });
+
+  it('writes a name with a sign in it so Telegram can read the message', () => {
+    const text = watched({ current_move_pct: 11.2, ticker_name: 'Marks & <Spencer>', ticker_what: 'shops & food' });
+    expect(text).toContain('<b>Marks &amp; &lt;Spencer&gt;</b> (MU) · shops &amp; food');
+  });
+});
+
+describe('the way into the app', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('is a button with the words of the message, and only for an https address', () => {
+    expect(openKeyboard('Open TXN', 'https://lyra.example/tickers/TXN')).toEqual({ inline_keyboard: [[{ text: 'Open TXN', url: 'https://lyra.example/tickers/TXN' }]] });
+    expect(openKeyboard('Open TXN', 'http://localhost:3000/tickers/TXN')).toBeNull();
+    expect(openKeyboard('Open TXN', null)).toBeNull();
+  });
+
+  it('is written as a line of text above the last line when asked, and left out when the app has no address', () => {
+    const shown = event({ payload: { target_price: 170, current_price: 168.4 } });
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'http://localhost:3000');
+    expect(buildTelegramTextForEvent(shown, { linkPath: '/tickers/TXN?nid=e1&ch=telegram' })).toContain(
+      'You set US$170.00.\n<a href="http://localhost:3000/tickers/TXN?nid=e1&amp;ch=telegram">Open TXN</a>\n<i>Research, not advice.</i>',
+    );
+    expect(buildTelegramTextForEvent(shown)).not.toContain('<a ');
+    expect(buildTelegramTextForEvent(shown, { linkPath: '//elsewhere.example/x' })).not.toContain('<a ');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', '');
+    vi.stubEnv('APP_BASE_URL', '');
+    expect(buildTelegramTextForEvent(shown, { linkPath: '/tickers/TXN' })).not.toContain('<a ');
+  });
+});
+
+describe('sent through the dispatcher', () => {
+  type Sent = { text: string; reply_markup?: { inline_keyboard: { text: string; url?: string }[][] } };
+  let fetchMock: ReturnType<typeof vi.fn>;
+  const sent = (): Sent[] =>
+    fetchMock.mock.calls.filter(([target]) => String(target).includes('api.telegram.org')).map(([, init]) => JSON.parse(String((init as RequestInit).body)) as Sent);
+
+  const tables = (): Record<string, Row[]> => ({
+    user_alert_preferences: [{ user_id: 'u1', quiet_hours_enabled: false, telegram_enabled: true, min_signal_score: 40, alert_mode: 'live' }],
+    notification_channels: [{ id: 'ch-1', user_id: 'u1', channel_type: 'telegram', destination: '4242', is_active: true, is_verified: true }],
+    telegram_chat_proofs: [{ chat_id: '4242', user_id: 'u1' }],
+    profiles: [],
+    push_subscriptions: [],
+    notification_events: [],
+    notification_deliveries: [],
+  });
+
+  const crossed = {
+    userId: 'u1',
+    type: 'watchlist_price_move' as const,
+    title: 'TXN: your level',
+    body: 'TXN closed the hour at US$168.40, below the US$170.00 level you set on 2 December.',
+    symbol: 'TXN',
+    url: '/watchlist',
+    relevanceScore: 95,
+    payload: { target_price: 170, current_price: 168.4, target_price_set_at: '2026-12-02T03:00:00Z' },
+    dedupeKey: 'reader_level:TXN:below:170.00:2026-12-14',
+  };
+
+  beforeEach(() => {
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', 'test-token');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://lyra.example');
+    fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('sends the short message with one button that opens the name, and keeps the full sentence on the record', async () => {
+    const data = tables();
+    const result = await dispatchNotificationEvent(fakeSupabase(data), crossed);
+    expect(result.deliveredChannels).toContain('telegram');
+
+    const [message] = sent();
+    expect(message!.text.split('\n')[0]).toBe('<b>Fell below your US$170 level</b>');
+    expect(message!.text).toContain('<b>Texas Instruments</b> (TXN) · chips');
+    expect(message!.text).not.toContain('<a ');
+    const rows = message!.reply_markup!.inline_keyboard;
+    expect(rows.map((row) => row.length)).toEqual([1]);
+    const button = rows[0]![0]!;
+    expect(button.text).toBe('Open TXN');
+    expect(button.url).toMatch(/^https:\/\/lyra\.example\/tickers\/TXN\?nid=.+&ch=telegram$/);
+
+    // What /account/messages reads back is the whole sentence, not the short message.
+    const stored = data.notification_events[0]!;
+    expect(String(stored.title)).toContain('TXN: your level');
+    expect(stored.body).toBe(crossed.body);
+    expect((stored.payload as Row).ticker_name).toBe('Texas Instruments');
+  });
+
+  it('writes the way in as text when the app has no https address for a button', async () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'http://localhost:3000');
+    await dispatchNotificationEvent(fakeSupabase(tables()), crossed);
+    const [message] = sent();
+    expect(message!.reply_markup).toBeUndefined();
+    expect(message!.text).toMatch(/<a href="http:\/\/localhost:3000\/tickers\/TXN\?nid=[^"]+&amp;ch=telegram">Open TXN<\/a>\n<i>Research, not advice\.<\/i>$/);
+  });
+
+  it('draws the same short message when an event held overnight is released', async () => {
+    const data = tables();
+    data.notification_events.push({
+      id: 'evt-held-1',
+      type: 'portfolio_price_move',
+      severity: 'high',
+      user_id: 'u1',
+      title: 'TXN portfolio price move down 10',
+      body: 'Portfolio holding TXN moved -10.4% from cost basis, crossing -10%.',
+      trigger_reason: 'Portfolio holding TXN moved -10.4% from cost basis, crossing -10%.',
+      evidence_refs: [],
+      symbol: 'TXN',
+      related_entity_type: 'symbol',
+      related_entity_id: 'TXN',
+      relevance_score: 95,
+      payload: { current_move_pct: -10.4, threshold_pct: -10, current_price: 168.4, ticker_name: 'Texas Instruments', ticker_what: 'chips' },
+      dedupe_key: 'portfolio_price_move:TXN:down:10',
+      idempotency_key: 'evt-held-1:event',
+      url: '/portfolio',
+      created_at: new Date().toISOString(),
+    });
+    data.notification_deliveries.push({ event_id: 'evt-held-1', user_id: 'u1', channel: 'held', status: 'held', idempotency_key: 'evt-held-1:held', created_at: new Date().toISOString() });
+
+    const result = await sweepNotifications(fakeSupabase(data), new Date());
+    expect(result.released).toBe(1);
+    const [message] = sent();
+    expect(message!.text).toBe(
+      ['<b>Now 10% under what you paid</b>', '<b>Texas Instruments</b> (TXN) · chips', '', '🔻 <b>-10.4%</b> since you bought', 'Price US$168.40.', '<i>Research, not advice.</i>'].join('\n'),
+    );
+    expect(message!.reply_markup!.inline_keyboard[0]![0]!.text).toBe('Open your holding');
+  });
+});

@@ -66,6 +66,10 @@ def test_an_alert_beside_a_lot_with_no_cost_says_so():
     decisions = portfolio_alert_decisions(overlays(*load(row(None, id="a"), row(100, fee=0, id="b"))))
     moves = [d for d in decisions if d.alert_type.startswith("portfolio_price_move")]
     assert moves and all("moved 50.0%" in d.reason and "no cost saved" in d.reason for d in moves)
+    # The short message is drawn from figures, so the same caveat rides as one.
+    assert all(d.payload["uncosted_lots"] is True and round(d.payload["current_move_pct"], 1) == 50.0 for d in moves)
+    costed = [d for d in portfolio_alert_decisions(overlays(*load(row(100, fee=0, id="b")))) if d.alert_type.startswith("portfolio_price_move")]
+    assert costed and all(d.payload["uncosted_lots"] is False for d in costed)
 
 
 def test_no_tax_notice_for_a_gain_measured_from_a_fee():
