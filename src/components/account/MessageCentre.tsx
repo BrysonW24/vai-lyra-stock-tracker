@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import type { SentMessage } from '@/lib/messaging/centre';
+import { doubtLine, type SentMessage } from '@/lib/messaging/centre';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { PageHeader } from '@/components/ScreenKitForms';
@@ -43,24 +43,25 @@ function groupByDay(rows: SentMessage[]) {
 
 const channelNames: Record<string, string> = { telegram: 'Telegram', slack: 'Slack', whatsapp: 'WhatsApp' };
 
-const named = (channels: string[]) => channels.map((channel) => channelNames[channel] ?? channel).join(', ');
-const via = (message: SentMessage) => named(message.channels);
+const via = (message: SentMessage) => message.channels.map((channel) => channelNames[channel] ?? channel).join(', ');
 
 /** Refused, or sent with no clear answer. */
-const notConfirmed = (message: SentMessage) => message.outcome === 'failed' || message.outcome === 'unsure';
+const notConfirmed = (message: SentMessage) => message.outcome === 'failed' || message.outcome === 'unconfirmed';
 
 /** How it went, in full, for the opened row. */
 function outcomeLine(message: SentMessage): string {
   if (message.outcome === 'waiting') return 'Not sent yet - waiting for quiet hours or your hourly limit';
   if (message.outcome === 'failed') return `Could not be delivered by ${via(message)}`;
-  if (message.outcome === 'unsure') return `May not have arrived on ${via(message)}`;
+  if (message.outcome === 'unconfirmed') return doubtLine(message.doubt, via(message));
   return `Sent by ${via(message)}${message.opened ? ' - opened' : ''}`;
 }
 
-/** After the time on the row, as drawn: the channel ("8:12 am, Telegram"), "held", or how it went wrong. */
+/** After the time on the row, as drawn: the channel ("8:12 am, Telegram"), "held", or that it failed. */
 function rowLine(message: SentMessage): string {
   if (message.outcome === 'waiting') return ', held';
-  if (notConfirmed(message)) return ` \u00b7 ${outcomeLine(message)}`;
+  if (message.outcome === 'failed') return ` \u00b7 Could not be delivered by ${via(message)}`;
+  // As drawn (account-messages-delivery.html); the opened row says what the doubt is.
+  if (message.outcome === 'unconfirmed') return message.doubt === 'no_reason' ? ' \u00b7 No record that it arrived' : ` \u00b7 May not have arrived on ${via(message)}`;
   return `, ${via(message)}`;
 }
 
@@ -100,7 +101,6 @@ function MessageRow({ message }: { message: SentMessage }) {
           {message.detail && <p>{message.detail}</p>}
           {/* Said once in the down colour, here and not on the row (account-messages-delivery.html). */}
           <p className={notConfirmed(message) ? 'font-semibold text-negative' : undefined}>{outcomeLine(message)}.</p>
-          {message.alsoUnsure && <p>May not have arrived on {named(message.alsoUnsure)}.</p>}
           {message.notSentAgain && <p>It was not sent again.</p>}
           <p className="flex flex-wrap gap-x-4">
             {notConfirmed(message) && message.channels.includes('telegram') && <TextAction href="/telegram" label="Reconnect Telegram" />}

@@ -4,7 +4,7 @@
  * opens), under the reader's session so row access holds them to their own rows. Nothing is
  * inferred: a message with no delivery on record is left out, and a failed read is `unavailable`.
  */
-import { kindFromStored, taggedKind } from '@/lib/notifications/delivery-kind';
+import { kindFromStored, reasonText, taggedKind } from '@/lib/notifications/delivery-kind';
 import { isReaderLevel } from '@/lib/notifications/router';
 import type { NotificationType } from '@/lib/notifications/types';
 
@@ -46,8 +46,11 @@ export const SENT_BY: Record<NotificationType, string> = {
 /** A level the reader set shares its type with other watchlist alerts, so it is told apart by its key. */
 const LEVEL_WHY = 'rule - a price crossed a level you set';
 
-/** `unsure`: the send got no clear answer, so it may have arrived and may not. */
-export type Outcome = 'sent' | 'waiting' | 'failed' | 'unsure';
+/** `failed` was refused. `unconfirmed` may have arrived: nobody can say, so no screen may say it did not. */
+export type Outcome = 'sent' | 'waiting' | 'failed' | 'unconfirmed';
+
+/** Why a message is unconfirmed: no answer in time, an answer that settles nothing, or no reason on record. */
+export type Doubt = 'no_answer' | 'unclear' | 'no_reason';
 
 export interface SentMessage {
   id: string;
@@ -59,10 +62,10 @@ export interface SentMessage {
   /** What set it off, when the record says more than the message itself. */
   detail: string | null;
   outcome: Outcome;
-  /** Channels it reached (for `failed`, the ones that refused it; for `unsure`, the ones that gave no clear answer). */
+  /** Channels it reached (for `failed`, the ones that refused it; for `unconfirmed`, the ones in doubt). */
   channels: string[];
-  /** On a `failed` message, any other channel that gave no clear answer. */
-  alsoUnsure?: string[];
+  /** Set when `unconfirmed`. The stored reason itself stays on the server. */
+  doubt?: Doubt;
   /** True only when the record shows one try and no other can follow it. */
   notSentAgain?: boolean;
   opened: boolean;
@@ -82,19 +85,29 @@ export interface DeliveryRow {
   event_id: string;
   channel: string;
   status: string;
-  /** Read here to tell a refusal from no clear answer. It is a provider's own words, so it never leaves this file. */
   error_message?: string | null;
+}
+
+/** What a send that was not accepted leaves open, or null when the channel plainly refused it. */
+function doubtOf(row: DeliveryRow): Doubt | null {
+  const reason = reasonText(row.error_message).trim();
+  if (!reason) return 'no_reason';
+  if (/timed out/i.test(reason)) return 'no_answer';
+  // Only Telegram's reasons are written to be read back this way (delivery-kind.ts).
+  return row.channel === 'telegram' && kindFromStored(row.error_message) === 'unknown' ? 'unclear' : null;
+}
+
+const DOUBTS: readonly Doubt[] = ['no_answer', 'unclear', 'no_reason'];
+
+/** What is known about an unconfirmed message, and no more. */
+export function doubtLine(doubt: Doubt | undefined, via: string): string {
+  if (doubt === 'no_answer') return `May not have arrived: ${via} did not answer in time`;
+  if (doubt === 'unclear') return `May not have arrived: ${via} gave no clear answer`;
+  return 'No record that it arrived, and no reason was kept';
 }
 
 /** `router` and `held` are the router's own notes, not places a message can arrive. */
 const REAL = (channel: string) => channel !== 'router' && channel !== 'held';
-
-/**
- * A failed send that may have arrived all the same. Only Telegram's stored words can be read for this; for the
- * other channels it takes the kind written with the row. A row with no reason stays a plain failure.
- */
-const unsure = (row: DeliveryRow): boolean =>
-  Boolean(row.error_message) && (row.channel === 'telegram' ? kindFromStored(row.error_message) : taggedKind(row.error_message)) === 'unknown';
 
 /** The sweep tries a failed send once more, inside a day (dispatch.ts). */
 const RETRY_DAY_MS = 24 * 60 * 60 * 1000;
@@ -115,10 +128,15 @@ export function toMessages(events: EventRow[], deliveries: DeliveryRow[], opened
     const rows = byEvent.get(event.id) ?? [];
     const channelsWith = (status: string) => [...new Set(rows.filter((r) => REAL(r.channel) && r.status === status).map((r) => r.channel))];
     const sent = channelsWith('sent');
-    const noAnswer = [...new Set(rows.filter((r) => REAL(r.channel) && r.status === 'failed' && unsure(r)).map((r) => r.channel))];
-    const failed = channelsWith('failed').filter((channel) => !noAnswer.includes(channel));
+    const failed = channelsWith('failed');
+    // A second try that never finished is still marked `retrying`. One doubt outweighs any refusal.
+    const doubts = rows
+      .filter((r) => REAL(r.channel) && (r.status === 'failed' || r.status === 'retrying'))
+      .flatMap((r) => { const doubt = doubtOf(r); return doubt ? [{ channel: r.channel, doubt }] : []; });
+    const doubt = DOUBTS.find((kind) => doubts.some((d) => d.doubt === kind));
+    const inDoubt = [...new Set(doubts.filter((d) => d.doubt === doubt).map((d) => d.channel))];
     const waiting = rows.some((r) => r.channel === 'held' && (r.status === 'held' || r.status === 'releasing'));
-    const outcome: Outcome | null = sent.length ? 'sent' : waiting ? 'waiting' : failed.length ? 'failed' : noAnswer.length ? 'unsure' : null;
+    const outcome: Outcome | null = sent.length ? 'sent' : waiting ? 'waiting' : doubt ? 'unconfirmed' : failed.length ? 'failed' : null;
     if (!outcome) return [];
     const reason = event.trigger_reason?.trim();
     return [
@@ -130,9 +148,9 @@ export function toMessages(events: EventRow[], deliveries: DeliveryRow[], opened
         why: isReaderLevel({ dedupeKey: event.dedupe_key ?? '' }) ? LEVEL_WHY : (SENT_BY[event.type as NotificationType] ?? 'a Lyra alert'),
         detail: reason && reason !== event.body.trim() ? reason : null,
         outcome,
-        channels: outcome === 'sent' ? sent : outcome === 'failed' ? failed : outcome === 'unsure' ? noAnswer : [],
-        ...(outcome === 'failed' && noAnswer.length ? { alsoUnsure: noAnswer } : {}),
-        ...((outcome === 'failed' || outcome === 'unsure') && triedOnce(rows, event.created_at, now) ? { notSentAgain: true } : {}),
+        channels: outcome === 'sent' ? sent : outcome === 'failed' ? failed : outcome === 'unconfirmed' ? inDoubt : [],
+        ...(outcome === 'unconfirmed' ? { doubt } : {}),
+        ...((outcome === 'failed' || outcome === 'unconfirmed') && triedOnce(rows, event.created_at, now) ? { notSentAgain: true } : {}),
         opened: openedIds.has(event.id),
       },
     ];
@@ -140,12 +158,12 @@ export function toMessages(events: EventRow[], deliveries: DeliveryRow[], opened
 }
 
 /**
- * The newest message that went to Telegram, when Telegram refused it: the same rows and outcome Messages
- * shows. Null when the newest Telegram message arrived, or none is on record.
+ * The newest message that went to Telegram, when Telegram refused it or never confirmed it: the same
+ * rows and outcome Messages shows. Null when the newest one arrived, or none is on record.
  */
 export function lastTelegramFailure(messages: readonly SentMessage[]): SentMessage | null {
   const latest = messages.find((message) => message.channels.includes('telegram'));
-  return latest?.outcome === 'failed' ? latest : null;
+  return latest?.outcome === 'failed' || latest?.outcome === 'unconfirmed' ? latest : null;
 }
 
 export const MESSAGE_LIMIT = 100;

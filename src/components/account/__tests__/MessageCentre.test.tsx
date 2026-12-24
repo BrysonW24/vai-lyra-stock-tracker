@@ -51,6 +51,7 @@ describe('the message centre', () => {
     const messages = [
       { ...base, id: 'w', title: 'Held one', outcome: 'waiting', channels: [] },
       { ...base, id: 'f', title: 'Failed one', outcome: 'failed', channels: ['telegram'] },
+      { ...base, id: 'u', title: 'Unsure one', outcome: 'unconfirmed', doubt: 'no_answer', channels: ['telegram'] },
       { ...base, id: 'o', title: 'Opened one', outcome: 'sent', channels: ['telegram', 'slack'], opened: true },
     ];
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, messages })));
@@ -59,6 +60,7 @@ describe('the message centre', () => {
     await screen.findByText('Held one');
     expect(line('Held one')).toMatch(/m, held$/);
     expect(line('Failed one')).toMatch(/m \u00b7 Could not be delivered by Telegram$/);
+    expect(line('Unsure one')).toMatch(/m \u00b7 May not have arrived on Telegram$/);
     expect(line('Opened one')).toMatch(/m, Telegram, Slack$/);
     expect(screen.getByText('Not sent yet - waiting for quiet hours or your hourly limit.')).toBeTruthy();
     expect(screen.getByText('Sent by Telegram, Slack - opened.')).toBeTruthy();
@@ -79,24 +81,22 @@ describe('the message centre', () => {
     expect(row.textContent).toMatch(/Your level$/);
   });
 
-  it('says a send with no clear answer may not have arrived, and that it was not sent again', async () => {
+  it('opens a send in doubt to what the doubt is, that it was not sent again, and the way to reconnect', async () => {
     accounts();
-    const base = { body: 'b', why: 'schedule - your morning and evening read', detail: null, opened: false, at: '2026-12-07T09:00:00Z' };
+    const base = { body: 'b', why: 'schedule - your morning and evening read', detail: null, opened: false, at: '2026-12-07T09:00:00Z', channels: ['telegram'] };
     const messages = [
-      { ...base, id: 'u', title: 'Unsure one', outcome: 'unsure', channels: ['telegram'], notSentAgain: true },
-      { ...base, id: 'f', title: 'Failed one', outcome: 'failed', channels: ['telegram'], alsoUnsure: ['slack'] },
+      { ...base, id: 'u', title: 'Unsure one', outcome: 'unconfirmed', doubt: 'no_answer', notSentAgain: true },
+      { ...base, id: 'n', title: 'Old one', outcome: 'unconfirmed', doubt: 'no_reason' },
     ];
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, messages })));
     render(<MessageCentre />);
     const row = (title: string) => screen.getByText(title).closest('li') as HTMLElement;
     await screen.findByText('Unsure one');
-    expect(row('Unsure one').querySelector('time')?.parentElement?.textContent).toMatch(/m \u00b7 May not have arrived on Telegram$/);
-    expect(row('Unsure one').textContent).toContain('May not have arrived on Telegram.');
+    expect(row('Unsure one').textContent).toContain('May not have arrived: Telegram did not answer in time.');
     expect(row('Unsure one').textContent).toContain('It was not sent again.');
     expect(row('Unsure one').querySelector('a[href="/telegram"]')?.textContent).toBe('Reconnect Telegram');
+    expect(row('Old one').querySelector('time')?.parentElement?.textContent).toMatch(/m \u00b7 No record that it arrived$/);
     // Nothing is claimed about another try unless the record settles it.
-    expect(row('Failed one').textContent).not.toContain('It was not sent again.');
-    expect(row('Failed one').textContent).toContain('Could not be delivered by Telegram.');
-    expect(row('Failed one').textContent).toContain('May not have arrived on Slack.');
+    expect(row('Old one').textContent).not.toContain('It was not sent again.');
   });
 });

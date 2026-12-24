@@ -1,8 +1,7 @@
 {
-  "title": "Messages say when a send may not have arrived",
+  "title": "Messages tag a price level you set",
   "highlights": [
-    "A message that got no clear answer from Telegram now reads \"May not have arrived on Telegram\", in place of a flat failure.",
-    "Open it to see whether it was sent again, with a link to reconnect Telegram.",
-    "A message about a price level you set is tagged Your level."
+    "A message about a price level you set is now tagged Your level.",
+    "Open a message that did not get through, or may not have, and Lyra says when it was not sent again."
   ]
 }
