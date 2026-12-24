@@ -151,7 +151,7 @@ export function TickerNotScanned({
 function knownPrice(symbol: string, asxClose: MarketQuote | null | undefined, read: Lookup | null): KnownPrice | null {
   if (asxClose) {
     if (asxClose.price === null || !asxClose.sessionDate) return null;
-    return { figure: formatCurrency(asxClose.price, 'AUD'), when: `ASX close, ${dayInWords(asxClose.sessionDate)}`, source: asxClose.source ?? 'EODHD', href: null };
+    return { figure: formatCurrency(asxClose.price, 'AUD'), when: `${asxClose.olderClose ? 'Last checked ASX close' : 'ASX close'}, ${dayInWords(asxClose.sessionDate)}`, source: asxClose.source ?? 'EODHD', href: null };
   }
   if (!read?.valid || typeof read.price !== 'number' || read.price <= 0 || !read.currency) return null;
   const source = read.source ?? 'Yahoo Finance';
