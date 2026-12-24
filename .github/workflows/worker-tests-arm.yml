@@ -1,0 +1,32 @@
+name: Worker tests on ARM
+
+# The hourly scan runs on GitHub's ARM machines (hourly-stock-scanner.yml); ci.yml runs the worker tests on
+# x64. This runs the same tests on ARM, and only when something that decides what the scan runs on changes:
+# its workflow, the shared Python setup, or the pinned packages. No secret, no database.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/hourly-stock-scanner.yml'
+      - '.github/workflows/worker-tests-arm.yml'
+      - '.github/actions/setup-worker/**'
+      - 'requirements.txt'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker-tests-arm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  worker-arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-worker
+      - name: Worker tests
+        run: python -m pytest tests -q

@@ -249,8 +249,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const quotes = useSoloQuotes(data.signals, ownPrices);
   const deviceCurrency = useDeviceCurrency(soloMode);
   const sizeLimit = useOneNameLimit(data.maxPositionPct, soloMode || data.lookAround === true);
-  // The trade log, read once for every opened holding's Trades row.
-  const tradeRead = useTradeLogs(soloMode, bookRead && holdings.length > 0);
+  // The trade log, read once for every opened holding's Trades row. A visitor on Look around has no account log to
+  // ask for: theirs, like their holdings, is the one on this device.
+  const tradeRead = useTradeLogs(soloMode || data.lookAround === true, bookRead && holdings.length > 0);
   // Log a trade from an opened holding: the ticker it was opened for. Device only, as on /trades.
   const [logFor, setLogFor] = useState<string | null>(null);
   const [logSaving, setLogSaving] = useState(false);
