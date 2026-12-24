@@ -1,8 +1,10 @@
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
+import { DemoConversionCta } from '@/components/DemoConversionCta';
 import { LoadingWatchdog } from '@/components/LoadingWatchdog';
 import { SKELETON } from '@/components/phone/Figure';
+import { lookingAroundNow } from '@/lib/looking-around-server';
 import { parseShortNav, parseViewMode, SHORT_NAV_COOKIE, VIEW_MODE_COOKIE } from '@/lib/view-mode';
 
 /**
@@ -35,6 +37,8 @@ async function hasRail(): Promise<boolean> {
 export default async function TickerLoading() {
   // Where the page will have the rail, the cards start 72px in already, so they do not jump sideways on arrival.
   const rail = await hasRail();
+  // A visitor's note is above the cards on the page, so it is above them here too.
+  const start = await lookingAroundNow();
   return (
     <div data-testid="ticker-loading" className={`min-h-screen bg-ground text-ink ${rail ? 'xl:pl-[72px]' : ''}`}>
       <div className="glass-chrome sticky top-0 z-20 border-b border-line" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
@@ -44,6 +48,7 @@ export default async function TickerLoading() {
         </div>
       </div>
       <main aria-busy="true" className="px-[16px] py-[12px] md:px-5 md:py-4">
+        <DemoConversionCta start={start} />
         <div className="grid gap-[12px] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-x-[16px]">
           <div aria-hidden data-testid="loading-who" className="flex items-center gap-[12px] lg:col-span-2">
             <Bar className="h-11 w-11 rounded-full" />

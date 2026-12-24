@@ -72,13 +72,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the ticker page, as its render draws it', () => {
-  it('runs who, price, the two buttons, the score with what moves it, news, your book, More about, then ends on the source line', () => {
-    const html = page(read, { intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
+  it('runs who, price, the two buttons, the score with what moves it, how it is doing, news, what is new, your book, More about, then ends on the source line', () => {
+    const html = page(read, { doing: <div data-testid="doing-slot" />, whatIsNew: <div data-testid="new-slot" />, intel: { news: [newsFor('NVDA')], newsSource: 'live', pageMode: 'supabase' } });
     const at = (needle: string) => html.indexOf(needle);
     // Save and Share, the chart with indicators, earnings, outcomes, filings, research, the setup read and the
     // figures behind the score are on More about (the who row opens it); your book and the More about row are the last cards above
     // the source line, which ends the page (ticker-v3.html, approved 24 Dec 2026).
-    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'ticker-drivers', 'ticker-news', 'book-slot', 'ticker-about-row', 'ticker-source'].map(at);
+    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'ticker-drivers', 'doing-slot', 'ticker-news', 'new-slot', 'book-slot', 'ticker-about-row', 'ticker-source'].map(at);
     expect(order.every((position) => position > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     for (const moved of ['Setup read', 'Current metrics', 'Triggered because', 'More detail']) expect(html).not.toContain(moved);

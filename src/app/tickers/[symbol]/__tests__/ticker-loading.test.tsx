@@ -10,8 +10,14 @@ import TickerLoading from '@/app/tickers/[symbol]/loading';
 const jar = new Map<string, string>();
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined) }) }));
 
+vi.mock('@/lib/supabase/server', () => ({ getSessionUser: async () => null }));
+
 beforeEach(() => jar.clear());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+  document.cookie = 'lyra_demo=; path=/; max-age=0';
+});
 
 const draw = async () => render(await TickerLoading());
 
@@ -27,6 +33,23 @@ describe('the ticker loading frame', () => {
     expect(container.querySelectorAll('[data-skeleton]').length).toBeGreaterThan(10);
     order.forEach((part) => expect(part!.getAttribute('aria-hidden')).toBe('true'));
     expect(container.textContent).not.toMatch(/\d/);
+  });
+
+  it('holds the looking-around note above the cards for a visitor, as the page does, and no space for anyone else', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.test');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'sample');
+    // The page's main holds the note, then the cards. Here the cards' grid and the loading line are all there is.
+    await draw();
+    expect(screen.queryByText('You are looking around.')).toBeNull();
+    expect(screen.getByRole('main').children).toHaveLength(2);
+    cleanup();
+    jar.set('lyra_demo', '1');
+    document.cookie = 'lyra_demo=1; path=/';
+    const { container } = await draw();
+    const [note, cards] = screen.getByRole('main').children;
+    expect(note!.textContent).toContain('You are looking around.');
+    expect(cards!.contains(container.querySelector('[data-testid="loading-who"]'))).toBe(true);
+    expect(cards!.contains(container.querySelector('[data-testid="loading-score"]'))).toBe(true);
   });
 
   it('says "Loading the page" once, as a status, and keeps the busy page marked', async () => {
