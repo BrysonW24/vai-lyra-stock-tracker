@@ -54,9 +54,20 @@ describe('the whole scan in one list', () => {
     expect(list!.rows.map((row) => Math.round(row.threeMonthMove! * 1e6) / 1e6)).toEqual([20, -20, 0]);
   });
 
-  it('says why there is no profit figure or company value yet', async () => {
+  it('gives each name its profit figure and company value from the filings last read, at the row\'s own price', async () => {
+    const shares = { count: 1_000, date: '2026-11-13' };
+    store.cache.set('sec:company-value:v1', {
+      NVDA: {
+        triedAt: '2026-12-24T01:00:00.000Z',
+        reading: { readAt: '2026-12-24T01:00:00.000Z', price: 190, profit: { value: 1_920, from: '2025-10-27', to: '2026-10-25' }, diluted: shares, cover: shares },
+      },
+    });
+    expect(await rowOf(signal('NVDA', 192))).toMatchObject({
+      pricePerDollarOfProfit: { value: 100, from: '2025-10-27', to: '2026-10-25', readAt: '2026-12-24T01:00:00.000Z' },
+      companyValue: { value: 192_000, shares },
+    });
     const none = { value: null, reason: 'not_read_yet' };
-    expect(await rowOf(signal('NVDA', 192))).toMatchObject({ pricePerDollarOfProfit: none, companyValue: none });
+    expect(await rowOf(signal('SNOW', 200))).toMatchObject({ pricePerDollarOfProfit: none, companyValue: none });
   });
 
   it('gives null, never 0, for a move that is not known, and 0 for a flat day', async () => {

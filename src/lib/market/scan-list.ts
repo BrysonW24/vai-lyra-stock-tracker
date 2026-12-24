@@ -6,11 +6,14 @@
  * The older price is one stored read for the whole list, from Lyra's own prices, kept an hour for everyone. No market
  * call. A figure that is not known is null and never 0.
  *
- * What the price is for each $1 of profit, and what the company is worth, are in the shape but not read yet: they are
- * to come from the companies' SEC filings. Until then each is null with its reason.
+ * What the price is for each $1 of profit, and what the company is worth, come from the companies' own SEC filings
+ * (src/lib/sec/company-value.ts), as last read. This list never asks SEC: the page that shows it is to call
+ * `refreshCompanyValues` after it has answered. A figure that is not known is null with its reason, and a very large one
+ * is given as it is: a chart that cannot fit it is to say so, not drop it.
  */
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { dayMove } from '@/lib/day-move';
+import { figuresAt, keptCompanyValues, type CompanyValueReading, type ProfitFigure, type ValueFigure } from '@/lib/sec/company-value';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { SignalRow } from '@/types/scanner';
 
@@ -24,10 +27,6 @@ const OLDER_PRICE_DAYS = 7;
 /** Stored prices and the row's price further apart than this mean a share split between the two reads. */
 const SAME_PRICE = 1.5;
 
-/** Why a figure is null. `foreign_accounts`: kept in another currency, where a wrong size is worse than none. */
-export type NoFigure = 'not_read_yet' | 'loss' | 'foreign_accounts' | 'not_known';
-export type Figure = { value: number; reason?: undefined } | { value: null; reason: NoFigure };
-
 export interface ScanListRow {
   symbol: string;
   companyName: string;
@@ -37,9 +36,9 @@ export interface ScanListRow {
   /** Percent since the last stored price at or before the same day three months ago. */
   threeMonthMove: number | null;
   /** What the price is for each $1 of the last 12 months' profit. */
-  pricePerDollarOfProfit: Figure;
-  /** US dollars. */
-  companyValue: Figure;
+  pricePerDollarOfProfit: ProfitFigure;
+  /** US dollars, with the share count behind it. */
+  companyValue: ValueFigure;
 }
 
 export interface ScanList {
@@ -101,9 +100,7 @@ async function readStored(db: Db, now: Date): Promise<Stored | null> {
   return Object.keys(prices).length ? { since, prices } : null;
 }
 
-const NOT_READ_YET: Figure = { value: null, reason: 'not_read_yet' };
-
-function rowFor(signal: SignalRow, stored: Stored): ScanListRow {
+function rowFor(signal: SignalRow, stored: Stored, reading: CompanyValueReading | undefined, now: Date): ScanListRow {
   const price = stored.prices[signal.symbol];
   const apart = price ? signal.close / price.newest : NaN;
   const sameShares = apart < SAME_PRICE && apart > 1 / SAME_PRICE;
@@ -113,8 +110,7 @@ function rowFor(signal: SignalRow, stored: Stored): ScanListRow {
     price: signal.close,
     dayMove: dayMove(signal.symbol, { signal })?.pct ?? null,
     threeMonthMove: price?.older && sameShares ? (signal.close / price.older - 1) * 100 : null,
-    pricePerDollarOfProfit: NOT_READ_YET,
-    companyValue: NOT_READ_YET,
+    ...figuresAt(signal.close, reading, now.getTime()),
   };
 }
 
@@ -133,7 +129,9 @@ export async function readScanList(signals: readonly SignalRow[], now = new Date
       await cacheSet(key, stored, KEEP_SECONDS);
     }
     const kept = stored;
-    return { since: kept.since, rows: signals.filter((signal) => !signal.sample && signal.close > 0).map((signal) => rowFor(signal, kept)) };
+    const shown = signals.filter((signal) => !signal.sample && signal.close > 0);
+    const readings = await keptCompanyValues(shown.map((signal) => signal.symbol));
+    return { since: kept.since, rows: shown.map((signal) => rowFor(signal, kept, readings[signal.symbol], now)) };
   } catch {
     return null;
   }
