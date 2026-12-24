@@ -223,6 +223,27 @@ describe.each(['Account', 'the account menu'])('what else leaves with Sign out i
     expect(JSON.stringify({ ...window.localStorage })).not.toContain('saved late');
   });
 
+  it('a press on the old screen reaches no form until the welcome page is open', async () => {
+    await press(where, TROUBLE[3][1]);
+    const heard = vi.fn((event: Event) => event.preventDefault());
+    const form = document.body.appendChild(document.createElement('form'));
+    form.innerHTML = '<input><select><option>a</option></select><button>Save</button>';
+    const [input, select, button] = [...form.children];
+    for (const type of ['click', 'submit', 'change', 'keydown']) form.addEventListener(type, heard);
+    const all = () => {
+      fireEvent.click(button);
+      fireEvent.submit(form);
+      fireEvent.change(select);
+      fireEvent.keyDown(input, { key: 'Enter' });
+      return heard.mock.calls.length;
+    };
+    expect(all()).toBe(0);
+    forgetOwner();
+    // The first press after that is heard as usual, and so is every one after.
+    expect(all()).toBeGreaterThanOrEqual(4);
+    form.remove();
+  });
+
   it('never lets Back show a page the router kept', async () => {
     const shown = vi.fn();
     await press(where, normal);

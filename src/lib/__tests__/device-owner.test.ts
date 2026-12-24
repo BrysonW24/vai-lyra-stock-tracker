@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildLocalCopy, loadAgent, loadAi, loadProfile, removeAiKey, saveAgent, saveAi, saveProfile, DEFAULT_AI, DEFAULT_PROFILE } from '@/lib/account';
 import { forgetOwner, openedForAnother, ownerHasLeft } from '@/lib/device-owner';
-import { clearOnboardingProgress, loadOnboardingProgress, saveOnboardingProgress } from '@/lib/onboarding-progress';
+import { broughtByVisitor, clearOnboardingProgress, loadOnboardingProgress, saveOnboardingProgress } from '@/lib/onboarding-progress';
 import { createInitialOnboardingState, SETUP_PATHS } from '@/lib/onboarding';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { plannedReason, savePlannedReason } from '@/lib/trade-check';
@@ -55,6 +55,8 @@ const all = (word: string) => ({ name: word, key: `key-${word}`, act: true, setu
 const earlier = (email?: string) => {
   open(null);
   write('before');
+  // Nothing said then who began a setup.
+  window.localStorage.setItem('lyra.onboarding.progress', JSON.stringify({ ...loadOnboardingProgress(), visitor: undefined }));
   window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'before', ...(email ? { email } : {}) }));
 };
 const names = () => Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i)!).sort();
@@ -322,5 +324,50 @@ describe('the AI key at Sign out', () => {
     expect(names().map((name) => window.localStorage.getItem(name)).join()).not.toContain('key-before');
     open(FIRST);
     expect(read()).toEqual(all('one'));
+  });
+});
+
+describe('a setup a visitor began and did not finish', () => {
+  const begin = () => {
+    open(null);
+    saveOnboardingProgress({ state: createInitialOnboardingState('full_setup'), currentStep: step, phase: 'questionnaire', savedAt: 'visitor' });
+  };
+  const waits = () => [broughtByVisitor(), loadOnboardingProgress()];
+
+  it('is still the visitor’s until someone signs in', () => {
+    begin();
+    open(null);
+    expect(loadOnboardingProgress()?.savedAt).toBe('visitor');
+    expect(broughtByVisitor()).toBe(false);
+  });
+
+  it('waits for the first account ever used here, and for no other', () => {
+    begin();
+    open(FIRST);
+    // Not resumed by itself: the setup page settles it first.
+    expect(waits()).toEqual([true, null]);
+    open(SECOND);
+    expect(waits()).toEqual([false, null]);
+    open(null);
+    expect(waits()).toEqual([false, null]);
+  });
+
+  it.each<[string, () => void]>([
+    ['an account has been signed in here', () => { open(SECOND); loadProfile(); }],
+    ['an account kept a holding plan here', () => window.localStorage.setItem('lyra.holding.plans:second', '[]')],
+    ['a profile here holds an email', () => window.localStorage.setItem('lyra.account.profile', JSON.stringify({ email: 'second@example.test' }))],
+    ['someone pressed Sign out here', () => { document.cookie = 'lyra_signed_out=earlier; path=/'; }],
+  ])('goes to nobody when %s', (_, sign) => {
+    sign();
+    begin();
+    open(FIRST);
+    expect(waits()).toEqual([false, null]);
+    document.cookie = 'lyra_signed_out=; path=/; max-age=0';
+  });
+
+  it('goes to nobody when it does not say a visitor began it', () => {
+    earlier();
+    open(FIRST);
+    expect(waits()).toEqual([false, null]);
   });
 });

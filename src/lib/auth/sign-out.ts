@@ -5,7 +5,7 @@
  */
 import { createServerClient } from '@supabase/ssr';
 import { removeAiKey } from '@/lib/account';
-import { closeForOwner } from '@/lib/device-owner';
+import { closeForOwner, isClosing } from '@/lib/device-owner';
 import { forgetDraft } from '@/lib/feedback/draft';
 import { SIGNED_OUT, SIGNED_OUT_SECONDS, readSavedSignIn, renamed, savedSignIn, sessionOf } from '@/lib/auth/saved-sign-in';
 import { stopAlertsHere } from '@/lib/push/client';
@@ -59,6 +59,24 @@ const loadAgain = (event: Event): void => {
   window.location.reload();
 };
 
+/** What a form, a switch or a list can save on. */
+const PRESSES = ['click', 'submit', 'change', 'keydown'] as const;
+
+/**
+ * The old screen stays up until the welcome page has loaded. A press on it saves nothing, here or in any form: it opens
+ * the welcome page. Heard before the screen itself hears it, and only until that page is open.
+ */
+const opensWelcome = (event: Event): void => {
+  if (!isClosing()) {
+    for (const press of PRESSES) window.removeEventListener(press, opensWelcome, { capture: true });
+    return;
+  }
+  if (event instanceof KeyboardEvent && event.key !== 'Enter') return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  window.location.assign('/welcome');
+};
+
 /** For the Sign out buttons. The device is clear when this returns; the service is told behind it. */
 export function signOutOfThisDevice(auth: { signOut: (options: { scope: 'local' }) => Promise<unknown> }): void {
   const saved = savedSignIn(
@@ -80,4 +98,5 @@ export function signOutOfThisDevice(auth: { signOut: (options: { scope: 'local' 
   closeForOwner();
   // The router keeps the pages already opened in this tab. Back loads the address again instead of showing one.
   window.addEventListener('popstate', loadAgain, { capture: true });
+  for (const press of PRESSES) window.addEventListener(press, opensWelcome, { capture: true });
 }

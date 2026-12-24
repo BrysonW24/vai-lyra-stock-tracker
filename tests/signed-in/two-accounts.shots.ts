@@ -7,11 +7,13 @@ import { expect, test } from '../e2e/support';
 type SampleUser = { id: string; email: string };
 const { users } = JSON.parse(readFileSync(join(__dirname, 'rows.json'), 'utf8')) as { users: SampleUser[] };
 const [FIRST, SECOND] = users;
+/** An account that has not set up yet. */
+const STARTING = users.find(({ email }) => email === 'starting-reader@example.test')!;
 
 /** The made-up session the stand-in reads back, as pictures.shots.ts makes it. */
-async function signIn(page: Page, user: SampleUser) {
+async function signIn(page: Page, user: SampleUser, session_id?: string) {
   const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const access_token = `${part({ alg: 'none', typ: 'JWT' })}.${part({ sub: user.id, role: 'authenticated', aud: 'authenticated', exp: 4102444800 })}.sample`;
+  const access_token = `${part({ alg: 'none', typ: 'JWT' })}.${part({ sub: user.id, role: 'authenticated', aud: 'authenticated', exp: 4102444800, session_id })}.sample`;
   const session = { access_token, token_type: 'bearer', expires_in: 31536000, expires_at: 4102444800, refresh_token: `refresh-${user.id}`, user };
   await page.context().addCookies([{ name: 'sb-127-auth-token', value: `base64-${part(session)}`, domain: 'localhost', path: '/' }]);
 }
@@ -138,4 +140,90 @@ test('each account finds its own name on this device', async ({ page }) => {
   await signIn(page, FIRST);
   await page.reload();
   await expect(name).toHaveValue('First Reader');
+});
+
+test('Save on the old screen after Sign out keeps nothing and opens the welcome page', async ({ page }) => {
+  const name = page.locator('#acct-name');
+  await signIn(page, FIRST);
+  await page.goto('/account/profile');
+  await expect(name).toHaveValue(ON_THE_ACCOUNT);
+  await name.fill('Typed Late');
+  await openMenu(page);
+  // A slow connection: the router's answers never come, so the old screen stays up.
+  await page.route(/[?&]_rsc=/, () => {});
+  await signOut(page).click();
+  await expect.poll(() => page.evaluate(() => document.cookie.includes('sb-127-auth-token'))).toBe(false);
+  await expect(name).toBeVisible();
+  await page.getByRole('button', { name: /^Save/ }).first().click();
+  await expect(page).toHaveURL(/\/welcome$/);
+  await expect(name).toHaveCount(0);
+  expect(await stored(page)).not.toContain('Typed Late');
+});
+
+test.describe('a sign-in that comes back after Sign out', () => {
+  // As a renewal does when its answer lands after the press and the service never heard of the sign-out.
+  test.beforeEach(async ({ page }) => {
+    await signIn(page, FIRST, 'sample-session');
+    await page.goto('/portfolio');
+    await expect(portfolio(page)).toBeVisible();
+    await openMenu(page);
+    await signOut(page).click();
+    await expect(page).toHaveURL(/\/welcome$/);
+    await signIn(page, FIRST, 'sample-session');
+  });
+
+  test('opens the welcome page and is cleared', async ({ page }) => {
+    await page.goto('/portfolio');
+    await expect(page).toHaveURL(/\/welcome$/);
+    expect((await page.context().cookies()).map(({ name }) => name)).not.toContain('sb-127-auth-token');
+  });
+
+  test('the control: without the mark Sign out leaves, it would open the page', async ({ page }) => {
+    await page.context().clearCookies({ name: 'lyra_signed_out' });
+    await page.goto('/portfolio');
+    await expect(portfolio(page)).toBeVisible();
+  });
+
+  test('signing in again works as usual', async ({ page }) => {
+    await signIn(page, FIRST, 'another-session');
+    await page.goto('/portfolio');
+    await expect(portfolio(page)).toBeVisible();
+  });
+});
+
+test.describe('a setup begun in Look around and not finished', () => {
+  const question = (page: Page, words: RegExp) => page.getByRole('heading', { name: words });
+  async function begin(page: Page) {
+    await page.goto('/api/demo');
+    await page.goto('/onboarding');
+    // Drawn before it works, so it is pressed until the next question opens.
+    const answer = async (choice: RegExp, next: RegExp) =>
+      expect(async () => {
+        if (!(await question(page, next).isVisible())) await page.getByRole('radio', { name: choice }).click({ timeout: 2_000 });
+        await expect(question(page, next)).toBeVisible({ timeout: 2_000 });
+      }).toPass();
+    await answer(/Advanced/, /What is your style\?/);
+    await answer(/Swing trader/, /What matters most\?/);
+  }
+
+  test('comes along to the first account made here, which checks it before it goes on', async ({ page }) => {
+    await begin(page);
+    await signIn(page, STARTING);
+    await page.goto('/onboarding');
+    await expect(heading(page, 'Set up Lyra')).toBeVisible();
+    await expect(page.getByText('Advanced, Swing trader')).toBeVisible();
+    await page.getByRole('button', { name: /^Answer/ }).click();
+    await expect(question(page, /What matters most\?/)).toBeVisible();
+  });
+
+  test('stays behind when another account was used here first', async ({ page }) => {
+    await signIn(page, FIRST);
+    await page.goto('/account/profile');
+    await expect(page.locator('#acct-name')).toHaveValue(ON_THE_ACCOUNT);
+    await page.context().clearCookies();
+    await begin(page);
+    await signIn(page, STARTING);
+    await page.goto('/onboarding');
+    await expect(question(page, /How experienced are you\?/)).toBeVisible();
+  });
 });

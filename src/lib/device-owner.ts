@@ -6,7 +6,7 @@
  * another account signs in from another tab, this page reads and writes nothing until it loads again.
  */
 
-import { readSavedSignIn, wasSignedOut } from '@/lib/auth/saved-sign-in';
+import { SIGNED_OUT, readSavedSignIn, wasSignedOut } from '@/lib/auth/saved-sign-in';
 
 /** The values kept per account, by plain name. The profile is last: its email says whose the earlier values are. */
 export const OWN_NAMES = [
@@ -153,6 +153,7 @@ function sortEarlier(account: Account | null): void {
   try {
     const store = window.localStorage;
     if (account) {
+      bringStart(account);
       const seen = store.getItem(EARLIER);
       if (seen && seen !== account.id) store.setItem(EARLIER, 'several');
       bringForward(account, { get: (name) => store.getItem(name), drop: (name) => store.removeItem(name) });
@@ -165,6 +166,34 @@ function sortEarlier(account: Account | null): void {
   } catch {
     /* storage unavailable, or values nobody can read: the next load tries again */
   }
+}
+
+/** True when anything here says an account was used in this browser before. */
+function usedBefore(store: Storage): boolean {
+  const names = Array.from({ length: store.length }, (_, i) => store.key(i) ?? '');
+  return (
+    names.some((name) => name === ASIDE || name === EARLIER || USED.test(name) || OWN_NAMES.some((own) => name.startsWith(`${own}:`))) ||
+    savedEmail(store.getItem('lyra.account.profile')) !== '' ||
+    document.cookie.split('; ').some((part) => part.startsWith(`${SIGNED_OUT}=`))
+  );
+}
+
+/**
+ * A setup a visitor began goes to the first account ever used in this browser, and to no other: anywhere else it may be
+ * somebody else's. The setup page still checks the account has none (onboarding-progress.ts).
+ */
+function bringStart(account: Account): void {
+  const store = window.localStorage;
+  const start = store.getItem('lyra.onboarding.progress');
+  if (start === null || usedBefore(store)) return;
+  try {
+    if ((JSON.parse(start) as { visitor?: unknown } | null)?.visitor !== true) return;
+  } catch {
+    return;
+  }
+  const key = `lyra.onboarding.progress:${account.id}`;
+  store.setItem(key, start);
+  if (store.getItem(key) === start) store.removeItem('lyra.onboarding.progress');
 }
 
 /**
