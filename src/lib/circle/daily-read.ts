@@ -24,8 +24,13 @@ import { pulse, pulseSentence, type Pulse } from './pulse';
 import { usSession, type CapMove, type ThemeRank } from './pulse-inputs';
 import contract from '../../../contracts/world/instruments.json';
 
+/**
+ * What the holdings may add to a morning read whose sections already fill it: the heading, the count and
+ * the largest move with its day.
+ */
+const OPENING_CHARS = 140;
 /** The most a reader sees in each read. Telegram allows 4,096; these are about what a person reads. */
-export const READ_CHARS: Record<Edition, number> = { morning: 1_500, noon: 600, evening: 700 };
+export const READ_CHARS: Record<Edition, number> = { morning: 1_500 + OPENING_CHARS, noon: 600, evening: 700 };
 
 const TITLE: Record<Edition, string> = { morning: 'Lyra morning read', noon: 'Lyra midday', evening: 'Lyra evening read' };
 const OWN = 'Your names';
@@ -94,6 +99,10 @@ interface Line {
   lead?: string;
   /** The keys that are the line's own and not its story's: what it keeps when it is cut to its lead. */
   own?: string[];
+  /** Its place in the holdings section that opens the read, for a line that belongs there. */
+  opens?: number;
+  /** The line shows no story, only that another line does. */
+  points?: true;
 }
 interface Section {
   head: string;
@@ -275,12 +284,11 @@ function themeLines(c: Context): Line[] {
 }
 
 /**
- * The reader's own names, in two parts. `held` is what their holdings did in the session: how many rose
- * and fell, then the two that moved most, each with what is on file about it. It opens the read's
- * sections. `rest` is everything else about their names (a report due, a level reached, another large
- * move) and closes them. A company's move is in one part only, so nothing is said twice.
+ * Everything about the reader's own names, most worth reading first, and the lines of it that open the
+ * read: how many of their holdings rose and fell in the session, then the two that moved most, each with
+ * what is on file about it. An opening line is told at the top only, so nothing is said twice.
  */
-function yourLines(c: Context): { held: Line[]; rest: Line[] } {
+function yourLines(c: Context): { all: Line[]; opening: Line[] } {
   const items: Array<{ rank: number; symbol: string; line: Line }> = [];
   const soon = new Map((c.input.earnings ?? []).filter((e) => e.date >= c.date && e.date <= addDays(c.date, 7)).map((e) => [e.symbol, e.date]));
   const mine = [...c.holdings, ...c.watched.map((w) => w.symbol).filter((s) => !c.holdings.includes(s))];
@@ -315,16 +323,17 @@ function yourLines(c: Context): { held: Line[]; rest: Line[] } {
   }
   const up = moved.filter((n) => n > 0).length;
   const down = moved.filter((n) => n < 0).length;
-  const count = `${up} up and ${down} down${c.session ? ` on ${esc(dayOf(c.session, c.ms))}` : ''}`;
-  const ranked = () => items.sort((a, b) => b.rank - a.rank).map((i) => i.line);
-  // The holdings lead once a session: the first read after it closes. On a weekend morning the same
-  // close is not news a second time, so the count goes back with the rest, where it was before.
-  // With no holding up or down there is nothing that moved, and nothing to lead with.
+  // The count is of the holdings the scan read. When that is not all of them it says so, as Home does.
+  const part = moved.length < c.holdings.length ? `, from ${moved.length} of ${c.holdings.length} holdings` : '';
+  const count = `${up} up and ${down} down${c.session ? ` on ${esc(dayOf(c.session, c.ms))}` : ''}${part}`;
+  // The holdings open the read once a session: the first read after it closes. On a weekend morning the
+  // same close is not news a second time, so the count and the moves stay with the rest of the names.
+  // With no holding up or down there is nothing that moved, and nothing to open with.
   const key = c.session && up + down > 0 ? `held/${c.session}` : null;
-  if (!key || c.input.previous.has(key)) return { held: [], rest: [...(moved.length ? [line(count)] : []), ...ranked()] };
-  const most = moves.sort((a, b) => b.size - a.size).slice(0, HELD_NAMES).map((m) => m.line);
-  items.splice(0, items.length, ...items.filter((i) => !most.includes(i.line)));
-  return { held: [line(count, key), ...most], rest: ranked() };
+  const opens = key !== null && !c.input.previous.has(key);
+  const counted: Line = { ...line(count, ...(opens ? [key] : [])), ...(opens ? { opens: 0 } : {}) };
+  const most = opens ? moves.sort((a, b) => b.size - a.size).slice(0, HELD_NAMES).map((m, i) => Object.assign(m.line, { opens: i + 1 })) : [];
+  return { all: [...(moved.length ? [counted] : []), ...items.sort((a, b) => b.rank - a.rank).map((i) => i.line)], opening: opens ? [counted, ...most] : [] };
 }
 
 /** The next 9:30am New York opening within 16 hours of `ms`, on Sydney's clock: "1:30am". Null when it is shut. */
@@ -365,6 +374,9 @@ function tonightLines(c: Context): Line[] {
   ];
 }
 
+/** The line with its story told elsewhere in the read. Which way it lies is known once every line is placed. */
+const point = (l: Line): Line => ({ ...l, html: `${l.lead}: news below`, points: true });
+
 const render = (section: Section, count: number) => [`<b>${section.head}</b>`, ...section.lines.slice(0, count).map((l) => l.html), ...(section.note ? [`<i>${esc(section.note)}</i>`] : [])].join('\n');
 
 /**
@@ -375,20 +387,22 @@ const render = (section: Section, count: number) => [`<b>${section.head}</b>`, .
  *
  * The folded list of the other exchanges comes after every section's first turn and before anyone's
  * second: on a busy day what is new is not crowded out by it. It is shown whole or not at all.
+ *
+ * `opens` is what the reader's holdings did. The read is laid out as if it did not open with them, then
+ * those of its lines that were shown are lifted to the top, and the ones that found no room are added
+ * there within OPENING_CHARS. So no section loses a word to the opening: on a full morning it is short.
  */
-function fit(head: string, board: Pulse | null, sections: Section[], limit: number): { html: string; keys: string[] } {
+function fit(head: string, board: Pulse | null, sections: Section[], limit: number, opens: Line[] = [], previous: ReadonlySet<string> = new Set()): { html: string; keys: string[] } {
   const lines = sections.map((s) => ({ ...s, lines: [...s.lines] }));
   const taken = lines.map(() => 0);
   let rest = false;
+  const opening: Line[] = [];
   const compose = (counts: number[], withRest = rest) =>
-    [head, board ? `${board.html}${withRest && board.rest ? `\n${board.rest}` : ''}` : '', ...lines.flatMap((s, i) => (counts[i] ? [render(s, counts[i]!)] : [])), FOOTER].filter(Boolean).join('\n\n');
+    [head, board ? `${board.html}${withRest && board.rest ? `\n${board.rest}` : ''}` : '', opening.length ? render({ head: HELD, lines: opening }, opening.length) : '', ...lines.flatMap((s, i) => (counts[i] ? [render(s, counts[i]!)] : [])), FOOTER].filter(Boolean).join('\n\n');
   const rounds = Math.max(0, ...lines.map((s) => s.lines.length));
-  // The reader's holdings already led: the rest of their names then take one line a round like any other
-  // section, so the lead is not paid for by the small and large companies.
-  const led = lines.some((s) => s.head === HELD && s.lines.length > 0);
   for (let round = 0; round < rounds + 1; round += 1) {
     lines.forEach((section, i) => {
-      const upTo = round + (section.head.startsWith('New ') || section.head === HELD || (section.head === OWN && !led) ? 2 : 1);
+      const upTo = round + (i === 0 || section.head === OWN ? 2 : 1);
       while (taken[i]! < upTo && taken[i]! < section.lines.length) {
         const candidate = section.lines[taken[i]!]!;
         const told = lines.findIndex((s, at) => s.lines.slice(0, taken[at]).some((l) => l.keys.some((key) => candidate.keys.includes(key))));
@@ -396,7 +410,7 @@ function fit(head: string, board: Pulse | null, sections: Section[], limit: numb
           section.lines.splice(taken[i]!, 1);
           continue;
         }
-        if (told >= 0) section.lines[taken[i]!] = { ...candidate, html: `${candidate.lead}: news ${told <= i ? 'above' : 'below'}` };
+        if (told >= 0) section.lines[taken[i]!] = point(candidate);
         const next = taken.map((n, at) => (at === i ? n + 1 : n));
         if (visibleLength(compose(next)) <= limit) {
           taken[i] = next[i]!;
@@ -413,7 +427,38 @@ function fit(head: string, board: Pulse | null, sections: Section[], limit: numb
     });
     if (round === 0) rest = visibleLength(compose(taken, true)) <= limit;
   }
-  return { html: compose(taken), keys: lines.flatMap((s, i) => s.lines.slice(0, taken[i]).flatMap((l) => l.keys)) };
+  const shown = () => [...opening, ...lines.flatMap((section, i) => section.lines.slice(0, taken[i]))];
+  const sameStory = (one: Line, other: Line) => one.keys.some((key) => other.keys.includes(key));
+  if (opens.length) {
+    // Lifted to the top as they were laid out.
+    lines.forEach((section, i) => {
+      const kept = section.lines.slice(0, taken[i]);
+      opening.push(...kept.filter((l) => l.opens !== undefined));
+      section.lines = kept.filter((l) => l.opens === undefined);
+      taken[i] = section.lines.length;
+    });
+    const fits = () => visibleLength(compose(taken)) <= limit + OPENING_CHARS;
+    // The ones that found no room: the count and the moves first, then what is on file about each move.
+    const missing = opens.filter((l) => !opening.some((one) => one.opens === l.opens));
+    for (const l of missing) {
+      opening.push(l.lead ? { ...l, html: l.lead, keys: l.own ?? [] } : l);
+      if (!fits()) opening.pop();
+    }
+    for (const whole of missing) {
+      const at = opening.findIndex((l) => l.opens === whole.opens);
+      if (at < 0 || !whole.lead || whole.keys.some((key) => previous.has(key))) continue;
+      const short = opening[at]!;
+      opening[at] = shown().some((l) => sameStory(l, whole)) ? point(whole) : whole;
+      if (!fits()) opening[at] = short;
+    }
+    opening.sort((x, y) => x.opens! - y.opens!);
+  }
+  // Every line is in its place, so a line that points to a story can say which way.
+  const placed = shown();
+  const aim = (l: Line): Line => (l.points && placed.findIndex((o) => !o.points && sameStory(o, l)) < placed.indexOf(l) ? { ...l, html: `${l.lead}: news above` } : l);
+  opening.splice(0, opening.length, ...opening.map(aim));
+  for (const section of lines) section.lines = section.lines.map(aim);
+  return { html: compose(taken), keys: placed.flatMap((l) => l.keys) };
 }
 
 export interface ComposedRead {
@@ -475,18 +520,16 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
   const small = smallCapLines(c);
   const large = capLines(c, input.largeCaps);
   const yours = yourLines(c);
-  const fresh = newLines(c, slot === 'morning' ? [small, large, [...yours.held, ...yours.rest]].flatMap((lines) => lines.slice(0, 3)) : []).slice(0, slot === 'morning' ? 4 : 3);
+  const fresh = newLines(c, slot === 'morning' ? [small, large, yours.all].flatMap((lines) => lines.slice(0, 3)) : []).slice(0, slot === 'morning' ? 4 : 3);
   const sections: Section[] =
     slot === 'morning'
       ? [
-          // What the reader holds comes first under the pulse; the rest about their names closes the read.
-          { head: HELD, lines: yours.held },
           { head: 'New today', lines: fresh },
           { head: 'Small caps', lines: small },
           { head: 'Large caps', lines: large },
           { head: 'Government spending', lines: governmentLines(c), note: input.govContracts?.covers },
           { head: 'Themes on the move', lines: themeLines(c) },
-          { head: OWN, lines: yours.rest },
+          { head: OWN, lines: yours.all },
         ]
       : [
           { head: `New since ${after}`, lines: fresh },
@@ -500,6 +543,6 @@ export function composeRead(window: Window, ms: number, raw: Inputs, app: string
   const missing = world ? [] : slot === 'morning' ? ['the world pulse', ...(has('Small caps') ? [] : ['small caps']), ...(has('Themes on the move') ? [] : ['themes'])] : ['the exchange table'];
   const unread = missing.length ? `World markets could not be read, so ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)} are` : `${missing[0]} is`} missing.` : '';
   const words = [board ? pulseSentence(board, slot) : shut || unread, fresh.length ? '' : slot === 'morning' ? 'Nothing new since yesterday.' : `Nothing new since ${after}.`].filter(Boolean).join(' ');
-  const { html, keys } = fit([`<b>${TITLE[slot]}</b> · ${esc(sessionLabel(date))}`, words].filter(Boolean).join('\n'), board, sections, READ_CHARS[slot]);
+  const { html, keys } = fit([`<b>${TITLE[slot]}</b> · ${esc(sessionLabel(date))}`, words].filter(Boolean).join('\n'), board, sections, READ_CHARS[slot] - (slot === 'morning' ? OPENING_CHARS : 0), slot === 'morning' ? yours.opening : [], input.previous);
   return { label: TITLE[slot], html, keys: [...new Set(keys)] };
 }

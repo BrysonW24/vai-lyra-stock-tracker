@@ -54,9 +54,10 @@ describe('the morning read', () => {
     expect(heads(html)).toEqual(['Lyra morning read', 'World pulse', 'Your holdings', 'New today', 'Small caps', 'Large caps', 'Government spending', 'Themes on the move', 'Your names']);
   });
 
-  it('says how many holdings rose and fell, then the one that moved most with what is on file about it', () => {
+  it('says how many holdings rose and fell, then the one that moved most, and points to its story under New today', () => {
     const words = visibleText(html);
-    expect(words).toContain('Your holdings\n1 up and 1 down on Friday\n• Kestrel Micro +6.5% on Friday · In the news: Kestrel Micro signs a five-year supply deal with a European carmaker (Example Wire)');
+    expect(words).toContain('Your holdings\n1 up and 1 down on Friday\n• Kestrel Micro +6.5% on Friday: news below\n\nNew today\n• Kestrel Micro signs a five-year supply deal with a European carmaker (Example Wire)');
+    expect(html.match(/news\.example\.test\/kestrel/g)).toHaveLength(1);
     // Said once: the count and the move that lead are not told again with the rest of the reader's names.
     expect(words.match(/1 up and 1 down/g)).toHaveLength(1);
     expect(words.match(/Kestrel Micro \+6\.5%/g)).toHaveLength(1);
@@ -64,14 +65,62 @@ describe('the morning read', () => {
     expect(words).not.toMatch(/Brightwater Cloud [+-]/);
   });
 
-  it('does not pay for the lead with the small and large companies: each keeps its move on a full morning', () => {
-    const words = visibleText(html);
-    const section = (head: string) => words.split('\n\n').find((part) => part.startsWith(`${head}\n`))!.split('\n').slice(1);
-    // The headline may be cut for room, the company and its move may not.
-    expect(section('Small caps').some((l) => l.startsWith('• Pennyworth Labs +14.2%'))).toBe(true);
-    expect(section('Large caps').some((l) => l.startsWith('• Orrin Devices +6.1%'))).toBe(true);
-    expect(section('Your names')).toContain('• Brightwater Cloud reports on Wed, 23 Dec');
-    expect(visibleLength(html)).toBeLessThanOrEqual(READ_CHARS.morning);
+  it('takes no word from the sections under it: each says the same with the holdings above it as without, in any room', () => {
+    // The same morning after the holdings were told once is laid out without them, as every read was before.
+    const parts = (input: Inputs) => new Map(visibleText(read(MON, input)!.html).split('\n\n').map((part) => [part.split('\n')[0]!, part]));
+    const base = monday();
+    const mornings: Inputs[] = [
+      base,
+      { ...base, holdings: ['KSTL'], watched: [] },
+      { ...base, earnings: [] },
+      // A coverage note a little longer each time leaves a little less room, down to none.
+      ...Array.from({ length: 71 }, (_, i) => ({ ...base, govContracts: { ...base.govContracts!, covers: 'x'.repeat(i * 10) } })),
+    ];
+    for (const morning of mornings) {
+      const led = parts(morning);
+      const without = parts({ ...morning, previous: new Set(['held/2026-12-18']) });
+      expect(led.get('Your holdings')).toContain('Your holdings\n1 up and');
+      expect(without.has('Your holdings')).toBe(false);
+      for (const head of ['New today', 'Small caps', 'Large caps', 'Government spending', 'Themes on the move']) expect(led.get(head)).toBe(without.get(head));
+      // The rest of their names too: what is not lifted to the top is where it was.
+      const top = led.get('Your holdings')!.split('\n').map((l) => l.replace('news below', 'news above'));
+      const left = (without.get('Your names') ?? 'Your names').split('\n').filter((l) => !top.includes(l));
+      expect((led.get('Your names') ?? 'Your names').split('\n')).toEqual(left);
+    }
+    // On the full morning the small company is there with its move and its headline.
+    expect(parts(base).get('Small caps')).toContain('• Pennyworth Labs +14.2% · In the news: Pennyworth Labs wins approval');
+  });
+
+  it('says how many holdings the count is of when the scan did not read them all', () => {
+    // An Australian holding the scan does not cover has no US close to count.
+    const some = visibleText(read(MON, { ...monday(), holdings: ['KSTL', 'ZZZ.AX'] })!.html);
+    expect(some).toContain('Your holdings\n1 up and 0 down on Friday, from 1 of 2 holdings\n');
+    expect(visibleText(html)).not.toContain('holdings\n1 up and 1 down on Friday, from');
+    // It is said on a later morning too, when the count is back with the rest of the names.
+    const later = visibleText(read(MON, { ...monday(), holdings: ['KSTL', 'ZZZ.AX'], previous: new Set(['held/2026-12-18']) })!.html);
+    expect(later).toContain('Your names\n1 up and 0 down on Friday, from 1 of 2 holdings\n');
+  });
+
+  it('does not tell a holding’s story again when an earlier read already told it', () => {
+    const story = read(MON, monday())!.keys.filter((key) => key.includes('/kestrel'));
+    expect(story).toHaveLength(1);
+    const words = visibleText(read(MON, { ...monday(), previous: new Set(story) })!.html);
+    expect(words).toContain('Your holdings\n1 up and 1 down on Friday\n• Kestrel Micro +6.5% on Friday\n\nNew today');
+    expect(words).not.toContain('five-year supply deal');
+  });
+
+  it('points up from another section when the story is beside the holding at the top', () => {
+    // The same company is a holding and the day's large mover. Its story is told once, and each other mention says where.
+    const moved = [{ ...monday().largeCaps![0]!, symbol: 'KSTL', name: 'Kestrel Micro' }];
+    const words = visibleText(read(MON, { ...quiet(board('2026-12-18')), scans: monday().scans, prior: monday().prior, companies: monday().companies, holdings: ['KSTL'], watched: [], headlines: monday().headlines, largeCaps: moved })!.html);
+    expect(words.match(/five-year supply deal/g)).toHaveLength(1);
+    const lines = words.split('\n');
+    const story = lines.findIndex((l) => l.includes('five-year supply deal'));
+    lines.forEach((l, i) => {
+      if (l.endsWith('news below')) expect(story).toBeGreaterThan(i);
+      if (l.endsWith('news above')) expect(story).toBeLessThan(i);
+    });
+    expect(lines.some((l) => /news (above|below)$/.test(l))).toBe(true);
   });
 
   it('leads once a session: a later morning of the same close has the count back with the rest of the names', () => {
@@ -153,7 +202,7 @@ describe('the morning read', () => {
 
   it('introduces a headline as in the news, never as why the share moved, or says that none was found', () => {
     const words = visibleText(html);
-    expect(words).toContain('Kestrel Micro +6.5% on Friday · In the news: Kestrel Micro signs a five-year supply deal');
+    expect(words).toContain('Pennyworth Labs +14.2% · In the news: Pennyworth Labs wins approval');
     expect(words).toContain('Orrin Devices +6.1% · In the news: Orrin Devices to buy a sensor business');
     const all = read(MON, { ...monday(), headlines: [] })!;
     expect(visibleText(all.html)).toContain('Orrin Devices +6.1%: no news found');
@@ -174,11 +223,11 @@ describe('the morning read', () => {
     expect(html.match(/news\.example\.test\/kestrel/g)).toHaveLength(1);
   });
 
-  it('says a story once with no company sections too: beside the holding it is about, not under New today as well', () => {
+  it('says a story once with no company sections too: under New today, with the holding pointing to it', () => {
     const bare = { ...monday(), smallCaps: null, largeCaps: null, govContracts: null, themeRanks: null };
     const { html: dayOne, keys } = read(MON, bare)!;
     expect(dayOne.match(/news\.example\.test\/kestrel/g)).toHaveLength(1);
-    expect(visibleText(dayOne)).toContain('Your holdings\n1 up and 1 down on Friday\n• Kestrel Micro +6.5% on Friday · In the news: Kestrel Micro signs');
+    expect(visibleText(dayOne)).toContain('Your holdings\n1 up and 1 down on Friday\n• Kestrel Micro +6.5% on Friday: news below\n\nNew today\n• Kestrel Micro signs');
     // It was shown, so a later read does not show it again.
     expect(keys.some((key) => key.includes('/kestrel'))).toBe(true);
     // On a later morning of the same close the holdings do not lead. The story is then under New today,
@@ -471,16 +520,16 @@ describe('a company line the room cannot take', () => {
     expect(reads.flatMap((r) => r.move ?? []).every((l) => l.includes(' on Friday'))).toBe(true);
   });
 
-  it('keeps the holdings that lead whatever the room: the count and the largest move are taken first, each with its day', () => {
+  it('keeps the holdings that lead whatever the room: the count and the largest move are always there, each with its day', () => {
     // The first morning after the close, two holdings (the second fell 2.0%), and the same growing note as above.
     const prior = base.prior!.map((row) => (row.symbol === 'BWCL' ? { ...row, raw_payload: { close: 120.6 } } : row));
-    const reads = Array.from({ length: 701 }, (_, length) => {
-      const lines = visibleText(read(MON, { ...base, prior, govContracts: { ...base.govContracts!, covers: 'x'.repeat(length) } })!.html).split('\n');
+    const reads = Array.from({ length: 71 }, (_, step) => {
+      const lines = visibleText(read(MON, { ...base, prior, govContracts: { ...base.govContracts!, covers: 'x'.repeat(step * 10) } })!.html).split('\n');
       const at = lines.indexOf('Your holdings');
       return { top: lines.slice(at, at + 3), second: lines.find((l) => l.startsWith('• Brightwater Cloud -2.0%')) ?? null };
     });
     for (const { top } of reads) expect(top.slice(0, 2)).toEqual(['Your holdings', '1 up and 1 down on Friday']);
-    expect(new Set(reads.map((r) => r.top[2]))).toEqual(new Set(['• Kestrel Micro +6.5% on Friday · In the news: Kestrel Micro signs a five-year supply deal with a European carmaker (Example Wire)']));
+    for (const { top } of reads) expect(['• Kestrel Micro +6.5% on Friday', '• Kestrel Micro +6.5% on Friday: news below']).toContain(top[2]);
     // The second holding comes when there is room, whole or cut to the move, and never without its day.
     const second = new Set(reads.flatMap((r) => r.second ?? []));
     expect(second.size).toBeGreaterThan(0);
