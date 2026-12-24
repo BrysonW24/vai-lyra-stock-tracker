@@ -165,6 +165,21 @@ describe('labels and names that must fit on a phone', () => {
     }
   });
 
+  it('keeps the words for a screen reader out of the box that shows a reading, so the reading fits it', () => {
+    // The browser check measures every box that has words of its own, hidden words inside it included
+    // (tests/e2e/label-fit.ts). "90, 90 of 100" in the box of "90" measured 93px in 18px.
+    const view = dossier('agi-infrastructure');
+    const rows = within(view.getByRole('region', { name: 'How it scores' })).getAllByRole('listitem');
+    const ownWords = (el: Element) => [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim());
+    for (const row of rows) {
+      const hidden = [...row.querySelectorAll('.sr-only')];
+      expect(hidden.length).toBe(1);
+      for (const el of hidden) expect(ownWords(el.parentElement as Element), row.textContent ?? '').toBe(false);
+    }
+    // The row still reads in order: the name, the reading, then the bar in words.
+    expect(rows[0].textContent).toBe(`Price momentum${getThemes().find((t) => t.slug === 'agi-infrastructure')!.momentum}, ${getThemes().find((t) => t.slug === 'agi-infrastructure')!.momentum} of 100`);
+  });
+
   it('every theme card says its scores run 0 to 100 and when they were written (V4-061)', () => {
     const { container } = radar();
     const lines = [...container.querySelectorAll('[data-testid="theme-score-scale"]')].map((el) => el.textContent);
