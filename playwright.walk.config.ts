@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 import signedIn from './playwright.signed-in.config';
 
 /**
- * No dead ends: follows every link and presses every button (tests/walk), every night. It uses the build, the
+ * No dead ends: follows every link and presses every button (tests/walk). It uses the build, the
  * stand-in and the server of the signed-in pictures (playwright.signed-in.config.ts), so no real account, secret or
  * database is involved. See .github/workflows/no-dead-ends.yml.
  */
