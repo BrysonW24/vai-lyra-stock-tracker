@@ -9,6 +9,9 @@ type Call = { table: string; action: string; values?: unknown; where: Record<str
 const db = vi.hoisted(() => ({
   user: 'reader-a' as string | null,
   signInError: null as { name: string } | null,
+  cash: 5000,
+  /** How many more times the sign-in answers before it is lost. */
+  signInsLeft: Infinity,
   saves: [] as Array<Record<string, unknown>>,
   answer: { data: [{ saved_trade_id: 'trade-1', already_saved: false }] as unknown, error: null as { code: string } | null },
   own: [] as Call[],
@@ -17,17 +20,19 @@ const db = vi.hoisted(() => ({
 }));
 const model = vi.hoisted(() => vi.fn(() => Promise.reject(new Error('a model was asked'))));
 
+const signedIn = () => (db.signInsLeft-- > 0 && db.user ? { id: db.user } : null);
+
 /** A client that records every table it is used on. The reader's own one holds an account and nothing else. */
 function client(log: Call[], failure: () => { code: string } | null) {
   return {
-    auth: { getUser: async () => ({ data: { user: db.user ? { id: db.user } : null }, error: db.signInError }) },
+    auth: { getUser: async () => ({ data: { user: signedIn() }, error: db.signInError }) },
     from: (table: string) => {
       const call: Call = { table, action: 'select', where: {} };
       let one = false;
       const settle = async () => {
         log.push(call);
         if (failure()) return { data: null, error: failure() };
-        const account = { id: 'acct', starting_cash: 5000 };
+        const account = { id: 'acct', starting_cash: db.cash, currency: 'USD' };
         return { data: table === 'paper_accounts' ? (one ? account : [account]) : one ? null : [], error: null };
       };
       const query = {
@@ -54,7 +59,7 @@ function client(log: Call[], failure: () => { code: string } | null) {
 }
 
 vi.mock('@/lib/supabase/server', () => ({
-  getSessionUser: async () => (db.user ? { id: db.user } : null),
+  getSessionUser: async () => signedIn(),
   createSupabaseServerClient: async () => client(db.own, () => null),
   createSupabaseServiceClient: () => client(db.service, () => db.serviceError),
 }));
@@ -87,7 +92,7 @@ const outside = vi.fn(() => Promise.reject(new Error('the network was used')));
 
 beforeEach(() => {
   visit += 1;
-  Object.assign(db, { user: `reader-${visit}`, signInError: null, saves: [], own: [], service: [], serviceError: null, answer: { data: [{ saved_trade_id: 'trade-1', already_saved: false }], error: null } });
+  Object.assign(db, { user: `reader-${visit}`, signInError: null, cash: 5000, signInsLeft: Infinity, saves: [], own: [], service: [], serviceError: null, answer: { data: [{ saved_trade_id: 'trade-1', already_saved: false }], error: null } });
   model.mockClear();
   outside.mockClear();
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
@@ -150,6 +155,24 @@ describe('what it can never do', () => {
     expect(answer.token).toBeUndefined();
   });
 
+  it('refuses an order over the practice cash at either tap', async () => {
+    db.cash = 100;
+    const refused = await check();
+    expect(refused).toMatchObject({ ok: false, blocking: [{ id: 'practice_cash' }] });
+    expect(refused.token).toBeUndefined();
+
+    db.cash = 5000;
+    const { order, token } = await check();
+    db.cash = 100;
+    expect(await ask({ action: 'buy', id: order.id, symbol: order.symbol, quantity: order.quantity, token, idea })).toMatchObject({ ok: false, saved: 'over_cash' });
+    expect(db.saves).toEqual([]);
+  });
+
+  it('warns about a large position and still lets it through', async () => {
+    db.cash = cheapest.close * 4;
+    expect(await check()).toMatchObject({ ok: true, warnings: [{ id: 'max_position_pct' }] });
+  });
+
   it.each([
     ['more shares', { quantity: 3 }],
     ['another name', { symbol: demoDashboardData.signals.find((row) => row.symbol !== NAME)!.symbol }],
@@ -196,6 +219,18 @@ describe('when it cannot be done', () => {
     expect(await check()).toMatchObject({ ok: false, status: 401, signIn: true });
     db.signInError = { name: 'AuthRetryableFetchError' };
     expect(await check()).toMatchObject({ ok: false, status: 503 });
+  });
+
+  it('never says bought when the sign-in is lost on the way to the save', async () => {
+    const { order, token } = await check();
+    const outcomes = new Set<boolean>();
+    for (let signInsLeft = 0; signInsLeft <= 6; signInsLeft += 1) {
+      Object.assign(db, { signInsLeft, saves: [] });
+      const { ok } = await ask({ action: 'buy', id: order.id, symbol: order.symbol, quantity: order.quantity, token, idea });
+      expect(ok).toBe(db.saves.length > 0);
+      outcomes.add(ok);
+    }
+    expect(outcomes).toEqual(new Set([false, true]));
   });
 
   it('says a stop above the price or a target below it makes no sense', async () => {

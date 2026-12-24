@@ -116,6 +116,19 @@ describe('GET /api/track-record', () => {
     expect(data.scoreTest.passMark).toBe('too_early');
   });
 
+  it('groups the flags by the score each one carried, and asks the database for that score', async () => {
+    const asked: string[] = [];
+    const flag = (symbol: string, signal_score: number, return_20d: number | null) => ({
+      symbol, signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', signal_score, return_20d, scan_return_20d: 1, signal_candle_time: '2026-07-10T14:30:00+00:00',
+    });
+    const client = clientWithRows([flag('AAAA', 92, 5), flag('BBBB', 78, -2), flag('CCCC', 77.5, 3)]);
+    const chain = client.from();
+    hoisted.client = { from: () => ({ ...chain, select: (names: string) => { asked.push(names); return chain; } }) };
+    const data = (await (await GET(request())).json()) as { calibration: { bands: { label: string; paid: number; measured: number }[] } };
+    expect(asked[0]!.split(', ')).toContain('signal_score');
+    expect(data.calibration.bands.map(({ label, paid, measured }) => [label, paid, measured])).toEqual([['90 and over', 1, 1], ['75 to 79', 1, 2]]);
+  });
+
   it('still answers when migration 124 is not applied: the record, with nothing to compare', async () => {
     const rows = [{ symbol: 'NVDA', signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 4, signal_candle_time: '2026-07-10T14:30:00Z' }];
     const asked: string[] = [];

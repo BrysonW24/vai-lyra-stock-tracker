@@ -28,6 +28,7 @@ import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables
 import { FIXED_ACTION_CELL, FIXED_ACTION_HEAD, FIXED_KEY_CELL, FIXED_KEY_HEAD } from '@/components/tables/fit';
 import { useWatchFormMore, WatchlistSource } from '@/components/watchlist/WatchlistIntro';
 import { companyLine } from '@/lib/group-names';
+import { dayLabel } from '@/lib/local-day';
 import { scanTimeWords, sharedCloseDay } from '@/lib/price-as-of';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
@@ -228,6 +229,15 @@ function levelGapText(item: WatchlistRow): string {
   return `${gap > 0 ? '+' : '-'}${formatPercent(Math.abs(gap))} ${direction}`;
 }
 
+/**
+ * Where an opened row's RSI, MACD and volume come from and the last day they count, from the name's own scan row. No
+ * row for the name, or an example one, gives no line; a row with no day gives the source alone.
+ */
+function readingsFrom(signal: SignalRow | undefined): string | null {
+  if (!signal || signal.sample) return null;
+  return signal.scoredDay ? `Worked out by Lyra from Yahoo Finance prices to ${dayLabel(signal.scoredDay)}` : 'Worked out by Lyra from Yahoo Finance prices';
+}
+
 /** Volume against its usual level, "2.64x"; a missing reading is a dash with no unit. */
 const volumeText = (ratio: number) => (Number.isFinite(ratio) ? `${formatNumber(ratio, 2)}x` : '-');
 
@@ -250,6 +260,13 @@ export function WatchTriggers(props: Props) {
     symbol: item.symbol, priceDay: item.priceBarDay, priceFinal: item.priceFinal,
     sessionDate: item.priceSessionDate, asOf: item.priceAsOf,
   }]);
+  const signalOf = new Map(props.signals.map((signal) => [signal.symbol, signal]));
+  /** Under the opened row's readings, on the phone and in the table alike. */
+  const readingsLine = (item: Row, className: string) => {
+    const read = item.scanned !== false && [item.rsi, item.macdHistogram, item.volumeRatio].some(Number.isFinite);
+    const words = read ? readingsFrom(signalOf.get(item.symbol)) : null;
+    return words ? <p className={`text-xs text-ink-3 ${className}`.trim()} data-readings-from>{words}</p> : null;
+  };
   /** The row's Edit level and Remove: a device name in Solo, an account row with an id. */
   function actionsFor(item: Row) {
     const local = items.find((saved) => saved.symbol === item.symbol);
@@ -379,6 +396,7 @@ export function WatchTriggers(props: Props) {
                         <Detail label="MACD trend" title="The MACD histogram. Above 0 the short-term trend is rising, below 0 it is falling.">{formatNumber(item.macdHistogram, 2)}</Detail>
                         <Detail label="Volume vs normal, x" title="Volume against its usual level. 1.0x is a normal day.">{volumeText(item.volumeRatio)}</Detail>
                       </dl>
+                      {readingsLine(item, 'mt-2 whitespace-normal font-sans')}
                       {item.levelNote && <p className="mt-2 whitespace-normal font-sans text-xs leading-5 text-accent">{item.levelNote}</p>}
                       {!item.levelNote && <div className="mt-2"><Reason item={item} /></div>}
                       {item.notes && !item.watchOnly && <p className="mt-1 whitespace-normal break-words font-sans text-xs leading-5 text-ink-3">{item.notes}</p>}
@@ -440,6 +458,7 @@ export function WatchTriggers(props: Props) {
                   <KeyValueLine label="RSI" value={formatNumber(item.rsi)} />
                   <KeyValueLine label="MACD Histogram" value={formatNumber(item.macdHistogram, 2)} />
                   <KeyValueLine label="Volume vs normal" value={volumeText(item.volumeRatio)} />
+                  {readingsLine(item, '')}
                   {scanned && (
                     <p className="font-mono text-xs text-ink-2">
                       <span className={toneClass(item.scoreDelta)}>{isKnown(item.signalScore) && isKnown(item.scoreDelta) ? `Score change ${changeText(item.scoreDelta, item.signalScore)}` : `Score: ${changeText(item.scoreDelta, item.signalScore)}`}</span>

@@ -86,6 +86,14 @@ describe('the monthly amount', () => {
     expect(mine()).toMatchObject([{ answer: 'added', reason: null }]);
   });
 
+  it('doubles one month only, however often the same answer is saved', async () => {
+    await put({ ...asked, answer: 'double_next' });
+    vi.setSystemTime(new Date('2027-02-09T20:00:00Z'));
+    expect((await put({ today: '2027-02-10', month: '2027-01-01', answer: 'double_next' })).status).toBe(200);
+    expect(mine()).toMatchObject([{ answer: 'double_next', answered_on: '2027-01-02' }]);
+    expect(await (await get('2027-02-10')).json()).toMatchObject({ ask: { month: '2027-02-01', amount: 1000 }, next: { month: '2027-03-01', amount: 500, doubled: false } });
+  });
+
   it('refuses a month Lyra did not ask about, and a day that is not today', async () => {
     expect((await put({ today: '2027-01-02', month: '2026-11-01', answer: 'added' })).status).toBe(400);
     expect((await post({ today: '2027-01-02', month: '2027-02-01' })).status).toBe(400);

@@ -16,9 +16,8 @@ import { markPrice } from '@/lib/mark-price';
 import { isKnown } from '@/lib/score-words';
 import { signClaim, verifyClaim, type IntentClaim } from './intent-signing';
 import { buildPaperOrderIntent } from './order-intent-builder';
-import { buildPaperContext, executeBotRun, PAPER_SETTINGS, simulatePaperFill, snapshotOf } from './paper-bot';
+import { checkPracticeBuy, executeBotRun, readRoom, simulatePaperFill, snapshotOf, type BotRun } from './paper-bot';
 import type { PaperIdea } from './paper-idea';
-import { runPreTradeChecks } from './risk-engine';
 import type { OrderIntent, PreTradeCheck } from './types';
 
 /** A check is good for this long. After it the price may have moved, so the order is checked again. */
@@ -41,14 +40,14 @@ export type PaperTryCheck =
 
 export type PaperTryFill =
   | { ok: true; order: PaperTryOrder }
-  | { ok: false; reason: string; checkAgain?: true; saved?: 'not_saved' | 'unsure'; blocking?: PreTradeCheck[] };
+  | { ok: false; reason: string; checkAgain?: true; saved?: BotRun['saved']; blocking?: PreTradeCheck[] };
 
 const claimOf = (order: { id: string; symbol: string; quantity: number }, caller: string): IntentClaim => ({
   id: order.id, symbol: order.symbol, side: 'buy', quantity: order.quantity, owner: caller, stage: 'checked', tour: false,
 });
 
 /** Build the order from Lyra's own scan, or say why there is not one. */
-async function buildOrder(symbol: string, quantity: number, now: Date): Promise<{ intent: OrderIntent; price: number; currency: 'USD' | 'AUD'; portfolioValue: number } | string> {
+async function buildOrder(symbol: string, quantity: number, now: Date): Promise<{ intent: OrderIntent; price: number; currency: 'USD' | 'AUD' } | string> {
   const name = symbol.trim().toUpperCase();
   const data = await getDashboardData();
   const signal = data.signals.find((row) => row.symbol === name);
@@ -57,9 +56,9 @@ async function buildOrder(symbol: string, quantity: number, now: Date): Promise<
   const price = markPrice(signal);
   if (!price) return `Lyra has no price for ${name} right now.`;
   const currency = tradingCurrency(name);
-  if (!currency) return `${name} trades in a currency Lyra can't turn into US dollars yet, so it can't go in the practice account.`;
+  if (!currency) return `${name} trades in a currency Lyra can't name yet, so it can't go in the practice account.`;
   const intent = buildPaperOrderIntent({ userId: 'local', symbol: name, side: 'buy', quantity, referencePrice: price, signalSnapshot: snapshotOf(signal), evidenceRefs: [], now });
-  return { intent, price, currency, portfolioValue: data.portfolio.reduce((sum, held) => sum + held.marketValue, 0) || 100000 };
+  return { intent, price, currency };
 }
 
 /** The first tap: the order and the checks it passed, with a token that allows this order and no other. */
@@ -67,9 +66,11 @@ export async function checkPaperTry(input: { symbol: string; quantity: number; c
   const built = await buildOrder(input.symbol, input.quantity, input.now ?? new Date());
   if (typeof built === 'string') return { ok: false, reason: built };
   const { intent, currency } = built;
-  const report = runPreTradeChecks(intent, buildPaperContext(PAPER_SETTINGS, built.portfolioValue));
-  if (!report.passed) return { ok: false, reason: 'This order did not pass the checks.', blocking: report.blocking };
+  const room = await readRoom(intent.symbol);
+  if (typeof room === 'string') return { ok: false, reason: room };
   const fill = simulatePaperFill(intent, built.price);
+  const report = checkPracticeBuy(intent, fill, room);
+  if (!report.passed) return { ok: false, reason: 'This order did not pass the checks.', blocking: report.blocking };
   const order: PaperTryOrder = { id: intent.id, symbol: intent.symbol, quantity: intent.quantity, price: fill.fillPrice, total: fill.notional, fee: fill.simulatedFee, currency };
   return { ok: true, order, warnings: report.warnings, token: signClaim(claimOf(order, input.caller)) };
 }

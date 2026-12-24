@@ -130,6 +130,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
     );
   }
 
+  const outcomes = OUTCOME_DAYS.map((days) => outcomeAfter(series ?? null, tradeAt(trade), days));
   const late = daysAfterTrade(tradeAt(trade), saved.createdAt);
   return (
     <li>
@@ -142,8 +143,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
           : 'No engine reading was recorded.'}
       </p>
       {due && <p className="text-xs leading-4 text-ink-2">
-        {OUTCOME_DAYS.map((days) => {
-          const outcome = outcomeAfter(series ?? null, tradeAt(trade), days);
+        {outcomes.map((outcome) => {
           const value =
             outcome.state === 'measured'
               ? formatSignedPercent(outcome.changePct, 1)
@@ -152,9 +152,10 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
                 : series === undefined
                   ? 'loading'
                   : 'no price';
-          return `${days} days on: ${value}.`;
+          return `${outcome.days} days on: ${value}.`;
         }).join(' ')}
       </p>}
+      {outcomes.some((outcome) => outcome.state === 'measured') && <p className="text-xs leading-4 text-ink-3">From Yahoo Finance daily closes</p>}
       <button type="button" className="min-h-11 text-sub font-medium text-negative-soft hover:underline disabled:opacity-60" disabled={busy} onClick={() => run(onRemove)}>
         Remove reason
       </button>

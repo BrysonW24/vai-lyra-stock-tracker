@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { HeadlineFigure } from '@/components/ScreenKit';
 import { AgainstIndexChart, ChartKeys } from '@/components/ScreenKitCharts';
 import { SpanSwitch } from '@/components/ScreenKitForms';
+import { writtenDay } from '@/lib/local-day';
 import type { DoingView, Span } from './how-it-is-doing';
 
 /**
@@ -23,6 +24,7 @@ export function HowItIsDoingCard({ symbol, indexName, views }: { symbol: string;
       ) : null}
       <AgainstIndexChart own={view.own} index={view.index} days={view.days} label={view.heard} />
       <ChartKeys label="Lines in the chart" keys={[{ name: symbol, slot: 'own' as const }, ...(view.index ? [{ name: indexName, slot: 'index' as const }] : [])]} />
+      <p className="text-xs text-ink-3">Yahoo Finance daily closes, to {writtenDay(view.through)}</p>
     </section>
   );
 }

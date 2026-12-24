@@ -44,6 +44,31 @@ async function indexPrice(symbol: string): Promise<number | null> {
 }
 
 /**
+ * The index fund's price when a pretend trade is sold, so its result can be set against the index for the
+ * same days. Written the same way as the rest of Lyra's part, and a failure never undoes the sale. A trade
+ * with no index price from its buy has nothing to compare, so it is left alone.
+ */
+export async function noteIndexAtSale(input: { tradeIds: string[]; userId: string; symbol: string }): Promise<void> {
+  const index = indexFor(input.symbol);
+  if (!index || input.tradeIds.length === 0) return;
+  try {
+    const service = createSupabaseServiceClient();
+    const at = service ? await indexPrice(index) : null;
+    if (!service || !at) return;
+    const { error } = await service
+      .from('paper_trade_ideas')
+      .update({ index_exit_price: at })
+      .in('paper_trade_id', input.tradeIds)
+      .eq('user_id', input.userId)
+      .eq('index_symbol', index)
+      .not('index_entry_price', 'is', null);
+    if (error) console.warn(JSON.stringify({ event: 'lyra.paper_idea_index_at_sale_failed', code: error.code ?? 'unknown' }));
+  } catch {
+    console.warn(JSON.stringify({ event: 'lyra.paper_idea_index_at_sale_failed', code: 'threw' }));
+  }
+}
+
+/**
  * Write Lyra's part beside the reader's. The trade and the idea are already kept, so a failure here never
  * undoes them and is not told as one: the columns stay empty, which reads as "not known".
  */

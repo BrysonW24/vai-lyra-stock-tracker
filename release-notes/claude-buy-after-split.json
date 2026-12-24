@@ -1,8 +1,0 @@
-{
-  "title": "Buying more after a share split counts your shares right",
-  "highlights": [
-    "If you saved shares before a split and log a buy after it, Lyra now counts the saved shares as today's before adding the new ones, and tells you. Before, 10 old shares plus 5 new ones could be shown as 150 instead of 105.",
-    "A holding counted this way keeps the day it was counted, so a later price can no longer make Lyra convert it twice."
-  ],
-  "bump": "patch"
-}
