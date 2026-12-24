@@ -1,8 +1,0 @@
-{
-  "title": "One logo box across the kit, and Logo.dev as the source",
-  "highlights": [
-    "Every kit row, mover and holding tile draws the same logo box at one of four sizes: the real mark when Lyra holds it, the ticker's letters when it does not, in a box that never changes size.",
-    "Import from a broker shows a box beside CommSec, Stake and Interactive Brokers. They show letters until each broker allows its mark.",
-    "Company logos will come from Logo.dev, fetched once and stored as Lyra's own files. No logo is fetched until the key is saved and the job is run."
-  ]
-}
