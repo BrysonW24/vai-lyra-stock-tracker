@@ -102,7 +102,8 @@ export function replayPlan(history: MarketHistory, plan: RangePlan): GoalRange {
     const sorted = [...standing].sort((a, b) => a - b);
     points.push({ month, worst: cents(sorted[0]!), middle: cents(middleOf(sorted)), best: cents(sorted[sorted.length - 1]!) });
   }
-  const began = (ended: number) => monthAfter(firstMonth, standing.indexOf(ended));
+  // To the cent, and the earliest when several tie, so a rounding crumb never picks the month.
+  const began = (ended: number) => monthAfter(firstMonth, standing.findIndex((amount) => cents(amount) === cents(ended)));
   return {
     status: 'ready',
     points,
