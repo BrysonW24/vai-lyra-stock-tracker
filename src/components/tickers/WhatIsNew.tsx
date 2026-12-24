@@ -1,14 +1,14 @@
 import { HeadlineRow, ListCard } from '@/components/ScreenKit';
-import { readNew } from '@/components/tickers/read-new';
-import { whatIsNew, type NewItem } from '@/components/tickers/what-is-new';
+import { readNewRows } from '@/components/tickers/read-new';
+import type { NewItem } from '@/components/tickers/what-is-new';
 
 /**
  * "What is new" as mockups/ticker-v3.html draws it (frame 1f): one dated list, newest first. Each row is what
  * happened (a contract says who bought and what for), its kind and day under it, the amount at the end where the source gave one, and it opens the
  * filing or the award on its source's own site. Kit pieces only.
  *
- * Two of the drawn kinds are read today: an insider's purchase and a US government contract. Results, deals
- * and money raised have no source yet, so they have no row. The numbered tiles are the dots on the price
+ * Three of the drawn kinds are read today: an insider's purchase, a US government contract and a scanned US name's
+ * latest results. Deals and money raised have no source yet, so they have no row. The numbered tiles are the dots on the price
  * line, which come with the line; "Everything older" has nothing behind it yet. A card with no row is left out.
  */
 export function WhatIsNewCard({ items }: { items: readonly NewItem[] }) {
@@ -30,5 +30,5 @@ export function WhatIsNewCard({ items }: { items: readonly NewItem[] }) {
  * out: the read does not say which of the two happened.
  */
 export async function WhatIsNew({ symbol }: { symbol: string }) {
-  return <WhatIsNewCard items={whatIsNew(await readNew(symbol))} />;
+  return <WhatIsNewCard items={await readNewRows(symbol)} />;
 }

@@ -9,8 +9,10 @@ import { SourcedSourceLine } from '@/components/tickers/SourcedSourceLine';
 import { WhatIsNew, WhatIsNewCard } from '@/components/tickers/WhatIsNew';
 import { whatIsNew, type NewReason } from '@/components/tickers/what-is-new';
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn() }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn(), quarters: vi.fn(), index: vi.fn() }));
 vi.mock('@/lib/ingestion/sourced-reasons', () => ({ readSourcedReasons: mocks.read }));
+vi.mock('@/lib/sec/read', () => ({ keptQuarters: mocks.quarters }));
+vi.mock('@/lib/sec/filings-live', () => ({ keptFilingIndex: mocks.index }));
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: mocks.client }));
 
 const BUY: NewReason = { kind: 'insider_buy', symbol: 'NWR', role: 'officer', date: '2026-12-10', dateIs: 'traded', valueUsd: 1_000_000, shares: 5400, sourceUrl: 'https://www.sec.gov/Archives/edgar/data/1/form4.xml', readAt: '2026-12-11T02:00:00Z' };
@@ -20,6 +22,8 @@ const NO_AMOUNT: NewReason = { kind: 'gov_award', symbol: 'NWR', agency: 'Depart
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.client.mockResolvedValue({ from: () => ({}) });
+  mocks.quarters.mockResolvedValue(null);
+  mocks.index.mockResolvedValue(null);
 });
 afterEach(cleanup);
 
@@ -87,6 +91,36 @@ describe('the read behind the card', () => {
     mocks.read.mockResolvedValue({});
     expect(render(await WhatIsNew({ symbol: 'NWR' })).container.innerHTML).toBe('');
     expect(mocks.read).toHaveBeenLastCalledWith(null, ['NWR'], { perName: 5, eachKind: true });
+  });
+});
+
+describe('the latest results among the rows', () => {
+  // The last day is counted back from today, so the row is recent whenever this runs.
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const quarter = (periodEnd: string, sales: number, filed: string, accession: string) => ({
+    periodStart: periodEnd, periodEnd, fiscalYear: null, fiscalQuarter: null, grossProfit: null, operatingProfit: null, netIncome: null,
+    sales: { value: sales, accession, filed, form: '10-Q' },
+  });
+  const KEPT = {
+    readAt: '2026-12-11T02:00:00Z', cik: 1, newestEnd: daysAgo(40),
+    quarters: [quarter(daysAgo(405), 338_000_000, daysAgo(370), '0000000001-25-000001'), quarter(daysAgo(40), 412_000_000, daysAgo(5), '0000000001-26-000002')],
+  };
+
+  it('joins the stored rows, and the source line names SEC for it', async () => {
+    mocks.read.mockResolvedValue({});
+    mocks.quarters.mockResolvedValue(KEPT);
+    render(await WhatIsNew({ symbol: 'NWR' }));
+    expect(within(screen.getByTestId('ticker-what-is-new')).getByRole('listitem').textContent).toMatch(/^Sales up 22% on a year earlierResults · filed \d+ \w+US\$412m$/);
+    const line = render(await SourcedSourceLine({ symbol: 'NWR', readAt: null }));
+    expect(line.container.textContent!.replace(/\s/g, ' ')).toContain('Filings: SEC');
+  });
+
+  it('accounts that cannot be read leave the other rows as they are', async () => {
+    mocks.read.mockResolvedValue({ NWR: [BUY] });
+    mocks.quarters.mockRejectedValue(new Error('cache down'));
+    mocks.index.mockRejectedValue(new Error('cache down'));
+    render(await WhatIsNew({ symbol: 'NWR' }));
+    expect(within(screen.getByTestId('ticker-what-is-new')).getAllByRole('listitem')).toHaveLength(1);
   });
 });
 
