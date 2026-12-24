@@ -5,6 +5,8 @@ export type SavedSignIn = { access_token?: unknown; user?: { id?: unknown; email
 /** As @supabase/ssr names its cookies: whole, in numbered parts, and the code kept while signing in. */
 const SAVED = /^sb-.+-auth-token/;
 export const savedSignIn = <T extends { name: string }>(cookies: T[]): T[] => cookies.filter(({ name }) => SAVED.test(name));
+/** The sign-in alone, whole or in parts, without the code kept for one still under way. */
+export const signInOnly = <T extends { name: string }>(cookies: T[]): T[] => cookies.filter(({ name }) => /^sb-.+-auth-token(\.\d+)?$/.test(name));
 /** The same cookie under a name of our own, for a copy. */
 export const renamed = (name: string, to: string): string => name.replace(SAVED, to);
 

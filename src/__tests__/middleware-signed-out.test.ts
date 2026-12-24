@@ -112,6 +112,16 @@ describe('a renewal that lands after Sign out', () => {
     expect([...jar.keys()].filter((name) => name.startsWith('sb-'))).toEqual([]);
   });
 
+  it('leaves the code of a new sign-in still under way, so its email link opens', async () => {
+    await pressedWhileRenewing();
+    jar.set(`${NAME}-code-verifier`, 'code');
+    const link = await ask('/auth/callback?code=c');
+    expect(seen(link)).toContain(`${NAME}-code-verifier=code`);
+    expect(seen(link)).not.toContain(`${NAME}=`);
+    arrives(link);
+    expect([jar.get(`${NAME}-code-verifier`), jar.has(NAME)]).toEqual(['code', false]);
+  });
+
   it('is dropped when the service was busy at first and answered a later try', async () => {
     signIn('first', 1);
     let tries = 0;

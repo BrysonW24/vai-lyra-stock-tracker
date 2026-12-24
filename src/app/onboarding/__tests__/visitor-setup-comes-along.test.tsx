@@ -16,7 +16,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 vi.mock('@/lib/supabase/client', () => ({
   isSupabaseConfigured: () => true,
   createSupabaseBrowserClient: () => ({
-    auth: { updateUser, getSession: async () => ({ data: { session: { user: { user_metadata: {} } } } }) },
+    auth: { updateUser, getSession: async () => ({ data: { session: /sb-x-auth-token=./.test(document.cookie) ? { user: { user_metadata: {} } } : null } }) },
   }),
 }));
 
@@ -25,7 +25,9 @@ import { SimpleSetup } from '@/components/simple/SimpleSetup';
 
 /** What the account says it holds. */
 let held: () => Response | Promise<Response>;
+/** Everything sent since the page was opened. */
 let sent: string[];
+let profileSent: Record<string, unknown> | undefined;
 const none = () => Response.json({ ok: true, profile: null, baseCurrency: null });
 
 /** The page opened by this account, or in Look around. */
@@ -36,6 +38,7 @@ const open = (id: string | null) => {
     : 'sb-x-auth-token=; path=/; max-age=0';
   document.cookie = id ? 'lyra_demo=; path=/; max-age=0' : 'lyra_demo=1; path=/';
   forgetOwner();
+  sent = [];
   render(<OnboardingPage />);
 };
 const question = (name: RegExp) => screen.findByRole('heading', { name });
@@ -55,14 +58,15 @@ beforeEach(() => {
   installMemoryStorage();
   held = none;
   sent = [];
+  profileSent = undefined;
   updateUser.mockClear();
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://x.supabase.co');
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    // The count of setup steps carries no answers.
-    if (url !== '/api/activation' && init?.method && init.method !== 'GET') sent.push(`${init.method} ${url}`);
-    else if (url === '/api/onboarding') return held();
+    if (init?.method && init.method !== 'GET') sent.push(`${init.method} ${url}`);
+    if (url === '/api/onboarding' && init?.body) profileSent = JSON.parse(String(init.body)).profile;
+    if (url === '/api/onboarding' && !init?.body) return held();
     return Response.json({ ok: true, held: [], skipped: [], added: [], alreadyHeld: [] });
   });
   window.history.replaceState(null, '', '/onboarding');
@@ -88,6 +92,45 @@ it('shows the answers it has, saves nothing, and carries on where it was left', 
   open('new');
   await question(/What matters most\?/);
   expect(sent).toEqual([]);
+});
+
+const skip = async () => {
+  open('new');
+  fireEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
+  await waitFor(() => expect(updateUser).toHaveBeenCalled());
+};
+
+it('"Skip for now" saves About you when all of it was answered', async () => {
+  await begin();
+  for (const [choice, next] of [[/Manage risk/, /Your timeframe\?/], [/Weekly/, /How much risk\?/], [/Balanced/, /Which company sizes\?/]] as const) {
+    fireEvent.click(screen.getByRole('radio', { name: choice }));
+    await question(next);
+  }
+  await skip();
+  const answers = { experienceLevel: 'advanced', investingStyle: 'swing_trader', primaryGoal: 'manage_risk', preferredTimeframe: 'weekly', riskComfort: 'balanced' };
+  expect(profileSent).toMatchObject(answers);
+  expect(loadOnboardingSummary()?.profile).toMatchObject(answers);
+  expect(loadOnboardingSummary()?.skipped).not.toContain('profile');
+});
+
+it('"Skip for now" leaves About you waiting on Home when only some of it was answered', async () => {
+  await begin();
+  await skip();
+  expect(loadOnboardingSummary()?.skipped).toContain('profile');
+  expect(profileSent ?? {}).not.toHaveProperty('investingStyle');
+});
+
+it('does not list holdings for someone new to this, who is never asked what they own', async () => {
+  open(null);
+  await question(FIRST);
+  fireEvent.click(screen.getByRole('radio', { name: /New to this/ }));
+  await question(/What is your style\?/);
+  open('new');
+  expect(await screen.findByRole('heading', { name: 'Set up Lyra' })).toBeTruthy();
+  expect(page()).toContain('New to this');
+  expect(page()).not.toContain('Your holdings');
+  expect(page()).toContain('6 short questions left');
+  expect(screen.getByRole('progressbar', { name: 'Setup' }).getAttribute('aria-valuetext')).toBe('0 of 6');
 });
 
 it('starts fresh on an account that already has a setup', async () => {

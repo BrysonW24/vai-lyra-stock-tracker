@@ -8,7 +8,7 @@ import type { OnboardingState, OperatorProfile } from '@/lib/onboarding';
 import type { Beat } from '@/lib/onboarding-beat';
 import { EXPERIENCED_QUESTIONS } from './OperatorProfileForm';
 
-/** Setup's seven questions, in the order it asks them, by the names the drawing gives them. */
+/** Setup's questions, in the order it asks them, by the names the drawing gives them. */
 const NAMES: [Beat, string][] = [
   ['profile', 'About you'],
   ['markets', 'Your markets'],
@@ -49,7 +49,9 @@ export function BroughtSetup({ state, busy, error, onAnswer, onSkip }: {
 }) {
   const have = new Set<Beat>(answeredBeats(state));
   const about = aboutYou(state.profile);
-  const left = NAMES.filter(([beat]) => !have.has(beat));
+  // FirstAnswers does not ask someone who has never traded what they own.
+  const asked = NAMES.filter(([beat]) => beat !== 'holdings' || have.has(beat) || state.profile?.tradedBefore !== 'no');
+  const left = asked.filter(([beat]) => !have.has(beat));
   const holdings = state.portfolio.length;
   const names = state.watchlist.length;
   const questions = left.length === 1 ? '1 question' : `${left.length} questions`;
@@ -58,7 +60,7 @@ export function BroughtSetup({ state, busy, error, onAnswer, onSkip }: {
       <fieldset disabled={busy} className="min-w-0">
         <div className="mx-auto flex min-h-[100dvh] w-full max-w-[375px] flex-col gap-[12px] px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
           <PageHeader title="Set up Lyra" sub={left.length === 1 ? '1 short question left' : `${left.length} short questions left`} />
-          <StepHeader step={have.size} of={NAMES.length} />
+          <StepHeader step={have.size} of={asked.length} />
           {error}
           <ListCard title="From your look around">
             {about.length > 0 && <PlainRow tall name="About you" second={about.join(', ')} tag={have.has('profile') ? HAVE_IT : STARTED} />}

@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { rememberDestination, resumeDestination } from '@/lib/auth/return-to';
-import { savedSignIn, wasSignedOut } from '@/lib/auth/saved-sign-in';
+import { signInOnly, wasSignedOut } from '@/lib/auth/saved-sign-in';
 
 /**
  * Refreshes the Supabase auth session on every request, and gates the app behind
@@ -51,11 +51,12 @@ function isPublicPath(pathname: string): boolean {
 
 /**
  * Sign out always wins. A renewal that was on its way when it was pressed can put the sign-in back afterwards, so one
- * this browser signed out of is dropped before any page or route sees it, whatever the service has heard.
+ * this browser signed out of is dropped before any page or route sees it, whatever the service has heard. The code of a
+ * new sign-in still under way stays, or its email link would not open.
  */
 export async function middleware(request: NextRequest) {
   const cookies = request.cookies.getAll();
-  const ended = wasSignedOut(cookies, process.env.NEXT_PUBLIC_SUPABASE_URL ?? '') ? savedSignIn(cookies) : [];
+  const ended = wasSignedOut(cookies, process.env.NEXT_PUBLIC_SUPABASE_URL ?? '') ? signInOnly(cookies) : [];
   for (const { name } of ended) request.cookies.delete(name);
   const response = await gate(request);
   for (const { name } of ended) response.cookies.set(name, '', { path: '/', maxAge: 0 });

@@ -209,6 +209,8 @@ test.describe('a setup begun in Look around and not finished', () => {
   test('opens where it was left from Home', async ({ page }) => {
     await begin(page);
     await page.goto('/');
+    // The first visit opens the tour, and the setup row waits under it.
+    await page.getByRole('button', { name: 'Skip tour' }).click();
     const link = page.getByRole('link', { name: 'Set up Lyra', exact: true });
     await expect(async () => {
       if (!(await link.isVisible())) await page.getByText('Finish setting up').click({ timeout: 2_000 });
