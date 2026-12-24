@@ -66,12 +66,14 @@ async function pressedWhileRenewing() {
   await vi.advanceTimersByTimeAsync(0);
   expect(asked).toEqual(['token']);
   const press = signOut(new Request('https://app.test/auth/signout', { method: 'POST' }));
-  await vi.advanceTimersByTimeAsync(6_000);
-  await press;
+  // The page waits five seconds at most, so its renewal lands after the press and inside that.
+  await vi.advanceTimersByTimeAsync(1_000);
   expect(jar.has(NAME)).toBe(false);
   answers[0](Response.json(session('first', LATER)));
   await vi.advanceTimersByTimeAsync(0);
   arrives(await page);
+  await vi.advanceTimersByTimeAsync(6_000);
+  await press;
   expect(jar.has(NAME)).toBe(true);
   asked = [];
 }
