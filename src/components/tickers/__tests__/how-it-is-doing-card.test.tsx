@@ -16,15 +16,16 @@ function weekdays(first: string, last: string): string[] {
   }
   return days;
 }
-/** Made-up closes: `before` up to and on each turn, stepping to the next price after it. */
+/** Made-up closes: the price holds up to and on each turn day, and is the next price from the day after. */
 function steps(dates: string[], start: number, turns: Array<[string, number]>): Closes {
   return { dates, closes: dates.map((day) => turns.reduce((price, [turn, after]) => (day > turn ? after : price), start)), lastDayFinished: true };
 }
 
 const DAYS = weekdays('2021-12-24', '2026-12-23');
-// Northwind Robotics, a made-up company: 100 a year ago, 120 three months ago, 135 a month ago, 138 now.
-const NWR = steps(DAYS, 100, [['2025-12-23', 100], ['2026-09-23', 120], ['2026-11-23', 135], ['2026-12-01', 138]]);
-const INDEX = steps(DAYS, 5000, [['2025-12-23', 5000], ['2026-09-23', 5400], ['2026-11-23', 5500], ['2026-12-01', 5550]]);
+// Northwind Robotics, a made-up company. Its close was 100 on 23 Dec 2025 (a year before the last close),
+// 122 on 23 Sep 2026 (three months before), 135 on 23 Nov (a month before) and 138 on 23 Dec 2026.
+const NWR = steps(DAYS, 100, [['2026-09-22', 122], ['2026-11-20', 135], ['2026-12-01', 138]]);
+const INDEX = steps(DAYS, 5000, [['2026-09-22', 5400], ['2026-11-20', 5500], ['2026-12-01', 5550]]);
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
@@ -46,9 +47,9 @@ describe('the How it is doing card', () => {
     render(<HowItIsDoingCard symbol="NWR" indexName="S&P 500" views={doingViews('NWR', NWR, 'S&P 500', INDEX)} />);
     fireEvent.click(screen.getByRole('radio', { name: '3M' }));
     expect(screen.getByText('Past 3 months')).toBeTruthy();
-    // 120 to 138 is +15%; 5400 to 5550 is +3%.
-    expect(screen.getByText('+15%')).toBeTruthy();
-    expect(screen.getByText('S&P 500 +3%, so 12 points ahead')).toBeTruthy();
+    // 122 to 138 is +13%; 5400 to 5550 is +3%.
+    expect(screen.getByText('+13%')).toBeTruthy();
+    expect(screen.getByText('S&P 500 +3%, so 10 points ahead')).toBeTruthy();
     expect(screen.queryByText('Past year')).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: '1M' }));
     // 135 to 138 is +2%; 5500 to 5550 is +1%.

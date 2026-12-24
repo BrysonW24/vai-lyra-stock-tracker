@@ -22,7 +22,7 @@ export function HowItIsDoingCard({ symbol, indexName, views }: { symbol: string;
         <SpanSwitch label="How far back" value={view.span} onChange={setSpan} options={views.map((option) => ({ value: option.span, label: option.span }))} />
       ) : null}
       <AgainstIndexChart own={view.own} index={view.index} days={view.days} label={view.heard} />
-      <ChartKeys label="Lines in the chart" keys={[{ name: symbol, slot: 'own' }, ...(view.index ? [{ name: indexName, slot: 'index' as const }] : [])]} />
+      <ChartKeys label="Lines in the chart" keys={[{ name: symbol, slot: 'own' as const }, ...(view.index ? [{ name: indexName, slot: 'index' as const }] : [])]} />
     </section>
   );
 }
