@@ -1,0 +1,8 @@
+{
+  "title": "Lyra's second free model is now the one that got more answers right",
+  "highlights": [
+    "When Lyra's first free model cannot answer, it now tries Qwen before GPT-OSS 120B. On the same 37 test questions Qwen got 30 right and GPT-OSS 120B got 27.",
+    "The first model, Gemma, is unchanged. The welcome page lists the models in the new order."
+  ],
+  "bump": "patch"
+}
