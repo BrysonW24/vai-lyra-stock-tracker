@@ -90,6 +90,10 @@ const PART_EVIDENCE = {
   'market-read': { has: [NIGHTLY('free-daily-read')] },
   'evening-news': { has: [NIGHTLY('free-briefing')] },
   'filing-summaries': { has: [NIGHTLY('filing-summaries')] },
+  'what-it-does': {
+    has: [NIGHTLY('company-facts'), ['workers/company_facts/main.py', /return \{"text": text, "quote": quote/]],
+    lacks: ['src/app/tickers/[symbol]/page.tsx', 'src/app/tickers/[symbol]/more/page.tsx', 'src/components/TickerDetail.tsx'].map((file) => [file, /<WhatItDoes/]),
+  },
   'second-look': { has: [NIGHTLY('free-content-review')] },
   'chart-read': { has: [[`${FLOWS}/indicators.yml`, /vars\.ENABLE_INDICATOR_READ == 'true'/]] },
   'telegram-reads': { has: [NIGHTLY('account-reads')] },
@@ -161,7 +165,7 @@ const JOBS = {
   chat: 'in-ask', explain_signal: 'a-score', daily_brief: 'your-day', findings_view: 'findings', research_analyst: 'one-company',
   trade_readiness: 'pretend-trade', scout_brief: 'community-ideas', market_story: 'the-market', smart_money: 'large-investors',
   circle_chat: 'on-telegram', circle_note: 'daily-reads', daily_read: 'market-read', evening_briefing: 'evening-news',
-  content_review: 'second-look', filing_summary: 'filing-summaries', indicator_read: 'chart-read',
+  company_sentence: 'what-it-does', content_review: 'second-look', filing_summary: 'filing-summaries', indicator_read: 'chart-read',
 };
 
 function check(name, groups, evidence) {

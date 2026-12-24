@@ -1,0 +1,7 @@
+{
+  "title": "A check on Your position no longer depends on the date",
+  "highlights": [
+    "Nothing changes on any screen or in any message. The check on the day named beside Your position now uses a fixed date, so it no longer fails from 30 December."
+  ],
+  "bump": "patch"
+}

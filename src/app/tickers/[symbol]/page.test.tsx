@@ -100,6 +100,22 @@ it('hands the page the What is new card for a stored row, and not for a sample r
   expect(mocks.detail.mock.calls.at(-1)?.[0].whatIsNew).toBeUndefined();
 });
 
+it('names the prices as the source at once, and the rows\u2019 own sources once the stored read is back', async () => {
+  const { demoDashboardData } = await import('@/lib/demo-data');
+  const stored = { ...demoDashboardData.signals[0]!, sample: false, priceChange1d: Number.NaN };
+  mocks.news.mockResolvedValue({ source: 'live', feed: [] });
+  mocks.dashboard.mockResolvedValueOnce({ ...demoDashboardData, mode: 'supabase', signals: [stored], portfolio: [] });
+  render(await TickerPage({ params: Promise.resolve({ symbol: stored.symbol }), searchParams: Promise.resolve({}) }));
+  const line = mocks.detail.mock.calls.at(-1)?.[0].sourceLine as { props: { fallback: React.ReactElement; children: { props: { symbol: string; readAt: string } } } };
+  expect(line.props.children.props).toEqual({ symbol: stored.symbol, readAt: stored.lastUpdated });
+  const { container } = render(line.props.fallback);
+  expect(container.textContent).toContain('Prices: Yahoo Finance');
+  // A sample row reads no stored rows, so the page keeps its own line.
+  mocks.dashboard.mockResolvedValueOnce(demoDashboardData);
+  render(await TickerPage({ params: Promise.resolve({ symbol: stored.symbol }), searchParams: Promise.resolve({}) }));
+  expect(mocks.detail.mock.calls.at(-1)?.[0].sourceLine).toBeUndefined();
+});
+
 it('hands an account holder the Your position card with their figures, and a visitor with no holding none', async () => {
   const { demoDashboardData } = await import('@/lib/demo-data');
   const symbol = demoDashboardData.signals[0]!.symbol;
