@@ -7,6 +7,7 @@
  * event; this file formats and never works a number out. An event with no card below, or one whose
  * figures are not all there, returns null and keeps the longer look in telegram-templates.ts.
  */
+import { exchangeOf } from '@/lib/market-calendar';
 import { moneyNamed } from '@/lib/money-named';
 import { tradeCurrency } from '@/lib/symbols';
 import { tickerWords } from '@/lib/ticker-words';
@@ -156,6 +157,32 @@ function followupCard(event: NotificationEvent, symbol: string, figures: Figures
     ],
     setOn ? closing(`Setup of ${setOn}`) : RESEARCH,
     { label: 'See the record', path: '/track-record' },
+  );
+}
+
+/**
+ * A name the scan newly reads as a strong setup. It says what was read and the figures: the price at
+ * that reading and the score with its change. It never says what to do about it. The alert does not
+ * carry the day's move, so none is shown.
+ */
+function setupCard(event: NotificationEvent, symbol: string, figures: Figures): TelegramCard | null {
+  const score = number(figures.signal_score);
+  if (score === null) return null;
+  const price = number(figures.close);
+  const change = number(figures.score_delta);
+  const by = change === null ? 0 : Math.round(Math.abs(change));
+  // The day of the reading on the exchange's own calendar.
+  const read = shortDay(figures.candle_time, event.createdAt, exchangeOf(symbol) === 'ASX' ? 'Australia/Sydney' : 'America/New_York');
+  return card(
+    'Turning up after a fall',
+    // Lyra's own name for the company first; the name the alert carries only where Lyra has none.
+    companyLine(symbol, { ...figures, ticker_name: figures.ticker_name ?? tickerWords(symbol).name ?? figures.company_name }),
+    [
+      ...(price === null || price <= 0 ? [] : [`<b>${escape(money(price, symbol))}</b>`]),
+      `Setup score ${Math.round(score)} out of 100${by === 0 ? '' : `, ${change! > 0 ? 'up' : 'down'} ${by}`}.`,
+    ],
+    read ? closing(`Reading of ${read}`) : RESEARCH,
+    { label: 'Why it qualified', path: `/tickers/${encodeURIComponent(symbol)}` },
   );
 }
 
@@ -414,6 +441,8 @@ export function telegramCard(event: NotificationEvent): TelegramCard | null {
   if (event.type === 'portfolio_price_move') return holdingCard(symbol, figures);
   if (event.type === 'watchlist_price_move') return watchedCard(symbol, figures);
   if (event.type === 'signal_followup') return followupCard(event, symbol, figures);
+  // Only a new strong setup: a score jump, a forming setup and a setup that ended keep the longer look.
+  if (event.type === 'signal_alert' && event.dedupeKey.startsWith(`signal_alert:${symbol}:strong_setup:`)) return setupCard(event, symbol, figures);
   if (event.type === 'cgt_anniversary') return yearHeldCard(symbol, figures);
   return null;
 }

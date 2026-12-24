@@ -179,6 +179,65 @@ const followup = (figures: Record<string, unknown>, over: Partial<NotificationEv
     }),
   );
 
+const setup = (figures: Record<string, unknown> = {}, over: Partial<NotificationEvent> = {}) =>
+  event({
+    type: 'signal_alert',
+    severity: 'high',
+    title: 'ADBE strong setup',
+    body: 'Score 78/100 (+9), RSI 41, MACD hist -0.12, vol 1.3x, setup open',
+    triggerReason: 'New strong setup.',
+    relatedEntityId: 'ADBE',
+    url: '/tickers/ADBE',
+    dedupeKey: 'signal_alert:ADBE:strong_setup:2026-12-14',
+    payload: { reason: 'New strong setup.', signal_score: 78.2, score_delta: 9.4, close: 412.3, candle_time: '2026-12-14T19:30:00+00:00', company_name: 'Adobe Inc.', category: 'software', rsi_14: 41, ...figures },
+    ...over,
+  });
+
+describe('a new strong setup', () => {
+  it('says what was read and the figures, and nothing about what to do', () => {
+    const text = buildTelegramTextForEvent(setup());
+    expect(text).toBe(
+      [
+        '<b>Turning up after a fall</b>',
+        '<b>Adobe</b> (ADBE) · design software',
+        '',
+        '<b>US$412.30</b>',
+        'Setup score 78 out of 100, up 9.',
+        '<i>Reading of 14 Dec · Research, not advice.</i>',
+      ].join('\n'),
+    );
+    expect(text).not.toMatch(/\b(buy|sell|add|trim|should|review)\b/i);
+  });
+
+  it('says a score that fell or did not change as it is, and leaves out a price it was not given', () => {
+    expect(buildTelegramTextForEvent(setup({ score_delta: -3.6 }))).toContain('Setup score 78 out of 100, down 4.');
+    expect(buildTelegramTextForEvent(setup({ score_delta: null }))).toContain('Setup score 78 out of 100.');
+    expect(buildTelegramTextForEvent(setup({ score_delta: 0.3 }))).toContain('Setup score 78 out of 100.');
+    expect(buildTelegramTextForEvent(setup({ close: null })).split('\n')).toEqual([
+      '<b>Turning up after a fall</b>',
+      '<b>Adobe</b> (ADBE) · design software',
+      '',
+      'Setup score 78 out of 100, up 9.',
+      '<i>Reading of 14 Dec · Research, not advice.</i>',
+    ]);
+  });
+
+  it('names a company Lyra has no words for by the name on the alert, and dates the reading by the exchange’s own day', () => {
+    // 11:30pm UTC on the 14th is the 15th in Sydney, where this share trades.
+    const text = buildTelegramTextForEvent(setup({ company_name: 'Zeta Minerals', close: 2.15, candle_time: '2026-12-14T23:30:00+00:00' }, { relatedEntityId: 'ZZM.AX', dedupeKey: 'signal_alert:ZZM.AX:strong_setup:2026-12-15' }));
+    expect(text.split('\n').slice(0, 2)).toEqual(['<b>Turning up after a fall</b>', '<b>Zeta Minerals</b> (ZZM.AX)']);
+    expect(text).toContain('<b>A$2.15</b>');
+    expect(text).toContain('<i>Reading of 15 Dec · Research, not advice.</i>');
+  });
+
+  it('keeps the longer look for the other signal alerts and for a setup with no score', () => {
+    for (const kind of ['score_jump', 'watchlist_upgrade', 'signal_invalidated']) {
+      expect(buildTelegramTextForEvent(setup({}, { dedupeKey: `signal_alert:ADBE:${kind}:2026-12-14` }))).not.toContain('Turning up after a fall');
+    }
+    expect(buildTelegramTextForEvent(setup({ signal_score: null }))).not.toContain('Turning up after a fall');
+  });
+});
+
 describe('five days after a setup', () => {
   it('reads as the approved message, with the day of the US session the setup was on', () => {
     expect(followup({ return_5d: 4.1, cohort_sample_size: 41, cohort_win_rate: 54.2, cohort_win_threshold_pct: 0 })).toBe(
@@ -698,6 +757,36 @@ describe('sent through the dispatcher', () => {
     expect(message!.reply_markup!.inline_keyboard.flat().at(-1)!.url).toMatch(/^https:\/\/lyra\.example\/portfolio\?nid=.+&ch=telegram$/);
     // The best and the hardest name are put into words once, when the event is stored.
     expect((data.notification_events[0]!.payload as Row).ticker_words).toEqual({ ADBE: { name: 'Adobe', what: 'design software' }, TXN: { name: 'Texas Instruments', what: 'chips' } });
+  });
+
+  it('sends a new strong setup as the short message, with a button to the page that says why it qualified', async () => {
+    const data = tables();
+    const shown = setup();
+    await dispatchNotificationEvent(fakeSupabase(data), {
+      userId: 'u1',
+      type: 'signal_alert',
+      title: shown.title,
+      body: shown.body,
+      symbol: 'ADBE',
+      url: '/tickers/ADBE',
+      relevanceScore: 78,
+      payload: shown.payload,
+      dedupeKey: shown.dedupeKey,
+    });
+    const [message] = sent();
+    expect(message!.text.split('\n')).toEqual([
+      '<b>Turning up after a fall</b>',
+      '<b>Adobe</b> (ADBE) · design software',
+      '',
+      '<b>US$412.30</b>',
+      'Setup score 78 out of 100, up 9.',
+      '<i>Reading of 14 Dec · Research, not advice.</i>',
+    ]);
+    const last = message!.reply_markup!.inline_keyboard.flat().at(-1)!;
+    expect(last.text).toBe('Why it qualified');
+    expect(last.url).toMatch(/^https:\/\/lyra\.example\/tickers\/ADBE\?/);
+    // The longer sentence, with the readings the card leaves to the page, stays on the record.
+    expect(data.notification_events[0]!.body).toBe('Score 78/100 (+9), RSI 41, MACD hist -0.12, vol 1.3x, setup open');
   });
 
   it('sends the daily digest with its named setups put into words and a button to all the setups', async () => {
