@@ -83,3 +83,29 @@ it('hands the page the How it is doing card for a stored row, and not for a samp
   expect(mocks.detail.mock.calls.at(-1)?.[0].doing).toBeUndefined();
 });
 
+
+it('hands an account holder the Your position card with their figures, and a visitor with no holding none', async () => {
+  const { demoDashboardData } = await import('@/lib/demo-data');
+  const symbol = demoDashboardData.signals[0]!.symbol;
+  mocks.news.mockResolvedValue({ source: 'live', feed: [] });
+  // What Production returns: mode 'supabase', a stored row with no day change. 40 shares bought at 50, now 61.
+  const stored = { ...demoDashboardData.signals[0]!, sample: false, close: 61, priceChange1d: Number.NaN };
+  const lot = { ...demoDashboardData.portfolio[0]!, symbol, currency: 'USD', quantity: 40, averagePrice: 50, currentPrice: 61, marketValue: 2440, unrealisedPnl: 440, unrealisedPnlPercent: 22, splitCheck: undefined, splitUnclear: undefined, brokerageFee: null };
+  mocks.dashboard.mockResolvedValueOnce({ ...demoDashboardData, mode: 'supabase', signals: [stored], portfolio: [lot], watchlist: [] });
+  render(await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) }));
+  const held = render(mocks.detail.mock.calls.at(-1)?.[0].book);
+  const box = held.getByTestId('your-position');
+  expect(box.textContent).toContain('US$2,440');
+  expect(box.textContent).toContain('40 shares');
+  expect(box.textContent).toContain('+22%');
+  expect(box.textContent).toContain('since bought');
+  // The stored row has no day change, so there is no Today row: never a zero.
+  expect(box.textContent).not.toContain('Today');
+  held.unmount();
+
+  // A visitor's book is empty: no card.
+  mocks.dashboard.mockResolvedValueOnce({ ...demoDashboardData, mode: 'supabase', signals: [stored], portfolio: [], watchlist: [] });
+  render(await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) }));
+  const none = render(mocks.detail.mock.calls.at(-1)?.[0].book);
+  expect(none.queryByTestId('your-position')).toBeNull();
+});

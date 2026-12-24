@@ -53,6 +53,7 @@ from workers.stock_scanner.generation_record import prompt_version
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.free_daily_read import DEFAULT_APP_URL, DEFAULT_CHAIN, write_outputs
 from workers.stock_scanner.open_model import Target, chain_from_env, complete, parse_chain, parse_json_object
+from workers.stock_scanner.outside_text import screen
 
 LOGGER = get_logger("stock_scanner.open_content_judge")
 
@@ -128,7 +129,7 @@ def build_prompt(content: Content) -> str:
         f"<reader>{READERS_FREE.get(content.kind, 'A Lyra reader.')}</reader>\n"
         f"<measures>{json.dumps(measures, sort_keys=True)}</measures>\n"
         f"<evidence>{content.evidence}</evidence>\n"
-        f'<content kind="{content.kind}">\n{content.text}\n</content>\n\n'
+        f'<content kind="{content.kind}">\n{screen(content.text).text}\n</content>\n\n'
         "Score this content. Answer with the JSON object only."
     )
 
