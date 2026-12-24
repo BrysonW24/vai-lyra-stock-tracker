@@ -1,8 +1,0 @@
-{
-  "title": "Delivery recovery is built and switched off",
-  "highlights": [
-    "Nothing changes yet: a new rule for messages that fail to send is in place behind a switch that is off.",
-    "When it is switched on, a read or alert Telegram refuses gets one more try, a message that may already have arrived is never sent twice, and the operator is told within the hour when something was not delivered."
-  ],
-  "bump": "patch"
-}
