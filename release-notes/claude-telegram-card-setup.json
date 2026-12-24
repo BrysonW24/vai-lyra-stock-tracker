@@ -1,7 +1,8 @@
 {
   "title": "A new strong setup arrives as a short Telegram card",
   "highlights": [
-    "The alert for a name the scan newly reads as a strong setup is now the short card: the company by name and what it does, the price at that reading, and the setup score with how much it changed.",
+    "The alert for a name the scan newly reads as a strong setup is now the short card: the company by name and what it does, the price at that reading with its move on the day, and the setup score with how much it changed.",
+    "It says which day the reading is from, and says close only when that day had closed. A move that is not known is left off.",
     "It says what was read and never what to do. The other readings are one tap away on the Why it qualified button, which opens the name's page."
   ]
 }

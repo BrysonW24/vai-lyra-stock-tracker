@@ -40,3 +40,49 @@ export function resolveTargetSignalScore(raw: unknown): { value: number } | { er
   // 0 or blank -> the floor (a bare rule must not auto-trigger); an explicit 1-100 wins.
   return { value: hasExplicit && explicit > 0 ? explicit : DEFAULT_TARGET_SIGNAL_SCORE };
 }
+
+/**
+ * The numbers a watch rule is saved with. Only a plain decimal is read: digits, with an optional
+ * decimal part. "12abc", "1e3", "1,200" and a list are refused, never read as far as they make sense
+ * (parseFloat reads "12abc" as 12, and a rule would then watch a level nobody typed).
+ */
+const PLAIN = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
+
+export type WatchNumber = { value: number } | { error: string };
+export type WatchPrice = { value: number | null } | { error: string };
+
+export interface WatchRange {
+  /** The number must be greater than this. */
+  above?: number;
+  /** The number must be at least this. */
+  min?: number;
+  /** The number must be at most this. */
+  max?: number;
+}
+
+const blank = (raw: unknown) => typeof raw === 'string' && raw.trim() === '';
+
+/** What was sent, short enough to print back. */
+const shown = (raw: unknown) => {
+  const text = typeof raw === 'string' ? raw.trim() : Array.isArray(raw) ? 'a list' : String(raw);
+  return text.length > 20 ? `${text.slice(0, 20)}...` : text;
+};
+
+/** One number of a watch rule, or a sentence saying which field is wrong and why. */
+export function watchNumber(raw: unknown, name: string, range: WatchRange = {}): WatchNumber {
+  if (raw === undefined || raw === null || blank(raw)) return { error: `${name} is empty, so type a number such as 12.50.` };
+  const value = typeof raw === 'number' ? raw : typeof raw === 'string' && PLAIN.test(raw.trim()) ? Number(raw.trim()) : Number.NaN;
+  if (!Number.isFinite(value)) return { error: `${name} must be a plain number such as 12.50, not "${shown(raw)}".` };
+  if (range.above !== undefined && !(value > range.above)) return { error: `${name} must be above ${range.above}.` };
+  const { min, max } = range;
+  if (min !== undefined && max !== undefined && (value < min || value > max)) return { error: `${name} must be from ${min} to ${max}.` };
+  if (min !== undefined && value < min) return { error: `${name} cannot be below ${min}.` };
+  if (max !== undefined && value > max) return { error: `${name} cannot be above ${max}.` };
+  return { value };
+}
+
+/** A price that may be left out: nothing sent, or an empty box, means no price. Anything else must be a plain number above 0. */
+export function watchPrice(raw: unknown, name: string): WatchPrice {
+  if (raw === undefined || raw === null || blank(raw)) return { value: null };
+  return watchNumber(raw, name, { above: 0 });
+}

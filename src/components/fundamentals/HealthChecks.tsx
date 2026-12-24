@@ -1,5 +1,5 @@
 import { Sentences } from '@/components/Sentences';
-import { DEBT_YEARS, SHARES_UP_PCT, companyHealth, healthWords, type HealthResult } from '@/lib/sec/health';
+import { DEBT_YEARS, HEALTH_TESTED, SHARES_UP_PCT, companyHealth, healthWords, type HealthResult } from '@/lib/sec/health';
 import type { AnnualFigures } from '@/lib/sec/parse';
 
 const WORD: Record<HealthResult, string> = { pass: 'Yes', fail: 'No', unknown: 'Not in the filing' };
@@ -26,6 +26,7 @@ export function HealthChecks({ figures }: { figures: AnnualFigures }) {
             `Debt counts as covered by its cash and ${DEBT_YEARS} years of spare cash.`,
             `Steady means shares up ${SHARES_UP_PCT}% or less.`,
             "Lyra's score reads only the price, so these never change it.",
+            HEALTH_TESTED,
           ]}
         />
       </p>

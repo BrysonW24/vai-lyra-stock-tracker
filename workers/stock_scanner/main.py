@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from math import isfinite
 
 from workers.stock_scanner.added_names import after_baseline, after_first_scan, read_added_names, with_readings
 from workers.stock_scanner.alert_engine import (
+    covering_alert_types,
     in_quiet_hours,
+    one_alert_per_reading,
     portfolio_alert_decisions,
     should_send_alert_to_user,
     reader_level_decisions,
@@ -15,6 +17,7 @@ from workers.stock_scanner.alert_engine import (
 )
 from workers.stock_scanner.reader_day import reader_date
 from workers.stock_scanner.candle_persistence import candles_to_persist, exchange_zone, previous_signal_time
+from workers.stock_scanner.day_move import reading_figures
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.indicators import calculate_indicators
 from workers.stock_scanner.log_safety import describe_error
@@ -60,6 +63,8 @@ class _TickerScan:
     previous_signal: dict | None = None
     not_scored: str | None = None
     previous_close: float | None = None
+    # The day's move at this reading and whether the day had closed: `day_move.reading_figures`.
+    reading_figures: dict = field(default_factory=dict)
 
 
 
@@ -122,7 +127,8 @@ def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Tic
     score, signal = calculate_signal(ticker, latest, previous, two_periods_ago, settings, previous_signal)
     repository.save_signal_score(score)
     signal_id = repository.save_signal(signal)
-    return _TickerScan(candles_saved, indicators_saved, True, latest, signal, signal_id, previous_signal, previous_close=previous.close)
+    figures = reading_figures([(candle.candle_time, candle.close) for candle in priced_candles if candle.candle_time <= latest.candle_time], exchange_zone(ticker.symbol))
+    return _TickerScan(candles_saved, indicators_saved, True, latest, signal, signal_id, previous_signal, previous_close=previous.close, reading_figures=figures)
 
 
 def _may_use_operator_chat(user_id: str | None, settings) -> bool:
@@ -409,6 +415,8 @@ def main() -> None:
                     previous_score_raw = previous_signal.get("signal_score") if previous_signal else None
                     previous_score = float(previous_score_raw) if previous_score_raw is not None else None
                     message = _message_for_signal(signal, ticker, previous_score, decision.alert_type)
+                    # The day's move and whether the day had closed, for the short message. Not stored with every signal.
+                    decision = replace(decision, payload={**decision.payload, **scan.reading_figures})
                     alerts_sent += _route_signal_alert(repository, settings, scan.signal_id, ticker, signal, decision, message)
             except Exception as exc:  # noqa: BLE001 - counted: the run goes red once every ticker is done
                 alert_errors += 1
@@ -520,17 +528,22 @@ def main() -> None:
             + watchlist_alert_decisions(all_watchlist_overlays, settings)
             + added_decisions
         )
-        for decision in all_decisions:
+        # One reading sends one alert: of the steps a move passed since the last scan, the deepest.
+        for decision in one_alert_per_reading(all_decisions):
             try:
                 if not decision.should_send:
                     continue
 
-                if repository.recently_alerted(
-                    decision.symbol,
-                    decision.alert_type,
-                    decision.cooldown_hours,
-                    user_id=decision.user_id,
-                    **_added_at(decision.alert_type, decision.payload),
+                # A deeper step already told to this reader covers the shallower ones the same way.
+                if any(
+                    repository.recently_alerted(
+                        decision.symbol,
+                        kind,
+                        decision.cooldown_hours,
+                        user_id=decision.user_id,
+                        **_added_at(decision.alert_type, decision.payload),
+                    )
+                    for kind in covering_alert_types(decision)
                 ):
                     LOGGER.info("User alert deduped by cooldown: %s", decision.alert_type)
                     continue

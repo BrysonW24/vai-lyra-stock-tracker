@@ -67,14 +67,16 @@ describe("the tour's last card", () => {
   });
 });
 
-describe('the card on Home', () => {
+describe('the beta row on Home', () => {
   beforeEach(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
 
-  it('opens the sheet, and stays until it is closed', () => {
+  it('is one slim row that opens the sheet, and stays until it is closed', () => {
     const page = render(<FeedbackCard />);
-    expect(steps('How feedback works')).toHaveLength(4);
-    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works#feedback');
-    press('Send feedback');
+    // One row: its words and its close, with no diagram and no second button.
+    expect(page.container.textContent).toBe('Lyra is in beta: tell us what should change');
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    press('Lyra is in beta: tell us what should change');
     expect(opened).toEqual(['feedback']);
     fireEvent.click(screen.getByRole('button', { name: /^Close/ }));
     expect(page.container.textContent).toBe('');

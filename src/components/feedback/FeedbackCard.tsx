@@ -1,17 +1,20 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { TextAction } from '@/components/ScreenKit';
-import { FlowSteps, OfferCard } from '@/components/ScreenKitCards';
+import { X } from 'lucide-react';
+import { ICON } from '@/components/ScreenKit';
 import { useTourOpen } from '@/components/useTourOpen';
-import { FEEDBACK_IN_FOUR } from '@/components/feedback/steps';
 import { FEEDBACK_POSTED_EVENT, feedbackCardDone, putFeedbackCardAway } from '@/lib/feedback/device';
-import { howItWorks } from '@/lib/how-it-works-links';
 import { openLauncher } from '@/lib/launcher-events';
 
+const TITLE = 'Lyra is in beta: tell us what should change';
+
 /**
- * Home's beta card (feedback.html, 4), under "Finish setting up". The tour shows once per device, so readers
- * who joined before its last card see this instead. It stays until they close it or send something.
+ * Home's beta row, the last thing on the page (founder, 24 Dec: the first thing a reader sees is their
+ * own money, not a card about feedback). One slim row that opens the same feedback sheet. The tour shows
+ * once per device, so readers who joined before its last card see this instead. It stays until they
+ * close it or send something. How feedback works, with its four steps, is one tap on: in the sheet's
+ * own flow, on How it works and on Support.
  */
 export function FeedbackCard() {
   const tourOpen = useTourOpen();
@@ -27,17 +30,22 @@ export function FeedbackCard() {
 
   if (!due || tourOpen) return null;
   return (
-    <OfferCard
-      title="Lyra is in beta: what should change?"
-      line="Ask for a feature or a change, or report a bug."
-      preview={<FlowSteps short label="How feedback works" steps={FEEDBACK_IN_FOUR} />}
-      quiet
-      action={{ label: 'Send feedback', onClick: () => openLauncher('feedback') }}
-      under={<TextAction label="How it works" href={howItWorks('feedback')} />}
-      onDismiss={() => {
-        putFeedbackCardAway();
-        setDue(false);
-      }}
-    />
+    <section aria-label={TITLE} data-beta-row className="terminal-panel flex min-h-11 items-center gap-[12px] rounded-card px-[16px]">
+      {/* The kit's text action in look, but free to wrap: at 375 these words are wider than the row. */}
+      <button type="button" onClick={() => openLauncher('feedback')} className="min-h-11 min-w-0 flex-1 py-[8px] text-left text-sub font-medium text-blue-info hover:underline">
+        {TITLE}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          putFeedbackCardAway();
+          setDue(false);
+        }}
+        aria-label={`Close: ${TITLE}`}
+        className="-mr-[12px] grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink-2 transition hover:text-ink"
+      >
+        <X aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
+      </button>
+    </section>
   );
 }

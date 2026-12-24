@@ -16,7 +16,7 @@
  * - Missing data makes a question 'unknown' and is said out loud. Nothing is filled in.
  * - It describes; it never advises. No "buy", no "time to", no forecast of RBA decisions.
  */
-import { periodLabel, latestPeriod } from './period';
+import { earlierPeriod, gapPeriod, periodLabel, latestPeriod } from './period';
 import { CONTEXT_IDS } from './series';
 import type { EconomyIndicator, EconomyQuestion, EconomyRead, EconomyVerdict } from './types';
 
@@ -382,19 +382,26 @@ function readPrices(all: EconomyIndicator[]): EconomyQuestion {
       : core.value < THRESHOLDS.targetLow
         ? `, below the RBA's ${THRESHOLDS.targetLow}-${THRESHOLDS.targetHigh}% target band`
         : `, inside the RBA's ${THRESHOLDS.targetLow}-${THRESHOLDS.targetHigh}% target band`;
+  // The earlier reading is named by its own period, as the unemployment line does: "the month before"
+  // is false when the agency left a month out.
+  const corePrev = earlierPeriod(core);
   if (core.direction && core.direction !== 'flat' && isNum(core.previous)) {
-    answer += ` and ${core.direction === 'up' ? 'rising' : 'easing'} (${fmt(core.previous)}% the month before)`;
+    answer += ` and ${core.direction === 'up' ? 'rising' : 'easing'}`;
+    if (corePrev) answer += ` (${fmt(core.previous)}% in ${periodLabel(corePrev).split(' ')[0]})`;
   }
   answer += '.';
   if (core.id === 'cpiTrimmed' && live(cpi)) answer += ` Headline inflation is ${fmt(cpi.value)}%.`;
   if (live(cash)) {
     const dir = cash.direction;
+    // Across a left-out month the earlier average is named by its month.
+    const cashGap = gapPeriod(cash);
+    const since = cashGap ? ` in ${periodLabel(cashGap)}` : '';
     answer +=
       dir === 'up'
-        ? ` The cash rate averaged ${cash.value.toFixed(2)}% in ${periodLabel(cash.period)}, up from ${cash.previous.toFixed(2)}%.`
+        ? ` The cash rate averaged ${cash.value.toFixed(2)}% in ${periodLabel(cash.period)}, up from ${cash.previous.toFixed(2)}%${since}.`
         : dir === 'down'
-          ? ` The cash rate averaged ${cash.value.toFixed(2)}% in ${periodLabel(cash.period)}, down from ${cash.previous.toFixed(2)}%.`
-          : ` The cash rate averaged ${cash.value.toFixed(2)}% in ${periodLabel(cash.period)}, unchanged.`;
+          ? ` The cash rate averaged ${cash.value.toFixed(2)}% in ${periodLabel(cash.period)}, down from ${cash.previous.toFixed(2)}%${since}.`
+          : ` The cash rate averaged ${cash.value.toFixed(2)}% in ${periodLabel(cash.period)}, unchanged${cashGap ? ` from ${periodLabel(cashGap)}` : ''}.`;
   }
 
   const wouldChange =

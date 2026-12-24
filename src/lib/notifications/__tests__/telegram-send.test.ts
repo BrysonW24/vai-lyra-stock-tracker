@@ -92,3 +92,48 @@ describe('a plain message', () => {
     expect(telegram.bodies).toHaveLength(1);
   });
 });
+
+describe('with delivery recovery on', () => {
+  const answer = (body: unknown, status: number) => vi.stubGlobal('fetch', async () => (typeof body === 'string' ? new Response(body, { status }) : Response.json(body, { status })));
+
+  it('says which failures are safe to try again', async () => {
+    vi.stubEnv('DELIVERY_RECOVERY', 'on');
+    answer({ ok: false, error_code: 429, description: 'Too Many Requests: retry after 30' }, 429);
+    expect(await send('hello', false)).toMatchObject({ status: 'failed', failureKind: 'refused_retry' });
+    answer({ ok: false, error_code: 403, description: 'Forbidden: bot was blocked by the user' }, 403);
+    expect(await send('hello', false)).toMatchObject({ status: 'failed', failureKind: 'refused_final' });
+    answer('<html>Bad gateway</html>', 502);
+    expect(await send('hello', false)).toMatchObject({ status: 'failed', failureKind: 'unknown' });
+    expect(await send(`<b>${'x'.repeat(4097)}</b>`)).toMatchObject({ status: 'failed', failureKind: 'refused_final' });
+  });
+
+  it('does not call a send delivered without a message number', async () => {
+    answer({ ok: true, result: {} }, 200);
+    expect((await send('hello', false)).status).toBe('sent');
+    vi.stubEnv('DELIVERY_RECOVERY', 'on');
+    expect(await send('hello', false)).toMatchObject({ status: 'failed', failureKind: 'unknown' });
+    answer({ ok: true, result: { message_id: 7 } }, 200);
+    expect(await send('hello', false)).toMatchObject({ status: 'sent', providerMessageId: '7' });
+  });
+
+  it('waits 20 seconds for an answer, and calls a timeout unknown', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('DELIVERY_RECOVERY', 'on');
+    use(fakeTelegram([15_000]));
+    const slow = send('hello', false);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect((await slow).status).toBe('sent');
+    use(fakeTelegram([30_000]));
+    const never = send('hello', false);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await never).toMatchObject({ status: 'failed', failureKind: 'unknown', errorMessage: 'telegram sendMessage timed out after 20000ms' });
+  });
+
+  it('still gives up after 8 seconds with the switch off', async () => {
+    vi.useFakeTimers();
+    use(fakeTelegram([15_000]));
+    const slow = send('hello', false);
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(await slow).toMatchObject({ status: 'failed', errorMessage: 'telegram sendMessage timed out after 8000ms' });
+  });
+});

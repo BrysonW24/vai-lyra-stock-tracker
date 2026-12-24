@@ -39,6 +39,7 @@ const arrow = (up: boolean): string => (up ? '🔺' : '🔻');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function dayIn(ms: number, zone: string): { year: number; month: number; day: number } {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date(ms));
@@ -48,7 +49,7 @@ function dayIn(ms: number, zone: string): { year: number; month: number; day: nu
 
 /**
  * "2 Dec", with the year once it is not the year the message is sent in. Null when the stamp cannot
- * be read. A day the reader chose is said in Sydney; a US session keeps its own calendar day (UTC).
+ * be read. A day the reader chose is said in Sydney; a market's day is said on its own exchange (`marketDay`).
  */
 function shortDay(stamp: unknown, sentAt: string, zone = 'Australia/Sydney'): string | null {
   const at = typeof stamp === 'string' ? Date.parse(stamp) : NaN;
@@ -64,6 +65,20 @@ function longDate(value: unknown): string | null {
   const found = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
   const month = found ? LONG_MONTHS[Number(found[2]) - 1] : undefined;
   return found && month ? `${Number(found[3])} ${month} ${found[1]}` : null;
+}
+
+const marketZone = (symbol: string): string => (exchangeOf(symbol) === 'ASX' ? 'Australia/Sydney' : 'America/New_York');
+
+/**
+ * "Tue 15 Dec": the day of a stored market reading on its own exchange. A US close is the next day
+ * in Sydney, and quiet hours can hold an alert overnight, so the card names the day and never says "now".
+ */
+function marketDay(stamp: unknown, event: NotificationEvent, symbol: string): string | null {
+  const zone = marketZone(symbol);
+  const short = shortDay(stamp, event.createdAt, zone);
+  if (!short) return null;
+  const day = dayIn(Date.parse(stamp as string), zone);
+  return `${WEEKDAYS[new Date(Date.UTC(day.year, day.month - 1, day.day)).getUTCDay()]} ${short}`;
 }
 
 /** "<b>Texas Instruments</b> (TXN) · chips". A name Lyra cannot put words to shows its ticker alone. */
@@ -84,12 +99,18 @@ function card(head: string, company: string | null, lines: string[], footer: str
   return { body: lines.length ? `${top}\n\n${lines.join('\n')}` : `${top}\n`, footer, button };
 }
 
-/** A level the reader set on a watched name, crossed at the last hourly close. */
+/*
+ * Each of the three alerts below gives the day its figures were read, on the name's own exchange. One
+ * stored with no time for its reading keeps the longer look, which says no day at all.
+ */
+
+/** A level the reader set on a watched name, crossed at an hourly close. */
 function levelCard(event: NotificationEvent, symbol: string, figures: Figures): TelegramCard | null {
   const side = /^reader_level:[^:]+:(above|below):/.exec(event.dedupeKey)?.[1];
   const level = number(figures.target_price);
   const price = number(figures.current_price);
-  if (!side || level === null || price === null) return null;
+  const read = marketDay(figures.candle_time, event, symbol);
+  if (!side || level === null || price === null || !read) return null;
   const up = side === 'above';
   const setOn = shortDay(figures.target_price_set_at, event.createdAt);
   const note = words(figures.level_note);
@@ -97,7 +118,7 @@ function levelCard(event: NotificationEvent, symbol: string, figures: Figures): 
     `${up ? 'Rose above' : 'Fell below'} your ${roundMoney(level, symbol)} level`,
     companyLine(symbol, figures),
     [
-      `${arrow(up)} <b>${escape(money(price, symbol))}</b> at the last hourly close`,
+      `${arrow(up)} <b>${escape(money(price, symbol))}</b> at the hourly close, ${read}`,
       `You set ${escape(money(level, symbol))}${setOn ? ` on ${setOn}` : ''}.`,
       ...(note ? [escape(note)] : []),
     ],
@@ -107,17 +128,18 @@ function levelCard(event: NotificationEvent, symbol: string, figures: Figures): 
 }
 
 /** A holding that has moved a set distance from what was paid for it. */
-function holdingCard(symbol: string, figures: Figures): TelegramCard | null {
+function holdingCard(event: NotificationEvent, symbol: string, figures: Figures): TelegramCard | null {
   const move = number(figures.current_move_pct);
-  if (move === null || Math.round(Math.abs(move)) === 0) return null;
+  const read = marketDay(figures.candle_time, event, symbol);
+  if (move === null || Math.round(Math.abs(move)) === 0 || !read) return null;
   const up = move > 0;
   const price = number(figures.current_price);
   return card(
-    `Now ${Math.round(Math.abs(move))}% ${up ? 'over' : 'under'} what you paid`,
+    `${Math.round(Math.abs(move))}% ${up ? 'over' : 'under'} what you paid`,
     companyLine(symbol, figures),
     [
       `${arrow(up)} <b>${signed(move)}</b> since you bought`,
-      ...(price === null ? [] : [`Price ${escape(money(price, symbol))}.`]),
+      price === null ? `At the hourly close, ${read}.` : `Price ${escape(money(price, symbol))} at the hourly close, ${read}.`,
       ...(figures.uncosted_lots === true ? ['Lots with no cost saved are not in this figure.'] : []),
     ],
     RESEARCH,
@@ -126,14 +148,15 @@ function holdingCard(symbol: string, figures: Figures): TelegramCard | null {
 }
 
 /** A watched name that has moved a set distance from its price on the day it was added. */
-function watchedCard(symbol: string, figures: Figures): TelegramCard | null {
+function watchedCard(event: NotificationEvent, symbol: string, figures: Figures): TelegramCard | null {
   const move = number(figures.current_move_pct);
-  if (move === null || Math.round(Math.abs(move)) === 0) return null;
+  const read = marketDay(figures.candle_time, event, symbol);
+  if (move === null || Math.round(Math.abs(move)) === 0 || !read) return null;
   const up = move > 0;
   return card(
     `${up ? 'Up' : 'Down'} ${Math.round(Math.abs(move))}% since you added it`,
     companyLine(symbol, figures),
-    [`${arrow(up)} <b>${signed(move)}</b> since you started watching`],
+    [`${arrow(up)} <b>${signed(move)}</b> since you started watching`, `At the hourly close, ${read}.`],
     RESEARCH,
     { label: `Open ${symbol}`, path: '/watchlist' },
   );
@@ -146,7 +169,7 @@ function followupCard(event: NotificationEvent, symbol: string, figures: Figures
   const shown = Number(move.toFixed(1));
   const rate = number(figures.cohort_win_rate);
   const bar = number(figures.cohort_win_threshold_pct);
-  const setOn = shortDay(figures.signal_candle_time, event.createdAt, 'UTC');
+  const setOn = shortDay(figures.signal_candle_time, event.createdAt, marketZone(symbol));
   return card(
     `${shown > 0 ? 'Rose' : shown < 0 ? 'Fell' : 'Flat'} in the 5 days after its setup`,
     companyLine(symbol, figures),
@@ -162,8 +185,8 @@ function followupCard(event: NotificationEvent, symbol: string, figures: Figures
 
 /**
  * A name the scan newly reads as a strong setup. It says what was read and the figures: the price at
- * that reading and the score with its change. It never says what to do about it. The alert does not
- * carry the day's move, so none is shown.
+ * that reading with its move on the day, and the score with its change. It never says what to do about
+ * it. "On the day", with the day in the closing line: an alert held overnight must not read as today's.
  */
 function setupCard(event: NotificationEvent, symbol: string, figures: Figures): TelegramCard | null {
   const score = number(figures.signal_score);
@@ -171,22 +194,26 @@ function setupCard(event: NotificationEvent, symbol: string, figures: Figures): 
   const price = number(figures.close);
   const change = number(figures.score_delta);
   const by = change === null ? 0 : Math.round(Math.abs(change));
-  // The day of the reading on the exchange's own calendar.
-  const read = shortDay(figures.candle_time, event.createdAt, exchangeOf(symbol) === 'ASX' ? 'Australia/Sydney' : 'America/New_York');
+  const read = marketDay(figures.candle_time, event, symbol);
+  const pct = number(figures.day_change_pct);
+  const move = pct === null ? null : Number(pct.toFixed(1));
   return card(
     'Turning up after a fall',
     // Lyra's own name for the company first; the name the alert carries only where Lyra has none.
     companyLine(symbol, { ...figures, ticker_name: figures.ticker_name ?? tickerWords(symbol).name ?? figures.company_name }),
     [
-      ...(price === null || price <= 0 ? [] : [`<b>${escape(money(price, symbol))}</b>`]),
+      ...(price === null || price <= 0 ? [] : [`${move === null || move === 0 ? '' : `${arrow(move > 0)} `}<b>${escape(money(price, symbol))}${move === null ? '' : `, ${signed(move)} on the day`}</b>`]),
       `Setup score ${Math.round(score)} out of 100${by === 0 ? '' : `, ${change! > 0 ? 'up' : 'down'} ${by}`}.`,
     ],
-    read ? closing(`Reading of ${read}`) : RESEARCH,
+    read ? closing(figures.session_closed === true ? `${read} close` : `Reading of ${read}`) : RESEARCH,
     { label: 'Why it qualified', path: `/tickers/${encodeURIComponent(symbol)}` },
   );
 }
 
-/** A year of holding coming up, from the reader's own records. */
+/**
+ * A year of holding coming up, from the reader's own records. A sale on the anniversary itself is a day
+ * early, so the date is followed by the day it counts from.
+ */
 function yearHeldCard(symbol: string, figures: Figures): TelegramCard | null {
   const left = number(figures.days_left);
   const date = longDate(figures.anniversary);
@@ -194,7 +221,7 @@ function yearHeldCard(symbol: string, figures: Figures): TelegramCard | null {
   return card(
     `One year of holding, ${left === 0 ? 'today' : `in ${left} day${left === 1 ? '' : 's'}`}`,
     companyLine(symbol, figures),
-    [`<b>${date}</b>`, 'Gains on shares held over a year can be taxed at half.'],
+    [`<b>${date}</b>`, 'Counts as held over a year from the day after.', 'Gains on shares held over a year can be taxed at half.'],
     closing('Not tax advice; check with your accountant'),
     { label: 'Open your holding', path: '/portfolio' },
   );
@@ -322,8 +349,6 @@ function reviewCard(event: NotificationEvent, figures: Figures): TelegramCard | 
   );
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
 /** "Fri 11 Dec" from a stored date. The sender stored the exchange's own day, so no time zone is applied. */
 function weekDay(stored: string | null): string | null {
   const found = stored ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(stored) : null;
@@ -385,7 +410,8 @@ function digestCard(figures: Figures): TelegramCard | null {
   const strong = number(figures.strong_setups);
   const forming = number(figures.watchlist_setups) ?? 0;
   if (!day || strong === null || strong < 0) return null;
-  const footer = closing(`${day} close`);
+  // "Close" is said only of a day that was read to its last hour.
+  const footer = closing(figures.session_closed === true ? `${day} close` : `Readings of ${day}`);
   if (strong > 0) {
     const rows = (Array.isArray(figures.strong_names) ? figures.strong_names : []).flatMap((entry: unknown) => {
       const found = record(entry);
@@ -438,8 +464,8 @@ export function telegramCard(event: NotificationEvent): TelegramCard | null {
   const symbol = event.relatedEntityType === 'symbol' ? event.relatedEntityId?.trim().toUpperCase() : undefined;
   if (!symbol) return null;
   if (event.dedupeKey.startsWith('reader_level:')) return levelCard(event, symbol, figures);
-  if (event.type === 'portfolio_price_move') return holdingCard(symbol, figures);
-  if (event.type === 'watchlist_price_move') return watchedCard(symbol, figures);
+  if (event.type === 'portfolio_price_move') return holdingCard(event, symbol, figures);
+  if (event.type === 'watchlist_price_move') return watchedCard(event, symbol, figures);
   if (event.type === 'signal_followup') return followupCard(event, symbol, figures);
   // Only a new strong setup: a score jump, a forming setup and a setup that ended keep the longer look.
   if (event.type === 'signal_alert' && event.dedupeKey.startsWith(`signal_alert:${symbol}:strong_setup:`)) return setupCard(event, symbol, figures);
@@ -447,7 +473,10 @@ export function telegramCard(event: NotificationEvent): TelegramCard | null {
   return null;
 }
 
-/** The card as one message. `link` is a line to open the page, for a chat that cannot be given a button. */
-export function cardHtml(shown: TelegramCard, link?: string | null): string {
-  return [shown.body, link, shown.footer].filter(Boolean).join('\n');
+/**
+ * The card as one message. `link` is a line to open the page, for a chat that cannot be given a button.
+ * `note` is said under the figures: that a retried alert is late, and the time it is from.
+ */
+export function cardHtml(shown: TelegramCard, link?: string | null, note?: string | null): string {
+  return [shown.body, note ? escape(note) : null, link, shown.footer].filter(Boolean).join('\n');
 }

@@ -10,12 +10,14 @@ These pin the loop so that class of bug goes red instead of silently killing the
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import pytest
 
 from workers.stock_scanner import digest_job
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.notification_dispatch import DispatchResult
+from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 
 def utc(y: int, m: int, d: int) -> datetime:
@@ -67,6 +69,25 @@ class FakeRepo:
 
     def save_alert(self, **kwargs):
         self.saved_alerts.append(kwargs)
+
+
+def _snapshot(rows: list[dict]) -> list[dict]:
+    """The repository's own snapshot read, over stored rows (newest first, as the database gives them)."""
+
+    class Query:
+        def __getattr__(self, _name):
+            return lambda *_args, **_kwargs: self
+
+        def range(self, start, end):
+            self.page = rows[start : end + 1]
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=self.page)
+
+    repo = SupabaseRepository.__new__(SupabaseRepository)
+    repo.client = Query()
+    return repo.load_latest_signals_snapshot("1h", THURSDAY)
 
 
 def dispatch_settings() -> Settings:
@@ -163,6 +184,32 @@ class TestSendDigests:
         assert calls[0]["payload"]["session_date"] == "2026-07-31"
         assert calls[0]["payload"]["strong_setups"] == 1
 
+    def test_a_name_strong_on_tuesday_and_not_on_friday_is_one_of_the_weeks_setups(self, monkeypatch):
+        calls = _capture(monkeypatch)
+        repo = FakeRepo()
+        repo.load_latest_signals_snapshot = lambda timeframe, since: [
+            {"symbol": "NVDA", "candle_time": "2026-07-31T19:30:00+00:00", "signal_status": "inactive", "signal_score": 40, "statuses": ["inactive", "strong_setup"]},
+            {"symbol": "AMD", "candle_time": "2026-07-31T19:30:00+00:00", "signal_status": "inactive", "signal_score": 30, "statuses": ["inactive"]},
+        ]
+        digest_job.send_digests(repo, dispatch_settings(), now=FRIDAY)
+        assert calls[0]["notification_type"] == "weekly_report"
+        assert calls[0]["payload"]["strong_setups"] == 1
+        assert "2 symbols scored, 1 strong setup, 0 watchlist setups" in calls[0]["body"]
+        # The day's digest says how each name stands now, so there the same name is not counted.
+        digest_job.send_digests(repo, dispatch_settings(), now=THURSDAY)
+        assert calls[1]["notification_type"] == "daily_digest"
+        assert calls[1]["payload"]["strong_setups"] == 0
+
+    def test_the_snapshot_keeps_the_last_reading_and_every_status_of_the_window(self):
+        rows = [
+            {"symbol": "NVDA", "candle_time": "2026-07-31T19:30:00+00:00", "signal_status": "inactive", "signal_score": 40, "signal_score_delta": -5},
+            {"symbol": "NVDA", "candle_time": "2026-07-28T19:30:00+00:00", "signal_status": "strong_setup", "signal_score": 82, "signal_score_delta": 9},
+            {"symbol": "NVDA", "candle_time": "2026-07-28T18:30:00+00:00", "signal_status": "strong_setup", "signal_score": 80, "signal_score_delta": 7},
+        ]
+        [found] = _snapshot(rows)
+        assert found["signal_score"] == 40 and found["signal_status"] == "inactive"
+        assert found["statuses"] == ["inactive", "strong_setup"]
+
     def test_thursday_sends_daily_only(self, monkeypatch):
         calls = _capture(monkeypatch)
         sent = digest_job.send_digests(FakeRepo(), dispatch_settings(), now=THURSDAY)
@@ -243,7 +290,24 @@ class TestShortDigestFigures:
             {"symbol": "NVDA", "day_change_pct": 3.4, "day": "2026-07-30"},
         ]
         assert payload["session_date"] == "2026-07-30"
+        assert payload["session_closed"] is True
         assert (payload["strong_setups"], payload["watchlist_setups"]) == (2, 1)
+
+    def test_two_days_move_is_left_off_and_a_day_not_read_to_its_close_says_so(self, monkeypatch):
+        calls = _capture(monkeypatch)
+        early = [{**row, "candle_time": "2026-07-30T18:30:00+00:00"} for row in self.SIGNALS]  # 2:30pm in New York
+
+        def closes(symbol, timeframe, start):
+            if symbol == "AMD":  # Wednesday is not stored, so Thursday against Tuesday is two days' move
+                return [(datetime(2026, 7, 28, 19, 30, tzinfo=timezone.utc), 100.0), (datetime(2026, 7, 30, 19, 30, tzinfo=timezone.utc), 92.0)]
+            return [(datetime(2026, 7, 29, 19, 30, tzinfo=timezone.utc), 100.0), (datetime(2026, 7, 30, 18, 30, tzinfo=timezone.utc), 103.4)]
+
+        repo = self._repo(closes)
+        repo.load_latest_signals_snapshot = lambda timeframe, since: early
+        digest_job.send_digests(repo, dispatch_settings(), now=THURSDAY.replace(hour=22))
+        payload = calls[0]["payload"]
+        assert payload["strong_names"] == [{"symbol": "AMD"}, {"symbol": "NVDA"}]
+        assert payload["session_date"] == "2026-07-30" and payload["session_closed"] is False
 
     def test_a_name_whose_closes_cannot_be_read_is_still_named_and_the_digest_still_goes(self, monkeypatch):
         calls = _capture(monkeypatch)

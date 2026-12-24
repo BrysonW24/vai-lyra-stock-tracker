@@ -78,7 +78,7 @@ from workers.stock_scanner.daily_read import (
 from workers.stock_scanner.feedback import buttons_live, message_keyboard
 from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Generation, prompt_version, record_generation
 from workers.stock_scanner.logger import get_logger
-from workers.stock_scanner.market_context import YAHOO_HEADERS, YAHOO_URL, _session_change
+from workers.stock_scanner.market_context import YAHOO_HEADERS, YAHOO_URL, _session_change, us_listed
 from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
 from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits, position_levels, quiet_source, split_note, unchecked_line, unread_line
 from workers.stock_scanner.supabase_repo import SupabaseRepository
@@ -202,8 +202,8 @@ def quote_from_chart(symbol: str, result: dict[str, Any], now: datetime) -> Quot
     The close is worked out from the session's own date, not from meta.currentTradingPeriod: Yahoo
     rolls that forward to the next trading day a few hours after the close, and measured against the
     next day's close every quote read as preliminary (production rehearsal, 2026-10-13 01:50 UTC)."""
-    moved = _session_change(result)
     meta = result.get("meta") or {}
+    moved = _session_change(result, us_calendar=us_listed(meta))
     traded = _number(meta.get("regularMarketTime"))
     session = date.fromisoformat(moved["session_date"]) if moved.get("session_date") else None
     final = False
@@ -353,7 +353,7 @@ def priorities(inputs: GuideInputs) -> list[str]:
         # A watchlist target is Lyra's "Buy under" level (watchlist_engine: price at or under it), so it
         # is reached from above, whatever price the name was added at.
         if price <= item.target:
-            ranked.append((1, 0.0, f"{item.symbol} closed at {money(price)}, at or under the {money(item.target)} buy level you set{item.note}."))
+            ranked.append((1, 0.0, f"{item.symbol} closed at {money(price)}, at or under the {money(item.target)} level you set{item.note}."))
 
     ranked.sort(key=lambda entry: (entry[0], -entry[1]))
     seen: set[str] = set()
