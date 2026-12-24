@@ -1,5 +1,6 @@
 'use client';
 
+import { dayMove } from '@/lib/day-move';
 import { moveDayWords } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { localDayIso } from '@/lib/local-day';
@@ -31,6 +32,7 @@ import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT, type Lo
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
+import { useOneNameLimit } from '@/lib/use-one-name-limit';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
 import { Action, EmptyState, HeadlineFigure, KeyValueLine, RowActions, SourceLine, Tag, TextAction, TickerRow, kitLabelClass, type Fact, type FigureLine } from '@/components/ScreenKit';
 import { bookDayChange } from '@/components/simple/SimpleBook';
@@ -246,6 +248,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const ownPrices = soloMode || demo;
   const quotes = useSoloQuotes(data.signals, ownPrices);
   const deviceCurrency = useDeviceCurrency(soloMode);
+  const sizeLimit = useOneNameLimit(data.maxPositionPct, soloMode || data.lookAround === true);
   // The trade log, read once for every opened holding's Trades row.
   const tradeRead = useTradeLogs(soloMode, bookRead && holdings.length > 0);
   // Log a trade from an opened holding: the ticker it was opened for. Device only, as on /trades.
@@ -413,17 +416,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // Take the same measured one-session change as Home, only for a complete, priced book.
   // A scan without two daily closes or an unread quote cannot stand for an unchanged name.
   const moves = new Map((data.signals ?? []).filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
+  // The one rule for a day's move (lib/day-move): a figure with its day, or not known. Never a placeholder zero.
+  const moveOf = (holding: PortfolioHolding) => dayMove(holding.symbol, { signal: moves.get(holding.symbol), quote: ownPrices ? quotes[holding.symbol] : undefined, holding });
   function moveSource(holding: PortfolioHolding) {
-    const scanned = moves.get(holding.symbol);
-    if (scanned && Number.isFinite(scanned.priceChange1d)) return scanned;
-    const quote = ownPrices ? quotes[holding.symbol] : undefined;
-    return { symbol: holding.symbol, sessionDate: quote?.sessionDate, asOf: quote?.asOf };
+    return moveOf(holding)?.day ?? { symbol: holding.symbol };
   }
   function sessionMove(holding: PortfolioHolding) {
     if (holding.retired || holding.splitCheck || holding.splitUnclear || !isPriced(holding)) return null;
-    const scanned = moves.get(holding.symbol)?.priceChange1d;
-    const move = Number.isFinite(scanned) ? scanned : ownPrices ? quotes[holding.symbol]?.changePercent : undefined;
-    return typeof move === 'number' && Number.isFinite(move) && move > -100 ? move : null;
+    return moveOf(holding)?.pct ?? null;
   }
   const mood = (amount: number) => amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat';
   const signedMoney = (holding: PortfolioHolding, money: number) => `${money < 0 ? '-' : '+'}${formatWholeCurrency(Math.abs(money), currencyOf(holding))}`;
@@ -1029,7 +1029,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               </dl>
             </OpeningRow>
           )}
-          {!pricesPending && <TradeCheckRow holdings={holdings} base={(data.baseCurrency ?? deviceCurrency) === 'USD' ? 'USD' : 'AUD'} />}
+          {!pricesPending && <TradeCheckRow holdings={holdings} base={(data.baseCurrency ?? deviceCurrency) === 'USD' ? 'USD' : 'AUD'} limit={sizeLimit} />}
           {showDividends && (
             <OpeningRow name="Dividends" icon={Coins} group="discover" chevron="right">
               <DividendsPanel data={{ mode: data.mode, portfolio: holdings }} />

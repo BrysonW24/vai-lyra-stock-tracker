@@ -52,7 +52,7 @@ const SCREENS: Screen[] = [
     name: 'alerts-sheet-list', path: '/watchlist',
     open: async (page) => {
       await page.getByRole('button', { name: /Alerts on for \d+ of \d+|Connect alerts|Alerts paused|Choose your alerts/ }).first().click();
-      await expect(dialog(page, 'Watchlist alerts')).toBeVisible();
+      await expect(dialog(page, /^Alerts$/)).toBeVisible();
     },
   },
   { name: 'home', path: '/' },

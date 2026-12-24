@@ -4,10 +4,12 @@
  * bookTotals and the scan, thresholds from thresholdsForRisk. It reports and never says what to do.
  */
 import type { CalendarEvent } from '@/lib/calendar';
+import { dayMove } from '@/lib/day-move';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
 import type { NextAction } from '@/lib/next-best-actions';
 import { thresholdsForRisk, type PortfolioAction } from '@/lib/portfolio-actions';
+import { oneNameLimit } from '@/lib/size-limit';
 import { bookTotals, isPriced, onePerName, uniqueNames, unpricedNote, type FxRates } from '@/lib/portfolio-totals';
 import { tradeCurrency } from '@/lib/symbols';
 import type { LocalQuotes } from '@/lib/local-dashboard';
@@ -90,15 +92,15 @@ function changedLine(input: TodayInput, at: Date | null): TodayLine {
   const bySymbol = new Map(input.signals.map((s) => [s.symbol, s]));
   const moves = holdings.flatMap((h) => {
     const signal = bySymbol.get(h.symbol);
-    // A sample row's move is not this reader's day, outside the demo tour.
-    if (signal && (input.mode === 'demo' || !signal.sample) && current(signal.lastUpdated, input.now) && Number.isFinite(signal.priceChange1d)) {
-      return [{ symbol: h.symbol, pct: signal.priceChange1d }];
-    }
     const quote = input.mode === 'solo' ? input.quotes?.[h.symbol] : undefined;
-    if (h.scanned === false && current(quote?.asOf, input.now) && Number.isFinite(quote?.changePercent)) {
-      return [{ symbol: h.symbol, pct: quote!.changePercent as number }];
-    }
-    return [];
+    const move = dayMove(h.symbol, {
+      // A sample row's move is not this reader's day, outside the demo tour.
+      signal: signal && current(signal.lastUpdated, input.now) ? (input.mode === 'demo' ? { ...signal, sample: false } : signal) : null,
+      quote: current(quote?.asOf, input.now) ? quote : null,
+      holding: current(h.priceAsOf, input.now) ? h : null,
+    });
+    // A name with no move is left out, never ranked at zero.
+    return move ? [{ symbol: h.symbol, pct: move.pct }] : [];
   });
   const largest = [...moves].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))[0];
   const up = moves.filter((m) => m.pct > 0).length;
@@ -183,7 +185,7 @@ export function reachedItems(input: TodayInput): ReachedItem[] {
     // The same risk read the block underneath shows, so the two never disagree.
     if (h.riskState === 'elevated_risk') return [{ symbol: h.symbol, text: `${h.symbol}: Lyra reads rising risk.` }];
     if (bookSettled && h.portfolioWeight > t.maxPositionPct) {
-      const whose = input.maxPositionPct ? 'your' : 'the default';
+      const whose = oneNameLimit(input.maxPositionPct).own ? 'your' : 'the default';
       return [{ symbol: h.symbol, text: `${h.symbol} is ${Math.round(h.portfolioWeight)}% of your holdings, above ${whose} ${t.maxPositionPct}% limit.` }];
     }
     return [];

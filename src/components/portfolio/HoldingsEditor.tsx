@@ -56,7 +56,8 @@ const money = (value: number, symbol: string) => formatCurrency(value, tradeCurr
 export function HoldingsEditor({ data }: { data: DashboardData }) {
   const router = useRouter();
   const soloMode = data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
-  const fromAccount = data.generatedFrom === 'supabase';
+  // A visitor on Look around reads the real market with no account: what they hold is on this device.
+  const fromAccount = data.generatedFrom === 'supabase' && !data.lookAround;
   const top = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [more, setMore] = useState(false);
@@ -365,7 +366,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
       {done && <p role="status" className="text-sub text-positive">{done}</p>}
       {!ready ? <p role="status" className="text-sub text-ink-3">Reading your holdings…</p> : rows.length === 0 ? (
         <div className="terminal-panel rounded-card">
-          {fromAccount || soloMode ? (
+          {fromAccount || soloMode || data.lookAround ? (
             <EmptyState line="No holdings yet." second="Add one to see what it is worth." action={actions} />
           ) : (
             <EmptyState line="Could not read your holdings." second="Try again shortly." action={actions} />

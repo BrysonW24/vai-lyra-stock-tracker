@@ -1,0 +1,9 @@
+{
+  "title": "Your Stop now covers the friends read too",
+  "highlights": [
+    "If your Telegram chat is linked to a Lyra account and you have stopped or muted messages there, the morning and evening friends read no longer comes to that chat either.",
+    "Your quiet hours are respected the same way: the read waits, and comes at the next send time if your quiet hours have ended by then.",
+    "Lyra checks again just before sending, so a Stop pressed moments earlier still counts."
+  ],
+  "bump": "patch"
+}

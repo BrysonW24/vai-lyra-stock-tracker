@@ -407,7 +407,7 @@ export function composeMorning(date: string, ms: number, raw: MorningInputs, app
     near.length ? { head: `✋ ${bold('Needs you')}`, lines: near.map((n) => `• ${esc(n.symbol)} is ${Math.abs(close(n)!).toFixed(1)}% from the level you set.`) } : null,
     comingUp(input, date, mine, (s) => companies.get(s)?.company_name ?? s),
     economy(raw.economy),
-    filed.length ? { head: `📄 ${bold('Filings')}`, lines: filed.map((r) => `• ${esc(companies.get(r.symbols[0]!)?.company_name ?? r.symbols[0]!)} ${esc(r.said)}, ${esc(stamp(r.at))}. ${link(r.key, 'SEC filing')}`), keys: filed.map((r) => r.key) } : null,
+    filed.length ? { head: `📄 ${bold('Filings')}`, lines: filed.map((r) => `• ${esc(companies.get(r.symbols[0]!)?.company_name ?? r.symbols[0]!)} ${esc(r.said)}, ${esc(stamp(r.at))} · ${link(r.key, 'SEC filing')}`), keys: filed.map((r) => r.key) } : null,
     listed.length
       ? {
           head: `🆕 ${bold('IPOs')}`,
