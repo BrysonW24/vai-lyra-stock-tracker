@@ -741,6 +741,11 @@ Vercel cron 13:00 UTC:   /api/ingestion/gov-awards - daily federal-award pull (6
                            live/mixed/sample provenance) -> ingestion proof surfaces
 ```
 
+daily 01:50 UTC:           economy-figures.yml -> POST /api/ingestion/economy -> every ABS series
+                           -> shared store (Redis, 120 days from the last good read, no table)
+                           -> /economy and the Chart Pack read it first; with no ABS copy, six figures
+                           come from the RBA's tables, marked so (src/lib/economy/stand-ins.ts)
+
 hand-kept release dates:  the "Next figures" line on /economy tiles (src/lib/economy/release-dates.ts)
                            RBA board decision days + ABS CPI / labour force / WPI / national accounts
                            days, typed from the published calendars (no feed); a tile shows nothing
@@ -1076,6 +1081,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `company-facts.yml` | 7 | daily, at most 20 scanned US names, each about once a week; reads what a company does, who runs it, where it sits and its insiders' year from SEC, Wikidata and Wikimedia into `company_facts`; the first refusal ends the run until the next day; does nothing until migration 129 is applied |
 | `reference-stocks.yml` | 7 | weekly; does nothing until migration 089 is applied |
 | `indicators.yml` | 14 | weekdays 21:10 UTC; compiles, then (only when the variable ENABLE_INDICATOR_READ is 'true', held off until every domain meets the coverage standard) writes the day's checked read with open models only; prints a notice and writes nothing until migration 120 is applied |
+| `economy-figures.yml` | 6 | every day 01:50 UTC; the app reads each ABS series and keeps it in the shared store for 120 days, so /economy opens with stored figures; a failed read changes nothing; see docs/runbooks/economy-figures.md |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
 | `vercel:/api/notifications/briefings` | 3g | The briefings-only account's Telegram reads: morning 8:00am, midday 12:00pm Monday to Friday, evening 6:00pm Sydney, one message each, with one retry before a slot is claimed. |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
