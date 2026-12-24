@@ -174,7 +174,8 @@ class PortfolioOverlay:
     market_value: float
     unrealised_pl: float | None
     unrealised_pl_pct: float | None
-    portfolio_weight_pct: float
+    # None when part of what they hold could not be measured.
+    portfolio_weight_pct: float | None
     signal_score: float
     signal_status: str
     action_state: str
