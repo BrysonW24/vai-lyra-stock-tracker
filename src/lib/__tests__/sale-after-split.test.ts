@@ -185,7 +185,7 @@ describe('a sale that is not converted', () => {
     hold({ purchaseDate: undefined });
     const { log, said } = await sell(50, 180);
     expect(log).toBeNull();
-    expect(said).toBe(`You have 10 NVDA saved, and NVDA split ${splitDays(tenForOne)}. Lyra can't tell if your saved shares are from before that. Check them on Portfolio, then log this sale.`);
+    expect(said).toBe(`NVDA split ${splitDays(tenForOne)}, and Lyra can't tell if your 10 saved shares are from before that, so check them on Portfolio, then log this sale.`);
   });
 
   it('does not wait for splits on a first buy, which has nothing saved to convert', async () => {

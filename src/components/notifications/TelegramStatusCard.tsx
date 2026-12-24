@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { Notice, Tag, TextAction } from '@/components/ScreenKit';
 import { SettingsLoading } from '@/components/account/SettingsLoading';
-import { lastTelegramFailure, type SentMessage } from '@/lib/messaging/centre';
+import { doubtLine, lastTelegramFailure, type SentMessage } from '@/lib/messaging/centre';
 import {
   READ_SAVE_ERROR,
   saveMarketReads,
@@ -101,9 +101,16 @@ export function TelegramStatusCard() {
       <div className="flex items-center gap-3">
         <ChannelLogo channel="telegram" />
         <h2 className="min-w-0 flex-1 text-body font-semibold text-ink">Telegram is connected.</h2>
-        {failure ? <Tag kind="caution">Not delivered</Tag> : <Tag kind="good">On</Tag>}
+        {failure ? <Tag kind="caution">{failure.outcome === 'failed' ? 'Not delivered' : 'Not confirmed'}</Tag> : <Tag kind="good">On</Tag>}
       </div>
-      {failure && (
+      {failure?.outcome === 'unconfirmed' && (
+        <Notice
+          kind="caution"
+          headline={`${doubtLine(failure.doubt, 'Telegram')}.`}
+          lines={[`${failure.title}, ${when(failure.at)}.`, 'Open Telegram to see if it is there.']}
+        />
+      )}
+      {failure?.outcome === 'failed' && (
         <Notice
           kind="caution"
           headline="Your last message did not reach Telegram."

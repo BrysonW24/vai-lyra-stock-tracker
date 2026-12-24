@@ -1,24 +1,41 @@
 import { DataMark } from '@/components/phone/DataLabel';
 import { CardLoadFailure } from '@/components/CardErrorBoundary';
 import { HeadlineRow, ListCard } from '@/components/ScreenKit';
+import { safeSourceUrl } from '@/components/SourceLink';
 import { storyHref } from '@/components/intelligence/story-words';
 import type { TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
-import { relativeTime } from '@/lib/format';
 
 /** At most this many stories for the name, newest first, as the render draws. Older ones are on the news page. */
-const MOST = 2;
+const MOST = 3;
+const TITLE = 'In the news';
+
+const NEW_YORK = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
 
 /**
- * News on the ticker page, as mockups/ticker.html draws it: each story's headline, its source and age, and the
- * chevron into Lyra's own story page, which has the summary and the link out, and whose Back returns here. Lyra-comms ruling 8 (15 Dec 2026): the card is not drawn when nothing is
- * tagged for the name or there is no live feed; when the read failed it says so in one line with Try again.
- * Sample stories show only on the demo tour, each one marked; a live page never borrows them.
+ * When a story came out, on New York's clock, as the render writes it: "23 Dec, 2:20pm". Put together from the
+ * parts, so the words do not change with the machine's own date style. Null for a time that cannot be read.
+ */
+export function newYorkTime(iso: string): string | null {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return null;
+  const part = Object.fromEntries(NEW_YORK.formatToParts(at).map(({ type, value }) => [type, value]));
+  return `${part.day} ${part.month}, ${part.hour}:${part.minute}${(part.dayPeriod ?? '').toLowerCase()}`;
+}
+
+/**
+ * In the news on the stock page, as mockups/ticker-v3.html draws it (frame 1e): the three newest stories tagged
+ * for the name, each with its outlet and when it came out in New York, each opening at the outlet. Only a real
+ * web address is ever linked: a story stored with none, or with something that is not one, opens Lyra's own
+ * story page instead. Lyra-comms ruling 8 (15 Dec 2026) holds: the card is not drawn when nothing is tagged for
+ * the name or there is no live feed; when the read failed it says so in one line with Try again. Sample stories
+ * show only on the demo tour, each one marked; a live page never borrows them. The count of stories ("14 stories
+ * today, usually 3") is not drawn: nothing keeps one yet.
  */
 export function TickerNews({ signal, news, newsSource, pageMode }: TickerIntelProps) {
   if (newsSource === 'unavailable') {
     return (
       <div data-testid="ticker-news">
-        <ListCard title="News">
+        <ListCard title={TITLE}>
           <li className="py-[12px]">
             <CardLoadFailure message="News did not load." />
           </li>
@@ -35,25 +52,38 @@ export function TickerNews({ signal, news, newsSource, pageMode }: TickerIntelPr
   if (stories.length === 0) return null;
   return (
     <div data-testid="ticker-news">
-      <ListCard title="News">
-        {stories.map((story) => (
-          <HeadlineRow
-            key={story.id}
-            title={story.headline}
-            meta={
-              <>
-                {story.sourceName} · {relativeTime(story.publishedAt)}
-                {sample ? (
-                  <>
-                    {' '}
-                    <DataMark kind="sample" />
-                  </>
-                ) : null}
-              </>
-            }
-            href={storyHref(story.id, signal.symbol, false, true)}
-          />
-        ))}
+      <ListCard title={TITLE}>
+        {stories.map((story) => {
+          const outlet = safeSourceUrl(story.sourceUrl);
+          const when = newYorkTime(story.publishedAt);
+          return (
+            <HeadlineRow
+              key={story.id}
+              title={story.headline}
+              meta={
+                <>
+                  {story.sourceName}
+                  {when ? (
+                    <>
+                      {' · '}
+                      <time dateTime={story.publishedAt} title="New York time">
+                        {when}
+                      </time>
+                    </>
+                  ) : null}
+                  {sample ? (
+                    <>
+                      {' '}
+                      <DataMark kind="sample" />
+                    </>
+                  ) : null}
+                </>
+              }
+              href={outlet ?? storyHref(story.id, signal.symbol, false, true)}
+              external={outlet !== null}
+            />
+          );
+        })}
       </ListCard>
     </div>
   );

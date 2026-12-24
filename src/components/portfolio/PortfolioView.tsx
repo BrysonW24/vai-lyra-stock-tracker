@@ -22,6 +22,9 @@ import { companyLine, groupsBySymbol } from '@/lib/group-names';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { barPriceAsOf, closeDayOf, lastCloseWords, sharedCloseDay, type PriceStamp } from '@/lib/price-as-of';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
+import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
+import { BookFigures } from '@/components/portfolio/BookFigures';
+import { dayFigure } from '@/lib/portfolio-figures';
 import { TradeCheckRow } from '@/components/portfolio/TradeCheckRow';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
@@ -34,8 +37,7 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
 import { useOneNameLimit } from '@/lib/use-one-name-limit';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
-import { Action, EmptyState, HeadlineFigure, KeyValueLine, RowActions, SourceLine, Tag, TextAction, TickerRow, kitLabelClass, type Fact, type FigureLine } from '@/components/ScreenKit';
-import { bookDayChange } from '@/components/simple/SimpleBook';
+import { Action, EmptyState, KeyValueLine, RowActions, SourceLine, Tag, TextAction, TickerRow, kitLabelClass, type Fact, type FigureLine } from '@/components/ScreenKit';
 import { useBookAlerts } from '@/components/watchlist/BookAlerts';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
@@ -249,8 +251,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const quotes = useSoloQuotes(data.signals, ownPrices);
   const deviceCurrency = useDeviceCurrency(soloMode);
   const sizeLimit = useOneNameLimit(data.maxPositionPct, soloMode || data.lookAround === true);
-  // The trade log, read once for every opened holding's Trades row.
-  const tradeRead = useTradeLogs(soloMode, bookRead && holdings.length > 0);
+  // The trade log, read once for every opened holding's Trades row. A visitor on Look around has no account log to
+  // ask for: theirs, like their holdings, is the one on this device.
+  const tradeRead = useTradeLogs(soloMode || data.lookAround === true, bookRead && holdings.length > 0);
   // Log a trade from an opened holding: the ticker it was opened for. Device only, as on /trades.
   const [logFor, setLogFor] = useState<string | null>(null);
   const [logSaving, setLogSaving] = useState(false);
@@ -388,11 +391,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const totals = totalsByCurrency(holdings);
   // More than one currency and the day's rate: one combined figure in the account's currency, said with the rate and its day.
   const converted = totals.length > 1 && data.fx ? bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, holdings.filter((holding) => !holding.splitUnclear)) : null;
-  const together = converted;
   const unresolvedNames = uniqueNames(holdings.filter(splitUnresolved));
   const unclearFix = splitUnclearFix(holdings.filter(splitUnresolved), holdings);
-  const money = (pick: (t: CurrencyTotal) => number) =>
-    totals.length === 0 ? formatWholeCurrency(unresolvedNames.length ? Number.NaN : 0) : totals.map((t) => formatWholeCurrency(pick(t), t.currency)).join(' + ');
   // A holding kept on this device has no price until its first read ends: say so, never "$0.00" or "not priced".
   const reading = useSoloPricesReading();
   const waitingFor = (h: PortfolioHolding) => ownPrices && reading && !isPriced(h) && !h.retired;
@@ -407,14 +407,13 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const dailyRisk = uniqueNames(holdings.filter((h) => ['elevated_risk', 'invalidated', 'overextended'].includes(h.riskState))).length;
   const strongInHoldings = uniqueNames(holdings.filter((h) => h.signalStatus === 'strong_setup')).length;
 
-  // Headline: what it is worth, then the change since purchase. One line per currency, never added.
+  // What it is worth: one figure at the day's rate, else one for each currency, never added.
   const convertedTotal = converted && converted.note?.startsWith('Includes') ? converted : null;
-  // With the day's rate the gain is one figure in the account's currency, like the total above it.
+  const worth = (convertedTotal ? [convertedTotal] : totals).map(({ currency, value }) => ({ currency, value }));
+  // With the day's rate the gain is one figure in the account's currency, like the total.
   const gainLines: Array<CurrencyTotal & { pct: number }> = convertedTotal
     ? [{ ...convertedTotal, pct: convertedTotal.pnlPct }]
     : totals.map((t) => ({ ...t, pct: bookTotals(holdings, t.currency).pnlPct }));
-  // Take the same measured one-session change as Home, only for a complete, priced book.
-  // A scan without two daily closes or an unread quote cannot stand for an unchanged name.
   const moves = new Map((data.signals ?? []).filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
   // The one rule for a day's move (lib/day-move): a figure with its day, or not known. Never a placeholder zero.
   const moveOf = (holding: PortfolioHolding) => dayMove(holding.symbol, { signal: moves.get(holding.symbol), quote: ownPrices ? quotes[holding.symbol] : undefined, holding });
@@ -489,37 +488,27 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     const state = openState(holding);
     return state === 'scanned' || state === 'retired' ? null : noTickerPageWords(holding.symbol, state);
   };
-  const headline: FigureLine[] = [];
-  const dayBasis = totals.length === 1 ? totals[0] : convertedTotal;
-  // A holding whose share count is unclear has no value, so it is in neither the total nor its change.
-  // It must not blank the change of every other holding: the change is of the holdings the total counts.
-  const counted = holdings.filter((holding) => !splitUnresolved(holding));
-  if (dayBasis && counted.length > 0 && counted.every((holding) => sessionMove(holding) !== null)) {
-    const dayWords = moveDayWords(counted.map(moveSource));
-    const change = bookDayChange({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, counted, ownPrices ? quotes : {}, dayBasis);
-    if (change) {
-      const sign = change.money < 0 ? '-' : '+';
-      headline.push({
-        figure: `${sign}${formatWholeCurrency(Math.abs(change.money), dayBasis.currency)} (${formatSignedPercent(change.pct)})`,
-        tone: mood(change.money),
-        words: unresolvedNames.length ? `${dayWords}, without ${unresolvedNames.join(', ')}` : dayWords,
-      });
-    }
-  }
-  for (const t of gainLines) {
-    const pct = t.pct;
+  // The day's move of what the total counts, in the total's currency. A part of it is said as a part.
+  const audPerUsd = data.fx?.usdPer.AUD ? 1 / data.fx.usdPer.AUD : null;
+  const days = worth.map(({ currency }) => {
+    const rows = worth.length === 1 ? holdings : holdings.filter((holding) => currencyOf(holding) === currency);
+    return dayFigure(rows, sessionMove, currency, audPerUsd, (counted) => moveDayWords(counted.map(moveSource)));
+  });
+  // The gain since you bought, one line for each figure of worth. It sits one tap in, beside what was paid.
+  const gainStats = gainLines.map((t): [string, string, string] => {
     const sign = t.pnl > 0 ? '+' : '';
     const known = Number.isFinite(t.pnl);
-    headline.push({
-      tone: known && !doubted ? mood(t.pnl) : 'flat',
-      figure: known ? `${sign}${formatWholeCurrency(t.pnl, t.currency)}${Number.isFinite(pct) ? ` (${sign}${formatPercent(pct)})` : ''}` : noGainWords(holdings),
-      words: [known ? 'since you bought' : '', gainLines.length > 1 && currencyLabel(t.currency) ? `(${t.currency})` : ''].filter(Boolean).join(' '),
-    });
-  }
+    return [
+      gainLines.length > 1 && currencyLabel(t.currency) ? `Since you bought (${t.currency})` : 'Since you bought',
+      known ? `${sign}${formatWholeCurrency(t.pnl, t.currency)}${Number.isFinite(t.pct) ? ` (${sign}${formatPercent(t.pct)})` : ''}` : noGainWords(holdings),
+      known && !doubted && t.pnl !== 0 ? (t.pnl > 0 ? 'text-positive' : 'text-negative') : 'text-ink-2',
+    ];
+  });
   const gridStats: Array<[string, string, string]> = [
     ['Holdings', formatNumber(uniqueNames(holdings).length, 0), 'text-ink'],
     ['Strong', formatNumber(strongInHoldings, 0), 'text-positive'],
     ['Risky', formatNumber(dailyRisk, 0), dailyRisk > 0 ? 'text-negative' : 'text-ink-3'],
+    ...gainStats,
     ['Cost basis', gainLines.length > 0 && gainLines.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(convertedTotal ? [convertedTotal] : totals, formatCurrency), 'text-ink-2'],
     ['Last trade', lastTrade, 'text-ink-2'],
     // Labelled by what it IS: the scan timeframe constant. The old 'Last scan' label
@@ -654,19 +643,23 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           />
         </div>
       )}
+      {/* The first card of portfolio-v3.html: the holdings against the S&P 500 as a picture. A sample book gets its own later. */}
+      {bookRead && !empty && !adding && !opened && !sampleBook && !pricesPending && (
+        <AgainstIndexCard holdings={holdings} account={data.mode === 'supabase'} />
+      )}
       {bookRead && !empty && !adding && !opened && (
       <div className="space-y-2">
-        <section className="px-1" aria-label="Portfolio total">
+        <section aria-label="Portfolio total">
           {pricesPending ? (
-            <>
-              <p className={kitLabelClass}>Total value</p>
+            <div className="px-1">
+              <p className={kitLabelClass}>Worth now</p>
               <div className="mt-1 min-h-10">{readingPrices}</div>
-            </>
+            </div>
           ) : (
-            <HeadlineFigure label="Total value" value={money((t) => t.value)} lines={headline} />
+            <BookFigures holdings={holdings} worth={worth} days={days} fx={data.fx ?? null} account={data.mode === 'supabase'} dividends={showDividends} />
           )}
           {pendingCosts.length > 0 && (
-            <div className="mt-2 space-y-1 text-xs text-ink-2">
+            <div className="mt-2 space-y-1 px-1 text-xs text-ink-2">
               <p>Saved cost as entered. Current value and gain are unavailable while prices load.</p>
               <ul>
                 {pendingCosts.map((holding) => {
@@ -679,13 +672,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               </ul>
             </div>
           )}
-          {!pricesPending && together && Number.isFinite(together.value) && (
-            <p className="mt-0.5 text-sm text-ink-2" data-testid="book-together">
-              Together <span className="numeric font-mono font-semibold">{formatWholeCurrency(together.value, together.currency)}</span>
-              {together.note ? ` - ${together.note}` : ''}
-            </p>
-          )}
-          {!pricesPending && !gainLines.length && <p className="mt-0.5 text-sm text-ink-2">{noGainWords(holdings)}</p>}
+          {/* What the one figure puts together, at which rate and from which day. */}
+          {!pricesPending && convertedTotal?.note && <p className="mt-2 px-1 text-small text-ink-2" data-testid="book-together">{convertedTotal.note}</p>}
         </section>
         {alerts.line}
         {!pricesPending && unresolvedNames.length > 0 && (

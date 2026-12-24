@@ -1,4 +1,4 @@
-import { kitLabelClass, SourceLine } from "@/components/ScreenKit";
+import { kitLabelClass } from "@/components/ScreenKit";
 import { PageHeader } from "@/components/ScreenKitForms";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ShortNavToggle } from "@/components/simple/ShortNavToggle";
@@ -44,7 +44,9 @@ export function AppearanceSettings({
           <ShortNavToggle on={shortNav} />
         </ul>
       </section>
-      <SourceLine words="Remembered on this device." />
+      {/* As drawn: the line alone. It names where the choice is kept, and no page explains it further,
+          so it carries no link (the kit's source line always draws one). */}
+      <p className="text-xs leading-relaxed text-ink-3">Remembered on this device.</p>
     </div>
   );
 }
