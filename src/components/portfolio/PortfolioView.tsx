@@ -1,5 +1,6 @@
 'use client';
 
+import { dayMove } from '@/lib/day-move';
 import { moveDayWords } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { localDayIso } from '@/lib/local-day';
@@ -415,17 +416,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // Take the same measured one-session change as Home, only for a complete, priced book.
   // A scan without two daily closes or an unread quote cannot stand for an unchanged name.
   const moves = new Map((data.signals ?? []).filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
+  // The one rule for a day's move (lib/day-move): a figure with its day, or not known. Never a placeholder zero.
+  const moveOf = (holding: PortfolioHolding) => dayMove(holding.symbol, { signal: moves.get(holding.symbol), quote: ownPrices ? quotes[holding.symbol] : undefined, holding });
   function moveSource(holding: PortfolioHolding) {
-    const scanned = moves.get(holding.symbol);
-    if (scanned && Number.isFinite(scanned.priceChange1d)) return scanned;
-    const quote = ownPrices ? quotes[holding.symbol] : undefined;
-    return { symbol: holding.symbol, sessionDate: quote?.sessionDate, asOf: quote?.asOf };
+    return moveOf(holding)?.day ?? { symbol: holding.symbol };
   }
   function sessionMove(holding: PortfolioHolding) {
     if (holding.retired || holding.splitCheck || holding.splitUnclear || !isPriced(holding)) return null;
-    const scanned = moves.get(holding.symbol)?.priceChange1d;
-    const move = Number.isFinite(scanned) ? scanned : ownPrices ? quotes[holding.symbol]?.changePercent : undefined;
-    return typeof move === 'number' && Number.isFinite(move) && move > -100 ? move : null;
+    return moveOf(holding)?.pct ?? null;
   }
   const mood = (amount: number) => amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat';
   const signedMoney = (holding: PortfolioHolding, money: number) => `${money < 0 ? '-' : '+'}${formatWholeCurrency(Math.abs(money), currencyOf(holding))}`;

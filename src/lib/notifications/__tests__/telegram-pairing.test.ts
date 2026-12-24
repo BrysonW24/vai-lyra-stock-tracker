@@ -26,7 +26,7 @@ describe('Telegram account pairing by deep link', () => {
     );
     expect(await completeTelegramPairing(db.client, 'ABCDEFGHJKMNPQRSTUVW', '777', NOW)).toEqual({ outcome: 'paired', userId: 'user-1' });
     expect(db.calls[0].filters).toEqual([['eq', 'code_hash', hashPairingCode('ABCDEFGHJKMNPQRSTUVW')], ['eq', 'channel_type', 'telegram'], ['is', 'used_at', null]]);
-    const [proof, retire, channel, prefs, used] = writes(db.calls);
+    const [proof, prefs, retire, channel, used] = writes(db.calls);
     expect(proof).toMatchObject({ table: 'telegram_chat_proofs', op: 'upsert', payload: { chat_id: '777', user_id: 'user-1', proven_at: NOW.toISOString() }, options: { onConflict: 'chat_id' } });
     expect(retire).toMatchObject({ table: 'notification_channels', op: 'update', payload: { is_active: false }, filters: [['eq', 'user_id', 'user-1'], ['eq', 'channel_type', 'telegram'], ['neq', 'destination', '777']] });
     expect(channel).toMatchObject({
@@ -99,6 +99,35 @@ describe('Telegram account pairing by deep link', () => {
     });
     expect((await completeTelegramPairing(unapplied.client, 'ABCDEFGHJKMNPQRSTUVW', '777', NOW)).outcome).toBe('unavailable');
     expect(writes(unapplied.calls).map((call) => call.table)).toEqual(['telegram_chat_proofs']);
+  });
+
+  it('does not say connected when the Telegram switch could not be saved, and the same link still works', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // The answers as Production gives them: a stored code row, a write that worked (no rows back), and
+    // a write the database timed out on.
+    const code = { data: { id: '6f1c2f0e-8f0a-4a57-9d0c-2f6a4b1e7c11', user_id: '0b9a3c52-1d7e-4f6b-8a2c-5e4d3f2a1b00', expires_at: '2026-10-08T09:10:00.482913+00:00', used_at: null }, error: null, count: null, status: 200, statusText: 'OK' };
+    const saved = { data: null, error: null, count: null, status: 201, statusText: 'Created' };
+    const timedOut = { data: null, error: { code: '57014', details: null, hint: null, message: 'canceling statement due to statement timeout' }, count: null, status: 500, statusText: 'Internal Server Error' };
+    let failing = true;
+    const db = fakeSupabase((call) => {
+      if (call.table === 'channel_pairing_codes' && call.op === 'select') return code;
+      return call.table === 'user_alert_preferences' && failing ? timedOut : saved;
+    });
+    expect(await completeTelegramPairing(db.client, 'ABCDEFGHJKMNPQRSTUVW', '777', NOW)).toEqual({ outcome: 'error' });
+    // Nothing that makes the chat look connected, and the code is not spent.
+    expect(writes(db.calls).map((call) => call.table)).toEqual(['telegram_chat_proofs', 'user_alert_preferences']);
+    expect(warn).toHaveBeenCalledWith(JSON.stringify({ at: 'telegram.pairing', event: 'switch_not_saved', code: '57014' }));
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/0b9a3c52|777/);
+    failing = false;
+    expect(await completeTelegramPairing(db.client, 'ABCDEFGHJKMNPQRSTUVW', '777', NOW)).toEqual({ outcome: 'paired', userId: '0b9a3c52-1d7e-4f6b-8a2c-5e4d3f2a1b00' });
+    expect(writes(db.calls).slice(2).map((call) => `${call.table}.${call.op}`)).toEqual([
+      'telegram_chat_proofs.upsert',
+      'user_alert_preferences.upsert',
+      'notification_channels.update',
+      'notification_channels.upsert',
+      'channel_pairing_codes.update',
+    ]);
+    warn.mockRestore();
   });
 
   it('still disconnects when the preference cannot be saved, and logs it without saying who', async () => {
