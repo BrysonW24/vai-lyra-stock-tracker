@@ -80,7 +80,9 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
   if (setups.length === 0) {
     if (!data.signals.some((signal) => !signal.sample && isKnown(signal.score))) return null;
     const anyStrong = newSetups(data, []).length > 0;
-    return card(anyStrong ? 'All on your watchlist' : day ? `No strong setups ${day}` : 'No strong setups in the last scan', null);
+    // "None on Friday", under the card's own title: the same shape as the count, and no "strong" (the founder,
+    // 24 Dec 2026). This replaces the render's "No strong setups today" (home-widgets-extras.html).
+    return card(anyStrong ? 'All on your watchlist' : day ? `None ${day}` : 'None in the last scan', null);
   }
   // Every strong setup in the scan, counted as the Daily brief counts them (daily-brief.ts): by the
   // engine's own status, a row kept from the authored sample left out, never just the three rows shown

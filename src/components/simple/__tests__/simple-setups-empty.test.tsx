@@ -23,21 +23,22 @@ const watched = (symbol: string): WatchlistRow => ({ ...demoDashboardData.watchl
 const account = (signals: SignalRow[], watch: string[] = []): DashboardData =>
   ({ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', signals, watchlist: watch.map(watched) }) as DashboardData;
 
-it('says there is no strong setup, on the session day the count would use', () => {
+it('says there is none, on the session day the count would use, without the word strong', () => {
   render(<SimpleSetups data={account([sig('AAA', 52, 'no_signal')])} />);
   expect(screen.getByRole('heading', { name: 'Setups turning up' })).toBeTruthy();
-  expect(screen.getByText('No strong setups on Friday')).toBeTruthy();
+  expect(screen.getByText('None on Friday')).toBeTruthy();
+  expect(screen.queryByText(/strong/i)).toBeNull();
 });
 
 it('says "today" while the session is still open', () => {
   render(<SimpleSetups data={account([sig('AAA', 52, 'no_signal', { priceFinal: false })])} />);
-  expect(screen.getByText('No strong setups today')).toBeTruthy();
+  expect(screen.getByText('None today')).toBeTruthy();
 });
 
 it('says every strong setup is already on the watchlist, rather than none exist', () => {
   render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup'), sig('BBB', 40, 'no_signal')], ['AAA'])} />);
   expect(screen.getByText('All on your watchlist')).toBeTruthy();
-  expect(screen.queryByText(/No strong setups/)).toBeNull();
+  expect(screen.queryByText(/^None /)).toBeNull();
 });
 
 it('is still left out when every row is an example', () => {
