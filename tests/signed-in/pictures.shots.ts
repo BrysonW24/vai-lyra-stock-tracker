@@ -37,6 +37,8 @@ const folderFor = (page: Page) => (safari(page) ? 'signed-in-pictures/safari' : 
 const dialog = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name });
 
 /** A screen is an address and, for a sheet or a card state, the steps that reach it. `only` names the account states it exists in. */
+/** The row itself is pressed: Safari's engine reads the name inside it as covered (phone-data.e2e.ts). */
+const openTrades = (page: Page) => page.locator('summary').filter({ hasText: 'Your pretend trades' }).click({ timeout: 20_000 });
 type Screen = { name: string; path: string; only?: string[]; open?: (page: Page) => Promise<void> };
 const SCREENS: Screen[] = [
   { name: 'account-notifications', path: '/account/notifications' },
@@ -74,7 +76,7 @@ const SCREENS: Screen[] = [
     // One reader has kept four pretend trades, the other none.
     name: 'track-record-pretend-trades', path: '/track-record',
     open: async (page) => {
-      await page.getByText('Your pretend trades', { exact: true }).click();
+      await openTrades(page);
       await expect(page.getByText(/^(Against the index, same days|No pretend trades yet)$/)).toBeVisible();
     },
   },
@@ -122,8 +124,8 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   {
     name: 'track-record-pretend-trade-opened', path: '/track-record', user: reader('alerts-reader@example.test'), before: measuredRecord,
     open: async (page) => {
-      await page.getByText('Your pretend trades', { exact: true }).click();
-      await trades(page).getByRole('button', { name: 'NVDA details' }).click();
+      await openTrades(page);
+      await trades(page).getByRole('button', { name: 'NVDA details' }).click({ timeout: 20_000 });
       await expect(page.getByRole('list', { name: 'NVDA pretend trade' })).toBeVisible();
       await page.getByRole('list', { name: 'NVDA pretend trade' }).scrollIntoViewIfNeeded();
     },
@@ -184,8 +186,8 @@ test('a blank page is not passed as a picture of a screen', async ({ page }) => 
   await expectAScreen(page, 1_000);
 });
 
-/** The closed and open lists are already pictured on 34c5087cbd, so this run draws the opened stock alone. */
-const WANTED = /^track-record-pretend-trade-opened$/;
+/** Only what 34c5087cbd's run left out: the opened stock, and the open list in Safari's engine. */
+const WANTED = /^track-record-pretend-(trades|trade-opened)$/;
 function picture(folder: string, user: SampleUser, screen: Screen, before?: (page: Page) => Promise<void>) {
   if (!WANTED.test(screen.name)) return;
   for (const width of WIDTHS) {
