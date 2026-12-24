@@ -1,6 +1,0 @@
-{
-  "title": "A broker file that contradicts itself is not guessed at",
-  "highlights": [
-    "When one trade number is on two different trades, in one broker file or across two, Lyra now names both rows and leaves that share out for you to add by hand, where it used to count both as separate trades."
-  ]
-}

@@ -1,7 +1,0 @@
-{
-  "title": "An ASX day's move now needs two sessions in a row",
-  "highlights": [
-    "An ASX share's one-day move is worked out only from the closes of two trading sessions in a row, by the ASX calendar. Before, two closes up to five days apart could be shown as one day's move.",
-    "When the newest ASX close cannot be read, Lyra shows the last close it checked, under its own date and marked as the last checked close."
-  ]
-}
