@@ -19,7 +19,7 @@ import { deviceBookNames, sanitiseSoloContext } from '@/lib/ai/solo-context';
 import { readerInterests } from '@/lib/ai/reader-interests';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
-import { explicitlyAsked, isOfferable, offerText } from '@/lib/ai/action-offer';
+import { explicitlyAsked, isOfferable, offerText, tradeOfferText } from '@/lib/ai/action-offer';
 import { addReply, addRequest } from '@/lib/ai/add-request';
 import { alertReply, alertRequest } from '@/lib/ai/alert-request';
 import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
@@ -618,6 +618,12 @@ export async function POST(request: NextRequest) {
       // is never offered after its advice was stopped.
       if (action && isOfferable(action) && last?.role === 'user' && explicitlyAsked(last.content, action)) {
         return NextResponse.json({ ok: true, text: offerText(action), ...(await stepsAfter(scanned, { card })), action: { ...action, ...(await cardName(action.symbol, data)) }, answeredBy: completion.via });
+      }
+      // The model proposed logging a buy and wrote no words. The reader asked for that record, with that
+      // amount, in their own words, so they get the card and not a refusal.
+      const tradeWords = last?.role === 'user' ? tradeOfferText(last.content, action, completion.reason) : null;
+      if (action && tradeWords) {
+        return NextResponse.json({ ok: true, text: tradeWords, ...(await stepsAfter(scanned, { card })), action: { ...action, ...(await cardName(action.symbol, data)) }, answeredBy: completion.via });
       }
       return NextResponse.json({
         ok: true,

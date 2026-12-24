@@ -54,12 +54,12 @@ Ask on Solo answers from a company's accounts and insider trades.
 
 ## [0.764.1] - 2026-12-24
 
-Lyra's second free model is now the one that got more answers right.
+Qwen now comes before GPT-OSS 120B where Lyra picks the order.
 
 ### Changed
 
-- When Lyra's first free model cannot answer, it now tries Qwen before GPT-OSS 120B. On the same 37 test questions Qwen got 30 right and GPT-OSS 120B got 27.
-- The first model, Gemma, is unchanged. The welcome page lists the models in the new order.
+- Where Lyra picks its own order of free models, Qwen now comes before GPT-OSS 120B.
+- On the same 37 test questions Qwen got 30 right and GPT-OSS 120B got 27.
 
 ## [0.764.0] - 2026-12-24
 
@@ -243,8 +243,8 @@ Look around keeps a holding you add or import on this device.
 ### Changed
 
 - On Look around, a holding you type or a broker file you load is now kept on this device, where it used to stop at a message asking you to sign in.
-- Your own holdings then take the place of the sample book on Portfolio.
-- A file you load on Look around is checked against what you hold, not against the sample book.
+- On the site with accounts, Portfolio does not show those holdings yet.
+- A file you load leaves a holding you already keep on this device as it was, and says which one after you save.
 - Adding a name you already keep on this device asks whether to add to it or replace it.
 
 ## [0.750.0] - 2026-12-24

@@ -1,0 +1,8 @@
+{
+  "title": "Home's setups card no longer says strong",
+  "highlights": [
+    "Under 'Setups turning up' the line now reads the number and the day, such as '17 on Friday'.",
+    "With nothing to show it reads 'None today' or 'None on Friday'.",
+    "The rows already lead with the price and the day's move; the score is one tap in."
+  ]
+}

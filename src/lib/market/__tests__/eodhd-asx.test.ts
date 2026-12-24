@@ -77,6 +77,41 @@ describe('ASX market data', () => {
     expect(fetcher).toHaveBeenCalledTimes(3);
   });
 
+  it('gives no one-day move from two closes with a session missing between them', async () => {
+    // Friday evening expects 11 Dec against 10 Dec. Wednesday's close is not the session before.
+    fetcher.mockResolvedValueOnce(respond(directory))
+      .mockResolvedValueOnce(respond([{ date: '2026-12-09', close: 40.9 }, { date: '2026-12-11', close: 41.75 }]));
+    expect(await readAsxQuote('BHP.AX', now)).toBeNull();
+    // A reload inside the retry time does not ask the provider again.
+    expect(await readAsxQuote('BHP.AX', new Date(+now + 60_000))).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['an empty reply', () => respond([])],
+    ['a failed request', () => new Response('error', { status: 500 })],
+    ['a reply still missing the new close', () => respond([{ date: '2026-12-10', close: 41.2 }])],
+  ])('shows the last checked close, marked as older, after %s', async (_, failure) => {
+    const morning = new Date('2026-12-10T22:00:00Z'); // Friday 9 am Sydney: expects Thursday's close.
+    fetcher.mockResolvedValueOnce(respond(directory))
+      .mockResolvedValueOnce(respond([{ date: '2026-12-09', close: 40.9 }, { date: '2026-12-10', close: 41.2 }]))
+      .mockResolvedValueOnce(failure());
+    expect(await readAsxQuote('BHP.AX', morning)).toMatchObject({ price: 41.2, previousClose: 40.9, sessionDate: '2026-12-10' });
+    const older = await readAsxQuote('BHP.AX', now);
+    // The figures are Thursday's own pair, under Thursday's date: never a refused figure, never today's date.
+    expect(older).toMatchObject({ valid: true, price: 41.2, previousClose: 40.9, sessionDate: '2026-12-10', olderClose: { expectedSession: '2026-12-11' } });
+    expect((await readAsxQuote('BHP.AX', morning))?.olderClose).toBeUndefined();
+
+    // Once the retry time has passed and the provider has the close, the figure moves on and the mark goes.
+    for (const key of [...memo.keys()]) if (key.endsWith(':refused')) memo.delete(key);
+    fetcher.mockResolvedValueOnce(respond([{ date: '2026-12-10', close: 41.2 }, { date: '2026-12-11', close: 41.75 }]));
+    const fresh = await readAsxQuote('BHP.AX', now);
+    expect(fresh).toMatchObject({ price: 41.75, previousClose: 41.2, sessionDate: '2026-12-11' });
+    expect(fresh?.olderClose).toBeUndefined();
+    // Thursday's close keeps the time it was first read.
+    expect(memo.get('eodhd:asx:checked:v1:BHP.AX')).toMatchObject({ prior: { session: '2026-12-10', firstSeenAt: morning.toISOString() } });
+  });
+
   it('reserves ten calls for fundamentals only when enabled and stays off-network at the cap', async () => {
     expect(await readAsxFundamentals('BHP.AX')).toBeNull();
     expect(reserve).not.toHaveBeenCalled();
