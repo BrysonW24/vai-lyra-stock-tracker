@@ -113,6 +113,15 @@ describe('parseCompanyFacts', () => {
     expect(parseCompanyFacts(facts({ [contract]: moved, Revenues: total, ...income }), NOW)).toMatchObject({ revenue: 1000, revenueGrowth: 25 });
   });
 
+  it('still says so two and three years after the total stopped', () => {
+    const contract = 'RevenueFromContractWithCustomerExcludingAssessedTax';
+    for (const last of [2024, 2023]) {
+      const total = [year(`${last - 1}-12-31`, 800, `${last}-02-01`)];
+      const part = [last - 1, last, last + 1, last + 2].filter((y) => y <= 2025).map((y) => year(`${y}-12-31`, 300, `${y + 1}-02-01`));
+      expect(parseCompanyFacts(facts({ [contract]: part, Revenues: total, NetIncomeLoss: [year('2025-12-31', 200, '2026-02-03')] }), NOW)).toMatchObject({ periodEnd: '2025-12-31', revenue: null, netIncome: 200 });
+    }
+  });
+
   it('takes the amended filing of a year', () => {
     const parsed = parseCompanyFacts(facts({ Revenues: [year('2025-12-31', 1000, '2026-02-03'), year('2025-12-31', 990, '2026-05-01', { form: '10-K/A' })] }), NOW)!;
     expect(parsed).toMatchObject({ revenue: 990, filed: '2026-05-01', form: '10-K/A' });
