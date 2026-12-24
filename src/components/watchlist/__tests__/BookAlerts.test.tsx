@@ -199,6 +199,25 @@ describe('alerts for a book', () => {
     expect(screen.queryByRole('button', { name: 'Alerts for NVDA' })).toBeNull();
   });
 
+  it('keeps every name where it is as one is turned off, and puts it last the next time the list opens', async () => {
+    let mutedSymbols = ['BHP.AX'];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      if (init.method === 'PATCH') mutedSymbols = JSON.parse(String(init.body)).preferences.mutedSymbols;
+      return Response.json({ ok: true, preferences: { ...preferences, mutedSymbols } });
+    });
+    watch();
+    const order = () => within(screen.getByRole('dialog', { name: 'Alerts' })).getAllByRole('switch').map((toggle) => `${toggle.getAttribute('aria-label')} ${toggle.getAttribute('aria-checked')}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Alerts on for 2 of 2' }));
+    expect(order()).toEqual(['NVDA true', 'AMD true']);
+    fireEvent.click(screen.getByRole('switch', { name: 'NVDA' }));
+    // Saved, and NVDA is still first: a second tap in the same place turns NVDA back on, not AMD off.
+    await waitFor(() => expect(order()).toEqual(['NVDA false', 'AMD true']));
+    expect(mutedSymbols).toEqual(['BHP.AX', 'NVDA']);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Alerts' })).getAllByRole('button', { name: 'Close' }).at(-1)!);
+    fireEvent.click(screen.getByRole('button', { name: 'Alerts on for 1 of 2' }));
+    expect(order()).toEqual(['AMD true', 'NVDA false']);
+  });
+
   it('opens a named rule from the list and writes only the global strong-setup setting', async () => {
     const writes: unknown[] = [];
     vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {

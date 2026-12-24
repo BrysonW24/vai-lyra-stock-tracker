@@ -75,7 +75,8 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
-  const [open, setOpen] = useState<{ symbol?: string } | null>(null);
+  // `offLast` is the names that were off when the list was opened: they keep the list's order fixed while it is open.
+  const [open, setOpen] = useState<{ symbol?: string; offLast?: string[] } | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const phone = usePhonePush(delivery ?? {}, !!delivery?.push && !!open && account);
   useEffect(() => {
@@ -166,8 +167,11 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     if (prefs?.strongSetupAlerts) parts.push('strong setup');
     return parts.join(' · ') || name.symbol;
   }
-  // The names that are off come last, as the list is drawn; each group keeps the book's own order.
-  const listed = [...unique.filter(({ symbol }) => !muted.has(symbol)), ...unique.filter(({ symbol }) => muted.has(symbol))];
+  // The names that are off come last, as the list is drawn; each group keeps the book's own order. The order is
+  // set when the list opens, never on a save: a name that moved as it was turned off would put the next name under
+  // the finger, and a second tap would turn the wrong one off.
+  const offLast = new Set(open?.offLast);
+  const listed = [...unique.filter(({ symbol }) => !offLast.has(symbol)), ...unique.filter(({ symbol }) => offLast.has(symbol))];
   const clearMutes = () => setEnabled(unique.map(({ symbol }) => symbol), true);
   const levelAction = selected?.id ? {
     label: level ? 'Edit' : 'Set level',
@@ -182,7 +186,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     <>
       <AlertsLine
         line={setup ?? (count === 0 && portfolio && prefs.portfolioMovementAlerts ? 'Hear when a holding moves 5%.' : `Alerts on for ${count} of ${unique.length}`)}
-        onOpen={() => setOpen({})}
+        onOpen={() => setOpen({ offLast: [...muted] })}
         action={setup ? { label: 'Settings', href: settings } : count < unique.length ? { label: count === 0 ? 'Turn on' : 'Alert me on all', onClick: clearMutes, disabled: busy } : undefined}
       />
       {!open && saveError}
