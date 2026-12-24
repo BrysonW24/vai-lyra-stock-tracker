@@ -49,6 +49,8 @@ export interface DoingView {
   index: Array<number | null> | null;
   /** Three dates along the foot: the first day, the middle one and the last. */
   days: string[];
+  /** The last close drawn (YYYY-MM-DD), so the card can say how far its figures go. */
+  through: string;
   /** What a screen reader hears for the chart. */
   heard: string;
 }
@@ -148,6 +150,7 @@ export function doingOver(span: Span, symbol: string, ownRead: Closes, indexName
     own: ownLine,
     index: indexLine,
     days: [footDay(first, crossesYear, byMonth), footDay(middle, false, byMonth), footDay(last, false, byMonth)],
+    through: last,
     heard: `${symbol} ${signed(ownPct)} ${HEARD[span]}${indexPct === null ? '' : `, ${indexName} ${signed(indexPct)}`}.`,
   };
 }

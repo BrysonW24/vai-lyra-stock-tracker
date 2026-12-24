@@ -1,4 +1,5 @@
 import type { ScoreBreakdown, SignalStatus } from '@/types/scanner';
+import { dayLabel } from '@/lib/local-day';
 
 /**
  * One set of words for a score that may not exist, shared by every screen, update and AI grounding.
@@ -21,6 +22,11 @@ export const STATUS_WORD: Record<SignalStatus, string> = {
 /** True for a score (or a change) the engine actually stored. */
 export function isKnown(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** The close a score counts to, from its own row: "At the Fri 11 Dec close". Undefined when the row kept no day. */
+export function scoredAtWords(day: string | null | undefined): string | undefined {
+  return day && /^\d{4}-\d\d-\d\d$/.test(day) ? `At the ${dayLabel(day)} close` : undefined;
 }
 
 /** "72", or "no score yet". */

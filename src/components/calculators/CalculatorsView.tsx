@@ -13,6 +13,7 @@ import {
   calculateProfitTarget,
 } from '@/lib/calculators';
 import { AmountField, amountProblem, type AmountRange } from '@/components/forms/AmountField';
+import { lossAtStop } from '@/lib/edge/costs';
 import { formatCurrency, formatPercent, formatSignedPercent, formatWholeCurrency } from '@/lib/format';
 import { BackRow, Chips, OpeningRow, PageHeader, SwitchRow } from '@/components/ScreenKitForms';
 import { Action, EmptyState, HeadlineFigure, PlainRow, SourceLine, type TileGroup } from '@/components/ScreenKit';
@@ -253,7 +254,8 @@ export function CalculatorsView() {
   const posResult = ok('posAccount', 'posRisk', 'posEntry', 'posStop') ? calculatePositionSizing(posAccount, posRisk, posEntry, posStop) : null;
   // Whole shares unless the reader asks for the fraction: nobody buys 100.0000 shares.
   const posExactShares = posResult ? posResult.positionSizeShares : 0;
-  const posShares = posPartShares ? posExactShares : Math.floor(posExactShares);
+  const posShares = !posResult ? 0 : posPartShares ? posExactShares : posResult.wholeShares;
+  const posAtStop = posResult && posShares > 0 ? lossAtStop(posShares, { entryPrice: posEntry, stopPrice: posStop }) : null;
   const cents = (value: number) => Math.round(value * 100) / 100;
   // The risk sets the size, not the account: a stop close to the entry can size more shares than the account buys.
   const posOver = posResult !== null && cents(posShares * posEntry) > posAccount;
@@ -351,14 +353,17 @@ export function CalculatorsView() {
               figure: <HeadlineFigure label="Position size" value={count(posShares)} unit={posShares === 1 ? 'share' : 'shares'} />,
               // The exact figure is never hidden: when whole shares are shown and the sum is not whole, a line says it.
               line:
-                posShares === 0
-                  ? `Less than one whole share fits this risk: the exact figure is ${count(posExactShares)}.`
-                  : // What these shares lose at the stop, which is under the limit when they are rounded down.
-                    `${money(cents(posShares * posEntry))}, risking ${money(cents(posShares * (posEntry - posStop)))}.`,
+                posAtStop === null
+                  ? posExactShares === 0
+                    ? 'No share fits: the cost to buy and sell alone is over this risk.'
+                    : `Less than one whole share fits this risk: the exact figure is ${count(posExactShares)}.`
+                  : // What these shares lose at the stop with the cost to buy and sell, never over the limit.
+                    `${money(cents(posShares * posEntry))}, risking ${money(posAtStop.loss)} with costs.`,
               limit: posOver ? `More than the ${money(posAccount)} account can hold.` : undefined,
               rows: (
                 <>
                   <PlainRow tall name="Risk a trade" value={money(posResult.riskDollars)} />
+                  {posAtStop && <PlainRow tall name="Cost to buy and sell" second="Lyra's estimate, no currency cost" value={money(posAtStop.cost.roundTripCost)} />}
                   <PlainRow tall name="Most you could hold" value={`${count(posResult.maxShares)} ${posResult.maxShares === 1 ? 'share' : 'shares'}`} />
                   <SwitchRow
                     name="Show part shares"

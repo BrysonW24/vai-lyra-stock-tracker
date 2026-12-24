@@ -10,13 +10,13 @@ import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { TickerActions } from '@/components/tickers/TickerActions';
 import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { TickerLogo } from '@/components/TickerLogo';
-import { Sentences } from '@/components/Sentences';
-import { HeadlineFigure, ICON, ListCard, Notice, PlainRow, Tag, kitLabelClass } from '@/components/ScreenKit';
-import { SCORE_TAG, STRONG_LINE, dayChangeLine, figuresShown, priceNote, priceText, readNotice, scoreDrivers, scoreRead, scoreText } from '@/lib/ticker-screen';
+import { WhyOneToWatch } from '@/components/tickers/WhyOneToWatch';
+import { HeadlineFigure, ICON, Notice } from '@/components/ScreenKit';
+import { dayChangeLine, priceNote, priceText, readNotice } from '@/lib/ticker-screen';
 
 /**
- * The ticker page: who, the price, the two buttons, the score with the line it is judged against, the reader's
- * book, what moves the score, how it is doing, news and one source line. What the page leaves off is one tap deeper, on More
+ * The ticker page: who, the price, the two buttons, why it is one to watch with
+ * Lyra's score (its row opens to the band, the read and what moves it), the reader's book, how it is doing, news and one source line. What the page leaves off is one tap deeper, on More
  * about (the who row opens it): the setup read with what triggered it, what is missing and the risks, and the
  * figures behind the score with their source controls (mockups/ticker-v3.html, approved 24 Dec 2026; they are
  * `SetupReadPanel` and `ScoreFiguresPanel` in tickers/ScoreDetail.tsx).
@@ -37,36 +37,27 @@ interface TickerDetailProps {
   accountLevel?: number;
   /** The "How it is doing" card (ticker-v3.html), read by the page; absent for a sample row, which has no real closes. */
   doing?: ReactNode;
+  /** The "What is new" card (ticker-v3.html), read by the page; it draws nothing when the name has no dated item. */
+  whatIsNew?: ReactNode;
+  /** The tags of "Why it is one to watch" with a contract and an insider's purchase put first; without it the scan's own show. */
+  watchTags?: ReactNode;
 }
 
-export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel, doing }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, now, series, accountLevel, doing, whatIsNew, watchTags }: TickerDetailProps) {
   const mode = intel.pageMode;
   const solo = mode === 'solo';
   const change = dayChangeLine(signal, mode);
   const notice = readNotice(signal, mode, now);
-  const shown = figuresShown(signal, mode);
-  const score = scoreText(signal, mode);
-  const tag = shown ? SCORE_TAG[signal.status] : undefined;
-  const read = scoreRead(signal, solo);
-  const drivers = shown ? (
-    <div data-testid="ticker-drivers">
-      <ListCard title="What moves the score">
-        {scoreDrivers(signal, solo).map((row) => (
-          <PlainRow key={row.name} name={row.name} value={row.value} tone={row.tone} />
-        ))}
-      </ListCard>
-    </div>
-  ) : null;
   return (
     <section className="grid gap-[12px]">
       {/* The render's part, ending at the source line, in its phone order: who, the price and its chart, the two
-          buttons, score, your book, what moves the score, news, the source line. That is the DOM order, so the
+          buttons, score, your book, how it is doing, news, the source line. That is the DOM order, so the
           keyboard and a screen reader meet it as a phone shows it. On a laptop each piece takes its place in the
-          render's columns: who, the price, what moves the score and news on the left; the buttons, score, your book
+          render's columns: who, the price, how it is doing and news on the left; the buttons, score, your book
           and the source line on the right. The right column sets the rows: the buttons, score, your book, then the
           source line in a row that stretches. The price card spans score, book and that stretching row, so a tall
           price card grows the last row, not the score's, and the right column's cards stay 12px apart; the source
-          line moves up under the score when there is no book to draw. What moves the score and news start in the row
+          line moves up under the score when there is no book to draw. How it is doing and news start in the row
           after, under the price card. */}
       <div
         className="grid gap-[12px] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr_auto] lg:items-start lg:gap-x-[16px] lg:[&:has(>[data-book]:empty)>[data-source]]:row-start-3"
@@ -92,30 +83,16 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
         <div className="min-w-0 lg:col-start-2 lg:row-start-1">
           <TickerActions symbol={signal.symbol} watching={watching} mode={mode} />
         </div>
-        <section aria-label="Score" data-testid="ticker-score" className="terminal-panel rounded-panel p-[16px] lg:col-start-2 lg:row-start-2">
-          <p className={kitLabelClass}>Score</p>
-          <p className="mt-[2px] flex items-baseline gap-2">
-            <span className="font-mono text-[34px] font-bold leading-none tracking-[-0.02em] tabular-nums text-ink">{score}</span>
-            {tag ? (
-              <span className="ml-auto">
-                <Tag kind={tag.kind}>{tag.word}</Tag>
-              </span>
-            ) : null}
-          </p>
-          <p className="mt-[12px] text-xs leading-relaxed text-ink-3">{STRONG_LINE}</p>
-          {/* The read, as ticker.html: the band, momentum and the low, in the engine's own states. */}
-          {shown ? (
-            <div className="mt-[12px] text-sub leading-relaxed text-ink-2" data-testid="ticker-score-read">
-              <Sentences headline={read[0]} lines={read.slice(1)} headlineClassName="font-semibold text-ink" />
-            </div>
-          ) : null}
-        </section>
+        <div data-testid="ticker-score" className="min-w-0 lg:col-start-2 lg:row-start-2">
+          <WhyOneToWatch signal={signal} mode={mode} tags={watchTags} />
+        </div>
         <div data-book className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-3">{book}</div>
         <div className="grid min-w-0 gap-[12px] empty:hidden lg:col-start-1 lg:row-start-5" data-testid="ticker-moves-news">
-          {drivers}
           {/* ticker-v3.html: How it is doing sits just before the news. */}
           {doing}
           <TickerNews signal={signal} {...intel} />
+          {/* ticker-v3.html: What is new follows the news. */}
+          {whatIsNew}
         </div>
 
         <div data-source data-testid="ticker-source" className="min-w-0 lg:col-start-2 lg:row-start-4">

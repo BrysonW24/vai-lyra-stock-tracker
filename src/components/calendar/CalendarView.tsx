@@ -44,6 +44,10 @@ interface CalendarViewProps {
   todayIso: string;
   /** Each market's own today, server-computed with todayIso: a date-only US row stays until New York's day ends. */
   marketToday?: MarketDays;
+  /** The stored calendar failed or is empty, and only the dates held in code are listed: an empty list is then not "nothing". */
+  partial?: boolean;
+  /** The held ABS dates cover the 30 days. Without them an empty Economy list says no date is held, not that nothing is due. */
+  economyCovered?: boolean;
 }
 
 /** The kit's chip. These are not the kit's `Chips`, which presses one at a time: My names holds beside a kind. */
@@ -86,7 +90,7 @@ function WeekStrip({ today, events, selected, onSelect }: {
   );
 }
 
-export function CalendarView({ signals, names, events: allEvents, source, updatedAt, todayIso, marketToday, ownSymbols, solo, zone, holdingSymbols, watchSymbols }: CalendarViewProps) {
+export function CalendarView({ signals, names, events: allEvents, source, updatedAt, todayIso, marketToday, ownSymbols, solo, zone, holdingSymbols, watchSymbols, partial = false, economyCovered = true }: CalendarViewProps) {
   const [month, setMonth] = useState(false);
   const [typesOpen, setTypesOpen] = useState(false);
   const [filterType, setFilterType] = useState<string>('');
@@ -151,8 +155,14 @@ export function CalendarView({ signals, names, events: allEvents, source, update
   const othersHave = showPortfolioOnly && listed.some((event) => (!filterType || event.type === filterType) && inWindow(event));
   // My names alone with nothing, as the render draws "Nothing coming": its words, and Show all events.
   const mineAlone = othersHave && !filterType;
+  // Economy alone with nothing is "nothing due" only when Lyra holds every date it would list.
+  const economyAlone = filterType === 'macro' && !othersHave;
   const emptyLine = selectedDay
     ? 'Nothing on this date'
+    : partial
+      ? `No ${typeWord} to show`
+    : economyAlone
+      ? economyCovered ? 'Nothing due in the next 30 days' : 'No economy dates held for all of the next 30 days'
     : mineAlone
       ? 'Nothing in the next 30 days'
       : othersHave
@@ -160,7 +170,8 @@ export function CalendarView({ signals, names, events: allEvents, source, update
         : filterType && windowHasEvents && !showPortfolioOnly
           ? `No ${typeWord} in the next 30 days`
           : 'Nothing in the next 30 days';
-  const emptySecond = selectedDay ? undefined
+  const emptySecond = selectedDay || partial ? undefined
+    : economyAlone && !economyCovered ? 'The ABS dates Lyra holds stop before then.'
     : mineAlone ? 'None of your names has a dated event.'
       : othersHave ? `Other names have ${typeWord} in this window.`
         : showPortfolioOnly ? 'No matching events for your names or the wider market.'
