@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
+import { smallTargets } from './tap-sizes';
 
 /**
  * Pictures of signed-in screens on made-up rows, for a person to set beside the mockups.
@@ -10,7 +11,8 @@ import { expect, expectNoCrash, test } from '../e2e/support';
  * an error, sends the reader away to sign in, shows the crash page, or a sheet will not open. CI keeps the folder:
  *   signed-in-pictures/<account state>/<screen>-<width>-<theme>.png        the screen as it first shows
  *   signed-in-pictures/<account state>/<screen>-<width>-<theme>-full.png   its whole length
- *   signed-in-pictures/tap-sizes/<account state>-<screen>-<width>.txt      anything tappable under 44px, as a list
+ *   signed-in-pictures/tap-sizes/<account state>-<screen>-<width>.txt      anything tappable under 44px, as a list,
+ *                                                                          measured as a touch phone at 375
  * The tap-size list is a report for a person to read. It fails nothing.
  */
 type SampleUser = { id: string; email: string };
@@ -105,22 +107,17 @@ async function signIn(page: Page, user: SampleUser) {
 }
 
 /**
- * Everything a finger can press on the screen as it stands, smaller than 44px either way. Written to a file
- * for a person to read: a link inside a sentence is listed too, and is theirs to judge.
+ * The tap-size list for one screen (see tap-sizes.ts). At phone width it is measured as a touch phone: the app
+ * gives many controls their 44px floor only where the pointer is a finger, so a mouse-sized reading lists
+ * controls that are fine on a phone. Touch is on for the measuring only, so the pictures are unchanged.
  */
-async function listSmallTargets(page: Page, name: string) {
-  const small = await page.evaluate(() => {
-    const found: string[] = [];
-    for (const element of document.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [role="button"], [role="switch"], [role="tab"], [role="link"], [role="checkbox"], [role="radio"]')) {
-      const box = element.getBoundingClientRect();
-      const style = window.getComputedStyle(element);
-      if (box.width === 0 || box.height === 0 || style.visibility === 'hidden' || style.display === 'none' || element.closest('[inert], [aria-hidden="true"]')) continue;
-      if (box.width >= 44 && box.height >= 44) continue;
-      const label = (element.getAttribute('aria-label') || element.innerText || element.getAttribute('title') || element.tagName).trim().replace(/\s+/g, ' ').slice(0, 60);
-      found.push(`${Math.round(box.width)} x ${Math.round(box.height)}  ${element.tagName.toLowerCase()}  ${label}`);
-    }
-    return found;
-  });
+async function listSmallTargets(page: Page, name: string, width: number) {
+  const phone = width < 700;
+  const touch = phone ? await page.context().newCDPSession(page) : null;
+  await touch?.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  const small = await page.evaluate(smallTargets);
+  await touch?.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await touch?.detach();
   mkdirSync('signed-in-pictures/tap-sizes', { recursive: true });
   writeFileSync(`signed-in-pictures/tap-sizes/${name}.txt`, small.length ? `${small.join('\n')}\n` : 'Nothing tappable is under 44px.\n');
 }
@@ -149,7 +146,7 @@ function picture(folder: string, user: SampleUser, screen: Screen, before?: (pag
 
         const file = `signed-in-pictures/${folder}/${screen.name}-${width}-${theme}`;
         await page.screenshot({ path: `${file}.png` });
-        if (theme === 'light') await listSmallTargets(page, `${folder}-${screen.name}-${width}`);
+        if (theme === 'light') await listSmallTargets(page, `${folder}-${screen.name}-${width}`, width);
         // The whole length. The window is made as tall as the page first, so a bar fixed to the bottom of the
         // screen is drawn at the bottom of the picture and not across the middle of it.
         const length = await page.evaluate(() => document.documentElement.scrollHeight);
