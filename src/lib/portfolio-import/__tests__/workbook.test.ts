@@ -91,10 +91,30 @@ describe('Stake Investment activity', () => {
     expect(result.unplaced ?? []).toEqual([]);
   });
 
-  it('loads nothing when one sheet of trades reads and the other does not, and names the sheet', async () => {
-    const priceless = [AUS.map((name) => (name === 'Avg. Price' ? 'What each cost' : name)), ...workbook['Aus Equities'].slice(1)];
-    const result = parseBrokerWorkbook(await readWorkbook(xlsxFile({ ...workbook, 'Aus Equities': priceless })));
-    expect(result.ok ? '' : result.error).toBe('The Aus Equities sheet has trades in it that Lyra cannot read, so nothing from this file is loaded.');
+  const renamed = (rows: unknown[][], from: string, to: string) => [rows[0].map((name) => (name === from ? to : name)), ...rows.slice(1)] as typeof workbook['Aus Equities'];
+
+  it.each(['Avg. Price', 'Units', 'Symbol', 'Trade Identifier and Symbol'])('loads nothing when one sheet of trades has lost its %s column, and names the sheet', async (lost) => {
+    const aus = lost.split(' and ').reduce((rows, name, i) => renamed(rows, name, `Unknown ${i}`), workbook['Aus Equities']);
+    const result = parseBrokerWorkbook(await readWorkbook(xlsxFile({ ...workbook, 'Aus Equities': aus })));
+    expect(result.ok ? '' : result.error).toBe('Lyra cannot read the Aus Equities sheet, so nothing from this file is loaded. Save each sheet as a CSV and choose those instead.');
+  });
+
+  it('does not ask for the columns of one sheet when neither sheet of trades can be read', async () => {
+    const result = parseBrokerWorkbook(await readWorkbook(xlsxFile({
+      ...workbook,
+      'Aus Equities': renamed(workbook['Aus Equities'], 'Avg. Price', 'Unknown'),
+      'Wall St Equities': renamed(workbook['Wall St Equities'], 'Avg. Price', 'Unknown'),
+    })));
+    expect(result).toEqual({ ok: false, file: 'activity.xlsx', error: 'Lyra cannot read the Aus Equities or Wall St Equities sheet, so nothing from this file is loaded. Save each sheet as a CSV and choose those instead.' });
+  });
+
+  it('names the sheets left unread when a person names the columns of one', async () => {
+    const rows = (code: string) => [['Opened', 'Company', 'Held', 'Paid'], ['2026-02-03', code, 10, 100]];
+    const sources = await readWorkbook(xlsxFile({ Mine: rows('CBA'), 'My partner': rows('BHP'), Notes: [['Nothing here']] }));
+    const match = { file: 'activity.xlsx', sheet: 0, line: 0, named: true, picks: { date: 0, symbol: 1, quantity: 2, price: 3 } };
+    const result = read(parseBrokerFiles([{ name: 'activity.xlsx', sources }], { market: 'ASX', matches: [match] }));
+    expect(result.rows.map(({ symbol }) => symbol)).toEqual(['CBA.AX']);
+    expect(result.notes).toContain('Only the Mine sheet is read. Not read: My partner.');
   });
 
   it('counts trades alone when a sheet of what is held sits beside them', async () => {

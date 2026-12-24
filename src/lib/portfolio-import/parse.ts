@@ -108,6 +108,8 @@ interface Table {
   gstApart?: true;
   /** The file names its codes as ASX codes. */
   asx?: true;
+  /** Other sheets with rows in them, in a workbook where a person named the columns of this one. */
+  others?: string[];
   columns: Partial<Record<Column, number>>;
   rows: { line: number; cells: string[] }[];
 }
@@ -271,8 +273,11 @@ function oneLevel(table: Table): Table {
  */
 const LEDGER = ['date', 'reference', 'details', 'debit', 'credit'];
 /** Loose on purpose: a line that starts as a trade and cannot be read is named and its share left out, never passed over. */
-const LEDGER_TRADE = /^([BS])\s+(\d[\d,.]*)\s+([A-Z0-9]+)\b\s*(?:@\s*)?(.*)$/i;
+/** B 10 CBA @ 100. The words Buy, Bought, Sell and Sold are read the same way. */
+const LEDGER_TRADE = /^(B|S|BUY|BOUGHT|SELL|SOLD)\s+(\d[\d,.]*)\s+([A-Z0-9]+)\b\s*(?:@\s*)?(.*)$/i;
 const LEDGER_TRANSFER = /transfer|tsfer/i;
+/** The code before the shares. No file is known to write it so, and it is reported, not read. */
+const LEDGER_TURNED = /^(?:B|S|BUY|BOUGHT|SELL|SOLD)\s+([A-Z][A-Z0-9]{2,5})\s+\d[\d,.]*\s*@/i;
 
 /** An older file calls the column Detail. */
 const ledgerNames = (cells: string[]) => cells.map((cell) => key(cell).replace(/^detail$/, 'details'));
@@ -288,10 +293,13 @@ function ledgerTrades(lines: string[][]): Table | null {
   const rows = lines.slice(at + 1).flatMap((cells, i) => {
     const detail = (cells[details] ?? '').trim();
     const trade = LEDGER_TRADE.exec(detail);
-    if (!trade) return [];
+    if (!trade) {
+      const turned = LEDGER_TURNED.exec(detail);
+      return turned ? [{ line: at + i + 2, cells: [cells[date] ?? '', cells[reference] ?? '', detail[0].toUpperCase(), turned[1], '', '', ''] }] : [];
+    }
     const [, letter, units, code, price] = trade;
     // Shares moved in or out start the same way. They are not a buy or a sell, and the reader is told so.
-    const way = LEDGER_TRANSFER.test(detail) ? 'Transfer' : letter.toUpperCase();
+    const way = LEDGER_TRANSFER.test(detail) ? 'Transfer' : letter[0].toUpperCase();
     const worth = amount(units) * amount(price);
     const moved = amount(cells[way === 'B' ? debit : credit]);
     // There is no brokerage column: it is what a buy cost over the shares at their price, or a sale paid under it.
@@ -318,11 +326,13 @@ function dealColumn(rows: Table['rows'], columns: Table['columns']): number | un
 /** Stake's Australian sheet. Its prices are Australian dollars, so a column that ends in (AUD) says nothing new. */
 const isAustralianSheet = (name?: string) => /^aus equities$/i.test((name ?? '').trim());
 
-/** A sheet of Stake trades, by its own column names, that has at least one row under them. */
-function listsStakeTrades({ lines }: Source): boolean {
-  const at = lines.slice(0, 30).findIndex((cells) => ['symbol', 'side', 'tradeidentifier'].every((name) => cells.map(key).includes(name)));
-  return at >= 0 && lines.slice(at + 1).some((cells) => cells.some(Boolean));
-}
+/** A sheet with column names and at least one row under them. */
+const hasRows = ({ lines }: Source) => lines.filter((cells) => cells.filter(Boolean).length >= 3).length > 1;
+
+/** A sheet of Stake trades, by its name or its own column, so that losing any one column does not hide it. */
+const listsStakeTrades = (source: Source) =>
+  hasRows(source) && (/^(aus|wall st) equities$/i.test((source.name ?? '').trim())
+    || source.lines.slice(0, 30).some((cells) => cells.map(key).includes('tradeidentifier')));
 
 /** The share table in one CSV or one sheet. A table with its columns but no rows yet is still a table. */
 function tableIn({ name, pdf, lines: written }: Source): Table | null {
@@ -410,6 +420,7 @@ function matched(sources: Source[], { sheet, line, named, picks }: Match): Table
     broker: 'unknown',
     sheet: name,
     pdf,
+    others: sources.flatMap((source, i) => (i !== sheet && source.name && hasRows(source) ? [source.name] : [])),
     columns: { currency, market, assetClass, ...picks },
     rows: lines.slice(from).map((cells, i) => ({ line: from + i + 1, cells })).filter(({ cells }) => cells.some(Boolean)),
   };
@@ -428,10 +439,13 @@ function tablesOf(sources: Source[], match?: Match): Table[] | string {
   if (!found.length && sources.some(({ name }) => /dividend/i.test(name ?? ''))) {
     return 'This looks like an income report, so choose the Investment activity report instead.';
   }
+  // One sheet of trades read and another not would be half a history. Naming columns is for one sheet, so two unread
+  // ones are refused as well.
+  const unread = sources.filter((source) => source.name && tableIn(source) === null && listsStakeTrades(source)).map(({ name }) => name);
+  if (unread.length > (found.length ? 0 : 1)) {
+    return `Lyra cannot read the ${unread.join(' or ')} sheet, so nothing from this file is loaded. Save each sheet as a CSV and choose those instead.`;
+  }
   if (!found.length) return NO_ROWS;
-  // One sheet of trades read and another not would be half a history, with nothing on the screen to say so.
-  const unread = sources.find((source) => source.name && tableIn(source) === null && listsStakeTrades(source));
-  if (unread) return `The ${unread.name} sheet has trades in it that Lyra cannot read, so nothing from this file is loaded.`;
   // A list of trades and a list of what is held would count the same shares twice, so trades are used alone.
   const history = found.filter(({ columns }) => columns.side !== undefined);
   return (history.length ? history : found).filter(({ rows }) => rows.length);
@@ -716,6 +730,7 @@ function count(tables: Table[], several: boolean, market?: Market, splits?: Spli
   const days = once.flatMap(({ purchaseDate }) => purchaseDate ?? []);
   if (isHistory && days.length) notes.push(`The trades run from ${days[0]} to ${days[days.length - 1]}.`);
   if (repeats) notes.push(`${repeats} trade${repeats === 1 ? ' that was' : 's that were'} in more than one file ${repeats === 1 ? 'is' : 'are'} counted once.`);
+  for (const { sheet, others } of tables) if (others?.length) notes.push(`Only the ${sheet} sheet is read. Not read: ${others.join(', ')}.`);
   if (tables.some(({ pdf }) => pdf)) notes.push('A PDF can be misread, so check every row against it before saving.');
   if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
   if (soldNames.size) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');

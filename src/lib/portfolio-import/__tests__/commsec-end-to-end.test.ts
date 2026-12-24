@@ -203,7 +203,9 @@ describe('CommSec files, from the file to the return', () => {
     expect(result.issues).toEqual([]);
     expect(result.rows).toEqual([BOOK[0]]);
     // A word that still describes the security is not a code, so the note is refused whole.
-    expect(why(await read([runOn('SECURITY ORDINARY FULLY PAID CDI')]))).toMatch(/could not be read/);
+    for (const word of ['CDI', 'ORD', 'SHARES', 'TRUST', 'ETF', 'STOCK', 'SECS', 'CPS']) {
+      expect(why(await read([runOn(`SECURITY ORDINARY FULLY PAID ${word}`)])), word).toMatch(/could not be read/);
+    }
     expect(why(await read([runOn('SECURITY ORDINARY FULLY PAID')]))).toMatch(/could not be read/);
   });
 
@@ -215,6 +217,25 @@ describe('CommSec files, from the file to the return', () => {
     )]);
     expect(result.rows.map(({ symbol }) => symbol)).toEqual(['BHP.AX']);
     expect(result.issues).toEqual([{ line: 2, symbol: 'CBA.AX', reason: 'The buy price must be more than zero. CBA.AX is left out so it is not half counted.' }]);
+  });
+
+  it('a ledger that writes the words in full is read the same', async () => {
+    const result = await readOk([transactions('Transactions_1234567_01012026_24122026.csv',
+      '09/11/2026,C120000004,Sold 4 CBA @ 160.000000,,630.00,630.00',
+      '03/02/2026,C120000001,Buy 10 CBA @ 100.000000,1010.00,,-1010.00',
+    )]);
+    expect(result.issues).toEqual([]);
+    expect(result.rows).toEqual([{ symbol: 'CBA.AX', quantity: 6, averageBuyPrice: 100, brokerageFee: 6, purchaseDate: '2026-02-03' }]);
+  });
+
+  it('a ledger line with the code before the shares is named and its share left out', async () => {
+    const result = await readOk([transactions('Transactions_1234567_01012026_24122026.csv',
+      '09/11/2026,C120000004,S CBA 4 @ 160.000000,,630.00,630.00',
+      '05/03/2026,C120000003,B 100 BHP @ 40.000000,4019.95,,-4019.95',
+      '03/02/2026,C120000001,B 10 CBA @ 100.000000,1010.00,,-1010.00',
+    )]);
+    expect(result.rows.map(({ symbol }) => symbol)).toEqual(['BHP.AX']);
+    expect(result.issues).toMatchObject([{ line: 2, symbol: 'CBA.AX' }]);
   });
 
   it('shares moved in on the ledger are named as not counted', async () => {
