@@ -63,7 +63,8 @@ export function SmallCapsList({ rows, themes, failed = false, fundNote }: { rows
           <HeadlineFigure label="On the shortlist" value={String(rows.length)} note={`in ${themeCount} ${themeCount === 1 ? 'theme' : 'themes'}`} />
         </section>
       ) : null}
-      <Chips label="Theme" value={choice} onChange={choose} options={options} />
+      {/* The render's chips: one row that scrolls sideways, the chosen theme first ("Fusion" in its third frame). */}
+      <Chips label="Theme" value={choice} onChange={choose} options={options} oneRow />
       {shown.length === 0 ? (
         <>
           <Notice icon={Search} headline={choice === SEVERAL ? 'No names with several signals yet' : 'No names in this theme yet'} />
