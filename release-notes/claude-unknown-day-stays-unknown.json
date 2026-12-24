@@ -1,0 +1,8 @@
+{
+  "title": "A purchase day Lyra doesn't know stays unknown",
+  "highlights": [
+    "If you hold shares with no purchase day and log a dated buy, the holding no longer takes the new buy's day. It stays without one, and shows no tax date, until you add the day on Portfolio. The trade itself keeps its own date.",
+    "Holdings that already took a day this way are left as they are. If you logged a dated buy into shares you held with no purchase day, check the day on Portfolio."
+  ],
+  "bump": "patch"
+}

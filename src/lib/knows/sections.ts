@@ -316,7 +316,7 @@ export function recordsSection(kept: Array<{ group: KeptGroup; count: number }> 
 export function aiSection(hasKey: boolean, provider: string): KnowsSection {
   return {
     id: 'ai',
-    title: 'AI key',
+    title: 'Your AI key',
     home: 'device',
     state: 'ok',
     facts: hasKey ? [{ label: 'Your own key', value: `saved for ${provider}, never shown here` }] : [],

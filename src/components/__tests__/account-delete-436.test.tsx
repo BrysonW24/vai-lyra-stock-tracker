@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
-/** Row 436 (V4-069): account deletion is separate, signed in and explicitly confirmed. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+/**
+ * Row 436 (V4-069): account deletion is separate, signed in and explicitly confirmed. As
+ * account-data.html draws it: a Delete my account row that opens a sheet, and the account's copy under
+ * the row name Download a copy.
+ */
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 let session: object | null = null;
@@ -23,21 +27,26 @@ describe('account delete and export', () => {
     render(<AccountSettings section="data" />);
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByText('Danger zone')).toBeNull();
-    expect(screen.queryByText('Review account deletion')).toBeNull();
-    expect(screen.queryByText('Export my data')).toBeNull();
+    expect(screen.queryByText('Delete my account')).toBeNull();
+    expect(screen.queryByText('Download a copy')).toBeNull();
   });
 
   it('keeps the 44px export link separate from the 44px delete controls', async () => {
     session = { user: { id: 'u1' } };
     const { AccountSettings } = await import('@/components/AccountSettings');
     render(<AccountSettings section="data" />);
-    const opener = await screen.findByRole('button', { name: 'Review account deletion' });
+    const opener = await screen.findByRole('button', { name: 'Delete my account' });
     expect(opener.className).toContain('min-h-11');
-    expect(screen.getByRole('link', { name: 'Export my data' }).className).toContain('min-h-11');
-    expect(screen.queryByRole('button', { name: 'Delete my account data' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Download a copy' }).className).toContain('min-h-11');
+    expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(opener);
-    expect(screen.getByRole('button', { name: 'Delete my account data' }).className).toContain('min-h-11');
-    expect(screen.getByText(/STOP there ends them/)).toBeTruthy();
+    // The sheet: its red notice, what goes and what deleting leaves behind, then the two buttons.
+    const sheet = within(screen.getByRole('dialog', { name: 'Delete my account' }));
+    expect(sheet.getByRole('alert').textContent).toBe('This cannot be undone.');
+    expect(sheet.getByText(/^Permanently delete your Lyra account and what it holds/)).toBeTruthy();
+    expect(sheet.getByText(/STOP there ends them/)).toBeTruthy();
+    expect(sheet.getByRole('button', { name: 'Delete my account data' }).className).toContain('min-h-11');
+    expect(sheet.getByRole('button', { name: 'Cancel' }).className).toContain('min-h-11');
   });
 
   it('requires the exact word and resets the confirmation on cancel', async () => {
@@ -47,7 +56,7 @@ describe('account delete and export', () => {
     const { AccountSettings } = await import('@/components/AccountSettings');
     render(<AccountSettings section="data" />);
 
-    const opener = await screen.findByRole('button', { name: 'Review account deletion' });
+    const opener = await screen.findByRole('button', { name: 'Delete my account' });
     fireEvent.click(opener);
     const input = screen.getByRole('textbox', { name: 'Type DELETE to confirm' }) as HTMLInputElement;
     const submit = screen.getByRole('button', { name: 'Delete my account data' }) as HTMLButtonElement;
@@ -59,6 +68,7 @@ describe('account delete and export', () => {
 
     fireEvent.change(input, { target: { value: 'DELETE' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(opener);
     fireEvent.click(opener);
     const reopenedInput = screen.getByRole('textbox', { name: 'Type DELETE to confirm' }) as HTMLInputElement;

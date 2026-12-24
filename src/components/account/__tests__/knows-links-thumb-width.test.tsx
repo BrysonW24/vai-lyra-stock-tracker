@@ -23,10 +23,11 @@ describe('What Lyra knows: links a thumb can hit', () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
     window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam', baseCurrency: 'AUD', baseCurrencyChosen: true }));
     render(<KnowsView />);
-    const rows = await screen.findByRole('region', { name: 'What Lyra holds' });
-    await vi.waitFor(() => expect(within(rows).getByRole('link', { name: 'Edit' })).toBeTruthy());
-    const links = within(rows).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(expect.arrayContaining(['Edit', 'Alerts', 'Holdings']));
+    // The list is four cards now (account-knows.html); the floor holds for every link in every one of them.
+    const first = await screen.findByRole('region', { name: 'Setup answers and name' });
+    await vi.waitFor(() => expect(within(first).getByRole('link', { name: 'Edit' })).toBeTruthy());
+    const links = screen.getAllByRole('region').flatMap((card) => within(card).queryAllByRole('link'));
+    expect(links.map((link) => link.textContent)).toEqual(expect.arrayContaining(['Answer', 'Edit', 'Holdings', 'Watchlist', 'Trades', 'Message times', 'Alerts', 'Change']));
     for (const link of links) {
       const floors = link.className.split(/\s+/);
       expect(floors, link.textContent ?? '').toContain('min-h-11');
