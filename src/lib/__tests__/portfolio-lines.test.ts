@@ -1,6 +1,6 @@
 /** What Portfolio's pictures read: a line for each holding from its daily closes, an index line, and the day's pushes. */
 import { describe, expect, it } from 'vitest';
-import { dayPushes, holdingLines, indexLine, latestMove, LINE_SPANS, PERIOD_SPANS, rangeFor, timeWeightedLine } from '@/lib/portfolio-lines';
+import { dayPushes, holdingLines, indexLine, latestMove, LINE_SPANS, namesBySize, PERIOD_SPANS, rangeFor, timeWeightedLine } from '@/lib/portfolio-lines';
 import type { IndexSeries } from '@/lib/portfolio-frame';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -229,6 +229,31 @@ describe('what moved the book on the day', () => {
     expect(latestMove({ ...closes, lastDayFinished: false })).toMatchObject({ session: '2026-12-23', finished: false });
     expect(latestMove(series([['2026-12-23', 5522]]))).toBeNull();
     expect(latestMove(null)).toBeNull();
+  });
+});
+
+describe('the order a page gives colours in', () => {
+  const nvda = series([['2026-11-20', 90], ['2026-11-23', 100], ['2026-12-08', 120], ['2026-12-23', 138]]);
+
+  it('is every holding once, the largest first, then the names with no worth known', () => {
+    const book = [held({ marketValue: 100 }), held({ symbol: 'CBA.AX', currency: 'AUD', marketValue: 900 }), held({ symbol: 'AMD', marketValue: Number.NaN }), held({ marketValue: 100 })];
+    // 200 US dollars at 1.5 is 300 Australian dollars, under CBA's 900.
+    expect(namesBySize(book, 1.5)).toEqual(['CBA.AX', 'NVDA', 'AMD']);
+  });
+
+  it('needs no exchange rate for a book in one currency, so its lines still draw', () => {
+    const book = [held({ marketValue: 100 }), held({ symbol: 'AMD', marketValue: 900 })];
+    expect(namesBySize(book, null)).toEqual(['AMD', 'NVDA']);
+    const lines = holdingLines(book, { NVDA: nvda, AMD: nvda }, null, '1M')!;
+    expect(lines.lines.map((line) => line.symbol)).toEqual(['AMD', 'NVDA']);
+    expect(lines.leftOut).toEqual([]);
+  });
+
+  it('still leaves the US dollar shares out of a book in two currencies when the rate was not read', () => {
+    const book = [held({}), held({ symbol: 'CBA.AX', currency: 'AUD' })];
+    const lines = holdingLines(book, { NVDA: nvda, 'CBA.AX': nvda }, null, '1M')!;
+    expect(lines.lines.map((line) => line.symbol)).toEqual(['CBA.AX']);
+    expect(lines.leftOut).toEqual(['NVDA']);
   });
 });
 

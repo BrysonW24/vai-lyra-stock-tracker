@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+/** Portfolio's first card (portfolio-v3.html): the holdings against the S&P 500, as one line or a line for each holding. */
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AgainstIndexCard } from '@/components/portfolio/AgainstIndexCard';
+import { requestHoldingActions } from '@/lib/request-holding-actions';
+import { requestHoldingCloses } from '@/lib/request-holding-closes';
+import { requestPortfolioFrame } from '@/lib/request-portfolio-frame';
+import type { PortfolioHolding } from '@/types/scanner';
+
+vi.mock('@/lib/request-portfolio-frame', () => ({ requestPortfolioFrame: vi.fn() }));
+vi.mock('@/lib/request-holding-closes', () => ({ requestHoldingCloses: vi.fn() }));
+vi.mock('@/lib/request-holding-actions', async (original) => ({
+  ...(await original<typeof import('@/lib/request-holding-actions')>()),
+  requestHoldingActions: vi.fn(),
+}));
+
+const DAYS = ['2026-01-02', '2026-01-05', '2026-06-01', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'];
+const on = (closes: number[]) => ({ dates: DAYS, closes });
+const index = on([98, 100, 110, 117, 118, 119, 120]);
+const nvda = on([95, 100, 130, 144, 146, 148, 150]);
+const cba = on([95, 100, 104, 105, 106, 107, 108]);
+const held = (patch: Partial<PortfolioHolding>): PortfolioHolding =>
+  ({ symbol: 'NVDA', quantity: 10, averagePrice: 100, marketValue: 1500, currency: 'USD', purchaseDate: '2026-01-05', ...patch }) as PortfolioHolding;
+
+const frame = vi.mocked(requestPortfolioFrame);
+const closes = vi.mocked(requestHoldingCloses);
+
+beforeEach(() => {
+  frame.mockResolvedValue({ audPerUsd: 1.5, rateSession: '2026-12-04', indices: { USD: index, AUD: null } });
+  closes.mockResolvedValue({ NVDA: nvda, AMD: nvda, 'CBA.AX': cba });
+  vi.mocked(requestHoldingActions).mockResolvedValue(null);
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const theCard = () => screen.getByRole('region', { name: 'Your holdings against the S&P 500' });
+const radio = (card: HTMLElement, name: string) => within(card).getByRole('radio', { name });
+
+describe('a book in US dollars', () => {
+  it('opens on your one line since you bought: the gap, both percents, and the index named as the same money', async () => {
+    render(<AgainstIndexCard holdings={[held({})]} />);
+    const card = theCard();
+    // While the figures are read the card says so and draws an outline, not a chart.
+    expect(card.getAttribute('aria-busy')).toBe('true');
+    expect(within(card).getByText('Reading the daily prices')).toBeTruthy();
+    expect(within(card).queryByRole('img')).toBeNull();
+
+    expect(await within(card).findByText('+30.0 points')).toBeTruthy();
+    expect(card.getAttribute('aria-busy')).toBeNull();
+    expect(within(card).getByText('You against the S&P 500')).toBeTruthy();
+    expect(within(card).getByText('+50.0% against +20.0%')).toBeTruthy();
+    expect(within(card).getByText('Since you bought.')).toBeTruthy();
+    expect(within(card).getByText('Price only on both sides: no dividends in either.')).toBeTruthy();
+    expect(radio(card, 'You').getAttribute('aria-checked')).toBe('true');
+    expect(radio(card, 'Since bought').getAttribute('aria-checked')).toBe('true');
+    expect(within(card).getByRole('img', { name: 'Your return since you bought, +50.0%, against the same money in the S&P 500, +20.0%' })).toBeTruthy();
+    expect(within(card).getByRole('list', { name: 'Lines in the chart' }).textContent).toBe('S&P 500, same money+20.0%');
+    // Since bought reads the long history; a period reads a year.
+    expect(closes).toHaveBeenCalledWith('NVDA', '5y');
+  });
+
+  it('draws a line for each holding in its own colour under By holding, and keeps the figure over it', async () => {
+    const { container } = render(<AgainstIndexCard holdings={[held({}), held({ symbol: 'AMD', marketValue: 3000 })]} />);
+    const card = theCard();
+    // 4,500 on 2,000 paid is 125%, against 20%.
+    expect(await within(card).findByText('+105.0 points')).toBeTruthy();
+    fireEvent.click(radio(card, 'By holding'));
+
+    expect(within(card).getByRole('img', { name: 'Each holding since you bought it: AMD +50.0%, NVDA +50.0%. The S&P 500 +20.0%' })).toBeTruthy();
+    const keys = [...within(card).getByRole('list', { name: 'Holdings in the chart' }).querySelectorAll('li')].map((key) => key.textContent);
+    expect(keys).toEqual(['AMD+50.0%', 'NVDA+50.0%', 'S&P 500+20.0%']);
+    // The largest holding takes the first colour, and each line has its own.
+    expect(container.querySelector('[data-line="AMD"]')?.getAttribute('class')).toContain('stroke-series-1');
+    expect(container.querySelector('[data-line="NVDA"]')?.getAttribute('class')).toContain('stroke-series-2');
+    expect(within(card).getByText('+105.0 points')).toBeTruthy();
+    expect(within(card).getByText('Each line starts on the day you bought.')).toBeTruthy();
+  });
+
+  it('names a week as a period line, measured another way, and reads a year of closes for it', async () => {
+    render(<AgainstIndexCard holdings={[held({})]} />);
+    const card = theCard();
+    await within(card).findByText('+30.0 points');
+    fireEvent.click(radio(card, '1W'));
+
+    // 144 to 150 is 4.2%; the index's 117 to 120 is 2.6%.
+    expect(await within(card).findByText('+1.6 points')).toBeTruthy();
+    expect(within(card).getByText('Your holdings against the S&P 500')).toBeTruthy();
+    expect(within(card).getByText('+4.2% against +2.6%')).toBeTruthy();
+    expect(within(card).getByText('The week to Fri 4 Dec.')).toBeTruthy();
+    expect(within(card).getByText('Each day, the move of what you held.')).toBeTruthy();
+    expect(within(card).getByRole('list', { name: 'Lines in the chart' }).textContent).toBe('S&P 500+2.6%');
+    expect(closes).toHaveBeenCalledWith('NVDA', '1y');
+    expect(radio(card, '1W').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('says a figure is for part of the holdings, and gives a way to the one left out', async () => {
+    render(<AgainstIndexCard holdings={[held({}), held({ symbol: 'AMD', purchaseDate: undefined, marketValue: 500 })]} />);
+    const card = theCard();
+    expect(await within(card).findByText('Part of your holdings against the S&P 500')).toBeTruthy();
+    expect(within(card).getByText('1 of your 2 holdings, 75% of their value.')).toBeTruthy();
+    expect(within(card).getByText('Since you bought.')).toBeTruthy();
+    expect(within(card).getByText('Left out: AMD (no purchase date).')).toBeTruthy();
+    expect(within(card).getByRole('link', { name: 'Open AMD to add its purchase date' }).getAttribute('href')).toBe('/holdings?date=AMD');
+  });
+});
+
+describe('a book with Australian dollar holdings', () => {
+  it('draws a line for each holding against the S&P 500, with no one figure and no word about it', async () => {
+    render(<AgainstIndexCard holdings={[held({ symbol: 'CBA.AX', currency: 'AUD' }), held({})]} />);
+    const card = theCard();
+    expect(await within(card).findByRole('img', { name: 'Each holding since you bought it: NVDA +50.0%, CBA.AX +8.0%. The S&P 500 +20.0%' })).toBeTruthy();
+    expect(within(card).getByText('Your holdings against the S&P 500')).toBeTruthy();
+    expect(within(card).getByText('Since you bought.')).toBeTruthy();
+    expect(within(card).getByText('Each line starts on the day you bought.')).toBeTruthy();
+    // No "You" view to choose, and the period switch is still there.
+    expect(within(card).queryByRole('radiogroup', { name: 'What the chart draws' })).toBeNull();
+    expect(within(card).getByRole('radiogroup', { name: 'Period' })).toBeTruthy();
+    expect(card.textContent).not.toMatch(/points|exchange rate|You against|same money/);
+  });
+});
+
+describe('when the figures cannot be read', () => {
+  it('says the index could not be read, draws no chart and raises no alert', async () => {
+    frame.mockResolvedValue(null);
+    render(<AgainstIndexCard holdings={[held({})]} />);
+    const card = theCard();
+    expect(await within(card).findByText('The S&P 500 could not be read just now.')).toBeTruthy();
+    expect(within(card).getByText('So no chart is drawn, and nothing here is a sample.')).toBeTruthy();
+    expect(within(card).queryByRole('img')).toBeNull();
+    expect(card.textContent).not.toMatch(/points/);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the figure and says there is no line when the daily prices were not read', async () => {
+    closes.mockResolvedValue(null);
+    render(<AgainstIndexCard holdings={[held({})]} />);
+    const card = theCard();
+    expect(await within(card).findByText('+30.0 points')).toBeTruthy();
+    expect(within(card).getByText('No line is drawn: the daily prices of every holding counted could not be read.')).toBeTruthy();
+    expect(within(card).queryByRole('img')).toBeNull();
+  });
+
+  it('draws nothing at all for no holdings', () => {
+    const { container } = render(<AgainstIndexCard holdings={[]} />);
+    expect(container.textContent).toBe('');
+  });
+});

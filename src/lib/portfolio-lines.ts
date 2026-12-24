@@ -100,13 +100,18 @@ interface Sized {
 
 const rateOf = (currency: string, audPerUsd: number | null): number | null => (currency === 'AUD' ? 1 : currency === 'USD' ? audPerUsd : null);
 
-/** One entry a name, lots added together. A lot with no price or no rate adds nothing; a name with none is left out. */
+/**
+ * One entry a name, lots added together. A lot with no price or no rate adds nothing; a name with none is left out.
+ * The rate only puts two currencies on one scale for the order, so a book in one currency needs none: it is not
+ * left without lines because the exchange rate could not be read.
+ */
 function sized(holdings: PortfolioHolding[], audPerUsd: number | null): { rows: Sized[]; leftOut: string[] } {
   const rows = new Map<string, Sized>();
   const names: string[] = [];
+  const oneCurrency = new Set(holdings.filter((holding) => isPriced(holding) && holding.quantity > 0).map(currencyOf)).size === 1;
   for (const holding of holdings) {
     if (!names.includes(holding.symbol)) names.push(holding.symbol);
-    const rate = rateOf(currencyOf(holding), audPerUsd);
+    const rate = oneCurrency ? 1 : rateOf(currencyOf(holding), audPerUsd);
     if (!isPriced(holding) || rate === null || !(holding.quantity > 0)) continue;
     const row: Sized = rows.get(holding.symbol) ?? { symbol: holding.symbol, aud: 0, shares: 0, paid: 0, since: null, dated: true };
     row.aud += holding.marketValue * rate;
@@ -117,6 +122,15 @@ function sized(holdings: PortfolioHolding[], audPerUsd: number | null): { rows: 
     rows.set(holding.symbol, row);
   }
   return { rows: [...rows.values()].sort((a, b) => b.aud - a.aud || a.symbol.localeCompare(b.symbol)), leftOut: names.filter((name) => !rows.has(name)) };
+}
+
+/**
+ * Every holding's name once, the largest first, then the names with no worth known. This is the order a page gives
+ * colours in: build it once from every holding, so a picture that leaves a name out does not recolour the rest.
+ */
+export function namesBySize(holdings: PortfolioHolding[], audPerUsd: number | null): string[] {
+  const { rows, leftOut } = sized(holdings, audPerUsd);
+  return [...rows.map((row) => row.symbol), ...leftOut];
 }
 
 /**
