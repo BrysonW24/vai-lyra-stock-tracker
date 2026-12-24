@@ -288,6 +288,19 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - `SplitBar`: one 8px bar in named parts. A book by holding takes each holding's colour; health
   checks take `positive` for a pass and `off`, a hollow part, for one that did not pass. A part
   that did not pass differs by shape, never by red (the founder, 24 Dec 2026).
+- Home's pictures (home-v3.html), same file. `AgainstIndexChart`: your line in ink against the
+  dashed index, the space between washed green where you are ahead and red where you are behind.
+  `MarketTiles`: markets two across, each its region, under it what the figure is with the move
+  beside that, then a small line across the tile only where there is a real series; a tile opens a
+  page (`href`) or the rest of its region in place (`onOpen`). `ChartOutline` and `TilesOutline`:
+  the grey shapes those two leave while they load, the same height, silent. `Spark`: the small line
+  itself, 44 by 24 in a row (`TickerRow spark`, dropped under 360px wide) or across a tile; green
+  when it ends up, red when it ends down, with a faint dashed line at the level it started; it says
+  nothing aloud, the figure does. Rule 16 (the founder, 24 Dec 2026): every chart shows its time. A
+  full chart sits under a span switch and passes its dates as `days`; a card of small lines says
+  their span once in its second line ("lines show 30 days") and gives every line the same span.
+  `ThemeMap`: one block a theme, its area by how many names Lyra scans in it, pale under 1% and
+  solid from 1%. Here green and red do mean a rise and a fall, and every piece prints the figure.
 - For figures side by side use `StatTiles`, not the older `phone/StatTile`, which only the gallery draws.
   It (21 Dec, practice-paper-bot.html, practice-simulation.html, economy-chart-pack.html) puts
   two or three figures side by side, each in its own card: a 12px label, the figure at 20px, at most

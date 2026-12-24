@@ -8,7 +8,7 @@ import { Action, AlertBell, AlertsLine, AppHeader, CompareTable, EmptyState, End
 import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, DoneLine, FileDrop, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, StaticChips, StepHeader, SwitchRow, TextArea, TextField, TickRow } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
 import { AnswerCard, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
-import { ChartKeys, LinesChart, MoveBars, SplitBar, seriesSlots } from '@/components/ScreenKitCharts';
+import { AgainstIndexChart, ChartKeys, ChartOutline, LinesChart, MarketTiles, MoveBars, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
 import { GitHubMark } from '@/components/GitHubMark';
 import { TelegramLogo } from '@/components/TelegramLogo';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -117,6 +117,17 @@ export function VisualShowcase() {
       {frame('Source line', <div className="grid gap-2"><SourceLine source="Example prices, read 4:00pm" /><SourceLine source="Example model, read 4:00pm" linkLabel="Example: AI system card" href="/visual-library" /></div>)}
       {frame('Headline count, figure lines', <div className="grid gap-4"><HeadlineFigure value="4" unit="watching" tags={<><Tag kind="caution">Example: 1 near your level</Tag><Tag kind="good">1 strong</Tag></>} /><HeadlineFigure label="Total value" value="$10,078" lines={[{ figure: '+$58 (+0.6%)', tone: 'up', words: 'today' }, { figure: '+$892 (+9.7%)', tone: 'up', words: 'since you bought' }]} /></div>)}
       {frame('Holding row, watch row', <ul><TickerRow symbol="MSFT" company="Example Software" value="$4,399" sub="+0.6% today" subTone="up" /><TickerRow symbol="NVDA" company="Example Semiconductors" score={68} word facts={[{ text: '$439.91', strong: true }, { text: '+0.6% today', tone: 'up' }]} factsJoin="space" factsTag={<Tag kind="caution">Near your level</Tag>} /></ul>)}
+      {frame('Yours against an index, market tiles, a row with its small line, a theme map', (
+        <div className="grid gap-3">
+          <AgainstIndexChart label="Example: yours up 4.2% over 30 days against an index up 2.1%" days={['24 Nov', '8 Dec', '23 Dec']} own={[0, 0.6, -0.4, 0.2, 1.4, 2.6, 2.2, 3.4, 4.2]} index={[0, 0.3, 0.5, 0.4, 0.9, 1.2, 1.6, 1.8, 2.1]} />
+          <ChartKeys label="Example lines" keys={[{ name: 'Example index', value: '+2.1%', slot: 'index' }]} />
+          <MarketTiles label="Example markets" tiles={[{ name: 'Example north', sub: 'Example index', move: '+0.4%', tone: 'up', values: [0, 0.2, -0.1, 0.3, 0.4] }, { name: 'Example south', sub: 'Example index', move: '-0.1%', tone: 'down' }]} />
+          <ul><TickerRow symbol="EXA" company="Example Software" value="$84.10" sub="+3.2% today" subTone="up" spark={<Spark values={[0, 1, 0.5, 2, 3, 2.6, 4]} />} /></ul>
+          <ThemeMap label="Example themes" blocks={[{ name: 'Example one', weight: 8, move: 3.1, text: '+3.1%' }, { name: 'Example two', weight: 5, move: 0.6, text: '+0.6%' }, { name: 'Example three', weight: 3, move: 1.2, text: '+1.2%' }, { name: 'Example four', weight: 4, move: -0.3, text: '-0.3%' }, { name: 'Example five', weight: 4, move: -2.4, text: '-2.4%' }]} />
+          <ChartOutline />
+          <TilesOutline count={2} />
+        </div>
+      ))}
       {frame('Opening row with a tile, add-row box', <div className="grid gap-3"><ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example dividends line</OpeningRow><OpeningRow name="Example: a value" icon={Briefcase} group="discover" value="$0.80 a year">Example dividends line</OpeningRow></ul><TextField label="Ticker" hideLabel compact placeholder="Ticker" value={tickerTyped} onChange={setTickerTyped} /></div>)}
       {frame('The two ends of a scale', <EndsLine left="Below 30 oversold" right="Above 70 overbought" />)}
       {frame('Lines against an index, their legend, a split bar and up and down bars', (() => {
