@@ -2,8 +2,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, expectNoCrash, test } from '../e2e/support';
-// @ts-expect-error a plain Node module, shared with the stand-in server it describes
-import { sessionFor } from './stand-in.mjs';
 
 /**
  * Pictures of signed-in screens on made-up rows, for a person to set beside the mockups.
@@ -86,6 +84,16 @@ const CARD_STATES: (Screen & { user: SampleUser; before?: (page: Page) => Promis
   { name: 'telegram-failed-send', path: '/telegram', user: reader('missed-reader@example.test') },
   { name: 'account-messages', path: '/account/messages', user: reader('missed-reader@example.test') },
 ];
+
+/**
+ * The made-up session, in the shape the stand-in reads it back (tests/signed-in/stand-in.mjs, tokenFor and
+ * sessionFor): a token of three parts that nothing can verify, naming the sample reader.
+ */
+function sessionFor(user: SampleUser) {
+  const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const access_token = `${part({ alg: 'none', typ: 'JWT' })}.${part({ sub: user.id, role: 'authenticated', aud: 'authenticated', exp: 4102444800 })}.sample`;
+  return { access_token, token_type: 'bearer', expires_in: 31536000, expires_at: 4102444800, refresh_token: `refresh-${user.id}`, user };
+}
 
 /** The cookie the app reads its session from. Its name comes from the stand-in's address (127.0.0.1). */
 async function signIn(page: Page, user: SampleUser) {
