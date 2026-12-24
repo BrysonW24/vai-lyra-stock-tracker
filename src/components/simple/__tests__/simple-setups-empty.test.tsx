@@ -94,7 +94,7 @@ it('carries its name, and counts the ones to watch on the day the session closed
 });
 
 it('says "today" in the count while the session is still open', () => {
-  render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup', { priceFinal: false })])} />);
+  render(<SimpleSetups data={account([sig('AAA', 90, 'strong_setup', { priceFinal: false, scoredDay: '2026-12-10' })])} />);
   expect(screen.getByText('1 today')).toBeTruthy();
 });
 

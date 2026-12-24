@@ -34,7 +34,7 @@ it('reads the price and the move on the day it closed, and no score anywhere on 
 });
 
 it('says "today" for the move while the session is still open, and shows a fall as a fall', () => {
-  render(<SimpleSetups data={account([strong('AAA', { priceFinal: false, priceChange1d: -0.4 })])} />);
+  render(<SimpleSetups data={account([strong('AAA', { priceFinal: false, scoredDay: '2026-12-10', priceChange1d: -0.4 })])} />);
   expect(names()[0]?.textContent).toContain('-0.4% today');
 });
 
