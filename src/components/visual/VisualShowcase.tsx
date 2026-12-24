@@ -8,7 +8,7 @@ import { Action, AlertBell, AlertsLine, AppHeader, CompareTable, EmptyState, End
 import { BackRow, ChipLinks, Chips, ChoiceList, ConfirmSheet, LessonAnswers, LinkChips, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SheetHead, StaticChips, StepHeader, SwitchRow, TextArea, TextField } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
 import { AnswerCard, FactorCard, FlowSteps, IssueCard, LessonCard, LessonDots, LessonJourney, LineChart, WeekDots, MessagePreview, MoverPair, NextSteps, OfferCard, StatTiles, StatusCard, TickerHead, WhoCard, WinCard } from '@/components/ScreenKitCards';
-import { AgainstIndexChart, ChartKeys, ChartOutline, LinesChart, MarketTiles, MoveBars, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
+import { AgainstIndexChart, ChartKeys, ChartOutline, CheckDots, DatesLine, HoldingTiles, LinesChart, MarketTiles, MoveBars, PinKeys, Spark, SplitBar, ThemeMap, TilesOutline, seriesSlots } from '@/components/ScreenKitCharts';
 import { GitHubMark } from '@/components/GitHubMark';
 import { TelegramLogo } from '@/components/TelegramLogo';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -43,6 +43,7 @@ export function VisualShowcase() {
   const [asking, setAsking] = useState(false);
   const [voice, setVoice] = useState('analyst');
   const [sortBy, setSortBy] = useState('score');
+  const [openPin, setOpenPin] = useState<number | null>(0);
   const [level, setLevel] = useState('new');
   const [answer, setAnswer] = useState<string | null>(null);
   const [kept, setKept] = useState(false);
@@ -126,6 +127,24 @@ export function VisualShowcase() {
           <ThemeMap label="Example themes" blocks={[{ name: 'Example one', weight: 8, move: 3.1, text: '+3.1%' }, { name: 'Example two', weight: 5, move: 0.6, text: '+0.6%' }, { name: 'Example three', weight: 3, move: 1.2, text: '+1.2%' }, { name: 'Example four', weight: 4, move: -0.3, text: '-0.3%' }, { name: 'Example five', weight: 4, move: -2.4, text: '-2.4%' }]} />
           <ChartOutline />
           <TilesOutline count={2} />
+        </div>
+      ))}
+      {frame('Marks on your line, a tile a holding, dates along a line, a dot a check', (
+        <div className="grid gap-3">
+          <AgainstIndexChart
+            label="Example: yours up 18% since bought against an index up 16%, with a buy, a dividend and a sale marked"
+            days={['Nov 2024', 'Jul 2025', 'Mar 2026']}
+            own={[0, 3, 2, 6, 9, 8, 13, 15, 18]}
+            index={[0, 2, 4, 5, 7, 9, 12, 14, 16]}
+            pins={[{ at: 0, kind: 'buy', title: 'Example: bought', detail: '20 EXA at $141.20' }, { at: 3, kind: 'dividend', title: 'Example: dividend', detail: '$38.00' }, { at: 5, kind: 'results', title: 'Example: results day' }, { at: 7, kind: 'sell', title: 'Example: sold', detail: '10 EXB at $262.40' }]}
+            openPin={openPin}
+            onPin={setOpenPin}
+          />
+          <PinKeys label="Example marks" kinds={['buy', 'sell', 'dividend', 'results', 'insider']} />
+          <HoldingTiles label="Example holdings" tiles={[{ symbol: 'EXA', company: 'Example Software', since: '+22.0%', sinceTone: 'up', price: '$158.20', day: '+0.8% today', dayTone: 'up', values: [0, 2, 1, 5, 9, 14, 22], slot: 0 }, { symbol: 'EXB', company: 'Example Mining', since: '-4.1%', sinceTone: 'down', price: '$41.10', day: '-0.9% today', dayTone: 'down', values: [0, -1, 1, -2, -3, -2, -4], slot: 1 }]} />
+          <DatesLine label="Example: three dividends between January and April" dots={[{ name: 'EXA', at: 0.27, slot: 0 }, { name: 'EXB', at: 0.46, slot: 1 }, { name: 'EXC', at: 0.71, slot: 2 }]} ticks={[{ text: 'Jan', at: 0 }, { text: 'Feb', at: 1 / 3 }, { text: 'Mar', at: 2 / 3 }, { text: 'Apr', at: 1 }]} />
+          <ChartKeys label="Example dividends" keys={[{ name: 'EXA', value: '19 Feb', slot: 0 }, { name: 'EXB', value: '12 Mar', slot: 1 }, { name: 'EXC', value: '3 Apr', slot: 2 }]} />
+          <p className="flex items-center gap-2 text-small text-ink-2"><CheckDots passed={5} total={6} quiet />Example: 5 of 6 checks pass</p>
         </div>
       ))}
       {frame('Opening row with a tile, add-row box', <div className="grid gap-3"><ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example dividends line</OpeningRow><OpeningRow name="Example: a value" icon={Briefcase} group="discover" value="$0.80 a year">Example dividends line</OpeningRow></ul><TextField label="Ticker" hideLabel compact placeholder="Ticker" value={tickerTyped} onChange={setTickerTyped} /></div>)}
