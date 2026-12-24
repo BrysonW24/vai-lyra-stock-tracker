@@ -258,7 +258,7 @@
       "source": "AGENT-ONBOARDING.md",
       "docTitle": "AGENT-ONBOARDING.md - hello, agent 👋",
       "heading": "Where everything lives",
-      "text": "| You need | Go to |\n|---|---|\n| The complete onboarding asset ledger | ONBOARDING.md |\n| The agent harness (gates, hooks, CI, guards) | HARNESS.md |\n| Skill-chain registry + section ownership map | SKILL-CHAIN.md |\n| Every loop in the system, end to end (the motion map) | LOOPS.md |\n| Data weight: usage, budgets, retention horizons | DATA-ECONOMICS.md |\n| The harness + coverage map, rendered visually | `/harness-map.html` (generated from the two files above) |\n| The stage-by-stage setup playbook | .claude/commands/setup.md |\n| Brand marks for Telegram/Slack avatars | `assets/logo-lyra.png` (product), `assets/logo-vivacity-ai.png` (maker) |\n| Alerts setup, channel by channel | docs/walkthroughs/06-alerts-on-your-phone.md |\n| Human-paced deep dives | docs/walkthroughs/ |\n| Deploy: Vercel CLI path | docs/walkthroughs/04-deploy-your-own.md |\n| Deploy: self-host (Docker/Coolify) | docs/runbooks/coolify-deploy.md |\n| Costs, free tiers, gotchas | COSTS.md |\n| Key handling rules | SECURITY.md |\n\nWelcome to the new world. Your human is watching the companion - make it a good show."
+      "text": "| You need | Go to |\n|---|---|\n| The complete onboarding asset ledger | ONBOARDING.md |\n| The agent harness (gates, hooks, CI, guards) | HARNESS.md |\n| Skill-chain registry + section ownership map | SKILL-CHAIN.md |\n| Every loop in the system, end to end (the motion map) | LOOPS.md |\n| Data weight: usage, budgets, retention horizons | DATA-ECONOMICS.md |\n| The harness + coverage map, rendered visually | `/harness-map.html` (generated from the two files above) |\n| The stage-by-stage setup playbook | .claude/commands/setup.md |\n| Brand marks for Telegram/Slack avatars | `assets/logo-lyra.png` (product), `assets/logo-vivacity-ai.png` (maker) |\n| Alerts setup, channel by channel | docs/walkthroughs/06-alerts-on-your-phone.md |\n| Human-paced deep dives | docs/walkthroughs/ |\n| Deploy: Vercel CLI path | docs/walkthroughs/04-deploy-your-own.md |\n| Deploy: self-host (Docker/Coolify) | docs/runbooks/coolify-deploy.md |\n| Costs, free tiers, gotchas | COSTS.md |\n| How Lyra is meant to work: read before any product decision | PRODUCT.md |\n| The design rules: read before any screen work | DESIGN.md |\n| Security rules: read before touching sign-in, data access, secrets or workflows | SECURITY.md |\n\nWelcome to the new world. Your human is watching the companion - make it a good show."
     },
     {
       "id": "costs-md--costs-md-what-lyra-costs-to-run-fully-itemised",
@@ -377,56 +377,63 @@
       "source": "SECURITY.md",
       "docTitle": "Security",
       "heading": "Security",
-      "text": "Lyra (Stock Momentum Radar) is research software. Treat keys and tokens carefully."
+      "text": "How Lyra is kept safe, and what every lane (a person or an AI agent) must do to keep it that way.\n\nRead this before touching sign-in, data access, secrets or workflows. For what Lyra is for read PRODUCT.md. For screens read DESIGN.md.\n\nThis repository is public, and so are its Actions logs. This file describes controls, not their settings. The longer model is docs/security/architecture.md, with the threat model and what to do in an incident."
     },
     {
-      "id": "security-md--golden-rules",
+      "id": "security-md--reporting-a-problem",
       "source": "SECURITY.md",
       "docTitle": "Security",
-      "heading": "Golden rules",
-      "text": "1. **Never put secrets in `NEXT_PUBLIC_*` variables.** Anything prefixed `NEXT_PUBLIC_` is bundled into the browser and visible to everyone. Only the read-only Supabase anon URL/key belong there.\n2. **Server secrets stay server-side.** `SUPABASE_SERVICE_ROLE_KEY`, `TELEGRAM_BOT_TOKEN`, `VAPID_PRIVATE_KEY`, `NOTIFICATION_DISPATCH_SECRET`, `OPENAI_API_KEY`, `GOOGLE_AI_KEY`, `ANTHROPIC_API_KEY`, and `FINNHUB_API_KEY` must only ever be set as unprefixed (worker/server) variables - never exposed to the frontend.\n3. **Never commit `.env.local`** (or any real `.env`). Only `.env.example` (placeholders) is committed. `.gitignore` should cover `.env*` except `.env.example`.\n4. **Rotate anything that leaks.** If a key is committed or shared by accident, rotate it in the provider immediately."
+      "heading": "Reporting a problem",
+      "text": "Please do not open a public issue or pull request that contains the details of a weakness.\n\n1. **Preferred:** GitHub's private reporting. Open the **Security** tab of this repository and choose **Report a vulnerability**. It opens a private advisory that only the maintainer can see.\n2. **Otherwise:** contact the maintainer through their GitHub profile, and allow time for a fix before saying anything in public.\n\nThis is a research project with one maintainer. Expect an acknowledgement within a few days and the most serious problems handled first. There is no bounty.\n\nThe feedback box inside the app posts a public issue. Never use it for a security problem."
     },
     {
-      "id": "security-md--supabase",
+      "id": "security-md--what-is-protected",
       "source": "SECURITY.md",
       "docTitle": "Security",
-      "heading": "Supabase",
-      "text": "- The frontend uses the **anon / publishable** key with **Row Level Security** enforced. Do not rely on hiding data in the client.\n- The **service-role / secret** key bypasses RLS - it belongs only to the Python worker and server routes, never the browser bundle.\n- Apply least-privilege RLS policies before pointing real data at a shared deployment."
+      "heading": "What is protected",
+      "text": "1. **Accounts and sign-in.** Who you are, and the session that proves it.\n2. **What a person keeps in Lyra.** Their holdings, watchlist, trades, notes, alert rules and the chats they have linked.\n3. **The keys that run Lyra.** The database's privileged key, the messaging keys and the AI keys.\n4. **The record of what Lyra said.** The stored signals and the log of AI runs, which must not be rewritten.\n\nSolo keeps a person's records in their own browser, not in Lyra's database."
     },
     {
-      "id": "security-md--telegram",
+      "id": "security-md--the-rules",
       "source": "SECURITY.md",
       "docTitle": "Security",
-      "heading": "Telegram",
-      "text": "- The bot token can post to any chat the bot is in - keep it server-side only.\n- Store the resolved `chat_id` per user; do not log tokens."
+      "heading": "The rules",
+      "text": "Each rule is one line, then why, then where the code holds it.\n\n### Secrets\n\n1. **A secret never goes in a variable the browser can read.** Because everything with the public prefix is bundled into the page and visible to anyone. Only values that are public by design carry that prefix. See `.env.example`.\n2. **Server secrets stay on the server and in the workers.** Because the browser is not a safe place. The privileged database client is server-only and no screen component imports it (`src/lib/supabase/admin.ts`).\n3. **No real environment file is ever committed.** Only the example file with placeholders is. Held by `.gitignore`.\n4. **Anything that leaks is replaced at once,** at the provider that issued it. Because a leaked key in a public history cannot be taken back.\n5. **A key a person brings for AI is theirs.** It is kept by their own browser, sent with their own request and not stored on the server.\n\n### Data access\n\n1. **The database decides who may read a row, not the page.** Because hiding data in the page is not a control. Row-level rules are switched on table by table in `supabase/migrations/`.\n2. **A person's rows are theirs alone.** They can read and change only rows that carry their own id.\n3. **Shared market data is read-only to a signed-in person.** Only the workers write it.\n4. **The log of AI runs can be added to and not rewritten** from any page.\n5. **A new table that holds anything about a person ships with its row-level rules in the same migration.** Because a table without them is open the moment it exists.\n6. **No migration is applied, and no existing row is deleted or rewritten, without the release owner's yes.**\n\n### Sign-in and requests"
     },
     {
-      "id": "security-md--web-push",
+      "id": "security-md--the-rules--1",
       "source": "SECURITY.md",
       "docTitle": "Security",
-      "heading": "Web Push",
-      "text": "- `NEXT_PUBLIC_VAPID_PUBLIC_KEY` is intentionally public; browsers need it to subscribe.\n- `VAPID_PRIVATE_KEY` and `NOTIFICATION_DISPATCH_SECRET` are server-side only. Never prefix either with `NEXT_PUBLIC_`.\n- Notifications wake the user to review evidence. They do not create, approve, or execute trades."
+      "heading": "The rules",
+      "text": "1. **A visitor with no session is sent to the welcome page.** Held by `src/middleware.ts`. Each API route checks for itself and refuses a request it cannot place.\n2. **With no database configured, Lyra runs in demo mode on built-in sample data and makes no privileged call.** Demo mode is the safe default, and the recommended way to show the app to someone.\n3. **An inbound message from a chat provider is checked before it is read.** A request that does not prove where it came from is refused, and it is refused when the check is not set up. Held by the routes under `src/app/api/webhooks/`.\n4. **Text from outside is data, never an instruction.** News, filings, documents and inbound chat are fenced before they reach a model. Held by `src/lib/ai/guardrails/injection.ts`.\n\n### Trading and AI\n\n1. **Lyra places no order.** The pre-trade engine refuses every live mode (`src/lib/trading/risk-engine.ts`).\n2. **A model never makes a decision.** It explains figures the code has already produced, and the tools that would create an order, send a notification or change a setting are refused for every agent (`src/lib/ai/policy.ts`).\n3. **What is unknown is refused.** A missing limit, a stale price or an unknown tool fails the check. Nothing defaults to open.\n\n### The public repository and its logs\n\nEverything pushed here, and every line a workflow prints, can be read by anyone and is kept."
     },
     {
-      "id": "security-md--demo-mode-is-the-safe-default",
+      "id": "security-md--the-rules--2",
       "source": "SECURITY.md",
       "docTitle": "Security",
-      "heading": "Demo mode is the safe default",
-      "text": "With no keys configured the app runs entirely on built-in demo data and makes no privileged calls. This is the recommended way to share the UI with friends before anyone wires up live keys."
+      "heading": "The rules",
+      "text": "1. **Never commit or print** a key, a token, a password, a project id, an internal address, or anything that helps an attacker.\n2. **Never commit or print anything about a real person:** a name, an email, a chat id, a holding, an amount or a trade. Samples and test rows use made-up people and made-up figures.\n3. **A picture in this repository shows only the signed-out sample or made-up rows.** Never a real account.\n4. **Logs name what happened, not what was said.** Tokens are masked and inbound text is not written out (`src/lib/notifications/`).\n5. **Every workflow states the permissions it needs,** and no more.\n6. **A workflow is not started by hand, and no variable or secret is set, without the release owner's yes.**\n7. **A check is never weakened to make a change pass.** Fix the code or the note, never the gate."
     },
     {
-      "id": "security-md--hosted-ai-beta",
+      "id": "security-md--if-something-goes-wrong",
       "source": "SECURITY.md",
       "docTitle": "Security",
-      "heading": "Hosted AI beta",
-      "text": "If `OPENAI_API_KEY` is set server-side, keyless beta users can chat with Lyra through the hosted OpenAI gateway. Do not put this key in any `NEXT_PUBLIC_*` variable. Optional browser-entered BYOK keys are stored locally by the user's browser and override the hosted key for that user's requests."
+      "heading": "If something goes wrong",
+      "text": "1. **Say so at once** to the maintainer, privately. Do not fix it quietly.\n2. **Replace the leaked secret first,** then look for where it was used.\n3. **Follow the incident guide.**"
     },
     {
-      "id": "security-md--reporting-a-vulnerability",
+      "id": "security-md--where-the-longer-guides-live",
       "source": "SECURITY.md",
       "docTitle": "Security",
-      "heading": "Reporting a vulnerability",
-      "text": "Please do NOT file a public issue or PR containing exploit details.\n\n- **Preferred:** use GitHub's private reporting - the **Security** tab on this repo, then\n  **Report a vulnerability**. It opens a private advisory only the maintainer can see, and it\n  is enabled on this repository.\n- **Fallback:** contact the maintainer directly via their GitHub profile and allow time for a\n  fix before any public disclosure.\n\nThis is a solo-maintained research project: expect an acknowledgement within a few days,\nseverity-first triage, and no bounty program."
+      "heading": "Where the longer guides live",
+      "text": "These stay. This file points at them and replaces none of them.\n\n- Security architecture: the trust boundaries and each control with its code path.\n- Threat model, secrets management, webhooks, AI security and trading risk controls.\n- Privacy: what Lyra keeps about a person and how to have it removed."
+    },
+    {
+      "id": "security-md--how-this-file-changes",
+      "source": "SECURITY.md",
+      "docTitle": "Security",
+      "heading": "How this file changes",
+      "text": "1. **A rule is added or changed only on the founder's word,** with the date beside it.\n2. **A lane does not weaken or remove a rule.** It proposes the change in the backlog.\n3. **A lane may correct a file name or add a control it has read in the code,** and says so in its pull request."
     },
     {
       "id": "disclaimer-md--disclaimer-research-not-advice",
