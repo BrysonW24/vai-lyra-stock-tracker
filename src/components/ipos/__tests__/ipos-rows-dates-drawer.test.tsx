@@ -51,7 +51,7 @@ describe('/ipos rows and drawer', () => {
   it('groups before it sorts: one Earlier heading with nothing recent under it, even sorted by value or with a recent SPAC', () => {
     const old = (s: string, v: number) => make({ ipoDate: daysAgo(200), valuationUsdM: v }, s);
     const fresh = (s: string, v: number, extra: Record<string, unknown> = {}) => make({ ipoDate: daysAgo(3), valuationUsdM: v, ...extra }, s);
-    // The old company has the biggest value, so a sort by value puts it first; a recent blank-check shell comes after real companies.
+    // The old company has the biggest value, so a sort by value puts it first; a recent blank-cheque shell comes after real companies.
     const ipos = [old('OLDBIG', 9000), fresh('NEW1', 100), fresh('NEW2', 50), fresh('SPAC1', 10, { companyName: 'Acme Acquisition Corp', category: 'uncategorised', isSpac: true }), old('OLD2', 80), fresh('NEW3', 70), fresh('NEW4', 60), fresh('NEW5', 40)];
     view(ipos);
     fireEvent.change(screen.getByDisplayValue('Sort: Date'), { target: { value: 'valuationUsdM' } });
