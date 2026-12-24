@@ -1,7 +1,0 @@
-{
-  "title": "Getting ready to show government contracts on the stock page",
-  "highlights": [
-    "Lyra now stores the exact dollar figure for smaller companies' government contracts too, and can pick out what each one bought, ready for the stock page. No screen shows this yet, so nothing on your screens changes."
-  ],
-  "bump": "patch"
-}

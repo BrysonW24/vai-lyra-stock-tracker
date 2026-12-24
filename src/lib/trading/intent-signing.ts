@@ -50,17 +50,24 @@ export interface IntentClaim {
 
 let ephemeralSecret: string | null = null;
 
+/** The server secret already set for this site, or null when there is none. */
+export function configuredSecret(): string | null {
+  return (
+    process.env.PAPER_BOT_INTENT_SECRET ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NOTIFICATION_DISPATCH_SECRET ||
+    process.env.AUTH_SECRET ||
+    process.env.NEXTAUTH_SECRET ||
+    null
+  );
+}
+
 /**
  * Server-only HMAC key. Prefers an explicit secret, then any already-configured server secret, and
  * only if none exist falls back to a per-process random key (still unforgeable; see module doc).
  */
 function secret(): string {
-  const configured =
-    process.env.PAPER_BOT_INTENT_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NOTIFICATION_DISPATCH_SECRET ||
-    process.env.AUTH_SECRET ||
-    process.env.NEXTAUTH_SECRET;
+  const configured = configuredSecret();
   if (configured) return configured;
   if (!ephemeralSecret) ephemeralSecret = randomBytes(32).toString('hex');
   return ephemeralSecret;
