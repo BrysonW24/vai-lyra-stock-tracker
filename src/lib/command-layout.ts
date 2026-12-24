@@ -118,7 +118,9 @@ export function homeStacks(shown: string[]): HomeStacks {
   // Your book and Needs you come before the Markets tape. They share the first row, so the tape that
   // follows them still runs across under it instead of dropping to the foot of the page.
   const firstWide = shown.findIndex(isWide);
-  const lead = firstWide === 1 || firstWide === 2 ? shown.slice(0, firstWide) : [];
+  // With the tape taken off they still lead: a book in the left stack leaves the right one far shorter.
+  const ownMoney = shown[0] === 'book' ? shown.slice(0, shown[1] === 'needs-you' ? 2 : 1) : [];
+  const lead = firstWide === 1 || firstWide === 2 ? shown.slice(0, firstWide) : ownMoney;
   const stacks: HomeStacks = { lead, top: [], left: [], right: [], bottom: [] };
   for (const id of shown.slice(lead.length)) {
     const meta = HOME_WIDGETS[id];
@@ -130,6 +132,18 @@ export function homeStacks(shown: string[]): HomeStacks {
     stacks[meta.side ?? (stacks.left.length <= stacks.right.length ? 'left' : 'right')].push(id);
   }
   return stacks;
+}
+
+/**
+ * Home on a wide screen for any set of cards. The cards that still stand in Lyra's order, from the top, keep her two
+ * stacks. Whatever follows them (cards added in Customise, or moved) is drawn after them, in the reader's own order.
+ * Null when that leaves nothing for one of the stacks: the whole of Home is then in the reader's order.
+ */
+export function stacksThenRest(shown: string[], known: string[]): { stacks: HomeStacks; rest: string[] } | null {
+  const outOfOrder = shown.findIndex((id, at) => !HOME_WIDGETS[id]?.on || (at > 0 && known.indexOf(id) < known.indexOf(shown[at - 1])));
+  const end = outOfOrder === -1 ? shown.length : outOfOrder;
+  const stacks = homeStacks(shown.slice(0, end));
+  return stacks.left.length && stacks.right.length ? { stacks, rest: shown.slice(end) } : null;
 }
 
 export function widgetLabel(id: string): string {

@@ -16,13 +16,13 @@ import {
   addWidget,
   clearCommandLayout,
   defaultLayout,
-  homeStacks,
   inListOrder,
   isAustralianReader,
   loadCommandLayout,
   moveShown,
   removeWidget,
   saveCommandLayout,
+  stacksThenRest,
   widgetLabel,
   type CommandLayoutState,
 } from '@/lib/command-layout';
@@ -63,8 +63,8 @@ export interface AskedWidget {
   missing: string;
 }
 
-// Home revision 3 groups the default cards into two stacks on a laptop (homeStacks). A saved
-// order always takes precedence, so a move in Customise has the same effect at every width.
+// Home revision 3 groups Lyra's cards into two stacks on a laptop (homeStacks). From the first card the reader
+// has moved or added, their own order takes precedence, so a move in Customise has the same effect at every width.
 
 // Remove and add carry the box, so they read as the action; up and down are quiet (home-customise.html).
 const ICON_BUTTON =
@@ -161,12 +161,7 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
   const askedHere = asked && byId.get(asked.id) && !shown.includes(asked.id) ? asked.id : null;
   // Asked for but unable to draw (its read failed): say so, never show nothing where the link pointed.
   const askedMissing = asked && byId.has(asked.id) && !byId.get(asked.id) ? asked.missing : null;
-  const defaultShown = knownIds.filter((id) => HOME_WIDGETS[id]?.on === true);
-  const useStacks = laptop && shown.includes('book') && shown.includes('watching')
-    && shown.filter((id) => id !== 'au-tape').join(',') === defaultShown.join(',')
-    && (!shown.includes('au-tape') || shown.at(-1) === 'au-tape');
-  // Every widget that is on has a place: a new default card joins its stack, never drops out on a laptop.
-  const stacks = homeStacks(shown);
+  const wide = laptop ? stacksThenRest(shown, knownIds) : null;
   const cell = (id: string) => shown.includes(id) ? (
     <div
       key={id}
@@ -214,23 +209,25 @@ export function CommandLayout({ sections, leading, afterHeader, afterBook, asked
       ) : null}
 
       {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. home.html's gaps, in px because the root font is 15px: 12 between cards and down a stack, 16 both ways on a laptop.
-          In the reader's own order the rows wrap: two cards share a row, and one with no partner (the next is wide, or draws nothing) takes the whole row, never leaving half of it blank. */}
-      <div data-home-widgets data-home-wide={useStacks || undefined} className={`grid grid-cols-1 gap-[12px] min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-[16px] ${useStacks ? '' : 'min-[1100px]:flex min-[1100px]:flex-wrap'}`}>
-        {useStacks ? (
+          Everything outside the stacks is in rows that wrap: two cards share a row, and one with no partner (the next is wide, or draws nothing) takes the whole row, never leaving half of it blank. */}
+      <div data-home-widgets data-home-wide={wide ? true : undefined} className="grid grid-cols-1 gap-[12px] min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-[16px] min-[1100px]:flex min-[1100px]:flex-wrap">
+        {wide ? (
           <>
-            {stacks.lead.length ? (
+            {wide.stacks.lead.length ? (
               // Side by side, and one alone takes the row: Needs you draws nothing when nothing needs the reader.
-              <div data-home-lead className="flex min-w-0 flex-col gap-[12px] min-[1100px]:col-span-2 min-[1100px]:flex-row min-[1100px]:items-start min-[1100px]:gap-[16px] min-[1100px]:[&>*]:flex-1 min-[1100px]:[&>*]:basis-0">
-                {stacks.lead.map(cell)}
+              <div data-home-lead className="flex min-w-0 basis-full flex-col gap-[12px] min-[1100px]:col-span-2 min-[1100px]:flex-row min-[1100px]:items-start min-[1100px]:gap-[16px] min-[1100px]:[&>*]:flex-1 min-[1100px]:[&>*]:basis-0">
+                {wide.stacks.lead.map(cell)}
               </div>
             ) : null}
-            {stacks.top.map(cell)}
+            {wide.stacks.top.map(cell)}
             {(['left', 'right'] as const).map((side) => (
-              <div key={side} data-home-stack={side} className="grid min-w-0 gap-[12px]">
-                {stacks[side].map(cell)}
+              // A stack whose cards all draw nothing goes, and the other takes the row.
+              <div key={side} data-home-stack={side} className="grid min-w-0 grow basis-[40%] gap-[12px] [&:not(:has(>:not(:empty)))]:hidden">
+                {wide.stacks[side].map(cell)}
               </div>
             ))}
-            {stacks.bottom.map(cell)}
+            {wide.stacks.bottom.map(cell)}
+            {wide.rest.map(cell)}
           </>
         ) : shown.map(cell)}
       </div>
