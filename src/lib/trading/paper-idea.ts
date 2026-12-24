@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { getDashboardData } from '@/lib/data';
 import { tradingCurrency } from '@/lib/fx';
 import { markPrice } from '@/lib/mark-price';
+import { barPriceAsOf } from '@/lib/price-as-of';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { describeHolding } from '@/lib/world/fetch';
 import type { PaperFill } from './paper-bot';
@@ -34,13 +35,18 @@ export function indexFor(symbol: string): 'STW.AX' | 'QQQ' | null {
   return currency === 'AUD' ? 'STW.AX' : currency === 'USD' ? 'QQQ' : null;
 }
 
-/** The index fund's price: from the same scan as the share where Lyra scans it, else its latest daily close. */
+/**
+ * The index fund's price: from the same scan as the share where Lyra scans it, else its latest daily close.
+ * An old price would set the trade against the wrong days, so it is not used and the index stays empty.
+ */
 async function indexPrice(symbol: string): Promise<number | null> {
+  const now = new Date();
   const data = await getDashboardData();
-  const scanned = markPrice(data.signals.find((signal) => signal.symbol === symbol));
-  if (scanned > 0) return scanned;
-  const move = await describeHolding(symbol, Date.now());
-  return move && move.last > 0 ? move.last : null;
+  const row = data.signals.find((signal) => signal.symbol === symbol);
+  const scanned = markPrice(row);
+  if (row && scanned > 0 && barPriceAsOf({ ...row, stamp: row.lastUpdated }, now)?.stale === false) return scanned;
+  const move = await describeHolding(symbol, now.getTime());
+  return move && move.last > 0 && barPriceAsOf({ symbol, priceDay: move.session }, now)?.stale === false ? move.last : null;
 }
 
 /**

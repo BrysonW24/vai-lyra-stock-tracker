@@ -560,13 +560,14 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
     const { error: posErr } = await supabase.from('paper_positions').delete().eq('paper_account_id', account.id).eq('symbol', sym);
     if (posErr) return started ? 'unsure' : afterError(posErr);
     started = true;
-    await noteIndexAtSale({ tradeIds: open.map((trade) => trade.id), userId, symbol: sym });
 
     const { error: orderErr } = await supabase.from('paper_orders').insert([
       { user_id: userId, paper_account_id: account.id, symbol: sym, side: 'sell', order_type: 'market', quantity: totalQty, status: 'filled', reason_code: 'manual_close', filled_at: now },
     ]);
     if (orderErr) console.warn(JSON.stringify({ event: 'lyra.paper_order_line_failed', code: orderErr.code ?? 'unknown' }));
     await snapshotEquity(supabase, userId, account);
+    // Last, because it can wait on an outside price and the sale is already kept.
+    await noteIndexAtSale({ tradeIds: open.map((trade) => trade.id), userId, symbol: sym });
     return {
       realisedPnl: round2(realisedRows.reduce((sum, pnl) => sum + pnl, earlier.realisedPnl)),
       // One price for the whole close: the average, when part of it was sold earlier at another one.

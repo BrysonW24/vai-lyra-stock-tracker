@@ -13,6 +13,7 @@
 import { getDashboardData } from '@/lib/data';
 import { tradingCurrency } from '@/lib/fx';
 import { markPrice } from '@/lib/mark-price';
+import { barPriceAsOf } from '@/lib/price-as-of';
 import { isKnown } from '@/lib/score-words';
 import { signClaim, verifyClaim, type IntentClaim } from './intent-signing';
 import { buildPaperOrderIntent } from './order-intent-builder';
@@ -46,8 +47,11 @@ const claimOf = (order: { id: string; symbol: string; quantity: number }, caller
   id: order.id, symbol: order.symbol, side: 'buy', quantity: order.quantity, owner: caller, stage: 'checked', tour: false,
 });
 
-/** Build the order from Lyra's own scan, or say why there is not one. */
-async function buildOrder(symbol: string, quantity: number, now: Date): Promise<{ intent: OrderIntent; price: number; currency: 'USD' | 'AUD' } | string> {
+/**
+ * Build the order from Lyra's own scan, or say why there is not one. `orderedAt` is the first tap, which the
+ * order's id is made from. `now` is this tap, which the price's age is measured to.
+ */
+async function buildOrder(symbol: string, quantity: number, orderedAt: Date, now: Date): Promise<{ intent: OrderIntent; price: number; currency: 'USD' | 'AUD' } | string> {
   const name = symbol.trim().toUpperCase();
   const data = await getDashboardData();
   const signal = data.signals.find((row) => row.symbol === name);
@@ -55,15 +59,19 @@ async function buildOrder(symbol: string, quantity: number, now: Date): Promise<
   if (!isKnown(signal.score)) return `${name} has no score yet, so there is nothing to check it on.`;
   const price = markPrice(signal);
   if (!price) return `Lyra has no price for ${name} right now.`;
+  const from = barPriceAsOf({ ...signal, stamp: signal.lastUpdated }, now);
+  if (!from) return `Lyra can't tell when its price for ${name} is from, so it can't be used.`;
+  if (from.stale) return `Lyra's last price for ${name} is from ${from.label.replace('close, ', '')}, which is too old to buy at.`;
   const currency = tradingCurrency(name);
   if (!currency) return `${name} trades in a currency Lyra can't name yet, so it can't go in the practice account.`;
-  const intent = buildPaperOrderIntent({ userId: 'local', symbol: name, side: 'buy', quantity, referencePrice: price, signalSnapshot: snapshotOf(signal), evidenceRefs: [], now });
+  const intent = buildPaperOrderIntent({ userId: 'local', symbol: name, side: 'buy', quantity, referencePrice: price, signalSnapshot: snapshotOf(signal), evidenceRefs: [], now: orderedAt });
   return { intent, price, currency };
 }
 
 /** The first tap: the order and the checks it passed, with a token that allows this order and no other. */
 export async function checkPaperTry(input: { symbol: string; quantity: number; caller: string; now?: Date }): Promise<PaperTryCheck> {
-  const built = await buildOrder(input.symbol, input.quantity, input.now ?? new Date());
+  const now = input.now ?? new Date();
+  const built = await buildOrder(input.symbol, input.quantity, now, now);
   if (typeof built === 'string') return { ok: false, reason: built };
   const { intent, currency } = built;
   const room = await readRoom(intent.symbol);
@@ -81,10 +89,11 @@ export async function fillPaperTry(input: { id: string; symbol: string; quantity
   if (!verifyClaim(claimOf(input, input.caller), input.token) || !Number.isFinite(checkedAt)) {
     return { ok: false, reason: 'This order was not checked, so nothing was bought.', checkAgain: true };
   }
-  if ((input.now ?? new Date()).getTime() - checkedAt > CHECK_GOOD_FOR_MS) {
+  const now = input.now ?? new Date();
+  if (now.getTime() - checkedAt > CHECK_GOOD_FOR_MS) {
     return { ok: false, reason: 'Nothing was bought because the price may have moved since you checked.', checkAgain: true };
   }
-  const built = await buildOrder(input.symbol, input.quantity, new Date(checkedAt));
+  const built = await buildOrder(input.symbol, input.quantity, new Date(checkedAt), now);
   if (typeof built === 'string') return { ok: false, reason: built };
   const { stopPrice, targetPrice } = input.idea;
   if (stopPrice !== undefined && stopPrice >= built.price) return { ok: false, reason: 'Your stop needs to be below the price.' };

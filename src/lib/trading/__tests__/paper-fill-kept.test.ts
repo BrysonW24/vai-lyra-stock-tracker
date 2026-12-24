@@ -93,7 +93,9 @@ vi.mock('@/lib/supabase/server', () => ({
     rpc: async (_name: string, args: Record<string, unknown>) => db.saveStep?.(args) ?? { data: null, error: { code: 'PGRST202' } },
   }),
 }));
-vi.mock('@/lib/world/fetch', async (original) => ({ ...(await original<object>()), describeHolding: async () => ({ last: 612.5, session: '2026-12-24' }) }));
+/** The index fund's latest daily close, read on Thursday 24 December after New York has shut. */
+const index = vi.hoisted(() => ({ session: '2026-12-24', onRead: () => {} }));
+vi.mock('@/lib/world/fetch', async (original) => ({ ...(await original<object>()), describeHolding: async () => (index.onRead(), { last: 612.5, session: index.session }) }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => demoDashboardData }));
 const fx = vi.hoisted(() => ({ rate: null as null | { rate: number; from: string; to: string; session: string } }));
 vi.mock('@/lib/fx', async (original) => ({ ...(await original<typeof import('@/lib/fx')>()), fxRate: async () => fx.rate }));
@@ -684,6 +686,29 @@ describe('a saved account that also holds an Australian share', () => {
 });
 
 describe('an idea kept beside a pretend trade', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T23:00:00Z') }));
+  afterEach(() => {
+    vi.useRealTimers();
+    Object.assign(index, { session: '2026-12-24', onRead: () => {} });
+  });
+
+  it('keeps no index price at the sale when the only one is old, and the trade is still sold', async () => {
+    await executeBotRun(order(2), owner);
+    db.tables.paper_trade_ideas = [{ user_id: 'reader-a', paper_trade_id: trades()[0]!.id, index_symbol: 'QQQ', index_entry_price: 600 }];
+    index.session = '2026-12-14';
+    expect((await runClose(NAME, owner)).status).toBe('closed');
+    expect(db.tables.paper_trade_ideas[0]).not.toHaveProperty('index_exit_price');
+  });
+
+  it('is read only once the whole sale is kept, its order line included', async () => {
+    await executeBotRun(order(2), owner);
+    db.tables.paper_trade_ideas = [{ user_id: 'reader-a', paper_trade_id: trades()[0]!.id, index_symbol: 'QQQ', index_entry_price: 600 }];
+    const keptByThen: unknown[] = [];
+    index.onRead = () => void keptByThen.push(...(db.tables.paper_orders ?? []).filter((row) => row.side === 'sell'));
+    expect((await runClose(NAME, owner)).status).toBe('closed');
+    expect(keptByThen).toHaveLength(1);
+  });
+
   it('gets the index price when that trade is sold, and no other idea is touched', async () => {
     await executeBotRun(order(2), owner);
     const sold = trades()[0]!.id;

@@ -17,6 +17,9 @@ const db = vi.hoisted(() => ({
   own: [] as Call[],
   service: [] as Call[],
   serviceError: null as { code: string } | null,
+  /** When the scan read its prices, and the day of the index fund's latest close. NOW is Thursday 24 December, 18:00 in New York. */
+  scanned: '2026-12-24T18:00:00Z',
+  indexDay: '2026-12-24',
 }));
 const model = vi.hoisted(() => vi.fn(() => Promise.reject(new Error('a model was asked'))));
 
@@ -63,8 +66,8 @@ vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => client(db.own, () => null),
   createSupabaseServiceClient: () => client(db.service, () => db.serviceError),
 }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => demoDashboardData }));
-vi.mock('@/lib/world/fetch', async (original) => ({ ...(await original<typeof import('@/lib/world/fetch')>()), describeHolding: async () => ({ last: 612.5, session: '2026-12-24' }) }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ ...demoDashboardData, signals: demoDashboardData.signals.map((row) => ({ ...row, lastUpdated: db.scanned })) }) }));
+vi.mock('@/lib/world/fetch', async (original) => ({ ...(await original<typeof import('@/lib/world/fetch')>()), describeHolding: async () => ({ last: 612.5, session: db.indexDay }) }));
 vi.mock('@/lib/ai/run-agent', () => ({ runTradeReadiness: model }));
 
 import { NextRequest } from 'next/server';
@@ -92,7 +95,7 @@ const outside = vi.fn(() => Promise.reject(new Error('the network was used')));
 
 beforeEach(() => {
   visit += 1;
-  Object.assign(db, { user: `reader-${visit}`, signInError: null, cash: 5000, signInsLeft: Infinity, saves: [], own: [], service: [], serviceError: null, answer: { data: [{ saved_trade_id: 'trade-1', already_saved: false }], error: null } });
+  Object.assign(db, { user: `reader-${visit}`, signInError: null, cash: 5000, signInsLeft: Infinity, saves: [], own: [], service: [], serviceError: null, scanned: '2026-12-24T18:00:00Z', indexDay: '2026-12-24', answer: { data: [{ saved_trade_id: 'trade-1', already_saved: false }], error: null } });
   model.mockClear();
   outside.mockClear();
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
@@ -201,6 +204,57 @@ describe('what it can never do', () => {
     }
     expect((await buy({ price: 1 })).status).toBe(400);
     expect(db.saves).toEqual([]);
+  });
+});
+
+describe('an old price', () => {
+  const wroteIndex = () => (db.service.find((call) => call.action === 'update')!.values as { index_entry_price: number | null }).index_entry_price;
+
+  it.each([
+    ['four days', '2026-12-20T20:00:00Z'],
+    ['ten days', '2026-12-14T20:00:00Z'],
+    ['sixty days', '2026-10-25T20:00:00Z'],
+  ])('is refused at the first tap: %s', async (_age, scanned) => {
+    db.scanned = scanned;
+    const answer = await check();
+    expect(answer.ok).toBe(false);
+    expect(answer.reason).toMatch(/^Lyra's last price for \S+ is from \w{3} \d+ \w+, which is too old to buy at\.$/);
+    expect(answer.token).toBeUndefined();
+  });
+
+  it('is refused at the second tap, when the scan fell back to an old row after the check', async () => {
+    const { order, token } = await check();
+    db.scanned = '2026-12-14T20:00:00Z';
+    expect(await ask({ action: 'buy', id: order.id, symbol: order.symbol, quantity: order.quantity, token, idea })).toMatchObject({ ok: false });
+    expect(db.saves).toEqual([]);
+  });
+
+  it('is measured to the second tap, not the first', async () => {
+    // 23:58 in New York on Monday, with Friday's price: one trading day old. Past midnight it is two.
+    vi.setSystemTime(new Date('2026-12-22T04:58:00Z'));
+    db.scanned = '2026-12-18T21:00:00Z';
+    const { ok, order, token } = await check();
+    expect(ok).toBe(true);
+    vi.setSystemTime(new Date('2026-12-22T05:05:00Z'));
+    expect(await ask({ action: 'buy', id: order.id, symbol: order.symbol, quantity: order.quantity, token, idea })).toMatchObject({ ok: false });
+    expect(db.saves).toEqual([]);
+  });
+
+  it('is refused when Lyra cannot tell how old it is', async () => {
+    db.scanned = '';
+    expect(await check()).toMatchObject({ ok: false, reason: `Lyra can't tell when its price for ${NAME} is from, so it can't be used.` });
+  });
+
+  it('is not the last close before Christmas and the weekend after it', async () => {
+    vi.setSystemTime(new Date('2026-12-27T23:00:00Z'));
+    expect(await buy()).toMatchObject({ ok: true });
+    expect(wroteIndex()).toBeGreaterThan(0);
+  });
+
+  it('is never kept as the index price at the buy', async () => {
+    db.indexDay = '2026-12-14';
+    expect(await buy()).toMatchObject({ ok: true });
+    expect(wroteIndex()).toBeNull();
   });
 });
 
