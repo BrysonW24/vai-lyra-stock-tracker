@@ -49,7 +49,13 @@ const held = (symbol: string, quantity: number) => ({ symbol, quantity, averageB
 
 const shapes = () => document.querySelector('[data-state="reading-prices"]');
 const total = () => screen.queryByRole('region', { name: 'Portfolio total' });
-const text = () => document.body.textContent ?? '';
+/** What the page shows. The plans card is kept in the page with the `hidden` attribute until a row asks for it. */
+const text = () => {
+  const page = document.body.cloneNode(true) as HTMLElement;
+  page.querySelectorAll('[hidden]').forEach((node) => node.remove());
+  // The kit sets a notice's headline and lines apart with a space that is not always a plain one.
+  return (page.textContent ?? '').replace(/\s+/g, ' ');
+};
 
 beforeEach(() => {
   installMemoryStorage();
@@ -71,7 +77,7 @@ describe('Mine while its prices are read (frame 5)', () => {
     expect(shapes()?.getAttribute('aria-busy')).toBe('true');
     expect(within(shapes() as HTMLElement).getByText('Reading prices for your holdings')).toBeTruthy();
     expect(total()).toBeNull();
-    expect(screen.queryByText('QAA.AX')).toBeNull();
+    expect(text()).not.toContain('QAA.AX');
     expect(text()).not.toContain('A$');
     expect(screen.queryByRole('link', { name: /Create an account/ })).toBeNull();
     expect(screen.queryByText('Prices could not be read just now')).toBeNull();
@@ -101,7 +107,7 @@ describe('Mine when the prices could not be read (frame 6)', () => {
       expect.stringMatching(/QBA\.AX.*60 shares.*No price right now$/),
       expect.stringMatching(/QBB\.AX.*150 shares.*No price right now$/),
       expect.stringMatching(/QBC\.AX.*2,400 shares.*No price right now$/),
-      expect.stringMatching(/QBD\.AX.*1 share[^s].*No price right now$/),
+      expect.stringMatching(/QBD\.AX.*1 share(?!s).*No price right now$/),
     ]);
     expect(total()).toBeNull();
     expect(text()).not.toContain('A$');
