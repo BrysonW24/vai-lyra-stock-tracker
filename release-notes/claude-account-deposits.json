@@ -1,0 +1,9 @@
+{
+  "title": "Groundwork for your own monthly amount",
+  "highlights": [
+    "Nothing changes on any screen or in any message yet.",
+    "This is the groundwork for an amount you choose to add each month, on a day you choose.",
+    "Lyra will ask once whether you added it and keep your answers in a history only you can see and can delete."
+  ],
+  "bump": "patch"
+}
