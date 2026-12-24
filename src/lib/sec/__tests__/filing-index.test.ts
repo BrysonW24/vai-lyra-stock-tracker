@@ -190,10 +190,10 @@ describe('keeping the index', () => {
     expect(fetchImpl.mock.calls).toHaveLength(asked);
   });
 
-  it('is null for a company whose list has not been read, and the filings list is kept under the key it always had', async () => {
+  it('is null for a company whose list has not been read, and the filings list is kept under the key it always had and the ticker map under its new one', async () => {
     expect(await keptFilingIndex(FIRST)).toBeNull();
     await readSecFilings({ nowMs: NOW, fetchImpl: sec(() => list(YEARS)), spacingMs: 0 });
     expect(store.has('sec:filings:v1')).toBe(true);
-    expect([...store.keys()].filter((key) => key.startsWith('sec:tickers'))).toEqual(['sec:tickers:all:v1']);
+    expect([...store.keys()].filter((key) => key.startsWith('sec:tickers'))).toEqual(['sec:tickers:all:v2']);
   });
 });
