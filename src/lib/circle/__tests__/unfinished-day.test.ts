@@ -156,6 +156,18 @@ describe('a gauge with a closing bell', () => {
   ])('when %s', (_when, tradedAt, at, moving) => {
     expect(one('^VIX', tradedAt, at).movingAt !== undefined).toBe(moving);
   });
+
+  const dayOff = (days: number) => ({ start: VIX_DAY.start + days * 86_400, end: VIX_DAY.end + days * 86_400 });
+
+  it('is moving when the period is still the day before', () => {
+    // 3:30am in New York, with yesterday's bell long gone.
+    expect(one('^VIX', '2026-12-24T08:28:00Z', '2026-12-24T08:30:00Z', dayOff(-1)).movingAt).toBeDefined();
+  });
+
+  it('is closed when the period has moved on to the next day', () => {
+    // 9:00pm in New York.
+    expect(one('^VIX', '2026-12-24T21:14:00Z', '2026-12-25T02:00:00Z', dayOff(1)).movingAt).toBeUndefined();
+  });
 });
 
 describe('figures that share a time', () => {

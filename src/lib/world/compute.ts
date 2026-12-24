@@ -241,10 +241,13 @@ const LATE_PRICE_SEC = 30 * 60;
 
 /**
  * Whether a gauge that has a closing bell (the VIX, the 10-year yield) has rung it. Only the end of Yahoo's
- * trading period is used: the yield trades for an hour before the start it gives.
+ * trading period is used: the yield trades for an hour before the start it gives. The period can be for another
+ * day than the price: a later one means this day is over, an earlier one says nothing about it yet.
  */
-function gaugeClosed(bars: DailyBars, nowSec: number): boolean {
+function gaugeClosed(bars: DailyBars, session: string, nowSec: number): boolean {
   if (!bars.period || bars.traded === undefined) return false;
+  const periodDay = dayIn(bars.period.end, bars.timezone);
+  if (periodDay !== session) return periodDay > session;
   return bars.traded >= bars.period.end || nowSec >= bars.period.end + LATE_PRICE_SEC;
 }
 
@@ -267,7 +270,7 @@ export function describeMove(instrument: WorldInstrument, bars: DailyBars, nowMs
 
   const session = days[days.length - 1]!;
   const hasBell = instrument.kind === 'volatility' || instrument.kind === 'rate';
-  const moving = !sessionKinds.has(instrument.kind) && bars.traded !== undefined && dayIn(nowSec, bars.timezone) <= session && !(hasBell && gaugeClosed(bars, nowSec));
+  const moving = !sessionKinds.has(instrument.kind) && bars.traded !== undefined && dayIn(nowSec, bars.timezone) <= session && !(hasBell && gaugeClosed(bars, session, nowSec));
 
   const t = THRESHOLDS[instrument.kind];
   const flags: MoveFlag[] = [];
