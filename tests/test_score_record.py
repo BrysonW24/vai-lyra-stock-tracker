@@ -58,6 +58,25 @@ def test_the_days_hash_is_worked_by_hand_and_does_not_depend_on_row_order(tmp_pa
     assert one.read_text() == other.read_text() == f"2026-12-21 2 {by_hand} v1 after:start\n"
 
 
+def test_calls_are_ordered_by_symbol_then_time_not_by_the_whole_line(tmp_path: Path):
+    # BHP sorts before BHP.AX and A before AA, though the bar between fields sorts after both a dot and a letter.
+    calls = [
+        call("BHP.AX", "2026-12-21T01:00:00+00:00"),
+        call("BHP", "2026-12-21T15:30:00+00:00"),
+        call("AA", "2026-12-21T15:30:00+00:00"),
+        call("A", "2026-12-21T16:30:00+00:00"),
+        call("A", "2026-12-21T15:30:00+00:00"),
+    ]
+    by_hand = hashlib.sha256(
+        b"A|2026-12-21T15:30:00Z|strong_setup|81.00\nA|2026-12-21T16:30:00Z|strong_setup|81.00\n"
+        b"AA|2026-12-21T15:30:00Z|strong_setup|81.00\nBHP|2026-12-21T15:30:00Z|strong_setup|81.00\n"
+        b"BHP.AX|2026-12-21T01:00:00Z|strong_setup|81.00\n"
+    ).hexdigest()
+    record = tmp_path / "record.txt"
+    night(record, "2026-12-21T22:40:00", calls)
+    assert record.read_text().split(" ")[2] == by_hand
+
+
 def test_a_day_is_written_only_once_it_is_over():
     assert due_day(datetime(2026, 12, 22, 21, 59, tzinfo=timezone.utc)) == D21
     assert due_day(datetime(2026, 12, 22, 22, 0, tzinfo=timezone.utc)) == D22

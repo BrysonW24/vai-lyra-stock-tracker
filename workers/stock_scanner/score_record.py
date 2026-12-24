@@ -14,7 +14,7 @@ The recipe (Lyra-correctness, 24 Dec 2026). Changing any of it is a new version,
 - rows: stock_signals, timeframe 1h, strategy momentum_recovery_v1, band strong_setup or watchlist_setup,
   whose candle_time falls in the UTC day
 - one text line a row, "symbol|2026-12-22T20:30:00Z|band|81.00", the score to two places from the decimal
-- sorted here by symbol then time, by the bytes of that text, never by the database
+- sorted here by symbol and then by time, each by the bytes of its text, never by the database
 - lines joined by a newline with one after the last, UTF-8, SHA-256; a day with no row hashes the empty text
 
 What a night's check says about a recorded day:
@@ -75,13 +75,15 @@ def call_text(symbol: Any, at: Any, band: Any, score: Any) -> str:
 
 
 def calls_by_day(rows: Iterable[Row]) -> dict[date, list[str]]:
-    """Each UTC day's calls as their text lines, sorted by the bytes of the text (symbol, then time)."""
+    """Each UTC day's calls as their text lines, sorted by symbol and then by time, each by its bytes as
+    written. Not by the whole line: the bar between fields sorts after letters, which would put BHP.AX
+    ahead of BHP."""
     days: dict[date, list[str]] = {}
     for row in rows:
         day = parse_time(row["candle_time"]).date()
         days.setdefault(day, []).append(call_text(row["symbol"], row["candle_time"], row["signal_status"], row["signal_score"]))
     for lines in days.values():
-        lines.sort(key=lambda line: line.encode("utf-8"))
+        lines.sort(key=lambda line: tuple(part.encode("utf-8") for part in line.split("|")[:2]))
     return days
 
 
