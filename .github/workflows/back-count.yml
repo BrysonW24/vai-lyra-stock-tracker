@@ -1,0 +1,39 @@
+# Never to be merged. Counts Back pressed while a page loads, on the same app before and after.
+name: Back count (not a check)
+on:
+  pull_request:
+    branches: [claude/next-16]
+permissions:
+  contents: read
+concurrency:
+  group: back-count-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  count:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - side: before
+            ref: ebbdacdbfaa2a02e8f644a39a39d27b5b7467738
+          - side: after
+            ref: 3d96e1c657c4052290facf1c1c4eb93925a2b646
+    name: ${{ matrix.side }}
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      COUNT_FROM: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: ./.github/actions/setup-app
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run build
+      - name: Count
+        run: |
+          git fetch --depth 1 origin "$COUNT_FROM"
+          git show FETCH_HEAD:tests/e2e/back-count.e2e.ts > tests/e2e/back-count.e2e.ts
+          npx playwright test back-count --project=phone | tee count.log
+          grep -oE 'COUNT\|.*' count.log | sort | uniq -c
