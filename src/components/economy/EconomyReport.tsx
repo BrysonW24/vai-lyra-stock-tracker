@@ -507,7 +507,7 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
   // The notice counts the tiles that say "Not available" under it, as drawn, and names none: each says so itself.
   // A figure with no tile that did not load says so in the detail it sits in.
   const tiles = groups.flatMap((group) => group.rows);
-  const blank = tiles.filter((i) => !readable(i));
+  const blank = tiles.filter((i): boolean => !readable(i));
   // While the ABS has announced that it is switched off, its blanks say so: until the day it expects to be back, or until it answers.
   const backOn = indicators.some((i) => i.agency === 'ABS' && i.provenance === 'live') ? null : absBackOn(today);
   const waiting = backOn ? blank.filter((i) => i.agency === 'ABS').length : 0;

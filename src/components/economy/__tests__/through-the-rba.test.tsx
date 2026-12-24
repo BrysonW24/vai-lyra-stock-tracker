@@ -112,7 +112,8 @@ describe('with no copy of the ABS\'s own', () => {
     expect(screen.getByText('ABS, through the RBA.')).toBeTruthy();
     expect(words(container.querySelector('figcaption')!)).toContain('Source: ABS, through RBA table G4, Oct 2026.');
     for (const link of screen.getAllByRole('link', { name: /RBA tables/ })) expect(link.getAttribute('href')).toBe('https://www.rba.gov.au/statistics/tables/');
-    expect(screen.queryByRole('link', { name: /ABS release/ })).toBeNull();
+    // The trimmed mean beside it did not load, so its own row still points to the ABS.
+    for (const key of screen.getAllByText(/G4 GCPIAGYPM/)) expect(words(key.closest('li') ?? key.parentElement!)).toMatch(/RBA tables/);
     unmount();
     const pack = render(<ChartPackView read={read} today="2026-12-25" section="australian-growth" />);
     expect(words(pack.container)).toContain('Year to Sep qtr 2026Kept: the ABS did not answer. Read 25 Dec. ABS, through the RBA.');
