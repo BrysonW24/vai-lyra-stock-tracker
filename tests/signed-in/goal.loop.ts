@@ -68,7 +68,7 @@ test('signed in: a goal, an idea, two taps and a result', async ({ page }) => {
   await test.step('two taps, with the risk in sight before the second', async () => {
     await tryIt(page).click();
     await expect(sheet(page).getByText('What could go wrong')).toBeVisible();
-    await expect(sheet(page).getByText(/^Its biggest fall in the past year was \d+(\.\d)?%\.$/)).toBeVisible();
+    await expect(sheet(page).getByText(/^Its biggest fall in the past year was \d+(\.\d)?%, November to December\.$/)).toBeVisible();
     // A$1,000 is picked already. At US$84.10 and 1.5385 it buys 7, costs included.
     await sheet(page).getByRole('button', { name: 'Buy 7 with pretend money' }).click();
     await expect(sheet(page).getByText(`7 ${IDEA} bought with pretend money`)).toBeVisible();
