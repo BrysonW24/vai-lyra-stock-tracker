@@ -108,6 +108,14 @@ describe('a book kept on this device during Look around', () => {
     expect(lookups).toEqual([]);
   });
 
+  it('never shows an account with no holdings the ones kept on this device', async () => {
+    saveLocalHoldings(OWN);
+    render(<PortfolioView data={{ ...account, portfolio: [] }} />);
+    expect(await screen.findByText('No holdings yet.')).toBeTruthy();
+    expect(screen.queryByText('BHP.AX')).toBeNull();
+    expect(lookups).toEqual([]);
+  });
+
   it('asks for no price for an account, whose book the scan and the account already price', async () => {
     saveLocalHoldings(OWN);
     render(<PortfolioView data={account} />);

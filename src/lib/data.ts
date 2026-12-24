@@ -798,9 +798,13 @@ export function soloShellRow(symbol: string, companyName: string): SignalRow {
   };
 }
 
-/** A visitor on Look around: the tour's cookie and no session. A caller outside a request is not a visitor. */
-async function isLookingAround(userId: string | null): Promise<boolean> {
-  if (userId) return false;
+/**
+ * A visitor on Look around: the tour's cookie and no session. A session that could not be read (refused, or its
+ * refresh refused) is not "no session": it may be an account, which must never be shown a device's holdings as its own.
+ * A caller outside a request is not a visitor.
+ */
+async function isLookingAround(userId: string | null, userError: { name: string } | null): Promise<boolean> {
+  if (userId || (userError && userError.name !== 'AuthSessionMissingError')) return false;
   try {
     return (await cookies()).get('lyra_demo')?.value === '1';
   } catch {
@@ -952,7 +956,7 @@ async function loadDashboardData(history?: DashboardPriceHistory): Promise<Dashb
     return {
       generatedFrom: 'supabase',
       mode: 'supabase',
-      ...((await isLookingAround(userId)) ? { lookAround: true as const } : {}),
+      ...((await isLookingAround(userId, userError)) ? { lookAround: true as const } : {}),
       fx,
       baseCurrency: constraints ? (constraints.baseCurrency ?? null) : undefined,
       cashAvailable: typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : undefined,

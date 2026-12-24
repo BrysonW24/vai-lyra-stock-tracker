@@ -64,7 +64,8 @@ beforeEach(() => {
 });
 
 describe('who is reading, in live mode', () => {
-  const nobody = { data: { user: null }, error: null };
+  /** What the auth client answers for a visitor: no user, and the error that says there is no session. */
+  const nobody = { data: { user: null }, error: { name: 'AuthSessionMissingError' } };
 
   it('marks a visitor on Look around, whose market figures are real and whose portfolio is empty', async () => {
     userResult = nobody;
@@ -75,6 +76,12 @@ describe('who is reading, in live mode', () => {
   });
 
   it('does not mark an account whose browser still has the cookie from an earlier look around', async () => {
+    jar.cookies = { lyra_demo: '1' };
+    expect((await getDashboardData()).lookAround).toBeUndefined();
+  });
+
+  it.each(['AuthApiError', 'AuthUnknownError'])('does not mark an account whose session could not be read (%s), cookie or not', async (name) => {
+    userResult = { data: { user: null }, error: { name } };
     jar.cookies = { lyra_demo: '1' };
     expect((await getDashboardData()).lookAround).toBeUndefined();
   });
