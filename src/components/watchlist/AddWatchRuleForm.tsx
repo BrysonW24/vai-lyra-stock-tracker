@@ -21,6 +21,7 @@ import { tradeCurrency } from '@/lib/symbols';
 import { quoteWhen, quotedPriceLine, type QuoteWhen } from '@/lib/price-as-of';
 import { WATCH_FORM_MORE_EVENT } from '@/components/watchlist/WatchlistIntro';
 import { useAlertSheetOpen } from '@/components/watchlist/BookAlerts';
+import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
 /**
  * "NVDA is $127.53 now." only for a price from the session open now; otherwise when it is from
@@ -324,6 +325,7 @@ export function AddWatchRuleForm({ scored }: { scored?: readonly string[] }) {
           inputMode="numeric"
           compact
           placeholder="60"
+          hint={WATCHLIST_ALERTS_SENT ? undefined : 'No alert is sent for this yet.'}
           error={errors.targetSignalScore}
           value={formData.targetSignalScore}
           onChange={(targetSignalScore) => setFormData((prev) => ({ ...prev, targetSignalScore }))}
