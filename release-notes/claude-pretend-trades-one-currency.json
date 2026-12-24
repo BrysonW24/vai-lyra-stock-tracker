@@ -1,10 +1,9 @@
 {
-  "title": "Practice trading in your own currency",
+  "title": "Pretend trades add up in one currency",
   "highlights": [
-    "A new practice account opened from your saved cash is kept in your own currency, so A$10,000 starts and stays A$10,000. With no cash saved it still starts at US$5,000.",
-    "A share in another currency is turned into yours before it is added up, with the rate and its day shown.",
-    "If Lyra has no exchange rate, it shows each part in its own currency and no total.",
-    "If you saved cash but not its currency, Lyra asks for it before it opens the account."
+    "Australian shares in your practice account are now turned into US dollars before they are added up, with the rate and its day shown.",
+    "Each pretend trade names its own currency, such as A$40.00 or US$120.00.",
+    "If Lyra has no exchange rate for a share, it says that share is not counted."
   ],
   "bump": "patch"
 }
