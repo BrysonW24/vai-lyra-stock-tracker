@@ -9,6 +9,8 @@
  */
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { env } from '@/lib/env';
+import { secCikMap } from './client';
+import { secTicker } from './form4';
 import { companyNumber, sameCompany, tickerNumbers, type ListedTicker } from './identity';
 import { SCANNED_NAMES } from './names';
 import { parseCompanyFacts, type AnnualFigures, type CompanyFacts } from './parse';
@@ -165,15 +167,19 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
 const COMPANY_KEY = (symbol: string) => `sec:company:v1:${symbol}`;
 
 /**
- * One scanned company, for its own page: the board's reading when it has a fresh one, else one read of that company
- * alone, kept for a day under its own key so two pages never overwrite the board. Null for a name Lyra does not scan.
+ * One US-listed company, for its own page: the board's reading when it has a fresh one, else one read of that company
+ * alone, kept for a day under its own key so two pages never overwrite the board. The board lists the built-in names;
+ * the scan also covers names people add, and SEC has their accounts too, so any US ticker is read here. Null for a
+ * name listed elsewhere: SEC has nothing on it.
  */
 export async function readSecCompany(symbol: string, { nowMs = Date.now(), fetchImpl = fetch }: Pick<ReadOptions, 'nowMs' | 'fetchImpl'> = {}): Promise<FundamentalsRow | null> {
-  const listed = SCANNED_NAMES.find(([ticker]) => ticker === symbol.toUpperCase());
-  if (!listed) return null;
-  const [ticker, name] = listed;
+  const ticker = secTicker(symbol);
+  if (!ticker) return null;
+  // The row carries the symbol it was asked for (BRK.B); SEC is asked, and the reading kept, under SEC's spelling (BRK-B).
+  const asked = symbol.trim().toUpperCase();
+  const name = SCANNED_NAMES.find(([scanned]) => scanned === ticker)?.[1] ?? asked;
   const rowOf = ({ readAt, figures, cik, unclear }: CompanyReading): FundamentalsRow =>
-    figures ? { symbol: ticker, name, state: 'ok', readAt, figures, cik } : { symbol: ticker, name, state: unclear ? 'unclear' : 'none' };
+    figures ? { symbol: asked, name, state: 'ok', readAt, figures, cik } : { symbol: asked, name, state: unclear ? 'unclear' : 'none' };
   const known = [await cacheGet<CompanyReading>(COMPANY_KEY(ticker)), (await cacheGet<Readings>(CACHE_KEY))?.[ticker]]
     .filter((reading): reading is CompanyReading => Boolean(reading))
     .sort((a, b) => b.readAt.localeCompare(a.readAt))[0];
@@ -186,14 +192,9 @@ export async function readSecCompany(symbol: string, { nowMs = Date.now(), fetch
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   try {
-    let ciks = await cacheGet<Record<string, number>>(TICKERS_KEY);
-    if (!ciks) {
-      const res = await get(TICKERS_URL);
-      if (!res.ok) throw new Error(`SEC ${res.status}`);
-      const wanted = new Set(SCANNED_NAMES.map(([scanned]) => scanned));
-      ciks = tickerNumbers(Object.values((await res.json()) as Record<string, ListedTicker>), wanted);
-      if (Object.keys(ciks).length) await cacheSet(TICKERS_KEY, ciks, KEEP_SECONDS);
-    }
+    // Every US ticker's company number, shared with the insider and filing reads.
+    const ciks = await secCikMap(get);
+    if (!ciks) throw new Error('SEC ticker list not read');
     const company = companyNumber(ciks, ticker);
     const readAt = new Date(nowMs).toISOString();
     let reading: CompanyReading = { readAt, figures: null, ...(company.state === 'two' ? { unclear: true as const } : {}) };
@@ -210,6 +211,6 @@ export async function readSecCompany(symbol: string, { nowMs = Date.now(), fetch
     return rowOf(reading);
   } catch {
     // The last reading, under its own date, beats none.
-    return known ? rowOf(known) : { symbol: ticker, name, state: 'failed' };
+    return known ? rowOf(known) : { symbol: asked, name, state: 'failed' };
   }
 }
