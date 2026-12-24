@@ -4,7 +4,13 @@ import type { Browser, Page, Request } from '@playwright/test';
 import { pageAsRead, readControls, startWatching, whatHappened, type Reading, type Seen } from './in-page';
 import { ANOTHER_VALUE, isSampleButton, isSamplePage, kindOfLink, maySendOn, valueWasUsed, whyNotFollowed, whyNotPressed } from './rules';
 
-export type Fault = { what: string; path: string[]; detail: string };
+export type Fault = {
+  what: string;
+  path: string[];
+  detail: string;
+  /** What the page was waiting for. Kept apart, because its times differ on every run and the fault does not. */
+  waiting?: string;
+};
 export type PageReport = {
   as: string;
   width: string;
@@ -77,7 +83,9 @@ export async function stopWrites(page: Page, writes: string[]): Promise<void> {
       if (!aheadOfTime(request)) return route.fallback();
       // The app never reads the answer it gets ahead of time for a page that is not there, so the browser keeps that
       // connection. Six such links and nothing loads any more: one broken link would stop the walk that is there to find it.
-      return route.fetch().then((response) => route.fulfill({ response })).catch(() => route.abort().catch(() => undefined));
+      // When the walk's own asking fails (a kept connection the server has just closed), the browser asks for itself. An
+      // abort here was printed by the app as an error of the page, and the walk then blamed the page for it.
+      return route.fetch({ maxRetries: 2 }).then((response) => route.fulfill({ response })).catch(() => route.fallback().catch(() => undefined));
     }
     const { pathname } = new URL(request.url());
     if (!COUNTING.test(pathname)) writes.push(`${request.method()} ${pathname}`);
@@ -92,15 +100,51 @@ const read = (page: Page) => page.evaluate(readControls);
 
 /** The page's requests to Lyra that have no answer yet, with when each was asked. */
 const waitingOn = new WeakMap<Page, Map<Request, number>>();
+
+type Ask = { url: string; at: number; answered?: number; over?: number; failed?: boolean };
+/** Every page the app asked for because something was pressed, oldest first. */
+const pagesAsked = new WeakMap<Page, Ask[]>();
+const asksForAPage = (request: Request) => !aheadOfTime(request) && (request.isNavigationRequest() || request.headers()['rsc'] === '1');
 function requestsOf(page: Page): Map<Request, number> {
   const known = waitingOn.get(page);
   if (known) return known;
   const waiting = new Map<Request, number>();
   waitingOn.set(page, waiting);
-  page.on('request', (request) => { if (!aheadOfTime(request) && /^https?:\/\/(localhost|127\.0\.0\.1)/.test(request.url())) waiting.set(request, Date.now()); });
-  const over = (request: Request) => void waiting.delete(request);
-  page.on('requestfinished', over).on('requestfailed', over);
+  const asks: Ask[] = [];
+  const askOf = new Map<Request, Ask>();
+  pagesAsked.set(page, asks);
+  page.on('request', (request) => {
+    if (aheadOfTime(request) || !/^https?:\/\/(localhost|127\.0\.0\.1)/.test(request.url())) return;
+    waiting.set(request, Date.now());
+    if (!asksForAPage(request)) return;
+    const ask: Ask = { url: request.url(), at: Date.now() };
+    asks.push(ask);
+    askOf.set(request, ask);
+  });
+  page.on('response', (answer) => { const ask = askOf.get(answer.request()); if (ask) ask.answered = Date.now(); });
+  const over = (failed: boolean) => (request: Request) => {
+    waiting.delete(request);
+    const ask = askOf.get(request);
+    if (ask) Object.assign(ask, { over: Date.now(), failed });
+  };
+  page.on('requestfinished', over(false)).on('requestfailed', over(true));
   return waiting;
+}
+
+/** Why a press has not opened its page: whether the page was asked for, and how far the answer got. Said beside the fault. */
+async function heldUp(page: Page, since: number, url: URL): Promise<string> {
+  const now = Date.now();
+  const after = (at: number, from: number) => `${((at - from) / 1000).toFixed(1)} s`;
+  const ask = (pagesAsked.get(page) ?? []).filter((one) => one.at >= since).at(-1);
+  const others = [...requestsOf(page)].filter(([request]) => request.url() !== ask?.url).map(([request, at]) => `${new URL(request.url()).pathname} (${after(now, at)})`);
+  const said = !ask ? 'the browser never asked for the page'
+    : ask.failed ? `asked for, and failed after ${after(ask.over!, ask.at)}`
+    : ask.over ? `asked for, and all of it was there after ${after(ask.over, ask.at)}`
+    : ask.answered ? `asked for, and the answer began after ${after(ask.answered, ask.at)} and has not ended after ${after(now, ask.at)}`
+    : `asked for, and no answer after ${after(now, ask.at)}`;
+  const asked = Date.now();
+  const again = await page.request.get(url.href.split('#')[0], { timeout: 30_000 }).then(() => `the same address on its own took ${after(Date.now(), asked)}`, () => 'the same address on its own did not answer');
+  return `${said}; ${again}${others.length ? `; also waiting for ${others.slice(0, 4).join(', ')}` : ''}`;
 }
 
 /**
@@ -206,8 +250,8 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
 
   const nameOf = (key: string) => known.get(key)?.control.name ?? key;
   const pathTo = (key: string | null) => (key ? [start, ...known.get(key)!.steps.map(nameOf), nameOf(key)] : [start]);
-  const fault = (what: string, path: string[], detail: string) => {
-    if (!report.faults.some((seen) => seen.what === what && seen.detail === detail)) report.faults.push({ what, path, detail });
+  const fault = (what: string, path: string[], detail: string, waiting?: string) => {
+    if (!report.faults.some((seen) => seen.what === what && seen.detail === detail)) report.faults.push({ what, path, detail, ...(waiting ? { waiting } : {}) });
   };
   const errorsSince = (from: number, path: string[]) => {
     // A write the walk stopped is reported by the browser as a failed request (503). That is the walk's doing, not the
@@ -253,7 +297,7 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
       const found = keyed(await read(page)).find(({ key }) => key === step);
       if (!found) return false;
       await page.locator(`[data-walk="${found.control.id}"]`).click({ timeout: 3_000 }).catch(() => undefined);
-      await page.waitForTimeout(500);
+      await settle(page);
       opened = step;
     }
     return true;
@@ -265,6 +309,7 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     const did: string[] = [];
     const from = page.url();
     const wrote = walk.writes.length;
+    let pressedAt = Date.now();
     const popup = () => did.push('opened a new tab');
     const native = (box: { dismiss: () => Promise<void> }) => { did.push('asked first'); void box.dismiss().catch(() => undefined); };
     const file = () => did.push('gave a file');
@@ -272,6 +317,7 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     try {
       await target.hover({ timeout: 3_000 }).catch(() => undefined);
       await page.evaluate(startWatching, 250);
+      pressedAt = Date.now();
       if (control.role === 'combobox') {
         const other = await target.evaluate((select) => [...(select as HTMLSelectElement).options].find((option) => !option.selected && !option.disabled)?.value).catch(() => undefined);
         if (other !== undefined) await target.selectOption(other, { timeout: 3_000 });
@@ -287,8 +333,11 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     } catch {
       return null;
     } finally {
-      const until = Date.now() + 2_000;
+      let until = Date.now() + 2_000;
       while (did.length === 0 && Date.now() < until) {
+        // A button that has asked for a page (Back on a figure) has done something. It gets the fifteen seconds a link gets.
+        const asking = control.href === undefined && (pagesAsked.get(page) ?? []).some((ask) => ask.at >= pressedAt && !ask.over);
+        if (asking && Date.now() < pressedAt + 15_000) until = Date.now() + 1_000;
         if (page.url() !== from) did.push('moved');
         else if (walk.writes.length > wrote) did.push(`asked to save (stopped: ${walk.writes.at(-1)})`);
         else did.push(...(await page.evaluate(whatHappened, control.id).catch(() => ['a new page'])));
@@ -360,22 +409,24 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
       if (moves && result?.length === 0) await page.waitForURL((now) => now.href !== from, { timeout: 15_000 }).then(() => result.push('moved'), () => undefined);
       return result;
     };
+    let since = Date.now();
     let did = await pressLink(control);
     if (did === null || (did.length === 0 && url.href !== from)) {
       // Once more on a page just opened, so one slow moment is not called a fault.
       const again = (await open(known.get(key)!.steps)) ? keyed(await read(page)).find((one) => one.key === key) : undefined;
+      since = Date.now();
       did = again ? await pressLink(again.control) : did;
     }
     report.followed.push(address);
     if (did === null) return fault('cannot be pressed', path, `${label(control)}: something is over it, or it moved away`);
-    if (did.length === 0 && url.href !== from) return fault('does nothing', path, `${label(control)}: nothing changed`);
+    if (did.length === 0 && url.href !== from) return fault('does nothing', path, `${label(control)}: nothing changed`, moves ? await heldUp(page, since, url) : undefined);
     if (moves) {
       await page.waitForURL((now) => now.href !== from, { timeout: 15_000 }).catch(() => undefined);
       if (page.url() === from && valueWasUsed(await page.evaluate(pageAsRead), before, before)) {
         opened = key; // It opens here instead, as a figure on Australian Economy does on a laptop. What it opened is walked next.
         return;
       }
-      if (page.url() === from) return fault('does nothing', path, `${label(control)}: still on the same page after 15 seconds`);
+      if (page.url() === from) return fault('does nothing', path, `${label(control)}: still on the same page after 15 seconds`, await heldUp(page, since, url));
       await arrived(path, url);
       errorsSince(errors, path);
       const destination = await shown(page);
@@ -413,7 +464,7 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
     const gone = async () => { await page.waitForTimeout(500); return (await read(page)).dialog !== title; };
     // The first time a sheet is met, every button that should close it is tried: a working Close must not hide a dead Done.
     const from = opened;
-    const dead: Seen[] = [];
+    const dead: { control: Seen; covered: boolean }[] = [];
     let closes = false;
     let out = false;
     for (const { key, control } of closers) {
@@ -431,13 +482,16 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
       let did = await press(there.control);
       if (!did?.length) did = await press(there.control); // Once more, so one slow moment is not called a fault.
       if (first) report.pressed.push(`${label(control)} in "${title}"`);
-      if (!did?.length) dead.push(control);
+      if (!did?.length) dead.push({ control, covered: did === null });
       out = await gone();
       closes ||= out;
       if (out && !first) return;
     }
     if (closes) {
-      for (const control of first ? dead : []) fault('does nothing', [...path, control.name], `${label(control)} in "${title}": nothing changed`);
+      for (const { control, covered } of first ? dead : []) {
+        if (covered) fault('cannot be pressed', [...path, control.name], `${label(control)} in "${title}": something is over it, or it moved away`);
+        else fault('does nothing', [...path, control.name], `${label(control)} in "${title}": nothing changed`);
+      }
       if (!out) await open([]);
       return;
     }
@@ -520,7 +574,8 @@ async function walkInto(report: PageReport, page: Page, start: string, walk: Wal
       else fault('does nothing', path, `${label(control)}: nothing changed`);
       continue;
     }
-    await page.waitForTimeout(400);
+    // What it opened may still be asking for what it shows ("Checking for a model" in Ask Lyra). Read it once it knows.
+    await settle(page);
     if (new URL(page.url()).pathname !== here.pathname) {
       await arrived(path);
       errorsSince(errorsBefore, path);

@@ -62,7 +62,7 @@ for (const as of Object.keys(READERS) as (keyof typeof READERS)[]) {
       const report = await walkPage(page, DYNAMIC[route] ?? route, walk);
       mkdirSync('walk-report/pages', { recursive: true });
       writeFileSync(`walk-report/pages/${slug(as)}--${info.project.name}--${slug(route)}.json`, JSON.stringify(report, null, 1));
-      expect(report.faults.map((one) => `${one.what}: ${one.detail}   [${one.path.join(' > ')}]`)).toEqual([]);
+      expect(report.faults.map((one) => `${one.what}: ${one.detail}   [${one.path.join(' > ')}]${one.waiting ? `   (${one.waiting})` : ''}`)).toEqual([]);
     });
   }
 }
