@@ -6,6 +6,8 @@
  * another account signs in from another tab, this page reads and writes nothing until it loads again.
  */
 
+import { readSavedSignIn, wasSignedOut } from '@/lib/auth/saved-sign-in';
+
 /** The values kept per account, by plain name. The profile is last: its email says whose the earlier values are. */
 export const OWN_NAMES = [
   'lyra.account.ai',
@@ -26,22 +28,12 @@ type Account = { id: string; email: string };
 function savedAccount(): Account | null | 'unknown' {
   const address = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!address || typeof document === 'undefined') return null;
-  // The name @supabase/ssr gives its cookie, whole or in numbered parts.
-  const name = `sb-${new URL(address).hostname.split('.')[0]}-auth-token`;
-  const jar = new Map(document.cookie.split('; ').map((part) => [part.slice(0, part.indexOf('=')), part.slice(part.indexOf('=') + 1)]));
-  let value = jar.get(name) ?? '';
-  for (let part = 0; !jar.get(name) && jar.get(`${name}.${part}`); part += 1) value += jar.get(`${name}.${part}`);
-  if (!value) return null;
-  try {
-    const text = decodeURIComponent(value);
-    const json = text.startsWith('base64-')
-      ? new TextDecoder().decode(Uint8Array.from(atob(text.slice(7).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))
-      : text;
-    const user = (JSON.parse(json) as { user?: { id?: unknown; email?: unknown } }).user;
-    return typeof user?.id === 'string' && user.id ? { id: user.id, email: typeof user.email === 'string' ? user.email : '' } : 'unknown';
-  } catch {
-    return 'unknown';
-  }
+  const cookies = document.cookie.split('; ').map((part) => ({ name: part.slice(0, part.indexOf('=')), value: part.slice(part.indexOf('=') + 1) }));
+  const saved = readSavedSignIn(cookies, address);
+  // One that came back after Sign out is nobody's: the next page load drops it.
+  if (saved === null || wasSignedOut(cookies, address)) return null;
+  const user = saved === 'unknown' ? undefined : saved.user;
+  return typeof user?.id === 'string' && user.id ? { id: user.id, email: typeof user.email === 'string' ? user.email : '' } : 'unknown';
 }
 
 /** Who this page was opened for: an account's id, or null for nobody. Undefined until it is first asked. */

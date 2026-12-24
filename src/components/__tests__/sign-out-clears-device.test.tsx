@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountMenu } from '@/components/AccountMenu';
 import { AccountHub } from '@/components/account/AccountHub';
-import { forgetOwner } from '@/lib/device-owner';
+import { forgetOwner, isVisitor } from '@/lib/device-owner';
 import { keepDraft, readDraft } from '@/lib/feedback/draft';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
@@ -52,6 +52,7 @@ afterEach(async () => {
   cleanup();
   await vi.advanceTimersByTimeAsync(60_000);
   document.cookie = `${NAME}=; path=/; max-age=0`;
+  document.cookie = 'lyra_signed_out=; path=/; max-age=0';
   push.mockClear();
   vi.useRealTimers();
   vi.unstubAllEnvs();
@@ -121,6 +122,28 @@ it('tells the rest of the app that the reader signed out', async () => {
   await wait(100);
   data.subscription.unsubscribe();
   expect(heard).toContain('SIGNED_OUT');
+});
+
+it.each(['Account', 'the account menu'])('a sign-in that comes back after Sign out in %s belongs to nobody here', async (where) => {
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const comeBack = (session_id: string) => {
+    const session = { access_token: `${part({ alg: 'HS256' })}.${part({ session_id })}.sig`, refresh_token: 'late', expires_at: LATER, user };
+    document.cookie = `${NAME}=base64-${part(session)}; path=/`;
+    forgetOwner();
+  };
+  render(where === 'Account' ? <AccountHub /> : <AccountMenu />);
+  await wait(100);
+  if (where !== 'Account') fireEvent.click(screen.getByLabelText('Account menu'));
+  await wait(100);
+  comeBack('first');
+  expect(isVisitor()).toBe(false);
+  answer = TROUBLE[3][1];
+  fireEvent.click(screen.getByText('Sign out'));
+  await wait(60_000);
+  comeBack('first');
+  expect(isVisitor()).toBe(true);
+  comeBack('second');
+  expect(isVisitor()).toBe(false);
 });
 
 describe.each(['Account', 'the account menu'])('what else leaves with Sign out in %s', (where) => {

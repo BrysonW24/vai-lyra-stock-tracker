@@ -7,14 +7,11 @@ import { createServerClient } from '@supabase/ssr';
 import { removeAiKey } from '@/lib/account';
 import { forgetOwner } from '@/lib/device-owner';
 import { forgetDraft } from '@/lib/feedback/draft';
+import { SIGNED_OUT, SIGNED_OUT_SECONDS, readSavedSignIn, renamed, savedSignIn, sessionOf } from '@/lib/auth/saved-sign-in';
 import { stopAlertsHere } from '@/lib/push/client';
 import { stopAlertsTo } from '@/lib/push/stop';
 
 type Saved = { name: string; value: string };
-
-/** As @supabase/ssr names its cookies: whole, in numbered parts, and the code kept while signing in. */
-const SAVED = /^sb-.+-auth-token/;
-export const savedSignIn = <T extends { name: string }>(cookies: T[]): T[] => cookies.filter(({ name }) => SAVED.test(name));
 
 /** How long the service gets to hear about it. */
 export const TELL_MS = 5_000;
@@ -28,7 +25,7 @@ export async function tellService(saved: Saved[], alerts?: Promise<string | null
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key || saved.length === 0) return;
-  const copy = saved.map(({ name, value }) => ({ name: name.replace(SAVED, 'signing-out'), value }));
+  const copy = saved.map(({ name, value }) => ({ name: renamed(name, 'signing-out'), value }));
   const stop = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<void>((resolve) => {
@@ -68,6 +65,8 @@ export function signOutOfThisDevice(auth: { signOut: (options: { scope: 'local' 
   removeAiKey();
   forgetDraft();
   const alerts = stopAlertsHere();
+  const session = sessionOf(readSavedSignIn(saved, process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''));
+  if (session) document.cookie = `${SIGNED_OUT}=${session}; Path=/; Max-Age=${SIGNED_OUT_SECONDS}; SameSite=Lax`;
   for (const { name } of saved) document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
   // With nothing saved this asks the service nothing. It tells the rest of the app, and other open tabs.
   void (async () => auth.signOut({ scope: 'local' }))().catch(() => undefined);
