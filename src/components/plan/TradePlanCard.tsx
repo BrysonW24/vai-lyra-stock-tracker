@@ -19,6 +19,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { buildTradePlan, MAX_PORTFOLIO_HEAT_PCT, renderTradePlanText, type TradePlan, type TradePlanFlag } from '@/lib/edge/trade-plan';
 import type { ExpectancyInput } from '@/lib/edge/expectancy';
+import { historyShort, historyWords, type SignalHistory } from '@/lib/outcomes';
 import { planProblems } from '@/components/forms/checks';
 import { CURRENCY_SETUP_HREF } from '@/components/CurrencyNotSet';
 import { formatCurrency, formatNumber, formatWholeCurrency } from '@/lib/format';
@@ -62,6 +63,8 @@ export interface PlanSymbolContext {
   lifecycleStage?: string;
   outcome: ExpectancyInput | null;
   provenance?: 'illustrative' | 'measured';
+  /** How past setups of this name's status turned out. Missing for a name Lyra has not scored. */
+  history?: SignalHistory;
   /** Human label for the name's theme/cohort (drives the concentration guard note). */
   themeLabel?: string;
   /** Money already held in the SAME theme as this name, excluding it. */
@@ -383,7 +386,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
 
   const copyTicket = async () => {
     try {
-      await navigator.clipboard.writeText(renderTradePlanText(plan));
+      await navigator.clipboard.writeText(renderTradePlanText(plan, ctx?.history && historyWords(ctx.history)));
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -515,7 +518,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   // The book's figures are the reader's own only with money on file; the example counts this plan alone.
   const showBook = capitalOnFile && plan.portfolioHeatPct !== null;
   const showTheme = capitalOnFile && plan.themeExposurePct !== null;
-  const moreWords = [rest.length ? `${rest.length} more warning${rest.length === 1 ? '' : 's'}` : null, showBook ? 'Costs and your book' : 'Costs and the average result']
+  const moreWords = [rest.length ? `${rest.length} more warning${rest.length === 1 ? '' : 's'}` : null, showBook ? 'Costs and your book' : ctx?.history ? 'Costs and past setups' : 'Costs and the average result']
     .filter(Boolean)
     .join(' · ');
   // The plan as a picture: the engine's own prices and figures, placed on one line.
@@ -648,10 +651,10 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                     {showTheme && <Row label="In this theme" value={`${plan.themeExposurePct}%`} />}
                     <Link prefetch={false} href="/track-record" className="flex min-h-[48px] items-center gap-3 py-2 text-sub">
                       <span className="min-w-0 flex-1">
-                        <b className="block font-semibold text-ink">Average result per trade</b>
-                        <span className="block text-xs text-ink-3">Measured from past signals</span>
+                        <b className="block font-semibold text-ink">{ctx?.history ? 'Separate past setups' : 'Average result per trade'}</b>
+                        <span className="block text-xs text-ink-3">{ctx?.history ? 'After costs, 20 days on' : 'Measured from past signals'}</span>
                       </span>
-                      <span className="min-w-0 break-words text-right tabular-nums text-ink-2">{measured ?? 'Not measured yet'}</span>
+                      <span className="min-w-0 break-words text-right tabular-nums text-ink-2">{measured ?? historyShort(ctx?.history)}</span>
                       <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
                     </Link>
                     {holdsName && (

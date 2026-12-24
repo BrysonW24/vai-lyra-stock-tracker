@@ -136,6 +136,25 @@ describe('buildTradePlan cost + expectancy', () => {
     expect(p.flags).toContain('cost-exceeds-edge');
   });
 
+  it('raises no flag and no note of any kind from rates that were not measured', () => {
+    const thin = { symbol: 'THIN', entryPrice: 5, stopPrice: 4.5, accountSize: 300, riskPercentPerTrade: 2, crossCurrency: true, liquidity: 15 };
+    const rates = [
+      { winRatePct: 52, avgWinPct: 1.5, avgLossPct: 1.3 },
+      { winRatePct: 70, avgWinPct: 2, avgLossPct: 8 },
+      { winRatePct: 74, avgWinPct: 12.7, avgLossPct: 7.1 },
+      { winRatePct: 0, avgWinPct: 0, avgLossPct: 0 },
+    ];
+    for (const plan of [thin, base]) {
+      const without = buildTradePlan(plan);
+      for (const outcome of rates) {
+        for (const provenance of ['illustrative', undefined] as const) {
+          const p = buildTradePlan({ ...plan, outcome, provenance });
+          expect([p.flags, p.notes]).toEqual([without.flags, without.notes]);
+        }
+      }
+    }
+  });
+
   it('marks concept-stage names lottery-tier', () => {
     const p = buildTradePlan({ ...base, lifecycleStage: 'concept' });
     expect(p.flags).toContain('lottery-tier');
@@ -255,6 +274,12 @@ describe('expectancy leaves the engine as a figure only from measured history', 
     const text = renderTradePlanText(plan);
     expect(text).toContain(`- Expectancy (measured): ${plan.expectancy?.expectedValuePct}% per trade gross, ${plan.expectancyNetPct}% net of friction.`);
     expect(text).not.toContain('not enough history yet');
+  });
+
+  it('copies how past signals turned out where there is no measured expectancy', () => {
+    const text = renderTradePlanText(buildTradePlan(base), '4 of 6 separate setups like this rose above costs after 20 trading days');
+    expect(text).toContain('- 4 of 6 separate setups like this rose above costs after 20 trading days.');
+    expect(text).not.toContain('Expectancy');
   });
 
   it('hands the AI tool a plan without the number unless it was measured', () => {
