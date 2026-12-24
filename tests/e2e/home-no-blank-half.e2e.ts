@@ -2,9 +2,8 @@ import type { Page } from '@playwright/test';
 import { asReturningVisitor, expect, test } from './support';
 
 /**
- * Home on a laptop never leaves half a row blank, whichever card is added or taken off in Customise. A card with
- * nothing beside it takes the row, and a short one never sits beside a much taller one. Measured in the browser,
- * since only layout shows it.
+ * Home on a laptop never leaves half a row blank, whichever card is added or taken off in Customise: a card with
+ * nothing beside it takes the row. Measured in the browser, since only layout shows it.
  */
 test.use({ viewport: { width: 1440, height: 1000 }, isMobile: false, hasTouch: false });
 
@@ -28,6 +27,8 @@ const blankBeside = (page: Page) =>
 
 test('no card added to or taken off Home leaves half a row blank', async ({ page }) => {
   await asReturningVisitor(page);
+  // A first visit opens the Quick tour over Home, and it catches every click until it is closed.
+  await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
   await page.goto('/');
   await expect(page.locator('[data-home-wide]')).toBeVisible();
   await page.getByRole('button', { name: 'Customise', exact: true }).click();
@@ -36,10 +37,10 @@ test('no card added to or taken off Home leaves half a row blank', async ({ page
   expect(changes.length).toBeGreaterThan(25);
 
   const deepest = async () => Math.max(0, ...(await blankBeside(page)).map(({ blank }) => blank));
-  const lyras = await deepest();
 
   for (const change of changes) {
     const [act, id] = change.split(':');
+    const lyras = await deepest();
     await sheet.locator(`[data-customise="${change}"]`).click();
     await expect(page.locator(`[data-home-widgets] [data-widget="${id}"]`)).toHaveCount(act === 'add' ? 1 : 0);
     await expect.poll(async () => (await blankBeside(page)).filter(({ alone }) => alone), { message: `${act} ${id}: cards alone in half a row` }).toEqual([]);

@@ -70,8 +70,8 @@ describe('Home on a laptop', () => {
       expect(after([...without, 'movers'])).toEqual({ stacks: { ...lyras, right: ['watching', 'telegram'] }, rest: ['movers'] });
     });
 
-    it('still leads with the book and what needs you when the Markets tape is off', () => {
-      expect(after(DEFAULT_ON.filter((id) => id !== 'markets-tape'))?.stacks).toEqual({ ...lyras, top: [] });
+    it("draws the reader's own order when the Markets tape is off, so the book is never in a stack beside a far shorter one", () => {
+      expect(after(DEFAULT_ON.filter((id) => id !== 'markets-tape'))).toBeNull();
     });
 
     it("draws the reader's own order from the first card they moved", () => {
