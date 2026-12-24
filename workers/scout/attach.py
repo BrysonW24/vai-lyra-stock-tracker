@@ -1,11 +1,11 @@
 """
 Deterministic theme attachment - the engine half of "noticing".
 
-Every scout item is matched against the vertical map (themes, supply-chain nodes,
-companies, commodities from src/lib/generated/*.json - the same single source of truth
-the app renders). No AI here: attachment is keyword/entity matching with word
-boundaries, so the result is reproducible and inspectable. Items that match nothing are
-flagged `unmapped` - those are the raw material for the cluster engine.
+Every scout item is matched against each theme's own phrases (theme_phrases.py) and the
+names of its companies (src/lib/generated/theme-companies.json). No AI here: it is whole
+names and phrases, so the result is reproducible and `why()` says which words did it.
+A story with no label is `unmapped`; one that touches nothing on
+the map even by a single word is `uncovered` - the raw material for the cluster engine.
 
 Ticker matching is deliberately conservative: symbols only count when written as $SYM,
 or as a standalone uppercase word of 4-5 letters - two-letter tickers like EU or PL are
@@ -14,28 +14,30 @@ ordinary words far too often to trust bare.
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from workers.scout.theme_phrases import BROAD_COMPANIES, THEME_PHRASES
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GENERATED = REPO_ROOT / "src" / "lib" / "generated"
 
-# Generic words that appear in theme/node names but carry no attachment signal alone.
-STOP_TERMS = {
-    "infrastructure", "economy", "computing", "automation", "minerals", "energy",
-    "systems", "technologies", "technology", "solutions", "resources", "group",
-    "holdings", "corp", "corporation", "inc", "company", "industries", "platforms",
-    "the", "and", "of",
-}
+# Goes up when a change to the rule or its phrases makes the counts unlike the ones before it. Stored with each
+# night's counts, so the screen adds up like with like.
+LABEL_RULE = 2
 
 
 @dataclass(frozen=True)
 class Attachment:
     matched_themes: tuple[str, ...]
     symbols: tuple[str, ...]
+    # Touches nothing on the map at all: what the ideas board looks for a missing vertical in, and what the
+    # screen calls "no theme yet". A story can have no label and still not be this.
+    uncovered: bool = False
 
     @property
     def unmapped(self) -> bool:
@@ -49,41 +51,36 @@ def _load(name: str) -> list[dict]:
     return json.loads(path.read_text())
 
 
-def _terms_for_phrase(phrase: str) -> list[str]:
-    """Meaningful lowercase terms from a name - multi-word phrases kept whole first."""
-    phrase = phrase.lower().strip()
-    words = [w for w in re.split(r"[^a-z0-9&-]+", phrase) if w and w not in STOP_TERMS and len(w) > 3]
-    terms = []
-    if len(phrase.split()) > 1 and len(phrase) > 8:
-        terms.append(phrase)  # full phrase match is the strongest signal
-    terms.extend(words)
-    return terms
+_LEGAL_ENDINGS = re.compile(r"(,? (inc|corp|corporation|plc|holding|holdings|group))+\.?$", re.IGNORECASE)
+
+
+def _company_name(name: str) -> str:
+    """The name a headline would print: no "(Euronext Paris)", no "Inc"."""
+    return _LEGAL_ENDINGS.sub("", re.sub(r"\s*\(.*\)$", "", name)).strip()
 
 
 @lru_cache(maxsize=1)
 def build_index() -> dict[str, frozenset[str]]:
-    """term -> theme slugs. Built once per process from the generated map."""
+    """term -> theme slugs: the phrases in theme_phrases.py, and the companies that are the theme's own."""
     index: dict[str, set[str]] = {}
+    for slug, phrases in THEME_PHRASES.items():
+        for phrase in phrases:
+            index.setdefault(phrase, set()).add(slug)
+    for company in _load("theme-companies.json"):
+        name = _company_name(company["name"])
+        if company["symbol"] not in BROAD_COMPANIES and len(name) >= 4:
+            index.setdefault(name, set()).add(company["theme"])
+    return {term: frozenset(slugs) for term, slugs in index.items()}
 
-    def add(term: str, slug: str) -> None:
-        if len(term) < 4:
-            return
-        index.setdefault(term, set()).add(slug)
 
-    for t in _load("themes.json"):
-        for term in _terms_for_phrase(t["name"]):
-            add(term, t["slug"])
-    for n in _load("supply-chain-nodes.json"):
-        for term in _terms_for_phrase(n["name"]):
-            add(term, n["theme"])
-        for c in n.get("commodities", []):
-            if c.lower() not in ("water", "steel", "electricity"):  # too generic to attach on
-                add(c.lower(), n["theme"])
-    for c in _load("theme-companies.json"):
-        for term in _terms_for_phrase(c["name"]):
-            add(term, c["theme"])
-
-    return {k: frozenset(v) for k, v in index.items()}
+@lru_cache(maxsize=None)
+def _pattern(term: str) -> re.Pattern[str]:
+    """A whole-word match. A term with a capital is matched as written; any other in any case, one or many."""
+    body = r"[\s-]+".join(re.escape(word) for word in re.split(r"[\s-]+", term))
+    if term != term.lower():
+        return re.compile(rf"(?<![\w-]){body}(?!\w)")
+    plural = f"{body[:-1]}(?:y|ies)" if body.endswith("y") else f"{body}s?"
+    return re.compile(rf"(?<!\w){plural}(?!\w)", re.IGNORECASE)
 
 
 @lru_cache(maxsize=1)
@@ -109,6 +106,50 @@ def detect_symbols(text: str) -> tuple[str, ...]:
     return tuple(found)
 
 
+def _plain(text: str) -> str:
+    """The words a reader sees: feeds send HTML, and an address in a tag is not what the story says."""
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]*>", " ", text)))
+
+
+# Law firms' adverts for shareholder claims name a company but report nothing about its business.
+_CLAIM_ADVERT = re.compile(
+    r"class action|securities fraud|law (?:firm|offices)|shareholder (?:alert|rights)|investor(?:s)? (?:alert|rights)|lead plaintiff",
+    re.IGNORECASE,
+)
+# A summary can run to a page and name anything in passing, so only its opening is read.
+SUMMARY_CHARS = 220
+
+
+def why(title: str, summary: str, exceptions: frozenset[tuple[str, str]] | None = None) -> dict[str, tuple[str, ...]]:
+    """theme -> the terms that filed the story there. Empty when nothing did.
+
+    One term in the title is enough. Without one, the opening of the summary needs two different terms:
+    a story that is about the theme says so twice, and one that only mentions it does not."""
+    headline = _plain(title)
+    if _CLAIM_ADVERT.search(headline):
+        return {}
+    opening = _plain(summary).replace(headline, " ").strip()[:SUMMARY_CHARS]
+    ruled_out = {(slug, term.lower()) for slug, term in exceptions or ()}
+    in_title: dict[str, list[str]] = {}
+    in_opening: dict[str, list[str]] = {}
+    for term, slugs in build_index().items():
+        pattern = _pattern(term)
+        found = in_title if pattern.search(headline) else in_opening if pattern.search(opening) else None
+        if found is None:
+            continue
+        for slug in slugs:
+            if (slug, term.lower()) not in ruled_out:
+                found.setdefault(slug, []).append(term)
+    for symbol in detect_symbols(headline):
+        if symbol not in BROAD_COMPANIES:
+            in_title.setdefault(symbol_theme_map()[symbol], []).append(symbol)
+    return {
+        slug: tuple(in_title.get(slug, []) + in_opening.get(slug, []))
+        for slug in sorted({*in_title, *in_opening})
+        if slug in in_title or len(in_opening[slug]) >= 2
+    }
+
+
 def attach(title: str, summary: str, exceptions: frozenset[tuple[str, str]] | None = None) -> Attachment:
     """Match one item against the vertical map.
 
@@ -116,9 +157,71 @@ def attach(title: str, summary: str, exceptions: frozenset[tuple[str, str]] | No
     learning, scout_attach_exceptions): a term a maintainer ruled must NOT attach to a
     theme (tritium wastewater cleanup is not fusion energy). Corrections are enforced
     here - once recorded, the same mis-attach can never recur."""
+    themes = tuple(why(title, summary, exceptions))
+    return Attachment(
+        matched_themes=themes,
+        symbols=detect_symbols(f"{title} {summary}"),
+        uncovered=not themes and attach_loosely(title, summary, exceptions).unmapped,
+    )
+
+
+# --- the wide net, for the ideas board only ---------------------------------------------
+
+# Generic words that appear in theme/node names but carry no attachment signal alone.
+STOP_TERMS = {
+    "infrastructure", "economy", "computing", "automation", "minerals", "energy",
+    "systems", "technologies", "technology", "solutions", "resources", "group",
+    "holdings", "corp", "corporation", "inc", "company", "industries", "platforms",
+    "the", "and", "of",
+}
+
+
+def _terms_for_phrase(phrase: str) -> list[str]:
+    """Meaningful lowercase terms from a name - multi-word phrases kept whole first."""
+    phrase = phrase.lower().strip()
+    words = [w for w in re.split(r"[^a-z0-9&-]+", phrase) if w and w not in STOP_TERMS and len(w) > 3]
+    terms = []
+    if len(phrase.split()) > 1 and len(phrase) > 8:
+        terms.append(phrase)  # full phrase match is the strongest signal
+    terms.extend(words)
+    return terms
+
+
+@lru_cache(maxsize=1)
+def build_word_index() -> dict[str, frozenset[str]]:
+    """word -> theme slugs, from every word of the generated map's names."""
+    index: dict[str, set[str]] = {}
+
+    def add(term: str, slug: str) -> None:
+        if len(term) < 4:
+            return
+        index.setdefault(term, set()).add(slug)
+
+    for t in _load("themes.json"):
+        for term in _terms_for_phrase(t["name"]):
+            add(term, t["slug"])
+    for n in _load("supply-chain-nodes.json"):
+        for term in _terms_for_phrase(n["name"]):
+            add(term, n["theme"])
+        for c in n.get("commodities", []):
+            if c.lower() not in ("water", "steel", "electricity"):  # too generic to attach on
+                add(c.lower(), n["theme"])
+    for c in _load("theme-companies.json"):
+        for term in _terms_for_phrase(c["name"]):
+            add(term, c["theme"])
+
+    return {k: frozenset(v) for k, v in index.items()}
+
+
+def attach_loosely(title: str, summary: str, exceptions: frozenset[tuple[str, str]] | None = None) -> Attachment:
+    """Could the vertical map already have a place for this? Any single word of a theme, node or company name counts.
+
+    Far too wide to be a label ("stock" files a casino under Fusion Energy), so nothing shows its themes. It keeps
+    the ideas board quiet: a missing vertical is looked for only in stories that touch nothing on the map, and with
+    the exact labels in its place the board would also propose Jim Cramer and Las Vegas."""
     text = f"{title} {summary}"
     lower = text.lower()
-    index = build_index()
+    index = build_word_index()
     exceptions = exceptions or frozenset()
     themes: set[str] = set()
 

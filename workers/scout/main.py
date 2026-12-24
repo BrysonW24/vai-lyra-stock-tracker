@@ -22,7 +22,7 @@ from typing import Any
 
 from postgrest.types import ReturnMethod
 
-from workers.scout.attach import attach
+from workers.scout.attach import LABEL_RULE, attach
 from workers.scout.cluster import IdeaCandidate, cluster_unmapped, drumbeats
 from workers.scout.outcomes import load_attach_exceptions, load_stoplist, stamp_outcomes
 from workers.scout.providers import ScoutItem, demo_items, fetch_source
@@ -117,7 +117,7 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
         # mis-attach can never recur (v3 attach learning).
         exceptions = load_attach_exceptions(repo) if repo.client else frozenset()
         attachments = {item.id: attach(item.title, item.summary, exceptions=exceptions) for item in items}
-        unmapped = [i for i in items if attachments[i.id].unmapped]
+        unmapped = [i for i in items if attachments[i.id].uncovered]
         summary["items_unmapped"] = len(unmapped)
 
         if items_only:
@@ -171,7 +171,7 @@ def run_scout_worker(settings: Settings, repo: SupabaseRepository, *, items_only
         # tonight's per-theme attach counts - both feed the "what the scout saw" surface.
         beats = drumbeats(list(pool.values()), promoted=candidates, stoplist=stoplist)
         summary["drumbeats"] = len(beats)
-        theme_counts: dict[str, int] = {}
+        theme_counts: dict[str, int] = {"rule": LABEL_RULE}
         for item in items:
             for theme in attachments[item.id].matched_themes:
                 theme_counts[theme] = theme_counts.get(theme, 0) + 1
@@ -290,7 +290,7 @@ def _persist_items(repo: SupabaseRepository, items: list[ScoutItem], attachments
                     "published_at": item.published_at.isoformat() if item.published_at else None,
                     "symbols": list(a.symbols),
                     "matched_themes": list(a.matched_themes),
-                    "unmapped": a.unmapped,
+                    "unmapped": a.uncovered,
                 }
             )
         if records:

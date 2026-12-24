@@ -24,7 +24,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta, timezone
 
-from workers.scout.attach import attach
+from workers.scout.attach import attach_loosely as attach  # "already covered" is the wide question, not a label
 from workers.scout.cluster import _entities, slugify
 from workers.stock_scanner.supabase_repo import SupabaseRepository, every_row
 
