@@ -23,6 +23,7 @@ import { AlertModeChoice, ImportantAlerts } from './AlertModeChoice';
 import { alertStatus } from '@/lib/alert-status';
 import { SettingsLoading } from '@/components/account/SettingsLoading';
 import { focusButton, PhoneRow, READ_SAVE_ERROR, saveMarketReads, savedChannel, TelegramConnect, TelegramConnectedControls, usePhonePush, verifiedDestination, WaitingButton, type Channel, type NotificationApiState } from './DeliveryChannels';
+import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
 /** The ways this page can reach a reader, in the order it sets them up. */
 const CHANNEL_NAMES = ['push', 'Telegram', 'WhatsApp', 'Slack'] as const;
@@ -47,7 +48,8 @@ const channels = { telegram: 'Telegram', whatsapp: 'WhatsApp', slack: 'Slack' };
 const voices = { analyst: 'Neutral', coach: 'Warm and direct', minimal: 'No introduction', narrator: 'Story style' };
 const moreAlerts = [
   ['instantAlerts', 'Instant alerts'],
-  ['orderApprovalAlerts', 'Order approval alerts'],
+  // Nothing sends an order alert: a practice draft lives only in the tab that made it.
+  ['orderApprovalAlerts', 'Order approval alerts', 'Not sent yet'],
   ['themeAlerts', 'Theme alerts'],
   ['macroAlerts', 'Macro alerts'],
   ['dailyDigest', 'Daily digest'],
@@ -383,7 +385,7 @@ export function PushNotificationSetup() {
               <StaticChips items={moves} label="Holding moves up or down" />
             </li>
           )}
-          <SwitchRow name="My watchlist" checked={ready && prefs.watchlistMovementAlerts}
+          <SwitchRow name="My watchlist" second={WATCHLIST_ALERTS_SENT ? undefined : 'Moves and score rules, not sent yet'} checked={ready && prefs.watchlistMovementAlerts}
             onChange={(watchlistMovementAlerts) => updatePrefs({ watchlistMovementAlerts })} />
           <SwitchRow name="Price levels I set" checked={ready && prefs.levelAlerts} onChange={(levelAlerts) => updatePrefs({ levelAlerts })} />
           <SwitchRow name="Paper bot" checked={ready && prefs.paperTradeAlerts} onChange={(paperTradeAlerts) => updatePrefs({ paperTradeAlerts })} />
@@ -420,7 +422,7 @@ export function PushNotificationSetup() {
             <ul>
               <ImportantAlerts important={prefs.alertMode === 'quiet'} muted={choice === 'muted'} busy={waiting}
                 onImportant={(on) => void writeAlerts(onlyImportantPatch(on))} />
-              {moreAlerts.map(([key, title]) => <SwitchRow key={key} name={title} disabled={waiting} checked={prefs[key]} onChange={(on) => updatePrefs({ [key]: on })} />)}
+              {moreAlerts.map(([key, title, second]) => <SwitchRow key={key} name={title} second={second} disabled={waiting} checked={prefs[key]} onChange={(on) => updatePrefs({ [key]: on })} />)}
             </ul>
           )}
           {panel === 'Minimum score' && (
@@ -457,7 +459,7 @@ export function PushNotificationSetup() {
             <>
               {scoreHelp}
               <p className="text-sub text-ink-2">Holdings use the price you paid.</p>
-              <p className="text-sub text-ink-2">Watchlist moves start from the price when you added the name.</p>
+              <p className="text-sub text-ink-2">{WATCHLIST_ALERTS_SENT ? 'Watchlist moves start from the price when you added the name.' : 'Watchlist moves are not sent yet.'}</p>
               <p className="text-sub text-ink-2">Set a price level on your Watchlist to hear when it crosses.</p>
               <p className="text-sub text-ink-2">On iPhone, open Lyra from the Home Screen before enabling push.</p>
               <TextAction href="/account/schedule" label="Message times" />

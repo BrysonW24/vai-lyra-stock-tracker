@@ -17,6 +17,7 @@ import { STRONG_SCORE } from '@/lib/score-bands';
 import { formatCurrency } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
 import type { NotificationPreferences } from '@/lib/notifications/types';
+import { WATCHLIST_ALERTS_SENT } from '@/lib/notifications/watchlist-sending';
 
 type Name = { movementAlertPcts?: number[]; id?: string; symbol: string; targetSignalScore?: number; notes?: string; companyName?: string; targetBuyZone?: number | null; levelUnchecked?: boolean };
 type Book = { kind: 'portfolio' | 'watchlist'; names: Name[]; solo: boolean };
@@ -161,7 +162,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     if (muted.has(name.symbol)) return 'Off';
     const parts: string[] = [];
     const sizes = moveLabels(portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : name.movementAlertPcts ?? []);
-    if (prefs?.[movement] && sizes.length) parts.push(`${sizes.join(', ')} moves`);
+    if ((portfolio || WATCHLIST_ALERTS_SENT) && prefs?.[movement] && sizes.length) parts.push(`${sizes.join(', ')} moves`);
     // A whole-dollar level reads "$430 level", as the list is drawn; cents stay when the level has them.
     if (prefs?.levelAlerts && name.targetBuyZone && !name.levelUnchecked) parts.push(`${formatCurrency(name.targetBuyZone, tradeCurrency(name.symbol)).replace(/\.00$/, '')} level`);
     if (prefs?.strongSetupAlerts) parts.push('strong setup');
@@ -212,6 +213,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
             ) : !muted.has(selected.symbol) && (
               <p className="text-sm text-ink-2">Off. <TextAction label="Settings" href={settings} /></p>
             )}
+            {!portfolio && !WATCHLIST_ALERTS_SENT && chips.length > 0 && <p className="text-sm text-ink-2">These are not sent yet.</p>}
             <ul>
               {/* A switch, as drawn. Nothing is kept for one name alone (a level has no armed or fired record), so
                   the switch is the account's level alerts, said as "all names"; it is off and still while this name

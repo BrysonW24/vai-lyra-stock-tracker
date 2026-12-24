@@ -209,7 +209,7 @@ export function levels({ soloMode, run }: { soloMode: boolean; run: EngineRunSta
       state: soloMode ? 'off' : 'on',
       words: soloMode
         ? ['Solo cannot send alerts, so this is off here.', 'Changes show in the app when you open it.', 'For Telegram alerts, use Community.']
-        : ['Lyra can message you on Telegram when a stock you follow meets the rule you set.', 'It can also tell you when a price crosses a level you chose.', 'You pick the alerts, and you can stop them at any time.'],
+        : ['Lyra can message you on Telegram when it finds a strong setup.', 'It can also tell you when a price crosses a level you chose.', 'You pick the alerts, and you can stop them at any time.'],
     },
     {
       id: 'practises',
