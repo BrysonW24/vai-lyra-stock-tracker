@@ -98,9 +98,9 @@ describe('Date and weather', () => {
 describe('Practice trading', () => {
   const traded = (extra: Partial<PaperAccountSummary> = {}): PaperAccountSummary => ({ ...emptyPaperAccountSummary(), fillCount: 2, openPositions: 1, closedTrades: 1, startingEquity: 100_000, equity: 101_240, ...extra });
 
-  it('says paper money in named US dollars, with the change since the start', () => {
+  it('says pretend money in named US dollars, with the change since the start', () => {
     const { container } = render(<SimplePractice account={traded()} />);
-    expect(screen.getByText('Paper money')).toBeTruthy();
+    expect(screen.getByText('Pretend money')).toBeTruthy();
     expect(container.textContent).toContain('US$101,240.00');
     expect(container.textContent).toContain('+US$1,240.00 (+1.2%) since you started');
     // How many trades are open and closed is on the page it opens.
