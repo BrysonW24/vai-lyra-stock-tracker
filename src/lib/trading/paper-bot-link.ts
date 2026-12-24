@@ -55,3 +55,78 @@ export function readPaperBotStart(params: { symbol?: AddressValue; quantity?: Ad
   if (!symbol) return null;
   return { symbol, quantity: sharesFrom(params?.quantity) ?? PAPER_BOT_DEFAULT_SHARES };
 }
+
+/*
+ * A name from the reader's own book or watchlist never goes in an address: addresses are kept in history and
+ * logs (Lyra-comms, 24 Dec). It travels on the device, in this tab's session storage, and is read once. The
+ * address only says the page was opened from an offer.
+ */
+const KEY = 'lyra-paper-bot-offer';
+const FROM = 'offer';
+const OFFER_EVENT = 'lyra:paper-bot-offer';
+
+export interface PaperBotOffer {
+  symbol: string;
+  quantity?: number;
+  /** The reader holds or watches this name. When it is not known, say true: the name then stays off the address. */
+  fromReadersBook: boolean;
+}
+
+/** The address an offer opens. It names the company only when the name is not from the reader's own book. */
+export function paperBotOfferHref({ symbol, quantity, fromReadersBook }: PaperBotOffer): string {
+  if (!fromReadersBook) return paperBotHref(symbol, quantity);
+  return tickerFrom(symbol) ? `/paper-bot?from=${FROM}` : '/paper-bot';
+}
+
+/** Whether the address says the page was opened from an offer whose name is kept on this device. */
+export function paperBotOpenedFromOffer(params: { from?: AddressValue } | null | undefined): boolean {
+  return params?.from === FROM;
+}
+
+function store(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Called as an offer is pressed. A name from the reader's book is kept on this device for the page that opens
+ * next, and a Paper Bot already on screen is told at once, since following a link to it does not open it again.
+ */
+export function sendPaperBotOffer(offer: PaperBotOffer): void {
+  const start = readPaperBotStart({ symbol: offer.symbol, quantity: offer.quantity === undefined ? undefined : String(offer.quantity) });
+  if (!start || typeof window === 'undefined') return;
+  try {
+    if (offer.fromReadersBook) store()?.setItem(KEY, JSON.stringify(start));
+  } catch {
+    // Storage full or off: the page opens as it always has.
+  }
+  window.dispatchEvent(new CustomEvent<PaperBotStart>(OFFER_EVENT, { detail: start }));
+}
+
+/** Take the kept offer, once: it is removed as it is read. Null when there is none or it does not hold up. */
+export function takePaperBotOffer(): PaperBotStart | null {
+  try {
+    const raw = store()?.getItem(KEY);
+    store()?.removeItem(KEY);
+    if (!raw) return null;
+    const kept = JSON.parse(raw) as { symbol?: unknown; quantity?: unknown } | null;
+    if (typeof kept?.symbol !== 'string') return null;
+    return readPaperBotStart({ symbol: kept.symbol, quantity: String(kept.quantity) });
+  } catch {
+    return null;
+  }
+}
+
+/** Hear offers pressed while the Paper Bot is on screen. Returns the way to stop. */
+export function onPaperBotOffer(hear: (start: PaperBotStart) => void): () => void {
+  const listen = (event: Event) => {
+    // It is on screen now, so nothing is left kept for a later visit.
+    takePaperBotOffer();
+    hear((event as CustomEvent<PaperBotStart>).detail);
+  };
+  window.addEventListener(OFFER_EVENT, listen);
+  return () => window.removeEventListener(OFFER_EVENT, listen);
+}

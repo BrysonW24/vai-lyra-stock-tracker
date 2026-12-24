@@ -12,7 +12,7 @@ import { Insight } from '@/components/Insight';
 import { HowItWorksPanel } from './HowItWorksPanel';
 import { FlagsPanel } from './FlagsPanel';
 import { CliPanel } from './CliPanel';
-import type { PaperBotStart } from '@/lib/trading/paper-bot-link';
+import { onPaperBotOffer, takePaperBotOffer, type PaperBotStart } from '@/lib/trading/paper-bot-link';
 import { runErrorText, type Account, type Action as PaperAction, type BotRun, type CliEntry, type Flag, type Intent, type MarketQuote } from './paper-bot-types';
 
 /**
@@ -35,7 +35,7 @@ const NOT_SAVED = {
 /** The same, where a fill is typed and not tapped. */
 const CLI_NOT_SAVED = 'You are not signed in, so a fill made here is not saved.';
 
-export function PaperBotView({ isTour, guest = false, start }: {
+function PaperBotDesk({ isTour, guest = false, start }: {
   isTour?: boolean;
   /**
    * The company and shares the page's address named (src/lib/trading/paper-bot-link.ts). The draft opens on them and
@@ -334,4 +334,34 @@ export function PaperBotView({ isTour, guest = false, start }: {
       </div>
     </Sheet>
   </div>;
+}
+
+/**
+ * The Paper Bot, opened fresh for each company it is asked to open on. The draft reads its company once, when it
+ * opens, so a second link or offer followed from this same page has to open a new draft and not refill the old one.
+ */
+export function PaperBotView({ isTour, guest, start, offered = false }: {
+  isTour?: boolean;
+  guest?: boolean;
+  /** The company and shares the page's address named. */
+  start?: PaperBotStart;
+  /** The address says an offer opened this page, and its company is kept on this device. */
+  offered?: boolean;
+}) {
+  const [offer, setOffer] = useState<{ count: number; start: PaperBotStart } | null>(null);
+  const address = start ? `${start.symbol}:${start.quantity}` : '';
+
+  useEffect(() => {
+    const open = (next: PaperBotStart) => setOffer((was) => ({ count: (was?.count ?? 0) + 1, start: next }));
+    const kept = offered ? takePaperBotOffer() : null;
+    if (kept) open(kept);
+    return onPaperBotOffer(open);
+  }, [offered]);
+
+  // A new company in the address is the newest thing asked for, so it takes over from an earlier offer.
+  useEffect(() => {
+    if (address) setOffer(null);
+  }, [address]);
+
+  return <PaperBotDesk key={offer ? `offer:${offer.count}` : `address:${address}`} isTour={isTour && !offer} guest={guest} start={offer?.start ?? start} />;
 }

@@ -1,7 +1,7 @@
 import { AppShell } from '@/components/AppShell';
 import { PaperBotView } from '@/components/paper-bot/PaperBotView';
 import { getDashboardData } from '@/lib/data';
-import { readPaperBotStart } from '@/lib/trading/paper-bot-link';
+import { paperBotOpenedFromOffer, readPaperBotStart } from '@/lib/trading/paper-bot-link';
 
 export const metadata = { title: 'Practice account' };
 
@@ -27,7 +27,7 @@ export default async function PaperBotPage({
 
   return (
     <AppShell data={data}>
-      <PaperBotView isTour={isTour} guest={guest} start={start ?? undefined} />
+      <PaperBotView isTour={isTour} guest={guest} start={start ?? undefined} offered={!isTour && paperBotOpenedFromOffer(params)} />
     </AppShell>
   );
 }
