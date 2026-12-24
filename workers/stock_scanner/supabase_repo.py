@@ -293,6 +293,29 @@ class SupabaseRepository:
                 held[item_id] = already
         return held
 
+    def load_states_before(self, watched: dict[str, datetime]) -> dict[str, str]:
+        """Each watch rule's state on its latest bar BEFORE the given one, by watch id. A rule with no
+        overlay in the last week has none: back after a pause it has not "changed" into anything."""
+        if not self.client:
+            return {}
+        since = (datetime.now(timezone.utc) - timedelta(days=BASELINE_DAYS)).isoformat()
+        states: dict[str, str] = {}
+        for item_id, bar in watched.items():
+            rows = (
+                self.client.table("watchlist_signal_overlay")
+                .select("watchlist_trigger_state")
+                .eq("watchlist_item_id", item_id)
+                .lt("candle_time", bar.isoformat())
+                .gte("candle_time", since)
+                .order("candle_time", desc=True)
+                .limit(1)
+                .execute()
+                .data
+            )
+            if rows and rows[0].get("watchlist_trigger_state"):
+                states[item_id] = rows[0]["watchlist_trigger_state"]
+        return states
+
     def save_candles(self, candles: list[Candle]) -> int:
         if not self.client or not candles:
             return 0

@@ -3,10 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 from datetime import datetime, timezone
+import math
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.config import Settings
+from workers.stock_scanner.market_hours import follows
 from workers.stock_scanner.models import DEFAULT_MOVE_STEPS, PortfolioOverlay, SignalResult, WatchlistOverlay
 
 
@@ -66,14 +68,25 @@ def _price(value: float, symbol: str) -> str:
     return f"{prefix}{value:,.2f}"
 
 
-def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dict[str, float | None]) -> list[AlertDecision]:
+def reader_level_decisions(
+    overlays: list[WatchlistOverlay],
+    previous_close: dict[str, float | None],
+    previous_time: dict[str, datetime | None] | None = None,
+) -> list[AlertDecision]:
     """A level the reader set on a watched name, crossed between the last two hourly closes. The words report
-    their own rule and what the price did: never what to do about it."""
+    their own rule and what the price did: never what to do about it.
+
+    `previous_time` is when the bar behind each previous close began. The scanner always gives it, and a
+    crossing is then called only when that bar is the completed hour just before this one
+    (market_hours.follows): with an hour missing in between, the pair says nothing and the next clean
+    pair decides. Without it the two closes are taken as given."""
     decisions: list[AlertDecision] = []
     for overlay in overlays:
         level = overlay.explanation.get("target_price")
         now, before = overlay.current_price, previous_close.get(overlay.symbol)
         if not level or now is None or before is None:
+            continue
+        if previous_time is not None and not follows(overlay.symbol, previous_time.get(overlay.symbol), overlay.candle_time):
             continue
         side = "below" if before >= level > now else "above" if before <= level < now else None
         if not side:
@@ -158,13 +171,41 @@ def portfolio_alert_decisions(overlays: list[PortfolioOverlay]) -> list[AlertDec
     return decisions
 
 
-def watchlist_alert_decisions(overlays: list[WatchlistOverlay], settings: Settings) -> list[AlertDecision]:
+RULE_MET_COOLDOWN_HOURS = 12
+
+
+def became_triggered(overlay: WatchlistOverlay, previous_states: dict[str, str] | None) -> bool:
+    """Whether this reading is the change into "triggered". `previous_states` is each rule's state on
+    the bar before this one, by watch id. A rule with no state on record there (new, or back after a
+    pause) has not changed into anything, so it sends nothing. With no map at all the caller compares
+    against its own baseline (added names), and every met rule is put to it."""
+    if overlay.watchlist_trigger_state != "triggered":
+        return False
+    if previous_states is None:
+        return True
+    before = previous_states.get(overlay.watchlist_item_id or "")
+    return before is not None and before != "triggered"
+
+
+def _rule_met_cooldown(overlay: WatchlistOverlay, now: datetime) -> int:
+    """The usual twelve hours, or back to the start of this bar when the bar is older than that. The
+    scanner reads the same last bar all night and all weekend; one bar tells a rule once."""
+    return max(RULE_MET_COOLDOWN_HOURS, math.ceil((now - overlay.candle_time).total_seconds() / 3600) + 1)
+
+
+def watchlist_alert_decisions(
+    overlays: list[WatchlistOverlay],
+    settings: Settings,
+    previous_states: dict[str, str] | None = None,
+    now: datetime | None = None,
+) -> list[AlertDecision]:
     if not settings.enable_watchlist_alerts:
         return []
 
+    now = now or datetime.now(timezone.utc)
     decisions: list[AlertDecision] = []
     for overlay in overlays:
-        if overlay.watchlist_trigger_state == "triggered":
+        if became_triggered(overlay, previous_states):
             decisions.append(
                 AlertDecision(
                     should_send=True,
@@ -172,8 +213,12 @@ def watchlist_alert_decisions(overlays: list[WatchlistOverlay], settings: Settin
                     alert_type="watchlist_upgrade",
                     channel="telegram",
                     reason=f"Watchlist item {overlay.symbol} triggered.",
-                    cooldown_hours=12,
-                    payload=overlay.explanation,
+                    cooldown_hours=_rule_met_cooldown(overlay, now),
+                    payload={
+                        **overlay.explanation,
+                        # One key per rule, alert type and bar: the router tells a key once, for ever.
+                        "dedupe_key": f"watchlist_upgrade:{overlay.symbol}:{overlay.watchlist_item_id or 'none'}:{int(overlay.candle_time.timestamp())}",
+                    },
                     user_id=overlay.user_id,
                 )
             )
