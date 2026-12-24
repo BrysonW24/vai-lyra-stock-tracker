@@ -5,6 +5,7 @@ import { BarChart3, Bot, History, Plus } from 'lucide-react';
 import { Action, EmptyState, HeadlineFigure, ICON, KeyValueLine, ListCard } from '@/components/ScreenKit';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
+import { moneyNamed } from '@/lib/money-named';
 import { MIN_SAMPLE_FOR_CONFIDENCE } from '@/lib/track-record';
 import { PaperAccountCharts } from './PaperAccountCharts';
 import type { Account } from './paper-bot-types';
@@ -25,6 +26,12 @@ export function signedMoney(value: number, digits = 0): string {
   return `${rounded === 0 ? '' : value < 0 ? '-' : '+'}$${text}`;
 }
 
+/** A share's price in the currency it trades in. An account that does not name one is all in dollars. */
+export const sharePrice = (price: number, currency: string | null | undefined) => (currency === undefined ? `$${price}` : moneyNamed(price, currency));
+
+/** "24 Dec" from a trading day. */
+const dayMonth = (session: string) => new Date(`${session}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
 export const cashText = (amount: number) => '$' + amount.toLocaleString('en-US', { maximumFractionDigits: 0 });
 
 /** True once the account has an open position or a closed trade: until then the page is its empty state. */
@@ -34,6 +41,7 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
   const [confirm, setConfirm] = useState<string | null>(null);
   const hasTrades = hasPaperTrades(account);
   const missing = account?.positions.some(p => p.priceMissing);
+  const left = account?.notCounted;
   const gain = account ? account.equity - account.startingEquity : 0;
   const pct = account && account.startingEquity > 0 ? ` (${gain > 0 ? '+' : ''}${(gain / account.startingEquity * 100).toFixed(1)}%)` : '';
   const propose = <Action wide onClick={onPropose}><Plus aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />Propose a paper trade</Action>;
@@ -44,9 +52,9 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
     <div className="px-1">
       <HeadlineFigure label="Paper account" value={account ? cashText(account.equity) : '...'}
         note={!account ? loading ? 'Reading your practice account…' : 'Could not read the practice account. Retrying…'
-          : missing ? 'A price is missing. That position is valued at entry.' : hasTrades ? undefined : 'Fake money to practise with.'}
+          : left ? `${left.join(', ')} not counted: no exchange rate right now.` : missing ? 'A price is missing. That position is valued at entry.' : hasTrades ? undefined : 'Pretend money to practise with.'}
         tone={gain < 0 ? 'down' : gain > 0 ? 'up' : 'flat'}
-        change={hasTrades && !missing ? `${signedMoney(gain)}${pct} since you started` : undefined} />
+        change={hasTrades && !missing && !left ? `${signedMoney(gain)}${pct} since you started` : undefined} />
     </div>
     {account && !hasTrades ? (
       <section className="terminal-panel rounded-panel">
@@ -62,12 +70,12 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
         <details>
           <summary className="flex min-h-[56px] cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
             <TickerLogo symbol={p.symbol} size={34} />
-            <span className="flex-1"><strong>{p.symbol}</strong><span className="block text-sub text-ink-3">{p.quantity} at ${p.avgEntryPrice}</span></span>
-            <span className="text-right tabular-nums">{p.priceMissing ? 'No price yet' : <><b>{cashText(p.marketValue)}</b>
+            <span className="flex-1"><strong>{p.symbol}</strong><span className="block text-sub text-ink-3">{p.quantity} at {sharePrice(p.avgEntryPrice, p.currency)}</span></span>
+            <span className="text-right tabular-nums">{p.priceMissing ? 'No price yet' : p.notCounted ? 'Not counted' : <><b>{cashText(p.marketValue)}</b>
               <span className={`block text-sub ${p.unrealisedPnl < 0 ? 'text-negative' : 'text-positive'}`}>{p.unrealisedPnlPct > 0 ? '+' : ''}{p.unrealisedPnlPct}%</span></>}</span>
           </summary>
           <div className="space-y-2 pb-3 text-sub">
-            {!p.priceMissing && <p>Last price ${p.currentPrice} · {signedMoney(p.unrealisedPnl, 2)} unrealised</p>}
+            {!p.priceMissing && <p>Last price {sharePrice(p.currentPrice, p.currency)}{!p.notCounted && ` · ${signedMoney(p.unrealisedPnl, 2)} unrealised`}</p>}
             {confirm === p.symbol ? <>
               <p>Close the entire {p.symbol} paper position?</p>
               <Action block quiet disabled={!!closing} onClick={() => { onClosePosition(p.symbol); setConfirm(null); }}>Confirm paper close</Action>
@@ -84,7 +92,8 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
           <p>{account.fillCount} fills · {account.dataSource === 'persisted' ? 'Saved' : 'Session only'}</p>
           <KeyValueLine label="Invested" value={cashText(account.totalInvested)} />
           <KeyValueLine label="Unrealised" value={missing ? 'Price missing' : signedMoney(account.unrealisedPnl, 2)} />
-          <PaperAccountCharts positions={account.positions} totalMarketValue={account.marketValue} equityCurve={account.equityCurve} startingEquity={account.startingEquity} />
+          {account.audRate && <KeyValueLine label="A$1 counted as" value={`US$${account.audRate.rate.toFixed(4)}, ${dayMonth(account.audRate.session)}`} />}
+          <PaperAccountCharts positions={account.positions.filter(p => !p.notCounted)} totalMarketValue={account.marketValue} equityCurve={account.equityCurve} startingEquity={account.startingEquity} />
         </OpeningRow>
         {/* The same minimum as the track record: a rate, averages or expectancy from a handful of
             closed trades would read as a result (2 wins of 2 is not 100%). Realised is a sum, not a rate. */}

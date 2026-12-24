@@ -30,6 +30,12 @@ const account: Account = {
   dataSource: 'persisted',
 };
 
+const australian: Account = {
+  ...account,
+  positions: [{ symbol: 'BHP.AX', quantity: 10, avgEntryPrice: 40, currentPrice: 44, marketValue: 286, unrealisedPnl: 24.7, unrealisedPnlPct: 9.5, currency: 'AUD' }],
+  audRate: { rate: 0.65, session: '2026-12-24' },
+};
+
 const props = { tourStep: 0, closing: null, onClosePosition: () => {}, onTourDismiss: () => {}, onTourReplay: () => {} };
 
 describe('PaperAccountPanel figures', () => {
@@ -52,5 +58,23 @@ describe('PaperAccountPanel figures', () => {
     render(<PaperAccountPanel account={account} {...props} />);
     expect(screen.getByText('No price yet')).toBeTruthy();
     expect(screen.queryByText('-$12.34')).toBeNull();
+  });
+
+  it('names the currency of an Australian share and the rate it was counted at', () => {
+    const { container } = render(<PaperAccountPanel account={australian} {...props} />);
+    const words = container.textContent ?? '';
+    expect(words).toContain('10 at A$40.00');
+    expect(words).toContain('Last price A$44.00');
+    expect(words).toContain('$286');
+    expect(words).toContain('US$0.6500, 24 Dec');
+  });
+
+  it('says which share is not counted, and shows no gain on a total that is missing it', () => {
+    const left: Account = { ...australian, audRate: undefined, notCounted: ['BHP.AX'], positions: [{ ...australian.positions[0], notCounted: true }] };
+    const { container } = render(<PaperAccountPanel account={left} {...props} />);
+    const words = container.textContent ?? '';
+    expect(words).toContain('BHP.AX not counted: no exchange rate right now.');
+    expect(words).not.toContain('since you started');
+    expect(words).not.toContain('$286');
   });
 });

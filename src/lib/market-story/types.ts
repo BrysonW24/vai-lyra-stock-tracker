@@ -14,7 +14,7 @@ export interface FactSource {
   name: string;
   /** A web link, or an in-app path for Lyra's own pages. Null only for a fact with no page to open. */
   url: string | null;
-  /** Original-page timestamps, present for independently sourced world events. */
+  /** When Lyra read this source, and when its page was published. Each only where it is stored. */
   readAt?: string;
   publishedAt?: string;
 }
@@ -27,7 +27,10 @@ export interface Fact {
   /** The sentence, rendered from `values` by a fixed template. Times are in the reader's zone. */
   text: string;
   values: Record<string, string | number>;
-  /** ISO instant the fact was observed or published. */
+  /**
+   * ISO instant Lyra read the fact; empty when no read time is stored. Never the day of an event to come
+   * (that is `values.date`) and never when an article was published (that is `source.publishedAt`).
+   */
   observedAt: string;
   source: FactSource;
   /** Tickers this fact is about, upper case. */

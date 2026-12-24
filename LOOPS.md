@@ -115,7 +115,8 @@ label forward returns: 1d / 5d / 20d / 60d  -->  signal_outcomes (upsert; resolv
   |                                              never change again - the distilled learning)
   |   each with its yardsticks: the average scanned name and QQQ over the same hours
   |   (outcome_baseline.py) --> "Against the market" on /track-record, whose pass mark is in
-  |   src/lib/score-test.ts and was written before any result was seen
+  |   src/lib/score-test.ts and was written before any result was seen. Each stock counts once in
+  |   each four-week stretch; that count came after, so the first one is always shown beside it
   v
 coaching follow-ups (5-day "how did that         send_followups() -> loop 4
 setup actually go" messages, 14d max age,
@@ -1082,6 +1083,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `tests-ahead.yml` | 11 | nightly 17:20 UTC; the unit and worker tests with the clock a day and a week ahead, so a test that fails on a coming date is found before it turns every pull request red; gates nothing; pages the operator on a red; no secret, no database |
 | `deploy-smoke.yml` | 11 |  |
 | `e2e-smoke.yml` | 11 | browser smoke tests of the built app; pages the operator when it is red on main |
+| `signed-in-pictures.yml` | 11 | pictures of signed-in screens with made-up accounts, for a person to look at; main, batch branches and pull requests with the label `pictures`; not a gate, pages nobody |
 | `worker-tests-arm.yml` | 11 | the worker tests on the ARM machines the scan runs on; pull requests that change the scan's workflow, its Python setup or `requirements.txt` |
 | `restore-drill.yml` | 11 | runs when a migration or a backup script changes, and by hand; backs up a database of made-up rows, restores it into an empty one and compares the two. It has no address for the real database, stores nothing and uploads nothing |
 | `sync-solo-branch.yml` | 11 |  |
@@ -1150,6 +1152,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `filing_summaries` | 7 | `filing-summaries.yml` writes a short summary of each new SEC filing from the scanned companies (open models; each line carries the verbatim passage it came from, kept only if the passage is in the filing and a judge supports it); the opened filing on /filings reads it, and a filing with no row links to EDGAR |
 | `reference_stocks` | 7 | weekly: `reference-stocks.yml` profiles a batch of Finnhub names (oldest first), rows are rewritten in place; read by `/api/reference/stocks` for the type-ahead (bundled seed until migration 089 is applied); logos and size sorting read it next |
 | `insider_buys` | 7 | nightly: `workers/insider_buys` keeps one row for each open-market purchase an insider of a scanned US company files with SEC; `workers/crossover` reads it back as its insider family; open half-loop: nothing yet tests whether clusters of buying helped |
+| `company_values` | 7 | nightly: `workers/company_value` reads each scanned US company's SEC company-facts file (one a second at most, longest waiting first) and keeps one row a company: its last year of profit and its share counts, each with its dates, or the reason there is none; a failed read keeps the last good row; `src/lib/sec/company-value.ts` puts today's price on it for the scan list; open half-loop: no screen draws it yet |
 | `crossover_signals` | 7 | nightly: `workers/crossover` finds names (and themes) that two or more independent families (awards, insider purchases, market moves, news, the scan) are unusually active on, each against the name's own history, and rewrites one row per crossover with its sources and links; open half-loop: no screen ranks by it yet and no back-test reads it against `signal_outcomes` |
 | `dividends` | 7 | nightly: `workers/dividends` reads each tracked name's dividend history (no key) into one row per ex-date with source name, URL and time read; open half-loop: no screen reads it yet (portfolio dividends panel is the intended reader) |
 | `company_events` | 7 |  |
@@ -1217,6 +1220,10 @@ means no code reads it back. A pull request opened before this check is covered 
 | `trade_reasons` | none | the person's own note on a trade: written and read back by the Trade Log |
 | `confirmed_changes` | none | reader state: a watchlist or portfolio add the reader confirmed on an Ask card, written by /api/watchlist and /api/portfolio and read back by Changes Lyra made (/account/changes), which undoes it; trades confirmed in Ask are read from user_trade_logs instead (migration 118, hand-applied; kept with no time limit, and every row goes with the account) |
 | `feedback_issues` | none | reader state: which public GitHub issues an account raised, written by /api/feedback after GitHub opens one and read back by /api/feedback/mine for Your feedback, where a reader can also remove a row of their own (the post stays on GitHub); open or closed is read from GitHub, never stored (migration 123, hand-applied; kept with no time limit, and every row goes with the account) |
+| `sold_lots` | none | reader state: what an account has sold, one row for each piece of a purchase a sale used, for the return on Portfolio; no code writes or reads it yet (migration 128, hand-applied; kept with no time limit, and every row goes with the account) |
+| `account_goals` | none | reader state: a reader's goal as a plan (a figure or a yearly rate, the date if there is one, the starting amount and day, the monthly addition), written and read back by /api/account/goal; a dollar figure is also written to operator_profiles.goal_target_amount, which Home and the goal_standing line still read; no job reads this table and nothing is sent from it (migration 132, hand-applied; one row an account, and it goes with the account) |
+| `account_deposits` | none | reader state: one row a month Lyra asked a reader about their own monthly amount, with the amount and day agreed and their answer, written and read back by /api/account/goal/deposits, where they can also delete it all; no job reads this table and nothing is sent from it (migration 133, hand-applied; at most twelve rows a person a year, and every row goes with the account) |
+| `paper_trade_ideas` | none | reader state: why a pretend buy was made (where the idea came from, the reader's own reason, stop and target), saved with the trade by `save_paper_fill`; the price, score, index, 5, 20 and 60 day results and the days a stop or target was reached are the server's to fill, and no job fills them yet; nothing is sent from it (migration 134, hand-applied; one row a pretend buy, and it goes with the trade or the account) |
 | `indicator_days` | 14 | one row per chart per new bar (100 charts, 44 funds); the job keeps 35 days (migration 120, hand-applied) |
 | `indicator_summaries` | 14 | the day's compiled summary and its checked read; the job keeps 400 days (migration 120, hand-applied) |
 <!-- loops-tables:end -->

@@ -28,4 +28,15 @@ describe('/emerging-winners empty states', () => {
     render(await Page());
     expect(screen.getByText(/run log/)).toBeTruthy();
   });
+  it('says a failed read in the render\'s words under the page\'s own heading and line, with Try again and no list', async () => {
+    q.value = { ...empty, unavailable: true };
+    render(await Page());
+    expect(screen.getByRole('heading', { name: 'Rising names' })).toBeTruthy();
+    expect(screen.getByText('Small companies that resemble past winners')).toBeTruthy();
+    const frame = screen.getByRole('region', { name: 'Data unavailable' });
+    expect(frame.textContent!.replace(/\s+/g, ' ')).toContain('Lyra could not read the Emerging Winner run. Nothing is shown in its place.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByText('Not running here')).toBeNull();
+    expect(screen.queryByText(/Ranked in this run|run log/)).toBeNull();
+  });
 });

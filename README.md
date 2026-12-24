@@ -322,6 +322,168 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.901.0  2026-12-25  Track Record can now count past flags by their score
+0.900.0  2026-12-25  A sample portfolio is ready for Look around
+0.899.3  2026-12-25  Each day's open, high, low, close and shares traded
+0.899.2  2026-12-25  Getting ready for charts by sector
+0.899.1  2026-12-25  Getting ready for a chart of every name at once
+0.899.0  2026-12-25  Your position on a stock's page
+0.898.1  2026-12-25  Stake: a workbook is never half read
+0.898.0  2026-12-25  A link to the Paper Bot can open it on a company
+0.897.2  2026-12-25  Briefings and filing summaries handle outside text more carefully
+0.897.1  2026-12-25  Sharesies, Pearler and Sharesight files load, fees and all
+0.897.0  2026-12-25  Home's alert count leaves out names you turned off
+0.896.1  2026-12-25  CommSec: a reversed trade is left out, or shown to you
+0.896.0  2026-12-25  Evening briefing headlines open their own story
+0.895.0  2026-12-25  Ask knows whether you are signed in when it explains a page
+0.894.0  2026-12-25  Alert switches say what is really sent
+0.893.0  2026-12-25  Ones to watch: a small line of the last 30 days
+0.892.1  2026-12-25  A purchase day Lyra doesn't know stays unknown
+0.892.0  2026-12-25  Track Record opens on the score's verdict
+0.891.0  2026-12-25  Topics: Show all sits in the list, and a topic ends on one quiet button
+0.890.0  2026-12-25  Themes shows all eleven themes at once, so Cybersecurity is always on the list
+0.889.0  2026-12-25  The AI system card lists only helpers that do work today
+0.888.0  2026-12-25  The stock page ends on its source line: the setup read and the figures behind the score are on More about
+0.887.0  2026-12-25  The rule for where a dated item sits on a stock's price line
+0.886.3  2026-12-25  Clearer words when a trade meets a share split
+0.886.2  2026-12-25  Groundwork: telling one sale from another in a broker file
+0.886.1  2026-12-25  Portfolio: a place to keep what you have sold
+0.886.0  2026-12-25  The whole search box takes your click
+0.885.2  2026-12-25  The score's market test reports each four-week stretch
+0.885.1  2026-12-25  The score cannot pass its market test on one falling stretch
+0.885.0  2026-12-25  Saved: each row leads with the price and the day's move
+0.884.1  2026-12-25  Logging a sale no longer changes the day you bought
+0.884.0  2026-12-25  Strategy rules says when the last scan could not be read
+0.883.0  2026-12-25  Two small corrections to the evening read and Messages
+0.882.0  2026-12-25  Profile is laid out as drawn
+0.881.0  2026-12-25  Practice money is called pretend money
+0.880.0  2026-12-25  Practice: the three rows carry their tiles, and an unread trade log says so
+0.879.0  2026-12-25  Plan a trade is a picture first, and checks the trade
+0.878.0  2026-12-25  Home's tip of the day now says where it comes from
+0.877.1  2026-12-25  Older trades logged after a share split count right
+0.877.0  2026-12-25  Voice says what each choice sounds like
+0.876.0  2026-12-25  Model Lab: a Back arrow in the head, and the drawn tiles on Theme and Universe
+0.875.0  2026-12-25  Fuller midday and evening reads, in the shape of the morning one
+0.874.0  2026-12-25  Messages tag a price level you set
+0.873.0  2026-12-25  Setup after a look around asks only what it does not have
+0.872.1  2026-12-25  On Look around a holding can be added without its cost
+0.872.0  2026-12-25  One logo box across the kit, and Logo.dev as the source
+0.871.0  2026-12-25  Your progress: one card for what you have learned and your week, and tracks drawn as on Learn
+0.870.0  2026-12-25  What Lyra knows is laid out as drawn
+0.869.0  2026-12-25  Kit rows carry more: a note under a value, a figure on a headline, a score on a row that opens
+0.868.0  2026-12-25  More kit pieces: a settings row, buttons inside a card, a larger small chart
+0.867.1  2026-12-25  New listings on a phone: each row leads with the move since listing
+0.867.0  2026-12-25  Glossary: the foot line stands alone, as drawn
+0.866.0  2026-12-25  Company figures says plainly when it did not load
+0.865.0  2026-12-25  Commodities: prices for silver, copper, natural gas and platinum
+0.864.0  2026-12-25  Insiders and expansion says who traded
+0.863.1  2026-12-25  A public post waits until Lyra has checked it for your tickers
+0.863.0  2026-12-25  Fair value covers US stocks only
+0.862.0  2026-12-25  A spin-off is not read as a share split
+0.861.1  2026-12-25  Five Discover pages say plainly when their data cannot be read
+0.861.0  2026-12-25  Support links write to the support address
+0.860.0  2026-12-25  The calendar's month is measured in a browser on every change
+0.859.2  2026-12-25  Buying more after a share split counts your shares right
+0.859.1  2026-12-25  Getting ready to show government contracts on the stock page
+0.859.0  2026-12-25  Data and privacy is laid out as drawn
+0.858.0  2026-12-24  Charts draws the market and commodity closes Lyra records
+0.857.3  2026-12-24  Ask keeps an honest offer in its answer
+0.857.2  2026-12-24  The score's market test counts each stock once
+0.857.1  2026-12-24  Your trades: selling after a share split
+0.857.0  2026-12-24  The sums behind a fair-value estimate for US stocks
+0.856.0  2026-12-24  The Telegram reads now treat cybersecurity as one of their themes
+0.855.1  2026-12-24  The backup drill covers every table again
+0.855.0  2026-12-24  A new strong setup arrives as a short Telegram card
+0.854.0  2026-12-24  A fuller morning read, with a marker on every section
+0.853.0  2026-12-24  The calendar's month on a laptop now matches the rest of the page
+0.852.0  2026-12-24  Account, Advanced: the page and its Device lock sheet match their drawing
+0.851.0  2026-12-24  Themes: a back arrow on the list, and an opened theme's six readings as bars
+0.850.1  2026-12-24  Stored data names an index, not its code
+0.850.0  2026-12-24  Commodities: prices where Lyra has them, and a page for each material
+0.849.0  2026-12-24  Your trades works for a visitor looking around
+0.848.0  2026-12-24  Your activity: the bars, rows and empty state now match the drawing
+0.847.0  2026-12-24  Live trading: Show all opens downward, and its chevron now says so
+0.846.0  2026-12-24  Track Record says the score's verdict plainly, pass or fail
+0.845.0  2026-12-24  How Lyra's AI works: the three pages open under the same bar as Support and the legal pages
+0.844.0  2026-12-24  In the news, on a stock's page
+0.843.0  2026-12-24  Your return since you bought can be drawn over time, against the same money in the index
+0.842.0  2026-12-24  Today's scan leads each row with the price and the day's move
+0.841.0  2026-12-24  Portfolio opens on a picture: your holdings against the S&P 500
+0.840.0  2026-12-24  Portfolio: what it is worth, the day's move and a year of dividends, side by side
+0.839.2  2026-12-24  A phone now says when the scan behind the page is old
+0.839.1  2026-12-24  The offline notice says since when
+0.839.0  2026-12-24  Privacy, Terms and Disclaimer: Back returns to the page you came from
+0.838.2  2026-12-24  What Lyra knows: short links are thumb-sized
+0.838.1  2026-12-24  Well-known investors: chips, and a plainer last line
+0.838.0  2026-12-24  Compare names: price and move first, and an honest failed state
+0.837.2  2026-12-24  CommSec: more of its files load
+0.837.1  2026-12-24  Ask never says an order was placed
+0.837.0  2026-12-24  Appearance: the foot line stands alone, as drawn
+0.836.0  2026-12-24  Strategy rules: the page keeps to one centred column on a laptop
+0.835.3  2026-12-24  Looking around no longer says your trade log could not be read
+0.835.2  2026-12-24  Portfolio: groundwork for a return that counts what you sold
+0.835.1  2026-12-24  Portfolio: groundwork for one return in Australian dollars
+0.835.0  2026-12-24  Look around remembers Sample or Mine
+0.834.0  2026-12-24  The weekly report on Telegram is short, and it replaces Friday's digest
+0.833.0  2026-12-24  Monthly, quarterly and yearly reviews on Telegram are short and lead with your return
+0.832.0  2026-12-24  Practice-order messages on Telegram are short and plain
+0.831.0  2026-12-24  The daily digest on Telegram is short and names what is turning up
+0.830.0  2026-12-24  How a stock is doing, against its index
+0.829.0  2026-12-24  A watch rule on this device takes only plain numbers
+0.828.1  2026-12-24  Portfolio: groundwork for counting shares you have sold
+0.828.0  2026-12-24  Small companies: the theme chips stay on one row
+0.827.2  2026-12-24  A part of a company's sales is never shown as the total, however long ago the total stopped
+0.827.1  2026-12-24  Company figures say not known in three more cases
+0.827.0  2026-12-24  The three daily reads wait longer for Telegram to answer.
+0.826.0  2026-12-24  A price is only shown for the stock you asked about
+0.825.0  2026-12-24  Price cross-check: the public log never gives a second source's price away
+0.824.1  2026-12-24  moomoo and Webull order files load
+0.824.0  2026-12-24  Losing your connection no longer costs you the page
+0.823.1  2026-12-24  Groundwork for Next for you
+0.823.0  2026-12-24  Lyra no longer says a message was not delivered when it does not know.
+0.822.0  2026-12-24  Charts: a quieter time switch, and a mark where you bought
+0.821.0  2026-12-24  Company health for every US stock you add
+0.820.0  2026-12-24  Lyra can read five years of a US company's accounts
+0.819.0  2026-12-24  Australian Economy: a chart names where its figures are published
+0.818.0  2026-12-24  Government contracts: a back arrow, an opened contract on its own page, and a plainer could-not-load
+0.817.1  2026-12-24  CMC Invest files: a sale is taken off what you hold, whatever else is in the file
+0.817.0  2026-12-24  A clock fix in the scoring of names readers add.
+0.816.0  2026-12-24  One person's failed read no longer holds up everyone else's
+0.815.0  2026-12-24  Home's Ones to watch passes the type check again
+0.814.1  2026-12-24  A trade your broker file lists twice is counted once
+0.814.0  2026-12-24  Look around can edit the holdings you added
+0.813.2  2026-12-24  The score's past calls can no longer be changed quietly
+0.813.1  2026-12-24  What you kept on Look around comes along when you create an account
+0.813.0  2026-12-24  The circle's welcome on Telegram is shorter and asks what you follow first
+0.812.0  2026-12-24  Home: Ones to watch, with the reasons why
+0.811.0  2026-12-24  The note about a name you hold is the short one from the mock
+0.810.0  2026-12-24  Six more Telegram alerts read as the approved short message
+0.809.1  2026-12-24  Lyra now keeps each company's last eight quarters
+0.809.0  2026-12-24  A day's move is never shown as 0.0% when it was not read
+0.808.0  2026-12-24  The Ask price alert card matches its drawing
+0.807.1  2026-12-24  Look around keeps to the size limit you chose
+0.807.0  2026-12-24  One way to work out your holdings over a week, a month or a year
+0.806.0  2026-12-24  Connecting Telegram no longer says connected when the switch could not be saved
+0.805.0  2026-12-24  Three Telegram alerts now read as the approved short message
+0.804.0  2026-12-24  Portfolio shows the day's move of shares outside the scan
+0.803.1  2026-12-24  Bringing the database back is now practised
+0.803.0  2026-12-24  One size limit everywhere, and it is yours
+0.802.4  2026-12-24  A scheduled read cannot be sent to you twice
+0.802.3  2026-12-24  Your Stop now covers the friends read too
+0.802.2  2026-12-24  A hand-started measure of free company facts
+0.802.1  2026-12-24  Watch alerts: told once, and only for a real crossing
+0.802.0  2026-12-24  The alerts sheet and list match their drawing
+0.801.1  2026-12-24  Ask Lyra says when a company's accounts were not read
+0.801.0  2026-12-24  Look around shows and prices the holdings you add
+0.800.1  2026-12-24  Each price check asks Yahoo once, not twice
+0.800.0  2026-12-24  Economy says only what it knows
+0.799.0  2026-12-24  Ask and sample pages: three new building blocks
+0.798.0  2026-12-24  Ask about this, and next steps: two new building blocks
+0.797.1  2026-12-24  A busy stock no longer hides a quiet one in the reasons read
+0.797.0  2026-12-24  Charts: a long note on a mark wraps, and two dates on one day both show
+0.796.0  2026-12-24  One main button on the Telegram page when signed in, on Start and Alerts
+0.795.0  2026-12-24  Government contracts is the page's own title
+0.794.1  2026-12-24  Fixes reach Lyra sooner
 0.794.0  2026-12-24  Your book counts its latest move in one currency
 0.793.1  2026-12-24  A hand-started rehearsal for covering about 700 stocks
 0.793.0  2026-12-24  Two release notes now say what each site really does
@@ -1425,7 +1587,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(1102 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(1264 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

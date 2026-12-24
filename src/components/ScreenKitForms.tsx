@@ -597,8 +597,9 @@ export function OpeningRow({
           {score === undefined ? (
             end
           ) : (
-            <span className="flex shrink-0 items-center gap-[10px]">
-              <ScoreChip score={score} />
+            // With a value the pair may shrink, so a long value wraps under itself and never passes the card's edge.
+            <span className={`flex items-center gap-[10px] ${value ? 'min-w-0' : 'shrink-0'}`}>
+              <span className="shrink-0"><ScoreChip score={score} /></span>
               {end}
             </span>
           )}

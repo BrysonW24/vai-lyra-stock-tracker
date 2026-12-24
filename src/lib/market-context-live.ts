@@ -62,6 +62,26 @@ const unavailableSnapshot = (): MarketContextSnapshot => ({
   source: 'unavailable',
 });
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Each figure's own trading day. A snapshot stored before the days were kept has one, the S&P 500's, and that
+ * day is given to no other figure.
+ */
+function daysOf(payload: Record<string, unknown>): NonNullable<MarketContextSnapshot['days']> {
+  const stored = payload.session_dates;
+  const all = stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Record<string, unknown>) : {};
+  const day = (value: unknown) => (typeof value === 'string' && DAY.test(value) ? value : undefined);
+  return {
+    sp500: day(all.sp500) ?? day(payload.us_session_date),
+    nasdaq: day(all.nasdaq),
+    ndx: day(all.ndx),
+    dow: day(all.dow),
+    axjo: day(all.axjo),
+    gold: day(all.gold),
+  };
+}
+
 /** Latest hourly snapshot, mapped to the frontend shape. */
 export async function getMarketContextLive(): Promise<MarketContextSnapshot> {
   const supabase = await createSupabaseServerClient();
@@ -81,7 +101,8 @@ export async function getMarketContextLive(): Promise<MarketContextSnapshot> {
 
     const regime = REGIMES.has(String(row.regime)) ? (row.regime as MarketRegime) : 'neutral';
     return {
-      capturedAt: row.captured_at ?? String(payload.captured_at ?? new Date().toISOString()),
+      capturedAt: row.captured_at ?? String(payload.captured_at ?? ''),
+      days: daysOf(payload),
       sp500Price: num(payload, 'sp500_price'),
       sp500ChangePct: num(payload, 'sp500_change_pct'),
       nasdaqPrice: num(payload, 'nasdaq_price'),
@@ -159,6 +180,7 @@ export function macroRowsFromEconomy(indicators: EconomyIndicator[]): {
       source: 'RBA',
       sourceUrl: cash.sourceUrl,
       implication: `${periodLabel(cash.period)} average`,
+      period: periodLabel(cash.period),
     };
     stance =
       cash.direction === 'up'
@@ -323,6 +345,10 @@ export async function getMacroContextLive(
           change: change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}${PERCENT_SINCE_CLOSE}` : undefined,
           changePct: change ?? undefined,
           direction: change === null ? undefined : change > 0 ? ('up' as const) : change < 0 ? ('down' as const) : ('flat' as const),
+          // The live figure is Yahoo's, so it names and opens Yahoo, not the seeded row's source.
+          source: 'Yahoo Finance',
+          sourceUrl: 'https://finance.yahoo.com/quote/AUDUSD%3DX/',
+          readAt: row?.captured_at ?? undefined,
         };
       }
     }
@@ -337,6 +363,10 @@ export async function getMacroContextLive(
           change: change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}${PERCENT_SINCE_CLOSE}` : undefined,
           changePct: change ?? undefined,
           direction: change === null ? undefined : change > 0 ? ('up' as const) : change < 0 ? ('down' as const) : ('flat' as const),
+          // The live figure is Yahoo's, so it names and opens Yahoo, not the seeded row's source.
+          source: 'Yahoo Finance',
+          sourceUrl: 'https://finance.yahoo.com/quote/%5EAXJO/',
+          readAt: row?.captured_at ?? undefined,
         };
       }
     }

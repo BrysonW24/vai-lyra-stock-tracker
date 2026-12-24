@@ -513,3 +513,11 @@ counts them, with its own shrinking list (`tests/builder-talk.json`).
   next/link through `loadsAhead` (`src/components/kitLink.ts`), which turns prefetch off for `/tickers/...`
   and leaves any other page alone. A screen cannot send a name ahead by forgetting a prop. `HoldingTiles`
   `onOpen` makes a tile a button that opens in place.
+- Third round of row pieces (24 Dec): `KeyValueRow` (in a `ul`) is a setting and its value as a card's row
+  (48px, 16px, label in the second ink, value semibold), read and never tapped; the quiet pair inside an
+  opened row stays `KeyValueLine`. `ListCard actions` holds the card's own buttons, stacked under the last
+  row: pass `Action wide`. `Spark card` is the larger line beside a headline figure (96 by 48, 72 wide
+  under 360px); `Spark start` sets the dashed line's level (nought for gain since bought).
+  `NextStepRow` without `onNotNow` is Portfolio's "Needs a look" row: no "Not now", the one quiet button at
+  the right of the words, dropping under them where it does not fit. `kind="down"` is the red dot for a
+  holding that fell.

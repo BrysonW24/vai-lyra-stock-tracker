@@ -114,7 +114,7 @@ describe('the reasons a stored filing or award adds', () => {
   it('puts the contract, then the purchase, before the scan\'s own, three in all', async () => {
     mocks.read.mockResolvedValue({ NWR: [BUY, AWARD] });
     render(await SourcedWatchTags({ symbol: 'NWR', scan }));
-    expect(chips().map((chip) => chip!.split('A Department')[0]!.split('An officer bought US$1.0m of')[0])).toEqual([
+    expect(chips().map((chip) => chip!.split('Department of Defense contract, signed')[0]!.split('An officer bought US$1.0m of')[0])).toEqual([
       'Department of Defense contract, US$48m so far',
       'An officer bought US$1.0m',
       expect.stringContaining('Above its 50-day line'),

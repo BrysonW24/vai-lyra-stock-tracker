@@ -63,6 +63,16 @@ describe('the landing page', () => {
 });
 
 describe('legal links and the disclaimer page', () => {
+  it('sends Support to the one support address, the same one the Support page gives', async () => {
+    const { SUPPORT_EMAIL } = await import('@/app/support/rows');
+    render(<LegalLinks className="x" />);
+    expect(screen.getByRole('link', { name: 'Support' }).getAttribute('href')).toBe(`mailto:${SUPPORT_EMAIL}`);
+    expect(SUPPORT_EMAIL).toBe('support@vivacityai.com.au');
+    cleanup();
+    render(<DisclaimerPage />);
+    expect(screen.getByRole('link', { name: 'Email support' }).getAttribute('href')).toBe('mailto:support@vivacityai.com.au');
+  });
+
   it('LegalLinks is Disclaimer plus Support, no Terms', () => {
     render(<LegalLinks className="x" />);
     expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Disclaimer', 'Support']);

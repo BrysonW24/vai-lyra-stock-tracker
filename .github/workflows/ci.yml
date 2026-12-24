@@ -66,24 +66,40 @@ jobs:
           fi
           node scripts/check-version-bump.mjs
 
-  frontend:
+  # The frontend gate runs as four jobs side by side, because one after another took about 13 minutes.
+  # `frontend` below is the one name to wait for: it passes only when all four pass.
+  frontend-tests:
+    name: frontend tests (${{ matrix.part }})
     runs-on: ubuntu-24.04
-    # Tests and the build take about 14 minutes; at 15, slow runners were cut off after every check passed.
-    timeout-minutes: 25
+    timeout-minutes: 15
+    strategy:
+      # One red part does not stop the others, so every failing test shows in one run.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Node 24 = the major production runs on (Vercel project setting + package.json engines).
-      # This job sat on Node 20 while the lockfile moved to packages that need >= 22 (jsdom 30,
-      # undici 8, supabase-js 2.110): every DOM test crashed at worker start and CI was red for
-      # 59 consecutive pushes (2026-07-28 to 2026-09-08). Test on what you ship on.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          cache: 'npm'
-      - name: Install dependencies
-        run: npm ci
-      # Next's compiler cache. Keyed on the lockfile, refreshed by every commit's sources.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/setup-app
+      - name: Build the generated content
+        run: npm run content:build
+      # Vitest splits the files itself, and the split comes from the number of jobs above. Adding or
+      # removing a part re-splits every file, so none can be left out.
+      - name: Unit tests
+        env:
+          INDEX: ${{ strategy.job-index }}
+          PARTS: ${{ strategy.job-total }}
+        run: npm run test -- --shard="$((INDEX + 1))/$PARTS"
+
+  frontend-checks:
+    name: frontend checks and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-app
+      # Next's compiler cache. Every run reads the newest one from main and only main saves one: a
+      # copy for each pull request filled the repository's 10GB and pushed the others out.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .next/cache
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
@@ -111,8 +127,6 @@ jobs:
         run: npm run check:ledgers
       - name: Model registry honest (every version number ties to a real artifact/history/code)
         run: npm run check:model-registry
-      - name: Unit tests
-        run: npm run test
       - name: Build
         run: npm run build
         env:
@@ -125,6 +139,27 @@ jobs:
           NODE_OPTIONS: '--max-old-space-size=6144'
       - name: Static routes stayed static (public pages are served from the edge, not a function)
         run: npm run check:static-routes
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+
+  # `always()` matters: without it a failed part would leave this job skipped, and GitHub counts a
+  # skipped check as passed. A part that failed, was cancelled or never ran makes it red.
+  frontend:
+    if: always()
+    needs: [frontend-tests, frontend-checks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          TESTS: ${{ needs.frontend-tests.result }}
+          CHECKS: ${{ needs.frontend-checks.result }}
+        run: |
+          echo "tests=$TESTS checks and build=$CHECKS"
+          [ "$TESTS" = success ] && [ "$CHECKS" = success ]
 
   worker:
     runs-on: ubuntu-24.04
@@ -146,13 +181,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          cache: 'npm'
+      - uses: ./.github/actions/setup-app
       - uses: ./.github/actions/setup-worker
-      - name: Install dependencies
-        run: npm ci
       - name: Guardrails match their lock
         run: npm run check:guard-lock
       - name: App eval sets and guardrails (saved answers pass, known-bad answers fail)
