@@ -278,7 +278,7 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
   }
   if (existing && (flow === 'invite' || existing.role === 'owner')) {
     if (existing.setup) {
-      await reply(welcomeText(existing, await ownerNames(store)), { replyMarkup: READS_KEYBOARD });
+      await reply(welcomeText(existing, await ownerNames(store), shortReadsOn()), { parseMode: 'HTML', replyMarkup: topicKeyboard(existing.topics) });
     } else {
       await reply(`You're already in, ${existing.name || 'friend'}.\nAsk me anything, or send /help.`);
     }
@@ -306,7 +306,8 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
   if (!existing) await linkIdentity('telegram', message.chatId);
   console.info(JSON.stringify({ at: 'circle', event: 'joined', role: member.role, upgraded: Boolean(existing) }));
   await io.setMenu?.(message.chatId, member.role);
-  if (!existing) await reply(welcomeText(member, await ownerNames(store)), { replyMarkup: READS_KEYBOARD });
+  // Sign-up opens on what to follow; sizes, names and which reads come after, each on its own buttons.
+  if (!existing) await reply(welcomeText(member, await ownerNames(store), shortReadsOn()), { parseMode: 'HTML', replyMarkup: topicKeyboard(member.topics) });
   if (member.role === 'owner') {
     await io.send(message.chatId, OWNER_TEXT, `circle:owner:${message.updateId}`);
     // Every owner sees every note and can remove anyone, so everyone is told when one is added -
