@@ -1,7 +1,7 @@
 {
-  "title": "Links to a holding keep its name out of the address",
+  "title": "Purchase date and trade check links open tidier pages",
   "highlights": [
-    "Opening a holding to add its purchase date, or the trade check, no longer puts the share's name in the page address."
+    "Add purchase date and the trade check still open on the share you chose, and their pages now have short, plain addresses."
   ],
   "bump": "patch"
 }
